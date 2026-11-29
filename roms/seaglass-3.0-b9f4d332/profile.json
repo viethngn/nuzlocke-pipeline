@@ -1538,6 +1538,40 @@
       "evidence": [
         "measured live (fix round 5 Task 2 live report, question 2: gMain 0x030014B4 +4 read by the bridge, no press): title screen callback2 0x08204311 (50 samples, screenshot the title screen), main menu 0x08160551 after one Start (6 samples, screenshot CONTINUE / NEW GAME / OPTION); the intro movie before the title reads 0x08149419 and the title's setup a transient 0x08203FC9 (neither recorded); written by save_profile, not by `--only title`"
       ]
+    },
+    "flag_bases": {
+      "trainer_flags_start": 1280,
+      "system_flags": 2144,
+      "evidence": [
+        "trainer_flags_start 0x500: decoded from code, never a literal word: battle_setup builds it as mov rX,#0xA0; lsl rX,#3 and adds gTrainerBattleOpponent_A before FlagGet/FlagSet/FlagClear (20 mov/lsl sites in 0x080AB5E0..0x080AC52E, e.g. 0x080AB652; ROM survey 2026-11-24 Q5)",
+        "trainer_flags_start agrees with flag_signature.json: flags 0x500 + 318, 615, 333, 603, 535 (the Route 102/103 trainers) set and 0x500 + 265, 266 (Roxanne, Brawly) clear at 0 badges",
+        "system_flags 0x860: FLAG_SYS_POKEMON_GET, set by exactly one script (0x082846D2 setflag 0x860, the one that calls special ChooseStarter); the extract scripts step finds the starter there",
+        "the badge flags (mechanics.badge_flags 0x867..0x86E): each set by exactly one script, the one with that gym leader's trainerbattle (extract report check)"
+      ]
+    },
+    "field_moves": {
+      "rule": "hm_in_bag",
+      "badges": {
+        "Cut": 1,
+        "Flash": 2,
+        "Rock Smash": 3,
+        "Strength": 4,
+        "Surf": 5,
+        "Fly": 6,
+        "Dive": 7,
+        "Waterfall": 8
+      },
+      "evidence": {
+        "Cut": "obstacle script 0x0832DC72 checkflag 0x867 = badge 1 (mechanics.badge_flags)",
+        "Flash": "base reference, not read from this ROM",
+        "Rock Smash": "obstacle script 0x0832DD7D checkflag 0x869 = badge 3 (mechanics.badge_flags)",
+        "Strength": "obstacle script 0x0832DFC9 checkflag 0x86A = badge 4 (mechanics.badge_flags)",
+        "Surf": "base reference, not read from this ROM",
+        "Fly": "base reference, not read from this ROM",
+        "Dive": "base reference, not read from this ROM",
+        "Waterfall": "base reference, not read from this ROM",
+        "rule": "hm_in_bag: every obstacle script (3) makes the check checkitem; taken for every field move (the Surf, Waterfall and Dive checks in game code are not read)"
+      }
     }
   },
   "symbols": {

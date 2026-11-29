@@ -53,6 +53,7 @@ class Sim:
         self.world = world
         self.s = GameState(frame=0, mode="overworld", map_group=0, map_num=0, x=pos[0], y=pos[1],
                            party=[mon(h) for h in party], facing=facing, objects=[])
+        self.s.trainer_flags_start = 0x500       # the profile's trainer flag base (vanilla's)
         self.walls = set(walls)
         self.presses: list[str] = []
         self.advances = 0
@@ -1129,9 +1130,8 @@ def test_room_objects_lists_every_template_with_its_kind():
 
 
 def test_room_objects_beaten_trainer_hidden_template_and_untemplated_live_object():
-    from pipeline.exec.navigator import TRAINER_FLAGS_START
     flags = bytearray(400)
-    for n in (TRAINER_FLAGS_START + 318, 40, 41):
+    for n in (0x500 + 318, 40, 41):
         flags[n // 8] |= 1 << (n % 8)
     sim, ex = _room(bytes(flags), live=[Obj(9, 3, 3, 0, 7, False)])
     rows = ex.room_objects(sim.read(None, None))

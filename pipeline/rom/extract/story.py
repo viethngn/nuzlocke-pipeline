@@ -15,14 +15,12 @@ import unicodedata
 from pipeline.names import norm_words
 from pipeline.rom.extract.output import write_json
 from pipeline.rom.extract.script import FLOW_STOP, load_cmds, walk
+from pipeline.rom.field_moves import field_move_badges
 from pipeline.world.rom_image import ROM_BASE, RomImage
 
 SPECIAL_GAME_CLEAR = 275      # `special GameClear`: its index in 1.9.3 data/specials.inc (gSpecials order)
 VAR_STARTER_MON = 0x4023      # 1.9.3 include/constants/vars.h:53: the starter table index the player chose
 WALK_METHODS = ("land", "cave")   # walking methods; only these set the order when an area has no trainers
-# HM move -> the badge that lets you use it in the field. This is the Gen 3 rule, a prior, NOT read
-# from the ROM (D-085); the report says so. Seaglass lets HMs be used from the bag with the badge.
-HM_BADGE = {"Cut": 1, "Flash": 2, "Rock Smash": 3, "Strength": 4, "Surf": 5, "Fly": 6, "Dive": 7, "Waterfall": 8}
 METHOD_HM = {"water": "Surf", "rock_smash": "Rock Smash"}
 METHOD_ROD = {"old_rod": "Old Rod", "good_rod": "Good Rod", "super_rod": "Super Rod"}
 ITEM_EVENTS = ("item_ball", "hidden_item", "gift_item")
@@ -65,13 +63,14 @@ def _first_segment(level: int | None, segments: list[dict]) -> int:
 
 def build_areas(maps, encounters: dict, events: list[dict], confirmed_order: list[str] | None = None,
                 trainers: list[dict] | None = None, segments: list[dict] | None = None,
-                report=None, boss_maps: set[str] | None = None) -> dict:
+                report=None, boss_maps: set[str] | None = None, hm_badges: dict[str, int] | None = None) -> dict:
     """Group maps by map section. Returns {"order_confirmed", "areas"}.
 
     Each area gets `first_segment` (D-085): the first segment whose cap reaches the highest trainer
     level on the area's maps (not counting gym interiors and boss rooms: maps with a badge event or a
     boss trainer, `boss_maps`), else the highest walking (land/cave) slot level (the band the area is
     tuned to), else the last segment
+    An HM method needs the badge `hm_badges` names for its move (field_move_badges; default the base reference's).
     (`first_segment_basis` "trainers"|"land"|"gym"|"none"; "gym" = only gym/boss-room trainers exist). Areas sort by first_segment, then that level,
     then map-section id (or by the confirmed order). Each method gets `requires` and
     `available_from_segment` (null when a required item can't be located in the scripts)."""
@@ -158,7 +157,7 @@ def build_areas(maps, encounters: dict, events: list[dict], confirmed_order: lis
             "min_wild_level": min(levels) if levels else None,
         })
 
-    _add_requirements(areas, events, segments, report)
+    _add_requirements(areas, events, segments, report, hm_badges or field_move_badges(None))
 
     areas.sort(key=lambda a: (a["first_segment"], a["first_segment_basis"] == "none",
                               a["first_segment_level"] or 0, a["mapsec"]))
@@ -171,7 +170,8 @@ def build_areas(maps, encounters: dict, events: list[dict], confirmed_order: lis
     return {"order_confirmed": confirmed, "areas": areas}
 
 
-def _add_requirements(areas: list[dict], events: list[dict], segments: list[dict], report) -> None:
+def _add_requirements(areas: list[dict], events: list[dict], segments: list[dict], report,
+                      hm_badges: dict[str, int]) -> None:
     """Fill `requires` and `available_from_segment` on every method (merged and by_map)."""
     map_seg = {k: a["first_segment"] for a in areas for k in a["maps"]}
     names: dict[str, tuple[int, str]] = {}      # item name -> (id, name), from any item/shop event
@@ -209,8 +209,8 @@ def _add_requirements(areas: list[dict], events: list[dict], segments: list[dict
                 {"item_name": move, "move": move}
             reqs.append(r)
             need_item = (iid, move)
-            reqs.append({"badge": HM_BADGE[move]})
-            segs.append(min(HM_BADGE[move], last))   # badge n usable from segment n
+            reqs.append({"badge": hm_badges[move]})
+            segs.append(min(hm_badges[move], last))   # badge n usable from segment n
         elif method in METHOD_ROD:
             nm = METHOD_ROD[method]
             iid = names.get(nm, (None, None))[0]
@@ -233,7 +233,9 @@ def _add_requirements(areas: list[dict], events: list[dict], segments: list[dict
             report.note(f"{label}: no gift/item ball/shop gives it in the scripts, so methods that need it "
                         "have available_from_segment null")
         if used_hm:
-            report.note("HM badge requirements are the Gen 3 rule, not verified in the ROM")
+            report.note("HM badge requirements: " + ", ".join(f"{m} {b}" for m, b in hm_badges.items())
+                        + " (profile mechanics.field_moves, which the world_graph step writes after this step: a first "
+                        "extraction uses the base reference's; its evidence says per move what was read)")
 
 
 def _max_level(t: dict) -> int:
@@ -529,7 +531,7 @@ def step_story(ctx) -> None:
     areas = build_areas(ctx.data["maps"], ctx.data["encounters"], ev,
                         prev.get("order") if confirmed else None,
                         trainers=ctx.data["trainers"], segments=out["segments"], report=ctx.report,
-                        boss_maps={k for b in out["bosses"] for k in b["maps"]})
+                        boss_maps={k for b in out["bosses"] for k in b["maps"]}, hm_badges=field_move_badges(prof))
     write_json(ctx.rom_id, "areas", areas)
     ctx.data["areas"] = areas
     if not confirmed:

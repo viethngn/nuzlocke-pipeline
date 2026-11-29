@@ -422,13 +422,13 @@ def _area_with_trainers(tmp_path):
 
 
 def test_area_info_lists_trainers_and_which_are_beaten(tmp_path):
-    from pipeline.exec.navigator import TRAINER_FLAGS_START
     ex = _area_with_trainers(tmp_path)
-    flags = bytearray(0x600 // 8)
-    n = TRAINER_FLAGS_START + 7
+    flags = bytearray(0x700 // 8)
+    n = 0x600 + 7                           # the profile's trainer base (GameState.trainer_beaten), not 0x500
     flags[n // 8] |= 1 << (n % 8)
     st = NS(map_group=0, map_num=9, flags=bytes(flags), badges=0)
     st.flag = lambda i: bool(st.flags[i // 8] >> (i % 8) & 1)
+    st.trainer_beaten = lambda tid: st.flag(0x600 + tid) if (0x600 + tid) // 8 < len(st.flags) else None
     out = L.area_info(ex, None, st, Rules(), area="route-9")["trainers"]
     assert list(out) == ["Route 9"]         # grouped by map name; 0.10 is another area's map
     grunt, twins, joey = out["Route 9"]            # one row per trainer (twins: two tiles), sorted by row then column

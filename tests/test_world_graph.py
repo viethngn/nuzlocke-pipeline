@@ -292,6 +292,17 @@ def test_graph_has_cut_gates_and_obstacle_scripts(rom_graph):
 
 
 @needs_rom
+def test_seaglass_field_moves_equal_the_gen3_table_and_need_the_hm_in_the_bag(rom_graph):
+    from pipeline.rom.field_moves import field_moves, find_field_moves
+    _rom, profile, _maps, g = rom_graph
+    fm = find_field_moves(g.notes["obstacle scripts"])
+    assert fm["badges"] == {"Cut": 1, "Flash": 2, "Rock Smash": 3, "Strength": 4, "Surf": 5, "Fly": 6, "Dive": 7,
+                            "Waterfall": 8}
+    assert fm["rule"] == "hm_in_bag" and {s["check"] for s in g.notes["obstacle scripts"]} == {"checkitem"}
+    assert field_moves(profile) == fm           # the profile holds what the ROM gives
+
+
+@needs_rom
 def test_connection_edges_come_in_pairs(rom_graph):
     _rom, _p, _m, g = rom_graph
     pairs = {(e["from"], e["to"]) for e in g.edges if e["kind"] == "connection"}

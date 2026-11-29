@@ -98,46 +98,49 @@ class Graph:
 
 # -- obstacle scripts ----------------------------------------------------------------------
 
-def _tm_moves(rom: RomImage, profile) -> dict[int, str]:
-    """TM/HM item id -> move name, from the ROM's item table."""
+def _hm_and_move_names(rom: RomImage, profile):
+    """(TM/HM item id -> move name, from the ROM's item table; move id -> move name)."""
     from pipeline.rom.extract.items import tm_moves
     from pipeline.rom.tables import RomTables
     tables = RomTables(rom, profile)
-    return {i: tables.move(m).name for i, m in tm_moves(rom, tables).items()}
+    return {i: tables.move(m).name for i, m in tm_moves(rom, tables).items()}, lambda m: tables.move(m).name
 
 
 def obstacle_script_map(rom: RomImage, profile, counts: Counter) -> tuple[dict[int, str], dict]:
     """{script address: gate} for the shared field-move object scripts, and the evidence. `counts`: object script ->
     number of object events using it.
 
-    A script qualifies when it is used by at least two object events and, walked, checks exactly one
-    badge flag (`checkflag`), exactly one TM/HM-pocket item (`checkitem`) whose move is Cut, Rock Smash
-    or Strength, sets a field-effect argument, and that badge is the move's badge (story.HM_BADGE).
+    A script qualifies when it is used by at least two object events and, walked, checks exactly one badge flag
+    (`checkflag` of one of scan.badge_flags), names exactly one field move (Cut, Rock Smash or Strength) by
+    `checkitem` of its TM/HM item and/or `checkpartymove`, and sets a field-effect argument. Its badge is the one its
+    own flag stands for (the evidence's `badge`; field_moves.find_field_moves reads it); `check` is which test it makes.
     """
-    from pipeline.rom.extract.scan import BADGE_FLAGS
-    from pipeline.rom.extract.story import HM_BADGE
+    from pipeline.rom.extract.scan import badge_flags
 
+    badge_of = {f: i + 1 for i, f in enumerate(badge_flags(profile))}
     cmds = load_cmds()
     std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
-    hm = _tm_moves(rom, profile)
+    hm, move_name = _hm_and_move_names(rom, profile)
     found: dict[int, str] = {}
     evidence: dict = {"scripts": []}
     for sc, n in counts.most_common():
         if n < 2:
             break
         w = walk(rom, sc, cmds, std)
-        flags = {c.args[0] for c in w.cmds if c.name == "checkflag" and c.args[0] in BADGE_FLAGS}
-        items = {c.args[0] for c in w.cmds if c.name == "checkitem" and c.args[0] in hm}
-        if len(flags) != 1 or len(items) != 1 or not any(c.name == "setfieldeffectargument" for c in w.cmds):
+        flags = {c.args[0] for c in w.cmds if c.name == "checkflag" and c.args[0] in badge_of}
+        items = {c.args[0]: hm[c.args[0]] for c in w.cmds if c.name == "checkitem" and c.args[0] in hm}
+        knows = {move_name(c.args[0]) for c in w.cmds if c.name == "checkpartymove"}
+        moves = set(items.values()) | knows
+        if len(flags) != 1 or len(moves) != 1 or not any(c.name == "setfieldeffectargument" for c in w.cmds):
             continue
-        (flag,), (item,) = flags, items
-        move = hm[item]
-        if move not in GATE_BY_MOVE or HM_BADGE.get(move) != BADGE_FLAGS[flag]:
+        (flag,), (move,) = flags, moves
+        if move not in GATE_BY_MOVE:
             continue
         found[sc] = GATE_BY_MOVE[move]
         evidence["scripts"].append({"script": f"0x{sc:08X}", "gate": GATE_BY_MOVE[move], "objects": n,
-                                    "badge_flag": f"0x{flag:03X}", "badge": BADGE_FLAGS[flag],
-                                    "hm_item": item, "move": move})
+                                    "badge_flag": f"0x{flag:03X}", "badge": badge_of[flag], "move": move,
+                                    "check": "+".join(k for k, v in (("checkitem", items), ("checkpartymove", knows)) if v),
+                                    **({"hm_item": next(iter(items))} if items else {})})
     return found, evidence
 
 

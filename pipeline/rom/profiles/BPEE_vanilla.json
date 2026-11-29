@@ -15,6 +15,14 @@
       "trainer_flags_start": 1280,
       "system_flags": 2144,
       "evidence": "vanilla engine seed, not read from any ROM: pret/pokeemerald include/constants/flags.h (TRAINER_FLAGS_START 0x500, SYSTEM_FLAGS 0x860)"
+    },
+    "field_moves": {
+      "rule": "party_knows",
+      "badges": {"Cut": 1, "Flash": 2, "Rock Smash": 3, "Strength": 4, "Surf": 5, "Fly": 6, "Dive": 7, "Waterfall": 8},
+      "evidence": {
+        "rule": "vanilla engine seed, not read from any ROM: pret/pokeemerald data/scripts/field_move_scripts.inc (goto_if_unset FLAG_BADGE0x_GET, then checkpartymove)",
+        "badges": "vanilla engine seed, not read from any ROM: the Gen 3 table, pret/pokeemerald src/party_menu.c (FLAG_BADGE01_GET + field move) and src/field_control_avatar.c (Surf, Waterfall, Dive)"
+      }
     }
   },
   "symbols": {

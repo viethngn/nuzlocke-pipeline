@@ -2,7 +2,7 @@
 import pytest
 
 from pipeline.exec.executor import LAND_WAIT
-from pipeline.exec.navigator import TRAINER_FLAGS_START, sight_tiles
+from pipeline.exec.navigator import sight_tiles
 from pipeline.state.reader import Obj
 from pipeline.world.mapdata import ObjectEvent
 from pipeline.world.rom_image import RomImage
@@ -18,11 +18,15 @@ def trainer(x, y, movement=FACE_DOWN, rng=3):
                        movement_type=movement, trainer_type=1, trainer_range=rng)
 
 
+TRAINER_BASE = 0x600        # not the vanilla 0x500: the base comes from the profile (GameState.trainer_flags_start)
+
+
 def setup(world, t, pos=(0, 2), flags=b"", rom=None):
     world.map.objects = [t]
     sim = Sim(world, pos=pos)
     sim.s.objects = [Obj(1, t.x, t.y, 0, 0, False)]
     sim.s.flags = flags
+    sim.s.trainer_flags_start = TRAINER_BASE
     ex = make(sim)
     ex.rom = rom
     return sim, ex
@@ -77,11 +81,14 @@ def test_fight_trainers_walks_on():
 
 def test_beaten_trainer_is_ignored():
     flags = bytearray(400)
-    n = TRAINER_FLAGS_START + 318
+    n = TRAINER_BASE + 318
     flags[n // 8] |= 1 << (n % 8)
     sim, ex = setup(corridor(), trainer(4, 1), flags=bytes(flags), rom=ROM)
     r = ex.walk_to(7, 2)
     assert r["status"] == "done" and "trainers" not in r
+    sim, ex = setup(corridor(), trainer(4, 1), flags=bytes(flags), rom=ROM)
+    sim.s.trainer_flags_start = None                    # no base in the profile: not known beaten, never guessed
+    assert ex.walk_to(7, 2)["reason"] == "trainer_ahead"
 
 
 def test_unreadable_flags_count_as_unbeaten():
@@ -319,6 +326,7 @@ def next_map(t):
 def warp_setup(t, flags=b"", rom=None):
     sim = Sim(make_world(warps=[Warp(2, 0, 0, 0, 1, 5)]))
     sim.s.flags = flags
+    sim.s.trainer_flags_start = TRAINER_BASE
     ex = make(sim)
     ex.rom = rom
     ex._map_world = lambda key: {"1.5": next_map(t)}[key]
@@ -377,7 +385,7 @@ def test_a_next_map_trainer_who_sees_neither_the_arrival_nor_its_ring_lets_the_w
 
 def test_a_beaten_next_map_trainer_lets_the_warp_go():
     flags = bytearray(400)
-    n = TRAINER_FLAGS_START + 318
+    n = TRAINER_BASE + 318
     flags[n // 8] |= 1 << (n % 8)
     sim, ex = warp_setup(trainer(4, 1), flags=bytes(flags), rom=ROM)
     assert ex.walk_to(2, 0)["status"] == "done" and sim.s.map_num == 5
