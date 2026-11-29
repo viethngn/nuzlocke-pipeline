@@ -778,14 +778,14 @@ _WEATHER_KEYS = ("minPct", "maxPct", "critMaxPct", "could_be_up_to", "crit_could
                  "expected_pct", "hit")
 
 
-def worse_row(side: str, a: dict, b: dict, weather: str) -> dict:
-    """One damage row from its run with the weather (`a`) and without (`b`): a foe row takes the larger of each
-    number, ours the smaller (our self-damage the larger); the rest (`ko`, `why`...) comes from the run whose maxPct
-    was kept."""
-    note = (f"{weather} is up but suppressed (Cloud Nine / Air Lock): shown as the worse of with and without it")
+def worse_row(side: str, a: dict, b: dict, note: str,
+              runs: tuple = ("with the weather", "without the weather")) -> dict:
+    """One damage row from its run in the field shown (`a`) and in another state the field may be in (`b`; `runs`
+    names the two in an error): a foe row takes the larger of each number, ours the smaller (our self-damage the
+    larger); the rest (`ko`, `why`...) comes from the run whose maxPct was kept. `note` says why both were run."""
     if "maxPct" not in a or "maxPct" not in b:     # one run's calc failed: its numbers, the failure kept (unknown)
         good, bad = (a, b) if "maxPct" in a else (b, a)
-        err = {"error": f"{'with' if bad is a else 'without'} the weather: {bad['error']}"} if "error" in bad else {}
+        err = {"error": f"{runs[0] if bad is a else runs[1]}: {bad['error']}"} if "error" in bad else {}
         return {**good, **err, "weather_uncertain": note}
     foe = side == "foe"
     pick = max if foe else min
@@ -814,9 +814,21 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     cond = getattr(state, "conditions", None) or conditions_from_state(state)
     me, foe = overlay(state.player, cond, "you"), overlay(state.foe, cond, "foe")
     fld = field_overlay(mechanics_field(state.field), cond)
-    # Cloud Nine / Air Lock: the weather is up with its effects off until the holder leaves; each number that depends
-    # on it is taken from whichever of these two is worse for us
-    flds = [fld, {**fld, "weather": None}] if fld.get("weather_suppressed") and fld.get("weather") else [fld]
+    # every state the field may be in, the shown one first; each number that depends on it is taken from whichever is
+    # worse for us. Cloud Nine / Air Lock: the weather is up with its effects off until the holder leaves. A weather or
+    # terrain phrase this ROM does not confirm (the tracker's `*_may_be`): another state may be up unseen
+    suppressed = bool(fld.get("weather_suppressed") and fld.get("weather"))
+    weathers = list(dict.fromkeys([fld.get("weather"), *(fld.get("weather_may_be") or []), *([None] * suppressed)]))
+    terrains = list(dict.fromkeys([fld.get("terrain"), *(fld.get("terrain_may_be") or [])]))
+    flds = [{**fld, "weather": w, "terrain": t} for w in weathers for t in terrains]
+    doubt = [f"{fld['weather']} is up but suppressed (Cloud Nine / Air Lock)"] if suppressed else []
+    doubt += [f"the {k} may also be {', '.join(v or 'none' for v in alts[1:])} ({fld.get('source')})"
+              for k, alts in (("weather", weathers[:len(weathers) - suppressed]), ("terrain", terrains))
+              if len(alts) > 1]
+    tail = "with and without it" if doubt == doubt[:suppressed] else "these"
+    uncertain = "; ".join(doubt) + f": shown as the worse of {tail}"
+    runs = ("with the weather", "without the weather") if len(flds) == 2 and suppressed else \
+        ("in the field shown", "in another state the field may be in")
     chart = tables.type_chart()
     foe_evs, foe_note = infer_evs(foe, tables)
     specs = {"you": to_calc_pokemon(me, tables, ivs=player_ivs, evs=player_evs),
@@ -926,12 +938,14 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         return row
 
     def move_row(side: str, raw: dict, sp: dict, cfield: dict, mons: dict, curl: bool = False) -> dict:
-        """`one_row`; while the weather is suppressed, the worse of its run with the weather and without it."""
+        """`one_row`; while the field may be in more than one state, the worse of its runs in each."""
         row = one_row(side, raw, sp, cfield, mons, curl, fld)
         if len(flds) == 1 or "blocked" in row or not row.keys() & {"maxPct", "error"}:
             return row
-        return worse_row(side, row, one_row(side, raw, sp, {**cfield, "weather": None}, mons, curl, flds[1]),
-                         fld["weather"])
+        for f in flds[1:]:
+            alt = one_row(side, raw, sp, {**cfield, "weather": f["weather"], "terrain": f["terrain"]}, mons, curl, f)
+            row = worse_row(side, row, alt, uncertain, runs)
+        return row
 
     def side_ctx(side: str) -> tuple[dict, dict]:
         """(calc specs, calc field) with `side` attacking."""
@@ -1037,6 +1051,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         return [mv for mv, r in zip(mvs[side], rows[side]) if not r.keys() & out]
     can = {s: usable(s) for s in SIDES}
     bound_warns: list[str] = []      # a foe hit the plain numbers say cannot KO us, its unmodelled ability's bound can
+    bare = min(reversed(flds), key=lambda f: bool(f["weather"]) + bool(f["terrain"]))
     for side in ("you", "foe"):
         user, target = mons[side], mons[other[side]]
         for row in rows[side]:
@@ -1126,8 +1141,9 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                         for f in flds]   # a foe's works if it works in either, ours only if in both
                 chk = next((c for c in chks if bool(c["works"]) == (side == "foe")), chks[0])
                 row["works"], row["why"] = chk["works"], chk["why"]
-            # the weather only ever protects the target (no freeze in sun, Leaf Guard): the foe's without it
-            eff = secondary_summary(user, target, mv, rules, flds[-1] if side == "foe" else fld,
+            # the weather and terrain only ever protect the target (no freeze in sun, Leaf Guard, Misty Terrain): the
+            # foe's in the field with the fewest of them
+            eff = secondary_summary(user, target, mv, rules, bare if side == "foe" else fld,
                                     user_first=moves_first, target_side=other[side])
             if eff:
                 row["effects"] = eff
@@ -1162,9 +1178,11 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     }
     # doubles warns a bound KO per foe itself (switch_warning reads the bound), so only singles adds it here
     out["warnings"] += prio["warnings"] + setup_warns + (bound_warns if game_type == "Singles" else [])
-    if len(flds) > 1:
+    if suppressed:
         out["warnings"].append(f"{fld['weather']} is up but its effects may be off (Cloud Nine / Air Lock): the "
                                "numbers show the worse case of with and without it")
+    if len(flds) > 1 and doubt[suppressed:]:
+        out["warnings"].append("; ".join(doubt[suppressed:]) + ": the numbers show the worse case of these")
     if struggling:
         out["foe_struggle"] = True
         if not any(r.get("struggle") for r in rows["foe"]):
