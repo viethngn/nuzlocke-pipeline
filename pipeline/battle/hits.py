@@ -24,6 +24,7 @@ from pipeline.battle import condition_phrases as cph
 from pipeline.battle.conditions import FOE_PREFIXES, MOVE_RE, YOU_PREFIXES
 from pipeline.battle.field import normalize
 from pipeline.battle.seats import MOVE_TARGET
+from pipeline.battle.texts import FALLBACK, HEALS, Texts
 from pipeline.rom.engine import load_engine_data
 
 SPLIT = re.compile(r"(?<=[!.…])\s+")
@@ -31,10 +32,6 @@ FAINT_RE = re.compile(r"^(.+?) fainted!")
 HURT_RE = re.compile(r"^(.+?) (?:was|is) (?:hurt|damaged) by (.+?)[!.]|^(.+?) is (buffeted|pelted) by (.+?)[!.]"
                      r"|^(.+?) is hit with recoil")
 SAPPED_RE = re.compile(r"^(.+?)'s health is sapped by ")
-# The engine's heal texts: Ingrain, Aqua Ring, an item's or ability's 1/16 (Leftovers, Black Sludge, Rain Dish), an
-# absorbing ability ("X restored HP using its Water Absorb!"), a berry
-HEAL_RE = re.compile(r"^(.+?) absorbed nutrients with its roots|^aqua ring restored (.+?)'s hp"
-                     r"|^(.+)'s (.+?) restored its hp a little|^(.+?) restored hp using its |^(.+)'s (.+?) restored health", re.I)
 MULTI_RE = re.compile(r"hit (\d+) time", re.I)
 CONFUSED_RE = re.compile(r"^(.+?) is confused!")
 ITEMS = ("life orb", "rocky helmet", "sticky barb", "black sludge", "jaboca", "rowap")
@@ -57,10 +54,10 @@ NO_TARGET = {MOVE_TARGET["user"], MOVE_TARGET["opponents_field"], MOVE_TARGET["a
 HEAL_BLOCK = tuple(p for p in cph.ALL if p.name == "heal_block")    # its start and end lines (checked on the ROM)
 
 
-def _effectiveness(low: str) -> str | None:
+def _effectiveness(low: str, texts: Texts = FALLBACK) -> str | None:
     """super | not_very | immune for an effectiveness page (lower case), else None. ROM: "<X> was unaffected." and
     "<X> is unaffected!" are immune too."""
-    if "super effective" in low:
+    if texts.match("super_effective", low):
         return "super"
     if "not very effective" in low:
         return "not_very"
@@ -176,6 +173,8 @@ class HitMemory:
 
 
 class HitTracker:
+    texts = FALLBACK                         # the battle text rules (texts.py); the actor sets the ROM's on its own
+
     def __init__(self, sides=None, effect=None, is_item=None, move_row=None):
         self._sides = sides                  # () -> snap: the settled state, read when a call ends
         self._effect = effect                # move name -> its EFFECT_* name (ROM data), or None
@@ -352,13 +351,14 @@ class HitTracker:
             self._begin(snap, s, side=side, attacker=att, move=move, source=source, target=name, heal=heal, d=d,
                         residual=True, unknown=unknown, **seats)
             self._open.update(sap=sap, folded=folded)
-            if source == "item" and (hm := HEAL_RE.match(s)) and (item := hm.group(7) or hm.group(4)):
-                self._open["hit"]["item"] = item        # the berry or held item the line names
+            hk = self._heal(s) if source == "item" else None
+            if hk and hk[0] in ("heal_little_item", "heal_little_ability", "heal_berry"):
+                self._open["hit"]["item"] = hk[1].group(2)   # the berry or held item the line names
         elif (late := self._late_page(o, low, s)) is not None:
             # a multi-hit move prints its effectiveness and "Hit N time(s)!" after its target's faint, and after what
             # the hit caused (Rough Skin): those pages are the move's, never a residual's
             for r in late:
-                if eff := _effectiveness(low):
+                if eff := _effectiveness(low, self.texts):
                     r["effectiveness"] = eff
                 elif "multi_hit_split" not in r["unknown"]:
                     r["unknown"].append("multi_hit_split")
@@ -366,7 +366,7 @@ class HitTracker:
         elif o is not None:
             if "critical hit" in low:
                 o["hit"]["crit"] = True
-            elif eff := _effectiveness(low):
+            elif eff := _effectiveness(low, self.texts):
                 o["hit"]["effectiveness"] = eff
             # "<X> protected itself!" is the miss message of a move Protect blocked (MOVE_RESULT_MISSED)
             elif "missed" in low or "avoided" in low or "protected itself" in low:
@@ -391,20 +391,26 @@ class HitTracker:
         only: a spread move's late page may name either target (left as before)."""
         if len(self._volley) != 1 or (o is not None and not o["residual"]) or self._volley[0]["turn"] != self.turn:
             return None
-        return self._volley if _effectiveness(low) in ("super", "not_very") or MULTI_RE.search(s) else None
+        return self._volley if _effectiveness(low, self.texts) in ("super", "not_very") or MULTI_RE.search(s) else None
 
-    @staticmethod
-    def _residual(s: str) -> tuple[str, str, bool, int | None] | None:
+    def _heal(self, s: str) -> tuple[str, re.Match] | None:
+        """(key, match) of the engine's heal text `s` (texts.HEALS: Ingrain, Aqua Ring, an item's or ability's 1/16
+        (Leftovers, Black Sludge, Rain Dish), an absorbing ability ("X restored HP using its Water Absorb!"), a
+        berry), the first that matches in that order; group 1 is the battler, group 2 the item or ability."""
+        return next(((k, m) for k in HEALS if (m := self.texts.match(k, s))), None)
+
+    def _residual(self, s: str) -> tuple[str, str, bool, int | None] | None:
         """(battler name, source, heal, d): a residual line; d = its known amount is 1/d of max HP, or None."""
         if (m := SAPPED_RE.match(s)):
             return m.group(1), "leech_seed", False, 8
-        if (m := HEAL_RE.match(s)):
-            if m.group(5):          # "X restored HP using its Y!": an ability (Water Absorb, Volt Absorb), not an item
-                return m.group(5), "other", True, None
-            if m.group(6):
-                return m.group(6), "item", True, None   # a berry: its amount depends on the berry
-            item = (m.group(4) or "").lower() in ("leftovers", "black sludge")
-            return m.group(1) or m.group(2) or m.group(3), "item" if item else "other", True, 16
+        if (hk := self._heal(s)):
+            key, m = hk
+            if key == "heal_ability":   # "X restored HP using its Y!": an ability (Water Absorb, Volt Absorb), not an item
+                return m.group(1), "other", True, None
+            if key == "heal_berry":
+                return m.group(1), "item", True, None   # a berry: its amount depends on the berry
+            item = key.startswith("heal_little") and m.group(2).lower() in ("leftovers", "black sludge")
+            return m.group(1), "item" if item else "other", True, 16
         m = HURT_RE.match(s)
         if not m:
             return None

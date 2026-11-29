@@ -11,6 +11,7 @@ import struct
 from dataclasses import dataclass
 
 from pipeline.battle.state import BATTLE_TYPE_TRAINER, TEXT_BYTES
+from pipeline.battle.texts import FALLBACK, KEYS, PROMPTS, Texts
 from pipeline.emu.client import EmuClient
 from pipeline.rom.charmap import (_EXT_ARGS, EXT_CTRL, NEWLINE, ONE_ARG_SINGLES, PLACEHOLDER, PROMPT_CLEAR, PROMPT_SCROLL,
                                   TERMINATOR, decode_text)
@@ -37,18 +38,15 @@ def flat(text: str) -> str:
     return " ".join(text.lower().split())
 
 
-# Battle prompt texts (vanilla/expansion battle strings), matched on flat text. They are the only prompt test: the
-# yes_no controller signature idles on text pages too.
-PROMPT_KINDS = (("delete a move", "learn_move"), ("make room for", "learn_move"),
-                ("stop learning", "stop_learning"), ("use next pok", "use_next"),
-                ("change pok", "shift"), ("give a nickname", "nickname"),
-                ("nickname to the", "nickname"))
+# Battle prompt texts (texts.PROMPTS: the ROM's strings, these literals as the fallback), matched on flat text. They
+# are the only prompt test: the yes_no controller signature idles on text pages too.
+PROMPT_KINDS = tuple((KEYS[k][1], kind) for k, kind in PROMPTS)
 
 
-def prompt_kind(text: str) -> str:
+def prompt_kind(text: str, texts: Texts = FALLBACK) -> str:
     t = flat(text)
-    for pat, kind in PROMPT_KINDS:
-        if pat in t:
+    for key, kind in PROMPTS:
+        if texts.match(key, t):
             return kind
     return "yes_no"
 
@@ -98,15 +96,15 @@ def waits_for_press(raw: bytes) -> bool:
     return wait
 
 
-def is_prompt(text: str, printer: str | None = None, waits: bool = False) -> bool:
+def is_prompt(text: str, printer: str | None = None, waits: bool = False, texts: Texts = FALLBACK) -> bool:
     """A battle question (known prompt, or any '?' line but the action menu's): never answered by a blind A.
     `printer` (`printer_state`; None when unreadable) makes an unknown '?' line a prompt only when the printer is idle:
     a yes/no box is drawn after its question has printed, so a line still printing or waiting for A (a trainer's
     "I'm in shock--I lost?") is not one. `waits` (waits_for_press of the raw text): the line's page waits for A, so
     it is a text page whatever the printer reads."""
     t = flat(text)
-    return any(pat in t for pat, _ in PROMPT_KINDS) or (t.endswith("?") and not t.startswith("what will")
-                                                        and printer in (None, "idle") and not waits)
+    return texts.any([k for k, _ in PROMPTS], t) or (t.endswith("?") and not t.startswith("what will")
+                                                     and printer in (None, "idle") and not waits)
 
 
 def printer_state(raw: bytes) -> str:
@@ -145,7 +143,7 @@ class Screen:
         return (self.text + "\n" + self.vartext).strip()
 
 
-def read_screen(c: EmuClient, p: Profile) -> Screen:
+def read_screen(c: EmuClient, p: Profile, texts: Texts = FALLBACK) -> Screen:
     gmain = require(p, "gMain")
     ctrl_s = require(p, "gBattlerControllerFuncs")
     act = require(p, "gActionSelectionCursor")
@@ -186,11 +184,11 @@ def read_screen(c: EmuClient, p: Profile) -> Screen:
             phase = "action_menu"
         elif ctrl0 == sigs.get("move_menu"):
             phase = "move_menu"
-        elif any(pat in flat(text) for pat, _ in PROMPT_KINDS):
+        elif texts.any([k for k, _ in PROMPTS], flat(text)):
             phase = "prompt"                # a known question is a prompt whatever the printer does
         elif pstate == "printing":
             phase = "printing"              # neither a question nor a page to press yet: wait for it
-        elif is_prompt(text, pstate, waits_for_press(res[4])):
+        elif is_prompt(text, pstate, waits_for_press(res[4]), texts):
             # a question is never answered by a blind A: unknown yes/no boxes stop the loop too. The text decides,
             # with the message printer's state for an unknown '?' line: the yes/no controller signature is the idle
             # function between text pages too.

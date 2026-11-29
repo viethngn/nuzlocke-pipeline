@@ -17,7 +17,7 @@ from pipeline.battle.screen import flat, prompt_kind
 from pipeline.battle.seats import (BATTLER, PARTNER_SLOTS, POSITIONS, can_back_out, move_target, screen_for,
                                    target_battler, you_battlers)
 from pipeline.battle.state import FieldState, read_field
-from pipeline.battle.switch import REFUSAL_TEXTS
+from pipeline.battle.texts import MOVE_REFUSALS, SWITCH_REFUSALS
 from pipeline.state.pokemon import Mon
 
 # Polling caps: twice the largest of 3 live measures on Seaglass (Twins test copy, plan Task 15), frames from the press, or what the unit fakes need when larger
@@ -412,14 +412,12 @@ class DoublesMixin:
                     out.append({"pos": o.pos, "reason": why[0], "hint": why[1].removesuffix("; nothing was pressed")})
         return out, party
 
-    @staticmethod
-    def _select_refused(text: str) -> bool:
+    def _select_refused(self, text: str) -> bool:
         """The game's refusal of an order (a disabled or taunted move, a Pokémon already in battle), not turn text.
         "has no moves left" is not one: the game then holds Struggle (1.9.3 AreAllMovesUnusable)."""
-        from pipeline.battle.actor import MOVE_REFUSALS
         t = flat(text)
         return (" used " not in f" {t} " and "no moves left" not in t
-                and any(p in t for p in MOVE_REFUSALS + REFUSAL_TEXTS))
+                and self.texts.any(MOVE_REFUSALS + SWITCH_REFUSALS, t))
 
     def _await_menu(self, call, seats: tuple) -> FieldScreen | None:
         """Poll (never press) up to SEAT_FRAMES for the move or action menu of one of `seats`."""

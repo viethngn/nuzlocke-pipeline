@@ -11,6 +11,7 @@ from types import SimpleNamespace as NS
 from pipeline import paths
 from pipeline.emu.client import BridgeError, BridgeTimeout
 from pipeline.battle.preview import upper_pct
+from pipeline.battle.texts import load_texts
 from pipeline.exec.result import goal_result
 from pipeline.exec.status import CANNOT_ACT, StatusMixin, status_name
 from pipeline.nuzlocke.families import shedinja_species
@@ -387,7 +388,8 @@ class GrindMixin(StatusMixin):
                 return (r["status"], r["reason"], r.get("hint"), {x: v for x, v in r.items() if x not in RESULT_KEYS})
             st, pv = self._state(), self.battle_preview()
             back = {"preview": pv}
-            if turn == 0 and ("would like to battle" in (r.get("hint") or "").lower() or self._is_trainer()):
+            if turn == 0 and (load_texts(self.profile.rom_id).match("trainer_intro", r.get("hint") or "")
+                              or self._is_trainer()):
                 return ("interrupted", "trainer_battle", "a trainer battle started" + YOURS, back)
             if turn == 0 and getattr((getattr(st, "enemy_party", None) or [None])[0], "shiny", False):
                 return ("interrupted", "shiny", "the foe is shiny: the shiny clause lets you catch it, even here" + YOURS, back)

@@ -36,6 +36,7 @@ from pipeline.battle.screen import STABLE_FRAMES, Screen, flat, prompt_kind, rea
 from pipeline.battle.seats import PARTNER_BATTLES_SUPPORTED, POSITIONS, seat, you_battlers
 from pipeline.battle.state import NATURES, read_battle
 from pipeline.battle.switch import SwitchMixin
+from pipeline.battle.texts import FAINTED, FALLBACK, KEYS, LOST, MOVE_REFUSALS, PLAYER_FLED, WON, load_texts
 from pipeline.battle.use_item import ItemMixin
 from pipeline.emu.client import BridgeError, BridgeTimeout, KeyPress
 from pipeline.rom.profile import require
@@ -54,10 +55,6 @@ IDLE_STEP = 10
 # shortcut: unmeasured; chosen well over the box's slide-in and stat print (a press before its wait state is dropped
 # and simply comes again after another bound); read the box's own state if a live check shows a miss.
 LEVEL_BOX_FRAMES = 120
-LEVEL_UP = re.compile(r"(.+?) grew to lv\. ?(\d+)", re.I)
-# idle pages that wait on the joypad: the level-up box, and the Pokédex page a first catch opens over the battle
-# (live, task 24: callback2 stays the battle's, the text stays "X's data was added to the POKéDEX.", one A closes it)
-JOYPAD_PAGE = re.compile(rf"{LEVEL_UP.pattern}|.+? data was added to the pok[eé]dex", re.I)
 # the scene stops only while B is HELD during its sprite cycle (pokeemerald Task_EvolutionScene checks heldKeys ==
 # B_BUTTON each frame), never on a tap before it: B is held in steps of this many frames, the screen read between
 EVO_HOLD_STEP = 30
@@ -68,12 +65,9 @@ BACKS = {"move_menu": 1, "bag": 2}   # Bs per sub-menu: the bag's item menu (USE
 # Grid cursor moves on the 2x2 menus: slot = 2 * row + col.
 GRID_KEYS = (("Right", lambda s: s + 1, lambda s: s % 2 == 0), ("Left", lambda s: s - 1, lambda s: s % 2 == 1),
              ("Down", lambda s: s + 2, lambda s: s < 2), ("Up", lambda s: s - 2, lambda s: s >= 2))
-MOVE_REFUSALS = ("no pp", "no move", "disabled", "can't use", "cannot use", "can't select", "taunt", "torment",
-                 "imprison", "encore", "choice", "cannot be used")    # "Belch cannot be used!" (Seaglass, live)
 FORCE_OUT_EFFECTS = frozenset({"EFFECT_ROAR", "EFFECT_HIT_SWITCH_TARGET"})   # in a wild battle they end it (D-178)
 ANSWERABLE_PROMPTS = ("use_next", "nickname", "shift")
 FIELD_SCENE_EXITS = ("party_menu", "bag", "field_bag", "overworld")   # where a field evolution scene hands back
-LOST_PATTERNS = ("is out of usable", "blacked out", "whited out", "panicked and lost")
 
 
 def ball_caught(text: str) -> bool:
@@ -122,7 +116,7 @@ class Call:
                                        # or the positions (doubles)
 
 
-EVOLVING = "is evolving"
+EVOLVING = KEYS["evolving"][1]
 EVO_END = "(?:evolved into|stopped evolving)"
 
 
@@ -136,6 +130,11 @@ def _said(scr: Screen, key: str, dotted=()) -> frozenset[str]:
             t = t.replace(flat(name), flat(name).replace(".", "\0"))
         out |= {m.strip().replace("\0", ".") for m in re.findall(rf"[^.!?]*{key}[^.!?]*", t)}
     return frozenset(out)
+
+
+def _foe_named(m: re.Match) -> bool:
+    """A text rule's first placeholder (a name with its prefix, as the ROM renders it) names a foe."""
+    return (m.group(1).lower() + " ").startswith(FOE_PREFIXES)
 
 
 def _turn_text(s: Screen) -> bool:
@@ -166,6 +165,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
     exp_cap_note = None        # (battler personalities) -> RulesEngine.exp_cap_note or None; the MCP server sets it
     log_battle = None          # () -> the battle open in the run's log (recorder.open_battle_log) or None
     _trainers = None           # extracted/trainers.json rows, loaded on the first trainer preview
+    texts = FALLBACK           # the battle text rules (texts.py), the ROM's own once __init__ loads them
 
     def __init__(self, client, profile, tables, calc=None, reader=None, run_dir=None):
         self.client, self.profile, self.tables, self.calc = client, profile, tables, calc
@@ -183,7 +183,9 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._evo: dict | None = None
         self._battle_lines: list[str] = []      # this battle's text across calls (reset where conditions reset)
         move_row = lambda n: (mid := self.tables.move_id(n)) and self.tables.move(mid)   # noqa: E731
+        self.texts = load_texts(getattr(profile, "rom_id", None))
         self.hits = HitTracker(self._hit_snap, self._move_effect, self._is_item, move_row)
+        self.hits.texts = self.texts
         self.field_hits = FieldHitTracker(self._field_snap, self._move_effect, self._is_item, move_row)   # double and partner battles
         self._pending_learn: dict | None = None
         self._learn_ctx: dict | None = None
@@ -223,7 +225,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                 scr = self._screen()
                 in_battle = scr.mode == "battle"
                 # still on its intro: no turn played yet (a grind's battle, whose start the log gets after the call)
-                fresh = any(p in flat(scr.text or "") for p in ("appeared!", "would like to battle"))
+                fresh = self.texts.any(("appeared", "trainer_intro"), flat(scr.text or ""))
             except Exception:  # noqa: BLE001 - unreadable: assume a battle may be open
                 in_battle, fresh = True, False
             if in_battle and not fresh:      # an open battle and nothing to replay: a chain under way cannot be counted
@@ -268,7 +270,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         call.quiet_frames += frames
 
     def _screen(self) -> Screen:
-        s = read_screen(self.client, self.profile)
+        s = read_screen(self.client, self.profile, self.texts)
         if self._call is not None and s.mode == "battle" and not s.double and _turn_text(s):
             self._observe(self._call, s.text)   # every turn page a call reads, even one it then fails on (D-160)
         return s
@@ -709,7 +711,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             for k, m in (("you", st.player), ("foe", st.foe)):
                 out[k] = {"name": m.name, "hp": f"{m.hp}/{m.max_hp}", "status": m.status.get("name")}
         if scr.phase == "prompt":
-            out["prompt_kind"] = prompt_kind(scr.text)
+            out["prompt_kind"] = prompt_kind(scr.text, self.texts)
         return out
 
     def answer_prompt(self, answer: str, reason: str = "") -> dict:
@@ -724,7 +726,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         if scr.mode != "battle" or scr.phase != "prompt":
             return self._res(call, "failed", "not_my_turn", self._basic(None, scr),
                              f"no battle prompt is open (screen: {scr.mode}/{scr.phase}); nothing was pressed")
-        kind = prompt_kind(scr.text)
+        kind = prompt_kind(scr.text, self.texts)
         if kind in ("learn_move", "stop_learning"):
             return self._res(call, "failed", "wrong_tool", self._basic(None, scr),
                              ("this is 'Stop learning X?': learn_move(None, reason) stops learning"
@@ -929,7 +931,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         (nothing changed, no text) gets ONE more A, only with the cursor still on the move and no battle text paged since
         the press (text means the turn played and a later A reopened the menu); then it stops."""
         text = flat(scr.all_text)
-        if any(p in text for p in MOVE_REFUSALS):
+        if self.texts.any(MOVE_REFUSALS, text):
             return self._res(call, "failed", "move_refused", self._basic(None, scr),
                              f"the game refused the move: {' '.join(scr.all_text.split())!r}; nothing was retried")
         played = call.text_after_move and (call.move_slot is None or any(" used " in flat(ln) for ln in call.lines))
@@ -1021,7 +1023,10 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         if scr.printer == "printing":
             self._wait(call, IDLE_STEP)
             return None
-        if scr.printer == "idle" and (call.idle_frames < LEVEL_BOX_FRAMES or not JOYPAD_PAGE.match(raw)):
+        # (the Pokédex page, live task 24: callback2 stays the battle's, the text stays "X's data was added to the
+        # POKéDEX.", one A closes it)
+        if scr.printer == "idle" and (call.idle_frames < LEVEL_BOX_FRAMES or not (
+                self.texts.match("grew_to", raw) or self.texts.match("dex_added", raw))):
             self._wait(call, IDLE_STEP)
             call.idle_frames += IDLE_STEP
             return None
@@ -1067,11 +1072,11 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         call.lines.append(raw)
         self._battle_lines.append(raw)
         t = raw.lower()
-        m = LEVEL_UP.match(raw)
-        if m:
+        m = self.texts.match("grew_to", raw)
+        if m and m.group(2).strip().isdigit():
             call.events.append({"type": "level_up", "mon": m.group(1), "level": int(m.group(2))})
         m = re.search(r"([^.!?…]+?) learned (.+?)!", raw)
-        if m and "trying to learn" not in t and "did not learn" not in t:
+        if m and not self.texts.match("trying_to_learn", raw) and "did not learn" not in t:
             ctx, self._learn_ctx = self._learn_ctx, None
             mon, learned = m.group(1).strip(), m.group(2).strip()
             forgot, why = self._forgot(mon, learned, ctx)
@@ -1167,7 +1172,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
 
     # -- stops --------------------------------------------------------------------------------
     def _prompt_stop(self, call: Call, scr: Screen) -> dict:
-        kind = prompt_kind(scr.text)
+        kind = prompt_kind(scr.text, self.texts)
         extra: dict = {"prompt_kind": kind, "text": scr.text.strip()}
         if kind == "learn_move":
             extra.update(self._learn_prompt(call, scr))
@@ -1180,16 +1185,17 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         move_name = mm.group(1).strip() if mm else None
         mon_name = None
         for line in reversed(call.lines):
-            m = re.search(r"([^.!?…]+?) is trying to learn", line) or re.match(r"(.+?) grew to lv", line, re.I)
+            m = self.texts.match("trying_to_learn", line) or self.texts.match("grew_to", line)
             if m:
                 mon_name = m.group(1).strip()
                 break
         if mon_name is None and self._evo is None:   # a call that ended before the question; in a scene they are stale
             for line in reversed(self._battle_lines):
                 t = flat(line)
-                if "did not learn" in t or ("trying to learn" not in t and re.search(r"[^.!?…]+? learned .+?!", line)):
+                if "did not learn" in t or (not self.texts.match("trying_to_learn", line)
+                                            and re.search(r"[^.!?…]+? learned .+?!", line)):
                     break                              # an answered question: the name before it is someone else's
-                if m := re.search(r"([^.!?…]+?) is trying to learn", line):
+                if m := self.texts.match("trying_to_learn", line):
                     mon_name = m.group(1).strip()
                     break
         out: dict = {"packet": None, "move": move_name}
@@ -1266,7 +1272,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         if scr.cb2 == self._evo["cb2"]:
             return True
         # all_text can hold a stale battle line: on the menus or the overworld the question is the field's
-        return bool(scr.mode not in FIELD_SCENE_EXITS and pend.get("evo") and prompt_kind(scr.all_text) == "learn_move" and pend.get("move")
+        return bool(scr.mode not in FIELD_SCENE_EXITS and pend.get("evo") and prompt_kind(scr.all_text, self.texts) == "learn_move" and pend.get("move")
                     and flat(f"make room for {pend['move']}?") in flat(scr.all_text))
 
     def adopt_field_evolution(self, personality: int) -> dict:
@@ -1373,7 +1379,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
 
     def _evo_press(self, call: Call, scr: Screen) -> dict | None:
         """A inside the evolution scene, unless it shows the learn-move question: that one is the agent's."""
-        if prompt_kind(scr.all_text) in ("learn_move", "stop_learning"):
+        if prompt_kind(scr.all_text, self.texts) in ("learn_move", "stop_learning"):
             if any(" ".join(t.split()) in call.stale for t in (scr.text, scr.vartext)):
                 self._wait(call, IDLE_STEP)         # the question just answered is still in the buffer
                 return None
@@ -1458,21 +1464,26 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._ended_by = None
         if ball_caught(t):
             return "caught"
-        if any(p in t for p in LOST_PATTERNS):
+        tx = self.texts
+        if tx.any(LOST, t):
             return "unknown" if partner else "lost"     # owner's ruling: a loss beside a partner is raised, not logged
         party = self._party()
         unreadable = None in party       # a bad-checksum slot may be alive: HP cannot say "lost", nor "won" alone
         # beside a partner, all of ours fainted is no loss: the partner may finish the battle (owner's ruling: won)
         if not partner and party and not unreadable and all(m.hp <= 0 for m in party if not m.is_egg):   # an Egg never battles
             return "lost"
-        if "got away safely" in t:
+        if tx.match("got_away", t):
             return "ran"
-        if ("fled!" in t and "wild" in t) or re.search(r"wild [^!?.]* fled from", t):   # Teleport: "Wild Abra fled from battle!"
+        if tx.match("foe_fled", t):          # fallback: also a wild foe's Teleport, "Wild Abra fled from battle!"
             return "foe_fled"
-        if "fled from" in t or "fled using" in t:   # the player's Teleport, Smoke Ball, Run Away (no "Wild" prefix)
-            return "ran"
-        # per page ("Wild {name}\nfainted!"): a "." in "Mr. Mime" / "Mime Jr." cannot break it, nor a match span pages
-        if any(re.match(r"wild .+ fainted!", flat(p)) for p in lines) or "defeated" in t or "for winning" in t:
+        # the player's Teleport, Smoke Ball, Run Away; from the ROM's template a foe-prefixed user is the foe's
+        fled = [(k, m) for k in PLAYER_FLED if (m := tx.match(k, t))]
+        if fled:
+            return "foe_fled" if any(tx.basis(k) == "rom" and _foe_named(m) for k, m in fled) else "ran"
+        # per page ("Wild {name}\nfainted!"): a "." in "Mr. Mime" / "Mime Jr." cannot break it, nor a match span pages;
+        # from the ROM's template, a foe-prefixed name in a wild battle
+        if any((m := tx.match(k, flat(p))) and (tx.basis(k) == "fallback" or (not self._trainer and _foe_named(m)))
+               for p in lines for k in FAINTED) or tx.any(WON, t):
             return "won"
         # gBattleMons is cleared before the overworld returns, so only the kind seen during the battle is left: no
         # running from or Roar out of a trainer battle, so one ending without loss text and with a live party was won.
@@ -1493,7 +1504,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         reason = {"won": "battle_won", "lost": "battle_lost", "ran": "ran", "caught": "caught",
                   "foe_fled": "foe_fled", "unknown": "outcome_unknown"}[outcome]
         loss = (self._format == "partner" and outcome == "unknown"
-                and any(p in flat(" ".join(self._battle_lines or call.lines)) for p in LOST_PATTERNS))
+                and self.texts.any(LOST, flat(" ".join(self._battle_lines or call.lines))))
         extra = ({"partner_loss_text": True} if loss else {}) | ({"ended_by": self._ended_by} if self._ended_by else {})
         call.events.append({"type": "battle_end", "outcome": outcome, "reason": reason}
                            | ({"unknown": ["outcome"]} if outcome == "unknown" else {}) | extra)
