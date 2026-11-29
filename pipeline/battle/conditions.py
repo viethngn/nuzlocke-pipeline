@@ -230,8 +230,7 @@ class ConditionsTracker:
         if first and cph.LOAF[0] in t:
             self.acted[first] = (self.turn, False, False)
         # a hack that words these differently leaves the turn unread: `unconfirmed` (phrase_check) makes the
-        # preview assume the foe Truant acts. shortcut: only once the actor passes battle_text.json's phrase_check
-        # (it does not yet); until then a foe can still show loafing wrongly
+        # preview assume the foe Truant acts
         if cph.RECHARGE[0] in t or any(n in self.vol[s] for s in SIDES for n in TURN_LOCKS):
             self._odd = True
         for p in cph.ALL:

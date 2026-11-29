@@ -173,8 +173,10 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             from pipeline.state.reader import read_state
             reader = read_state
         self._reader = reader
-        self.field = FieldTracker()
-        self.conditions = ConditionsTracker(self.field, ram_confirmed=status2_confirmed(profile))
+        self.texts = load_texts(getattr(profile, "rom_id", None))
+        self.field = FieldTracker(self.texts.phrase_check)
+        self.conditions = ConditionsTracker(self.field, ram_confirmed=status2_confirmed(profile),
+                                            phrase_check=self.texts.phrase_check)
         self.discovery = DiscoveryQueue(run_dir)              # snapshot pairs for `--only conditions`
         self._snap_before: bytes | None = None
         self._snap_ok = (not {"gStatuses3", "gBattleWeather"} <= set(profile.symbols)
@@ -183,7 +185,6 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._evo: dict | None = None
         self._battle_lines: list[str] = []      # this battle's text across calls (reset where conditions reset)
         move_row = lambda n: (mid := self.tables.move_id(n)) and self.tables.move(mid)   # noqa: E731
-        self.texts = load_texts(getattr(profile, "rom_id", None))
         self.hits = HitTracker(self._hit_snap, self._move_effect, self._is_item, move_row)
         self.hits.texts = self.texts
         self.field_hits = FieldHitTracker(self._field_snap, self._move_effect, self._is_item, move_row)   # double and partner battles
