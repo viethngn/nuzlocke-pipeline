@@ -133,9 +133,9 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
     "user_answer": ([], []),
     "help": ([], []),
 }
-# The walk (map), battle and extracted-data tools and choose_party (PICKS) read engine constants
-# (engine.ENGINE_FACTS): they need the engine.
-TOOL_NEEDS = {t: (req + ["mechanics:engine"] if t == "choose_party" or any(
+# The walk (map), battle and extracted-data tools, choose_party (PICKS), advance_dialog (tile behaviours) and
+# get_state (its detail mode's world and battle constants) read engine constants (engine.ENGINE_FACTS): they need the engine.
+TOOL_NEEDS = {t: (req + ["mechanics:engine"] if t in ("choose_party", "advance_dialog", "get_state") or any(
                   k in ("symbol:gBackupMapLayout", "symbol:gBattleMons") or k.startswith(("extracted:", "table:"))
                   for k in req) else req, opt)
               for t, (req, opt) in TOOL_NEEDS.items()}

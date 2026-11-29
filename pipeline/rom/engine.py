@@ -11,6 +11,7 @@ DATA_DIR = Path(__file__).resolve().parent / "data"
 
 # module -> what it holds from ENGINE (the inventory of ruling 7; a new engine constant adds its line here)
 ENGINE_FACTS: dict[str, str] = {
+    "pipeline.rom.charmap": "the English character map and text control codes (charmap.txt, src/text.c)",
     "pipeline.world.behaviors": "metatile behaviour ids (include/constants/metatile_behaviors.h)",
     "pipeline.rom.tables": "MoveInfo / SpeciesInfo / ItemInfo offsets and the type chart; EFFECT_* names (data/*_move_effects.json)",
     "pipeline.battle.mechanics": "MOVE_EFFECT_* ids (data/*_move_effect_ids.json), weather bits, gen rules",
@@ -18,6 +19,7 @@ ENGINE_FACTS: dict[str, str] = {
     "pipeline.rom.extract.script": "script command ids and argument sizes (data/*_script_cmds.json)",
     "pipeline.rom.evo_methods": "EVO_* method ids (data/*_evolution_methods.json)",
     "pipeline.rom.extract.scan": "special vars (VAR_RESULT, gSpecialVar_*), std item scripts, warp commands",
+    "pipeline.rom.extract.story": "SPECIAL_GAME_CLEAR (the gSpecials index of GameClear; this ROM's table is longer than 1.9.3's), VAR_STARTER_MON",
     "pipeline.rom.extract.triggers": "OBJ_EVENT_ID_PLAYER, the special-var base, the compare operators",
     "pipeline.rom.extract.flags": "VAR_RESULT, the VarGet base, sScriptConditionTable",
     "pipeline.world.graph": "MAP_DYNAMIC, OBJ_EVENT_ID_PLAYER, VAR_LAST_TALKED, the saved / special var ranges",
