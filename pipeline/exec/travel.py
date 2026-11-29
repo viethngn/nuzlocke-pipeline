@@ -467,11 +467,12 @@ class Nav:
         # forgiving: every word given is in one name ("Rustboro Gym" -> "Rustboro City: Gym")
         words = set(want.split())
         hits = {k: frozenset(v) for k, v in cands.items() if words and words <= set(k.split())}
-        # else the first words of a name or of its building part ("Devon Corp" -> "Rustboro City: Devon Corporation")
-        by_start = not hits
+        # else the last word may be cut ("Devon Corp" -> "Rustboro City: Devon Corporation"); a number never is
+        *whole, last = want.split() or [""]
+        by_start = not hits and bool(last) and not last.isdigit()
         if by_start:
-            hits = {k: frozenset(v) for k, v in cands.items() if want and (
-                k.startswith(want) or _norm(shown.get(k, "").partition(":")[2]).startswith(want))}
+            hits = {k: frozenset(v) for k, v in cands.items() if set(whole) <= set(k.split())
+                    and any(w.startswith(last) for w in k.split())}
         # a building and its own inner rooms are one target: the building
         outer = {k: v for k, v in hits.items() if not v <= self.inner.keys()}
         if len(outer) == 1 and all(self.inner[m] == shown.get(k) for k in outer for v in hits.values()
