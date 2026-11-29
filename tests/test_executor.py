@@ -2,7 +2,7 @@ import copy
 
 import pytest
 
-from pipeline.exec.executor import LAND_WAIT, Executor
+from pipeline.exec.executor import LAND_WAIT, TILE_FRAMES, Executor
 from pipeline.exec.result import goal_result
 from pipeline.rom.profile import Profile
 from pipeline.state.pokemon import Mon
@@ -777,6 +777,50 @@ def test_current_pushing_off_the_path_stops_instead_of_replanning_forever():
     r = make(sim).walk_to(0, 2, swim=True)
     assert r["status"] == "failed" and r["reason"] == "current_drift" and "current" in r["hint"]
     assert r["steps"] <= 6
+
+
+def _carrying(sim, carry):
+    """`carry(sim)` after each tile-long wait (TILE_FRAMES): the current moves the surfer on once the presses are done."""
+    plain = sim.advance
+
+    def advance(n):
+        plain(n)
+        if n == TILE_FRAMES:
+            carry(sim)
+    sim.advance = advance
+    return sim
+
+
+def _carry_west(sim):
+    if B.current_dir(sim.world.behavior(sim.s.x, sim.s.y)):
+        sim.s.x -= 1
+
+
+def test_a_walk_that_ends_on_a_current_waits_for_the_ride_before_judging_the_goal():
+    """Follow-up item 3 (live B fault C): reached at (79,7) on a current while the current still carried the player."""
+    sim = Sim(make_world({(x, 2): B.MB_WESTWARD_CURRENT for x in (1, 2, 3, 4)}), pos=(6, 2))
+    _carrying(sim, _carry_west)
+    r = make(sim).walk_to(4, 2, swim=True)
+    assert (sim.s.x, sim.s.y) == (0, 2) and r["status"] == "interrupted" and r["reason"] == "carried", r
+    assert "(4, 2)" in r["hint"] and "(0, 2)" in r["hint"]
+    sim = Sim(make_world({(x, 2): B.MB_WESTWARD_CURRENT for x in (1, 2, 3, 4)}), pos=(6, 2))
+    _carrying(sim, _carry_west)
+    r = make(sim).walk_to(0, 2, swim=True)           # carried onto the goal itself: reached, at the settled tile
+    assert (r["status"], r["reason"]) == ("done", "reached") and (sim.s.x, sim.s.y) == (0, 2), r
+
+
+def test_a_current_that_never_lets_go_is_an_honest_still_moving():
+    sim = Sim(make_world({(x, 2): B.MB_WESTWARD_CURRENT for x in range(0, 6)}), pos=(7, 2))
+    r = make(sim).walk_to(5, 2, swim=True)
+    assert (r["status"], r["reason"]) == ("done", "reached"), r       # stable on the current (a blocked push): judged
+
+    def endless(sim):
+        if B.current_dir(sim.world.behavior(sim.s.x, sim.s.y)):
+            sim.s.x = 5 if sim.s.x == 0 else sim.s.x - 1      # a loop the bound must end
+    sim = Sim(make_world({(x, 2): B.MB_WESTWARD_CURRENT for x in range(0, 6)}), pos=(7, 2))
+    _carrying(sim, endless)
+    r = make(sim).walk_to(5, 2, swim=True)
+    assert (r["status"], r["reason"]) == ("interrupted", "still_moving") and "current" in r["hint"], r
 
 
 def test_fainted_interrupts():
