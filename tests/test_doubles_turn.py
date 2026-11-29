@@ -432,3 +432,48 @@ def test_restart_mid_battle_resumes_the_logged_turn():
     assert (r["status"], r["reason"]) == ("done", "turn"), r
     hits = next(e["hits"] for e in r["new_events"] if e["type"] == "hits")
     assert hits and {h["turn"] for h in hits} == {3} and a.conditions.turn == 4
+
+
+def test_a_text_page_gets_its_a_only_once_the_printer_waits():
+    """As in singles: a page still printing, or one that advances by itself, gets no A; the waiting page one."""
+    n = nodes(t1={"text": "GALE used\nTackle!", "pwait": b"\x01\x00", "auto": (40, "t1w")},
+              t1w=text("GALE used\nTackle!", "t2", pwait=True),
+              t2={"text": "KNOT used\nTackle!", "auto": (60, "nxt")})
+    p = make_profile(KNOWN, doubles=True, show=True, party_menu=True, bag=True, items=True, printers=True)
+    f, a = mk(n, profile=p)
+    r = a.battle_turn({"orders": [TACKLE_L, TACKLE_R]})
+    assert (r["status"], r["reason"]) == ("done", "turn"), r
+    assert f.keys() == ["A", "A", "Right", "A", "A", "A", "A", "A"] and not f.unexpected   # one page A, on t1w
+    assert ("t1w", "A") in f.presses and "KNOT used Tackle!" in r["hint"]
+
+
+def test_the_field_bench_tells_a_shedinja_from_the_ninjask_on_the_field():
+    """Shedinja is born with Ninjask's personality: the field Pokemon is matched by personality and species."""
+    party = [dict(p) for p in PARTY] + [dict(PARTY[0], nickname="HUSK", species=292)]
+    f, a = mk(nodes(), party=party)
+    assert [s for s, _ in a._field_bench(a._field())] == [2, 3]
+
+
+def test_the_level_up_box_held_on_an_idle_printer_gets_its_as_in_doubles():
+    """D-057 in doubles too: the stats box waits on the joypad (an idle printer) under the "grew to" line."""
+    from pipeline.battle import actor as actor_mod
+    n = nodes(t1=text("GALE grew to\nLV. 6!", "box1", pwait=True), box1=text("GALE grew to\nLV. 6!", "box2"),
+              box2=text("GALE grew to\nLV. 6!", "nxt"))
+    p = make_profile(KNOWN, doubles=True, show=True, party_menu=True, bag=True, items=True, printers=True)
+    f, a = mk(n, profile=p)
+    r = a.battle_turn({"orders": [TACKLE_L, TACKLE_R]})
+    assert (r["status"], r["reason"]) == ("done", "turn"), r
+    assert f.keys()[7:] == ["A"] * 3 and not f.unexpected and f.frame >= 2 * actor_mod.LEVEL_BOX_FRAMES
+
+
+def test_a_refusal_gets_its_one_a_only_while_the_printer_waits():
+    p = make_profile(KNOWN, doubles=True, show=True, party_menu=True, bag=True, items=True, printers=True)
+    n = refused_right()
+    n["ref2"]["pwait"] = True
+    f, a = mk(n, profile=p)
+    r = a.battle_turn({"orders": [TACKLE_L, TACKLE_R]})
+    assert (r["status"], r["reason"]) == ("failed", "move_refused") and f.presses.count(("ref2", "A")) == 1, r
+    n["ref2"]["pwait"] = False                      # read, and not waiting: no A on it
+    f, a = mk(n, profile=p)
+    r = a.battle_turn({"orders": [TACKLE_L, TACKLE_R]})
+    assert r["status"] == "failed" and ("ref2", "A") not in f.presses, r

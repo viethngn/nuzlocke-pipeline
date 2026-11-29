@@ -81,12 +81,13 @@ class DoublesMixin:
 
     def _field_bench(self, fs: FieldState) -> list[tuple[int, Mon]]:
         """[(slot, Mon)] living, not an Egg, not dead by the rules, not on the field, not the partner's."""
-        out_now = {fs.battlers[b].personality for b in (0, 2) if fs.battlers[b] is not None}
         partner = self._partner_slots(fs)
         party = self._party()
         dead = self._dead(party)
+        out_now = self._fielded(party, [(fs.battlers[b].personality, fs.battlers[b].species_id) for b in (0, 2)
+                                        if fs.battlers[b] is not None])
         return [(i, m) for i, m in enumerate(party) if m is not None and m.hp > 0 and not m.is_egg
-                and m.personality not in out_now and i not in partner and i not in dead]
+                and i not in out_now and i not in partner and i not in dead]
 
     def _doubles_block(self, scr) -> dict:
         """get_state's battle block in a double battle: {phase, format, chooser, battlers, prompt_kind?}."""
@@ -439,7 +440,7 @@ class DoublesMixin:
             return back, False, "its menu opened again"
         f = self._fscreen()
         if not (f.mode == "battle" and f.phase == "busy" and f.text == first.text and f.ctrls == first.ctrls
-                and self._select_refused(f.text)):
+                and self._select_refused(f.text) and f.paging is not False):    # a read printer must wait for A
             return None, False, "no menu of the seat opened; nothing was pressed on that text"
         self._tap(call, "A")
         if back := self._await_menu(call, seats):
@@ -620,7 +621,7 @@ class DoublesMixin:
 
     def _on_double(self, call, scr) -> dict | None:
         """The drive loop on a battle screen of a double battle (after the evolution check)."""
-        from pipeline.battle.actor import IDLE_STEP, MENU_LEAVE_POLLS
+        from pipeline.battle.actor import IDLE_STEP, LEVEL_BOX_FRAMES, MENU_LEAVE_POLLS
         f = self._fscreen()
         self._set_format(f)
         if f.mode != "battle":                  # the screen changed between the two reads: read it again
@@ -657,6 +658,14 @@ class DoublesMixin:
         if call.expect_leave and not call.text_after_move and self._select_refused(raw):
             return self._dfail(call, "move_refused", f"the game refused the order: {raw!r}; nothing was retried")
         call.seen_busy = call.text_after_move = True
+        # the singles rule (`_on_battle`): an A only on a page the printer holds for it (unread printer: every page);
+        # of the others only the level-up box and the Pokédex page, held past LEVEL_BOX_FRAMES, take one
+        if f.paging is False and (call.idle_frames < LEVEL_BOX_FRAMES or not (
+                self.texts.match("grew_to", raw) or self.texts.match("dex_added", raw))):
+            self._wait(call, IDLE_STEP)
+            call.idle_frames += IDLE_STEP
+            return None
+        call.idle_frames = 0
         self._tap(call, "A")
         return None
 

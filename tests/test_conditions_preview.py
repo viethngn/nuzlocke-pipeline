@@ -165,10 +165,10 @@ def test_switch_ins_leave_dead_members_out_and_a_lone_pokemon_gets_none():
 
     from pipeline.battle.actor import BattleActor
     a = BattleActor.__new__(BattleActor)
-    active, dead, other = (NS(hp=10, is_egg=False, personality=p) for p in (1, 2, 3))
+    active, dead, other = (NS(hp=10, is_egg=False, personality=p, species=3) for p in (1, 2, 3))
     dead.hp = 0
     a._party = lambda: [other, dead, active]
-    assert [i for i, _ in a._bench(1)] == [0]          # after a switch the active one can be any slot
+    assert [i for i, _ in a._bench((1, 3))] == [0]          # after a switch the active one can be any slot
     assert battle_preview(state(bmon(1), bmon(2)), T, FakeCalc(), bench=[])["switch_ins"] == []
 
 
