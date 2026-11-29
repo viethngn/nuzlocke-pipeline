@@ -198,3 +198,5 @@ from pipeline.rom.extract.flags import step_flag_setters  # noqa: E402
 STEPS["flag_setters"] = Step(step_flag_setters, deps=["maps", "scripts"])
 from pipeline.rom.extract.triggers import step_triggers  # noqa: E402
 STEPS["triggers"] = Step(step_triggers, deps=["maps", "scripts"])
+from pipeline.rom.extract.vars import step_vars  # noqa: E402
+STEPS["vars"] = Step(step_vars, deps=[])
