@@ -1109,6 +1109,15 @@ def test_a_ride_with_an_unknown_condition_is_named_never_dropped_or_sure():
     assert (r["status"], r["reason"]) == ("failed", "ride") and "map script" in r["hint"] and "stand" not in r["ride"]
 
 
+def test_a_ride_stop_says_how_the_ride_goes_when_the_edge_does():
+    sim = _ride_sim({"ride": True, "via": "cable car"})
+    sim.s.flags = bytes(200)
+    assert sim.travel_to([0, 7])["ride"]["via"] == "cable car"
+    sim = _ride_sim({"ride": True})
+    sim.s.flags = bytes(200)
+    assert "via" not in sim.travel_to([0, 7])["ride"]
+
+
 def test_a_normal_path_is_unchanged_and_a_doubtful_ride_is_not_preferred():
     sim = _ride_sim({"hide_flag": 740}, [edge("0.0:0", "0.7:0", "warp", at=(5, 3))])
 
