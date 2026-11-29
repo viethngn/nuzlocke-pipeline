@@ -297,3 +297,12 @@ def test_an_unconfirmed_phrase_leaves_its_weather_or_terrain_open():
     for check in (None, {"field.weather_start.it started to rain": True}):
         out = feed(FieldTracker(check), "Wild ZIGZAGOON appeared!")
         assert out["source"] == "text" and out["weather_may_be"] == [] and out["terrain_may_be"] == []
+
+
+def test_a_ram_read_with_no_weather_reopens_the_texts_doubt():
+    # RAM read rain; the rain ends by a line this ROM may word otherwise and the word goes 0 (no ram_weather call)
+    t = FieldTracker({"field.weather_end.the rain stopped": False})
+    t.feed("It started to rain!")
+    t.ram_weather("rain", True)
+    assert t.export()["weather_may_be"] == []        # the read right before says rain
+    assert t.export()["weather_may_be"] == [None]    # the next read gave no weather: the rain may be gone

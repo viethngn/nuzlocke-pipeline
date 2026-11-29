@@ -1261,6 +1261,59 @@ def test_an_unconfirmed_terrain_phrase_takes_the_worse_of_the_states_it_leaves_o
     assert plain["mine"][0]["works"] is True
 
 
+def test_a_priority_move_fails_for_the_foe_only_in_every_possible_terrain_and_for_us_in_any():
+    # Psychic Terrain shown, its end unconfirmed: the foe's Quick Attack may land; ours still fails
+    gone = fld(terrain="psychic", terrain_may_be=[None])
+    p = battle_preview(state(bmon(1, moves=(5,), ability=""), bmon(3, moves=(5,), ability=""), gone), T, FakeCalc())
+    assert "fails" not in p["theirs"][0] and "Psychic Terrain" in p["mine"][0]["fails"]
+    # no terrain shown, Psychic may be up unseen: ours fails, the foe's lands
+    up = fld(terrain_may_be=["psychic"])
+    p = battle_preview(state(bmon(1, moves=(5,), ability=""), bmon(3, moves=(5,), ability=""), up), T, FakeCalc())
+    assert "Psychic Terrain" in p["mine"][0]["fails"] and "fails" not in p["theirs"][0]
+    # certain Psychic Terrain: both fail, as today
+    p = battle_preview(state(bmon(1, moves=(5,), ability=""), bmon(3, moves=(5,), ability=""), fld(terrain="psychic")),
+                       T, FakeCalc())
+    assert p["mine"][0]["fails"] and p["theirs"][0]["fails"]
+
+
+def test_our_secondary_effect_is_left_out_when_a_protecting_terrain_may_be_up():
+    me, foe = bmon(1, moves=(2,), ability=""), bmon(3, moves=(1,), ability="")
+    assert battle_preview(state(me, foe), T, FakeCalc())["mine"][0]["effects"] == ["10% burn"]
+    p = battle_preview(state(bmon(1, moves=(2,), ability=""), bmon(3, moves=(1,), ability=""),
+                             fld(terrain_may_be=["misty"])), T, FakeCalc())
+    assert not p["mine"][0].get("effects")
+
+
+def test_the_entry_poison_counts_when_misty_terrain_may_be_gone():
+    from tests.test_conditions_preview import _party_mon, tracker
+    spikes = "Poison Spikes were scattered all\naround your team's feet!"
+    for f, status in ((fld(terrain="misty"), None), (fld(terrain="misty", terrain_may_be=[None]), "psn")):
+        s = state(bmon(1, moves=(1,)), bmon(2, moves=(1,)), f)
+        s.conditions = tracker([spikes]).export()
+        row = battle_preview(s, T, FakeCalc(), bench=[(1, _party_mon("TIDE", 40, species=3))])["switch_ins"][0]
+        assert row["entry"]["status"] == status
+
+
+def test_the_weather_note_names_every_open_state_under_cloud_nine():
+    me, foe = bmon(1, moves=(3,), ability=""), bmon(2, moves=(3,), ability="")
+    p = battle_preview(state(me, foe, _sup(weather_may_be=[None, "sun"], source="text (x)")), T, FakeCalc())
+    note = p["theirs"][0]["weather_uncertain"]
+    assert "suppressed" in note and "the weather may also be sun (text (x))" in note
+
+
+def test_a_foe_truant_whose_loaf_text_is_unconfirmed_carries_its_damage_on_the_row():
+    from pipeline.battle.conditions import ConditionsTracker
+    for check, hits in (({"loaf": False}, True), (None, False)):
+        t = ConditionsTracker(phrase_check=check)
+        t.set_names(you="Torchic", foe="Fakemon")
+        t.feed("Foe FAKEMON used Tackle!")
+        t.end_turn()
+        st = state(bmon(1, moves=(1,), ability=""), bmon(3, moves=(1,), ability="Truant"))
+        st.conditions = t.export()
+        row = battle_preview(st, T, FakeCalc())["theirs"][0]
+        assert (row["expected_pct"] > 0) is hits
+
+
 def test_suppressed_weather_speed_accuracy_and_end_of_turn_take_the_worse_side():
     # Swift Swim: rain would double ours; suppressed, the foe is assumed to go first
     p = battle_preview(state(bmon(1, spe=40, ability="Swift Swim"), bmon(2, spe=50, ability=""), _sup()), T,
