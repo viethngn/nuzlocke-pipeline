@@ -121,12 +121,22 @@ def test_new_refusals_documented():
             "D-177": ("pc_withdraw", "unbench", "party_order", "choose_party", "battle_turn", "grind", "fish"),
             "at_cap": ("grind",), "worst_case_over": ("boss_info",), "by_ability": ("boss_info",),
             "over_cap": ("boss_info",), "ability_basis": ("boss_info",), "segment_conflict": ("area_info",),
-            "matched_by": ("recap",), "sold_at_order": ("buy",)}
+            "matched_by": ("recap",), "sold_at_order": ("buy",),
+            "gates_unread": ("walk_to", "step", "get_state"), "gates_search_limit": ("walk_to",),
+            "gate_mismatch": ("walk_to", "step"), "gates_turned": ("walk_to", "step"), "`=`": ("get_state",),
+            "match_call": ("get_state", "advance_dialog"), "call_waits": ("get_state",), '"title"': ("get_state",),
+            "cap_unknown": ("use_item",), "candy exp table": ("use_item",), "boss: false": ("boss_info",),
+            "(from run": ("area_info",), "via?": ("travel_to",), "first words": ("travel_to",),
+            "(it reads N)": ("travel_to",), "not offered now": ("travel_to",), "may start": ("walk_to", "heal_at_center"),
+            "needs a party member that knows it": ("travel_to",), "prompt_basis": ("get_state", "battle_turn", "answer_prompt"),
+            "shares its": ("battle_turn",), "terrain_may_be": ("battle_preview",), "assumed to act": ("battle_preview",)}
     for reason, tools in want.items():
         for t in tools:
             assert reason in reg[t], (reason, t)
     assert any("double_battle_unsupported" in h and "`ask_user`" in h for h in guide.HABITS)
     assert "D-177" in guide.help_info("rules")["gifts_and_loans"][0]
+    assert "needed_legs" in reg["travel_to"] and "with avoid_grass=True, avoided false and `needed_legs`" in reg["travel_to"]
+    assert "CONTINUE (A on the top entry) resumes a saved game" in str(guide.help_info("new_game"))
 
 
 def test_new_game_topic_names_the_scenes_without_a_tool():
