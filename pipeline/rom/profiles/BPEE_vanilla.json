@@ -10,6 +10,13 @@
   },
   "mode_signatures": {},
   "hack_features": {},
+  "mechanics": {
+    "flag_bases": {
+      "trainer_flags_start": 1280,
+      "system_flags": 2144,
+      "evidence": "vanilla engine seed, not read from any ROM: pret/pokeemerald include/constants/flags.h (TRAINER_FLAGS_START 0x500, SYSTEM_FLAGS 0x860)"
+    }
+  },
   "symbols": {
     "gPlayerParty": {
       "addr": "0x020244EC",

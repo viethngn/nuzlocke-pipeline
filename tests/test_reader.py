@@ -309,3 +309,45 @@ def test_the_player_objects_previous_elevation_is_the_one_a_step_trigger_compare
     from pipeline.state.reader import player_last_elevation
     raw = _objs(_obj(local=2), _obj(flags=1 | 1 << 16, elev=0))           # 0x0B = 0xA0: current 0, previous 10
     assert player_last_elevation(raw) == 10 and player_last_elevation(_objs(_obj(local=2))) is None
+
+
+def _vars_fake(values):
+    f = _flag_fake({0x609})
+    arr = bytearray(512)
+    for n, v in values.items():
+        struct.pack_into("<H", arr, 2 * (n - 0x4000), v)
+    f.mem[SB1 + 0x14EC] = bytes(arr)
+    return f
+
+
+def test_vars_read_from_the_profile_symbol_only():
+    p = make_profile(symbols={"sb1.vars": sym(0x14EC, 512)})
+    f = _vars_fake({0x4072: 3})
+    s = read_state(f, p)
+    assert f.trips <= 2 and len(s.vars) == 512
+    assert s.var(0x4072) == 3 and s.var(0x4000) == 0
+    assert s.var(0x8004) is None and s.var(0x4000 + 256) is None and s.var(0x3FFF) is None
+    assert "vars" not in s.summary()
+    import dataclasses
+    assert not {"vars", "trainer_flags_start"} & set(dataclasses.asdict(s))   # get_state(detail=True) is JSON
+    s = read_state(_vars_fake({0x4072: 3}), make_profile())     # no symbol: unread, never 0
+    assert s.vars == b"" and s.var(0x4072) is None
+
+
+def test_trainer_beaten_from_the_profile_flag_base():
+    syms = _flag_profile().symbols
+    p = make_profile(symbols=syms, mechanics={"flag_bases": {"trainer_flags_start": 0x500}})
+    s = read_state(_vars_fake({}), p)
+    assert s.trainer_flags_start == 0x500
+    assert s.trainer_beaten(265) is True and s.trainer_beaten(264) is False
+    assert s.trainer_beaten(0x10000) is None                            # past the flags read: unknown
+    s = read_state(_vars_fake({}), make_profile(symbols=syms))           # no flag_bases: unknown
+    assert s.trainer_flags_start is None and s.trainer_beaten(265) is None
+    s = read_state(Fake(), make_profile(mechanics={"flag_bases": {"trainer_flags_start": 0x500}}))
+    assert s.trainer_beaten(265) is None                                 # flags unread
+
+
+def test_vanilla_profile_seeds_the_engine_flag_bases():
+    from pipeline.rom.profile import load_reference
+    fb = load_reference("BPEE_vanilla").mechanics["flag_bases"]
+    assert (fb["trainer_flags_start"], fb["system_flags"]) == (0x500, 0x860) and fb["evidence"]
