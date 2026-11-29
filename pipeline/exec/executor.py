@@ -42,6 +42,7 @@ LAND_WAIT = 8
 LAND_POLL = 2
 RUN_KINDS = ("hold_b", "auto_run_toggle")   # profile mechanics.run.kind: a fact about the ROM, never an on/off
 MAX_REPLANS = 3
+CARRY_READS = 60          # reads a tile apart while a current carries the player on after the walk's last press
 HATCH_STOP_HINT = ("an Egg is hatching (\"Oh?\"): nothing more was pressed. Call advance_dialog: it pages \"Oh?\" and waits, "
                    "pressing nothing, through the hatch scene to its YES/NO nickname question; then answer_prompt(\"yes\") "
                    "and nickname(name)")
@@ -438,6 +439,21 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         """The field is locked with no message: a wild battle's transition (or a silent script), not a dialogue."""
         return st.mode == "unknown" or (st.mode == "dialogue" and not st.text)
 
+    def _ride_out(self, st: GameState) -> tuple[GameState, bool]:
+        """(state, still moving): on a current the game moves the player on by itself (ForcedMovement, no input) until
+        calm water or a blocked push; wait until two reads a tile apart agree or the tile is calm, at most CARRY_READS."""
+        for _ in range(CARRY_READS):
+            if st.mode != "overworld":
+                return st, False
+            world = self.world_cache.get(self.client, self.profile, self.rom, st)
+            if not (world.in_bounds(st.x, st.y) and B.current_dir(world.behavior(st.x, st.y))):
+                return st, False
+            self.client.advance(TILE_FRAMES)
+            last, st = st, self._state()
+            if (st.x, st.y, st.map_group, st.map_num) == (last.x, last.y, last.map_group, last.map_num):
+                return st, False
+        return st, True
+
     def _settle_step(self, st: GameState) -> GameState:
         """The last step may still be landing when the walk stops: the game checks for a wild encounter on the frame
         the step ends and locks the field that frame (field_control_avatar.c, battle_setup.c DoStandardWildBattle).
@@ -807,7 +823,12 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
 
     def _settled(self, st: GameState, status: str, reason: str, hint) -> tuple:
         """(status, reason, hint, state) once the last step has landed: a wild battle, a message or a hatch it started
-        replaces the stop the walk had."""
+        replaces the stop the walk had. A water current still carrying the player is waited out first (bounded)."""
+        st, moving = self._ride_out(st)
+        if moving:
+            return "interrupted", "still_moving", (
+                f"a water current was still carrying you at the last read, at {(st.x, st.y)}, after {CARRY_READS} "
+                f"reads (the walk had stopped with {status}/{reason}): look (get_state) before the next move"), st
         settled = self._settle_step(st)
         if settled.mode == "battle":
             status, reason, hint = "interrupted", "battle", (
@@ -843,7 +864,14 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
 
         def res(status, reason, st, hint=None):
             if steps and st.mode == "overworld":
+                was = (st.map_group, st.map_num, st.x, st.y)
                 status, reason, hint, st = self._settled(st, status, reason, hint)
+                if (status, reason) == ("done", "reached") and was[2:] == goal and was[:2] == start_map \
+                        and (st.map_group, st.map_num, st.x, st.y) != was:
+                    status, reason, hint = "interrupted", "carried", (
+                        f"the walk reached {goal}, then a water current carried you on to {(st.x, st.y)}"
+                        + ("" if was[:2] == (st.map_group, st.map_num) else f" of map {st.map_group}.{st.map_num}")
+                        + ": the goal tile is on the current; look, then pick a calm tile")
             if grass and grass.get("needed") and hint is None:
                 hint = GRASS_HINT
             out = goal_result(status, goal_d, reason, steps, st, hint)
@@ -887,6 +915,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         retried: set = set()
         positions = [(s.x, s.y)]
         start = (s.x, s.y)
+        start_map = (s.map_group, s.map_num)
         recs, costly = self._step_triggers(s)
         regrids = [0]
 

@@ -920,7 +920,7 @@ class TravelMixin:
                            **({"door": r["door"]} if r.get("door") else {}),
                            **({"resume": f"choose(0) (YES) to go through, then {again}"}
                               if r["reason"] == "prompt_door" else {}))
-            if r["status"] == "interrupted" and r["reason"] == "map_changed":
+            if r["status"] == "interrupted" and r["reason"] in ("map_changed", "carried"):   # plan on from there
                 return None
             if r.get("repeated_stop"):  # a scripted stop: calling again would stop here again
                 return res(r["status"], r["reason"], self._state(), r.get("hint"), repeated_stop=True, **trig, **extra)
