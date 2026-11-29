@@ -175,3 +175,14 @@ def test_the_tracker_carries_the_roms_phrase_check():
     assert c.unconfirmed == ["loaf"]
     assert t.field.export()["weather_may_be"] == [None]
     assert ConditionsTracker().export().unconfirmed == []      # no battle_text.json: every phrase confirmed
+
+
+def test_a_live_actor_gives_its_trackers_the_roms_phrase_check(monkeypatch):
+    import pipeline.battle.actor as actor_mod
+    from pipeline.battle.texts import Texts
+    check = {"loaf": False, "recharge": True}
+    monkeypatch.setattr(actor_mod, "load_texts", lambda rom_id: Texts({"phrase_check": check}))
+    f = FakeBattle(seed_turn(), "act")
+    a = BattleActor(f, make_profile(("over", "battle")), actor_tables(), reader=f.reader)
+    assert a.texts.phrase_check == check and a.conditions.phrase_check == check
+    assert a.conditions.field is a.field and a.field.phrase_check == check
