@@ -490,3 +490,14 @@ def test_a_level_up_line_still_printing_is_not_counted_as_held():
     r = a.battle_turn({"orders": [TACKLE_L, TACKLE_R]})
     assert (r["status"], r["reason"]) == ("done", "turn"), r
     assert ("t1", "A") not in f.presses and not f.unexpected, f.presses
+
+
+def test_a_replacement_sharing_the_partners_personality_is_refused_honestly():
+    """Shedinja (HUSK) shares Ninjask's (KNOT, on the right) personality: not "already on the field"."""
+    party = [dict(PARTY[0], hp=0), PARTY[1], PARTY[2], dict(PARTY[1], nickname="HUSK", species=292, hp=1)]
+    n = nodes()
+    n.update(pm(0, 3, "go"))
+    f, a = mk(n, start="pm0", party=party, player=bm(0xA0, hp=0))
+    r = a.battle_turn({"switch": 3})
+    assert (r["status"], r["reason"]) == ("failed", "illegal_action") and "shares its personality" in r["hint"], r
+    assert f.presses == []

@@ -259,6 +259,21 @@ def _ko(rec):
             {"type": "ko", "hit": {"move": "Tackle"}, "attacker": {}, "target": {}, "turn": 1, "personality": 77}]})
 
 
+def test_the_battle_end_judge_reads_the_roms_wording(tmp_path):
+    """The recorder's late battle_end judge reads its end lines through the ROM's text rules (texts.py)."""
+    from pipeline.battle.texts import Texts
+    rec, d, eng, cur = _drive(tmp_path)
+    rec._trainer = False
+    rec.texts = Texts({"strings": {"STRINGID_GOTAWAYSAFELY": "{B_PLAYER_NAME} slipped away!\\p"}})
+    _enter_battle(rec, cur)
+    assert _finish(rec, cur, "HERO slipped away!")["outcome"] == "ran"
+    (tmp_path / "t").mkdir()
+    rec, d, eng, cur = _drive(tmp_path / "t")
+    rec._trainer = False
+    _enter_battle(rec, cur)
+    assert _finish(rec, cur, "HERO slipped away!")["outcome"] == "unknown"     # today's literals: not an end line
+
+
 def test_late_outcome_ran_from_the_text_buffer_and_won_needs_the_whole_trainer_side(tmp_path):
     rec, d, eng, cur = _drive(tmp_path)
     rec._trainer = False

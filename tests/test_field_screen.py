@@ -115,15 +115,26 @@ def test_script_state_one_at_a_prompt_opcode_is_the_prompt():
 
 
 def test_a_question_line_with_no_box_up_is_no_prompt():
-    # the same question while the box is still being drawn (state 0): no prompt yet
-    s, d = _both({"text": "Use next POKéMON?", "script": (0x67, 0, 0)})
+    # the same question while the box is still being drawn (state 0), the printer idle: no prompt yet
+    s, d = _both({"text": "Use next POKéMON?", "script": (0x67, 0, 0)}, printers=True)
     assert (s.phase, s.prompt_basis) == ("busy", None) and d.phase == "busy"
     # a double's defeat line ending '?' during another command (the record's live fault 6): no prompt (text says yes)
     line = "Hiker Sam and Lass Ann\nwere defeated!?"
-    s, d = _both({"text": line, "script": (0x10, 1, 0)})
+    s, d = _both({"text": line, "script": (0x10, 1, 0)}, printers=True)
     assert s.phase == "busy" and d.phase == "busy"
     s, d = _both({"text": line, "script": (0x10, 1, 0)}, script=False)
     assert (s.phase, s.prompt_basis, s.script_kind) == ("prompt", "text", None) and d.phase == "prompt"
+
+
+def test_with_an_unread_printer_a_question_the_script_calls_no_box_waits():
+    """No verified printer: "busy" would mean an A on the page, so a question line waits (singles: printing) or stops
+    (doubles: prompt) whether its box is one no command of ours names or one not yet taking input."""
+    for node in ({"text": "Send it to the PC?", "script": (0xFF, 1, 0)},
+                 {"text": "Use next POKéMON?", "script": (0x67, 0, 0)}):
+        s, d = _both(node)
+        assert (s.phase, s.prompt_basis) == ("printing", None) and d.phase == "prompt", node
+    s, d = _both({"text": "Hotwings used\nTackle!", "script": (0x10, 0, 0)})      # a plain page stays a page
+    assert s.phase == "busy" and d.phase == "busy"
 
 
 def test_the_text_rule_decides_where_the_script_cannot():

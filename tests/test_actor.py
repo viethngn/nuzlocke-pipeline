@@ -837,14 +837,24 @@ def test_the_battle_script_decides_the_yes_no_prompt():
     assert (r["reason"], r["prompt_kind"], r["prompt_basis"]) == ("choice_prompt", "use_next", "script") and f.keys() == []
     assert a.battle_block()["prompt_basis"] == "script"
     n["lose"] = {"ctrl": "yesno", "text": "Hiker Sam and Lass Ann\nwere defeated!?", "script": (0x10, 1, 0),
-                 "on": {"A": "fade"}}
+                 "pwait": True, "on": {"A": "fade"}}         # its page waits for A (the printer reads it)
     n["fade"], n["over"] = FADE, OVER
-    f, a = mk(n, start="lose", yes_no=True, trainer=True, script=True)
+    f, a = mk(n, start="lose", yes_no=True, trainer=True, script=True, printers=True)
     r = a.battle_turn({"advance": True})
     assert (r["status"], r["reason"]) == ("done", "battle_won") and f.keys() == ["A"], r
     f, a = mk(n, start="lose", yes_no=True, trainer=True)          # no script facts: the text rule stops there
     r = a.battle_turn({"advance": True})
     assert (r["reason"], r["prompt_basis"]) == ("choice_prompt", "text") and f.keys() == []
+
+
+def test_an_unidentified_box_gets_no_a_with_an_unread_printer():
+    """The review's repro: a box no command of ours names (0xFF), and a known question before its box takes input."""
+    for node in ({"ctrl": "yesno", "text": "Send it to the PC?", "script": (0xFF, 1, 0), "on": {"A": "act2"}},
+                 {"ctrl": "yesno", "text": "Use next POKéMON?", "script": (0x67, 0, 0), "on": {"A": "act2"}}):
+        n = simple_turn({"q": node})
+        f, a = mk(n, start="q", script=True)
+        a.battle_turn({"advance": True})
+        assert f.keys() == [], node
 
 
 def test_a_is_pressed_only_on_a_page_the_printer_holds_for_it():
@@ -1624,6 +1634,17 @@ def test_the_roms_fled_line_is_read_per_page(tmp_path, monkeypatch):
     n = simple_turn({"run": text("Wild Zubat fled\nusing Run Away!", "fade")})       # a foe-prefixed user: the foe's
     f, a = mk(n, vals={"act": 3})
     assert a.battle_turn({"run": True})["reason"] == "foe_fled"
+
+
+def test_a_trainer_battle_is_never_won_on_a_faint_line(tmp_path, monkeypatch):
+    """A trainer's side may hold more Pokémon: a foe faint line alone does not end it as won (the ROM rule)."""
+    _rom_texts(tmp_path, monkeypatch, {"STRINGID_TARGETFAINTED": "{B_DEF_NAME_WITH_PREFIX}\nfainted!\\p"})
+    lines = ["HOTWINGS used Ember!", "Foe Wurmple\nfainted!"]
+    f, a = mk(simple_turn(), party=[])          # no party read: only the faint line could say "won"
+    assert a._outcome(NS(lines=lines)) == "won"                 # a wild battle: the foe's faint ends it
+    f, a = mk(simple_turn(), party=[], trainer=True)
+    a._trainer = True
+    assert a._outcome(NS(lines=lines)) == "unknown"
 
 
 def test_the_roms_faint_line_wins_a_wild_battle_only_for_a_foe(tmp_path, monkeypatch):

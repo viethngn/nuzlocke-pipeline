@@ -10,7 +10,7 @@ from dataclasses import replace
 
 from pipeline.battle.catch import NO_EFFECT
 from pipeline.battle.field_screen import CHOOSING, FieldScreen, read_field_screen
-from pipeline.battle.orders import Order, _check_slot, acting_battlers, check_orders, parse_orders
+from pipeline.battle.orders import Order, _check_slot, acting_battlers, check_orders, parse_orders, switch_refusal
 from pipeline.battle.preview import compact_turn
 from pipeline.battle.preview_doubles import doubles_preview
 from pipeline.battle.screen import flat, prompt_kind
@@ -745,8 +745,8 @@ class DoublesMixin:
         if why is None:
             m = party[slot]
             other = next((q for q, p in self._replaced.items() if p == m.personality and q != pos), None)
-            if m.personality in on.values():
-                why = f"{m.nickname} is already on the field"
+            if (seated := switch_refusal(party, slot, [(pv, None) for pv in on.values()])):
+                why = seated
             elif other:
                 why = f"{m.nickname} is already sent to the {other} position this turn"
         if why:
