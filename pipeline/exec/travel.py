@@ -124,13 +124,6 @@ def _ride_when(edge: dict, s, gates: GateView | None) -> bool | None:
                       gates.holds if gates else lambda i: None)
 
 
-def ride_absent(edge: dict, s, gates: GateView | None = None) -> bool:
-    """The ride is not offered now: its hide flag reads set (the one who offers it is not on the map), or its script's
-    condition (`var_when`) reads failing on every path."""
-    n = edge.get("hide_flag")
-    return bool(n) and len(s.flags or b"") > n // 8 and s.flag(n) or _ride_when(edge, s, gates) is False
-
-
 def gate_label(edge: dict) -> str:
     """What closes an edge, as a word: its gate, or for a warp the swapped layout's condition kind."""
     return "var_gated" if edge.get("var_gated") else "layout_flags" if edge.get("layout_flags") else edge["gate"]
@@ -180,7 +173,8 @@ class GateView:
     key_items: set[int] | None = None                # item ids held in the readable pockets; None when none can be read
     item_names: dict[int, str] = field(default_factory=dict)
     unread: set[int] = field(default_factory=set)    # item ids whose own pocket can not be read: not known held
-    rides: bool = False                              # plan over rides (travel_to walks to one and stops there)
+    rides: bool | str = False                        # plan over rides offered now (travel_to walks to one and stops
+                                                     # there); "any": the absent ones too, only to name one
     var: object = lambda n: None                     # game variable n or None when unread (map_var: no temporary one)
     hm_badges: dict[str, int] = field(default_factory=lambda: field_move_badges(None))
     rule: str | None = "hm_in_bag"
@@ -190,6 +184,13 @@ class GateView:
     def holds(self, i: int) -> bool | None:
         """Item `i` is in the bag; None when its pocket (or the bag) can not be read."""
         return None if self.key_items is None or i in self.unread else i in self.key_items
+
+    def ride_absent(self, edge: dict) -> bool:
+        """The ride is not offered now: its hide flag reads set (the one who offers it is not on the map), or its
+        script's condition (`var_when`) reads failing on every path. Unread is never absent (a doubt instead)."""
+        n = edge.get("hide_flag")
+        return bool(n and self.flag(n)) or bool(edge.get("var_gated")) and "var_when" in edge \
+            and when_holds(edge["var_when"], self.var, self.flag, self.holds) is False
 
     def _item(self, i: int) -> str:
         return self.item_names.get(i, f"item {i}")
@@ -203,7 +204,10 @@ class GateView:
         if edge["kind"] == "script_warp":
             if edge["gate"] != "prompt_door":
                 if self.rides and is_ride(edge):
-                    return True, None
+                    if self.rides == "any" or not self.ride_absent(edge):
+                        return True, None
+                    return False, "a ride that is not offered now (its giver reads hidden or its variable condition " \
+                                  "reads otherwise)"
                 return False, "a story script moves you there; it can not be walked"
             for n in edge.get("needs", ()):
                 ok = self._need(n)
@@ -969,6 +973,15 @@ class TravelMixin:
                 return res("done", "reached", s, "already there" if not legs else None)
             plan = nav.plan(here, goal_nodes, gates) if here is not None else None
             if plan is not None and (ridden := self._ride_plan(nav, here, goal_nodes, gates, plan, s)):
+                if (gone := ridden.get("absent")) is not None:      # no walk toward a ride not offered now
+                    ride, _ = self._ride(nav, gone, s, gates)
+                    return res("failed", "no_path", self._state(),
+                               f"the way to the target goes on by a ride to map {ride['to']}"
+                               + (f" ({ride['to_name']})" if ride.get("to_name") else "")
+                               + " that is not offered now: "
+                               + ride["condition"].split(": ", 1)[1].removeprefix("it is not offered now: ")
+                               + ". The way is closed until the ride is offered; nothing was pressed",
+                               ride=ride, closed=[])
                 plan = ridden
             if plan is None or plan.get("no_path"):
                 # the room in memory may differ from the ROM layout the graph was built from: leave it by the live grid
@@ -1020,13 +1033,6 @@ class TravelMixin:
                     edge = e
                 if is_ride(edge):       # travel_to never rides (D-199): walk to its start, stop, name it
                     ride, stand = self._ride(nav, edge, s, gates)
-                    if ride_absent(edge, s, gates):     # not offered now: no walk to an empty start
-                        return res("failed", "no_path", self._state(),
-                                   f"the way to the target goes on by a ride to map {ride['to']}"
-                                   + (f" ({ride['to_name']})" if ride.get("to_name") else "")
-                                   + f" that is not offered now: {ride['condition'].split(': ', 1)[1]}. The way is "
-                                   "closed until the ride is offered; nothing was pressed",
-                                   ride=ride, closed=[])
                     if stand is not None and (s.x, s.y) != stand:
                         r = self.walk_to(*stand, avoid_grass=avoid_grass, swim=nav.nodes[here]["kind"] == "water",
                                          fight_trainers=fight_trainers, confirm=confirm, detour_limit=detour_limit)
@@ -1100,13 +1106,17 @@ class TravelMixin:
         return out
 
     def _ride_plan(self, nav, here, goals, gates, plan, s) -> dict | None:
-        """The plan over a ride when the way needs one: no other way, or a cheaper one over rides whose offer is not in
-        doubt. None otherwise."""
+        """The plan over rides offered now when the way needs one: no other way, or a cheaper one over rides whose offer
+        is not in doubt. {"absent": edge} when no way is left but over a ride not offered now. None otherwise."""
         p = nav.plan(here, goals, replace(gates, rides=True))
         rides = [e for e in p.get("edges", ()) if is_ride(e)]
-        if not rides or not (plan.get("no_path") or p["cost"] < plan["cost"] and not any(ride_doubt(e, s, gates) for e in rides)):
-            return None
-        return p
+        if rides and (plan.get("no_path") or p["cost"] < plan["cost"] and not any(ride_doubt(e, s, gates) for e in rides)):
+            return p
+        if plan.get("no_path") and p.get("no_path"):
+            q = nav.plan(here, goals, replace(gates, rides="any"))
+            if (gone := next((e for e in q.get("edges", ()) if is_ride(e) and gates.ride_absent(e)), None)) is not None:
+                return {"absent": gone}
+        return None
 
     def _ride(self, nav, edge, s, gates=None) -> tuple[dict, tuple[int, int] | None]:
         """({map, at, to, to_name, via?, stand?, face?, condition?}, the tile to stand on, next to the ride's start, nearest

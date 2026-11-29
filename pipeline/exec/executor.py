@@ -582,7 +582,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         except Exception:  # noqa: BLE001 - no world data: no triggers known
             return {}
         out = {}
-        for tile, rs in live_triggers(recs, map_var(s, key)).items():
+        var, armed = map_var(s, key), armed_values(recs)
+        for tile, rs in live_triggers(recs, var).items():
             for r in rs:
                 arm = r.get("armed_while") or []
                 if arm and s.flags and not all(s.flag(c["flag"]) == c["set"] for c in arm):
@@ -590,10 +591,12 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 if wild := (r.get("battle") or {}).get("wild"):
                     names = " or ".join(str(self._species().get(str(sp), {}).get("name") or f"species {sp}")
                                         if sp is not None else "a Pokémon the script sets elsewhere" for sp in wild)
+                    runs = ("whether it still runs is not read" if trigger_runs(r, var, armed) is None else
+                            f"it runs while variable {r['var']:#x} is {r['value']} (it reads {r['value']})" if r["var"]
+                            else "it runs on every step")
                     out[tile] = (f"the step trigger at {tile} starts a wild battle with {names} (a static encounter: "
-                                 "the area's one chance while its encounter is unused, and a strong foe can KO); whether "
-                                 "it still runs is not read. Nothing was pressed for it: call again with confirm=True "
-                                 "to step on")
+                                 f"the area's one chance while its encounter is unused, and a strong foe can KO); {runs}. "
+                                 "Nothing was pressed for it: call again with confirm=True to step on")
         return out
 
     def room_objects(self, s: GameState) -> list[dict]:
@@ -1148,7 +1151,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                                        f"the rotating gates read {list(got)} where the plan expected {list(want)}")
                                    + ": the walk stopped; nothing more pressed")
                     orient = got
-                if ahead is None and here in positions[last + 1:]:
+                if ahead is None and here != (prev.x, prev.y) and here in positions[last + 1:]:
                     # never on a planned press: those tiles were crossed unchecked for trainer sight and encounters
                     return res("interrupted", "overshot", s,
                                f"one press moved you from {(prev.x, prev.y)} to {here}, past {positions[i + 1]}: the "
