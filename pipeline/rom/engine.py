@@ -44,6 +44,8 @@ ENGINE_FACTS: dict[str, str] = {
                                           "the forfeit box",
     "pipeline.world.gates": "rotating-gate orientation storage (one byte per gate from VAR_TEMP_0, 1.9.3 "
                             "rotating_gate.c:641-658) and push[dir - 1] DIR order",
+    "pipeline.rom.extract.trades": "struct InGameTrade (60 bytes; species +0x0E, OT id +0x18, requested species +0x38) "
+                                   "and gSpecialVars[4] = &gSpecialVar_0x8004 (GetInGameTradeSpeciesInfo's index)",
     "pipeline.state.reader": "the Match Call window template (match_call.c sMatchCallTextWindow, 8 bytes) and its "
                              "PIXEL_FILL(8); gTextPrinters indexed by window id",
 }

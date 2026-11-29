@@ -208,3 +208,5 @@ from pipeline.rom.extract.gates import step_rotating_gates  # noqa: E402
 STEPS["rotating_gates"] = Step(step_rotating_gates, deps=["maps"])
 from pipeline.rom.extract.battle_script import step_battle_script  # noqa: E402
 STEPS["battle_script"] = Step(step_battle_script, deps=[])
+from pipeline.rom.extract.trades import step_trades  # noqa: E402
+STEPS["trades"] = Step(step_trades, deps=[])

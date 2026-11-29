@@ -2208,6 +2208,32 @@ def test_a_party_swapped_by_a_script_is_a_loan_not_a_gift(env):
     assert s.of("gift") == [] and eng.ledger.temporary == {LENT.personality}    # a loan is never a gift later
 
 
+def test_a_one_for_one_swap_matching_the_roms_trade_table_is_a_trade_judged_as_a_gift(env):
+    """Follow-up item 5 (D-202 item 6): the newcomer carries the trade table's fixed OT id and species, and the one who
+    left is the species it asks for: an in-game trade, judged by the gift rules, never a loan. Anything else: as before."""
+    ext, _ = env
+    (ext / "trades.json").write_text(json.dumps({"addr": "0x08000000", "trades": [
+        {"index": 0, "species": 263, "ot_id": 4242, "requested_species": 258}]}))
+    traded = NS(**{**vars(mon(1100000009, 263, 7)), "ot_id": 4242})
+    eng, s = make_engine(env), Sink()
+    _own(eng, [OWN_A, OWN_B])
+    eng.after("interact", {}, {}, st(party=[OWN_A, OWN_B]), st("dialogue", party=[traded, OWN_B]), [], s)
+    assert not [c for c in s.of("rule_note") if c[1]["note"] == "temporary_party"]
+    (g,) = [c[1] for c in s.of("gift")]
+    assert g["personality"] == traded.personality and g["in_game_trade"] == {"ot_id": 4242, "gave": {
+        "personality": OWN_A.personality, "species": 258}}
+    for other in (NS(**{**vars(traded), "ot_id": 4243}), NS(**{**vars(traded), "species": 1})):
+        eng, s = make_engine(env), Sink()
+        _own(eng, [OWN_A, OWN_B])
+        eng.after("interact", {}, {}, st(party=[OWN_A, OWN_B]), st("dialogue", party=[other, OWN_B]), [], s)
+        assert [c for c in s.of("rule_note") if c[1]["note"] == "temporary_party"] and not s.of("gift")
+    eng, s = make_engine(env), Sink()                   # the one who left is not the asked species: a loan
+    _own(eng, [OWN_B, mon(1100000010, 270, 9)])
+    eng.after("interact", {}, {}, st(party=[mon(1100000010, 270, 9), OWN_B]), st("dialogue", party=[traded, OWN_B]),
+              [], s)
+    assert [c for c in s.of("rule_note") if c[1]["note"] == "temporary_party"] and not s.of("gift")
+
+
 def test_a_plain_gift_with_nobody_removed_is_still_a_gift(env):
     eng, s = make_engine(env), Sink()
     _own(eng, [OWN_A, OWN_B])

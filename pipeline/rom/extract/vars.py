@@ -28,16 +28,11 @@ def _ram_table(rom, t: int) -> int:
     return n
 
 
-def find_vars_symbol(rom, profile) -> dict:
-    """``{addr, size, evidence}`` for sb1.vars, or ``{"not_found": why}``. Kept only when the pools holding
-    gSaveBlock1Ptr next to a table of >= MIN_TABLE RAM pointers name exactly one such table and exactly one
-    constant C in [-VARS_START, 0) (an offset below 0x8000), and 2 * (C + VARS_START) is the flags' end (SaveBlock1 field order
-    of expansion 1.9.3 include/global.h: flags, then vars)."""
-    sb1, flags = profile.symbols.get("gSaveBlock1Ptr"), profile.symbols.get("sb1.flags")
-    if sb1 is None or flags is None:
-        return {"not_found": "needs gSaveBlock1Ptr and sb1.flags in the profile"}
+def _var_pools(rom, sb1_addr: int) -> tuple[dict, set, list]:
+    """({table: RAM pointers}, negative constants, pools) of the literal pools holding gSaveBlock1Ptr next to a table
+    of >= MIN_TABLE RAM pointers (the variable functions')."""
     data = rom.bytes_at(0x08000000, len(rom))
-    needle, words, pos = struct.pack("<I", sb1.addr), [], data.find(struct.pack("<I", sb1.addr))
+    needle, words, pos = struct.pack("<I", sb1_addr), [], data.find(struct.pack("<I", sb1_addr))
     while pos >= 0:
         if pos % 4 == 0:
             words.append(pos)
@@ -51,6 +46,28 @@ def find_vars_symbol(rom, profile) -> dict:
         pools.append(0x08000000 + p)
         tables.update({t: _ram_table(rom, t) for t in found.values()})
         consts |= {w for w in map(rom.u32, near) if 2**32 - VARS_START <= w < 2**32}
+    return tables, consts, pools
+
+
+def special_vars_table(rom, profile) -> int | str:
+    """gSpecialVars' ROM address (the one RAM-pointer table the variable functions' pools name), or why not."""
+    sb1 = profile.symbols.get("gSaveBlock1Ptr")
+    if sb1 is None:
+        return "needs gSaveBlock1Ptr in the profile"
+    tables, _, pools = _var_pools(rom, sb1.addr)
+    return next(iter(tables)) if len(tables) == 1 else \
+        f"{len(pools)} pool(s) holding gSaveBlock1Ptr name {len(tables)} RAM-pointer tables, need exactly 1"
+
+
+def find_vars_symbol(rom, profile) -> dict:
+    """``{addr, size, evidence}`` for sb1.vars, or ``{"not_found": why}``. Kept only when the pools holding
+    gSaveBlock1Ptr next to a table of >= MIN_TABLE RAM pointers name exactly one such table and exactly one
+    constant C in [-VARS_START, 0) (an offset below 0x8000), and 2 * (C + VARS_START) is the flags' end (SaveBlock1 field order
+    of expansion 1.9.3 include/global.h: flags, then vars)."""
+    sb1, flags = profile.symbols.get("gSaveBlock1Ptr"), profile.symbols.get("sb1.flags")
+    if sb1 is None or flags is None:
+        return {"not_found": "needs gSaveBlock1Ptr and sb1.flags in the profile"}
+    tables, consts, pools = _var_pools(rom, sb1.addr)
     where = f"{len(pools)} pool(s) holding gSaveBlock1Ptr 0x{sb1.addr:08X} next to a RAM-pointer table"
     if len(tables) != 1:
         return {"not_found": f"{where}; {len(tables)} distinct tables {[hex(t) for t in tables]}, need exactly 1"}
