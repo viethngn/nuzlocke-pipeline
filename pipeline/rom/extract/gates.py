@@ -83,8 +83,15 @@ def find_gate_tables(rom) -> dict:
             "basis": "expansion 1.9.3 rotating_gate.c tables, each found once by its bytes; push[dir - 1] for "
                      "DIR_SOUTH 1, NORTH 2, WEST 3, EAST 4, indexed [y*4 + x], x = dest.x - gate.x + 2, y = dest.y "
                      "- gate.y + 2; byte (rotation << 4) | (arm << 1) | long, rotation 1 anticlockwise, 2 clockwise, "
-                     "0xFF none; swept_* [arm*2 + long] relative to the gate tile, checked against map collision "
-                     "only; arm_layout[shape][arm*2 + long]; every puzzle uses these same tables"}
+                     "0xFF none (arm 0..3 = N E S W, long 0 the near half, 1 the far half); the step is judged "
+                     "only when normal collision allows it; a gate's box is 0 <= x, y <= 3 in that index; the gates "
+                     "go in config order; a gate whose box holds dest, whose push entry is not 0xFF, decides; it has that arm when arm_layout[shape][((arm - "
+                     "orientation + 4) % 4) * 2 + long] is 1, else it is skipped; if it has the arm, it turns "
+                     "when every layout arm i (0..3), half j (0..1) set in arm_layout[shape][2i + j] leaves the tile "
+                     "gate + swept[2 * ((orientation + i) % 4) + j] with map collision 0 (map collision only: no "
+                     "objects, no other gates, no elevation), swept_cw for rotation 2 and swept_acw for 1; then "
+                     "orientation becomes (orientation + 1) % 4 clockwise or (orientation + 3) % 4 anticlockwise and "
+                     "the step goes ahead; else the step is blocked. Every puzzle uses these same tables"}
 
 
 def _ewram(w: int) -> bool:
@@ -95,14 +102,15 @@ def _pool_words(rom, p: int, reach: int) -> list[int]:
     return [rom.u32(a) for a in range(p - reach, p + reach + 4, 4) if rom.contains(a, 4)]
 
 
-def _loader_picks(rom, start: int, end: int, configs: set[int]) -> list[tuple[int, int, int, int]]:
-    """(map key, config, count, ldr address) for each `ldr =config` in Thumb code [start, end) whose block starts at
-    the target of a `beq` taken after `cmp <ldrsh value>, <constant>`, with one `mov #imm` (the count) in the block."""
+def _loader_picks(rom, start: int, end: int, configs: set[int]) -> tuple[list, list]:
+    """(picks, misses): a pick (map key, config, count, ldr address) for each `ldr =config` in Thumb code [start, end)
+    whose block starts at the target of a `beq` taken after `cmp <ldrsh value>, <constant>`, with one `mov #imm` (the
+    count) in the block; a miss (config, ldr address) for every other `ldr =config`."""
     regs: dict[int, object] = {}
     cmp_const = None
     targets: dict[int, int] = {}       # beq target -> compared constant
     movs: list[tuple[int, int]] = []   # (address, imm)
-    out = []
+    out, misses = [], []
     for a in range(start, end, 2):
         h = rom.u16(a)
         was_cmp, cmp_now = cmp_const, None
@@ -120,6 +128,8 @@ def _loader_picks(rom, start: int, end: int, configs: set[int]) -> list[tuple[in
                 count = [i for m, i in movs if t is not None and t <= m < a]
                 if t is not None and len(count) == 1:
                     out.append((targets[t], w, count[0], a))
+                else:
+                    misses.append((w, a))
         elif h >> 9 == 0b0101111:                           # ldrsh rd, [rn, rm]
             regs[h & 7] = "key"
         elif h >> 6 == 0b0100001010:                        # cmp rn, rm
@@ -128,14 +138,22 @@ def _loader_picks(rom, start: int, end: int, configs: set[int]) -> list[tuple[in
         elif h >> 8 == 0xD0 and was_cmp is not None:        # beq
             targets[a + 4 + ((h & 0xFF ^ 0x80) - 0x80) * 2] = was_cmp
         cmp_const = cmp_now
-    return out
+    return out, misses
+
+
+def _gate_like(rom, addr: int, n_shapes: int) -> bool:
+    """The 8 bytes at addr read as a well-formed gate entry (a map is at most 1024 tiles wide)."""
+    x, y, s, o, pad = struct.unpack("<hhBBH", rom.bytes_at(addr, 8))
+    return not pad and s < n_shapes and o <= 3 and 0 <= x < 1024 and 0 <= y < 1024
 
 
 def find_gate_puzzles(rom, tables: dict, maps) -> dict:
-    """``{"puzzles": {"g.n": {...}}, "evidence": [...]}`` or ``{"not_found": why}``. The config word
-    (sRotatingGate_PuzzleConfig) is the one EWRAM literal in every pool beside the arm layout's address; each pool
-    holding it next to ROM pointers is a loader's: `_loader_picks` reads which map key loads which config with which
-    count. Kept only when every loader agrees, each map exists, and every entry is a well-formed gate on its map."""
+    """``{"puzzles": {"g.n": {...}}, "unread_loaders": [...], "evidence": [...]}`` or ``{"not_found": why}``. The
+    config word (sRotatingGate_PuzzleConfig) is the one EWRAM literal in every pool beside the arm layout's address;
+    each pool holding it next to ROM pointers is a loader's: `_loader_picks` reads which map key loads which config
+    with which count. A map's puzzle is written as ``{"refused": why}`` (its gates unknown) unless every loader agrees,
+    its config is its own, the map exists and every entry is a well-formed gate on it. ``unread_loaders`` lists loads
+    of a gate-like config whose map compare the decoder could not read: some map's gates are then unknown."""
     if "not_found" in tables:
         return {"not_found": f"gate tables: {tables['not_found']}"}
     data = rom.bytes_at(ROM_BASE, len(rom))
@@ -146,11 +164,17 @@ def find_gate_puzzles(rom, tables: dict, maps) -> dict:
         return {"not_found": f"{len(layout_refs)} literal(s) of the arm layout share {len(common)} EWRAM words "
                              f"{sorted(hex(w) for w in common)}, need exactly 1 (the puzzle-config pointer)"}
     word = common.pop()
-    picks = {}
+    picks, misses = {}, {}
+    known = {int(a, 16) for a in tables["addrs"].values()}
     for p in _hits(data, struct.pack("<I", word), 4):
         p += ROM_BASE
-        configs = {w for w in _pool_words(rom, p, CONFIG_POOL) if rom.contains(w, 8) and w % 4 == 0}
-        picks |= {a: (key, cfg, n) for key, cfg, n, a in _loader_picks(rom, max(ROM_BASE, p - CODE_BACK), p, configs)}
+        configs = {w for w in _pool_words(rom, p, CONFIG_POOL) if rom.contains(w, 8) and w % 4 == 0} - known
+        got, missed = _loader_picks(rom, max(ROM_BASE, p - CODE_BACK), p, configs)
+        picks |= {a: (key, cfg, n) for key, cfg, n, a in got}
+        misses |= {a: cfg for cfg, a in missed if _gate_like(rom, cfg, len(tables["arm_layout"]))}
+    picked = {cfg for _k, cfg, _n in picks.values()}
+    unread = [{"config": f"0x{cfg:08X}", "at": f"0x{a:08X}", "why": "a gate-like config is loaded here, but no map "
+               "compare and single count were read before it"} for a, cfg in sorted(misses.items()) if cfg not in picked]
     by_map: dict[int, set] = {}
     for key, cfg, count in picks.values():
         by_map.setdefault(key, set()).add((cfg, count))
@@ -158,28 +182,44 @@ def find_gate_puzzles(rom, tables: dict, maps) -> dict:
              f"literals); {len(picks)} loader pick(s) at {', '.join(f'0x{a:08X}' for a in sorted(picks))}")
     if not by_map:
         return {"not_found": f"{where}: no `cmp map key; beq; mov #count; ldr =config` found"}
-    if any(len(v) != 1 for v in by_map.values()) or len({c for v in by_map.values() for c, _n in v}) != len(by_map):
-        return {"not_found": f"{where}: loaders disagree {({hex(k): sorted(v) for k, v in by_map.items()})}"}
+    owners: dict[int, set] = {}
+    for key, v in by_map.items():
+        for cfg, _n in v:
+            owners.setdefault(cfg, set()).add(key)
     dims = {f"{m.group}.{m.num}": (rom.s32(rom.u32(m.header_addr)), rom.s32(rom.u32(m.header_addr) + 4))
             for m in maps}
     puzzles, refused = {}, []
-    for key, ((cfg, count),) in sorted(by_map.items()):
+    for key, v in sorted(by_map.items()):
         mid = f"{key & 0xFF}.{key >> 8}"
-        if mid not in dims or not 0 < count <= MAX_GATES or not rom.contains(cfg, 8 * count):
-            refused.append(f"key 0x{key:04X} -> map {mid}, {count} gates at 0x{cfg:08X}: no such map or bad count")
+        (cfg, count), why = min(v), None
+        if len(v) > 1:
+            why = f"loaders disagree on map {mid}: {sorted(f'0x{c:08X} x{n}' for c, n in v)}"
+        elif len(owners[cfg]) > 1:
+            why = (f"config 0x{cfg:08X} is loaded for maps "
+                   f"{sorted(f'{k & 0xFF}.{k >> 8}' for k in owners[cfg])}: one config cannot be two maps' puzzle")
+        elif mid not in dims:
+            why = f"key 0x{key:04X} names map {mid}, which does not exist"
+        elif not 0 < count <= MAX_GATES or not rom.contains(cfg, 8 * count):
+            why = f"bad gate count {count} for config 0x{cfg:08X}"
+        if why:
+            refused.append(why)
+            puzzles[mid] = {"refused": why}
             continue
         w, h = dims[mid]
         gates = [struct.unpack_from("<hhBBH", rom.bytes_at(cfg + 8 * i, 8)) for i in range(count)]
         bad = [i for i, (x, y, s, o, pad) in enumerate(gates)
                if pad or s >= len(tables["arm_layout"]) or o > 3 or not (0 <= x < w and 0 <= y < h)]
         if bad:     # a dropped gate would shift every later gate's orientation byte: refuse the puzzle
-            refused.append(f"map {mid} config 0x{cfg:08X}: gate(s) {bad} not a gate inside the {w}x{h} map")
+            why = f"map {mid} config 0x{cfg:08X}: gate(s) {bad} not a gate inside the {w}x{h} map"
+            refused.append(why)
+            puzzles[mid] = {"refused": why}
             continue
         puzzles[mid] = {"gates": [{"at": [x, y], "shape": s, "orientation": o} for x, y, s, o, _p in gates],
                         "orientation_vars": ORIENTATION_VARS, "config": f"0x{cfg:08X}", "map_key": f"0x{key:04X}"}
-    return {"puzzles": puzzles, "refused": refused, "evidence": [where] + [
-        f"map key 0x{int(p['map_key'], 16):04X} (group | num << 8) -> {m}: {len(p['gates'])} gates at {p['config']}"
-        for m, p in puzzles.items()]}
+    refused += [f"{u['why']} (config {u['config']} at {u['at']})" for u in unread]
+    return {"puzzles": puzzles, "unread_loaders": unread, "refused": refused, "evidence": [where] + [
+        f"map key {p['map_key']} (group | num << 8) -> {m}: {len(p['gates'])} gates at {p['config']}"
+        for m, p in puzzles.items() if "gates" in p]}
 
 
 def step_rotating_gates(ctx) -> None:
@@ -188,8 +228,10 @@ def step_rotating_gates(ctx) -> None:
     tables = find_gate_tables(ctx.rom)
     got = find_gate_puzzles(ctx.rom, tables, ctx.data["maps"])
     ok = "not_found" not in got
-    ctx.report.check("rotating gate tables and puzzles found by content", ok,
-                     "; ".join(got["evidence"] + got["refused"]) if ok else f"{got['not_found']}; no "
-                     "rotating_gates.json written")
-    if ok:
-        write_json(ctx.rom_id, "rotating_gates", {"tables": tables, "puzzles": got["puzzles"]})
+    ctx.report.check("rotating gate tables and puzzles found by content", ok and not got["refused"],
+                     "; ".join(got["evidence"] + got["refused"]) if ok else f"{got['not_found']}; rotating_gates.json "
+                     "says not_found")
+    # a refusal replaces an older file: readers must not plan over stale gates
+    write_json(ctx.rom_id, "rotating_gates", {"tables": tables, "puzzles": got["puzzles"],
+                                              "unread_loaders": got["unread_loaders"]} if ok else
+               {"not_found": got["not_found"]})
