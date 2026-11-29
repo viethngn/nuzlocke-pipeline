@@ -1,0 +1,87 @@
+"""The battle string table: found by the code that reads it, decoded with placeholders; the hand phrases checked."""
+import struct
+from pathlib import Path
+
+import pytest
+
+from pipeline.battle.condition_phrases import LOAF, RECHARGE
+from pipeline.rom.charmap import encode_text
+from pipeline.rom.extract.battle_text import MIN_SLOTS, decode_template, find_battle_strings, read_battle_text
+from pipeline.world.rom_image import RomImage
+
+ROM = next(iter((Path(__file__).resolve().parent.parent / "roms").glob("seaglass-*/rom/*.gba")), None)
+TABLE, STRS, CODE, POOL = 0x1000, 0x4000, 0x200, 0x220
+ATK, T1_CLASS, T1_NAME = 0x0F, 0x1C, 0x1D        # B_TXT_* ids (1.9.3 include/battle_message.h)
+
+
+def ph(code: int) -> bytes:
+    return bytes([0xFD, code])
+
+
+def make_rom(strings: dict[int, bytes], code=True, extra=b"") -> RomImage:
+    """MIN_SLOTS table slots from 0x08001000 (slot k = id k+12), each a made-up string unless `strings` gives it (None
+    leaves the slot NULL); with `code`, a function at 0x08000200 that does sub r3,#12; lsl r3,#2; ldr r0,[r3,r2]
+    with r2 = the table from its pool, and a second pool word pointing at a made-up trainer intro."""
+    data = bytearray(0x20000)
+    at = STRS
+    for k in range(MIN_SLOTS):
+        s = strings.get(k + 12, encode_text(f"Filler line {k}."))
+        if s is None:
+            continue
+        data[at:at + len(s)] = s
+        struct.pack_into("<I", data, TABLE + 4 * k, 0x08000000 + at)
+        at += len(s)
+    intro = ph(T1_CLASS) + encode_text(" ")[:-1] + ph(T1_NAME) + encode_text("\nwants a duel!")
+    data[at:at + len(intro)] = intro
+    if code:
+        # push {r4,lr}; ldr r2,[pc,#0x1C]; sub r3,#12; lsl r3,r3,#2; ldr r0,[r3,r2]; ldr r1,[pc,#0x18]; pop {r4,pc}
+        struct.pack_into("<7H", data, CODE, 0xB510, 0x4A07, 0x3B0C, 0x009B, 0x5898, 0x4906, 0xBD10)
+        struct.pack_into("<2I", data, POOL, 0x08000000 + TABLE, 0x08000000 + at)
+    data[0x18000:0x18000 + len(extra)] = extra
+    return RomImage.from_bytes(bytes(data))
+
+
+def test_the_table_is_found_by_its_reader_and_null_slots_are_allowed():
+    got = find_battle_strings(make_rom({20: None, 21: None}))
+    assert (got["addr"], got["start"], got["count"]) == (0x08001000, 12, MIN_SLOTS)
+    assert "sub" in got["basis"]
+
+
+def test_no_reader_no_table():
+    assert find_battle_strings(make_rom({}, code=False)) is None
+
+
+def test_a_template_keeps_its_placeholders_and_breaks():
+    s = ph(ATK) + encode_text(" zips\nby!")[:-1] + b"\xfb\xff"
+    assert decode_template(s) == "{B_ATK_NAME_WITH_PREFIX} zips\nby!\\p"
+    rom = make_rom({13: s})
+    out = read_battle_text(rom)
+    assert out["table"] == {"addr": "0x08001000", "start": 12, "count": MIN_SLOTS}
+    assert out["strings"]["STRINGID_PKMNGAINEDEXP"] == "{B_ATK_NAME_WITH_PREFIX} zips\nby!\\p"
+
+
+def test_the_intro_comes_from_the_readers_pool_by_its_placeholders():
+    out = read_battle_text(make_rom({}))
+    assert out["other"]["trainer_intro"]["template"] == "{B_TRAINER1_CLASS} {B_TRAINER1_NAME}\nwants a duel!"
+
+
+def test_phrase_check_true_only_for_a_fragment_in_some_template():
+    loaf = encode_text(LOAF[1].replace("\\n", "\n"))
+    out = read_battle_text(make_rom({100: ph(ATK) + encode_text(" ")[:-1] + loaf}))
+    assert out["phrase_check"]["loaf"] is True and out["phrase_check"]["recharge"] is False
+    assert all(k.startswith(("field.", "conditions.")) or k in ("loaf", "recharge") for k in out["phrase_check"])
+
+
+def test_without_a_table_the_check_reads_the_whole_rom():
+    out = read_battle_text(make_rom({}, code=False, extra=encode_text(RECHARGE[1].replace("\\n", "\n"))))
+    assert out["table"] is None and out["strings"] == {} and out["other"] == {}
+    assert out["phrase_check"]["recharge"] is True and out["phrase_check"]["loaf"] is False
+
+
+@pytest.mark.skipif(ROM is None, reason="Seaglass ROM not present")
+def test_seaglass():
+    out = read_battle_text(RomImage(ROM))
+    assert out["table"] == {"addr": "0x084C9A44", "start": 12, "count": 701}
+    assert "gained" in out["strings"]["STRINGID_PKMNGAINEDEXP"]
+    assert out["phrase_check"]["loaf"] and out["phrase_check"]["recharge"]
+    assert "would like to battle" in out["other"]["trainer_intro"]["template"]
