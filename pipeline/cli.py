@@ -147,7 +147,7 @@ def cmd_dev(args: argparse.Namespace) -> int:
                     raise dev.DevError(f"no map {args.map_group}.{args.map_num} in the ROM")
                 out = dev.warp(c, prof, args.map_group, args.map_num, args.x, args.y, size)
             else:
-                out = dev.heal_party(c, prof)
+                out = dev.heal_party(c, prof, dev.dead_personalities(run))
         except dev.DevError:
             raise
         except Exception as e:      # e.g. a bridge failure after a write: the cheat may have landed, so log it
@@ -351,7 +351,7 @@ def build_parser() -> argparse.ArgumentParser:
     q = dsub.add_parser("set-money", help="set the money")
     q.add_argument("rom_id")
     q.add_argument("amount", type=int)
-    q = dsub.add_parser("heal-party", help="full HP and no status for the party")
+    q = dsub.add_parser("heal-party", help="full HP and no status for the party, but never for the dead by the rules")
     q.add_argument("rom_id")
     q = dsub.add_parser("set-party-mon", help="outside a battle, rewrite a party member (stats and checksum follow); "
                         "level or exp sets the other, exp-to-next counts down to the next level")

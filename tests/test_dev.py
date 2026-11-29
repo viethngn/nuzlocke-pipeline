@@ -98,6 +98,19 @@ def test_heal_party_sets_full_hp_and_clears_status():
     assert c.read(PARTY + 0x50, 4) == bytes(4)
 
 
+def test_heal_party_never_raises_the_dead_by_the_rules(session):
+    """Fix wave round 5, item 11 (live fault 8): heal-party gave HP to a member dead by the rules."""
+    d = session("pipeline-tests", "active")
+    (d / "events.jsonl").write_text(json.dumps({"id": "e000001", "type": "death", "data": {"personality": 0xBEEF,
+                                                                                         "species": 10}}) + "\n")
+    c, p = Client(), profile()
+    c.put(PARTY + 100, struct.pack("<I", 0xBEEF))                 # slot 2 is the dead one
+    c.put(PARTY + 100 + 0x56, struct.pack("<H", 0))
+    assert dev.heal_party(c, p, dev.dead_personalities(dev.require_test_run("rom1"))) == \
+        {"healed": 1, "skipped_dead_slots": [2]}
+    assert struct.unpack("<H", c.read(PARTY + 100 + 0x56, 2))[0] == 0 and struct.unpack("<H", c.read(PARTY + 0x56, 2))[0] == 20
+
+
 @pytest.fixture
 def session(tmp_path, monkeypatch, real_active_run):
     from pipeline import paths
