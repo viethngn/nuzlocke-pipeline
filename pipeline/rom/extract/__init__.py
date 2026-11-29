@@ -77,7 +77,7 @@ STEPS["species"] = Step(step_species, deps=[])
 from pipeline.rom.extract.items import step_items  # noqa: E402
 STEPS["items"] = Step(step_items, deps=["scripts", "story"])
 from pipeline.rom.extract.battle_facts import step_battle_facts  # noqa: E402
-STEPS["battle_facts"] = Step(step_battle_facts, deps=[])
+STEPS["battle_facts"] = Step(step_battle_facts, deps=["items"])
 
 # Finders for tables the steps need: profile key -> (finder, required)
 # tables whose readers have a planned fallback (World.tile_attrs None: the hand list, tiles_basis "hand list")
