@@ -99,7 +99,7 @@ def test_heal_party_sets_full_hp_and_clears_status():
 
 
 @pytest.fixture
-def session(tmp_path, monkeypatch):
+def session(tmp_path, monkeypatch, real_active_run):
     from pipeline import paths
     monkeypatch.setattr(launch, "SESSION", tmp_path / "session.json")
     monkeypatch.setattr(paths, "ROMS", tmp_path / "roms")
@@ -139,7 +139,32 @@ def test_an_unknown_rom_id_says_so_not_wrong_run(session, capsys):
         assert f"unknown ROM id {ns.rom_id!r} (usage: nuz dev {ns.dev_cmd} {usage}" in out
 
 
-def test_no_session_refuses(tmp_path, monkeypatch):
+def test_a_process_that_switched_runs_acts_on_the_new_run(session):
+    """The run is read when the cheat runs: a long-lived process sees the session written after its first call."""
+    d1 = session("pipeline-tests", "active", run_id="t1")
+    assert dev.require_test_run("rom1").dir == d1
+    d2 = session("pipeline-tests", "active", run_id="t2")
+    assert dev.require_test_run("rom1").dir == d2
+    session("main-story", "active", run_id="real")
+    with pytest.raises(dev.DevError, match="real runs never cheat"):
+        dev.require_test_run("rom1")
+
+
+def test_require_test_run_asks_context_each_call(session, monkeypatch):
+    """No name bound at import: whatever pipeline.run.context.active_run is now decides (a test's stand-in too)."""
+    from pipeline.run import context
+    from pipeline.run.context import RunRef
+    session("main-story", "active", run_id="real")
+    d = session("pipeline-tests", "active", run_id="t1")
+    session("main-story", "active", run_id="real")
+    monkeypatch.setattr(context, "active_run", lambda: RunRef("rom1", "t1", d))
+    assert dev.require_test_run("rom1").dir == d
+    monkeypatch.setattr(context, "active_run", lambda: RunRef("rom1", "real", d.parent / "real"))
+    with pytest.raises(dev.DevError, match="real runs never cheat"):
+        dev.require_test_run("rom1")
+
+
+def test_no_session_refuses(tmp_path, monkeypatch, real_active_run):
     monkeypatch.setattr(launch, "SESSION", tmp_path / "none.json")
     with pytest.raises(dev.DevError, match="no active run"):
         dev.require_test_run("rom1")
@@ -445,10 +470,49 @@ def warp_profile():
 def test_warp_writes_location_pos_then_starts_the_games_map_load():
     c, p = WarpClient(), warp_profile()
     r = dev.warp(c, p, 1, 3, 10, 12, (20, 20))
-    assert r == {"before": {"map": [0, 9], "pos": [7, 8]}, "after": {"map": [1, 3], "pos": [10, 12]}}
+    assert r == {"before": {"map": [0, 9], "pos": [7, 8]}, "after": {"map": [1, 3], "pos": [10, 12]},
+                 "settled": True, "settle_frames": 4}
     assert c.writes[0] == (SB1 + LOC_OFF, struct.pack("<bbbxhh", 1, 3, -1, 10, 12))
     assert c.writes[1] == (SB1 + POS_OFF, struct.pack("<hh", 10, 12))
     assert c.writes[2] == (GMAIN, struct.pack("<II", 0, LOAD_MAP)) and len(c.writes) == 3
+
+
+class SlowWarpClient(WarpClient):
+    """callback2 reads CB2_LoadMap for ``load_reads`` reads, then overworld with the lock held for ``lock_reads``."""
+
+    def __init__(self, load_reads, lock_reads):
+        super().__init__()
+        self.load_reads, self.lock_reads, self.advanced, self.keys = load_reads, lock_reads, 0, []
+
+    def press(self, *a, **k):
+        self.keys.append(a)
+
+    def advance(self, n):
+        self.advanced += n
+        if struct.unpack("<I", self.read(GMAIN + 4, 4))[0] != LOAD_MAP:
+            self.lock_reads -= 1
+            if self.lock_reads <= 0:
+                self.put(LOCK, b"\x00")
+            return
+        self.load_reads -= 1
+        if self.load_reads <= 0:
+            super().advance(n)
+            self.put(LOCK, b"\x01")             # the field script still holds the controls after the load
+
+
+def test_warp_waits_for_the_map_load_and_the_field_to_settle():
+    c, p = SlowWarpClient(load_reads=12, lock_reads=5), warp_profile()
+    r = dev.warp(c, p, 1, 3, 10, 12, (20, 20))
+    assert r["settled"] is True and r["settle_frames"] == c.advanced == 4 * (12 + 5)
+    assert r["after"] == {"map": [1, 3], "pos": [10, 12]} and c.keys == [] and len(c.writes) == 3
+
+
+def test_warp_that_never_settles_says_so_after_240_frames():
+    c, p = SlowWarpClient(load_reads=12, lock_reads=10**6), warp_profile()
+    r = dev.warp(c, p, 1, 3, 10, 12, (20, 20))
+    assert r["settled"] is False and "settle_frames" not in r and c.advanced == dev.WARP_SETTLE_FRAMES == 240
+    assert "did not finish in 240 frames" in r["warning"] and "dialogue" in r["warning"] and c.keys == []
+    assert r["after"] == {"map": [1, 3], "pos": [10, 12]}
 
 
 def test_warp_refuses_with_nothing_written():
