@@ -164,3 +164,14 @@ def test_restart_after_an_unlogged_call_says_the_field_is_unknown():
     assert a.conditions.export().compact()["notes"] == [RESTORE_NOTE]
     a._reset_battle()
     assert not a.conditions.export().notes
+
+
+def test_the_tracker_carries_the_roms_phrase_check():
+    from pipeline.battle.conditions import ConditionsTracker
+    t = ConditionsTracker(phrase_check={"loaf": False, "recharge": True,
+                                        "field.weather_end.the rain stopped": False})
+    t.feed("It started to rain!")
+    c = t.export()
+    assert c.unconfirmed == ["loaf"]
+    assert t.field.export()["weather_may_be"] == [None]
+    assert ConditionsTracker().export().unconfirmed == []      # no battle_text.json: every phrase confirmed

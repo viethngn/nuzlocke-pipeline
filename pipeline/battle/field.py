@@ -4,7 +4,8 @@ The weather comes from `gBattleWeather` once discovery found it (`weather_from_r
 and for the rest of the field, the source is the battle text, which announces every start and end.
 `FieldTracker.feed(text)` updates the field from one text line;
 `end_turn()` advances the turn counters; `export()` gives the dict `BattleState.field` expects
-(`source: "text"`). Every phrase carries the ROM fragment it was confirmed against
+(`source: "text"`; `"text (unconfirmed phrases: ...)"` while a phrase the ROM's battle strings do not confirm
+leaves the weather or terrain open, with the states it may be in under `weather_may_be` / `terrain_may_be`). Every phrase carries the ROM fragment it was confirmed against
 (`rom`, the longest placeholder-free piece of the string as stored in Seaglass 3.0, with `\\n` for
 a line break) or None when it is only a fallback for a hack or expansion wording that Seaglass
 does not contain. `tests/test_field_phrases_rom.py` re-checks every `rom` fragment against the ROM.
@@ -145,7 +146,10 @@ def line_side(t: str) -> str | None:
 
 
 class FieldTracker:
-    def __init__(self) -> None:
+    def __init__(self, phrase_check: dict | None = None) -> None:
+        # battle_text.json's phrase_check: a phrase whose `rom` fragment is false there may print otherwise on this
+        # ROM, so its weather / terrain change can go unseen. None (no file): every phrase counts as confirmed
+        self.phrase_check = phrase_check or {}
         self.reset()
 
     def reset(self) -> None:
@@ -274,6 +278,24 @@ class FieldTracker:
             return ", ".join(out) or None
         return None
 
+    def _may_be(self, kind: str, now: str | None) -> tuple[list, list[str]]:
+        """(the other states `kind` (weather / terrain) may be in, None = none up; the unconfirmed phrases behind
+        them): a start of another value, or an end of the one up, that this ROM may word unseen."""
+        alts, names = [], []
+        for p in PHRASES:
+            if not p.rom or self.phrase_check.get(f"field.{p.kind}.{p.match}") is not False:
+                continue
+            if p.kind in (f"{kind}_start", f"{kind}_continue") and p.value != now:
+                alt = p.value
+            elif p.kind == f"{kind}_end" and now is not None and p.value in (None, now):
+                alt = None
+            else:
+                continue
+            names.append(p.match)
+            if alt not in alts:
+                alts.append(alt)
+        return alts, names
+
     # -- export
     def export(self) -> dict:
         counters = {
@@ -282,10 +304,15 @@ class FieldTracker:
             "side": {s: {n: dict(c) for n, c in self.counters["side"][s].items()}
                      for s in ("you", "foe")},
         }
+        weather_may_be, w_names = self._may_be("weather", self.weather) if self.seen and not self.ram else ([], [])
+        terrain_may_be, t_names = self._may_be("terrain", self.terrain) if self.seen else ([], [])
+        unconfirmed = ", ".join(w_names + t_names)
         return {"weather": self.weather, "terrain": self.terrain, "trick_room": self.trick_room,
                 "side": {"you": dict(self.side["you"]), "foe": dict(self.side["foe"])},
                 "known": self.seen or self.ram,
-                "source": "text" if self.seen else "ram" if self.ram else "none",
+                "source": (f"text (unconfirmed phrases: {unconfirmed})" if unconfirmed else "text") if self.seen
+                else "ram" if self.ram else "none",
+                "weather_may_be": weather_may_be, "terrain_may_be": terrain_may_be,
                 "counters": counters, "weather_suppressed": self.weather_suppressed, "ram_error": self.ram_error}
 
 

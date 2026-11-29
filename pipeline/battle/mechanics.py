@@ -633,6 +633,13 @@ def act_chance(mon, rules: dict, move=None, cond=None, side=None) -> dict:
         last = cond.acted.get(side) if tracked else None
         came = cond.came_in.get(side) if tracked else None
         ago = cond.turn - last[0] if last else 0
+        # a phase phrase this ROM may word otherwise can leave a loaf or a recharge turn unread: the worse case
+        if doubt := [n for n in ("loaf", "recharge") if tracked and n in getattr(cond, "unconfirmed", ())]:
+            why = f"the {' and '.join(doubt)} text{' is' if len(doubt) == 1 else 's are'} not confirmed on this ROM"
+            if side == "you":
+                return {"p": 0.0, "reasons": [f"Truant: phase unknown, assumed to loaf ({why})"]}
+            reasons.append(f"Truant: phase unknown, assumed to act ({why})")
+            return {"p": p, "reasons": reasons}
         # the foe is shown loafing only on firm evidence (a plain turn count); ours on any, the safe side
         if last and last[1] and ago == 1 and (side == "you" or last[2]):
             return {"p": 0.0, "reasons": ["Truant: loafs this turn"]}

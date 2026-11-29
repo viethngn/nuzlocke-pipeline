@@ -268,3 +268,32 @@ def test_weather_start_queues_a_discovery_pair_and_resolves():
     assert "gBattleWeather" not in r and "2 candidates" in r["pending"]["gBattleWeather"]
     # no pair: pending, never guessed
     assert "gBattleWeather" in resolve_pairs([])["pending"]
+
+
+def test_an_unconfirmed_phrase_leaves_its_weather_or_terrain_open():
+    # rain's start may print otherwise on this ROM: rain may be up while the text shows none
+    t = FieldTracker({"field.weather_start.it started to rain": False})
+    out = feed(t, "Wild ZIGZAGOON appeared!")
+    assert out["weather"] is None and out["weather_may_be"] == ["rain"]
+    assert out["source"] == "text (unconfirmed phrases: it started to rain)"
+    # the rain seen up by another line: nothing else is open
+    out = feed(t, "Rain continues to fall.")
+    assert out["weather_may_be"] == [] and out["source"] == "text"
+    # a RAM weather wins over the text: no weather is left open
+    t.ram_weather("rain", True)
+    assert t.export()["weather_may_be"] == []
+    # an end not confirmed: the weather up may be gone (None = no weather)
+    t = FieldTracker({"field.weather_end.the rain stopped": False})
+    assert feed(t, "It started to rain!")["weather_may_be"] == [None]
+    assert feed(t, "It started to rain!")["source"] == "text (unconfirmed phrases: the rain stopped)"
+    assert feed(t, "The sunlight got bright!")["weather_may_be"] == []
+    # the general terrain end (the one false phrase on Seaglass): open only while a terrain is up
+    t = FieldTracker({"field.terrain_end.the terrain returned to normal": False})
+    assert feed(t, "Wild ZIGZAGOON appeared!")["source"] == "text"
+    out = feed(t, "Grass grew to cover\nthe battlefield!")
+    assert out["terrain_may_be"] == [None]
+    assert out["source"] == "text (unconfirmed phrases: the terrain returned to normal)"
+    # no battle_text.json, or every phrase confirmed: today's export
+    for check in (None, {"field.weather_start.it started to rain": True}):
+        out = feed(FieldTracker(check), "Wild ZIGZAGOON appeared!")
+        assert out["source"] == "text" and out["weather_may_be"] == [] and out["terrain_may_be"] == []

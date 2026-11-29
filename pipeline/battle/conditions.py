@@ -109,6 +109,8 @@ class Conditions:
     terrain: str | None = None
     trick_room: bool | None = None
     notes: list = dfield(default_factory=list)
+    # Truant's phase phrases ("loaf", "recharge") this ROM's battle strings do not confirm (phrase_check false)
+    unconfirmed: list = dfield(default_factory=list)
     hits: dict | None = None       # HitMemory.export() of the hit tracker (set by the actor); None = no memory
 
     def has(self, side: str, name: str) -> bool:
@@ -153,8 +155,11 @@ def _opp(side: str) -> str:
 
 
 class ConditionsTracker:
-    def __init__(self, field_tracker: FieldTracker | None = None, ram_confirmed: bool = True) -> None:
-        self.field = field_tracker if field_tracker is not None else FieldTracker()
+    def __init__(self, field_tracker: FieldTracker | None = None, ram_confirmed: bool = True,
+                 phrase_check: dict | None = None) -> None:
+        # battle_text.json's phrase_check; None (no file): every phrase counts as confirmed
+        self.phrase_check = phrase_check or {}
+        self.field = field_tracker if field_tracker is not None else FieldTracker(phrase_check)
         # False while the profile's status2 offset is only inferred: RAM may add, never delete text.
         self.ram_confirmed = ram_confirmed
         self.names: dict[str, str | None] = {"you": None, "foe": None}
@@ -224,9 +229,9 @@ class ConditionsTracker:
         first = self._first_side(t)
         if first and cph.LOAF[0] in t:
             self.acted[first] = (self.turn, False, False)
-        # shortcut: the phrases are checked against the Seaglass ROM only (test_condition_phrases_rom); a hack
-        # that words both differently leaves only the RAM recharging flag and the two-moves count to mark a
-        # folded turn; read the battle strings if a foe shows loafing wrongly
+        # a hack that words these differently leaves the turn unread: `unconfirmed` (phrase_check) makes the
+        # preview assume the foe Truant acts. shortcut: only once the actor passes battle_text.json's phrase_check
+        # (it does not yet); until then a foe can still show loafing wrongly
         if cph.RECHARGE[0] in t or any(n in self.vol[s] for s in SIDES for n in TURN_LOCKS):
             self._odd = True
         for p in cph.ALL:
@@ -467,6 +472,7 @@ class ConditionsTracker:
             # a side's streak is None after a restart with no log: when it came in is unknown too
             c.came_in = {s: self.came_in[s] if self.streak[s] is not None else None for s in SIDES}
         c.notes = sorted(self._disagree.values()) + ([self.restore_note] if self.restore_note else [])
+        c.unconfirmed = [n for n in ("loaf", "recharge") if self.phrase_check.get(n) is False]
         for s in SIDES:
             c.vol[s] = {n: Entry(**vars(e)) for n, e in self.vol[s].items()}
             c.side[s] = {n: Entry(**vars(e)) for n, e in self.side[s].items()}
