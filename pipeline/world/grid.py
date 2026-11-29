@@ -9,6 +9,8 @@ LEGEND = ('@ you, # wall, . floor, " grass, sand (cave etc. unmarked), ~ water, 
           '? special (current, ice, slide, hole, one-way), ! floor in unbeaten sight (else: sight_unmarked), blank off '
           'map. Caps: seen now; lower: ROM spot, may be gone. T trainer, B beaten, I item, O other, U unknown. Heights '
           'not drawn: bridges/raised floors may not connect')
+# room_grid adds this in a rotating-gate room only (the plain worst case is at the size bound already)
+GATE_LEGEND = ". Rotating gate arm (positions read now): = on the tile's top edge, | on its left edge, + both"
 SIGHT_LIST_MAX = 3      # shortcut: room_grid lists the nearest 3 and counts the rest, to stay small; raise it if players miss tiles
 _LEDGE = {"south": "v", "north": "^", "west": "<", "east": ">"}
 # Walkable behaviours that move or stop the player in a way the grid does not draw.
@@ -38,10 +40,10 @@ def _terrain(world: World, x: int, y: int, warps: set) -> str:
 
 
 def text_grid(world: World, at: tuple[int, int], objects: list[dict], sight: set,
-              half_w: int = 7, half_h: int = 5) -> list[str]:
+              half_w: int = 7, half_h: int = 5, arms: dict | None = None) -> list[str]:
     """One string per row, (2*half_w+1) x (2*half_h+1) cells centred on `at` (origin at[0]-half_w, at[1]-half_h);
     LEGEND names the marks. `objects`: room_objects rows (`live`, `kind`, `beaten`, `taken`); `sight`: tiles unbeaten
-    trainers see. It suggests no route."""
+    trainers see; `arms`: GateRoom.arm_tiles, drawn on floor only. It suggests no route."""
     taken = {(w.x, w.y) for w in warps(world)}
     marks, rank = {}, {}
     for o in objects:
@@ -60,6 +62,8 @@ def text_grid(world: World, at: tuple[int, int], objects: list[dict], sight: set
         row = ""
         for x in range(at[0] - half_w, at[0] + half_w + 1):
             c = marks.get((x, y)) or _terrain(world, x, y, taken)
+            if c == "." and arms and (x, y) in arms:
+                c = arms[(x, y)]                                    # an arm lies on an edge of a floor tile
             row += "!" if c == "." and (x, y) in sight else c      # never hides grass, a ledge or an object
         rows.append(row)
     return rows

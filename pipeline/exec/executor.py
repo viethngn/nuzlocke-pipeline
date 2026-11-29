@@ -20,7 +20,8 @@ from pipeline.rom.profile import Profile
 from pipeline.state.reader import GameState, read_state
 from pipeline.world import behaviors as B
 from pipeline.world.graph import DYNAMIC_MAP, WARP_ID_NONE
-from pipeline.world.grid import LEGEND, SIGHT_LIST_MAX, sight_unmarked, text_grid
+from pipeline.world.gates import GATE_STATES, GateRoom, GateSearchLimit, solid
+from pipeline.world.grid import GATE_LEGEND, LEGEND, SIGHT_LIST_MAX, sight_unmarked, text_grid
 from pipeline.world.rom_image import RomImage
 from pipeline.world.world import World, WorldCache, warps
 
@@ -45,6 +46,7 @@ HATCH_STOP_HINT = ("an Egg is hatching (\"Oh?\"): nothing more was pressed. Call
                    "pressing nothing, through the hatch scene to its YES/NO nickname question; then answer_prompt(\"yes\") "
                    "and nickname(name)")
 TRAINERBATTLE = 0x5C   # a trainer object's script starts `trainerbattle type, trainer id (u16)`
+GATES_UNREAD = ("this room has rotating gates and their positions (game variables) can not be read: nothing pressed")
 
 
 def _hp(m) -> int | None:
@@ -82,10 +84,11 @@ def _path_positions(world: World, start: tuple[int, int], path: list[str]) -> li
 
 def _why_unreachable(world: World, goal: tuple[int, int], swim: bool, goal_special: bool, *,
                      start: tuple[int, int], start_elev: int, objects: list, bumps: list = (),
-                     blocked_edges: set = frozenset()) -> str:
+                     blocked_edges: set = frozenset(), gates: tuple | None = None) -> str:
     """`bumps`: the refused steps in the order they happened, (x, y, dir, local id of the object on the tile
     stepped into at that moment, or None); the last one is what stopped the walk. `blocked_edges`: edges bumped
-    earlier in the walk, kept closed in the map-based reason."""
+    earlier in the walk, kept closed in the map-based reason. `gates` (a rotating-gate room's (GateRoom, orientations)):
+    no gate-blind search names a cause there."""
     x, y = goal
     if not world.in_bounds(x, y) or not (world.on_map(x, y) or _offmap_ok(world, x, y)):
         return f"{goal} is off this map and not next to a map connection"
@@ -108,6 +111,9 @@ def _why_unreachable(world: World, goal: tuple[int, int], swim: bool, goal_speci
     if not swim and world.behavior(x, y) in B.ACRO_BIKE_ONLY:
         return (f"the target tile {goal} is an Acro Bike tile (a bumpy slope or a rail): a walker can not step on it, "
                 "and the walk tools ride no bike")
+    if gates:
+        return (f"no order of pushes of this room's rotating gates, from their positions read now "
+                f"({list(gates[1])}, 0..3 = 0/90/180/270 degrees), opens a way from {start} to {goal}")
     if plan_path(world, start, start_elev, goal, [], swim=swim, blocked_edges=blocked_edges) is None \
             and plan_path(world, start, start_elev, goal, [], swim=swim, blocked_edges=blocked_edges, climb=True):
         return ("the only way climbs a muddy slope (it slides a walker back down: only the Mach Bike at full speed goes "
@@ -651,13 +657,36 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         world = self.world_cache.get(self.client, self.profile, self.rom, s)
         sight = set().union(*(w["tiles"] for w in self._watchers(s, world) if not w.get("trigger")))
         origin = [s.x - 7, s.y - 5]
-        rows = text_grid(world, (s.x, s.y), self.room_objects(s), sight)
-        out = {"origin": origin, "rows": rows, "legend": LEGEND}
+        gr = self._gate_room(s)
+        arms = gr[0].arm_tiles(gr[1]) if isinstance(gr, tuple) else {}
+        rows = text_grid(world, (s.x, s.y), self.room_objects(s), sight, arms=arms)
+        out = {"origin": origin, "rows": rows, "legend": LEGEND + (GATE_LEGEND if arms else "")}
+        if isinstance(gr, str):
+            out["gates_unread"] = gr.replace(": nothing pressed", ": no gate arm is drawn")
         if seen := sight_unmarked(rows, origin, sight):          # sight over grass, a ledge or water carries no `!`
             out["sight_unmarked"] = seen[:SIGHT_LIST_MAX]
             if len(seen) > SIGHT_LIST_MAX:
                 out["sight_unmarked_more"] = len(seen) - SIGHT_LIST_MAX
         return out
+
+    def _gate_room(self, s: GameState):
+        """This map's rotating gates from rotating_gates.json: None when no puzzle is known here (no file, or the map
+        is not in it); a str (why nothing is pressed) when its puzzle was refused at extraction or the orientations
+        can not be read; else (GateRoom, the orientations read now from `s`)."""
+        try:
+            data = self._nav().gates
+        except Exception:  # noqa: BLE001 - no world data: no gate room known
+            return None
+        key = f"{s.map_group}.{s.map_num}"
+        p = (data.get("puzzles") or {}).get(key) if isinstance(data, dict) else None
+        if p is None:
+            return None
+        if "gates" not in p:
+            return (f"this room has rotating gates but the ROM read could not say where they are ({p.get('refused')}): "
+                    "nothing pressed")
+        room = GateRoom(p, data["tables"])
+        orient = room.orient_from_vars(map_var(s, key))
+        return GATES_UNREAD if orient is None else (room, orient)
 
     def _stop_reason(self, s: GameState, prev: GameState | None = None) -> str:
         """Why a walk stopped off the field: egg_hatching ("Oh?" with an Egg due, or an Egg that just hatched),
@@ -807,6 +836,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         grass = None
         trainers = None
         crossing: list = []     # the step triggers the latest plan enters
+        gates_turned: list = []     # the rotating gates the walk's presses turned, read after each press
 
         def res(status, reason, st, hint=None):
             if steps and st.mode == "overworld":
@@ -814,6 +844,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             if grass and grass.get("needed") and hint is None:
                 hint = GRASS_HINT
             out = goal_result(status, goal_d, reason, steps, st, hint)
+            if gates_turned:
+                out["gates_turned"] = gates_turned
             if grass:
                 out["grass"] = grass
             if (grass or reason == "encounter_at_risk") and world.tile_attrs is None:
@@ -940,6 +972,21 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             out = res("failed", "occupied", s, f"object local id {lid} stands on ({x},{y})")
             out["occupied"] = {"local_id": lid, "at": [x, y]}
             return out
+        gr = self._gate_room(s)
+        if isinstance(gr, str):
+            return res("failed", "gates_unread", s, gr)
+        room, orient = gr or (None, None)
+        gate_plan: list = []
+        here_map = f"{s.map_group}.{s.map_num}"
+
+        def read_gates(prev: GameState):
+            """The orientations after a press (None off this map or unread); the gates that turned go in gates_turned."""
+            if (s.map_group, s.map_num) != (prev.map_group, prev.map_num):
+                return None
+            got = room.orient_from_vars(map_var(s, here_map))
+            if got is not None:
+                gates_turned.extend(room.turns(orient, got))
+            return got
 
         while True:
             # a battle trigger on the goal tile is the player's choice: walk_to(x, y) to it is its way through
@@ -951,16 +998,23 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             walls = double_walls(watchers, fight_trainers)
             plan_walls = double_walls(watchers, False)
             crossed: list = []
-            path = plan_path(world, (s.x, s.y), s.elevation, goal, s.objects, avoid_grass=avoid_grass,
-                             blocked_edges=frozenset(blocked), swim=swim,
-                             sight=frozenset() if fight_trainers else sight, walls=plan_walls,
-                             triggers=costly, crossed=crossed)
+            gates = (room, orient) if room else None
+            try:
+                path = plan_path(world, (s.x, s.y), s.elevation, goal, s.objects, avoid_grass=avoid_grass,
+                                 blocked_edges=frozenset(blocked), swim=swim,
+                                 sight=frozenset() if fight_trainers else sight, walls=plan_walls,
+                                 triggers=costly, crossed=crossed, gates=gates, gate_plan=gate_plan)
+            except GateSearchLimit:
+                return res("failed", "gates_search_limit", s,
+                           f"the way through this room's rotating gates was searched over {GATE_STATES:,} gate "
+                           "positions without an end: " + ("nothing pressed" if not steps else
+                                                           f"{steps} steps were taken; nothing more pressed"))
             if path is None:
                 # the last press was refused: the bumps tell what stopped the walk; else the map is all there is
                 bumped = bool(bumps) and bumps[-1][4] == steps
                 why = _why_unreachable(world, goal, swim, goal_special, start=(s.x, s.y), start_elev=s.elevation,
                                        objects=s.objects, bumps=[b[:4] for b in bumps] if bumped else (),
-                                       blocked_edges=frozenset(blocked))
+                                       blocked_edges=frozenset(blocked), gates=gates)
                 if not steps:
                     return res("failed", "unreachable", s, why)
                 # the player has moved: "unreachable" would hide that the way closed on the walk (a bump, an object)
@@ -979,8 +1033,12 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             short, detour = None, {}        # a replan drops the first plan's detour: its numbers no longer hold
             if not steps and watchers and not fight_trainers:
                 # the way fight_trainers=True would walk, shown before the first press (a replan never stops for it)
-                short = plan_path(world, (s.x, s.y), s.elevation, goal, s.objects, avoid_grass=avoid_grass,
-                                  blocked_edges=frozenset(blocked), swim=swim, walls=plan_walls, triggers=costly)
+                try:
+                    short = plan_path(world, (s.x, s.y), s.elevation, goal, s.objects, avoid_grass=avoid_grass,
+                                      blocked_edges=frozenset(blocked), swim=swim, walls=plan_walls, triggers=costly,
+                                      gates=gates)
+                except GateSearchLimit:
+                    short = None        # no short way found within the bound: no detour is claimed
                 seen_short = set(_path_positions(world, (s.x, s.y), short)[1:]) if short is not None else set()
                 avoided = [w for w in watchers if w["tiles"] & seen_short and w not in on]     # only those the way around misses
                 if short is not None and len(path) > len(short) and avoided:
@@ -1003,9 +1061,12 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 # a step trigger costs as much as a trainer's sight, so the plan may cross the sight where a way past
                 # the trigger avoids it: say so before any press rather than "no way around"
                 alt_crossed: list = []
-                alt = plan_path(world, (s.x, s.y), s.elevation, goal, s.objects, avoid_grass=avoid_grass,
-                                blocked_edges=frozenset(blocked), swim=swim, sight=sight, walls=plan_walls,
-                                crossed=alt_crossed)
+                try:
+                    alt = plan_path(world, (s.x, s.y), s.elevation, goal, s.objects, avoid_grass=avoid_grass,
+                                    blocked_edges=frozenset(blocked), swim=swim, sight=sight, walls=plan_walls,
+                                    crossed=alt_crossed, gates=gates)
+                except GateSearchLimit:
+                    alt = None
                 alt_tiles = set(_path_positions(world, (s.x, s.y), alt)[1:]) if alt is not None else set()
                 ts = self._triggers_crossed(recs, alt_crossed) if alt is not None and recs else []
                 if alt is not None and ts and not (sight | walls) & alt_tiles:
@@ -1071,10 +1132,22 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 self._press(d)
                 steps += 1
                 r = after_press(prev, False, len(path) - i)
+                got = read_gates(prev) if room else None
                 if r is not None:
+                    if gates_turned:
+                        r["gates_turned"] = gates_turned
                     return r
                 here = (s.x, s.y)
                 ahead = next((j for j in range(i + 1, last + 1) if positions[j] == here), None)
+                if room:
+                    want = gate_plan[ahead - 1] if ahead is not None else orient
+                    if got != want:
+                        return res("interrupted", "gates_unread" if got is None else "gate_mismatch", s,
+                                   f"after the press {d} from {(prev.x, prev.y)} (now at {here}) " + (
+                                       "the rotating gates' positions could not be read" if got is None else
+                                       f"the rotating gates read {list(got)} where the plan expected {list(want)}")
+                                   + ": the walk stopped; nothing more pressed")
+                    orient = got
                 if ahead is None and here in positions[last + 1:]:
                     # never on a planned press: those tiles were crossed unchecked for trainer sight and encounters
                     return res("interrupted", "overshot", s,
@@ -1148,11 +1221,14 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         note = None
         s = self._state()
         crossing: dict = {}     # tile -> the step trigger a press was made towards
+        gates_turned: list = []
 
         def res(status, reason, st, hint=None, **kw):
             if presses and st.mode == "overworld":
                 status, reason, hint, st = self._settled(st, status, reason, hint)
             out = {**goal_result(status, goal_d, reason, steps, st, hint), "presses": presses, **kw}
+            if gates_turned:
+                out["gates_turned"] = gates_turned
             if note:
                 out["grass"] = {"note": note}
             if (note or reason == "encounter_at_risk") and world.tile_attrs is None:
@@ -1172,6 +1248,12 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         dx, dy = DELTA[d]
         goal = (s.x + dx * count, s.y + dy * count)
         recs, costly = self._step_triggers(s)
+        gr = self._gate_room(s)
+        if isinstance(gr, str):
+            world = self.world_cache.get(self.client, self.profile, self.rom, s)
+            return res("failed", "gates_unread", s, gr)
+        room, orient = gr or (None, None)
+        here_map = f"{s.map_group}.{s.map_num}"
         for _ in range(count):
             world = self.world_cache.get(self.client, self.profile, self.rom, s)
             here, nxt = (s.x, s.y), (s.x + dx, s.y + dy)
@@ -1197,6 +1279,14 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                     "a muddy slope: it slides a walker back down (only the Mach Bike at full speed goes up one)"
                     if nb == B.MB_MUDDY_SLOPE else "an Acro Bike tile (a bumpy slope or a rail): a walker can not step "
                     "on it") + "; the walk tools ride no bike. Nothing was pressed for it", blocked=[*here, d])
+            # a rotating gate's arm across this move (judged only when normal collision lets the step through)
+            turn = room.move_effect(nxt, d, orient, solid(world)) if room and land is None and world.in_bounds(*nxt) \
+                and not world.tile(*nxt)[1] else None
+            if turn is not None and turn[1] is None:
+                gx, gy, _ = room.gates[turn[0]]
+                return res("failed", "blocked", s, f"a rotating gate's arm at {nxt} can not turn that way: the step "
+                           f"from {here} crosses an arm of gate {turn[0]} at ({gx}, {gy}), and a wall is in that arm's "
+                           "swing; nothing pressed for it", blocked=[*here, d])
             taken = {(w.x, w.y): w for w in warps(world)}
             arrow = here in taken and world.in_bounds(*here) and B.arrow_warp_dir(world.behavior(*here)) == KEY_TO_ARROW[d]
             at = here if arrow else next((p for p in chain if p in taken), None)
@@ -1270,6 +1360,18 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 s = self._poll_map_change(pm)
             moved = abs(s.x - here[0]) + abs(s.y - here[1]) if same_map else 1
             steps += moved
+            if room and same_map:
+                got = room.orient_from_vars(map_var(s, here_map))
+                if got is not None:
+                    gates_turned.extend(room.turns(orient, got))
+                want = turn[1] if turn is not None and (s.x, s.y) == nxt else orient
+                if got != want:
+                    return res("interrupted", "gates_unread" if got is None else "gate_mismatch", s,
+                               f"after the press {d} from {here} (now at {(s.x, s.y)}) " + (
+                                   "the rotating gates' positions could not be read" if got is None else
+                                   f"the rotating gates read {list(got)} where {list(want)} was expected")
+                               + ": nothing more pressed")
+                orient = got
             if _fainted(prev, s):
                 return res("interrupted", "fainted", s)
             if self._locked(s):

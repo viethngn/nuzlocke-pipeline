@@ -7,6 +7,7 @@ from itertools import count
 from pipeline.rom.extract.triggers import TEMP_VARS
 from pipeline.state.reader import Obj
 from pipeline.world import behaviors as B
+from pipeline.world.gates import GATE_STATES, GateSearchLimit, solid
 from pipeline.world.world import World, warps
 
 # direction -> (dx, dy, behaviour-name); fixed order gives deterministic tie-breaking.
@@ -245,7 +246,7 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
               objects: list[Obj], *, avoid_grass: bool = True,
               blocked_edges: set = frozenset(), swim: bool = False, sight: set = frozenset(),
               walls: set = frozenset(), triggers: dict | None = None, crossed: list | None = None,
-              climb: bool = False) -> list[str] | None:
+              climb: bool = False, gates: tuple | None = None, gate_plan: list | None = None) -> list[str] | None:
     """Directions ("up"/"down"/"left"/"right") from start to goal, or None if unreachable.
 
     `swim`: the player is surfing. Water is open; a step onto land that mismatches his elevation gets him off
@@ -261,7 +262,11 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
     A live object whose template never moves (still_objects) is a wall; any other live object costs NPC_COST.
     On foot a muddy slope is never entered moving north and is left only south (it slides you down: the walk tools ride
     no Mach Bike), and an Acro Bike tile (B.ACRO_BIKE_ONLY) is a wall; `climb` lifts both (only to say why a goal is
-    unreachable)."""
+    unreachable).
+    `gates`: (GateRoom, orientations read now) in a rotating-gate room: the search state carries the orientations; a
+    step whose move an arm blocks is taken only when that gate turns (GateRoom.move_effect), and the turned
+    orientations go on. `gate_plan`, when given, is filled with the orientations after each step. Past GATE_STATES
+    states it raises GateSearchLimit."""
     if start == goal:
         return []
     still = still_objects(world, objects)
@@ -297,7 +302,9 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
         return abs(x - goal[0]) + abs(y - goal[1])
 
     tie = count()
-    s0 = (start[0], start[1], start_elev, swim, None)
+    room, orient0 = gates or (None, None)
+    collide = solid(world)
+    s0 = (start[0], start[1], start_elev, swim, None, orient0)
     best = {s0: 0.0}
     parent: dict = {}
     heap = [(h(*start), next(tie), 0.0, s0)]
@@ -305,17 +312,22 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
         _, _, g, st = heapq.heappop(heap)
         if g > best.get(st, float("inf")):
             continue
-        x, y, el, surfing, last = st
+        x, y, el, surfing, last, orient = st
         if (x, y) == goal:
-            path, tiles = [], []
+            path, tiles, orients = [], [], []
             while st in parent:
                 prev, d = parent[st]
                 tiles.append((st[0], st[1], st[2] or prev[2]))
+                orients.append(st[5])
                 st = prev
                 path.append(d)
             if crossed is not None:
                 crossed[:] = tiles[::-1]
+            if gate_plan is not None:
+                gate_plan[:] = orients[::-1]
             return path[::-1]
+        if room and len(best) > GATE_STATES:
+            raise GateSearchLimit(f"{GATE_STATES} states")
         cur_mb = world.behavior(x, y)
         succ = []
         for d, (dx, dy, bname) in _DIRS.items():
@@ -338,7 +350,7 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
                     + (WALL_COST if (lx, ly) in walls else 0.0) + trig(lx, ly, nel or el)
                 if avoid_grass and world.is_grass(lx, ly):
                     cost += GRASS_COST
-                nxt = (lx, ly, nel, False, d)
+                nxt = (lx, ly, nel, False, d, orient)       # a ledge jump is judged before the gates
             else:
                 if B.directionally_blocked(cur_mb, tmb, bname) or (nx, ny) in still:
                     continue
@@ -348,6 +360,11 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
                 ent = enterable(nx, ny, el, surfing, (nx, ny) == goal)
                 if ent is None:
                     continue
+                turned = orient
+                if room and (eff := room.move_effect((nx, ny), d, orient, collide)) is not None:
+                    if eff[1] is None:
+                        continue            # an arm that can not turn blocks this move
+                    turned = eff[1]
                 cost = 1.0 + turn
                 if (nx, ny) in npcs:
                     cost += NPC_COST
@@ -358,7 +375,7 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
                 cost += trig(nx, ny, ent[0] or el)      # a 0 tile keeps the elevation a coord event compares
                 if avoid_grass and world.is_grass(nx, ny):
                     cost += GRASS_COST
-                nxt = (nx, ny, ent[0], ent[1], d)
+                nxt = (nx, ny, ent[0], ent[1], d, turned)
             if nxt[:2] in warp_tiles and nxt[:2] != goal:
                 cost += WALL_COST   # a warp that fires (world.warps: by its tile's behaviour): last resort
             succ.append((bname, cost, nxt, d))

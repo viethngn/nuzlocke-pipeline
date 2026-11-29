@@ -117,3 +117,29 @@ def test_ash_and_sand_with_the_encounter_bit_are_drawn_as_grass():
     world = make_world(behaviours={(1, 0): 0x24, (2, 0): 0x25, (3, 0): B.MB_CAVE})
     world.tile_attrs = {"encounter": [0x24, 0x25, B.MB_CAVE], "surfable": []}
     assert text_grid(world, (0, 0), [], set(), half_w=3, half_h=0) == ['   @"".']    # a cave floor stays unmarked
+
+
+def test_gate_arms_are_drawn_on_the_floor_tiles_whose_edges_they_lie_on():
+    """A made-up T1 gate at (2,2), orientation 0: N on the left edge of (2,1), E on the top edge of (2,2), S on its left
+    edge (`+`: both edges); an arm on a wall tile's edge leaves the wall drawn."""
+    from tests.test_gates import T1, room
+    arms = room((2, 2, T1, 0)).arm_tiles((0,))
+    rows = text_grid(make_world(), (0, 0), [], set(), half_w=3, half_h=3, arms=arms)       # origin (-3, -3)
+    assert rows[4][5] == "|" and rows[5][5] == "+" and rows[5][4] == "." and rows[6][5] == "."
+    rows = text_grid(make_world(cells={(2, 1): (1, 0)}), (0, 0), [{"at": [2, 2], "kind": "npc", "live": True}], set(),
+                     half_w=3, half_h=3, arms=arms)
+    assert rows[4][5] == "#" and rows[5][5] == "O"                  # a wall and an object stay drawn
+
+
+def test_room_grid_in_a_gate_room_draws_the_live_arms_and_names_them():
+    from tests.test_executor import _gate_sim
+    from pipeline.world.grid import GATE_LEGEND
+    sim, ex = _gate_sim(orient_var=1)                    # L1 at 90: arms E and S, both edges of (4,3)
+    sim.s.x, sim.s.y = 3, 2
+    ex._script_events = []
+    r = ex.room_grid(sim.read(None, None))
+    assert r["rows"][6][8] == "+" and r["legend"] == LEGEND + GATE_LEGEND and len(json.dumps(r)) <= 880
+    sim, ex = _gate_sim(orient_var=None)
+    ex._script_events = []
+    r = ex.room_grid(sim.read(None, None))
+    assert r["legend"] == LEGEND and "can not be read" in r["gates_unread"]

@@ -374,6 +374,7 @@ class Nav:
         self.graph = graph
         self.flag_setters = flag_setters or {}
         self.triggers: dict[str, dict[tuple[int, int], list[dict]]] = {}     # triggers.json by map, then tile
+        self.gates: dict = {}       # rotating_gates.json ({} when absent: no gate room known)
         self.stale = False          # set by load: the stored graph's region rules are older than the code's
         self.places = places or []
         self.obstacles = obstacles or {}
@@ -420,6 +421,7 @@ class Nav:
         for k, recs in (load("triggers", {}) or {}).items():
             for r in recs:
                 nav.triggers.setdefault(k, {}).setdefault(tuple(r["at"]), []).append(r)
+        nav.gates = load("rotating_gates", {}) or {}
         nav.stale = g.notes.get("region_rules", 0) < REGION_RULES
         return nav
 

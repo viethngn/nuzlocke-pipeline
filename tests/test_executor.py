@@ -1670,3 +1670,85 @@ def test_a_walk_blocked_by_an_object_lists_it_in_blocked_by():
     sim.s.objects = [Obj(24, 2, 0, 0, 1, False)]          # a wanderer: costed, then bumped
     r = make(sim).walk_to(4, 0)
     assert r["reason"] == "blocked" and r["blocked_by"] == [{"local_id": 24, "at": [2, 0]}]
+
+
+# -- Task 17 (round 5): rotating gates, walked over the orientations read live
+def _gate_sim(orient_var=0, follow=True):
+    """The navigator's corridor (tests/test_navigator.py _gate_corridor): one made-up L1 gate pivoting at (4,3)'s
+    top-left corner, its N arm across the only way east. With `follow`, the sim turns the gate as the game does (byte
+    0 of variable 0x4000) when the player steps into (4,2) from the west."""
+    from tests.test_gates import L1, TABLES, puzzle
+    from pipeline.exec.travel import Nav
+    from pipeline.world.graph import Graph
+    walls = {(4, y) for y in range(H) if y not in (2, 3)} | {(3, 3)}
+    sim = Sim(make_world(cells={t: (1, 0) for t in walls}), pos=(0, 2), facing="right", walls=walls)
+    sim.s.vars = _vars({0x4000: orient_var}) if orient_var is not None else b""
+
+    def hook(sim, key):
+        sim.step(key)
+        if follow and key == "Right" and (sim.s.x, sim.s.y) == (4, 2):
+            sim.s.vars = _vars({0x4000: (sim.s.var(0x4000) + 1) % 4})
+        return True
+    sim.hook = hook
+    ex = make(sim)
+    nav = Nav(Graph(nodes=[], edges=[]))
+    nav.gates = {"tables": TABLES, "puzzles": {"0.0": puzzle((4, 3, L1, 0))}, "unread_loaders": []}
+    ex._travel_nav = nav
+    return sim, ex
+
+
+def test_walk_to_through_a_gate_turns_it_and_names_the_turn():
+    sim, ex = _gate_sim()
+    r = ex.walk_to(7, 2)
+    assert r["status"] == "done" and sim.presses == ["Right"] * 7
+    assert r["gates_turned"] == [{"gate": 0, "at": [4, 3], "from": 0, "to": 1}]
+
+
+def test_walk_to_in_a_gate_room_with_the_variables_unread_presses_nothing():
+    sim, ex = _gate_sim(orient_var=None)
+    r = ex.walk_to(7, 2)
+    assert (r["status"], r["reason"]) == ("failed", "gates_unread") and sim.presses == []
+    assert r["hint"] == ("this room has rotating gates and their positions (game variables) can not be read: nothing "
+                         "pressed")
+    sim, ex = _gate_sim(orient_var=4)                    # out of range: never planned with
+    assert ex.walk_to(7, 2)["reason"] == "gates_unread" and sim.presses == []
+
+
+def test_walk_to_on_a_map_whose_puzzle_was_refused_presses_nothing():
+    sim, ex = _gate_sim()
+    ex._travel_nav.gates["puzzles"]["0.0"] = {"refused": "loaders disagree"}
+    r = ex.walk_to(7, 2)
+    assert r["reason"] == "gates_unread" and "loaders disagree" in r["hint"] and sim.presses == []
+
+
+def test_a_gate_that_does_not_turn_as_planned_stops_the_walk():
+    sim, ex = _gate_sim(follow=False)
+    r = ex.walk_to(7, 2)
+    assert (r["status"], r["reason"]) == ("interrupted", "gate_mismatch") and sim.presses == ["Right"] * 4
+    assert "read [0] where the plan expected [1]" in r["hint"]
+
+
+def test_a_gate_room_with_no_way_is_unreachable_before_any_press():
+    sim, ex = _gate_sim()
+    sim.world = make_world(cells={t: (1, 0) for t in {(4, y) for y in range(H) if y != 2} | {(3, 3)}})
+    ex.world_cache = FakeCache(sim.world)                # (4,3) walled: the arm can not swing
+    r = ex.walk_to(7, 2)
+    assert (r["status"], r["reason"]) == ("failed", "unreachable") and sim.presses == []
+    assert "rotating gates" in r["hint"]
+
+
+def test_step_into_an_arm_that_can_not_turn_is_refused_before_the_press():
+    sim, ex = _gate_sim()
+    sim.world = make_world(cells={t: (1, 0) for t in {(4, y) for y in range(H) if y != 2} | {(3, 3)}})
+    ex.world_cache = FakeCache(sim.world)
+    sim.s.x = 3
+    r = ex.step("right")
+    assert (r["status"], r["reason"]) == ("failed", "blocked") and sim.presses == []
+    assert "a rotating gate's arm at (4, 2) can not turn that way" in r["hint"]
+
+
+def test_step_through_a_gate_names_the_turn():
+    sim, ex = _gate_sim()
+    sim.s.x = 3
+    r = ex.step("right")
+    assert r["status"] == "done" and r["gates_turned"] == [{"gate": 0, "at": [4, 3], "from": 0, "to": 1}]
