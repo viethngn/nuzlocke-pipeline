@@ -92,9 +92,14 @@ PLAYER_FLED = ("fled_from", "fled_using_its", "fled_using")
 FAINTED = ("target_fainted", "attacker_fainted")
 HEALS = ("heal_ingrain", "heal_aqua_ring", "heal_little_item", "heal_little_ability", "heal_ability", "heal_berry")
 
+# keys whose fallback literal was never wrong: a name with "!" or "?" (the naming keyboard has both) breaks the ROM
+# rule's placeholder, so either rule matches
+EITHER = frozenset(("grew_to", "dex_added", "got_away", *LOST, *WON, *(k for k, _ in PROMPTS)))
+
 _PART = re.compile(r"\{B_\w+\}")
 _BREAK = re.compile(r"\n|\\[lp]")
 NAME = r"([^!?]+?)"
+OWNER = r"([^!?]+)"         # a placeholder before "'s" takes the last one: "Sam's Cove's Leftovers"
 
 
 def template_regex(template: str) -> re.Pattern:
@@ -102,7 +107,8 @@ def template_regex(template: str) -> re.Pattern:
     t = _BREAK.sub(" ", template).strip()
     parts, pos = [], 0
     for m in _PART.finditer(t):
-        parts += [re.sub(r"\\\s+|\s+", r"\\s+", re.escape(t[pos:m.start()])), NAME]
+        parts += [re.sub(r"\\\s+|\s+", r"\\s+", re.escape(t[pos:m.start()])),
+                  OWNER if t[m.end():].startswith("'s") else NAME]
         pos = m.end()
     parts.append(re.sub(r"\\\s+|\s+", r"\\s+", re.escape(t[pos:])))
     rx = "".join(parts)
@@ -122,13 +128,17 @@ class Texts:
         self.phrase_check: dict = (data or {}).get("phrase_check") or {}
         self._rules: dict[str, re.Pattern] = {}
         self._basis: dict[str, str] = {}
+        self._either: dict[str, re.Pattern] = {}
         for key, (src, fallback) in KEYS.items():
             tpl = strings.get(src) or (other.get(src) or {}).get("template") if src else None
             self._basis[key] = "rom" if tpl else "fallback"
             self._rules[key] = template_regex(tpl) if tpl else re.compile(fallback, re.I)
+            if tpl and key in EITHER:
+                self._either[key] = re.compile(fallback, re.I)
 
     def match(self, key: str, line: str) -> re.Match | None:
-        return self._rules[key].search(line or "")
+        line = line or ""
+        return self._rules[key].search(line) or (self._either[key].search(line) if key in self._either else None)
 
     def any(self, keys, line: str) -> bool:
         return any(self.match(k, line) for k in keys)
