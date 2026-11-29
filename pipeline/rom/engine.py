@@ -42,6 +42,8 @@ ENGINE_FACTS: dict[str, str] = {
                                           "the RunBattleScriptCommands dispatch, each yes/no command's state byte "
                                           "(1 = input) and the gBattleCommunication[1] cursor, endselectionscript for "
                                           "the forfeit box",
+    "pipeline.world.gates": "rotating-gate orientation storage (one byte per gate from VAR_TEMP_0, 1.9.3 "
+                            "rotating_gate.c:641-658) and push[dir - 1] DIR order",
     "pipeline.state.reader": "the Match Call window template (match_call.c sMatchCallTextWindow, 8 bytes) and its "
                              "PIXEL_FILL(8); gTextPrinters indexed by window id",
 }
