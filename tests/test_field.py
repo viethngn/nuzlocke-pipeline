@@ -929,6 +929,18 @@ def test_pacing_prefers_grass_not_reached_past_a_live_object_that_may_move():
     assert sim._pace_pair(sim.world, sim.s, "land", False)[0][0] >= 5
 
 
+def test_pacing_tries_tiles_past_an_object_when_the_near_ones_have_no_pacing_partner():
+    """Re-review M-2: the only grass reached without passing the object has no free neighbour (a trainer sees every
+    tile next to it); the yard past the object still gives a pair (before, the first pass's boxed tile ended it)."""
+    grass = {(x, y): B.MB_TALL_GRASS for x in range(5, 8) for y in range(6)} | {(0, 0): B.MB_TALL_GRASS}
+    sim = Sim(make_world(grass, {(4, y): (1, 0) for y in range(5)}), pos=(3, 5), objects=[Obj(9, 4, 5, 0, 1, False)])
+    sim.world.map.objects = [ObjectEvent(local_id=9, graphics_id=1, x=4, y=5, elevation=0, script=0, flag_id=0,
+                                         movement_type=2)]
+    sim._watchers = lambda s, w, objects=None: [{"tiles": {(1, 0), (0, 1)}, "at": [2, 2], "trainer": "Bug Catcher"}]
+    pair = sim._pace_pair(sim.world, sim.s, "land", False)
+    assert isinstance(pair, list) and pair[0][0] >= 5, pair
+
+
 def test_the_nearest_other_map_hint_says_when_its_encounter_is_spent_or_not_known():
     sim = _building_sim([{"map": "0.0", "steps": 6, "trainers_on_path": []}], lambda state, confirm: None)
     assert "Town's encounter is already used or does not count yet" in sim.find_encounter("land")["hint"]
