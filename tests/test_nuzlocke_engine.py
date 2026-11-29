@@ -1523,6 +1523,11 @@ def test_exp_candy_without_the_rom_table_is_refused_under_a_cap(env):
     assert out.startswith("cap_unknown") and "candy exp table is not known" in out
     assert eng.check("use_item", {"item": "Rare Candy", "slot": 1}, st(party=[m])) is None
     assert eng.check("use_item", {"item": "Exp. Candy XS", "slot": 1, "allow_over_cap": True}, st(party=[m])) is None
+    s = Sink()      # fix wave round 5, item 8: used anyway under the cap, it is logged as the refusal promised
+    eng.after("use_item", {"item": "Exp. Candy XS", "slot": 1, "allow_over_cap": True}, {"status": "done"},
+              st(party=[m]), st(party=[m]), [], s)
+    (note,) = [c[1] for c in s.of("rule_note") if c[1]["note"] == "over_cap"]
+    assert note["unknown"] == ["candy_exp"] and note["over_cap"] == [] and note["cap"] == 15
     assert _exp_candy_engine(env, table=None, level_cap={"enabled": False}).check(
         "use_item", {"item": "Exp. Candy XL", "slot": 1}, st(party=[m])) is None
 
@@ -2579,3 +2584,20 @@ def test_an_unnamed_pokemon_that_evolved_and_died_has_one_name():      # task 30
            {"id": "e5", "type": "death", "data": {"personality": 5, "species": 262, "nickname": "Mightyena"}}]
     led = RunLedger.from_events(evs)
     assert led.summary()["dead"] == ["Mightyena"] and led.party_mons[6]["nickname"] == "Bollard"
+
+
+def test_an_old_logs_area_key_from_before_the_gender_signs_still_spends_the_area(env):
+    """Fix wave round 5, item 4: area_info mapped old ids but the engine compared raw keys, so a re-extracted ROM
+    (nidoran-nest -> nidoran-m-nest) let a second encounter through."""
+    ext, run = env
+    (ext / "areas.json").write_text(json.dumps({"areas": [
+        {"id": "nidoran-m-nest", "name": "Nidoran♂ Nest", "mapsec": 5, "maps": ["0.5"]},
+        {"id": "nidoran-f-nest", "name": "Nidoran♀ Nest", "mapsec": 6, "maps": ["0.6"]}]}))
+    evs = [{"id": "e000001", "type": "encounter", "data": {"area_key": "nidoran-nest", "uses_area": True}},
+           {"id": "e000002", "type": "catch", "data": {"encounter": "e000001", "personality": 7, "species": 10,
+                                                        "nickname": "Kelp"}}]
+    (run / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in evs))
+    eng = make_engine(env)
+    assert eng.ledger.areas_used == {"nidoran-m-nest": "e000001"}
+    assert eng._slot_used((0, 5), "land") and not eng._slot_used((0, 6), "land")
+    assert eng.ledger.party_mons[eng.ledger.key({"personality": 7, "species": 10})]["area_key"] == "nidoran-m-nest"

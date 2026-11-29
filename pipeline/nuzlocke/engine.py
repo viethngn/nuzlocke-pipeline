@@ -118,8 +118,23 @@ class RulesEngine:
         if self._ledger is None:
             events = EventLog(self.run_dir / "events.jsonl")._events()
             self._ledger = RunLedger.from_events(events, self.area_of, self.families, self.shed)
+            self._new_area_ids(self._ledger)
             self._tail_due = True       # a re-folded log may end in a battle its writer never judged
         return self._ledger
+
+    def _new_area_ids(self, led: RunLedger) -> None:
+        """An old log's area keys (written before slugs kept the gender signs) renamed to today's ids, once, so the
+        rules, recap and area_info judge the same key (lookups.Extracted.old_ids)."""
+        from pipeline.nuzlocke.lookups import Extracted
+        old = {o: i for o, i in Extracted(self.extracted_dir).old_ids.items() if i in self.areas}
+
+        def new(key):
+            aid, sep, method = (key or "").partition(":")
+            return old[aid] + sep + method if aid in old else key
+        if old:
+            led.areas_used = {new(k): v for k, v in led.areas_used.items()}
+            for rec in led.party_mons.values():
+                rec["area_key"] = new(rec.get("area_key"))
 
     def _badges_plausible(self, before, after) -> bool:
         """A rise in the badge count is believed only when it can't be a bad read (e.g. a stale save-block pointer,
@@ -788,11 +803,15 @@ class RulesEngine:
                      for m in party if m.hp > 0 and led.key(m) in led.dead]
         if over and had_battle_end:
             put("rule_note", {"note": "over_cap", "over_cap": over, "cap": cap}, state=after)
+        candy = self._exp_candy(args.get("item"))
         unknown_cap = cap is None and rules.level_cap_enabled and (str(args.get("item", "")).lower() == "rare candy"
-                                                                   or bool(self._exp_candy(args.get("item"))))
-        if tool == "use_item" and args.get("allow_over_cap") and (over or unknown_cap) and (result or {}).get("status") == "done":
+                                                                   or bool(candy))
+        unknown_exp = cap is not None and rules.level_cap_enabled and bool(candy) and candy[1] is None
+        if tool == "use_item" and args.get("allow_over_cap") and (over or unknown_cap or unknown_exp) \
+                and (result or {}).get("status") == "done":
             put("rule_note", {"note": "over_cap", "over_cap": over, "cap": cap, "via": str(args.get("item")),
-                              **({"unknown": ["cap"]} if cap is None else {})}, state=after)
+                              **({"unknown": ["cap"]} if cap is None else {"unknown": ["candy_exp"]} if unknown_exp
+                                 else {})}, state=after)
         if tool == "bench" and args.get("force") and (result or {}).get("status") == "done":
             ev = (result or {}).get("pc_event") or {}
             put("rule_note", {"note": "bench_forced", "personality": ev.get("personality"),
