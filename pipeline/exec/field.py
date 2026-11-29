@@ -332,13 +332,19 @@ class FieldMixin(StatusMixin):
         sight |= {t for t, els in costly.items() if els & {0, s.elevation}}
         cands = [t for t in cands if t not in sight] + [t for t in cands if t in sight]
         warps = {(w.x, w.y) for w in world_warps(world)}      # a goal warp is not costed: never pace onto one
+        # first the tiles reached without stepping into a live object's tile: one that may move is only a cost to the
+        # planner, and one standing in a fence gap turns every leg back (a bump); past them only when nothing else is left
+        into_npcs = frozenset(((t[0] - dx, t[1] - dy), d) for o in s.objects if not o.is_follower
+                              for t in [(o.x, o.y)] for d, (dx, dy, _) in _DIRS.items())
         boxed, tried = None, 0
-        for a in cands:
-            if tried >= TILE_CANDIDATES:
+        for a in [*((t, into_npcs) for t in cands), *((t, frozenset()) for t in cands)]:
+            a, avoid = a
+            if tried >= TILE_CANDIDATES or (boxed and not avoid):
                 break
             # an unreachable tile is not one of the TILE_CANDIDATES tried: the nearest ones may all be walled off live
             # (an object the graph lets move stands in a fence gap) while the map's other grass is a short walk away
-            if a != here and plan_path(world, here, s.elevation, a, s.objects, avoid_grass=False, swim=swim) is None:
+            if a != here and plan_path(world, here, s.elevation, a, s.objects, avoid_grass=False, swim=swim,
+                                       blocked_edges=avoid) is None:
                 continue
             tried += 1
             boxed = boxed or a
