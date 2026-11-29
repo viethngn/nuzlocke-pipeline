@@ -2294,3 +2294,34 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** three whole-branch reviews (world, record, tools and data) and one scoped re-review, each finding with a concrete case; the re-review found the code clean.
 - **Cost if wrong / revisit when:** an in-game trade's Pokémon can not die on the record and spends no area until item 5 is measured; areas behind unplaced gates read late (safe) rather than true; a battle path that does not zero the enemy party would show leftover Pokémon (more danger shown, never less).
 - **Refs:** commits 08b0b45, 1ffcced, 32dc2d3, 0f6f45f, 581dc26, d4c52f6, feb8e50, 75219bd, 99b8585, 253b316, 075a514, d91679a, 3bf97f6, c4484c9, 2c7ad5c, cde9923, 37aac9c, 6db03b6, 2de7f47; reviews under `.superpowers/sdd/2026-11-23-fix-round-4-record-and-world/` (`final-review-*.md`, `fix-wave-review.md`).
+
+### D-201 · 2026-11-29 · Round 4's live checks and the fixes they led to
+- **By:** claude (under D-186)
+- **Scope:** general; rom:seaglass-3.0-b9f4d332 for the findings
+- **Decision:**
+  1. **Battle tiles.** A step trigger whose script can start a trainer battle with an unbeaten trainer stops every walk before the tile, like a trainer in sight; a trigger behind a variable the tools can not read says it "may start a battle". The player's own `walk_to` onto exactly that tile is the narrow way through (`onto_trigger`, set only by the player's tool call); `fight_trainers` is not widened for it, and no internal walk (pacing, travel legs, the Center, PC and Mart walks) ever crosses such a tile. A wild-battle trigger is spent when the flag its map script arms it under reads spent; that flag is trusted only for the engine's temporary variables or when no other script sets the value.
+  2. **Warps.** A warp event is a walk-on warp only when its tile's behaviour makes it one, in the base layout or in a layout a map script swaps in (then the edge carries the swap's condition); otherwise it is only a landing point. D-040's claim that house stairs read 0x00 was wrong (they read a warp behaviour); this supersedes it.
+  3. **Walls the game has.** Slope tiles are crossed only downhill; bike-only tiles are walls on foot behind a `bike` gate that is named to the player; an invisible object that is there is a wall; an object hidden by a story flag stays closed on the live grid until the map reloads, and a bump names the flag.
+  4. **Texts.** A field yes/no is answered with `choose`, never `answer_prompt`. A ride whose giver reads hidden is closed and nothing is walked.
+  5. **The record.** Every battle `grind` plays is written to the log when it ends (a crash mid-grind keeps the finished battles; `check-log` reports `call_without_end`). A question line whose page waits for A is never a yes/no prompt. A two-trainer double names both trainers. A multi-hit move's effectiveness page after the faint belongs to that move; a delayed hit's page never to the turn's previous move. A faint's prediction row is matched by personality.
+  6. **Tests from real logs.** Some tests replay events of a real run's log (built on purpose under D-182). They are left as they are: the user's legal rule keeps ROMs, saves, states and patches out of git. New fixtures use made-up data.
+  7. **Not built:** a variable reader (round 5); Dive; bike use; a solver for the first boat's variable chain.
+- **Why:** two live sessions on the test run (`task-30-live-world-report.md`, `task-30-live-record-report.md`) found 12 world and 8 record faults; the worst cost a Pokémon (a rival scene walked into with no stop). Two reviews checked the fixes against the engine source.
+- **Cost if wrong / revisit when:** a battle trigger behind a variable stops every crossing until round 5 reads variables; areas behind unplaced gates read late (safe).
+- **Refs:** commits 31fce28 … e908042, 5235aa0 … d5ebbde, 58aeaf3 … 3764d04, 9e503fd, 3abc5e5, e90d61a, be43b1a; reports under `.superpowers/sdd/2026-11-23-fix-round-4-record-and-world/`.
+
+### D-202 · 2026-11-29 · Round 5's plan and the ROM survey's corrections
+- **By:** claude (under D-186)
+- **Scope:** general; rom:seaglass-3.0-b9f4d332 for the measurements
+- **Decision:**
+  1. Round 5's plan (`docs/superpowers/plans/2026-11-24-fix-round-5-gates-and-rom-independence.md`, 29 tasks) is accepted with its 16 proposed rulings; the ROM survey (Task 1) overrides it where they differ.
+  2. The game's variables are found from the ROM's own code (the constant shared by the variable functions next to the special-variable table); the finder refuses when the structure is not unique; the public engine's offset is never a fallback (it is wrong for this hack). A variable that can not be read is `None`, never 0.
+  3. A graph edge that exists only behind a variable stores its condition as paths of variable, flag and item checks (`var_when`); any condition the extractor can not carry (a special's result, another kind of check, a variable changed before its compare) makes the edge's state unknown.
+  4. Bosses: gym leaders by the script that gives a badge; the Elite Four and the Champion by the hall-of-fame map's script facts; team bosses by trainer class ids in the per-ROM profile (no script fact exists); rivals by the starter compare in their script. No Trick Room trainer and no story partner battle exist on this ROM: those live checks are dropped, and `choose_party` stays gated.
+  5. Field moves on this ROM need the badge and the HM in the bag (no party check in the game); the rule is named `hm_in_bag`.
+  6. A trade is not a loan: the ROM's in-game trade table gives each traded Pokémon's fixed original-trainer id (all differ from the player's; own catches and gifts carry the player's id, measured live). A newcomer that matches a trade entry is judged as a gift; built in the round's fix wave.
+  7. Engine constants kept in code name their engine version (`pipeline/rom/engine.py`); `nuz doctor` flags a profile on another engine; no tool refuses for it.
+  8. A place name matches by whole words, the last word may be cut; several matches give the choice list.
+- **Why:** the survey read the ROM and the engine source for each question the plan's writer had assumed from memory.
+- **Cost if wrong / revisit when:** a hack whose code does not match the variable finder's structure gets no variable reads (today's careful behaviour stays).
+- **Refs:** commits a0acde4, f14954f, de8690e, 20c6a82, 24d63cd, a05a26c, 09362d6, 4a12802; `.superpowers/sdd/2026-11-24-fix-round-5-gates-and-rom-independence/task-1-rom-survey.md`.
