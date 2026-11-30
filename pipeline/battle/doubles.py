@@ -246,6 +246,7 @@ class DoublesMixin:
                 if order.target is None:
                     return "illegal_action", f"{order.pos}: the move opens the target picker: give 'target'"
                 want = target_battler(order.target, battler)
+                self.field_hits.aims[order.pos] = (self.conditions.turn, POSITIONS[want])   # a miss names no target
         if self._grid_to_seat(call, "action", battler, 0, {0, 1, 2, 3}) or self._commit_a(
                 call, battler, "action_menu", lambda: self._fscreen().action_cursors[battler] == 0):
             return self._seat_fail(battler, "FIGHT was not reached or A on it was not taken")
