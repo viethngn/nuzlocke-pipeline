@@ -50,7 +50,7 @@ def make_profile() -> Profile:
          "gStringVar4": sym(VAR4, 1000), "gBagPosition": sym(BAGPOS, 28), "gBagPosition.pocket": sym(BAGPOS + 5, 1),
          "gBagPosition.cursor": sym(BAGPOS + 10, 2)}
     fm = {"start_menu_items_table": ROM_BASE + START_TBL, "party_submenu_items_table": ROM_BASE + SUB_TBL,
-          "field_bag_callback": FIELD_CB}
+          "field_bag_callback": FIELD_CB, "start_menu_entries": [START_TEXTS[i] for i in (0, 1, 2, 7, 4, 5, 6)]}
     bag = {"pockets": {"Items": {"index": 0, "offset": 0, "slots": 10}, "Poké Balls": {"index": 1, "offset": 40, "slots": 4}}}
     return Profile(rom_id="t", sha1="", base="x", layout="expansion", symbols=s,
                    mode_signatures={"overworld": CB_OVER, "party_menu": CB_PARTY, "bag": CB_BAG, "field_bag": CB_BAG},
