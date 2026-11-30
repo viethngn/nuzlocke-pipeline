@@ -116,7 +116,9 @@ def _why_unreachable(world: World, goal: tuple[int, int], swim: bool, goal_speci
         return (f"no order of pushes of this room's rotating gates, from their positions read now "
                 f"({list(gates[1])}, 0..3 = 0/90/180/270 degrees), opens a way from {start} to {goal}")
     if plan_path(world, start, start_elev, goal, [], swim=swim, blocked_edges=blocked_edges) is None \
-            and plan_path(world, start, start_elev, goal, [], swim=swim, blocked_edges=blocked_edges, climb=True):
+            and (up := plan_path(world, start, start_elev, goal, [], swim=swim, blocked_edges=blocked_edges, climb=True)):
+        if any(world.behavior(*t) == B.MB_CRACKED_FLOOR for t in _path_positions(world, start, up)):
+            return f"the only way crosses {B.CRACKED_FLOOR_HINT}; on foot {goal} can not be reached from here"
         return ("the only way climbs a muddy slope (it slides a walker back down: only the Mach Bike at full speed goes "
                 "up one) or crosses an Acro Bike tile (a bumpy slope or a rail); the walk tools ride no bike, so on foot "
                 f"{goal} can not be reached from here")
@@ -1359,11 +1361,11 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                     break                      # a wall ends the slide: the player stops before it
                 chain.append(on)
             nb = world.behavior(*nxt) if world.in_bounds(*nxt) else None
-            if nb in B.ACRO_BIKE_ONLY or (nb == B.MB_MUDDY_SLOPE and d == "up"):
+            if nb in B.ACRO_BIKE_ONLY or nb == B.MB_CRACKED_FLOOR or (nb == B.MB_MUDDY_SLOPE and d == "up"):
                 return res("failed", "blocked", s, f"{nxt} is " + (
                     "a muddy slope: it slides a walker back down (only the Mach Bike at full speed goes up one)"
-                    if nb == B.MB_MUDDY_SLOPE else "an Acro Bike tile (a bumpy slope or a rail): a walker can not step "
-                    "on it") + "; the walk tools ride no bike. Nothing was pressed for it", blocked=[*here, d])
+                    if nb == B.MB_MUDDY_SLOPE else B.CRACKED_FLOOR_HINT if nb == B.MB_CRACKED_FLOOR
+                    else "an Acro Bike tile (a bumpy slope or a rail): a walker can not step on it") + "; the walk tools ride no bike. Nothing was pressed for it", blocked=[*here, d])
             # a rotating gate's arm across this move (judged only when normal collision lets the step through)
             turn = room.move_effect(nxt, d, orient, solid(world)) if room and land is None and world.in_bounds(*nxt) \
                 and not world.tile(*nxt)[1] else None

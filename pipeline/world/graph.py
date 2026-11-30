@@ -222,11 +222,12 @@ class _Regions:
         self.world = _make_world(src)
         self.w, self.h = md.width, md.height
         self.gates, self.solid = _gate_cells(src, obstacles, balls, moved, triggers)
-        for y in range(self.h):         # a bike crosses these (a muddy slope up on the Mach Bike, Acro Bike tiles):
-            for x in range(self.w):     # a `bike` gate, closed for the walk tools, which ride none
+        for y in range(self.h):         # a bike crosses these (a muddy slope up or a cracked floor on the Mach Bike,
+            for x in range(self.w):     # Acro Bike tiles): a `bike` gate, closed for the walk tools, which ride none
                 v = src.grid[y * self.w + x]
                 mb = md.behavior(v & 0x3FF)
-                if not (v >> 10) & 3 and (x, y) not in self.gates and (mb == B.MB_MUDDY_SLOPE or mb in B.ACRO_BIKE_ONLY):
+                if not (v >> 10) & 3 and (x, y) not in self.gates and (mb in (B.MB_MUDDY_SLOPE, B.MB_CRACKED_FLOOR)
+                                                                         or mb in B.ACRO_BIKE_ONLY):
                     self.gates[(x, y)] = "bike"
         self.kind: dict[tuple[int, int], str] = {}
         for y in range(self.h):

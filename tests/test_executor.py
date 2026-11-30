@@ -1557,6 +1557,17 @@ def test_a_goal_above_a_muddy_slope_is_unreachable_on_foot_with_the_reason_and_n
     assert make(sim).walk_to(3, 4)["status"] == "done"                                       # downhill is fine
 
 
+
+def test_a_walk_never_steps_on_a_cracked_floor_and_says_why_with_nothing_pressed():
+    cells = {(x, 2): (1, 0) for x in range(W) if x != 3}
+    sim = Sim(make_world(behaviours={(3, 2): B.MB_CRACKED_FLOOR}, cells=cells), pos=(3, 4))
+    for goal in ((3, 0), (3, 2)):           # across the cracked tile, and onto it
+        r = make(sim).walk_to(*goal)
+        assert (r["status"], r["reason"]) == ("failed", "unreachable") and sim.presses == []
+        assert B.CRACKED_FLOOR_HINT in r["hint"]
+    r = make(sim).step("up", 2)
+    assert r["reason"] == "blocked" and sim.presses == ["Up"] and B.CRACKED_FLOOR_HINT in r["hint"]
+
 def test_a_walk_re_reads_the_room_when_a_press_is_refused_and_plans_on_the_barriers_it_now_shows():
     """Live fault (Mauville Gym after a switch): the walk planned through barriers the live grid already drew as walls,
     bumped three of them and failed/blocked; a second call was right."""
