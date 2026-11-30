@@ -211,7 +211,7 @@
 - edges gate: 6841
 - edges script_warp: 194
 - edges warp: 1140
-- gate bike: 156
+- gate acro: 42
 - gate current: 4757
 - gate cut: 70
 - gate dive: 90
@@ -220,6 +220,7 @@
 - gate item: 4
 - gate item_ball: 82
 - gate ledge: 99
+- gate mach: 114
 - gate rock_smash: 30
 - gate slope: 4
 - gate strength: 158
@@ -296,9 +297,9 @@
 - event-only: 0
 - ticket-gated (script warp whose script checks a ticket given somewhere reachable): 5
 - first segment changed: 33
-- nodes reached: 330
+- nodes reached: 339
 - of: 7413
-- moves usable from segment: Cut 1, Dive None, Flash 5, Fly 6, Rock Smash 5, Strength 4, Surf 5, Waterfall None, a bike None, flag:1 0, flag:147 0, flag:149 None, flag:158 None, flag:189 5, flag:2 5, flag:2145 0, flag:2175 None, flag:260 None, flag:291 None, flag:307 None, flag:308 None, flag:309 None, flag:338 None, flag:464 None, flag:635 None, flag:636 None, flag:637 None, flag:638 None, flag:93 None, item:734 None
+- moves usable from segment: Cut 1, Dive None, Flash 5, Fly 6, Mach Bike 5, Rock Smash 5, Strength 4, Surf 5, Waterfall None, flag:1 0, flag:147 0, flag:149 None, flag:158 None, flag:189 5, flag:2 5, flag:2145 0, flag:2175 None, flag:260 None, flag:291 None, flag:307 None, flag:308 None, flag:309 None, flag:338 None, flag:464 None, flag:635 None, flag:636 None, flag:637 None, flag:638 None, flag:93 None, item:734 None, the Acro Bike None
 - evidence: start = node 0.16:0 (largest land region, 233 tiles) on map 0.16, the first map of area route-101, the first in the level-based order
 - evidence: two passes: free (script_warp and flag_clear edges closed, but a script warp checking only flags that scripts on reachable maps set opens then) and story (open); an area reachable only through story edges gets max(story segment, level estimate) (basis reach+levels); the earlier candidate wins
 - evidence: gates: a move is open from the segment where its badge is owned and its HM item is obtainable on a map reachable by then; ledge, water-to-land and flag_clear edges are open (story flags are not simulated: a flag_clear edge may be a harmless NPC or a story blocker)

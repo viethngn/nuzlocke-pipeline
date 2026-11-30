@@ -551,3 +551,42 @@ def test_fortree_gym_from_the_door_to_the_leader_over_the_gates_read_on_entry():
         cur = cur if eff is None else eff[1]
         assert cur == want
     assert len(plan_path(w, (15, 24), w.tile(15, 24)[2], (15, 2), [])) < len(path)   # gate-blind: through the arms
+
+
+# -- Task 7b (round 6, D-207): the Mach Bike's straight dash over cracked floors and up muddy slopes
+def _strip(gate=B.MB_CRACKED_FLOOR, top_wall=True, extra=None):
+    """Column x=2 between walls: floor (2,5)..(2,3), the gate tile at (2,2), floor (2,1), a wall at (2,0)."""
+    cells = {(x, y): (1, 0) for x in (1, 3) for y in range(H)}
+    if top_wall:
+        cells[(2, 0)] = (1, 0)
+    return make_world(cells, {(2, 2): gate, **(extra or {})})
+
+
+def test_a_ride_line_runs_up_two_tiles_crosses_the_strip_and_ends_against_a_wall():
+    """bike.c MachBikeTransition_TrySpeedUp: the first step is at normal speed, the second fast, the third onwards at
+    PLAYER_SPEED_FASTEST (bikeFrameCounter 2); field_tasks.c CrackedFloorPerStepCallback drops a player who enters a
+    cracked floor slower than that, and a held direction against a wall stops the bike (Bike_SetBikeStill)."""
+    from pipeline.exec.navigator import ride_lines
+    below, above = {(2, y) for y in (3, 4, 5)}, {(2, 1)}
+    (line,) = ride_lines(_strip(), below, above)
+    assert (line["start"], line["dir"], line["end"], line["gates"]) == ((2, 5), "up", (2, 1), [(2, 2)])
+    assert line["tiles"] == [(2, 4), (2, 3), (2, 2), (2, 1)]
+    assert ride_lines(_strip(), {(2, 4), (2, 3)}, above) == []          # one step of run-up (or none) is too slow
+    assert ride_lines(_strip(top_wall=False), below, above) == []       # nothing stops the bike past the strip
+    assert ride_lines(_strip(), below, above, avoid={(2, 1)}) == []     # an object (a trainer's sight, a trigger) on it
+    assert ride_lines(_strip(extra={(2, 1): B.MB_CRACKED_FLOOR_HOLE}), below, above | {(2, 1)}) == []
+    row = make_world({**{(x, y): (1, 0) for x in range(W) for y in (1, 3)}, (0, 2): (1, 0)}, {(4, 2): B.MB_CRACKED_FLOOR})
+    (west,) = ride_lines(row, {(5, 2), (6, 2), (7, 2)}, {(1, 2), (2, 2), (3, 2)})      # any way, not only north
+    assert (west["start"], west["dir"], west["end"]) == ((7, 2), "left", (1, 2))
+
+
+def test_a_muddy_slope_is_ridden_only_up_and_only_after_the_run_up():
+    """field_player_avatar.c ForcedMovement_MuddySlope: the slope holds only a player moving north at
+    PLAYER_SPEED_FASTEST; any other way slides him south."""
+    from pipeline.exec.navigator import ride_lines
+    w = _strip(B.MB_MUDDY_SLOPE)
+    (line,) = ride_lines(w, {(2, y) for y in (3, 4, 5)}, {(2, 1)})
+    assert (line["start"], line["dir"], line["gates"]) == ((2, 5), "up", [(2, 2)])
+    assert ride_lines(w, {(2, 4), (2, 3)}, {(2, 1)}) == []
+    assert ride_lines(_strip(B.MB_MUDDY_SLOPE, top_wall=False), {(2, 1), (2, 0)}, {(2, 3), (2, 4), (2, 5)}) == []
+

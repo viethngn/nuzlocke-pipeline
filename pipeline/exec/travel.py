@@ -18,8 +18,9 @@ import re
 from dataclasses import dataclass, field, replace
 from itertools import count
 
+from pipeline.emu.client import MAX_HOLD, KeyPress
 from pipeline.exec.navigator import (_DIRS, COSTLY_TRIGGERS, DELTA, _cond, double_walls, fires, live_triggers,
-                                     map_var, plan_path, trigger_costs, trigger_view)
+                                     map_var, plan_path, ride_frames, ride_lines, trigger_costs, trigger_view)
 from pipeline.exec.result import GRASS_HINT, goal_result
 from pipeline.names import norm_words
 from pipeline.rom.field_moves import field_move_badges, field_move_rule
@@ -27,6 +28,7 @@ from pipeline.state.reader import MAP_OFFSET, Obj
 from pipeline.world import behaviors as B
 from pipeline.world.world import warps
 from pipeline.world.graph import DYNAMIC_MAP, REGION_RULES, WARP_ID_NONE, Graph, MapSource, map_regions
+from pipeline.world.reach import MACH_BIKE
 
 GATE_MOVE = {"surf": "Surf", "cut": "Cut", "rock_smash": "Rock Smash", "waterfall": "Waterfall", "dive": "Dive"}
 # gates that need a field-move prompt on the way through
@@ -36,8 +38,12 @@ FIELD_GATES = tuple(GATE_MOVE)
 SURF_KEYS = ("surf_bit_confirmed", "surf_bit_unconfirmed", "surf_bit_unsaved", "surf_bit_contradiction",
              "underwater_bit_unverified")
 CLOSED_ALWAYS = {"strength": "strength puzzles not supported yet",
-                 "bike": "a way only a bike crosses: a muddy slope up or Acro Bike tiles (the walk tools ride no bike), "
-                         f"or {B.CRACKED_FLOOR_HINT}"}
+                 "acro": "a way only the Acro Bike crosses (a bumpy slope or rails): the tools ride only the Mach Bike",
+                 "bike": "a way only a bike crosses, in a world graph extracted before the Mach Bike was ridden (D-207):"
+                         " re-extract it (nuz extract)"}
+BIKE_UNVERIFIED = ("the Mach Bike's state is not measured on this ROM (profile layouts.PlayerAvatar.mach_bike_bit and "
+                   "bike_frame_counter_off; 1.9.3 has 0x02 and +0x0A, unconfirmed here): nothing is ridden until a live "
+                   "session reads them (get on by hand, read gPlayerAvatar +0 and +0x0A). Nothing was pressed for the ride")
 PROMPT_WORDS = {"Surf": r"\bsurf\b", "Cut": r"\bcut\b", "Rock Smash": r"\brock\s*smash\b",
                 "Waterfall": r"\bwaterfall\b", "Dive": r"\bdive\b"}
 # a current edge is a step inside the water (each current tile is its own node), free like a step in a region
@@ -47,6 +53,7 @@ GATE_COST = 3.0
 CROSS_CANDIDATES = 6
 # shortcut: the Dive animation's length is not measured; up to 3 x 180 frames for the map to change, raise it if a live dive times out
 DIVE_POLLS = 3
+RIDE_STOPS = ("bike_state_unverified", "no_ride_line", "no_mach_bike", "bike_refused", "ride_short")
 # shortcut: only the graph-cheapest few targets are walked out in steps; raise it if a farther-by-graph Center is ever nearer
 ROUTE_CANDIDATES = 4
 CENTER_WORDS = r"(?P<center>(?:pokemon|poke) ?cent(?:er|re))"
@@ -242,6 +249,13 @@ class GateView:
         g = edge["kind"] == "gate" and edge["gate"]
         if not g:
             return True, None
+        if g == "mach":
+            mach = next((i for i, n in self.item_names.items() if n == MACH_BIKE), None)
+            have = None if mach is None else self.holds(mach)
+            return (True, None) if have else (False, "cracked floors or a muddy slope up: only the Mach Bike at full "
+                                              "speed crosses, " + ("and this ROM's item table has no Mach Bike" if mach
+                                                                   is None else "and the bag is unread" if have is None
+                                                                   else "which needs the Mach Bike in the bag (not there)"))
         if g in CLOSED_ALWAYS:
             return False, CLOSED_ALWAYS[g]
         if g.startswith("flag_clear:"):
@@ -935,6 +949,8 @@ class TravelMixin:
                               if r["reason"] == "prompt_door" else {}))
             if r["status"] == "interrupted" and r["reason"] in ("map_changed", "carried"):   # plan on from there
                 return None
+            if r["reason"] in RIDE_STOPS:      # calling again would stop the same way
+                return res(r["status"], r["reason"], self._state(), r.get("hint"), **extra)
             if r.get("repeated_stop"):  # a scripted stop: calling again would stop here again
                 return res(r["status"], r["reason"], self._state(), r.get("hint"), repeated_stop=True, **trig, **extra)
             # calling again would replan through the same misfiring warp, forget the bumps and bump again,
@@ -1090,6 +1106,12 @@ class TravelMixin:
                     leg[k] = surf[k] = r[k]
             if r.get("triggers_on_path"):
                 leg["triggers_on_path"] = r["triggers_on_path"]
+            if r["reason"] == "rode":       # off the bike only when the next leg walks (D-207); the last leg stays on
+                nxt = plan["edges"][1:2] if plan and not plan.get("no_path") else []
+                leg["bike"] = "riding"
+                if nxt and nxt[0]["gate"] != "mach":
+                    r = self._use_bike(False)
+                    leg["bike"] = "got off" if r["status"] == "done" else f"{r['status']}/{r['reason']}"
             if r["status"] != "done" and (out := stop(r)):
                 return out
             s = self._state()
@@ -1288,6 +1310,8 @@ class TravelMixin:
         def done(r=None, reason="leg_done"):
             return r if r is not None else {"status": "done", "reason": reason, "steps": steps}
 
+        if edge["gate"] == "mach":
+            return self._ride_mach(nav, edge, s, world, avoid_grass, grass, leg, fight, confirm, detour)
         if edge["gate"] == "current":          # `at` is on the current itself: walk straight for the calm side
             return self._cross(nav, edge, s, world, avoid_grass, grass, leg, steps, fight, confirm, detour)
         if edge["gate"] == "prompt_door":
@@ -1495,6 +1519,86 @@ class TravelMixin:
                     "hint": f"Dive was answered yes at {tuple(edge['at'])} of map {edge['map']}, but the map is "
                             f"{s.map_group}.{s.map_num}, not {to}"}
         return {"status": "done", "reason": "dove", "steps": steps, **note}
+
+    def _ride_mach(self, nav, edge, s, world, avoid_grass, grass, leg, fight=False, confirm=True, detour=1.5) -> dict:
+        """A `mach` gate (cracked floors, a muddy slope up): walk to the start of a straight dash (ride_lines), get on
+        the Mach Bike, then hold the one direction in a single press until the bike stops at the wall past the far side
+        (navigator.RIDE_RUN_UP gives the full speed the tiles need; a stop on a cracked floor drops you)."""
+        if self._bike_state() is None:
+            return {"status": "failed", "reason": "bike_state_unverified", "steps": 0, "hint": BIKE_UNVERIFIED}
+        label, node_id = self._regions(edge["map"])
+        frm = {t for t, li in label.items() if node_id(li) == edge["from"]}
+        to = {t for t, li in label.items() if node_id(li) == edge["to"]}
+        lines = sorted(self._ride_lines(s, world, frm, to), key=lambda ln: (abs(ln["start"][0] - s.x)
+                                                                             + abs(ln["start"][1] - s.y)))
+        last = {"status": "failed", "reason": "no_ride_line", "steps": 0,
+                "hint": f"no straight Mach Bike run crosses the gate at {tuple(edge['at'])} of map {edge['map']}: it "
+                        "needs two steps of plain floor before the first cracked floor or slope (a slope only going "
+                        "up), and a wall past the far side that stops the bike on floor, with no object, trainer's "
+                        "sight, step trigger or warp on the way. Nothing was ridden"}
+        steps = 0
+        for ln in lines[:CROSS_CANDIDATES]:
+            r = self._walk(*ln["start"], s, world, avoid_grass, grass, leg, False, fight, confirm, detour)
+            steps += r.get("steps", 0)
+            if r["status"] == "failed" and r["reason"] == "unreachable":
+                last = {**r, "steps": steps}
+                continue
+            if r["status"] != "done":
+                return {**r, "steps": steps}
+            s = self._state()
+            world = self.world_cache.get(self.client, self.profile, self.rom, s)
+            ln = next((x for x in self._ride_lines(s, world, {(s.x, s.y)}, to) if x["dir"] == ln["dir"]), None)
+            if ln is None:
+                return {"status": "failed", "reason": "ride_line_blocked", "steps": steps,
+                        "hint": f"at {(s.x, s.y)} the straight run over the gate is no longer clear (an object, a "
+                                "trainer's sight or the room changed): nothing was ridden; look, then call again"}
+            for p in ln["tiles"]:       # encounters on the dash are judged as on foot
+                if world.encounter_kind(*p) == "land":
+                    why = self._encounter_why(s, confirm, "land")
+                    if why and why.startswith("encounter_at_risk"):
+                        return {"status": "interrupted", "reason": "encounter_at_risk", "steps": steps,
+                                "hint": why.partition(":")[2].strip()}
+                    break
+            return self._dash(ln, s, steps)
+        return last
+
+    def _ride_lines(self, s, world, starts, ends) -> list[dict]:
+        """ride_lines on the live grid, clear of the live objects, the trainers' sight, the step triggers and warps."""
+        avoid = {(w.x, w.y) for w in warps(world)} | {(o.x, o.y) for o in s.objects if not o.is_follower}
+        avoid |= set(self._step_triggers(s)[0])
+        for w in self._watchers(s, world):
+            avoid |= w["tiles"]
+        return ride_lines(world, starts, ends, frozenset(avoid))
+
+    def _dash(self, ln, s, steps) -> dict:
+        """On the line's start: get on, hold its direction long enough to cross at worst-case speed (twice
+        ride_frames: held against the wall past the end the bike stays put), read where it stopped."""
+        bs = self._bike_state()
+        if not bs["mach"]:
+            r = self._use_bike(True)
+            if r["status"] != "done":
+                return {**r, "steps": steps}
+        pm = (s.map_group, s.map_num)
+        left, seq = 2 * ride_frames(len(ln["tiles"])), []
+        while left > 0:
+            seq.append(KeyPress(keys=(ln["dir"].capitalize(),), hold=min(left, MAX_HOLD), release=0))
+            left -= MAX_HOLD
+        self.client.press(seq)
+        st = self._state()
+        if self._locked(st):
+            st = self._await_battle(st)
+        steps += abs(st.x - s.x) + abs(st.y - s.y)
+        if st.mode == "battle":
+            return {"status": "interrupted", "reason": "battle", "steps": steps}
+        if (st.map_group, st.map_num) != pm:
+            return {"status": "failed", "reason": "fell", "steps": steps,
+                    "hint": f"the dash {ln['dir']} from {ln['start']} over {ln['gates']} ended on map "
+                            f"{st.map_group}.{st.map_num} at {(st.x, st.y)}: the bike was too slow on a cracked floor"}
+        if (st.x, st.y) != ln["end"]:
+            return {"status": "failed", "reason": "ride_short", "steps": steps,
+                    "hint": f"the dash {ln['dir']} from {ln['start']} stopped at {(st.x, st.y)}, not at {ln['end']} past "
+                            f"the gate tiles {ln['gates']}: look before moving (a cracked floor under you drops you)"}
+        return {"status": "done", "reason": "rode", "steps": steps, "bike": self._bike_state()}
 
     def _cross(self, nav, edge, s, world, avoid_grass, grass, leg, steps, fight=False, confirm=True, detour=1.5) -> dict:
         """Walk onto the far side of a gate edge: the nearest tiles of the `to` node, nearest first."""

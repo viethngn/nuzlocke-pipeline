@@ -245,6 +245,66 @@ def ledge_landing(world: World, nx: int, ny: int, dx: int, dy: int, bname: str, 
     return lx, ly, nel
 
 
+# The Mach Bike (expansion 1.9.3 bike.c MachBikeTransition_TrySpeedUp): held straight, the first step is at normal speed,
+# the second fast, the third onwards PLAYER_SPEED_FASTEST (bikeFrameCounter 0, 1, 2). A cracked floor entered slower
+# drops the player (field_tasks.c CrackedFloorPerStepCallback); a muddy slope holds only a player moving north at that
+# speed (field_player_avatar.c ForcedMovement_MuddySlope). So the first such tile is the third step of a straight run
+# or later: two run-up steps (the second step's speed-up and the floor callback share a frame; not leaned on).
+RIDE_RUN_UP = 2
+# frames one step takes at each speed (event_object_movement.c sStepTimes: MOVE_SPEED_NORMAL 16, FAST_1 8, FASTER 4)
+RIDE_STEP_FRAMES = (16, 8, 4)
+RIDE_GATES = frozenset({B.MB_CRACKED_FLOOR, B.MB_MUDDY_SLOPE})
+# never on a dash: a hole drops you, forced movement (ice, walk / slide tiles, a waterfall) takes the bike off its line
+RIDE_UNSAFE = frozenset({B.MB_CRACKED_FLOOR_HOLE, B.MB_ICE, B.MB_WATERFALL, *B.ACRO_BIKE_ONLY,
+                         *range(B.MB_WALK_EAST, B.MB_TRICK_HOUSE_PUZZLE_8_FLOOR + 1)})
+# bike.c GetBikeCollisionAt: a tile where running is not allowed (IsRunningDisallowedByMetatile) is COLLISION_IMPASSABLE
+# to a bike. shortcut: the Pacifidlog log bridge (also running-disallowed) is not listed; add it if a dash ever ends on one
+BIKE_WALLS = frozenset({B.MB_NO_RUNNING, B.MB_LONG_GRASS, B.MB_HOT_SPRINGS})
+
+
+def ride_frames(steps: int) -> int:
+    """Frames a straight Mach Bike run of `steps` tiles takes from standing, plus a turn in place before it."""
+    return RIDE_STEP_FRAMES[0] + sum(RIDE_STEP_FRAMES[min(i, 2)] for i in range(steps))
+
+
+def ride_lines(world: World, starts, ends, avoid=frozenset()) -> list[dict]:
+    """Straight Mach Bike dashes over a cracked floor or up a muddy slope: {start, dir, tiles, gates, end}. From
+    `start` (one of `starts`) the bike is held `dir`: RIDE_RUN_UP steps on plain floor, then floor and gate tiles (a
+    muddy slope only going up), until a wall (a collision bit, another elevation, a tile a bike collides with) stops it
+    on `end`, plain floor in `ends`. Held against that wall the bike stays put, so how long the button is held past it
+    does not matter. No tile of the line is in `avoid` (objects, trainers' sight, step triggers, warps: a stop on a
+    cracked floor drops you)."""
+    out = []
+    for sx, sy in sorted(starts, key=lambda t: (t[1], t[0])):
+        el0 = world.tile(sx, sy)[2] if world.in_bounds(sx, sy) else 15
+        if el0 == 15:
+            continue            # the elevation he came with is not known here
+        for d, (dx, dy, _b) in _DIRS.items():
+            tiles, gates, el = [], [], el0
+            x, y = sx, sy
+            while True:
+                x, y = x + dx, y + dy
+                if not (world.in_bounds(x, y) and world.on_map(x, y)):
+                    break
+                _, coll, elev = world.tile(x, y)
+                mb = world.behavior(x, y)
+                if coll or _mismatch(el, elev) or mb in BIKE_WALLS:      # the stop
+                    if gates and tiles[-1] not in gates and tiles[-1] in ends:
+                        out.append({"start": (sx, sy), "dir": d, "tiles": tiles, "gates": gates, "end": tiles[-1]})
+                    break
+                gate = mb in RIDE_GATES and (mb == B.MB_CRACKED_FLOOR or d == "up")
+                nel = enter_elevation(world, x, y, el)
+                if (x, y) in avoid or nel is None or mb in RIDE_UNSAFE or (mb in RIDE_GATES and not gate) \
+                        or (gate and len(tiles) < RIDE_RUN_UP) or B.jump_dir(mb) or B.current_dir(mb) \
+                        or B.is_door(mb) or B.arrow_warp_dir(mb):
+                    break
+                tiles.append((x, y))
+                if gate:
+                    gates.append((x, y))
+                el = nel
+    return out
+
+
 def _mismatch(cur_elev: int, elev: int) -> bool:
     """IsElevationMismatchAt: elevation 0 (the object's) or a 0/15 tile never mismatches."""
     return cur_elev != 0 and elev not in (0, 15) and elev != cur_elev
@@ -268,9 +328,9 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
     TRIGGER_COST. `crossed`, when given, is filled with (x, y, elevation) of each tile the path enters (on a 0 tile the
     elevation the player came with: the one a coord event there compares).
     A live object whose template never moves (still_objects) is a wall; any other live object costs NPC_COST.
-    On foot a muddy slope is never entered moving north and is left only south (it slides you down: the walk tools ride
-    no Mach Bike), and an Acro Bike tile (B.ACRO_BIKE_ONLY) or a cracked floor is a wall; `climb` lifts them (only to
-    say why a goal is unreachable).
+    On foot a muddy slope is never entered moving north and is left only south (it slides you down: only travel_to's
+    Mach Bike dash, ride_lines, goes up one), and an Acro Bike tile (B.ACRO_BIKE_ONLY) or a cracked floor is a wall;
+    `climb` lifts them (only to say why a goal is unreachable).
     `gates`: (GateRoom, orientations read now) in a rotating-gate room: the search state carries the orientations; a
     step whose move an arm blocks is taken only when that gate turns (GateRoom.move_effect), and the turned
     orientations go on. `gate_plan`, when given, is filled with the orientations after each step. Past GATE_STATES

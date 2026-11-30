@@ -13,7 +13,9 @@ import re
 from pipeline.battle.learn import calibrate_cursor, learn_discovered
 from pipeline.battle.screen import flat, read_screen
 from pipeline.exec.menus import BRIDGE_ERRORS, MenuDriver, MenuError
+from pipeline.emu.client import KeyPress
 from pipeline.exec.result import goal_result
+from pipeline.exec.travel import BIKE_UNVERIFIED, MACH_BIKE
 from pipeline.rom.profile import ProfileError
 
 LEARN_WORDS = ("delete a move", "make room for", "trying to learn", "stop learning", "wants to learn", "should a move be deleted",
@@ -420,6 +422,9 @@ class ItemsMixin:
         tm = rec.get("pocket") == "TM/HM"
         if not rec.get("field_use") and not tm:
             return goal_result("failed", goal, "not_usable", 0, s, f"{name} has no field use (nothing pressed)")
+        if name == MACH_BIKE and slot is None:
+            bs = self._bike_state()
+            return self._use_bike(not bs["mach"] if bs else True)
         mon = self._slot(s, slot) if slot is not None else None
         if mon is None:
             return goal_result("failed", goal, "needs_slot" if slot is None else "bad_slot", 0, s,
@@ -514,6 +519,50 @@ class ItemsMixin:
             return out
 
         return self._menu_run(goal, s, body, item=name)
+
+    def _use_bike(self, on: bool) -> dict:
+        """Get on (`on`) or off the Mach Bike: SELECT when the save reads it registered (profile `sb1.registeredItem`),
+        else the bag's USE (a key item with no party target: item_use.c ItemUseOutOfBattle_Bike closes the bag and
+        GetOnOffBike flips the avatar's flag). Done when the Mach bit (FieldMixin._bike_state) reads `on`."""
+        goal = {"type": "use_bike", "on": on}
+        s = self._state()
+        bs = self._bike_state()
+        if bs is None:
+            return goal_result("failed", goal, "bike_state_unverified", 0, s, BIKE_UNVERIFIED)
+        if bs["mach"] == on:
+            return {**goal_result("done", goal, "already", 0, s), "bike": bs}
+        rec = self._find_item(MACH_BIKE)[0]
+        if rec is None or self._bag_qty(rec) < 1:
+            return goal_result("failed", goal, "no_mach_bike", 0, s, "no Mach Bike in the bag (nothing pressed)")
+        reason = "got_on" if on else "got_off"
+        if s.mode == "overworld" and self._registered_item() == rec["id"]:
+            self.client.press([KeyPress(keys=("Select",), hold=2, release=30)])
+            self.client.advance(60)
+            st = self._state()
+            if (self._bike_state() or {}).get("mach") == on:
+                return {**goal_result("done", goal, reason, 1, st), "bike": self._bike_state()}
+            return goal_result("failed", goal, "bike_refused", 1, st, f"SELECT (the bike is registered) did not "
+                               f"{'get on' if on else 'get off'}: on screen {st.text!r}")
+
+        def body(d, res):
+            self._open_item_menu(d, rec, rec["name"], f"use {rec['name']}")
+            ok = d.wait(lambda: (self._bike_state() or {}).get("mach") == on, 12)
+            text = d.message()
+            closed = d.back_to_overworld()
+            if not ok:
+                return res("failed", "bike_refused", self._state(), f"the game's response: {text!r}"
+                           + ("" if closed else " (the bag did not close with B: close it by hand)"))
+            return res("done", reason, self._state(), bike=self._bike_state())
+
+        return self._menu_run(goal, s, body, item=rec["name"])
+
+    def _registered_item(self) -> int | None:
+        """The item on SELECT (save block 1 registeredItem, profile `sb1.registeredItem`); None when not in the profile."""
+        syms = self.profile.symbols
+        if "sb1.registeredItem" not in syms or "gSaveBlock1Ptr" not in syms:
+            return None
+        base = int.from_bytes(self.client.read(syms["gSaveBlock1Ptr"].addr, 4), "little")
+        return int.from_bytes(self.client.read(base + syms["sb1.registeredItem"].addr, 2), "little")
 
     def _tm_prompts(self, d: MenuDriver, rec: dict) -> None:
         """USE on a TM plays "Booted up a TM." / "It contained <move>." and asks "Teach <move> to a POKéMON?": A through the

@@ -87,19 +87,25 @@ def test_a_muddy_slope_is_a_one_way_slope_edge_down_and_an_acro_tile_no_floor():
     top, foot, low = lab[(1, 0)], lab[(1, 3)], lab[(1, 5)]
     assert len({top, foot, low}) == 3
     got = {(e["from"], e["to"], e["gate"]) for e in g.edges}
-    # review finding 6: a bike crosses them (up the slope, over the bumpy tile): `bike` gates, named, closed for the tools
-    assert got == {(top, foot, "slope"), (top, foot, "bike"), (foot, top, "bike"), (foot, low, "bike"), (low, foot, "bike")}
+    # a bike crosses them: the Mach Bike up the slope (`mach`), the Acro Bike over the bumpy tile (`acro`, D-207)
+    assert got == {(top, foot, "slope"), (top, foot, "mach"), (foot, top, "mach"), (foot, low, "acro"), (low, foot, "acro")}
 
 
 
-def test_a_cracked_floor_strip_is_a_bike_gate_between_two_floors():
+def test_a_cracked_floor_strip_is_a_mach_gate_between_two_floors():
     """On foot a cracked floor drops you to the floor below (only the Mach Bike at speed crosses): not floor, a gate."""
     a = make_map("0.0", ["#.#", "#c#", "#c#", "#.#"])
     g = build_graph_from_sources([a])
     lab = {tuple(n["sample_tile"]): n["id"] for n in g.nodes}
     top, low = lab[(1, 0)], lab[(1, 3)]
     assert top != low and len(g.nodes) == 2
-    assert {(e["from"], e["to"], e["gate"]) for e in g.edges} == {(top, low, "bike"), (low, top, "bike")}
+    assert {(e["from"], e["to"], e["gate"]) for e in g.edges} == {(top, low, "mach"), (low, top, "mach")}
+
+
+def test_a_cluster_mixing_mach_and_acro_tiles_is_an_acro_gate_that_also_needs_the_mach_bike():
+    a = make_map("0.0", ["#.#", "#c#", "#b#", "#.#"])
+    g = build_graph_from_sources([a])
+    assert {(e["gate"], tuple(e.get("also", ()))) for e in g.edges} == {("acro", ("mach",))}
 
 def test_dynamic_warp_is_not_a_bad_dest():
     a = make_map("0.0", ["...."], warps=[warp(1, 0, 127, 127, 255)])

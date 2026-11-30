@@ -1070,6 +1070,25 @@ def test_the_underwater_bit_is_read_when_the_profile_names_it_else_the_map_type_
     assert FieldMixin._is_underwater(ex({"flags_off": 0}, 0x21), None, world) == (True, True)
 
 
+def test_the_mach_bike_state_is_read_only_when_the_profile_names_its_bit_and_speed_field():
+    """D-207: gPlayerAvatar +0 flags (1.9.3 PLAYER_AVATAR_FLAG_MACH_BIKE 0x02) and +0x0A bikeFrameCounter are a prior
+    until measured on the ROM: unmeasured, the state is None (never guessed)."""
+    from types import SimpleNamespace as NS
+
+    from pipeline.exec.field import FieldMixin
+    mem = {0x100: 0x23, 0x10A: 2}
+
+    def ex(layout):
+        return NS(profile=NS(symbols={"gPlayerAvatar": NS(addr=0x100)}, layouts={"PlayerAvatar": layout}),
+                  client=NS(read=lambda a, n: bytes([mem[a]])))
+    lay = {"flags_off": 0, "mach_bike_bit": 0x02, "bike_frame_counter_off": 0x0A}
+    assert FieldMixin._bike_state(ex(lay)) == {"mach": True, "frame_counter": 2}
+    mem[0x100] = 0x21
+    assert FieldMixin._bike_state(ex(lay)) == {"mach": False, "frame_counter": 2}
+    assert FieldMixin._bike_state(ex({"flags_off": 0, "mach_bike_bit": 0x02})) is None
+    assert FieldMixin._bike_state(ex({"flags_off": 0, "surf_bit": 8})) is None
+
+
 def test_a_walk_battle_is_on_water_when_surfing_or_underwater():
     """Review of c22382d0: a seaweed battle met walking underwater is a water encounter (the surf bit reads clear)."""
     for surfing, map_type, want in ((True, 0, True), (False, 5, True), (False, 0, False), (None, 5, True),
@@ -1610,7 +1629,7 @@ def test_a_goal_above_a_muddy_slope_is_unreachable_on_foot_with_the_reason_and_n
     sim = Sim(make_world(behaviours={(3, 2): B.MB_MUDDY_SLOPE}, cells=cells), pos=(3, 4))
     r = make(sim).walk_to(3, 0)
     assert (r["status"], r["reason"]) == ("failed", "unreachable") and sim.presses == []
-    assert "muddy slope" in r["hint"] and "Mach Bike" in r["hint"] and "ride no bike" in r["hint"]
+    assert "muddy slope" in r["hint"] and "Mach Bike" in r["hint"] and "travel_to rides it" in r["hint"]
     r = make(sim).step("up", 2)
     assert r["reason"] == "blocked" and sim.presses == ["Up"] and "muddy slope" in r["hint"]     # one tile, then refused
     sim = Sim(make_world(behaviours={(3, 2): B.MB_MUDDY_SLOPE}, cells=cells), pos=(3, 0))

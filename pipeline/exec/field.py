@@ -72,6 +72,18 @@ class FieldMixin(StatusMixin):
             return bool(self.client.read(sym.addr + lay.get("flags_off", 0), 1)[0] & lay["underwater_bit"]), False
         return world.map.map_type == MAP_TYPE_UNDERWATER, True
 
+    def _bike_state(self) -> dict | None:
+        """{mach, frame_counter}: gPlayerAvatar.flags & layouts.PlayerAvatar.mach_bike_bit, and the byte at
+        bike_frame_counter_off (bike.c bikeFrameCounter: 0, 1, 2 = normal, fast, full speed). None while either is not
+        measured on this ROM (1.9.3's 0x02 and +0x0A are a prior, never read as a fact: D-207)."""
+        sym = self.profile.symbols.get("gPlayerAvatar")
+        lay = self.profile.layouts.get("PlayerAvatar") or {}
+        if sym is None or lay.get("mach_bike_bit") is None or lay.get("bike_frame_counter_off") is None:
+            return None
+        flags = self.client.read(sym.addr + lay.get("flags_off", 0), 1)[0]
+        return {"mach": bool(flags & lay["mach_bike_bit"]),
+                "frame_counter": self.client.read(sym.addr + lay["bike_frame_counter_off"], 1)[0]}
+
     def _on_water(self) -> bool | None:
         """For a walk-started wild battle's method: True surfing or underwater (seaweed battles use the water table,
         as walk_to judges them), else the surf bit as read (None: unread)."""

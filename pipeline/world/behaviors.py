@@ -122,8 +122,9 @@ ACRO_BIKE_ONLY = frozenset({MB_BUMPY_SLOPE, MB_ISOLATED_VERTICAL_RAIL, MB_ISOLAT
                             MB_HORIZONTAL_RAIL})
 # ForcedMovement_MuddySlope: a muddy slope pushes the player south unless he moves north at the fastest speed (the Mach
 # Bike at full speed): on foot it is crossed only downhill, sliding to its foot.
-# MB_CRACKED_FLOOR holds only the Mach Bike at speed: a `bike` gate, a wall on foot (riding not built, D-206)
-CRACKED_FLOOR_HINT = "a cracked floor: on foot you fall to the floor below; needs a bike, which the tools do not ride"
+# MB_CRACKED_FLOOR holds only the Mach Bike at speed: a `mach` gate travel_to rides (D-207), a wall on foot (D-206)
+CRACKED_FLOOR_HINT = ("a cracked floor: on foot you fall to the floor below; only the Mach Bike at full speed crosses "
+                      "it (travel_to rides it there)")
 
 # MetatileBehavior_IsDiveable / MetatileBehavior_IsUnableToEmerge (metatile_behavior.c; values from
 # include/constants/metatile_behaviors.h). Without BUGFIX a water door does not stop emerging.

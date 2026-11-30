@@ -425,13 +425,32 @@ def test_an_area_behind_a_gate_whose_opening_is_not_placed_is_no_earlier_than_wh
     assert (alone["first_segment_reach"], alone["segment_basis"]) == (None, "levels") and "segment_conflict" not in alone
 
 
-def test_an_area_behind_a_bike_way_is_named_as_such():
-    """Review finding 6: the Safari's north read as plain unknown; its only way is a bike's."""
-    g = Graph(nodes=[node("1.0:0"), node("2.0:0")], edges=[edge("1.0:0", "2.0:0", "gate", "bike")])
-    a = area("north", ["2.0"], level_seg=3)
-    apply_reach([a], g, [], SEGMENTS, {"1.0:0"}, {})
-    assert compute_reach(g, [], SEGMENTS, {"1.0:0"}, {}).moves_without_item == []      # no HM is missing for it
-    assert "a bike way (the walk tools ride no bike)" in a["segment_conflict"]["why"], a
+def test_an_area_behind_an_acro_bike_way_is_named_as_such():
+    """Review finding 6: the Safari's north read as plain unknown; its only way is a bike's. The tools ride only the
+    Mach Bike (D-207): an Acro way stays closed, and so does an old graph's `bike` gate."""
+    for gate, said in (("acro", "an Acro Bike way (the tools ride only the Mach Bike)"),
+                       ("bike", "a bike way (from a graph extracted before the Mach Bike was ridden: re-extract)")):
+        g = Graph(nodes=[node("1.0:0"), node("2.0:0")], edges=[edge("1.0:0", "2.0:0", "gate", gate)])
+        a = area("north", ["2.0"], level_seg=3)
+        ev = [{"type": "gift_item", "map": "1.0", "item": 707, "item_name": "Mach Bike"}]
+        apply_reach([a], g, ev, SEGMENTS, {"1.0:0"}, {})
+        assert compute_reach(g, ev, SEGMENTS, {"1.0:0"}, {}).moves_without_item == []      # no HM is missing for it
+        assert said in a["segment_conflict"]["why"], a
+
+
+def test_a_mach_way_opens_where_the_mach_bike_is_obtainable_and_not_without_it():
+    """D-207: Sky Pillar's cracked floors (gate `mach`) open once the Mach Bike can be had (Mauville, behind a cut tree
+    here)."""
+    g = Graph(nodes=[node("1.0:0"), node("1.1:0"), node("1.2:0")],
+              edges=[edge("1.0:0", "1.1:0", "gate", "cut"), edge("1.0:0", "1.2:0", "gate", "mach")])
+    bike = {"type": "gift_item", "map": "1.1", "item": 707, "item_name": "Mach Bike"}
+    r = compute_reach(g, [hm_event("1.0", "Cut", 100, "Hm01"), bike], SEGMENTS, {"1.0:0"}, {"Cut": 2})
+    assert r.map_seg["1.2"] == 2 and r.usable_seg["Mach Bike"] == 2 and r.moves_without_item == []
+    r = compute_reach(g, [hm_event("1.0", "Cut", 100, "Hm01")], SEGMENTS, {"1.0:0"}, {"Cut": 2})
+    assert "1.2" not in r.map_seg and r.usable_seg["Mach Bike"] is None
+    a = area("pillar", ["1.2"], level_seg=3)
+    apply_reach([a], g, [hm_event("1.0", "Cut", 100, "Hm01")], SEGMENTS, {"1.0:0"}, {"Cut": 2})
+    assert "a Mach Bike way" in a["segment_conflict"]["why"], a
 
 
 def test_a_way_behind_an_unread_condition_is_no_earlier_than_where_that_way_reaches_the_area():
@@ -446,11 +465,11 @@ def test_a_way_behind_an_unread_condition_is_no_earlier_than_where_that_way_reac
 
 def test_a_closed_way_elsewhere_upstream_is_not_named_for_an_area_it_does_not_close():
     g = Graph(nodes=[node("1.0:0"), node("2.0:0"), node("3.0:0")],
-              edges=[edge("1.0:0", "2.0:0", "gate", "bike"), edge("1.0:0", "3.0:0", "gate", "item:999"),
+              edges=[edge("1.0:0", "2.0:0", "gate", "acro"), edge("1.0:0", "3.0:0", "gate", "item:999"),
                      edge("3.0:0", "1.0:0")])
     a = area("north", ["2.0"], level_seg=3)
     apply_reach([a], g, [], SEGMENTS, {"1.0:0"}, {})
-    assert "a bike way" in a["segment_conflict"]["why"] and "item:999" not in a["segment_conflict"]["why"]
+    assert "an Acro Bike way" in a["segment_conflict"]["why"] and "item:999" not in a["segment_conflict"]["why"]
 
 
 def test_an_area_behind_a_ride_with_no_condition_and_a_gate_keeps_its_segment_not_event():
