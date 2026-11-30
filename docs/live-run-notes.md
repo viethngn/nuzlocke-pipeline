@@ -1215,3 +1215,23 @@ Meteor Falls 1F). 23 story lines + 4 notes. `check-log`: 2 gaps (354 and 368).
 ## Fix round after stretch 7 (2026-12-01)
 Fixed on the branch (unit tests): 354/368, 371, 369, 370, 372, 374 (D-228), 373 (D-229); Codex review #2, #3, #5, #6
 (D-230). Live checks still to do: 369 at an in-battle move learn, 372 at the first menu of a trainer double.
+
+## Run tides-05, stretch 8 (Opus player, about 218 tool calls), 2026-12-01
+Story trigger found through `travel_to`'s `no_path` gate (flag 819, Meteor Falls 1F (14,18)): the Magma/Archie scene,
+then the Route 112 cable car. Mt. Chimney (grunt double, Tabitha, Maxie), Jagged Pass (catch: Mime Jr. Mirage,
+boxed), Whirlpool → Poliwhirl. Lavaridge gym trainers, then Flannery beaten with no deaths: the gym has Misty Terrain
+for the whole fight, so every status move failed; Undertow and Seabreeze drained Flareon's Overheat PP, Barnacle beat
+Flareon, Undertow took Torkoal and Camerupt. Heat Badge, cap 31. Healed and saved at the Lavaridge Center (4.5,
+(7,4)). Played on main before the D-228..D-231 fixes. 15 story lines + 2 notes. `check-log`: 3 gaps (354/368's old
+ones and e005663, a KO in the Mt. Chimney grunt double: the same-personality case, fixed in D-228 for later play).
+
+375. `[world]` `heal_at_center` on Jagged Pass failed `blocked` twice at a ledge (19,24) the walker did not hop;
+     `step(right)` hopped it (overshot to 20). The planner should treat that ledge as a one-way step.
+376. `[world]` `find_encounter(confirm=True)` on Jagged Pass first failed `blocked` ("step from (13,12) left into
+     (12,12) did not move you"); a plain retry worked.
+377. `[check]` Lavaridge Gym: Misty Terrain shown as "source: text (unconfirmed phrases)", lasting all 26 turns
+     ("≈1-1" to the end). A permanent gym terrain (Seaglass) should read as such; `boss_info` doesn't mention it.
+378. `[check]` Route 112 Hiker Brice was reported `trainer_ahead` by `travel_to(fight_trainers=True)` but no battle
+     came (already beaten? a turning trainer not facing?).
+379. `[note]` Not faults: the Torkoal KO took Undertow to Lv30 over the cap 29 inside the battle; the badge raised the
+     cap to 31, nothing benched; the pre-battle exp-over-cap warning was right.
