@@ -701,6 +701,9 @@ def test_route_131s_sky_pillar_door_comes_from_its_swapped_layout():
     assert late["15.13"][(3, 1)] == "var"
     # review finding 7: the E4 rooms place a closed door (behaviour 0x00) on (6,13): no walk-on warp there
     assert all((6, 13) not in late.get(k, {}) for k in ("16.0", "16.1", "16.2", "16.3"))
+    # round 6 item 319: so Route 131 is always loaded with layout 319 (the survey's Q13 e) and is built from it
+    from pipeline.world.graph import always_layouts
+    assert always_layouts(rom, profile, maps)["0.46"] == 0x13F
 
 
 # -- the variable condition of a var-gated ride or layout swap is kept (var_when) ------------------------------
@@ -934,3 +937,71 @@ def test_seaglass_cable_car_gives_mt_chimney_a_way_from_route_112(rom_graph):
     assert Nav(g0).plan(route, chimney, gates).get("no_path")
     p = Nav(g).plan(route, chimney, gates)
     assert not p.get("no_path") and any(e.get("via") == "cable car" for e in p["edges"])
+
+
+# -- round 6 item 319: a map whose scripts swap its layout on every path is built from the swapped layout ---------
+
+def layout_swap_rom(every_path: bool):
+    """(rom, profile, maps) of a synthetic ROM: map 0.0 (base layout 1: two strips split by a wall, the warp at (3,0)
+    on plain floor) whose on-transition script swaps in layout 2 (one region, a door at (3,0)); every path (Route 131's
+    shape: a check guards only a call that does nothing, then the swap) or only one branch. Map 0.1 (layout 3) has
+    the door back."""
+    from pipeline.rom.extract.maps import MapInfo
+    from tests.test_extract_scan import MS, B as Rom, a, ctx_for
+
+    b = Rom(size=0x8000)
+    fl, wall, door = B.MB_NORMAL | 3 << 12, B.MB_NORMAL | 1 << 10 | 3 << 12, B.MB_NON_ANIMATED_DOOR | 3 << 12
+    b.put(0x4000 + 0x10, a(0x4100).to_bytes(4, "little"))
+    b.put(0x4100, ATTRS)
+    b.put(0x4020 + 0x10, a(0x4600).to_bytes(4, "little"))
+    grids = {1: [fl, fl, wall, fl] * 2, 2: [fl, fl, fl, door, fl, fl, fl, fl], 3: [fl, door]}
+    for lid, grid in grids.items():
+        lay, at = 0x5000 + 0x20 * (lid - 1), 0x5000 + 0x100 * lid
+        w = 2 if lid == 3 else 4
+        b.put(lay, w.to_bytes(4, "little") + (len(grid) // w).to_bytes(4, "little") + bytes(4)
+              + a(at).to_bytes(4, "little") + a(0x4000).to_bytes(4, "little") + a(0x4020).to_bytes(4, "little"))
+        b.put(at, b"".join(v.to_bytes(2, "little") for v in grid))
+        b.put(0x5400 + 4 * (lid - 1), a(lay).to_bytes(4, "little"))          # gMapLayouts
+    for num, (hdr, ev, lid, wx, scripts) in enumerate([(0x6000, 0x6100, 1, 3, MS), (0x6040, 0x6200, 3, 1, 0)]):
+        b.put(hdr, a(0x5000 + 0x20 * (lid - 1)).to_bytes(4, "little") + a(ev).to_bytes(4, "little")
+              + (a(scripts) if scripts else 0).to_bytes(4, "little") + bytes(6) + lid.to_bytes(2, "little"))
+        b.put(ev, bytes([0, 1, 0, 0]) + bytes(4) + a(ev + 0x80).to_bytes(4, "little") + bytes(8))
+        b.put(ev + 0x80, wx.to_bytes(2, "little") + bytes(2) + bytes([3, 0, 1 - num, 0]))
+    b.put(MS, b"\x03" + a(0x3000).to_bytes(4, "little") + b"\x00")             # on-transition -> 0x3000
+    cmp = b"\x21" + _u16(0x405E) + _u16(4)
+    if every_path:      # compare; call_if >= (a call that only returns); call swap; end
+        b.put(0x3000, cmp + b"\x07\x04" + a(0x3800).to_bytes(4, "little") + b"\x04" + a(0x3900).to_bytes(4, "little")
+              + b"\x02")
+    else:               # compare; call_if >= swap; end
+        b.put(0x3000, cmp + b"\x07\x04" + a(0x3900).to_bytes(4, "little") + b"\x02")
+    b.put(0x3800, b"\x03")
+    b.put(0x3900, b"\xa7" + _u16(2) + b"\x03")                                # setmaplayoutindex 2; return
+    maps = [MapInfo(0, 0, a(0x6000), 1, "Sea", a(0x6100), a(MS)), MapInfo(0, 1, a(0x6040), 2, "Pillar", a(0x6200), 0)]
+    ctx = ctx_for(b, maps)
+    return ctx.rom, ctx.profile, maps
+
+
+def test_a_map_whose_scripts_swap_its_layout_on_every_path_is_built_from_that_layout():
+    from pipeline.world.graph import always_layouts
+
+    rom, profile, maps = layout_swap_rom(every_path=True)
+    assert always_layouts(rom, profile, maps) == {"0.0": 2}
+    g = build_graph(rom, profile, maps)
+    assert g.notes["layouts"] == {"0.0": 2}
+    assert [n["id"] for n in g.nodes if n["map"] == "0.0"] == ["0.0:0"]          # layout 2: one region
+    (e,) = edges_of(g, kind="warp", map="0.0")
+    assert e["from"] == "0.0:0" and "var_gated" not in e and "layout_flags" not in e
+    assert g.notes["layout swaps behind a condition (base layout, conditional doors)"] == []
+
+
+def test_a_layout_swap_on_one_branch_keeps_the_base_layout_and_a_conditional_door():
+    from pipeline.world.graph import always_layouts
+
+    rom, profile, maps = layout_swap_rom(every_path=False)
+    assert always_layouts(rom, profile, maps) == {}
+    g = build_graph(rom, profile, maps)
+    assert g.notes["layouts"] == {}
+    assert sorted(n["id"] for n in g.nodes if n["map"] == "0.0") == ["0.0:0", "0.0:1"]
+    (e,) = edges_of(g, kind="warp", map="0.0")
+    assert e["from"] == "0.0:1" and e["var_gated"] is True
+    assert g.notes["layout swaps behind a condition (base layout, conditional doors)"] == ["0.0 layout 2"]

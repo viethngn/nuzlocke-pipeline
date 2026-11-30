@@ -579,13 +579,13 @@ def test_locate_uses_the_rom_grid_like_the_graph(monkeypatch):
     """The live grid (a script opened the wall) would merge the two regions and renumber them; the graph's node ids
     come from the ROM grid, so travel locates the player on the ROM grid."""
     import pipeline.rom.extract.maps as maps_mod
-    import pipeline.world.mapdata as mapdata
+    import pipeline.world.graph as graph_mod
     from tests.test_world_graph import make_map
 
     rom_map = make_map("0.0", ["..#.."])
-    monkeypatch.setattr(maps_mod, "list_maps", lambda rom, profile: [NS(group=0, num=0, header_addr=0)])
-    monkeypatch.setattr(mapdata, "decode_map_header", lambda rom, raw: rom_map.md)
-    monkeypatch.setattr(mapdata, "read_grid", lambda rom, md: rom_map.grid)
+    monkeypatch.setattr(maps_mod, "list_maps", lambda rom, profile: [NS(group=0, num=0, header_addr=0, mapsec_name="")])
+    monkeypatch.setattr(graph_mod, "decode_map_header", lambda rom, raw: rom_map.md)
+    monkeypatch.setattr(graph_mod, "read_grid", lambda rom, md: rom_map.grid)
 
     class T(TravelMixin):
         rom = NS(bytes_at=lambda a, n: b"")
@@ -1556,3 +1556,27 @@ def test_a_ride_not_offered_now_behind_a_warp_is_no_path_before_any_step_naming_
     r = sim.travel_to([0, 7])
     assert (r["status"], r["reason"]) == ("failed", "no_path") and sim.walks == [] and r["ride"]["to"] == "0.7", r
     assert r["hint"].count("not offered now") == 1 and "variable 0x408e is 1" in r["hint"]
+
+
+def test_source_for_builds_a_map_from_the_layout_the_graph_stored_so_region_ids_match():
+    """Review focus 5 of item 319: the stored layout moves the door to another region than the base layout's; the
+    leg planned on _regions starts from the graph's own node."""
+    from pipeline.world.graph import build_graph
+    from tests.test_world_graph import layout_swap_rom
+
+    rom, profile, maps = layout_swap_rom(every_path=True)
+    g = build_graph(rom, profile, maps)
+    (door,) = [e for e in g.edges if e["kind"] == "warp" and e["map"] == "0.0"]
+
+    class T(TravelMixin):
+        pass
+
+    t = T()
+    t.rom, t.profile, t._map_infos, t._travel_nav = rom, profile, maps, Nav(g)
+    assert t._source_for("0.0").md.map_layout_id == 2
+    label, nid = t._regions("0.0")
+    assert nid(label[(3, 0)]) == door["from"]
+    base = T()
+    base.rom, base.profile, base._map_infos, base._travel_nav = rom, profile, maps, Nav(Graph(nodes=g.nodes, edges=g.edges))
+    label, nid = base._regions("0.0")
+    assert base._source_for("0.0").md.map_layout_id == 1 and nid(label[(3, 0)]) != door["from"]

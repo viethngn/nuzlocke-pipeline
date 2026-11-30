@@ -60,6 +60,12 @@ def step_world_graph(ctx) -> None:
                     f"warp commands (gate story), + {g.notes.get('rides', 0)} rides (the player hidden on a map and shown on another); "
                     f"crossing map sections: "
                     + "; ".join(f"{names.get(a_) or a_} {a_} -> {names.get(b_) or b_} {b_}" for a_, b_ in cross))
+    lays = g.notes.get("layouts", {})
+    ctx.report.note("layout swaps (setmaplayoutindex): unconditional, the map built from that layout: "
+                    + (", ".join(f"{names.get(k) or k} {k} layout {v}" for k, v in sorted(lays.items())) or "none")
+                    + "; conditional, base layout plus conditional doors: "
+                    + (", ".join(g.notes.get("layout swaps behind a condition (base layout, conditional doors)", []))
+                       or "none"))
     for kind in sorted({d["kind"] + "/" + d["reason"] for d in g.dropped}):
         k, reason = kind.split("/")
         items = [d for d in g.dropped if d["kind"] == k and d["reason"] == reason]
