@@ -17,8 +17,8 @@ from functools import lru_cache
 from pathlib import Path
 from types import SimpleNamespace
 
-from pipeline.battle.condition_rules import (choice_lock, end_of_turn, field_overlay, hazard_entry, move_block, overlay,
-                                             warnings)
+from pipeline.battle.condition_rules import (choice_lock, end_of_turn, field_overlay, hazard_entry, move_block, move_lock,
+                                             overlay, warnings)
 from pipeline.battle.conditions import SIDES, conditions_from_state
 from pipeline.battle.mechanics import (_MOLD, FIRST_TURN_ONLY, FOE_WORST_RAISE, MOVE_EFFECT_NAMES, SETUP_STAGES, _ab,
                                        _item, act_chance, crit_chance, effective_speed, first_chance, flinch_chance,
@@ -848,6 +848,16 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
 
     rows: dict[str, list[dict]] = {"you": [], "foe": []}
     fields_ok = move_fields_verified(tables)
+    my_lock = move_lock(state.player, cond, "you", state.foe)
+
+    def lock_block(name: str) -> str | None:
+        """Why our lock (rampage, Bide, recharge, a two-turn move ...) rules out move `name` (None: it does not)."""
+        if not my_lock or "by" not in my_lock:
+            return None
+        if my_lock.get("skips_turn"):
+            return f"{my_lock['by']}: no move this turn"
+        f = my_lock.get("forced")
+        return f"{my_lock['by']}: must use {f}" if f and _id(f) != _id(name) else None
 
     def one_row(side: str, raw: dict, sp: dict, cfield: dict, mons: dict, curl: bool, f: dict) -> dict:
         """One row of `side`'s move `raw` (with `_mv`, the enriched move). `sp` / `mons` are the calc specs and the
@@ -855,7 +865,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         mechanics field of this run (`cfield` its calc field)."""
         mv = _enrich(raw, tables)
         row = {"move": raw["name"], "pp": raw["pp"], "_mv": mv}
-        why = move_block(side, mons[side], mv, cond, mons[other[side]], f)
+        why = move_block(side, mons[side], mv, cond, mons[other[side]], f) or (lock_block(raw["name"]) if side == "you"
+                                                                                else None)
         if why or (side == "you" and raw["pp"] == 0):
             row["blocked"] = why or "no PP left"
         elif raw["pp"] == 0:
@@ -1185,6 +1196,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                                "max_hp": mons[s].max_hp} for s in SIDES}},
         "warnings": warnings(cond, labels, eot),
     }
+    if my_lock:
+        out["lock"] = my_lock
     # doubles warns a bound KO per foe itself (switch_warning reads the bound), so only singles adds it here
     out["warnings"] += prio["warnings"] + setup_warns + (bound_warns if game_type == "Singles" else [])
     if suppressed:

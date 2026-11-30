@@ -147,6 +147,9 @@ class Conditions:
 
 # volatiles under which a side skips its action menu or is locked into its move: the turn count can drift from the game's
 TURN_LOCKS = {"recharging", "thrashing", "bide", "uproar", "semi_invulnerable"}
+# locks whose length differs by generation (Gen 3 Encore 3-6 turns, Disable 2-5 turns) and whose end the game prints:
+# kept past the countdown (as "≈1") until that end line, a switch or a faint (live note 352)
+HELD_TO_END_LINE = {"encore", "disable"}
 HAZARD_NAMES = {"spikes", "toxic_spikes", "stealth_rock", "sticky_web", "steelsurge"}
 
 
@@ -413,7 +416,9 @@ class ConditionsTracker:
         for group in (*self.vol.values(), *self.side.values(), self.fld):
             for name in [n for n, e in group.items() if e.turns is not None and e.autodec]:
                 group[name].turns -= 1
-                if group[name].turns <= 0:
+                if group[name].turns <= 0 and name in HELD_TO_END_LINE and group is not self.fld:
+                    group[name].turns, group[name].approx = 1, True
+                elif group[name].turns <= 0:
                     del group[name]
 
     # -- RAM tier ------------------------------------------------------------------------

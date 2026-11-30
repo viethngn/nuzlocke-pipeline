@@ -107,6 +107,50 @@ def move_block(side: str, mon, move, cond: Conditions | None, opp_mon=None, fiel
     return None
 
 
+# volatiles that choose the side's action for it, first match wins: (tracked name, shown cause)
+FORCING = (("recharging", "recharging"), ("semi_invulnerable", "two-turn move"), ("bide", "Bide"),
+           ("thrashing", "rampage"), ("uproar", "Uproar"), ("encore", "Encore"))
+RESTRICTING = ("disable", "taunt", "torment", "heal_block", "throat_chop")
+
+
+def _left(e) -> int | str | None:
+    """Turns left of a tracked entry: an int, "≈n" when approximate, None when unknown."""
+    if e.turns is not None:
+        return f"≈{e.turns}" if e.approx else e.turns
+    return f"≈{e.lasts}" if e.lasts else None
+
+
+def move_lock(mon, cond: Conditions | None, side: str = "you", opp_mon=None) -> dict | None:
+    """What limits `side`'s move choice now; None when nothing does.
+    Locked into one move: {"by": cause, "forced": move (None: unknown), "turns"?: left}; recharging:
+    {"by": "recharging", "skips_turn": True}. Otherwise the moves it cannot pick:
+    {"blocked": {move: why}, "turns"?: {volatile: left}}."""
+    if cond is None:
+        return None
+    for name, by in FORCING:
+        e = cond.get(side, name)
+        if e is None:
+            continue
+        out = {"by": by, "skips_turn": True} if name == "recharging" else \
+            {"by": by, "forced": e.move or cond.last_move.get(side) or ("Bide" if name == "bide" else None)}
+        if (f := out.get("forced")) and mon is not None:     # the text tracker keeps names lower-cased
+            out["forced"] = next((m["name"] for m in mon.moves if _n(m["name"]) == _n(f)), f)
+        if (t := _left(e)) is not None:
+            out["turns"] = t
+        return out
+    if mon is None:
+        return None
+    if ch := choice_lock(mon, cond, side):
+        return {"by": "Choice lock", "forced": ch}
+    blocked = {m["name"]: why for m in mon.moves if (why := move_block(side, mon, m, cond, opp_mon))}
+    if not blocked:
+        return None
+    out = {"blocked": blocked}
+    if turns := {n: t for n in RESTRICTING if (e := cond.get(side, n)) and (t := _left(e)) is not None}:
+        out["turns"] = turns
+    return out
+
+
 # -- ground immunity and accuracy side effects ---------------------------------------------------
 
 def ground_changes(mon, f: dict | None) -> tuple[bool, list[str]]:
@@ -240,7 +284,7 @@ def warnings(cond: Conditions | None, labels: dict, eot: dict | None = None) -> 
                 if e.count <= 1:
                     out.append(f"{who}: Perish count {e.count}, faints at the end of this turn")
             elif name == "encore":       # the game skips the move menu: FIGHT uses the locked move
-                left = f", {e.turns} turn(s) left" if e.turns is not None else ""
+                left = f", {_left(e)} turn(s) left" if e.turns is not None else ""
                 out.append(f"{who}: Encore{left}: must use {e.move or 'its last move'}; FIGHT uses it with no move menu")
             elif name == "drowsy":
                 if e.turns == 1:
