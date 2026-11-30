@@ -136,6 +136,69 @@ def test_catch_carries_gender_shiny_and_unknown(tmp_path):
     assert b["gender"] == "M" and b["shiny"] is None and b["unknown"] == ["shiny"]   # in the PC: gender from personality
 
 
+
+def _pc_look(tmp_path, type, data, ratio, party=None):
+    """One catch/gift logged with `party` (default: nobody matching, so it went to the PC); its logged data."""
+    party = [mon(7)] if party is None else party
+    rec, d = make(tmp_path, [st(party=party), st(party=party)])
+    rec.tables = NS(species=lambda i: NS(name="S", gender_ratio=ratio), move=lambda i: NS(name="Tackle"))
+    rec.emit(type, data, state=st(party=party))
+    return rec, d, next(e for e in events(d) if e["type"] == type)["data"]
+
+
+def test_pc_catch_gender_from_personality(tmp_path):
+    for i, (ratio, pers, want) in enumerate([(254, 0x1FF, "F"),      # female only (Nidoran F): any personality
+                                              (0, 0x00, "M"),         # male only
+                                              (127, 0x17E, "F"),      # 50/50: low byte 126 < 127
+                                              (127, 0x27F, "M"),      # low byte 127 = the threshold: male
+                                              (31, 0x1E, "F"), (31, 0x1F, "M")]):
+        got = _pc_look(tmp_path / str(i), "catch", {"species": 30, "personality": pers, "level": 5}, ratio)[2]
+        assert (got["gender"], got["shiny"], got["unknown"]) == (want, None, ["shiny"]), (ratio, pers)
+        assert "moves" not in got and "nature" not in got   # nothing read from a party member
+
+
+def test_pc_catch_genderless_is_known_none(tmp_path):
+    got = _pc_look(tmp_path, "catch", {"species": 81, "personality": 5, "level": 5}, 255)[2]
+    assert got["gender"] is None and got["unknown"] == ["shiny"]   # genderless is known, not unread
+
+
+def test_pc_gift_gender_from_personality(tmp_path):
+    got = _pc_look(tmp_path, "gift", {"species": 30, "personality": 3, "level": 5}, 254)[2]
+    assert got["gender"] == "F" and got["shiny"] is None and got["unknown"] == ["shiny"]
+    got = _pc_look(tmp_path / "x", "gift", {"species": 1, "personality": 200, "level": 5}, 31)[2]
+    assert got["gender"] == "M"
+
+
+def test_party_catch_reads_the_party_member(tmp_path):
+    p = mon(0x10, species=280)
+    p.shiny, p.nature, p.moves = False, 3, [33, 45, 0, 0]
+    got = _pc_look(tmp_path, "catch", {"species": 280, "personality": 0x10, "level": 5}, 127, party=[p])[2]
+    assert got["gender"] == "F" and got["shiny"] is False and got["nature"] == "Adamant"
+    assert got["moves"] == ["Tackle", "Tackle"] and "unknown" not in got
+
+
+def test_pc_catch_unreadable_gender(tmp_path):
+    for i, data in enumerate([{"personality": 5, "level": 5}, {"species": 30, "level": 5}]):
+        got = _pc_look(tmp_path / str(i), "catch", data, 127)[2]
+        assert got["gender"] is None and got["shiny"] is None and got["unknown"] == ["shiny", "gender"]
+    rec, d = make(tmp_path / "boom", [st(), st()])
+
+    def boom(i):
+        raise KeyError(i)
+
+    rec.tables = NS(species=boom, move=lambda i: NS(name="Tackle"))
+    rec.emit("catch", {"species": 999, "personality": 5, "level": 5}, state=st(party=[mon(7)]))
+    got = next(e for e in events(d) if e["type"] == "catch")["data"]
+    assert got["gender"] is None and got["unknown"] == ["shiny", "gender"]
+
+
+def test_cast_json_takes_a_pc_catch_gender(tmp_path):
+    rec, d, got = _pc_look(tmp_path, "catch", {"species": 30, "personality": 0x0102, "level": 5}, 254)
+    rec._cast_dirty = True
+    rec._write_cast()
+    m = json.loads((d / "cast.json").read_text())["members"]["00000102"]
+    assert m["gender"] == "F" and m["shiny"] is None
+
 def test_cast_nature_is_the_effective_one(tmp_path):
     p = mon(255)
     p.nature = 15                                      # decoded (Mint-aware) nature; 255 % 25 = 5 (Bold)
