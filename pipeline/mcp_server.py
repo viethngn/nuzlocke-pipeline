@@ -31,20 +31,29 @@ _ctx: dict = {}
 
 
 def _profile_stamp(rom_id: str):
+    """profile.json's mtime/size plus .nuz/session.json's text: a `nuz discover` rewrite, or a start.sh of another run
+    or a new mGBA (new run_id/pid/started_at), means a context built for the old one."""
+    from pipeline.launch import launch
     try:
         st = (rom_dir(rom_id) / "profile.json").stat()
     except OSError:
         return None
-    return st.st_mtime_ns, st.st_size
+    try:
+        session = launch.SESSION.read_text()
+    except OSError:
+        session = None
+    return st.st_mtime_ns, st.st_size, session
 
 
 def _get_ctx():
     """Return (client, profile, executor); builds them after check_rom, and again when profile.json changed on disk
-    (`nuz discover` rewrote it), except while a battle is open: the battle actor keeps its turn state until it ends."""
+    (`nuz discover` rewrote it) or the session switched run or emulator, except while a battle is open: the battle actor keeps its turn state until it ends."""
     rom_id = os.environ.get("NUZ_ROM_ID")
     if ("stamp" in _ctx and _ctx["stamp"] != _profile_stamp(rom_id)
             and getattr(_ctx.get("recorder"), "_open_battle", None) is None):
         _close_ctx()
+        if _ctx.get("client") is not None:
+            _ctx["client"].close()       # a new mGBA: reconnect lazily (the object stays, the recorder holds it)
         for k in ("profile", "executor", "stamp", "lookup_tables"):   # everything built from the old profile
             _ctx.pop(k, None)
     if "executor" not in _ctx:
