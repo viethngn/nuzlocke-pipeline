@@ -123,6 +123,7 @@ ACRO_BIKE_ONLY = frozenset({MB_BUMPY_SLOPE, MB_ISOLATED_VERTICAL_RAIL, MB_ISOLAT
 # ForcedMovement_MuddySlope: a muddy slope pushes the player south unless he moves north at the fastest speed (the Mach
 # Bike at full speed): on foot it is crossed only downhill, sliding to its foot.
 # MB_CRACKED_FLOOR holds only the Mach Bike at speed: a `mach` gate travel_to rides (D-207), a wall on foot (D-206)
+HOLE_HINT = "a hole in a cracked floor: stepping on it drops you to the floor below (on foot and on the bike)"
 CRACKED_FLOOR_HINT = ("a cracked floor: on foot you fall to the floor below; only the Mach Bike at full speed crosses "
                       "it (travel_to rides it there)")
 

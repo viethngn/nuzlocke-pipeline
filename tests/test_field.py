@@ -333,6 +333,18 @@ def test_heal_does_not_answer_another_prompt():
     assert r["healed"] is False
 
 
+def test_heal_reads_only_the_open_prompts_own_message():
+    """As _field_move: an earlier page (the hint) naming a heal does not make another question the nurse's."""
+    sim = center_sim()
+    sim.dialog = ("Would you like to buy a Potion?", True)
+    sim.interact = lambda direction=None: (setattr(sim.s, "text", "Would you like to buy a Potion?"),
+                                           setattr(sim.s, "mode", "dialogue"),
+                                           {"status": "interrupted", "reason": "choice_prompt", "steps": 2,
+                                            "hint": "We restore your Pokemon to full health."})[-1]
+    r = sim.heal_at_center()
+    assert r["reason"] == "unexpected_prompt" and sim.chooses == []
+
+
 def test_heal_without_a_prompt_fails_and_presses_nothing_more():
     sim = center_sim()
     sim.dialog = ("Hello.", False)
@@ -862,6 +874,14 @@ def test_a_confirmed_surf_bit_that_disagrees_with_the_tile_is_said_not_undone():
     assert _surf_sim(True, True)._surf_contradiction(_surf_sim(True, True)._state()) == {}
     unconfirmed = _surf_sim(False, True, water=False)      # never a contradiction: said as unconfirmed (review)
     assert "surf_bit_contradiction" not in unconfirmed._surf_contradiction(unconfirmed._state())
+
+
+def test_no_surf_contradiction_underwater_on_seaweed():
+    """Fix round 6 review: underwater the surf bit is clear over seaweed, a water tile by the ROM's table."""
+    sim = _surf_sim(True, False)                      # confirmed bit, read clear, on a water tile
+    assert "surf_bit_contradiction" in sim._surf_contradiction(sim._state())
+    sim._is_underwater = lambda s, w: (True, False)
+    assert sim._surf_contradiction(sim._state()) == {}
 
 
 def test_the_no_table_refusal_trusts_the_encounter_data_over_older_area_data(tmp_path, monkeypatch):

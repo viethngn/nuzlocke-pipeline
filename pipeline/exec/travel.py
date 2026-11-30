@@ -1537,7 +1537,8 @@ class TravelMixin:
                         "needs two steps of plain floor before the first cracked floor or slope (a slope only going "
                         "up), and a wall past the far side that stops the bike on floor (a map side with no "
                         "connection counts; a door or warp never does), with no object, trainer's sight, step trigger "
-                        "or warp on the way. Nothing was ridden"}
+                        "or warp on the way. Nothing was ridden. This climb is the user's (D-208): call ask_user, the "
+                        "user rides it by hand, then call travel_to again to carry on"}
         steps = 0
         for ln in lines[:CROSS_CANDIDATES]:
             r = self._walk(*ln["start"], s, world, avoid_grass, grass, leg, False, fight, confirm, detour)

@@ -81,7 +81,7 @@ class RulesEngine:
         self.pc_reader = None          # () -> read_storage's result; the PC rules read the boxes through it
         self.bag_reader = None         # () -> read_bag's result; count_from first_balls reads the Poké Balls pocket
         self.battle_kind_reader = None  # () -> "wild" | "trainer" | None, from the live battle (gBattleTypeFlags)
-        self.surf_reader = None        # () -> True | False | None, the gPlayerAvatar surf bit (None: not readable)
+        self.surf_reader = None        # () -> True | False | None: surfing or underwater (None: not readable)
         self.exp_share_reader = None   # () -> Executor.exp_share(): {have, on, kind, source}
         self.active_reader = None      # () -> {seat: personality} of our battlers ("left"/"right"; None: a single battle)
         self._battle_method: str | None = None   # encounter method of the open battle, from the call that started it
@@ -1301,7 +1301,7 @@ class RulesEngine:
 
     def _method(self, tool, args) -> str:
         """The encounter method the tool that started a battle tells; a battle met while walking is land, or water
-        when the surf bit reads set (unknown when it cannot be read)."""
+        when surfing or underwater (`surf_reader`; unknown when it cannot be read)."""
         if tool == "interact":
             return "static"
         if tool in ("fish", "find_encounter", "grind"):     # the tool says how it found the battle (grind: land)

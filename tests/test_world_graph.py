@@ -19,7 +19,7 @@ CHARS = {".": (B.MB_NORMAL, 0, 3), "#": (B.MB_NORMAL, 1), "~": (B.MB_OCEAN_WATER
          "^": (B.MB_NORMAL, 0, 4), "<": (B.MB_WESTWARD_CURRENT, 0), "=": (B.MB_NORMAL, 0, 15),
          "_": (B.MB_NORMAL, 0), "m": (B.MB_MUDDY_SLOPE, 0), "b": (B.MB_BUMPY_SLOPE, 0),
          "c": (B.MB_CRACKED_FLOOR, 0), "D": (B.MB_DEEP_WATER, 0, 1), "s": (B.MB_SEAWEED, 0, 3),
-         "N": (B.MB_NO_SURFACING, 0, 3)}   # optional third: elevation; "_": plain floor even under a warp event
+         "N": (B.MB_NO_SURFACING, 0, 3), "h": (B.MB_CRACKED_FLOOR_HOLE, 0)}   # optional third: elevation; "_": plain floor even under a warp event
 
 
 def make_map(key, rows, warps=(), connections=(), objects=(), map_type=0):
@@ -100,6 +100,12 @@ def test_a_cracked_floor_strip_is_a_mach_gate_between_two_floors():
     top, low = lab[(1, 0)], lab[(1, 3)]
     assert top != low and len(g.nodes) == 2
     assert {(e["from"], e["to"], e["gate"]) for e in g.edges} == {(top, low, "mach"), (low, top, "mach")}
+
+
+def test_a_cracked_floors_hole_is_no_floor_and_no_gate():
+    """A hole drops you (CrackedFloorPerStepCallback); falls are no edges (D-208): it splits the floor, no edge crosses."""
+    g = build_graph_from_sources([make_map("0.0", ["#.#", "#h#", "#.#"])])
+    assert len(g.nodes) == 2 and not g.edges
 
 
 def test_a_cluster_mixing_mach_and_acro_tiles_is_an_acro_gate_that_also_needs_the_mach_bike():

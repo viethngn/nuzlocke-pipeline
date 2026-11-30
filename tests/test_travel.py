@@ -1517,6 +1517,7 @@ def test_a_ride_with_no_straight_run_up_is_refused_with_nothing_ridden():
     sim._regions = lambda k: ({(2, 3): 0, (2, 1): 1}, lambda i: f"{k}:{i}")      # region 0 is one tile: no run-up
     r = sim.travel_to([0, 7, 2, 1])
     assert (r["status"], r["reason"]) == ("failed", "no_ride_line") and sim.seqs == [] and sim.bike_uses == []
+    assert "ask_user" in r["hint"] and "D-208" in r["hint"] and "by hand" in r["hint"]
 
 
 def test_a_ride_that_ends_off_its_line_says_where():
