@@ -1089,3 +1089,52 @@ def test_an_open_start_menu_refuses_every_act_tool_but_press_buttons(tmp_path): 
     nav.screen = "pokenav"
     rec, d = make(tmp_path / "nav", [nav])
     assert rec.around("buy", {}, lambda: pytest.fail("never called"))["reason"] == "pokenav_open"
+
+
+class _WurmTables(Tables):
+    NAMES = {265: "Wurmple", 266: "Silcoon", 267: "Beautifly", 268: "Cascoon"}
+
+    def species(self, i):
+        return NS(name=self.NAMES.get(i, f"S{i}"))
+
+
+def _evo_event(tmp_path, tool, ev, before=265, after=266, args=None):
+    rec, d = make(tmp_path, [st(party=[mon(7, before)]), st(party=[mon(7, after)])])
+    rec.tables = _WurmTables()
+    rec.around(tool, args if args is not None else {"evolution": ev.get("decision", "allow")},
+               lambda: {"status": "done", "reason": "battle_won", "new_events": [{"type": "evolution", **ev}]})
+    return next(e["data"] for e in events(d) if e["type"] == "evolution")
+
+
+def test_a_branched_battle_evolution_names_the_species_the_party_shows(tmp_path):
+    # Wurmple has two targets: the actor's packet leaves to/to_species None
+    evo = _evo_event(tmp_path, "battle_turn", {"decision": "allow", "from": "Wurmple", "to": None, "to_species": None,
+                                               "personality": 7})
+    assert (evo["to"], evo["to_species"], evo["personality"]) == ("Silcoon", 266, 7), evo
+
+
+def test_a_single_target_battle_evolution_is_unchanged(tmp_path):
+    evo = _evo_event(tmp_path, "battle_turn", {"decision": "allow", "from": "Silcoon", "to": "Beautifly",
+                                               "to_species": 267, "personality": 7}, before=266, after=267)
+    assert (evo["from"], evo["to"], evo["to_species"], evo["decision"]) == ("Silcoon", "Beautifly", 267, "allow"), evo
+
+
+def test_a_cancel_keeps_its_decision_and_its_to(tmp_path):
+    evo = _evo_event(tmp_path, "battle_turn", {"decision": "cancel", "from": "Silcoon", "to": "Beautifly",
+                                               "to_species": 267, "personality": 7, "evolved": False},
+                     before=266, after=266)
+    assert (evo["decision"], evo["to"], evo["to_species"]) == ("cancel", "Beautifly", 267), evo
+
+
+def test_a_cancel_that_evolved_anyway_keeps_asked_and_names_the_species(tmp_path):
+    evo = _evo_event(tmp_path, "battle_turn", {"asked": "cancel", "evolved": True, "from": "Wurmple", "to": "Cascoon",
+                                               "to_species": 268, "personality": 7}, after=268, args={"evolution": "cancel"})
+    assert "decision" not in evo, evo
+    assert (evo["asked"], evo["evolved"], evo["to"], evo["to_species"]) == ("cancel", True, "Cascoon", 268), evo
+
+
+def test_a_field_evolution_is_unchanged(tmp_path):
+    evo = _evo_event(tmp_path, "use_item", {"from": "Silcoon", "to": "Beautifly", "to_species": 267, "slot": 1,
+                                            "personality": 7}, before=266, after=267, args={"item": "Rare Candy", "slot": 1})
+    assert (evo["from"], evo["to"], evo["to_species"], evo["personality"]) == ("Silcoon", "Beautifly", 267, 7), evo
+    assert "decision" not in evo, evo
