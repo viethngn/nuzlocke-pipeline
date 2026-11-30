@@ -270,8 +270,8 @@ def ride_frames(steps: int) -> int:
 def ride_lines(world: World, starts, ends, avoid=frozenset()) -> list[dict]:
     """Straight Mach Bike dashes over a cracked floor or up a muddy slope: {start, dir, tiles, gates, end}. From
     `start` (one of `starts`) the bike is held `dir`: RIDE_RUN_UP steps on plain floor, then floor and gate tiles (a
-    muddy slope only going up), until a wall (a collision bit, another elevation, a tile a bike collides with) stops it
-    on `end`, plain floor in `ends`. Held against that wall the bike stays put, so how long the button is held past it
+    muddy slope only going up), until a wall (a collision bit, another elevation, a tile a bike collides with, a map
+    side with no connection; never a door or an `avoid` tile such as a warp) stops it on `end`, plain floor in `ends`. Held against that wall the bike stays put, so how long the button is held past it
     does not matter. No tile of the line is in `avoid` (objects, trainers' sight, step triggers, warps: a stop on a
     cracked floor drops you)."""
     out = []
@@ -284,12 +284,17 @@ def ride_lines(world: World, starts, ends, avoid=frozenset()) -> list[dict]:
             x, y = sx, sy
             while True:
                 x, y = x + dx, y + dy
-                if not (world.in_bounds(x, y) and world.on_map(x, y)):
+                # fieldmap.c GetMapGridBlockAt: past a map side with no connection the grid is undefined or the border
+                # block with MAPGRID_COLLISION_MASK: a wall (a side with a connection is a map change)
+                edge = not world.on_map(x, y)
+                if edge and _offmap_ok(world, x, y):
                     break
-                _, coll, elev = world.tile(x, y)
-                mb = world.behavior(x, y)
+                _, coll, elev = world.tile(x, y) if not edge else (0, 1, 0)
+                mb = world.behavior(x, y) if not edge else 0
                 if coll or _mismatch(el, elev) or mb in BIKE_WALLS:      # the stop
-                    if gates and tiles[-1] not in gates and tiles[-1] in ends:
+                    # never a door or a warp: held into one, the bike may take it
+                    if gates and tiles[-1] not in gates and tiles[-1] in ends and not (
+                            (x, y) in avoid or B.is_door(mb) or B.arrow_warp_dir(mb)):
                         out.append({"start": (sx, sy), "dir": d, "tiles": tiles, "gates": gates, "end": tiles[-1]})
                     break
                 gate = mb in RIDE_GATES and (mb == B.MB_CRACKED_FLOOR or d == "up")

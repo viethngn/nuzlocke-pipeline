@@ -53,7 +53,8 @@ GATE_COST = 3.0
 CROSS_CANDIDATES = 6
 # shortcut: the Dive animation's length is not measured; up to 3 x 180 frames for the map to change, raise it if a live dive times out
 DIVE_POLLS = 3
-RIDE_STOPS = ("bike_state_unverified", "no_ride_line", "no_mach_bike", "bike_refused", "ride_short")
+RIDE_STOPS = ("bike_state_unverified", "no_ride_line", "no_mach_bike", "bike_refused", "ride_short",
+              "ride_line_blocked")
 # shortcut: only the graph-cheapest few targets are walked out in steps; raise it if a farther-by-graph Center is ever nearer
 ROUTE_CANDIDATES = 4
 CENTER_WORDS = r"(?P<center>(?:pokemon|poke) ?cent(?:er|re))"
@@ -1534,8 +1535,9 @@ class TravelMixin:
         last = {"status": "failed", "reason": "no_ride_line", "steps": 0,
                 "hint": f"no straight Mach Bike run crosses the gate at {tuple(edge['at'])} of map {edge['map']}: it "
                         "needs two steps of plain floor before the first cracked floor or slope (a slope only going "
-                        "up), and a wall past the far side that stops the bike on floor, with no object, trainer's "
-                        "sight, step trigger or warp on the way. Nothing was ridden"}
+                        "up), and a wall past the far side that stops the bike on floor (a map side with no "
+                        "connection counts; a door or warp never does), with no object, trainer's sight, step trigger "
+                        "or warp on the way. Nothing was ridden"}
         steps = 0
         for ln in lines[:CROSS_CANDIDATES]:
             r = self._walk(*ln["start"], s, world, avoid_grass, grass, leg, False, fight, confirm, detour)
@@ -1551,7 +1553,7 @@ class TravelMixin:
             if ln is None:
                 return {"status": "failed", "reason": "ride_line_blocked", "steps": steps,
                         "hint": f"at {(s.x, s.y)} the straight run over the gate is no longer clear (an object, a "
-                                "trainer's sight or the room changed): nothing was ridden; look, then call again"}
+                                "trainer's sight or the room changed): nothing was ridden; look before calling again"}
             for p in ln["tiles"]:       # encounters on the dash are judged as on foot
                 if world.encounter_kind(*p) == "land":
                     why = self._encounter_why(s, confirm, "land")
