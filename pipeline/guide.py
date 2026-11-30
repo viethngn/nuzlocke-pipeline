@@ -292,7 +292,9 @@ TOPICS: dict[str, dict] = {
             "heal_at_center": "a Pokemon Center heal"},
         "details": {
             "get_state": "`map_name` is the map's own name (indoors \"<town>: Gym\", \"<town>: building (door at x,y)\")."
-                         " With the start menu open, mode is `menu` and `menu` is `start`. `battle`: {phase, you: "
+                         " With the start menu open, mode is `menu` and `menu` is `start` (every tool result's state says so"
+                         " too; every act tool but press_buttons refuses with failed/menu_open, nothing pressed: "
+                         "press_buttons([\"B\"]) closes it). `battle`: {phase, you: "
                          "{name, hp, status}, foe: {...}, prompt_kind (when a yes/no prompt is open; with "
                          "`prompt_basis`: \"script\" when the battle script's own state said a yes/no box is up, "
                          "\"text\" when only the question's text did)}; in a double "

@@ -103,7 +103,8 @@ class GameState:
     player_gender: str | None = None   # "male" / "female" from SaveBlock2 playerGender; None unread or not 0/1
     box_sig: int | None = None     # hash of window 0's pixels (a new page of the message changes it); None when unread
     screen: str | None = None      # "match_call" while a PokéNav call's window is up (field locked); "title" / "main_menu"
-                                   # / "pokenav" (mode unknown) when the profile's signatures name the screen; else None
+                                   # / "pokenav" (mode unknown) when the profile's signatures name the screen;
+                                   # "start_menu" (mode dialogue: the menu locks the field) set by menus.mark_start_menu
     call_waits: bool = False       # that call's page waits for A (its printer pages, or its message has printed)
     # Not dataclass fields (set by read_state after construction): get_state's asdict output stays as it was, raw bytes
     # being no JSON. dataclasses.replace drops them, which reads as unread (None), never as a wrong value.
@@ -147,7 +148,7 @@ class GameState:
             out["prompt_open"] = self.prompt_open
             if self.prompt_open:
                 out["cursor"] = self.cursor
-        return out
+        return start_menu_view(out)
 
 
 def _mon_summary(m) -> dict:
@@ -179,6 +180,16 @@ def _decode_slots(raw: bytes, count: int, layout: str) -> list:
 def _optional(p: Profile, name: str):
     sym = p.symbols.get(name)
     return sym if sym is not None and sym.evidence else None
+
+
+def start_menu_view(out: dict) -> dict:
+    """A state dict read with the start menu open shown as the menu it is (note 344): mode `menu`, `menu` "start", none
+    of the text-box fields (its clock window reads as text, its list as a prompt)."""
+    if out.get("screen") == "start_menu":
+        for k in ("screen", "text", "prompt_open", "cursor", "box_sig", "call_waits"):
+            out.pop(k, None)
+        out.update(mode="menu", menu="start")
+    return out
 
 
 def menu_window_ok(win: bytes) -> bool:
