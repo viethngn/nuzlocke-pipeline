@@ -422,3 +422,11 @@ def test_the_title_screen_and_main_menu_are_named_by_their_signatures_and_the_mo
     assert read_state(Fake(cb2=TITLE, sb1=0x1234), p).screen == "title"     # a fresh boot: no save block yet
     assert read_state(Fake(cb2=TITLE), make_profile()).screen is None        # no signature: today's behaviour
     assert "screen" not in read_state(Fake(), p).summary()
+
+
+def test_an_open_pokenav_is_named_by_its_signature_and_the_mode_stays_unknown():     # note 344
+    p = make_profile()
+    p.mode_signatures["pokenav"] = 0x081C4F21
+    st = read_state(Fake(cb2=0x081C4F21), p)
+    assert (st.mode, st.screen, st.summary()["screen"]) == ("unknown", "pokenav", "pokenav")
+    assert read_state(Fake(cb2=0x081C4F21), make_profile()).screen is None
