@@ -572,7 +572,15 @@ def test_a_ride_line_runs_up_two_tiles_crosses_the_strip_and_ends_against_a_wall
     assert (line["start"], line["dir"], line["end"], line["gates"]) == ((2, 5), "up", (2, 1), [(2, 2)])
     assert line["tiles"] == [(2, 4), (2, 3), (2, 2), (2, 1)]
     assert ride_lines(_strip(), {(2, 4), (2, 3)}, above) == []          # one step of run-up (or none) is too slow
-    assert ride_lines(_strip(top_wall=False), below, above) == []       # nothing stops the bike past the strip
+    # a map side with no connection is a wall (fieldmap.c GetMapGridBlockAt); one with a connection is a map change
+    (edge,) = ride_lines(_strip(top_wall=False), below, above | {(2, 0)})
+    assert edge["end"] == (2, 0)
+    open_north = _strip(top_wall=False)
+    open_north.connection_sides = {"north"}
+    assert ride_lines(open_north, below, above | {(2, 0)}) == []
+    # a door, or a warp (passed in `avoid`), never stops the dash: held into it the bike may take it
+    assert ride_lines(_strip(extra={(2, 0): B.MB_ANIMATED_DOOR}), below, above) == []
+    assert ride_lines(_strip(), below, above, avoid={(2, 0)}) == []
     assert ride_lines(_strip(), below, above, avoid={(2, 1)}) == []     # an object (a trainer's sight, a trigger) on it
     assert ride_lines(_strip(extra={(2, 1): B.MB_CRACKED_FLOOR_HOLE}), below, above | {(2, 1)}) == []
     row = make_world({**{(x, y): (1, 0) for x in range(W) for y in (1, 3)}, (0, 2): (1, 0)}, {(4, 2): B.MB_CRACKED_FLOOR})
