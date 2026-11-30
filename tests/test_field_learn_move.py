@@ -11,7 +11,7 @@ from pipeline.exec.menus import MenuDriver
 @pytest.fixture(autouse=True)
 def _calibrated(monkeypatch):
     """These drivers stand on the forget screen without an EWRAM: the calibration (tested on the actor) finds address 0."""
-    monkeypatch.setattr(items_mod, "calibrate_cursor", lambda c, tap, start=None: (0, ""))
+    monkeypatch.setattr(items_mod, "calibrate_cursor", lambda c, tap, start=None: ([0], ""))
 
 
 class Drv:

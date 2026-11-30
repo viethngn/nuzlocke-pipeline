@@ -744,14 +744,19 @@ class ItemsMixin:
                 return out
 
             # the cursor byte is calibrated on the screen (Down, Down, Up, Up): no address of the summary struct is fixed
-            addr, why = calibrate_cursor(d.c, lambda k: d.tap(k, 30), 0)
-            if addr is None:          # no B: on this screen B starts "Stop trying to teach?"
+            addrs, why = calibrate_cursor(d.c, lambda k: d.tap(k, 30), 0)
+            if addrs is None:          # no B: on this screen B starts "Stop trying to teach?"
                 self._tm_pending = None
                 return res("failed", "menu_desync", f"the forget screen's cursor could not be found ({why}); pressed "
                            "Down, Down, Up, Up there (then maybe Up, Up, Down, Down), no A on a move. By hand: press_buttons "
                            "Up/Down one row at a time (`look` after each) to the move, A, then advance_dialog")
-            d.move_cursor(addr, forget, "forget screen cursor")
-            if d.c.read(addr, 1)[0] != forget:
+            d.move_cursor(addrs[0], forget, "forget screen cursor")
+            if len(addrs) > 1 and any(d.c.read(a, 1)[0] != forget for a in addrs):   # all candidates agree before A
+                self._tm_pending = None
+                return res("failed", "menu_desync", "the forget cursor's candidate bytes disagree; no A on a move. By "
+                           "hand: press_buttons Up/Down one row at a time (`look` after each) to the move, A, then "
+                           "advance_dialog")
+            if d.c.read(addrs[0], 1)[0] != forget:
                 raise MenuError("menu_desync", "the forget cursor is not on the chosen move")
             d.tap("A", 90)
             for _ in range(30):

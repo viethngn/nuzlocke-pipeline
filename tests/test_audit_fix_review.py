@@ -75,7 +75,7 @@ def test_retry_after_bridge_error_does_not_log_the_level_up_twice():
 # I2 ------------------------------------------------------------------------------------------
 def test_unexpected_text_after_forget_still_logs_the_replaced_move(monkeypatch):
     import pipeline.exec.items as items_mod
-    monkeypatch.setattr(items_mod, "calibrate_cursor", lambda c, tap, start=None: (0, ""))   # no EWRAM in this driver
+    monkeypatch.setattr(items_mod, "calibrate_cursor", lambda c, tap, start=None: ([0], ""))   # no EWRAM in this driver
     ex = Ex([""])                                 # the buffer is empty while the next line prints
     drv = ex._menus_cache
 

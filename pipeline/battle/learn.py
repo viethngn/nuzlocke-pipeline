@@ -54,15 +54,17 @@ def learn_discovered(p: Profile, slot: bool = False) -> list[str]:
     return miss
 
 
-def calibrate_cursor(client, tap, start: int | None = None) -> tuple[int | None, str]:
-    """(address, "") of the open forget screen's cursor byte, or (None, why). ``tap(key)`` presses a key and lets the
+def calibrate_cursor(client, tap, start: int | None = None) -> tuple[list[int] | None, str]:
+    """(addresses, "") of the open forget screen's cursor byte, or (None, why). ``tap(key)`` presses a key and lets the
     screen settle. Two steps each way: Down, Down, Up, Up, the byte reading v, v+1, v+2, v+1, v (one step is not
     enough: live, 81 tile/window bytes redraw with the highlighted row and pass a single Down/Up); when no byte does
     (the cursor on one of the two bottom rows) Up, Up, Down, Down from where it then is, v, v-1, v-2, v-1, v. The list
     has 5 rows, so one of the two always fits. The byte must also be steady while idle and stay within 0-4; exactly
     one must, else (None, why). The cursor may end away from where it began: it is read after. Two or more bytes that
     pass are taken when they read alike at every snapshot (a copy of the cursor: tides-05 note 369, in battle), else
-    those that started at ``start`` (the row the screen opens on, 0, when the caller just opened it)."""
+    those that started at ``start`` (the row the screen opens on, 0, when the caller just opened it). Every surviving
+    address is returned: bytes that start equal pass alike whatever they are, so the caller must see them all read
+    the target row before A (review of note 369)."""
     def snap() -> bytes:
         return snapshot(client, (EWRAM,))[EWRAM[0]]
 
@@ -81,7 +83,7 @@ def calibrate_cursor(client, tap, start: int | None = None) -> tuple[int | None,
         if len(cands) > 1 and start is not None and d == 1:
             cands = [i for i in cands if x0[i] == start] or cands
         if cands and all(x[i] == x[cands[0]] for i in cands for x in xs):
-            return EWRAM[0] + cands[0], ""
+            return [EWRAM[0] + i for i in cands], ""
         seen.append(f"{first}x2/{back}x2: {len(cands)} bytes")
         if cands:
             break
@@ -246,10 +248,17 @@ class LearnMixin:
             pressed.append(key)
             self._wait(call, 24)
 
-        addr, why = calibrate_cursor(self.client, calib_tap, None if opened else 0)
-        if addr is None:
+        addrs, why = calibrate_cursor(self.client, calib_tap, None if opened else 0)
+        if addrs is None:
             return stop(f"the forget screen's cursor could not be found: {why}")
-        cur = self.client.read(addr, 1)[0]
+
+        def read() -> int:
+            vals = {self.client.read(a, 1)[0] for a in addrs}
+            return vals.pop() if len(vals) == 1 else -1   # -1: the candidate bytes disagree, so none is trusted
+
+        cur = read()
+        if cur < 0:
+            return stop("the forget cursor's candidate bytes disagree")
         if cur > 4:
             return stop(f"the forget cursor reads {cur}, not 0-4")
         while cur != slot:
@@ -258,13 +267,13 @@ class LearnMixin:
                 self._tap(call, key, 4, 8)
                 pressed.append(key)
                 self._wait(call, 24)
-                now = self.client.read(addr, 1)[0]
+                now = read()
                 if now != cur:
                     break
             if now != want:
                 return stop(f"the forget cursor is {now}, expected {want} after {key}")
             cur = now
-        if self._screen().cb2 != sig or self.client.read(addr, 1)[0] != slot:
+        if self._screen().cb2 != sig or read() != slot:
             return stop("the forget screen changed before A")
         self._learn_ctx = {"forgot": name, "reason": reason, "learned": new_move, "mon": pend.get("mon")}
         ctx, n = self._learn_ctx, len(call.events)    # before the A: the screens read after it observe "learned"
@@ -273,7 +282,7 @@ class LearnMixin:
             self._tap(call, "A")                  # "can't be forgotten" and the second A only closes that)
             pressed.append("A")
             gone = self._await(call, lambda s: s.cb2 != sig, HM_REFUSED_FRAMES)
-            if gone is not None or self.client.read(addr, 1)[0] != slot:
+            if gone is not None or read() != slot:
                 break
         if gone is None:
             self._learn_ctx = None
