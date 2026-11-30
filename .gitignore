@@ -52,3 +52,6 @@ node_modules/
 **/wiki/raw/images/**/*.jpeg
 **/runs/*/events.jsonl.lock
 roms/*/wiki/wiki.lock
+
+# The player agent's lessons board per ROM (a scratch board, not pipeline data)
+roms/*/player-lessons.md
