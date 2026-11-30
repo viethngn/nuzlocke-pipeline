@@ -2571,3 +2571,24 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Decision:** `fold_cast`/`build_cast`/`write_cast` take `gender_of(personality, species)`; a catch or gift member with no gender gets it from its personality and the species' gender ratio, and "gender" leaves `unknown` (genderless stays null, known). The recorder passes it, so any run's cast.json is repaired on its next write; tides-05's is rewritten once offline from its full log. Supersedes D-226's one-off cast.json backfill.
 - **Why:** cast.json is rebuilt from the whole log after a restart (`_cast_members` None), and the append-only log keeps `gender: null` for old PC catches, so a hand edit would be overwritten.
 - **Refs:** `pipeline/run/cast.py`, `pipeline/run/recorder.py`, `tests/test_cast.py`
+
+### D-228 · 2026-12-01 · Stretch 7 faults: doubles KOs and misses, the battle forget screen, two trainers in a row, turn-1 moves, narrate's limit
+- **By:** claude (user asked to investigate and fix the new faults)
+- **Scope:** general
+- **Decision:** (354, 368) the doubles hit tracker records a faint by seat + personality, so a trainer's second same-personality copy (two Minuns, two Spindas) gets its KO attributed. (371) a move record with no target from HP or text takes the order's pick for that turn, redirected to the partner when the pick fainted (expansion 1.9.3 `HandleAction_UseMove`), so a redirected miss names its target. (369) `calibrate_cursor` accepts several bytes that follow the forget cursor (the battle forget screen has two) by keeping those that start on the opening row, then an exact copy; otherwise it refuses as before. (370) no walk change: the stop already came before the trainers' sight; the two-trainer hint now says a trainer facing away gives two battles in a row with no turn on the field between (party_order can't run there; a switch in battle can). (372) at a doubles action menu a seat that reads no moves (party fallback included) is re-read every 10 frames, up to 120, pressing nothing. (374) the `bad_text` refusal names the 400-character note limit and the text's length.
+- **Why:** tides-05 stretch 7 notes 368-374 and stretch 5's 354, with causes read from the log.
+- **Cost if wrong / revisit when:** 369's second byte and 372's race window (120 frames) are inferred, not measured: live check at the next in-battle move learn and trainer double.
+- **Refs:** `pipeline/battle/hits_doubles.py`, `doubles.py`, `learn.py`, `pipeline/exec/items.py`, `executor.py`, `guide.py`, `pipeline/run/recorder.py`; tests `test_hits_doubles_copies.py`, `test_hits_doubles_aims.py`, `test_actor_learn.py`, `test_field_learn_move.py`, `test_trainer_sight.py`, `test_doubles_settle.py`, `test_ask.py`
+
+### D-229 · 2026-12-01 · Rollout-style chains: assume the max only for a known reason
+- **By:** user (ruling: assuming max damage when the hit count is unknown is fine for safety, but only when the tool knows why it is unknown)
+- **Scope:** general
+- **Decision:** the conditions tracker keeps each battler's chain (side + name) as well as the side's; `FieldState.pair()` reads it, so doubles know each foe's streak (a battler with no use yet starts at x1). An unknown streak keeps the top step (x16) and the row says why (`streak_why`): no battle text read, a restart with no log, an incomplete replayed log, two battlers sharing a name, an unread name. Boss matchups start each fight at x1 + `grows_to`.
+- **Why:** live-run note 373: every doubles preview showed x16 for foe Rollout from turn 1 (the streak was per side and `pair()` dropped it).
+- **Refs:** `pipeline/battle/conditions.py`, `state.py`, `preview.py`, `power_rules.py`, `matchup.py`, `actor.py`, `tests/test_preview_rollout_streak.py`, note 373
+
+### D-230 · 2026-12-01 · Codex repo review (920b7e9): what was taken
+- **By:** user (rulings on each finding)
+- **Scope:** general
+- **Decision:** fixed: #2 a refused or no-progress call never evicts a kept checkpoint (prune to five before saving; up to six on disk); #3 `nuz discover` refuses when the emulator's game (header, then ROM bytes) is not the requested ROM, and the MCP server rebuilds its context when `.nuz/session.json` changes (run or emulator switch), except while a battle is open; #5 `start` refuses a run id without run.json before creating anything, suggesting close run ids and `nuz new-run`; #6 README slots and boxes count from 0, nickname examples. Not fixed by user ruling: #1 recovery leaving the rules ledger ahead (restores are rare and checked by hand against the ledger); #4 the Gen 9 damage calculator (the calc supports all generations; Gen 9 is the documented, correct choice for Seaglass).
+- **Refs:** `pipeline/run/saves.py`, `pipeline/rom/discover/runner.py`, `pipeline/mcp_server.py`, `pipeline/launch/launch.py`, `README.md`; tests `test_run_saves.py`, `test_recorder_checkpoints.py`, `test_discover_rom_check.py`, `test_mcp_session_switch.py`, `test_launch.py`

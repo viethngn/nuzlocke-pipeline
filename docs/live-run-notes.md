@@ -1211,3 +1211,7 @@ Meteor Falls 1F). 23 story lines + 4 notes. `check-log`: 2 gaps (354 and 368).
      far exceeded the first hit.
 374. `[text]` `narrate(kind="note")` refuses over 400 characters (`bad_text`); players resent shorter. Fine, but the
      limit isn't in the docstring.
+
+## Fix round after stretch 7 (2026-12-01)
+Fixed on the branch (unit tests): 354/368, 371, 369, 370, 372, 374 (D-228), 373 (D-229); Codex review #2, #3, #5, #6
+(D-230). Live checks still to do: 369 at an in-battle move learn, 372 at the first menu of a trainer double.
