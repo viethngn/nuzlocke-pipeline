@@ -808,3 +808,47 @@ def test_learn_prompt_does_not_reuse_an_answered_question(monkeypatch):
         a._battle_lines = ["SIDEKICK is trying to learn Ember.", done]
         _learn_at(a)
     assert "SIDEKICK" not in seen, seen
+
+
+# -- tides-05 note 369: in battle a second EWRAM byte follows the forget cursor ------------------------------------------
+COPY = 0x0201F000          # below the real cursor (SUMBLK in live_like): the copy is the first candidate
+
+
+def with_copy(f, off=0):
+    """The forget screen also holds a byte that reads the cursor row + off (0: an exact copy)."""
+    mem = f._mem
+    f._mem = lambda: {**mem(), COPY: bytes([f.vals["forget"] + off])}
+
+
+@pytest.mark.parametrize("slot,keys,forgot", [(0, ["A", *CAL, "A"], "Tackle"),
+                                              (2, ["A", *CAL, "Down", "Down", "A"], "Scratch")])
+def test_note369_an_exact_copy_of_the_cursor_still_forgets_the_slot(slot, keys, forgot):
+    f, a, n0 = live_like(slot)
+    with_copy(f)
+    r = a.learn_move(slot, "a better move")
+    assert r["status"] == "done" and r["reason"] == "battle_won", r
+    pressed = [k for _, k in f.presses[n0:]]
+    assert pressed[:len(keys)] == keys and f.presses[n0 + len(keys) - 1] == ("forget", "A") and f.vals["forget"] == slot
+    assert set(pressed[len(keys):]) <= {"A"} and "poof" in f.visited and f.unexpected == []   # "Poof!" advanced by learn_move
+    assert _learned(r) == [{"type": "move_learned", "mon": "HOTWINGS", "learned": "Ember", "forgot": forgot,
+                            "reason": "a better move", "move_slot": slot, "personality": 0x11111111}]
+
+
+def test_note369_an_offset_copy_loses_to_the_byte_on_the_opening_row():
+    f, a, n0 = live_like(2)
+    with_copy(f, 1)                                     # a 1-based row: passes the test too, but started on 1
+    r = a.learn_move(2, "x")
+    assert r["status"] == "done", r
+    assert [k for _, k in f.presses[n0:]][:8] == ["A", *CAL, "Down", "Down", "A"] and f.vals["forget"] == 2
+    assert _learned(r)[0]["forgot"] == "Scratch"
+
+
+def test_note369_an_open_forget_screen_with_an_unlike_second_byte_refuses():
+    f, a, n0 = live_like(1)
+    with_copy(f, 1)
+    f.cur = "forget"                                    # opened by hand: no known opening row
+    r = a.learn_move(1, "x")
+    assert (r["status"], r["reason"]) == ("failed", "menu_desync"), r
+    assert [k for _, k in f.presses[n0:]] == CAL and f.cur == "forget"
+    assert "Pressed: Down, Down, Up, Up; no A on a move" in r["hint"] and "Growl is highlighted" in r["hint"]
+    assert _learned(r) == []
