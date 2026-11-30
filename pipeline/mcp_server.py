@@ -422,7 +422,7 @@ def press_buttons(seq: list[dict]) -> dict:
         if st.mode == "battle" and ex._battle is not None:
             # a raw press may have been a run attempt or a trainer's item the actor never read
             ex._battle._run_tries, ex._battle._items_unread = None, True
-        return {"frame": frame, "state": st.summary()}
+        return {"frame": frame, "state": mark_start_menu(st, ex).summary()}   # as get_state reports it (D-221)
 
     return _play("press_buttons", {"seq": seq}, lambda: _guard(run))
 
