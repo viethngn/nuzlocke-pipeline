@@ -16,7 +16,7 @@ import re
 from pipeline.battle.conditions import FOE_PREFIXES, YOU_PREFIXES
 from pipeline.battle.field import normalize
 from pipeline.battle.hits import HitTracker, _ask, _names, by_own_move, self_kind, side_of
-from pipeline.battle.seats import BATTLER
+from pipeline.battle.seats import BATTLER, POSITIONS as BATTLER_POS
 
 SIDE_POS = {"you": ("left", "right"), "foe": ("foe_left", "foe_right")}
 PREFIXES = sorted(FOE_PREFIXES + YOU_PREFIXES, key=len, reverse=True)
@@ -71,6 +71,7 @@ class FieldHitTracker(HitTracker):
         self._own: dict[str, tuple] = {}       # pos -> its last move: (hit, self kind, its HP, personality)
         self._fainted: set[tuple] = set()      # (pos, personality) of battlers whose faint was logged
         self._seeders: dict[str, set] = {}     # side -> the positions seen using Leech Seed
+        self.aims: dict[str, tuple[int, str]] = {}   # pos -> (turn, the position its order picked), set by the actor
 
     def feed(self, text: str, snap: dict | None) -> list[dict]:
         # a battler alive at a logged faint's seat is another one: two trainers' copies can share a personality
@@ -126,7 +127,7 @@ class FieldHitTracker(HitTracker):
                        and y < x]
             left = [p for p in BATTLER if p != h["attacker_pos"] and _left(b, a, p)
                     and (_hp(b, p) or 0) > 0]      # a seat refilled after a faint was not forced out
-            tps = [] if o.get("self_move") else dropped + left or [o["text_pos"]]
+            tps = [] if o.get("self_move") else dropped + left or [o["text_pos"] or self._aimed(h, b)]
             if (ap := h["attacker_pos"]):
                 self._last.pop(ap, None)       # it moved after any earlier hit: that hit did not faint it
                 self._own[ap] = (h, self_kind(self._effect, h["move"], o["said"]), _hp(b, ap),
@@ -161,6 +162,20 @@ class FieldHitTracker(HitTracker):
         if not o["residual"]:
             self._volley = out
         return out
+
+    def _aimed(self, h: dict, b: dict) -> str | None:
+        """The position the game used a picked move on, when no page names it (a miss): the order's pick, or, that
+        battler fainted, the one the game redirects to (1.9.3 HandleAction_UseMove: a fainted foe -> its partner;
+        a fainted ally -> the foe opposite the user, else its partner). None when nothing is alive: "But it failed!"."""
+        turn, pos = self.aims.get(h["attacker_pos"] or "", (None, None))
+        if turn != self.turn or h["source"] != "move":
+            return None
+        ap = BATTLER[h["attacker_pos"]]
+        alive = lambda i: (_hp(b, BATTLER_POS[i]) or 0) > 0      # noqa: E731
+        t = BATTLER[pos]
+        if not alive(t):
+            t = t ^ 2 if (t ^ ap) & 1 else (ap ^ 1 if alive(ap ^ 1) else ap ^ 3)
+        return BATTLER_POS[t] if alive(t) else None
 
     def _faint(self, name: str, snap: dict, text: str) -> dict:
         side = side_of(name, snap)
