@@ -109,3 +109,74 @@ def test_boss_matchup_foe_rollout_starts_at_x1_and_grows():
     best = boss_matchup(boss, [member(51, "Tern", [12])], MatchupTables(), FakeCalc(), R9)[0]["vs"][0]["foe_best"]
     assert best["move"] == "Rollout" and best["power_assumed"] == "x1: its next use in a row"
     assert best["grows_to"] > best["maxPct"]
+
+
+TWIN = "share a name"
+
+
+def _actor():
+    f = FakeBattle(seed_turn(), "act")
+    return BattleActor(f, make_profile(("over", "battle")), actor_tables(), reader=f.reader)
+
+
+def _read(a, foe_left="Geodude", foe_right="Geodude", left="Gale", right="Knot", foe_right_hp=40):
+    """The actor's doubles read (`_tracked` fills `twins`), then the preview of it."""
+    fs = field_state(left=mon(left, (110,)), right=mon(right, (110,)), foe_left=mon(foe_left, (110, 113)),
+                     foe_right=mon(foe_right, (110, 113), hp=foe_right_hp))
+    return preview(a._tracked(fs))
+
+
+def _feed(a, *lines):
+    for ln in lines:
+        a.conditions.feed(ln)
+    a.conditions.end_turn()
+
+
+def test_two_foes_sharing_a_name_read_by_the_actor_are_unknown():
+    a = _actor()
+    out = _read(a)
+    assert ("foe", "geodude") in a.conditions.twins
+    assert TWIN in foe_roll(out, "foe_left")["power_assumed"] and TWIN in foe_roll(out, "foe_right")["power_assumed"]
+
+
+def test_a_twins_faint_keeps_the_survivors_chain_unknown():
+    a = _actor()
+    _read(a)
+    _feed(a, "Foe GEODUDE used Rollout!", "Foe GEODUDE used Rollout!")
+    _feed(a, "Foe GEODUDE fainted!")
+    r = foe_roll(_read(a, foe_right_hp=0), "foe_left")                 # the survivor alone on the side
+    assert TWIN in r["power_assumed"] and not r["power_assumed"].startswith("x1:")
+
+
+def test_a_later_foe_of_another_name_is_tracked_and_the_twin_name_stays_unknown():
+    a = _actor()
+    _read(a)
+    _feed(a, "Foe GEODUDE fainted!")
+    _feed(a, "Foe ONIX used Rollout!")
+    out = _read(a, foe_right="Onix")
+    assert foe_roll(out, "foe_right")["power_assumed"] == "x2: its next use in a row"
+    assert TWIN in foe_roll(out, "foe_left")["power_assumed"]
+
+
+def test_a_new_battle_tracks_the_name_again():
+    a = _actor()
+    _read(a)
+    a.conditions.reset()
+    assert not a.conditions.twins
+    _feed(a, "Foe GEODUDE used Rollout!")
+    r = foe_roll(_read(a, foe_right="Onix"), "foe_left")
+    assert r["power_assumed"] == "x2: its next use in a row"
+
+
+def test_the_same_name_on_opposite_sides_is_not_a_twin():
+    a = _actor()
+    _feed(a, "Foe GEODUDE used Rollout!")
+    out = _read(a, left="Geodude", foe_right="Onix")
+    assert not a.conditions.twins
+    assert foe_roll(out, "foe_left")["power_assumed"] == "x2: its next use in a row"
+
+
+def test_two_of_ours_sharing_a_name_count_as_twins():
+    a = _actor()
+    _read(a, left="Tide", right="Tide", foe_right="Onix")
+    assert a.conditions.twins == {("you", "tide")}
