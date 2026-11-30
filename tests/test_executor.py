@@ -1306,9 +1306,9 @@ def test_room_objects_lists_every_template_with_its_kind():
     assert rows == [
         {"id": 1, "at": [5, 4], "live": True, "kind": "trainer", "trainer": "Sailor Dock", "beaten": False,
          "sight": 3, "can_face": ["down"]},
-        {"id": 2, "at": [1, 1], "live": False, "kind": "item", "item": "Potion", "taken": None},   # event has no flag
-        {"id": 3, "at": [2, 4], "live": False, "kind": "gift", "species": "Lotad", "taken": False},
-        {"id": 4, "at": [6, 2], "live": False, "kind": "npc"}]      # another map's item ball is not this one
+        {"id": 2, "at": [1, 1], "live": False, "spawned": False, "kind": "item", "item": "Potion", "taken": None},   # event has no flag
+        {"id": 3, "at": [2, 4], "live": False, "spawned": False, "kind": "gift", "species": "Lotad", "taken": False},
+        {"id": 4, "at": [6, 2], "live": False, "spawned": False, "kind": "npc"}]      # another map's item ball is not this one
     assert all(len(json.dumps(r)) <= 160 for r in rows)
 
 
