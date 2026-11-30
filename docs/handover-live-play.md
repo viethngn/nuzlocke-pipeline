@@ -194,4 +194,4 @@ current: update it at the end of each play session or fix round.
   `shortcut: <limit>, <when to upgrade>` comments for known limits; cite the 1.9.3 source for game rules.
 - **Where the next work likely is:** the open items in section 7, and whatever tides-05 finds. Vanilla Emerald and
   other engines are not kept working by round 6's features; a second ROM would need its profile and a check of
-  sections 4's "ROM independent" caveats (English text, expansion 1.9.3 layouts).
+  section 4's "ROM independent" caveats (English text, expansion 1.9.3 layouts).
