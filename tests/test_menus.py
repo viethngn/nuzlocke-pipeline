@@ -603,3 +603,47 @@ def test_bag_to_reaches_an_item_late_in_a_full_pocket():
     g.sync()
     MenuDriver(g, make_profile(), make_rom()).bag_to(0, 70, "find item 70")
     assert g.bcur == 70
+
+
+# -- a field multichoice is not the start menu (8e107c2e) -------------------------------------
+def on_field_list(n, profile=None, ids=None):
+    """The field locked with an n-entry list open over the stale sStartMenuActions (POKéDEX, POKéMON, BAG, DEXNAV, '',
+    SAVE, OPTION unless `ids`): n=7 is the real start menu, fewer is a multichoice or yes/no reading the first n ids."""
+    g = Game()
+    g.screen = "start"
+    g.sync()
+    g.ew[SMENU - EW + 4] = n - 1
+    if ids is not None:
+        g.ew[START_LIST - EW:START_LIST - EW + len(ids)] = bytes(ids)
+    return g, MenuDriver(g, profile or make_profile(), make_rom())
+
+
+@pytest.mark.parametrize("n, ids, stale", [
+    (3, None, ["POKéDEX", "POKéMON", "BAG"]),                     # a 3-entry multichoice
+    (2, [1, 2, 7, 4, 5, 6, 0], ["POKéMON", "BAG"]),              # a yes/no over a list starting POKéMON, BAG
+])
+def test_a_short_list_over_the_stale_start_list_is_dialogue(n, ids, stale):
+    d = on_field_list(n, ids=ids)[1]
+    assert d.entries("start", n) == stale       # the stale ids decode as start entries: only the last one tells
+    assert d.screen() == "dialogue"
+
+
+def test_the_full_start_menu_ending_in_option_is_the_start_menu():
+    assert on_field_list(7)[1].screen() == "start_menu"
+
+
+@pytest.mark.parametrize("n", [7, 3, 2])
+def test_no_start_menu_entries_in_the_profile_never_says_start_menu(n):
+    p = make_profile()
+    del p.layouts["FieldMenus"]["start_menu_entries"]
+    assert on_field_list(n, p)[1].screen() == "dialogue"
+
+
+def test_mark_start_menu_leaves_a_multichoice_prompt_as_dialogue():
+    from pipeline.exec.menus import mark_start_menu
+    st = GameState(frame=1, mode="dialogue", map_group=0, map_num=1, x=2, y=3, party=[], text="Which one?",
+                   prompt_open=True, cursor=0)
+    assert mark_start_menu(st, NS(menus=on_field_list(3)[1])).screen is None
+    out = st.summary()
+    assert out["mode"] == "dialogue" and out["prompt_open"] is True and "menu" not in out   # choose/answer_prompt see a prompt
+    assert mark_start_menu(st, NS(menus=on_field_list(7)[1])).screen == "start_menu"     # the same read on the real menu
