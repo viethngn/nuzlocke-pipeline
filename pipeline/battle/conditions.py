@@ -103,6 +103,8 @@ class Conditions:
     streak_why: dict = dfield(default_factory=lambda: {s: None for s in SIDES})
     # (side, battler name as the text prints it, no prefix) -> streak: a double battle's per-battler chains
     by_name: dict = dfield(default_factory=dict)
+    # (side, normalized name) seen on both seats of a side this battle: its chain stays unknown to the battle end
+    twins: set = dfield(default_factory=set)
     # (turn, used a move: True / loafed: False, firm) of the side's last tracked action since it came in; None = none.
     # firm: that turn and the current one are plain (no lock, no skipped menu), so its turn number is the game's
     acted: dict = dfield(default_factory=lambda: {s: None for s in SIDES})
@@ -184,6 +186,7 @@ class ConditionsTracker:
         self.streak: dict[str, tuple[str, int] | None] = {s: ("", 0) for s in SIDES}
         self.streak_why: dict[str, str | None] = {s: None for s in SIDES}   # set with a None streak; kept all battle
         self.by_name: dict[tuple[str, str], tuple[str, int]] = {}
+        self.twins: set[tuple[str, str]] = set()   # set by the actor from a doubles read (the text has no seats)
         self._mover_key: tuple[str, str] | None = None
         self.acted: dict[str, tuple[int, bool, bool] | None] = {s: None for s in SIDES}
         self.came_in: dict[str, int] = {s: 0 for s in SIDES}   # in before turn 1; a switch-in on turn T acts first on T+1
@@ -492,6 +495,7 @@ class ConditionsTracker:
             c.streak_why = {s: "a restart replayed a battle log that misses some text" for s in SIDES}
         else:
             c.streak, c.streak_why, c.by_name = dict(self.streak), dict(self.streak_why), dict(self.by_name)
+            c.twins = set(self.twins)
             now_odd = any(n in self.vol[s] for s in SIDES for n in TURN_LOCKS)
             c.acted = {s: a and (a[0], a[1], a[2] and not now_odd) for s, a in self.acted.items()}
             # a side's streak is None after a restart with no log: when it came in is unknown too
@@ -543,7 +547,7 @@ def battler_streak(c: Conditions, side: str, name: str | None, twin: bool) -> tu
     has the same name, so the text cannot tell their chains apart."""
     if c.streak_why.get(side):
         return None, c.streak_why[side]
-    if twin:
+    if twin or (name and (side, normalize(name)) in c.twins):   # a twin's faint drops the shared chain mid-Rollout
         return None, "both battlers on that side share a name; the text cannot tell their chains apart"
     if not name:
         return None, "the battler's name was not read"

@@ -26,7 +26,7 @@ from pipeline.battle.condition_rules import choice_lock
 from pipeline.battle.condition_discovery import WINDOW_AFTER, WINDOW_BEFORE, DiscoveryQueue
 from pipeline.battle.conditions import FOE_PREFIXES, MOVE_RE, RESTORE_NOTE, ConditionsTracker, status2_confirmed
 from pipeline.battle.doubles import DoublesMixin
-from pipeline.battle.field import FieldTracker, weather_from_ram
+from pipeline.battle.field import FieldTracker, normalize, weather_from_ram
 from pipeline.battle.hits import SPLIT, HitTracker
 from pipeline.battle.hits_doubles import FieldHitTracker, snap_row
 from pipeline.battle.learn import LearnMixin, learn_discovered
@@ -355,6 +355,11 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             if w is not None:
                 self.field.ram_weather(w, verified="weather_bits" in self.profile.mechanics)
             st.field = self.field.export()
+            for b, m in enumerate(getattr(st, "battlers", None) or []):   # doubles: a name on both seats of a side
+                if b < 2 and not st.empty(b) and not st.empty(b ^ 2):
+                    n, a = (getattr(x, "nickname", None) or x.name for x in (m, st.battlers[b ^ 2]))
+                    if n == a:
+                        self.conditions.twins.add(("foe" if b & 1 else "you", normalize(n)))
             st.conditions = self.conditions.export()
             st.conditions.hits = (self.field_hits if hasattr(st, "battlers") else self.hits).memory.export()
         return st
