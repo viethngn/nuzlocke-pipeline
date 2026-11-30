@@ -1283,3 +1283,26 @@ ways. `check-log`: 9 gaps, 6 new (385, 386).
 389. `[world]` `heal_at_center` (to Mauville) once failed `blocked` at Route 118 (39,13), "something not in the map
      data" (maybe the follower); a retry worked.
 390. `[note]` Not faults: `grind` handed back paralysis (status) and Disable (move_locked) battles as designed.
+
+## Run tides-05, stretch 11 (Opus player, about 200 tool calls), 2026-12-01
+Exp. Share off, Undertow to the back; exp on Route 118/119. Weather Institute (four Aqua grunt battles incl. a tag
+double, Admin Shelly; Castform gift Squall, area used: boxed, unfieldable), rival May beaten (HM02 Fly), Fortree.
+The gym is blocked by the invisible Kecleon (flag 969): Route 120 (Clarissa; catch: Mightyena Seawolf, boxed), the
+Devon Scope from Steven, ran from the Kecleon static. Sonar (Crobat) went to Lv34 over the cap 33 against Clarissa's
+Wailmer (393) and is benched. No deaths. Stopped healed and saved at the Fortree Center (12.2, (7,4)); Winona not
+tried. Party: Jetty (Donphan 28), Lightship (Manectric 29), Whirlpool (Poliwhirl 33), Mirage (Mr. Mime 26), Undertow
+(Marshtomp 33), Crowsnest (Girafarig 26). 13 story lines + 4 notes. `check-log`: no new gaps.
+
+391. `[bug]` Weather Institute tag double: right after Whirlpool switched in, the preview said its moves "read none
+     (unread): battle_turn refuses its order" with an empty `mine.left` list and ability null (then "Damp" next turn);
+     Sonar's list showed only Cross Poison for a turn. A full order with Whirlpool's move 3 still went through. Same
+     family as 372, now after a mid-battle switch-in.
+392. `[gap]` No way to find water from where you stand: `get_state(detail="grid")` showed a small window with no
+     water and no pointer to the nearest water tile (as `tall_grass` gives for grass), so the player never found
+     Fortree's pond and skipped its surf encounter.
+393. `[check]` `exp_over_cap` says a Pokémon "sent out against this foe keeps its share". The player read that as a
+     split by participant count and sent four in against Wailmer; Sonar got 187 of 374 (half), went to Lv34 over the
+     cap and was benched. The preview should give each participant's expected share for the current field.
+394. `[gap]` `area_info("Fortree City")` doesn't mention the gym's blocker; only `travel_to("12.1")`'s `no_path` named
+     the gate (flag 969, item 735 = Devon Scope).
+395. `[note]` A Match Call (Isabel) interrupted `bench`; `advance_dialog` cleared it and the retry worked. Fine.
