@@ -823,6 +823,61 @@ def test_a_current_that_never_lets_go_is_an_honest_still_moving():
     assert (r["status"], r["reason"]) == ("interrupted", "still_moving") and "current" in r["hint"], r
 
 
+def _crossing(locks, then, lock_mode="dialogue"):
+    """Carries west; leaving (1, 2) crosses the map edge to map 0.1 at (6, 4), a calm tile. The field reads locked
+    (`lock_mode`, no text) for `locks` tile-long reads, then `then(sim)` (item 317)."""
+    left = [locks]
+
+    def carry(sim):
+        if sim.s.mode != "overworld":
+            left[0] -= 1
+            if left[0] <= 0:
+                then(sim)
+        elif B.current_dir(sim.world.behavior(sim.s.x, sim.s.y)):
+            if sim.s.x == 1:
+                sim.s.map_num, sim.s.x, sim.s.y, sim.s.mode = 1, 6, 4, lock_mode
+            else:
+                sim.s.x -= 1
+    return carry
+
+
+def _cross_walk(carry):
+    sim = Sim(make_world({(x, 2): B.MB_WESTWARD_CURRENT for x in (1, 2, 3, 4)}), pos=(6, 2))
+    _carrying(sim, carry)
+    return sim, make(sim).walk_to(4, 2, swim=True)
+
+
+def test_a_current_that_crosses_a_map_edge_is_still_the_ride():
+    """Item 317: the field reads locked with no message while the carry loads the next map; that is the ride, not a
+    script lock: the walk is judged on the settled tile of the new map."""
+    sim, r = _cross_walk(_crossing(2, lambda sim: setattr(sim.s, "mode", "overworld")))
+    assert (sim.s.map_num, sim.s.x, sim.s.y) == (1, 6, 4)
+    assert (r["status"], r["reason"]) == ("interrupted", "carried") and "map 0.1" in r["hint"], r
+
+
+def test_a_silent_lock_that_never_clears_after_a_carry_is_still_moving():
+    sim, r = _cross_walk(_crossing(10 ** 6, lambda sim: None))
+    assert (r["status"], r["reason"]) == ("interrupted", "still_moving") and "current" in r["hint"], r
+
+
+def test_a_lock_after_a_carry_that_ends_in_text_is_dialogue():
+    sim, r = _cross_walk(_crossing(2, lambda sim: setattr(sim.s, "text", "Ahoy!")))
+    assert (r["status"], r["reason"], r["hint"]) == ("interrupted", "dialogue", "Ahoy!"), r
+
+
+def test_a_crossing_that_ends_in_a_battle_is_battle():
+    sim, r = _cross_walk(_crossing(1, lambda sim: setattr(sim.s, "mode", "battle")))
+    assert (r["status"], r["reason"]) == ("interrupted", "battle"), r
+
+
+def test_a_script_lock_after_a_carry_names_the_tile_and_the_current():
+    """A battle transition's read (mode unknown) ends the ride as before; one that never becomes a battle is a
+    script_lock, whose hint is never None."""
+    sim, r = _cross_walk(_crossing(10 ** 6, lambda sim: None, lock_mode="unknown"))
+    assert (r["status"], r["reason"]) == ("interrupted", "script_lock"), r
+    assert r["hint"] and "(6, 4)" in r["hint"] and "current" in r["hint"], r
+
+
 def test_fainted_interrupts():
     sim = Sim(make_world(), party=(5, 8))
 
