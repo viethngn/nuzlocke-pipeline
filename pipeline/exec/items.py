@@ -744,7 +744,7 @@ class ItemsMixin:
                 return out
 
             # the cursor byte is calibrated on the screen (Down, Down, Up, Up): no address of the summary struct is fixed
-            addr, why = calibrate_cursor(d.c, lambda k: d.tap(k, 30))
+            addr, why = calibrate_cursor(d.c, lambda k: d.tap(k, 30), 0)
             if addr is None:          # no B: on this screen B starts "Stop trying to teach?"
                 self._tm_pending = None
                 return res("failed", "menu_desync", f"the forget screen's cursor could not be found ({why}); pressed "

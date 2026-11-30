@@ -497,7 +497,7 @@ def test_a_learn_finished_by_raw_presses_logs_the_forgotten_move(monkeypatch):
     # tides-04: after each failed learn_move the player pressed Down / A with press_buttons, then battle_turn
     # advance; move_learned said forgot null, "free slot". The party's moves before and after say what went.
     f, a, n0 = live_like(2)
-    monkeypatch.setattr(learn_mod, "calibrate_cursor", lambda c, tap: (None, "no single byte"))
+    monkeypatch.setattr(learn_mod, "calibrate_cursor", lambda c, tap, start=None: (None, "no single byte"))
     r = a.learn_move(2, "Poison Sting over Focus Energy")
     assert r["reason"] == "menu_desync" and "Pressed: A (Yes); no A on a move" in r["hint"]
     for k in ("Down", "Down", "A"):                                    # press_buttons
@@ -715,9 +715,11 @@ class Ewram:
     bytes redrawn with the row (row % 2, min(row, 1), row % 2 + 3) that pass a one-step test (live: 81 of them)."""
     CUR, TILE = 0x218EA, 0x5530
 
-    def __init__(self, twin=False, cur=0):
+    def __init__(self, twin=None, cur=0):
         self.m = bytearray(0x40000)
         self.m[self.CUR], self.twin = cur, twin
+        if twin is not None:
+            self.m[0x100] = cur + twin
 
     def tap(self, k):
         d = 1 if k == "Down" else -1
@@ -726,8 +728,8 @@ class Ewram:
             self.m[self.TILE] = (self.m[self.TILE] + d) % 256
             r = self.m[self.CUR]
             self.m[0x2AF5D:0x2AF60] = bytes([r % 2, min(r, 1), r % 2 + 3])
-            if self.twin:
-                self.m[0x100] = r                         # a second steady byte that follows the cursor
+            if self.twin is not None:
+                self.m[0x100] = r + self.twin             # a second steady byte that follows the cursor, offset by twin
 
     def advance(self, n):
         self.m[self.TILE] = (self.m[self.TILE] + 7) % 256
@@ -758,10 +760,21 @@ def test_a_one_step_test_would_take_the_redraw_bytes():
     assert len(one) > 1 and learn_mod.calibrate_cursor(e, e.tap)[0] == 0x02000000 + Ewram.CUR
 
 
-def test_calibrate_cursor_refuses_two_candidates():
-    e = Ewram(twin=True)
+def test_calibrate_cursor_refuses_two_unlike_candidates_without_a_start():
+    e = Ewram(twin=1)
     addr, why = learn_mod.calibrate_cursor(e, e.tap)
     assert addr is None and "2 bytes" in why and e.m[Ewram.CUR] == 0
+
+
+def test_calibrate_cursor_takes_a_copy_of_the_cursor():      # note 369: two bytes, both the cursor
+    e = Ewram(twin=0)
+    addr, _ = learn_mod.calibrate_cursor(e, e.tap)
+    assert addr is not None and e.read_many([(addr, 1)])[0][0] == e.m[Ewram.CUR]
+
+
+def test_calibrate_cursor_picks_the_byte_that_started_on_the_top_row():
+    e = Ewram(twin=1)
+    assert learn_mod.calibrate_cursor(e, e.tap, 0)[0] == 0x02000000 + Ewram.CUR
 
 
 def _learn_at(a, lines=(), text="Delete a move to make\nroom for Ember?"):
