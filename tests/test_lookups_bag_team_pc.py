@@ -111,6 +111,22 @@ def test_team_names_everything_and_marks_dead(ex):
     assert "run has ended" in L.team(ex, led, st, Rules(), tables=Tables())["run_over"]
 
 
+def test_team_and_get_state_say_to_box_an_unusable_gift_while_it_is_in_the_party(ex, monkeypatch):
+    from pipeline import mcp_server
+    gift = mon(ex, personality=2)
+    led = RunLedger(families=ex.families(None))
+    led.unusable.add(2)
+    line = ("Squirt is an unusable gift (D-177): box it now with pc_deposit; while it is in the party and the rest "
+            "faint, the game sends it out and the run ends")
+    in_party = NS(party=[mon(ex, personality=1), gift], badges=[1], map_group=0, map_num=0)
+    assert L.team(ex, led, in_party, Rules(), tables=Tables())["warnings"] == [line]
+    monkeypatch.setattr(mcp_server, "_recorder", lambda: NS(engine=NS(ledger=led, species=ex.species)))
+    assert mcp_server._run_over({}, in_party)["warnings"] == [line]
+    deposited = NS(party=[mon(ex, personality=1)], badges=[1], map_group=0, map_num=0)
+    assert "warnings" not in L.team(ex, led, deposited, Rules(), tables=Tables())
+    assert "warnings" not in mcp_server._run_over({}, deposited)
+
+
 def test_team_shows_an_eggs_steps_to_hatch(ex):
     egg = mon(ex, level=1)
     egg.is_egg, egg.friendship = True, 19

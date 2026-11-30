@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from pipeline.battle.seats import PARTNER_SLOTS
 from pipeline.nuzlocke.candies import candies, exp_ceiling
 from pipeline.nuzlocke.families import families as build_families, shedinja_species
-from pipeline.nuzlocke.ledger import RUN_OVER, RunLedger, mon_key
+from pipeline.nuzlocke.ledger import RUN_OVER, UNUSABLE_GIFT, RunLedger, mon_key
 from pipeline.nuzlocke.rules import Rules, badge_count, level_cap
 from pipeline.run import context
 from pipeline.run.events import EventLog
@@ -94,7 +94,7 @@ class RulesEngine:
         # restore would not know them; fold them from partner events if that window ever shows up live
         self._partner_keys: set = set()    # keys of a partner's Pokémon seen in our party slots (never ours)
         self._after_partner_win = False    # a partner battle won with all of ours at 0 HP: no white-out from HP alone
-        self._forced_unusable = None       # an unusable gift a switch check let through (no other usable member); after logs it
+        self._forced_unusable = None       # an unusable gift a switch check let through (no other usable member); after ends the run
 
     # -- state ----------------------------------------------------------------------------------
     def _families(self) -> dict[int, int]:
@@ -467,7 +467,7 @@ class RulesEngine:
     def _switch_slot(self, slot, state, pos=None) -> str | None:
         """_dead_slot for a battle switch to an unusable gift (D-177). When the switching seat's (`pos`; None in a single
         battle) own Pokémon has fainted the switch is forced: it goes through unless a usable living Pokémon of ours is
-        on the bench (the game demands one: a refusal would dead-lock the battle); `after` logs it (owner's ruling).
+        on the bench (the game demands one: a refusal would dead-lock the battle); `after` ends the run (D-206).
         With the seat's Pokémon alive it is voluntary and refused. Who is on the field unread: refused while any other
         living Pokémon of ours is in the party (an unusable one too)."""
         why = self._dead_slot(slot, state, "is never sent out; pick another slot (bury it after the battle)")
@@ -667,6 +667,7 @@ class RulesEngine:
             led.apply(ev)
         self._judge_late(tool, args, before, after, put)
 
+        gift_warnings = []
         # a battle that ended in this call: only a Shedinja-type copy from an evolution can be new (a catch has its own path)
         shed_only = had_battle_end and not late_end
         # a battle that began in this call (the starter's scripted rescue): nothing is caught yet, its party is all owned
@@ -683,8 +684,8 @@ class RulesEngine:
             unsure = (before is None or not party_whole(before)) and any(
                 "via" in v and k not in led.dead and k not in led.boxed and k not in owned_now
                 for k, v in led.party_mons.items())
-            self._on_gifts(after, put, only=self.shed if shed_only else None, events=() if had_battle_end else events,
-                           unsure=unsure)
+            gift_warnings = self._on_gifts(after, put, only=self.shed if shed_only else None,
+                                           events=() if had_battle_end else events, unsure=unsure)
         if led.catch_unread is not None and led.catch_unread is catch_open:
             # its judging call is over: a later newcomer of that species is no catch (logged: a re-fold closes it here)
             put("rule_note", {"note": "catch_unread_closed", "catch": led.catch_unread.get("id"),
@@ -802,6 +803,7 @@ class RulesEngine:
                 passing = self.exp_cap_note(after, cap=cap) if in_battle(after) else None
                 if passing:
                     warnings.append(passing["note"])
+        warnings += gift_warnings
         warnings += [f"{self._name(m)} is dead but shows {m.hp} HP (healed after it fell): it stays dead; bury it"
                      for m in party if m.hp > 0 and led.key(m) in led.dead]
         if over and had_battle_end:
@@ -826,10 +828,8 @@ class RulesEngine:
                             f"{skipped}. Check with get_state (bury the dead) before you go on")
         self.unchecked = {}
         m, self._forced_unusable = self._forced_unusable, None
-        if m is not None and tool == "battle_turn" and (result or {}).get("status") != "failed":
-            put("rule_note", {"note": "unusable_fielded_forced", "personality": m.personality, "name": self._name(m),
-                              "why": "no other living usable member: the game demanded a Pokémon, so this unusable "
-                                     "gift (D-177) was sent out"}, state=after)
+        if m is not None and tool == "battle_turn" and (result or {}).get("status") != "failed" and not led.run_over:
+            self._end_run(put, "only unusable gifts were left: the game sent one out (D-177, D-206)")
         res.update({"over_cap": over, "cap": cap, "warnings": warnings})
         oe = led.open_encounter
         if oe:  # the encounter may have been written by an earlier call
@@ -1368,12 +1368,14 @@ class RulesEngine:
         sp = str((self.species.get(species) or {}).get("name") or "")
         return nick if nick and nick.casefold() != sp.casefold() else None
 
-    def _on_gifts(self, after, put, only=None, events=(), unsure=False) -> None:
+    def _on_gifts(self, after, put, only=None, events=(), unsure=False) -> list[str]:
         """A party Pokémon the ledger does not own yet (no catch, no gift) is a gift, the first time it is seen. So is
         a Pokémon named in this call (a `nickname` event) that the ledger does not own and that is not in the party:
-        a gift sent to the PC (a catch has its battle, a PC tool moves owned Pokémon only: the caller rules both out)."""
+        a gift sent to the PC (a catch has its battle, a PC tool moves owned Pokémon only: the caller rules both out).
+        Returns a warning per unusable gift (D-177) that landed in the party."""
+        warnings: list[str] = []
         if after is None:
-            return
+            return warnings
         led = self.ledger
         owned = {k for k, v in led.party_mons.items() if "via" in v}     # a nickname event alone does not own a mon
         starter = not owned
@@ -1406,6 +1408,8 @@ class RulesEngine:
                                   "species": data["species"],
                                   "why": "it arrived after its area's encounter was used (D-177): it is never fielded; "
                                          "deposit it in the PC (pc_deposit)"}, state=after)
+                sp = (self.species.get(data["species"]) or {}).get("name") or str(data["species"])
+                warnings.append(UNUSABLE_GIFT.format(data.get("nickname") or sp))
 
         for m in self._ours(after):
             if led.key(m) in owned or (only is not None and m.species not in only):
@@ -1447,6 +1451,7 @@ class RulesEngine:
                   "personality": d["personality"], "nickname": d.get("name"), "level": d.get("level"),
                   **({} if d.get("level") is not None else {"unknown": ["level"]}), "where": "box"})
             owned.add(led.key(d))
+        return warnings
 
     @staticmethod
     def _is_unread_catch(uc, species, level) -> bool:

@@ -366,7 +366,7 @@ def get_state(detail: bool | str = False) -> dict:
             if detail == "grid":
                 out["grid"] = ex.room_grid(st) if st.mode in ("overworld", "dialogue") else \
                     {"error": f"no room grid in mode {st.mode}"}
-            return _run_over(_start_menu(ex, out))
+            return _run_over(_start_menu(ex, out), st)
         out = _map_place(p, st, dataclasses.asdict(st))
         del out["flags"]   # raw SaveBlock1 bytes: not JSON, and no use to the player (badges are decoded already)
         for k in ("map_group", "map_num", "x", "y"):   # the plain call's `map` and `pos`: one shape for both
@@ -384,7 +384,7 @@ def get_state(detail: bool | str = False) -> dict:
         else:      # room_objects needs the map's world, built only on the field: no raw rows that read like them
             del out["objects"]
             out["objects_unavailable"] = "not in the overworld"
-        return _run_over(_start_menu(ex, out))
+        return _run_over(_start_menu(ex, out), st)
 
     return _guard(run)
 
@@ -403,10 +403,16 @@ def _map_place(p, st, out: dict) -> dict:
     return out
 
 
-def _run_over(out: dict) -> dict:
-    """A lost run says so in get_state: the play tools refuse with run_over from here on."""
+def _run_over(out: dict, st) -> dict:
+    """A lost run says so in get_state: the play tools refuse with run_over from here on. An unusable gift in the
+    party adds its `warnings` line (D-206)."""
     eng = _recorder().engine
-    if eng is not None and eng.ledger.run_over:
+    if eng is None:
+        return out
+    from pipeline.nuzlocke.lookups import unusable_warnings
+    if warnings := unusable_warnings(eng, eng.ledger, st):
+        out["warnings"] = warnings
+    if eng.ledger.run_over:
         from pipeline.nuzlocke.ledger import RUN_OVER
         out["run_over"] = RUN_OVER
     return out

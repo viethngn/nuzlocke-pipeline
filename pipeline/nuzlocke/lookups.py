@@ -17,7 +17,7 @@ from pipeline.battle.state import decode_status
 from pipeline.exec.navigator import beaten_unknown
 from pipeline.names import norm_words
 from pipeline.nuzlocke.families import families as build_families
-from pipeline.nuzlocke.ledger import RUN_OVER
+from pipeline.nuzlocke.ledger import RUN_OVER, UNUSABLE_GIFT
 from pipeline.nuzlocke.rules import Rules, badge_count
 from pipeline.nuzlocke.rules import level_cap as _level_cap
 from pipeline.nuzlocke.rules import segment_index
@@ -1060,10 +1060,21 @@ def team(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, tab
     party = [dict(slot=i, **_mon_view(ex, m, ledger, rules, cap, state, tables))
              for i, m in enumerate(state.party)]
     out: dict = {"party": party}
+    if warnings := unusable_warnings(ex, ledger, state):
+        out["warnings"] = warnings
     if getattr(ledger, "run_over", False):
         out["run_over"] = RUN_OVER
     _put_cap(out, cap, rules, state, ex)
     return out
+
+
+def unusable_warnings(names, ledger, state) -> list[str]:
+    """One line per unusable gift (D-177) in the party: box it, or a forced send-out ends the run (D-206).
+    `names`: anything with a `species` table (Extracted, the rules engine)."""
+    if not getattr(ledger, "unusable", None):
+        return []
+    return [UNUSABLE_GIFT.format(m.nickname or (names.species.get(m.species) or {}).get("name") or m.species)
+            for m in getattr(state, "party", None) or [] if hasattr(m, "personality") and ledger.key(m) in ledger.unusable]
 
 
 def graveyard_index(rules: Rules | None, names: list[str]) -> int | None:

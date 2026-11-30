@@ -219,8 +219,9 @@ TOPICS: dict[str, dict] = {
                   "A gift that arrives after its area's encounter was used is kept and named but never fielded "
                   "(D-177): pc_withdraw, unbench, choose_party, party_order into the lead, a battle switch, and "
                   "find_encounter / fish / grind with it in front or in the party refuse with rule_blocked (\"... it is"
-                  " kept but never fielded (D-177)\"). If one lands in the party, deposit it with pc_deposit. A "
-                  "forced switch goes to it only when no other living Pokemon of yours can come out. With the run's "
+                  " kept but never fielded (D-177)\"). If one lands in the party, deposit it with pc_deposit at once: the "
+                  "gift's result, `team` and `get_state` warn while it stays. If the rest faint and the game sends it "
+                  "out (no other living Pokemon of yours can come out), the run ends (run_end, lost). With the run's "
                   "rule static_and_gift_count off, no gift is unusable.",
                   "Pokemon a script lends you (yours left the party with no PC tool, faint or death, and others took "
                   "their place) are a loan: never the run's, they use no area, and their faints are no deaths.",
@@ -781,7 +782,7 @@ TOPICS: dict[str, dict] = {
                            "switch: take the slot from the `party` list in the choose_switch result, never from an "
                            "earlier get_state or preview. A slot dead by the rules is refused (rule_blocked) whatever"
                            " its HP reads; so is an unusable gift (D-177) unless no other living usable Pokemon of "
-                           "yours is in the party (then the forced switch goes through); a Pokemon that shares its "
+                           "yours is in the party (then the forced switch goes through and the run ends, D-206); a Pokemon that shares its "
                            "personality with one on the field (a Shedinja beside its Ninjask) is refused "
                            "(illegal_action, \"... not supported yet\"); nothing is pressed if the menu is not as expected; the foe hits the "
                            "incoming Pokemon this turn (the preview's `switch_ins`). {\"run\": true}: refused with "

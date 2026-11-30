@@ -5,6 +5,8 @@ from typing import Callable, Iterable
 
 SHED_BIT = 1 << 32      # personality is a u32: the Shedinja copy's id sits above every real personality
 RUN_OVER = "the run has ended (lost); no further play"
+UNUSABLE_GIFT = ("{} is an unusable gift (D-177): box it now with pc_deposit; while it is in the party and the rest "
+                 "faint, the game sends it out and the run ends")
 
 
 def mon_key(personality, species, shed=frozenset()) -> int | None:
