@@ -1166,3 +1166,23 @@ Unit tests only (3633 passed); live checks pending.
 - 345, 356: live-checked (D-224): no reader bug; wandering NPCs and unspawned objects, now labelled (D-225). 322
   did not reproduce under tides-05's story state. PokéNav signature discovered live (D-224).
 - Open, not in this round: 354-361.
+
+## Run tides-05, stretch 6 (Opus player, about 120 tool calls), 2026-12-01
+First stretch on the fix-round code. Title → CONTINUE by press_buttons; the gym switch had reset with the reload.
+Wattson beaten by Undertow alone (Rock Tomb, Mud Shot, Mud Bomb); Dynamo Badge, cap 29. HM06 from the Rock Smash
+Dude; Picnicker Irene beaten; Barnacle evolved to Breloom. Catch: Jigglypuff Seafoam (Route 112, boxed). No deaths.
+Saved at the Mauville Center, then the bridge died in Camper Larry's battle on Route 112 (e004625 battle start,
+last event e004632/e004633). 12 story lines + 2 notes in ~120 calls.
+
+363. `[bug]` The bridge stopped answering mid-battle (`battle_turn` BridgeTimeout, then connection reset / broken
+     pipe); mGBA kept running and listening on 8888 but closed every new connection, so `stop.sh` could not save a
+     state. A second `pipeline.mcp_server` process (pid 96494, 8 days old, not this session's) also held a connection
+     to the bridge: a second client is a likely cause, not proven. Restarted with `./start.sh` (battery save).
+364. `[gap]` `get_state` on the title screen after the restart showed `mode: unknown` without `screen: "title"` for
+     the player (only `look` named it), though the controller's `get_state` right after the reconnect did show
+     `screen: "title"`. After CONTINUE it read `dialogue` with empty text while standing in the Center.
+365. `[world]` Seaglass: field Rock Smash works with the badge and HM06 in the bag, no party member needs the move
+     (`use_item(HM06)` said cannot_learn for Breloom and Poliwag); travel_to routed through the rock_smash gate.
+366. `[check]` New tools seen working in play: `battle_preview.lock` under Disable (blocked Sleep Powder, turns 3);
+     `spawned: false` / `wanders: true` in objects; Match Calls (`screen: "match_call"`) cleared by advance_dialog.
+     Not exercised: menu_open, grind hand-overs.
