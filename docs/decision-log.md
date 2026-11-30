@@ -2427,3 +2427,14 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the per-task reviews, the two whole-round reviews and the fix wave of round 6.
 - **Cost if wrong / revisit when:** each is checked in the round 6 live session; the dash rules and the underwater and bike bits are unmeasured until then.
 - **Refs:** commits 85e71bf … 86e7359; `.superpowers/sdd/2026-11-30-fix-round-6/` reports and reviews.
+
+### D-211 · 2026-11-30 · Round 6's live checks and live fixes; measured bits
+- **By:** claude (live agents on `run-live-checks-3`, controller rulings)
+- **Scope:** general; rom:seaglass-3.0-b9f4d332
+- **Decision:**
+  1. Measured on this ROM (`gPlayerAvatar` 0x0200588C, commit 164aad8): underwater bit 0x10, Mach Bike bit 0x02, bike frame counter at +0x0A (bike speed seen at +0x0B, not stored).
+  2. Live fixes (d9de2de): emerging presses B on an underwater map (1.9.3 `ProcessPlayerFieldInput`), still answering yes only to the Dive prompt; getting off the bike picks the bag entry whose ROM function is USE's (WALK while riding; no game text in code); a ride's start never sits on a warp, and a map change on the walk there ends `interrupted/map_changed`; the guide says a building's floors the tools cannot reach are an `ask_user` puzzle (D-208).
+  3. Live results: doubles opener, unusable-gift warnings, currents over a map edge, the round 5 sight fix, cracked floors, the first-boat note, dives both ways (Sootopolis and Seafloor Cavern by `travel_to` alone), straight Mach rides with the two-step run-up (Route 115 slope, Granite Cave slope and cracked floor) and getting off: all pass. Open: the Sky Pillar door stop's text (live-run note 326).
+- **Why:** D-174, D-181, D-182: each round ends proven on a test run.
+- **Cost if wrong / revisit when:** the not-reached checks (live-run note 328) wait for a run that meets them.
+- **Refs:** `task-9-live-report.md`, `task-9b-live-recheck-report.md`, `live-fix-report.md`; commits 164aad8, d9de2de.
