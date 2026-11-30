@@ -55,3 +55,6 @@ roms/*/wiki/wiki.lock
 
 # The player agent's lessons board per ROM (a scratch board, not pipeline data)
 roms/*/player-lessons.md
+
+# Superpowers run logs (local agent scratch, not pipeline data)
+.superpowers/sdd/
