@@ -2468,3 +2468,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the user wants the player to learn across runs, but the board is the agent's scratch board, not pipeline data.
 - **Cost if wrong / revisit when:** the file is in no git history; losing it loses the lessons.
 - **Refs:** `.gitignore`.
+
+### D-215 · 2026-12-01 · Town names match by a unique prefix
+- **By:** claude (user approved the fix round)
+- **Scope:** general
+- **Decision:** `heal_at_center(town=)`, `buy(town=)` and `travel_to("<town> pokemon center"/"mart")` resolve a town through one helper, `match_towns`: an exact name wins, else a unique case-insensitive prefix ("Dewford" → "Dewford Town"); several matches are refused with `candidates`, never guessed.
+- **Why:** live-run note 349: "Dewford" failed `bad_target` and cost the player calls.
+- **Cost if wrong / revisit when:** a prefix shared by two towns now refuses where it used to fail anyway; revisit if word matches (not only prefixes) are wanted.
+- **Refs:** `pipeline/exec/travel.py` `match_towns`, `tests/test_town_match.py`, note 349
