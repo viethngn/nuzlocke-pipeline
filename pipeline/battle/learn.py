@@ -54,13 +54,15 @@ def learn_discovered(p: Profile, slot: bool = False) -> list[str]:
     return miss
 
 
-def calibrate_cursor(client, tap) -> tuple[int | None, str]:
+def calibrate_cursor(client, tap, start: int | None = None) -> tuple[int | None, str]:
     """(address, "") of the open forget screen's cursor byte, or (None, why). ``tap(key)`` presses a key and lets the
     screen settle. Two steps each way: Down, Down, Up, Up, the byte reading v, v+1, v+2, v+1, v (one step is not
     enough: live, 81 tile/window bytes redraw with the highlighted row and pass a single Down/Up); when no byte does
     (the cursor on one of the two bottom rows) Up, Up, Down, Down from where it then is, v, v-1, v-2, v-1, v. The list
     has 5 rows, so one of the two always fits. The byte must also be steady while idle and stay within 0-4; exactly
-    one must, else (None, why). The cursor may end away from where it began: it is read after."""
+    one must, else (None, why). The cursor may end away from where it began: it is read after. Two or more bytes that
+    pass are taken when they read alike at every snapshot (a copy of the cursor: tides-05 note 369, in battle), else
+    those that started at ``start`` (the row the screen opens on, 0, when the caller just opened it)."""
     def snap() -> bytes:
         return snapshot(client, (EWRAM,))[EWRAM[0]]
 
@@ -76,7 +78,9 @@ def calibrate_cursor(client, tap) -> tuple[int | None, str]:
         x0 = xs[0]
         cands = [i for i in range(len(x0)) if a[i] == b[i] and xs[1][i] - x0[i] == d and xs[2][i] - x0[i] == 2 * d
                  and xs[3][i] == xs[1][i] and xs[4][i] == x0[i] and 0 <= x0[i] + 2 * d <= 4 and x0[i] <= 4]
-        if len(cands) == 1:
+        if len(cands) > 1 and start is not None and d == 1:
+            cands = [i for i in cands if x0[i] == start] or cands
+        if cands and all(x[i] == x[cands[0]] for i in cands for x in xs):
             return EWRAM[0] + cands[0], ""
         seen.append(f"{first}x2/{back}x2: {len(cands)} bytes")
         if cands:
@@ -242,7 +246,7 @@ class LearnMixin:
             pressed.append(key)
             self._wait(call, 24)
 
-        addr, why = calibrate_cursor(self.client, calib_tap)
+        addr, why = calibrate_cursor(self.client, calib_tap, None if opened else 0)
         if addr is None:
             return stop(f"the forget screen's cursor could not be found: {why}")
         cur = self.client.read(addr, 1)[0]
