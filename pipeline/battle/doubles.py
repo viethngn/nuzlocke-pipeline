@@ -26,6 +26,7 @@ SEAT_FRAMES = 100           # FIGHT -> move menu 5, POKéMON -> party menu 18, l
 BACK_FRAMES_D = 60          # B: picker/show -> move menu 4, move -> action 5, right -> left menu 5, party/bag -> action 30
 AIM_KEYS = 4                # Right presses at most in the target picker
 D_IDLE, D_CURSOR_WAIT = 10, 24
+SETTLE_FRAMES = 120         # a battle's first action menu: a seat's moves and party struct can read none a moment (note 372)
 MENU_OF = {"action": "action_menu", "move": "move_menu"}
 SCREEN_PHASE = {"picker": "target_picker", "show_targets": "show_targets", "show_field": "show_field"}
 SEAT_SCREENS = ("move_menu", "target_picker", "show_targets", "show_field")   # a move order not yet taken
@@ -111,6 +112,18 @@ class DoublesMixin:
                 battlers[b] = replace(bm, moves_from_party=True, moves=[move_entry(self.tables, mid, pp)
                                                                         for mid, pp in zip(me.moves, me.pp) if mid])
         return replace(fs, battlers=battlers)
+
+    def _settled_field(self, call) -> FieldState | None:
+        """A fresh read; while a living seat of ours reads no moves even from the party (the first action menu can open
+        a moment before both are whole: note 372), poll idle up to SETTLE_FRAMES, never pressing."""
+        waited = 0
+        while True:
+            fs = self._field()
+            pf = fs and self._party_moves(fs)
+            if pf is None or waited >= SETTLE_FRAMES or all(pf.battlers[b].moves for b in (0, 2) if b in pf.alive()):
+                return fs
+            self._wait(call, D_IDLE)
+            waited += D_IDLE
 
     def _doubles_preview_of(self, fs: FieldState, fscr: FieldScreen) -> dict:
         self._set_format(fscr)
@@ -556,7 +569,7 @@ class DoublesMixin:
             if fscr.mode == "party_menu":
                 hint += "; the party menu is open: battle_turn({'switch': n}) picks a slot"
             return self._dfail(call, "not_my_turn", hint)
-        fs = self._field()
+        fs = self._settled_field(call)
         if fs is None:
             return self._dfail(call, "not_my_turn", "no battle state readable; nothing was pressed")
         fs = self._party_moves(fs)
@@ -691,7 +704,7 @@ class DoublesMixin:
             self._turn_open = False
             self.conditions.end_turn()
         self._replaced = {}
-        fs = self._field()
+        fs = self._settled_field(call)
         summary = {"phase": fscr.phase, "format": fscr.format, "battlers": fs.rows() if fs is not None else []}
         if fs is not None and self.calc is not None:
             try:
