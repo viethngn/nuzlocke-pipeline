@@ -2438,3 +2438,14 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** D-174, D-181, D-182: each round ends proven on a test run.
 - **Cost if wrong / revisit when:** the not-reached checks (live-run note 328) wait for a run that meets them.
 - **Refs:** `task-9-live-report.md`, `task-9b-live-recheck-report.md`, `live-fix-report.md`; commits 164aad8, d9de2de.
+
+### D-212 · 2026-11-30 · live-fixes merged into main; live-play handover
+- **By:** user (merge asked after the ROM-independence check), claude (the handover's content)
+- **Scope:** general
+- **Decision:**
+  1. `live-fixes` (fix rounds 1 to 6 after tides-04, D-142 to D-211) is merged into `main` locally with a merge commit (8a509c4). Suite on the merged tree: 3585 passed. Not pushed.
+  2. Checked before the merge: `pipeline/` holds no Seaglass maps, flags, variables, trainers or story logic; per-ROM facts are read from `roms/<rom-id>/`. The tools do assume the pokeemerald-expansion 1.9.3 engine and English game text (menu word "USE", move names in prompts, a Route 101 sanity check in the encounter extract).
+  3. `docs/handover-live-play.md` holds the method, guardrails, lessons and open items for the next real run (tides-05), so a fresh session can start from it; CLAUDE.md points to it.
+- **Why:** the user wants to start live play in a fresh session.
+- **Cost if wrong / revisit when:** the handover goes stale as play goes on: update it at the end of each play session or fix round.
+- **Refs:** `docs/handover-live-play.md`; merge 8a509c4.
