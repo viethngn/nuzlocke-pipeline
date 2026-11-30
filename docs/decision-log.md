@@ -2460,3 +2460,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the user asked for a fresh run played as a real run, with commentary on the decisions.
 - **Cost if wrong / revisit when:** if every run should be commented, move the habit into the guide. A code fix made mid-run does not reach play until the user merges it and reconnects `nuz`.
 - **Refs:** main checkout `roms/seaglass-3.0-b9f4d332/runs/tides-05/`.
+
+### D-214 · 2026-11-30 · The player's lessons board: one git-ignored file per ROM
+- **By:** user
+- **Scope:** general
+- **Decision:** The player's lessons from its mistakes, carried from run to run, live in `roms/<rom-id>/player-lessons.md`, git-ignored (`roms/*/player-lessons.md`). The controller pastes it into each stretch prompt and appends the lessons each player reports. The tools, the guide and the wiki do not read it; players do not write these lessons to the wiki (`narrate(rom=True)`).
+- **Why:** the user wants the player to learn across runs, but the board is the agent's scratch board, not pipeline data.
+- **Cost if wrong / revisit when:** the file is in no git history; losing it loses the lessons.
+- **Refs:** `.gitignore`.
