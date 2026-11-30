@@ -1026,6 +1026,8 @@ class Recorder:
                                 if data.get("personality") is not None and getattr(m, "personality", None) == data["personality"]), None)
                     if mon is not None:
                         data["to_species"] = mon.species  # branching evolution: read the result from the party
+                if t == "evolution" and data.get("decision") != "cancel" and data.get("to_species") is not None:
+                    data["to"] = self.tables.species(data["to_species"]).name  # name the species reached, never a stale guess
                 # identity from RAM, not text: the one member whose species changed in this call
                 evo = _evolved(before, after, getattr(self.engine, "shed", frozenset())) \
                     if data.get("personality") is None else None
