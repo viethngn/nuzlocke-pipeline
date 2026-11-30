@@ -27,7 +27,7 @@ from pipeline.exec.field import held_hint
 from pipeline.exec.menus import MenuDriver, MenuError, not_ours_hint
 from pipeline.exec.pc import with_trip
 from pipeline.exec.result import goal_result
-from pipeline.exec.travel import PLACE_RE, STALE_HINT, _norm, door_stop_hint, said_for, trip_stop
+from pipeline.exec.travel import PLACE_RE, STALE_HINT, _norm, door_stop_hint, match_towns, said_for, trip_stop
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.discover.mart import money, parse_buy_prompt, parse_sell_prompt
 
@@ -244,7 +244,12 @@ class MartMixin:
                 want = _norm(town)
                 m = PLACE_RE.fullmatch(want)
                 want = (m.group("town") or "") if m and m.group("mart") else want
-                in_town = {p["map"] for p in nav.places if p["kind"] == "mart" and (p["map"] == town.strip() or want == _norm(p.get("town") or ""))}
+                hits = match_towns(want, (p.get("town") for p in nav.places if p["kind"] == "mart"))
+                if len(hits) > 1 and town.strip() not in marts:
+                    return res("failed", "bad_target", hint=f"{town!r} matches several towns: pass one of `candidates`; "
+                               "nothing was pressed", candidates=hits)
+                in_town = {p["map"] for p in nav.places if p["kind"] == "mart"
+                           and (p["map"] == town.strip() or (hits and p.get("town") == hits[0]))}
                 if not in_town:
                     return res("failed", "bad_target", hint=f"no mart in {town!r}; nothing was pressed",
                                towns=sorted({p.get("town") for p in nav.places if p["kind"] == "mart" and p.get("town")}))
