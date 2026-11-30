@@ -406,17 +406,30 @@ def test_a_step_off_the_map_edge_into_a_seen_tile_stops_with_nothing_pressed():
     assert (r["reason"], sim.presses) == ("trainer_ahead", [])
 
 
-def test_a_cracked_floors_hole_is_a_wall_for_walk_to_and_step_even_as_the_goal():
-    """Fix round 6 review: a hole drops you (field_tasks.c CrackedFloorPerStepCallback); walks never step on one."""
+def test_a_hole_with_no_warp_event_is_walked_onto_only_as_the_goal():
     cells = {(x, 1): (1, 0) for x in range(W)}
     sim = Sim(make_world(behaviours={(2, 0): B.MB_CRACKED_FLOOR_HOLE}, cells=cells), walls=set(cells))
     ex = make(sim)
-    for goal in ((4, 0), (2, 0)):           # across the hole, and onto it
-        r = ex.walk_to(*goal)
-        assert (r["status"], r["reason"]) == ("failed", "unreachable") and sim.presses == [], goal
-        assert B.HOLE_HINT in r["hint"]
-    r = ex.step("right", 2)
-    assert r["reason"] == "blocked" and sim.presses == ["Right"] and B.HOLE_HINT in r["hint"]
+    assert ex.step("right", 2)["reason"] == "warp_ahead" and sim.presses == ["Right"]
+    assert ex.walk_to(2, 0)["status"] == "done" and (sim.s.x, sim.s.y) == (2, 0)
+
+
+def test_step_stops_before_a_hole_that_is_its_last_tile():
+    """Review of 8b42894: the goal's exemption is walk_to's (the player names the tile); step counts presses."""
+    cells = {(x, 1): (1, 0) for x in range(W)}
+    sim = Sim(make_world(behaviours={(1, 0): B.MB_CRACKED_FLOOR_HOLE}, cells=cells), walls=set(cells))
+    ex = make(sim)
+    r = ex.step("right")
+    assert (r["reason"], sim.presses) == ("warp_ahead", []) and "walk_to(1, 0)" in r["hint"]
+
+
+def test_a_walk_never_plans_through_a_hole():
+    """Fix round 6 review: a hole drops you (field_tasks.c CrackedFloorPerStepCallback); a way through one is a wall."""
+    cells = {(x, 1): (1, 0) for x in range(W)}
+    sim = Sim(make_world(behaviours={(2, 0): B.MB_CRACKED_FLOOR_HOLE}, cells=cells), walls=set(cells))
+    r = make(sim).walk_to(4, 0)
+    assert (r["status"], r["reason"]) == ("failed", "unreachable") and sim.presses == []
+    assert B.HOLE_HINT in r["hint"]
 
 
 def test_a_walk_goes_around_a_hole():

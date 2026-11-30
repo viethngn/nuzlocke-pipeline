@@ -335,8 +335,8 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
     A live object whose template never moves (still_objects) is a wall; any other live object costs NPC_COST.
     On foot a muddy slope is never entered moving north and is left only south (it slides you down: only travel_to's
     Mach Bike dash, ride_lines, goes up one), and an Acro Bike tile (B.ACRO_BIKE_ONLY) or a cracked floor is a wall;
-    A cracked floor's hole is a wall on foot and on the bike. `climb` lifts them all (only to say why a goal is
-    unreachable).
+    A cracked floor's hole is a wall on foot and on the bike, except as the goal (the player's own drop). `climb` lifts
+    them all (only to say why a goal is unreachable).
     `gates`: (GateRoom, orientations read now) in a rotating-gate room: the search state carries the orientations; a
     step whose move an arm blocks is taken only when that gate turns (GateRoom.move_effect), and the turned
     orientations go on. `gate_plan`, when given, is filled with the orientations after each step. Past GATE_STATES
@@ -427,8 +427,8 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
                 nxt = (lx, ly, nel, False, d, orient)       # a ledge jump is judged before the gates
             else:
                 if B.directionally_blocked(cur_mb, tmb, bname) or (nx, ny) in still \
-                        or (tmb == B.MB_CRACKED_FLOOR_HOLE and not climb):
-                    continue            # a hole drops you to the floor below, on foot and on the bike
+                        or (tmb == B.MB_CRACKED_FLOOR_HOLE and not climb and (nx, ny) != goal):
+                    continue            # a hole drops you, on foot and on the bike: only the named goal drops on purpose
                 if not surfing and not climb and (tmb in B.ACRO_BIKE_ONLY or tmb == B.MB_CRACKED_FLOOR
                                                   or (tmb == B.MB_MUDDY_SLOPE and d == "up")
                                                   or (cur_mb == B.MB_MUDDY_SLOPE and d != "down")):

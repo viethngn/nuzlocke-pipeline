@@ -110,8 +110,6 @@ def _why_unreachable(world: World, goal: tuple[int, int], swim: bool, goal_speci
             out += ("; earlier steps that did not move (the walk went around them): "
                     + "; ".join(say(*b) for b in bumps[:-1]))
         return out
-    if world.behavior(x, y) == B.MB_CRACKED_FLOOR_HOLE:
-        return f"the target tile {goal} is {B.HOLE_HINT}"
     if not swim and world.behavior(x, y) in B.ACRO_BIKE_ONLY:
         return (f"the target tile {goal} is an Acro Bike tile (a bumpy slope or a rail): a walker can not step on it, "
                 "and the tools ride only the Mach Bike")
@@ -1380,8 +1378,6 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                     break                      # a wall ends the slide: the player stops before it
                 chain.append(on)
             nb = world.behavior(*nxt) if world.in_bounds(*nxt) else None
-            if nb == B.MB_CRACKED_FLOOR_HOLE:
-                return res("failed", "blocked", s, f"{nxt} is {B.HOLE_HINT}. Nothing was pressed for it", blocked=[*here, d])
             if nb in B.ACRO_BIKE_ONLY or nb == B.MB_CRACKED_FLOOR or (nb == B.MB_MUDDY_SLOPE and d == "up"):
                 return res("failed", "blocked", s, f"{nxt} is " + (
                     "a muddy slope: it slides a walker back down (only the Mach Bike at full speed goes up one)"
