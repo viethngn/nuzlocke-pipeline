@@ -186,6 +186,9 @@ def _start(tmp_path, monkeypatch, run_id):
     monkeypatch.setattr(launch, "SESSION", tmp_path / "nuz" / "session.json")
     monkeypatch.setattr(launch, "LOG", tmp_path / "mgba.log")
     monkeypatch.setattr(launch.subprocess, "Popen", lambda cmd, **k: calls.append(cmd) or type("P", (), {"pid": 1})())
+    if run_id:                                        # start refuses a run with no run.json
+        (tmp_path / "runs" / run_id).mkdir(parents=True, exist_ok=True)
+        (tmp_path / "runs" / run_id / "run.json").touch()
     launch.start("t", run_id, False)
     return rom, calls[-1], json.loads(launch.SESSION.read_text())
 
