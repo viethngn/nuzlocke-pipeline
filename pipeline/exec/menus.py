@@ -189,7 +189,10 @@ class MenuDriver:
         if sn.cb2 == over:
             if sn.lock == 0:
                 return "overworld"
-            if sn.window_open and self._lists_as(sn, "start", ("POKéMON", "BAG")):
+            # sStartMenuActions is static and never cleared: a field multichoice's first n ids read as POKéMON/BAG too,
+            # so the whole list must end with the start menu's last entry as discovery recorded it (none: not the menu)
+            last = (fm.get("start_menu_entries") or [None])[-1]
+            if sn.window_open and last is not None and self._lists_as(sn, "start", ("POKéMON", "BAG", last), last=True):
                 return "start_menu"
             return "dialogue"
         if sn.cb2 == party:
