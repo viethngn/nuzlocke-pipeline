@@ -1080,3 +1080,35 @@ lines in the log so far. `check-log`: complete. The player's lessons went to the
 341. `[world]` `walk_to(34,20)` for the X Attack in Petalburg Woods went far west and was blocked by an NPC at (19,11).
 342. `[note]` Not faults: the player said Lady Cindy and Youngster Tommy were missing from `trainers_beaten`; `recap`
      lists all seven. The preview's "SLP 1 turns" (wakes and acts this turn) is right but easy to misread.
+343. `[check]` Causes of 336, 337 and 340, found read-only (no fix yet):
+     - 336 `[bug]`: Petalburg Woods (24.11) has doubled north arrow warps: (14,4)/(15,4) behind (14,5)/(15,5). The
+       region fill (`pipeline/world/graph.py` `_Regions`, ~220) joins (14,4) to (14,5), so the graph's first warp edge
+       is at (14,4); `plan_path` never steps from an arrow warp in its arrow direction (`navigator.py` ~412), so (14,4)
+       is unreachable. Fix idea: the region fill should not join an arrow-warp tile to its neighbour in the arrow
+       direction. Other maps not checked.
+     - 337 `[text]`: `fight_trainers=True` only ignores sight on the shortest path (`executor.py` ~1097); it never
+       seeks trainers out, so Billy and Darian were off the way. `on_path` counts every tile a turner or walker could
+       ever see (`executor.py` ~1136, `navigator.py` ~66): a superset (Cindy faced away). Docs should say so.
+     - 340 `[gap]`: inside a battle `grind` stops only on `one_shot` (a max or crit roll reaches current HP,
+       `grind.py` ~93-123, ~405); a status gained mid-battle waits for the battle's end (~344), stat stages are never
+       read. The battle was Route 116 vs Pichu (e001492-e001504), not Route 104.
+
+## Run tides-05, stretch 3 (Opus player, about 215 tool calls), 2026-11-30
+Devon Goods and Parts, May (Wingull + Treecko) and the Route 116, Rusturf and Route 104 trainers beaten; Briney to
+Dewford; Undertow evolved to Marshtomp. Catches: Whismur Foghorn (Rusturf Tunnel), Zubat Sonar (Granite Cave), both
+boxed. No deaths. Stopped near the call budget in Granite Cave 24.9 (15,14), saved, full HP, before Steven and
+Brawly. Party at 15-17, cap 19. 56 commentary lines so far. `check-log`: complete.
+
+344. `[gap]` The forced PokéNav call after Devon Corp: `advance_dialog` returned a `choice_prompt` with empty text
+     while the start menu was open; `buy` refused `not_in_overworld`; `choose(3)` opened the PokéNav with
+     `script_lock`/mode unknown. No tool drives the PokéNav: about 7 `press_buttons` (Match Call, Mr. Stone, back,
+     Switch Off).
+345. `[world]` Briney's cottage: `get_state(detail="grid")` drew the NPCs at (7,3)/(9,4), then (8,3)/(9,4), while
+     `detail=True` objects and the screen had them at (6,4)/(6,5). Several `interact` calls gave `no_dialogue`;
+     about 10 calls lost. Seaglass's follower Pokémon also looks like an NPC.
+346. `[world]` Rusturf: `walk_to(13,5)` failed `occupied` (the grunt); the grunt then moved to (14,5), so
+     `interact(right)` from (12,5) gave `no_dialogue`.
+347. `[text]` `travel_to("24.10")` with a learn-move prompt still open returned `battle` with a Zubat at 0/31 HP and
+     "a battle is open: nothing walked". Nothing pressed, but the reason misnames the open prompt.
+348. `[check]` `boss_info`/`travel_to` listed six May/Brendan variants; the real team (Wingull, Treecko for a Mudkip
+     start) was not the one the player picked from them.
