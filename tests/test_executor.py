@@ -2006,9 +2006,17 @@ def _refused(mode, text="", battle=None):
 
 
 def test_a_pending_learn_move_names_the_mon_the_move_and_learn_move():
-    for r, presses in _refused("battle", battle=_FakeBattle({"mon": "Zubby", "move": "Bite"})):
+    for r, presses in _refused("battle", "Delete a move to make room for Bite?",
+                               _FakeBattle({"mon": "Zubby", "move": "Bite"})):
         assert r["status"] == "interrupted" and r["reason"] == "battle" and presses == []
         assert "learn-move prompt" in r["hint"] and "Zubby learning Bite" in r["hint"] and "learn_move" in r["hint"]
+
+
+def test_a_stale_pending_learn_does_not_name_a_new_battle():
+    # answered by press_buttons, _pending_learn lingers; the screen shows an ordinary battle
+    for r, presses in _refused("battle", "What will Zubby do?", _FakeBattle({"mon": "Zubby", "move": "Bite"})):
+        assert r["status"] == "interrupted" and r["reason"] == "battle" and presses == []
+        assert r["hint"] == "a battle is open: battle_turn plays it on; nothing walked"
 
 
 @pytest.mark.parametrize("text", ["Delete a move to make room for Bite?", "Stop learning Bite?"])
