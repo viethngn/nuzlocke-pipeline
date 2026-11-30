@@ -16,7 +16,7 @@ from pipeline.battle.preview_doubles import doubles_preview
 from pipeline.battle.screen import flat, prompt_kind
 from pipeline.battle.seats import (BATTLER, PARTNER_SLOTS, POSITIONS, can_back_out, move_target, screen_for,
                                    target_battler, you_battlers)
-from pipeline.battle.state import FieldState, read_field
+from pipeline.battle.state import FieldState, move_entry, read_field
 from pipeline.battle.texts import MOVE_REFUSALS, SWITCH_REFUSALS
 from pipeline.state.pokemon import Mon
 
@@ -101,8 +101,20 @@ class DoublesMixin:
             out["prompt_kind"] = prompt_kind(fscr.text)
         return out
 
+    def _party_moves(self, fs: FieldState) -> FieldState:
+        """`fs` with each of our battlers whose gBattleMons moves read none given its party mon's moves and PP
+        (matched by personality; the party struct is authoritative for our moves): the preview and the order check."""
+        battlers = list(fs.battlers)
+        for b in (0, 2):
+            bm = battlers[b]
+            if bm is not None and not bm.moves and (me := self._mon_by_pers(bm.personality)) is not None:
+                battlers[b] = replace(bm, moves_from_party=True, moves=[move_entry(self.tables, mid, pp)
+                                                                        for mid, pp in zip(me.moves, me.pp) if mid])
+        return replace(fs, battlers=battlers)
+
     def _doubles_preview_of(self, fs: FieldState, fscr: FieldScreen) -> dict:
         self._set_format(fscr)
+        fs = self._party_moves(fs)
         battlers, evs = list(fs.battlers), {}
         for b in (0, 2):        # the partner's mons are in gPlayerParty too: same facts for them
             if battlers[b] is not None:
@@ -547,6 +559,7 @@ class DoublesMixin:
         fs = self._field()
         if fs is None:
             return self._dfail(call, "not_my_turn", "no battle state readable; nothing was pressed")
+        fs = self._party_moves(fs)
         refused, party = self._refused_orders(orders, fs)
         if refused:
             return self._dfail(call, "illegal_action", "; ".join(f"{r['pos']}: {r['hint']}" for r in refused)

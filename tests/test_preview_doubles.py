@@ -554,3 +554,11 @@ def test_a_high_crit_chance_and_effects_stay_in_a_doubles_turn_result():
                                                     "crit_chance": 0.5, "effects": ["10% flinch"], "if_used": {"x": 1}}}}
     out = compact_turn({"theirs": {"foe_left": [row]}})["theirs"]["foe_left"][0]["vs"]["left"]
     assert out == {"move": "Slash", "maxPct": 30, "crit_chance": 0.5, "effects": ["10% flinch"], "if_used": {"x": 1}}
+
+
+def test_our_seat_with_no_moves_read_says_unread():
+    """Item 321: our right seat reads no moves: no rows, and a warning as the foe side's "unread" one."""
+    out = preview(field_state(right=mon("Knot", ())))
+    assert out["mine"]["right"] == []
+    assert "your Knot's moves read none (unread): battle_turn refuses its order until they read" in out["warnings"]
+    assert not any("Gale's moves read none" in w for w in out["warnings"])
