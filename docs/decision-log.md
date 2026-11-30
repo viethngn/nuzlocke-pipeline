@@ -2484,3 +2484,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** live-run note 336: Petalburg Woods (24.11) has (14,4)/(15,4) behind (14,5)/(15,5); the graph's first edge was the back warp, which `plan_path` can never reach (pressing the arrow on the front warp fires it), so `travel_to` failed `unreachable`. Splitting the region instead would strand arrivals on the back tile.
 - **Cost if wrong / revisit when:** looks one tile back only (a third stacked warp, or a back tile reachable from the side, is not handled). Seaglass: only 24.11 affected (2 edges). Needs `uv run python -m pipeline.cli extract <rom> --only world_graph` to reach a stored graph.
 - **Refs:** `pipeline/world/graph.py`, `tests/test_world_graph.py`, note 336
+
+### D-217 · 2026-12-01 · An open PokéNav is reported, not driven
+- **By:** user (ruling: report it and point to press_buttons; no tool drives the PokéNav)
+- **Scope:** general
+- **Decision:** a callback2 matching `profile.mode_signatures["pokenav"]` gives `screen: "pokenav"`; `Recorder.around` refuses every act tool but `press_buttons` with `failed/pokenav_open` and a hint (nothing pressed). The signature comes from a new extra-only discovery step, `nuz discover <rom> --only pokenav`, run with the PokéNav held open (no address is guessed). Until a profile has it, the PokéNav reads as before (mode unknown).
+- **Why:** live-run note 344: after Devon Corp the forced Match Call cost ~7 calls of misleading results (`choice_prompt` with no text, `not_in_overworld`, `script_lock`). The PokéNav is a special case: reporting it gives the player clarity without game logic in the tools.
+- **Cost if wrong / revisit when:** needs a live discovery per ROM; if the forced post-Devon call runs under a different callback2 than START → POKéNAV, it needs a second signature. The start-menu misreads (`advance_dialog` empty choice_prompt, `buy` not_in_overworld) are not changed.
+- **Refs:** `pipeline/rom/discover/pokenav.py`, `pipeline/state/reader.py`, `pipeline/run/recorder.py`, tests `test_discover_pokenav.py`, note 344
