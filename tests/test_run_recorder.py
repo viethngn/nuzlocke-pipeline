@@ -1051,3 +1051,20 @@ def test_the_intro_names_come_from_the_roms_intro_templates(tmp_path):
     assert rec._intro_name({"text": text}) == "LEADER SHOAL"
     assert rec._intro_names({"text": "Kelpie♂\nSAILOR NED and\nSAILOR IVO\nchallenge you!"}) == ["SAILOR NED", "SAILOR IVO"]
     assert rec._intro_name({"text": "LEADER SHOAL would like to battle!"}) is None   # not this ROM's line
+
+
+def test_an_open_pokenav_refuses_every_act_tool_but_press_buttons(tmp_path):     # note 344
+    nav = st(mode="unknown")
+    nav.screen = "pokenav"
+    for tool in ("buy", "choose", "advance_dialog", "walk_to", "battle_turn"):
+        rec, d = make(tmp_path / tool, [nav])
+        called = []
+        out = rec.around(tool, {}, lambda: called.append(1) or {"status": "done"})
+        assert (out["status"], out["reason"]) == ("failed", "pokenav_open") and not called, tool
+        assert "press_buttons" in out["hint"] and "nothing was pressed" in out["hint"]
+        end = [e for e in events(d) if e["type"] == "goal_end"]
+        assert end and end[-1]["data"]["reason"] == "pokenav_open"
+    rec, d = make(tmp_path / "press", [nav])
+    called = []
+    out = rec.around("press_buttons", {}, lambda: called.append(1) or {"status": "done"})
+    assert called and out.get("reason") != "pokenav_open"
