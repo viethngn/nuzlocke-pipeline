@@ -438,3 +438,73 @@ def test_a_hatched_egg_drops_its_placeholder_name():
     assert build_cast(log, None)["members"]["00000001"]["nickname"] is None
     log[1]["data"]["nickname"] = "Pichu"
     assert build_cast(log, None)["members"]["00000001"]["nickname"] == "Pichu"
+
+
+def _g(personality, species):   # a gender_of: species 81 genderless, 30 female only, else 50/50 on the low byte
+    from pipeline.battle.state import _gender
+    return _gender(personality, {81: 255, 30: 254}.get(species, 127))
+
+
+def _gm(data, gender_of=_g, t="catch"):
+    return build_cast([ev(1, t, {"level": 5, **data})], None, gender_of=gender_of)["members"]
+
+
+def test_cast_fills_a_catchs_missing_gender_from_its_personality():
+    m = _gm({"species": 1, "personality": 0x17E, "gender": None, "unknown": ["shiny", "gender"]})["0000017e"]
+    assert m["gender"] == "F" and m["unknown"] == ["shiny", "ball"]          # other unknowns kept
+    m = _gm({"species": 30, "personality": 3, "gender": None, "unknown": ["gender"]}, t="gift")["00000003"]
+    assert m["gender"] == "F" and "gender" not in m["unknown"]
+    assert _gm({"species": 1, "personality": 0x27F})["0000027f"]["gender"] == "M"   # an old event: no gender, no unknown
+
+
+def test_cast_genderless_fill_is_known_none():
+    m = _gm({"species": 81, "personality": 5, "gender": None, "unknown": ["gender"]})["00000005"]
+    assert m["gender"] is None and "gender" not in m["unknown"]
+
+
+def test_cast_gender_of_failure_keeps_it_unknown():
+    def boom(p, s):
+        raise KeyError(s)
+
+    m = _gm({"species": 999, "personality": 5, "gender": None, "unknown": ["shiny", "gender"]}, boom)["00000005"]
+    assert m["gender"] is None and m["unknown"] == ["shiny", "gender", "ball"]
+
+
+def test_cast_gender_fill_leaves_known_genders_and_no_callback_alone():
+    calls = []
+    m = _gm({"species": 1, "personality": 0x17E, "gender": "M"}, lambda p, s: calls.append(p) or "F")["0000017e"]
+    assert m["gender"] == "M" and not calls
+    m = _gm({"species": 1, "personality": 0x17E, "gender": None, "unknown": ["gender"]}, None)["0000017e"]
+    assert m["gender"] is None and "gender" in m["unknown"]
+
+
+def test_cast_gender_fill_needs_a_species():
+    calls = []
+    mem = _gm({"species": None, "personality": 5, "gender": None, "unknown": ["gender"]}, lambda p, s: calls.append(p) or "F")
+    m = next(iter(mem.values()))
+    assert m["gender"] is None and "gender" in m["unknown"] and not calls
+
+
+def test_cast_fills_the_gender_of_a_catch_linked_later():
+    log = [ev(1, "catch", {"species": 63, "personality": None, "level": 8, "unknown": ["gender"]}),
+           ev(2, "nickname", {"personality": 0x17E, "species": 63, "name": "Blink", "where": "box"}),
+           ev(3, "rule_note", {"note": "catch_named_in_box", "catch": "e000001", "personality": 0x17E, "species": 63,
+                               "name": "Blink", "unknown": ["identity"]})]
+    m = build_cast(log, None, gender_of=_g)["members"]["0000017e"]
+    assert m["nickname"] == "Blink" and m["gender"] == "F" and "gender" not in m["unknown"]
+
+
+def test_recorder_rebuild_fills_an_old_members_gender(tmp_path):
+    rec, d = make(tmp_path, [st(), st()])
+
+    def boom(i):
+        raise KeyError(i)
+
+    rec.tables = NS(species=boom, move=lambda i: NS(name="Tackle"))   # the catch is logged with its gender unread
+    rec.emit("catch", {"species": 30, "personality": 0x0102, "level": 5}, state=st(party=[mon(7)]))
+    assert next(e for e in events(d) if e["type"] == "catch")["data"]["gender"] is None
+    rec.tables = NS(species=lambda i: NS(name="S", gender_ratio=254), move=lambda i: NS(name="Tackle"))
+    rec._cast_members, rec._cast_dirty = None, True                    # whole-log rebuild
+    rec._write_cast()
+    m = json.loads((d / "cast.json").read_text())["members"]["00000102"]
+    assert m["gender"] == "F" and "gender" not in m["unknown"]
