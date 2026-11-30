@@ -134,6 +134,26 @@ def test_note_of_400_chars_is_kept(tmp_path, monkeypatch):
     assert rec.narrate("x" * 400, kind="note", topic="t")["status"] == "done"
 
 
+def test_long_note_hint_gives_its_length(tmp_path, monkeypatch):
+    rec, d = _note_rec(tmp_path, monkeypatch, (0, 34))
+    out = rec.narrate("x" * 401, kind="note", topic="t")
+    assert out["reason"] == "bad_text" and "(this one is 401)" in out["hint"] and "a story has no limit" in out["hint"]
+    assert not (d / "events.jsonl").exists() or not events(d)
+
+
+def test_story_has_no_length_limit(tmp_path, monkeypatch):
+    rec, d = _note_rec(tmp_path, monkeypatch, (0, 34))
+    assert rec.narrate("x" * 1000)["status"] == "done"
+    assert rec.narrate("")["reason"] == "bad_text"
+    assert events(d)[-1]["data"]["text"] == "x" * 1000
+
+
+def test_help_notes_states_the_length_limit():
+    from pipeline import guide
+    t = str(guide.help_info("notes"))
+    assert "a note over 400 characters" in t and "a story has no limit" in t
+
+
 def test_wiki_failure_keeps_the_logged_note_done(tmp_path, monkeypatch):
     rec, d = _note_rec(tmp_path, monkeypatch, (0, 34))
 
