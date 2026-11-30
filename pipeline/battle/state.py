@@ -225,7 +225,7 @@ class FieldState:
         battle text names a side, not a battler. `conditions` is always set."""
         from dataclasses import replace
 
-        from pipeline.battle.conditions import conditions_from_state   # conditions -> field; state stays a leaf
+        from pipeline.battle.conditions import battler_streak, conditions_from_state   # conditions -> field; state stays a leaf
         def sides(d: dict) -> dict:
             return {"you": d.get("foe" if you & 1 else "you") or {}, "foe": d.get("foe" if foe & 1 else "you") or {}}
         f = dict(self.field or {})
@@ -239,6 +239,13 @@ class FieldState:
             st.conditions = replace(st.conditions, turn=tc.turn, side=sides(tc.side), field=dict(tc.field),
                                     weather=tc.weather, terrain=tc.terrain, trick_room=tc.trick_room,
                                     notes=list(tc.notes), hits=getattr(tc, "hits", None))
+            def name(m):
+                return m and (getattr(m, "nickname", None) or m.name)
+            chains = {k: battler_streak(tc, "foe" if b & 1 else "you", name(self.battlers[b]),
+                                        not self.empty(b ^ 2) and name(self.battlers[b ^ 2]) == name(self.battlers[b]))
+                      for k, b in (("you", you), ("foe", foe))}
+            st.conditions.streak = {k: v[0] for k, v in chains.items()}
+            st.conditions.streak_why = {k: v[1] for k, v in chains.items()}
         return st
 
     def rows(self) -> list[dict]:
