@@ -133,7 +133,8 @@ class FieldMixin(StatusMixin):
 
     def _surf_contradiction(self, s) -> dict:
         """A confirmed surf bit that disagrees with the tile under the player: said, never trusted or un-confirmed. An
-        unconfirmed bit that reads set on land is said too (the walk would plan as a surfer)."""
+        unconfirmed bit that reads set on land is said too (the walk would plan as a surfer). Underwater the surf bit
+        is clear over seaweed (a water tile): nothing is said there."""
         lay = (getattr(self.profile, "layouts", None) or {}).get("PlayerAvatar") or {}
         confirmed = lay.get("surf_bit_confirmed")
         if confirmed not in (True, False) or getattr(s, "mode", None) != "overworld":
@@ -141,8 +142,9 @@ class FieldMixin(StatusMixin):
         surfing = self._is_surfing(s)
         if surfing is None or (confirmed is False and not surfing):
             return {}
-        water = water_under(self.world_cache.get(self.client, self.profile, self.rom, s), s.x, s.y)
-        if water is None or water == surfing:
+        world = self.world_cache.get(self.client, self.profile, self.rom, s)
+        water = water_under(world, s.x, s.y)
+        if water is None or water == surfing or self._is_underwater(s, world)[0]:
             return {}
         if confirmed is False:
             return {"surf_bit_unconfirmed": f"the unconfirmed surf bit reads set on land at ({s.x},{s.y}): likely the "
@@ -559,7 +561,8 @@ class FieldMixin(StatusMixin):
         if r["reason"] != "choice_prompt":
             return res("failed", "no_heal_prompt", st, text or None,
                        text_seen=text or None)
-        if not HEAL_PROMPT.search(text):
+        # only the open prompt's own message counts (as _field_move): an earlier page may name a heal
+        if not (st.text and HEAL_PROMPT.search(st.text)):
             return res("interrupted", "unexpected_prompt", st, text or None)
         a = self.choose(0)
         steps += a.get("steps", 0)

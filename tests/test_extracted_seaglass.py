@@ -261,3 +261,25 @@ def test_dive_opens_seafloor_cavern_cave_of_origin_and_sootopolis_at_the_dive_se
     nodes = {n["id"]: n["map"] for n in g["nodes"]}
     dive = {(nodes[e["from"]], nodes[e["to"]]) for e in g["edges"] if e["gate"] == "dive"}
     assert {("24.5", "0.7"), ("0.7", "24.5"), ("24.26", "24.27"), ("24.27", "24.26"), ("0.43", "0.53")} <= dive
+
+
+def test_juans_gym_is_reached_at_the_dive_segment_and_four_underwater_areas_lose_reach():
+    """Round 6 Task 6 review: pinned so that a later rule change shows. Juan's gym (15.0) is reached at 7 by the story
+    pass (the Sky Pillar variable is not modelled); four post-game underwater areas whose routes have only ocean water
+    (not diveable) fall back to their levels."""
+    from pipeline.nuzlocke.lookups import Extracted
+    from pipeline.rom.extract.reach import start_nodes
+    from pipeline.world.graph import Graph
+    from pipeline.world.reach import compute_reach
+
+    _load("world_graph")
+    ex = Extracted(D)
+    g = Graph.from_json(ex._load("world_graph"))
+    r = compute_reach(g, [e for e in ex._load("script_events") or [] if not e.get("forbidden")], ex.segments,
+                      start_nodes(list(ex.areas.values()), g)[0], ex.hm_badges, flag_setters=ex._load("flag_setters"))
+    assert r.map_seg.get("15.0") == 7
+    areas = {a["id"]: a for a in _load("areas")["areas"]}
+    for aid in ("underwater-204", "underwater-206", "underwater-207", "underwater-208"):
+        assert (areas[aid]["first_segment"], areas[aid]["first_segment_reach"], areas[aid]["segment_basis"]) == \
+            (12, None, "levels"), aid
+

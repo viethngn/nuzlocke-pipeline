@@ -110,6 +110,8 @@ def _why_unreachable(world: World, goal: tuple[int, int], swim: bool, goal_speci
             out += ("; earlier steps that did not move (the walk went around them): "
                     + "; ".join(say(*b) for b in bumps[:-1]))
         return out
+    if world.behavior(x, y) == B.MB_CRACKED_FLOOR_HOLE:
+        return f"the target tile {goal} is {B.HOLE_HINT}"
     if not swim and world.behavior(x, y) in B.ACRO_BIKE_ONLY:
         return (f"the target tile {goal} is an Acro Bike tile (a bumpy slope or a rail): a walker can not step on it, "
                 "and the tools ride only the Mach Bike")
@@ -120,6 +122,8 @@ def _why_unreachable(world: World, goal: tuple[int, int], swim: bool, goal_speci
             and (up := plan_path(world, start, start_elev, goal, [], swim=swim, blocked_edges=blocked_edges, climb=True)):
         if any(world.behavior(*t) == B.MB_CRACKED_FLOOR for t in _path_positions(world, start, up)):
             return f"the only way crosses {B.CRACKED_FLOOR_HINT}; on foot {goal} can not be reached from here"
+        if any(world.behavior(*t) == B.MB_CRACKED_FLOOR_HOLE for t in _path_positions(world, start, up)):
+            return f"the only way crosses {B.HOLE_HINT}; {goal} can not be reached from here"
         return ("the only way climbs a muddy slope (it slides a walker back down: only the Mach Bike at full speed goes "
                 "up one: travel_to rides it there) or crosses an Acro Bike tile (a bumpy slope or a rail: the tools ride "
                 f"only the Mach Bike), so on foot {goal} can not be reached from here")
@@ -866,8 +870,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         st, moving = self._ride_out(st)
         if moving:
             return "interrupted", "still_moving", (
-                f"a water current was still carrying you at the last read, at {(st.x, st.y)}, after {CARRY_READS} "
-                f"reads (the walk had stopped with {status}/{reason}): look (get_state) before the next move"), st
+                f"a water current was still carrying you, or a script still held the field, at the last read, at "
+                f"{(st.x, st.y)}, after {CARRY_READS} reads (the walk had stopped with {status}/{reason}): look "
+                "(get_state) before the next move"), st
         settled = self._settle_step(st)
         if settled.mode == "battle":
             status, reason, hint = "interrupted", "battle", (
@@ -936,6 +941,12 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         s = self._state()
         if s.mode != "overworld":
             return res(*self._not_walkable(s))
+        if (s.x, s.y) != goal and (self._bike_state() or {}).get("mach"):
+            # bike.c GetBikeCollisionAt: no-running and long-grass tiles are walls to a bike; the walk plans on foot
+            off = self._use_bike(False)
+            if off["status"] != "done":
+                return res(off["status"], off["reason"], self._state(), off.get("hint"))
+            s = self._state()
         # A surfer plans over water even when the caller did not say so; unknown (None) keeps the caller's value.
         surfing = self._is_surfing(s)
         swim = swim or bool(surfing)
@@ -1369,6 +1380,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                     break                      # a wall ends the slide: the player stops before it
                 chain.append(on)
             nb = world.behavior(*nxt) if world.in_bounds(*nxt) else None
+            if nb == B.MB_CRACKED_FLOOR_HOLE:
+                return res("failed", "blocked", s, f"{nxt} is {B.HOLE_HINT}. Nothing was pressed for it", blocked=[*here, d])
             if nb in B.ACRO_BIKE_ONLY or nb == B.MB_CRACKED_FLOOR or (nb == B.MB_MUDDY_SLOPE and d == "up"):
                 return res("failed", "blocked", s, f"{nxt} is " + (
                     "a muddy slope: it slides a walker back down (only the Mach Bike at full speed goes up one)"

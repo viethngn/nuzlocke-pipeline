@@ -58,8 +58,9 @@ _OPP = {"north": "south", "south": "north", "east": "west", "west": "east"}
 OBJ_ELEVATION, EV_ELEVATION, CO_VAR, CO_VALUE = 8, 4, 6, 8   # object template; coord / bg event
 # The version of the rules that split a map into regions (node ids). Bump it when such a rule changes: a stored graph
 # with an older number has node ids the live regions no longer match (travel refuses it, world_graph_stale).
-REGION_RULES = 6         # 5: muddy slopes and Acro Bike tiles are no region floor (one-way `slope` edges)
+REGION_RULES = 7         # 5: muddy slopes and Acro Bike tiles are no region floor (one-way `slope` edges)
                          # 6: an underwater map is one floor kind (land and water tiles are one region)
+                         # 7: a cracked floor's hole is no region floor (it drops you; falls are not edges)
 SIDE_STEP = {"north": (0, -1), "south": (0, 1), "west": (-1, 0), "east": (1, 0)}
 
 
@@ -244,8 +245,9 @@ class _Regions:
                 mb = md.behavior(v & 0x3FF)
                 if B.is_water(mb) and not under:
                     self.kind[(x, y)] = "water"
-                elif B.jump_dir(mb) is None and mb != B.MB_MUDDY_SLOPE and mb not in B.ACRO_BIKE_ONLY:
-                    self.kind[(x, y)] = "land"      # a walker never stands on an Acro Bike tile, nor stays on a slope
+                elif B.jump_dir(mb) is None and mb not in (B.MB_MUDDY_SLOPE, B.MB_CRACKED_FLOOR_HOLE) \
+                        and mb not in B.ACRO_BIKE_ONLY:
+                    self.kind[(x, y)] = "land"      # never on an Acro Bike tile or a hole, nor staying on a slope
         self.label: dict[tuple[int, int], int] = {}
         self.regions: list[dict] = []
         self._flood()

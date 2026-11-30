@@ -838,6 +838,7 @@ def _crossing(locks, then, lock_mode="dialogue"):
                 sim.s.map_num, sim.s.x, sim.s.y, sim.s.mode = 1, 6, 4, lock_mode
             else:
                 sim.s.x -= 1
+    carry.left = left
     return carry
 
 
@@ -856,8 +857,12 @@ def test_a_current_that_crosses_a_map_edge_is_still_the_ride():
 
 
 def test_a_silent_lock_that_never_clears_after_a_carry_is_still_moving():
-    sim, r = _cross_walk(_crossing(10 ** 6, lambda sim: None))
-    assert (r["status"], r["reason"]) == ("interrupted", "still_moving") and "current" in r["hint"], r
+    from pipeline.exec.executor import CARRY_READS
+    carry = _crossing(10 ** 6, lambda sim: None)
+    sim, r = _cross_walk(carry)
+    assert (r["status"], r["reason"]) == ("interrupted", "still_moving") and "current" in r["hint"] \
+        and "a script" in r["hint"], r
+    assert 0 < 10 ** 6 - carry.left[0] <= CARRY_READS                    # the locked reads stay within the bound
 
 
 def test_a_lock_after_a_carry_that_ends_in_text_is_dialogue():
@@ -1957,3 +1962,23 @@ def test_a_turn_in_place_on_a_path_that_revisits_a_tile_is_retried_not_overshot(
     r = make(sim).walk_to(2, 2)
     assert (r["status"], r["reason"]) == ("done", "reached") and (sim.s.x, sim.s.y) == (2, 2)
     assert sim.presses == ["Right", "Left", "Left", "Right", "Right", "Right"]
+
+
+def test_a_walk_on_the_mach_bike_gets_off_first_and_a_refused_get_off_stops_it():
+    """bike.c GetBikeCollisionAt: no-running and long-grass tiles are walls to a bike; walk_to plans on foot."""
+    sim = Sim(make_world())
+    ex = make(sim)
+    riding, uses = [True], []
+
+    def use_bike(on):
+        uses.append(on)
+        riding[0] = on
+        return {"status": "done", "reason": "got_off", "steps": 1}
+    ex._bike_state, ex._use_bike = lambda: {"mach": riding[0], "frame_counter": 0}, use_bike
+    r = ex.walk_to(3, 0)
+    assert r["status"] == "done" and uses == [False] and sim.presses == ["Right"] * 3
+    assert ex.walk_to(3, 0)["status"] == "done" and uses == [False]           # on foot (and at the goal): nothing used
+    riding[0] = True
+    ex._use_bike = lambda on: {"status": "failed", "reason": "bike_refused", "steps": 0, "hint": "not now"}
+    r = ex.walk_to(5, 0)
+    assert (r["status"], r["reason"], r["hint"]) == ("failed", "bike_refused", "not now") and sim.presses == ["Right"] * 3
