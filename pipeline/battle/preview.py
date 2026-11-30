@@ -878,7 +878,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         rng = cm.pop("power_range", None) if cm else None
         recoil = plain = None
         streak, curled = cond.streak.get(side), curl or cond.has(side, "defense_curl")
-        rule = shown_power(mv, side, streak, curled=curled) if cm and "basePower" in cm["overrides"] else None
+        rule = shown_power(mv, side, streak, curled=curled, unknown_why=cond.streak_why.get(side)) \
+            if cm and "basePower" in cm["overrides"] else None
         grows = {}         # {row key: power} to fill with one more calc each: how far a chain grows
         if rule:
             cm["overrides"]["basePower"], keys = rule

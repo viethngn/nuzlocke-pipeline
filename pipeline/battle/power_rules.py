@@ -51,10 +51,11 @@ def chain_power(mv: dict, streak: tuple[str, int] | None, *, curled: bool = Fals
     return power * steps[n] * k, power * steps[-1] * k
 
 
-def shown_power(mv: dict, side: str, streak: tuple[str, int] | None, *, curled: bool = False
-                ) -> tuple[int, dict] | None:
+def shown_power(mv: dict, side: str, streak: tuple[str, int] | None, *, curled: bool = False,
+                unknown_why: str | None = None) -> tuple[int, dict] | None:
     """(power to send to the calc, keys for the row), or None when no rule applies. `streak` is the user's
-    (last move, landed uses in a row), None when unknown; `curled` = the user has Defense Curl up.
+    (last move, landed uses in a row), None when unknown (`unknown_why` says why); `curled` = the user has Defense
+    Curl up.
     Foe chain: the next step (the top one when the streak is unknown or the chain is shared) and `grows_to` = the
     top step's POWER, which the caller replaces with that power's maxPct. Foe x2 group: the doubled power. Foe Rage
     Fist: the top power. Ours: base power and `grows` in words."""
@@ -77,7 +78,7 @@ def shown_power(mv: dict, side: str, streak: tuple[str, int] | None, *, curled: 
     if eff in SHARED_CHAIN:
         why = "its power rises every turn any battler uses it; that count is not tracked"
     elif nxt is None:
-        why = "how many times in a row it has been used is unknown"
+        why = f"how many times in a row it has been used is unknown ({unknown_why or 'reason not recorded'})"
         if eff in CURL_DOUBLES and not curled:
             why += "; a Defense Curl the tracker did not see would double it again"
     else:
