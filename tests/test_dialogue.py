@@ -626,7 +626,6 @@ def test_advance_stops_at_the_start_menu_without_pressing_a():     # note 344
     assert r["state_summary"]["mode"] == "menu" and r["state_summary"]["menu"] == "start"
 
 
-@pytest.mark.xfail(strict=True, reason="the menu's clock window text is kept as a dialogue page before the check")
 def test_advance_hint_leaves_out_the_start_menus_clock():     # note 344
     from types import SimpleNamespace as NS
     sim = Sim(["Mom: take care!", "2:36"], prompt_at=1)
