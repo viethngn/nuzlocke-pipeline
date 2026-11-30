@@ -509,3 +509,42 @@ def test_learn_move_result_counts_the_skipped_slot_from_0_and_the_recorder_sees_
     monkeypatch.setattr(mcp_server, "_play", lambda tool, args, fn: recorded.append(fn()) or recorded[-1])
     out = mcp_server.learn_move(None, "keep the moves")
     assert out["new_events"][0]["slot"] == 1 and recorded[0]["new_events"][0]["slot"] == 2
+
+
+def _press_env(monkeypatch, screen, **read):
+    """press_buttons over fakes: each read a fresh GameState (mark_start_menu marks it in place); note_text records
+    what it saw at the call."""
+    from types import SimpleNamespace as NS
+
+    from pipeline.state.reader import GameState
+    seen = []
+    ex = NS(keys_pressed=lambda keys: None, _battle=None, menus=NS(screen=screen),
+            note_text=lambda st: seen.append((st.mode, st.screen)))
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (NS(press=lambda steps: 7), None, ex))
+    monkeypatch.setattr(mcp_server, "read_state", lambda c, p: GameState(
+        frame=1, map_group=0, map_num=1, x=2, y=3, party=[], **read))
+    monkeypatch.setattr(mcp_server, "_play", lambda tool, args, fn: fn())
+    return seen
+
+
+def test_press_buttons_reports_an_open_start_menu(monkeypatch):
+    seen = _press_env(monkeypatch, lambda: "start_menu", mode="dialogue", text="2:36", prompt_open=True)
+    st = mcp_server.press_buttons([{"keys": ["Start"]}])["state"]
+    assert st["mode"] == "menu" and st["menu"] == "start"
+    for k in ("prompt_open", "text", "cursor"):
+        assert k not in st, k
+    assert seen == [("dialogue", None)]   # note_text sees the plain read
+
+
+@pytest.mark.parametrize("screen,read", [
+    (lambda: "dialogue", dict(mode="dialogue", text="Hi!", prompt_open=True)),
+    (lambda: "start_menu", dict(mode="dialogue", text="Hi!", prompt_open=False)),
+    (lambda: "start_menu", dict(mode="overworld")),
+    (lambda: (_ for _ in ()).throw(RuntimeError("menus not discovered")),
+     dict(mode="dialogue", text="Hi!", prompt_open=True)),
+])
+def test_press_buttons_keeps_the_plain_read_without_a_start_menu(monkeypatch, screen, read):
+    from pipeline.state.reader import GameState
+    _press_env(monkeypatch, screen, **read)
+    plain = GameState(frame=1, map_group=0, map_num=1, x=2, y=3, party=[], **read).summary()
+    assert mcp_server.press_buttons([{"keys": ["A"]}])["state"] == plain
