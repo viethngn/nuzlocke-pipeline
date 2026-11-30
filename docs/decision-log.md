@@ -2411,3 +2411,19 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the whole-round review of round 6 found the battle-start case unhandled (the gift fought unnoticed) and the forced run end not gated on the white-out rule.
 - **Cost if wrong / revisit when:** a player who keeps an unusable gift in the party gets battle tools refused until it is boxed.
 - **Refs:** `.superpowers/sdd/2026-11-30-fix-round-6/final-review-battle-rules.md`.
+
+### D-210 · 2026-11-30 · Round 6 build rulings
+- **By:** claude (controller and implementers, under the plan the user approved)
+- **Scope:** general; rom:seaglass-3.0-b9f4d332
+- **Decision:**
+  1. **Doubles:** our battler with no moves read takes moves and PP from the party mon matched by personality, in one shared place used by the preview and `battle_turn`; the ability is not filled.
+  2. **Currents:** a silent lock read right after a carried step is part of the ride (bounded by `CARRY_READS`); a real silent lock there now reads `still_moving` with a hint, not `script_lock`.
+  3. **Cracked floors and holes:** a cracked floor (0xD2) is a wall on foot everywhere; a hole (0x66) is a wall for any path through it, but a hole named as `walk_to`'s own goal may still be stepped on (round 5's deliberate drop); `step` is as in round 5.
+  4. **Layouts:** a map whose every map-script path runs `setmaplayoutindex L` is built from L, stored once in `graph.notes["layouts"]` for graph and travel. `nuz extract --only` rewrites the extraction report from the steps that ran only; until fixed, a full extract is run before committing data.
+  5. **Dive:** dive and emerge edges follow 1.9.3's tile rule (diveable surface tile on a map with a dive connection; any underwater tile that allows surfacing). `setdivewarp` is counted from every map-script type (the ROM uses ON_RESUME; the engine keeps the target until the next warp). An underwater map is one floor kind. Four underwater areas over ocean water lose their reach (nothing in them). A Dive or other field-move "yes" is given only when the open prompt's own text names the move. A battle started on seaweed is logged as a water encounter.
+  6. **Mach Bike:** the `bike` gate is split into `mach` and `acro`. A ride is a straight dash with a two-step run-up (1.9.3 `bike.c`, `CrackedFloorPerStepCallback`) ending against a wall or an unconnected map side, never on a door or warp; trainers' sight, triggers and objects are kept off the line. Until the bike bits are measured, every ride stops with `bike_state_unverified`. `walk_to` gets off the bike before walking.
+  7. **Unusable gifts:** the forced run end follows `rules.whiteout` and the partner rule, gated on the switch having happened; otherwise the `unusable_fielded_forced` note. D-209's refusals cover `step` with `fight_trainers` too. Warnings follow `static_and_gift_count`.
+  8. **`area_info` `reachable_now`:** shown only when a var-gated way holding now makes the difference by the current segment; it says "may be offered" while the ride's check flags are not known set; not on event-only or used areas.
+- **Why:** the per-task reviews, the two whole-round reviews and the fix wave of round 6.
+- **Cost if wrong / revisit when:** each is checked in the round 6 live session; the dash rules and the underwater and bike bits are unmeasured until then.
+- **Refs:** commits 85e71bf … 86e7359; `.superpowers/sdd/2026-11-30-fix-round-6/` reports and reviews.
