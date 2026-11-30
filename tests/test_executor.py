@@ -1070,6 +1070,17 @@ def test_the_underwater_bit_is_read_when_the_profile_names_it_else_the_map_type_
     assert FieldMixin._is_underwater(ex({"flags_off": 0}, 0x21), None, world) == (True, True)
 
 
+def test_a_walk_battle_is_on_water_when_surfing_or_underwater():
+    """Review of c22382d0: a seaweed battle met walking underwater is a water encounter (the surf bit reads clear)."""
+    for surfing, map_type, want in ((True, 0, True), (False, 5, True), (False, 0, False), (None, 5, True),
+                                    (None, 0, None)):
+        world = make_world()
+        world.map.map_type = map_type
+        ex = make(Sim(world))
+        ex._is_surfing = lambda s, v=surfing: v
+        assert ex._on_water() is want, (surfing, map_type)
+
+
 def _turning(sim, key):
     """A press facing another way only turns (the live game's first tap of a new direction)."""
     if sim.s.facing != key.lower():
