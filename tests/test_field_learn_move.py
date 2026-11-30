@@ -427,3 +427,27 @@ def test_paging_desync_and_calibration_failure_clear_the_tm(monkeypatch):
     ex._menus_cache = PagedDrv(ex)
     r = ex.field_learn_move(2)
     assert (r["status"], r["reason"]) == ("failed", "menu_desync") and ex._tm_pending is None, r
+
+
+def test_a_tm_forget_with_one_cursor_byte_is_calibrated_as_before(monkeypatch):
+    """note 369: the TM path passes the opening row 0; with a single matching byte nothing changes."""
+    import pipeline.battle.learn as learn_mod
+    from tests.test_actor_learn import Ewram
+    monkeypatch.setattr(items_mod, "calibrate_cursor", learn_mod.calibrate_cursor)
+    e = Ewram()
+    ex = Ex(["1, 2 and... poof!", "forgot x.", "learned y!"])
+    d = ex._menus_cache
+    d.c = NS(read=lambda a, n: e.read_many([(a, n)])[0], read_many=e.read_many, advance=e.advance)
+    d.move_cursor = MenuDriver.move_cursor.__get__(d)
+    keys, tap = [], d.tap
+
+    def ewram_tap(k, n):
+        keys.append(k)
+        if k in ("Up", "Down"):
+            e.tap(k)
+        else:
+            tap(k, n)
+    d.tap = ewram_tap
+    r = ex.field_learn_move(2)
+    assert r["status"] == "done" and r["learned"], r
+    assert keys[:7] == ["Down", "Down", "Up", "Up", "Down", "Down", "A"] and e.m[Ewram.CUR] == 2
