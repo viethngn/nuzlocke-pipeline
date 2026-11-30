@@ -1039,3 +1039,23 @@ Round 6 (the round 5 report's open items, Dive and the Mach Bike; spec `docs/sup
 327. `[text]` A `no_path` to a goal upstream of a current names a Slateport story gate. Open.
 328. `[gap]` Not reached live: a hole as a path-through and as a goal (Granite Cave has none), flag 739 at a new game (the `reachable_now` note at 0 badges), a forced unusable-gift send-out (it would end the test run), the dash's `interrupted/map_changed` path.
 329. `[minor]` Round 6 review minors left open: the "crosses a hole" text when the goal is a hole; `_yes_sends_gift` not gated on battle (a nickname yes refused out of battle when only unusable gifts are alive); the bike get-off before a walk's refusals; `_use_bike(True)` also uses the get-off alias (an Acro Bike); `nuz extract --only` rewrites the extraction report from the steps that ran only; the script walker misreads a `callnative`'s data on Route 117. Open.
+
+## Run tides-05, stretch 1 (Opus player, about 270 tool calls), 2026-11-30
+Played from the main checkout (D-213). The player played the intro itself: NEW GAME, Marin, Mudkip (Undertow).
+Catches: Zigzagoon Driftwood (Route 101), Hoppip Seabreeze (Route 103), Wurmple Bowline (Route 102). May and
+Youngster Calvin beaten. No deaths. Healed and saved in Petalburg's Center. 23 commentary lines (`narrate`), 2 notes.
+`nuz check-log tides-05`: complete. A first dispatch from the worktree found no active run and pressed nothing.
+
+330. `[check]` `heal_at_center` (Oldale) and `save_game` failed with `menu_desync` before the Pokédex: "choose SAVE:
+     pressed A 1x ... entries ['POKéMON', 'BAG']". Saving worked once the Pokédex was received. 1.9.3's start menu
+     always lists SAVE; Seaglass may hide it early, or the menu read was short. Not looked into.
+331. `[rough]` The watchdog warned "no progress" for about 26-31 calls during the intro speech and naming.
+332. `[check]` `heal_at_center(..., fight_trainers=True)` listed all four Route 102 trainers on the path, not only
+     Calvin; `detour_limit=null` then went around the other three.
+333. `[text]` `narrate(kind="note")` over 400 characters: `bad_text` hint "text is not empty; a note is at most 400
+     characters" leads with the wrong half.
+334. `[world]` `get_state(detail=True)` named an object at the house door (9,8) and Birch's bag on Route 101 kind
+     "gift" (`taken: null`).
+335. `[note]` Not faults: the player read two KO chances as wrong. Water Gun on a 15-HP Zigzagoon, 7-9 damage, "12.1% to
+     2HKO" (e000293): after STAB rounding the rolls give only 7 or 9, so a 2HKO needs a 9. Tackle at most 7 on a
+     Hoothoot with 11 HP: "99.6% to 2HKO" is right (2 x 7 > 11). Catch odds rising with lost HP is the normal formula.

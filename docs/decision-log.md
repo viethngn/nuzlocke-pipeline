@@ -2449,3 +2449,14 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the user wants to start live play in a fresh session.
 - **Cost if wrong / revisit when:** the handover goes stale as play goes on: update it at the end of each play session or fix round.
 - **Refs:** `docs/handover-live-play.md`; merge 8a509c4.
+
+### D-213 · 2026-11-30 · tides-05 setup: main checkout, player intro, live commentary
+- **By:** user (fresh real run, the player agent plays the intro, a commentator voice), claude (the setup)
+- **Scope:** general
+- **Decision:**
+  1. tides-05 (story `tides`, attempt 5) is played from the main checkout, like tides-01 to tides-04: the `nuz` MCP server runs there and reads that checkout's `.nuz/session.json` and `roms/`. A first try from the worktree failed (the server saw no active run; no button pressed). Fixes and notes go on the branch `claude/live-run-commentary-44664c` (cut from `main` at 5dda18c); the live server only runs them after a merge into the main checkout and a reconnect.
+  2. The Opus player plays the intro (NEW GAME, Model 1, name Marin, the starter) through `look` and `press_buttons`, as `help("new_game")` describes.
+  3. The player is also a live-stream commentator: it explains its decisions as it makes them with `narrate` (story lines, `mood`), for the log and the comic writer. This is a per-run request, so it goes in the stretch prompt, not `pipeline/guide.py`; the guide already asks for narrated story moments.
+- **Why:** the user asked for a fresh run played as a real run, with commentary on the decisions.
+- **Cost if wrong / revisit when:** if every run should be commented, move the habit into the guide. A code fix made mid-run does not reach play until the user merges it and reconnects `nuz`.
+- **Refs:** main checkout `roms/seaglass-3.0-b9f4d332/runs/tides-05/`.
