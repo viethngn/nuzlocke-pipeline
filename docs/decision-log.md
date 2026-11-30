@@ -2564,3 +2564,10 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the content session read tides-05: Urchin (Nidoran♀) and other box catches had `gender: null`; e001694's Potion logged hp [17, 17] (healed to 35, hit back to 17 the same turn); e000988 Wurmple → Silcoon had `to: null`.
 - **Cost if wrong / revisit when:** the item watch needs a page between the item and the foe's move (an unread page leaves the end-of-call values); live check pending for benched targets, status cures and doubles.
 - **Refs:** `pipeline/run/recorder.py`, `pipeline/battle/use_item.py`, `actor.py`, `doubles.py`; tests `test_cast.py`, `test_run_recorder.py`, `test_battle_item_watch.py`
+
+### D-227 · 2026-12-01 · cast.json fills a catch's missing gender at fold time (replaces the hand backfill in D-226)
+- **By:** claude (user approved backfilling tides-05's genders)
+- **Scope:** general
+- **Decision:** `fold_cast`/`build_cast`/`write_cast` take `gender_of(personality, species)`; a catch or gift member with no gender gets it from its personality and the species' gender ratio, and "gender" leaves `unknown` (genderless stays null, known). The recorder passes it, so any run's cast.json is repaired on its next write; tides-05's is rewritten once offline from its full log. Supersedes D-226's one-off cast.json backfill.
+- **Why:** cast.json is rebuilt from the whole log after a restart (`_cast_members` None), and the append-only log keeps `gender: null` for old PC catches, so a hand edit would be overwritten.
+- **Refs:** `pipeline/run/cast.py`, `pipeline/run/recorder.py`, `tests/test_cast.py`
