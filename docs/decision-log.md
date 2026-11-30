@@ -2369,3 +2369,16 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** D-174, D-181, D-182: each round ends proven on a test run.
 - **Cost if wrong / revisit when:** the not-reached checks (Trick Room, a full box, a real trade's OT id, the surf-bit poll) wait for a run that meets them.
 - **Refs:** commit 67da041; `task-27a-live-report.md`, `task-27b-live-report.md`, `task-27c-live-recheck-report.md`.
+
+### D-206 · 2026-11-30 · Fix round 6: scope and the user's rulings
+- **By:** user (scope, the gift rule, no bike riding, design approved); claude (the plan)
+- **Scope:** general; rom:seaglass-3.0-b9f4d332
+- **Decision:**
+  1. Round 6 fixes: our doubles seat with no moves read (item 321), unusable gifts, a current crossing a map edge (317), a live check of the sight fix 9ca2e63, Dive and cracked floors, a layout swapped on every path (319, Sky Pillar), and a live "reachable now" note for the first boat in `area_info`.
+  2. **Unusable gifts (supersedes D-202 4's `unusable_fielded_forced`):** a gift marked unusable (D-177) that lands in the party gets a note to box it now, repeated by `team` and `get_state` while it stays; if the game still forces one out because only unusable gifts are left, the run ends as a white-out.
+  3. **Bike riding is not built.** Cracked floors become a `bike` gate so walks never step on one. On this ROM nothing the story needs is behind a bike gate (research: only two Safari Zone rooms are lost).
+  4. The first boat's static segment stays the safe late value; no variable-chain solver.
+- **Why:** the round 5 report's open items; research `.superpowers/sdd/2026-11-30-fix-round-6/research.md` showed Dive blocks the 8th gym (Juan), Shelly and Archie, and that a static open of the first boat would read 42 areas too early.
+- **Alternatives:** keep today's gift rule (the user decides each forced case); build Mach and Acro riding (large, for TM22 and a Calcium).
+- **Cost if wrong / revisit when:** a hack whose story needs the bike needs riding built; a player who keeps an unusable gift in the party risks the run by the rule.
+- **Refs:** `docs/superpowers/specs/2026-11-30-fix-round-6-design.md`, `docs/superpowers/plans/2026-11-30-fix-round-6.md`.
