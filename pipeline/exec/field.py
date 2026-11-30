@@ -14,7 +14,7 @@ import re
 from pipeline.exec.dialogue import INTERACT_REFUSALS
 from pipeline.exec.navigator import _DIRS, OPP, plan_path, still_objects
 from pipeline.exec.result import goal_result
-from pipeline.exec.travel import PLACE_RE, STALE_HINT, _norm, door_stop_hint, said_for, trip_stop
+from pipeline.exec.travel import PLACE_RE, STALE_HINT, _norm, door_stop_hint, match_towns, said_for, trip_stop
 from pipeline.rom import profile as profile_io
 from pipeline.exec.status import StatusMixin, status_name, status_word
 from pipeline.world import behaviors as B
@@ -462,7 +462,11 @@ class FieldMixin(StatusMixin):
             want = _norm(town)
             m = PLACE_RE.fullmatch(want)
             want = (m.group("town") or "") if m and m.group("center") else want
-            wanted = {k for k, p in centers.items() if k == town.strip() or want == _norm(p.get("town") or "")}
+            hits = match_towns(want, (p.get("town") for p in centers.values()))
+            if len(hits) > 1 and town.strip() not in centers:
+                return res("failed", "bad_target", hint=f"{town!r} matches several towns: pass one of `candidates`; "
+                           "nothing was pressed", candidates=hits)
+            wanted = {k for k, p in centers.items() if k == town.strip() or (hits and p.get("town") == hits[0])}
             if not wanted:
                 return res("failed", "bad_target", hint=f"no Pokémon Center in {town!r}; nothing was pressed",
                            towns=sorted({p.get("town") for p in centers.values() if p.get("town")}))

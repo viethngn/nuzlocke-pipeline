@@ -71,6 +71,13 @@ SIDE_OFF = {"north": (0, -1), "south": (0, 1), "west": (-1, 0), "east": (1, 0)}
 _norm = norm_words      # field.py and mart.py import it by this name
 
 
+def match_towns(want: str, towns) -> list[str]:
+    """The towns `want` (already `_norm`ed) names: the exact name wins, else every town whose name starts with it
+    ("dewford" -> "Dewford Town"). More than one is ambiguous: the caller refuses and lists them, never guesses."""
+    towns = sorted({t for t in towns if t})
+    return [t for t in towns if _norm(t) == want] or [t for t in towns if want and _norm(t).startswith(want)]
+
+
 def door_stop_hint(hint: str, who: str, target) -> str:
     """A door_condition_unknown stop passed on by a tool that takes no try_doors (`who`: "buy and sell take"):
     travel_to is the one that can."""
@@ -546,13 +553,16 @@ class Nav:
         if not of_kind:
             return {"error": f"no {word} in the world graph (extracted/places.json is missing or has none)"}
         if town:
-            of_kind = [p for p in of_kind if _norm(p["town"]) == town]
+            hits = match_towns(town, (p["town"] for p in of_kind))
+            if len(hits) > 1:
+                return {"error": f"{town!r} matches several towns: pass one of `candidates`", "candidates": hits}
+            of_kind = [p for p in of_kind if hits and p["town"] == hits[0]]
             if not of_kind:
                 towns = sorted({p["town"] for p in self.places if p["kind"] == kind})
                 return {"error": f"no {word} in {town!r}", "did_you_mean": difflib.get_close_matches(
                     town, [_norm(t) for t in towns], n=5, cutoff=0.5), "towns": towns}
         maps = {p["map"] for p in of_kind}
-        return {"maps": maps, "tile": None, "label": f"{(town + ' ') if town else 'nearest '}{word}",
+        return {"maps": maps, "tile": None, "label": f"{(of_kind[0]['town'] + ' ') if town else 'nearest '}{word}",
                 "places": of_kind}
 
     def _resolve_name(self, name: str) -> dict:
