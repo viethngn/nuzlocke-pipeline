@@ -859,7 +859,9 @@ class Recorder:
             return {"status": "failed", "reason": "bad_kind",
                     "hint": "kind is story or note; only a note goes to the wiki (rom=True)"}
         if not str(text).strip() or (kind == "note" and len(text) > 400):
-            return {"status": "failed", "reason": "bad_text", "hint": "text is not empty; a note is at most 400 characters"}
+            return {"status": "failed", "reason": "bad_text",
+                    "hint": f"text is not empty; a note is at most 400 characters (this one is {len(text)}); "
+                            "a story has no limit"}
         if (kind == "note") != (topic is not None) or (topic is not None and not re.fullmatch(r"[a-z0-9-]{1,40}", topic)):
             return {"status": "failed", "reason": "bad_topic",
                     "hint": "a note needs a topic of a-z, 0-9 and '-' (at most 40 characters); a story has none"}

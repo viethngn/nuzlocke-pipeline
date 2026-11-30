@@ -1303,7 +1303,8 @@ TOPICS: dict[str, dict] = {
                        "the wiki line is tagged \"(test run)\" and the result has `wiki_tagged: \"test run\"`. If the "
                        "wiki write fails, the note is still logged: `done` with `wiki_error` (calling again would log"
                        " it twice). Refused with nothing written: bad_kind (kind is story or note; rom=True on a "
-                       "story), bad_text (empty, or a note over 400 characters), bad_topic (a note without a valid "
+                       "story), bad_text (empty, or a note over 400 characters; the hint gives the text's length; a story "
+                       "has no limit), bad_topic (a note without a valid "
                        "topic, or a story with one); failed/no_run without an active run.",
             "recap": "`as_of` (the last event id) and `state_as_of` (the id the last state snapshot was taken at; "
                      "when it is older than `as_of`, `where`, `party` and `pc` may be out of date). `where`, `party` "
