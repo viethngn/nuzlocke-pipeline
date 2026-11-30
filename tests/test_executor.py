@@ -1338,6 +1338,37 @@ def test_room_objects_without_events_data_is_unknown_not_npc():
     assert [r["kind"] for r in rows] == ["trainer", "unknown", "unknown", "unknown"]
 
 
+def test_room_objects_spawned_false_only_on_unspawned_templates_at_their_map_tile():
+    sim, ex = _room(bytes(400), live=[])                                 # nothing spawned: the sailor too
+    row = ex.room_objects(sim.read(None, None))[0]
+    assert row["at"] == [5, 5] and row["live"] is False and row["spawned"] is False
+    sim, ex = _room(bytes(400))                                          # the sailor in RAM one tile up
+    row = ex.room_objects(sim.read(None, None))[0]
+    assert row["live"] is True and row["at"] == [5, 4] and "spawned" not in row
+
+
+def test_room_objects_wanders_only_on_ranged_movement_types():
+    import dataclasses
+    for live in (None, []):                                              # spawned and not spawned
+        sim, ex = _room(bytes(400), live=live)
+        objs = sim.world.map.objects
+        objs[0] = dataclasses.replace(objs[0], movement_type=1)          # a trainer that looks around: turns only
+        objs[1] = dataclasses.replace(objs[1], movement_type=0x2)        # MOVEMENT_TYPE_WANDER_AROUND
+        objs[2] = dataclasses.replace(objs[2], movement_type=0x19)       # MOVEMENT_TYPE_WALK_UP_AND_DOWN
+        rows = {r["id"]: r for r in ex.room_objects(sim.read(None, None))}
+        assert rows[2]["wanders"] is True and rows[3]["wanders"] is True
+        assert "wanders" not in rows[1] and "wanders" not in rows[4]     # turning trainer, still npc
+    sim, ex = _room(bytes(400), live=[Obj(9, 3, 3, 0, 7, False)])       # a RAM object with no template
+    row = ex.room_objects(sim.read(None, None))[-1]
+    assert row["id"] == 9 and "wanders" not in row and "spawned" not in row
+
+
+def test_the_walking_help_explains_spawned_and_wanders():
+    from pipeline import guide
+    text = str(guide.help_info("walking"))
+    assert "spawned" in text and "wanders" in text
+
+
 def test_the_walking_methods_stop_for_the_encounter_unless_a_caller_confirms():
     import inspect
     for f in (Executor.walk_to, Executor.travel_to, Executor.heal_at_center):
