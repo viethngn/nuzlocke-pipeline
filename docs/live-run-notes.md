@@ -1059,3 +1059,24 @@ Youngster Calvin beaten. No deaths. Healed and saved in Petalburg's Center. 23 c
 335. `[note]` Not faults: the player read two KO chances as wrong. Water Gun on a 15-HP Zigzagoon, 7-9 damage, "12.1% to
      2HKO" (e000293): after STAB rounding the rolls give only 7 or 9, so a 2HKO needs a 9. Tackle at most 7 on a
      Hoothoot with 11 HP: "99.6% to 2HKO" is right (2 x 7 > 11). Catch odds rising with lost HP is the normal formula.
+
+## Run tides-05, stretch 2 (Opus player, about 200 tool calls), 2026-11-30
+**Roxanne beaten, no deaths.** Wally's scene did NOT spend Petalburg City's encounter this time (it has only surf and
+rod slots). Catches: Poliwag Whirlpool (Route 104), Shroomish Barnacle (Petalburg Woods), Nidoran♀ Urchin (Route 116,
+taken for Roxanne's Lileep). Wurmple to Silcoon to Beautifly (Bowline). Driftwood boxed. Party: Undertow 15,
+Seabreeze 13, Bowline 11, Whirlpool 13, Barnacle 13, Urchin 12; cap 19. Healed and saved in Rustboro. 42 commentary
+lines in the log so far. `check-log`: complete. The player's lessons went to the git-ignored board (D-214).
+
+336. `[bug]` `travel_to("Rustboro City")` from inside Petalburg Woods, twice: `failed/unreachable`, "nearest tile you
+     can reach is (14,5): no way from there to (14, 4)". (14,5) is itself a warp; `walk_to(14,5)` left the woods.
+337. `[bug]` `travel_to("Petalburg Woods", fight_trainers=True)` walked past Youngster Billy, Fisherman Darian and
+     Lady Cindy without a battle, while its result listed Cindy under `on_path`.
+338. `[record]` During Norman's `interact`, `state_summary.party` slot 0 read "Zigzagoon Lv7" (Wally's loan) until the
+     scene ended. Display only; no gift was logged.
+339. `[record]` The Wurmple to Silcoon evolution event (in battle) has `"to": null, "to_species": null`; Silcoon to
+     Beautifly is filled in.
+340. `[gap]` `grind` kept attacking with Urchin paralysed and at -6 Attack, down to 13 HP; its danger check fired later
+     at 9 HP. (Grind's in-battle stops cover danger, not a lead that can no longer do anything.)
+341. `[world]` `walk_to(34,20)` for the X Attack in Petalburg Woods went far west and was blocked by an NPC at (19,11).
+342. `[note]` Not faults: the player said Lady Cindy and Youngster Tommy were missing from `trainers_beaten`; `recap`
+     lists all seven. The preview's "SLP 1 turns" (wakes and acts this turn) is right but easy to misread.
