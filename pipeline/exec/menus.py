@@ -374,6 +374,17 @@ class MenuDriver:
                 return ""
         return t
 
+    def _ctx_ids(self, a: int, raw: bytes, n: int) -> bytes | None:
+        """The ``n`` action ids the BagMenu fields at EWRAM ``a`` point at (see _ctx_readings), or None."""
+        ptr = struct.unpack_from("<I", raw)[0]
+        if raw[8] != n:
+            return None
+        if ptr == a + 4 and n <= 4:
+            return raw[4:4 + n]
+        if ROM_BASE <= ptr < ROM_BASE + len(self._rom_data) - n:
+            return self._rom_data[ptr - ROM_BASE:ptr - ROM_BASE + n]
+        return None
+
     def _ctx_readings(self, a: int, raw: bytes, n: int, bases) -> list[tuple[int, list[str]]]:
         """(table base, texts) for the BagMenu fields at EWRAM ``a`` (``raw``: its 9 bytes): ``const u8
         *contextMenuItemsPtr; u8 contextMenuItemsBuffer[4]; u8 contextMenuNumItems`` (item_menu.c OpenContextMenu).
@@ -383,15 +394,8 @@ class MenuDriver:
         from pipeline.rom.discover.field_menus import MAX_INDEX, _literal_refs
         ptr = struct.unpack_from("<I", raw)[0]
         data = self._rom_data
-        if raw[8] != n:
-            return []
-        if ptr == a + 4 and n <= 4:
-            ids = raw[4:4 + n]
-        elif ROM_BASE <= ptr < ROM_BASE + len(data) - n:
-            ids = data[ptr - ROM_BASE:ptr - ROM_BASE + n]
-        else:
-            return []
-        if max(ids) >= MAX_INDEX or len(set(ids)) != n:
+        ids = self._ctx_ids(a, raw, n)
+        if ids is None or max(ids) >= MAX_INDEX or len(set(ids)) != n:
             return []
         out = []
         for base in bases:
@@ -433,6 +437,25 @@ class MenuDriver:
                             f"height={f['window_height']})", f["screen"], f)
         self._ctx_at = found[0][:2]
         return found[0][2]
+
+    def ctx_alias(self, want: str) -> str:
+        """``want`` when the open item menu has it; else its one entry that runs the function an entry reading ``want``
+        runs in the same ROM action table, under another text: on a bike being ridden 1.9.3 item_menu.c
+        (LoadContextMenu) puts ACTION_WALK in USE's cell, and sItemMenuActions gives WALK USE's function
+        (ItemMenu_UseOutOfBattle). ``want`` again when there is no single such entry (ctx_select then says so)."""
+        from pipeline.rom.discover.field_menus import MAX_INDEX
+        texts = self.context_entries()
+        if want in texts:
+            return want
+        a, base = self._ctx_at
+        ids = self._ctx_ids(a, self.c.read(a, 9), len(texts))
+
+        def func(k):
+            o = base - ROM_BASE + k * ENTRY_SIZE + 4
+            return struct.unpack_from("<I", self._rom_data, o)[0] if 0 <= o <= len(self._rom_data) - 4 else None
+        runs = {func(k) for k in range(MAX_INDEX) if self._ctx_text(base, k) == want}
+        hits = [t for k, t in zip(ids or (), texts) if t and func(k) in runs]
+        return hits[0] if len(hits) == 1 else want
 
     def ctx_select(self, want: str, what: str) -> int:
         """Cursor of the open item menu onto its one entry reading ``want``, moved as the game moves it (item_menu.c

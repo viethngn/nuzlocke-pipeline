@@ -276,6 +276,8 @@ def ride_lines(world: World, starts, ends, avoid=frozenset()) -> list[dict]:
     cracked floor drops you)."""
     out = []
     for sx, sy in sorted(starts, key=lambda t: (t[1], t[0])):
+        if (sx, sy) in avoid:
+            continue            # a warp under the start: the walk onto it would take it (round 6 live, a ladder)
         el0 = world.tile(sx, sy)[2] if world.in_bounds(sx, sy) else 15
         if el0 == 15:
             continue            # the elevation he came with is not known here

@@ -55,13 +55,13 @@ class Sim(TravelMixin):
                            objects=list(objects), badges=list(badges), flags=b"")
         self.hm = hm if hm is not None else {"Cut": True, "Surf": True}
         self.flagset = set(flags)
-        self.walks, self.interacts, self.chooses, self.confirms = [], [], [], []
+        self.walks, self.interacts, self.chooses, self.confirms, self.buttons = [], [], [], [], []
         self.on_walk = None          # (sim, x, y) -> result dict | None
         self.dialog = None           # (text, is_prompt) after interact
         self.travel_calls = 0
         self._travel_nav = nav()
         self.world = NS(map=NS(objects=[NS(x=6, y=5, script=0xAB)], warps=[], connections=[NS(direction="east", group=0,
-                        num=3, offset=0)]), width=8, height=8)
+                        num=3, offset=0)], map_type=0), width=8, height=8)
 
     def _state(self):
         import copy
@@ -90,8 +90,9 @@ class Sim(TravelMixin):
         self.s.x, self.s.y = x, y
         return {"status": "done", "reason": "reached", "steps": 3}
 
-    def interact(self, direction=None):
+    def interact(self, direction=None, button="A"):
         self.interacts.append(direction)
+        self.buttons.append(button)
         text, prompt = self.dialog
         self.s.mode = "dialogue"
         self.s.text, self.s.prompt_open = text, prompt
@@ -401,12 +402,14 @@ def test_a_dive_leg_walks_onto_the_dive_tile_presses_a_there_and_answers_only_th
     sim.after_choose = lambda: warp_to(sim, "0.6", (1, 1))
     r = sim.travel_to([0, 6])
     assert (r["status"], r["reason"]) == ("done", "reached"), r
-    assert sim.walks == [(1, 1, True)] and sim.interacts == [None] and sim.chooses == [0]
+    assert sim.walks == [(1, 1, True)] and sim.interacts == [None] and sim.chooses == [0] and sim.buttons == ["A"]
     assert r["legs"][0]["gate"] == "dive" and r["legs"][0]["result"] == "done/dove"
 
 
-def test_an_emerge_leg_is_a_dive_from_the_underwater_side_and_passes_the_walks_bit_note():
+def test_an_emerge_leg_is_a_dive_from_the_underwater_side_presses_b_and_passes_the_walks_bit_note():
+    """Round 6 live F2: underwater the surfacing prompt opens on B (field_control_avatar.c TrySetupDiveEmergeScript)."""
     sim = dive_sim(key="0.6")
+    sim.world.map.map_type = 5          # MAP_TYPE_UNDERWATER
     sim.dialog = ("Light is filtering down from above. Would you like to use DIVE?", True)
     sim.after_choose = lambda: warp_to(sim, "0.5", (2, 2))
 
@@ -416,7 +419,7 @@ def test_an_emerge_leg_is_a_dive_from_the_underwater_side_and_passes_the_walks_b
     sim.on_walk = on_walk
     r = sim.travel_to([0, 5])
     assert (r["status"], r["reason"]) == ("done", "reached"), r
-    assert sim.walks == [(2, 2, False)] and sim.interacts == [None] and sim.chooses == [0]
+    assert sim.walks == [(2, 2, False)] and sim.interacts == [None] and sim.chooses == [0] and sim.buttons == ["B"]
     assert r["underwater_bit_unverified"] == "by the map type"
 
 
@@ -434,7 +437,7 @@ def test_only_the_open_prompts_own_message_counts_not_earlier_pages_that_name_th
                                           ("cut", "0.0", [0, 0, 6, 5], {"pos": (5, 5), "badges": (1,), "objects": TREE})):
         sim = dive_sim(key=key, **extra) if key == "0.5" else Sim(hm={"Cut": True}, **extra)
 
-        def interact(direction=None, sim=sim):
+        def interact(direction=None, button="A", sim=sim):
             sim.interacts.append(direction)
             sim.s.mode, sim.s.text, sim.s.prompt_open = "dialogue", "Want to buy a Pokeblock?", True
             return {"status": "interrupted", "reason": "choice_prompt", "steps": 2,
@@ -1518,6 +1521,16 @@ def test_a_ride_with_no_straight_run_up_is_refused_with_nothing_ridden():
     r = sim.travel_to([0, 7, 2, 1])
     assert (r["status"], r["reason"]) == ("failed", "no_ride_line") and sim.seqs == [] and sim.bike_uses == []
     assert "ask_user" in r["hint"] and "D-208" in r["hint"] and "by hand" in r["hint"]
+
+
+def test_a_walk_to_the_rides_start_that_changes_map_says_so_and_rides_nothing():
+    """Round 6 live F3: the walk to the run-up took a ladder; the stop named a blocked line, not the map change."""
+    sim = ride_sim()
+    sim.on_walk = lambda sim, x, y: warp_to(sim, "0.8", (2, 5))
+    r = sim.travel_to([0, 7, 2, 1])
+    leg = r["legs"][0]
+    assert leg["result"] == "interrupted/map_changed" and r["live_nodes"] == ["0.8:0"], r
+    assert r["reason"] != "ride_line_blocked" and sim.seqs == [] and sim.bike_uses == []
 
 
 def test_a_ride_that_ends_off_its_line_says_where():

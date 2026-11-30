@@ -135,6 +135,8 @@ def test_new_refusals_documented():
             assert reason in reg[t], (reason, t)
     assert any("double_battle_unsupported" in h and "`ask_user`" in h for h in guide.HABITS)
     assert "D-177" in guide.help_info("rules")["gifts_and_loans"][0]
+    assert "is a puzzle: call ask_user (D-208)" in reg["travel_to"] and "B to come up" in reg["travel_to"]
+    assert "a run never starts on a warp" in reg["travel_to"] and "takes USE's place while riding" in reg["travel_to"]
     assert "needed_legs" in reg["travel_to"] and "with avoid_grass=True, avoided false and `needed_legs`" in reg["travel_to"]
     assert "CONTINUE (A on the top entry) resumes a saved game" in str(guide.help_info("new_game"))
 
