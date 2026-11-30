@@ -5,7 +5,8 @@ Planning is pure (`Nav`, `GateView`); execution is `TravelMixin.travel_to`, whic
 the graph before every leg, so a battle, a dialogue or a map change only ends the call: calling it again
 resumes from wherever the player stands. Field moves (Surf, Cut, Rock Smash, Waterfall) are used from the
 bag with the badge (D-085): face the obstacle, `interact`, and answer the yes/no only when the dialogue
-text names the move. Anything else is left alone.
+text names the move. Dive (down and up) is pressed standing on the dive tile, not facing one. Anything else
+is left alone.
 """
 from __future__ import annotations
 
@@ -27,21 +28,25 @@ from pipeline.world import behaviors as B
 from pipeline.world.world import warps
 from pipeline.world.graph import DYNAMIC_MAP, REGION_RULES, WARP_ID_NONE, Graph, MapSource, map_regions
 
-GATE_MOVE = {"surf": "Surf", "cut": "Cut", "rock_smash": "Rock Smash", "waterfall": "Waterfall"}
+GATE_MOVE = {"surf": "Surf", "cut": "Cut", "rock_smash": "Rock Smash", "waterfall": "Waterfall", "dive": "Dive"}
 # gates that need a field-move prompt on the way through
 FIELD_GATES = tuple(GATE_MOVE)
-# what a leg says about the surf bit (FieldMixin._confirm_surf_bit, _surf_contradiction): copied to the trip's result
-SURF_KEYS = ("surf_bit_confirmed", "surf_bit_unconfirmed", "surf_bit_unsaved", "surf_bit_contradiction")
-CLOSED_ALWAYS = {"dive": "dive not supported yet", "strength": "strength puzzles not supported yet",
+# what a leg says about the avatar bits (FieldMixin._confirm_surf_bit, _surf_contradiction, walk_to's underwater note):
+# copied to the trip's result
+SURF_KEYS = ("surf_bit_confirmed", "surf_bit_unconfirmed", "surf_bit_unsaved", "surf_bit_contradiction",
+             "underwater_bit_unverified")
+CLOSED_ALWAYS = {"strength": "strength puzzles not supported yet",
                  "bike": "a way only a bike crosses: a muddy slope up or Acro Bike tiles (the walk tools ride no bike), "
                          f"or {B.CRACKED_FLOOR_HINT}"}
 PROMPT_WORDS = {"Surf": r"\bsurf\b", "Cut": r"\bcut\b", "Rock Smash": r"\brock\s*smash\b",
-                "Waterfall": r"\bwaterfall\b"}
+                "Waterfall": r"\bwaterfall\b", "Dive": r"\bdive\b"}
 # a current edge is a step inside the water (each current tile is its own node), free like a step in a region
 EDGE_COST = {"warp": 1.0, "connection": 1.0, "script_warp": 1.0, "ledge": 2.0, "slope": 2.0, "current": 0.0,
              None: 0.5}
 GATE_COST = 3.0
 CROSS_CANDIDATES = 6
+# shortcut: the Dive animation's length is not measured; up to 3 x 180 frames for the map to change, raise it if a live dive times out
+DIVE_POLLS = 3
 # shortcut: only the graph-cheapest few targets are walked out in steps; raise it if a farther-by-graph Center is ever nearer
 ROUTE_CANDIDATES = 4
 CENTER_WORDS = r"(?P<center>(?:pokemon|poke) ?cent(?:er|re))"
@@ -466,8 +471,9 @@ class Nav:
         return None
 
     def check(self, edge: dict, gates: GateView) -> tuple[bool, str | None]:
-        """gates.check, plus: a non-Surf gate from land onto water would be walked into the sea (reach.py adds Surf)."""
-        if edge["kind"] == "gate" and edge["gate"] not in (None, "surf") \
+        """gates.check, plus: a non-Surf gate from land onto water would be walked into the sea (reach.py adds Surf).
+        Emerging (a dive from the underwater floor) lands surfing."""
+        if edge["kind"] == "gate" and edge["gate"] not in (None, "surf", "dive") \
                 and (self.nodes[edge["from"]]["kind"], self.nodes[edge["to"]]["kind"]) == ("land", "water"):
             return False, "leads onto water: needs Surf after the obstacle, not supported yet"
         return gates.check(edge)
@@ -1277,6 +1283,7 @@ class TravelMixin:
         frm = nav.nodes[edge["from"]]
         swim = frm["kind"] == "water"
         steps = 0
+        r: dict = {}
 
         def done(r=None, reason="leg_done"):
             return r if r is not None else {"status": "done", "reason": reason, "steps": steps}
@@ -1308,6 +1315,8 @@ class TravelMixin:
             return r
         if gate == "ledge":
             return self._cross(nav, edge, s, world, avoid_grass, grass, leg, steps, fight, confirm, detour)
+        if gate == "dive":      # TrySetDiveWarp: A on the dive tile itself, not facing an obstacle; emerging alike
+            return self._dive(edge, s, steps, {k: r[k] for k in SURF_KEYS if k in r})
         if gate in FIELD_GATES:
             d = self._obstacle_dir(nav, edge, s, world, at)
             if d is None:
@@ -1467,6 +1476,24 @@ class TravelMixin:
         text = r.get("hint") or ""
         return {"status": "failed", "reason": "field_move_refused", "steps": r.get("steps", 0),
                 "hint": f"no {move} prompt appeared: {text}" if text else f"no {move} prompt appeared"}
+
+    def _dive(self, edge, s, steps, note) -> dict:
+        """Standing on the dive tile: A, yes only to a prompt that names Dive, then wait for the map change; done when
+        the map is the edge's target."""
+        pm, to = (s.map_group, s.map_num), edge["to"].split(":")[0]
+        r = self._field_move("Dive", None)
+        steps += r.get("steps", 0)
+        if r["status"] != "done":
+            return {**r, "steps": steps, **note}
+        for _ in range(DIVE_POLLS):
+            s = self._poll_map_change(pm)
+            if (s.map_group, s.map_num) != pm:
+                break
+        if f"{s.map_group}.{s.map_num}" != to:
+            return {"status": "failed", "reason": "dive_no_warp", "steps": steps, **note,
+                    "hint": f"Dive was answered yes at {tuple(edge['at'])} of map {edge['map']}, but the map is "
+                            f"{s.map_group}.{s.map_num}, not {to}"}
+        return {"status": "done", "reason": "dove", "steps": steps, **note}
 
     def _cross(self, nav, edge, s, world, avoid_grass, grass, leg, steps, fight=False, confirm=True, detour=1.5) -> dict:
         """Walk onto the far side of a gate edge: the nearest tiles of the `to` node, nearest first."""

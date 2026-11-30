@@ -8,6 +8,7 @@ from pipeline.rom.extract.triggers import TEMP_VARS
 from pipeline.state.reader import Obj
 from pipeline.world import behaviors as B
 from pipeline.world.gates import GATE_STATES, GateSearchLimit, solid
+from pipeline.world.mapdata import MAP_TYPE_UNDERWATER
 from pipeline.world.world import World, warps
 
 # direction -> (dx, dy, behaviour-name); fixed order gives deterministic tie-breaking.
@@ -213,7 +214,8 @@ def _offmap_ok(world: World, x: int, y: int) -> bool:
 
 
 def enter_elevation(world: World, x: int, y: int, cur_elev: int, *, collision_ok: bool = False) -> int | None:
-    """New elevation state if (x, y) can be walked onto (land only), else None.
+    """New elevation state if (x, y) can be walked onto (land only; underwater, floor and water are one floor, as the
+    graph's regions build it), else None.
 
     `collision_ok` lets a warp, door or arrow-warp goal be entered despite its collision bit (D-039).
     """
@@ -224,7 +226,7 @@ def enter_elevation(world: World, x: int, y: int, cur_elev: int, *, collision_ok
     _, coll, elev = world.tile(x, y)
     if coll and not collision_ok:
         return None
-    if B.is_water(world.behavior(x, y)):
+    if B.is_water(world.behavior(x, y)) and world.map.map_type != MAP_TYPE_UNDERWATER:
         return None
     if not (cur_elev == 0 or elev in (0, 15) or elev == cur_elev):
         return None

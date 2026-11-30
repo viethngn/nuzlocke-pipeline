@@ -26,7 +26,7 @@ GROUPS: dict[str, dict[str, str]] = {
     "act": {
         "walk_to": "walk to a map tile, re-planning around obstacles",
         "step": "move exactly N tiles one way (a turn is not a step), with walk_to's stops",
-        "travel_to": "go to a place or map tile across maps: warps, routes, Surf/Cut gates",
+        "travel_to": "go to a place or map tile across maps: warps, routes, Surf/Cut/Dive gates",
         "find_encounter": "pace on grass, cave or surfed water, or keep casting a rod, until a wild battle starts",
         "fish": "cast a rod once at the water next to you (not live-verified yet)",
         "heal_at_center": "go to a Pokemon Center and heal the whole team (then saves the game)",
@@ -434,7 +434,9 @@ TOPICS: dict[str, dict] = {
                        "profile (once per ROM). `surf_bit_unconfirmed`: why it could not be confirmed; land and water"
                        " judgements stay cautious. `surf_bit_unsaved`: confirmed for this session only. "
                        "`surf_bit_contradiction`: the confirmed bit disagrees with your tile, so land or water here "
-                       "is uncertain: ask_user. While the bit is unconfirmed, a walk on foot over a bridge in an "
+                       "is uncertain: ask_user. `underwater_bit_unverified`: underwater is judged by the map's type, "
+                       "the avatar's underwater bit not being measured on this ROM; seaweed counts as water encounters "
+                       "there. While the bit is unconfirmed, a walk on foot over a bridge in an "
                        "unused area stops with encounter_at_risk too. failed/unreachable for a water tile names the "
                        "travel_to([g, n, x, y]) that gets there. Rotating gates: in a room with them every move is "
                        "planned and checked against the gates' positions read from the game; `gates_turned` lists "
@@ -475,7 +477,11 @@ TOPICS: dict[str, dict] = {
                          "the prompt names the move). A field-move gate stays closed, with the reason in `closed`, on "
                          "\"<Move> needs a party member that knows it (none does)\" (on a ROM whose rule needs one), "
                          "\"<Move>: the party is unread, so whether a member knows it is unknown (not guessing)\" or "
-                         "\"<Move>: its badge is not in the profile's field-move table, not guessing\". Strength puzzles and Dive are not supported yet. It stops early"
+                         "\"<Move>: its badge is not in the profile's field-move table, not guessing\". Dive (down from deep water, up "
+                         "from the sea floor) is pressed standing on the dive tile; yes only when the prompt names Dive "
+                         "(another prompt: interrupted/unexpected_prompt with its text); failed/dive_no_warp: yes was "
+                         "answered but the map did not change. Underwater the floor and the seaweed are walked as one "
+                         "floor; seaweed is water for encounter_at_risk. Strength puzzles are not supported yet. It stops early"
                          " on a battle (also when called while one is open or starting), dialogue or an unexpected "
                          "prompt: call it again with the same target to resume from where you stand. failed/loop: a "
                          "leg ended where an earlier leg began (the same tile on the same graph node); `loop` has the"
