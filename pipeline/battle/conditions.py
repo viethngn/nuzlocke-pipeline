@@ -99,6 +99,10 @@ class Conditions:
     first_move: dict = dfield(default_factory=lambda: {s: None for s in SIDES})
     # (move, landed uses in a row) per side, ("", 0) before any move; None = unknown (no tracker or missing text)
     streak: dict = dfield(default_factory=lambda: {s: None for s in SIDES})
+    # why a side's chains are unknown (None = they are known): the preview names it next to the assumed top step
+    streak_why: dict = dfield(default_factory=lambda: {s: None for s in SIDES})
+    # (side, battler name as the text prints it, no prefix) -> streak: a double battle's per-battler chains
+    by_name: dict = dfield(default_factory=dict)
     # (turn, used a move: True / loafed: False, firm) of the side's last tracked action since it came in; None = none.
     # firm: that turn and the current one are plain (no lock, no skipped menu), so its turn number is the game's
     acted: dict = dfield(default_factory=lambda: {s: None for s in SIDES})
@@ -178,6 +182,9 @@ class ConditionsTracker:
         self.first_move: dict[str, str | None] = {s: None for s in SIDES}
         # None = unknown (a restart with no log to replay) until that side switches
         self.streak: dict[str, tuple[str, int] | None] = {s: ("", 0) for s in SIDES}
+        self.streak_why: dict[str, str | None] = {s: None for s in SIDES}   # set with a None streak; kept all battle
+        self.by_name: dict[tuple[str, str], tuple[str, int]] = {}
+        self._mover_key: tuple[str, str] | None = None
         self.acted: dict[str, tuple[int, bool, bool] | None] = {s: None for s in SIDES}
         self.came_in: dict[str, int] = {s: 0 for s in SIDES}   # in before turn 1; a switch-in on turn T acts first on T+1
         self._odd = False                      # this turn was not plain (a lock, a recharge, two moves of one side)
@@ -226,8 +233,9 @@ class ConditionsTracker:
         if w and w != had and wc and wc["elapsed"] == 0:      # a start line, not "already up"
             self.start_events.append({"name": f"weather_{w}", "side": None, "kind": "weather"})
         mover, self._mover = self._mover, None
+        mkey, self._mover_key = self._mover_key, None
         self._feed_moves(t, changes)
-        self._feed_miss(t, self._mover or mover)      # a page may hold the "used" line and the miss
+        self._feed_miss(t, self._mover or mover, self._mover_key or mkey)   # a page may hold the "used" line and the miss
         self._feed_switches(t, changes)
         first = self._first_side(t)
         if first and cph.LOAF[0] in t:
@@ -257,7 +265,7 @@ class ConditionsTracker:
                 self.vol[s]["perish"] = Entry(count=3, source="text", autodec=False)
             changes.append("both perish 3")
         if first and "fainted!" in t:
-            self._switch(first)
+            self._switch(first, t)
             changes.append(f"{first} fainted")
         return changes
 
@@ -267,6 +275,11 @@ class ConditionsTracker:
             return
         who = self._first_side(m.group(1) + " ")
         move = m.group(2).strip()
+        if move:      # per battler, whoever it is (in doubles an ally's line has no prefix and no tracked name)
+            key = _battler_key(m.group(1))
+            prev, n = self.by_name.get(key, ("", 0))
+            self.by_name[key] = (move, n + 1 if prev == move else 1)
+            self._mover_key = key
         if who is None or not move:
             return
         self.last_move[who] = move
@@ -286,17 +299,20 @@ class ConditionsTracker:
         if mv in ("minimize", "defense curl", "dragon cheer"):
             self._set_vol(who, mv.replace(" ", "_"), Entry(), changes)
 
-    def _feed_miss(self, t: str, mover: str | None) -> None:
+    def _feed_miss(self, t: str, mover: str | None, key: tuple[str, str] | None = None) -> None:
         # the lines hits.py reads as a miss or no effect, plus a failure, read only right after the mover's "used"
         # line (the game prints them there): each ends a growing chain (Rollout)
         # shortcut: English words, not the ROM's string table; a hack's own miss wording keeps the chain counting
         # up (shows more, never less); a matching line right after a "used" line that is not about that move
         # would end the chain early (shows less); read the battle strings if either misleads
         low = t.casefold()
-        if mover and self.streak[mover] is not None and any(
-                w in low for w in ("missed", "avoided", "protected itself", "doesn't affect", "unaffected",
-                                   "had no effect", "but it failed")):
+        if not any(w in low for w in ("missed", "avoided", "protected itself", "doesn't affect", "unaffected",
+                                      "had no effect", "but it failed")):
+            return
+        if mover and self.streak[mover] is not None:
             self.streak[mover] = (self.streak[mover][0], 0)
+        if key in self.by_name:
+            self.by_name[key] = (self.by_name[key][0], 0)
 
     def _feed_switches(self, t: str, changes: list[str]) -> None:
         # one list of switch lines (condition_phrases, checked against the ROM); "in", not startswith: the real
@@ -308,10 +324,10 @@ class ConditionsTracker:
         for side in ("foe", "you"):
             if side not in hit:
                 continue
-            self._switch(side)
+            self._switch(side, t)
             changes.append(f"{side} switch")
 
-    def _switch(self, side: str) -> None:
+    def _switch(self, side: str, t: str = "") -> None:
         keep = {}
         if (self.last_move[side] or "").casefold() == "baton pass":
             keep = {n: e for n, e in self.vol[side].items() if n in cph.BATON_PASSABLE}
@@ -319,6 +335,9 @@ class ConditionsTracker:
         self.last_move[side] = None
         self.first_move[side] = None
         self.streak[side] = ("", 0)
+        # shortcut: a battler named on the switch or faint line starts over; one the line does not name (a hack's
+        # wording) keeps its count, which shows more, never less
+        self.by_name = {k: v for k, v in self.by_name.items() if not (k[0] == side and k[1] in t)}
         self.acted[side] = None
         self.came_in[side] = self.turn
         self._mover = None
@@ -469,8 +488,10 @@ class ConditionsTracker:
         c = Conditions(turn=self.turn, weather=fe["weather"], terrain=fe["terrain"],
                        trick_room=fe["trick_room"])
         c.last_move, c.first_move = dict(self.last_move), dict(self.first_move)
-        if not self.restore_note:      # a replay that misses text cannot count a chain
-            c.streak = dict(self.streak)
+        if self.restore_note:      # a replay that misses text cannot count a chain
+            c.streak_why = {s: "a restart replayed a battle log that misses some text" for s in SIDES}
+        else:
+            c.streak, c.streak_why, c.by_name = dict(self.streak), dict(self.streak_why), dict(self.by_name)
             now_odd = any(n in self.vol[s] for s in SIDES for n in TURN_LOCKS)
             c.acted = {s: a and (a[0], a[1], a[2] and not now_odd) for s, a in self.acted.items()}
             # a side's streak is None after a restart with no log: when it came in is unknown too
@@ -507,6 +528,28 @@ def _field_entry(counter: dict) -> Entry:
     return Entry(lasts="-".join(str(max(x, 1)) for x in left), approx=True, autodec=False)
 
 
+def _battler_key(who: str) -> tuple[str, str]:
+    """(side, name) of a "used" line's battler text: a foe prefix makes it the foe's, anything else ours."""
+    who = normalize(who)
+    side = "foe" if who.startswith(FOE_PREFIXES) else "you"
+    for p in FOE_PREFIXES + YOU_PREFIXES:
+        if who.startswith(p):
+            return side, who[len(p):].strip()
+    return side, who
+
+
+def battler_streak(c: Conditions, side: str, name: str | None, twin: bool) -> tuple[tuple[str, int] | None, str | None]:
+    """(streak, why unknown) of one battler on `side` in a double battle, from the tracked text. `twin`: its ally
+    has the same name, so the text cannot tell their chains apart."""
+    if c.streak_why.get(side):
+        return None, c.streak_why[side]
+    if twin:
+        return None, "both battlers on that side share a name; the text cannot tell their chains apart"
+    if not name:
+        return None, "the battler's name was not read"
+    return c.by_name.get((side, normalize(name)), ("", 0)), None
+
+
 def conditions_from_state(state) -> Conditions:
     """The tracker-less fallback: only what `status2` shows (source "ram")."""
     t = ConditionsTracker()
@@ -514,6 +557,7 @@ def conditions_from_state(state) -> Conditions:
     t.apply_ram("foe", getattr(state.foe, "volatile", None) or {})
     c = t.export()
     c.streak = {s: None for s in SIDES}     # no battle text: a chain's length is unknown
+    c.streak_why = {s: "no battle text was read" for s in SIDES}
     return c
 
 

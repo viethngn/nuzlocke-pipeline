@@ -234,6 +234,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                 in_battle, fresh = True, False
             if in_battle and not fresh:      # an open battle and nothing to replay: a chain under way cannot be counted
                 self.conditions.streak = {s: None for s in self.conditions.streak}
+                self.conditions.streak_why = {s: "a restart mid-battle with no log to replay"
+                                              for s in self.conditions.streak}
                 self._items_unread = True
                 self._run_tries = None
             return
