@@ -200,6 +200,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._call: Call | None = None           # the call in progress: every turn page it reads is observed
         self._pp_base: dict = {}                 # side -> (personality, {move: PP}) read at the last action menu
         self._items_used: list[dict] = []        # this battle's battle_item events (user, item) from the hit log
+        self._item_watch: list[dict] = []        # bag items used this call: their target read page by page (use_item.py)
         self._items_unread = False               # a battle open at a restart: its earlier item lines are not counted
         self._items_ctx: tuple | None = None     # (foe party, player names) read once per battle for trainer_items
         self._run_tries: int | None = 0          # this battle's run actions that reached the escape formula; None: unknown
@@ -1092,6 +1093,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                 if ev["type"] in ("ko", "faint") and "cause" in ev["hit"]["unknown"]:
                     self._name_unread_move(ev, snap or {})
             call.events += evs
+        self._watch_items(raw)
         call.lines.append(raw)
         self._battle_lines.append(raw)
         t = raw.lower()

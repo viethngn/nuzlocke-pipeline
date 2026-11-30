@@ -596,7 +596,11 @@ class DoublesMixin:
             entered.append(o)
         self._turn_open = True
         call.expect_leave = True
-        out = self._drive(call)
+        self._item_watch = [info for _, info in items]
+        try:
+            out = self._drive(call)
+        finally:
+            self._item_watch = []
         if out.get("reason") == "move_refused":     # the last order's refusal, read by the drive before any turn text
             last = entered[-1]
             err = self._refused(call, BATTLER[last.pos], self._what(last, fs), self._fscreen().text)

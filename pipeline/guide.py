@@ -846,7 +846,7 @@ TOPICS: dict[str, dict] = {
                            "Ether-type item that asks for a move), bad_action (a target for an item that takes none),"
                            " rule_blocked (banned, or no items in battle). failed/no_effect when the game says it "
                            "won't have any effect: back at the action menu, the item kept, the turn not spent. A used"
-                           " item comes back as `item_event` (item_used, HP before and at the end of the call). "
+                           " item comes back as `item_event` (item_used, HP before and once the item took effect, before any move). "
                            "{\"evolution\": \"allow\"|\"cancel\"}: answers an evolution scene it stopped at (the packet "
                            "shows the stats and moves before and after; cancel holds B through the scene and is permanent for "
                            "that level-up). After a cancel `evolution` says what happened: {asked, evolved (true, false "
