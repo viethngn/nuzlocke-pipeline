@@ -55,7 +55,8 @@ def _item_sources(events: list[dict]):
 
 def compute_reach(graph, events: list[dict], segments: list[dict], seeds: set[str],
                   hm_badge: dict[str, int], story: bool = True, script_warps: bool = True,
-                  flag_setters: dict | None = None, unknown_open: bool = False) -> Reach:
+                  flag_setters: dict | None = None, unknown_open: bool = False,
+                  open_edges: set | None = None) -> Reach:
     """`story` False = the free pass: `script_warp` ("story") and `flag_clear` edges are closed, except a script warp
     whose `checks` are only flags, each set by a script (`flag_setters`, flag_setters.json) on a map reachable by then:
     it opens from that segment (need `flag:<n>`). `script_warps` False closes only the script warps (ferries, ticket
@@ -65,7 +66,7 @@ def compute_reach(graph, events: list[dict], segments: list[dict], seeds: set[st
     `shown:<n>`); with no such clearer the edge is unknown and closed. `unknown_open` True (what the unread might give)
     opens it from the start when nothing clears the flag or a clearer has a condition of its own (a variable, a check).
     A `var_gated` edge (a ride whose script runs only behind a game variable) is unknown the same way: closed, and open
-    only with `unknown_open`."""
+    only with `unknown_open`, or when its (from, to) is in `open_edges` (its condition read holding now)."""
     last = segments[-1]["index"] if segments else 0
     nodes = {n["id"]: n for n in graph.nodes}
     setters = (flag_setters or {}).get("setters", {})
@@ -78,7 +79,7 @@ def compute_reach(graph, events: list[dict], segments: list[dict], seeds: set[st
     for e in graph.edges:
         if e["from"] in nodes and e["to"] in nodes:
             need = {GATE_MOVE[e["gate"]]} if e["gate"] in GATE_MOVE else set()
-            if e.get("var_gated") and not unknown_open:
+            if e.get("var_gated") and not unknown_open and (e["from"], e["to"]) not in (open_edges or ()):
                 continue        # a ride behind a game variable: when it runs is not read, so it opens nothing
             if flag_setters is not None and e["gate"] == "story" and e.get("hide_flag") and not e.get("var_gated"):
                 # a clearer behind a variable or a check of its own can not be placed: its segment is unknown

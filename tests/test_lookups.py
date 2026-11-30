@@ -662,3 +662,34 @@ def test_boss_notes_any_case_but_function_words_only_as_a_name(tmp_path):
                                     "- 2026-11-22 t/e000008: Q: May I go? A: no"], boss=("may-12", "May"))
     assert L.boss_info(ex, name_or_id="May")["notes"] == ["then May used Mudkip", "MAY's Mudkip",
                                                           "Q: May's Mudkip? A: yes", "Q: who leads? A: May"]
+
+
+def _boat_ext(tmp_path):
+    """An island (static segment 5) reached from the town by a ride whose script runs while flag 739 is clear."""
+    import json
+    ride = {"from": "1.0:0", "to": "1.8:0", "kind": "script_warp", "gate": "story", "at": [5, 4], "map": "1.0",
+            "ride": True, "via": "Mr. Briney's boat", "var_gated": True, "var_when": [[{"flag": 739, "set": False}]]}
+    files = {
+        "areas": {"areas": [
+            {"id": "town", "name": "Town", "maps": ["1.0"], "order": 0, "first_segment": 0, "encounters": {}},
+            {"id": "isle", "name": "Isle", "maps": ["1.8"], "order": 1, "first_segment": 0, "first_segment_reach": 5,
+             "segment_basis": "reach", "encounters": {}}]},
+        "world_graph": {"nodes": [{"id": f"{m}:0", "map": m, "kind": "land", "tiles_count": 5} for m in ("1.0", "1.8")],
+                        "edges": [ride]},
+        "bosses": {"bosses": [], "segments": [{"index": i, "id": f"badge-{i + 1}", "kind": "badge"} for i in range(8)]},
+    }
+    for k, v in files.items():
+        (tmp_path / f"{k}.json").write_text(json.dumps(v))
+    return L.Extracted(tmp_path)
+
+
+def test_area_info_says_a_gated_way_reaches_the_area_now(tmp_path):
+    ex = _boat_ext(tmp_path)
+    st = lambda flags, flag: NS(map_group=1, map_num=0, flags=flags, flag=flag, badges=0, var=lambda n: None)
+    out = L.area_info(ex, state=st(bytes(256), lambda n: False), area="isle")
+    assert out["reachable_now"] == "Mr. Briney's boat, offered now (flag 739 reads clear)"
+    assert out["first_segment"] == 5 and out["segment_basis"] == "reach"
+    assert "reachable_now" not in L.area_info(ex, state=st(bytes(256), lambda n: n == 739), area="isle")
+    assert "reachable_now" not in L.area_info(ex, state=st(b"", lambda n: None), area="isle")     # unread
+    assert "reachable_now" not in L.area_info(ex, area="isle")                                    # no live state
+    assert "reachable_now" not in L.area_info(ex, state=st(bytes(256), lambda n: False), area="town")
