@@ -1027,3 +1027,15 @@ Round 5 (rotating gates and ROM independence; plan `docs/superpowers/plans/2026-
 320. `[battle]` A Truant battler that comes in after a faint loafs on its first turn; the preview says it acts (safe side). Open.
 321. `[battle]` The doubles preview had no rows for our right seat on the first turn (the foe's rows against it were there). Open.
 322. `[text]` The Briney ride stop keeps "may not be offered yet" while the ride is offered; the Groudon/Kyogre tile is listed as `unknown_effect` while the hint names the battle; the grid drew a trainer on Route 110 (10,19) where nobody stands. Open.
+
+## Fix round 6: what is closed (2026-11-30)
+Round 6 (the round 5 report's open items, Dive and the Mach Bike; spec `docs/superpowers/specs/2026-11-30-fix-round-6-design.md`, plan `docs/superpowers/plans/2026-11-30-fix-round-6.md`, decisions D-206 to D-211) was built in 9 tasks (Task 7c, falls, dropped by D-208), reviewed per task and as a whole in two areas, fixed in one wave, and proven on the test run `run-live-checks-3`: a live session (6 PASS, 3 FAILED) and a re-check of the live fixes (3 FIXED, 1 fixed in the guide only). Closed: 317, 319 (the planner reaches Sky Pillar from the sea; its climb is the user's, D-208), 321 (party fallback; the empty read did not come back live). Also: unusable gifts (D-206 2, D-209), cracked floors and holes, Dive both ways, straight Mach Bike rides.
+
+**New items met during round 6's live checks** (`task-9-live-report.md`, `task-9b-live-recheck-report.md` under `.superpowers/sdd/2026-11-30-fix-round-6/`):
+323. `[world]` Emerging from a dive needs B, not A; the tool pressed A. Fixed (D-211).
+324. `[world]` While riding, the bike's bag entry reads WALK, so getting off failed and every walk after a ride failed. Fixed: the entry is found by USE's function in the ROM (D-211).
+325. `[world]` A ride's walk to its start stepped on a ladder (Granite Cave B1F (8,5)) and the result said `ride_line_blocked`. Fixed (D-211).
+326. `[text]` Inside Sky Pillar, the stop at the closed door 24.78 (14,5) (`MB_SKY_PILLAR_CLOSED_DOOR`) says "pick a tile next to it" and names neither the closed door nor `ask_user`; the guide's travel topic says to `ask_user` (D-208). Open.
+327. `[text]` A `no_path` to a goal upstream of a current names a Slateport story gate. Open.
+328. `[gap]` Not reached live: a hole as a path-through and as a goal (Granite Cave has none), flag 739 at a new game (the `reachable_now` note at 0 badges), a forced unusable-gift send-out (it would end the test run), the dash's `interrupted/map_changed` path.
+329. `[minor]` Round 6 review minors left open: the "crosses a hole" text when the goal is a hole; `_yes_sends_gift` not gated on battle (a nickname yes refused out of battle when only unusable gifts are alive); the bike get-off before a walk's refusals; `_use_bike(True)` also uses the get-off alias (an Acro Bike); `nuz extract --only` rewrites the extraction report from the steps that ran only; the script walker misreads a `callnative`'s data on Route 117. Open.
