@@ -1156,3 +1156,12 @@ narrations in all). `check-log`: 1 gap (354).
 361. `[check]` Double preview right after a switch showed one move for the right seat; full the next turn.
 362. `[note]` Commentary dropped to 10 story lines in about 220 calls (stretch 4: 22 in 158). The prompt's lessons
      board went out as a placeholder by mistake and was sent in a follow-up; not likely the cause.
+
+## Fix round after tides-05 stretch 5 (2026-12-01, branch claude/live-run-commentary-44664c)
+Unit tests only (3633 passed); live checks pending.
+- Fixed: 336 (D-216, needs the world graph re-extracted), 337 and 347 (D-218), 340/351/353 (D-222, D-223), 344
+  (PokéNav D-217, needs `nuz discover <rom> --only pokenav` live; start menu D-221, D-223), 349 (D-215), 350
+  (D-219), 352 (D-220).
+- Not code: 348 (a lessons-board note: the rival's team follows the starter; listing every variant is right).
+- Waiting for a live check of the 16 object slots before a fix: 345 (likely also 322, 356).
+- Open, not in this round: 354-361.
