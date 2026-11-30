@@ -1,8 +1,10 @@
-# Handover: live play (written 2026-11-30)
+# Handover: development and live play (written 2026-11-30)
 
-Read this first in a fresh session that will run a real Nuzlocke run. It collects the method, the rules and the
-lessons of tides-01 to tides-04 and fix rounds 1 to 6. The details behind each line are in `docs/decision-log.md`
-(D-001 to D-212) and `docs/live-run-notes.md` (items 1 to 329).
+Read this first in any fresh session on this repo, whether it builds the pipeline or runs a real Nuzlocke run. It
+collects the method, the rules and the lessons of tides-01 to tides-04 and fix rounds 1 to 6. Sections 2-3 and 5-7
+are for live play; sections 9-12 are for development; sections 4 and 8 apply to both. The details behind each line
+are in `docs/decision-log.md` (D-001 to D-212) and `docs/live-run-notes.md` (items 1 to 329). Keep this file
+current: update it at the end of each play session or fix round.
 
 ## 1. Where things stand
 - `main` has everything (live-fixes merged at 8a509c4, D-212). Full suite: 3585 passed (`uv run pytest -q`).
@@ -133,3 +135,63 @@ lessons of tides-01 to tides-04 and fix rounds 1 to 6. The details behind each l
 - Cite the engine source (pokeemerald-expansion tag 1.9.3) for every game rule a fix relies on.
 - Each fix gets a test that fails without it; full suite green before each commit.
 - `./stop.sh` at the end of every live session.
+
+## 9. What the project is (for development)
+- Goal: Claude plays Nuzlocke runs of English Gen 3 GBA ROM hacks in mGBA at the level of goals ("travel to X",
+  "fight this turn"), not button by button and not by vision. Code steps, tracks state and writes an event log.
+  A separate comic writer (not in this repo) turns each run's log into 4-page comics per story step; this repo only
+  exports the log and visual reference assets (sprites, cast, location shots).
+- Design: `docs/superpowers/specs/2026-11-14-nuzlocke-pipeline-design.md`, then one spec per fix round.
+- Per ROM: a living wiki (`roms/<rom-id>/wiki/`, llm-wiki layout) reused across runs; gyms, trainers, Pokédex,
+  moves, items and areas come from `nuz extract` and `nuz wiki`.
+
+## 10. Code map
+- `pipeline/bridge/bridge.lua`: runs inside mGBA (`--script`), answers JSON over port 8888 (reads, writes, presses).
+  `pipeline/emu/client.py` talks to it. `pipeline/launch/` is `start.sh` / `stop.sh`.
+- `pipeline/mcp_server.py`: the `nuz` MCP tools the player uses. `pipeline/guide.py`: `help()` topics and the
+  server's instructions, made from the run's rules (the player briefing lives here, not in prompts).
+- `pipeline/state/`: reading RAM (party, bag, PC, slots). `pipeline/rom/`: the ROM side: `identify`, `onboard`,
+  `profile`, `discover/` (live RAM discovery), `tables.py`, `extract/` (maps, trainers, encounters, scripts, world
+  graph, reach), `sprites/`, `wiki/`, `doctor.py`.
+- `pipeline/world/`: map data, tile behaviours, the world graph, gates, reach. `pipeline/exec/`: the executor and
+  the goal tools (navigator, travel, field moves, menus, items, PC, mart, save, grind, hatch, naming).
+- `pipeline/battle/`: battle reading, preview (with the local `@smogon/calc` in `pipeline/calc/`), actions,
+  doubles, catching, learning moves, the hit log.
+- `pipeline/nuzlocke/`: the rules engine, the run ledger, level caps, families, lookups (`area_info` and friends).
+- `pipeline/run/`: the event log recorder, saves, cast, recap, `ask_user`, `check-log`.
+- `pipeline/dev.py`: `nuz dev` cheats (test runs only). `pipeline/cli.py`: the `nuz` command.
+- Per ROM (`roms/<rom-id>/`): `profile.json` (+ `profile_report.md` evidence), `extracted/`, `hack_features.yaml`,
+  `stories.yaml`, `wiki/`, `docs/`, `runs/<run-id>/` (`rules.yaml`, `run.json`, `events.jsonl`, `state.json`,
+  `cast.json`, `saves/` and `shots/` git-ignored).
+- `roms/emerald-us-f3ae0881/`: vanilla Emerald profile, a reference fixture only.
+
+## 11. Commands
+- Tests: `uv run pytest -q` (about 1 minute; live tests are excluded by default). Live tests: `uv run pytest -m live`
+  with an emulator running. The calc tests need `npm ci --prefix pipeline/calc` (start.sh does it).
+- Re-extract after a data change: `uv run nuz extract seaglass-3.0-b9f4d332` (always the full extract, never
+  `--only`, see 329), then commit only the changed files under `extracted/`.
+- What a ROM still lacks: `uv run nuz doctor <rom-id>`. New ROM: `nuz onboard`, `start.sh`, `nuz discover`,
+  `nuz tables`, `nuz extract`, `nuz wiki` (README "Adding a ROM"); read every `general` decision and the `rom:*`
+  decisions for the same base first.
+- Cheats on a test run: `uv run nuz dev <cmd>` (give-item, set-flag, set-var, set-badges, warp, set-party-mon, ...).
+
+## 12. How development is done here
+- **Flow:** the user names the work. Brainstorm (questions one at a time, options with a recommendation) → a spec in
+  `docs/superpowers/specs/` → a plan in `docs/superpowers/plans/` → **the user reviews the plan** → execution, usually
+  subagent-driven (one Opus implementer per task, one Opus reviewer per task, a whole-round review, one fix wave) →
+  live checks on `run-live-checks-3` → notes, decision entry, a closing report → the user decides to merge.
+- **Working files:** `.superpowers/sdd/<plan>/` (git-ignored): ledger `progress.md`, briefs, reports, reviews. Keep
+  them until the user decides on the merge. Implementers write a report file and return only status, commits, a test
+  line and concerns.
+- **Rulings:** while a plan runs, decide small open questions yourself and write each in the ledger as
+  `Ruling: what — why — cost if wrong`. Ask the user only about what changes what gets built, a merge or push, or
+  anything risky. The closing report lists every ruling with its cost if wrong.
+- **Audits:** whole-repo audits live in `docs/audits/<date>/`; their findings become fix items like live-run notes.
+- **Talking to the user:** very simple English, short sentences. End each reply with one or two lines on what was
+  not checked and the risk (ponytail mode "full"). When asking, give options with your recommendation first. Use
+  they/them for the user. Plans always go back to the user for review before building.
+- **Code style:** the smallest change that fully works; reuse what exists; a test that fails without each fix;
+  `shortcut: <limit>, <when to upgrade>` comments for known limits; cite the 1.9.3 source for game rules.
+- **Where the next work likely is:** the open items in section 7, and whatever tides-05 finds. Vanilla Emerald and
+  other engines are not kept working by round 6's features; a second ROM would need its profile and a check of
+  sections 4's "ROM independent" caveats (English text, expansion 1.9.3 layouts).
