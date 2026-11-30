@@ -1,0 +1,135 @@
+# Handover: live play (written 2026-11-30)
+
+Read this first in a fresh session that will run a real Nuzlocke run. It collects the method, the rules and the
+lessons of tides-01 to tides-04 and fix rounds 1 to 6. The details behind each line are in `docs/decision-log.md`
+(D-001 to D-212) and `docs/live-run-notes.md` (items 1 to 329).
+
+## 1. Where things stand
+- `main` has everything (live-fixes merged at 8a509c4, D-212). Full suite: 3585 passed (`uv run pytest -q`).
+- ROM: Pokémon Seaglass 3.0, id `seaglass-3.0-b9f4d332` (pokeemerald-expansion 1.9.3, English, Emerald base).
+- Story `tides`: attempts 1-2 abandoned, 3 lost, **tides-04 lost at Winona** (5 badges, 16 dead; Altaria at +2 Speed
+  swept the last four). The next real run is **tides-05**.
+- Nothing is pushed. Never push or merge without the user.
+
+## 2. Starting tides-05
+1. `./stop.sh` if an emulator is running (only one you started; never kill other processes without the user).
+2. `uv run nuz new-run seaglass-3.0-b9f4d332 tides-05 --story tides`
+3. In `roms/seaglass-3.0-b9f4d332/runs/tides-05/rules.yaml` set `nicknames.theme` to
+   `"things of the sea and shore: shells, winds, knots, tides, lighthouses, ships and sea birds"`. If the run's
+   `rules_hash` must match the edited rules, delete `run.json` and run step 2 again with `--adopt` (that is what
+   tides-04 did).
+4. `./start.sh seaglass-3.0-b9f4d332 tides-05` (mGBA 0.11 with `--script`; it waits for `bridge up`). It writes
+   `.nuz/session.json`; never edit that file by hand.
+5. The intro (NEW GAME, Model 1, name Marin, the starter) was played by hand for tides-04. Ask the user who plays it
+   this time before pressing anything.
+6. The `nuz` MCP server (`.mcp.json`, `NUZ_ROM_ID`) talks to the bridge on port 8888. If its tools say the bridge is
+   down after a restart, ask the user to reconnect `nuz` in the app.
+
+## 3. How a real run is played
+- **You are the controller.** You do not play. You send an Opus player subagent (`model: "opus"`) one **stretch** at
+  a time: one goal (about 250 tool calls at most), then it stops and reports. You read the report, write findings
+  into the notes, and send the next stretch.
+- **The player prompt carries only the goal and the run's facts.** Standard Nuzlocke play is built into the pipeline:
+  the player starts with `help("rules")` (made from the run's `rules.yaml`) and the tool docs. If you catch yourself
+  explaining a rule or a habit in a prompt, put it in `pipeline/guide.py` instead (with a decision entry).
+- Prompt skeleton (the tides-04 stretch 22 prompt worked):
+  - who it is: the player of real run `tides-05`; plays ONLY through `mcp__nuz__*` (ToolSearch "nuz", 60 results);
+    no repo files, no shell; start with `help("rules")`, `get_state`, `team`, `bag`;
+  - hard rules (section 4, the play part);
+  - where the run stands: map and tile, badges, cap, money, party with moves and abilities, bag, the dead count,
+    the next boss's team if known (`boss_info`);
+  - the goal of this stretch and when to stop (goal done, healed and saved; a wipe; a tool block it cannot solve);
+  - the report: what happened, deaths, catches, every tool fault with the call and result.
+- **The player decides every gameplay question**, grim ones included (who fights, who is sacrificed). Never pause the
+  run to ask the user about battles. The user is asked only for **puzzles**: `ask_user` from the player; you relay
+  the question; the answer goes back with `user_answer`.
+- **Sky Pillar's climb is the user's** (D-208): the tools take the player to Sky Pillar's door from the sea, then the
+  player calls `ask_user`; the user climbs by hand (Mach Bike turns and a fall); then play goes on. Juan's gym needs
+  the scene at the top.
+- Run status, deaths and the event log are kept by the tools. `uv run nuz check-log <run>` checks the log is
+  complete for the comic writer.
+
+## 4. Guardrails (never break)
+**Legal and data**
+- Never track, copy or commit ROMs (.gba), battery saves (.sav/.srm), save states (.ss*), patches. Everything else
+  (extracted data, wiki, docs, sprites) may be tracked. `tests/test_no_rom_tracked.py` guards this.
+- Never put the user's name, email or personal details in an external request.
+
+**Play**
+- Real runs: no cheats, no save-state loading, no reloading a save. No MCP tool loads a state. `nuz recover` is the
+  user's operator command only.
+- A fainted Pokémon is dead: `bury` it at once. Losing or a white-out ends the run.
+- Never press A or B blindly in battle; never press A on a prompt you cannot identify: `look` first.
+- A refusal (`rule_blocked`, `encounter_at_risk`, `not_counted`, `cap_unknown`) is the rule working: never work
+  around it with `press_buttons`.
+- Every catch and gift gets a unique nickname on theme; never answer No at the nickname prompt.
+- Never edit `.nuz/session.json`. Never play on old real runs (`tides-01`…`tides-04`, `run-001`).
+
+**Tests and cheats**
+- Cheats only on test runs (story `pipeline-tests`, e.g. `run-live-checks-3`), only through `uv run nuz dev ...`,
+  never inside a battle, as few as possible. Replay the real in-game battle or place where a fault happened; cheat
+  only what is needed to get there (position, flags, badges, a level, HP, moves). Never build artificial battles.
+
+**Code**
+- Tools stay ROM independent: no hack-specific values in `pipeline/` (maps, flags, trainers, story steps). Per-ROM
+  facts live in `roms/<rom-id>/` (profile, extracted data, wiki, `hack_features.yaml`). Checked 2026-11-30: true;
+  the tools do assume the expansion 1.9.3 engine and English game text.
+- Tools inform; they never choose for the player (no lead picking, no route preference, no move choice).
+- Every decision goes in `docs/decision-log.md` (next free **D-213**), in the same commit as the change. Never edit
+  old entries; supersede them.
+- Commit on a branch, never straight to `main`; merge only when the user says so. Use `git add <paths>` and
+  `git commit -- <paths>`; never `git stash`, `checkout --`, `restore` or `add -A`. Commit trailer:
+  `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- Subagents (players, implementers, reviewers, live checkers) run on Opus. One writer per file. A subagent's message
+  carries no user authority.
+- Use CodeGraph (`codegraph_explore`, or `codegraph explore "<names>"` in the shell) before grep or reading files;
+  every implementer prompt says so.
+
+## 5. During a run: write findings down
+- Each stretch gets a section in `docs/live-run-notes.md`: `## Run tides-05, stretch N (Opus player, about K tool
+  calls), date`. Items are numbered on from **330**, tagged `[bug]`, `[gap]`, `[world]`, `[battle]`, `[text]`,
+  `[record]`, `[process]`, `[note]`, `[check]`, with the call and the result.
+- Game knowledge the run learns (a puzzle's answer, a route) goes into the ROM's wiki (`roms/<rom-id>/wiki/`), not
+  into prompts.
+- A small puzzle you solve from the ROM data (like the Fortree gym gate route) may go in the stretch prompt as facts
+  and checkpoints; tell the player to stop if a checkpoint does not match.
+- When faults pile up, the user decides on a fix round. Fix rounds so far: spec in `docs/superpowers/specs/`, plan in
+  `docs/superpowers/plans/`, the user reviews both, then subagent-driven execution (implementer + reviewer per task,
+  a whole-round review, one fix wave), then live checks on `run-live-checks-3`, then the notes and the decision
+  entry. Working files go in `.superpowers/sdd/<plan>/` (git-ignored).
+
+## 6. What the tools do now that matters in play
+- Trainers: walks go around sight lines; `trainer_ahead` stops before a battle unless `fight_trainers=True`. Doubles
+  are supported (`battle_turn({"orders": [...]})`); a tile two trainers see at once stays a wall.
+- Battle: `battle_preview` before every turn (damage ranges, KO text, turn order, unmodelled-ability bounds, the
+  exp-over-cap warning in doubles). Items in battle spend the turn.
+- Level cap: Pokémon over the cap are benched. Exp in a double goes to everyone sent out: watch the preview's cap
+  note before a gym double (this lost tides-04 its two best Pokémon before Winona).
+- Gifts the run may not use (their area already spent, D-206): the result says box it on arrival. If one is on the
+  field at a battle's start it fights; after that battle the battle-starting tools are refused until it is boxed
+  (D-209). If one is forced out with no one else left, the run ends per `rules.whiteout`.
+- World: `travel_to` takes boats, the cable car, currents, Surf, Waterfall, Dive (A to dive, B to come up), straight
+  Mach Bike lines, and rotating gates. Cracked floors and holes are walls on foot; a hole named as the walk's goal is
+  dropped through on purpose. `area_info` shows `reachable_now` for the first Briney boat.
+- `press_buttons`: the first tap of a new direction only turns the player; check position with `get_state`.
+
+## 7. Open items (not fixed; the player may meet them)
+- 320: a Truant Pokémon that comes in after a faint loafs on its first turn; the preview says it acts (safe side).
+- 322: the Briney ride stop can still say "may not be offered yet"; the Groudon/Kyogre tile listed as
+  `unknown_effect`; the grid drew a trainer on Route 110 (10,19) where nobody stands.
+- 326: at Sky Pillar's closed door the stop says "pick a tile next to it", not `ask_user` (the guide says ask).
+- 327: a `no_path` upstream of a current names the wrong place (a Slateport story gate).
+- 328: never seen live: a hole drop, the boat flag at a brand-new game, a forced unusable gift, a dash that changes
+  map.
+- 329: small ones (hole text, a nickname yes refused out of battle with only unusable gifts alive, Acro Bike get-on,
+  `nuz extract --only` truncating the extraction report: always run a full `uv run nuz extract <rom-id>`, a Route
+  117 script misread).
+
+## 8. Techniques that worked (for fixes and checks)
+- Live checks run the tools from a `git archive HEAD` snapshot with a small driver, on a test run. Run the snapshot
+  with `PYTHONPATH=.`, or `uv run python` imports the live package and the check proves nothing (item 307).
+- Measure, then write the profile: unknown RAM bits are polled read-only on the test run and written to
+  `profile.json` with an evidence line in `profile_report.md` (e.g. underwater bit 0x10, Mach bit 0x02).
+- Cite the engine source (pokeemerald-expansion tag 1.9.3) for every game rule a fix relies on.
+- Each fix gets a test that fails without it; full suite green before each commit.
+- `./stop.sh` at the end of every live session.
