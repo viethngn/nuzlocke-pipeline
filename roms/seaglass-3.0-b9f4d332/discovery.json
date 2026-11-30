@@ -1,21 +1,15 @@
 {
  "rom_id": "seaglass-3.0-b9f4d332",
- "started": "2026-11-22T14:46:12+00:00",
- "updated": "2026-11-22T14:46:12+00:00",
+ "started": "2026-11-30T17:04:05+00:00",
+ "updated": "2026-11-30T17:04:06+00:00",
  "steps": [
   {
-   "name": "conditions",
+   "name": "pokenav",
    "status": "done",
-   "found": [
-    "gStatuses3",
-    "gBattleWeather"
-   ],
-   "evidence": [
-    "gStatuses3: 1 queued pair(s): exactly bit(s) ['leech_seed'] flipped on at the implied index",
-    "gBattleWeather: 4 queued pair(s): ['weather_rain', 'weather_sand', 'weather_sun'] set exactly one of its B_WEATHER_* bits in this u16 (expansion layout, mechanics.WEATHER_BITS); unchanged in 1 other pair(s)"
-   ],
-   "started": "2026-11-22T14:46:12+00:00",
-   "ended": "2026-11-22T14:46:12+00:00"
+   "found": [],
+   "evidence": [],
+   "started": "2026-11-30T17:04:05+00:00",
+   "ended": "2026-11-30T17:04:06+00:00"
   }
  ],
  "question": null

@@ -2540,3 +2540,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** `sStartMenuActions` is static and never cleared, so any later multichoice with ≥3 entries (and a yes/no before the Pokédex) read as the start menu and D-221 would refuse `choose` there; a stale `_pending_learn` misnamed a new battle; a faster lead's hit on Bide's first turn read as stored damage (the false alarm the user ruled out).
 - **Cost if wrong / revisit when:** a multichoice exactly as long as the start menu whose stale list ends in its last entry would still match (closing that needs the start menu's window id, a new discovery field). Live checks pending.
 - **Refs:** `pipeline/exec/menus.py`, `executor.py`, `grind.py`; tests in `test_menus.py`, `test_executor.py`, `test_grind.py`
+
+### D-224 · 2026-12-01 · rom:seaglass-3.0-b9f4d332: PokéNav callback2 discovered live; the object reader is right
+- **By:** claude (live checks on run-live-checks-3, user approved the fix round)
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** `mode_signatures.pokenav = 0x081CE291` (CB2 of the PokéNav), stable over 60 reads; the same value on the main menu, the Match Call list and a live call to Mr. Stone, so one signature covers the forced post-Devon call (D-217). No object-reader change for notes 345/356/322: the 16 gObjectEvents slots in Briney's cottage, the Shipyard and Route 110 had the right map, no duplicate ids and no stale slots (only the invisible follower, id 254, already filtered). 345 was two wandering NPCs (movement types 50/51) moving between calls; 356's `live: false` meant "not spawned yet" (outside the camera's spawn window), not a ghost.
+- **Why:** live-run notes 344, 345, 356; the 345 fix waited for this check (user ruling).
+- **Cost if wrong / revisit when:** 322 (tides-04) did not reproduce under tides-05's story state. `live: false` still reads as "absent"; a clearer label is a separate fix.
+- **Refs:** `roms/seaglass-3.0-b9f4d332/profile.json`, `profile_report.md`, `discovery.json`; driver in the session scratchpad
