@@ -248,7 +248,7 @@ def discover(rom_id: str, layout: str | None = None, ask: Ask = input,
              only: set[str] | None = None, out: Found | None = None) -> Profile:
     from pipeline.launch.launch import find_rom
     from pipeline.rom.profile import ProfileError, load_profile
-    from pipeline.state.reader import read_state
+    from pipeline.state.reader import check_rom, read_state
 
     if (set(ALL_STEPS) if only is None else only) & PRESSING_STEPS:    # never press keys in a real run
         from pipeline.dev import require_test_run
@@ -256,7 +256,13 @@ def discover(rom_id: str, layout: str | None = None, ask: Ask = input,
     rom_path = rom_path or find_rom(rom_id)
     info = identify(rom_path)
     c = client or EmuClient()
-    c.ping()
+    game = c.ping()
+    # never write another game's findings into this ROM's profile: the header first (a clear message), then the
+    # ROM's own bytes (hacks share their base's header); a new ROM has no profile, so compare with the file itself
+    if ((game.get("title") or "").rstrip("\x00 "), game.get("code")) != (info.title, info.game_code):
+        raise ProfileError(f"the emulator runs {game.get('title')!r} ({game.get('code')}), not {rom_id} "
+                           f"({info.title!r}, {info.game_code}): load {rom_path} in mGBA first")
+    check_rom(c, types.SimpleNamespace(rom_id=rom_id, fingerprint=make_fingerprint(rom_path)))
     try:
         existing = load_profile(rom_id)
     except ProfileError:
