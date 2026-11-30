@@ -451,3 +451,38 @@ def test_a_tm_forget_with_one_cursor_byte_is_calibrated_as_before(monkeypatch):
     r = ex.field_learn_move(2)
     assert r["status"] == "done" and r["learned"], r
     assert keys[:7] == ["Down", "Down", "Up", "Up", "Down", "Down", "A"] and e.m[Ewram.CUR] == 2
+
+
+@pytest.mark.parametrize("off", [0, 1])
+def test_a_tm_forget_needs_every_cursor_candidate_on_the_slot_before_a(monkeypatch, off):
+    """Review of note 369: a byte that copied the cursor through calibration (Ewram twin) and then reads off by
+    `off`: 0 forgets as before, 1 refuses with no A and no B and clears the TM."""
+    import pipeline.battle.learn as learn_mod
+    from tests.test_actor_learn import Ewram
+    monkeypatch.setattr(items_mod, "calibrate_cursor", learn_mod.calibrate_cursor)
+    e = Ewram(twin=0)
+    ex = Ex(["1, 2 and... poof!", "forgot x.", "learned y!"])
+    if off:                                            # a TM's learn (the fake party has no species for its done path)
+        ex._tm_pending = {"item": "Tm19", "item_id": 600, "qty_before": 1, "move": "Y", "seen": True}
+    d = ex._menus_cache
+    d.c = NS(read=lambda a, n: e.read_many([(a, n)])[0], read_many=e.read_many, advance=e.advance)
+    d.move_cursor = MenuDriver.move_cursor.__get__(d)
+    keys, tap = [], d.tap
+
+    def ewram_tap(k, n):
+        keys.append(k)
+        if len(keys) == 5:
+            e.twin = off                               # calibration done: the copy (moved first) now reads row + off
+        if k in ("Up", "Down"):
+            e.tap(k)
+        else:
+            tap(k, n)
+    d.tap = ewram_tap
+    r = ex.field_learn_move(2)
+    if off == 0:
+        assert r["status"] == "done" and r["learned"] and keys[:7] == ["Down", "Down", "Up", "Up", "Down", "Down", "A"]
+        assert e.m[Ewram.CUR] == e.m[0x100] == 2
+        return
+    assert (r["status"], r["reason"]) == ("failed", "menu_desync") and "candidate bytes disagree" in r["hint"], r
+    assert keys == ["Down", "Down", "Up", "Up", "Down"] and e.m[Ewram.CUR] == 1 and e.m[0x100] == 2
+    assert ex._tm_pending is None and "press_buttons Up/Down" in r["hint"]
