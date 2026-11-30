@@ -2391,3 +2391,12 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** full Mach and Acro riding (Acro opens only optional areas here); no riding (the run stalls).
 - **Cost if wrong / revisit when:** a hack whose story needs the Acro Bike needs it built.
 - **Refs:** `docs/superpowers/plans/2026-11-30-fix-round-6.md` Task 7b; `.superpowers/sdd/2026-11-30-fix-round-6/task-5-report.md`.
+
+### D-208 · 2026-11-30 · Sky Pillar's climb is the user's, by hand; the tools ride straight lines only
+- **By:** user ("You climb it by hand"); claude (the ruling on Task 7c)
+- **Scope:** general; rom:seaglass-3.0-b9f4d332
+- **Decision:** `travel_to` rides the Mach Bike on straight lines only (Task 7b: a two-step run-up, the line ends against a wall or a map side with no connection, never on a door or warp). Sky Pillar's climb is handed to the user like a puzzle: the player calls `ask_user` when `travel_to` stops at a `mach` gate with no ride line, the user rides it in mGBA, and the agent carries on. Task 7c (falls) is dropped.
+- **Why:** Task 7b's fix round counted ride lines on the 114 `mach` edges: 16 usable. Sky Pillar's floors are one-tile islands between cracked strips; crossing them needs full-speed turns pressed inside a 4-frame window at a tile centre (1.9.3 `bike.c`, `CrackedFloorPerStepCallback`), plus a deliberate fall on 24.82. The Python bridge cannot promise that timing.
+- **Alternatives:** a frame-exact riding routine in the Lua script with a turn planner and falls (large, timing unproven); leaving the climb open.
+- **Cost if wrong / revisit when:** each run needs the user once at Sky Pillar; build the Lua routine if that becomes a burden or another hack needs turns.
+- **Refs:** `.superpowers/sdd/2026-11-30-fix-round-6/task-7b-report.md` (fix section); commits 91e54d9, be2441e.
