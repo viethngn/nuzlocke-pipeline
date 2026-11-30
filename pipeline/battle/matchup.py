@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+from pipeline.battle.conditions import SIDES, conditions_from_state
 from pipeline.battle.preview import _id, _incoming, battle_preview, calc_stats, upper_pct
 from pipeline.battle.state import BOOST_KEYS, BattleMon, BattleState, _field
 from pipeline.rom.tables import CATEGORIES, TYPE_NAMES
@@ -160,6 +161,13 @@ def _warnings(previews: list[dict]) -> list[str]:
     return out
 
 
+def _fresh(st: BattleState) -> BattleState:
+    """`st` at a battle's start: no one has moved yet, so a chain (Rollout) starts at its first hit."""
+    st.conditions = conditions_from_state(st)
+    st.conditions.streak, st.conditions.streak_why = {s: ("", 0) for s in SIDES}, {s: None for s in SIDES}
+    return st
+
+
 def boss_matchup(boss: dict, party: list, tables, calc, rules: dict) -> list[dict]:
     """Per boss foe {foe, level, item, ability or ability_one_of, vs}: for each party member in `party`, the foe's
     best hit on it and its best hit on the foe, and who is faster. The caller passes only the living members (dead
@@ -201,7 +209,7 @@ def boss_matchup(boss: dict, party: list, tables, calc, rules: dict) -> list[dic
         row["vs"] = []
         for name, me, m in mons:
             runs = [(f, mr, fd) for f, _ in foes for mr, fd in _runs(me, f)]
-            row["vs"].append(_vs([battle_preview(BattleState(True, mr, f, fd), tables, calc, rules=rules, player_evs=m.evs)
-                                  for f, mr, fd in runs], name, foes[0][1], t.get("moves") is not None,
+            row["vs"].append(_vs([battle_preview(_fresh(BattleState(True, mr, f, fd)), tables, calc, rules=rules,
+                                                 player_evs=m.evs) for f, mr, fd in runs], name, foes[0][1], t.get("moves") is not None,
                                  [f.ability for f, _, _ in runs]))
     return out
