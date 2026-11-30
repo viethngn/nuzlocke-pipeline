@@ -13,7 +13,7 @@ from pipeline.emu.client import BridgeError, BridgeTimeout
 from pipeline.battle.preview import upper_pct
 from pipeline.battle.texts import load_texts
 from pipeline.exec.result import goal_result
-from pipeline.exec.status import CANNOT_ACT, StatusMixin, status_name
+from pipeline.exec.status import BAD_STATUS, StatusMixin, status_name
 from pipeline.nuzlocke.families import shedinja_species
 from pipeline.nuzlocke.ledger import mon_key
 from pipeline.nuzlocke.lookups import Extracted
@@ -24,6 +24,24 @@ MAX_TURNS = 30
 BATTLE_END = ("battle_won", "ran", "foe_fled", "caught")
 RESULT_KEYS = ("status", "goal", "reason", "steps", "state_summary", "hint", "new_events")
 YOURS = ": the battle is open, yours to play"
+STAGE_NAMES = {"atk": "Attack", "def": "Defense", "spe": "Speed", "spa": "Sp. Atk", "spd": "Sp. Def", "acc": "accuracy",
+               "eva": "evasion"}
+CRIPPLED_STAGE = -4     # a lead stat stage at or below this hands the battle over (user ruling, note 340)
+
+
+def _hp_now(pv, side: str) -> int | None:
+    """The preview's live battle HP of ``side`` ("12/40" -> 12); None when unread."""
+    v = str(((pv.get("hp") if isinstance(pv, dict) else None) or {}).get(side) or "").partition("/")[0]
+    return int(v) if v.isdigit() else None
+
+
+def _lock_text(nick: str, lock: dict) -> str:
+    """move_lock's result in words."""
+    if lock.get("skips_turn"):
+        return f"{nick} is {lock['by']}: no move this turn"
+    if "by" in lock:
+        return f"{nick} is locked into {lock.get('forced') or 'one move'} by {lock['by']}"
+    return f"{nick} cannot use " + ", ".join(f"{m} ({w})" for m, w in (lock.get("blocked") or {}).items())
 
 
 def exp_gen(profile) -> int | None:
@@ -341,9 +359,9 @@ class GrindMixin(StatusMixin):
                               f"{lead.nickname} is already Lv. {lead.level}, at or over the target {target}: no battle was played")
             if n["battles"] >= max_battles:
                 return finish("done", "max_battles", f"{n['battles']} battles done, target {target} not reached")
-            for m in party:     # a status the player started with is the player's call: a new one, or a lead that cannot act, stops
+            for m in party:     # a statused lead never fights (user ruling, note 340); another member: only a new status stops
                 b = status_name(m) if m.hp > 0 else None
-                if b and ((key(m) == k and b in CANNOT_ACT) or status0.get(key(m)) != b):
+                if b and (key(m) == k or status0.get(key(m)) != b):
                     return finish("interrupted", "status", self._status_hint(m, b))
             if not lead.pp[slot]:
                 return finish("interrupted", "no_pp", f"{lead.nickname}'s {name} has no PP left: heal_at_center or an Ether, then call grind again")
@@ -374,6 +392,7 @@ class GrindMixin(StatusMixin):
         """One wild battle with the lead (mon key ``k``) and move ``slot``: None when it ended (counted in n["battles"]), else
         (status, reason, hint, extra), the battle left as it is. ``share_off``: only the lead is in the cap projection."""
         act, seen = {"advance": True}, None
+        prev_foe = bide_from = None     # the foe's HP last turn; its HP when it began storing Bide
         r = self.battle_turn(act)
         for turn in range(MAX_TURNS + 1):
             n["steps"] += r.get("steps", 0)
@@ -385,6 +404,11 @@ class GrindMixin(StatusMixin):
             if not (r["status"] == "done" and r["reason"] == "turn"):
                 if any(isinstance(e, dict) and e.get("type") == "battle_end" and e.get("outcome") == "won" for e in r.get("new_events") or []):
                     n["battles"] += 1       # won, then a learn prompt or an evolution: still a battle fought
+                if r["reason"] == "evolution":      # outside the battle the state reads mode unknown: name the prompt (note 353)
+                    who = r.get("mon") or "a party Pokémon"
+                    to = f" into {r['to']}" if r.get("to") else ""
+                    r = {**r, "hint": f"the evolution prompt is on screen ({who} is evolving{to}): answer it with "
+                         'battle_turn({"evolution": "allow"}) or battle_turn({"evolution": "cancel"}), then call grind again'}
                 return (r["status"], r["reason"], r.get("hint"), {x: v for x, v in r.items() if x not in RESULT_KEYS})
             st, pv = self._state(), self.battle_preview()
             back = {"preview": pv}
@@ -402,10 +426,38 @@ class GrindMixin(StatusMixin):
             live = str(((pv.get("hp") if isinstance(pv, dict) else None) or {}).get("you") or "").partition("/")[0]
             # the battle's own HP (gBattleMons, as the preview reads it): the party copy can lag mid-battle; the lower wins
             now = NS(nickname=lead.nickname, hp=min(lead.hp, int(live)) if live.isdigit() else lead.hp, max_hp=lead.max_hp)
-            if one_shot(pv, now, name):
-                return ("interrupted", "danger", danger_hint(pv, now, name) + YOURS, back)
             vol = {s: ((((pv.get("conditions") if isinstance(pv, dict) else None) or {}).get(s) or {}).get("volatiles") or {})
                    for s in ("you", "foe")}
+            foe_hp = _hp_now(pv, "foe")
+            if "bide" in vol["foe"]:    # storing: what it took since it began comes back doubled (gBideDmg itself is unread)
+                bide_from = bide_from if bide_from is not None else prev_foe if prev_foe is not None else foe_hp
+                if foe_hp is None or bide_from is None or foe_hp < bide_from:
+                    took = f"{bide_from - foe_hp} HP" if foe_hp is not None and bide_from is not None else "an unread amount"
+                    return ("interrupted", "bide_stored", f"the foe is storing energy with Bide and has taken {took} "
+                            f"since it began: it returns twice the damage stored to {lead.nickname}" + YOURS, back)
+            else:
+                bide_from = None
+            prev_foe = foe_hp
+            # a Bide row is a bound of 2x what it could store, never this turn's hit while nothing is stored (note 351)
+            # shortcut: a foe slower than us that stored nothing could still take this turn's hit and unleash it; read gBideDmg if that bites.
+            seen_pv = {**pv, "theirs": [x for x in pv["theirs"] if str(x.get("move") or "").casefold() != "bide"]} \
+                if isinstance(pv, dict) and isinstance(pv.get("theirs"), list) else pv
+            if one_shot(seen_pv, now, name):
+                return ("interrupted", "danger", danger_hint(seen_pv, now, name) + YOURS, back)
+            stat = str(((pv.get("status") if isinstance(pv, dict) else None) or {}).get("you") or "").split(" ")[0].lower()
+            b = stat if stat in BAD_STATUS else status_name(lead)
+            if b:
+                return ("interrupted", "status", f"{lead.nickname} is {self._status_facts(lead, b)}" + YOURS, back)
+            run = (pv.get("run") if isinstance(pv, dict) else None) or {}
+            if run.get("blocked") and not str(run["blocked"]).startswith("the game's first battle"):
+                return ("interrupted", "trapped", f"{lead.nickname} cannot escape: {run['blocked']}" + YOURS, back)
+            if lock := (pv.get("lock") if isinstance(pv, dict) else None):    # move_lock(): Encore, Taunt, Disable, rampage ...
+                return ("interrupted", "move_locked", _lock_text(lead.nickname, lock) + YOURS, back)
+            low = {x: v for x, v in (((pv.get("boosts") if isinstance(pv, dict) else None) or {}).get("you") or {}).items()
+                   if v <= CRIPPLED_STAGE}
+            if low:
+                return ("interrupted", "stat_drop", f"{lead.nickname}'s " + ", ".join(f"{STAGE_NAMES.get(x, x)} {v:+d}" for x, v in low.items())
+                        + f" (at or below {CRIPPLED_STAGE})" + YOURS, back)
             if "perish" in vol["you"]:
                 return ("interrupted", "perish_count", f"{lead.nickname} has a Perish Song count ({vol['you']['perish']}): it faints when "
                         "the count ends unless it switches out" + YOURS, back)
