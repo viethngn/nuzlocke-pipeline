@@ -1186,3 +1186,6 @@ last event e004632/e004633). 12 story lines + 2 notes in ~120 calls.
 366. `[check]` New tools seen working in play: `battle_preview.lock` under Disable (blocked Sleep Powder, turns 3);
      `spawned: false` / `wanders: true` in objects; Match Calls (`screen: "match_call"`) cleared by advance_dialog.
      Not exercised: menu_open, grind hand-overs.
+367. `[check]` Follow-up to 363: the content session's nuz server (started ~1 h before) was never called and never
+     opened a bridge connection. The two old servers (8 and 7 days old) were stopped. Only the live session's
+     server talks to the bridge now.
