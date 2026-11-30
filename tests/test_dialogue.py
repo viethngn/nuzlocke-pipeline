@@ -1,5 +1,7 @@
 import struct
 
+import pytest
+
 from pipeline.exec.executor import Executor
 from pipeline.rom.charmap import encode_text
 from pipeline.rom.discover import (
@@ -611,3 +613,23 @@ def test_a_match_call_stops_at_its_press_budget():
     sim = CallSim(80)
     r = ex(sim).advance_dialog()
     assert r["reason"] == "step_budget" and len(sim.presses) == MATCH_CALL_PRESSES and sim.blind == 0
+
+
+def test_advance_stops_at_the_start_menu_without_pressing_a():     # note 344
+    from types import SimpleNamespace as NS
+    sim = Sim(["Mom: take care!", "2:36"], prompt_at=1)     # the start menu: its clock reads as text, its list as a prompt
+    e = ex(sim)
+    e._menus_cache = NS(screen=lambda: "start_menu" if sim.i == 1 else "overworld")
+    r = e.advance_dialog()
+    assert (r["status"], r["reason"]) == ("interrupted", "menu_open") and sim.presses == ["A"]
+    assert r["hint"].startswith("Mom: take care!\n") and r["hint"].endswith('press_buttons(["B"]) closes it')
+    assert r["state_summary"]["mode"] == "menu" and r["state_summary"]["menu"] == "start"
+
+
+@pytest.mark.xfail(strict=True, reason="the menu's clock window text is kept as a dialogue page before the check")
+def test_advance_hint_leaves_out_the_start_menus_clock():     # note 344
+    from types import SimpleNamespace as NS
+    sim = Sim(["Mom: take care!", "2:36"], prompt_at=1)
+    e = ex(sim)
+    e._menus_cache = NS(screen=lambda: "start_menu" if sim.i == 1 else "overworld")
+    assert "2:36" not in e.advance_dialog()["hint"]

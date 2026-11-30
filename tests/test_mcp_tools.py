@@ -356,17 +356,20 @@ def test_screenshot_returns_the_image_with_the_event(monkeypatch, tmp_path):
 def test_get_state_start_menu_is_a_menu_not_dialogue(monkeypatch, detail):
     from types import SimpleNamespace as NS
     from pipeline.state.reader import GameState
-    st = GameState(frame=1, mode="dialogue", map_group=0, map_num=1, x=2, y=3, party=[], text="2:36", prompt_open=True)
+    def st(c, p):    # a fresh state per read, as read_state gives: mark_start_menu marks it in place
+        return GameState(frame=1, mode="dialogue", map_group=0, map_num=1, x=2, y=3, party=[], text="2:36",
+                         prompt_open=True, box_sig=5)
     ex = NS(menus=NS(screen=lambda: "start_menu"), world_cache=NS(get=lambda *a: None), rom=None,
             room_objects=lambda s: [])
     monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, None, ex))
-    monkeypatch.setattr(mcp_server, "read_state", lambda c, p: st)
+    monkeypatch.setattr(mcp_server, "read_state", st)
     monkeypatch.setattr(mcp_server, "exits", lambda w: [])
     monkeypatch.setattr(mcp_server, "nearest_tiles", lambda *a: [])
     out = mcp_server.get_state(detail)
     assert out["mode"] == "menu" and out["menu"] == "start"
     assert (out["map"], out["pos"]) == ([0, 1], [2, 3]) and "map_group" not in out and "x" not in out   # fault 21
-    assert "prompt_open" not in out and "text" not in out
+    for k in ("prompt_open", "text", "cursor", "screen", "box_sig", "call_waits"):   # the detail view drops them too
+        assert k not in out, k
     ex.menus.screen = lambda: "dialogue"
     assert mcp_server.get_state(detail)["mode"] == "dialogue"
 

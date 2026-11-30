@@ -8,6 +8,7 @@ from pipeline.emu.client import KeyPress
 from pipeline.exec import hatch
 from pipeline.exec.navigator import DELTA
 from pipeline.world import behaviors as B
+from pipeline.exec.menus import START_MENU_HINT
 from pipeline.exec.result import goal_result
 from pipeline.state.reader import GameState
 
@@ -113,6 +114,9 @@ class DialogueMixin:
                         return res("interrupted", "egg_hatching", s)
                     self.client.advance(CHUNK)
                     continue
+                if s.screen == "start_menu":        # its list reads as a prompt: never a choice, nothing pressed on it
+                    return goal_result("interrupted", goal, "menu_open", steps + presses, s,
+                                       "\n".join(lines + [START_MENU_HINT]))
                 if s.prompt_open:
                     return res("interrupted", "choice_prompt", s)
                 in_call = in_call or s.screen == "match_call"

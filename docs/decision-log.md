@@ -2516,3 +2516,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** live-run note 352: Encore was detected but dropped one turn early (Gen 9 length 3), so the preview offered Morning Sun while the game forced Gust.
 - **Cost if wrong / revisit when:** a missed end line leaves the lock shown as "≈1" (in doubles `orders.py` would refuse a legal move until a switch). Charging turns (Solar Beam) are not tracked.
 - **Refs:** `pipeline/battle/conditions.py`, `condition_rules.py`, `preview.py`, `tests/test_move_lock.py`, note 352
+
+### D-221 · 2026-12-01 · An open start menu is reported as a menu; act tools refuse with menu_open
+- **By:** user (ruling: every tool must report the game's state correctly; investigate and fix the start-menu misreads)
+- **Scope:** general
+- **Decision:** `mark_start_menu` (`pipeline/exec/menus.py`) marks a read as the start menu when it shows dialogue with a prompt open and `menus.screen()` says start_menu; every state summary shows `mode: "menu", menu: "start"`. `Recorder.around` refuses every act tool but `press_buttons` with `failed/menu_open` (hint: press B, then call again), as for the PokéNav (D-217); a dialogue loop that meets it stops `interrupted/menu_open`. The tools refuse rather than press B themselves: one check covers all tools and no press happens that the call didn't ask for.
+- **Why:** live-run note 344: with the start menu open, `advance_dialog` said `choice_prompt` with no text, walks and `buy` said `not_in_overworld`, and `choose` moved the menu cursor and pressed A (opening a menu entry).
+- **Cost if wrong / revisit when:** one extra `press_buttons` call for the player; reads that show a field prompt pay 2-3 more bridge reads. Not yet seen live. Known gap: the menu's clock text can join the hint's pages (xfail test, fix pending).
+- **Refs:** `pipeline/exec/menus.py`, `pipeline/state/reader.py`, `pipeline/run/recorder.py`, `pipeline/exec/dialogue.py`, `tests/test_start_menu.py`, note 344
