@@ -1163,5 +1163,6 @@ Unit tests only (3633 passed); live checks pending.
   (PokéNav D-217, needs `nuz discover <rom> --only pokenav` live; start menu D-221, D-223), 349 (D-215), 350
   (D-219), 352 (D-220).
 - Not code: 348 (a lessons-board note: the rival's team follows the starter; listing every variant is right).
-- Waiting for a live check of the 16 object slots before a fix: 345 (likely also 322, 356).
+- 345, 356: live-checked (D-224): no reader bug; wandering NPCs and unspawned objects, now labelled (D-225). 322
+  did not reproduce under tides-05's story state. PokéNav signature discovered live (D-224).
 - Open, not in this round: 354-361.

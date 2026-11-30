@@ -2548,3 +2548,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** live-run notes 344, 345, 356; the 345 fix waited for this check (user ruling).
 - **Cost if wrong / revisit when:** 322 (tides-04) did not reproduce under tides-05's story state. `live: false` still reads as "absent"; a clearer label is a separate fix.
 - **Refs:** `roms/seaglass-3.0-b9f4d332/profile.json`, `profile_report.md`, `discovery.json`; driver in the session scratchpad
+
+### D-225 · 2026-12-01 · press_buttons reports the start menu; objects say when they are not spawned yet or wander
+- **By:** claude (from the live checks; user ruling: every tool reports state correctly)
+- **Scope:** general
+- **Decision:** `press_buttons` returns its state through `mark_start_menu`, like get_state (D-221). `get_state(detail=True)` objects add `spawned: false` to every `live: false` object (the game has not spawned it yet: shown at its map spot) and `wanders: true` for ROM movement types in `RANGED_TYPES` (its `at` is a snapshot). Existing keys stay.
+- **Why:** live checks (D-224): `press_buttons` said dialogue while get_state said start menu; notes 345 (wandering NPCs read as misplaced) and 356 (`live: false` read as a ghost).
+- **Cost if wrong / revisit when:** an object a script removes without its flag would read as "not spawned yet" (the old text allowed "removed"); none seen.
+- **Refs:** `pipeline/mcp_server.py`, `pipeline/exec/executor.py`, `pipeline/guide.py`, tests in `test_mcp_tools.py`, `test_executor.py`
