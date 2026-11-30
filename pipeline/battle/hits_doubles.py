@@ -16,6 +16,7 @@ import re
 from pipeline.battle.conditions import FOE_PREFIXES, YOU_PREFIXES
 from pipeline.battle.field import normalize
 from pipeline.battle.hits import HitTracker, _ask, _names, by_own_move, self_kind, side_of
+from pipeline.rom.tables import TYPE_NAMES
 from pipeline.battle.seats import BATTLER, POSITIONS as BATTLER_POS
 
 SIDE_POS = {"you": ("left", "right"), "foe": ("foe_left", "foe_right")}
@@ -168,7 +169,7 @@ class FieldHitTracker(HitTracker):
         battler fainted, the one the game redirects to (1.9.3 HandleAction_UseMove: a fainted foe -> its partner;
         a fainted ally -> the foe opposite the user, else its partner). None when nothing is alive: "But it failed!"."""
         turn, pos = self.aims.get(h["attacker_pos"] or "", (None, None))
-        if turn != self.turn or h["source"] != "move":
+        if turn != self.turn or h["source"] != "move" or self._redirected(h, b):
             return None
         ap = BATTLER[h["attacker_pos"]]
         alive = lambda i: (_hp(b, BATTLER_POS[i]) or 0) > 0      # noqa: E731
@@ -176,6 +177,18 @@ class FieldHitTracker(HitTracker):
         if not alive(t):
             t = t ^ 2 if (t ^ ap) & 1 else (ap ^ 1 if alive(ap ^ 1) else ap ^ 3)
         return BATTLER_POS[t] if alive(t) else None
+
+    def _redirected(self, h: dict, b: dict) -> bool:
+        """Something this turn can send the move elsewhere than the pick: a Follow Me / Rage Powder used, or another
+        battler with Lightning Rod (Electric) / Storm Drain (Water). The target then stays unknown."""
+        if any(o[0]["turn"] == self.turn and (_ask(self._effect, o[0]["move"]) == "EFFECT_FOLLOW_ME" or
+                                              (o[0]["move"] or "").casefold() in ("follow me", "rage powder"))
+               for o in self._own.values()):
+            return True
+        kind = TYPE_NAMES.get(getattr(_ask(self._move_row, h["move"]), "type", None))
+        rod = {"Electric": "lightningrod", "Water": "stormdrain"}.get(kind)
+        return bool(rod) and any(((m or {}).get("ability") or "").replace(" ", "").casefold() == rod
+                                 for p, m in b.items() if p != h["attacker_pos"])
 
     def _faint(self, name: str, snap: dict, text: str) -> dict:
         side = side_of(name, snap)
