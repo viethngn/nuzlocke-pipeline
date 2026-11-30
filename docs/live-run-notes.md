@@ -1112,3 +1112,21 @@ Brawly. Party at 15-17, cap 19. 56 commentary lines so far. `check-log`: complet
      "a battle is open: nothing walked". Nothing pressed, but the reason misnames the open prompt.
 348. `[check]` `boss_info`/`travel_to` listed six May/Brendan variants; the real team (Wingull, Treecko for a Mudkip
      start) was not the one the player picked from them.
+
+## Run tides-05, stretch 4 (Opus player, about 158 tool calls), 2026-11-30
+Letter to Steven (TM47 Steel Wing). Catches: Psyduck Riptide (Route 106, boxed), Vulpix Beacon (Dewford Town, Fire/
+Fairy here, in the party). Urchin to Nidorina, Seabreeze to Skiploom. Brawly beaten by Bowline (Beautifly 19) alone:
+Gust on all three, one Knock Off taken; Heracross came second. Knuckle Badge, cap 24. No deaths. Healed and saved at
+the Dewford Center (3.1, (7,4)). 76 commentary lines so far. `check-log`: complete.
+
+349. `[text]` `heal_at_center(town="Dewford")` failed `bad_target` "no Pokémon Center in 'Dewford'"; it needs
+     "Dewford Town". A partial name should match.
+350. `[text]` `species_info("Vulpix")` gave "unknown species" with `did_you_mean: ["Vulpix","Vulpix"]` (ids 37 and
+     961, two forms). The suggestions should name the form or id; `species_info("37")` worked.
+351. `[gap]` `grind` and Bide: it stops with danger on any Bide user before anything is stored (a false alarm, calls
+     lost), yet a wild Shuckle's Wrap then Encore ran inside the grind before it handed the battle over. Same family as
+     340: in-battle stops read neither trapping nor Encore.
+352. `[gap]` `battle_preview` listed Morning Sun as usable while Encore locked Bowline into Gust; `battle_turn`
+     answered `forced: {move: Gust, asked: Morning Sun}` (right, but the preview should show the lock).
+353. `[text]` A grind stopped in the overworld with `mode: unknown` on an evolution; `battle_turn({"evolution":
+     "allow"})` worked there. The stop should name the evolution prompt and the tool to answer it.
