@@ -2492,3 +2492,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** live-run note 344: after Devon Corp the forced Match Call cost ~7 calls of misleading results (`choice_prompt` with no text, `not_in_overworld`, `script_lock`). The PokéNav is a special case: reporting it gives the player clarity without game logic in the tools.
 - **Cost if wrong / revisit when:** needs a live discovery per ROM; if the forced post-Devon call runs under a different callback2 than START → POKéNAV, it needs a second signature. The start-menu misreads (`advance_dialog` empty choice_prompt, `buy` not_in_overworld) are not changed.
 - **Refs:** `pipeline/rom/discover/pokenav.py`, `pipeline/state/reader.py`, `pipeline/run/recorder.py`, tests `test_discover_pokenav.py`, note 344
+
+### D-218 · 2026-12-01 · Walk refusals name the open post-battle prompt; fight_trainers seeks no one
+- **By:** claude (user approved the fix round)
+- **Scope:** general
+- **Decision:** `Executor._not_walkable` (behind walk_to, travel_to, step, the field, PC, mart and fishing tools) names an open learn-move prompt (with mon and move when known; answered by `learn_move`) or an evolution scene (answered by `battle_turn({"evolution": ...})`) instead of "a battle is open"; an evolution scene outside battle mode is now `interrupted/battle`, not `failed/not_in_overworld`. Docs: `fight_trainers=True` never goes looking for trainers (walk_to a tile one sees to fight it), and `on_path` lists every trainer that could see the way (a superset).
+- **Why:** live-run notes 347 (travel_to misnamed an open learn-move prompt) and 337 (the player expected fight_trainers to seek trainers out).
+- **Cost if wrong / revisit when:** the evolution-scene check outside battle mode is not yet seen live.
+- **Refs:** `pipeline/exec/executor.py`, `pipeline/guide.py`, `pipeline/mcp_server.py`, `tests/test_executor.py`, notes 337, 347
