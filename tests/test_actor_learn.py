@@ -740,14 +740,14 @@ class Ewram:
 
 def test_calibrate_cursor_drops_bytes_that_change_by_themselves():
     e = Ewram()
-    assert learn_mod.calibrate_cursor(e, e.tap) == (0x02000000 + Ewram.CUR, "")
+    assert learn_mod.calibrate_cursor(e, e.tap) == ([0x02000000 + Ewram.CUR], "")
     assert e.m[Ewram.CUR] == 0
 
 
 @pytest.mark.parametrize("row", [3, 4])
 def test_calibrate_cursor_on_the_bottom_rows_goes_up_first(row):
     e = Ewram(cur=row)
-    assert learn_mod.calibrate_cursor(e, e.tap)[0] == 0x02000000 + Ewram.CUR and e.m[Ewram.CUR] <= 4
+    assert learn_mod.calibrate_cursor(e, e.tap)[0] == [0x02000000 + Ewram.CUR] and e.m[Ewram.CUR] <= 4
 
 
 def test_a_one_step_test_would_take_the_redraw_bytes():
@@ -757,7 +757,7 @@ def test_a_one_step_test_would_take_the_redraw_bytes():
     x1 = bytes(e.m)
     e.tap("Up")
     one = [i for i in range(len(x0)) if x1[i] - x0[i] == 1 and e.m[i] == x0[i] and i != Ewram.TILE]
-    assert len(one) > 1 and learn_mod.calibrate_cursor(e, e.tap)[0] == 0x02000000 + Ewram.CUR
+    assert len(one) > 1 and learn_mod.calibrate_cursor(e, e.tap)[0] == [0x02000000 + Ewram.CUR]
 
 
 def test_calibrate_cursor_refuses_two_unlike_candidates_without_a_start():
@@ -768,13 +768,13 @@ def test_calibrate_cursor_refuses_two_unlike_candidates_without_a_start():
 
 def test_calibrate_cursor_takes_a_copy_of_the_cursor():      # note 369: two bytes, both the cursor
     e = Ewram(twin=0)
-    addr, _ = learn_mod.calibrate_cursor(e, e.tap)
-    assert addr is not None and e.read_many([(addr, 1)])[0][0] == e.m[Ewram.CUR]
+    addrs, _ = learn_mod.calibrate_cursor(e, e.tap)
+    assert len(addrs) == 2 and all(e.read_many([(a, 1)])[0][0] == e.m[Ewram.CUR] for a in addrs)
 
 
 def test_calibrate_cursor_picks_the_byte_that_started_on_the_top_row():
     e = Ewram(twin=1)
-    assert learn_mod.calibrate_cursor(e, e.tap, 0)[0] == 0x02000000 + Ewram.CUR
+    assert learn_mod.calibrate_cursor(e, e.tap, 0)[0] == [0x02000000 + Ewram.CUR]
 
 
 def _learn_at(a, lines=(), text="Delete a move to make\nroom for Ember?"):
