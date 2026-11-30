@@ -1258,3 +1258,28 @@ story lines + 3 notes. `check-log`: no new gaps (the 3 old ones). The D-228..D-2
 383. `[world]` `grind("Force Palm")` at Route 111 (13,139) returned `no_reachable_encounter_tiles` pointing to (30,101),
      though the desert grass was reachable (a `travel_to` got there).
 384. `[note]` Not a fault: `grind`'s ~175 exp/battle and 41-battle estimate were right and stopped a slow grind.
+
+## Run tides-05, stretch 10 (Opus player, about 215 tool calls), 2026-12-01
+Rebuild after Norman: Mirage (Mime Jr.) and Jetty (Phanpy) withdrawn, Exp. Share on. Surf east over Routes 103/110
+to Route 118 (trainers incl. two doubles; catch: Electrike Lightship), grinding there (Static/Nuzzle paralysis kept
+handing battles back), then Route 119 (Chester; catch: Girafarig Crowsnest, boxed). Evolutions: Mirage → Mr. Mime,
+Jetty → Donphan, Lightship → Manectric. No deaths. Stopped healed and saved at the Mauville Center (10.5, (7,4));
+Winona not tried. Party: Jetty (Donphan 26), Undertow (Marshtomp 33, at the cap), Sonar (Crobat 31), Mirage (Mr. Mime
+25), Whirlpool (Poliwhirl 31), Lightship (Manectric 26). 10 story lines + 2 notes. Surf in `travel_to` worked both
+ways. `check-log`: 9 gaps, 6 new (385, 386).
+
+385. `[record]` Two of the three evolutions are missing from the log: only Jetty's (e007842) is there. Mirage's
+     (Mime Jr. → Mr. Mime, in the Route 118 catch battle; species 439 → 122 shows first in e007498) and Lightship's
+     (Electrike → Manectric, right after the Route 119 catch) have no `evolution` event. Both were the
+     after-catch scenes of 386. `check-log` also reports `cast_out_of_step`: Mirage and Lightship are in state.json's
+     party but not in the cast (e007930), and the cast still has Mirage (e005877) and Lightship (e007454) wrongly.
+386. `[gap]` An evolution right after a catch (out of battle, mode `unknown`) has no tool: `advance_dialog` gave
+     `script_lock`, `battle_turn({"evolution": "allow"})` `not_my_turn` ("no evolution scene is waiting"),
+     `learn_move(0)` `not_my_turn` with the Yes/No learn prompt on screen. The player used `press_buttons` A (about 5
+     for Mirage incl. the move learn, 2 for Lightship), checking `look` before each.
+387. `[record]` Two new `moment_unattributed` KOs: e007351 and e007358 (Route 118 doubles, early in the stretch).
+388. `[check]` `pc` showed boxed Pokémon with stale HP and status (Jetty 59/75 asleep, Mirage asleep); `pc_withdraw`
+     brought both out at full HP with no status (the box heals them). The view should show what comes out.
+389. `[world]` `heal_at_center` (to Mauville) once failed `blocked` at Route 118 (39,13), "something not in the map
+     data" (maybe the follower); a retry worked.
+390. `[note]` Not faults: `grind` handed back paralysis (status) and Disable (move_locked) battles as designed.
