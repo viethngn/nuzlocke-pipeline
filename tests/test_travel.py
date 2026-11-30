@@ -374,10 +374,74 @@ def test_unknown_hm_is_said_not_guessed():
     assert r["reason"] == "no_path" and "unknown" in r["closed"][0]["why"]
 
 
-def test_strength_and_dive_are_closed():
+def test_strength_is_closed():
     sim = Sim(pos=(1, 1), key="0.4", badges=(1, 4, 5, 7))
     r = sim.travel_to([0, 4, 3, 3])
     assert r["reason"] == "no_path" and "strength puzzles not supported yet" in r["hint"]
+
+
+# 0.5: a sea route (deep water 0.5:0); 0.6: its underwater map, one floor (0.6:0). Dive down at (1, 1), emerge at (2, 2).
+DIVE_GRAPH = Graph(nodes=[node("0.5", 0, "water"), node("0.6", 0)],
+                   edges=[edge("0.5:0", "0.6:0", "gate", "dive", at=(1, 1)),
+                          edge("0.6:0", "0.5:0", "gate", "dive", at=(2, 2))])
+DIVE_LABELS = {"0.5": {(0, 0): 0, (1, 1): 0, (2, 2): 0}, "0.6": {(0, 0): 0, (1, 1): 0, (2, 2): 0}}
+
+
+def dive_sim(pos=(0, 0), key="0.5", badges=(7,), hm=None):
+    sim = Sim(pos=pos, key=key, badges=badges, hm={"Dive": True} if hm is None else hm)
+    sim._travel_nav = Nav(DIVE_GRAPH, map_names={"0.5": "Route 124", "0.6": "Underwater"})
+    sim._regions = lambda k: (DIVE_LABELS[k], lambda i: f"{k}:{i}")
+    sim._poll_map_change = lambda pm: sim._state()
+    return sim
+
+
+def test_a_dive_leg_walks_onto_the_dive_tile_presses_a_there_and_answers_only_the_dive_prompt():
+    sim = dive_sim()
+    sim.dialog = ("The sea is deep here. Would you like to use DIVE?", True)
+    sim.after_choose = lambda: warp_to(sim, "0.6", (1, 1))
+    r = sim.travel_to([0, 6])
+    assert (r["status"], r["reason"]) == ("done", "reached"), r
+    assert sim.walks == [(1, 1, True)] and sim.interacts == [None] and sim.chooses == [0]
+    assert r["legs"][0]["gate"] == "dive" and r["legs"][0]["result"] == "done/dove"
+
+
+def test_an_emerge_leg_is_a_dive_from_the_underwater_side_and_passes_the_walks_bit_note():
+    sim = dive_sim(key="0.6")
+    sim.dialog = ("Light is filtering down from above. Would you like to use DIVE?", True)
+    sim.after_choose = lambda: warp_to(sim, "0.5", (2, 2))
+
+    def on_walk(sim, x, y):
+        sim.s.x, sim.s.y = x, y
+        return {"status": "done", "reason": "reached", "steps": 2, "underwater_bit_unverified": "by the map type"}
+    sim.on_walk = on_walk
+    r = sim.travel_to([0, 5])
+    assert (r["status"], r["reason"]) == ("done", "reached"), r
+    assert sim.walks == [(2, 2, False)] and sim.interacts == [None] and sim.chooses == [0]
+    assert r["underwater_bit_unverified"] == "by the map type"
+
+
+def test_a_prompt_on_the_dive_tile_that_does_not_name_dive_is_not_answered():
+    sim = dive_sim()
+    sim.dialog = ("Would you like to use SURF?", True)
+    r = sim.travel_to([0, 6])
+    assert (r["status"], r["reason"]) == ("interrupted", "unexpected_prompt") and sim.chooses == []
+    assert "Would you like to use SURF?" in r["hint"]
+
+
+def test_a_dive_that_does_not_change_the_map_fails():
+    sim = dive_sim()
+    sim.dialog = ("The sea is deep here. Would you like to use DIVE?", True)
+    r = sim.travel_to([0, 6])
+    assert (r["status"], r["reason"]) == ("failed", "dive_no_warp") and sim.chooses == [0]
+
+
+def test_dive_without_its_badge_is_no_path_naming_dive():
+    sim = dive_sim(badges=(1, 5))
+    r = sim.travel_to([0, 6])
+    assert r["reason"] == "no_path" and r["closed"][0]["gate"] == "dive"
+    assert "Dive needs badge 7" in r["closed"][0]["why"] and sim.walks == [] and sim.interacts == []
+    r = dive_sim(hm={"Dive": False}).travel_to([0, 6])
+    assert r["reason"] == "no_path" and "Dive needs its HM in the bag" in r["closed"][0]["why"]
 
 
 def test_flag_gate_follows_the_flag():

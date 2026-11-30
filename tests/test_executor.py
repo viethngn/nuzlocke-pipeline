@@ -1021,6 +1021,55 @@ def test_walk_to_swims_when_the_player_is_surfing():
 
 
 
+def _underwater(pos=(0, 2)):
+    """An underwater map (MAP_TYPE_UNDERWATER) with a row of seaweed: one floor, as the graph builds it."""
+    world = make_world({(x, 2): B.MB_SEAWEED for x in range(1, 5)})
+    world.map.map_type = 5
+    return Sim(world, pos=pos)
+
+
+def test_walk_to_underwater_walks_over_seaweed_by_the_map_type_and_says_the_bit_is_unverified():
+    sim = _underwater()
+    ex = make(sim)
+    ex._is_surfing = lambda s: False        # the surf bit reads clear underwater
+    r = ex.walk_to(4, 2)
+    assert r["status"] == "done" and sim.presses == ["Right"] * 4, r
+    assert "map type" in r["underwater_bit_unverified"]
+
+
+def test_unused_seaweed_on_an_underwater_walk_stops_with_encounter_at_risk():
+    sim = _underwater()
+    ex = make(sim)
+    ex._is_surfing = lambda s: False
+    ex.encounter_check = lambda st, confirm, method="land": (
+        "encounter_at_risk: no balls" if method == "water" and not confirm else None)
+    r = ex.walk_to(4, 2)
+    assert r["reason"] == "encounter_at_risk" and r["hint"] == "no balls" and sim.presses == []
+    assert ex.walk_to(4, 2, confirm=True)["status"] == "done"
+    sim = _underwater()
+    ex = make(sim)
+    ex._is_surfing = lambda s: False
+    ex.encounter_check = lambda st, confirm, method="land": "encounter_at_risk: no balls" if method == "water" else None
+    r = ex.step("right")
+    assert r["reason"] == "encounter_at_risk" and sim.presses == []
+
+
+def test_the_underwater_bit_is_read_when_the_profile_names_it_else_the_map_type_unverified():
+    from types import SimpleNamespace as NS
+
+    from pipeline.exec.field import FieldMixin
+    world = make_world()
+    sym = {"gPlayerAvatar": NS(addr=0x100)}
+
+    def ex(layout, flags):
+        return NS(profile=NS(symbols=sym, layouts={"PlayerAvatar": layout}), client=NS(read=lambda a, n: bytes([flags])))
+    assert FieldMixin._is_underwater(ex({"flags_off": 0, "underwater_bit": 0x10}, 0x30), None, world) == (True, False)
+    assert FieldMixin._is_underwater(ex({"flags_off": 0, "underwater_bit": 0x10}, 0x21), None, world) == (False, False)
+    assert FieldMixin._is_underwater(ex({"flags_off": 0}, 0x30), None, world) == (False, True)
+    world.map.map_type = 5
+    assert FieldMixin._is_underwater(ex({"flags_off": 0}, 0x21), None, world) == (True, True)
+
+
 def _turning(sim, key):
     """A press facing another way only turns (the live game's first tap of a new direction)."""
     if sim.s.facing != key.lower():

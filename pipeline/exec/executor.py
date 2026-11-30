@@ -21,6 +21,7 @@ from pipeline.state.reader import GameState, read_state
 from pipeline.world import behaviors as B
 from pipeline.world.graph import DYNAMIC_MAP, WARP_ID_NONE
 from pipeline.world.gates import GATE_STATES, GateRoom, GateSearchLimit, solid
+from pipeline.world.mapdata import MAP_TYPE_UNDERWATER
 from pipeline.world.grid import GATE_LEGEND, LEGEND, SIGHT_LIST_MAX, sight_unmarked, text_grid
 from pipeline.world.rom_image import RomImage
 from pipeline.world.world import World, WorldCache, warps
@@ -95,7 +96,7 @@ def _why_unreachable(world: World, goal: tuple[int, int], swim: bool, goal_speci
         return f"{goal} is off this map and not next to a map connection"
     if world.tile(x, y)[1] and not goal_special:
         return f"the target tile {goal} is not walkable (a wall, tree, rock or other solid tile): pick a tile next to it"
-    if B.is_water(world.behavior(x, y)) and not swim:
+    if B.is_water(world.behavior(x, y)) and not swim and world.map.map_type != MAP_TYPE_UNDERWATER:
         return (f"the target tile ({x},{y}) is water: travel_to([{world.map_group}, {world.map_num}, {x}, {y}]) surfs "
                 "there when the party can use Surf")
     if bumps:       # the map says the way is open: name what the bumps found, not a guess from the map
@@ -904,6 +905,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         trainers = None
         crossing: list = []     # the step triggers the latest plan enters
         gates_turned: list = []     # the rotating gates the walk's presses turned, read after each press
+        bit_note: dict = {}
 
         def res(status, reason, st, hint=None):
             if steps and st.mode == "overworld":
@@ -928,7 +930,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 out["trainers"] = trainers
             if crossing:
                 out["triggers_on_path"] = crossing
-            out.update(self._surf_contradiction(st))
+            out.update(self._surf_contradiction(st), **bit_note)
             return out
 
         s = self._state()
@@ -937,9 +939,15 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         # A surfer plans over water even when the caller did not say so; unknown (None) keeps the caller's value.
         surfing = self._is_surfing(s)
         swim = swim or bool(surfing)
-        # water tiles are judged as step judges them: also when the surf state is unread or the bit not yet confirmed
-        judge_water = swim or surfing is not False or not self._surf_bit_confirmed()
         world = self.world_cache.get(self.client, self.profile, self.rom, s)
+        # underwater the floor and the seaweed are one floor (enter_elevation); its encounter tiles are water's
+        under, by_type = self._is_underwater(s, world)
+        if under and by_type:
+            bit_note["underwater_bit_unverified"] = (
+                "underwater by the map type: the gPlayerAvatar underwater bit is not measured on this ROM "
+                "(layouts.PlayerAvatar.underwater_bit)")
+        # water tiles are judged as step judges them: also when the surf state is unread or the bit not yet confirmed
+        judge_water = swim or under or surfing is not False or not self._surf_bit_confirmed()
         goal_special = (
             any((w.x, w.y) == goal for w in warps(world))
             or (world.in_bounds(x, y) and (B.is_door(world.behavior(x, y))
@@ -1404,9 +1412,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 return res("interrupted", a[0], s, a[1], **a[2])
             # a surfer's press may land him on the shore: land tiles are judged as "land", water as "water";
             # an unread surf state (None) checks water too: an unknown is never treated as safe
-            # and so does a clear read of a surf bit not yet confirmed on this ROM
+            # and so does a clear read of a surf bit not yet confirmed on this ROM; underwater, seaweed is water's
             for method in (("land", "water") if self._is_surfing(s) is not False or not self._surf_bit_confirmed()
-                           else ("land",)):
+                           or self._is_underwater(s, world)[0] else ("land",)):
                 if any(world.in_bounds(*p) and world.encounter_kind(*p) == method for p in chain):
                     why = self._encounter_why(s, confirm, method)
                     if why and why.startswith("encounter_at_risk"):

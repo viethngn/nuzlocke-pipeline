@@ -18,6 +18,7 @@ from pipeline.exec.travel import PLACE_RE, STALE_HINT, _norm, door_stop_hint, sa
 from pipeline.rom import profile as profile_io
 from pipeline.exec.status import StatusMixin, status_name, status_word
 from pipeline.world import behaviors as B
+from pipeline.world.mapdata import MAP_TYPE_UNDERWATER
 from pipeline.world.world import warps as world_warps
 
 ROD_METHODS = ("rod", "old_rod", "good_rod", "super_rod", "fishing", "fish")
@@ -61,6 +62,15 @@ class FieldMixin(StatusMixin):
             return None
         lay = self.profile.layouts.get("PlayerAvatar") or {}
         return bool(self.client.read(sym.addr + lay.get("flags_off", 0), 1)[0] & lay.get("surf_bit", SURFING_FLAG))
+
+    def _is_underwater(self, state, world) -> tuple[bool, bool]:
+        """(underwater, by the map type): gPlayerAvatar.flags' underwater bit when the profile names it
+        (layouts.PlayerAvatar.underwater_bit, measured); else the map header's type, the bit unverified."""
+        sym = self.profile.symbols.get("gPlayerAvatar")
+        lay = self.profile.layouts.get("PlayerAvatar") or {}
+        if sym is not None and lay.get("underwater_bit") is not None:
+            return bool(self.client.read(sym.addr + lay.get("flags_off", 0), 1)[0] & lay["underwater_bit"]), False
+        return world.map.map_type == MAP_TYPE_UNDERWATER, True
 
     def _surf_bit_confirmed(self) -> bool:
         """False while the surfing bit is only the expansion prior (layouts.PlayerAvatar.surf_bit_confirmed)."""
