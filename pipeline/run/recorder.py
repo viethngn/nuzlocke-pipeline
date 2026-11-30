@@ -389,10 +389,15 @@ class Recorder:
             return data
         mon = next((m for m in getattr(state, "party", None) or [] if getattr(m, "personality", None) == data.get("personality")
                     and data.get("personality") is not None), None)
-        if mon is None:
-            return {**data, "gender": None, "shiny": None, "unknown": [*data.get("unknown", []), "gender", "shiny"]}
-        out = {**data, "shiny": getattr(mon, "shiny", None)}
         from pipeline.battle.state import NATURES, _gender
+        if mon is None:   # sent to the PC: gender from the event's personality; shiny needs the trainer id
+            out = {**data, "shiny": None, "unknown": [*data.get("unknown", []), "shiny"]}
+            try:
+                out["gender"] = _gender(data["personality"], self.tables.species(data["species"]).gender_ratio)
+            except Exception:  # noqa: BLE001
+                out["gender"], out["unknown"] = None, [*out["unknown"], "gender"]
+            return out
+        out = {**data, "shiny": getattr(mon, "shiny", None)}
         if isinstance(getattr(mon, "nature", None), int):   # the effective nature (a Mint's), not personality % 25
             out["nature"] = NATURES[mon.nature % 25]
         try:
