@@ -487,7 +487,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         b = getattr(self, "_battle", None)        # _battle, not .battle: never builds the actor here
         if s.mode == "battle":
             pend = (b._pending_learn if b is not None else None) or {}
-            if pend or any(k in " ".join(s.text.lower().split()) for k in ("make room for", "stop learning")):
+            # the screen names the prompt; a stale _pending_learn (answered by press_buttons) only names who
+            if any(k in " ".join(s.text.lower().split()) for k in ("make room for", "stop learning")):
                 who = f" ({pend['mon']} learning {pend['move']})" if pend.get("mon") and pend.get("move") else ""
                 return ("interrupted", "battle", s, f"a learn-move prompt is open after the battle{who}: answer it with "
                         "learn_move(forget=slot or None); nothing walked")
