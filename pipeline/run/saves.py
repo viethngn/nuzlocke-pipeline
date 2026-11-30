@@ -1,6 +1,6 @@
 """Save-state policy (automatic, run-local) and operator-only recovery.
 
-Policy: a rolling buffer of the last 5 goal-start states, one state per trainer battle, and milestone
+Policy: a rolling buffer of the last 5 kept goal-start states plus the current goal's, one state per trainer battle, and milestone
 states (called by 5b). Recovery loads a state; it is only reachable from the CLI / start.sh, never from an
 MCP tool (a loaded state would let the player undo a death), and it needs a reason that is logged.
 """
@@ -32,11 +32,10 @@ class SavePolicy:
             return None
 
     def at_goal_start(self, event_id: str) -> str | None:
-        rel = self._save(f"goal-{event_id}.ss0")
-        goals = sorted(self.saves.glob("goal-*.ss0"))
-        for old in goals[:-ROLLING]:
+        # prune before saving: the new state may still be dropped (a refused call), so it must not evict a kept one
+        for old in sorted(self.saves.glob("goal-*.ss0"))[:-ROLLING]:
             old.unlink(missing_ok=True)
-        return rel
+        return self._save(f"goal-{event_id}.ss0")
 
     def drop_goal(self, event_id: str) -> bool:
         """Delete one goal's rolling save (a goal that changed nothing); trainer/milestone saves are never touched."""
