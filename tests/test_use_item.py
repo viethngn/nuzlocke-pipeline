@@ -15,8 +15,8 @@ from tests.test_menus import (BAGPOS, CB_BAG, CB_OVER, CB_PARTY, EW, GWIN, SMENU
                               Game, make_profile, sym)
 
 CTX_TBL, CTX_LIST, LITERALS = 0x2400, EW + 0x1E044, 0x3000
-CTX_TEXTS = ["USE", "TOSS", "REGISTER", "GIVE", "CANCEL", "", "CHECK TAG"]     # 5: ACTION_DUMMY {"", NULL}
-DUMMY = 5
+CTX_TEXTS = ["USE", "TOSS", "REGISTER", "GIVE", "CANCEL", "", "CHECK TAG", "WALK"]  # 5: ACTION_DUMMY {"", NULL}
+DUMMY, WALK = 5, 7              # WALK runs USE's function (item_menu.c sItemMenuActions: ItemMenu_UseOutOfBattle)
 # item_menu.c OpenContextMenu: Items / Key Items copy their list into the bag's buffer (after its pointer); TM/HM, Poké
 # Balls and Berries point at a const ROM list, the buffer untouched
 CTX_LISTS = {"Items": [0, 3, 1, 4], "Key Items": [0, 2, DUMMY, 4], "TM/HM": [0, 3, DUMMY, 4],
@@ -48,7 +48,8 @@ def make_rom() -> RomImage:
         raw = encode_text(t)
         pos += 4
         rom[pos:pos + len(raw)] = raw
-        struct.pack_into("<II", rom, CTX_TBL + 8 * i, ROM_BASE + pos, 0 if i == DUMMY else ROM_BASE + 0x100 + 2 * i + 1)
+        func = 0 if i == DUMMY else ROM_BASE + 0x100 + 2 * (0 if i == WALK else i) + 1
+        struct.pack_into("<II", rom, CTX_TBL + 8 * i, ROM_BASE + pos, func)
         pos += len(raw)
     for pocket, at in CTX_ROM.items():
         rom[at:at + len(CTX_LISTS[pocket])] = bytes(CTX_LISTS[pocket])

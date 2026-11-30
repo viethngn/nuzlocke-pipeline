@@ -31,6 +31,9 @@ class BikeGame(tu.UseGame):
     def ctx_pocket(self):
         return "Key Items"
 
+    def ctx_list(self):     # item_menu.c LoadContextMenu: ACTION_WALK in USE's cell while riding
+        return [tu.WALK, 2, tu.DUMMY, 4] if self.riding else super().ctx_list()
+
     def on_ctx(self, k):
         if k == "A" and self.cur == 0 and self.item == MACH:
             self.uses += 1
@@ -72,6 +75,15 @@ def test_the_bags_use_gets_on_and_off_read_back_from_the_mach_bit():
     assert (r["status"], r["reason"]) == ("done", "already") and g.uses == 1
     r = ex._use_bike(False)
     assert (r["status"], r["reason"]) == ("done", "got_off") and not g.riding and g.uses == 2
+
+
+def test_riding_the_bags_bike_entry_reads_walk_and_getting_off_chooses_it_by_uses_function():
+    """Round 6 live F1: on the bike the menu is [WALK, REGISTER, "", CANCEL]; USE was looked for and not found."""
+    g = BikeGame(riding=True)
+    ex = make_exec(g)
+    r = ex._use_bike(False)
+    assert (r["status"], r["reason"]) == ("done", "got_off") and not g.riding and g.uses == 1
+    assert g.bad == [] and g.screen == "over"
 
 
 def test_use_item_on_the_mach_bike_with_no_slot_toggles_it():

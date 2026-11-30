@@ -210,7 +210,7 @@ class DialogueMixin:
         goal = {"type": "advance_dialog", "max_presses": max_presses}
         return self._advance_loop(goal, 0, [], max_presses)
 
-    def interact(self, direction: str | None = None) -> dict:
+    def interact(self, direction: str | None = None, *, button: str = "A") -> dict:
         goal = {"type": "interact", "direction": direction}
         s = self._state()
         if s.mode == "battle":
@@ -239,13 +239,13 @@ class DialogueMixin:
             steps += 1
             if moved := self._moved(goal, s, steps, "the turn tap"):
                 return moved
-        self._tap("A", A_HOLD, A_RELEASE)
+        self._tap(button, A_HOLD, A_RELEASE)
         steps += 1
         t = self._wait_dialogue()
         if t.mode == "battle":
             return goal_result("interrupted", goal, "battle", steps, t)
         if t.mode != "dialogue":
-            return self._moved(goal, s, steps, "A") or goal_result("done", goal, "no_dialogue", steps, t)
+            return self._moved(goal, s, steps, button) or goal_result("done", goal, "no_dialogue", steps, t)
         return self._advance_loop(goal, steps, [], MAX_PRESSES)
 
     def _warp_ahead(self, s: GameState, direction: str) -> tuple[str, str] | None:

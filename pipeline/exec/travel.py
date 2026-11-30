@@ -28,6 +28,7 @@ from pipeline.state.reader import MAP_OFFSET, Obj
 from pipeline.world import behaviors as B
 from pipeline.world.world import warps
 from pipeline.world.graph import DYNAMIC_MAP, REGION_RULES, WARP_ID_NONE, Graph, MapSource, map_regions
+from pipeline.world.mapdata import MAP_TYPE_UNDERWATER
 from pipeline.world.reach import MACH_BIKE
 
 GATE_MOVE = {"surf": "Surf", "cut": "Cut", "rock_smash": "Rock Smash", "waterfall": "Waterfall", "dive": "Dive"}
@@ -1340,7 +1341,7 @@ class TravelMixin:
             return r
         if gate == "ledge":
             return self._cross(nav, edge, s, world, avoid_grass, grass, leg, steps, fight, confirm, detour)
-        if gate == "dive":      # TrySetDiveWarp: A on the dive tile itself, not facing an obstacle; emerging alike
+        if gate == "dive":      # TrySetDiveWarp on the tile itself, not facing an obstacle: A dives, B emerges
             return self._dive(edge, s, steps, {k: r[k] for k in SURF_KEYS if k in r})
         if gate in FIELD_GATES:
             d = self._obstacle_dir(nav, edge, s, world, at)
@@ -1482,9 +1483,10 @@ class TravelMixin:
                         return d if live else "present-gone"
         return None
 
-    def _field_move(self, move: str, direction: str) -> dict:
-        """Face the obstacle and answer the move's prompt: press A on a yes/no only when its text names the move."""
-        r = self.interact(direction)
+    def _field_move(self, move: str, direction: str, button: str = "A") -> dict:
+        """Face the obstacle, press ``button`` and answer the move's prompt: A on a yes/no only when its text names the
+        move."""
+        r = self.interact(direction, button=button)
         if r["reason"] == "choice_prompt":
             st = self._state()
             text = " ".join(x for x in (r.get("hint"), st.text) if x)
@@ -1504,10 +1506,12 @@ class TravelMixin:
                 "hint": f"no {move} prompt appeared: {text}" if text else f"no {move} prompt appeared"}
 
     def _dive(self, edge, s, steps, note) -> dict:
-        """Standing on the dive tile: A, yes only to a prompt that names Dive, then wait for the map change; done when
-        the map is the edge's target."""
+        """Standing on the dive tile: A (B underwater: 1.9.3 field_control_avatar.c ProcessPlayerFieldInput runs
+        TrySetupDiveEmergeScript on B, TrySetupDiveDownScript on A), yes only to a prompt that names Dive, then wait for
+        the map change; done when the map is the edge's target."""
         pm, to = (s.map_group, s.map_num), edge["to"].split(":")[0]
-        r = self._field_move("Dive", None)
+        under = self.world_cache.get(self.client, self.profile, self.rom, s).map.map_type == MAP_TYPE_UNDERWATER
+        r = self._field_move("Dive", None, "B" if under else "A")
         steps += r.get("steps", 0)
         if r["status"] != "done":
             return {**r, "steps": steps, **note}
@@ -1549,6 +1553,10 @@ class TravelMixin:
             if r["status"] != "done":
                 return {**r, "steps": steps}
             s = self._state()
+            if f"{s.map_group}.{s.map_num}" != edge["map"]:     # travel plans on from the map the walk ended on
+                return {"status": "interrupted", "reason": "map_changed", "steps": steps,
+                        "hint": f"the walk to the ride's start {ln['start']} on map {edge['map']} entered map "
+                                f"{s.map_group}.{s.map_num} at {(s.x, s.y)}: nothing was ridden"}
             world = self.world_cache.get(self.client, self.profile, self.rom, s)
             ln = next((x for x in self._ride_lines(s, world, {(s.x, s.y)}, to) if x["dir"] == ln["dir"]), None)
             if ln is None:

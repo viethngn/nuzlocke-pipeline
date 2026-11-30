@@ -285,9 +285,10 @@ class ItemsMixin:
         rows = self._read_bag().get(rec.get("pocket"))
         return sum(r["qty"] for r in rows if r["id"] == rec["id"]) if isinstance(rows, list) else 0
 
-    def _open_item_menu(self, d: MenuDriver, rec: dict, name: str, what: str) -> None:
+    def _open_item_menu(self, d: MenuDriver, rec: dict, name: str, what: str, alias: bool = False) -> None:
         """Start menu -> BAG -> the item's pocket and position (verified) -> A -> its menu (2 x 2 with a blank cell for
-        TMs and Key Items) -> the cursor onto USE, read back -> A."""
+        TMs and Key Items) -> the cursor onto USE (with ``alias``, the entry that runs USE's function: WALK on a bike
+        being ridden), read back -> A."""
         rows = self._read_bag().get(rec.get("pocket"))
         pidx = ((self.profile.layouts.get("Bag") or {}).get("pockets") or {}).get(rec.get("pocket"), {}).get("index")
         if not isinstance(rows, list) or pidx is None:
@@ -297,7 +298,7 @@ class ItemsMixin:
         d.c.advance(90)
         d.bag_to_item(pidx, lambda: self._read_bag().get(rec.get("pocket")), rec["id"], f"find {name}")
         d.tap("A", 60)                                          # the verified item: opens its menu, selects nothing
-        d.ctx_select("USE", f"{name}'s menu ({what})")
+        d.ctx_select(d.ctx_alias("USE") if alias else "USE", f"{name}'s menu ({what})")
         d.press_expect("A", lambda: d.screen() != "field_bag" or d.message() != "", what, retry=False)
 
     def _battle_text(self, d: MenuDriver) -> str | None:
@@ -522,8 +523,8 @@ class ItemsMixin:
 
     def _use_bike(self, on: bool) -> dict:
         """Get on (`on`) or off the Mach Bike: SELECT when the save reads it registered (profile `sb1.registeredItem`),
-        else the bag's USE (a key item with no party target: item_use.c ItemUseOutOfBattle_Bike closes the bag and
-        GetOnOffBike flips the avatar's flag). Done when the Mach bit (FieldMixin._bike_state) reads `on`."""
+        else the bag's USE, WALK while riding (a key item with no party target: item_use.c ItemUseOutOfBattle_Bike
+        closes the bag and GetOnOffBike flips the avatar's flag). Done when the Mach bit (FieldMixin._bike_state) reads `on`."""
         goal = {"type": "use_bike", "on": on}
         s = self._state()
         bs = self._bike_state()
@@ -545,7 +546,7 @@ class ItemsMixin:
                                f"{'get on' if on else 'get off'}: on screen {st.text!r}")
 
         def body(d, res):
-            self._open_item_menu(d, rec, rec["name"], f"use {rec['name']}")
+            self._open_item_menu(d, rec, rec["name"], f"use {rec['name']}", alias=True)
             ok = d.wait(lambda: (self._bike_state() or {}).get("mach") == on, 12)
             text = d.message()
             closed = d.back_to_overworld()

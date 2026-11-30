@@ -582,6 +582,7 @@ def test_a_ride_line_runs_up_two_tiles_crosses_the_strip_and_ends_against_a_wall
     assert ride_lines(_strip(extra={(2, 0): B.MB_ANIMATED_DOOR}), below, above) == []
     assert ride_lines(_strip(), below, above, avoid={(2, 0)}) == []
     assert ride_lines(_strip(), below, above, avoid={(2, 1)}) == []     # an object (a trainer's sight, a trigger) on it
+    assert ride_lines(_strip(), below, above, avoid={(2, 5)}) == []     # a warp on the start (round 6 live: a ladder)
     assert ride_lines(_strip(extra={(2, 1): B.MB_CRACKED_FLOOR_HOLE}), below, above | {(2, 1)}) == []
     row = make_world({**{(x, y): (1, 0) for x in range(W) for y in (1, 3)}, (0, 2): (1, 0)}, {(4, 2): B.MB_CRACKED_FLOOR})
     (west,) = ride_lines(row, {(5, 2), (6, 2), (7, 2)}, {(1, 2), (2, 2), (3, 2)})      # any way, not only north
