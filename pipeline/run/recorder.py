@@ -44,6 +44,8 @@ WATCHDOG_RECENT = 5   # goals the watchdog block names back to the player
 TEMP_FLAGS = 0x20  # flags below this are temporary (cleared on map change)
 POKENAV_OPEN = ("pokenav_open: the PokéNav is open: no tool drives it; use press_buttons (B backs out; Match Call -> "
                 "contact -> Switch Off ends a call); nothing was pressed")
+# the start menu reads as a text box with a prompt (note 344): no tool but press_buttons acts on it
+MENU_OPEN = "menu_open: the start menu is open: press_buttons([\"B\"]) closes it, then call again; nothing was pressed"
 # set while a play tool runs: part(tool, args, result, preview) logs one inner call of it now (grind's battles)
 PART: ContextVar = ContextVar("recorder_part", default=None)
 
@@ -679,8 +681,9 @@ class Recorder:
             err = f"{type(e).__name__}: {e}"
         base = len(ids)
         refusal = None
-        if tool != "press_buttons" and getattr(before, "screen", None) == "pokenav":     # note 344: never driven
-            refusal = POKENAV_OPEN
+        screen = getattr(before, "screen", None) if tool != "press_buttons" else None
+        if screen in ("pokenav", "start_menu"):     # note 344: never driven
+            refusal = POKENAV_OPEN if screen == "pokenav" else MENU_OPEN
         elif self.engine is not None:
             try:
                 self.engine.unchecked = {}      # a new call: a raised call's skipped-check notes are not this one's
@@ -790,7 +793,7 @@ class Recorder:
     def _refuse(self, tool, args, refusal, before, gid, ids, err) -> dict:
         head, _, rest = refusal.partition(":")
         if head.strip() in ("run_over", "rule_blocked", "rule_check_failed", "cap_unknown", "encounter_at_risk",
-                            "pokenav_open"):
+                            "pokenav_open", "menu_open"):
             reason, hint = head.strip(), rest.strip()
         else:
             reason, hint = "rule_blocked", refusal

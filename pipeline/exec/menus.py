@@ -53,6 +53,22 @@ def not_ours_hint(reason: str, screen: str, text: str, menu: str) -> str:
     return f"{what}; nothing was pressed after the interact" + (f" (text: {text})" if text else "")
 
 
+START_MENU_HINT = "the start menu is open: press_buttons([\"B\"]) closes it"
+
+
+def mark_start_menu(st, ex):
+    """`st` (marked in place) with screen "start_menu" when the start menu is open (note 344): it locks the field like
+    a text box and its list reads as a prompt, so read_state calls it dialogue. Checked only then (a prompt open); an
+    unread menu keeps the plain read."""
+    if st.mode == "dialogue" and st.prompt_open and not st.screen:
+        try:
+            if ex.menus.screen() == "start_menu":
+                st.screen = "start_menu"
+        except Exception:  # noqa: BLE001 - menus not discovered or unreadable: the plain dialogue read stands
+            pass
+    return st
+
+
 def party_actions_addr(client, p: Profile) -> int:
     """Address of the party submenu's action ids, read now: *sPartyMenuInternal + layouts.PartyMenuInternal.actions.
     The struct is a heap block that sits elsewhere per map (tides-04 item 95: 0x0201D820 on the field, 0x0201DA9C in

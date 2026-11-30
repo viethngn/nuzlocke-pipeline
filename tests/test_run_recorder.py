@@ -1068,3 +1068,24 @@ def test_an_open_pokenav_refuses_every_act_tool_but_press_buttons(tmp_path):    
     called = []
     out = rec.around("press_buttons", {}, lambda: called.append(1) or {"status": "done"})
     assert called and out.get("reason") != "pokenav_open"
+
+
+def test_an_open_start_menu_refuses_every_act_tool_but_press_buttons(tmp_path):     # note 344
+    menu = st(mode="dialogue")
+    menu.screen = "start_menu"
+    for tool in ("buy", "choose", "advance_dialog", "answer_prompt", "walk_to", "interact"):
+        rec, d = make(tmp_path / tool, [menu])
+        called = []
+        out = rec.around(tool, {}, lambda: called.append(1) or {"status": "done"})
+        assert (out["status"], out["reason"]) == ("failed", "menu_open") and not called, tool
+        assert 'press_buttons(["B"])' in out["hint"] and "nothing was pressed" in out["hint"]
+        end = [e for e in events(d) if e["type"] == "goal_end"]
+        assert end and end[-1]["data"]["reason"] == "menu_open"
+    rec, d = make(tmp_path / "press", [menu])
+    called = []
+    out = rec.around("press_buttons", {}, lambda: called.append(1) or {"status": "done"})
+    assert called and out.get("reason") != "menu_open"
+    nav = st(mode="unknown")
+    nav.screen = "pokenav"
+    rec, d = make(tmp_path / "nav", [nav])
+    assert rec.around("buy", {}, lambda: pytest.fail("never called"))["reason"] == "pokenav_open"
