@@ -145,6 +145,12 @@ def _why_unreachable(world: World, goal: tuple[int, int], swim: bool, goal_speci
             "(call get_state(detail=True), or travel_to for a way round through other maps)")
 
 
+# Note 370: a trainer that turns (sight_tiles) may face away as you step, so the pair can come as two battles in a row.
+TWO_IN_A_ROW = (". If one of them faces away as you step (a trainer that turns sees only the way it faces), one "
+                "challenges you, and the other right after that battle with no turn on the field between: both "
+                "battles start with the party order you step in with (party_order cannot run between them; a "
+                "switch in battle can)")
+
 class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin, PcMixin, NamingMixin, MartMixin, GrindMixin,
                SaveMixin):
     _last_stop = None   # (reason, map, tile) of the last walk interrupted by dialogue or a script lock
@@ -852,7 +858,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             return (f"{who} would see you at {nxt} at once; party: {party}. With two usable Pokémon "
                     'that starts one double battle against both (play it with battle_turn({"orders": '
                     "[...]}))" + (f"{few}: as far as that rule goes, the two then challenge you one "
-                                  "after the other" if few else ""), {"double": True, "two_trainers": True})
+                                  "after the other" if few else "") + TWO_IN_A_ROW,
+                    {"double": True, "two_trainers": True})
         dbl = ""
         if any(w.get("double") for w in ws):
             dbl = ('. This starts a double battle: play it with battle_turn({"orders": [...]}), '
@@ -875,7 +882,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         who = " and ".join(f"{w['trainer']} at {tuple(w['at'])}" for w in watchers
                            if at in w["tiles"] and not w.get("trigger"))
         return (f". Walking on with fight_trainers=True, the way then crosses {at}, which {who} see at once: that "
-                "starts one double battle against both",)
+                "starts one double battle against both" + TWO_IN_A_ROW,)
 
     def _settled(self, st: GameState, status: str, reason: str, hint) -> tuple:
         """(status, reason, hint, state) once the last step has landed: a wild battle, a message or a hatch it started
