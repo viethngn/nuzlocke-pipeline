@@ -101,6 +101,9 @@ class DialogueMixin:
                 return res("interrupted", "battle", s)     # the MCP layer adds the battle_turn hint
             if s.mode == "dialogue":
                 unknown, graced = 0, False
+                if s.screen == "start_menu":        # its list reads as a prompt: never a choice, nothing pressed on it, its clock no page
+                    return goal_result("interrupted", goal, "menu_open", steps + presses, s,
+                                       "\n".join(lines + [START_MENU_HINT]))
                 if s.text and (not lines or lines[-1] != s.text):
                     lines.append(s.text)
                     stalled = page_resets = 0
@@ -114,9 +117,6 @@ class DialogueMixin:
                         return res("interrupted", "egg_hatching", s)
                     self.client.advance(CHUNK)
                     continue
-                if s.screen == "start_menu":        # its list reads as a prompt: never a choice, nothing pressed on it
-                    return goal_result("interrupted", goal, "menu_open", steps + presses, s,
-                                       "\n".join(lines + [START_MENU_HINT]))
                 if s.prompt_open:
                     return res("interrupted", "choice_prompt", s)
                 in_call = in_call or s.screen == "match_call"
