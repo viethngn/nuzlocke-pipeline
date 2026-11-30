@@ -852,3 +852,59 @@ def test_note369_an_open_forget_screen_with_an_unlike_second_byte_refuses():
     assert [k for _, k in f.presses[n0:]] == CAL and f.cur == "forget"
     assert "Pressed: Down, Down, Up, Up; no A on a move" in r["hint"] and "Growl is highlighted" in r["hint"]
     assert _learned(r) == []
+
+
+# -- review of note 369: every candidate byte must read the chosen row before A ------------------------------------------
+def copy_reads(f, fn):
+    """A copy that reads alike in calibration's snapshots, then fn(k, row) at its k-th read() after it (from 1)."""
+    with_copy(f)
+    read, k = f.read, [0]
+
+    def rd(addr, n):
+        if addr != COPY:
+            return read(addr, n)
+        k[0] += 1
+        return bytes([fn(k[0], f.vals["forget"])])
+    f.read = rd
+
+
+def _no_forget_a(f, n0, r, keys):
+    assert (r["status"], r["reason"]) == ("failed", "menu_desync"), r
+    assert [k for _, k in f.presses[n0:]] == keys and f.cur == "forget" and _learned(r) == []
+    assert f"Pressed: {', '.join(['A (Yes)'] + keys[1:])}; no A on a move" in r["hint"]
+    assert "Scratch is highlighted" in r["hint"] and "battle_turn({'advance': True})" in r["hint"]
+
+
+@pytest.mark.parametrize("fn", [lambda k, row: row if k == 1 else row - 1,      # lags a row behind the Down
+                                lambda k, row: row if k == 1 else row + 1],     # jumps a row past it
+                         ids=["lag", "jump"])
+def test_a_copy_that_parts_during_navigation_stops_before_a(fn):
+    f, a, n0 = live_like(2)
+    copy_reads(f, fn)
+    r = a.learn_move(2, "x")
+    _no_forget_a(f, n0, r, ["A", *CAL, "Down"])
+    assert "the forget cursor is -1, expected 1 after Down" in r["hint"]
+
+
+def test_a_copy_that_parts_only_at_the_check_before_a_stops():
+    f, a, n0 = live_like(2)
+    copy_reads(f, lambda k, row: row if k < 4 else 4)         # reads 1-3: start and the two Downs; 4: the check
+    r = a.learn_move(2, "x")
+    _no_forget_a(f, n0, r, ["A", *CAL, "Down", "Down"])
+    assert "the forget screen changed before A" in r["hint"] and f.vals["forget"] == 2
+
+
+def test_a_copy_that_parts_right_after_calibration_presses_no_down_or_up():
+    f, a, n0 = live_like(2)
+    copy_reads(f, lambda k, row: row + 1)
+    r = a.learn_move(2, "x")
+    _no_forget_a(f, n0, r, ["A", *CAL])
+    assert "candidate bytes disagree" in r["hint"]
+
+
+def test_a_copy_reading_alike_through_every_read_forgets_the_slot():
+    f, a, n0 = live_like(2)
+    copy_reads(f, lambda k, row: row)
+    r = a.learn_move(2, "x")
+    assert r["status"] == "done" and f.vals["forget"] == 2 and _learned(r)[0]["forgot"] == "Scratch", r
+    assert [k for _, k in f.presses[n0:]][:8] == ["A", *CAL, "Down", "Down", "A"]
