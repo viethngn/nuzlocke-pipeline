@@ -2532,3 +2532,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** live-run notes 340 (grind kept attacking with a paralysed, -6 Attack lead), 351 (a Bide false alarm, yet Shuckle's Wrap and Encore ran inside a grind) and 353 (an evolution stop read as mode unknown).
 - **Cost if wrong / revisit when:** stored Bide damage is approximated by the HP the foe lost (gBideDmg is not read); errs toward stopping. Grinding with Thrash/Outrage/Hyper Beam or a Choice item stops after one use. Not yet seen live.
 - **Refs:** `pipeline/exec/grind.py`, `pipeline/guide.py`, `tests/test_grind.py`, notes 340, 351, 353
+
+### D-223 · 2026-12-01 · Review fixes: the start menu by its full list; screen evidence for learn prompts; Bide baseline at first sight
+- **By:** claude (from the batch review; user approved the fix round)
+- **Scope:** general
+- **Decision:** (1) `MenuDriver.screen()` calls a locked field the start menu only when the decoded `sStartMenuActions` list also ends with the profile's last `start_menu_entries` (OPTION on Seaglass); without that data it never says start menu. Supersedes the start-menu test inside D-221. (2) `_not_walkable` names a learn-move prompt only when its text is on screen; `_pending_learn` adds the detail only. (3) grind's `bide_stored` baseline is the foe HP on the first turn Bide is seen, not the turn before (refines D-222).
+- **Why:** `sStartMenuActions` is static and never cleared, so any later multichoice with ≥3 entries (and a yes/no before the Pokédex) read as the start menu and D-221 would refuse `choose` there; a stale `_pending_learn` misnamed a new battle; a faster lead's hit on Bide's first turn read as stored damage (the false alarm the user ruled out).
+- **Cost if wrong / revisit when:** a multichoice exactly as long as the start menu whose stale list ends in its last entry would still match (closing that needs the start menu's window id, a new discovery field). Live checks pending.
+- **Refs:** `pipeline/exec/menus.py`, `executor.py`, `grind.py`; tests in `test_menus.py`, `test_executor.py`, `test_grind.py`
