@@ -1235,3 +1235,26 @@ ones and e005663, a KO in the Mt. Chimney grunt double: the same-personality cas
      came (already beaten? a turning trainer not facing?).
 379. `[note]` Not faults: the Torkoal KO took Undertow to Lv30 over the cap 29 inside the battle; the badge raised the
      cap to 31, nothing benched; the pre-battle exp-over-cap warning was right.
+
+## Run tides-05, stretch 9 (Opus player, about 226 tool calls), 2026-12-01
+Played on main with D-228..D-231. Lavaridge → Route 111 desert (catch: Phanpy Jetty, boxed; trainers incl. the
+Bryan + Celia tag double) → Mauville → Route 117 / Rusturf / Route 104 trainers → Petalburg Gym. Norman beaten
+(Balance Badge, cap 33, then HM03 Surf) at the cost of **three deaths**: Seabreeze (Jumpluff 30) and Bowline
+(Beautifly 28) to Politoed (Quick Claw), Barnacle (Breloom 31, fought paralyzed, see 381) to Vigoroth. All buried.
+Sonar → Crobat. Party left: Sonar, Whirlpool, Undertow; healed and saved at the Petalburg Center (8.4, (7,4)). 12
+story lines + 3 notes. `check-log`: no new gaps (the 3 old ones). The D-228..D-231 fixes behaved live: in-battle
+`learn_move` (3 times), turn 1 of a trainer double (372), Rollout `power_assumed`/`grows_to` rows, the grind's
+`trapped` hand-over (Arena Trap Trapinch), two trainers in a row; Truant, Sitrus and `exp_over_cap` notes were right.
+
+380. `[world]` Petalburg Gym's "Do you want to go through?" room doors: no tool passes them. `travel_to(..., 
+     fight_trainers=True, try_doors=True)` gave `no_path` naming them closed ("opens only once trainer N is beaten")
+     even after those trainers were beaten; `walk_to` said not walkable, `step up` blocked, `interact(up)` returned
+     `door_ahead` with nothing pressed. The player used `press_buttons` [Up, A] + `advance_dialog` + `choose(0)` for
+     each of the four doors.
+381. `[world]` `heal_at_center(town="Petalburg City")` from the gym's Strength room failed `warp_did_not_fire` at
+     (1,20): the same doors on the way back. Barnacle fought Norman paralyzed because of it (and died).
+382. `[record]` Bryan + Celia double: the `hits` list logged Sonar's sandstorm damage twice in one turn, once with
+     `hp_before` 92 over its max 87.
+383. `[world]` `grind("Force Palm")` at Route 111 (13,139) returned `no_reachable_encounter_tiles` pointing to (30,101),
+     though the desert grass was reachable (a `travel_to` got there).
+384. `[note]` Not a fault: `grind`'s ~175 exp/battle and 41-battle estimate were right and stopped a slow grind.
