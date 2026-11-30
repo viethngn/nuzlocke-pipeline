@@ -65,10 +65,11 @@ def _status(ev_type, d) -> str:
 
 
 def fold_cast(members: dict, events: list[dict], sprites: dict | None, move_name=None, shed=frozenset(),
-              species_name=None) -> dict:
+              species_name=None, gender_of=None) -> dict:
     """Apply `events` (in order) to `members` in place; folding the log in pieces equals folding it whole.
     `move_name(id) -> str` turns the move ids some events carry (field learns, TMs) into names; `species_name(id)`
-    likewise for species (older evolution events carry ids). `shed`: the Shedinja-type species (ledger.mon_key); an
+    likewise for species (older evolution events carry ids). `gender_of(personality, species) -> "M"|"F"|None` fills
+    the gender a catch/gift left unread (older logs). `shed`: the Shedinja-type species (ledger.mon_key); an
     event with no species id goes to the personality's first member."""
 
     def key(d) -> str | None:  # a battle snapshot (faint target, ko attacker) has its numeric id in species_id
@@ -102,6 +103,12 @@ def fold_cast(members: dict, events: list[dict], sprites: dict | None, move_name
             "unknown": [*d.get("unknown", []), *(["ball"] if d.get("ball") is None else [])],
             "sprites": _sprites(sprites, sp), "moments": []}
         m["moves"] = [mv_name(x, m) for x in m["moves"]]
+        if m["gender"] is None and gender_of is not None and sp is not None:   # older logs: unread or absent
+            try:    # None from gender_of = genderless: known
+                m["gender"] = gender_of(d["personality"], sp)
+                m["unknown"] = [x for x in m["unknown"] if x != "gender"]
+            except Exception:  # noqa: BLE001 - no tables, or an id out of range: it stays unknown
+                pass
         return m
 
     def moment(m, ev, kind, line):
@@ -264,20 +271,20 @@ def _by_faint(death: dict, seen: tuple | None) -> tuple[dict, dict | None]:
 
 
 def build_cast(events: list[dict], sprites: dict | None, run: str | None = None, members: dict | None = None,
-               move_name=None, shed=frozenset(), species_name=None) -> dict:
-    members = fold_cast({} if members is None else members, events, sprites, move_name, shed, species_name)
+               move_name=None, shed=frozenset(), species_name=None, gender_of=None) -> dict:
+    members = fold_cast({} if members is None else members, events, sprites, move_name, shed, species_name, gender_of)
     return {"run": run, "updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "members": members}
 
 
 def write_cast(run_dir, events: list[dict], sprites: dict | None, members: dict | None = None, move_name=None,
-               shed=frozenset(), species_name=None) -> Path:
+               shed=frozenset(), species_name=None, gender_of=None) -> Path:
     """`members`: a fold kept by the caller; `events` are then only the ones it has not seen yet."""
     d = Path(run_dir)
     d.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=d, prefix=".cast-", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(build_cast(events, sprites, d.name, members, move_name, shed, species_name), f, indent=1, ensure_ascii=False)
+            json.dump(build_cast(events, sprites, d.name, members, move_name, shed, species_name, gender_of), f, indent=1, ensure_ascii=False)
             f.write("\n")
             f.flush()
             os.fsync(f.fileno())

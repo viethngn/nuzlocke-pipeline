@@ -445,17 +445,22 @@ class Recorder:
             self._cast_id = evs[-1]["id"]
         try:
             return fold_cast(self._cast_members, evs, self._sprites, lambda i: self.tables.move(i).name,
-                             getattr(self.engine, "shed", frozenset()), lambda i: self.tables.species(i).name)
+                             getattr(self.engine, "shed", frozenset()), lambda i: self.tables.species(i).name,
+                             self._gender_of)
         except BaseException:
             self._cast_members = None  # the fold may be half applied: next time rebuild from disk
             raise
+
+    def _gender_of(self, personality, species):
+        from pipeline.battle.state import _gender
+        return _gender(personality, self.tables.species(species).gender_ratio)
 
     def _write_cast(self) -> None:
         if not self._cast_dirty:
             return
         members = self._fold_cast()
         write_cast(self.run.dir, [], self._sprites, members, lambda i: self.tables.move(i).name,
-                   getattr(self.engine, "shed", frozenset()), lambda i: self.tables.species(i).name)
+                   getattr(self.engine, "shed", frozenset()), lambda i: self.tables.species(i).name, self._gender_of)
         self._cast_dirty = False
 
     def screenshot(self, note: str = "") -> dict:
