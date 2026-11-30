@@ -19,6 +19,8 @@ from __future__ import annotations
 import struct
 
 from pipeline.battle.catch import NO_EFFECT, bag_discovered
+from pipeline.battle.conditions import MOVE_RE
+from pipeline.battle.hits import SPLIT
 from pipeline.battle.screen import flat
 from pipeline.battle.switch import SETTLE_FRAMES
 from pipeline.rom.charmap import decode_text
@@ -106,7 +108,11 @@ class ItemMixin:
             return fail
         call.expect_leave = True
         self._turn_open = True
-        out = self._drive(call)
+        self._item_watch = [info]
+        try:
+            out = self._drive(call)
+        finally:
+            self._item_watch = []
         if ev := self._item_event(info, action):
             out["item_event"] = ev
         return out
@@ -141,13 +147,38 @@ class ItemMixin:
             return None
         mon = info["mon"]
         now = self._mon_by_pers(mon.personality) if mon is not None else None
+        after = {k: info.get("after", {}).get(k, getattr(now, k, None)) for k in ("hp", "status")}
         return {
             "type": "item_used", "item": info["name"], "item_id": info["id"], "in_battle": True,
             "target": action.get("target"), "personality": getattr(mon, "personality", None),
-            # HP and status at the end of this call: the foe's move this turn is included (see the turn's hits)
-            "effect": {"hp": [info["hp0"], getattr(now, "hp", None)],
-                       "status": [info["status0"], getattr(now, "status", None)]},
+            # HP and status once the item took effect (_watch_items), before any move this turn; the end of the call's
+            # when no page was read
+            "effect": {"hp": [info["hp0"], after["hp"]], "status": [info["status0"], after["status"]]},
             "qty": {"before": info["qty"], "after": qty}}
+
+    def _watch_items(self, raw: str) -> None:
+        """Per battle page while an item's turn runs: its target's HP and status from the party (as hp0/status0), kept
+        once they change (the item took effect) and read no further from the first move line on. Items act before any
+        move, so the after values are the item's, not the foe's hit this turn (an end-of-call read counted that)."""
+        for info in self._item_watch:
+            mon = info["mon"]
+            if mon is None or info.get("moved"):
+                continue
+            if any((m := MOVE_RE.match(s)) and not self._is_item(m.group(2).strip()) for s in SPLIT.split(raw)):
+                info["moved"] = True
+                continue
+            try:
+                now = self._mon_by_pers(mon.personality)
+            except Exception:  # noqa: BLE001 - unread: the end-of-call value stands in
+                continue
+            if now is None:
+                continue
+            after, landed = info.setdefault("after", {}), info.setdefault("landed", set())
+            for k in ("hp", "status"):
+                if k not in landed:
+                    after[k] = getattr(now, k)
+                    if after[k] != info[k + "0"]:
+                        landed.add(k)
 
     def _pick_target(self, call, st, pers: int) -> dict | None:
         """The in-battle party menu opened by USE: A on the slot holding ``pers`` (cursor read back), then either the menu
