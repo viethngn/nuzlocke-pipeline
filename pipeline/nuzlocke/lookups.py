@@ -166,30 +166,34 @@ def _norm(s) -> str:
     return norm_words(s).replace(" ", "")
 
 
-def _find(query, names: dict) -> tuple[object | None, list[str]]:
-    """names: key -> display name. Exact (normalised) match, else a unique prefix/substring, else suggestions."""
+class _Ambiguous(list):
+    """Suggestions for a query that names several keys exactly (two species called Vulpix): not unknown."""
+
+
+def _find(query, names: dict, label=None) -> tuple[object | None, list[str]]:
+    """names: key -> display name. Exact (normalised) match, else a unique prefix/substring, else suggestions.
+    A name shared by several keys is never guessed: its suggestions read "name (label(key))" (default the key)
+    so the caller can pass the key, and a hit on only that name returns them as `_Ambiguous`."""
     q = _norm(query)
     by = {}
     for k, n in names.items():
         by.setdefault(_norm(n), []).append(k)
-    if q in by and len(by[q]) == 1:
-        return by[q][0], []
-    if q in by:
-        return None, [names[k] for k in by[q]]
-    close = [n for n in by if q and (n.startswith(q) or q in n)]
-    if len(close) == 1 and len(by[close[0]]) == 1:
-        return by[close[0]][0], []
+
+    def say(k):
+        return f"{names[k]} ({label(k) if label else k})" if len(by[_norm(names[k])]) > 1 else names[k]
+
+    close = [q] if q in by else [n for n in by if q and (n.startswith(q) or q in n)]
+    if len(close) == 1:
+        ks = by[close[0]]
+        return (ks[0], []) if len(ks) == 1 else (None, _Ambiguous(say(k) for k in ks))
     pool = close or difflib.get_close_matches(q, list(by), n=5, cutoff=0.6)
-    seen, out = set(), []
-    for n in pool:
-        for k in by[n]:
-            if names[k] not in seen:
-                seen.add(names[k])
-                out.append(names[k])
+    out = list(dict.fromkeys(say(k) for n in pool for k in by[n]))
     return None, out[:5]
 
 
 def _unknown(kind, query, suggestions) -> dict:
+    if isinstance(suggestions, _Ambiguous):
+        return {"error": f"{query!r} names more than one {kind}; pass an id", "did_you_mean": suggestions}
     return {"error": f"unknown {kind}: {query!r}", "did_you_mean": suggestions}
 
 
@@ -598,7 +602,8 @@ def _find_species(ex, name):
         sid = int(name)
         if sid in ex.species:
             return sid, []
-    return _find(name, {s: v.get("name", "") for s, v in ex.species.items()})
+    return _find(name, {s: v.get("name", "") for s, v in ex.species.items()},
+                 lambda s: ", ".join(filter(None, [str(s), "/".join(dict.fromkeys(ex.species[s].get("types") or []))])))
 
 
 def _locations(ex, sid) -> list[dict]:
