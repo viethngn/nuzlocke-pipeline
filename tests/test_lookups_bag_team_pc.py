@@ -6,7 +6,7 @@ from types import SimpleNamespace as NS
 import pytest
 
 from pipeline.nuzlocke import lookups as L
-from pipeline.nuzlocke.ledger import RunLedger
+from pipeline.nuzlocke.ledger import UNUSABLE_GIFT, RunLedger
 from pipeline.nuzlocke.rules import Rules
 from pipeline.run.state import snapshot_from
 from pipeline.state.pokemon import Mon
@@ -116,11 +116,10 @@ def test_team_and_get_state_say_to_box_an_unusable_gift_while_it_is_in_the_party
     gift = mon(ex, personality=2)
     led = RunLedger(families=ex.families(None))
     led.unusable.add(2)
-    line = ("Squirt is an unusable gift (D-177): box it now with pc_deposit; while it is in the party and the rest "
-            "faint, the game sends it out and the run ends")
+    line = UNUSABLE_GIFT.format("Squirt")
     in_party = NS(party=[mon(ex, personality=1), gift], badges=[1], map_group=0, map_num=0)
     assert L.team(ex, led, in_party, Rules(), tables=Tables())["warnings"] == [line]
-    monkeypatch.setattr(mcp_server, "_recorder", lambda: NS(engine=NS(ledger=led, species=ex.species)))
+    monkeypatch.setattr(mcp_server, "_recorder", lambda: NS(engine=NS(ledger=led, species=ex.species, rules=Rules())))
     assert mcp_server._run_over({}, in_party)["warnings"] == [line]
     deposited = NS(party=[mon(ex, personality=1)], badges=[1], map_group=0, map_num=0)
     assert "warnings" not in L.team(ex, led, deposited, Rules(), tables=Tables())

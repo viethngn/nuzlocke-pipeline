@@ -5,8 +5,10 @@ from typing import Callable, Iterable
 
 SHED_BIT = 1 << 32      # personality is a u32: the Shedinja copy's id sits above every real personality
 RUN_OVER = "the run has ended (lost); no further play"
-UNUSABLE_GIFT = ("{} is an unusable gift (D-177): box it now with pc_deposit; while it is in the party and the rest "
-                 "faint, the game sends it out and the run ends")
+UNUSABLE_GIFT = ("{} is an unusable gift (D-177): box it now with pc_deposit; while it is in the party a battle can "
+                 "send it out at its start (a double battle sends out two), and when the rest faint the game sends it "
+                 "out: a white-out under the run's white-out rule (D-206). In a wild battle answer no at \"Use next "
+                 "POKeMON?\" and flee")
 
 
 def mon_key(personality, species, shed=frozenset()) -> int | None:
@@ -35,6 +37,7 @@ class RunLedger:
         self.nicknames: set[str] = set()
         self.unnamed: dict[int, int | None] = {}     # mon_key -> species: a nickname_missing note no nickname cleared yet
         self.unusable: set[int] = set()              # mon_keys of gifts that came after their area was used (D-177)
+        self.fielded: set[int] = set()               # unusable gifts a battle sent out at its start (D-209): box them
         self.catch_unread: dict | None = None        # the latest catch's data and id while its personality is unread
         self.temporary: set[int] = set()             # mon_keys of a party a script lent (temporary_party): never ours
         self.boxed: set[int] = set()                 # mon_keys the log put in a PC box (deposited, caught or given there)
@@ -150,6 +153,8 @@ class RunLedger:
                 self.boxed.add(self.key(d))
             self._owned({**c, "personality": d.get("personality"), "nickname": d.get("name")}, "catch",
                         self._enc_area.get(c.get("encounter")))
+        elif t == "rule_note" and d.get("note") == "unusable_fielded" and self.key(d) is not None:
+            self.fielded.add(self.key(d))
         elif t == "rule_note" and d.get("note") == "temporary_party":
             self.temporary |= {self.key(x) for x in d.get("added") or []}
         elif t == "evolution" and d.get("decision") != "cancel" and isinstance(d.get("to"), str) \

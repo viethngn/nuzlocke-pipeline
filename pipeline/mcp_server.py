@@ -410,7 +410,7 @@ def _run_over(out: dict, st) -> dict:
     if eng is None:
         return out
     from pipeline.nuzlocke.lookups import unusable_warnings
-    if warnings := unusable_warnings(eng, eng.ledger, st):
+    if warnings := unusable_warnings(eng, eng.ledger, st, eng.rules):
         out["warnings"] = warnings
     if eng.ledger.run_over:
         from pipeline.nuzlocke.ledger import RUN_OVER
@@ -922,7 +922,7 @@ def pc(box: str | None = None) -> dict:
 
 @mcp.tool()
 def area_info(area: str = "here") -> dict:
-    """[look] An area (id such as "route-102", its name, or "here"): its maps, whether its one encounter is used (with a run), and per method whether it is `open`, the species by evolution family with chance %, levels, `new` and `odds_new`. Also gifts and statics, `trainers` by map (with `beaten`; it informs only) and `notes` (the ROM wiki's lines for this area). Unknown names return {error, did_you_mean}. Read-only. Details: help("encounters")"""
+    """[look] An area (id such as "route-102", its name, or "here"): its maps, whether its one encounter is used (with a run), and per method whether it is `open`, the species by evolution family with chance %, levels, `new` and `odds_new`. Also gifts and statics, `trainers` by map (with `beaten`; it informs only), `notes` (the ROM wiki's lines) and `reachable_now` (a gated way open now). Unknown names return {error, did_you_mean}. Read-only. Details: help("encounters")"""
     return _lookup("area_info", live="area", area=area)
 
 

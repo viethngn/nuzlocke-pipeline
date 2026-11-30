@@ -693,3 +693,32 @@ def test_area_info_says_a_gated_way_reaches_the_area_now(tmp_path):
     assert "reachable_now" not in L.area_info(ex, state=st(b"", lambda n: None), area="isle")     # unread
     assert "reachable_now" not in L.area_info(ex, area="isle")                                    # no live state
     assert "reachable_now" not in L.area_info(ex, state=st(bytes(256), lambda n: False), area="town")
+
+
+def test_reachable_now_doubts_a_ride_whose_script_checks_flags_not_known_set_and_skips_event_or_used_areas(tmp_path):
+    import json
+    ex = _boat_ext(tmp_path)
+    g = json.loads((tmp_path / "world_graph.json").read_text())
+    g["edges"][0]["checks"] = {"flags": [147, 149]}
+    (tmp_path / "world_graph.json").write_text(json.dumps(g))
+    ex = L.Extracted(tmp_path)
+    st = NS(map_group=1, map_num=0, flags=bytes(256), flag=lambda n: n == 147, badges=0, var=lambda n: None)
+    now = L.area_info(ex, state=st, area="isle")["reachable_now"]
+    assert now.startswith("Mr. Briney's boat, may be offered (flag 739 reads clear): this ride may not be offered yet")
+    assert "story flag 149" in now and "147" not in now
+    led = RunLedger()
+    led.areas_used["isle"] = "e5"
+    assert "reachable_now" not in L.area_info(ex, ledger=led, state=st, area="isle")
+    a = json.loads((tmp_path / "areas.json").read_text())
+    a["areas"][1]["event"] = True
+    (tmp_path / "areas.json").write_text(json.dumps(a))
+    assert "reachable_now" not in L.area_info(L.Extracted(tmp_path), state=st, area="isle")
+
+
+def test_unusable_warnings_follow_the_gift_rule():
+    led = RunLedger()
+    led.unusable.add(2)
+    state = NS(party=[NS(personality=2, species=10, nickname="Gale")])
+    names = NS(species={})
+    assert L.unusable_warnings(names, led, state, Rules())[0].startswith("Gale is an unusable gift")
+    assert L.unusable_warnings(names, led, state, Rules(static_and_gift_count=False)) == []

@@ -129,7 +129,7 @@ def _when_text(paths: list, item_name) -> str:
     return _first3(list(dict.fromkeys(" and ".join(_cond(c, item_name) for c in p) or "always" for p in paths)), " or ")
 
 
-def _ride_when(edge: dict, s, gates: GateView | None) -> bool | None:
+def ride_when(edge: dict, s, gates: GateView | None) -> bool | None:
     """A var_gated ride's `var_when` as read now (None: no var_when, or a check not read)."""
     if not edge.get("var_gated") or "var_when" not in edge:
         return None
@@ -154,7 +154,7 @@ def ride_doubt(edge: dict, s, gates: GateView | None = None) -> str | None:
                    "reads set)")
     elif n and not (read > n // 8 and not s.flag(n)):
         why.append(f"the one who offers it is hidden while story flag {n} is set, and that flag is not known clear")
-    when = _ride_when(edge, s, gates)
+    when = ride_when(edge, s, gates)
     if when is False:
         why.append("it is not offered now: its variable condition does not hold now (its script runs only "
                    + _when_text(edge["var_when"], lambda i: (gates.item_names if gates else {}).get(i, f"item {i}"))

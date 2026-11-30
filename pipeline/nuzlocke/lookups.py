@@ -318,10 +318,11 @@ def _method_families(ex, slots, fam, caught):
 
 def _reachable_now(ex: Extracted, a: dict, state, ledger) -> str | None:
     """The ways behind a game variable (`var_gated`) whose condition reads holding now, when opening them reaches the
-    area by the current segment and reach without them does not: "<way>, offered now (<check> reads <value>)". The
-    static segment stays (the late, safe value); an unread condition stays closed."""
+    area by the current segment and reach without them does not: "<way>, offered now (<check> reads <value>)", or
+    "may be offered" with travel_to's doubt (ride_doubt: the flags its script checks first, not known set). The static
+    segment stays (the late, safe value); an unread condition stays closed."""
     from pipeline.exec.navigator import map_var
-    from pipeline.exec.travel import _ride_when
+    from pipeline.exec.travel import ride_doubt, ride_when
     from pipeline.rom.extract.reach import start_nodes
     from pipeline.world.graph import Graph
     from pipeline.world.reach import compute_reach
@@ -330,7 +331,7 @@ def _reachable_now(ex: Extracted, a: dict, state, ledger) -> str | None:
     if seg is None or not ex._load("world_graph"):
         return None
     g = Graph.from_json(ex._load("world_graph"))
-    ways = [e for e in g.edges if _ride_when(e, state, None)]
+    ways = [e for e in g.edges if ride_when(e, state, None)]
     if not ways:
         return None
     args = (g, [e for e in ex._load("script_events") or [] if not e.get("forbidden")], ex.segments,
@@ -346,11 +347,14 @@ def _reachable_now(ex: Extracted, a: dict, state, ledger) -> str | None:
     def read(c) -> str:
         return (f"flag {c['flag']} reads {'set' if state.flag(c['flag']) else 'clear'}" if "flag" in c
                 else f"variable {c['var']:#x} reads {var(c['var'])}")
+    def say(e) -> str:
+        doubt = ride_doubt(e, state)
+        return (f"{e.get('via') or 'the way from ' + (mn.get(e['map']) or e['map'])}, "
+                + ("may be offered" if doubt else "offered now") + " ("
+                + " and ".join(map(read, next(p for p in e["var_when"] if ride_when({**e, "var_when": [p]}, state, None))))
+                + ")" + (f": {doubt}" if doubt else ""))
     # shortcut: every way that holds is named, not only the ones on this area's path; upgrade if several hold at once
-    return "; ".join(
-        f"{e.get('via') or 'the way from ' + (mn.get(e['map']) or e['map'])}, offered now ("
-        + " and ".join(map(read, next(p for p in e["var_when"] if _ride_when({**e, "var_when": [p]}, state, None))))
-        + ")" for e in ways)
+    return "; ".join(map(say, ways))
 
 
 def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, area: str = "here",
@@ -386,13 +390,14 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
         out["note"] = note
     if a.get("segment_conflict"):
         out["segment_conflict"] = a["segment_conflict"]
-    if getattr(state, "flags", b"") and (now := _reachable_now(ex, a, state, ledger)):
-        out["reachable_now"] = now
+    used = [k for k in ledger.areas_used if k.split(":")[0] in ex.ids_of(aid)] if run else []
     if run:
-        ids = ex.ids_of(aid)
-        used = [k for k in ledger.areas_used if k.split(":")[0] in ids]
         out["encounter_used"] = bool(used)
         out["used_by"] = [ledger.areas_used[k] for k in used]
+    # an event-only area or a used encounter: when it is reached no longer matters to the player
+    if not a.get("event") and not used and getattr(state, "flags", b"") \
+            and (now := _reachable_now(ex, a, state, ledger)):
+        out["reachable_now"] = now
     cur = _map_key(state)
     mn = _map_names(ex)
     tables = _map_tables(a)
@@ -1099,7 +1104,7 @@ def team(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, tab
     party = [dict(slot=i, **_mon_view(ex, m, ledger, rules, cap, state, tables))
              for i, m in enumerate(state.party)]
     out: dict = {"party": party}
-    if warnings := unusable_warnings(ex, ledger, state):
+    if warnings := unusable_warnings(ex, ledger, state, rules):
         out["warnings"] = warnings
     if getattr(ledger, "run_over", False):
         out["run_over"] = RUN_OVER
@@ -1107,10 +1112,11 @@ def team(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, tab
     return out
 
 
-def unusable_warnings(names, ledger, state) -> list[str]:
+def unusable_warnings(names, ledger, state, rules: Rules | None) -> list[str]:
     """One line per unusable gift (D-177) in the party: box it, or a forced send-out ends the run (D-206).
-    `names`: anything with a `species` table (Extracted, the rules engine)."""
-    if not getattr(ledger, "unusable", None):
+    `names`: anything with a `species` table (Extracted, the rules engine). With the rules' static_and_gift_count off
+    no gift is unusable (as the engine's `_unusable`)."""
+    if not getattr(ledger, "unusable", None) or (rules is not None and not rules.static_and_gift_count):
         return []
     return [UNUSABLE_GIFT.format(m.nickname or (names.species.get(m.species) or {}).get("name") or m.species)
             for m in getattr(state, "party", None) or [] if hasattr(m, "personality") and ledger.key(m) in ledger.unusable]
