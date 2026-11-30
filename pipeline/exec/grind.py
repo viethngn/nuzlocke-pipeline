@@ -392,7 +392,7 @@ class GrindMixin(StatusMixin):
         """One wild battle with the lead (mon key ``k``) and move ``slot``: None when it ended (counted in n["battles"]), else
         (status, reason, hint, extra), the battle left as it is. ``share_off``: only the lead is in the cap projection."""
         act, seen = {"advance": True}, None
-        prev_foe = bide_from = None     # the foe's HP last turn; its HP when it began storing Bide
+        bide_from = None        # the foe's HP on the first turn Bide was seen (after that turn's hits, which are not stored)
         r = self.battle_turn(act)
         for turn in range(MAX_TURNS + 1):
             n["steps"] += r.get("steps", 0)
@@ -423,21 +423,20 @@ class GrindMixin(StatusMixin):
                 return ("interrupted", "turn_limit", f"the battle went over {MAX_TURNS} turns" + YOURS, back)
             n["turns"] += 1
             lead = next((m for m in st.party if self._mon_key(m) == k), None) or next(m for m in st.party if not getattr(m, "is_egg", False))
-            live = str(((pv.get("hp") if isinstance(pv, dict) else None) or {}).get("you") or "").partition("/")[0]
+            live = _hp_now(pv, "you")
             # the battle's own HP (gBattleMons, as the preview reads it): the party copy can lag mid-battle; the lower wins
-            now = NS(nickname=lead.nickname, hp=min(lead.hp, int(live)) if live.isdigit() else lead.hp, max_hp=lead.max_hp)
+            now = NS(nickname=lead.nickname, hp=min(lead.hp, live) if live is not None else lead.hp, max_hp=lead.max_hp)
             vol = {s: ((((pv.get("conditions") if isinstance(pv, dict) else None) or {}).get(s) or {}).get("volatiles") or {})
                    for s in ("you", "foe")}
             foe_hp = _hp_now(pv, "foe")
             if "bide" in vol["foe"]:    # storing: what it took since it began comes back doubled (gBideDmg itself is unread)
-                bide_from = bide_from if bide_from is not None else prev_foe if prev_foe is not None else foe_hp
+                bide_from = bide_from if bide_from is not None else foe_hp     # stop only once damage is actually stored
                 if foe_hp is None or bide_from is None or foe_hp < bide_from:
                     took = f"{bide_from - foe_hp} HP" if foe_hp is not None and bide_from is not None else "an unread amount"
                     return ("interrupted", "bide_stored", f"the foe is storing energy with Bide and has taken {took} "
                             f"since it began: it returns twice the damage stored to {lead.nickname}" + YOURS, back)
             else:
                 bide_from = None
-            prev_foe = foe_hp
             # a Bide row is a bound of 2x what it could store, never this turn's hit while nothing is stored (note 351)
             # shortcut: a foe slower than us that stored nothing could still take this turn's hit and unleash it; read gBideDmg if that bites.
             seen_pv = {**pv, "theirs": [x for x in pv["theirs"] if str(x.get("move") or "").casefold() != "bide"]} \
