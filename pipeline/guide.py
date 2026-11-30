@@ -280,7 +280,8 @@ TOPICS: dict[str, dict] = {
                     "Still refused: a wild double battle and a battle beside a partner (double_battle_unsupported, "
                     "nothing pressed: `ask_user`). A walk's stop with two_trainers is a tile two trainers see at once: "
                     "with fight_trainers=True it is crossed only when no other way exists, and with two usable Pokemon "
-                    "that starts one double battle against both."]},
+                    "that starts one double battle against both; if one faces away as you step (a turner), two "
+                    "battles in a row instead, with no turn on the field between (party_order cannot run there)."]},
     "walking": {"question": "How do I get somewhere, and why did a walk stop?",
         "tools": {
             "get_state": "where you are, the room's objects (detail=True) and a text grid (detail=\"grid\")",
@@ -359,7 +360,8 @@ TOPICS: dict[str, dict] = {
                        "double battle against both) is walked around; when it is the only way the walk stops before "
                        "it with trainer_ahead, `double: true`, `two_trainers: true` and both trainers named, unless "
                        "fight_trainers=True (then it walks in; with two usable Pokemon that starts one double battle "
-                       "against both). Sight is judged as the game does: an object that never moves (a live one, standing in the "
+                       "against both, or, if one faces away as you step, two battles in a row with no turn on the "
+                       "field between: both start with the order you step in with). Sight is judged as the game does: an object that never moves (a live one, standing in the "
                        "line) blocks a trainer's view past it; a trainer that walks (its ROM movement type has a range) "
                        "is taken to see from every tile of its range; and the trainers are read again after each press "
                        "(one that moved, appeared or stepped aside replans the way on). A single trainer's stop also "

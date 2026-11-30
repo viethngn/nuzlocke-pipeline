@@ -164,6 +164,7 @@ def test_a_two_trainer_tile_stops_without_fight_and_is_crossed_with_it():
     assert r["status"] == "interrupted" and r["reason"] == "trainer_ahead" and (sim.s.x, sim.s.y) == (3, 2)
     assert r["double"] is True and r["two_trainers"] is True and len(r["trainers"]["on_path"]) == 2
     assert "one double battle against both" in r["hint"] and "fight_trainers=True" in r["hint"]
+    assert "party_order cannot run between them" in r["hint"]      # note 370: a turner makes it two in a row
     # the same party data and one-usable warning as the one-trainer stop (review of D-179)
     assert "party: A 10/20" in r["hint"] and "GetMonsStateToDoubles" in r["hint"]
     assert "one after the other" in r["hint"]
