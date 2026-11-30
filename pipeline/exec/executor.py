@@ -11,6 +11,7 @@ from pipeline.exec.items import ItemsMixin
 from pipeline.exec.navigator import (DELTA, _FACINGS, RANGED_TYPES, beaten_unknown, _offmap_ok, double_walls, ledge_landing, plan_path,
                                      armed_values, live_triggers, map_var, sight_tiles, still_objects, trigger_runs, trigger_view)
 from pipeline.exec.mart import MartMixin
+from pipeline.exec.menus import mark_start_menu
 from pipeline.exec.naming import NamingMixin
 from pipeline.exec.pc import PcMixin
 from pipeline.exec.result import GRASS_HINT, goal_result
@@ -213,7 +214,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             calc.close()
 
     def _state(self) -> GameState:
-        s = self._read(self.client, self.profile)
+        s = mark_start_menu(self._read(self.client, self.profile), self)
         self.note_text(s)
         return s
 

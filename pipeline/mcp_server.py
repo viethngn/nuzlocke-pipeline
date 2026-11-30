@@ -19,8 +19,9 @@ from pipeline.emu.client import BridgeError, BridgeTimeout, EmuClient, KeyPress
 from pipeline.paths import rom_dir
 from pipeline.rom.profile import ProfileError, load_profile
 from pipeline.exec.executor import Executor
+from pipeline.exec.menus import mark_start_menu
 from pipeline.launch.launch import find_rom
-from pipeline.state.reader import check_rom, read_state
+from pipeline.state.reader import check_rom, read_state, start_menu_view
 from pipeline.world.rom_image import RomImage
 from pipeline.world.behaviors import encounter_kind
 from pipeline.world.world import nearest_tiles, exits
@@ -125,7 +126,8 @@ def _recorder():
             engine.bag_reader = lambda: _get_ctx()[2]._read_bag()
             engine.surf_reader = lambda: _get_ctx()[2]._on_water()   # a walk-started wild battle: land or water
             engine.exp_share_reader = lambda: _get_ctx()[2].exp_share()
-        rec = Recorder(c, p, _LazyTables(), run, saves=SavePolicy(c, run.dir) if run else None, engine=engine)
+        rec = Recorder(c, p, _LazyTables(), run, saves=SavePolicy(c, run.dir) if run else None, engine=engine,
+                       reader=lambda c, p: mark_start_menu(read_state(c, p), _get_ctx()[2]))
         _ctx["recorder"], _ctx["recorder_key"] = rec, key
     return rec
 
@@ -335,21 +337,6 @@ def _add_battle_block(ex, out: dict) -> None:
         out["battle"] = block
 
 
-def _start_menu(ex, out: dict) -> dict:
-    """The start menu locks the field like a text box (its clock window reads as `text`): name it as a menu."""
-    if out.get("mode") != "dialogue":
-        return out
-    try:
-        if ex.menus.screen() != "start_menu":
-            return out
-    except Exception:  # noqa: BLE001 - menus not discovered or unreadable: keep the plain dialogue read
-        return out
-    for k in ("text", "prompt_open", "cursor"):
-        out.pop(k, None)
-    out.update(mode="menu", menu="start")
-    return out
-
-
 @mcp.tool()
 def get_state(detail: bool | str = False) -> dict:
     """[look] Current game state: mode, map, position, party; `map_name` (the map's own name) and `town`. In a battle it adds `battle`; after a lost run `run_over`. `detail`: False, True (adds `objects`: every object of the map with its kind, `exits` and the nearest `tall_grass`; outside the overworld and dialogue `objects_unavailable`) or "grid" (adds `grid`: a text picture of the room). Read-only. Details: help("walking")"""
@@ -358,7 +345,7 @@ def get_state(detail: bool | str = False) -> dict:
 
     def run():
         c, p, ex = _get_ctx()
-        st = read_state(c, p)
+        st = mark_start_menu(read_state(c, p), ex)   # note 344: the start menu reads as dialogue
         if detail is not True:
             out = _map_place(p, st, st.summary())
             if st.mode == "battle":
@@ -366,7 +353,7 @@ def get_state(detail: bool | str = False) -> dict:
             if detail == "grid":
                 out["grid"] = ex.room_grid(st) if st.mode in ("overworld", "dialogue") else \
                     {"error": f"no room grid in mode {st.mode}"}
-            return _run_over(_start_menu(ex, out), st)
+            return _run_over(out, st)
         out = _map_place(p, st, dataclasses.asdict(st))
         del out["flags"]   # raw SaveBlock1 bytes: not JSON, and no use to the player (badges are decoded already)
         for k in ("map_group", "map_num", "x", "y"):   # the plain call's `map` and `pos`: one shape for both
@@ -384,7 +371,7 @@ def get_state(detail: bool | str = False) -> dict:
         else:      # room_objects needs the map's world, built only on the field: no raw rows that read like them
             del out["objects"]
             out["objects_unavailable"] = "not in the overworld"
-        return _run_over(_start_menu(ex, out), st)
+        return _run_over(start_menu_view(out), st)
 
     return _guard(run)
 
