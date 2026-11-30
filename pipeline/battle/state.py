@@ -47,6 +47,7 @@ class BattleMon:
     nickname: str = ""
     personality: int | None = None
     friendship: int | None = None       # None when the profile's BattlePokemon layout has no `friendship` offset
+    moves_from_party: bool = False      # gBattleMons read no moves: `moves` are the party mon's (doubles)
 
 
 def _field() -> dict:
@@ -140,11 +141,7 @@ def decode_battle_mon(raw: bytes, lay: dict, tables: RomTables) -> BattleMon | N
         mid = struct.unpack_from("<H", raw, lay["moves"] + 2 * i)[0]
         if mid == 0:
             continue
-        m = tables.move(mid)
-        moves.append({"id": mid, "name": m.name, "pp": raw[lay["pp"] + i],
-                      "type": TYPE_NAMES.get(m.type, "???"),
-                      "category": CATEGORIES.get(m.category, "Status"),
-                      "power": m.power, "accuracy": m.accuracy})
+        moves.append(move_entry(tables, mid, raw[lay["pp"] + i]))
     item_id = u16("item")
     ivs_raw = u32("ivs")
     personality = u32("personality")
@@ -162,6 +159,13 @@ def decode_battle_mon(raw: bytes, lay: dict, tables: RomTables) -> BattleMon | N
         nickname=decode_text(raw[lay["nickname"] : lay["nickname"] + 12]), personality=personality,
         friendship=u8("friendship") if "friendship" in lay else None,
     )
+
+
+def move_entry(tables: RomTables, mid: int, pp: int) -> dict:
+    """A battler's move as the preview holds it."""
+    m = tables.move(mid)
+    return {"id": mid, "name": m.name, "pp": pp, "type": TYPE_NAMES.get(m.type, "???"),
+            "category": CATEGORIES.get(m.category, "Status"), "power": m.power, "accuracy": m.accuracy}
 
 
 def read_battle(c: EmuClient, p: Profile, tables: RomTables,

@@ -27,10 +27,10 @@ def mon(name, pv, moves=(1, 0, 0, 0)):
                 personality=pv)
 
 
-def mk(nodes, start, *, partner=False, calc=None, foe=None):
-    f = FakeBattle(nodes, start, trainer=True, double=not partner, partner=partner, party=[dict(p) for p in PARTY],
-                   player=mon("Gale", 0xA0, (1, 2, 0, 0)), foe=foe or mon("FoeA", 0xB0),
-                   ally=mon("Knot", 0xA2), foe2=mon("FoeB", 0xB2))
+def mk(nodes, start, *, partner=False, calc=None, foe=None, player=None, ally=None, party=PARTY):
+    f = FakeBattle(nodes, start, trainer=True, double=not partner, partner=partner, party=[dict(p) for p in party],
+                   player=player or mon("Gale", 0xA0, (1, 2, 0, 0)), foe=foe or mon("FoeA", 0xB0),
+                   ally=ally or mon("Knot", 0xA2), foe2=mon("FoeB", 0xB2))
     return f, BattleActor(f, make_profile(doubles=True), Tables(), calc=calc, reader=f.reader)
 
 
@@ -203,3 +203,39 @@ def test_preview_double_says_the_trainers_items_and_unknown_when_unmatched():   
     f, a = mk({"n": {"ctrls": {0: "act"}, "text": "What will\nGALE do?"}}, "n", calc=FakeCalc())
     a._trainers = []                                  # no trainer in the ROM's data has this party
     assert a.preview()["trainer_items"]["unknown"]
+
+
+NO_MOVES = (0, 0, 0, 0)
+ACT_GALE = {"n": {"ctrls": {0: "act"}, "text": "What will\nGALE do?"}}
+
+
+def test_preview_double_takes_our_unread_moves_from_the_party():
+    """Item 321: gBattleMons[2] reads no moves (right after the intro): the party mon of its personality has them."""
+    party = [PARTY[0], dict(PARTY[1], moves=(1, 2, 0, 0), pp=(10, 7, 0, 0))] + PARTY[2:]
+    f, a = mk(ACT_GALE, "n", calc=FakeCalc(), ally=mon("Knot", 0xA2, NO_MOVES), party=party)
+    out = a.preview()
+    assert "error" not in out, out
+    right = out["mine"]["right"]
+    assert [(r["move"], r["pp"]) for r in right] == [("Tackle", 10), ("Earthquake", 7)]
+    assert all(v.get("maxPct") is not None for r in right for v in r["vs"].values())
+    assert out["facts"]["right"]["moves_from_party"] is True and "moves_from_party" not in out["facts"]["left"]
+    assert f.presses == []
+
+
+def test_preview_double_says_our_moves_unread_with_no_party_match():
+    f, a = mk(ACT_GALE, "n", calc=FakeCalc(), ally=mon("Knot", 0xC2, NO_MOVES))     # no party mon has 0xC2
+    out = a.preview()
+    assert out["mine"]["right"] == []
+    assert any("Knot's moves read none (unread)" in w and "battle_turn refuses its order" in w
+               for w in out["warnings"]), out["warnings"]
+
+
+def test_both_seats_unread_take_party_moves_and_battle_turn_accepts_the_right_order():
+    """Review Focus 1: both seats read empty, both filled; battle_turn's order check reads the same filled moves."""
+    f, a = mk(ACT_GALE, "n", calc=FakeCalc(), player=mon("Gale", 0xA0, NO_MOVES), ally=mon("Knot", 0xA2, NO_MOVES))
+    out = a.preview()
+    assert [r["move"] for r in out["mine"]["left"]] == ["Tackle", "Earthquake"]
+    assert [r["move"] for r in out["mine"]["right"]] == ["Tackle"]
+    r = a.battle_turn({"orders": [{"pos": "left", "move": 0, "target": "foe_right"},
+                                  {"pos": "right", "move": 0, "target": "foe_left"}]})
+    assert r.get("reason") != "illegal_action", r

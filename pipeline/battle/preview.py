@@ -516,7 +516,10 @@ _HEAL_BERRIES = {"RESTORE_HP": "heals {} HP when its holder falls to half HP or 
 
 def facts(mon) -> dict:
     """A battler's types, ability and held item as the preview holds them (None when none or unread)."""
-    return {"types": list(mon.types or []), "ability": mon.ability or None, "item": mon.item or None}
+    out = {"types": list(mon.types or []), "ability": mon.ability or None, "item": mon.item or None}
+    if getattr(mon, "moves_from_party", False):
+        out["moves_from_party"] = True
+    return out
 
 
 def item_notes(f: dict, tables) -> list[str]:
