@@ -16,6 +16,11 @@
 - PASS flag bases from the profile: trainer flags 0x500, system flags 0x860
 - PASS each badge flag set by exactly one script, a trainer battle's: badge 1 0x867 on map 11.3, badge 2 0x868 on map 3.3, badge 3 0x869 on map 10.0, badge 4 0x86a on map 4.1, badge 5 0x86b on map 8.1, badge 6 0x86c on map 12.1, badge 7 0x86d on map 14.0, badge 8 0x86e on map 15.0
 - PASS map scan covered every map: 0 maps failed
+- PASS Torchic level-up has Scratch and Growl
+- PASS Torchic has TM/HM moves
+- PASS species.json non-empty
+- PASS growth_rate @+0x15 matches 10 known species
+- PASS exp_yield @+0xa matches 6 known species
 - PASS world graph obstacle scripts found: cut, rock_smash, strength
 - PASS field-move rule read from the obstacle scripts: hm_in_bag: every obstacle script (3) makes the check checkitem; taken for every field move (the Surf, Waterfall and Dive checks in game code are not read)
 - PASS extra edges (extra_edges.json) placed: 3 of 3 rides added
@@ -36,8 +41,18 @@
 - PASS item effect anchor: Revive is half, Max Revive full (battle_usage 9 + description)
 - PASS item effect anchor: X Attack raises Atk (battle_usage 4, hold_param 2, +2 in Gen 7+ else +1)
 - PASS item effect anchor: Rare Candy is level_up (description)
+- PASS MOVE_TARGET bits match expansion 1.9.3 (anchor moves): Tackle (move 33) target 0, expected 0; Counter (move 68) target 1, expected 1; Acupressure (move 367) target 144, expected 144; Outrage (move 200) target 4, expected 4; Rock Slide (move 157) target 8, expected 8; Swords Dance (move 14) target 16, expected 16; Earthquake (move 89) target 32, expected 32; Spikes (move 191) target 64, expected 64; Helping Hand (move 270) target 128, expected 128; Haze (move 114) target 272, expected 272
+- PASS MoveInfo power/type/category/pp/priority offsets (anchor moves): 12 of 12 anchor moves match (need more than half)
+- PASS places: pokemon centers found: 18 centers
+- PASS places: every center has a PC: 18 PC tiles in 18 centers
 - PASS start node found: start = node 0.16:0 (largest land region, 233 tiles) on map 0.16, the first map of area route-101, the first in the level-based order
 - PASS every HM gate has an HM item: all located
+- PASS sb1.vars from the variable functions' literal pools: 4 pool(s) holding gSaveBlock1Ptr 0x030051B8 next to a RAM-pointer table (pools at 0x0810D0F8, 0x0810D140, 0x0810D188, 0x0810D1E0); one table 0x0826DD10 (22 RAM pointers); one negative constant 0xFFFFCA76 in those pools: offset = 2 * (C + VARS_START 0x4000) = 0x14EC; equals the flags' end 0x13C0 + 300 (SaveBlock1 order flags, vars: expansion 1.9.3 include/global.h); size 2 * VARS_COUNT 256 is the 1.9.3 constant (include/constants/vars.h), not read from code
+- PASS battle string table found by its reader: the only run of >= 500 string-or-NULL words read as `sub #12; lsl #2; ldr [table]` (at 0x08086FA0, 0x08088138)
+- PASS every battle string our code reads has a template
+- PASS rotating gate tables and puzzles found by content: config word 0x0201B228 (the one EWRAM literal beside the arm layout's 2 literals); 6 loader pick(s) at 0x081E3A6E, 0x081E3A86, 0x081E4068, 0x081E40A0, 0x081E414A, 0x081E4162; map key 0x010C (group | num << 8) -> 12.1: 8 gates at 0x08955D3C; map key 0x081D (group | num << 8) -> 29.8: 11 gates at 0x08955D7C
+- PASS battle prompt commands from the battle script's command table: gBattleScriptingCommandsTable 0x084CE95C: the only table with >= 256 Thumb pointers dispatched as `ldr =X; ldr [X]; ldrb; ldr =table; lsl #2; ldr [rA, rT]` (at 0x08086214, 0x08086684, 0x080866DA, 0x080CA4FE); X = gBattlescriptCurrInstr 0x02000510; opcodes = the table slots in the engine's command order (data/expansion_1_9_3_battle_script_cmds.json): yesnobox 0x67 -> 0x0809A934, yesnoboxlearnmove 0x5A -> 0x08099CF0, yesnoboxstoplearningmove 0x5B -> 0x0809A0C0, trygivecaughtmonnick 0xF3 -> 0x080A7390; endselectionscript 0x44 (the forfeit box: text rule); each prompt handler's pool holds gBattlescriptCurrInstr; gBattleCommunication 0x02000690: the one RAM word both yesnobox and trygivecaughtmonnick read a byte of at +0 (the state), and yesnobox at +1 (the cursor); gBattleScripting 0x020007E8, learnMoveState at +0x1F: the one RAM word and offset both yesnoboxlearnmove and yesnoboxstoplearningmove read a byte at; state 1 = the yes/no input in all four (1.9.3 src/battle_script_commands.c Cmd_yesnobox, Cmd_yesnoboxlearnmove, Cmd_yesnoboxstoplearningmove, Cmd_trygivecaughtmonnick)
+- PASS in-game trade table from GetInGameTradeSpeciesInfo's pool: gSpecialVars 0x0826DD10[4] = &gSpecialVar_0x8004 0x020055E0; the only ROM pointer in its literal pools that starts a run of valid entries is 0x08A3DB30 (4 entries); entry layout (expansion 1.9.3 struct InGameTrade as measured on Seaglass): 60 bytes, species +0xE, OT id +0x18, requested species +0x38
 
 ## Notes
 
@@ -66,6 +81,7 @@
 - ticket-gated area faraway-island: segment 5; the warp script checks one of Aurora Ticket, Eon Ticket, Mystic Ticket, Old Sea Map, S.S. Ticket, given by object 18 at (42, 10) on Mossdeep City 0.6 (script 0x0827A02A, segment 5)
 - ticket-gated area navel-rock: segment 5; the warp script checks one of Aurora Ticket, Eon Ticket, Mystic Ticket, Old Sea Map, S.S. Ticket, given by object 18 at (42, 10) on Mossdeep City 0.6 (script 0x0827A02A, segment 5)
 - reach segment = earliest possible (all warps and connections free; a boat is modelled only as a script that hides the player and shows him on another map; story-only blockers are not modelled); area `order` stays the confirmed/level order, `order_reach` is the reach order
+- phrase field.terrain_end.the terrain returned to normal 'The terrain returned to\nnormal!' is in no battle string of this ROM; its bytes are at 0x084C8970, outside the battle strings
 
 ## Tables
 
@@ -174,6 +190,17 @@
 - maps: ['1.1', '1.3']
 - evidence: scripts that open a text-entry screen (special; waitstate; special) and branch on the result in >= 8 compare/goto pairs
 
+### learnsets
+- species: 502
+- tm_hm_moves: 68
+- note: teachableLearnset is one list (TM/HM + tutor); tm = teachable in the TM/HM item moves, tutor = the rest
+
+### species.json
+- species: 502
+- families: 204
+- evidence: growth_rate @+0x15, exp_yield @+0xa: checked against the anchor species above
+- evidence: priors (1.9.3 layout, not anchored): types @+6/+7, catch rate @+8, gender @+0x12, abilities @+0x18/+0x1A/+0x1C
+
 ### world_graph
 - nodes: 7562
 - nodes land: 2830
@@ -244,6 +271,19 @@
 - areas: 99
 - segments: 13
 - bosses: 85
+
+### places
+- pokemon centers: 18
+- center PCs: 18
+- marts: 36
+- signs with text: 309
+- centers in: ['Battle Frontier 26.53', 'Dewford Town 3.1', 'Ever Grande City 16.10', 'Ever Grande City 16.12', 'Fallarbor Town 5.4', 'Fortree City 12.2', 'Lavaridge Town 4.5', 'Lilycove City 13.6', 'Mauville City 10.5', 'Mossdeep City 14.3', 'Oldale Town 2.2', 'Pacifidlog Town 7.0', 'Petalburg City 8.4', 'Rustboro City 11.5', 'Slateport City 9.11', 'Sootopolis City 15.2', 'Trainer Hill 26.60', 'Verdanturf Town 6.4']
+- nurse call: 0x0830DC85
+- maps skipped (unreadable header): []
+- marts skipped (shop object on an outdoor map): 6
+- evidence: nurse scripts: 18 object scripts call 0x0830DC85 at their start (18 object events); that script starts field effect 25 and awaits it, then calls special 0 (heal) and counts game stat 15
+- evidence: PCs: map tiles whose metatile behaviour is MB_PC (0x83) on the Center maps
+- evidence: marts: objects whose script reaches pokemart (script_events shop) on a map with no connections
 
 ### reach
 - areas: 99
@@ -404,6 +444,32 @@
 - evidence: meteor-falls old_rod: level 12, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3)
 - evidence: meteor-falls good_rod: level 12, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3)
 
+### flag_setters
+- flags with a setter: 894
+- flags with a clearer: 225
+- hide flags: 528
+- hide flags with no setter found: 46
+- evidence: object, coord, bg and map scripts walked (std scripts followed); setflag <f>, and removeobject / removeobject_map of an object whose template has hide flag <f>; the last-talked variable is the calling object in its own script; needs = checkflag / checkitem whose branch to the command needs it set (sScriptConditionTable). A flag set inside a special or native is not seen: its flag shows no setter
+
+### triggers
+- coord events: 373
+- kind push_back: 34
+- kind map_change: 24
+- kind unknown_effect: 76
+- kind unknown: 0
+- kind scene: 118
+- kind ambient: 121
+- item-gated push-backs: 10
+- evidence: coord events read x@0 y@2 elevation@4 var@6 value@8 script@12; each path of the script walked (std scripts and calls followed, values the script setvars itself followed); push_back = applymovement of object 0xFF on a path that leaves the trigger's var at its value; specials and natives are kept by number, their effect is not guessed
+
+### battle_text
+- addr: 0x084C9A44
+- start: 12
+- count: 701
+- strings: 49
+- other: 42
+- evidence: the only run of >= 500 string-or-NULL words read as `sub #12; lsl #2; ldr [table]` (at 0x08086FA0, 0x08088138)
+
 ## Undecoded
 
 - script opcode @ 0x082a2e21: opcode 0xfe: 1 places; first on map 9.3
@@ -431,3 +497,25 @@
 - script value @ 0x0830b305: map 30.0: item/quantity from unresolved var 0x8008: subroutine entered by call
 - script value @ 0x00000000: map 1.1: 17 gifts in the cheat-code dispatcher have a species/item chosen by a compare chain on the typed code (forbidden in challenge runs, not decoded)
 - script value @ 0x00000000: map 1.3: 17 gifts in the cheat-code dispatcher have a species/item chosen by a compare chain on the typed code (forbidden in challenge runs, not decoded)
+- flag setter @ 0x0828d12d: map 0.34: removeobject of var 0x800F on map 0.34: the object (and its hide flag) is not known
+- flag setter @ 0x0828e323: map 0.35: removeobject of var 0x800F on map 0.35: the object (and its hide flag) is not known
+- flag setter @ 0x0832f6b1: map 1.1: removeobject of var 0x8008 on map 1.1: the object (and its hide flag) is not known
+- flag setter @ 0x0832f6bd: map 1.3: removeobject of var 0x8008 on map 1.3: the object (and its hide flag) is not known
+- flag setter @ 0x082c8bdf: map 24.6: removeobject of var 0x800F on map 24.6: the object (and its hide flag) is not known
+- flag setter @ 0x082cf423: map 24.24: removeobject of var 0x800F on map 24.24: the object (and its hide flag) is not known
+- flag setter @ 0x082cf884: map 24.25: removeobject of var 0x8009 on map 24.25: the object (and its hide flag) is not known
+- flag setter @ 0x082d2e62: map 24.53: removeobject of var 0x800F on map 24.53: the object (and its hide flag) is not known
+- flag setter @ 0x082d48c4: map 24.67: removeobject of var 0x800F on map 24.67: the object (and its hide flag) is not known
+- flag setter @ 0x082d4a52: map 24.68: removeobject of var 0x800F on map 24.68: the object (and its hide flag) is not known
+- flag setter @ 0x082d556f: map 24.85: removeobject of var 0x800F on map 24.85: the object (and its hide flag) is not known
+- flag setter @ 0x082d6ef3: map 24.103: removeobject of var 0x800F on map 24.103: the object (and its hide flag) is not known
+- flag setter @ 0x082d6ef3: map 24.103: removeobject of var 0x800F on map 24.103: the object (and its hide flag) is not known
+- flag setter @ 0x082d6fc9: map 24.105: removeobject of var 0x800F on map 24.105: the object (and its hide flag) is not known
+- flag setter @ 0x082d6fc9: map 24.105: removeobject of var 0x800F on map 24.105: the object (and its hide flag) is not known
+- flag setter @ 0x082dec10: map 26.10: removeobject of var 0x800F on map 26.10: the object (and its hide flag) is not known
+- flag setter @ 0x082ded5b: map 26.14: removeobject of var 0x800F on map 26.14: the object (and its hide flag) is not known
+- flag setter @ 0x08303ff8: map 26.57: removeobject of var 0x800F on map 26.57: the object (and its hide flag) is not known
+- flag setter @ 0x0830541f: map 26.75: removeobject of var 0x800F on map 26.75: the object (and its hide flag) is not known
+- script opcode @ 0x082a2e21: flag setters: opcode 0xfe unknown to the command table stops 2 walk(s): a flag set past it is not seen
+- script opcode @ 0x0830fe2f: flag setters: opcode 0xff unknown to the command table stops 2 walk(s): a flag set past it is not seen
+- script opcode @ 0x0830fe7e: flag setters: opcode 0xff unknown to the command table stops 2 walk(s): a flag set past it is not seen
