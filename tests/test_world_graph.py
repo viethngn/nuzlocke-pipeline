@@ -1087,3 +1087,69 @@ def test_dive_warps_reads_setdivewarp_from_each_map_script_type():
     assert dive_warps(ctx.rom, ctx.profile, ctx.data["maps"]) == [
         {"map": "24.70", "dest": [24, 71], "warp_id": 0xFF, "xy": [10, 19], "on": 6, "script": f"0x{a(0x3000):08X}"},
         {"map": "24.70", "dest": [0, 49], "warp_id": 0xFF, "xy": [60, 31], "on": 5, "script": f"0x{a(0x3100):08X}"}]
+
+
+# Doubled arrow warps (note 336): a same-way arrow warp to the same map one step further along the arrow is unreachable.
+ARROW = {"north": B.MB_NORTH_ARROW_WARP, "south": B.MB_SOUTH_ARROW_WARP, "east": B.MB_EAST_ARROW_WARP,
+         "west": B.MB_WEST_ARROW_WARP}
+STEP = {"north": (0, -1), "south": (0, 1), "east": (1, 0), "west": (-1, 0)}
+DOUBLED = "arrow warps behind a same-way arrow warp to the same map (unreachable)"
+
+
+def arrow_room(tiles, warps):
+    """5x5 floor room; `tiles` {(x, y): behaviour} overrides the floor (elevation 3 kept), `warps` its warp events."""
+    src = make_map("0.0", ["....."] * 5, warps=warps)
+    for (x, y), beh in tiles.items():
+        src.grid[y * 5 + x] = beh | (3 << 12)
+    return src
+
+
+def doors(*keys):
+    return [make_map(k, ["..", ".."], warps=[warp(1, 0, 0, 0)]) for k in keys]
+
+
+def warp_ats(g):
+    return sorted(tuple(e["at"]) for e in edges_of(g, kind="warp", map="0.0"))
+
+
+@pytest.mark.parametrize("way", ["north", "south", "east", "west"])
+def test_doubled_arrow_warps_keep_only_the_front_one(way):
+    dx, dy = STEP[way]
+    front, back = (2, 2), (2 + dx, 2 + dy)        # the dropped one is further along the arrow
+    a = arrow_room({front: ARROW[way], back: ARROW[way]}, [warp(*front, 0, 1), warp(*back, 0, 1)])
+    g = build_graph_from_sources([a, *doors("0.1")])
+    assert warp_ats(g) == [front]
+    assert g.notes.get(DOUBLED) == 1
+    assert not g.dropped
+
+
+def test_doubled_arrow_warps_to_different_maps_both_kept():
+    a = arrow_room({(2, 1): ARROW["north"], (2, 2): ARROW["north"]}, [warp(2, 1, 0, 1), warp(2, 2, 0, 2)])
+    g = build_graph_from_sources([a, *doors("0.1", "0.2")])
+    assert warp_ats(g) == [(2, 1), (2, 2)]
+    assert DOUBLED not in g.notes
+
+
+@pytest.mark.parametrize("front_beh", [ARROW["east"], ARROW["south"], B.MB_NON_ANIMATED_DOOR])
+def test_stacked_warps_not_both_same_way_arrows_both_kept(front_beh):
+    a = arrow_room({(2, 1): ARROW["north"], (2, 2): front_beh}, [warp(2, 1, 0, 1), warp(2, 2, 0, 1)])
+    g = build_graph_from_sources([a, *doors("0.1")])
+    assert warp_ats(g) == [(2, 1), (2, 2)]
+    assert DOUBLED not in g.notes
+
+
+def test_a_single_arrow_warp_with_floor_behind_it_is_kept():
+    a = arrow_room({(2, 1): ARROW["north"]}, [warp(2, 1, 0, 1)])
+    g = build_graph_from_sources([a, *doors("0.1")])
+    assert warp_ats(g) == [(2, 1)]
+    assert DOUBLED not in g.notes
+
+
+def test_the_doubled_arrow_skip_leaves_regions_and_node_ids_alone():
+    tiles = {(1, 1): ARROW["north"], (1, 2): ARROW["north"], (2, 1): ARROW["north"], (2, 2): ARROW["north"]}
+    doubled = arrow_room(tiles, [warp(x, y, 0, 1) for x, y in tiles])
+    front_only = arrow_room(tiles, [warp(1, 2, 0, 1), warp(2, 2, 0, 1)])
+    g, h = (build_graph_from_sources([m, *doors("0.1")]) for m in (doubled, front_only))
+    assert g.nodes == h.nodes
+    assert g.edges == h.edges
+    assert g.notes.get(DOUBLED) == 2
