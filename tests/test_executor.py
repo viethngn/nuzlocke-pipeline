@@ -1982,3 +1982,73 @@ def test_a_walk_on_the_mach_bike_gets_off_first_and_a_refused_get_off_stops_it()
     ex._use_bike = lambda on: {"status": "failed", "reason": "bike_refused", "steps": 0, "hint": "not now"}
     r = ex.walk_to(5, 0)
     assert (r["status"], r["reason"], r["hint"]) == ("failed", "bike_refused", "not now") and sim.presses == ["Right"] * 3
+
+
+# notes 347, 337: a walk refused after a battle names the prompt still open and the call that answers it
+class _FakeBattle:
+    def __init__(self, pending=None, evo=None, scene=False):
+        self._pending_learn, self._evo, self._scene = pending, evo, scene
+
+    def in_evolution_scene(self):
+        return self._scene
+
+
+def _refused(mode, text="", battle=None):
+    """walk_to, travel_to and step each called on that screen: the results and the presses."""
+    out = []
+    for call in (lambda ex: ex.walk_to(3, 0), lambda ex: ex.travel_to("x"), lambda ex: ex.step("right")):
+        sim = Sim(make_world())
+        sim.s.mode, sim.s.text = mode, text
+        ex = make(sim)
+        ex._battle = battle
+        out.append((call(ex), sim.presses))
+    return out
+
+
+def test_a_pending_learn_move_names_the_mon_the_move_and_learn_move():
+    for r, presses in _refused("battle", battle=_FakeBattle({"mon": "Zubby", "move": "Bite"})):
+        assert r["status"] == "interrupted" and r["reason"] == "battle" and presses == []
+        assert "learn-move prompt" in r["hint"] and "Zubby learning Bite" in r["hint"] and "learn_move" in r["hint"]
+
+
+@pytest.mark.parametrize("text", ["Delete a move to make room for Bite?", "Stop learning Bite?"])
+def test_learn_move_text_on_screen_names_the_prompt_without_who(text):
+    for r, presses in _refused("battle", text, _FakeBattle()):
+        assert r["status"] == "interrupted" and r["reason"] == "battle" and presses == []
+        assert "a learn-move prompt is open after the battle: answer it with learn_move" in r["hint"]
+
+
+def test_an_ordinary_battle_says_battle_turn_plays_it_on():
+    for r, presses in _refused("battle", "What will Zubby do?", _FakeBattle()):
+        assert r["status"] == "interrupted" and r["reason"] == "battle" and presses == []
+        assert r["hint"] == "a battle is open: battle_turn plays it on; nothing walked"
+
+
+def test_an_evolution_scene_on_screen_is_interrupted_battle_naming_its_calls():
+    for r, presses in _refused("unknown", battle=_FakeBattle(evo={"mon": "Zubby"}, scene=True)):
+        assert r["status"] == "interrupted" and r["reason"] == "battle" and presses == []
+        assert "evolution scene" in r["hint"] and 'battle_turn({"evolution":' in r["hint"] and "learn_move" in r["hint"]
+
+
+@pytest.mark.parametrize("battle", [_FakeBattle(evo=None, scene=True), _FakeBattle(evo={"mon": "Zubby"}, scene=False)])
+def test_no_evolution_scene_is_still_not_in_overworld(battle):
+    for r, presses in _refused("unknown", battle=battle):
+        assert r["status"] == "failed" and r["reason"] == "not_in_overworld" and presses == []
+
+
+def test_an_executor_without_a_battle_attribute_does_not_raise():
+    sim = Sim(make_world())
+    sim.s.mode = "battle"
+    ex = make(sim)
+    del ex._battle
+    r = ex.walk_to(3, 0)
+    assert r["status"] == "interrupted" and r["hint"] == "a battle is open: battle_turn plays it on; nothing walked"
+    sim.s.mode = "unknown"
+    assert ex.walk_to(3, 0)["reason"] == "not_in_overworld"
+
+
+def test_walking_help_says_fight_trainers_seeks_none():
+    from pipeline import guide, mcp_server
+    walking = str(guide.help_info("walking"))
+    assert "never goes looking for trainers" in walking and "walk_to a tile it sees" in walking
+    assert "seeks none" in mcp_server.walk_to.__doc__
