@@ -242,6 +242,7 @@ class DoublesMixin:
         took the order; else (reason, hint), or (reason, hint, UNKNOWN) when the game may hold it."""
         if bad := self._seat_open(battler):
             return bad
+        self.field_hits.aims.pop(order.pos, None)    # a retry this turn may pick no target: the old pick is stale
         moves = fs.battlers[battler].moves
         struggle = bool(moves) and all(m["pp"] <= 0 for m in moves)    # the game uses Struggle on FIGHT
         scr = want = None
