@@ -149501,29 +149501,7 @@
    "gate": null,
    "at": [
     14,
-    4
-   ],
-   "map": "24.11"
-  },
-  {
-   "from": "24.11:0",
-   "to": "0.19:0",
-   "kind": "warp",
-   "gate": null,
-   "at": [
-    14,
     5
-   ],
-   "map": "24.11"
-  },
-  {
-   "from": "24.11:0",
-   "to": "0.19:0",
-   "kind": "warp",
-   "gate": null,
-   "at": [
-    15,
-    4
    ],
    "map": "24.11"
   },
@@ -171097,6 +171075,7 @@
   "warp events on a tile that takes no warp (landing points only)": 62,
   "warps under a prompt door (the door's edge replaces them)": 12,
   "warps with a dynamic destination (warp id 0xFF or map 127.127)": 45,
+  "arrow warps behind a same-way arrow warp to the same map (unreachable)": 2,
   "script warps": 247,
   "rides": 4,
   "prompt doors": 20,
