@@ -33,7 +33,8 @@ FIELD_GATES = tuple(GATE_MOVE)
 # what a leg says about the surf bit (FieldMixin._confirm_surf_bit, _surf_contradiction): copied to the trip's result
 SURF_KEYS = ("surf_bit_confirmed", "surf_bit_unconfirmed", "surf_bit_unsaved", "surf_bit_contradiction")
 CLOSED_ALWAYS = {"dive": "dive not supported yet", "strength": "strength puzzles not supported yet",
-                 "bike": "a way only a bike crosses (a muddy slope up, or Acro Bike tiles): the walk tools ride no bike"}
+                 "bike": "a way only a bike crosses: a muddy slope up or Acro Bike tiles (the walk tools ride no bike), "
+                         f"or {B.CRACKED_FLOOR_HINT}"}
 PROMPT_WORDS = {"Surf": r"\bsurf\b", "Cut": r"\bcut\b", "Rock Smash": r"\brock\s*smash\b",
                 "Waterfall": r"\bwaterfall\b"}
 # a current edge is a step inside the water (each current tile is its own node), free like a step in a region

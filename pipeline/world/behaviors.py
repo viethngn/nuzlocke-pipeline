@@ -122,6 +122,8 @@ ACRO_BIKE_ONLY = frozenset({MB_BUMPY_SLOPE, MB_ISOLATED_VERTICAL_RAIL, MB_ISOLAT
                             MB_HORIZONTAL_RAIL})
 # ForcedMovement_MuddySlope: a muddy slope pushes the player south unless he moves north at the fastest speed (the Mach
 # Bike at full speed): on foot it is crossed only downhill, sliding to its foot.
+# MB_CRACKED_FLOOR holds only the Mach Bike at speed: a `bike` gate, a wall on foot (riding not built, D-206)
+CRACKED_FLOOR_HINT = "a cracked floor: on foot you fall to the floor below; needs a bike, which the tools do not ride"
 
 # sTileBitAttributes entries carrying TILE_FLAG_SURFABLE (metatile_behavior.c).
 _SURFABLE = frozenset({

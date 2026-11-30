@@ -17,7 +17,8 @@ ATTRS = b"".join(i.to_bytes(2, "little") for i in range(512))
 CHARS = {".": (B.MB_NORMAL, 0, 3), "#": (B.MB_NORMAL, 1), "~": (B.MB_OCEAN_WATER, 0, 1), "o": (B.MB_NORMAL, 0),
          "F": (B.MB_WATERFALL, 0), "v": (B.MB_JUMP_SOUTH, 0), "d": (B.MB_ANIMATED_DOOR, 1),
          "^": (B.MB_NORMAL, 0, 4), "<": (B.MB_WESTWARD_CURRENT, 0), "=": (B.MB_NORMAL, 0, 15),
-         "_": (B.MB_NORMAL, 0), "m": (B.MB_MUDDY_SLOPE, 0), "b": (B.MB_BUMPY_SLOPE, 0)}   # optional third: elevation; "_": plain floor even under a warp event
+         "_": (B.MB_NORMAL, 0), "m": (B.MB_MUDDY_SLOPE, 0), "b": (B.MB_BUMPY_SLOPE, 0),
+         "c": (B.MB_CRACKED_FLOOR, 0)}   # optional third: elevation; "_": plain floor even under a warp event
 
 
 def make_map(key, rows, warps=(), connections=(), objects=()):
@@ -88,6 +89,16 @@ def test_a_muddy_slope_is_a_one_way_slope_edge_down_and_an_acro_tile_no_floor():
     # review finding 6: a bike crosses them (up the slope, over the bumpy tile): `bike` gates, named, closed for the tools
     assert got == {(top, foot, "slope"), (top, foot, "bike"), (foot, top, "bike"), (foot, low, "bike"), (low, foot, "bike")}
 
+
+
+def test_a_cracked_floor_strip_is_a_bike_gate_between_two_floors():
+    """On foot a cracked floor drops you to the floor below (only the Mach Bike at speed crosses): not floor, a gate."""
+    a = make_map("0.0", ["#.#", "#c#", "#c#", "#.#"])
+    g = build_graph_from_sources([a])
+    lab = {tuple(n["sample_tile"]): n["id"] for n in g.nodes}
+    top, low = lab[(1, 0)], lab[(1, 3)]
+    assert top != low and len(g.nodes) == 2
+    assert {(e["from"], e["to"], e["gate"]) for e in g.edges} == {(top, low, "bike"), (low, top, "bike")}
 
 def test_dynamic_warp_is_not_a_bad_dest():
     a = make_map("0.0", ["...."], warps=[warp(1, 0, 127, 127, 255)])

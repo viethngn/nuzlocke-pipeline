@@ -1333,6 +1333,16 @@ def test_a_bike_gate_is_closed_and_named():
     assert not ok and "ride no bike" in why
 
 
+def test_a_cracked_floor_bike_gate_closes_travel_with_no_path_naming_it():
+    from pipeline.world import behaviors as B
+    sim = Sim(pos=(0, 0))
+    sim._travel_nav = Nav(Graph(nodes=[node("0.0", 0), node("0.0", 2)],
+                                edges=[edge("0.0:0", "0.0:2", "gate", "bike", at=(5, 5))]), map_names=NAMES, areas=AREAS)
+    r = sim.travel_to([0, 0, 6, 6])
+    assert r["status"] == "failed" and r["reason"] == "no_path" and sim.walks == []
+    assert r["closed"][0]["gate"] == "bike" and B.CRACKED_FLOOR_HINT in r["closed"][0]["why"]
+
+
 def test_the_live_grid_leg_keeps_a_closed_story_gates_object_tile_closed():
     """Live (Route 119): the stored graph closes the bridge by flag 890 (Aqua guards it shows; a script moves them), the
     live grid showed the tile free at the plan and the leg walked into a guard. The tile stays closed: no_path, naming

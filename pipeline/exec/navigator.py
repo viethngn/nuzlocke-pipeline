@@ -267,8 +267,8 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
     elevation the player came with: the one a coord event there compares).
     A live object whose template never moves (still_objects) is a wall; any other live object costs NPC_COST.
     On foot a muddy slope is never entered moving north and is left only south (it slides you down: the walk tools ride
-    no Mach Bike), and an Acro Bike tile (B.ACRO_BIKE_ONLY) is a wall; `climb` lifts both (only to say why a goal is
-    unreachable).
+    no Mach Bike), and an Acro Bike tile (B.ACRO_BIKE_ONLY) or a cracked floor is a wall; `climb` lifts them (only to
+    say why a goal is unreachable).
     `gates`: (GateRoom, orientations read now) in a rotating-gate room: the search state carries the orientations; a
     step whose move an arm blocks is taken only when that gate turns (GateRoom.move_effect), and the turned
     orientations go on. `gate_plan`, when given, is filled with the orientations after each step. Past GATE_STATES
@@ -360,7 +360,8 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
             else:
                 if B.directionally_blocked(cur_mb, tmb, bname) or (nx, ny) in still:
                     continue
-                if not surfing and not climb and (tmb in B.ACRO_BIKE_ONLY or (tmb == B.MB_MUDDY_SLOPE and d == "up")
+                if not surfing and not climb and (tmb in B.ACRO_BIKE_ONLY or tmb == B.MB_CRACKED_FLOOR
+                                                  or (tmb == B.MB_MUDDY_SLOPE and d == "up")
                                                   or (cur_mb == B.MB_MUDDY_SLOPE and d != "down")):
                     continue
                 ent = enterable(nx, ny, el, surfing, (nx, ny) == goal)
