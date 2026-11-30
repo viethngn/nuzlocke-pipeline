@@ -687,15 +687,59 @@ def test_bide_that_stores_nothing_never_stops_and_its_row_is_not_danger():
         assert g.grind(move=2, target_level=10, cap=15)["reason"] == "target_reached", turns
 
 
+class Long(Sim):
+    """Sim whose battles take ``length`` moves to win."""
+    length = 2
+
+    def battle_turn(self, action):
+        if "move" in action and self.hits + 1 < self.length:
+            self.calls.append(("battle_turn", dict(action)))
+            self.hits += 1
+            return {"status": "done", "reason": "turn", "steps": 1}
+        return super().battle_turn(action)
+
+
+def foe_at(hp):
+    return {"hp": {"you": "30/30", "foe": hp}}
+
+
 def test_bide_storing_damage_hands_back_with_what_it_took():
-    for turns in (({"hp": {"you": "30/30", "foe": "20/20"}}, bide("14/20")), (bide("20/20"), bide("14/20"))):
-        g = staged(Sim([mon(1)]), *turns)
-        r = g.grind(move=2, cap=15)
-        assert (r["status"], r["reason"], r["battles"]) == ("interrupted", "bide_stored", 0), turns
-        assert "6 HP" in r["hint"] and "M1" in r["hint"] and g.names().count("move") == 1 and g.enemy is not None
+    # the hits of the turn Bide first shows are not stored: the baseline is the HP read then, not the turn before (65c788de)
+    g = staged(Long([mon(1, level=9, exp=729)]), foe_at("20/20"), bide("14/20"), bide("14/20"))
+    g.length = 3
+    assert g.grind(move=2, target_level=10, cap=15)["reason"] == "target_reached"
+    g = staged(Sim([mon(1)]), bide("20/20"), bide("14/20"))     # seen at 20, then 14: 6 HP stored
+    r = g.grind(move=2, cap=15)
+    assert (r["status"], r["reason"], r["battles"]) == ("interrupted", "bide_stored", 0)
+    assert "6 HP" in r["hint"] and "M1" in r["hint"] and g.names().count("move") == 1 and g.enemy is not None
     g = staged(Sim([mon(1)]), bide())                           # its HP unread: never guessed safe
     r = g.grind(move=2, cap=15)
     assert r["reason"] == "bide_stored" and "an unread amount" in r["hint"] and "move" not in g.names()
+    g = staged(Sim([mon(1)]), bide("20/20"), bide())            # seen at a known HP, then unread
+    r = g.grind(move=2, cap=15)
+    assert r["reason"] == "bide_stored" and "an unread amount" in r["hint"] and g.names().count("move") == 1
+
+
+def test_bide_that_ends_and_starts_again_takes_a_fresh_baseline():
+    g = staged(Long([mon(1)]), bide("20/20"), foe_at("12/20"), bide("12/20"), bide("9/20"))
+    g.length = 5
+    r = g.grind(move=2, cap=15)
+    assert r["reason"] == "bide_stored" and "3 HP" in r["hint"] and g.names().count("move") == 3
+
+
+def test_danger_takes_the_lower_of_party_and_battle_hp_and_the_party_hp_when_the_battle_is_unread():
+    g = Sim([mon(1, hp=8, mx=40)])                                  # the party says 8; the battle says 30
+    g.foe_hits, g.pv_extra = 18.0, {"hp": {"you": "30/40", "foe": "20/20"}}
+    r = g.grind(move=2, cap=15)
+    assert r["reason"] == "danger" and "8/40" in r["hint"] and "move" not in g.names()
+    for unread in ({"hp": {"foe": "20/20"}}, {"hp": {"you": "?/40", "foe": "20/20"}}, {}):
+        g = Sim([mon(1, hp=8, mx=40)])
+        g.foe_hits, g.pv_extra = 18.0, unread
+        r = g.grind(move=2, cap=15)
+        assert r["reason"] == "danger" and "8/40" in r["hint"], unread
+        g = Sim([mon(1, level=9, exp=729, hp=30, mx=40)])          # party HP safe, battle unread: it attacks
+        g.foe_hits, g.pv_extra = 18.0, unread
+        assert g.grind(move=2, target_level=10, cap=15)["reason"] == "target_reached", unread
 
 
 def test_a_lock_on_the_lead_hands_back_the_open_battle():
