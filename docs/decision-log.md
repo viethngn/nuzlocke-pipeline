@@ -2382,3 +2382,12 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** keep today's gift rule (the user decides each forced case); build Mach and Acro riding (large, for TM22 and a Calcium).
 - **Cost if wrong / revisit when:** a hack whose story needs the bike needs riding built; a player who keeps an unusable gift in the party risks the run by the rule.
 - **Refs:** `docs/superpowers/specs/2026-11-30-fix-round-6-design.md`, `docs/superpowers/plans/2026-11-30-fix-round-6.md`.
+
+### D-207 · 2026-11-30 · The Mach Bike is a story need on Seaglass: ride it (supersedes D-206 3 in part)
+- **By:** user ("Mach Bike only"); claude (the task)
+- **Scope:** general; rom:seaglass-3.0-b9f4d332
+- **Decision:** round 6 gains Task 7b: `travel_to` rides the Mach Bike over cracked floors and muddy slopes, with the `bike` gate split into `mach` and `acro`. The Acro Bike stays not built. Cracked floors stay a gate on foot (D-206 3).
+- **Why:** Task 5's re-extract (commit ae0fb1e): Juan's gym door needs var 0x405E = 5, set only by the coord trigger at Sky Pillar's top (24.85 (14,9)); the climb crosses cracked floors on 24.80, 24.82 and 24.85, and the clean layouts the game swaps in still have 5 cracked tiles on 24.82. Without riding, a real run stalls before the 8th gym. D-206's research missed it because cracked floors were not modelled then.
+- **Alternatives:** full Mach and Acro riding (Acro opens only optional areas here); no riding (the run stalls).
+- **Cost if wrong / revisit when:** a hack whose story needs the Acro Bike needs it built.
+- **Refs:** `docs/superpowers/plans/2026-11-30-fix-round-6.md` Task 7b; `.superpowers/sdd/2026-11-30-fix-round-6/task-5-report.md`.
