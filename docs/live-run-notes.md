@@ -1130,3 +1130,29 @@ the Dewford Center (3.1, (7,4)). 76 commentary lines so far. `check-log`: comple
      answered `forced: {move: Gust, asked: Morning Sun}` (right, but the preview should show the lock).
 353. `[text]` A grind stopped in the overworld with `mode: unknown` on an evolution; `battle_turn({"evolution":
      "allow"})` worked there. The stop should name the evolution prompt and the tool to answer it.
+
+## Run tides-05, stretch 5 (Opus player, about 220 tool calls), 2026-12-01
+Briney to Slateport (Big Mushroom sold, balls and Super Potions bought), the museum (two Aqua grunts; Devon Parts to
+Stern), Route 110 (Pokéfans double, Timmy, May: Wingull/Growlithe/Grovyle 20, the Abra + Pikachu double), Mauville,
+Route 117 (Isaac, Maria), Wally at the gym door, Youngster Ben in the gym. Catches: Voltorb Buoy (Route 110), Volbeat
+Lantern (Route 117), both boxed. No deaths. Stopped near the budget, healed and saved at the Mauville Center (10.5,
+(7,4)), before Wattson; the gym switch at (4,12) was pressed. 2 badges, cap 24. Only 10 story lines this stretch (87
+narrations in all). `check-log`: 1 gap (354).
+
+354. `[record]` e003838: a KO in the Route 110 double (turn 5, Barnacle's side) has `side: unknown`, no attacker or
+     move (`moment_unattributed`).
+355. `[world]` `travel_to("Oceanic Museum")` gave bad_target: the museum is only "building (door at 30,26)" (maps
+     9.7/9.8). Named buildings without a known name can't be reached by name.
+356. `[world]` Shipyard: `get_state(detail=True)` listed Dock at (5,5) as `live: false`, though he stood there and
+     talked from (4,5). Possibly the same object-slot reading as 345.
+357. `[bug]` `choose(0)` at the museum's ¥50 fee prompt returned `choice_prompt` without choosing; a second
+     `choose(0)` worked.
+358. `[world]` `find_encounter` on Route 117 kept routing to the Day Care's fenced grass behind an NPC at (47,4):
+     blocked/unreachable three times and one trainer_ahead; `walk_to(18,13)` then `find_encounter` worked. It should
+     drop grass it can't reach and try the next.
+359. `[gap]` `find_encounter` has no `fight_trainers`, so a trainer's sight across the way leaves only a manual walk.
+360. `[world]` Mauville gym: Wattson read as unreachable until the floor switch at (4,12) was stepped on; `interact`
+     facing the switch gave no_dialogue (it is a step-on switch). Switch-gated ways aren't shown.
+361. `[check]` Double preview right after a switch showed one move for the right seat; full the next turn.
+362. `[note]` Commentary dropped to 10 story lines in about 220 calls (stretch 4: 22 in 158). The prompt's lessons
+     board went out as a placeholder by mistake and was sent in a follow-up; not likely the cause.
