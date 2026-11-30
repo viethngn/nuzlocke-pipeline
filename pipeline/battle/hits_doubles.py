@@ -4,7 +4,8 @@
 {"left", "foe_left", "right", "foe_right"}: each the singles snap fields + `battler` + `seat` (None = empty).
 A move's targets are the battlers (other than the attacker) whose HP dropped between its "used" page and the next
 move: one record per battler (spread). The text names a side and a name; two battlers of one name on a side are told
-apart by HP (the one at 0 for a faint) or left unknown. A Pokémon whose faint was logged is not matched again.
+apart by HP (the one at 0 for a faint) or left unknown. A Pokémon whose faint was logged is not matched again (by seat
+and personality: twins' and partner trainers' copies share one).
 Leech Seed heals the position that used it: one position of a side seen using it is the seeder, else it is unknown.
 """
 
@@ -68,8 +69,13 @@ class FieldHitTracker(HitTracker):
         super().reset()
         self._last: dict[str, dict] = {}       # pos -> the last record that targeted it
         self._own: dict[str, tuple] = {}       # pos -> its last move: (hit, self kind, its HP, personality)
-        self._fainted: set[int] = set()        # personalities whose faint was logged
+        self._fainted: set[tuple] = set()      # (pos, personality) of battlers whose faint was logged
         self._seeders: dict[str, set] = {}     # side -> the positions seen using Leech Seed
+
+    def feed(self, text: str, snap: dict | None) -> list[dict]:
+        # a battler alive at a logged faint's seat is another one: two trainers' copies can share a personality
+        self._fainted -= {(p, m.get("personality")) for p, m in (snap or {}).items() if m and m.get("hp")}
+        return super().feed(text, snap)
 
     # -- format hooks ---------------------------------------------------------------------------
     @staticmethod
@@ -158,7 +164,7 @@ class FieldHitTracker(HitTracker):
 
     def _faint(self, name: str, snap: dict, text: str) -> dict:
         side = side_of(name, snap)
-        live = {p: m for p, m in snap.items() if m and m.get("personality") not in self._fainted}
+        live = {p: m for p, m in snap.items() if m and (p, m.get("personality")) not in self._fainted}
         pos = position_of(name, live, side, fainted=True)
         if self._unnamed_confusion(self._open) and pos:
             self._name_confusion(self._open["hit"], name, side)
@@ -201,7 +207,7 @@ class FieldHitTracker(HitTracker):
         ev = {"type": EVENT_TYPE.get(seat, "faint_unknown"), "hit": hit, "attacker": att, "target": target,
               "turn": self.turn, "personality": (target or {}).get("personality"), "pos": pos}
         if ev["personality"] is not None:
-            self._fainted.add(ev["personality"])
+            self._fainted.add((pos, ev["personality"]))
         self.memory.faint(side)
         ev["unknown"] = [k for k in ("personality", "target", "pos") if ev[k] is None] + (
             ["attacker"] if att is None and hit["side"] in ("you", "foe") else []) + (
