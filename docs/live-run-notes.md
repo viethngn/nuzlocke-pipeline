@@ -1189,3 +1189,25 @@ last event e004632/e004633). 12 story lines + 2 notes in ~120 calls.
 367. `[check]` Follow-up to 363: the content session's nuz server (started ~1 h before) was never called and never
      opened a bridge connection. The two old servers (8 and 7 days old) were stopped. Only the live session's
      server talks to the bridge now.
+
+## Run tides-05, stretch 7 (Opus player, about 225 tool calls), 2026-12-01
+Recovered to Camper Larry's battle start (e004625, `nuz recover`). 21 trainer battles from Route 112 to Route 114;
+Sonar → Golbat, Seabreeze → Jumpluff. Catches: Machop Anchor (Fiery Path), Sandshrew Dune (Route 113), Stantler Mast
+(Route 114), Nidorino Harpoon (Meteor Falls), all boxed, all with a gender (D-226/D-227 working live). No deaths.
+Healed and saved at the Fallarbor Center (5.4, (7,4)); Mt. Chimney/Lavaridge not reached (no Magma scene seen in
+Meteor Falls 1F). 23 story lines + 4 notes. `check-log`: 2 gaps (354 and 368).
+
+368. `[record]` e005024: another `moment_unattributed` KO (no move named), like 354; both in doubles.
+369. `[bug]` `learn_move(forget=0)` (Whirlpool learning Rain Dance) returned `failed/menu_desync` "the forget
+     screen's cursor could not be found" while `look` showed the cursor on Double Slap; one `press_buttons` A, then
+     `battle_turn({advance: true})` logged move_learned.
+370. `[gap]` `travel_to(fight_trainers=True)`: a trainer's talk began before the walk ended (interrupted/dialogue), and
+     `party_order` was then refused not_in_overworld, so the lead could not be changed before that fight.
+371. `[record]` Double vs Twins: Undertow's Mud Shot at the foe already KO'd that turn was logged as "missed"; it was
+     not retargeted to the other foe (the game retargets in Gen 3? check: expansion's redirect rules).
+372. `[bug]` Double vs Sophie + Coby, turn 1: Barnacle's move order refused, "moves read none (unread)"; a switch
+     worked.
+373. `[check]` `battle_preview` assumed Rollout's x16 when the streak was unknown (Omanyte, Marill): the shown damage
+     far exceeded the first hit.
+374. `[text]` `narrate(kind="note")` refuses over 400 characters (`bad_text`); players resent shorter. Fine, but the
+     limit isn't in the docstring.
