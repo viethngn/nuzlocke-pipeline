@@ -2556,3 +2556,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** live checks (D-224): `press_buttons` said dialogue while get_state said start menu; notes 345 (wandering NPCs read as misplaced) and 356 (`live: false` read as a ghost).
 - **Cost if wrong / revisit when:** an object a script removes without its flag would read as "not spawned yet" (the old text allowed "removed"); none seen.
 - **Refs:** `pipeline/mcp_server.py`, `pipeline/exec/executor.py`, `pipeline/guide.py`, tests in `test_mcp_tools.py`, `test_executor.py`
+
+### D-226 · 2026-12-01 · Story-log fixes from the content session: PC catches' gender, item effects, branched evolutions
+- **By:** claude (requested by the content session; user approved the backfill)
+- **Scope:** general
+- **Decision:** (1) `Recorder._look_of` gives a catch or gift sent straight to the PC its gender from its personality and species (`_gender`, the species' gender ratio); shiny stays unknown (needs the trainer id). (2) A battle item's `effect` is read from the first page where the target's HP or status changed after "You used X!" (`ItemMixin._watch_items`), not at the end of the call, which included the foe's move. (3) Every non-cancel `evolution` event names the species reached (`to` from `to_species`); a branched evolution (Wurmple) used to leave `to` null. tides-05's existing `cast.json` gets its PC catches' genders backfilled once at a stretch boundary (the event log stays append-only).
+- **Why:** the content session read tides-05: Urchin (Nidoran♀) and other box catches had `gender: null`; e001694's Potion logged hp [17, 17] (healed to 35, hit back to 17 the same turn); e000988 Wurmple → Silcoon had `to: null`.
+- **Cost if wrong / revisit when:** the item watch needs a page between the item and the foe's move (an unread page leaves the end-of-call values); live check pending for benched targets, status cures and doubles.
+- **Refs:** `pipeline/run/recorder.py`, `pipeline/battle/use_item.py`, `actor.py`, `doubles.py`; tests `test_cast.py`, `test_run_recorder.py`, `test_battle_item_watch.py`
