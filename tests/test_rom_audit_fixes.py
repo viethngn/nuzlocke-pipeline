@@ -39,10 +39,12 @@ def env(tmp_path, monkeypatch, real_active_run):
     monkeypatch.setattr(runner, "rom_dir", lambda i: tmp_path)
     rom = tmp_path / "x.gba"
     rom.write_bytes(bytes(0x100200))
-    monkeypatch.setattr(runner, "identify", lambda p: types.SimpleNamespace(sha1="s"))
+    monkeypatch.setattr(runner, "identify", lambda p: types.SimpleNamespace(sha1="s", title="T", game_code="BPEE"))
     monkeypatch.setattr("pipeline.launch.launch.find_rom", lambda i: rom)
     monkeypatch.setattr("pipeline.launch.launch.SESSION", tmp_path / "session.json")   # never this machine's live session
-    return tmp_path, rom, types.SimpleNamespace(ping=lambda: None)
+    client = types.SimpleNamespace(ping=lambda: {"title": "T", "code": "BPEE"},       # the emulator runs this ROM
+                                   read_many=lambda rs: [bytes(n) for _, n in rs])
+    return tmp_path, rom, client
 
 
 def _run(env, **kw):
