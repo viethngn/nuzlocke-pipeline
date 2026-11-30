@@ -27,7 +27,7 @@ def test_rolling_buffer_keeps_five(tmp_path):
     rels = [p.checkpoint("goal_start", f"e{i:06d}") for i in range(1, 9)]
     assert rels[-1] == "saves/goal-e000008.ss0"
     left = sorted(f.name for f in (tmp_path / "saves").glob("goal-*"))
-    assert left == [f"goal-e{i:06d}.ss0" for i in range(4, 9)]
+    assert left == [f"goal-e{i:06d}.ss0" for i in range(3, 9)]   # five kept + the current goal's
 
 
 def test_trainer_battle_saves_once_wild_never(tmp_path):
