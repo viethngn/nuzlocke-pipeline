@@ -143,6 +143,9 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 - running_state_off: +0x2 (0 -> 1 -> 0 over a turn in place)
 - surf_bit: +0x8 (read set right after the tool's own Surf at 0.34 (25,43), frame 22203 (bit 0x08 of flags; tile behaviour 0x15))
 - surf_bit_confirmed: true
+- underwater_bit: +0x10 (round 6 live (run-live-checks-3): flags 0x21 on land at Mossdeep, then travel_to's own Dive from Route 124 (44,35) to Underwater 0.50: flags read 0x10 at 0.50 (10,3) and (15,5) (bit 0x10 alone; surf bit clear); after emerging at Route 124 (44,35) and at Seafloor Cavern 24.27 (10,17) flags read 0x28 again)
+- mach_bike_bit: +0x2 (round 6 live: Mach Bike got on by the bag's USE at Oldale (10,3): flags 0x21 -> 0x22 at once and held; off by the bag's WALK on Route 101 (10,4): 0x22 -> 0x21 (bit 0x02))
+- bike_frame_counter_off: +0xA (round 6 live: holding Down on the Mach Bike from Oldale (10,3), byte +0x0A read 0 -> 1 (first 2 frames) -> 2 (by frame 8) and held while the dash went on, back to 1 then 0 as it stopped; byte +0x0B read 0 -> 1 -> 3 in the same dash (bikeSpeed))
 
 ## Layout FieldMenus
 
