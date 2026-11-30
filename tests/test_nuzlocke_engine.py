@@ -5,7 +5,7 @@ import pytest
 import yaml
 
 from pipeline.nuzlocke.engine import RulesEngine
-from pipeline.nuzlocke.ledger import RunLedger
+from pipeline.nuzlocke.ledger import UNUSABLE_GIFT, RunLedger
 from pipeline.nuzlocke.rules import load_rules
 
 # species: 1 Bulbasaur line (1,2), 10 Pidgey, 20 Nincada, 21 Shedinja (Nincada evo), 30 Rattata
@@ -1734,8 +1734,9 @@ def _partner_engine(env, **rules):
                                                            "party": []}}
     s = Sink()
     eng.after("interact", {}, {}, st(party=_ours4()), _p("partner", party=_battle_party()), [start], s)
-    assert s.types() == []                           # the battle start: the partner's three are no gifts
-    return eng, s
+    # the battle start: the partner's three are no gifts (2-4 are unusable gifts, the field unread: D-209's note)
+    assert [c for c in s.calls if c[1].get("note") != "unusable_fielded"] == []
+    return eng, Sink()
 
 
 def _end(eng, s, before_party, after_party, outcome="won", fmt=None, faint=()):
@@ -2302,8 +2303,7 @@ def _unusable_pair(eng, s):
     assert eng.ledger.unusable == {2}
 
 
-GIFT_WARNING = ("Gale is an unusable gift (D-177): box it now with pc_deposit; while it is in the party and the rest "
-                "faint, the game sends it out and the run ends")
+GIFT_WARNING = UNUSABLE_GIFT.format("Gale")
 
 
 def test_an_unusable_gift_in_the_party_is_told_to_be_boxed_and_one_in_the_box_is_not(env):
@@ -2329,7 +2329,8 @@ def test_a_forced_switch_to_the_only_living_unusable_gift_goes_through_and_ends_
     assert eng.check("battle_turn", {"action": {"switch": 1}}, third).startswith("rule_blocked: Gale")  # another one lives
     fainted = st("battle", party=[mon(100, 1, 5, hp=0), mon(2, 10, nick="Gale")], enemy=foe)
     assert eng.check("battle_turn", {"action": {"switch": 1}}, fainted) is None
-    eng.after("battle_turn", {"action": {"switch": 1}}, {"status": "done"}, fainted, fainted, [], s)
+    eng.after("battle_turn", {"action": {"switch": 1}}, {"status": "done", "switched_in": {"personality": 2}},
+              fainted, fainted, [], s)
     assert [c[1] for c in s.of("run_end")] == [
         {"status": "lost", "why": "only unusable gifts were left: the game sent one out (D-177, D-206)"}]
     assert not [c for c in s.of("rule_note") if c[1]["note"] == "unusable_fielded_forced"]
@@ -2658,3 +2659,103 @@ def test_an_old_area_id_that_is_also_a_current_id_keeps_its_own_area(env):
     eng = make_engine(env)
     assert eng.ledger.areas_used == {"nidoran-nest": "e000001"}
     assert eng._slot_used((0, 7), "land") and not eng._slot_used((0, 5), "land")
+
+
+# fix round 6 fix wave: D-209 (an unusable gift sent out at a battle's start; the forced case by the white-out rule)
+def _gift_start(eng, s, on, kind="trainer"):
+    """A battle begins with [A, the unusable gift Gale] and `on` (active_reader's answer, or an exception) on the field."""
+    _unusable_pair(eng, s)
+    party = [mon(100, 1, 5), mon(2, 10, nick="Gale")]
+
+    def read():
+        if isinstance(on, Exception):
+            raise on
+        return on
+    eng.active_reader = read
+    start = {"id": "e30", "type": "battle_start", "data": {"kind": kind, "opponent": [], "party": []}}
+    eng.after("walk_to", {}, {}, st(party=party), st("battle", party=party, enemy=[mon(900, 30)]), [start], s)
+    return party
+
+
+def test_an_unusable_gift_sent_out_at_a_battles_start_fights_and_is_boxed_right_after(env):
+    eng, s = make_engine(env), Sink()
+    party = _gift_start(eng, s, {"left": 100, "right": 2})
+    notes = [c[1] for c in s.of("rule_note") if c[1]["note"] == "unusable_fielded"]
+    assert len(notes) == 1 and notes[0]["personality"] == 2 and "D-209" in notes[0]["why"]
+    assert not s.of("run_end")
+    live = st("battle", party=party, enemy=[mon(900, 30)])
+    live.battle_format = "double"
+    assert eng.check("battle_turn", {"action": {"orders": [{"pos": "right", "move": 0}]}}, live) is None   # it may act
+    res = eng.after("battle_turn", {}, {}, live, live, [], s)
+    assert not [w for w in res["warnings"] if "D-209" in w]                       # not during the battle
+    res = eng.after("battle_turn", {}, {}, live, st(party=party),
+                    [{"id": "e31", "type": "battle_end", "data": {"outcome": "won"}}], s)
+    assert [w for w in res["warnings"] if "D-209" in w and "pc_deposit" in w]
+    here = st(map_=(0, 17), party=party)
+    for tool, args in (("find_encounter", {}), ("fish", {}), ("walk_to", {"fight_trainers": True}),
+                       ("travel_to", {"fight_trainers": True}), ("step", {"fight_trainers": True})):
+        assert eng.check(tool, args, here).startswith("rule_blocked: Gale"), tool
+    assert eng.check("grind_party", {}, here).startswith("rule_blocked: Gale")
+    assert eng.check("walk_to", {}, here) is None and eng.check("travel_to", {"target": "pokemon_center"}, here) is None
+    assert "D-209" not in (eng.check("pc_deposit", {"slot": 2}, here) or "")       # the PC rules alone judge it
+    refold = RunLedger.from_events({"id": f"e{i}", "type": t, "data": d} for i, (t, d, *_) in enumerate(s.calls))
+    assert refold.fielded == {2}
+    boxed = st(map_=(0, 17), party=party[:1])                                     # deposited: battles open again
+    assert eng.check("find_encounter", {"confirm": True}, boxed) is None
+    assert not [w for w in eng.after("walk_to", {}, {}, boxed, boxed, [], s)["warnings"] if "D-209" in w]
+
+
+def test_a_gift_not_on_the_field_or_an_unread_field_refuses_nothing(env):
+    eng, s = make_engine(env), Sink()
+    party = _gift_start(eng, s, {None: 100})                                      # singles: A leads, the gift waits
+    assert not [c for c in s.of("rule_note") if c[1]["note"] == "unusable_fielded"]
+    eng2, s2 = make_engine(env), Sink()
+    _gift_start(eng2, s2, RuntimeError("unread"))
+    notes = [c[1] for c in s2.of("rule_note") if c[1]["note"] == "unusable_fielded"]
+    assert len(notes) == 1 and notes[0]["unknown"] == ["on_field"] and "personality" not in notes[0]
+    assert eng2.ledger.fielded == set()
+    assert eng2.check("walk_to", {"fight_trainers": True}, st(party=party)) is None
+
+
+def test_yes_at_use_next_with_only_unusable_gifts_left_is_refused(env):
+    eng, s = make_engine(env), Sink()
+    _unusable_pair(eng, s)
+    wild(eng, s, party=[mon(100, 1, 5), mon(2, 10, nick="Gale")], map_=(0, 17))
+    fainted = st("battle", map_=(0, 17), party=[mon(100, 1, 5, hp=0), mon(2, 10, nick="Gale")], enemy=[mon(500, 10)])
+    why = eng.check("answer_prompt", {"answer": "yes"}, fainted)
+    assert why.startswith("rule_blocked") and "answer no" in why
+    assert eng.check("answer_prompt", {"answer": "no"}, fainted) is None
+    eng.active_reader = lambda: {None: 2}             # the gift itself is out and alive: no Use next prompt
+    assert eng.check("answer_prompt", {"answer": "yes"}, fainted) is None
+    eng.active_reader = lambda: {None: 100}
+    assert eng.check("answer_prompt", {"answer": "yes"}, fainted).startswith("rule_blocked")
+    _own(eng, [mon(3, 30)])                           # a usable one alive: yes may send it
+    three = st("battle", map_=(0, 17), party=[mon(100, 1, 5, hp=0), mon(2, 10), mon(3, 30)], enemy=[mon(500, 10)])
+    assert eng.check("answer_prompt", {"answer": "yes"}, three) is None
+
+
+@pytest.mark.parametrize("whiteout,partner,ends", [("run_ends", False, True), ("continue_with_penalty", False, False),
+                                                   ("run_ends", True, False)])
+def test_the_forced_gift_send_out_follows_the_white_out_rule(env, whiteout, partner, ends):
+    eng, s = make_engine(env, whiteout=whiteout), Sink()
+    _unusable_pair(eng, s)
+    fainted = st("battle", party=[mon(100, 1, 5, hp=0), mon(2, 10, nick="Gale")], enemy=[mon(500, 10)])
+    if partner:
+        fainted.battle_format = "partner"
+        eng.active_reader = lambda: {"left": 100, "right": 900}
+    act = {"action": {"orders": [{"pos": "left", "switch": 1}]}} if partner else {"action": {"switch": 1}}
+    assert eng.check("battle_turn", act, fainted) is None
+    sent = {"left": {"personality": 2}} if partner else {"personality": 2}
+    eng.after("battle_turn", act, {"status": "done", "switched_in": sent}, fainted, fainted, [], s)
+    assert bool(s.of("run_end")) is ends
+    notes = [c[1] for c in s.of("rule_note") if c[1]["note"] == "unusable_fielded_forced"]
+    assert len(notes) == (0 if ends else 1)
+
+
+def test_a_forced_switch_that_did_not_bring_the_gift_in_does_not_end_the_run(env):
+    eng, s = make_engine(env), Sink()
+    _unusable_pair(eng, s)
+    fainted = st("battle", party=[mon(100, 1, 5, hp=0), mon(2, 10, nick="Gale")], enemy=[mon(500, 10)])
+    assert eng.check("battle_turn", {"action": {"switch": 1}}, fainted) is None
+    eng.after("battle_turn", {"action": {"switch": 1}}, {"status": "interrupted"}, fainted, fainted, [], s)
+    assert not s.of("run_end")

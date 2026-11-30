@@ -393,6 +393,12 @@ class RulesEngine:
             m = self._lead(state)
             return (f"rule_blocked: the lead {self._name(m)} is dead by the rules (HP {m.hp}/{m.max_hp}, healed after it "
                     "fell) and the game would send it out first; nothing was pressed: bury it (bury), then look again")
+        # D-209 2: a gift that fought at a battle's start is boxed before any battle started on purpose
+        if ((tool in ("find_encounter", "fish") and not args.get("walk"))
+                or (tool in ("walk_to", "travel_to", "step") and args.get("fight_trainers"))) and (why := self._fielded(state)):
+            return f"rule_blocked: {why}"
+        if tool == "answer_prompt" and str(args.get("answer", "")).lower() == "yes" and (why := self._yes_sends_gift(state)):
+            return why
         if tool in ("find_encounter", "fish") and not args.get("walk") and (why := self._unusable(self._lead(state))):
             return (f"{why}, and as the lead the game would send it out first; nothing was pressed: deposit it "
                     "(pc_deposit) or put another in front (party_order), then look again")
@@ -447,6 +453,58 @@ class RulesEngine:
         area = (self.areas.get(key.split(":")[0]) or {}).get("name") or key or "its area"
         who = self._name(m) + (f" (party slot {slot})" if slot is not None else "")
         return f"rule_blocked: {who} arrived after {area}'s encounter was used: it is kept but never fielded (D-177)"
+
+    def _fielded(self, state) -> str | None:
+        """Why battles started on purpose wait: an unusable gift a battle sent out at its start (D-209) is still in the
+        party; None when none is."""
+        led = self.ledger
+        names = [self._name(m) for m in getattr(state, "party", None) or []
+                 if hasattr(m, "personality") and led.key(m) in led.fielded and self._unusable(m)]
+        if not names:
+            return None
+        return (f"{', '.join(names)} (an unusable gift, D-177) was sent out at a battle's start (D-209): box it now with "
+                "pc_deposit (walking to a PC is allowed); find_encounter, fish, grind and fights with trainers are "
+                "refused until then")
+
+    def _fielded_at_start(self, state, put) -> None:
+        """D-209 1: an unusable gift (D-177) on the field at a battle's start fights on; a rule_note records it (the
+        ledger's `fielded`). Who is on the field unread: the note says so and names no one, so nothing is refused."""
+        gifts = [m for m in self._ours(state) if m.hp > 0 and not getattr(m, "is_egg", False) and self._unusable(m)]
+        if not gifts:
+            return
+        try:
+            on = self.active_reader() if self.active_reader is not None else None
+        except Exception:  # noqa: BLE001 - unread: said so in the note
+            on = None
+        if not isinstance(on, dict):
+            put("rule_note", {"note": "unusable_fielded", "unknown": ["on_field"],
+                              "why": "an unusable gift is in the party and who is on the field could not be read"},
+                state=state)
+            return
+        for m in gifts:
+            if m.personality in on.values():
+                put("rule_note", {"note": "unusable_fielded", "personality": m.personality, "species": m.species,
+                                  "nickname": m.nickname,
+                                  "why": "the game sent this unusable gift (D-177) out at the battle's start: it may "
+                                         "fight this battle, then it is boxed (D-209)"}, state=state)
+
+    def _yes_sends_gift(self, state) -> str | None:
+        """D-209 3: "yes" at a wild battle's "Use next POKeMON?" opens the party menu, and with only unusable gifts of
+        ours left alive, one would go out: a white-out (D-206); "no" tries to flee. One of the living on the field
+        is no such prompt (a catch's nickname question); who is on the field unread is refused (no is safe)."""
+        if self.ledger.battle_kind == "trainer" or not party_whole(state):
+            return None
+        living = [m for m in self._ours(state) if m.hp > 0 and not getattr(m, "is_egg", False) and not self._is_dead(m)]
+        if not living or not all(self._unusable(m) for m in living):
+            return None
+        try:
+            on = self.active_reader() if self.active_reader is not None else None
+        except Exception:  # noqa: BLE001 - unread
+            on = None
+        if isinstance(on, dict) and any(m.personality in on.values() for m in living):
+            return None
+        return ("rule_blocked: only unusable gifts (D-177) of yours are left alive: yes sends one out, a white-out under "
+                "the run's white-out rule (D-206, D-209); answer no to try to flee")
 
     def _dead_slot(self, slot, state, then: str) -> str | None:
         """rule_blocked when party index ``slot`` (0-based) holds a Pokémon dead by the rules, whatever its HP reads,
@@ -650,6 +708,7 @@ class RulesEngine:
                 self._foe_from_events = d.get("foe_from") == "events"
                 led.apply(ev)       # first, as a re-fold of the file does: the encounter written below follows it
                 self._on_battle_start(tool, args, d, before, after, put, res)
+                self._fielded_at_start(after, put)
                 continue
             if t == "battle_end":
                 if not in_battle(after):    # in a battle, the live kind and foe are the next battle's, not this one's
@@ -804,6 +863,8 @@ class RulesEngine:
                 if passing:
                     warnings.append(passing["note"])
         warnings += gift_warnings
+        if not led.battle_open and (why := self._fielded(after)):
+            warnings.append(why)
         warnings += [f"{self._name(m)} is dead but shows {m.hp} HP (healed after it fell): it stays dead; bury it"
                      for m in party if m.hp > 0 and led.key(m) in led.dead]
         if over and had_battle_end:
@@ -828,8 +889,19 @@ class RulesEngine:
                             f"{skipped}. Check with get_state (bury the dead) before you go on")
         self.unchecked = {}
         m, self._forced_unusable = self._forced_unusable, None
-        if m is not None and tool == "battle_turn" and (result or {}).get("status") != "failed" and not led.run_over:
-            self._end_run(put, "only unusable gifts were left: the game sent one out (D-177, D-206)")
+        sent = (result or {}).get("switched_in") or {}
+        sent = {sent.get("personality")} if "personality" in sent else {v.get("personality") for v in sent.values()
+                                                                        if isinstance(v, dict)}
+        if m is not None and tool == "battle_turn" and m.personality in sent and not led.run_over:
+            # a white-out under the run's rule (D-209 3); beside a partner a lost battle_end decides, as for HP 0
+            if rules.whiteout == "run_ends" and not partner:
+                self._end_run(put, "only unusable gifts were left: the game sent one out (D-177, D-206)")
+            else:
+                put("rule_note", {"note": "unusable_fielded_forced", "personality": m.personality, "name": self._name(m),
+                                  "why": "no other living usable member: the game demanded a Pokémon, so this unusable "
+                                         "gift (D-177) was sent out"
+                                         + (" beside a partner: the battle's end decides" if partner
+                                            else f"; the white-out rule is {rules.whiteout}")}, state=after)
         res.update({"over_cap": over, "cap": cap, "warnings": warnings})
         oe = led.open_encounter
         if oe:  # the encounter may have been written by an earlier call
