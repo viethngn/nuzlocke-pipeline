@@ -17,11 +17,17 @@ from __future__ import annotations
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
 
+MACH_BIKE = "Mach Bike"
 # graph gate -> the field move it needs (gates not listed here are open: ledge, flag_clear:<n>, item_ball:<n>, null;
 # item:<id> opens from the segment the item is obtainable, as an HM item does)
 GATE_MOVE = {"surf": "Surf", "cut": "Cut", "rock_smash": "Rock Smash", "strength": "Strength",
-             "waterfall": "Waterfall", "dive": "Dive", "bike": "a bike"}   # no item opens "a bike": closed
+             "waterfall": "Waterfall", "dive": "Dive", "mach": MACH_BIKE, "acro": "the Acro Bike", "bike": "a bike"}
+# the Mach Bike opens `mach` from where it is obtainable (D-207); no item opens "the Acro Bike" (not ridden) nor an old
+# graph's "a bike": closed
 ITEM_SOURCES = ("gift_item", "item_ball")
+BIKE_WAYS = {"mach": "a Mach Bike way (cracked floors or a muddy slope up)",
+             "acro": "an Acro Bike way (the tools ride only the Mach Bike)",
+             "bike": "a bike way (from a graph extracted before the Mach Bike was ridden: re-extract)"}
 
 
 @dataclass
@@ -120,11 +126,13 @@ def compute_reach(graph, events: list[dict], segments: list[dict], seeds: set[st
     for m in gated:
         if m.startswith("item:"):
             hm_items[m].add(int(m.split(":")[1]))      # opens where the item is obtainable, with no badge
+    hm_items[MACH_BIKE] |= {e["item"] for e in events if e.get("item_name") == MACH_BIKE and e.get("item") is not None
+                            and not e.get("forbidden")}
 
     r = Reach()
     r.usable_seg = {m: None for m in gated}
     r.moves_without_item = sorted(m for m in gated if not hm_items.get(m) and m not in flag_maps
-                                  and m != GATE_MOVE["bike"])     # no HM: a bike way is closed by design
+                                  and m not in (GATE_MOVE["acro"], GATE_MOVE["bike"]))     # closed by design
     reached: set[str] = set()
 
     def expand(s: int, open_moves: set[str]) -> bool:
@@ -310,7 +318,7 @@ def _shut_ways(graph, full: Reach):
         hit = [e for e in shut if e["to"] in can]
         if not hit:
             return None
-        gates = sorted({("a bike way (the walk tools ride no bike)" if e["gate"] == "bike" else
+        gates = sorted({(BIKE_WAYS[e["gate"]] if e["gate"] in BIKE_WAYS else
                          str(e["gate"]) if e["gate"] or e["kind"] != "warp" else
                          f"the door at {e['map']} {tuple(e['at'])} of a layout a map script swaps in")
                         + (" (behind a game variable)" if e.get("var_gated") else

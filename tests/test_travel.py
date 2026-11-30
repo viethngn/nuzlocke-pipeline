@@ -1409,19 +1409,121 @@ def test_a_battle_trigger_stop_resumes_by_walking_onto_that_tile_not_only_by_fig
     assert r["resume"].startswith("walk_to(15, 53) steps onto the trigger tile") and "fight_trainers=True" in r["resume"]
 
 
-def test_a_bike_gate_is_closed_and_named():
-    ok, why = GateView().check(edge("0.0:0", "0.1:0", "gate", "bike", at=(3, 3)))
-    assert not ok and "ride no bike" in why
+def test_a_mach_gate_opens_with_the_mach_bike_in_the_bag_and_acro_or_old_bike_gates_stay_closed_and_named():
+    """D-207: the tools ride the Mach Bike only. An old graph's `bike` gate asks for a re-extract."""
+    names = {707: "Mach Bike", 708: "Acro Bike"}
+    mach = edge("0.0:0", "0.1:0", "gate", "mach", at=(3, 3))
+    assert GateView(key_items={707}, item_names=names).check(mach) == (True, None)
+    ok, why = GateView(key_items={708}, item_names=names).check(mach)
+    assert not ok and "needs the Mach Bike in the bag" in why
+    ok, why = GateView(key_items=None, item_names=names).check(mach)
+    assert not ok and "bag is unread" in why
+    ok, why = GateView(key_items={707, 708}, item_names=names).check(edge("0.0:0", "0.1:0", "gate", "acro", at=(3, 3)))
+    assert not ok and "Acro Bike" in why and "only the Mach Bike" in why
+    ok, why = GateView(key_items={707}, item_names=names).check(edge("0.0:0", "0.1:0", "gate", "bike", at=(3, 3)))
+    assert not ok and "re-extract" in why
 
 
-def test_a_cracked_floor_bike_gate_closes_travel_with_no_path_naming_it():
-    from pipeline.world import behaviors as B
+def test_a_cracked_floor_mach_gate_without_the_bike_closes_travel_with_no_path_naming_it():
     sim = Sim(pos=(0, 0))
     sim._travel_nav = Nav(Graph(nodes=[node("0.0", 0), node("0.0", 2)],
-                                edges=[edge("0.0:0", "0.0:2", "gate", "bike", at=(5, 5))]), map_names=NAMES, areas=AREAS)
+                                edges=[edge("0.0:0", "0.0:2", "gate", "mach", at=(5, 5))]), map_names=NAMES, areas=AREAS)
     r = sim.travel_to([0, 0, 6, 6])
     assert r["status"] == "failed" and r["reason"] == "no_path" and sim.walks == []
-    assert r["closed"][0]["gate"] == "bike" and B.CRACKED_FLOOR_HINT in r["closed"][0]["why"]
+    assert r["closed"][0]["gate"] == "mach" and "Mach Bike" in r["closed"][0]["why"]
+
+
+# map 0.7: a column x=2 between walls; floor (2,3)-(2,5) (region 0), a cracked floor (2,2), floor (2,1) (region 1), a
+# wall (2,0). Map 0.8 is past region 1 (a warp at (2,1)).
+RIDE_GRAPH = Graph(nodes=[node("0.7", 0), node("0.7", 1), node("0.8", 0)],
+                   edges=[edge("0.7:0", "0.7:1", "gate", "mach", at=(2, 3)), edge("0.7:1", "0.7:0", "gate", "mach", at=(2, 1)),
+                          edge("0.7:1", "0.8:0", "warp", at=(2, 1))])
+RIDE_LABELS = {(2, 3): 0, (2, 4): 0, (2, 5): 0, (2, 1): 1}
+
+
+def ride_world():
+    from pipeline.world import behaviors as B
+    from pipeline.world.mapdata import MapData
+    from pipeline.world.world import World
+    w, h, gw = 8, 6, 8 + 15
+    grid = [0] * (gw * (h + 14))
+    for x, y in [(1, y) for y in range(h)] + [(3, y) for y in range(h)] + [(2, 0)]:
+        grid[(y + 7) * gw + x + 7] = 1 << 10
+    grid[(2 + 7) * gw + 2 + 7] = 1                       # metatile 1: the cracked floor
+    table = bytearray(1024)
+    table[2] = B.MB_CRACKED_FLOOR
+    return World(0, 7, w, h, grid, MapData(0, w, h, bytes(table), bytes(1024)), set())
+
+
+def ride_sim(pos=(2, 4), riding=False, measured=True):
+    sim = Sim(pos=pos, key="0.7")
+    sim._travel_nav = Nav(RIDE_GRAPH, map_names={"0.7": "Sky Pillar", "0.8": "Sky Pillar"})
+    sim._regions = lambda k: (RIDE_LABELS, lambda i: f"{k}:{i}")
+    sim.world = ride_world()
+    sim.riding, sim.bike_uses, sim.seqs = riding, [], []
+    sim._bike_state = lambda: {"mach": sim.riding, "frame_counter": 0} if measured else None
+
+    def use_bike(on):
+        sim.bike_uses.append(on)
+        sim.riding = on
+        return {"status": "done", "reason": "got_on" if on else "got_off", "steps": 1}
+    sim._use_bike = use_bike
+    sim._watchers = lambda s, w, objects=None: []
+    sim._step_triggers = lambda s: ({}, {})
+    sim._gate_view = lambda s: GateView(set(s.badges), {}, lambda n: False, key_items={707},
+                                        item_names={707: "Mach Bike"}, var=map_var(s))
+
+    def press(seq):
+        sim.seqs.append(seq)
+        if sim.riding:      # held straight at full speed the bike crosses and stops at the wall: (2,1)
+            sim.s.x, sim.s.y = 2, 1
+        return 0
+    sim.client = NS(press=press)
+    return sim
+
+
+def test_a_ride_leg_walks_to_the_run_up_gets_on_and_holds_one_direction_across_the_strip():
+    """D-207: two run-up steps (bike.c: full speed from the third), one held press with no release until the bike stops
+    at the wall past the cracked floor (field_tasks.c: a stop on a cracked floor drops you)."""
+    from pipeline.exec.navigator import ride_frames
+    sim = ride_sim()
+    r = sim.travel_to([0, 7, 2, 1])
+    assert (r["status"], r["reason"]) == ("done", "reached"), r
+    assert sim.walks == [(2, 5, False)] and sim.bike_uses == [True] and len(sim.seqs) == 1
+    seq = sim.seqs[0]
+    assert {k.keys for k in seq} == {("Up",)} and all(k.release == 0 for k in seq[:-1])
+    assert sum(k.hold for k in seq) >= ride_frames(4)
+    assert r["legs"][0]["gate"] == "mach" and r["legs"][0]["result"] == "done/rode" and r["legs"][0]["bike"] == "riding"
+
+
+def test_after_a_ride_the_bike_is_put_away_only_when_the_next_leg_walks():
+    sim = ride_sim()
+    r = sim.travel_to([0, 8])
+    assert sim.bike_uses == [True, False] and r["legs"][0]["bike"] == "got off" and r["legs"][1]["kind"] == "warp"
+    sim = ride_sim(riding=True)
+    r = sim.travel_to([0, 7, 2, 1])
+    assert sim.bike_uses == [] and r["legs"][0]["bike"] == "riding"       # on already: nothing used
+
+
+def test_unmeasured_bike_bits_stop_the_ride_before_anything_is_pressed():
+    sim = ride_sim(measured=False)
+    r = sim.travel_to([0, 7, 2, 1])
+    assert (r["status"], r["reason"]) == ("failed", "bike_state_unverified") and "resume" not in r
+    assert sim.walks == [] and sim.seqs == [] and sim.bike_uses == [] and "mach_bike_bit" in r["hint"]
+
+
+def test_a_ride_with_no_straight_run_up_is_refused_with_nothing_ridden():
+    sim = ride_sim()
+    sim._regions = lambda k: ({(2, 3): 0, (2, 1): 1}, lambda i: f"{k}:{i}")      # region 0 is one tile: no run-up
+    r = sim.travel_to([0, 7, 2, 1])
+    assert (r["status"], r["reason"]) == ("failed", "no_ride_line") and sim.seqs == [] and sim.bike_uses == []
+
+
+def test_a_ride_that_ends_off_its_line_says_where():
+    sim = ride_sim()
+    sim.client = NS(press=lambda seq: sim.seqs.append(seq))       # the bike did not move (an unseen wall, say)
+    r = sim.travel_to([0, 7, 2, 1])
+    assert (r["status"], r["reason"]) == ("failed", "ride_short") and "(2, 5)" in r["hint"]
 
 
 def test_the_live_grid_leg_keeps_a_closed_story_gates_object_tile_closed():

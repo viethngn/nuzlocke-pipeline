@@ -4537,7 +4537,7 @@
       "segment_conflict": {
        "level": 0,
        "reach": 5,
-       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+       "why": "no path without Mach Bike, Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
       }
      }
     },
@@ -4636,7 +4636,7 @@
       "segment_conflict": {
        "level": 0,
        "reach": 5,
-       "why": "no path without Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
+       "why": "no path without Mach Bike, Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
       }
      },
      "rock_smash": {
@@ -4693,7 +4693,7 @@
       "segment_conflict": {
        "level": 3,
        "reach": 5,
-       "why": "no path without Rock Smash, Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
+       "why": "no path without Mach Bike, Rock Smash, Surf among the ways no story event holds closed; a transport the map data doesn't show may exist; a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
       }
      }
     },
@@ -10586,7 +10586,7 @@
       "segment_conflict": {
        "level": 2,
        "reach": 5,
-       "why": "every way is closed by a bike way (the walk tools ride no bike), whose opening is not placed: no earlier than segment 5, where that way is first reached"
+       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
       }
      }
     },
@@ -10685,7 +10685,7 @@
       "segment_conflict": {
        "level": 2,
        "reach": 5,
-       "why": "every way is closed by a bike way (the walk tools ride no bike), whose opening is not placed: no earlier than segment 5, where that way is first reached"
+       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 3"
       }
      }
     }
@@ -32269,12 +32269,7 @@
       "requires": [],
       "available_from_segment": 6,
       "opens_segment_reach": 6,
-      "opens_basis": "reach+levels",
-      "segment_conflict": {
-       "level": 6,
-       "reach": 5,
-       "why": "every way is closed by a bike way (the walk tools ride no bike), whose opening is not placed: no earlier than segment 5, where that way is first reached"
-      }
+      "opens_basis": "reach+levels"
      }
     },
     "24.84": {
@@ -33605,8 +33600,8 @@
       "opens_basis": "reach+levels",
       "segment_conflict": {
        "level": 6,
-       "reach": 5,
-       "why": "every way is closed by a bike way (the walk tools ride no bike), whose opening is not placed: no earlier than segment 5, where that way is first reached"
+       "reach": 6,
+       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
       }
      },
      "water": {
@@ -33659,12 +33654,7 @@
       ],
       "available_from_segment": 6,
       "opens_segment_reach": 6,
-      "opens_basis": "reach+levels",
-      "segment_conflict": {
-       "level": 6,
-       "reach": 5,
-       "why": "every way is closed by a bike way (the walk tools ride no bike), whose opening is not placed: no earlier than segment 5, where that way is first reached"
-      }
+      "opens_basis": "reach+levels"
      },
      "old_rod": {
       "slots": [
@@ -33694,8 +33684,8 @@
       "opens_basis": "reach+levels",
       "segment_conflict": {
        "level": 6,
-       "reach": 5,
-       "why": "every way is closed by a bike way (the walk tools ride no bike), whose opening is not placed: no earlier than segment 5, where that way is first reached"
+       "reach": 6,
+       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
       }
      },
      "good_rod": {
@@ -33733,8 +33723,8 @@
       "opens_basis": "reach+levels",
       "segment_conflict": {
        "level": 6,
-       "reach": 5,
-       "why": "every way is closed by a bike way (the walk tools ride no bike), whose opening is not placed: no earlier than segment 5, where that way is first reached"
+       "reach": 6,
+       "why": "a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0"
       }
      },
      "super_rod": {
@@ -33783,12 +33773,7 @@
       ],
       "available_from_segment": 6,
       "opens_segment_reach": 6,
-      "opens_basis": "reach+levels",
-      "segment_conflict": {
-       "level": 6,
-       "reach": 5,
-       "why": "every way is closed by a bike way (the walk tools ride no bike), whose opening is not placed: no earlier than segment 5, where that way is first reached"
-      }
+      "opens_basis": "reach+levels"
      }
     },
     "26.1": {
@@ -33886,7 +33871,7 @@
       "segment_conflict": {
        "level": 6,
        "reach": 5,
-       "why": "every way is closed by a bike way (the walk tools ride no bike), whose opening is not placed: no earlier than segment 5, where that way is first reached"
+       "why": "every way is closed by an Acro Bike way (the tools ride only the Mach Bike), whose opening is not placed: no earlier than segment 5, where that way is first reached"
       }
      },
      "rock_smash": {
@@ -33943,7 +33928,7 @@
       "segment_conflict": {
        "level": 6,
        "reach": 5,
-       "why": "every way is closed by a bike way (the walk tools ride no bike), whose opening is not placed: no earlier than segment 5, where that way is first reached"
+       "why": "every way is closed by an Acro Bike way (the tools ride only the Mach Bike), whose opening is not placed: no earlier than segment 5, where that way is first reached"
       }
      }
     },
