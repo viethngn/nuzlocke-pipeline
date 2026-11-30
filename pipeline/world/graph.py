@@ -1057,12 +1057,56 @@ def _keep_cond(old, new):
     return "var"
 
 
-def retiled_tiles(rom: RomImage, profile, maps, sources: list[MapSource] | None = None) -> dict[str, dict]:
+def map_source(rom: RomImage, info, lid: int | None = None, table: int | None = None) -> MapSource:
+    """MapSource of map `info` (a MapInfo) from the ROM; with `lid`, built from layout lid of gMapLayouts at `table`
+    in place of its header's own (as setmaplayoutindex loads it: pointer and id)."""
+    from pipeline.world.mapdata import MAP_HEADER_SIZE
+
+    head = bytearray(rom.bytes_at(info.header_addr, MAP_HEADER_SIZE))
+    if lid is not None:
+        head[0:4] = rom.u32(table + 4 * (lid - 1)).to_bytes(4, "little")
+        head[0x12:0x14] = lid.to_bytes(2, "little")
+    md = decode_map_header(rom, bytes(head))
+    return MapSource(f"{info.group}.{info.num}", md, read_grid(rom, md), info.mapsec_name)
+
+
+def always_layouts(rom: RomImage, profile, maps) -> dict[str, int]:
+    """{map key: layout id} of each map one of whose map scripts (not a table entry) runs `setmaplayoutindex L` with one
+    L on every path (none cut short or stopped early): the game always loads that map with layout L. A map whose
+    scripts name two such layouts is left out."""
+    from pipeline.rom.extract.triggers import script_paths
+
+    cmds = load_cmds()
+    std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
+    out: dict[str, int] = {}
+    mixed: set[str] = set()
+    for e in event_scripts(rom, profile, maps):
+        sc, key = e["script"], e["map"]
+        if e["source"] != "map_script" or e["var"] is not None or not sc or not rom.contains(sc):
+            continue
+        try:
+            if not any(c.name == "setmaplayoutindex" for c in walk(rom, sc, cmds, std).cmds):
+                continue
+            paths, over = script_paths(rom, sc, cmds, std)
+        except Exception:  # noqa: BLE001 - an unreadable script decides nothing
+            continue
+        lids = {frozenset(c.args[0] for c in trail if c.name == "setmaplayoutindex") for _w, trail, _why in paths}
+        if over or any(why for _w, _t, why in paths) or len(lids) != 1 or len(next(iter(lids))) != 1:
+            continue
+        lid, = next(iter(lids))
+        if out.get(key, lid) != lid:
+            mixed.add(key)
+        out[key] = lid
+    return {k: v for k, v in out.items() if k not in mixed}
+
+
+def retiled_tiles(rom: RomImage, profile, maps, sources: list[MapSource] | None = None,
+                  found: dict | None = None) -> dict[str, dict]:
     """{map key: {(x, y): condition}}: warp tiles a script of the map turns into a walk-on warp at run time. A
     `setmetatile` that places a walk-on warp metatile (its condition is not read: None), and every tile that is a walk-on warp
-    in a layout a `setmaplayoutindex` of the map swaps in (the swap's condition, _swap_condition)."""
+    in a layout a `setmaplayoutindex` of the map swaps in (the swap's condition, _swap_condition). `found`, when given,
+    gets {(map key, layout id): condition} of every swap read."""
     from pipeline.rom.extract.triggers import script_paths
-    from pipeline.world.mapdata import MAP_HEADER_SIZE
 
     by_key = {s.key: s for s in sources or []}
     out: dict[str, dict] = {}
@@ -1105,15 +1149,15 @@ def retiled_tiles(rom: RomImage, profile, maps, sources: list[MapSource] | None 
         if table is None or src is None or key not in infos or lid < 1 or not rom.contains(table + 4 * (lid - 1), 4):
             continue
         try:
-            head = bytearray(rom.bytes_at(infos[key].header_addr, MAP_HEADER_SIZE))
-            head[0:4] = rom.u32(table + 4 * (lid - 1)).to_bytes(4, "little")
-            md = decode_map_header(rom, bytes(head))
-            grid = read_grid(rom, md)
+            sw = map_source(rom, infos[key], lid, table)
+            md, grid = sw.md, sw.grid
         except Exception:  # noqa: BLE001 - an unreadable layout opens nothing
             continue
         cond = _swap_condition(whens)
         if isinstance(cond, dict) and key in cut:
             cond = "var"
+        if found is not None:
+            found[(key, lid)] = cond
         for w in md.warps:
             if 0 <= w.x < md.width and 0 <= w.y < md.height and B.fires_warp(md.behavior(grid[w.y * md.width + w.x] & 0x3FF)):
                 keep(key, (w.x, w.y), cond)
@@ -1182,12 +1226,22 @@ def extra_edges(path) -> list[dict]:
 
 def build_graph(rom: RomImage, profile, maps, extra: list[dict] | None = None) -> Graph:
     """The world graph of a ROM. `maps` is `extract.maps.list_maps(...)`; `extra`: the ROM's extra_edges records."""
-    from pipeline.world.mapdata import MAP_HEADER_SIZE
-
-    sources = []
-    for m in maps:
-        md = decode_map_header(rom, rom.bytes_at(m.header_addr, MAP_HEADER_SIZE))
-        sources.append(MapSource(f"{m.group}.{m.num}", md, read_grid(rom, md), m.mapsec_name))
+    sources = [map_source(rom, m) for m in maps]
+    # a map whose scripts load another layout on every entry is built from it (the base layout is never seen)
+    layouts = always_layouts(rom, profile, maps)
+    table = layout_table(rom, sources) if layouts else None
+    for i, m in enumerate(maps):
+        key = sources[i].key
+        if key not in layouts:
+            continue
+        lid = layouts[key]
+        if table is not None and lid >= 1 and rom.contains(table + 4 * (lid - 1), 4):
+            try:
+                sources[i] = map_source(rom, m, lid, table)
+                continue
+            except Exception:  # noqa: BLE001 - an unreadable layout keeps the base one
+                pass
+        del layouts[key]
     counts: Counter = Counter()
     for s in sources:
         for o in s.md.objects:
@@ -1199,8 +1253,12 @@ def build_graph(rom: RomImage, profile, maps, extra: list[dict] | None = None) -
     moved = moved_objects(rom, profile, maps)
     from pipeline.rom.extract.triggers import coord_triggers, trigger_gates
     gates = trigger_gates(coord_triggers(rom, profile, maps)[0])
-    g = build_graph_from_sources(sources, obstacles, balls, sw, moved, gates, retiled_tiles(rom, profile, maps, sources),
-                               extra)
+    swaps: dict = {}
+    g = build_graph_from_sources(sources, obstacles, balls, sw, moved, gates,
+                                 retiled_tiles(rom, profile, maps, sources, swaps), extra)
+    g.notes["layouts"] = layouts                        # travel builds these maps from the same layout (_source_for)
+    g.notes["layout swaps behind a condition (base layout, conditional doors)"] = sorted(
+        f"{k} layout {lid}" for k, lid in swaps if layouts.get(k) != lid)
     g.notes["script warp commands found"] = len(sw)
     g.notes["obstacle scripts"] = evidence["scripts"]
     g.notes["item-ball scripts"] = len(balls)

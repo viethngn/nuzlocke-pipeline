@@ -622,6 +622,7 @@ class TravelMixin:
     _travel_nav: Nav | None = None
     _region_cache: dict | None = None
     _map_infos: list | None = None
+    _layout_table: int | None = None
 
     # -- environment (tests replace these)
     def _nav(self) -> Nav:
@@ -637,15 +638,20 @@ class TravelMixin:
 
     def _source_for(self, key: str) -> MapSource:
         """MapSource of map `key` from the ROM: the grid the world graph was built from, so region numbers match
-        the graph's node ids (the live grid differs once a script sets metatiles). walk_to still steps on the live grid."""
+        the graph's node ids (the live grid differs once a script sets metatiles), from the layout the graph built it
+        from (notes "layouts"). walk_to still steps on the live grid."""
         from pipeline.rom.extract.maps import list_maps
-        from pipeline.world.mapdata import MAP_HEADER_SIZE, decode_map_header, read_grid
+        from pipeline.world.graph import layout_table, map_source
 
         if self._map_infos is None:
             self._map_infos = list_maps(self.rom, self.profile)
         info = next(m for m in self._map_infos if f"{m.group}.{m.num}" == key)
-        md = decode_map_header(self.rom, self.rom.bytes_at(info.header_addr, MAP_HEADER_SIZE))
-        return MapSource(key, md, read_grid(self.rom, md))
+        lid = self._nav().graph.notes.get("layouts", {}).get(key)
+        if lid is None:
+            return map_source(self.rom, info)
+        if self._layout_table is None:
+            self._layout_table = layout_table(self.rom, [map_source(self.rom, m) for m in self._map_infos])
+        return map_source(self.rom, info, lid, self._layout_table)
 
     def _map_world(self, key: str):
         """World of map `key` from the ROM grid: for planning walks on a map the player is not on."""

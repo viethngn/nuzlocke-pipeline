@@ -137,10 +137,16 @@ def test_world_graph_keeps_the_variable_condition_of_its_var_gated_edges():
     the re-extraction writes the key; Task 25 re-extracted)."""
     g = _load("world_graph")
     gated = [e for e in g["edges"] if e.get("var_gated")]
-    assert len(gated) == 4 and sum("var_when" in e for e in gated) == 3      # Task 25's re-extraction wrote the key
+    assert len(gated) == 3 and sum("var_when" in e for e in gated) == 2      # Task 25's re-extraction wrote the key
     when = {(e["map"], tuple(e["at"])): e.get("var_when") for e in gated}
     assert when[("0.19", (0, 0))] and all(p[0] == {"var": 0x408E, "op": "==", "value": 1} for p in when[("0.19", (0, 0))])
-    assert {c.get("var") for path in when[("0.46", (36, 6))] for c in path} == {0x405E, None}
+    # round 6 item 319: Route 131's scripts load layout 319 on every entry, so the map is built from it and the Sky
+    # Pillar door is an open warp from the island
+    assert g["notes"]["layouts"] == {"0.46": 319}
+    door, = [e for e in g["edges"] if e["kind"] == "warp" and e["map"] == "0.46" and e["at"] == [36, 6]]
+    assert door["to"].startswith("24.77:") and "var_gated" not in door
+    sky, = [a for a in _load("areas")["areas"] if a["id"] == "sky-pillar"]
+    assert sky["first_segment_reach"] == 6 and "segment_conflict" not in sky       # no longer closed by the door
     assert when[("15.13", (3, 1))] is None          # the stairs swap only on a special's result (not read)
     assert when[("17.0", (5, 4))] == [[{"flag": 739, "set": False}]]       # the cottage ride (extra_edges.json)
 
