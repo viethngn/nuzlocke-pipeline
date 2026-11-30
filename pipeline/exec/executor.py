@@ -683,6 +683,10 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             e = events.get(t.local_id, {})
             taken = s.flag(e["flag"]) if s.flags and e.get("flag") else None    # a received gift keeps its object
             row = {"id": t.local_id, "at": [o.x, o.y] if o else [t.x, t.y], "live": o is not None}
+            if o is None:
+                row["spawned"] = False         # off the camera's spawn window: shown at its template tile (D-224)
+            if t.movement_type in RANGED_TYPES:
+                row["wanders"] = True          # walks within its range: `at` is a snapshot
             if t.trainer_type or e.get("type") == "trainer_battle":
                 tid = self._trainer_id(t.script)
                 tid = e.get("trainer") if tid is None else tid
