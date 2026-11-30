@@ -469,3 +469,20 @@ def test_an_area_behind_a_ride_with_no_condition_and_a_gate_keeps_its_segment_no
             assert a["event"] is True and a["segment_basis"] == "event", gates
         else:
             assert "event" not in a and (a["first_segment_reach"], a["segment_basis"]) == (7, "reach+levels"), a
+
+
+def test_areas_behind_dive_open_at_the_dive_segment():
+    from pipeline.world.graph import build_graph_from_sources
+    from pipeline.world.mapdata import Connection
+    from tests.test_world_graph import make_map
+
+    # a beach (1.0) by deep water with a dive connection to a floor (1.1) whose map script sets the emerge into a
+    # city's pool (1.2): neither has a path but diving
+    beach = make_map("1.0", ["..DD"], connections=[Connection("dive", 0, 1, 1)])
+    floor = make_map("1.1", ["...."], map_type=5)
+    city = make_map("1.2", ["DD.."])
+    g = build_graph_from_sources([beach, floor, city], dive_warps=[
+        {"map": "1.1", "dest": [1, 2], "warp_id": 0xFF, "xy": [0, 0], "on": 5}])
+    r = compute_reach(g, [hm_event("1.0", "Surf", 101, "Hm03"), hm_event("1.0", "Dive", 102, "Hm08")], SEGMENTS,
+                      {"1.0:0"}, {"Surf": 5, "Dive": 7})
+    assert r.map_seg["1.1"] == 7 and r.map_seg["1.2"] == 7

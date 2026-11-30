@@ -125,6 +125,11 @@ ACRO_BIKE_ONLY = frozenset({MB_BUMPY_SLOPE, MB_ISOLATED_VERTICAL_RAIL, MB_ISOLAT
 # MB_CRACKED_FLOOR holds only the Mach Bike at speed: a `bike` gate, a wall on foot (riding not built, D-206)
 CRACKED_FLOOR_HINT = "a cracked floor: on foot you fall to the floor below; needs a bike, which the tools do not ride"
 
+# MetatileBehavior_IsDiveable / MetatileBehavior_IsUnableToEmerge (metatile_behavior.c; values from
+# include/constants/metatile_behaviors.h). Without BUGFIX a water door does not stop emerging.
+DIVEABLE = frozenset({MB_INTERIOR_DEEP_WATER, MB_DEEP_WATER, MB_SOOTOPOLIS_DEEP_WATER})
+UNABLE_TO_EMERGE = frozenset({MB_NO_SURFACING, MB_SEAWEED_NO_SURFACING})
+
 # sTileBitAttributes entries carrying TILE_FLAG_SURFABLE (metatile_behavior.c).
 _SURFABLE = frozenset({
     MB_POND_WATER, MB_INTERIOR_DEEP_WATER, MB_DEEP_WATER, MB_WATERFALL,

@@ -16,6 +16,7 @@ NUM_METATILES_IN_PRIMARY = 512
 NUM_METATILES_TOTAL = 1024
 BEHAVIOR_MASK = 0x00FF
 CONNECTION_DIRECTIONS = {1: "south", 2: "north", 3: "west", 4: "east", 5: "dive", 6: "emerge"}
+MAP_TYPE_UNDERWATER = 5       # include/constants/map_types.h
 
 
 @dataclass
@@ -68,6 +69,7 @@ class MapData:
     map_layout_id: int = 0
     objects: list[ObjectEvent] = field(default_factory=list)
     map_ptr: int = 0              # layout +0x0C: u16 grid (metatile | collision<<10 | elevation<<12)
+    map_type: int = 0             # header +0x17 (MAP_TYPE_*)
 
     def behavior(self, metatile_id: int) -> int:
         if metatile_id < 0:
@@ -138,7 +140,7 @@ def decode_map_header(rom: RomImage, header: bytes) -> MapData:
     return MapData(layout_ptr=layout_ptr, width=width, height=height,
                    primary_attrs=primary_attrs, secondary_attrs=secondary_attrs,
                    warps=warps, connections=connections, map_layout_id=map_layout_id,
-                   objects=objects, map_ptr=rom.u32(layout_ptr + 0x0C))
+                   objects=objects, map_ptr=rom.u32(layout_ptr + 0x0C), map_type=header[0x17])
 
 
 def read_grid(rom: RomImage, md: MapData) -> list[int]:

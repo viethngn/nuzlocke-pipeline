@@ -18,10 +18,11 @@ CHARS = {".": (B.MB_NORMAL, 0, 3), "#": (B.MB_NORMAL, 1), "~": (B.MB_OCEAN_WATER
          "F": (B.MB_WATERFALL, 0), "v": (B.MB_JUMP_SOUTH, 0), "d": (B.MB_ANIMATED_DOOR, 1),
          "^": (B.MB_NORMAL, 0, 4), "<": (B.MB_WESTWARD_CURRENT, 0), "=": (B.MB_NORMAL, 0, 15),
          "_": (B.MB_NORMAL, 0), "m": (B.MB_MUDDY_SLOPE, 0), "b": (B.MB_BUMPY_SLOPE, 0),
-         "c": (B.MB_CRACKED_FLOOR, 0)}   # optional third: elevation; "_": plain floor even under a warp event
+         "c": (B.MB_CRACKED_FLOOR, 0), "D": (B.MB_DEEP_WATER, 0, 1), "s": (B.MB_SEAWEED, 0, 3),
+         "N": (B.MB_NO_SURFACING, 0, 3)}   # optional third: elevation; "_": plain floor even under a warp event
 
 
-def make_map(key, rows, warps=(), connections=(), objects=()):
+def make_map(key, rows, warps=(), connections=(), objects=(), map_type=0):
     h, w = len(rows), len(rows[0])
     grid = []
     at = {(wp.x, wp.y) for wp in warps}
@@ -32,7 +33,7 @@ def make_map(key, rows, warps=(), connections=(), objects=()):
                 beh = B.MB_NON_ANIMATED_DOOR       # a warp's floor tile is a door: the engine takes no warp on plain floor
             grid.append(beh | (coll << 10) | ((el[0] if el else 0) << 12))
     md = MapData(layout_ptr=0, width=w, height=h, primary_attrs=ATTRS, secondary_attrs=bytes(1024),
-                 warps=list(warps), connections=list(connections), objects=list(objects))
+                 warps=list(warps), connections=list(connections), objects=list(objects), map_type=map_type)
     return MapSource(key, md, grid)
 
 
@@ -1005,3 +1006,72 @@ def test_a_layout_swap_on_one_branch_keeps_the_base_layout_and_a_conditional_doo
     (e,) = edges_of(g, kind="warp", map="0.0")
     assert e["from"] == "0.0:1" and e["var_gated"] is True
     assert g.notes["layout swaps behind a condition (base layout, conditional doors)"] == ["0.0 layout 2"]
+
+
+# -- round 6 Task 6: dive and emerge by the engine's tile rule (TrySetDiveWarp) and setdivewarp map scripts ----------
+
+UNDERWATER = 5      # MAP_TYPE_UNDERWATER
+
+
+def _sea_and_floor(surface_rows, floor_rows, dive=True, emerge=True):
+    sea = make_map("0.0", surface_rows, connections=[Connection("dive", 0, 0, 1)] if dive else [])
+    floor = make_map("0.1", floor_rows, connections=[Connection("emerge", 0, 0, 0)] if emerge else [],
+                     map_type=UNDERWATER)
+    return build_graph_from_sources([sea, floor])
+
+
+def test_dive_from_deep_water_onto_an_underwater_floor_of_land_kind():
+    g = _sea_and_floor(["~DD.", "~DD."], ["..ss", "..ss"])
+    assert [n["id"] for n in g.nodes if n["map"] == "0.1"] == ["0.1:0"]      # floor and seaweed: one region
+    (e,) = edges_of(g, gate="dive", map="0.0")
+    assert (e["from"], e["to"], e["kind"]) == ("0.0:0", "0.1:0", "gate") and e["at"] == [1, 0]   # a deep-water tile
+    # emerging: from any floor tile, whatever the tile above (onto the water, or the land at x 3)
+    assert {e["to"]: e["at"] for e in edges_of(g, gate="dive", map="0.1")} == {"0.0:0": [0, 0], "0.0:1": [3, 0]}
+
+
+def test_deep_water_on_a_map_with_no_dive_connection_gives_no_dive_edge():
+    g = _sea_and_floor(["DDDD"], ["...."], dive=False)
+    assert not edges_of(g, gate="dive", map="0.0")
+
+
+def test_no_emerge_from_a_no_surfacing_tile():
+    g = _sea_and_floor(["DD##"], ["NN.."])
+    assert not edges_of(g, gate="dive", map="0.1")           # the floor under the water is all no-surfacing
+    assert edges_of(g, gate="dive", map="0.0")
+
+
+def test_a_setdivewarp_map_script_gives_a_dive_edge_to_its_tile():
+    sea = make_map("0.0", ["DD..", "...."])
+    floor = make_map("0.1", ["...."], map_type=UNDERWATER)
+    dw = [{"map": "0.1", "dest": [0, 0], "warp_id": 0xFF, "xy": [3, 1], "on": 6},
+          {"map": "0.0", "dest": [0, 1], "warp_id": 0xFF, "xy": [2, 0], "on": 5}]
+    g = build_graph_from_sources([sea, floor], dive_warps=dw)
+    (up,) = edges_of(g, gate="dive", map="0.1")
+    assert (up["from"], up["to"]) == ("0.1:0", "0.0:1")      # to the land region holding (3, 1)
+    (down,) = edges_of(g, gate="dive", map="0.0")
+    assert (down["from"], down["to"], down["at"]) == ("0.0:0", "0.1:0", [0, 0])
+
+
+def test_a_connection_beats_the_setdivewarp():
+    sea = make_map("0.0", ["DD", ".."], connections=[Connection("dive", 0, 0, 1)])
+    floor = make_map("0.1", ["..", ".."], map_type=UNDERWATER)
+    other = make_map("0.2", [".."])
+    g = build_graph_from_sources([sea, floor, other],
+                                 dive_warps=[{"map": "0.0", "dest": [0, 2], "warp_id": 0xFF, "xy": [0, 0], "on": 5}])
+    assert {e["to"] for e in edges_of(g, gate="dive", map="0.0")} == {"0.1:0"}
+
+
+def test_dive_warps_reads_setdivewarp_from_each_map_script_type():
+    import struct
+
+    from tests.test_extract_scan import MS, B as RB, a, ctx_for, mi
+    from pipeline.world.graph import dive_warps
+
+    b = RB()
+    b.put(MS, b"\x06" + struct.pack("<I", a(0x3000)) + b"\x05" + struct.pack("<I", a(0x3100)) + b"\x00")
+    b.put(0x3000, b"\x40\x18\x47\xff" + struct.pack("<HH", 10, 19) + b"\x02")      # setdivewarp 24.71, 10, 19
+    b.put(0x3100, b"\x40\x00\x31\xff" + struct.pack("<HH", 60, 31) + b"\x02")
+    ctx = ctx_for(b, [mi(group=24, num=70, scripts=MS)])
+    assert dive_warps(ctx.rom, ctx.profile, ctx.data["maps"]) == [
+        {"map": "24.70", "dest": [24, 71], "warp_id": 0xFF, "xy": [10, 19], "on": 6, "script": f"0x{a(0x3000):08X}"},
+        {"map": "24.70", "dest": [0, 49], "warp_id": 0xFF, "xy": [60, 31], "on": 5, "script": f"0x{a(0x3100):08X}"}]

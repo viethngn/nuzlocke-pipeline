@@ -249,3 +249,15 @@ def test_mt_chimney_is_reached_over_the_cable_car_and_not_earlier_than_its_level
     a = next(a for a in _load("areas")["areas"] if a["id"] == "mt-chimney")
     assert (a["first_segment"], a["first_segment_reach"], a["segment_basis"]) == (3, 5, "reach+levels")
     assert a["segment_conflict"]["level"] == 3
+
+
+def test_dive_opens_seafloor_cavern_cave_of_origin_and_sootopolis_at_the_dive_segment():
+    """Round 6 Task 6: dive edges by the engine's tile rule and the setdivewarp map scripts (Underwater Sootopolis 24.5
+    emerges into Sootopolis 0.7; Underwater Seafloor Cavern 24.26 into its entrance 24.27)."""
+    areas = {a["id"]: a for a in _load("areas")["areas"]}
+    for aid in ("seafloor-cavern", "cave-of-origin", "sootopolis-city"):
+        assert (areas[aid]["first_segment_reach"], areas[aid]["segment_basis"]) == (7, "reach+levels")
+    g = _load("world_graph")
+    nodes = {n["id"]: n["map"] for n in g["nodes"]}
+    dive = {(nodes[e["from"]], nodes[e["to"]]) for e in g["edges"] if e["gate"] == "dive"}
+    assert {("24.5", "0.7"), ("0.7", "24.5"), ("24.26", "24.27"), ("24.27", "24.26"), ("0.43", "0.53")} <= dive

@@ -60,6 +60,7 @@
 - hidden_item flags are FLAG_HIDDEN_ITEMS_START (0x1f4, a 1.9.3 prior, not anchored in this ROM) + the bg event's id: marked flag_basis "prior"
 - script warps: 247 edges from 291 warp commands (gate story), + 4 rides (the player hidden on a map and shown on another); crossing map sections: Slateport City 0.1 -> Pacifidlog Town 0.15; Dewford Town 0.11 -> Route 104 0.19; Dewford Town 0.11 -> Route 109 0.24; Dewford Town 0.11 -> Route 104 17.0; Pacifidlog Town 0.15 -> Slateport City 0.1; Route 101 0.16 -> Littleroot Town 1.4; Route 104 0.19 -> Dewford Town 0.11; Route 109 0.24 -> Dewford Town 0.11; Sootopolis City 0.7 -> Cave Of Origin 24.37; Mauville City 10.6 -> 25.24 25.24; Mauville City 10.6 -> 25.27 25.27; Mauville City 10.6 -> 25.60 25.60; Rustboro City 11.6 -> 25.24 25.24; Rustboro City 11.6 -> 25.27 25.27; Rustboro City 11.6 -> 25.60 25.60; Fortree City 12.3 -> 25.24 25.24; Fortree City 12.3 -> 25.27 25.27; Fortree City 12.3 -> 25.60 25.60; Lilycove City 13.10 -> 25.41 25.41; Lilycove City 13.10 -> Battle Frontier 26.4; Lilycove City 13.10 -> Faraway Island 26.56; Lilycove City 13.10 -> Birth Island 26.59; Lilycove City 13.10 -> Navel Rock 26.67; Lilycove City 13.10 -> Southern Island 26.9; Lilycove City 13.7 -> 25.24 25.24; Lilycove City 13.7 -> 25.27 25.27; Lilycove City 13.7 -> 25.60 25.60; Mossdeep City 14.4 -> 25.24 25.24; Mossdeep City 14.4 -> 25.27 25.27; Mossdeep City 14.4 -> 25.60 25.60; Sootopolis City 15.3 -> 25.24 25.24; Sootopolis City 15.3 -> 25.27 25.27; Sootopolis City 15.3 -> 25.60 25.60; Ever Grande City 16.13 -> 25.24 25.24; Ever Grande City 16.13 -> 25.27 25.27; Ever Grande City 16.13 -> 25.60 25.60; Ever Grande City 16.14 -> 25.24 25.24; Ever Grande City 16.14 -> 25.27 25.27; Ever Grande City 16.14 -> 25.60 25.60; Route 104 17.0 -> Dewford Town 0.11; Route 112 19.0 -> Mt. Chimney 19.1; Mt. Chimney 19.1 -> Route 112 19.0; Oldale Town 2.3 -> 25.24 25.24; Oldale Town 2.3 -> 25.27 25.27; Oldale Town 2.3 -> 25.60 25.60; Route 121 23.0 -> Safari Zone 26.3; Seafloor Cavern 24.36 -> Route 128 0.43; Mirage Tower 24.97 -> Route 111 0.26; 25.28 25.28 -> Verdanturf Town 13.4; 25.35 25.35 -> Verdanturf Town 13.4; 25.36 25.36 -> Verdanturf Town 13.4; 25.37 25.37 -> Verdanturf Town 13.4; 25.38 25.38 -> Verdanturf Town 13.4; 25.39 25.39 -> Verdanturf Town 13.4; 25.41 25.41 -> Lilycove City 13.10; 25.41 25.41 -> Slateport City 9.9; Safari Zone 26.3 -> Route 121 23.0; Battle Frontier 26.4 -> Lilycove City 13.10; Battle Frontier 26.4 -> Slateport City 9.9; Battle Frontier 26.54 -> 25.24 25.24; Battle Frontier 26.54 -> 25.27 25.27; Battle Frontier 26.54 -> 25.60 25.60; Faraway Island 26.56 -> Lilycove City 13.10; Birth Island 26.59 -> Lilycove City 13.10; Navel Rock 26.67 -> Lilycove City 13.10; Southern Island 26.9 -> Lilycove City 13.10; Dewford Town 3.2 -> 25.24 25.24; Dewford Town 3.2 -> 25.27 25.27; Dewford Town 3.2 -> 25.60 25.60; Lavaridge Town 4.6 -> 25.24 25.24; Lavaridge Town 4.6 -> 25.27 25.27; Lavaridge Town 4.6 -> 25.60 25.60; Fallarbor Town 5.5 -> 25.24 25.24; Fallarbor Town 5.5 -> 25.27 25.27; Fallarbor Town 5.5 -> 25.60 25.60; Verdanturf Town 6.5 -> 25.24 25.24; Verdanturf Town 6.5 -> 25.27 25.27; Verdanturf Town 6.5 -> 25.60 25.60; Pacifidlog Town 7.1 -> 25.24 25.24; Pacifidlog Town 7.1 -> 25.27 25.27; Pacifidlog Town 7.1 -> 25.60 25.60; Petalburg City 8.5 -> 25.24 25.24; Petalburg City 8.5 -> 25.27 25.27; Petalburg City 8.5 -> 25.60 25.60; Slateport City 9.12 -> 25.24 25.24; Slateport City 9.12 -> 25.27 25.27; Slateport City 9.12 -> 25.60 25.60; Slateport City 9.9 -> Lilycove City 0.5; Slateport City 9.9 -> 25.41 25.41; Slateport City 9.9 -> Battle Frontier 26.4
 - layout swaps (setmaplayoutindex): unconditional, the map built from that layout: Route 131 0.46 layout 319; conditional, base layout plus conditional doors: 0.45 layout 263, 0.45 layout 46, 1.4 layout 432, 15.13 layout 441, 24.46 layout 164, 24.46 layout 168, 24.47 layout 165, 24.47 layout 169, 24.79 layout 433, 24.80 layout 434, 24.81 layout 435, 24.82 layout 436, 24.84 layout 437, 24.85 layout 438
+- world graph dropped 1 dive_warp edge(s): destination tile in no region (e.g. Route 117 0.32 at None 0.64 None)
 - world graph dropped 8 script_warp edge(s): destination tile in no region (e.g. Lilycove City 13.10 at [8, 10] 0.1 warp; Battle Frontier 26.6 at None 26.15 warp; Battle Frontier 26.6 at None 26.7 warp)
 - world graph dropped 12 script_warp edge(s): no source region (e.g.  25.29 at None warp;  25.29 at None warp;  25.30 at None warp)
 - world graph dropped 30 warp edge(s): bad_warp_dest (e.g. Oldale Town 2.3 at [1, 6] map 2.2 has 2 warps, warp id 2; Dewford Town 3.2 at [1, 6] map 3.1 has 2 warps, warp id 2; Fallarbor Town 5.5 at [1, 6] map 5.4 has 2 warps, warp id 2)
@@ -74,7 +75,7 @@
 - unplaced (rematch): Tate&Liza (Leader) 794 L50, 795 L55, 796 L60, 797 L65
 - unplaced (rematch): Juan (Leader) 798 L51, 799 L56, 800 L61, 801 L66
 - HM badge requirements: Cut 1, Flash 2, Rock Smash 3, Strength 4, Surf 5, Fly 6, Dive 7, Waterfall 8 (profile mechanics.field_moves, which the world_graph step writes after this step: a first extraction uses the base reference's; its evidence says per move what was read)
-- areas left on the level basis (no path from the start even with every gate open): seafloor-cavern, cave-of-origin, sootopolis-city, underwater-53, underwater-69, sealed-chamber, underwater-79, inside-of-truck, secret-base, marine-cave, trainer-hill
+- areas left on the level basis (no path from the start even with every gate open): inside-of-truck, secret-base, marine-cave, underwater-204, underwater-206, underwater-207, underwater-208, trainer-hill
 - ticket-gated area battle-frontier: segment 5; the warp script checks S.S. Ticket, given by object 18 at (42, 10) on Mossdeep City 0.6 (script 0x0827A02A, segment 5)
 - ticket-gated area southern-island: segment 5; the warp script checks one of Aurora Ticket, Eon Ticket, Mystic Ticket, Old Sea Map, S.S. Ticket, given by object 18 at (42, 10) on Mossdeep City 0.6 (script 0x0827A02A, segment 5)
 - ticket-gated area birth-island: segment 5; the warp script checks one of Aurora Ticket, Eon Ticket, Mystic Ticket, Old Sea Map, S.S. Ticket, given by object 18 at (42, 10) on Mossdeep City 0.6 (script 0x0827A02A, segment 5)
@@ -202,29 +203,29 @@
 - evidence: priors (1.9.3 layout, not anchored): types @+6/+7, catch rate @+8, gender @+0x12, abilities @+0x18/+0x1A/+0x1C
 
 ### world_graph
-- nodes: 7562
-- nodes land: 2830
-- nodes water: 4732
-- edges: 8885
-- edges connection: 370
-- edges gate: 7181
+- nodes: 7413
+- nodes land: 2754
+- nodes water: 4659
+- edges: 8541
+- edges connection: 366
+- edges gate: 6841
 - edges script_warp: 194
 - edges warp: 1140
 - gate bike: 156
 - gate current: 4757
 - gate cut: 70
-- gate dive: 116
-- gate flag_clear: 164
-- gate free (water to land): 623
+- gate dive: 90
+- gate flag_clear: 156
+- gate free (water to land): 470
 - gate item: 4
-- gate item_ball: 90
+- gate item_ball: 82
 - gate ledge: 99
 - gate rock_smash: 30
 - gate slope: 4
 - gate strength: 158
-- gate surf: 892
+- gate surf: 747
 - gate waterfall: 18
-- dropped: 57
+- dropped: 58
 - objects that never move (solid): 949
 - item balls (gate item_ball:<flag>): 191
 - step triggers turning back without an item (gate item:<id>): 10
@@ -237,14 +238,16 @@
 - script warps: 247
 - rides: 4
 - prompt doors: 20
+- dive warps (setdivewarp): 16
 - extra edges: 3
 - layouts: {'0.46': 319}
 - layout swaps behind a condition (base layout, conditional doors): ['0.45 layout 263', '0.45 layout 46', '1.4 layout 432', '15.13 layout 441', '24.46 layout 164', '24.46 layout 168', '24.47 layout 165', '24.47 layout 169', '24.79 layout 433', '24.80 layout 434', '24.81 layout 435', '24.82 layout 436', '24.84 layout 437', '24.85 layout 438']
 - script warp commands found: 291
+- setdivewarp map scripts: [{'map': '0.7', 'dest': [24, 5], 'warp_id': 255, 'xy': [9, 6], 'on': 5, 'script': '0x0827B353'}, {'map': '0.32', 'dest': [0, 64], 'warp_id': 1, 'xy': None, 'on': 3, 'script': '0x0828C602'}, {'map': '0.49', 'dest': [24, 69], 'warp_id': 255, 'xy': [8, 6], 'on': 5, 'script': '0x08290640'}, {'map': '24.5', 'dest': [0, 7], 'warp_id': 255, 'xy': [29, 53], 'on': 5, 'script': '0x082C8BC6'}, {'map': '24.26', 'dest': [24, 27], 'warp_id': 255, 'xy': [10, 17], 'on': 5, 'script': '0x082CFE4E'}, {'map': '24.27', 'dest': [24, 26], 'warp_id': 255, 'xy': [6, 5], 'on': 5, 'script': '0x082CFEEF'}, {'map': '24.57', 'dest': [24, 60], 'warp_id': 255, 'xy': [5, 4], 'on': 5, 'script': '0x082D3819'}, {'map': '24.58', 'dest': [24, 64], 'warp_id': 255, 'xy': [17, 4], 'on': 5, 'script': '0x082D3A47'}, {'map': '24.60', 'dest': [24, 65], 'warp_id': 255, 'xy': [0, 10], 'on': 5, 'script': '0x082D3B26'}, {'map': '24.64', 'dest': [24, 58], 'warp_id': 255, 'xy': [13, 7], 'on': 5, 'script': '0x082D43ED'}, {'map': '24.65', 'dest': [24, 60], 'warp_id': 255, 'xy': [5, 4], 'on': 5, 'script': '0x082D4401'}, {'map': '24.69', 'dest': [0, 49], 'warp_id': 255, 'xy': [60, 31], 'on': 5, 'script': '0x082D4B4F'}, {'map': '24.70', 'dest': [24, 71], 'warp_id': 255, 'xy': [10, 19], 'on': 6, 'script': '0x082D4B5E'}, {'map': '24.70', 'dest': [0, 49], 'warp_id': 255, 'xy': [60, 31], 'on': 6, 'script': '0x082D4B5E'}, {'map': '24.71', 'dest': [24, 70], 'warp_id': 255, 'xy': [12, 44], 'on': 5, 'script': '0x082D4BAA'}, {'map': '24.101', 'dest': [24, 102], 'warp_id': 255, 'xy': [10, 17], 'on': 5, 'script': '0x082D6E9F'}, {'map': '24.102', 'dest': [24, 101], 'warp_id': 255, 'xy': [9, 6], 'on': 5, 'script': '0x082D6EAE'}]
 - item-ball scripts: 1
 - objects moved by scripts: {'0.0': [2, 3, 5, 6, 7, 8, 9, 10, 11, 255], '0.1': [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 18, 19, 26, 27, 28, 29, 30, 31, 33, 35, 37, 255], '0.2': [6, 7, 9, 11, 255], '0.3': [7, 8, 9, 10, 12, 14, 15, 255], '0.4': [6], '0.5': [10, 16, 19, 20, 23, 26], '0.6': [6, 7, 10, 11, 12, 13, 14, 16, 18, 255], '0.7': [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 127, 255], '0.9': [1, 4, 7, 8, 9, 255], '0.10': [2, 3, 4, 255], '0.11': [2, 4, 255], '0.12': [7, 8, 255], '0.13': [18], '0.14': [2], '0.15': [5, 6, 7, 9, 10, 11, 255], '0.16': [2, 4, 255], '0.17': [6], '0.18': [2, 13, 14, 15, 20, 255], '0.19': [2, 7, 8, 21, 27, 29, 30, 31, 34, 255], '0.20': [5], '0.21': [5, 6], '0.22': [8], '0.23': [7], '0.24': [1, 2, 10, 14, 15, 23, 255], '0.25': [11, 12, 13, 14, 15, 16, 18, 19, 25, 26], '0.26': [1, 2, 3, 4, 15, 16, 18, 25, 26, 27, 33, 42, 45, 46, 47, 255, 32772, 32773], '0.27': [1, 6, 12], '0.28': [6, 7, 12], '0.29': [9, 10, 11, 18, 19, 20, 21, 26, 28], '0.30': [10, 11, 12, 15, 16, 22, 23, 24], '0.31': [4, 5, 7, 8, 11, 12, 14, 15, 19, 20, 21, 22, 25, 26, 255], '0.32': [3, 14, 15, 16], '0.33': [12, 19, 20, 255, 32772, 32773], '0.34': [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 32, 35, 36, 41, 42, 43, 44, 45, 255, 32783], '0.35': [16, 21, 22, 28, 29, 30, 31, 32, 33, 36, 37, 38, 39, 40, 41, 44, 255, 32772, 32773, 32783], '0.36': [12, 13, 14, 15, 16, 21, 22, 28, 29, 30], '0.38': [18, 19, 20, 21, 32, 33, 40, 43], '0.39': [6, 7, 8], '0.40': [10], '0.41': [5], '0.42': [3, 4, 11, 12], '0.43': [3, 4, 5, 255], '0.47': [3, 10], '0.48': [4, 5, 10], '0.49': [10, 11], '0.57': [1, 2, 3, 4, 5, 6, 7, 8], '0.58': [1, 2], '0.59': [1, 2], '0.60': [1, 2], '0.61': [1, 2], '0.62': [1], '0.63': [1, 2], '0.64': [1, 2], '1.0': [1, 4, 7, 255, 32772, 32773], '1.1': [1, 255, 32776], '1.2': [1, 4, 7, 255, 32772, 32773], '1.3': [1, 255, 32776], '1.4': [1, 2, 3, 4, 5, 6, 255], '2.2': [32779], '2.3': [1, 3, 255, 32775], '3.1': [32779], '3.2': [1, 3, 255, 32775], '3.4': [4, 5, 7, 8, 255], '4.5': [32779], '4.6': [1, 3, 255, 32775], '5.1': [1, 255], '5.2': [1, 255], '5.3': [1, 2, 3], '5.4': [4, 32779], '5.5': [1, 3, 255, 32775], '5.7': [1], '6.0': [1, 255], '6.1': [1, 255], '6.2': [1, 2, 3, 255], '6.4': [32779], '6.5': [1, 3, 255, 32775], '6.9': [1, 2, 3, 10, 16, 255], '7.0': [32779], '7.1': [1, 3, 255, 32775], '8.1': [1, 10, 11, 255], '8.4': [32779], '8.5': [1, 3, 255, 32775], '9.0': [1], '9.2': [1, 255], '9.3': [1, 255], '9.4': [2, 3], '9.6': [4], '9.7': [13, 255], '9.8': [1, 2, 3, 4, 7, 255], '9.9': [1, 4, 6, 7, 8, 255, 32772], '9.11': [32779], '9.12': [1, 3, 255, 32775], '10.3': [6, 7, 8, 10, 11, 12, 13, 14], '10.4': [1], '10.5': [32779], '10.6': [1, 3, 255, 32775], '11.0': [2], '11.1': [5], '11.2': [1, 2, 3, 255], '11.4': [6], '11.5': [32779], '11.6': [1, 3, 255, 32775], '11.9': [6], '12.2': [32779], '12.3': [1, 3, 255, 32775], '12.6': [3], '12.7': [2, 3], '13.0': [1, 255], '13.2': [2, 8, 255], '13.3': [1, 255], '13.4': [1, 2, 3, 4, 9, 10, 11, 16, 17, 20, 21, 22, 24, 237, 238, 239, 240, 255, 32776], '13.5': [4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31], '13.6': [4, 5, 32779], '13.7': [1, 3, 255, 32775], '13.9': [1, 2, 3, 4, 5, 6, 7, 8, 255], '13.10': [1, 4, 5, 255, 32772], '13.11': [1], '13.14': [2, 6], '13.16': [2], '13.20': [7], '13.22': [1], '14.2': [3], '14.3': [32779], '14.4': [1, 3, 255, 32775], '14.7': [1, 2], '14.9': [1, 2, 3, 4, 5, 9, 11], '14.10': [1, 2, 3, 4, 5, 6, 7, 8, 9, 255], '14.11': [3, 4, 5, 6, 7], '15.0': [255], '15.2': [32779], '15.3': [1, 3, 255, 32775], '15.13': [1, 255], '15.14': [255], '16.0': [255], '16.1': [255], '16.2': [255], '16.3': [255], '16.4': [1, 2, 3, 255], '16.10': [3, 4, 255, 32779], '16.11': [1, 255], '16.12': [4, 32779], '16.13': [1, 3, 255, 32775], '16.14': [1, 3, 255, 32775], '17.0': [1, 2], '17.1': [1], '18.0': [32776], '19.0': [1, 255], '19.1': [1, 255], '20.1': [1, 255], '20.2': [2], '22.0': [1], '23.0': [255], '24.0': [1, 2, 3, 4, 5, 6, 7, 8, 9, 255], '24.3': [1], '24.4': [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 255], '24.6': [1, 32783], '24.7': [2], '24.8': [1, 255], '24.9': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], '24.10': [1, 2, 255], '24.11': [1, 2, 3, 4, 5, 6, 7, 12, 255], '24.12': [1, 2, 3, 22, 29, 255], '24.13': [3, 5], '24.14': [1, 8], '24.16': [2, 255], '24.17': [3], '24.18': [2], '24.19': [2], '24.20': [2], '24.21': [1, 2], '24.22': [2, 3, 4, 5, 6, 7, 8, 9, 255], '24.23': [4], '24.24': [3, 5, 6, 7, 8, 32783], '24.25': [3, 32776, 32777], '24.27': [1], '24.28': [3], '24.29': [6, 7], '24.32': [4, 5], '24.36': [1, 6, 7, 255, 32772, 32773, 32774, 32775], '24.42': [1], '24.43': [4, 5, 6, 255], '24.44': [8, 9, 10, 11, 12, 17, 18, 19], '24.45': [5], '24.46': [1], '24.47': [1], '24.48': [1], '24.52': [255], '24.53': [1, 2, 3, 4, 5, 6, 7, 8, 32783], '24.54': [1], '24.56': [2], '24.58': [2], '24.59': [2], '24.61': [1], '24.62': [3], '24.63': [2], '24.66': [1, 2, 3, 4], '24.67': [1, 32783], '24.68': [1, 32783], '24.73': [1], '24.78': [1, 255], '24.80': [255], '24.82': [255], '24.83': [1, 2, 3], '24.85': [1, 2, 127, 255, 32783], '24.86': [2], '24.88': [3, 6], '24.89': [3], '24.90': [2], '24.91': [1, 2, 3, 4, 5, 6, 7, 8, 255], '24.92': [1], '24.95': [255], '24.96': [1, 2, 255], '24.97': [1, 2, 3], '24.98': [1], '24.99': [1], '24.100': [1], '24.103': [1, 255, 32783], '24.105': [1, 255, 32783], '24.107': [1], '25.0': [255], '25.1': [255], '25.2': [255], '25.3': [255], '25.4': [255], '25.5': [255], '25.6': [255], '25.7': [255], '25.8': [255], '25.9': [255], '25.10': [255], '25.11': [255], '25.12': [255], '25.13': [255], '25.14': [255], '25.15': [255], '25.16': [255], '25.17': [255], '25.18': [255], '25.19': [255], '25.20': [255], '25.21': [255], '25.22': [255], '25.23': [255], '25.28': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '25.29': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '25.30': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '25.31': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '25.32': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '25.33': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '25.34': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '25.35': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '25.36': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '25.37': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '25.38': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '25.39': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '25.41': [1, 5, 255], '25.44': [5, 6, 7], '25.45': [5, 6, 7], '25.46': [5, 6, 7], '25.47': [5, 6, 7], '25.48': [5, 6, 7], '25.49': [5, 6, 7], '25.50': [5, 6, 7], '25.51': [5, 6, 7], '25.52': [5, 6, 7], '25.53': [5, 6, 7], '25.54': [5, 6, 7], '25.55': [5, 6, 7], '25.56': [5, 6, 7], '25.57': [5, 6, 7], '25.58': [5, 6, 7], '25.59': [5, 6, 7], '25.60': [2, 3, 4, 5, 6, 7, 8, 9], '26.0': [2], '26.1': [3, 4, 5, 6, 7, 8, 9], '26.2': [2], '26.3': [1, 255], '26.4': [3, 9, 10, 12, 14, 18, 23, 25, 255, 32772], '26.5': [1, 6, 7, 8, 9, 255, 32783], '26.6': [1, 255], '26.7': [1, 255], '26.8': [1, 2, 3, 255], '26.9': [1, 255, 32772], '26.10': [2, 127, 32783], '26.12': [3, 5, 6, 7, 8, 9], '26.13': [4], '26.14': [14, 32783], '26.15': [1, 2, 3, 4, 5, 6, 7, 8, 9, 255], '26.16': [1, 2, 3, 4], '26.17': [1, 2, 3, 4, 5, 6], '26.18': [1, 6, 255], '26.19': [1, 255], '26.20': [1, 255], '26.21': [1, 2, 6, 9, 13, 15, 255], '26.22': [1, 6, 255, 32783], '26.23': [1, 255], '26.24': [1, 2, 3, 4, 5, 255], '26.25': [1, 2, 255], '26.27': [1, 2, 127, 255], '26.28': [1, 255], '26.29': [1, 255], '26.30': [1, 2, 3, 4, 5, 7, 8, 9, 255], '26.31': [1, 6, 255, 32783], '26.32': [1, 255], '26.33': [1, 2, 3, 4, 5, 6, 7, 8, 255], '26.34': [1, 255], '26.35': [1, 255], '26.36': [2, 255], '26.37': [1, 2, 127, 255], '26.38': [1], '26.39': [255], '26.44': [1, 2, 3, 4], '26.46': [1], '26.50': [1, 2, 4, 255], '26.53': [32779], '26.54': [1, 3, 255, 32775], '26.55': [2], '26.56': [1, 255, 32772], '26.57': [1, 32783], '26.58': [1, 2], '26.59': [1, 255, 32772], '26.60': [255, 32779], '26.67': [1, 255, 32772], '26.75': [1, 127, 32783], '26.87': [1], '26.88': [1, 255], '29.0': [1, 255], '29.1': [1, 255], '29.3': [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], '29.4': [4, 5], '29.5': [4, 5, 6, 7], '29.6': [4], '29.7': [1, 2, 3, 4, 5], '29.8': [4], '29.9': [4], '29.10': [4], '29.11': [255], '29.12': [255], '32.0': [5, 6], '32.1': [1, 2, 3, 5, 7, 8, 9, 255]}
 - step trigger gates: {'0.26': [[11, 63, 3, 734], [12, 63, 3, 734], [13, 63, 3, 734], [12, 44, 3, 734], [13, 43, 3, 734], [14, 42, 3, 734], [16, 40, 3, 734], [14, 63, 3, 734], [17, 39, 3, 734], [18, 38, 3, 734]]}
-- region_rules: 5
+- region_rules: 6
 - json: indented
 - evidence: obstacle script 0x0832DFC9 = strength: used by 59 object events; walked, it checks badge flag 0x86A (badge 4, mechanics.badge_flags) and Strength by checkitem (HM item 685), sets a field-effect argument
 - evidence: obstacle script 0x0832DD7D = rock_smash: used by 44 object events; walked, it checks badge flag 0x869 (badge 3, mechanics.badge_flags) and Rock Smash by checkitem (HM item 687), sets a field-effect argument
@@ -288,13 +291,13 @@
 ### reach
 - areas: 99
 - on reach (free pass or earlier story path): 41
-- on level basis (no path): 11
-- on reach+levels (story edges only): 42
+- on level basis (no path): 8
+- on reach+levels (story edges only): 45
 - event-only: 0
 - ticket-gated (script warp whose script checks a ticket given somewhere reachable): 5
 - first segment changed: 33
 - nodes reached: 330
-- of: 7562
+- of: 7413
 - moves usable from segment: Cut 1, Dive None, Flash 5, Fly 6, Rock Smash 5, Strength 4, Surf 5, Waterfall None, a bike None, flag:1 0, flag:147 0, flag:149 None, flag:158 None, flag:189 5, flag:2 5, flag:2145 0, flag:2175 None, flag:260 None, flag:291 None, flag:307 None, flag:308 None, flag:309 None, flag:338 None, flag:464 None, flag:635 None, flag:636 None, flag:637 None, flag:638 None, flag:93 None, item:734 None
 - evidence: start = node 0.16:0 (largest land region, 233 tiles) on map 0.16, the first map of area route-101, the first in the level-based order
 - evidence: two passes: free (script_warp and flag_clear edges closed, but a script warp checking only flags that scripts on reachable maps set opens then) and story (open); an area reachable only through story edges gets max(story segment, level estimate) (basis reach+levels); the earlier candidate wins
@@ -302,9 +305,9 @@
 - evidence: HM badges from profile mechanics.field_moves: Cut 1 (obstacle script 0x0832DC72 checkflag 0x867 = badge 1 (mechanics.badge_flags)); Flash 2 (base reference, not read from this ROM); Rock Smash 3 (obstacle script 0x0832DD7D checkflag 0x869 = badge 3 (mechanics.badge_flags)); Strength 4 (obstacle script 0x0832DFC9 checkflag 0x86A = badge 4 (mechanics.badge_flags)); Surf 5 (base reference, not read from this ROM); Fly 6 (base reference, not read from this ROM); Dive 7 (base reference, not read from this ROM); Waterfall 8 (base reference, not read from this ROM)
 
 ### Reach vs levels conflicts
-- count: 138
+- count: 137
 - areas: 44
-- methods: 94
+- methods: 93
 - evidence: dewford-town: level 0, reach 5 (no path without Surf among the ways no story event holds closed)
 - evidence: granite-cave: level 0, reach 5 (no path without Surf among the ways no story event holds closed)
 - evidence: pacifidlog-town: level 0, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
@@ -363,7 +366,6 @@
 - evidence: granite-cave land: level 0, reach 5 (no path without Surf among the ways no story event holds closed)
 - evidence: granite-cave rock_smash: level 3, reach 5 (no path without Rock Smash, Surf among the ways no story event holds closed)
 - evidence: pacifidlog-town land: level 0, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
-- evidence: pacifidlog-town water: level 5, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: pacifidlog-town old_rod: level 0, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: pacifidlog-town good_rod: level 6, reach 6 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
 - evidence: slateport-city water: level 5, reach 5 (a story script offered by a hidden object or run behind a game variable (when it runs is not read) may reach it at segment 0)
