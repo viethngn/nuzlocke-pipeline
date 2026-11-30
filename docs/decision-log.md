@@ -2476,3 +2476,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** live-run note 349: "Dewford" failed `bad_target` and cost the player calls.
 - **Cost if wrong / revisit when:** a prefix shared by two towns now refuses where it used to fail anyway; revisit if word matches (not only prefixes) are wanted.
 - **Refs:** `pipeline/exec/travel.py` `match_towns`, `tests/test_town_match.py`, note 349
+
+### D-216 · 2026-12-01 · Doubled arrow warps: drop the unreachable back warp's edge
+- **By:** claude (user approved the fix round)
+- **Scope:** general
+- **Decision:** `build_graph_from_sources` skips an arrow warp whose tile one step against its arrow is a warp with the same arrow and the same destination map (counted as a graph note). The region fill is unchanged, so node ids and `REGION_RULES` stay.
+- **Why:** live-run note 336: Petalburg Woods (24.11) has (14,4)/(15,4) behind (14,5)/(15,5); the graph's first edge was the back warp, which `plan_path` can never reach (pressing the arrow on the front warp fires it), so `travel_to` failed `unreachable`. Splitting the region instead would strand arrivals on the back tile.
+- **Cost if wrong / revisit when:** looks one tile back only (a third stacked warp, or a back tile reachable from the side, is not handled). Seaglass: only 24.11 affected (2 edges). Needs `uv run python -m pipeline.cli extract <rom> --only world_graph` to reach a stored graph.
+- **Refs:** `pipeline/world/graph.py`, `tests/test_world_graph.py`, note 336
