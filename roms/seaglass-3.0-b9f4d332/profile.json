@@ -22,7 +22,8 @@
     "move_forget": 136086281,
     "load_map": 135764369,
     "title": 136332049,
-    "main_menu": 135660881
+    "main_menu": 135660881,
+    "pokenav": 136110737
   },
   "hack_features": {},
   "rom_tables": {
@@ -1619,6 +1620,12 @@
       ],
       "evidence": [
         "Exp. Candy field-use function 0x08153B8D stores callback 0x081872B1, which reads 0x0893E718 as a table indexed by hold_param - 1 at 0x0818748A, 0x081874C8: the only such table within 0x600 bytes holding 5 increasing u32 <= 1640000"
+      ]
+    },
+    "pokenav": {
+      "kind": "verified",
+      "evidence": [
+        "Pok\u00e9Nav main menu open: callback2 0x081CE291 over 60 reads"
       ]
     }
   },
