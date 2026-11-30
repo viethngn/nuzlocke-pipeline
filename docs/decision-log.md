@@ -2500,3 +2500,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** live-run notes 347 (travel_to misnamed an open learn-move prompt) and 337 (the player expected fight_trainers to seek trainers out).
 - **Cost if wrong / revisit when:** the evolution-scene check outside battle mode is not yet seen live.
 - **Refs:** `pipeline/exec/executor.py`, `pipeline/guide.py`, `pipeline/mcp_server.py`, `tests/test_executor.py`, notes 337, 347
+
+### D-219 · 2026-12-01 · A name shared by several species, areas, items or boxes is refused, with ids
+- **By:** claude (user approved the fix round)
+- **Scope:** general
+- **Decision:** the shared lookup (`pipeline/nuzlocke/lookups.py` `_find`/`_unknown`) refuses a name (or a prefix hitting only such a name) that belongs to several keys: "'X' names more than one <kind>; pass an id", listing every match as "Name (label)": species "id, T1/T2" (mono-type once), areas their id, items their id, boxes their index. Suggestions for shared names are labelled so none repeat. No form is picked as a default.
+- **Why:** live-run note 350: `species_info("Vulpix")` said "unknown species" and suggested "Vulpix" twice (ids 37 and 961). A default form would be a guess, wrong when the player means the regional one.
+- **Cost if wrong / revisit when:** one extra call when the player means the common form; forms with the same name and types (Seaglass's ~10 Pikachu) differ only by id.
+- **Refs:** `pipeline/nuzlocke/lookups.py`, `tests/test_lookups_shared_names.py`, note 350
