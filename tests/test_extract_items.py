@@ -35,6 +35,17 @@ def test_read_item_fields_synthetic():
     assert it.read_item_fields(rom, ROM_BASE + name, None) == {"pocket": 1}   # pocket has a fixed offset
 
 
+def test_find_field_poison_synthetic():
+    script = (b"\x69\x25\xca\x00\x27\x21\x0d\x80\x01\x00\x06\x01\x00\x01\x00\x08"
+              b"\x21\x0d\x80\x03\x00\x06\x01\x20\x01\x00\x08\x6b\x02")      # EventScript_FieldPoison
+    buf = bytearray(0x200)
+    buf[0x81:0x81 + len(script)] = script
+    assert it.find_field_poison(RomImage.from_bytes(bytes(buf)))["kind"] == "none"     # Gen 5+: no code loads it
+    struct.pack_into("<I", buf, 0x40, ROM_BASE + 0x81)                                 # a code literal pool word
+    assert it.find_field_poison(RomImage.from_bytes(bytes(buf)))["kind"] == "steps"
+    assert it.find_field_poison(RomImage.from_bytes(bytes(0x100)))["kind"] == "unknown"
+
+
 def test_tm_moves_read_the_anchored_pocket_offset():
     """is_tm / tm_moves use the pocket offset extract anchored (fields.pocket), not the D-084 prior, when they differ."""
     stride, buf = 0x54, bytearray(0x400)

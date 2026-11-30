@@ -120,6 +120,129 @@ def test_boss_info(ex):
     assert "error" in bad and bad["did_you_mean"]
 
 
+def test_boss_info_shows_bag_ivs_possible_abilities_and_tile(tmp_path):
+    import json
+    ivs = {"hp": 31, "atk": 31, "def": 31, "spe": 31, "spa": 31, "spd": 31}
+    mon = {"species": 327, "species_name": "Spinda", "level": 20, "move_names": ["Tackle"], "item_name": None,
+           "ability_name": None, "ivs": ivs}
+    files = {
+        "species": {"327": {"name": "Spinda", "abilities": ["Own Tempo", "Tangled Feet", "Contrary"]}},
+        "trainers": [{"id": 270, "name": "Winona", "items": [{"item": 21, "item_name": "Hyper Potion"},
+                                                              {"item": 21, "item_name": "Hyper Potion"}]}],
+        "bosses": {"bosses": [{"id": "winona-270", "trainer": 270, "name": "Winona", "maps": ["12.1"],
+                               "team": [mon, {**mon, "ability_name": "Contrary"}]}], "segments": []},
+        "script_events": [{"type": "trainer_battle", "map": "12.1", "map_name": "Fortree City", "x": 15, "y": 2,
+                           "trainer": 270}, {"type": "trainer_battle", "map": "12.1", "x": 15, "y": 2, "trainer": 270}],
+    }
+    for k, v in files.items():
+        (tmp_path / f"{k}.json").write_text(json.dumps(v))
+    v = L.boss_info(L.Extracted(tmp_path), name_or_id="winona-270")
+    assert v["items"] == ["Hyper Potion", "Hyper Potion"]
+    spinda, known = v["team"]
+    assert spinda["species_id"] == 327        # forms share a name: the id says which Pokemon it is
+    # a species.json from before hidden_ability: the old list, flagged
+    assert spinda["ability_one_of"] == ["Own Tempo", "Tangled Feet", "Contrary"] and spinda["may_include_hidden"]
+    assert known["ability"] == "Contrary" and "ability_one_of" not in known and spinda["ivs"] == ivs
+    assert "ability" not in spinda and "may_include_hidden" not in known
+    assert v["at"] == [{"map": "12.1", "map_name": v["at"][0]["map_name"], "x": 15, "y": 2}] and v["at"][0]["map_name"]
+    assert "at_unknown" not in v
+    files["species"]["327"]["hidden_ability"] = "Contrary"      # the hidden slot is never a trainer mon's
+    files["trainers"] = []                                     # no trainer record: its bag is unknown
+    files["script_events"] = [{**files["script_events"][0], "x": 3, "y": 4}, files["script_events"][0]]
+    for k in ("species", "trainers", "script_events"):
+        (tmp_path / f"{k}.json").write_text(json.dumps(files[k]))
+    v = L.boss_info(L.Extracted(tmp_path), name_or_id="winona-270")
+    assert v["team"][0]["ability_one_of"] == ["Own Tempo", "Tangled Feet"] and "may_include_hidden" not in v["team"][0]
+    assert v["items"] == "unknown"
+    assert [(p["x"], p["y"]) for p in v["at"]] == [(3, 4), (15, 2)]      # a trainer who stands in two places
+    (tmp_path / "script_events.json").write_text("[]")      # no event: the tile is unknown, never guessed
+    v = L.boss_info(L.Extracted(tmp_path), name_or_id="winona-270")
+    assert v["at"] == [] and v["at_unknown"] is True
+
+
+def test_boss_info_falls_back_to_any_trainer_by_name(tmp_path):
+    """Wally is no boss (no rule makes him one): boss_info still shows his team, boss false; two Wallys: matches."""
+    import json
+    mon = {"species": 280, "species_name": "Ralts", "level": 16, "move_names": ["Growl"], "item_name": None,
+           "ability_name": "Trace"}
+    wally = {"id": 656, "class_name": "Pkmn Trainer", "name": "Wally", "maps": ["0.2"], "party": [mon], "items": []}
+    files = {"species": {}, "trainers": [wally],
+             "bosses": {"bosses": [{"id": "roxanne-265", "trainer": 265, "name": "Roxanne", "maps": [], "team": []}],
+                        "segments": []},
+             "script_events": [{"type": "trainer_battle", "map": "0.2", "x": 8, "y": 6, "trainer": 656}]}
+    for k, v in files.items():
+        (tmp_path / f"{k}.json").write_text(json.dumps(v))
+    v = L.boss_info(L.Extracted(tmp_path), name_or_id="Wally")
+    assert (v["id"], v["kind"], v["segment"], v["cap"], v["boss"]) == ("wally-656", "trainer", None, None, False)
+    assert [t["species"] for t in v["team"]] == ["Ralts"] and [(p["x"], p["y"]) for p in v["at"]] == [(8, 6)]
+    assert L.boss_info(L.Extracted(tmp_path), name_or_id="wally-656")["boss"] is False
+    (tmp_path / "trainers.json").write_text(json.dumps([wally, {**wally, "id": 519, "maps": ["24.43"]}]))
+    many = L.boss_info(L.Extracted(tmp_path), name_or_id="wally")
+    assert many["did_you_mean"] == ["wally-656", "wally-519"] and all(m["boss"] is False for m in many["matches"])
+    assert "error" in L.boss_info(L.Extracted(tmp_path), name_or_id="Nobody")
+
+
+def test_boss_info_stored_nature_reaches_the_matchup(tmp_path, monkeypatch):
+    """A stored nature (trainers.json byte 29) replaces the five-nature worst case; without one it stays. Unread IVs
+    (31), every possible ability, the entry weather and Intimidate's -1 stay in both."""
+    import json
+    from pipeline.battle import matchup as M
+    from tests.test_matchup import R9, FakeCalc, Tables, member
+    mon = {"species": 327, "species_name": "Spinda", "level": 20, "move_names": ["Tackle"], "item_name": None,
+           "ability_name": None, "ivs": None}
+    files = {"species": {"327": {"name": "Spinda", "abilities": ["Intimidate", "Drought", "Contrary"],
+                                 "hidden_ability": "Contrary"}},
+             "trainers": [],
+             "bosses": {"bosses": [{"id": "w-270", "trainer": 270, "name": "W", "maps": [],
+                                    "team": [{**mon, "nature": "Hardy"}, mon,
+                                             {**mon, "ability_name": "Drought", "ability_basis": "rule"}]}],
+                        "segments": []},
+             "script_events": []}
+    for k, v in files.items():
+        (tmp_path / f"{k}.json").write_text(json.dumps(v))
+    view = L.boss_info(L.Extracted(tmp_path), name_or_id="w-270")
+    assert view["team"][0]["nature"] == "Hardy" and "nature" not in view["team"][1]
+    assert view["team"][2]["ability"] == "Drought" and view["team"][2]["ability_basis"] == "rule"
+    runs = []
+    real = M.battle_preview
+    monkeypatch.setattr(M, "battle_preview", lambda st, *a, **k: runs.append(st) or real(st, *a, **k))
+    out = []
+    for t in view["team"][:2]:
+        runs.clear()
+        row = M.boss_matchup({"team": [t]}, [member(51, "Tern", [12])], Tables(), FakeCalc(), R9)[0]
+        out.append((row, list(runs)))
+    (known, kr), (unknown, ur) = out
+    assert {r.foe.nature for r in kr} == {"Hardy"} and known["nature"] == "Hardy"
+    assert known["worst_case_over"] == "abilities Intimidate, Drought"
+    assert {r.foe.nature for r in ur} == set(M._WORST_NATURES) and unknown["worst_case_over"].endswith("; nature")
+    for row, rs in out:
+        assert {r.foe.ability for r in rs} == {"Intimidate", "Drought"}
+        assert all(r.foe.ivs == {k: 31 for k in ("hp", "atk", "def", "spe", "spa", "spd")} for r in rs)
+        assert row["field"] == "sun may be up (foe's Drought)" and any(r.field.get("weather") == "sun" for r in rs)
+        assert all(r.player.boosts["atk"] == (-1 if r.foe.ability == "Intimidate" else 0) for r in rs)
+
+
+def test_boss_info_rival_keeps_the_runs_starter_variant(ex):
+    # tides-04: starter Mudkip, the Route 103 rival had Treecko Lv5 (trainer 529, tagged variant starter Mudkip)
+    led = RunLedger.from_events([{"type": "gift", "data": {"species": sid(ex, "Mudkip"), "personality": 1,
+                                                           "why": "starter"}}], families=ex.families(None))
+    assert led.starter == sid(ex, "Mudkip")
+    for name in ("May", "Brendan"):
+        every = L.boss_info(ex, name_or_id=name)              # no run: every variant, as before
+        out = L.boss_info(ex, led, None, Rules(), name_or_id=name)
+        assert out["variants_left_out"] > 0
+        assert len(out["matches"]) + out["variants_left_out"] == len(every["matches"])
+        assert all(m["variant"] in ("yours", "unknown") for m in out["matches"])
+        r103 = [m for m in out["matches"] if "Route 103" in m["maps"]]
+        assert len(r103) == 1 and r103[0]["variant"] == "yours"
+        team = L.boss_info(ex, led, None, Rules(), name_or_id=r103[0]["id"])
+        assert team["variant"] == "yours" and [t["species"] for t in team["team"]] == ["Treecko"]
+    assert L.boss_info(ex, led, None, Rules(), name_or_id="may-535")["variant"] == "not yours (Torchic starter)"
+    # may-854 (no starter line, no map) leaves bosses.json at the next extraction: then a plain trainer, no variant
+    assert L.boss_info(ex, led, None, Rules(), name_or_id="may-854").get("variant", "unknown") == "unknown"
+    assert "variant" not in L.boss_info(ex, name_or_id="may-529")
+
+
 def test_find_item_potion_shop(ex):
     out = L.find_item(ex, name="Potion")
     assert out["shops"] and out["shops"][0]["area_name"]
@@ -260,3 +383,342 @@ def test_area_info_shows_the_conflict_next_to_the_segment(ex):
     assert c["reach"] == out["first_segment"] and c["level"] == 0 and "no path without" in c["why"]
     assert out["by_map"][0]["methods"]["land"]["segment_conflict"]["reach"] == out["first_segment"]
     assert "segment_conflict" not in L.area_info(ex, area="route-102")
+
+
+def test_area_info_gifts_say_starter_choice_and_hidden_lab_balls(ex):
+    starters = L.area_info(ex, area="route-101")["gifts"]
+    assert {(g["species_name"], g["choice"], g["starter"]) for g in starters} == \
+        {("Treecko", True, True), ("Torchic", True, True), ("Mudkip", True, True)}
+    lab = [g for g in L.area_info(ex, area="littleroot-town")["gifts"] if g["map"] == "1.4"]
+    assert {g["species_name"] for g in lab} == {"Cyndaquil", "Totodile", "Chikorita"}
+    assert all(g["flag"] and "hide flag" in g["note"] and "shown" not in g for g in lab)
+    flag = lab[0]["flag"]
+    st = NS(map_group=0, map_num=0, flags=bytes(256), flag=lambda n: n == flag)   # this ball's hide flag is set
+    shown = {g["species_name"]: g["shown"] for g in L.area_info(ex, state=st, area="littleroot-town")["gifts"]
+             if g["map"] == "1.4"}
+    assert shown[lab[0]["species_name"]] is False and sum(shown.values()) == 2
+
+
+def _area_with_trainers(tmp_path):
+    import json
+    files = {
+        "areas": {"areas": [{"id": "route-9", "name": "Route 9", "maps": ["0.9"], "encounters": {}}]},
+        "trainers": [{"id": 7, "class_name": "Youngster", "name": "Joey", "double": False,
+                      "party": [{"species_name": "Rattata", "level": 5, "item_name": "Oran Berry"}]},
+                     {"id": 8, "class_name": "Twins", "name": "Amy & Liv", "double": True,
+                      "party": [{"species_name": "Plusle", "level": 6}, {"species_name": "Minun", "level": 6}]}],
+        "script_events": [{"type": "trainer_battle", "map": "0.9", "map_name": "Route 9", "x": 4, "y": 3, "trainer": 7},
+                          {"type": "trainer_battle", "map": "0.9", "map_name": "Route 9", "x": 4, "y": 3, "trainer": 7},
+                          {"type": "trainer_battle", "map": "0.9", "map_name": "Route 9", "x": 9, "y": 1, "trainer": 8},
+                          {"type": "trainer_battle", "map": "0.9", "map_name": "Route 9", "x": 10, "y": 1, "trainer": 8},
+                          {"type": "trainer_battle", "map": "0.9", "source": "map_script", "trainer": 7},
+                          {"type": "trainer_battle", "map": "0.9", "map_name": "Route 9", "source": "map_script", "trainer": 9,
+                           "trainer_name": "Grunt"},
+                          {"type": "trainer_battle", "map": "0.10", "x": 1, "y": 1, "trainer": 9}],
+    }
+    for k, v in files.items():
+        (tmp_path / f"{k}.json").write_text(json.dumps(v))
+    return L.Extracted(tmp_path)
+
+
+def test_area_info_lists_trainers_and_which_are_beaten(tmp_path):
+    ex = _area_with_trainers(tmp_path)
+    flags = bytearray(0x700 // 8)
+    n = 0x600 + 7                           # the profile's trainer base (GameState.trainer_beaten), not 0x500
+    flags[n // 8] |= 1 << (n % 8)
+    st = NS(map_group=0, map_num=9, flags=bytes(flags), badges=0)
+    st.flag = lambda i: bool(st.flags[i // 8] >> (i % 8) & 1)
+    st.trainer_beaten = lambda tid: st.flag(0x600 + tid) if (0x600 + tid) // 8 < len(st.flags) else None
+    out = L.area_info(ex, None, st, Rules(), area="route-9")["trainers"]
+    assert list(out) == ["Route 9"]         # grouped by map name; 0.10 is another area's map
+    grunt, twins, joey = out["Route 9"]            # one row per trainer (twins: two tiles), sorted by row then column
+    assert joey == {"name": "Youngster Joey", "at": [[4, 3]], "beaten": True}     # beaten: its team is history
+    assert twins == {"name": "Twins Amy & Liv", "at": [[9, 1], [10, 1]], "double": True,
+                     "team": ["Plusle Lv6", "Minun Lv6"], "beaten": False}
+    # a map script's battle: no tile, and no trainers.json record: unknown, never guessed
+    assert grunt == {"name": "Grunt", "at": [], "at_unknown": True, "team": "unknown", "beaten": False}
+    no_state = L.area_info(ex, area="route-9")["trainers"]["Route 9"]
+    assert len(no_state) == 3 and all("beaten" not in t and t["team"] for t in no_state)
+    st.flags = b""      # flags not read: unknown, never false
+    rows = L.area_info(ex, None, st, Rules(), area="route-9")["trainers"]["Route 9"]
+    assert all(t["beaten"] is None and t["beaten_unknown"] == "no flags" and t["team"] for t in rows)
+
+
+def test_area_info_trainers_stay_small(ex):
+    import json
+    led = ledger(ex)
+    led.starter = sid(ex, "Mudkip")         # a run knows its starter: the rival's other variants drop out
+    n = lambda a, lg=None: sum(map(len, L.area_info(ex, lg, area=a)["trainers"].values()))      # noqa: E731
+    worst = max(ex.areas, key=n)
+    rows = L.area_info(ex, led, area=worst)["trainers"]
+    assert n(worst, led) >= 30 and len(json.dumps(rows)) <= 100 * n(worst, led)    # ~2,000 chars for 20 unbeaten
+
+
+def _rival_rom(tmp_path):
+    import json
+    ev = lambda m, x, tid, **k: {"type": "trainer_battle", "map": m, "map_name": "Mt. Ash", "x": x, "y": 1,  # noqa: E731
+                                  "trainer": tid, **k}
+    files = {
+        "areas": {"areas": [{"id": "mt-ash", "name": "Mt. Ash", "maps": ["5.1", "5.2", "5.3"], "encounters": {}}]},
+        "species": {"1": {"name": "Treecko"}, "2": {"name": "Mudkip"}},
+        "trainers": [{"id": i, "class_name": "Rival", "name": "Kai", "party": []} for i in (20, 21, 22, 23)],
+        "bosses": {"bosses": [{"id": f"kai-{i}", "trainer": i, "name": "Kai", "kind": "rival",
+                               "variant": {"starter": st, "player_gender": g}}
+                              for i, st, g in ((20, "Treecko", "male"), (21, "Mudkip", "male"),
+                                               (22, "Mudkip", "female"), (23, "Treecko", "male"))], "segments": []},
+        "script_events": [ev("5.1", 2, 20), ev("5.1", 2, 21), ev("5.1", 2, 22),
+                          ev("5.2", 4, None), ev("5.2", 6, None), {**ev("5.3", 1, None), "map_name": "Ash Hut"},
+                          ev("5.1", 9, 23),     # a fight tagged for one starter only
+                          *({**ev("5.2", None, None), "y": None, "script": sc} for sc in ("0x1", "0x2"))],
+    }
+    for k, v in files.items():
+        (tmp_path / f"{k}.json").write_text(json.dumps(v))
+    return L.Extracted(tmp_path)
+
+
+def test_area_info_trainers_name_the_map_and_only_this_runs_rival(tmp_path):
+    ex = _rival_rom(tmp_path)
+    out = L.area_info(ex, area="mt-ash")["trainers"]
+    # two maps share the name: each key carries the "group.num" travel_to takes; a unique name stays bare
+    assert sorted(out) == ["Ash Hut", "Mt. Ash (5.1)", "Mt. Ash (5.2)"]
+    # no trainer id: one row per tile, and per script when there is no tile
+    assert [r["at"] for r in out["Mt. Ash (5.2)"]] == [[], [], [[4, 1]], [[6, 1]]]
+    assert len(out["Mt. Ash (5.1)"]) == 4 and all(r["variant_unknown"] for r in out["Mt. Ash (5.1)"])  # no starter
+    led = RunLedger()
+    led.starter = 2
+    mine = L.area_info(ex, led, area="mt-ash")["trainers"]["Mt. Ash (5.1)"]
+    assert [r["at"] for r in mine] == [[[2, 1]], [[2, 1]], [[9, 1]]]       # the Treecko row on (2,1) is dropped
+    assert [r["player_gender"] for r in mine[:2]] == ["male", "female"]
+    assert not any("variant_unknown" in r for r in mine[:2])
+    assert mine[2]["variant_unknown"] is True       # its only row is another starter's: kept, never guessed away
+
+
+def test_the_players_gender_drops_the_other_genders_rival_row_on_the_same_tile(tmp_path):
+    from pipeline.state.reader import GameState
+    ex = _rival_rom(tmp_path)
+    st = lambda g: GameState(frame=0, mode="overworld", map_group=5, map_num=1, x=0, y=0, player_gender=g)  # noqa: E731
+    at = lambda led, g: [(r["at"], r["player_gender"]) for r in   # noqa: E731
+                         L.area_info(ex, led, st(g), area="mt-ash")["trainers"]["Mt. Ash (5.1)"]]
+    # (2,1): Treecko/male 20, Mudkip/male 21, Mudkip/female 22; (9,1): Treecko/male 23, alone on its tile
+    assert at(None, None) == [([[2, 1]], "male"), ([[2, 1]], "male"), ([[2, 1]], "female"), ([[9, 1]], "male")]
+    assert at(None, "female") == [([[2, 1]], "female"), ([[9, 1]], "male")]   # the male row alone on (9,1) stays
+    assert at(None, "male") == [([[2, 1]], "male"), ([[2, 1]], "male"), ([[9, 1]], "male")]
+    led = RunLedger()
+    led.starter = 2
+    assert at(led, "female") == [([[2, 1]], "female"), ([[9, 1]], "male")]
+    assert at(led, "male") == [([[2, 1]], "male"), ([[9, 1]], "male")]
+    assert at(led, None) == [([[2, 1]], "male"), ([[2, 1]], "female"), ([[9, 1]], "male")]   # unread: both stay
+    # boss_info: the other gender's fights are left out too, never all of them
+    b = L.boss_info(ex, led, st("female"), name_or_id="Kai")
+    assert b["id"] == "kai-22" and b["variants_left_out"] == 3
+    b = L.boss_info(ex, None, st("female"), name_or_id="Kai")
+    assert b["id"] == "kai-22" and b["variants_left_out"] == 3
+    assert len(L.boss_info(ex, led, st(None), name_or_id="Kai")["did_you_mean"]) == 2      # unread: both genders
+    # a same-name boss with no gender tag (a dummy) never stands in for this gender's fight
+    import json
+    data = json.loads((tmp_path / "bosses.json").read_text())
+    data["bosses"] = [b for b in data["bosses"] if b["id"] != "kai-22"] + [{"id": "kai-dummy", "trainer": 99, "name": "Kai"}]
+    (tmp_path / "bosses.json").write_text(json.dumps(data))
+    b = L.boss_info(L.Extracted(tmp_path), None, st("female"), name_or_id="Kai")
+    assert len(b["did_you_mean"]) == 4 and "variants_left_out" not in b
+
+
+@pytest.fixture(autouse=True)
+def _active_run_t(monkeypatch):
+    """The wiki tests' lines are mostly of run "t": it is the active run, so only other runs' lines are marked."""
+    monkeypatch.setattr(L, "active_run", lambda: NS(run_id="t"))
+
+
+def _wiki_rom(tmp_path, lines, boss=("norman-5", "Norman")):
+    """A ROM folder with extracted/ (one area, one boss there) and, when `lines`, its wiki page for the area."""
+    import json
+    ext = tmp_path / "extracted"
+    ext.mkdir(parents=True)
+    files = {"areas": {"areas": [{"id": "route-9", "name": "Route 9", "maps": ["0.9"], "encounters": {}}]},
+             "bosses": {"bosses": [{"id": boss[0], "trainer": 5, "name": boss[1], "maps": ["0.9"], "team": []}],
+                        "segments": []}}
+    for k, v in files.items():
+        (ext / f"{k}.json").write_text(json.dumps(v))
+    if lines:
+        page = tmp_path / "wiki" / "wiki" / "areas" / "route-9.md"
+        page.parent.mkdir(parents=True)
+        page.write_text("# Route 9\n\n" + "".join(f"{ln}\n" for ln in lines))
+    return L.Extracted(ext)
+
+
+def test_area_info_and_boss_info_read_the_rom_wiki_back(tmp_path):
+    ex = _wiki_rom(tmp_path, ["- 2026-11-21 tides-04/e000012: Q: Is the tree cuttable? A: Yes, with Cut",
+                              "- 2026-11-22 t/e000040 [norman-plan]: lead the Fighting type vs NORMAN",
+                              "- 2026-11-22 t/e000041 [route-9-grass] (test run): grass has no encounters",
+                              "a hand-written line, not a list item"])
+    assert L.wiki_lines(ex, "route-9") == [
+        "2026-11-21 tides-04/e000012: Q: Is the tree cuttable? A: Yes, with Cut",
+        "2026-11-22 t/e000040 [norman-plan]: lead the Fighting type vs NORMAN",
+        "2026-11-22 t/e000041 [route-9-grass] (test run): grass has no encounters"]
+    # the player sees short lines: the date/run/event key goes, a test run's line keeps its mark, another run's says so
+    assert L.area_info(ex, area="route-9")["notes"] == [
+        "Q: Is the tree cuttable? A: Yes, with Cut (from run tides-04)", "[norman-plan]: lead the Fighting type vs NORMAN",
+        "[route-9-grass]: grass has no encounters (test run)"]
+    assert L.boss_info(ex, name_or_id="Norman")["notes"] == ["[norman-plan]: lead the Fighting type vs NORMAN"]
+    assert L.boss_info(ex, name_or_id="norman-5")["notes"] == ["[norman-plan]: lead the Fighting type vs NORMAN"]
+
+
+def test_a_wiki_line_of_another_run_names_its_run(tmp_path, monkeypatch):
+    ex = _wiki_rom(tmp_path, ["- 2026-11-21 tides-04/e002561: Q: Does NORMAN lead Slaking? A: yes",
+                              "- 2026-11-21 tides-04/e002562 [x] (test run): a test note", "- hand-written"])
+    for run, mark in (("run-x", " (from run tides-04)"), (None, " (from run tides-04)"), ("tides-04", "")):
+        monkeypatch.setattr(L, "active_run", lambda run=run: run and NS(run_id=run))
+        assert L.area_info(ex, area="route-9")["notes"] == [
+            f"Q: Does NORMAN lead Slaking? A: yes{mark}", f"[x]: a test note (test run){mark}", "hand-written"]
+        assert L.boss_info(ex, name_or_id="Norman")["notes"] == [f"Q: Does NORMAN lead Slaking? A: yes{mark}"]
+
+
+def test_old_ids_from_before_the_gender_signs_still_read(tmp_path):
+    """An old log's area key and an old wiki page name the area by the slug that dropped ♂/♀; they still find it."""
+    import json
+    ext = tmp_path / "extracted"
+    ext.mkdir()
+    areas = [{"id": "nidoran-m-nest", "name": "Nidoran♂ Nest", "mapsec": 5, "maps": ["0.5"], "encounters": {}},
+             {"id": "nidoran-f-nest", "name": "Nidoran♀ Nest", "mapsec": 6, "maps": ["0.6"], "encounters": {}}]
+    (ext / "areas.json").write_text(json.dumps({"areas": areas}))
+    (ext / "bosses.json").write_text(json.dumps({"bosses": [{"id": "nidoran-m-7", "trainer": 7, "name": "Nidoran♂",
+                                                             "maps": ["0.5"], "team": []}], "segments": []}))
+    page = tmp_path / "wiki" / "wiki" / "areas" / "nidoran-nest.md"      # written under the old slug
+    page.parent.mkdir(parents=True)
+    page.write_text("# Nidoran♂ Nest\n\n- 2026-11-01 t/e000003: Q: Nidoran♂ here? A: yes\n")
+    ex = L.Extracted(ext)
+    # the old slug gave both "nidoran-nest"; the second (by mapsec) took "-6", as story.py did
+    assert ex.old_ids == {"nidoran-nest": "nidoran-m-nest", "nidoran-nest-6": "nidoran-f-nest", "nidoran-7": "nidoran-m-7"}
+    led = RunLedger()
+    led.areas_used = {"nidoran-nest": "e000010", "nidoran-nest-6:water": "e000020"}     # an old log's area keys
+    m, f = L.area_info(ex, led, area="nidoran-m-nest"), L.area_info(ex, led, area="nidoran-nest-6")
+    assert (m["id"], m["used_by"], m["notes"]) == ("nidoran-m-nest", ["e000010"], ["Q: Nidoran♂ here? A: yes"])
+    assert (f["id"], f["used_by"], "notes" in f) == ("nidoran-f-nest", ["e000020"], False)
+    assert L.boss_info(ex, name_or_id="nidoran-7")["id"] == "nidoran-m-7"
+    assert L.boss_info(ex, name_or_id="nidoran-m-7")["notes"] == ["Q: Nidoran♂ here? A: yes"]
+
+
+def test_wiki_notes_absent_without_a_page_or_a_match(tmp_path):
+    ex = _wiki_rom(tmp_path, [])
+    assert L.wiki_lines(ex, "route-9") == []
+    assert "notes" not in L.area_info(ex, area="route-9") and "notes" not in L.boss_info(ex, name_or_id="Norman")
+    ex = _wiki_rom(tmp_path / "b", ["- 2026-11-22 t/e000040 [grass]: nothing about the leader"])
+    assert "notes" not in L.boss_info(ex, name_or_id="Norman")
+
+
+def test_wiki_notes_keep_the_newest_whole_lines_within_the_budget(tmp_path):
+    lines = [f"- 2026-11-22 t/e{i:06d}: Q: Norman {i} {'x' * 900} A: ok" for i in range(6)]
+    ex = _wiki_rom(tmp_path, lines)
+    for out in (L.area_info(ex, area="route-9"), L.boss_info(ex, name_or_id="Norman")):
+        assert [n.split()[2] for n in out["notes"]] == ["2", "3", "4", "5"]     # ~920 chars each: a 5th passes 4000
+        assert sum(map(len, out["notes"])) <= L.WIKI_CHARS and out["notes_left_out"] == 2
+        assert all(n.endswith(" A: ok") for n in out["notes"])                   # never cut
+    huge = f"- 2026-11-22 t/e000009: Q: {'y' * (L.WIKI_CHARS + 10)} A: ok"
+    out = L.area_info(_wiki_rom(tmp_path / "b", lines + [huge]), area="route-9")
+    assert out["notes"] == [huge.split(": ", 1)[1]] and out["notes_left_out"] == 6    # the newest stays, whole
+
+
+def test_test_run_answers_and_strict_keys(tmp_path):
+    ex = _wiki_rom(tmp_path, ["- 2026-11-22 t/e000003 (test run): Q: which statue? A: left",
+                              "- 3 Rare/Candy: in the cave",
+                              "- 2026-11-22 t/e000004 [x]: real [y] (test run): words",
+                              "- 2026-11-22 t/e000005 [x] (test run): a test note"])
+    assert L.area_info(ex, area="route-9")["notes"] == [
+        "Q: which statue? A: left (test run)", "3 Rare/Candy: in the cave", "[x]: real [y] (test run): words",
+        "[x]: a test note (test run)"]
+
+
+def test_boss_notes_match_whole_words(tmp_path):
+    ex = _wiki_rom(tmp_path, ["- 2026-11-22 t/e000001: Q: you may run? A: no",
+                              "- 2026-11-22 t/e000002 [mayday]: Mayhem ahead",
+                              "- 2026-11-22 t/e000003 [may-plan]: lead Bowline",
+                              "- 2026-11-22 t/e000004: Q: does MAY use Surf? A: yes"], boss=("may-12", "May"))
+    assert L.boss_info(ex, name_or_id="May")["notes"] == ["[may-plan]: lead Bowline",
+                                                         "Q: does MAY use Surf? A: yes"]
+    ex = _wiki_rom(tmp_path / "b", ["- 2026-11-22 t/e000001: Q: Tate and Liza double? A: yes",
+                                    "- 2026-11-22 t/e000002 [tate-liza-plan]: Surf both",
+                                    "- 2026-11-22 t/e000003 [route]: nothing here"], boss=("tate-liza-271", "Tate&Liza"))
+    assert L.boss_info(ex, name_or_id="tate-liza-271")["notes"] == ["Q: Tate and Liza double? A: yes",
+                                                                   "[tate-liza-plan]: Surf both"]
+
+
+def test_gender_signs_keep_nidoran_apart(ex):
+    assert L.species_info(ex, name="Nidoran♂")["id"] == 32 == L.species_info(ex, name="nidoran m")["id"]
+    assert L.species_info(ex, name="Nidoran♀")["id"] == 29 == L.species_info(ex, name="nidoran f")["id"]
+    from pipeline.names import norm_words
+    assert norm_words(" Nidoran♂ ") == "nidoran m" and norm_words("Flabébé") == "flabebe"
+
+
+def test_boss_notes_any_case_but_function_words_only_as_a_name(tmp_path):
+    ex = _wiki_rom(tmp_path, ["- 2026-11-22 t/e000001: beat norman with Spinda gone"])
+    assert L.boss_info(ex, name_or_id="Norman")["notes"] == ["beat norman with Spinda gone"]
+    ex = _wiki_rom(tmp_path / "b", ["- 2026-11-22 t/e000001: May I suggest a plan",
+                                    "- 2026-11-22 t/e000002 [x]: May I? Then may we. May be",
+                                    "- 2026-11-22 t/e000003: Q: May I go? A: may be",
+                                    "- 2026-11-22 t/e000004: then May used Mudkip",
+                                    "- 2026-11-22 t/e000005: MAY's Mudkip",
+                                    "- 2026-11-22 t/e000006: Q: May's Mudkip? A: yes",
+                                    "- 2026-11-22 t/e000007: Q: who leads? A: May",
+                                    "- 2026-11-22 t/e000008: Q: May I go? A: no"], boss=("may-12", "May"))
+    assert L.boss_info(ex, name_or_id="May")["notes"] == ["then May used Mudkip", "MAY's Mudkip",
+                                                          "Q: May's Mudkip? A: yes", "Q: who leads? A: May"]
+
+
+def _boat_ext(tmp_path):
+    """An island (static segment 5) reached from the town by a ride whose script runs while flag 739 is clear."""
+    import json
+    ride = {"from": "1.0:0", "to": "1.8:0", "kind": "script_warp", "gate": "story", "at": [5, 4], "map": "1.0",
+            "ride": True, "via": "Mr. Briney's boat", "var_gated": True, "var_when": [[{"flag": 739, "set": False}]]}
+    files = {
+        "areas": {"areas": [
+            {"id": "town", "name": "Town", "maps": ["1.0"], "order": 0, "first_segment": 0, "encounters": {}},
+            {"id": "isle", "name": "Isle", "maps": ["1.8"], "order": 1, "first_segment": 0, "first_segment_reach": 5,
+             "segment_basis": "reach", "encounters": {}}]},
+        "world_graph": {"nodes": [{"id": f"{m}:0", "map": m, "kind": "land", "tiles_count": 5} for m in ("1.0", "1.8")],
+                        "edges": [ride]},
+        "bosses": {"bosses": [], "segments": [{"index": i, "id": f"badge-{i + 1}", "kind": "badge"} for i in range(8)]},
+    }
+    for k, v in files.items():
+        (tmp_path / f"{k}.json").write_text(json.dumps(v))
+    return L.Extracted(tmp_path)
+
+
+def test_area_info_says_a_gated_way_reaches_the_area_now(tmp_path):
+    ex = _boat_ext(tmp_path)
+    st = lambda flags, flag: NS(map_group=1, map_num=0, flags=flags, flag=flag, badges=0, var=lambda n: None)
+    out = L.area_info(ex, state=st(bytes(256), lambda n: False), area="isle")
+    assert out["reachable_now"] == "Mr. Briney's boat, offered now (flag 739 reads clear)"
+    assert out["first_segment"] == 5 and out["segment_basis"] == "reach"
+    assert "reachable_now" not in L.area_info(ex, state=st(bytes(256), lambda n: n == 739), area="isle")
+    assert "reachable_now" not in L.area_info(ex, state=st(b"", lambda n: None), area="isle")     # unread
+    assert "reachable_now" not in L.area_info(ex, area="isle")                                    # no live state
+    assert "reachable_now" not in L.area_info(ex, state=st(bytes(256), lambda n: False), area="town")
+
+
+def test_reachable_now_doubts_a_ride_whose_script_checks_flags_not_known_set_and_skips_event_or_used_areas(tmp_path):
+    import json
+    ex = _boat_ext(tmp_path)
+    g = json.loads((tmp_path / "world_graph.json").read_text())
+    g["edges"][0]["checks"] = {"flags": [147, 149]}
+    (tmp_path / "world_graph.json").write_text(json.dumps(g))
+    ex = L.Extracted(tmp_path)
+    st = NS(map_group=1, map_num=0, flags=bytes(256), flag=lambda n: n == 147, badges=0, var=lambda n: None)
+    now = L.area_info(ex, state=st, area="isle")["reachable_now"]
+    assert now.startswith("Mr. Briney's boat, may be offered (flag 739 reads clear): this ride may not be offered yet")
+    assert "story flag 149" in now and "147" not in now
+    led = RunLedger()
+    led.areas_used["isle"] = "e5"
+    assert "reachable_now" not in L.area_info(ex, ledger=led, state=st, area="isle")
+    a = json.loads((tmp_path / "areas.json").read_text())
+    a["areas"][1]["event"] = True
+    (tmp_path / "areas.json").write_text(json.dumps(a))
+    assert "reachable_now" not in L.area_info(L.Extracted(tmp_path), state=st, area="isle")
+
+
+def test_unusable_warnings_follow_the_gift_rule():
+    led = RunLedger()
+    led.unusable.add(2)
+    state = NS(party=[NS(personality=2, species=10, nickname="Gale")])
+    names = NS(species={})
+    assert L.unusable_warnings(names, led, state, Rules())[0].startswith("Gale is an unusable gift")
+    assert L.unusable_warnings(names, led, state, Rules(static_and_gift_count=False)) == []

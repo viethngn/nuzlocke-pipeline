@@ -16,6 +16,7 @@ EW, IW = EWRAM[0], IWRAM[0]
 GMAIN, LOCK = IW + 0x14B4, IW + 0x0644
 SMENU, GWIN, PARTY_N, PARTY_CUR = EW + 0x18AD4, EW + 0x3B9C0, EW + 0x19C1D, EW + 0x1996D
 BAGPOS, START_LIST, SUB_LIST, VAR4 = EW + 0xB0EC, EW + 0x1D334, EW + 0x1D82F, EW + 0x3B124
+PINT, ACTIONS_OFF = PARTY_CUR - 13, 15        # sPartyMenuInternal (static pointer) and its actions[] offset
 CB_OVER, CB_PARTY, CB_BAG, FIELD_CB, GIVE_CB = 0x08179791, 0x0817DE91, 0x0814E8D9, 0x08179C41, 0x0813AAA1
 START_TBL, SUB_TBL, STRINGS = 0x2000, 0x2200, 0x1000
 START_TEXTS = ["POKéDEX", "POKéMON", "BAG", "POKéNAV", "", "SAVE", "OPTION", "DEXNAV"]
@@ -45,7 +46,7 @@ def make_profile() -> Profile:
     s = {"gMain": sym(GMAIN, 1084), "sMenu": sym(SMENU, 12), "sLockFieldControls": sym(LOCK, 1),
          "gWindows": sym(GWIN, 384), "gStartMenuCursor": sym(SMENU + 2, 1), "gPartySubmenuCursor": sym(SMENU + 2, 1),
          "gPartyMenuCursor": sym(PARTY_CUR, 1), "sStartMenuActions": sym(START_LIST, 7),
-         "sPartySubmenuActions": sym(SUB_LIST, 6), "gPlayerPartyCount": sym(PARTY_N, 1),
+         "sPartySubmenuActions": sym(SUB_LIST, 6), "sPartyMenuInternal": sym(PINT, 4), "gPlayerPartyCount": sym(PARTY_N, 1),
          "gStringVar4": sym(VAR4, 1000), "gBagPosition": sym(BAGPOS, 28), "gBagPosition.pocket": sym(BAGPOS + 5, 1),
          "gBagPosition.cursor": sym(BAGPOS + 10, 2)}
     fm = {"start_menu_items_table": ROM_BASE + START_TBL, "party_submenu_items_table": ROM_BASE + SUB_TBL,
@@ -53,14 +54,15 @@ def make_profile() -> Profile:
     bag = {"pockets": {"Items": {"index": 0, "offset": 0, "slots": 10}, "Poké Balls": {"index": 1, "offset": 40, "slots": 4}}}
     return Profile(rom_id="t", sha1="", base="x", layout="expansion", symbols=s,
                    mode_signatures={"overworld": CB_OVER, "party_menu": CB_PARTY, "bag": CB_BAG, "field_bag": CB_BAG},
-                   layouts={"FieldMenus": fm, "Bag": bag})
+                   layouts={"FieldMenus": fm, "Bag": bag, "PartyMenuInternal": {"actions": ACTIONS_OFF}})
 
 
 class Game:
     """Overworld -> start menu -> party -> slot submenu (SWITCH / ITEM -> GIVE|TAKE) -> bag."""
 
-    def __init__(self, held=(0, 0), bag=None, drop=()):
+    def __init__(self, held=(0, 0), bag=None, drop=(), heap=SUB_LIST - ACTIONS_OFF):
         self.ew, self.iw = bytearray(0x40000), bytearray(0x8000)
+        self.heap = heap                        # the heap PartyMenuInternal block: it moves per map (item 95)
         self.party = [{"p": 0x1000 + i, "held": h} for i, h in enumerate(held)]
         self.bag = bag if bag is not None else {0: [1, 2], 1: [3]}      # pocket index -> item ids in order
         self.screen, self.cur, self.pcur, self.pocket, self.bcur = "over", 0, 0, 0, 0
@@ -97,7 +99,10 @@ class Game:
             self.ew[SMENU - EW + 2:SMENU - EW + 6] = bytes((self.yn, 0, n - 1, win))
         else:
             self.ew[SMENU - EW + 2:SMENU - EW + 6] = bytes((self.cur, 0, n - 1, win))
-        self.ew[SUB_LIST - EW:SUB_LIST - EW + 6] = bytes(self.sub_ids + [0] * (6 - len(self.sub_ids)))
+        struct.pack_into("<I", self.ew, PINT - EW, self.heap)
+        act = self.heap + ACTIONS_OFF - EW
+        sub = self.sub_ids + [0] * (6 - len(self.sub_ids))
+        self.ew[act:act + len(sub)] = bytes(sub)
         self.ew[PARTY_N - EW] = len(self.party)
         if self.sw_from is not None:            # SWITCH: slotId keeps the source, slotId2 follows the cursor
             self.ew[PARTY_CUR - EW], self.ew[PARTY_CUR - EW + 1] = self.sw_from, self.pcur
@@ -324,6 +329,103 @@ def test_returns_to_overworld_after_a_mid_menu_failure():
     assert a_presses(g) == ["start", "party"]
 
 
+def test_unrecognised_submenu_reports_what_was_read_and_presses_nothing_on_it():
+    """tides-04 e000994 (Rustboro Pokémon Center, item 95): the start cursor sat on BAG (grind's Exp. Share toggle),
+    A on slot 1 opened a submenu that screen() read as party_menu; 7 presses: Start, Up, A, A, then B x3 (submenu,
+    party, start menu), so a menu did open. The result must say what was read, and log it."""
+    g = Game(held=(0, 0, 0))
+    g.on_over = lambda k: setattr(g, "screen", "start") or setattr(g, "cur", 2) if k == "Start" else None
+    g.on_party_orig = g.on_party
+
+    def party(k, g=g):
+        g.on_party_orig(k)
+        if g.screen == "sub":
+            g.sub_ids = [0, 1, 2, 3, 6, 5]          # a list the classifier does not take (CANCEL not last)
+    g.on_party = party
+    r = make_exec(g).party_order(1, 3)
+    assert r["status"] == "interrupted" and r["reason"] == "menu_desync" and r["steps"] == 7
+    assert [k for k, s in g.log] == ["Start", "Up", "A", "A", "B", "B", "B"] and g.screen == "over" and g.bad == []
+    assert r["menu"]["screen"] == "party_menu"
+    assert r["menu"]["entries"] == ["SUMMARY", "SWITCH", "FOLLOWER", "ITEM", "CANCEL", "TAKE"]
+    assert "read party_menu" in r["hint"] and "TAKE" in r["hint"]
+
+
+def field_move_rom(broken=None) -> RomImage:
+    """A 33-entry submenu table (ids 0..32) followed by other data, as in the ROM at 0x0869ECF0 (audit r2 #1)."""
+    rom, pos = bytearray(0x4000), STRINGS
+    for i in range(33):
+        raw = encode_text(SUB_TEXTS[-1] if i == 7 else f"E{i}")
+        struct.pack_into("<II", rom, SUB_TBL + 8 * i, ROM_BASE + pos, ROM_BASE + 0x100 + 2 * i + 1)
+        rom[pos:pos + len(raw)] = raw
+        pos += len(raw) + 1
+    struct.pack_into("<II", rom, SUB_TBL + 8 * 33, 0x70100, 0x7000F)
+    if broken is not None:                  # a ROM-shaped text pointer past the end of the file
+        struct.pack_into("<I", rom, SUB_TBL + 8 * broken, ROM_BASE + 0x100000)
+    return RomImage.from_bytes(bytes(rom))
+
+
+def test_field_move_entry_past_the_table_keeps_the_submenu_recognised():
+    """Live ids [0,35,1,2,8,32,7]: 35 is MENU_FIELD_MOVES (33) + a field move, drawn from the move name, not the table."""
+    g = Game(held=(0, 0, 0))
+    for key in ("Start", "Up", "Up", "Up", "A", "A"):
+        g.press([NS(keys=(key,))])
+    g.sub_ids = [0, 35, 1, 2, 8, 32, 7]
+    g.sync()
+    d = MenuDriver(g, make_profile(), field_move_rom())
+    assert d.table_len(ROM_BASE + SUB_TBL) == 33
+    texts = d.entries("party_submenu")
+    assert len(texts) == 7 and texts[1] == "<field move>" and texts[-1] == "CANCEL"
+    assert d.screen() == "party_submenu"
+    d2 = MenuDriver(g, make_profile(), field_move_rom(broken=5))
+    g.sub_ids = [0, 5, 1, 2, 8, 32, 7]
+    g.sync()
+    with pytest.raises(MenuError) as e:
+        d2.entries("party_submenu")
+    assert e.value.reason == "menu_desync"
+
+
+def test_party_submenu_read_through_the_heap_pointer_in_a_center():
+    """tides-04 item 95, measured live in the Rustboro Pokémon Center: sPartyMenuInternal read 0x0201DA9C (not the
+    field's 0x0201D820); pointer+15 held the six ids on screen while the fixed address 0x0201D82F held [2, 0, 0, 0, 0, 3]."""
+    g = Game(held=(0, 0, 0), heap=EW + 0x1DA9C)
+    g.ew[SUB_LIST - EW:SUB_LIST - EW + 6] = bytes([2, 0, 0, 0, 0, 3])
+    real_sync = g.sync
+
+    def sync(g=g):
+        real_sync()
+        if g.heap + ACTIONS_OFF != SUB_LIST:
+            g.ew[SUB_LIST - EW:SUB_LIST - EW + 6] = bytes([2, 0, 0, 0, 0, 3])     # stale: the heap moved
+    g.sync = sync
+    d = MenuDriver(g, make_profile(), make_rom())
+    for key in ("Start", "Up", "Up", "Up", "A", "A"):
+        g.press([NS(keys=(key,))])
+    assert d.screen() == "party_submenu" and d.entries("party_submenu")[1] == "SWITCH"
+    g2 = Game(held=(0, 0, 0), heap=EW + 0x1DA9C)
+    real2 = g2.sync
+
+    def sync2(g=g2):
+        real2()
+        g.ew[SUB_LIST - EW:SUB_LIST - EW + 6] = bytes([2, 0, 0, 0, 0, 3])
+    g2.sync = sync2
+    r = make_exec(g2).party_order(1, 3)
+    assert r["status"] == "done" and [m["p"] for m in g2.party] == [0x1002, 0x1001, 0x1000]
+    assert a_presses(g2) == ["start", "party", "sub", "party"]
+
+
+def test_party_submenu_with_only_the_fixed_address_is_not_discovered():
+    """An old profile (sPartySubmenuActions only, no pointer + offset) refuses with nothing pressed, never reads
+    the fixed address (a heap field: garbage on another map)."""
+    for drop in ("symbol", "layout"):
+        g = Game(held=(0, 0))
+        ex = make_exec(g)
+        if drop == "symbol":
+            del ex.profile.symbols["sPartyMenuInternal"]
+        else:
+            del ex.profile.layouts["PartyMenuInternal"]
+        r = ex.party_order(1, 2)
+        assert r["reason"] == "not_discovered" and g.log == [] and "PartyMenuInternal" in r["hint"]
+
+
 def test_not_discovered_presses_nothing():
     g = Game(held=(0, 0))
     ex = make_exec(g)
@@ -463,8 +565,8 @@ def test_holdable_info_values():
 
 
 def test_item_menu_entries_are_cached_and_re_verified_cheaply():
-    """context_entries scans 256 KB of EWRAM once; the next open re-reads only that buffer (same ids and texts -> same
-    menu). A changed buffer (another item's menu) is scanned again."""
+    """context_entries scans 256 KB of EWRAM once for the bag's {list pointer, buffer, count} fields; the next open
+    re-reads only those 9 bytes, so another item's list in that buffer is read without a scan."""
     rom, pos = bytearray(0x4000), 0x1000
     for i, t in enumerate(("USE", "TOSS", "GIVE", "CANCEL")):
         raw = encode_text(t)
@@ -477,6 +579,7 @@ def test_item_menu_entries_are_cached_and_re_verified_cheaply():
     g.screen = "bag"
     g.sync()
     buf = EW + 0x5000
+    struct.pack_into("<I", g.ew, buf - 4 - EW, buf)                # contextMenuItemsPtr -> its own buffer
     g.ew[buf - EW:buf - EW + 5] = bytes((0, 2, 1, 3, 4))           # USE GIVE TOSS CANCEL, then its count
     g.ew[GWIN - EW + 12 * 3] = 0
     g.ew[SMENU - EW + 2:SMENU - EW + 6] = bytes((0, 0, 3, 3))
@@ -487,7 +590,11 @@ def test_item_menu_entries_are_cached_and_re_verified_cheaply():
     assert d.context_entries() == ["USE", "GIVE", "TOSS", "CANCEL"] and len(scans) == 1
     assert d.context_entries() == ["USE", "GIVE", "TOSS", "CANCEL"] and len(scans) == 1
     g.ew[buf - EW:buf - EW + 4] = bytes((2, 0, 1, 3))
-    assert d.context_entries() == ["GIVE", "USE", "TOSS", "CANCEL"] and len(scans) == 2
+    assert d.context_entries() == ["GIVE", "USE", "TOSS", "CANCEL"] and len(scans) == 1
+    g.ew[buf - EW + 4] = 2                                         # the fields no longer hold a 4-entry list: scan
+    with pytest.raises(MenuError):
+        d.context_entries()
+    assert len(scans) == 2
 
 
 def test_bag_to_reaches_an_item_late_in_a_full_pocket():

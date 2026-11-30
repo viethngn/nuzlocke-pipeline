@@ -1,6 +1,8 @@
 import json
 from types import SimpleNamespace as NS
 
+import pytest
+
 from pipeline.nuzlocke.engine import RulesEngine
 from pipeline.nuzlocke.rules import load_rules
 from pipeline.run.context import RunRef
@@ -77,6 +79,19 @@ def test_catch_refused_presses_nothing(tmp_path):
     assert out["status"] == "failed" and out["reason"] == "rule_blocked" and "trainer" in out["hint"]
     ev = events(d)
     assert ev[-1]["type"] == "goal_end" and ev[-1]["data"]["reason"] == "rule_blocked"
+
+
+def test_find_encounter_at_risk_interrupts_once_then_confirm_goes_ahead(tmp_path):
+    rec, d, eng = make(tmp_path, [st(map_=(0, 16))] * 10)          # one living Pokémon on an unused area
+    eng.pc_reader = lambda: {"boxes": [{"index": 0, "name": "BOX1", "mons": [{"slot": 0, "mon": mon(5)}]},   # left one home
+                                       {"index": 1, "name": "GRAVE", "mons": []}]}
+    called = []
+    out = rec.around("find_encounter", {}, lambda: called.append(1) or {"status": "done"})
+    assert not called and out["status"] == "interrupted" and out["reason"] == "encounter_at_risk"
+    assert "R101's one encounter" in out["hint"] and "confirm=True" in out["hint"]
+    assert events(d)[-1]["data"]["status"] == "interrupted"
+    rec.around("find_encounter", {"confirm": True}, lambda: called.append(1) or {"status": "done"})
+    assert called
 
 
 def test_run_over_refuses_play(tmp_path):
@@ -244,6 +259,21 @@ def _ko(rec):
             {"type": "ko", "hit": {"move": "Tackle"}, "attacker": {}, "target": {}, "turn": 1, "personality": 77}]})
 
 
+def test_the_battle_end_judge_reads_the_roms_wording(tmp_path):
+    """The recorder's late battle_end judge reads its end lines through the ROM's text rules (texts.py)."""
+    from pipeline.battle.texts import Texts
+    rec, d, eng, cur = _drive(tmp_path)
+    rec._trainer = False
+    rec.texts = Texts({"strings": {"STRINGID_GOTAWAYSAFELY": "{B_PLAYER_NAME} slipped away!\\p"}})
+    _enter_battle(rec, cur)
+    assert _finish(rec, cur, "HERO slipped away!")["outcome"] == "ran"
+    (tmp_path / "t").mkdir()
+    rec, d, eng, cur = _drive(tmp_path / "t")
+    rec._trainer = False
+    _enter_battle(rec, cur)
+    assert _finish(rec, cur, "HERO slipped away!")["outcome"] == "unknown"     # today's literals: not an end line
+
+
 def test_late_outcome_ran_from_the_text_buffer_and_won_needs_the_whole_trainer_side(tmp_path):
     rec, d, eng, cur = _drive(tmp_path)
     rec._trainer = False
@@ -354,7 +384,7 @@ def test_late_close_found_by_a_call_that_starts_in_the_overworld_takes_a_gift_as
     end = next(e for e in ev if e["type"] == "battle_end")["data"]
     assert end["outcome"] != "caught" and end["late"] is True
     assert "catch" not in {e["type"] for e in ev}
-    assert [e["data"]["personality"] for e in ev if e["type"] == "gift"] == [5]
+    assert [e["data"]["personality"] for e in ev if e["type"] == "gift"] == [1, 5]     # mon(1): the unowned starter
 
 
 def test_late_close_found_while_the_battle_is_still_on_screen_is_caught_from_the_party(tmp_path):
@@ -364,7 +394,7 @@ def test_late_close_found_while_the_battle_is_still_on_screen_is_caught_from_the
     end = _finish_in(rec, cur, st(map_=(0, 16), party=[mon(1), mon(77, species=261)]))
     assert end["outcome"] == "caught"
     assert [e["data"]["personality"] for e in events(d) if e["type"] == "catch"] == [77]
-    assert "gift" not in {e["type"] for e in events(d)}
+    assert [e["data"]["personality"] for e in events(d) if e["type"] == "gift"] == [1]   # the starter, not the catch
 
 
 def test_rules_run_on_events_derived_before_a_log_failure(tmp_path):
@@ -463,3 +493,580 @@ def test_sticky_web_switch_in_text_is_not_a_catch(tmp_path):
         rec.around("battle_turn", {"action": {"move": 0}}, lambda: {"status": "done", "reason": "turn", "hint": text})
         assert rec._ball_caught is (want == "caught"), sub
         assert _finish_in(rec, cur, st(map_=(0, 16), party=full))["outcome"] == want, sub
+
+
+def test_catch_then_nickname_keyboard_writes_battle_end_catch_with_the_name(tmp_path):
+    """tides-03 e000289..e000293: the battle stays open under the naming keyboard and closes in the `nickname` call.
+    Its battle_end is not late, and the catch carries the name its nickname event (written just before) gave."""
+    from pipeline.run.cast import build_cast
+    rec, d, eng, cur = _drive(tmp_path)
+    rec._trainer = False
+    _enter_battle(rec, cur)
+    rec.around("catch", {"ball": "Poke Ball"}, lambda: {
+        "status": "interrupted", "reason": "choice_prompt", "prompt_kind": "nickname",
+        "hint": "Gotcha!\nPoochyena was caught!"})
+
+    def yes():
+        cur["s"] = st("unknown", map_=(0, 16))                 # the naming keyboard
+        return {"status": "interrupted", "reason": "naming_keyboard"}
+    rec.around("answer_prompt", {"answer": "yes"}, yes)
+
+    def name():
+        knot = mon(77, species=261)
+        knot.nickname = "Knot"
+        cur["s"] = st(map_=(0, 16), party=[mon(1), knot])
+        return {"status": "done", "reason": "named", "nickname_event": {
+            "type": "nickname", "personality": 77, "name": "Knot", "species": 261, "where": "party", "party_slot": 2}}
+    rec.around("nickname", {"name": "Knot"}, name)
+    ev = events(d)
+    t = [e["type"] for e in ev]
+    end, catch = ev[t.index("battle_end")], ev[t.index("catch")]
+    assert end["data"]["outcome"] == "caught" and "late" not in end["data"]
+    assert t.index("battle_end") < t.index("catch") and catch["data"]["nickname"] == "Knot"
+    cast = build_cast(ev, {})
+    members = cast.get("members", cast)
+    assert [m["nickname"] for m in members.values() if m["species"] == 261] == ["Knot"]
+    eng.reload()                                               # a re-fold of the log keeps the name too
+    assert eng.ledger.party_mons[eng.ledger.key(mon(77, species=261))]["nickname"] == "Knot"
+
+
+def test_catch_closed_by_the_nickname_call_while_the_battle_screen_fades(tmp_path):
+    """tides-04 e000969..e000985: the `nickname` call ended with the battle screen still up (not overworld), so the
+    battle stayed open and a later heal closed it late with a nameless catch. The call that brings the caught
+    Pokémon into the party closes the battle on time, and the catch carries the name."""
+    for after_mode in ("battle", "unknown"):
+        sub = tmp_path / after_mode
+        sub.mkdir()
+        rec, d, eng, cur = _drive(sub)
+        rec._trainer = False
+        _enter_battle(rec, cur)
+        rec.around("catch", {"ball": "Poke Ball"}, lambda: {
+            "status": "interrupted", "reason": "choice_prompt", "prompt_kind": "nickname",
+            "hint": "Gotcha!\nPoochyena was caught!"})
+
+        def yes():
+            cur["s"] = st("unknown", map_=(0, 16))
+            return {"status": "interrupted", "reason": "naming_keyboard"}
+        rec.around("answer_prompt", {"answer": "yes"}, yes)
+
+        def name():
+            bell = mon(77, species=261)
+            bell.nickname = "Buoybell"
+            cur["s"] = st(after_mode, map_=(0, 16), party=[mon(1), bell])
+            return {"status": "done", "reason": "named", "nickname_event": {
+                "type": "nickname", "personality": 77, "name": "Buoybell", "species": 261, "where": "party",
+                "party_slot": 1}}
+        named = rec.around("nickname", {"name": "Buoybell"}, name)
+        ev = {e["id"]: e for e in events(d)}
+        mine = [ev[i] for i in named["event_ids"]]
+        t = [e["type"] for e in mine]
+        assert "battle_end" in t and "catch" in t, after_mode
+        assert mine[t.index("battle_end")]["data"] == {"outcome": "caught", "reason": "caught"}
+        assert mine[t.index("catch")]["data"]["nickname"] == "Buoybell"
+        assert "battle_start" not in t                             # the fading battle screen is no new battle
+        cur["s"] = st(map_=(0, 16), party=[mon(1), mon(77, species=261)])
+        healed = rec.around("heal_at_center", {}, lambda: {"status": "done", "reason": "healed"})
+        assert not {e["type"] for e in events(d) if e["id"] in healed["event_ids"]} & {"battle_end", "catch"}
+
+
+def test_full_party_catch_sent_to_the_pc_is_logged_and_uses_the_area(tmp_path):
+    """Live (task 24 check 5): the catch call failed (timeout at the Pokédex page), so its turn's `text` was the hint
+    and "Gotcha!" was only in its `lines`; the PC catch was never logged and the area was later closed "spent
+    (unknown)". The call that names it closes the battle as caught, in the PC, with the name."""
+    full = [mon(i) for i in range(1, 7)]
+    rec, d, eng, cur = _drive(tmp_path)
+    rec._trainer = False
+    cur["s"] = st(map_=(0, 16), party=full)
+    _enter_battle(rec, cur, wild_state(party=full))
+    rec.around("catch", {"ball": "Poke Ball"}, lambda: {
+        "status": "failed", "reason": "timeout", "hint": "no new battle text for 3004 frames; stopped",
+        "lines": ["You used Poké Ball!", "Gotcha! Poochyena was caught!", "Poochyena's data was added to the POKéDEX."]})
+    assert rec._ball_caught
+
+    def yes():
+        cur["s"] = st("unknown", map_=(0, 16), party=full)
+        return {"status": "interrupted", "reason": "naming_keyboard"}
+    rec.around("answer_prompt", {"answer": "yes"}, yes)
+
+    def name():
+        cur["s"] = st(map_=(0, 16), party=full)            # the party does not grow: it went to the PC
+        return {"status": "done", "reason": "named", "sent_to_pc": True, "nickname_event": {
+            "type": "nickname", "personality": 77, "name": "Beacon", "species": 261, "where": "box", "box": 1,
+            "box_slot": 1}}
+    named = rec.around("nickname", {"name": "Beacon"}, name)
+    ev = {e["id"]: e for e in events(d)}
+    mine = [ev[i] for i in named["event_ids"]]
+    t = [e["type"] for e in mine]
+    assert mine[t.index("battle_end")]["data"]["outcome"] == "caught"
+    assert [e["data"]["outcome"] for e in mine if e["type"] == "encounter_end"] == ["caught"]
+    catch = mine[t.index("catch")]["data"]
+    assert (catch["species"], catch["personality"], catch["nickname"], catch["in_party"]) == (261, 77, "Beacon", False)
+    led = eng.ledger
+    assert led.open_encounter is None and 261 in {eng.families.get(261, 261)} & led.families_caught
+    assert [k for k, v in led.areas_used.items()] and catch["encounter"] in led.areas_used.values()
+    eng.reload()                                               # a re-fold of the log holds the same
+    assert eng.ledger.families_caught == led.families_caught and eng.ledger.areas_used == led.areas_used
+
+
+def test_a_catch_named_in_the_pc_gets_its_nickname_event(tmp_path, monkeypatch):
+    """A catch sent to the PC is named there: the missing-name note fires at the catch, and the next PC call reads
+    the box and logs the name (a box nickname that is the species name is no name)."""
+    from pipeline.state import storage
+    full = [mon(i) for i in range(1, 7)]
+    rec, d, eng, cur = _drive(tmp_path)
+    rec._trainer = False
+    cur["s"] = st(map_=(0, 16), party=full)
+    _enter_battle(rec, cur, wild_state(party=full))
+    rec.around("catch", {"ball": "Poke Ball"}, lambda: {
+        "status": "done", "reason": "caught", "lines": ["Gotcha! Poochyena was caught!"]})
+
+    def no():
+        cur["s"] = st(map_=(0, 16), party=full)
+        return {"status": "done", "reason": "answered"}
+    rec.around("answer_prompt", {"answer": "no"}, no)
+    catch = next(e for e in events(d) if e["type"] == "catch")["data"]
+    notes = [e["data"] for e in events(d) if e["type"] == "rule_note" and e["data"]["note"] == "nickname_missing"]
+    assert catch["nickname"] is None and (catch["personality"], catch["in_party"]) == (77, False)
+    assert [(n["personality"], n["species"]) for n in notes] == [(77, 261)] and list(eng.ledger.unnamed) == [77]
+    box = {"name": "POOCHYENA"}
+
+    def pc():
+        return {"current_box": 0, "boxes": [{"index": 0, "name": "BOX 1", "mons": [
+            {"slot": 3, "mon": NS(personality=77, species=261, nickname=box["name"])},
+            {"slot": 4, "mon": {"bad_checksum": True}}]}]}
+    monkeypatch.setattr(storage, "read_storage", lambda c, p, s: pc())
+    eng.pc_reader = pc                                         # the PC rules' own read lets the calls through
+    assert rec.around("pc_withdraw", {}, lambda: {"status": "failed", "reason": "no_pc"})["reason"] == "no_pc"
+    assert not [e for e in events(d) if e["type"] == "nickname"] and list(eng.ledger.unnamed) == [77]
+    box["name"] = "Squall"
+    out = rec.around("pc_deposit", {}, lambda: {"status": "done", "reason": "deposited"})
+    nick = [e for e in events(d) if e["type"] == "nickname"]
+    assert [e["data"] for e in nick] == [{"personality": 77, "species": 261, "name": "Squall", "where": "box", "box": 0,
+                                          "box_slot": 3, "slots_from": 0, "source": "rules"}]
+    assert nick[0]["id"] in out["event_ids"] and eng.ledger.unnamed == {}
+    eng.reload()                                               # a re-fold of the log holds the same
+    assert eng.ledger.unnamed == {} and eng.ledger.party_mons[77]["nickname"] == "Squall"
+
+
+def test_an_unreadable_pc_names_nothing(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    rec.around("get_state", {}, lambda: {"status": "done"})
+    eng.ledger.unnamed[77] = 261
+    eng.pc_reader = lambda: {"current_box": 0, "boxes": [{"index": 0, "name": "BOX 1", "mons": []}]}
+    assert rec.around("pc_deposit", {}, lambda: {"status": "done"})["status"] == "done"   # profile None: read_storage raises
+    assert not [e for e in events(d) if e["type"] == "nickname"] and eng.ledger.unnamed == {77: 261}
+
+
+def test_late_catch_reads_the_nickname_from_the_party(tmp_path):
+    """A catch closed by a later call, its nickname event in an earlier one: the name comes from the party."""
+    rec, d, eng, cur = _drive(tmp_path)
+    rec._trainer = False
+    _enter_battle(rec, cur)
+    bell = mon(77, species=261)
+    bell.nickname = "Buoybell"
+    end = _finish_in(rec, cur, st(map_=(0, 16), party=[mon(1), bell]))
+    assert end["outcome"] == "caught" and end["late"] is True
+    assert [e["data"]["nickname"] for e in events(d) if e["type"] == "catch"] == ["Buoybell"]
+    plain = mon(78, species=261)
+    plain.nickname = "POOCHYENA"                                  # not nicknamed: the game stores the species name
+    assert eng._party_nickname(st(party=[plain]), 78, 261) is None
+
+
+def test_unread_state_before_heal_goes_ahead_and_the_result_says_what_was_not_checked(tmp_path):
+    rec, d, eng = make(tmp_path, [None] + [st(map_=(0, 16))] * 6)
+    called = []
+    out = rec.around("heal_at_center", {}, lambda: called.append(1) or {"status": "done"})
+    assert called and out["status"] == "done"
+    assert any(w.startswith("checks_not_run") and "nurse" in w for w in out["rules"]["warnings"])
+    assert any(e["type"] == "rule_note" and e["data"]["note"] == "checks_not_run" for e in events(d))
+
+
+def test_a_gift_named_into_the_pc_on_a_used_area_is_one_unusable_gift_the_pc_will_not_hand_out(tmp_path):
+    """D-177 / review focus 6: a full party's gift goes to the PC and is named there; its area is used, so it is
+    logged once as unusable, `pc_withdraw` refuses it, and seen later in the party it is the same gift."""
+    full = [mon(i) for i in range(1, 7)]
+    rec, d, eng, cur = _drive(tmp_path)
+    cur["s"] = st(map_=(0, 16), party=full)
+    rec.around("walk_to", {}, lambda: {"status": "done", "reason": "arrived"})   # starter, then a gift that uses R101
+    assert "route-101" in eng.ledger.areas_used
+
+    def name():
+        return {"status": "done", "reason": "named", "sent_to_pc": True, "nickname_event": {
+            "type": "nickname", "personality": 88, "name": "Doldrums", "species": 261, "where": "box", "box": 1,
+            "box_slot": 1}}
+    rec.around("nickname", {"name": "Doldrums"}, name)
+    gifts = [e["data"] for e in events(d) if e["type"] == "gift" and e["data"]["personality"] == 88]
+    assert len(gifts) == 1 and gifts[0]["where"] == "box" and gifts[0]["usable"] is False
+    assert gifts[0]["counts"] is False and gifts[0]["nickname"] == "Doldrums"
+    boxed = mon(88, species=261)
+    boxed.nickname = "Doldrums"
+    eng.pc_reader = lambda: {"boxes": [{"index": 0, "name": "BOX1", "mons": [{"slot": 0, "mon": boxed}]},
+                                       {"index": 1, "name": "BOX2", "mons": []}]}       # the last box is the graveyard
+    called = []
+    cur["s"] = st(map_=(0, 16), party=full[:5])
+    out = rec.around("pc_withdraw", {"box": 1, "box_slot": 1}, lambda: called.append(1) or {"status": "done"})
+    assert not called and out["reason"] == "rule_blocked" and "D-177" in out["hint"]
+    cur["s"] = st(map_=(0, 16), party=full[:5] + [boxed])     # withdrawn by hand
+    rec.around("walk_to", {}, lambda: {"status": "done", "reason": "arrived"})
+    assert len([e for e in events(d) if e["type"] == "gift" and e["data"]["personality"] == 88]) == 1
+
+
+def _unnamed_pc_catch(tmp_path, monkeypatch, box_name):
+    """A full party's catch sent to the PC unnamed (the ledger holds it unnamed); the box shows ``box_name``."""
+    from pipeline.state import storage
+    full = [mon(i) for i in range(1, 7)]
+    rec, d, eng, cur = _drive(tmp_path)
+    rec._trainer = False
+    cur["s"] = st(map_=(0, 16), party=full)
+    _enter_battle(rec, cur, wild_state(party=full))
+    rec.around("catch", {"ball": "Poke Ball"}, lambda: {
+        "status": "done", "reason": "caught", "lines": ["Gotcha! Poochyena was caught!"]})
+
+    def no():
+        cur["s"] = st(map_=(0, 16), party=full)
+        return {"status": "done", "reason": "answered"}
+    rec.around("answer_prompt", {"answer": "no"}, no)
+    assert list(eng.ledger.unnamed) == [77]
+    pc = lambda: {"current_box": 0, "boxes": [{"index": 0, "name": "BOX 1", "mons": [   # noqa: E731
+        {"slot": 3, "mon": NS(personality=77, species=261, nickname=box_name)}]}]}
+    monkeypatch.setattr(storage, "read_storage", lambda c, p, s: pc())
+    eng.pc_reader = pc
+    return rec, d, eng, cur, full
+
+
+def test_a_repaired_name_is_never_the_default_name_of_an_unknown_species(tmp_path, monkeypatch):
+    rec, d, eng, cur, _ = _unnamed_pc_catch(tmp_path, monkeypatch, "POOCHYENA")
+    eng.species.pop(261)                                       # no species record: the default name reads as a name
+    rec.around("pc_deposit", {}, lambda: {"status": "done", "reason": "deposited"})
+    assert not [e for e in events(d) if e["type"] == "nickname"] and list(eng.ledger.unnamed) == [77]
+
+
+def test_a_repaired_name_already_in_the_run_is_kept_and_noted(tmp_path, monkeypatch):
+    rec, d, eng, cur, _ = _unnamed_pc_catch(tmp_path, monkeypatch, "squall")
+    eng.ledger.apply({"id": "e1", "type": "nickname", "data": {"personality": 9, "species": 261, "name": "Squall"}})
+    out = rec.around("pc_deposit", {}, lambda: {"status": "done", "reason": "deposited"})
+    mine = [e for e in events(d) if e["id"] in out["event_ids"]]
+    nick = [e["data"] for e in mine if e["type"] == "nickname"]
+    notes = [e["data"] for e in mine if e["type"] == "rule_note" and e["data"]["note"] == "nickname_duplicate"]
+    assert [n["name"] for n in nick] == ["squall"]
+    assert notes == [{"note": "nickname_duplicate", "personality": 77, "name": "squall"}]
+
+
+def test_a_name_that_went_in_but_lost_its_call_is_read_from_the_party(tmp_path, monkeypatch):
+    """A `nickname` call that ended menu_desync: the name is on the party Pokémon, read from the state at hand."""
+    rec, d, eng, cur, full = _unnamed_pc_catch(tmp_path, monkeypatch, "POOCHYENA")
+    gale = mon(77, species=261)
+    gale.nickname = "Gale"
+    egg = mon(78, species=261)
+    egg.nickname, egg.is_egg = "Egg", True
+    eng.ledger.unnamed[78] = 261
+
+    def desync():
+        cur["s"] = st(map_=(0, 16), party=[full[0], gale, egg])
+        return {"status": "interrupted", "reason": "menu_desync"}
+    out = rec.around("nickname", {"name": "Gale"}, desync)
+    nick = [e["data"] for e in events(d) if e["type"] == "nickname" and e["id"] in out["event_ids"]]
+    assert nick == [{"personality": 77, "species": 261, "name": "Gale", "where": "party", "party_slot": 1,
+                     "slots_from": 0, "source": "rules"}]
+    assert list(eng.ledger.unnamed) == [78]
+
+
+def _grind_three(tmp_path, open_before=False, trainer=False):
+    """One grind call that played three wild battles: A won, B won with a faint of ours, C a shiny handed back."""
+    rec, d, eng, cur = _drive(tmp_path)
+    cur["s"] = st(map_=(0, 16), party=[mon(1), mon(2)])
+    if open_before:          # a battle still open in the log whose end no call saw
+        _enter_battle(rec, cur, st("battle", map_=(0, 16), party=[mon(1), mon(2)],
+                                   enemy=[NS(species=280, level=2, personality=55, shiny=False)]))
+        cur["s"] = st(map_=(0, 16), party=[mon(1), mon(2)])
+    ours = {"personality": 1, "species_id": 280, "level": 5}
+    hit_a = {"move": "Tackle", "side": "you", "source": "move"}
+    hit_b = {"move": "Bite", "side": "foe", "source": "move"}
+    evs = [{"type": "hits", "hits": [hit_a]},
+           {"type": "ko", "hit": hit_a, "attacker": ours, "turn": 1, "personality": 77,
+            "target": {"personality": 77, "species_id": 261, "level": 3}},
+           {"type": "battle_end", "outcome": "won", "reason": "battle_won"},
+           {"type": "faint", "hit": hit_b, "turn": 1, "personality": 2,
+            "attacker": {"personality": 78, "species_id": 263, "level": 4},
+            "target": {"personality": 2, "species_id": 280, "level": 5}},
+           {"type": "hits", "hits": [hit_b]},
+           {"type": "battle_end", "outcome": "won", "reason": "battle_won"}]
+
+    if trainer:              # C is a trainer who spotted the player instead
+        rec._screen = lambda c, p: NS(is_trainer=True)
+
+    def grind():
+        cur["s"] = st("battle", map_=(0, 16), party=[mon(1), mon(2, hp=0)],
+                      enemy=[NS(species=290, level=4, personality=99, shiny=not trainer)])
+        return {"status": "interrupted", "reason": "trainer_battle" if trainer else "shiny", "new_events": evs,
+                "hint": "YOUNGSTER X would like to battle!" if trainer else ""}
+    rec.around("grind", {"move": 0}, grind)
+    _LAST["eng"] = eng
+    return events(d)
+
+
+_LAST: dict = {}
+
+
+def test_a_grind_of_three_battles_puts_each_battles_events_inside_it_with_its_own_foe(tmp_path):
+    ev = _grind_three(tmp_path)
+    seq = [e["type"] for e in ev if e["type"] in ("battle_start", "ko", "faint", "battle_end", "turn")]
+    assert seq == ["battle_start", "turn", "ko", "battle_end", "battle_start", "faint", "turn", "battle_end",
+                   "battle_start"], seq
+    starts = [e["data"] for e in ev if e["type"] == "battle_start"]
+    assert [s["opponent"][0]["species"] for s in starts] == [261, 263, 290]
+    assert starts[0]["foe_from"] == starts[1]["foe_from"] == "events" and "foe_from" not in starts[2]
+    assert starts[2]["began_in"] == "grind" and "began_in" not in starts[0]
+    enc = [e["data"] for e in ev if e["type"] == "encounter"]
+    assert [(x["species"], x["verdict"]) for x in enc][0] == (261, "counts")
+    assert [x["species"] for x in enc] == [261, 263, 290] and enc[2]["verdict"] == "shiny"
+    assert not enc[0]["shiny"] and not enc[1]["shiny"]
+    f = next(e for e in ev if e["type"] == "faint")
+    death = next(e for e in ev if e["type"] == "death")
+    assert death["data"]["personality"] == 2 and death["data"]["cause_event"] == f["id"]
+
+
+def test_a_battle_whose_end_no_call_saw_is_never_closed_with_a_later_battles_outcome(tmp_path):
+    ev = _grind_three(tmp_path, open_before=True)
+    ends = [e["data"] for e in ev if e["type"] == "battle_end"]
+    assert len(ends) == 3 and ends[0]["outcome"] == "unknown" and ends[0].get("late") is True
+    assert [e["type"] for e in ev if e["type"] in ("battle_start", "battle_end")] == \
+        ["battle_start", "battle_end"] * 3 + ["battle_start"]
+
+
+def test_the_battle_learns_skip_and_the_field_learns_skip_are_logged(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    _enter_battle(rec, cur)
+    rec.around("battle_turn", {"action": {"advance": True}}, lambda: {
+        "status": "done", "reason": "turn", "new_events": [{"type": "move_skipped", "move": "Ember", "reason": "keep"}]})
+    cur["s"] = st(map_=(0, 16))
+    rec.around("learn_move", {"forget": None}, lambda: {"status": "skipped", "new_events": [
+        {"type": "move_skipped", "move": "Rock Tomb", "slot": 1, "personality": 11, "item": "TM39"}]})
+    sk = [e["data"] for e in events(d) if e["type"] == "move_skipped"]
+    assert sk[0] == {"move": "Ember", "reason": "keep", "personality": None, "unknown": ["personality"]}
+    assert sk[1] == {"move": "Rock Tomb", "slot": 0, "personality": 11, "item": "TM39", "slots_from": 0}
+
+
+def _refold_equals_live(eng):
+    """The whole ledger re-folded from the log equals the live one (a restart rebuilds the same rules state)."""
+    def norm(led):       # the tail holds events: live ones carry only id/type/data, the log's add ts and frame
+        v = dict(vars(led))
+        if v.get("tail"):
+            v["tail"] = {**v["tail"], "end": v["tail"]["end"].get("id"), "faints": [f.get("id") for f in v["tail"]["faints"]]}
+        v["_battle_faints"] = [f.get("id") for f in v["_battle_faints"]]
+        return v
+    live = norm(eng.ledger)
+    eng.reload()
+    refold = norm(eng.ledger)
+    diff = {k: (live[k], refold.get(k)) for k in live if live[k] != refold.get(k)}
+    assert not diff, diff
+
+
+@pytest.mark.parametrize("trainer", [False, True])
+def test_a_ledger_rebuilt_after_a_three_battle_grind_equals_the_live_one(tmp_path, trainer):
+    _grind_three(tmp_path, trainer=trainer)
+    _refold_equals_live(_LAST["eng"])
+
+
+def _grind_then(rec, cur, evs, after_state, reason, hint=""):
+    def grind():
+        cur["s"] = after_state
+        return {"status": "interrupted", "reason": reason, "hint": hint, "new_events": evs}
+    rec.around("grind", {"move": 0}, grind)
+
+
+def _ko_ev(p, sp):
+    return {"type": "ko", "hit": {"move": "Tackle", "side": "you", "source": "move"}, "turn": 1, "personality": p,
+            "attacker": {"personality": 1, "species_id": 280, "level": 5}, "target": {"personality": p, "species_id": sp, "level": 3}}
+
+
+WON = {"type": "battle_end", "outcome": "won", "reason": "battle_won"}
+
+
+def test_a_grind_that_ends_in_a_trainer_battle_keeps_it_a_trainer_battle_after_a_restart(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    rec._screen = lambda c, p: NS(is_trainer=True)
+    _grind_then(rec, cur, [_ko_ev(77, 261), WON, _ko_ev(78, 263), WON],
+                st("battle", map_=(0, 16), enemy=[NS(species=290, level=4, personality=99, shiny=False)]),
+                "trainer_battle", "YOUNGSTER X would like to battle!")
+    _refold_equals_live(eng)
+    rec.around("battle_turn", {"action": {"move": 0}}, lambda: (cur.__setitem__("s", st(map_=(0, 16))), {
+        "status": "done", "reason": "battle_won", "new_events": [_ko_ev(99, 290), WON]})[1])
+    assert len(eng.ledger.trainer_battles) == 1
+    _refold_equals_live(eng)
+    assert len(eng.ledger.trainer_battles) == 1
+
+
+def test_a_grind_stopped_at_a_prompt_on_the_battle_screen_starts_no_third_battle(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    lvl = {"type": "level_up", "mon": "N1", "level": 6}
+    _grind_then(rec, cur, [_ko_ev(77, 261), WON, _ko_ev(78, 263), WON, lvl],
+                st("battle", map_=(0, 16), enemy=[NS(species=263, level=3, personality=78, shiny=False)]),
+                "choice_prompt")
+    ev = events(d)
+    assert [e["type"] for e in ev].count("battle_start") == 2 and [e["type"] for e in ev].count("encounter") == 2
+    assert not eng.ledger.battle_open
+    _refold_equals_live(eng)
+
+
+def test_a_death_after_the_next_battles_start_names_its_own_battles_trainer(tmp_path):
+    from pipeline.nuzlocke.engine import RulesEngine
+    eng = RulesEngine.__new__(RulesEngine)
+    eng._ledger = NS(last_battle={"kind": "trainer", "trainer": "NEXT ONE"})
+    c = RulesEngine._cause(eng, {"battle_kind": "wild", "trainer": None, "hit": {}}, False)
+    assert c["battle"] == "wild" and c["trainer"] is None
+
+
+def test_a_battle_started_from_a_non_grind_calls_events_takes_its_kind_from_its_end_or_says_unknown(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    rec._open()
+    rec._start_from_events("interact", [{"type": "battle_end", "outcome": "ran"}], None, st(), [])
+    assert rec._battle_data["kind"] == "wild"
+    rec._open_battle = None
+    rec._start_from_events("interact", [_ko_ev(5, 261), WON], None, st(), [])
+    assert rec._battle_data["kind"] is None and "kind" in rec._battle_data["unknown"]
+
+
+@pytest.mark.parametrize("next_tool", ["learn_move", "answer_prompt", "advance_dialog", "battle_turn"])
+@pytest.mark.parametrize("restart", [False, True])
+def test_the_battle_a_grind_ended_is_not_started_again_by_the_call_after_its_prompt(tmp_path, next_tool, restart):
+    rec, d, eng, cur = _drive(tmp_path)
+    lvl = {"type": "level_up", "mon": "N1", "level": 6}
+    b_screen = st("battle", map_=(0, 16), enemy=[NS(species=263, level=3, personality=78, shiny=False)])
+    _grind_then(rec, cur, [_ko_ev(77, 261), WON, _ko_ev(78, 263), WON, lvl], b_screen, "choice_prompt")
+    _refold_equals_live(eng)
+    if restart:                       # a new server: the recorder re-derives from the log
+        rec._visited = None
+        rec._ended_foes = set()
+    evo = {"type": "evolution", "decision": "allow", "personality": 1, "to_species": 281} if next_tool == "battle_turn" else None
+
+    def answer():
+        cur["s"] = st(map_=(0, 16))
+        return {"status": "done", "reason": "learned", "new_events": [evo] if evo else []}
+    rec.around(next_tool, {}, answer)
+    _refold_equals_live(eng)
+    rec.around("walk_to", {}, lambda: {"status": "done", "reason": "reached"})
+    t = [e["type"] for e in events(d)]
+    assert t.count("battle_start") == 2 and t.count("encounter") == 2 and not eng.ledger.battle_open
+    _refold_equals_live(eng)
+
+
+def test_an_old_logs_unread_catch_closes_its_window_by_the_two_call_rule():
+    from pipeline.nuzlocke.ledger import RunLedger
+    old = [{"id": "e1", "type": "encounter", "data": {"species": 10, "area_key": "route-101"}},
+           {"id": "e2", "type": "catch", "data": {"encounter": "e1", "species": 10, "personality": None}},
+           {"id": "e3", "type": "goal_end", "data": {}}]
+    led = RunLedger.from_events(old)
+    assert led.catch_unread is not None
+    led.apply({"id": "e4", "type": "goal_end", "data": {}})
+    assert led.catch_unread is None
+    new = [{**old[0], "data": {**old[0]["data"], "battle_start": "e0"}}, *old[1:],
+           {"id": "e4", "type": "goal_end", "data": {}}]
+    assert RunLedger.from_events(new).catch_unread is not None      # closed only by its note
+
+
+def test_the_rules_fold_a_catch_as_it_was_logged(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    data = {"encounter": None, "species": 10, "personality": None, "level": 3}
+    eid = rec.emit("catch", data, source="rules", state=st(map_=(0, 16)))      # the engine's put: emit, then fold
+    eng.ledger.apply({"id": eid, "type": "catch", "data": data})
+    assert "shiny" in eng.ledger.catch_unread
+    _refold_equals_live(eng)
+
+
+def _p77():
+    return NS(personality=77, species=261, nickname="POOCHYENA", level=3, hp=10, max_hp=10, status=0,
+              moves=[33, 0, 0, 0], pp=[35, 0, 0, 0])
+
+
+def _catch_first_in_an_unlogged_battle(rec, cur):
+    cur["s"] = wild_state()          # the battle is on; no call logged its start
+
+    def catch():
+        cur["s"] = st(map_=(0, 16), party=[mon(1), _p77()])
+        return {"status": "done", "reason": "caught",
+                "new_events": [{"type": "battle_end", "outcome": "caught", "reason": "caught"}]}
+    rec.around("catch", {"ball": "Poke Ball"}, catch)
+
+
+def test_a_battle_whose_start_was_not_logged_is_judged_once(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    _catch_first_in_an_unlogged_battle(rec, cur)
+    ev = events(d)
+    assert "illegal_catch" not in [e["data"].get("note") for e in ev if e["type"] == "rule_note"]
+    assert [e["type"] for e in ev].count("encounter") == 1
+    _refold_equals_live(eng)
+
+
+def test_a_restart_after_a_battle_judged_before_its_late_start_writes_no_second_catch(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    _catch_first_in_an_unlogged_battle(rec, cur)
+    rec._visited = None          # a server restart: the recorder and the engine re-fold the log
+    eng.reload()
+    rec.around("walk_to", {}, lambda: {"status": "done", "reason": "reached"})
+    assert [e["type"] for e in events(d)].count("catch") == 1
+
+
+def test_the_foes_of_a_closed_battle_rebuilt_after_a_restart_equal_the_live_ones(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    _enter_battle(rec, cur)
+    _ko(rec)
+
+    def win():
+        cur["s"] = st(map_=(0, 16))
+        return {"status": "done", "reason": "battle_won",
+                "new_events": [{"type": "battle_end", "outcome": "won", "reason": "battle_won"}]}
+    rec.around("battle_turn", {"action": {"move": 0}}, win)
+    rec.around("walk_to", {}, lambda: {"status": "done", "reason": "reached"})
+    live = set(rec._ended_foes)
+    rec._rebuild()
+    assert rec._ended_foes == live == set()
+
+
+@pytest.mark.parametrize("ends_in", ["overworld", "battle"])
+def test_a_trainer_battle_fought_inside_one_press_buttons_call_keeps_its_kind(tmp_path, ends_in):
+    rec, d, eng, cur = _drive(tmp_path)
+    rec._screen = lambda c, p: NS(is_trainer=True, text="")
+
+    def press():
+        cur["s"] = st(map_=(0, 16)) if ends_in == "overworld" else wild_state_of(90)    # a later battle is on
+        return {"status": "done", "new_events": [_ko_ev(77, 261), WON]}
+    rec.around("press_buttons", {"seq": "A"}, press)
+    first = next(e for e in events(d) if e["type"] == "battle_start")["data"]
+    # out of battle, gBattleTypeFlags still holds this battle's kind; in a later battle it is that one's: unknown
+    assert first["kind"] == ("trainer" if ends_in == "overworld" else None)
+    if ends_in == "overworld":
+        assert eng.ledger.trainer_battles and "unknown" not in first
+    _refold_equals_live(eng)
+
+
+@pytest.mark.parametrize("next_tool", ["learn_move", "advance_dialog"])
+def test_a_new_battle_entered_in_the_call_that_leaves_a_grind_prompt_starts_in_that_call(tmp_path, next_tool):
+    rec, d, eng, cur = _drive(tmp_path)
+    lvl = {"type": "level_up", "mon": "N1", "level": 6}
+    b_screen = st("battle", map_=(0, 16), enemy=[NS(species=263, level=3, personality=78, shiny=False)])
+    _grind_then(rec, cur, [_ko_ev(77, 261), WON, _ko_ev(78, 263), WON, lvl], b_screen, "choice_prompt")
+
+    def answer():
+        cur["s"] = wild_state_of(90)          # the prompt closed and a new wild battle began
+        return {"status": "done", "reason": "learned", "new_events": []}
+    out = rec.around(next_tool, {}, answer)
+    starts = [e for e in events(d) if e["type"] == "battle_start"]
+    assert len(starts) == 3 and starts[-1]["id"] in out["event_ids"]
+    assert starts[-1]["data"]["opponent"][0]["personality"] == 90 and not starts[-1]["data"].get("late")
+    _refold_equals_live(eng)
+
+
+def test_an_old_logs_open_encounter_with_another_foe_does_not_keep_the_next_battle_unjudged(tmp_path):
+    """Fix-wave review: an open encounter from a log written before the battle_start link (no battle_start key) made
+    the next battle's start skip its verdict, so that area was never spent."""
+    from pipeline.run.events import EventLog
+
+    rec, d, eng, cur = _drive(tmp_path)
+    with EventLog(d / "events.jsonl") as log:       # an old log: an encounter with no battle_start, left open
+        log.append("encounter", {"personality": 5, "species": 261, "verdict": "counts", "uses_area": False})
+    eng.reload()
+    assert eng.ledger.open_encounter is not None
+    _enter_battle(rec, cur, wild_state_of(90))
+    enc = [e["data"] for e in events(d) if e["type"] == "encounter"]
+    assert [e["personality"] for e in enc] == [5, 90]

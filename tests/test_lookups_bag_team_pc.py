@@ -6,7 +6,7 @@ from types import SimpleNamespace as NS
 import pytest
 
 from pipeline.nuzlocke import lookups as L
-from pipeline.nuzlocke.ledger import RunLedger
+from pipeline.nuzlocke.ledger import UNUSABLE_GIFT, RunLedger
 from pipeline.nuzlocke.rules import Rules
 from pipeline.run.state import snapshot_from
 from pipeline.state.pokemon import Mon
@@ -97,7 +97,7 @@ def test_team_names_everything_and_marks_dead(ex):
     st = NS(party=[m1, m2], badges=[1], map_group=0, map_num=0)
     out = L.team(ex, led, st, Rules(), tables=Tables())
     a, b = out["party"]
-    assert a["slot"] == 1 and a["species"] == "Mudkip" and a["nature"] == "Adamant"
+    assert (a["slot"], b["slot"]) == (0, 1) and a["species"] == "Mudkip" and a["nature"] == "Adamant"
     assert a["ability"] in ex.species[m1.species]["abilities"] and a["status"] is None
     assert a["moves"][0] == {"id": 33, "pp": 25, "name": "Tackle", "type": "Normal", "category": "Physical",
                              "power": 40, "accuracy": 100, "max_pp": 35}
@@ -106,6 +106,31 @@ def test_team_names_everything_and_marks_dead(ex):
     assert b["standing"]["obtained"]["via"] == "catch" and b["standing"]["obtained"]["area"]
     assert b["standing"]["over_cap"] is True and out["level_cap"] == b["standing"]["level_cap"]
     assert b["ability"] == ex.species[m2.species]["abilities"][1]
+    assert "run_over" not in out
+    led.run_over = True                         # a lost run: team still answers, and says the run is over
+    assert "run has ended" in L.team(ex, led, st, Rules(), tables=Tables())["run_over"]
+
+
+def test_team_and_get_state_say_to_box_an_unusable_gift_while_it_is_in_the_party(ex, monkeypatch):
+    from pipeline import mcp_server
+    gift = mon(ex, personality=2)
+    led = RunLedger(families=ex.families(None))
+    led.unusable.add(2)
+    line = UNUSABLE_GIFT.format("Squirt")
+    in_party = NS(party=[mon(ex, personality=1), gift], badges=[1], map_group=0, map_num=0)
+    assert L.team(ex, led, in_party, Rules(), tables=Tables())["warnings"] == [line]
+    monkeypatch.setattr(mcp_server, "_recorder", lambda: NS(engine=NS(ledger=led, species=ex.species, rules=Rules())))
+    assert mcp_server._run_over({}, in_party)["warnings"] == [line]
+    deposited = NS(party=[mon(ex, personality=1)], badges=[1], map_group=0, map_num=0)
+    assert "warnings" not in L.team(ex, led, deposited, Rules(), tables=Tables())
+    assert "warnings" not in mcp_server._run_over({}, deposited)
+
+
+def test_team_shows_an_eggs_steps_to_hatch(ex):
+    egg = mon(ex, level=1)
+    egg.is_egg, egg.friendship = True, 19
+    v = L.team(ex, None, NS(party=[egg], badges=[1], map_group=0, map_num=0), Rules(), tables=Tables())["party"][0]
+    assert v["egg"] is True and v["hatch"] == "egg, about 5100 steps to hatch" and "over_cap" not in v.get("standing", {})
 
 
 def test_team_held_item_effect(ex):
@@ -126,21 +151,22 @@ def test_pc_marks_graveyard_last_by_default(ex):
     led = RunLedger()
     led.dead[8] = "ev1"
     out = L.pc(ex, led, None, Rules(), storage=storage(ex), tables=Tables())
-    assert out["graveyard_box"] == {"box": 14, "name": "BOX14"} and out["current_box"] == 1
+    assert out["graveyard_box"] == {"box": 13, "name": "BOX14"} and out["current_box"] == 0
     assert out["counts"] == {"total": 2, "boxes": 14}
     grave = [b for b in out["boxes"] if b["graveyard"]]
-    assert [g["box"] for g in grave] == [14] and grave[0]["mons"][0]["standing"]["dead"] is True
+    assert [g["box"] for g in grave] == [13] and grave[0]["mons"][0]["standing"]["dead"] is True
     boxed = out["boxes"][0]["mons"][0]       # a boxed Pokemon's HP and status are real (expansion keeps them)
-    assert (boxed["hp"], boxed["max_hp"], boxed["status"], boxed["slot"]) == (30, 40, None, 4)
+    assert (boxed["hp"], boxed["max_hp"], boxed["status"], boxed["slot"]) == (30, 40, None, 3)
 
 
 def test_pc_graveyard_from_rules_and_box_detail(ex):
     rules = Rules.from_dict({"pc": {"graveyard_box": "box3"}})
-    out = L.pc(ex, None, None, rules, box=1, storage=storage(ex))
-    assert out["graveyard_box"]["box"] == 3 and len(out["boxes"]) == 1
+    out = L.pc(ex, None, None, rules, box=0, storage=storage(ex))
+    assert out["graveyard_box"]["box"] == 2 and len(out["boxes"]) == 1
     assert "exp_to_next" in out["boxes"][0]["mons"][0]
-    assert L.pc(ex, None, None, Rules.from_dict({"pc": {"graveyard_box": 2}}), storage=storage(ex))["graveyard_box"]["box"] == 2
-    assert L.pc(ex, None, None, rules, box="BOX14", storage=storage(ex))["boxes"][0]["box"] == 14
+    assert L.pc(ex, None, None, Rules.from_dict({"pc": {"graveyard_box": 2}}), storage=storage(ex))["graveyard_box"]["box"] == 1   # rules.yaml counts from 1
+    assert L.pc(ex, None, None, rules, box="BOX14", storage=storage(ex))["boxes"][0]["box"] == 13
+    assert "error" in L.pc(ex, None, None, rules, box=14, storage=storage(ex))     # the old count-from-1 last box
     assert "error" in L.pc(ex, None, None, rules, box=99, storage=storage(ex))
     assert "error" in L.pc(ex, None, None, rules, storage={"current_box": "not_discovered", "boxes": "not_discovered"})
 
@@ -167,7 +193,7 @@ def test_state_blocks():
     led.dead[1] = "e"
     team = L.team_block(ex, NS(party=[mon(ex, personality=1)]), led)
     assert team == [{"nickname": "Squirt", "species": "Mudkip", "level": 12, "hp": 30, "max_hp": 40,
-                     "status": None, "dead": True}]
+                     "status": None, "dead": True, "unusable": False}]
     pcb = L.pc_block(storage(ex), Rules())
     assert pcb["current_box"] == 1 and pcb["graveyard"]["name"] == "BOX14" and pcb["counts"]["BOX1"] == 1
     snap = snapshot_from(NS(frame=1, mode="overworld", map_group=0, map_num=0, x=0, y=0, party=[]), None, None,

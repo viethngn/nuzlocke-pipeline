@@ -112,10 +112,20 @@ def test_summary_compact_shape():
     m = st.summary()["party"][0]
     assert set(m) == {"nick", "species", "lv", "hp", "status"}
     assert m["hp"] == "19/21" and m["nick"] == "RALTS"
-    assert set(st.summary()) == {"frame", "mode", "map", "pos", "elevation", "facing", "player", "party", "enemy"}
+    assert set(st.summary()) == {"frame", "mode", "map", "pos", "elevation", "facing", "player", "player_gender", "party",
+                                "enemy"}
 
 
-def test_battle_decodes_enemy_until_empty():
+def test_battle_reads_every_enemy_slot_and_keeps_its_index():
+    """A two-trainer double battle: the second trainer's Pokémon sit in slots 3 to 5, after an empty slot 2."""
+    empty = bytes(100)       # PARTY_MON_SIZE
+    enemy = (build_party_mon(species=263) + build_party_mon(species=264, personality=0x777) + empty
+             + build_party_mon(species=265, personality=0x888) + build_party_mon(species=266, personality=0x999))
+    st = read_state(Fake(cb2=BATTLE, enemy=enemy), make_profile())
+    assert [(m.species, m.slot) for m in st.enemy_party] == [(263, 0), (264, 1), (265, 3), (266, 4)]
+
+
+def test_battle_decodes_the_enemy_party():
     enemy = build_party_mon(species=263) + build_party_mon(species=264, personality=0x777)
     f = Fake(cb2=BATTLE, enemy=enemy)
     st = read_state(f, make_profile())
@@ -242,6 +252,29 @@ def test_badge_flag_past_the_bytes_read_makes_badges_unknown():
     assert _far_badge_state([2151, 2152, 2153]).badges == [1, 2]       # in range: unchanged
 
 
+def test_game_state_battle_format():
+    flags_at = 0x02000900
+
+    class Rec(Fake):
+        def _read(self, a, n):
+            self.seen.append(a)
+            return super()._read(a, n)
+
+    def run(cb2):
+        f = Rec(cb2=cb2)
+        f.seen = []
+        f.mem[flags_at] = struct.pack("<I", 0x9)
+        st = read_state(f, make_profile(symbols={"gBattleTypeFlags": sym(flags_at)}))
+        return st, f
+
+    st, f = run(BATTLE)
+    assert st.battle_format == "double" and flags_at in f.seen and f.trips <= 2
+    assert "battle_format" not in st.summary()
+    st, f = run(OVER)
+    assert st.battle_format is None and flags_at not in f.seen
+    assert read_state(Fake(cb2=BATTLE), make_profile()).battle_format is None   # no flags symbol: unknown
+
+
 def test_engine_with_badges_past_the_read_gives_unknown_cap(env):  # noqa: F811
     after = est()
     after.badges = _far_badge_state([2151, 2400]).badges
@@ -249,3 +282,143 @@ def test_engine_with_badges_past_the_read_gives_unknown_cap(env):  # noqa: F811
     r = eng.after("walk_to", {}, {}, est(), after, [], s)
     assert eng._badges(after) is None and eng.cap(eng._badges(after)) is None
     assert not s.of("badge") and r.get("cap") is None
+
+
+def test_an_unread_facing_is_none_not_down():
+    """No player object (or an unknown facing value): facing None, so interact turns first instead of trusting "down"."""
+    from pipeline.state.reader import decode_objects
+    assert decode_objects(_objs(_obj(local=2)))[2] is None                         # no player object
+    assert decode_objects(_objs(_obj(flags=1 | 1 << 16, facing=9)))[2] is None     # a value that is no direction
+    p = make_profile()
+    p.symbols.pop("gObjectEvents", None)
+    assert read_state(Fake(), p).facing is None
+
+
+def test_player_gender_from_the_profile_symbol_only():
+    p = make_profile(symbols={"sb2.playerGender": sym(8, 1)})
+    for byte, want in ((0, "male"), (1, "female"), (2, None), (0xFF, None)):
+        f = Fake()
+        f.mem[SB2 + 8] = bytes([byte])
+        st = read_state(f, p)
+        assert st.player_gender == want and st.summary()["player_gender"] == want   # null says it is unread
+        assert f.trips <= 2
+    assert read_state(Fake(), make_profile()).player_gender is None     # no symbol: unknown, never guessed
+
+
+def test_the_player_objects_previous_elevation_is_the_one_a_step_trigger_compares():
+    from pipeline.state.reader import player_last_elevation
+    raw = _objs(_obj(local=2), _obj(flags=1 | 1 << 16, elev=0))           # 0x0B = 0xA0: current 0, previous 10
+    assert player_last_elevation(raw) == 10 and player_last_elevation(_objs(_obj(local=2))) is None
+
+
+def _vars_fake(values):
+    f = _flag_fake({0x609})
+    arr = bytearray(512)
+    for n, v in values.items():
+        struct.pack_into("<H", arr, 2 * (n - 0x4000), v)
+    f.mem[SB1 + 0x14EC] = bytes(arr)
+    return f
+
+
+def test_vars_read_from_the_profile_symbol_only():
+    p = make_profile(symbols={"sb1.vars": sym(0x14EC, 512)})
+    f = _vars_fake({0x4072: 3})
+    s = read_state(f, p)
+    assert f.trips <= 2 and len(s.vars) == 512
+    assert s.var(0x4072) == 3 and s.var(0x4000) == 0
+    assert s.var(0x8004) is None and s.var(0x4000 + 256) is None and s.var(0x3FFF) is None
+    assert "vars" not in s.summary()
+    import dataclasses
+    assert not {"vars", "trainer_flags_start"} & set(dataclasses.asdict(s))   # get_state(detail=True) is JSON
+    s = read_state(_vars_fake({0x4072: 3}), make_profile())     # no symbol: unread, never 0
+    assert s.vars == b"" and s.var(0x4072) is None
+
+
+def test_trainer_beaten_from_the_profile_flag_base():
+    syms = _flag_profile().symbols
+    p = make_profile(symbols=syms, mechanics={"flag_bases": {"trainer_flags_start": 0x500}})
+    s = read_state(_vars_fake({}), p)
+    assert s.trainer_flags_start == 0x500
+    assert s.trainer_beaten(265) is True and s.trainer_beaten(264) is False
+    assert s.trainer_beaten(0x10000) is None                            # past the flags read: unknown
+    s = read_state(_vars_fake({}), make_profile(symbols=syms))           # no flag_bases: unknown
+    assert s.trainer_flags_start is None and s.trainer_beaten(265) is None
+    s = read_state(Fake(), make_profile(mechanics={"flag_bases": {"trainer_flags_start": 0x500}}))
+    assert s.trainer_beaten(265) is None                                 # flags unread
+
+
+def test_vanilla_profile_seeds_the_engine_flag_bases():
+    from pipeline.rom.profile import load_reference
+    fb = load_reference("BPEE_vanilla").mechanics["flag_bases"]
+    assert (fb["trainer_flags_start"], fb["system_flags"]) == (0x500, 0x860) and fb["evidence"]
+
+
+# -- the Match Call window (fix round 5 task 7) ----------------------------------------------------------------------
+CALL_PIX, PRINTERS = 0x0200A000, 0x02009000
+CALL_TEXT = "… … … beep! ROXANNE: Oh, hello"
+STALE = "Registered GYM LEADER ROXANNE in the POKéNAV."
+
+
+def _call(text=CALL_TEXT, template=None, drawn=True, char=None, active=1, state=1, printer_proof=True):
+    """The field locked, window 0 cleared, window 1 a Match Call window (1.9.3 sMatchCallTextWindow) and its printer."""
+    from pipeline.state.reader import MATCH_CALL_WINDOW
+    from tests.test_dialogue import BOX_BYTES, TEXT, WIN, Mem, profile
+    m = Mem(lock=1, text=text, box=b"\x11" * BOX_BYTES)
+    wins = bytearray(m.mem[WIN])
+    wins[12:24] = (template or MATCH_CALL_WINDOW) + struct.pack("<I", CALL_PIX)
+    m.mem[WIN] = bytes(wins)
+    m.mem[CALL_PIX] = (b"\x88" * 40 + b"\xae\xea" if drawn else b"").ljust(28 * 4 * 32, b"\x88")
+    prn = bytearray(2 * 0x24)
+    prn[0x24:0x28] = struct.pack("<I", TEXT + 12 if char is None else char)
+    prn[0x24 + 4], prn[0x24 + 0x1B], prn[0x24 + 0x1C] = 1, active, state
+    m.mem[PRINTERS] = bytes(prn)
+    p = profile()
+    if printer_proof:
+        p.mechanics["battle_text_wait"] = {"kind": "verified", "printer": hex(PRINTERS), "evidence": ["t"]}
+    return read_state(m, p), m
+
+
+def test_a_match_call_is_read_from_its_own_window():
+    st, m = _call()
+    assert st.mode == "dialogue" and st.screen == "match_call" and st.text == CALL_TEXT and st.call_waits
+    assert st.box_sig is not None and m.trips == 2
+
+
+def test_a_match_call_window_without_a_glyph_has_no_text():
+    st, _ = _call(drawn=False)
+    assert st.screen == "match_call" and st.text == "" and not st.call_waits
+
+
+def test_the_calls_ellipsis_page_waits_for_a_but_never_shows_the_stale_field_message():
+    st, _ = _call(text=STALE, char=0x08A00000)          # the printer reads the ROM "……\\p", gStringVar4 is old
+    assert st.screen == "match_call" and st.text == "" and st.call_waits
+
+
+def test_a_call_page_still_printing_does_not_wait_and_a_printed_message_does():
+    assert not _call(state=0)[0].call_waits
+    assert _call(active=0, state=0)[0].call_waits       # PrintMessage waits for A once its printer is done
+
+
+def test_a_window_of_the_same_shape_but_another_template_is_no_call():
+    from pipeline.state.reader import MATCH_CALL_WINDOW
+    st, _ = _call(template=MATCH_CALL_WINDOW[:5] + bytes([12]) + MATCH_CALL_WINDOW[6:])   # palette 12, same geometry
+    assert st.mode == "dialogue" and st.screen is None and st.text == ""
+
+
+def test_without_a_verified_printer_a_call_reads_as_today():
+    st, _ = _call(printer_proof=False)
+    assert st.mode == "dialogue" and st.screen is None and st.text == ""
+
+
+TITLE, MAIN_MENU = 0x08104311, 0x08106551
+
+
+def test_the_title_screen_and_main_menu_are_named_by_their_signatures_and_the_mode_stays_unknown():
+    p = make_profile()
+    p.mode_signatures.update(title=TITLE, main_menu=MAIN_MENU)
+    for cb2, name in ((TITLE, "title"), (MAIN_MENU, "main_menu")):
+        st = read_state(Fake(cb2=cb2), p)
+        assert (st.mode, st.screen, st.summary()["screen"]) == ("unknown", name, name)
+    assert read_state(Fake(cb2=TITLE, sb1=0x1234), p).screen == "title"     # a fresh boot: no save block yet
+    assert read_state(Fake(cb2=TITLE), make_profile()).screen is None        # no signature: today's behaviour
+    assert "screen" not in read_state(Fake(), p).summary()

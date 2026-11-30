@@ -73,7 +73,9 @@ def test_retry_after_bridge_error_does_not_log_the_level_up_twice():
 
 
 # I2 ------------------------------------------------------------------------------------------
-def test_unexpected_text_after_forget_still_logs_the_replaced_move():
+def test_unexpected_text_after_forget_still_logs_the_replaced_move(monkeypatch):
+    import pipeline.exec.items as items_mod
+    monkeypatch.setattr(items_mod, "calibrate_cursor", lambda c, tap: (0, ""))   # no EWRAM in this driver
     ex = Ex([""])                                 # the buffer is empty while the next line prints
     drv = ex._menus_cache
 
@@ -84,7 +86,7 @@ def test_unexpected_text_after_forget_still_logs_the_replaced_move():
     drv.tap = tap
     r = ex.field_learn_move(0)
     assert r["reason"] == "unexpected_text" and drv.log == ["A"]
-    assert r["new_events"] == [{"type": "move_learned", "move": 9, "slot": 2, "personality": 22, "forgot": 1}]
+    assert r["new_events"] == [{"type": "move_learned", "move": 9, "slot": 2, "personality": 22, "move_slot": 0, "forgot": 1}]
 
 
 # I3 ------------------------------------------------------------------------------------------
@@ -109,7 +111,7 @@ def test_lookups_cap_unknown_when_the_state_has_no_badges():
     led = NS(badges=0)
     unread = NS(badges=None, party=[])
     assert lookups.badge_count(unread, led) is None                      # no segment-0 guess from the ledger
-    assert lookups.badge_count(NS(badges=[1, 2]), led) == 2
+    assert lookups.badge_count(NS(badges=[1, 2]), NS(badges=2)) == 2
     assert lookups.badge_count(None, NS(badges=3)) == 3                   # no emulator: the ledger's count
     ex = NS(segments=[{"cap": 15}, {"cap": 19}], bosses=[])
     out = lookups.team(ex, led, unread, None)
@@ -126,7 +128,7 @@ def test_rare_candy_refused_when_the_cap_is_unknown(env):  # noqa: F811
     args = {"item": "Rare Candy", "slot": 1, "allow_over_cap": True}
     assert eng.check("use_item", args, unread) is None                    # the explicit override, logged
     eng.after("use_item", args, {"status": "done"}, unread, unread, [], s)
-    assert s.of("rule_note")[0][1]["unknown"] == ["cap"]
+    assert [c for c in s.of("rule_note") if c[1]["note"] == "over_cap"][0][1]["unknown"] == ["cap"]
     off = make_engine(env, level_cap={"enabled": False})
     assert off.check("use_item", {"item": "Rare Candy", "slot": 1}, unread) is None
 

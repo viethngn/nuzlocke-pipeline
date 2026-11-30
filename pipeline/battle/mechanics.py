@@ -14,14 +14,51 @@ from __future__ import annotations
 
 import re
 
+from pipeline.rom.engine import load_engine_data
 from pipeline.rom.tables import TYPE_NAMES
 
 CATEGORY_NAMES = {0: "physical", 1: "special", 2: "status"}
-# expansion 1.9.3 MOVE_EFFECT_* ids: FREEZE is 4, FROSTBITE 7 (Seaglass ROM: Ice Beam/Blizzard/Ice Punch carry 4)
-MOVE_EFFECT_NAMES = {1: "sleep", 2: "poison", 3: "burn", 4: "freeze", 5: "paralysis", 6: "toxic",
-                     7: "frostbite", 8: "confusion", 9: "flinch"}
+# MOVE_EFFECT_* name -> words; the ids come from the engine's data file (engine.ENGINE: FREEZE is 4, FROSTBITE 7;
+# Seaglass ROM: Ice Beam/Blizzard/Ice Punch carry 4)
+_ID: dict[str, int] = load_engine_data("move_effect_ids")["ids"]
+_STAT_WORDS = (("ATK", "Attack"), ("DEF", "Defense"), ("SPD", "Speed"), ("SP_ATK", "Sp. Atk"), ("SP_DEF", "Sp. Def"),
+               ("ACC", "Accuracy"), ("EVS", "Evasion"))
+_STAT_NAMES = {**{f"MOVE_EFFECT_{a}_{d}": f"{w} {sign}" for d, sign in (("PLUS_1", "+1"), ("MINUS_1", "-1"),
+                                                                       ("PLUS_2", "+2"), ("MINUS_2", "-2"))
+                  for a, w in _STAT_WORDS},
+               "MOVE_EFFECT_ALL_STATS_UP": "all stats +1", "MOVE_EFFECT_ATK_DEF_DOWN": "Attack -1, Defense -1",
+               "MOVE_EFFECT_DEF_SPDEF_DOWN": "Defense -1, Sp. Def -1",
+               "MOVE_EFFECT_V_CREATE": "Defense -1, Sp. Def -1, Speed -1"}     # BattleScript_VCreateStatLoss
+_WORDS: dict[str, str] = {
+    "MOVE_EFFECT_SLEEP": "sleep", "MOVE_EFFECT_POISON": "poison", "MOVE_EFFECT_BURN": "burn",
+    "MOVE_EFFECT_FREEZE": "freeze", "MOVE_EFFECT_PARALYSIS": "paralysis", "MOVE_EFFECT_TOXIC": "toxic",
+    "MOVE_EFFECT_FROSTBITE": "frostbite", "MOVE_EFFECT_CONFUSION": "confusion", "MOVE_EFFECT_FLINCH": "flinch",
+    "MOVE_EFFECT_TRI_ATTACK": "burn, freeze or paralysis", "MOVE_EFFECT_UPROAR": "uproar",
+    "MOVE_EFFECT_PAYDAY": "scatters coins", "MOVE_EFFECT_CHARGING": "charging", "MOVE_EFFECT_WRAP": "trap (binding)",
+    "MOVE_EFFECT_REMOVE_ARG_TYPE": "removes the user's type", "MOVE_EFFECT_RECHARGE": "must recharge",
+    "MOVE_EFFECT_RAGE": "rage", "MOVE_EFFECT_STEAL_ITEM": "steals the item",
+    "MOVE_EFFECT_PREVENT_ESCAPE": "prevents escape", "MOVE_EFFECT_NIGHTMARE": "nightmare",
+    "MOVE_EFFECT_RAPID_SPIN": "rapid spin", "MOVE_EFFECT_REMOVE_STATUS": "cures the target's status",
+    "MOVE_EFFECT_SCALE_SHOT": "Scale Shot stat change", "MOVE_EFFECT_THRASH": "thrash (locked in, then confused)",
+    "MOVE_EFFECT_KNOCK_OFF": "knocks off the item", "MOVE_EFFECT_CLEAR_SMOG": "clears stat changes",
+    "MOVE_EFFECT_SMACK_DOWN": "grounds the target", "MOVE_EFFECT_FLAME_BURST": "Flame Burst splash",
+    "MOVE_EFFECT_FEINT": "breaks protection", "MOVE_EFFECT_SPECTRAL_THIEF": "steals stat raises",
+    "MOVE_EFFECT_HAPPY_HOUR": "happy hour", "MOVE_EFFECT_CORE_ENFORCER": "suppresses the ability (Core Enforcer)",
+    "MOVE_EFFECT_THROAT_CHOP": "no sound moves (Throat Chop)", "MOVE_EFFECT_INCINERATE": "burns the berry or gem",
+    "MOVE_EFFECT_BUG_BITE": "eats the berry", "MOVE_EFFECT_RECOIL_HP_25": "recoil 1/4 of max HP",
+    "MOVE_EFFECT_TRAP_BOTH": "traps both", "MOVE_EFFECT_ROUND": "round",
+    "MOVE_EFFECT_STOCKPILE_WORE_OFF": "stockpile wears off", "MOVE_EFFECT_DIRE_CLAW": "poison, paralysis or sleep",
+    "MOVE_EFFECT_STEALTH_ROCK": "sets Stealth Rock", "MOVE_EFFECT_SPIKES": "sets Spikes",
+    "MOVE_EFFECT_SYRUP_BOMB": "Syrup Bomb speed drop", "MOVE_EFFECT_FLORAL_HEALING": "floral healing",
+    "MOVE_EFFECT_SECRET_POWER": "Secret Power effect", "MOVE_EFFECT_PSYCHIC_NOISE": "blocks healing (Psychic Noise)",
+    "MOVE_EFFECT_TERA_BLAST": "Tera Blast stat drop", **_STAT_NAMES}
+MOVE_EFFECT_NAMES = {_ID[n]: w for n, w in _WORDS.items()}
+_STAT_EFFECTS = {_ID[n]: w for n, w in _STAT_NAMES.items()}
+_FLINCH, _CONFUSION = _ID["MOVE_EFFECT_FLINCH"], _ID["MOVE_EFFECT_CONFUSION"]
 # secondary MOVE_EFFECT id -> primary status kind it applies (None = not a primary status)
-_SEC_STATUS = {1: "slp", 2: "psn", 3: "brn", 4: "frz", 5: "par", 6: "tox", 7: "frb"}
+_SEC_STATUS = {_ID[f"MOVE_EFFECT_{n}"]: k for n, k in (("SLEEP", "slp"), ("POISON", "psn"), ("BURN", "brn"),
+                                                       ("FREEZE", "frz"), ("PARALYSIS", "par"), ("TOXIC", "tox"),
+                                                       ("FROSTBITE", "frb"))}
 _STATUS_WORD = {"slp": "asleep", "psn": "poisoned", "tox": "badly poisoned", "brn": "burned",
                 "par": "paralyzed", "frz": "frozen", "frb": "frostbitten"}
 
@@ -32,13 +69,67 @@ EFFECT_MAP: dict[str, tuple] = {
     "EFFECT_SLEEP": ("status", "slp"), "EFFECT_YAWN": ("status", "slp"),
     "EFFECT_PARALYZE": ("status", "par"), "EFFECT_POISON": ("status", "psn"),
     "EFFECT_TOXIC": ("status", "tox"), "EFFECT_WILL_O_WISP": ("status", "brn"),
-    "EFFECT_CONFUSE": ("confuse",), "EFFECT_ATTRACT": ("attract",),
+    "EFFECT_CONFUSE": ("confuse",), "EFFECT_ATTRACT": ("attract",), "EFFECT_LEECH_SEED": ("seed",),
 }
+# B_WEATHER_* bit -> FieldTracker weather name, of gBattleWeather (expansion 1.9.x; fog bits 14-15 have no name).
+# profile.mechanics["weather_bits"] ({"bit": name}) overrides it.
+# shortcut: quoted from the expansion headers, not in the repo; the fix round 1 live check (Task 13) confirms it.
+WEATHER_BITS = {0: "rain", 1: "rain", 2: "rain", 3: "heavy_rain", 4: "sand", 5: "sand", 6: "sun", 7: "sun",
+                8: "harsh_sun", 9: "hail", 10: "hail", 11: "strong_winds", 12: "snow", 13: "snow"}
+# MOVE_TARGET_* bits (expansion 1.9.3) of moves aimed at a Pokemon: selected (0), depends, random, both, foes_and_ally
+_AT_TARGET = 1 | 4 | 8 | 32
 for _k, _s in _STATS.items():
     EFFECT_MAP[f"EFFECT_{_k}_DOWN"] = ("drop", _s, 1)
     EFFECT_MAP[f"EFFECT_{_k}_DOWN_2"] = ("drop", _s, 2)
-    EFFECT_MAP[f"EFFECT_{_k}_UP"] = ("raise", _s, 1)
-    EFFECT_MAP[f"EFFECT_{_k}_UP_2"] = ("raise", _s, 2)
+
+# Stat-stage changes on the user, by effect (expansion 1.9.3 battle scripts). Where the game's raise depends on a fact
+# not checked here (sun for Growth, Plus/Minus, Grass type, a held Berry, the Ghost type for Curse) the larger raise is
+# listed: the foe's worst case. Left out: Acupressure (a random stat), Psych Up and the swaps (copied stages), and
+# moves that raise only an ally or the target (Aromatic Mist, Coaching, Decorate, Swagger, Flatter).
+_ALL5 = ("atk", "def", "spa", "spd", "spe")
+SETUP_STAGES: dict[str, dict[str, int]] = {
+    **{f"EFFECT_{k}_UP": {s: 1} for k, s in _STATS.items()},
+    **{f"EFFECT_{k}_UP_2": {s: 2} for k, s in _STATS.items()},
+    "EFFECT_DEFENSE_UP_3": {"def": 3}, "EFFECT_SPECIAL_ATTACK_UP_3": {"spa": 3},
+    "EFFECT_DRAGON_DANCE": {"atk": 1, "spe": 1}, "EFFECT_BULK_UP": {"atk": 1, "def": 1},
+    "EFFECT_CALM_MIND": {"spa": 1, "spd": 1}, "EFFECT_QUIVER_DANCE": {"spa": 1, "spd": 1, "spe": 1},
+    "EFFECT_COIL": {"atk": 1, "def": 1, "acc": 1}, "EFFECT_SHIFT_GEAR": {"atk": 1, "spe": 2},
+    "EFFECT_SHELL_SMASH": {"atk": 2, "spa": 2, "spe": 2, "def": -1, "spd": -1},
+    "EFFECT_BELLY_DRUM": {"atk": 12},           # sets Attack to +6 (raised() ignores Contrary/Simple for it)
+    "EFFECT_GROWTH": {"atk": 2, "spa": 2},      # +1 each, +2 in sun
+    "EFFECT_ATTACK_SPATK_UP": {"atk": 1, "spa": 1}, "EFFECT_ATTACK_ACCURACY_UP": {"atk": 1, "acc": 1},
+    "EFFECT_ATTACK_UP_USER_ALLY": {"atk": 1}, "EFFECT_COSMIC_POWER": {"def": 1, "spd": 1},
+    "EFFECT_DEFENSE_CURL": {"def": 1}, "EFFECT_STOCKPILE": {"def": 1, "spd": 1}, "EFFECT_CHARGE": {"spd": 1},
+    "EFFECT_AUTOTOMIZE": {"spe": 2}, "EFFECT_MINIMIZE": {"eva": 2}, "EFFECT_TAKE_HEART": {"spa": 1, "spd": 1},
+    "EFFECT_STUFF_CHEEKS": {"def": 2}, "EFFECT_TIDY_UP": {"atk": 1, "spe": 1},
+    "EFFECT_VICTORY_DANCE": {"atk": 1, "def": 1, "spe": 1}, "EFFECT_FILLET_AWAY": {"atk": 2, "spa": 2, "spe": 2},
+    "EFFECT_CLANGOROUS_SOUL": dict.fromkeys(_ALL5, 1), "EFFECT_NO_RETREAT": dict.fromkeys(_ALL5, 1),
+    "EFFECT_EXTREME_EVOBOOST": dict.fromkeys(_ALL5, 2), "EFFECT_GEOMANCY": {"spa": 2, "spd": 2, "spe": 2},
+    "EFFECT_CURSE": {"atk": 1, "def": 1, "spe": -1},      # a Ghost user curses instead: shown as the raise
+    "EFFECT_ROTOTILLER": {"atk": 1, "spa": 1}, "EFFECT_FLOWER_SHIELD": {"def": 1},
+    "EFFECT_GEAR_UP": {"atk": 1, "spa": 1}, "EFFECT_MAGNETIC_FLUX": {"def": 1, "spd": 1},
+}
+EFFECT_MAP.update({e: ("raise", st) for e, st in SETUP_STAGES.items()})
+# A raise with no fixed stage, as a foe's worst case for us: (stages, what is assumed). Not in SETUP_STAGES: our own
+# use of it is not described as these raises.
+FOE_WORST_RAISE = {"EFFECT_ACUPRESSURE": ({"atk": 2, "spa": 2, "spe": 2},
+                                          "one random stat +2: shown as +2 Attack, Sp. Atk and Speed together "
+                                          "(overstates)")}
+
+
+def raised(boosts: dict, effect: str, ability: str) -> dict:
+    """`boosts` after the user's `effect` (SETUP_STAGES or FOE_WORST_RAISE), clamped to +-6: Contrary inverts, Simple
+    doubles. Belly Drum sets +6 whatever the ability (the foe's worst case: the game's Contrary handling differs by
+    version); a FOE_WORST_RAISE under Contrary lowers one random stat, so no change is its worst case."""
+    ab = _n(ability or "")
+    k = 1 if effect == "EFFECT_BELLY_DRUM" else -1 if ab == "contrary" else 2 if ab == "simple" else 1
+    stages = SETUP_STAGES.get(effect) or FOE_WORST_RAISE[effect][0]
+    if effect in FOE_WORST_RAISE:
+        k = max(k, 0)
+    out = dict(boosts)
+    for s, n in stages.items():
+        out[s] = max(-6, min(6, out.get(s, 0) + n * k))
+    return out
 
 
 def _gen_rules(g: int) -> dict:
@@ -61,6 +152,12 @@ def _gen_rules(g: int) -> dict:
         "burn_halves_facade": g <= 5,
         "gale_wings_needs_full_hp": g >= 7,
         "illuminate_ignores_eva": g >= 9,
+        # crash on a miss (High Jump Kick): Gen 5+ half the user's max HP; Gen 3-4 half the damage it would have dealt
+        # (the Gen 5 change to the crash rule of High Jump Kick and Jump Kick; Gen 4 also caps it at half the target's
+        # max HP, which this ignores: the larger figure is shown)
+        "crash_half_max_hp": g >= 5,
+        "ghost_escapes": g >= 6,               # expansion B_GHOSTS_ESCAPE: a Ghost flees any wild battle, never trapped
+        "shadow_tag_escapes_shadow_tag": g >= 4,   # expansion B_SHADOW_TAG_ESCAPE
     }
 
 
@@ -112,7 +209,7 @@ def norm_move(m) -> dict:
     return {"name": g("name", "") or "", "type": t or "", "category": (c or "status").lower(),
             "power": g("power", 0) or 0, "accuracy": g("accuracy", 0) or 0,
             "priority": g("priority", 0) or 0, "effect": g("effect_name", "") or g("effect", "") or "",
-            "crit_stage": g("crit_stage", 0) or 0,
+            "crit_stage": g("crit_stage", 0) or 0, "target": g("target", 0) or 0,
             "flags": set(g("flags") or ()), "secondary": list(g("secondary") or [])}
 
 
@@ -182,7 +279,7 @@ def effective_speed(mon, side: str, field: dict, rules: dict) -> float:
     return spd
 
 
-def _priority(mon, mv: dict, rules: dict) -> int:
+def _priority(mon, mv: dict, rules: dict, field: dict | None = None) -> int:
     p, ab = mv["priority"], _ab(mon)
     if ab == "prankster" and mv["category"] == "status":
         p += 1
@@ -191,7 +288,24 @@ def _priority(mon, mv: dict, rules: dict) -> int:
         p += 1
     if ab == "triage" and "healing" in mv["flags"]:
         p += 3
+    if (mv["effect"] == "EFFECT_GRASSY_GLIDE" or _n(mv["name"]) == "grassyglide") and "grassy" in _n((field or {}).get("terrain") or "") \
+            and _grounded(mon, field):
+        p += 1
     return p
+
+
+def move_priority(mon, move, rules: dict, field: dict | None = None) -> int:
+    """The move's priority bracket for this user: the ROM's priority plus Prankster, Gale Wings, Triage and
+    Grassy Glide on Grassy Terrain."""
+    return _priority(mon, norm_move(move), rules, field)
+
+
+_LAST = {"stall": "Stall", "laggingtail": "Lagging Tail", "fullincense": "Full Incense"}
+
+
+def _moves_last(mon) -> str | None:
+    """Stall / Lagging Tail / Full Incense: last in its priority bracket (Trick Room or not)."""
+    return _LAST.get(_ab(mon)) or _LAST.get(_item(mon))
 
 
 def turn_order(me, my_move, foe, foe_move, field: dict, rules: dict) -> dict:
@@ -199,12 +313,12 @@ def turn_order(me, my_move, foe, foe_move, field: dict, rules: dict) -> dict:
     unc: list[str] = []
     mm = norm_move(my_move)
     fm = norm_move(foe_move) if foe_move is not None else None
-    pm = _priority(me, mm, rules)
+    pm = _priority(me, mm, rules, field)
     if fm is None:
         unc.append("foe: unknown move")
         pf = 0
     else:
-        pf = _priority(foe, fm, rules)
+        pf = _priority(foe, fm, rules, field)
     if pm != pf:
         return {"first": "you" if pm > pf else "foe",
                 "why": f"priority {pm:+d} vs {pf:+d}", "uncertain": unc}
@@ -213,13 +327,13 @@ def turn_order(me, my_move, foe, foe_move, field: dict, rules: dict) -> dict:
         for cond, label in ((item == "quickclaw", "Quick Claw (20% to move first)"),
                             (ab == "quickdraw", "Quick Draw (30% to move first)"),
                             (item == "custapberry", "Custap Berry (may move first at low HP)"),
-                            (ab == "stall", "Stall (moves last)"),
-                            (item == "laggingtail", "Lagging Tail (moves last)"),
-                            (item == "fullincense", "Full Incense (moves last)"),
                             (ab == "slowstart", "Slow Start (speed halved for 5 turns)"),
                             (ab == "unburden", "Unburden (speed doubles once item is gone)")):
             if cond:
                 unc.append(f"{who}: {label}")
+    ly, lf = _moves_last(me), _moves_last(foe)
+    if bool(ly) != bool(lf):
+        return {"first": "foe" if ly else "you", "why": f"same priority; {ly or lf} moves last", "uncertain": unc}
     sy = effective_speed(me, "you", field, rules)
     sf = effective_speed(foe, "foe", field, rules)
     tr = bool((field or {}).get("trick_room"))
@@ -231,6 +345,66 @@ def turn_order(me, my_move, foe, foe_move, field: dict, rules: dict) -> dict:
             "why": f"same priority; speed {sy:g} vs {sf:g}{note}", "uncertain": unc}
 
 
+def _quick(mon, mv: dict) -> float:
+    """Chance an item or ability moves `mon` to the front of its priority bracket this turn."""
+    ab, item = _ab(mon), _item(mon)
+    custap = item == "custapberry" and mon.hp * (2 if ab == "gluttony" else 4) <= mon.max_hp
+    return max(0.2 if item == "quickclaw" else 0.0, 0.3 if ab == "quickdraw" and mv["category"] != "status" else 0.0,
+               1.0 if custap else 0.0)
+
+
+def first_chance(user, user_move, user_side: str, other, other_move, field: dict, rules: dict) -> float:
+    """Chance `user_move` goes before `other_move`: priority brackets (turn_order), then Stall / Lagging Tail, speed
+    and Trick Room (a tie is 0.5), with Quick Claw (20%), Quick Draw (30%) and a Custap Berry at 1/4 HP of either
+    side inside one bracket."""
+    me, my, foe, fm = (user, user_move, other, other_move) if user_side == "you" else \
+        (other, other_move, user, user_move)
+    o = turn_order(me, my, foe, fm, field, rules)
+    p = 0.5 if o["first"] == "tie" else float(o["first"] == user_side)
+    if o["why"].startswith("priority"):
+        return p
+    qu, qo = _quick(user, norm_move(user_move)), _quick(other, norm_move(other_move))
+    return qu * (1 - qo) + (qu * qo + (1 - qu) * (1 - qo)) * p
+
+
+FIRST_TURN_ONLY = "EFFECT_FIRST_TURN_ONLY"      # Fake Out, First Impression (expansion 1.9.3)
+_PRIORITY_GUARD = {"queenlymajesty": "Queenly Majesty", "dazzling": "Dazzling", "armortail": "Armor Tail"}
+
+
+def priority_blocked(user, move, target, field: dict, rules: dict) -> str | None:
+    """Why `user`'s priority move fails against `target` (the other side): Psychic Terrain and a grounded target,
+    or Queenly Majesty / Dazzling / Armor Tail (Mold Breaker ignores them).
+    shortcut: status moves are left out (the target bits are not read here: Protect and the like target the user)."""
+    mv = norm_move(move)
+    if mv["category"] == "status" or _priority(user, mv, rules, field) <= 0:
+        return None
+    if "psychic" in _n((field or {}).get("terrain") or "") and _grounded(target, field):
+        return "Psychic Terrain protects a grounded target from priority moves"
+    guard = _PRIORITY_GUARD.get(_ab(target))
+    if guard and _ab(user) not in _MOLD:
+        return f"{guard} blocks priority moves"
+    return None
+
+
+def flinch_chance(user, move, target) -> float:
+    """Chance the move flinches `target` when it hits first: its own flinch chance (Fake Out 100%, Bite 30%), doubled
+    by Serene Grace, none through Inner Focus, Shield Dust or a Covert Cloak (Fake Out's flinch is a secondary effect
+    in expansion 1.9.3: chance 100, not 0) or under Sheer Force; else 10% from King's Rock / Razor Fang / Stench on a
+    damaging move. shortcut: Serene Grace is not applied to King's Rock and Shield Dust does not stop it."""
+    mv = norm_move(move)
+    ua, ta = _ab(user), _ab(target)
+    if mv["category"] == "status" or (ta == "innerfocus" and ua not in _MOLD):
+        return 0.0
+    own = [s.get("chance", 0) or 100 for s in mv["secondary"] if s.get("effect") == _FLINCH and not s.get("self")]
+    if own:
+        if ua == "sheerforce" or (ta == "shielddust" and ua not in _MOLD) or _item(target) == "covertcloak":
+            return 0.0
+        return min(100, max(own) * (2 if ua == "serenegrace" else 1)) / 100
+    if _item(user) in ("kingsrock", "razorfang") or ua == "stench":
+        return 0.0 if ua == "sheerforce" and mv["secondary"] else 0.1
+    return 0.0
+
+
 # Moves that always hit a Minimized target and deal double damage to it (condition: minimize).
 MINIMIZE_MOVES = {"stomp", "steamroller", "bodyslam", "dragonrush", "heavyslam", "heatcrash",
                   "flyingpress", "maliciousmoonsault", "supercellslam", "phantomforce", "shadowforce"}
@@ -238,22 +412,52 @@ MINIMIZE_MOVES = {"stomp", "steamroller", "bodyslam", "dragonrush", "heavyslam",
 
 # -- accuracy -----------------------------------------------------------------------------------
 
+# MoveInfo flags that reach a semi-invulnerable target, by its state: {flag: damage multiplier} (expansion 1.9.3)
+HIDDEN_REACH = {"underground": {"damages_underground": 2}, "underwater": {"damages_underwater": 2},
+                "air": {"damages_airborne": 1, "damages_airborne_double": 2}}
+
+
+def hidden_reach(move, state: str | None) -> int:
+    """0: `move` cannot reach a target in `state`; else its damage multiplier there."""
+    flags = norm_move(move)["flags"]
+    return max((k for f, k in HIDDEN_REACH.get(state, {}).items() if f in flags), default=0)
+
+
+def misses_hidden(attacker, defender, move, rules: dict) -> str | None:
+    """The defender's semi-invulnerable state when `move`, used before it lands, misses it; None when it would hit
+    (No Guard, a Poison user's Toxic, a move not aimed at it, or a ROM flag that reaches that state).
+    shortcut: Sky Drop and Lock-On / Mind Reader are not modelled (a locked-on move shows a miss: the safe side for
+    our rows); add them if they show up."""
+    mv = norm_move(move)
+    st = (defender.volatile or {}).get("semi_invulnerable")
+    if (not st or "noguard" in (_ab(attacker), _ab(defender)) or (mv["target"] and not mv["target"] & _AT_TARGET)
+            or hidden_reach(mv, st)
+            or (_n(mv["name"]) == "toxic" and "Poison" in attacker.types and rules["toxic_poison_user_never_misses"])):
+        return None
+    return st
+
+
 def hit_chance(attacker, defender, move, field: dict, rules: dict,
                moves_second: bool | None = None) -> float:
-    """Probability (0..1) the move hits. `moves_second` enables Zoom Lens (None/False = off)."""
+    """Probability (0..1) the move hits. `moves_second` enables Zoom Lens (None/False = off); False (it moves first)
+    against a semi-invulnerable target it cannot reach is 0 (`misses_hidden`)."""
     mv = norm_move(move)
     a_ab, d_ab = _ab(attacker), _ab(defender)
     w = _weather(field)
     name = _n(mv["name"])
     acc = mv["accuracy"]
-    if acc == 0 or a_ab == "noguard" or d_ab == "noguard":
+    if moves_second is False and misses_hidden(attacker, defender, move, rules):
+        return 0.0
+    if a_ab == "noguard" or d_ab == "noguard":
         return 1.0
     dvol = defender.volatile or {}
+    if name == "toxic" and "Poison" in attacker.types and rules["toxic_poison_user_never_misses"]:
+        return 1.0
+    if acc == 0:
+        return 1.0
     if dvol.get("telekinesis") and "OHKO" not in mv["effect"].upper():
         return 1.0                      # Telekinesis: every move but OHKO moves always hits
     if dvol.get("minimize") and name in MINIMIZE_MOVES:
-        return 1.0
-    if name == "toxic" and "Poison" in attacker.types and rules["toxic_poison_user_never_misses"]:
         return 1.0
     if name == "blizzard" and w == "hail":
         return 1.0
@@ -291,6 +495,63 @@ def hit_chance(attacker, defender, move, field: dict, rules: dict,
     return min(1.0, p)
 
 
+# -- running from a wild battle ----------------------------------------------------------------
+
+_TRAPS = {"cant_escape": "Mean Look or a move like it", "wrapped": "a binding move", "bound": "a binding move",
+          "ingrain": "Ingrain", "octolock": "Octolock", "sky_dropped": "Sky Drop"}
+
+
+def run_odds(me, foe, tries: int | None, rules: dict, field: dict | None = None) -> dict:
+    """The chance that RUN works now in a wild single battle, in the engine's order (expansion 1.9.3
+    src/battle_main.c IsRunningFromBattleImpossible, src/battle_util.c TryRunFromBattle, IsAbilityPreventingEscape,
+    CanBattlerEscape): blocked in the game's first battle (`field["first_battle"]`); sure for a Smoke Ball, a Ghost (rules) or Run Away, whatever traps it; then blocked by the
+    foe's Shadow Tag, its Arena Trap on a grounded runner, its Magnet Pull on a Steel runner, or a trap on us
+    (`me.volatile`: Mean Look, binding, Ingrain, Sky Drop; Fairy Lock in `field`; a Shed Shell frees from those; a
+    trap whose value is None is unread: unknown); else odds = (our Speed x 128 / foe Speed + 30 x tries) mod 256 (a
+    u8), chance odds / 256, sure when our Speed is not lower. The Speeds are the raw stats (stat stages and paralysis
+    do not count). `tries`: this battle's earlier tries that reached the formula; None when unknown.
+    {"chance", "tries", "next_chance"} plus `sure`, `blocked` or `unknown` (why chance is None)."""
+    out: dict = {"tries": tries}
+    ab, fab, vol, fld = _ab(me), _ab(foe), me.volatile or {}, field or {}
+
+    def unknown(why: str) -> dict:
+        return {**out, "chance": None, "next_chance": None, "unknown": why}
+    if fld.get("first_battle"):      # BATTLE_TYPE_FIRST_BATTLE: checked before anything else
+        return {**out, "chance": 0.0, "next_chance": 0.0, "blocked": "the game's first battle: no running"}
+    if _item(me) == "smokeball":
+        return {**out, "chance": 1.0, "next_chance": 1.0, "sure": "Smoke Ball"}
+    if "Ghost" in (me.types or []) and rules.get("ghost_escapes"):
+        return {**out, "chance": 1.0, "next_chance": 1.0, "sure": "Ghost type"}
+    if ab == "runaway":
+        return {**out, "chance": 1.0, "next_chance": 1.0, "sure": "Run Away"}
+    why = ("the foe's Shadow Tag" if fab == "shadowtag" and not (ab == "shadowtag" and rules.get(
+               "shadow_tag_escapes_shadow_tag")) else
+           "the foe's Arena Trap (you are on the ground)" if fab == "arenatrap" and _grounded(me, field) else
+           "the foe's Magnet Pull (you are Steel)" if fab == "magnetpull" and "Steel" in (me.types or []) else None)
+    unread = []
+    if why is None and _item(me) != "shedshell":
+        traps = {**{w: vol[k] for k, w in _TRAPS.items() if k in vol}, **(
+            {"Fairy Lock": fld["fairy_lock"]} if "fairy_lock" in fld else {})}
+        why = next((f"you are trapped by {w}" for w, v in traps.items() if v), None)
+        unread = [w for w, v in traps.items() if v is None]
+    if why:
+        return {**out, "chance": 0.0, "next_chance": 0.0, "blocked": why}
+    if unread:
+        return unknown(f"unread whether {' or '.join(dict.fromkeys(unread))} traps you (a server restart lost the "
+                       "battle text and memory does not hold it)")
+    if not fab:
+        return unknown("the foe's ability is unread: Shadow Tag, Arena Trap or Magnet Pull would block running")
+    mine, theirs = me.stats["spe"], foe.stats["spe"]
+    if mine >= theirs:
+        return {**out, "chance": 1.0, "next_chance": 1.0}
+    if tries is None:
+        return unknown("this battle's earlier tries are not known (a server restart): each adds 30/256, mod 256")
+
+    def chance(t):
+        return ((mine * 128 // theirs + 30 * t) % 256) / 256
+    return {**out, "chance": chance(tries), "next_chance": chance(tries + 1)}
+
+
 # -- critical hits ------------------------------------------------------------------------------
 
 def crit_chance(user, target, move, rules: dict, target_side: dict | None = None) -> float:
@@ -323,9 +584,9 @@ def crit_chance(user, target, move, rules: dict, target_side: dict | None = None
 
 # -- chance to act -------------------------------------------------------------------------------
 
-def act_chance(mon, rules: dict, move=None) -> dict:
+def act_chance(mon, rules: dict, move=None, cond=None, side=None) -> dict:
     """Probability the mon uses its chosen move this turn. `move` (optional) enables the
-    Sleep Talk / Snore / thawing-move exceptions."""
+    Sleep Talk / Snore / thawing-move exceptions; `cond` and `side` give Truant's phase."""
     mv = norm_move(move) if move is not None else None
     mname = _n(mv["name"]) if mv else ""
     ab = _ab(mon)
@@ -365,8 +626,32 @@ def act_chance(mon, rules: dict, move=None) -> dict:
         else:
             p *= 1 - rules["infatuation"]
             reasons.append(f"infatuated: {rules['infatuation']:.0%} immobilised")
-    if ab == "truant":
-        reasons.append("Truant: loafs every other turn (phase unknown)")
+    tracked = cond is not None and side is not None
+    if ab == "truant" and not (vol.get("gastro_acid") or tracked and cond.has(side, "gastro_acid")):
+        # shortcut: doubles (FieldState.pair) drops `acted` and `came_in`, so a Truant there stays unknown
+        # (ours 0); carry them through the pair when doubles shows Truant
+        last = cond.acted.get(side) if tracked else None
+        came = cond.came_in.get(side) if tracked else None
+        ago = cond.turn - last[0] if last else 0
+        # a phase phrase this ROM may word otherwise can leave a loaf or a recharge turn unread: the worse case
+        if doubt := [n for n in ("loaf", "recharge") if tracked and n in getattr(cond, "unconfirmed", ())]:
+            why = f"the {' and '.join(doubt)} text{' is' if len(doubt) == 1 else 's are'} not confirmed on this ROM"
+            if side == "you":
+                return {"p": 0.0, "reasons": [f"Truant: phase unknown, assumed to loaf ({why})"]}
+            reasons.append(f"Truant: phase unknown, assumed to act ({why})")
+            return {"p": p, "reasons": reasons}
+        # the foe is shown loafing only on firm evidence (a plain turn count); ours on any, the safe side
+        if last and last[1] and ago == 1 and (side == "you" or last[2]):
+            return {"p": 0.0, "reasons": ["Truant: loafs this turn"]}
+        first = not last and came is not None and cond.turn - came == 1
+        if last and (ago == 2 if last[1] else ago == 1) or first and (side == "foe" or came == 0):
+            reasons.append("Truant: acts this turn, loafs next")     # a Truant acts on its first turn in
+        elif first:     # unverified whether the engine toggles Truant at the end of our switch-in turn
+            return {"p": 0.0, "reasons": ["Truant: phase unknown"]}
+        elif side == "you":     # phase unknown: never count on our move, always on theirs
+            return {"p": 0.0, "reasons": ["Truant: loafs every other turn (phase unknown, assumed to loaf)"]}
+        else:
+            reasons.append("Truant: loafs every other turn (phase unknown)")
     return {"p": p, "reasons": reasons}
 
 
@@ -420,7 +705,8 @@ def _status_block(user, target, kind: str, rules: dict, field: dict | None,
 
 def status_move_check(user, target, move, field: dict, rules: dict,
                       target_side: str = "foe", chart: dict | None = None) -> dict:
-    """Would this status (or effect-only) move work? -> {"works": bool, "why": str}.
+    """Would this status (or effect-only) move work? -> {"works": bool | "unknown", "why": str};
+    "unknown" for an effect with no modelled check.
     `chart` (the ROM type chart) enables the move-type immunity check, applied to paralysis moves
     of Electric type only (Thunder Wave on Ground); other status moves ignore the chart in-game
     (Glare hits Ghost, Toxic on Steel is a status immunity, not a type one).
@@ -434,11 +720,18 @@ def status_move_check(user, target, move, field: dict, rules: dict,
     no = lambda why: {"works": False, "why": why}  # noqa: E731
 
     if spec and spec[0] == "raise":
-        stage = _boost(user, spec[1])
-        if stage >= 6:
-            return no(f"{spec[1]} is already at +6")
-        return {"works": True, "why": f"raises {spec[1]} ({stage:+d} now)"}
+        if mv["effect"] == "EFFECT_BELLY_DRUM" and user.hp <= user.max_hp // 2:
+            return no("needs more than half its max HP")
+        now = {s: _boost(user, s) for s in spec[1]}
+        after = raised(now, mv["effect"], getattr(user, "ability", ""))
+        if after == now:
+            return no("no stage can change: " + ", ".join(f"{s} {v:+d}" for s, v in now.items()))
+        return {"works": True, "why": "raises: " + ", ".join(f"{s} {now[s]:+d} -> {after[s]:+d}" for s in now
+                                                             if after[s] != now[s])}
 
+    unmodelled = {"works": "unknown", "why": f"unknown: {mv['effect'] or 'its effect'} is not modelled"}
+    if spec is None and mv["target"] and not mv["target"] & _AT_TARGET:
+        return unmodelled    # on the user, its side or the field: the target's Substitute, abilities and type don't apply
     if "sound" not in mv["flags"] and (target.volatile or {}).get("substitute") \
             and "ignores_substitute" not in mv["flags"] and _ab(user) != "infiltrator":
         return no("blocked by Substitute")
@@ -465,11 +758,16 @@ def status_move_check(user, target, move, field: dict, rules: dict,
     notes: list[str] = []
     if spec is None:
         if mv["category"] == "status":
-            return {"works": True, "why": f"probably works ({mv['effect'] or 'unknown effect'} "
-                                          "has no modelled check)"}
+            return unmodelled
         return {"works": True, "why": "damaging move; no status effect to check"}
 
     kind = spec[0]
+    if kind == "seed":
+        if "Grass" in target.types:
+            return no("Grass-type can't be seeded")
+        if (target.volatile or {}).get("leech_seed"):
+            return no("already seeded")
+        return {"works": True, "why": "works"}   # Safeguard, Misty Terrain and weather don't stop it
     if kind == "status":
         s = spec[1]
         cur = (target.status or {}).get("name")
@@ -545,19 +843,27 @@ def secondary_summary(user, target, move, rules: dict, field: dict | None = None
     """Readable secondary effects, e.g. ["10% burn"], after ability/item/status immunities."""
     mv = norm_move(move)
     ua, ta = _ab(user), _ab(target)
-    if ua == "sheerforce" or not mv["secondary"]:
-        return []
-    if ta == "shielddust" and _ab(user) not in _MOLD or _item(target) == "covertcloak":
-        return []
+    shielded = ta == "shielddust" and ua not in _MOLD or _item(target) == "covertcloak"
     out = []
     for s in mv["secondary"]:
+        # Sheer Force drops chance effects only (Close Combat's sure drop stays); the target's shield, its own only
+        if ua == "sheerforce" and s.get("chance") or shielded and not s.get("self"):
+            continue
         eff, chance = s["effect"], s.get("chance", 0) or 100
         if ua == "serenegrace":
             chance = min(100, chance * 2)
+        name = MOVE_EFFECT_NAMES.get(eff) or f"unknown effect {eff}"
+        if eff in _STAT_EFFECTS:
+            # the stat changes land on the user for a self effect; Mold Breaker ignores the target's ability
+            ab = ua if s.get("self") else ta if ua not in _MOLD else ""
+            if ab == "contrary":
+                name += " (Contrary: lowers it)" if "+" in name else " (Contrary: raises it)"
+            elif ab == "simple":
+                name += " (Simple: doubled)"
         if s.get("self"):
-            out.append(f"{chance}% self effect {eff}")
+            out.append(f"{chance}% self {name}")
             continue
-        if eff == 9:
+        if eff == _FLINCH:
             if user_first is False or ta == "innerfocus":
                 continue
             out.append(f"{chance}% flinch" + ("" if user_first else " (only if you move first)"))
@@ -569,9 +875,8 @@ def secondary_summary(user, target, move, rules: dict, field: dict | None = None
             why, _ = _status_block(user, target, kind, rules, field, target_side)
             if why:
                 continue
-        elif eff == 8:
+        elif eff == _CONFUSION:
             if ta == "owntempo" or (target.volatile or {}).get("confusion_turns", 0) > 0:
                 continue
-        name = MOVE_EFFECT_NAMES.get(eff)
-        out.append(f"{chance}% {name}" if name else f"{chance}% effect {eff}")
+        out.append(f"{chance}% {name}")
     return out

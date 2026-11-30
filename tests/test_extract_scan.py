@@ -77,14 +77,14 @@ def setvar2(item, qty):   # setorcopyvar 0x8000, item; setorcopyvar 0x8001, qty
     return b"\x1a\x00\x80" + struct.pack("<H", item) + b"\x1a\x01\x80" + struct.pack("<H", qty)
 
 
-def ctx_for(b, maps, trainers=(), createmon=None, static_special=None):
+def ctx_for(b, maps, trainers=(), createmon=None, static_special=None, mechanics=None):
     rt = {"std_scripts": {"addr": a(STD)}, "items": {"addr": a(ITEMS), "stride": ISTRIDE, "count": 12}}
     if createmon:
         rt["createmon_native"] = {"addr": createmon}
     if static_special:
         rt["static_mon_special"] = {"addr": static_special}
     return SimpleNamespace(
-        rom_id="x", rom=b.rom(), profile=SimpleNamespace(rom_tables=rt), tables=FakeTables(),
+        rom_id="x", rom=b.rom(), profile=SimpleNamespace(rom_tables=rt, mechanics=mechanics or {}), tables=FakeTables(),
         report=Report(),
         data={"maps": maps, "trainers": [dict(t, maps=["stale"]) for t in trainers]})
 
@@ -161,6 +161,33 @@ def test_scan_badge():
     assert [(e["badge"], e["flag"], e["source"]) for e in ev] == [(1, 0x867, "map_script")]
 
 
+def test_scan_badge_and_starter_flags_come_from_the_profile():
+    b = B()
+    put_starters(b)
+    # setflag 0xA02 (badge 5 here); setflag 0x900 (this profile's SYSTEM_FLAGS: the starter); special ChooseStarter
+    b.put(0x300, b"\x29" + struct.pack("<H", 0xA02) + b"\x29" + struct.pack("<H", 0x900)
+          + b"\x25" + struct.pack("<H", 0x9F) + b"\x02")
+    b.put(MS, b"\x03" + struct.pack("<I", a(0x300)) + b"\x00")
+    mech = {"badge_flags": [0x9FE + i for i in range(8)],
+            "flag_bases": {"trainer_flags_start": 0x600, "system_flags": 0x900}}
+    ev = S.scan(ctx_for(b, [mi(scripts=MS)], mechanics=mech))
+    assert [(e["badge"], e["flag"]) for e in ev if e["type"] == "badge"] == [(5, 0xA02)]
+    assert len([e for e in ev if e["type"] == "gift_mon"]) == 3
+    assert [e for e in S.scan(ctx_for(b, [mi(scripts=MS)])) if e["type"] in ("badge", "gift_mon")] == []   # vanilla flags
+
+
+def test_step_scripts_checks_the_badge_setters_and_says_where_the_flag_bases_come_from(monkeypatch):
+    monkeypatch.setattr("pipeline.rom.extract.output.write_json", lambda *a, **k: None)
+    b = B()
+    b.put(0x300, b"\x29" + struct.pack("<H", 0x867) + b"\x02")         # badge 1 set by a script with no battle
+    b.put(MS, b"\x03" + struct.pack("<I", a(0x300)) + b"\x00")
+    ctx = ctx_for(b, [mi(scripts=MS)])
+    S.step_scripts(ctx)
+    checks = {c[0]: c for c in ctx.report.checks}
+    assert not checks["flag bases from the profile"][1]
+    assert not checks["each badge flag set by exactly one script, a trainer battle's"][1]
+
+
 def test_scan_map_script_var_table():
     b = B()
     b.put(0x300, b"\x29" + struct.pack("<H", 0x86A) + b"\x02")
@@ -177,6 +204,48 @@ def test_scan_gift_mon_through_createmon():
     b.events(objs=[obj(1, 2, 2, 0x300)])
     ev = of(ctx_for(b, [mi(events=EV)], createmon=CREATEMON), "gift_mon")
     assert [(e["species"], e["species_name"], e["level"], e["item"]) for e in ev] == [(25, "Mon25", 7, 4)]
+
+
+def test_scan_object_gift_mon_carries_its_hide_flag():
+    b = B()
+    b.put(0x300, b"\x23" + struct.pack("<I", CREATEMON) + bytes([0, 6]) + struct.pack("<HHI", 155, 5, 0) + b"\x02")
+    b.events(objs=[obj(4, 6, 8, 0x300, flag=0x2B), obj(5, 7, 8, 0x300)])
+    ev = of(ctx_for(b, [mi(events=EV)], createmon=CREATEMON), "gift_mon")
+    assert [(e["object_id"], e.get("flag")) for e in ev] == [(4, 0x2B)]      # one event per script command
+    b.events(objs=[obj(5, 7, 8, 0x300)])
+    assert "flag" not in of(ctx_for(b, [mi(events=EV)], createmon=CREATEMON), "gift_mon")[0]   # flag 0: always shown
+
+
+STARTER_AT = 0x6000
+
+
+def put_starters(b, species=(252, 255, 258)):
+    # sPokeballCoords, pad, sStarterLabelCoords, pad, sStarterMon (1.9.3 starter_choose.c rodata)
+    b.put(STARTER_AT, bytes([60, 64, 120, 88, 180, 64, 0, 0, 0, 9, 16, 10, 8, 4, 0, 0])
+          + struct.pack("<3H", *species))
+
+
+def test_find_starter_mon_by_shape():
+    b = B()
+    assert S.find_starter_mon(b.rom()) is None
+    put_starters(b)
+    t = S.find_starter_mon(b.rom())
+    assert t["addr"] == a(STARTER_AT + 16) and t["species"] == [252, 255, 258]
+
+
+def test_scan_starter_choice_where_the_first_pokemon_is_got():
+    b = B()
+    put_starters(b)
+    # setflag FLAG_SYS_POKEMON_GET; special 0x9f (ChooseStarter); waitstate; end
+    b.put(0x300, b"\x29" + struct.pack("<H", 0x860) + b"\x25" + struct.pack("<H", 0x9F) + b"\x27\x02")
+    b.events(objs=[obj(2, 7, 14, 0x300)])
+    ev = of(ctx_for(b, [mi(events=EV)]), "gift_mon")
+    assert [(e["species"], e["level"], e["choice"], e["starter"]) for e in ev] == \
+        [(252, 5, True, True), (255, 5, True, True), (258, 5, True, True)]
+    b2 = B()
+    b2.put(0x300, b"\x29" + struct.pack("<H", 0x860) + b"\x02")
+    b2.events(objs=[obj(2, 7, 14, 0x300)])
+    assert of(ctx_for(b2, [mi(events=EV)]), "gift_mon") == []        # no starter table found: nothing guessed
 
 
 def test_scan_static_mon_setwildbattle():
@@ -390,3 +459,9 @@ def test_seaglass_scan():
     assert {e["map_name"] for e in forb} == {"Littleroot Town"}
     free = {e["species_name"] for e in ev if e["type"] == "gift_mon" and not e.get("forbidden")}
     assert {"Castform", "Pichu", "Beldum", "Anorith", "Lileep"} <= free
+    starters = [e for e in ev if e.get("starter")]
+    assert {(e["map_name"], e["species_name"]) for e in starters} == \
+        {("Route 101", "Treecko"), ("Route 101", "Torchic"), ("Route 101", "Mudkip")}
+    johto = [e for e in ev if e["type"] == "gift_mon" and e["species_name"] in ("Cyndaquil", "Totodile", "Chikorita")
+             and not e.get("forbidden")]
+    assert len(johto) == 3 and all(e.get("flag") for e in johto)      # hidden lab balls (post-game in 1.9.3)

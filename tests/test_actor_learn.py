@@ -1,8 +1,12 @@
 """learn_move and catch on the scripted fake battle."""
+from types import SimpleNamespace as NS
+
 import pytest
 
 import pipeline.battle.actor as actor_mod
+import pipeline.battle.learn as learn_mod
 from pipeline.battle.actor import BattleActor
+from pipeline.emu.client import KeyPress
 from tests.helpers.fake_battle import CB2, FakeBattle, FakeTables, act, bmon, make_profile, move_menu, text
 from tests.test_actor import FADE, NAMES, OVER, PARTY4, FOUR, full_moveset_nodes, mk, simple_turn, tables, win_nodes
 
@@ -38,9 +42,9 @@ def test_learn_move_forget_slot_navigates():
     r = a.learn_move(3, "keep the coverage")
     assert r["status"] == "done" and r["reason"] == "battle_won", r
     keys = [k for _, k in f.presses[n0:]]
-    assert keys[:5] == ["A", "Down", "Down", "Down", "A"]
-    assert f.presses[n0 + 4][0] == "forget" and f.vals["forget"] == 3
-    assert set(keys[5:]) == {"A"} and "B" not in keys and f.unexpected == []
+    assert keys[:9] == ["A", "Down", "Down", "Up", "Up", "Down", "Down", "Down", "A"]   # Down x2, Up x2: calibrated
+    assert f.presses[n0 + 8][0] == "forget" and f.vals["forget"] == 3
+    assert set(keys[9:]) == {"A"} and "B" not in keys and f.unexpected == []
     ml = [e for e in r["new_events"] if e["type"] == "move_learned"]
     assert len(ml) == 1 and ml[0]["learned"] == "Ember" and ml[0]["forgot"] == "Vine Whip"
     assert ml[0]["reason"] == "keep the coverage"
@@ -52,7 +56,8 @@ def test_learn_move_forget_moves_cursor_up_from_where_it_is():
     f.vals["forget"] = 3
     r = a.learn_move(1, "x")
     assert r["status"] == "done"
-    assert [k for _, k in f.presses[n0:]][:4] == ["A", "Up", "Up", "A"]
+    # from row 3 the down-first pattern cannot fit (Down, Down stops at 4, Up, Up lands on 2); up-first then does
+    assert [k for _, k in f.presses[n0:]][:11] == ["A", "Down", "Down", "Up", "Up", "Up", "Up", "Down", "Down", "Up", "A"]
 
 
 def test_learn_move_skip_says_no_then_yes():
@@ -63,12 +68,47 @@ def test_learn_move_skip_says_no_then_yes():
     assert keys[:2] == ["B", "A"] and f.presses[n0][0] == "prompt" and f.presses[n0 + 1][0] == "stop"
     assert "forget" not in f.visited[-6:] and f.unexpected == []
     ev = [e for e in r["new_events"] if e["type"] == "move_skipped"]
-    assert ev == [{"type": "move_skipped", "move": "Ember", "reason": "Ember is worse than what I have"}]
+    assert ev == [{"type": "move_skipped", "move": "Ember", "reason": "Ember is worse than what I have",
+                  "personality": 0x11111111}]         # who skipped: the learner the prompt resolved (task 30 fault 10)
+
+
+def _skipped(r):
+    return [e for e in r["new_events"] if e["type"] == "move_skipped"]
+
+
+def test_learn_move_skip_presses_yes_again_when_the_stop_box_dropped_it():
+    # tides-04 e000649: "Stop learning X?" is printed a few frames before its yes/no box takes input; an A there is lost
+    f, a, n0 = at_prompt()
+    f.nodes["prompt"]["on"]["B"] = "stopgap"
+    f.nodes["stopgap"] = {"ctrl": "yesno", "text": "Stop learning\nEmber?", "on": {"A": None}, "auto": (30, "stop")}
+    r = a.learn_move(None, "keep my moves")
+    assert r["status"] == "done" and r["reason"] == "battle_won", r
+    assert [k for _, k in f.presses[n0:n0 + 3]] == ["B", "A", "A"] and f.presses[n0 + 2][0] == "stop"
+    assert _skipped(r) == [{"type": "move_skipped", "move": "Ember", "reason": "keep my moves",
+                           "personality": 0x11111111}]
+
+
+def test_learn_move_skip_stops_at_an_unknown_text_without_the_event():
+    f, a, n0 = at_prompt()
+    f.nodes["stop"]["on"]["A"] = "odd"
+    f.nodes["odd"] = text("Something odd\nhappened.", "fade")
+    r = a.learn_move(None, "keep my moves")
+    assert r["status"] == "interrupted" and r["reason"] == "unexpected_text", r
+    assert _skipped(r) == [] and f.cur == "odd" and [k for _, k in f.presses[n0:]] == ["B", "A"]
+
+
+def test_learn_move_skip_finishes_from_an_open_stop_question():
+    f, a, n0 = at_prompt()
+    f.cur = "stop"
+    r = a.learn_move(None, "keep my moves")
+    assert r["status"] == "done" and r["reason"] == "battle_won", r
+    assert f.presses[n0] == ("stop", "A") and "B" not in [k for _, k in f.presses[n0:]]
+    assert _skipped(r) == [{"type": "move_skipped", "move": "Ember", "reason": "keep my moves",
+                           "personality": 0x11111111}]
 
 
 def test_learn_move_not_discovered():
     for kw in ({"yes_no": False, "forget_cursor": True, "known": KNOWN},
-               {"yes_no": True, "forget_cursor": False, "known": KNOWN},
                {"yes_no": True, "forget_cursor": True, "known": ("over", "battle")}):
         f, a, n0 = at_prompt(**kw)
         r = a.learn_move(1, "x")
@@ -91,14 +131,10 @@ def test_learn_move_forget_cursor_desync_presses_no_a():
     f.nodes["forget"]["cursor"] = {"name": "forget", "kind": "list", "max": 0}   # the byte never moves
     r = a.learn_move(2, "x")
     assert r["status"] == "failed" and r["reason"] == "menu_desync"
-    assert [k for _, k in f.presses[n0:]] == ["A", "Down"] and f.cur == "forget"
-
-
-def test_learn_move_bad_cursor_symbol_presses_no_a_on_the_forget_screen():
-    f, a, n0 = at_prompt()
-    f.vals["forget"] = 77
-    r = a.learn_move(2, "x")
-    assert r["reason"] == "menu_desync" and [k for _, k in f.presses[n0:]] == ["A"]
+    assert [k for _, k in f.presses[n0:]] == ["A"] + ["Down", "Down", "Up", "Up", "Up", "Up", "Down", "Down"]
+    assert f.cur == "forget" and "could not be found" in r["hint"]
+    assert "Pressed: A (Yes), Down, Down, Up, Up, Up, Up, Down, Down; no A on a move" in r["hint"]
+    assert "Scratch is highlighted" in r["hint"]
 
 
 def test_learn_move_forget_screen_never_opens():
@@ -179,6 +215,28 @@ def test_catch_nickname_prompt_after_dex_page():
     assert "dex" in f.visited and f.presses[-1][0] == "dex" and f.cur == "nick"   # A only on the dex page
     assert "B" not in keys and f.unexpected == []
     assert "the rules engine checks the throw" in r["hint"]
+
+
+def test_yes_to_the_nickname_prompt_points_at_the_keyboard_not_an_unknown_screen():
+    f, a = mkc(known=("over", "battle", "bag", "dex", "naming"))
+    a.catch("Great Ball")
+    f.nodes["nick"]["on"]["A"] = "kb"
+    f.nodes["kb"] = {"cb2": "naming", "on": {}}
+    r = a.answer_prompt("yes")
+    assert r["status"] == "interrupted" and r["reason"] == "naming_keyboard", r
+    assert "nickname(" in r["hint"] and f.cur == "kb" and f.presses[-1][0] == "nick"
+
+
+@pytest.mark.parametrize("start", ["move", "bag"])
+def test_catch_from_an_open_move_menu_or_bag_goes_back_then_throws(start):
+    f, a = mkc(after_gotcha="fade")
+    f.nodes["move"] = move_menu(None)
+    f.nodes["bag"]["on"]["B"] = "act"
+    f.cur = start
+    r = a.catch("Poké Ball")
+    assert (r["status"], r["reason"]) == ("done", "caught"), r
+    assert f.keys()[:3] == ["B", "Right", "A"] and f.unexpected == []
+    assert r["closed_first"].endswith("was open: B closed it first")
 
 
 def test_catch_unknown_dex_page_stops_without_press():
@@ -370,13 +428,100 @@ def test_a_new_battle_does_not_inherit_caught():
     assert a._outcome(a._begin({})) == "unknown"      # not caught; no KO text and a live foe: not "won" either
 
 
-def test_learn_move_refused_while_the_forget_screen_is_open():
+def test_learn_move_none_refused_while_the_forget_screen_is_open():
     f, a, n0 = at_prompt()
     f.nodes["forget"]["vartext"] = "Delete a move to make\nroom for Ember?"      # the stale question text
     f.cur = "forget"
-    r = a.learn_move(2, "x")
+    r = a.learn_move(None, "x")
     assert r["status"] == "failed" and r["reason"] == "not_my_turn", r
     assert len(f.presses) == n0
+
+
+# -- tides-04 stretch 4 (notes item 98): the forget screen is the summary screen's heap struct, it fades in -------------
+LEARNED = [dict(PARTY4[0], moves=m) for m in ((52, 45, 10, 22), (33, 52, 10, 22), (33, 45, 52, 22))]
+
+
+def live_like(slot=None):
+    """The battle's forget screen as tides-04 met it: keys are lost for 40 frames after its callback2 is set, the
+    field-learned gMoveForgetCursor address reads 0 whatever the screen shows, and the game writes the learned move
+    into the party before "X forgot Y."."""
+    f, a, n0 = at_prompt()
+    f.nodes["forget"]["deaf"] = 40
+    f.stale_forget = True
+    f.nodes["forgot"]["party"] = [LEARNED[slot]] + PARTY4[1:] if slot is not None else PARTY4
+    return f, a, n0
+
+
+def _learned(r):
+    return [e for e in r["new_events"] if e["type"] == "move_learned"]
+
+
+CAL = ["Down", "Down", "Up", "Up"]
+
+
+@pytest.mark.parametrize("slot,keys,forgot", [(0, ["A", *CAL, "A"], "Tackle"),                       # e001112/e001123
+                                              (1, ["A", *CAL, "Down", "A"], "Growl"),                # e001347
+                                              (2, ["A", *CAL, "Down", "Down", "A"], "Scratch")])     # e001523
+def test_tides04_forget_waits_for_the_fade_in_and_calibrates_the_cursor(slot, keys, forgot):
+    f, a, n0 = live_like(slot)
+    r = a.learn_move(slot, "a better move")
+    assert r["status"] == "done" and r["reason"] == "battle_won", r
+    assert [k for _, k in f.presses[n0:]][:len(keys)] == keys and f.unexpected == []
+    assert f.presses[n0 + len(keys) - 1] == ("forget", "A") and f.vals["forget"] == slot
+    # audit r4 #10: move_slot is the new move's index in the learner's moves (party RAM), with its personality
+    assert _learned(r) == [{"type": "move_learned", "mon": "HOTWINGS", "learned": "Ember", "forgot": forgot,
+                            "reason": "a better move", "move_slot": slot, "personality": 0x11111111}]
+
+
+def test_tides04_e001350_a_second_call_finishes_from_the_open_forget_screen():
+    # e001349 left the forget screen open (its Down was lost in the fade-in); the next learn_move(1) went to the field
+    # path and stuck on the stale address. Now the actor owns that screen and goes on from where the cursor is.
+    f, a, n0 = live_like(1)
+    f.cur = "forget"
+    assert a.owns_forget_screen()
+    r = a.learn_move(1, "Baby-Doll Eyes does Growl's job")
+    assert r["status"] == "done", r
+    assert [k for _, k in f.presses[n0:]][:6] == [*CAL, "Down", "A"] and f.presses[n0 + 5] == ("forget", "A")
+    assert _learned(r)[0]["forgot"] == "Growl"
+
+
+def test_a_forget_that_took_another_row_is_reported_from_the_party():
+    # row == slot is an assumption (seen live in the field): the party's moves after the learn are the proof
+    f, a, n0 = live_like(1)
+    f.nodes["forgot"]["party"] = [LEARNED[2]] + PARTY4[1:]       # the game forgot Scratch, not Growl
+    r = a.learn_move(1, "x")
+    assert _learned(r)[0]["forgot"] == "Scratch" and "Growl" in r["warning"] and "Scratch" in r["warning"]
+
+
+def test_a_learn_finished_by_raw_presses_logs_the_forgotten_move(monkeypatch):
+    # tides-04: after each failed learn_move the player pressed Down / A with press_buttons, then battle_turn
+    # advance; move_learned said forgot null, "free slot". The party's moves before and after say what went.
+    f, a, n0 = live_like(2)
+    monkeypatch.setattr(learn_mod, "calibrate_cursor", lambda c, tap: (None, "no single byte"))
+    r = a.learn_move(2, "Poison Sting over Focus Energy")
+    assert r["reason"] == "menu_desync" and "Pressed: A (Yes); no A on a move" in r["hint"]
+    for k in ("Down", "Down", "A"):                                    # press_buttons
+        f.press([KeyPress(keys=(k,), hold=6, release=15)])
+    r = a.battle_turn({"advance": True})
+    assert _learned(r) == [{"type": "move_learned", "mon": "HOTWINGS", "learned": "Ember", "forgot": "Scratch",
+                            "reason": "Poison Sting over Focus Energy", "move_slot": 2, "personality": 0x11111111}], r
+
+
+def test_a_learn_answered_only_by_hand_still_logs_the_forgotten_move():
+    f, a, n0 = live_like(1)
+    f.advance(60)
+    for k in ("A", "Down", "A"):
+        f.press([KeyPress(keys=(k,), hold=6, release=50)])
+    r = a.battle_turn({"advance": True})
+    assert [(e["forgot"], e["reason"]) for e in _learned(r)] == [("Growl", "answered by hand (press_buttons)")], r
+
+
+def test_a_free_slot_learn_is_still_logged_as_one():
+    n = win_nodes("fade")
+    n["learn1"] = text("HOTWINGS learned\nEmber!", "fade")
+    f, a = mk(n, known=KNOWN, yes_no=True, forget_cursor=True)
+    r = a.battle_turn({"move": 0})
+    assert [(e["forgot"], e["reason"]) for e in _learned(r)] == [(None, "free slot")], r
 
 
 def test_learn_move_inside_the_evolution_scene_names_the_evolving_mon(monkeypatch):
@@ -425,6 +570,72 @@ def test_learn_move_inside_an_allowed_evolution_finishes_the_scene(known):
     assert f.unexpected == [] and "B" not in f.keys()
     ml = [e for e in r["new_events"] if e["type"] == "move_learned"]   # kept though the battle end cleared _learn_ctx
     assert [(e["mon"], e["forgot"]) for e in ml] == [("HOTWINGS", "Vine Whip")], r
+
+
+def test_learn_question_on_another_scene_callback_stays_the_actors():
+    # audit r4 #7a (items 188, 192): the scene's callback2 at the question may differ from the one at "is evolving"
+    f, a = mk(_evo_learn_nodes(), party=PARTY4, known=KNOWN, yes_no=True, forget_cursor=True)
+    a.battle_turn({"move": 0})
+    assert a.battle_turn({"evolution": "allow"})["prompt_kind"] == "learn_move"
+    assert a._pending_learn["evo"] is True
+    f.nodes["evo3"]["cb2"] = "mystery"
+    assert a.in_evolution_scene() and a._evo["cb2_seen"] == [CB2["mystery"]]
+    r = a.learn_move(3, "x")
+    assert r["status"] == "done" and r["reason"] == "battle_won", r
+    assert r["observed_callback2"] == CB2["mystery"] and f.unexpected == [] and "B" not in f.keys()
+    assert [(e["mon"], e["forgot"]) for e in _learned(r)] == [("HOTWINGS", "Vine Whip")], r
+
+
+@pytest.mark.parametrize("where", ["party", "over"])
+def test_a_stale_learn_question_text_off_the_scene_is_not_the_scenes(where):
+    # a learn finished by hand left _evo and _pending_learn; the battle buffer still holds "make room for Ember?".
+    # On the party menu (a field TM question) or the overworld that is the field's, not the actor's
+    f, a = mk(_evo_learn_nodes(), party=PARTY4, known=KNOWN + ("party",), yes_no=True, forget_cursor=True)
+    a.battle_turn({"move": 0})
+    a.battle_turn({"evolution": "allow"})
+    f.nodes["evo3"]["cb2"] = where
+    assert not a.in_evolution_scene()
+
+
+def test_a_cancelled_evolution_does_not_press_through_from_the_forget_screen(monkeypatch):
+    f, a = mk(_evo_learn_nodes(), party=PARTY4, known=KNOWN, yes_no=True, forget_cursor=True)
+    a.battle_turn({"move": 0})
+    a.battle_turn({"evolution": "allow"})
+    a._evo["decision"] = "cancel"
+    f.press([KeyPress(keys=("A",), hold=6, release=50)])                 # press_buttons A (Yes)
+    assert f.cur == "forget" and a.owns_forget_screen()
+    modes, drive = [], a._drive
+    monkeypatch.setattr(a, "_drive", lambda call, *k, **kw: modes.append(call.evo_mode) or drive(call, *k, **kw))
+    a.learn_move(3, "x")
+    assert modes and set(modes) == {None}
+
+
+def test_an_evolution_learn_question_of_another_move_is_not_the_scenes():
+    f, a = mk(_evo_learn_nodes(), party=PARTY4, known=KNOWN, yes_no=True, forget_cursor=True)
+    a.battle_turn({"move": 0})
+    a.battle_turn({"evolution": "allow"})
+    f.nodes["evo3"].update(cb2="mystery", vartext="Delete a move to make\nroom for Tackle?")
+    assert not a.in_evolution_scene()
+
+
+@pytest.mark.parametrize("known", [KNOWN + ("evo",), KNOWN])
+def test_learn_move_from_a_forget_screen_opened_by_hand_finishes_the_scene(known):
+    # audit r4 #7b (item 188): a hand A opened the forget screen; after the forget the scene's "Poof!" and "learned"
+    # pages are the actor's to press, not an unexpected text
+    n = _evo_learn_nodes()
+    n["forget"]["on"] = {"A": "poof"}
+    n["poof"] = {"cb2": "evo", "vartext": "1, 2, and… … … Poof!", "on": {"A": "forgot"}}
+    n["forgot"] = {"cb2": "evo", "vartext": "HOTWINGS forgot\nVine Whip.", "on": {"A": "evo4"}}
+    n["evo4"]["vartext"] = "And… HOTWINGS learned\nEmber!"
+    f, a = mk(n, party=PARTY4, known=known, yes_no=True, forget_cursor=True)
+    a.battle_turn({"move": 0})
+    a.battle_turn({"evolution": "allow"})
+    f.press([KeyPress(keys=("A",), hold=6, release=50)])                 # press_buttons A (Yes)
+    assert f.cur == "forget" and a.owns_forget_screen()
+    r = a.learn_move(3, "x")
+    assert r["status"] == "done" and r["reason"] == "battle_won", r
+    assert f.unexpected == [] and "B" not in f.keys() and f.cur == "over"
+    assert [(e["mon"], e["forgot"]) for e in _learned(r)] == [("HOTWINGS", "Vine Whip")], r
 
 
 def test_another_mons_scene_after_a_learn_inside_an_evolution_still_asks():
@@ -497,3 +708,90 @@ def test_field_evolution_not_adopted_without_the_mon_presses_nothing(monkeypatch
     f, a = _field_actor(monkeypatch, [])
     r = a.adopt_field_evolution(0x99999999)
     assert r["status"] == "failed" and r["reason"] == "not_adopted" and f.keys() == [] and a._evo is None, r
+
+
+class Ewram:
+    """EWRAM with a cursor byte (Down/Up), a tile byte that animates in step with every press and also on its own, and
+    bytes redrawn with the row (row % 2, min(row, 1), row % 2 + 3) that pass a one-step test (live: 81 of them)."""
+    CUR, TILE = 0x218EA, 0x5530
+
+    def __init__(self, twin=False, cur=0):
+        self.m = bytearray(0x40000)
+        self.m[self.CUR], self.twin = cur, twin
+
+    def tap(self, k):
+        d = 1 if k == "Down" else -1
+        if 0 <= self.m[self.CUR] + d <= 4:
+            self.m[self.CUR] += d
+            self.m[self.TILE] = (self.m[self.TILE] + d) % 256
+            r = self.m[self.CUR]
+            self.m[0x2AF5D:0x2AF60] = bytes([r % 2, min(r, 1), r % 2 + 3])
+            if self.twin:
+                self.m[0x100] = r                         # a second steady byte that follows the cursor
+
+    def advance(self, n):
+        self.m[self.TILE] = (self.m[self.TILE] + 7) % 256
+
+    def read_many(self, rs):
+        return [bytes(self.m[a - 0x02000000:a - 0x02000000 + n]) for a, n in rs]
+
+
+def test_calibrate_cursor_drops_bytes_that_change_by_themselves():
+    e = Ewram()
+    assert learn_mod.calibrate_cursor(e, e.tap) == (0x02000000 + Ewram.CUR, "")
+    assert e.m[Ewram.CUR] == 0
+
+
+@pytest.mark.parametrize("row", [3, 4])
+def test_calibrate_cursor_on_the_bottom_rows_goes_up_first(row):
+    e = Ewram(cur=row)
+    assert learn_mod.calibrate_cursor(e, e.tap)[0] == 0x02000000 + Ewram.CUR and e.m[Ewram.CUR] <= 4
+
+
+def test_a_one_step_test_would_take_the_redraw_bytes():
+    e = Ewram()
+    x0 = bytes(e.m)
+    e.tap("Down")
+    x1 = bytes(e.m)
+    e.tap("Up")
+    one = [i for i in range(len(x0)) if x1[i] - x0[i] == 1 and e.m[i] == x0[i] and i != Ewram.TILE]
+    assert len(one) > 1 and learn_mod.calibrate_cursor(e, e.tap)[0] == 0x02000000 + Ewram.CUR
+
+
+def test_calibrate_cursor_refuses_two_candidates():
+    e = Ewram(twin=True)
+    addr, why = learn_mod.calibrate_cursor(e, e.tap)
+    assert addr is None and "2 bytes" in why and e.m[Ewram.CUR] == 0
+
+
+def _learn_at(a, lines=(), text="Delete a move to make\nroom for Ember?"):
+    return a._learn_prompt(NS(lines=list(lines)), NS(text=text, cb2=CB2["evo"]))
+
+
+def test_learn_prompt_after_an_unnamed_evolution_guesses_no_4_move_mon(monkeypatch):
+    # the only 4-move member (HOTWINGS) may not be the learner: no packet beats the wrong Pokémon's
+    monkeypatch.setattr(actor_mod, "move_learn_packet", lambda *a_, **kw: {"packet": "L"})
+    f, a = mk({"act": act("act")}, party=PARTY4, known=KNOWN)
+    a._evo = {"cb2": CB2["evo"], "nick": None, "from": None, "to": None, "to_species": None, "personality": None}
+    r = _learn_at(a)
+    assert r["packet"] is None and r["packet_note"], r
+
+
+def test_learn_prompt_finds_the_learner_in_earlier_calls_of_the_battle(monkeypatch):
+    seen = []
+    monkeypatch.setattr(actor_mod, "move_learn_packet",
+                        lambda mon, mid, tb, **kw: seen.append(mon.nickname) or {"packet": "L"})
+    f, a = mk({"act": act("act")}, party=PARTY4, known=KNOWN)
+    a._battle_lines = ["SIDEKICK is trying to learn Ember."]
+    assert _learn_at(a)["packet"] == {"packet": "L"} and seen == ["SIDEKICK"]
+
+
+def test_learn_prompt_does_not_reuse_an_answered_question(monkeypatch):
+    seen = []
+    monkeypatch.setattr(actor_mod, "move_learn_packet",
+                        lambda mon, mid, tb, **kw: seen.append(mon.nickname) or {"packet": "L"})
+    f, a = mk({"act": act("act")}, party=PARTY4, known=KNOWN)
+    for done in ("SIDEKICK learned Ember!", "SIDEKICK did not learn Ember."):
+        a._battle_lines = ["SIDEKICK is trying to learn Ember.", done]
+        _learn_at(a)
+    assert "SIDEKICK" not in seen, seen

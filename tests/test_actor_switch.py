@@ -1,6 +1,6 @@
 """battle_turn({"switch": n}) in a battle: the party menu is driven by its cursor and the submenu entry's text."""
 from tests.helpers.fake_battle import act, bmon, move_menu, text
-from tests.test_actor import OVER, PARTY4, mk
+from tests.test_actor import OVER, PARTY4, mk, simple_turn
 
 KNOWN = ("over", "battle", "party")
 HOT = 0x11111111          # PARTY4[0]: the mon on the field when it is alive
@@ -54,6 +54,17 @@ def test_active_pokemon_refused_before_any_press():
     party = [PARTY4[1], dict(PARTY4[0], hp=18), PARTY4[2]]       # the living mon on the field is slot 1
     f, a, r = run(pm_nodes(), switch=1, party=party, player=bmon(personality=HOT))
     assert r["status"] == "failed" and r["reason"] == "illegal_action" and f.presses == []
+
+
+def test_a_pokemon_sharing_the_actives_personality_is_refused_honestly():
+    """Shedinja beside its Ninjask: same personality, other species; refused before any press, with the true reason."""
+    party = [dict(PARTY4[0]), dict(PARTY4[1], hp=15, species=292, personality=HOT), PARTY4[2]]
+    f, a = mk(simple_turn(), known=KNOWN, party=party, player=bmon(255, personality=HOT), party_menu=True)
+    st = a._battle_state()
+    r = a._check_switch(1, (st.player.personality, st.player.species_id))
+    assert r[0] == "illegal_action" and "shares its personality" in r[1], r
+    assert "already on the field" in a._check_switch(0, (st.player.personality, st.player.species_id))[1]
+    assert "shares its personality" in a._check_switch(1, HOT)[1]       # species unread (the party menu path)
 
 
 def test_cursor_that_does_not_move_stops_before_a():
@@ -212,3 +223,48 @@ def test_a_voluntary_switch_ends_its_turn_once_and_an_unconfirmed_one_counts_as_
     assert a.battle_turn({"switch": 2})["reason"] == "switch_unconfirmed"
     a.battle_turn({"advance": True})                                       # A was pressed: fail toward a spent turn
     assert a.conditions.turn == 2
+
+
+# -- Task 9: the pick split from the confirmation (singles presses pinned) ----------------------
+def test_open_submenu_at_call_start_keeps_its_presses():
+    f, a, r = run(pm_nodes(), start="sub", player=bmon(hp=0, personality=HOT), vals={"pcur": 2})
+    assert (r["status"], r["reason"]) == ("done", "turn"), r
+    assert f.keys() == ["A", "A"] and not f.unexpected
+
+
+def test_pick_switch_stops_when_menu_closes():
+    f, a = mk(pm_nodes(), "pm", known=KNOWN, party_menu=True, party=PARTY4, player=bmon(hp=0, personality=HOT))
+    call = a._begin({"type": "battle_turn", "switch": 2})
+    assert a._pick_switch(call, 0x33333333) is None
+    assert f.keys() == ["Down", "Down", "A", "A"] and f.cur == "go"     # the confirm half has not run
+    assert a._confirm_switched(call, 0x33333333) is None and f.keys() == ["Down", "Down", "A", "A"]
+
+
+def test_confirm_switched_watches_battler_2():
+    ally = 0x33333333
+    f, a = mk({"act2": act(None, on={"A": None}), "over": OVER}, "act2", known=KNOWN, party_menu=True,
+              party=PARTY4, player=bmon(personality=HOT), ally=bmon(personality=ally), double=True)
+    assert a._active_personality(2) == ally and a._active_personality() == HOT
+    assert a._confirm_switched(a._begin({}), ally, battler=2) is None and f.presses == []
+    r = a._confirm_switched(a._begin({}), ally)                       # battler 0 is not the ally: unconfirmed
+    assert r["reason"] == "switch_unconfirmed" and f.presses == []
+
+
+def test_refusal_texts_cover_doubles():
+    from pipeline.battle.switch import REFUSAL_TEXTS
+    assert "already in battle" in REFUSAL_TEXTS and "already been selected" in REFUSAL_TEXTS
+
+
+def test_the_bench_tells_a_shedinja_from_the_ninjask_on_the_field():
+    """Shedinja is born with Ninjask's personality: the field Pokemon is matched by personality and species; a
+    battle species no party member has (Transform, a form change) falls back to the personality."""
+    from types import SimpleNamespace as NS
+
+    from pipeline.battle.actor import BattleActor
+    a = BattleActor.__new__(BattleActor)
+    ninjask, shedinja, other = (NS(hp=10, is_egg=False, personality=p, species=s) for p, s in
+                                ((7, 291), (7, 292), (8, 3)))
+    a._party = lambda: [other, ninjask, shedinja]
+    a._dead = lambda party: set()
+    assert [i for i, _ in a._bench((7, 291))] == [0, 2]
+    assert [i for i, _ in a._bench((7, 132))] == [0]

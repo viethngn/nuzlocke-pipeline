@@ -7,7 +7,7 @@ import os
 import tempfile
 from pathlib import Path
 
-from pipeline.nuzlocke.rules import level_cap
+from pipeline.nuzlocke.rules import badge_count, level_cap
 
 
 def write_state(dir, snapshot: dict) -> None:
@@ -45,18 +45,19 @@ def _mon(m, tables) -> dict:
 
 
 def snapshot_from(state, profile, tables, extracted, goal, last_event_id, nuzlocke=None, extra=None, rules=None,
-                  battles=None) -> dict:
+                  ledger=None) -> dict:
     """`extracted` = {"bosses": bosses.json, "areas": areas.json}.
 
     badges and money come from `state.badges` / `state.money` when the reader provides them,
     else null (null when the profile has no flags/money symbols); `badges` is the count, `badge_numbers` the list; level_cap is null when badges is null.
     """
     owned = getattr(state, "badges", None)
-    badges = len(owned) if isinstance(owned, (list, tuple)) else owned
+    badges = badge_count(state, ledger)    # the count the rules enforce: never above the run ledger's (D-133)
     money = getattr(state, "money", None)
     bosses = extracted.get("bosses") or {}
-    # battles: the ledger's trainer_battles, which move the cap through the league past the last badge
-    cap = level_cap(bosses.get("segments") or [], rules, badges, bosses.get("bosses"), battles)
+    # the ledger's trainer_battles move the cap through the league past the last badge
+    cap = level_cap(bosses.get("segments") or [], rules, badges, bosses.get("bosses"),
+                    getattr(ledger, "trainer_battles", None))
     key = f"{state.map_group}.{state.map_num}"
     area = next((a for a in (extracted.get("areas") or {}).get("areas") or []
                  if key in a.get("maps", [])), None)

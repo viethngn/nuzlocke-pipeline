@@ -31,13 +31,13 @@ BTN_IN, BTN_OUT = {0: 0, 1: 0, 2: 1, 3: 2}, {0: 0, 1: 2, 2: 3}
 KB_TBL = 0x2000
 
 
-def make_rom(max_chars=12):
+def make_rom(max_chars=12, icon=3):
     rom = bytearray(0x4000)
     for p, off in (("lower", 0), ("upper", 0x20), ("symbols", 0x40)):
         for y, row in enumerate(GRIDS[p]):
             for x, ch in enumerate(row):
                 rom[KB_TBL + off + y * 8 + x] = 0 if ch == " " else encode_text(ch)[0]
-    rom[0x300:0x306] = bytes((0, max_chars, 3, 1, 1, 0x23))
+    rom[0x300:0x306] = bytes((0, max_chars, icon, 1, 1, 0x23))      # iconFunction 1 player, 2 box, 3 Pokémon
     struct.pack_into("<I", rom, 0x308, ROM_BASE + 0x400)            # the template's title text
     rom[0x400:0x40B] = encode_text("YOUR NAME?")
     return RomImage.from_bytes(bytes(rom))
@@ -56,6 +56,7 @@ class Keyboard:
         self.open, self.log, self.bad, self.final = True, [], [], None
         self.glitch, self.drop = list(glitch), list(drop)         # A-press numbers that type a wrong letter / keys dropped once
         self.party, self.a_count = list(party), 0
+        self.pc_message = self.pc_wait = False    # pc_message: OK shows "sent to the PC" inside the keyboard, A closes it
         # the struct is a live heap block: a MemBlock header {allocated, magic 0xA3A3, size, prev, next} right before it
         struct.pack_into("<HHIII", self.ew, STRUCT - EW - 16, 1, 0xA3A3, 0x2000, STRUCT - 16, STRUCT - 16)
         self.sync()
@@ -124,16 +125,19 @@ class Keyboard:
 
     def key_A(self):
         self.a_count += 1
+        if self.pc_wait:
+            self.open = self.pc_wait = False
+            return
         if self.x == 8:
             if self.y == 2:
-                self.open, self.final = False, self.buf
+                self.open, self.final, self.pc_wait = self.pc_message, self.buf, self.pc_message
             else:
                 self.bad.append(f"A on button {self.y}")
             return
         ch = GRIDS[self.page][self.y][self.x]
         if self.a_count in self.glitch:
             ch = "Q"
-        if ch == " " or len(self.buf) >= self.max:
+        if len(self.buf) >= self.max:            # a blank cell types a space, as on the game's keyboard
             return
         self.buf += ch
         if len(self.buf) == self.max:
@@ -165,14 +169,14 @@ def explored():
     return _GRAPH
 
 
-def make_exec(kb, max_chars=12, party=(), layout="expansion", read_back=False):
+def make_exec(kb, max_chars=12, party=(), layout="expansion", read_back=False, icon=3, player=""):
     def names():   # read_back: the confirmed name comes back through the real struct decoder
         if not (read_back and kb.final):
             return list(party)
         return [*party, decode_party_mon(build_party_mon(layout=layout, nickname=kb.final), layout).nickname]
 
-    ex = Executor(kb, make_profile(explored(), layout), make_rom(max_chars), reader=lambda c, p: GameState(
-        frame=0, mode="dialogue", map_group=0, map_num=0, x=0, y=0, party=[
+    ex = Executor(kb, make_profile(explored(), layout), make_rom(max_chars, icon), reader=lambda c, p: GameState(
+        frame=0, mode="dialogue", map_group=0, map_num=0, x=0, y=0, player_name=player or kb.final or "", party=[
             NS(personality=i + 1, nickname=n, species=1, level=5, hp=10, max_hp=10, status=0) for i, n in enumerate(names())]))
     ex._read_pc = lambda: {"boxes": []}
     return ex
@@ -246,6 +250,13 @@ def test_a_dropped_a_press_is_pressed_again():
     assert make_exec(kb).nickname("Ab")["status"] == "done" and kb.final == "Ab"
 
 
+def test_a_blank_cell_types_a_space():
+    assert char_cells({"grids": {"upper": ["AB C"]}})[" "] == [("upper", 2, 0)]
+    kb = Keyboard()
+    r = make_exec(kb, read_back=True).nickname("Beacon Fire")
+    assert r["status"] == "done" and r["reason"] == "named" and kb.final == "Beacon Fire" and kb.bad == []
+
+
 def test_unsupported_character_refused_before_pressing():
     kb = Keyboard()
     r = make_exec(kb).nickname("Pe@ble")
@@ -294,6 +305,124 @@ def test_not_discovered_presses_nothing():
     assert r["reason"] == "not_discovered" and "naming_screen" in r["hint"] and kb.log == []
 
 
+def test_the_player_name_keyboard_is_checked_against_the_player_name_not_the_party():
+    kb = Keyboard(max_chars=7)
+    r = make_exec(kb, max_chars=7, icon=1, party=["Marin"]).nickname("Marin")    # a Pokémon's name is no bar here
+    assert r["status"] == "done" and r["reason"] == "named" and r["what"] == "player" and kb.final == "Marin"
+    assert "nickname_event" not in r
+    kb = Keyboard(max_chars=7)
+    r = make_exec(kb, max_chars=7, icon=1, player="WALKER").nickname("Marin")
+    assert r["reason"] == "named_unverified" and r["what"] == "player" and "WALKER" in r["hint"]
+
+
+def test_a_keyboard_of_unknown_kind_says_it_may_be_the_player_or_a_box():
+    kb = Keyboard()
+    r = make_exec(kb, icon=0).nickname("Marin")
+    assert r["reason"] == "named_unverified" and "player's or a box's" in r["hint"] and "nickname_event" not in r
+
+
+def test_a_pokemon_name_says_what_it_named():
+    kb = Keyboard()
+    r = make_exec(kb, read_back=True).nickname("Pebble")
+    assert r["reason"] == "named" and r["what"] == "pokemon"
+
+
+def _full_party_catch(n_party):
+    kb = Keyboard()
+    kb.pc_message = True
+    ex = make_exec(kb, party=[f"Mate{c}" for c in "abcdef"[:n_party]])
+    ex._read_pc = lambda: {"boxes": [{"index": 0, "mons": [{"slot": 0, "mon": NS(
+        personality=99, nickname=kb.final, species=1)}] if kb.final and not kb.open else []}]}
+    return kb, ex
+
+
+def test_a_catch_named_with_a_full_party_presses_through_the_sent_to_pc_message():
+    kb, ex = _full_party_catch(6)
+    r = ex.nickname("Pebble")
+    assert r["status"] == "done" and r["reason"] == "named" and r["where"] == "box" and r["sent_to_pc"] is True
+    assert not kb.open and kb.log[-1][0] == "A" and kb.bad == []
+
+
+def test_a_keyboard_still_open_after_ok_without_a_full_party_presses_no_a():
+    kb, ex = _full_party_catch(5)
+    r = ex.nickname("Pebble")
+    assert r["reason"] == "menu_desync" and kb.open and "sent_to_pc" not in r
+    ok = max(i for i, (k, p, x, y) in enumerate(kb.log) if k == "A" and x == 8)
+    assert [k for k, *_ in kb.log[ok + 1:]] == []
+
+
+def test_the_sent_to_pc_step_presses_no_a_off_the_ok_cell():
+    kb, ex = _full_party_catch(6)
+    real = ex.naming.message
+
+    def moved():                                   # something moved the cursor off OK while the message showed
+        kb.x, kb.y = 0, 0
+        kb.sync()
+        return real()
+
+    ex.naming.message = moved
+    r = ex.nickname("Pebble")
+    assert r["reason"] == "menu_desync" and kb.open and "sent_to_pc" not in r
+    ok = max(i for i, (k, p, x, y) in enumerate(kb.log) if k == "A" and x == 8)
+    assert kb.log[ok + 1:] == []
+
+
+def test_a_keyboard_that_closes_while_the_message_settles_gets_no_a():
+    kb, ex = _full_party_catch(6)
+
+    def late_close():                              # it was only slow: it closes during the settle wait
+        kb.open = kb.pc_wait = False
+        kb.sync()
+        return ""
+
+    ex.naming.message = late_close
+    r = ex.nickname("Pebble")
+    assert r["reason"] == "named" and r["where"] == "box"
+    ok = min(i for i, (k, p, x, y) in enumerate(kb.log) if k == "A" and x == 8)
+    assert kb.log[ok + 1:] == []
+
+
+def test_a_dropped_ok_with_a_full_party_confirms_but_claims_no_pc():
+    kb = Keyboard()                                # a gift: no sent-to-PC message, the OK press is dropped once
+    ex = make_exec(kb, party=[f"Mate{c}" for c in "abcdef"], read_back=True)
+    real, dropped = kb.press, []
+
+    def press(seq):
+        if seq[0].keys[0] == "A" and (kb.x, kb.y) == (8, 2) and not dropped:
+            dropped.append(1)
+            kb.log.append(("A", kb.page, kb.x, kb.y))
+            return 0
+        return real(seq)
+
+    kb.press = press
+    r = ex.nickname("Pebble")
+    assert r["status"] == "done" and r["where"] == "party" and kb.final == "Pebble" and "sent_to_pc" not in r
+
+
+def test_choose_yes_that_opens_the_keyboard_points_at_nickname():
+    kb = Keyboard()
+    kb.open = False
+    kb.sync()
+    ex = make_exec(kb)
+    asked = [True]
+    real = kb.press
+
+    def press(seq):
+        if asked[0] and seq[0].keys[0] == "A":             # YES on "Give a nickname?": the keyboard opens
+            asked[0], kb.open = False, True
+            kb.sync()
+            return 0
+        return real(seq)
+
+    kb.press = press
+    ex._read = lambda c, p: GameState(frame=0, mode="dialogue" if asked[0] else "unknown", map_group=0, map_num=0,
+                                      x=0, y=0, party=[], text="Give a nickname?", prompt_open=asked[0], cursor=0)
+    r = ex.choose(0)
+    assert r["status"] == "interrupted" and r["reason"] == "naming_keyboard" and "nickname(" in r["hint"]
+    assert r["text"] == "Give a nickname?"                 # the pages read on the way, for the log (review A2)
+    assert kb.log == []                                    # nothing pressed on the keyboard
+
+
 # -- the rules -----------------------------------------------------------------------------------------------------
 def test_ledger_party_pc_and_dead_names_are_all_taken(env):
     eng = make_engine(env)
@@ -317,14 +446,25 @@ def test_uniqueness_can_be_turned_off(env):
 
 
 def test_a_catch_without_a_name_is_noted_until_named(env):
-    from tests.test_nuzlocke_engine import Sink
+    from tests.test_nuzlocke_engine import Sink, end, wild
     eng = make_engine(env)
     sink = Sink()
-    ev = {"id": "e9", "type": "catch", "data": {"personality": 7, "species": 1, "nickname": None, "level": 3, "encounter": "e8"}}
-    eng.after("battle_turn", {}, {"status": "done"}, st(), st(), [ev], sink)
-    assert any(c[1].get("note") == "nickname_missing" for c in sink.of("rule_note"))
-    eng.ledger.apply({"id": "e10", "type": "nickname", "data": {"personality": 7, "name": "Pebble"}})
-    assert "pebble" in {n.casefold() for n in eng.ledger.nicknames}
+    party = [mon(100, nick="Starter")]
+    wild(eng, sink, species=10, pers=777, party=party)
+    end(eng, sink, "caught", party=party)              # the catch is written by the battle's end, with no name
+    catch = sink.of("catch")[0][1]
+    notes = [c[1] for c in sink.of("rule_note") if c[1].get("note") == "nickname_missing"]
+    assert catch["nickname"] is None and [(n["personality"], n["species"]) for n in notes] == [(777, 10)]
+    assert eng.ledger.unnamed == {777: 10}
+    eng.ledger.apply({"id": "e10", "type": "nickname", "data": {"personality": 777, "name": "Pebble"}})
+    assert "pebble" in {n.casefold() for n in eng.ledger.nicknames} and eng.ledger.unnamed == {}
+
+
+def test_a_dead_member_with_no_nickname_is_named_by_its_species(env):
+    eng = make_engine(env)
+    eng.ledger.apply({"id": "e1", "type": "gift", "data": {"personality": 9, "species": 258, "nickname": None, "level": 5}})
+    eng.ledger.apply({"id": "e2", "type": "death", "data": {"personality": 9, "species": 258}})
+    assert eng.ledger.summary()["dead"] == ["species 258"]
 
 
 def test_guide_has_a_nicknames_topic():
@@ -390,3 +530,66 @@ def test_discovery_step_presses_nothing_off_the_recorded_keyboard():
     out.mode_signatures["naming_screen"] = 0x08123457
     assert not step_naming_screen(kb, out, make_rom())
     assert kb.log == []
+
+
+# -- finding the keyboard struct (the pointer variable discovery saw can die with the emulator session) --------------
+def _garbage_ptr(kb):
+    """After an emulator restart the recorded pointer variable reads 0xEEEEEEEE and no RAM word holds the struct."""
+    orig = kb.sync
+
+    def sync():
+        orig()
+        struct.pack_into("<I", kb.ew, PTRVAR - EW, 0xEEEEEEEE)
+    kb.sync = sync
+    kb.sync()
+    return kb
+
+
+def test_nickname_finds_the_live_keyboard_block_when_the_pointer_variable_is_garbage():
+    kb = _garbage_ptr(Keyboard())
+    r = make_exec(kb).nickname("Pebble")
+    assert r["status"] == "done" and kb.final == "Pebble" and kb.bad == []
+
+
+@pytest.mark.parametrize("how", ["freed", "no_template", "two_blocks"])
+def test_nickname_without_one_live_keyboard_block_presses_nothing(how):
+    kb = Keyboard()
+    if how == "freed":
+        struct.pack_into("<H", kb.ew, STRUCT - EW - 16, 0)
+    orig = kb.sync
+
+    def sync():
+        orig()
+        if how == "no_template":
+            struct.pack_into("<I", kb.ew, STRUCT - EW + TMPL, 0)
+        if how == "two_blocks":                                              # a second allocated block holding a template
+            struct.pack_into("<HHIII", kb.ew, 0x10000 - 16, 1, 0xA3A3, 0x2000, STRUCT - 16, STRUCT - 16)
+            struct.pack_into("<I", kb.ew, 0x10000 + TMPL, ROM_BASE + 0x300)
+    kb.sync = sync
+    kb.sync()
+    r = make_exec(kb).nickname("Pebble")
+    assert r["status"] == "failed" and r["reason"] == "not_discovered" and kb.log == []
+
+
+def test_discovery_records_offsets_from_the_heap_blocks_data_not_an_incidental_pointer():
+    """A RAM word pointing 0x10 into the struct (closer below the buffer than the struct's start) is not the struct."""
+    from pipeline.rom.discover.naming_screen import step_naming_screen
+    kb, out = Keyboard(), _step_found()
+    struct.pack_into("<I", kb.ew, 0x33718, STRUCT + 0x10)
+    assert step_naming_screen(kb, out, make_rom()), out.pending
+    lay = out.layouts["NamingScreen"]
+    assert (lay["buffer_off"], lay["page_off"], lay["template_off"]) == (BUF, PAGE, TMPL)
+    assert out.symbols["sNamingScreen"].addr == PTRVAR
+
+
+def test_discovery_keeps_an_agreeing_complete_pages_map_when_a_page_was_not_typed():
+    from pipeline.rom.discover.naming_screen import step_naming_screen
+    for old, ok in ((dict(PAGE_VAL), True), ({"upper": 1, "lower": 0, "symbols": 2}, False)):
+        kb, out = Keyboard(), _step_found()
+        key_a = kb.key_A
+        kb.key_A = lambda: None if kb.page == "symbols" else key_a()          # the symbols page's A is dropped
+        out.layouts["NamingScreen"] = {"pages": old}
+        assert bool(step_naming_screen(kb, out, make_rom())) is ok, out.pending
+        assert ("NamingScreen.pages" in out.pending) is not ok
+        if ok:
+            assert out.layouts["NamingScreen"]["pages"] == PAGE_VAL

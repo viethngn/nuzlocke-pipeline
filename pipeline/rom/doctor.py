@@ -3,6 +3,7 @@
 
 Requirement keys: ``symbol:NAME``, ``layout:NAME``, ``mode:NAME`` (mode_signatures), ``battle_sig:NAME``,
 ``table:NAME`` (rom_tables), ``mechanics:NAME``, ``extracted:FILE`` (roms/<id>/extracted/FILE.json).
+``mechanics:engine`` holds only when the profile's engine is the one whose constants pipeline/ keeps (engine.ENGINE).
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ import json
 from pipeline import paths
 from pipeline.battle.catch import BAG_SYMBOLS
 from pipeline.battle.switch import NEEDS_SYMBOLS as SWITCH_SYMBOLS
+from pipeline.rom.engine import engine_mismatch
 from pipeline.rom.profile import load_profile
 
 CORE = ["symbol:gSaveBlock1Ptr", "symbol:sb1.pos", "symbol:sb1.location", "symbol:gPlayerParty",
@@ -27,20 +29,31 @@ BATTLE = ["symbol:gBattleMons", "layout:BattlePokemon", "symbol:gActionSelection
 
 MENUS = ["mode:start_menu", "mode:party_menu", "mode:party_submenu", "symbol:gStartMenuCursor",
          "symbol:gPartyMenuCursor", "symbol:gPartySubmenuCursor", "symbol:sStartMenuActions",
-         "symbol:sPartySubmenuActions", "layout:FieldMenus"]       # (the field menus; not the battle switch's needs)
+         "symbol:sPartyMenuInternal", "layout:PartyMenuInternal", "layout:FieldMenus"]   # (the field menus)
+
+# Fields of a heap block (the game's Alloc'd structs): their address differs per map and per screen, so a fixed
+# address is evidence only. symbol -> (static pointer symbol, layout naming the offset) that reads it, or None while
+# no pointer is known (then the reader re-verifies what it reads and refuses as not_discovered).
+HEAP_FIELDS: dict[str, tuple[str, str] | None] = {
+    "sPartySubmenuActions": ("sPartyMenuInternal", "PartyMenuInternal"),
+    "gMoveForgetCursor": None,          # learn_move calibrates the summary screen's cursor on the screen every time
+    "sStorage.menuItems": None,         # sStorage (pokemon_storage_system.c) is Alloc'd
+    "sChooseBoxMenu.curBox": None,      # sChooseBoxMenu points into sStorage
+}
 
 PC_NEED = ["mode:pc_storage", "symbol:sBoxCursorArea", "symbol:sBoxCursorPosition", "symbol:sStorage.menuItems",
            "symbol:sChooseBoxMenu.curBox", "layout:PCStorage"]
 MART_NEED = ["mode:mart_list", "mode:bag", "symbol:sMartInfo.itemList", "layout:Mart", "symbol:gBagPosition",
              "symbol:gBagPosition.pocket", "layout:FieldMenus", "layout:Bag", "extracted:items", "extracted:places",
              "symbol:sb1.money", "symbol:sb2.encryptionKey"]
-NAMING_NEED = ["mode:naming_screen", "symbol:sNamingScreen", "symbol:sNamingCursor", "layout:NamingScreen"]
+NAMING_NEED = ["mode:naming_screen", "symbol:sNamingCursor", "layout:NamingScreen"]
 # fish reads the bite text only from gTextPrinters (D-124: recorded by hand, no discover step yet)
 FISH_NEED = (CORE + MAP + DIALOGUE + MENUS + ["symbol:gStringVar4", "symbol:gBagPosition", "symbol:gBagPosition.pocket",
                                               "mode:field_bag", "layout:Bag", "extracted:items", "symbol:gSaveBlock2Ptr",
                                               "symbol:sb2.encryptionKey", "symbol:gTextPrinters"])
 SURF_NEED = ["symbol:gPlayerAvatar", "layout:PlayerAvatar"]    # the surfing flag (water method; fish's ashore check)
-NO_STEP = {"symbol:gTextPrinters"}                              # no discover step fills these: the doctor names them only
+RUN_OPT = ["symbol:gPlayerAvatar", "layout:AutoRun"]   # the landing wait, the auto-run byte (run_state)
+NO_STEP = {"symbol:gTextPrinters", "mechanics:engine"}          # no discover step fills these: the doctor names them only
 PC_TOOLS_NEED =(CORE + MAP + DIALOGUE + PC_NEED + ["symbol:gPokemonStoragePtr", "layout:Storage", "extracted:species",
                                                     "extracted:world_graph", "extracted:places"])
 
@@ -48,6 +61,7 @@ PC_TOOLS_NEED =(CORE + MAP + DIALOGUE + PC_NEED + ["symbol:gPokemonStoragePtr", 
 TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
     "get_state": (CORE, CORE_OPT + DIALOGUE),
     "walk_to": (CORE + MAP, CORE_OPT + DIALOGUE),
+    "step": (CORE + MAP, CORE_OPT + DIALOGUE),
     "travel_to": (CORE + MAP + DIALOGUE + ["extracted:world_graph"],
                   CORE_OPT + ["extracted:items", "extracted:areas", "extracted:maps", "extracted:script_events",
                               "symbol:sb1.flags", "mechanics:badge_flags", "layout:Bag", "extracted:places"]),
@@ -67,6 +81,11 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
     "use_repel": (CORE + DIALOGUE + MENUS + ["symbol:gStringVar4", "symbol:gBagPosition", "symbol:gBagPosition.pocket",
                                              "mode:field_bag", "layout:Bag", "extracted:items", "symbol:gSaveBlock2Ptr",
                                              "symbol:sb2.encryptionKey"], CORE_OPT),
+    "set_exp_share": (CORE + DIALOGUE + MENUS + ["symbol:gStringVar4", "symbol:gBagPosition", "symbol:gBagPosition.pocket",
+                                                 "mode:field_bag", "layout:Bag", "extracted:items", "symbol:gSaveBlock2Ptr",
+                                                 "symbol:sb2.encryptionKey"], CORE_OPT),
+    "set_running": (CORE, CORE_OPT + RUN_OPT),
+    "save_game": (CORE + DIALOGUE + MENUS + ["symbol:gStringVar4"], CORE_OPT),
     "fish": (FISH_NEED, CORE_OPT + SURF_NEED),
     "grind": (CORE + MAP + BATTLE + DIALOGUE, CORE_OPT + ["extracted:species", "layout:BattlePokemon"]),
     "buy": (CORE + MAP + DIALOGUE + MART_NEED + ["extracted:world_graph", "symbol:gSaveBlock2Ptr"], CORE_OPT + ["extracted:script_events"]),
@@ -79,19 +98,26 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
     "bench": (PC_TOOLS_NEED, CORE_OPT),
     "unbench": (PC_TOOLS_NEED, CORE_OPT),
     "interact": (CORE + MAP + DIALOGUE, CORE_OPT),
-    "advance_dialog": (CORE + DIALOGUE, CORE_OPT),
+    "advance_dialog": (CORE + DIALOGUE, CORE_OPT + ["mode:egg_hatch"]),
     "choose": (CORE + DIALOGUE, CORE_OPT),
     "press_buttons": (CORE, CORE_OPT),
     "battle_preview": (CORE + BATTLE, CORE_OPT),
-    "battle_turn": (CORE + BATTLE, CORE_OPT + [f"symbol:{s}" for s in SWITCH_SYMBOLS]
-                    + ["mode:party_menu", "layout:PartyMenuInternal", "layout:FieldMenus"]),   # the optional ones: {"switch": n}
-    "answer_prompt": (CORE + BATTLE, CORE_OPT),
+    "battle_turn": (CORE + BATTLE, list(dict.fromkeys(
+        CORE_OPT + [f"symbol:{s}" for s in SWITCH_SYMBOLS]
+        + ["mode:party_menu", "layout:PartyMenuInternal", "layout:FieldMenus"]          # {"switch": n}
+        + [f"symbol:{s}" for s in BAG_SYMBOLS] + ["mode:bag", "layout:Bag", "symbol:gTextPrinters"]   # {"item": ...}
+        + ["symbol:gMultiUsePlayerCursor", "battle_sig:target_picker", "battle_sig:party_select"]))),   # doubles
+    "answer_prompt": (CORE + BATTLE, CORE_OPT + ["mode:egg_hatch"]),
+    "choose_party": (CORE + [f"symbol:{s}" for s in SWITCH_SYMBOLS]
+                     + ["mode:party_menu", "layout:PartyMenuInternal", "layout:FieldMenus"], CORE_OPT),
     "catch": (list(dict.fromkeys(CORE + BATTLE + [f"symbol:{s}" for s in BAG_SYMBOLS]
                                  + ["mode:bag", "layout:Bag", "symbol:gBattleTypeFlags"])), CORE_OPT),
-    "learn_move": (CORE + BATTLE + ["mode:move_forget", "symbol:gMoveForgetCursor", "battle_sig:yes_no"], CORE_OPT),
+    "learn_move": (CORE + BATTLE + ["mode:move_forget", "battle_sig:yes_no"], CORE_OPT),
     "bag": (["symbol:gSaveBlock1Ptr", "symbol:gSaveBlock2Ptr", "symbol:sb2.encryptionKey", "layout:Bag",
              "extracted:items"], ["symbol:gBagPockets"]),
     "team": (CORE + ["table:moves", "extracted:species", "extracted:items"], CORE_OPT),
+    "exp_share": (CORE + ["layout:Bag", "extracted:items"], CORE_OPT),
+    "running": (CORE, CORE_OPT + RUN_OPT),
     "pc": (["symbol:gPokemonStoragePtr", "layout:Storage", "extracted:species"], ["table:moves"]),
     "area_info": (["extracted:areas"], ["mechanics:badge_flags", "symbol:sb1.flags"]),
     "species_info": (["extracted:species", "extracted:learnsets"], []),
@@ -100,26 +126,47 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
     "find_item": (["extracted:items"], ["symbol:sb1.flags", "symbol:gSaveBlock2Ptr", "layout:Bag"]),
     "item_info": (["extracted:items"], ["layout:Bag"]),
     "narrate": ([], []),
+    "recap": (["extracted:bosses"], []),
     "screenshot": ([], []),
+    "look": ([], []),
     "ask_user": ([], []),
     "user_answer": ([], []),
     "help": ([], []),
 }
+# The walk (map), battle and extracted-data tools, choose_party (PICKS), advance_dialog (tile behaviours) and
+# get_state (its detail mode's world and battle constants) read engine constants (engine.ENGINE_FACTS): they need the engine.
+TOOL_NEEDS = {t: (req + ["mechanics:engine"] if t in ("choose_party", "advance_dialog", "get_state") or any(
+                  k in ("symbol:gBackupMapLayout", "symbol:gBattleMons") or k.startswith(("extracted:", "table:"))
+                  for k in req) else req, opt)
+              for t, (req, opt) in TOOL_NEEDS.items()}
 
 # tools whose live path has not run against the real game yet (the doctor shows `live_verified: false`)
 LIVE_UNVERIFIED = {
     "find_encounter": "rod methods (and water with an unconfirmed surf bit) are unit-tested only",
+    "exp_share": "flag 0x20 decoded from the ROM (Seaglass 3.0), never read live",
+    "set_exp_share": "unit-tested only: the bag USE path, the game's turned on/off text and the flag read-back",
+    "running": "the message tracking verified live; the Seaglass flag SaveBlock2+0xF2C bit 0 was measured by hand on a "
+               "test run, its read through gSaveBlock2Ptr is unit-tested only",
+    "set_running": "unit-tested only: R and its \"Auto Run Enabled.\" / \"Auto Run Disabled.\" box were seen live "
+                   "through press_buttons (A closed it); the tool's own read-and-close path never ran live",
+    "save_game": "unit-tested only against expansion 1.9.3's save dialog texts (start_menu.c); Seaglass's texts, the "
+                 "YES/NO read and mGBA's savegamePath (the run's own battery file) are not live-checked",
+    "choose_party": "unit-tested only against expansion 1.9.3's choose-half party menu (CONFIRM in the cursor ring, "
+                    "ENTER / NO ENTRY); refused on a real run until the live partner check (plan Task 20)",
 }
 
 # live-verified for part of their job: still `live_verified: true`, with the note on what is not
 LIVE_PARTIAL = {
+    "battle_turn": "moves, switches, run and advance verified live; {\"item\": ...} (bag, in-battle party menu, the refusal "
+                   "text via gTextPrinters) is unit-tested only",
     "fish": "verified live with an Old Rod at the Route 102 pond (no_bite twice, a bite -> A on 'A POKéMON's on the hook!' -> wild Magikarp/Goldeen "
             "with the encounter method 'rod'); the text comes from the text printers (gTextPrinters), recorded by hand; Good/Super Rod untested",
     "use_repel": "verified live (Repel: bag 1 -> 0, repel_used event); the repel step counter in RAM was not located",
     "learn_move": "the field's TM / Rare Candy question verified live (Facade replaced Growl via field_learn_move, forget cursor read back); "
                   "the battle's 'Delete a move?' path is unit-tested only",
     "answer_prompt": "verified live for the nickname question (answer no); use_next and shift prompts are unit-tested only",
-    "grind": "verified live on Route 102 (7 battles, lead Lv. 10 -> 11); low HP, trainer, cap-limit and switch paths are unit-tested only",
+    "grind": "the cut grind of D-175 (the lead's chosen move, hand-back on danger, cap, blocked move or trainer) is unit-tested "
+             "only; the older grind was verified live on Route 102 (7 battles, lead Lv. 10 -> 11)",
     "buy": "verified live at Petalburg's Mart (Potion x2, X Speed, Orange Mail; a missing Great Ball refused from the live list); "
            "the price-mismatch back-out and the wrong-item correction are unit-tested only",
     "sell": "verified live (Poké Ball x1, a single Orange Mail with no quantity window); the offer-mismatch back-out is unit-tested only",
@@ -182,7 +229,17 @@ for _k in ("mode:mart_list", "symbol:sMartInfo.itemList", "layout:Mart"):
     PRODUCERS[_k] = ("mart", "in front of a Mart clerk, facing them, with an item in the bag; the step first checks in RAM that you "
                              "face the clerk (places.json), then presses A only on them, on text-verified entries and the first "
                              "item, never on a YES (nothing is bought or sold)")
+for _k in ("symbol:gMultiUsePlayerCursor", "battle_sig:target_picker", "battle_sig:party_select"):
+    PRODUCERS[_k] = ("battle_doubles", "in a trainer double battle at the left Pokémon's action menu, on a test run; the step "
+                                       "opens FIGHT, a move's target picker and the party menu and backs out with B; it "
+                                       "never confirms a move or an item")
+PRODUCERS["mode:egg_hatch"] = ("egg_hatch", "on a test run, at an Egg's hatch stopped on 'Would you like to nickname the newly "
+                                            "hatched X?' with YES/NO showing; the step presses nothing")
 PRODUCERS["battle_sig:yes_no"] = ("learn_move", "at a learn-move prompt (\"Delete a move?\")")
+for _k in ("layout:AutoRun",):         # the byte itself: symbol sb2.autoRun / sb1.autoRun / autoRun
+    PRODUCERS[_k] =("run_state", "test run only, in the overworld on an open outdoor tile with no grass or trainer around; "
+                                  "the step takes one-tile steps out and back and taps the run key four times, reading and "
+                                  "closing its message each time (left in the overworld as found)")
 
 
 def _has(profile, key: str, rom_id: str) -> bool:
@@ -198,6 +255,8 @@ def _has(profile, key: str, rom_id: str) -> bool:
         return name in profile.battle_signatures
     if kind == "table":
         return bool(profile.rom_tables.get(name))
+    if key == "mechanics:engine":
+        return engine_mismatch(profile) is None
     if kind == "mechanics":
         return name in profile.mechanics
     if kind == "extracted":
@@ -216,6 +275,11 @@ def unverified(profile) -> list[dict]:
     if st and any("not a checksum" in e for e in st.get("evidence") or []):
         out.append({"what": "layout:Storage", "why": "slot size not confirmed by a boxed Pokémon's checksum",
                     "fix": ("storage", "after depositing a Pokémon in a box")})
+    for name, via in HEAP_FIELDS.items():
+        if name in profile.symbols and (via is None or via[0] not in profile.symbols or not profile.layouts.get(via[1])):
+            out.append({"what": f"symbol:{name}", "why": "a heap field stored as a fixed address with no pointer + offset "
+                        + (f"(symbol:{via[0]}, layout:{via[1]})" if via else "known yet (readers re-verify and refuse)")
+                        + ": it moves with the heap per map", "fix": PRODUCERS.get(f"symbol:{via[0]}") if via else None})
     if not profile.verified:
         out.append({"what": "profile", "why": "profile.verified is false", "fix": None})
     return out
@@ -230,7 +294,9 @@ def diagnose(rom_id: str, tools: list[str] | None = None) -> dict:
         ok = _has(profile, key, rom_id)
         r = {"need": key, "present": ok}
         if not ok:
-            if key.startswith("extracted:"):
+            if key == "mechanics:engine":
+                r["why"] = engine_mismatch(profile)
+            elif key.startswith("extracted:"):
                 from pipeline.rom.extract import step_writing
                 step = step_writing(key.split(":", 1)[1])
                 r["fix"] = {"command": f"nuz extract {rom_id}" + (f" --only {step}" if step else ""),
@@ -266,7 +332,8 @@ def render(rep: dict) -> str:
         for r in t["requires"]:
             if not r["present"]:
                 fix = r.get("fix")
-                lines.append(f"          needs {r['need']}" + (f"  -> {fix['command']}  [{fix['when']}]" if fix else ""))
+                lines.append(f"          needs {r['need']}" + (f"  -> {fix['command']}  [{fix['when']}]" if fix else "")
+                             + (f"  ({r['why']})" if r.get("why") else ""))
         if t["missing_optional"]:
             lines.append("          optional, absent: " + ", ".join(t["missing_optional"]))
     if rep["unverified"]:

@@ -30,8 +30,8 @@ BG_SCRIPT_KINDS = {0, 1, 2, 3, 4}
 BG_HIDDEN_ITEM = 7
 BG_SECRET_BASE = 8
 FLAG_HIDDEN_ITEMS_START = 0x1F4                 # PRIOR: 1.9.3 include/constants/flags.h, not anchored in the ROM
-FLAG_BADGE01_GET = 0x867                        # SYSTEM_FLAGS (0x860) + 0x7 .. +0xE
-BADGE_FLAGS = {FLAG_BADGE01_GET + i: i + 1 for i in range(8)}
+BADGE01_AFTER_SYSTEM = 0x7                      # FLAG_BADGE01_GET = SYSTEM_FLAGS + 0x7 (1.9.3 flags.h): only without badge_flags
+STARTER_LEVEL = 5                               # PRIOR: CB2_GiveStarter's ScriptGiveMon(species, 5, ...); live: Mudkip Lv5
 # map-script types (1.9.3 constants/map_scripts.h); 2 and 4 are (var u16, value u16, script ptr) tables
 MS_TABLE_TYPES = {2, 4}
 MS_MAX = 16
@@ -47,6 +47,20 @@ CODE_DISPATCH_MIN_BRANCHES = 8                   # compare-on-result branches of
 FLAG_LOOKAHEAD = 12                              # commands after a giveitem searched for setflag
 MART_MAX = 128
 CREATEMON_RE = re.compile(rb"\x23(....)\x00\x06", re.S)
+
+
+def flag_bases(profile) -> dict:
+    """mechanics.flag_bases (trainer_flags_start, system_flags); the base reference's (an engine seed, not read from
+    any ROM) when the profile has none: step_scripts' report says so."""
+    from pipeline.rom.profile import load_reference
+    return (getattr(profile, "mechanics", None) or {}).get("flag_bases") \
+        or load_reference("BPEE_vanilla").mechanics["flag_bases"]
+
+
+def badge_flags(profile) -> list[int]:
+    """The badge flags in badge order: mechanics.badge_flags, else SYSTEM_FLAGS + 0x7 .. + 0xE."""
+    bf = (getattr(profile, "mechanics", None) or {}).get("badge_flags")
+    return list(bf) if bf else [flag_bases(profile)["system_flags"] + BADGE01_AFTER_SYSTEM + i for i in range(8)]
 
 
 def find_createmon_native(rom: RomImage) -> dict | None:
@@ -121,6 +135,23 @@ def find_static_mon_special(rom: RomImage) -> dict | None:
         f"in {n} places with {len({u[0] for u in uses[best]})} distinct species"]}
 
 
+# sPokeballCoords {60,64},{120,88},{180,64}, sStarterLabelCoords {0,9},{16,10},{8,4}, then u16 sStarterMon[3]
+# (1.9.3 src/starter_choose.c, declared in this order; alignment padding between them)
+STARTER_RE = re.compile(rb"\x3c\x40\x78\x58\xb4\x40(?:\x00\x00)?\x00\x09\x10\x0a\x08\x04(?:\x00\x00)?(......)", re.S)
+
+
+def find_starter_mon(rom: RomImage) -> dict | None:
+    """sStarterMon, the Birch-bag starter species, found by the two coordinate tables declared before it."""
+    data = rom.bytes_at(ROM_BASE, len(rom))
+    for m in STARTER_RE.finditer(data):
+        sps = list(struct.unpack("<3H", m.group(1)))
+        if all(0 < sp < 2048 for sp in sps):
+            return {"addr": ROM_BASE + m.start(1), "species": sps, "evidence": [
+                f"three u16 species after the ball / label coordinate tables of starter_choose.c at "
+                f"{ROM_BASE + m.start():#010x}"]}
+    return None
+
+
 def find_std(rom: RomImage) -> dict | None:
     t = find_std_scripts(rom)
     return None if t is None else dict(t, addr=int(t["addr"], 0))
@@ -147,6 +178,9 @@ class Scanner:
         self.item_bound = on.get("item_bound") if on else None
         ss = rt.get("static_mon_special")
         self.static_special = _addr(ss["addr"]) if ss else None
+        self.starter = find_starter_mon(self.rom)
+        self.badge_of = {f: i + 1 for i, f in enumerate(badge_flags(ctx.profile))}
+        self.pokemon_get = flag_bases(ctx.profile)["system_flags"]   # FLAG_SYS_POKEMON_GET: set before ChooseStarter
         self.trainers = {t["id"]: t for t in ctx.data.get("trainers", [])}
         self.tm = tm_moves(ctx.rom, ctx.tables) if "items" in rt else {}
         self.events: list[dict] = []
@@ -412,8 +446,12 @@ class Scanner:
                            species_name=self._name("species", sp), level=lv, **f)
             elif n == "special" and self.static_special is not None and c.args[0] == self.static_special:
                 self._special_mon(m, origin, prev, c, mapid)
-            elif n == "setflag" and c.args[0] in BADGE_FLAGS:
-                self._emit(m, origin, "badge", (c.args[0],), badge=BADGE_FLAGS[c.args[0]],
+            elif n == "setflag" and c.args[0] == self.pokemon_get and self.starter:
+                for sp in self.starter["species"]:     # the bag scene: ChooseStarter gives one of these
+                    self._emit(m, origin, "gift_mon", (c.addr, sp), species=sp, species_name=self._name("species", sp),
+                               level=STARTER_LEVEL, choice=True, starter=True)
+            elif n == "setflag" and c.args[0] in self.badge_of:
+                self._emit(m, origin, "badge", (c.args[0],), badge=self.badge_of[c.args[0]],
                            flag=c.args[0])
 
     def _mart(self, m, ptr: int) -> list[int] | None:
@@ -451,6 +489,8 @@ class Scanner:
         if flags & 1:
             item = self.rom.u16(d + 10)
             f = {"item": item, "item_name": self._name("item", item)}
+        if origin["source"] == "object" and origin.get("flag"):
+            f["flag"] = origin["flag"]      # the object's hide flag: the gift is there only while it is clear
         kind = "gift_mon" if side == 0 else "static_mon"
         choice = {"choice": True} if len(sps) * len(lvs) > 1 else {}
         for sp in sps:
@@ -610,6 +650,22 @@ def step_scripts(ctx) -> None:
     if counts.get("hidden_item"):
         r.note(f"hidden_item flags are FLAG_HIDDEN_ITEMS_START ({FLAG_HIDDEN_ITEMS_START:#x}, a 1.9.3 prior, not anchored "
                "in this ROM) + the bg event's id: marked flag_basis \"prior\"")
+    st = sc.starter
+    r.check("starter table found", st is not None,
+            f"sStarterMon at {st['addr']:#010x}: species {st['species']}, level {STARTER_LEVEL} (prior); gift_mon "
+            f"choices emitted where a script sets FLAG_SYS_POKEMON_GET ({sc.pokemon_get:#x}); "
+            + st["evidence"][0] if st else "no starter species table: starter choice not listed")
+    fb = flag_bases(ctx.profile)
+    r.check("flag bases from the profile", "flag_bases" in (getattr(ctx.profile, "mechanics", None) or {}),
+            f"trainer flags {fb['trainer_flags_start']:#x}, system flags {fb['system_flags']:#x}"
+            + ("" if "flag_bases" in ctx.profile.mechanics else ": the base reference's, not checked on this ROM"))
+    battles = {(e["map"], e.get("script")) for e in events if e["type"] == "trainer_battle"}
+    setters = {f: [e for e in events if e["type"] == "badge" and e["flag"] == f] for f in sc.badge_of}
+    bad = [f"{f:#x}: {len(es)} setters" if len(es) != 1 else f"{f:#x}: its script {es[0].get('script')} on map "
+           f"{es[0]['map']} starts no trainer battle" for f, es in setters.items()
+           if len(es) != 1 or (es[0]["map"], es[0].get("script")) not in battles]
+    r.check("each badge flag set by exactly one script, a trainer battle's", not bad,
+            "; ".join(bad) or ", ".join(f"badge {sc.badge_of[f]} {f:#x} on map {es[0]['map']}" for f, es in setters.items()))
     for op, (addrs, (mapid, addr)) in sorted(sc.unknown_ops.items()):
         r.undecoded("script opcode", addr, f"opcode {op:#04x}: {len(addrs)} places; first on map {mapid}")
     for nat, (addrs, (mapid, addr)) in sorted(sc.native_calls.items()):

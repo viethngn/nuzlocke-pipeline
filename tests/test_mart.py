@@ -1,5 +1,6 @@
 """buy / sell against a simulated clerk (clerk menu, buy list with a live ROM list, quantity window, price prompt,
 YES/NO, the bag in sell mode), plus the banned-items rule."""
+import dataclasses
 import struct
 from types import SimpleNamespace as NS
 
@@ -10,7 +11,9 @@ from pipeline.rom.charmap import encode_text
 from pipeline.rom.discover import EWRAM, IWRAM
 from pipeline.rom.discover.mart import find_item_list, parse_buy_prompt, parse_sell_prompt
 from pipeline.rom.profile import Profile, Symbol
-from pipeline.state.reader import GameState
+from pipeline.state.reader import GameState, Obj
+from pipeline.world.mapdata import MapData, ObjectEvent
+from pipeline.world.world import World
 from pipeline.world.rom_image import ROM_BASE, RomImage
 from tests.test_nuzlocke_engine import env, make_engine, st  # noqa: F401 - env is a fixture
 
@@ -65,6 +68,7 @@ class MartGame:
         self.ew, self.iw = bytearray(0x40000), bytearray(0x8000)
         self.money, self.bag = money, {k: dict(v) for k, v in (bag or {1: {1: 5}, 0: {28: 1}}).items()}   # pocket index -> {id: qty}
         self.list = list(lst or LIST_IDS)
+        self.map = (8, 6)
         self.screen, self.sub, self.cur, self.pos, self.qty, self.pocket = "over", "browse", 0, 0, 1, 1
         self.msg, self.log, self.bad, self.drop, self.surcharge, self.entry_presses = "", [], [], list(drop), surcharge, []
         self.slow, self.printing, self.then = slow, 0, None
@@ -143,6 +147,12 @@ class MartGame:
     # -- screens -----------------------------------------------------------------------
     def on_over(self, k):
         self.bad.append(f"over {k}")
+
+    def on_talk(self, k):                                       # a person's dialogue that is not the clerk menu
+        if k == "B":
+            self.screen = "over"
+        else:
+            self.bad.append(f"talk {k}")
 
     def on_clerk(self, k):
         if k in ("Down", "Up"):
@@ -240,7 +250,7 @@ class MartGame:
                 self.say("Turned over the item.", lambda: setattr(self, "sub", "browse"))
 
     def state(self):
-        return GameState(frame=0, mode="overworld" if self.screen == "over" else "dialogue", map_group=8, map_num=6, x=1, y=5,
+        return GameState(frame=0, mode="overworld" if self.screen == "over" else "dialogue", map_group=self.map[0], map_num=self.map[1], x=1, y=5,
                          party=[], money=self.money)
 
 
@@ -251,7 +261,7 @@ def make_exec(g, banned=()):
                             "Poké Balls": [{"id": i, "name": ITEMS[i]["name"], "qty": q} for i, q in g.bag.get(1, {}).items()],
                             "Key Items": [{"id": 709, "name": "Old Rod", "qty": 1}], "TM/HM": []}
 
-    def reach(goal, s, res, iid):
+    def reach(goal, s, res, iid, town=None, **kw):
         g.screen, g.cur, g.sub = "clerk", 0, "browse"
         g.sync()
         return None
@@ -261,6 +271,62 @@ def make_exec(g, banned=()):
 
 def clean(g):
     assert g.bad == [] and g.screen == "over"
+
+
+def real_reach_exec(g, opens, greeting, reason="choice_prompt", sub="browse", status="interrupted"):
+    """An executor whose _reach_clerk runs for real: in the mart, in front of the clerk; interact opens ``opens``."""
+    ex = make_exec(g)
+    del ex._reach_clerk
+    ex._nav = lambda: NS(places=[{"map": "8.6", "kind": "mart"}])
+    ex._clerks = lambda key, iid: [NS()]
+    ex.world_cache = NS(get=lambda *a: None)
+    ex._nurse_spot = lambda world, s, o, held=None: ((1, 5), "up")
+
+    def interact(face):
+        g.screen, g.sub, g.cur, g.msg = opens, sub, 0, greeting
+        g.sync()
+        return {"status": status, "reason": reason, "hint": greeting or None}
+    ex.interact = interact
+    return ex
+
+
+def test_the_clerk_menu_is_recognised_by_its_screen_not_its_greeting():
+    g = MartGame(money=1000)
+    r = real_reach_exec(g, "clerk", "Welcome to the herb shop!").buy("Potion", 1)
+    assert r["status"] == "done" and r["reason"] == "bought"
+    clean(g)
+
+
+def test_someone_elses_yes_no_is_left_alone():
+    g = MartGame(money=1000)
+    r = real_reach_exec(g, "talk", "Take this Pokémon?", sub="prompt").buy("Potion", 1)
+    assert r["status"] == "failed" and r["reason"] == "no_clerk_menu" and r["closed"] is False
+    assert "choose (YES is 0)" in r["hint"] and g.log == []
+
+
+def test_a_script_still_running_is_left_alone():
+    g = MartGame(money=1000)
+    r = real_reach_exec(g, "talk", "Long ago, the sea...", reason="step_budget").buy("Potion", 1)
+    assert r["reason"] == "no_clerk_menu" and r["closed"] is False and "advance_dialog" in r["hint"] and g.log == []
+
+
+def test_nobody_there_closes_nothing():
+    g = MartGame(money=1000)
+    r = real_reach_exec(g, "over", "", reason="no_dialogue", status="done").buy("Potion", 1)
+    assert r["reason"] == "no_clerk_menu" and r["closed"] is False and g.log == []
+
+
+def test_a_shop_screen_the_reach_landed_on_is_closed_with_b():
+    g = MartGame(money=1000)
+    r = real_reach_exec(g, "list", "").buy("Potion", 1)
+    assert r["reason"] == "no_clerk_menu" and r["closed"] is True
+    assert {k for k, *_ in g.log} == {"B"}
+    clean(g)
+
+
+def test_a_battle_from_the_interact_passes_through():
+    g = MartGame(money=1000)
+    assert real_reach_exec(g, "over", "", reason="battle").buy("Potion", 1)["reason"] == "battle" and g.log == []
 
 
 # -- pure parsing ------------------------------------------------------------------------------------------------
@@ -322,7 +388,9 @@ def test_buy_refuses_before_pressing():
 
 def test_item_not_in_the_live_list_is_refused_with_the_list():
     g = MartGame(money=5000)
-    r = make_exec(g).buy("Great Ball", 1)                                      # a later shop variant: not in this list
+    ex = make_exec(g)
+    ex._nav = lambda: NS(places=[])
+    r = ex.buy("Great Ball", 1)                                      # a later shop variant: not in this list
     assert r["status"] == "failed" and r["reason"] == "not_sold_here" and "Antidote" in r["hint"] and g.money == 5000
     assert g.screen == "over" and not any(k == "A" and sub in ("qty", "prompt") for k, s, sub in g.log)
 
@@ -422,3 +490,364 @@ def test_banned_items_cannot_be_bought(env):
     assert "banned" in eng.check("buy", {"item": "Great Ball", "qty": 1}, st())
     assert eng.check("buy", {"item": "Potion", "qty": 1}, st()) is None
     assert eng.check("sell", {"item": "Great Ball", "qty": 1}, st()) is None
+
+
+def test_a_shop_goal_clears_stale_evolution_answers_like_every_field_goal():
+    g = MartGame(money=1000)
+    ex = make_exec(g)
+    ex._battle = NS(_evo={"cb2": 1, "nick": "M1"})
+    ex._learn_allow_evo = False
+    assert ex.buy("Potion", 1)["status"] == "done"
+    assert ex._battle._evo is None and ex._learn_allow_evo is True
+
+
+def test_a_turn_tap_that_moved_the_player_passes_through_unchanged():
+    g = MartGame(money=1000)
+    ex = real_reach_exec(g, "over", "")
+    ex.interact = lambda face: {"status": "interrupted", "reason": "moved", "hint": "the turn tap moved the player"}
+    r = ex.buy("Potion", 1)
+    assert (r["status"], r["reason"], r["hint"]) == ("interrupted", "moved", "the turn tap moved the player")
+    assert "closed" not in r and g.log == []
+
+
+def test_a_trainer_stop_on_the_way_to_the_mart_names_what_the_player_can_call():
+    """buy and sell take no fight_trainers: a two-trainer stop's "call again with fight_trainers=True" is not passed
+    on alone; the hint names the walk that can."""
+    g = MartGame(money=1000)
+    ex = real_reach_exec(g, "clerk", "")
+    ex._nav = lambda: NS(places=[{"map": "9.9", "kind": "mart"}])
+    ex.travel_to = lambda target, **kw: {"status": "interrupted", "reason": "trainer_ahead", "hint": "A and B would see you",
+                                   "double": True, "two_trainers": True}
+    r = ex.buy("Potion", 1)
+    assert r["reason"] == "trainer_ahead" and "buy and sell take no fight_trainers" in r["hint"]
+    assert 'travel_to("9.9", fight_trainers=True)' in r["hint"]          # the mart that sells it, not any mart
+
+
+def test_a_door_stop_on_the_way_to_the_mart_names_the_travel_that_can_try_it():
+    """Review of a5d0b6b: buy takes no try_doors and calling it again stops again: the hint names travel_to."""
+    from pipeline.exec.travel import TRY_DOORS
+    g = MartGame(money=1000)
+    ex = real_reach_exec(g, "clerk", "")
+    ex._nav = lambda: NS(places=[{"map": "9.9", "kind": "mart"}])
+    ex.travel_to = lambda target, **kw: {"status": "interrupted", "reason": "door_condition_unknown", "steps": 0,
+                                         "doors": [{"map": "0.1", "at": [3, 3], "needs": ["flag 0x50 set"]}],
+                                         "hint": "nothing was pressed: the way goes through the door at (3, 3) of map 0.1, "
+                                                 "which opens only flag 0x50 set" + TRY_DOORS}
+    r = ex.buy("Potion", 1)
+    assert r["reason"] == "door_condition_unknown" and r["doors"][0]["at"] == [3, 3]
+    assert "Call again" not in r["hint"] and 'travel_to("9.9", try_doors=True), then call the tool again' in r["hint"]
+    assert r["resume"] == "walk there with travel_to first (see hint), then call the tool again"
+
+
+def test_a_detour_stop_on_the_way_to_the_mart_names_the_travel_that_walks_around():
+    g = MartGame(money=1000)
+    ex = real_reach_exec(g, "clerk", "")
+    ex._nav = lambda: NS(places=[{"map": "9.9", "kind": "mart"}])
+    ex.travel_to = lambda target, **kw: {"status": "interrupted", "reason": "trainer_ahead", "hint": "the way around is long",
+                                   "detour": True}
+    r = ex.buy("Potion", 1)
+    assert r["reason"] == "trainer_ahead" and 'travel_to("9.9", detour_limit=None)' in r["hint"]
+    assert r["resume"] == "walk there with travel_to first (see hint), then call the tool again"
+
+
+def test_the_walk_to_the_clerk_never_stops_for_a_detour():
+    g = MartGame(money=1000)
+    ex = real_reach_exec(g, "clerk", "")
+    ex._nurse_spot = lambda world, s, o, held=None: ((s.x + 2, s.y), "up")
+    seen = []
+    ex.walk_to = lambda x, y, **kw: seen.append(kw) or {"status": "interrupted", "reason": "trainer_ahead", "hint": "h"}
+    r = ex.buy("Potion", 1)
+    assert r["reason"] == "trainer_ahead" and seen == [{"confirm": True, "detour_limit": None}]
+
+
+
+def test_a_clerk_whose_only_front_tile_is_held_by_an_object_that_never_moves_refuses_at_once():
+    """The clerk (1,1) walled on its other sides, so (1,2) is the only tile in front; object 4 (face down) stands there."""
+    g = MartGame(money=1000)
+    ex = real_reach_exec(g, "clerk", "")
+    del ex._nurse_spot
+    ex._clerks = lambda key, iid: [{"local_id": 1, "x": 1, "y": 1}]
+    w, h = 6, 8
+    gw = w + 15
+    grid = [0] * (gw * (h + 14))
+    for x, y in ((0, 1), (2, 1), (1, 0)):
+        grid[(y + 7) * gw + x + 7] = 1 << 10
+    world = World(8, 6, w, h, grid, MapData(0, w, h, bytes(1024), bytes(1024)), set())
+    world.map.objects = [ObjectEvent(local_id=4, graphics_id=20, x=1, y=2, elevation=0, script=0, flag_id=0,
+                                     movement_type=8)]
+    ex.world_cache = NS(get=lambda *a: world)
+    frames = [0]
+    g.advance = lambda n: frames.__setitem__(0, frames[0] + n) or 0
+    base = g.state
+    g.state = lambda: dataclasses.replace(base(), objects=[Obj(4, 1, 2, 0, 20, False)])
+    walks = []
+    ex.walk_to = lambda *a, **kw: walks.append(a) or {"status": "done", "reason": "reached", "steps": 2}
+    r = ex.buy("Potion", 1)
+    assert (r["status"], r["reason"], r["blocked_by"]) == ("failed", "clerk_blocked", {"local_id": 4, "at": [1, 2]})
+    assert r["hint"].startswith("object local id 4 stands on (1,2), the only reachable tile in front of the clerk; another Mart")
+    assert frames == [0] and walks == [] and g.log == []
+
+
+def stacked_clerks_exec(g, front_obj=None, boxed=False):
+    """A Mart counter: clerks 1 at (1,1) and 2 at (1,2) behind counter tiles (2,1), (2,2), walled behind; the floor is
+    x >= 3, so clerk 1's only front tile is (3,1). The other clerk's tile (1,2) touches clerk 1 but no one can reach it.
+    ``front_obj``: a wanderer (local 4) staying on (3,1); ``boxed``: the player at (5,5) walled in, (3,1) free."""
+    ex = real_reach_exec(g, "clerk", "")
+    del ex._nurse_spot
+    ex._clerks = lambda key, iid: [{"local_id": 1, "x": 1, "y": 1}]
+    w, h = 8, 8
+    gw = w + 15
+    attrs = b"".join(i.to_bytes(2, "little") for i in range(512))       # metatile id = behaviour
+    grid = [0] * (gw * (h + 14))
+    walls = [(0, 0), (1, 0), (2, 0), (0, 1), (0, 2), (0, 3), (1, 3), (2, 3)]
+    walls += [(4, 5), (6, 5), (5, 4), (5, 6)] if boxed else []
+    for x, y in walls:
+        grid[(y + 7) * gw + x + 7] = 1 << 10
+    for y in (1, 2):
+        grid[(y + 7) * gw + 2 + 7] = 0x80 | 1 << 10                        # MB_COUNTER, solid
+    world = World(8, 6, w, h, grid, MapData(0, w, h, attrs, bytes(1024)), set())
+    world.map.objects = [ObjectEvent(local_id=i, graphics_id=20, x=1, y=i, elevation=0, script=0, flag_id=0,
+                                     movement_type=8) for i in (1, 2)] + (
+        [ObjectEvent(local_id=4, graphics_id=20, x=3, y=1, elevation=0, script=0, flag_id=0, movement_type=2)]
+        if front_obj else [])
+    ex.world_cache = NS(get=lambda *a: world)
+    g.advance = lambda n: 0
+    base = g.state
+    objs = [Obj(1, 1, 1, 0, 20, False), Obj(2, 1, 2, 0, 20, False)] + ([Obj(4, 3, 1, 0, 20, False)] if front_obj else [])
+    g.state = lambda: dataclasses.replace(base(), x=5, y=5, objects=objs)
+    ex.walk_to = lambda *a, **kw: {"status": "done", "reason": "reached", "steps": 2}
+    return ex
+
+
+def test_a_wanderer_on_the_front_tile_is_named_not_the_other_clerk():
+    r = stacked_clerks_exec(MartGame(money=1000), front_obj=True).buy("Potion", 1)
+    assert (r["reason"], r["blocked_by"]) == ("clerk_blocked", {"local_id": 4, "at": [3, 1]})
+    assert r["hint"].startswith("object local id 4 stands on (3,1), the only reachable tile in front of the clerk")
+
+
+def test_a_free_front_tile_out_of_reach_is_no_access_not_the_other_clerk():
+    r = stacked_clerks_exec(MartGame(money=1000), boxed=True).buy("Potion", 1)
+    assert r["reason"] == "no_access_to_clerk" and "blocked_by" not in r
+
+
+# -- which shop buy walks to (places.json marts, shop events per clerk, distance by _routes) --------------------------
+SHOPS = [{"map": "1.1", "kind": "mart", "town": "Lavaridge Town"},        # the Herb Shop: nearest, no Potion
+         {"map": "1.2", "kind": "mart", "town": "Lavaridge Town"},
+         {"map": "2.2", "kind": "mart", "town": "Fallarbor Town"},
+         {"map": "3.3", "kind": "mart", "town": "Mauville City"}]
+STEPS = {"1.1": 5, "1.2": 9, "2.2": 40, "3.3": 80}
+
+
+def shop_exec(g, sells, here=None):
+    """Outside a mart (map 8.6) unless ``here``; ``sells``: the marts whose shop event lists the item."""
+    ex = real_reach_exec(g, "clerk", "")
+    ex._nav = lambda: NS(places=SHOPS + ([{"map": here, "kind": "mart", "town": "Here"}] if here else []),
+                         map_names={k: f"Map {k}" for k in STEPS})
+    ex._clerks = lambda key, iid: [NS()] if key in sells else []
+    ex._routes = lambda keys, s, limit=4: [{"map": k, "steps": STEPS[k], "trainers_on_path": []} for k in keys
+                                                if k in STEPS][:limit]
+    went, ex.travel_kw = [], []
+    ex.travel_to = lambda target, **kw: (went.append(target), ex.travel_kw.append(kw)) and {
+        "status": "interrupted", "reason": "battle", "hint": "h"}
+    return ex, went
+
+
+
+def test_a_stale_world_graph_refuses_the_walk_to_a_mart():
+    for sells in ({"1.2"}, {"1.2", "2.2"}):          # one seller (travel) or several (routes first)
+        g = MartGame(money=1000)
+        ex, went = shop_exec(g, sells)
+        ex._graph_stale = lambda: True
+        r = ex.buy("Potion", 1)
+        assert (r["status"], r["reason"]) == ("failed", "world_graph_stale") and went == [] and g.log == []
+
+def test_buy_walks_past_a_nearer_shop_that_does_not_sell_the_item():
+    g = MartGame(money=1000)
+    ex, went = shop_exec(g, {"1.2", "3.3"})
+    ex.buy("Potion", 1)
+    assert went == ["1.2"]
+
+
+def test_buy_walks_to_the_only_far_shop_that_sells_it():
+    g = MartGame(money=1000)
+    ex, went = shop_exec(g, {"3.3"})
+    ex.buy("Potion", 1)
+    assert went == ["3.3"]
+
+
+def test_buy_takes_the_town_and_refuses_before_travel_when_nothing_sells_it():
+    g = MartGame(money=1000)
+    ex, went = shop_exec(g, {"1.2", "3.3"})
+    ex.buy("Potion", 1, town="Mauville City")
+    assert went == ["3.3"]
+    ex.buy("Potion", 1, town=" 1.2 ")                               # the mart's map id
+    assert went == ["3.3", "1.2"]
+    r = ex.buy("Potion", 1, town="Fallarbor Town Mart")
+    assert r["reason"] == "not_sold_here" and went == ["3.3", "1.2"] and r["goal"]["town"] == "Fallarbor Town Mart"
+    assert [x["map"] for x in r["sold_at"]] == ["1.2", "3.3"]
+    r = ex.buy("Potion", 1, town="Nowhere")
+    assert r["reason"] == "bad_target" and "Mauville City" in r["towns"] and went == ["3.3", "1.2"]
+    ex, went = shop_exec(g, set())
+    r = ex.buy("Potion", 1)
+    assert (r["status"], r["reason"], r["sold_at"], went) == ("failed", "not_sold_here", [], [])
+    assert g.log == []
+
+
+def test_inside_a_mart_that_does_not_sell_it_says_where_it_is_sold():
+    g = MartGame(money=1000)
+    ex, went = shop_exec(g, {"1.2", "3.3", "2.2"}, here="8.6")
+    r = ex.buy("Potion", 1)
+    assert r["status"] == "failed" and r["reason"] == "not_sold_here" and went == [] and g.log == []
+    assert r["sold_at"] == [{"map": "1.2", "map_name": "Map 1.2", "town": "Lavaridge Town"},
+                            {"map": "2.2", "map_name": "Map 2.2", "town": "Fallarbor Town"},
+                            {"map": "3.3", "map_name": "Map 3.3", "town": "Mauville City"}]
+    assert "sold_at_order" not in r
+    ex._graph_stale = lambda: True
+    assert ex.buy("Potion", 1)["sold_at_order"] == "by map key, not distance: the world graph is stale"
+
+
+def test_a_shop_variant_without_the_item_also_says_where_it_is_sold():
+    g = MartGame(money=5000)
+    ex, _ = shop_exec(g, {"8.6", "2.2"}, here="8.6")
+    r = ex.buy("Great Ball", 1)                                      # the event lists it, the live list does not
+    assert r["reason"] == "not_sold_here" and "Antidote" in r["hint"]
+    assert [x["map"] for x in r["sold_at"]] == ["2.2", "8.6"]        # 8.6 is not routed here: it goes last
+
+
+# -- Task 19 review: the walk to a shop stops for an encounter at risk; buy says which shop it used ----------------
+def test_buy_and_sell_pass_confirm_to_the_walk_false_by_default():
+    g = MartGame(money=1000)
+    ex, _ = shop_exec(g, {"1.2"})
+    ex.buy("Potion", 1)
+    ex.buy("Potion", 1, confirm=True)
+    ex.sell("Potion", 1)
+    ex.sell("Potion", 1, confirm=True)
+    assert ex.travel_kw == [{"confirm": False}, {"confirm": True}, {"confirm": False}, {"confirm": True}]
+
+
+def test_an_encounter_at_risk_on_the_way_to_the_shop_is_returned_with_how_to_go_ahead():
+    g = MartGame(money=1000)
+    ex, _ = shop_exec(g, {"1.2"})
+    ex.travel_to = lambda target, **kw: {"status": "interrupted", "reason": "encounter_at_risk", "hint": "no Poke Balls",
+                                         "resume": "call travel_to again with the same target and confirm=True to continue from here"}
+    r = ex.buy("Potion", 1)
+    assert (r["status"], r["reason"], r["hint"]) == ("interrupted", "encounter_at_risk", "no Poke Balls")
+    assert r["resume"] == "call the tool again with confirm=True to continue from here" and g.log == []
+
+
+def test_no_reachable_seller_among_several_presses_nothing_and_says_where_it_is_sold():
+    g = MartGame(money=1000)
+    ex, went = shop_exec(g, {"1.2", "3.3"})
+    ex._routes = lambda keys, s, limit=4: []
+    r = ex.buy("Potion", 1)
+    assert (r["status"], r["reason"], went, g.log) == ("failed", "not_sold_here", [], [])
+    assert "can be reached" in r["hint"] and [x["map"] for x in r["sold_at"]] == ["1.2", "3.3"]
+
+
+def test_a_done_buy_says_which_shop_it_went_to():
+    g = MartGame(money=1000)
+    ex, went = shop_exec(g, {"1.2"})
+
+    def travel(target, **kw):
+        went.append(target)
+        g.map = (1, 2)
+        return {"status": "done", "reason": "arrived", "steps": 9}
+    ex.travel_to = travel
+    r = ex.buy("Potion", 1)
+    assert r["status"] == "done" and r["shop"] == {"map": "1.2", "town": "Lavaridge Town", "steps": 9}
+
+
+def test_not_sold_hint_says_only_what_the_map_data_knows():
+    g = MartGame(money=1000)
+    ex, _ = shop_exec(g, set())
+    assert "no shop the map data (places.json) marks as a mart" in ex.buy("Potion", 1)["hint"]
+
+
+def test_a_trainer_stop_on_the_way_to_the_mart_or_the_clerk_carries_the_trainers_bag():
+    """Task 20 review: buy's trainer_ahead keeps the walk's `trainers` (team and bag), not only the hint."""
+    seen = {"avoided": False, "on_path": [{"trainer": "Hiker Ed", "at": [4, 0], "items": ["Hyper Potion"]}]}
+    g = MartGame(money=1000)
+    ex = real_reach_exec(g, "clerk", "")
+    ex._nav = lambda: NS(places=[{"map": "9.9", "kind": "mart"}])
+    ex.travel_to = lambda target, **kw: {"status": "interrupted", "reason": "trainer_ahead", "hint": "h", "trainers": seen}
+    assert ex.buy("Potion", 1)["trainers"] == seen
+    g = MartGame(money=1000)
+    ex = real_reach_exec(g, "clerk", "")
+    ex._nurse_spot = lambda world, s, o, held=None: ((s.x + 2, s.y), "up")
+    ex.walk_to = lambda x, y, **kw: {"status": "interrupted", "reason": "trainer_ahead", "hint": "h", "trainers": seen}
+    assert ex.buy("Potion", 1)["trainers"] == seen
+
+
+def test_a_blocked_way_to_the_mart_counts_the_steps_says_it_moved_and_promises_no_continue():
+    """As the PC tools (7f82ed3): the steps walked, a `moved` entry, travel_to's own hint and no "call again"."""
+    g = MartGame(money=1000)
+    ex, _ = shop_exec(g, {"1.2"})
+
+    def travel(target, **kw):
+        g.map = (7, 7)
+        return {"status": "failed", "reason": "blocked", "steps": 30, "blocked": [[7, 6, "left"]],
+                "hint": "object local id 15 at (7, 6) was in the way"}
+    ex.travel_to = travel
+    r = ex.buy("Potion", 1)
+    assert (r["status"], r["reason"], r["steps"], r["blocked"]) == ("failed", "blocked", 30, [[7, 6, "left"]])
+    assert r["moved"] == {"from": {"map": "8.6", "at": [1, 5]}, "steps": 30, "to": {"map": "7.7", "at": [1, 5]}}
+    assert r["hint"].startswith("object local id 15 at (7, 6) was in the way. Calling the tool again meets the same stop")
+    assert "resume" not in r and g.log == []
+    ex.travel_to = lambda target, **kw: {"status": "interrupted", "reason": "dialogue", "steps": 0, "hint": "hi"}
+    r = ex.sell("Potion", 1)
+    assert "moved" not in r and r["hint"] == "hi"
+
+
+def test_after_a_trip_a_refused_or_done_buy_counts_the_steps_and_says_where_the_player_stands():
+    for refusal in (True, False):
+        g = MartGame(money=1000)
+        ex, _ = shop_exec(g, {"1.2"})
+
+        def travel(target, **kw):
+            g.map = (1, 2)
+            return {"status": "done", "reason": "arrived", "steps": 9}
+        ex.travel_to = travel
+        if refusal:
+            ex.interact = lambda face: {"status": "failed", "reason": "door_ahead", "hint": "a door is ahead", "steps": 0}
+        r = ex.buy("Potion", 1)
+        assert r["moved"] == {"from": {"map": "8.6", "at": [1, 5]}, "steps": 9, "to": {"map": "1.2", "at": [1, 5]}}
+        if refusal:
+            assert (r["status"], r["reason"], r["steps"]) == ("failed", "door_ahead", 9) and g.log == []
+        else:
+            assert r["status"] == "done" and r["steps"] > 9          # the presses at the clerk, then the 9 tiles
+
+
+def test_interacts_refusals_pass_through_with_their_own_hint():
+    for reason in ("door_ahead", "facing_unknown", "tiles_unread"):
+        g = MartGame(money=1000)
+        ex = real_reach_exec(g, "over", "")
+        ex.interact = lambda face, reason=reason: {"status": "failed", "reason": reason, "hint": f"{reason} hint"}
+        r = ex.buy("Potion", 1)
+        assert (r["status"], r["reason"], r["hint"]) == ("failed", reason, f"{reason} hint") and g.log == []
+
+
+TRIP_STOPS = [  # travel_to's own stop shapes: (stop, the resume the tool must give, the key it must copy)
+    ({"status": "interrupted", "reason": "ride", "steps": 3, "ride": {"map": "0.0", "at": [4, 2], "to": "0.7"},
+      "hint": "a ride; once you land, call travel_to again with the same target"}, None, "ride"),
+    ({"status": "interrupted", "reason": "step_trigger", "steps": 1, "trigger": {"at": [3, 0], "kind": "push_back"},
+      "hint": "pushed back"}, None, "trigger"),
+    ({"status": "interrupted", "reason": "warp_ahead", "steps": 1, "hint": "a hole"}, None, None),
+    ({"status": "interrupted", "reason": "prompt_door", "steps": 2, "door": {"map": "8.1", "at": [1, 0], "face": "up"},
+      "resume": "answer_prompt('yes') to go through, then call travel_to again with the same target", "hint": "go?"},
+     "answer_prompt('yes') to go through, then call the tool again", "door"),
+    ({"status": "interrupted", "reason": "dialogue", "steps": 1, "arrival": {"map": "0.1", "at": [1, 1]},
+      "resume": "call travel_to again with the same target to continue from here", "hint": "hi"},
+     "call the tool again to continue from here", "arrival"),
+]
+
+
+def test_buy_passes_travels_stop_through_whole():
+    """Final review (world 1, rest 3): buy said "call the tool again" at a ride, a step trigger and a prompt door."""
+    for stop, resume, key in TRIP_STOPS:
+        g = MartGame(money=1000)
+        ex, _ = shop_exec(g, {"1.2"})
+        ex.travel_to = lambda target, stop=stop, **kw: dict(stop)
+        r = ex.buy("Potion", 1)
+        assert r["reason"] == stop["reason"] and r.get("resume") == resume and g.log == [], r
+        assert key is None or r[key] == stop[key]
+        assert "travel_to again with the same target" not in r["hint"]

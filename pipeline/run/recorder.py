@@ -9,47 +9,148 @@ from __future__ import annotations
 
 import json
 import re
+from contextvars import ContextVar
 
-from pipeline.nuzlocke.engine import BATTLE_TOOLS, _mons, party_whole
+from pipeline.nuzlocke.engine import BATTLE_TOOLS, PC_TOOLS, _mons, party_whole
 from pipeline.nuzlocke.ledger import mon_key
-from pipeline.run.cast import CAST_TYPES, write_cast
+from pipeline.nuzlocke.rules import badge_count
+from pipeline.run.cast import CAST_TYPES, fold_cast, write_cast
 from pipeline.run.events import EventLog
 from pipeline.run.state import snapshot_from, write_state
-from pipeline.battle.actor import LOST_PATTERNS, ball_caught
+from pipeline.battle.actor import ball_caught
+from pipeline.battle.texts import FALLBACK, LOST, WON, load_texts
+from pipeline.battle.preview import match_trainers
 from pipeline.battle.screen import read_screen
+from pipeline.battle.seats import BATTLER, target_name
 from pipeline.state.reader import read_state
+from pipeline.state.slots import LOG_FROM_ONE, to_zero
 
-DIALOGUE_TOOLS = ("interact", "advance_dialog", "choose", "walk_to", "travel_to", "find_encounter", "heal_at_center")
+# tools that walk: their text is logged as dialogue only when the walk stopped for one
+WALK_TOOLS = ("walk_to", "step", "travel_to", "find_encounter", "heal_at_center", "buy", "sell", *PC_TOOLS)
+DIALOGUE_TOOLS = ("interact", "advance_dialog", "choose", *WALK_TOOLS)
 BATTLE_HINT_PREFIX = "battle started:"
-PC_TOOLS = ("pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench")
 MOVE_EVENTS = ("level_up", "move_learned", "evolution", "tm_taught")
+# the events that happen inside a battle: the first one after a battle_end begins the next battle (grind plays several)
+IN_BATTLE = ("hits", "ko", "faint", "faint_unknown", "partner_faint", "battle_item", "battle_end")
 NUMBER_KEYS = ("minPct", "maxPct", "expected_pct", "ko", "hit")
-PROGRESS_TYPES = ("badge", "catch", "gift", "flag_set")  # plus the first map_enter to a map
+# The watchdog notices a stuck player, so progress is any fact in the log that something changed (live-run note 107):
+# story and places, battles won, exp, the bag and money moved on purpose, a heal, an answer, even a death. Plus a first
+# map_enter, a battle_end won or caught, and a save_game that saved (see _progress_kind). Not progress: failed or
+# look-only calls, revisits, battles run from, party shuffles.
+PROGRESS_TYPES = ("badge", "catch", "gift", "flag_set", *MOVE_EVENTS, "grind_session", "heal", "bought", "sold",
+                  "item_used", "repel_used", "balls_received", "user_answer", "death", "whiteout", "run_end")
 WATCHDOG_DEFAULT = 25
+WATCHDOG_RECENT = 5   # goals the watchdog block names back to the player
 TEMP_FLAGS = 0x20  # flags below this are temporary (cleared on map change)
+# set while a play tool runs: part(tool, args, result, preview) logs one inner call of it now (grind's battles)
+PART: ContextVar = ContextVar("recorder_part", default=None)
 
 
 def load_extracted(rom_id: str) -> dict:
     from pipeline import paths
 
     out = {}
-    for name in ("bosses", "areas", "maps"):
+    for name in ("bosses", "areas", "maps", "trainers"):
         try:
             out[name] = json.loads((paths.rom_dir(rom_id) / "extracted" / f"{name}.json").read_text())
         except (OSError, ValueError):
             out[name] = None
+    from pipeline.world.place_names import load as load_names
+
+    out["map_names"] = load_names(paths.rom_dir(rom_id) / "extracted")
     return out
 
 
-def _segment(state) -> int | None:
-    b = getattr(state, "badges", None)
-    if b is None:
-        return None            # badges unread: the event says segment null + unknown, never a made-up 0
-    return b if isinstance(b, int) else len(b)
+NO_PRESS_FAILS = ("bad_action", "bad_target", "illegal_action", "not_my_turn", "no_ball", "rule_blocked")
+
+
+def open_battle_log(events) -> dict | None:
+    """The battle open at the end of `events` (a battle_start with no battle_end after it), or None: what the battle
+    actor needs to rebuild its trackers after a server restart.
+    {"turn": the turn it is on, "steps": [{"lines", "ended"}] one per logged battle call, in order,
+     "complete": False when a battle call that may have shown text did not log it (it failed after pressing with no
+     `lines` logged, raised, or never ended: the server died inside it)}.
+    `lines` are the pages the actor fed its trackers (a page shown again at the start of the next call, with no action
+    menu between, was not fed again: dropped); `ended` is a turn end (`end_turn`).
+    A done/turn ends a turn when something was committed since the last one (a move, switch, item, ball or run, or hits
+    were dealt; an advance or a prompt answer commits nothing); a hit carries the actor's count at the time, so the
+    highest one seen is a floor (a floor above the count means a turn went unlogged)."""
+    turn, committed, steps, complete, prev = None, False, [], True, None
+    pending, logged = None, False          # a battle call's goal_start not closed yet; it wrote its turn event
+    grind = False                          # a grind's goal_start not closed yet (it opens before its battles)
+    for e in events:
+        t, d = e.get("type"), e.get("data") or {}
+        if t == "goal_start":
+            if grind and turn is not None:
+                complete = False           # the server died inside the grind playing this battle
+            grind = d.get("tool") == "grind"
+        elif t == "goal_end" and d.get("tool") == "grind":
+            grind = False
+        if t == "battle_start":
+            turn, committed, steps, complete, prev = 1, False, [], True, None
+            pending = None
+        elif t == "battle_end":
+            turn = None
+        elif turn is None:
+            continue
+        elif t == "goal_start":
+            if pending is not None:
+                complete = False           # a battle call with no goal_end: the server died inside it
+            pending, logged = d.get("tool") if d.get("tool") in BATTLE_TOOLS else None, False
+        elif t == "goal_end" and d.get("tool") in BATTLE_TOOLS:
+            if not logged and d.get("status") not in ("done", "interrupted") and d.get("reason") not in NO_PRESS_FAILS:
+                complete = False           # failed (or raised) after pressing: its text was never logged
+            pending = None
+        elif t == "turn":
+            logged = True
+            hit_turns = [h["turn"] for h in d.get("hits") or [] if isinstance(h, dict) and isinstance(h.get("turn"), int)]
+            if max(hit_turns, default=turn) > turn:
+                complete = False
+            turn = max([turn, *hit_turns])
+            action = d.get("action") if isinstance(d.get("action"), dict) else {}
+            committed = committed or bool(hit_turns) or d.get("tool") == "catch" or (
+                d.get("tool") == "battle_turn" and not action.get("advance"))
+            # `lines`: the pages fed when the text is a hint; a failed call without them (logged before) fed unlogged pages
+            failed = d.get("status") == "failed" and "lines" not in d
+            complete = complete and not failed
+            lines = list(d["lines"]) if "lines" in d else [] if failed else _lines(d.get("text"))
+            if lines and prev is not None and lines[0] == prev:
+                lines = lines[1:]          # BattleActor._observe: the last page re-read by the next call
+            ended = committed and d.get("reason") == "turn"
+            if ended:
+                turn, committed = turn + 1, False
+            steps.append({"lines": lines, "ended": ended})
+            prev = None if ended else (lines[-1] if lines else prev)   # the action menu's prompt resets the page
+    return None if turn is None else {"turn": turn, "steps": steps, "complete": complete}
+
+
+def _from0(tool, d: dict) -> dict:
+    """``d`` as the log writes it: a field or PC tool's slots and boxes counted from 0 (`slots_from: 0`); else as is."""
+    keys = LOG_FROM_ONE.get(tool, ())
+    return to_zero(d, keys) if any(k in d for k in keys) else d
 
 
 def _lines(text) -> list[str]:
     return [ln.strip() for ln in (text or "").split("\n") if ln.strip()]
+
+
+WALK_SAID = re.compile(r'on screen: "(.*)"(?=; |$)', re.S)      # a walk's stop hint quoting the screen
+
+
+def _said(tool, out) -> list[str]:
+    """The game's own lines in a call's text or hint, for its `dialogue` event: the tool's own messages never are
+    (the naming keyboard's, the hatch and unknown-screen advice, the battle hint, a walk's stop hint around what it
+    quotes from the screen)."""
+    from pipeline.exec.dialogue import HATCH_PROMPT_HINT, UNKNOWN_SCREEN_HINT
+    from pipeline.exec.hatch import HAND_STEPS
+    # the naming keyboard's hint is the tool's alone: only the pages it read (`text`)
+    raw = out.get("text") or ("" if out.get("reason") == "naming_keyboard" else out.get("hint")) or ""
+    if tool in WALK_TOOLS and (m := WALK_SAID.search(raw)):
+        raw = m.group(1)
+    own = (HATCH_PROMPT_HINT, UNKNOWN_SCREEN_HINT, HAND_STEPS, "the hatch scene did not reach its nickname question",
+           "this looks like an Egg hatching")
+    return [ln for ln in _lines(raw) if not ln.startswith((BATTLE_HINT_PREFIX, "entered map"))
+            and not any(o in ln for o in own)]
 
 
 def _party_ids(state, shed=frozenset()) -> list:
@@ -57,8 +158,20 @@ def _party_ids(state, shed=frozenset()) -> list:
     return [mon_key(m.personality, m.species, shed) for m in getattr(state, "party", []) or [] if hasattr(m, "personality")]
 
 
+def _evolved(before, after, shed=frozenset()) -> tuple | None:
+    """(personality, species before, species after) of the one party member, matched by mon_key (a Shedinja apart
+    from its Ninjask), whose species changed between the two states; None when none or several did."""
+    def key(m):
+        return mon_key(m.personality, m.species, shed)
+    was = {key(m): m.species for m in getattr(before, "party", None) or [] if hasattr(m, "personality")}
+    hit = {(m.personality, was[key(m)], m.species) for m in getattr(after, "party", None) or []
+           if hasattr(m, "personality") and key(m) in was and was[key(m)] != m.species}
+    return next(iter(hit)) if len(hit) == 1 else None
+
+
 class Recorder:
     TRANSITION_POLL = (20, 24)  # (reads, emulator frames between): the battle intro keeps cb2 unknown for a moment
+    texts = FALLBACK            # the battle text rules (texts.py), the run's ROM's once __init__ loads them
 
     def __init__(self, client, profile, tables, run, *, extracted=None, saves=None, reader=None, log=None, screen_reader=None, engine=None):
         self.engine = engine
@@ -72,7 +185,10 @@ class Recorder:
         self._screen = screen_reader or read_screen
         if engine is not None and getattr(engine, "battle_kind_reader", 0) is None:
             engine.battle_kind_reader = self._live_battle_kind     # the late catch judge reads wild or trainer first
+        if engine is not None and getattr(engine, "active_reader", 0) is None:    # who of ours is on the field
+            engine.active_reader = self._ours_on_field
         self.extracted = extracted if extracted is not None else (load_extracted(run.rom_id) if run else {})
+        self.texts = load_texts(run.rom_id) if run else FALLBACK
         self.log = log
         self._visited: set | None = None
         self._preview = None
@@ -80,6 +196,8 @@ class Recorder:
         self._open_battle: str | None = None   # id of the battle_start with no battle_end yet
         self._kos = 0                          # foe `ko` events logged in the open battle
         self._ball_caught = False              # a logged turn of the open battle showed the "Gotcha! X was caught!" text
+        self._start_foes: set = set()          # foe personalities of the latest battle_start
+        self._ended_foes: set = set()          # those of the battle that just closed, until a call ends out of battle
         self._seeded_start = False             # the log already has a goal_start (its map is in _visited)
         self.last_state = None
         self._seen_id: str | None = None       # last event id this recorder's derived state covers
@@ -90,6 +208,8 @@ class Recorder:
         self._sprites = None                   # sprites.json of the run's ROM, loaded once
         self._goals_since = 0                  # goal_end events since the last progress event
         self._last_progress: str | None = None
+        self._last_kind: str | None = None     # what that progress was (event type)
+        self._recent: list[str] = []           # the last WATCHDOG_RECENT goals since it, "tool status/reason"
 
     # -- plumbing -------------------------------------------------------------------------------
     def _open(self) -> EventLog:
@@ -108,10 +228,14 @@ class Recorder:
         open_battle = None
         preview = None
         seeded = False
-        self._goals_since, self._last_progress = 0, None
+        self._goals_since, self._last_progress, self._last_kind, self._recent = 0, None, None, []
         for e in self.log.tail(10**9):
             t, data = e.get("type"), e.get("data") or {}
             self._track(t, data, e["id"])
+            # live, a call that ends out of battle empties them; the log shows that as a map change or the end of a
+            # call that never ends at a closed battle's leftover screen (a battle tool, grind, advance_dialog)
+            if t == "map_enter" or (t == "goal_end" and data.get("tool") not in (*BATTLE_TOOLS, "grind", "advance_dialog")):
+                self._ended_foes = set()
             if t == "map_enter" and data.get("to"):
                 visited.add(tuple(data["to"]))
             elif t == "goal_start" and not seeded and e.get("map"):
@@ -121,6 +245,8 @@ class Recorder:
                 seeded = True
             elif t == "battle_start":
                 open_battle, preview, self._battle_data = e["id"], None, data
+            elif t == "battle_info" and open_battle and data.get("battle_start") == open_battle and self._battle_data:
+                self._battle_data = {**self._battle_data, **{k: data[k] for k in ("trainer", "trainer_basis") if k in data}}
             elif t == "battle_end":
                 open_battle, preview = None, None
             elif t == "turn" and open_battle and data.get("preview_after"):
@@ -132,10 +258,18 @@ class Recorder:
             self._preview = preview
 
     def _map_name(self, g, n):
+        named = (self.extracted.get("map_names") or {}).get(f"{g}.{n}")
+        if named:                        # an indoor map's own name ("Rustboro City: Gym"); `_town` keeps the town
+            return named["name"]
         for m in (self.extracted.get("maps") or []):
             if m.get("group") == g and m.get("num") == n:
                 return m.get("mapsec_name")
         return None
+
+    def _town(self, g, n):
+        """The town (region-map section) of a map: what map_name was before indoor maps got their own names."""
+        named = (self.extracted.get("map_names") or {}).get(f"{g}.{n}")
+        return named["town"] if named else self._map_name(g, n)
 
     def _emit(self, type, data, state=None, *, source="tracker", shot=False, kind=None, battle_kind=None, milestone=None, ids=None, **kw) -> str:
         log = self.log
@@ -143,14 +277,15 @@ class Recorder:
         if state is not None:
             extra = dict(frame=state.frame, map=[state.map_group, state.map_num],
                          map_name=self._map_name(state.map_group, state.map_num),
+                         town=self._town(state.map_group, state.map_num),
                          xy=[state.x, state.y],
                          # the rules' guarded count (D-133): a bad read of 8 badges never stamps segment 8; a badge
                          # event opens its own segment, as the ledger only rises once it is applied
                          segment=(data or {}).get("badge") if type == "badge" else
-                         _segment(state) if self.engine is None else self.engine._badges(state))
+                         badge_count(state) if self.engine is None else self.engine._badges(state))
         extra.update(kw)
-        if type in ("catch", "gift"):
-            data = self._look_of(data, state)
+        if type in ("catch", "gift") and isinstance(data, dict):
+            data.update(self._look_of(data, state))   # in place: the rules fold the dict they handed over, as logged
 
         def prepare(eid) -> dict:
             """Run under the log's lock with the event's real id, so the shot and save files are named after it
@@ -188,14 +323,25 @@ class Recorder:
         """Watchdog counters: progress resets them, every goal_end (failed ones too) counts."""
         if type == "battle_start":
             self._kos, self._ball_caught = 0, False
-        elif type == "turn" and ball_caught(str((data or {}).get("text") or "")):
-            self._ball_caught = True
+            self._start_foes = {o.get("personality") for o in (data or {}).get("opponent") or []
+                                if isinstance(o, dict)} - {None}
+            self._ended_foes = set()
+        elif type == "battle_end":
+            self._ended_foes = self._start_foes
+        elif type == "turn" and ball_caught(" ".join(map(str, [(data or {}).get("text") or "",
+                                                               *((data or {}).get("lines") or [])]))):
+            self._ball_caught = True   # the pages read: a failed call's `text` is its hint, not the ball's line
         elif type == "ko":
             self._kos += 1
-        if type in PROGRESS_TYPES or (type == "map_enter" and (data or {}).get("first_visit")):
-            self._goals_since, self._last_progress = 0, eid
+        d = data or {}
+        if (type in PROGRESS_TYPES or (type == "map_enter" and d.get("first_visit"))
+                or (type == "battle_end" and d.get("outcome") in ("won", "caught"))
+                or (type == "goal_end" and d.get("tool") == "save_game" and d.get("status") == "done")):
+            self._goals_since, self._last_progress, self._last_kind, self._recent = 0, eid, type, []
         elif type == "goal_end":
             self._goals_since += 1
+            why = "/".join(str(x) for x in (d.get("status"), d.get("reason")) if x)
+            self._recent = [*self._recent, f"{d.get('tool')} {why or 'no status'}"][-WATCHDOG_RECENT:]
 
     def _watchdog(self, state, ids) -> dict | None:
         """Called after a goal_end: the block for the tool result once over budget, one `watchdog` event per crossing."""
@@ -203,8 +349,15 @@ class Recorder:
         budget = getattr(rules, "watchdog_goals", WATCHDOG_DEFAULT)
         if self._goals_since <= budget:
             return None
+        since = f"{self._last_kind} {self._last_progress}" if self._last_progress else "the run's start"
+        # only what the log holds is known: exp with no level-up, or a step no tool logged, is not seen here
+        hint = (f"{self._goals_since} calls since the last progress in the log ({since}); since then the log has no "
+                f"battle won or caught, catch, gift, badge, level-up, move, evolution, item bought, sold or used, heal, "
+                f"save, story flag or first visit to a map (what no tool logged is not seen here). "
+                f"Last {len(self._recent)}: {'; '.join(self._recent)}. If the same call keeps failing, read its hint "
+                "and change approach; call ask_user only for a rules doubt or a wall no tool gets past.")
         block = {"goals_since_progress": self._goals_since, "last_progress_event": self._last_progress,
-                 "hint": "consider ask_user"}
+                 "last_progress_kind": self._last_kind, "recent": list(self._recent), "hint": hint}
         if self._goals_since == budget + 1:
             self._emit("watchdog", dict(block, budget=budget), state, ids=ids)
         return block
@@ -248,26 +401,52 @@ class Recorder:
             pass
         return out
 
-    def _write_cast(self) -> None:
-        if not self._cast_dirty:
+    def _moves_read(self, state, ids) -> None:
+        """`moves_read` {personality, species, moves} for each party member of the cast whose moves (party RAM) differ
+        from the cast's: a move tutor or the move relearner (no tool logs those), a learn whose learner went unnamed,
+        a test cheat. The cast then holds what the Pokémon knows."""
+        party = [m for m in getattr(state, "party", None) or []
+                 if hasattr(m, "moves") and hasattr(m, "personality") and not getattr(m, "is_egg", False)]
+        if not party or getattr(state, "mode", None) == "unknown":
             return
+        try:
+            members = self._fold_cast()
+            shed = getattr(self.engine, "shed", frozenset())
+            for m in party:
+                c = members.get(f"{mon_key(m.personality, m.species, shed):08x}")
+                moves = [self.tables.move(i).name for i in m.moves if i]
+                if c is not None and moves and sorted(map(str.casefold, map(str, c["moves"]))) != sorted(map(str.casefold, moves)):
+                    self._emit("moves_read", {"personality": m.personality, "species": m.species, "moves": moves},
+                               state, ids=ids)
+        except Exception:  # noqa: BLE001 - a failed read or fold: the cast stays as its events left it
+            pass
+
+    def _fold_cast(self) -> dict:
+        """The cast fold, brought up to the log's last event (kept between calls)."""
         if self._sprites is None:
             from pipeline import paths
             try:
                 self._sprites = json.loads((paths.rom_dir(self.run.rom_id) / "extracted" / "sprites" / "sprites.json").read_text())
             except (OSError, ValueError):
                 self._sprites = {}
+        evs = self.log.since(self._cast_id if self._cast_members is not None else None)
+        if self._cast_members is None:
+            self._cast_members = {}
+        if evs:
+            self._cast_id = evs[-1]["id"]
         try:
-            evs = self.log.since(self._cast_id if self._cast_members is not None else None)
-            if self._cast_members is None:
-                self._cast_members = {}
-            if evs:
-                self._cast_id = evs[-1]["id"]
-            write_cast(self.run.dir, evs, self._sprites, self._cast_members, lambda i: self.tables.move(i).name,
-                       getattr(self.engine, "shed", frozenset()))
+            return fold_cast(self._cast_members, evs, self._sprites, lambda i: self.tables.move(i).name,
+                             getattr(self.engine, "shed", frozenset()), lambda i: self.tables.species(i).name)
         except BaseException:
             self._cast_members = None  # the fold may be half applied: next time rebuild from disk
             raise
+
+    def _write_cast(self) -> None:
+        if not self._cast_dirty:
+            return
+        members = self._fold_cast()
+        write_cast(self.run.dir, [], self._sprites, members, lambda i: self.tables.move(i).name,
+                   getattr(self.engine, "shed", frozenset()), lambda i: self.tables.species(i).name)
         self._cast_dirty = False
 
     def screenshot(self, note: str = "") -> dict:
@@ -312,6 +491,15 @@ class Recorder:
         except Exception:  # noqa: BLE001
             return None
 
+    def _ours_on_field(self) -> dict | None:
+        """{seat: personality} of our battlers: "left"/"right" in a double battle, None in a single one; None unread."""
+        from pipeline.battle.state import read_battle, read_field
+        fs = read_field(self.client, self.profile, self.tables)
+        if fs is not None:
+            return {pos: getattr(fs.battlers[b], "personality", None) for pos, b in (("left", 0), ("right", 2))}
+        bs = read_battle(self.client, self.profile, self.tables)
+        return None if bs is None or bs.player is None else {None: bs.player.personality}
+
     def _live_battle_kind(self) -> str | None:
         """wild | trainer from gBattleTypeFlags; None when it cannot be read."""
         t = self._screen(self.client, self.profile).is_trainer
@@ -324,11 +512,66 @@ class Recorder:
             kind = self._live_battle_kind()
         except Exception:  # noqa: BLE001
             pass
-        m = re.search(r"([A-Z][^\n]*?) would like to battle", " ".join(_lines(out.get("text") or out.get("hint"))))
-        trainer = m.group(1).strip() if m else None
+        trainer = self._intro_name(out)
         if kind is None and trainer:
             kind = "trainer"
         return kind, trainer
+
+    def _intro_names(self, out) -> list[str]:
+        """The trainers a call's intro page names: "X would like to battle", or "X and Y want to battle" (two
+        trainers); [] when none. The page starts on its own line (the line before, an HP bar's "Makuhita♂", is no
+        part of a name) and may wrap: the names are taken from the phrase's line and, when that holds no name (or
+        only one of two), from at most two lines before it. From the ROM's template: the fewest lines, ending on this
+        one, that the whole template matches, its class and name placeholders giving each trainer."""
+        lines = _lines(out.get("text") or out.get("hint"))
+        for k, ln in enumerate(lines):
+            for key in ("trainer_intro", "two_trainers_intro"):
+                if self.texts.basis(key) == "rom" and (names := self._intro_rom(key, lines[max(0, k - 2):k + 1])):
+                    return names
+            m = None if self.texts.basis("trainer_intro") == "rom" else self.texts.match("trainer_intro", ln)
+            two = m is None
+            if two and self.texts.basis("two_trainers_intro") == "fallback":
+                m = self.texts.match("two_trainers_intro", ln)
+            if not m:
+                continue
+            name = ln[:m.start()].strip()
+            back = k
+            while back > 0 and k - back < 2 and (not name or (two and " and " not in f" {name} ")):
+                back -= 1
+                name = f"{lines[back]} {name}".strip()
+            if two:
+                a, _, b = name.partition(" and ")
+                return [a.strip(), b.strip()] if a.strip() and b.strip() else []
+            return [name] if name[:1].isupper() else []
+        return []
+
+    def _intro_rom(self, key: str, lines: list[str]) -> list[str]:
+        """The trainers the ROM's intro template `key` names in the last of `lines` (a class and a name placeholder
+        per trainer), from the fewest lines that hold the whole template; [] when it does not match."""
+        for j in range(len(lines) - 1, -1, -1):
+            w = " ".join(lines[j:])
+            if (m := self.texts.match(key, w)) and m.re.groups >= 2:
+                names = [w[m.start(i):m.end(i + 1)].strip() for i in range(1, m.re.groups, 2)]
+                return names if all(n[:1].isupper() for n in names) else []
+        return []
+
+    def _intro_name(self, out) -> str | None:
+        """The intro page's trainer, or both of a two-trainer battle joined by " and "; None when it names none."""
+        return " and ".join(self._intro_names(out)) or None
+
+    def _trainer_by_party(self, foes) -> dict:
+        """{trainer, trainer_id, trainer_basis: "party"} when the ROM's trainer data has one name for this foe party
+        (preview.match_trainers, as trainer_items matches it), else {}: two trainers sharing it are never guessed."""
+        try:
+            hits = match_trainers(foes, self.extracted.get("trainers") or [])
+        except Exception:  # noqa: BLE001 - an unread party or no trainer data: the intro text may still name it
+            return {}
+        names = {" ".join(x for x in (t.get("class_name"), t.get("name")) if x) for t in hits}
+        if len(names) != 1 or "" in names:
+            return {}
+        # rematch rows share the name: the id only when one row matched
+        return {"trainer": names.pop(), "trainer_id": hits[0].get("id") if len(hits) == 1 else None,
+                "trainer_basis": "party"}
 
     def _write_state(self, state, goal, last_id) -> None:
         if state is None:
@@ -342,12 +585,12 @@ class Recorder:
         write_state(self.run.dir, snapshot_from(state, self.profile, self.tables, self.extracted, goal, last_id,
                                                 nuzlocke=nuz, extra=self._lookup_blocks(state),
                                                 rules=getattr(self.engine, "rules", None),
-                                                battles=self._trainer_battles()))
+                                                ledger=self._ledger()))
 
-    def _trainer_battles(self):
+    def _ledger(self):
         try:
-            return self.engine.ledger.trainer_battles if self.engine is not None else None
-        except Exception:  # noqa: BLE001 - no evidence: the cap past the last badge is then unknown
+            return self.engine.ledger if self.engine is not None else None
+        except Exception:  # noqa: BLE001 - no evidence: the plain read, and the cap past the last badge is unknown
             return None
 
     def _lookup_blocks(self, state) -> dict:
@@ -380,6 +623,39 @@ class Recorder:
                 pass
         return dict(keep)
 
+    def _repair_names(self, after, ids) -> None:
+        """A Pokémon named outside a logged `nickname` (in the PC, or a call that lost track of the keyboard): the party
+        and box reads give the ledger's unnamed Pokémon their names. An unknown species name leaves the name unknown."""
+        led = self.engine.ledger
+        if not led.unnamed:
+            return
+        found = [("party", i, None, m) for i, m in enumerate(getattr(after, "party", None) or []) if hasattr(m, "personality")]
+        try:
+            from pipeline.state.storage import read_storage
+            boxes = read_storage(self.client, self.profile, None)["boxes"]   # no species table: only names are read
+            found += [("box", x["slot"], b["index"], x["mon"]) for b in boxes for x in b["mons"]]
+        except Exception:  # noqa: BLE001 - an unreadable PC names nothing there
+            pass
+        for where, slot, box, m in found:
+            k = led.key(m)
+            if k is None or k not in led.unnamed or getattr(m, "is_egg", False):
+                continue
+            name = (getattr(m, "nickname", "") or "").strip()
+            sp = str((self.engine.species.get(m.species) or {}).get("name") or "")
+            # no species name: a default name (the species in capitals) cannot be told from a nickname
+            if not sp or not name or name.casefold() == sp.casefold():
+                continue
+            dup = name.casefold() in {n.casefold() for n in led.nicknames if n}
+            data = {"personality": m.personality, "species": m.species, "name": name, "where": where,
+                    **({"party_slot": slot} if where == "party" else {"box": box, "box_slot": slot}),
+                    "slots_from": 0, "source": "rules"}
+            eid = self.emit("nickname", data, source="rules", state=after, ids=ids)
+            led.apply({"id": eid, "type": "nickname", "data": data})
+            if dup:      # typed by raw presses, past the uniqueness check: the true name is kept and noted
+                note = {"note": "nickname_duplicate", "personality": m.personality, "name": name}
+                eid = self.emit("rule_note", note, source="rules", state=after, ids=ids)
+                led.apply({"id": eid, "type": "rule_note", "data": note})
+
     # -- public ---------------------------------------------------------------------------------
     def around(self, tool: str, args: dict, call) -> dict:
         if self.run is None:
@@ -389,26 +665,40 @@ class Recorder:
         err = None
         before = self._read()
         gid = None
+        logged = _from0(tool, args)    # the log's copy; the engine and the tool keep their own numbers
         try:
-            gid = self._emit("goal_start", {"tool": tool, "args": args}, before, ids=ids, kind="goal_start")
+            gid = self._emit("goal_start", {"tool": tool, "args": logged}, before, ids=ids, kind="goal_start")
             if before is not None and not self._seeded_start:
                 self._visited.add((before.map_group, before.map_num))
             self._seeded_start = True
             if args.get("reason"):
-                self._decision(tool, args, before, ids)
+                self._decision(tool, logged, before, ids)
         except Exception as e:  # noqa: BLE001
             err = f"{type(e).__name__}: {e}"
         base = len(ids)
         refusal = None
         if self.engine is not None:
             try:
+                self.engine.unchecked = {}      # a new call: a raised call's skipped-check notes are not this one's
+                # a re-folded log's last battle that was never judged (a crash or an error in after) is judged first
+                self.engine.judge_tail(before, lambda t, d, **k: self.emit(t, d, source="rules", ids=ids, **k))
                 refusal = self.engine.check(tool, args, before,
                                             lambda t, d, **k: self.emit(t, d, source="rules", ids=ids, **k))
             except Exception as e:  # noqa: BLE001 - fail closed: rules that cannot be evaluated are not enforced by running
                 err = f"{type(e).__name__}: {e}"
                 refusal = f"rule_check_failed: the rules could not be checked ({err}); nothing was pressed"
         if refusal:
-            return self._refuse(tool, args, refusal, before, gid, ids, err)
+            return self._refuse(tool, logged, refusal, before, gid, ids, err)
+        seg = {"before": before, "n": 0, "errs": []}     # the inner calls already logged (grind's), and where they ended
+
+        def part(t, a, o, preview=None):
+            if preview is not None:
+                self.saw_preview(preview)
+            now = self._read() or seg["before"]
+            _, e, _ = self._record(t, a, o, seg["before"], now, ids)
+            seg["before"], seg["n"] = now, seg["n"] + len(o.get("new_events") or [])
+            seg["errs"].append(e)
+        token = PART.set(part)
         try:
             out = call()
         except BaseException as e:
@@ -418,45 +708,36 @@ class Recorder:
             except Exception:  # noqa: BLE001
                 pass
             raise
+        finally:
+            PART.reset(token)
         after = self._read() or before
         rules_block = watchdog = None
         try:
-            self._collect = []
-            try:
-                self._derive(tool, args, out, before, after, ids)
-            except Exception as e:  # noqa: BLE001 - the rules still judge the events already written (a logged loss)
-                err = f"{type(e).__name__}: {e}"
-            finally:
-                derived, self._collect = self._collect, None
-            if self.engine is not None and isinstance(out, dict):
-                try:
-                    # a battle that began mid-call may have been read before the enemy party was loaded;
-                    # _ensure_battle re-read the settled state, so hand the engine that one
-                    ls = self.last_state
-                    if (ls is not None and getattr(ls, "mode", None) == "battle" and getattr(ls, "enemy_party", None)
-                            and not (after is not None and getattr(after, "enemy_party", None))):
-                        after = ls
-                    rules_block = self.engine.after(
-                        tool, args, out, before, after, derived,
-                        lambda t, d, **k: self.emit(t, d, source="rules", ids=ids, **k))
-                    self._over_cap = list((rules_block or {}).get("over_cap") or [])
-                except Exception as e:  # noqa: BLE001
-                    err = "; ".join(filter(None, (err, f"{type(e).__name__}: {e}")))
-                    self._stale = True  # the ledger may hold part of this call: re-fold it from the log next call
+            rest = out
+            if seg["n"] and isinstance(out, dict) and isinstance(out.get("new_events"), list):
+                rest = {**out, "new_events": out["new_events"][seg["n"]:]}
+            rules_block, e, after = self._record(tool, args, rest, seg["before"], after, ids)
+            err = "; ".join(filter(None, (err, *seg["errs"], e))) or None
             status = out.get("status") if isinstance(out, dict) else None
             if isinstance(out, dict) and "error" in out and status is None:
                 status = "error"
-            end = {"tool": tool, "args": args, "status": status,
+            end = {"tool": tool, "args": logged, "status": status,
                    "reason": out.get("reason") if isinstance(out, dict) else None,
                    "steps": out.get("steps") if isinstance(out, dict) else None}
             if isinstance(out, dict) and "error" in out:
                 end["error"] = out["error"]
+            if isinstance(out, dict) and status not in ("done", None):
+                end.update({k: out[k] for k in ("hint", "menu") if out.get(k)})   # why it stopped, and the screen read
+            if isinstance(out, dict):    # what a walk learned about the surf bit (pipeline.exec.travel.SURF_KEYS)
+                end.update({k: out[k] for k in ("surf_bit_confirmed", "surf_bit_unconfirmed", "surf_bit_unsaved",
+                                                "surf_bit_contradiction") if out.get(k)})
             if self._no_progress(status, before, after, len(ids) == base) and self._drop_goal_save(gid):
                 end["save_dropped"] = True
+            self._moves_read(after, ids)
             last = self._emit("goal_end", end, after, ids=ids)
             watchdog = self._watchdog(after, ids)
             last = self._seen_id or last  # a watchdog event may follow goal_end
-            self._write_state(after, {"tool": tool, "args": args, "status": status}, last)
+            self._write_state(after, {"tool": tool, "args": logged, "status": status}, last)
             self._write_cast()
         except Exception as e:  # noqa: BLE001
             err = f"{type(e).__name__}: {e}"
@@ -472,21 +753,52 @@ class Recorder:
                 out["record_error"] = err
         return out
 
+    def _record(self, tool, args, out, before, after, ids) -> tuple:
+        """The events of one call (or one inner call of grind) and the rules' judgement of them: (rules block, error,
+        the state after as the rules took it)."""
+        err = rules_block = None
+        self._collect = []
+        try:
+            self._derive(tool, args, out, before, after, ids)
+        except Exception as e:  # noqa: BLE001 - the rules still judge the events already written (a logged loss)
+            err = f"{type(e).__name__}: {e}"
+        finally:
+            derived, self._collect = self._collect, None
+        if self.engine is not None and isinstance(out, dict):
+            try:
+                # a battle that began mid-call may have been read before the enemy party was loaded;
+                # _ensure_battle re-read the settled state, so hand the engine that one
+                ls = self.last_state
+                if (ls is not None and getattr(ls, "mode", None) == "battle" and getattr(ls, "enemy_party", None)
+                        and not (after is not None and getattr(after, "enemy_party", None))):
+                    after = ls
+                rules_block = self.engine.after(
+                    tool, args, out, before, after, derived,
+                    lambda t, d, **k: self.emit(t, d, source="rules", ids=ids, **k))
+                self._over_cap = list((rules_block or {}).get("over_cap") or [])
+                if tool == "nickname" or tool in PC_TOOLS:
+                    self._repair_names(after, ids)
+            except Exception as e:  # noqa: BLE001
+                err = "; ".join(filter(None, (err, f"{type(e).__name__}: {e}")))
+                self._stale = True  # the ledger may hold part of this call: re-fold it from the log next call
+        return rules_block, err, after
+
     def _refuse(self, tool, args, refusal, before, gid, ids, err) -> dict:
         head, _, rest = refusal.partition(":")
-        if head.strip() in ("run_over", "rule_blocked", "rule_check_failed", "cap_unknown"):
+        if head.strip() in ("run_over", "rule_blocked", "rule_check_failed", "cap_unknown", "encounter_at_risk"):
             reason, hint = head.strip(), rest.strip()
         else:
             reason, hint = "rule_blocked", refusal
-        out = {"status": "failed", "reason": reason, "hint": hint}
+        status = "interrupted" if reason == "encounter_at_risk" else "failed"     # a warning to confirm past, not a refusal
+        out = {"status": status, "reason": reason, "hint": hint}
         try:
-            end = {"tool": tool, "args": args, "status": "failed", "reason": reason, "steps": None, "hint": hint}
+            end = {"tool": tool, "args": args, "status": status, "reason": reason, "steps": None, "hint": hint}
             if self._drop_goal_save(gid):
                 end["save_dropped"] = True
             last = self._emit("goal_end", end, before, ids=ids)
             out.update(self._watchdog_out(before, ids))
             last = self._seen_id or last
-            self._write_state(before, {"tool": tool, "args": args, "status": "failed"}, last)
+            self._write_state(before, {"tool": tool, "args": args, "status": status}, last)
         except Exception as e:  # noqa: BLE001
             err = f"{type(e).__name__}: {e}"
         if ids:
@@ -514,27 +826,73 @@ class Recorder:
         key = lambda s: (s.map_group, s.map_num, s.x, s.y, s.mode, _party_ids(s))  # noqa: E731
         return key(before) == key(after)
 
-    def narrate(self, text: str, mood: str | None = None) -> dict:
+    def saw_preview(self, pv) -> None:
+        """A battle_preview result (that tool is not recorded): the prediction a KO before any done/turn reads."""
+        if isinstance(pv, dict) and "error" not in pv:
+            self._preview = pv
+
+    def narrate(self, text: str, mood: str | None = None, kind: str = "story", topic: str | None = None,
+                rom: bool = False) -> dict:
+        """A `narration` event: a story line, or a note (`kind="note"`, a `topic` key, at most 400 characters) that
+        a fresh player reads back from the log; `rom=True` also puts a note on the area's page of the ROM's wiki."""
         if self.run is None:
             return {"status": "failed", "reason": "no_run", "hint": "no active run"}
+        if kind not in ("story", "note") or (rom and kind != "note"):
+            return {"status": "failed", "reason": "bad_kind",
+                    "hint": "kind is story or note; only a note goes to the wiki (rom=True)"}
+        if not str(text).strip() or (kind == "note" and len(text) > 400):
+            return {"status": "failed", "reason": "bad_text", "hint": "text is not empty; a note is at most 400 characters"}
+        if (kind == "note") != (topic is not None) or (topic is not None and not re.fullmatch(r"[a-z0-9-]{1,40}", topic)):
+            return {"status": "failed", "reason": "bad_topic",
+                    "hint": "a note needs a topic of a-z, 0-9 and '-' (at most 40 characters); a story has none"}
         self._open()
         try:
             st = self._read()
             data = {"text": text}
             if mood:
                 data["mood"] = mood
+            if kind == "note":       # a story carries no kind: old logs read as story
+                data |= {"kind": "note", "topic": topic}
             eid = self._emit("narration", data, st, source="claude")
             self._write_state(st, None, eid)
-            return {"status": "done", "event_id": eid}
+            out = {"status": "done", "event_id": eid}
+            if rom:
+                out |= self._wiki_note(eid, text, topic)
+            return out
         except Exception as e:  # noqa: BLE001
             return {"status": "failed", "reason": "record_error", "hint": f"{type(e).__name__}: {e}"}
+
+    def _wiki_note(self, eid, text, topic) -> dict:
+        """The wiki half of narrate(rom=True): the note is already in the log, so a failure here is only `wiki_error`."""
+        from pipeline.run import ask
+
+        test = ask.is_test_run(self)
+        try:
+            ev = next(e for e in reversed(self.log.tail(50)) if e["id"] == eid)
+            key = f"{self.run.run_id}/{eid} [{topic}]" + (f" {ask.TEST_TAG}" if test else "")
+            page, wrote = ask.append_wiki_line(self, ev, ask._one_line(text), key)
+            if not wrote:
+                return {"wiki": page, "wiki_skipped": "same note on the page"}
+            return {"wiki": page} | ({"wiki_tagged": "test run"} if test else {})
+        except Exception as e:  # noqa: BLE001
+            return {"wiki_error": f"{type(e).__name__}: {e}"}
 
     # -- derivation -----------------------------------------------------------------------------
     def _decision(self, tool, args, before, ids) -> None:
         preview = self._preview if tool in BATTLE_TOOLS else None
         context = {"preview": preview} if preview else {"state": before.summary() if before else None}
         options = []
-        for m in (preview or {}).get("mine") or []:
+        mine = (preview or {}).get("mine") or []
+        if isinstance(mine, dict):          # a double battle: {pos: rows}; the rows of the seats given an order
+            acting = [o.get("pos") for o in (args.get("action") or {}).get("orders") or [] if isinstance(o, dict)]
+            for pos, rows in mine.items():
+                for m in rows if isinstance(rows, list) and (not acting or pos in acting) else []:
+                    if isinstance(m, dict):
+                        options.append({"label": f"{pos}: {m.get('move')}", "numbers": {
+                            t: {k: v[k] for k in NUMBER_KEYS if k in v}
+                            for t, v in (m.get("vs") or {}).items() if isinstance(v, dict)}})
+            mine = []
+        for m in mine:
             if isinstance(m, dict):
                 options.append({"label": m.get("name") or m.get("move"),
                                 "numbers": {k: m[k] for k in NUMBER_KEYS if k in m}})
@@ -548,6 +906,10 @@ class Recorder:
         if tool == "press_buttons":
             self._emit("manual_input", {"seq": args.get("seq"), "frame": out.get("frame")}, after, ids=ids)
         closed = self._close_unfinished_battle(out, before, after, ids)
+        evs = [e for e in out.get("new_events") or [] if isinstance(e, dict)]
+        ends = [i for i, e in enumerate(evs) if e.get("type") == "battle_end"]
+        # the call began out of battle and ended battles in it: each one's start is written from its own events below
+        own = bool(ends) and self._open_battle is None and getattr(before, "mode", None) != "battle"
         if before is not None and after is not None and \
                 (before.map_group, before.map_num) != (after.map_group, after.map_num):
             key = (after.map_group, after.map_num)
@@ -557,66 +919,139 @@ class Recorder:
                                      "first_visit": first, "name": self._map_name(*key)},
                        after, shot=first, ids=ids)
         self._progress_events(before, after, ids)
-        lines = [ln for ln in _lines(out.get("text") or out.get("hint"))
-                 if not ln.startswith(BATTLE_HINT_PREFIX) and not ln.startswith("entered map")]
-        if tool in DIALOGUE_TOOLS and lines and (tool not in ("walk_to", "travel_to", "find_encounter", "heal_at_center")
+        lines = _said(tool, out)
+        if tool in DIALOGUE_TOOLS and lines and (tool not in WALK_TOOLS
                                               or out.get("reason") == "dialogue"):
             self._emit("dialogue", {"lines": lines}, after, ids=ids)
-        if not (closed and after.mode != "battle"):     # the battle just closed is over: not a late start
+        # the battle just closed is over (its screen may still be fading): not a late start, unless a new one began
+        if not own and (not closed or (before.mode in ("overworld", "dialogue") and after.mode == "battle")):
             self._ensure_battle(tool, out, before, after, ids)
+        bd = self._battle_data or {}
+        if self._open_battle and bd.get("kind") == "trainer" and not bd.get("trainer") and (name := self._intro_name(out)):
+            info = {"battle_start": self._open_battle, "trainer": name, "trainer_basis": "text"}
+            if len(names := self._intro_names(out)) > 1:
+                info["trainers"] = names            # a two-trainer battle: both, in the intro's order
+            self._battle_data = {**bd, **info}
+            self._emit("battle_info", info, after, ids=ids)
         if tool == "heal_at_center" and out.get("healed"):
             hp = out.get("party_hp") or {}
             self._emit("heal", {"where": "pokemon_center", "party_before": hp.get("before"),
                                 "party_after": hp.get("after")}, after, ids=ids)
         if tool == "party_order" and out.get("reordered"):
-            self._emit("party_reorder", {"from": out.get("from"), "to": out.get("to"),
-                                         "personalities": out.get("personalities")}, after, ids=ids)
-        for key, tools in (("item_event", ("give_item", "take_item", "use_item", "use_repel")), ("grind_event", ("grind",)),
-                           ("mart_event", ("buy", "sell")), ("nickname_event", ("nickname",)), ("pc_event", PC_TOOLS)):
-            if tool in tools and isinstance(out.get(key), dict):
-                ev = dict(out[key])
+            self._emit("party_reorder", _from0(tool, {"from": out.get("from"), "to": out.get("to"),
+                                                      "personalities": out.get("personalities")}), after, ids=ids)
+        logged = []    # items this call logged its own use event for (casefolded): the player's "used X!" is that use
+        for key, tools in (("item_event", ("give_item", "take_item", "use_item", "use_repel", "battle_turn", "learn_move")),
+                           ("item_events", ("battle_turn",)), ("grind_event", ("grind",)),
+                           ("mart_event", ("buy", "sell")), ("nickname_event", ("nickname",)), ("pc_event", PC_TOOLS),
+                           ("party_event", ("choose_party",))):
+            got = out.get(key) if tool in tools else None
+            # item_events: a double battle's items, one per order, each logged as a single battle's item_event is
+            for raw in [got] if isinstance(got, dict) else [e for e in got if isinstance(e, dict)] if isinstance(got, list) else []:
+                ev = dict(_from0(tool, raw))
                 t = ev.pop("type", None)
                 if isinstance(t, str) and t:
                     self._emit(t, ev, after, shot=key == "nickname_event", ids=ids)
+                    if key in ("item_event", "item_events") and ev.get("item"):
+                        logged.append(str(ev["item"]).casefold())
                 else:  # a malformed actor event: note it and keep deriving the rest of the call
                     self._emit("record_error", {"tool": tool, "key": key, "event": ev,
                                                 "why": "actor event without a type: not logged"}, after, ids=ids)
         hits = next((e["hits"] for e in out.get("new_events") or [] if e.get("type") == "hits"), [])
-        # a failed call that drained hits (bridge_error) writes them here: they are not handed out again
-        if tool in BATTLE_TOOLS and (out.get("status") in ("done", "interrupted") or hits):
+        # a failed call that drained hits (bridge_error) or read pages writes them here: they are not handed out again
+        if tool in BATTLE_TOOLS and (out.get("status") in ("done", "interrupted") or hits or out.get("lines")):
             self._emit("turn", {"tool": tool, "action": args.get("action", {k: v for k, v in args.items() if k != "reason"}),
                                 "preview": self._preview, "text": out.get("hint") or out.get("text"),
                                 "status": out.get("status"), "reason": out.get("reason"), "active": out.get("active"),
                                 "hits": hits}
+                       | ({"actives": out["actives"]} if out.get("actives") else {})
                        | ({"retried": True} if out.get("retried") else {})
+                       | ({"lines": out["lines"]} if out.get("lines") else {})
                        | ({"preview_after": out["state_summary"]} if out.get("reason") == "turn"
                           and isinstance(out.get("state_summary"), dict) else {}), after, ids=ids)
-        for ev in out.get("new_events") or []:
+        if tool == "catch" and isinstance(args.get("ball"), str):
+            logged.append(args["ball"].casefold())   # the ball's throw is the catch's own record
+        player = {"you", str(getattr(before or after, "player_name", "") or "").strip().casefold()} - {""}
+        for i, ev in enumerate(evs):
             t = ev.get("type")
-            if t in MOVE_EVENTS:
-                data = {k: v for k, v in ev.items() if k != "type"}
+            if self._open_battle is None and t in IN_BATTLE:
+                end = next((j for j in ends if j >= i), None)
+                if end is not None:
+                    self._start_from_events(tool, evs[i:end + 1], None if any(j < i for j in ends) else before,
+                                            after, ids, last=end == ends[-1])
+                elif getattr(after, "mode", None) == "battle":
+                    self._ensure_battle(tool, out, before, after, ids)   # the battle the call ends in: the state's
+            if t == "hits" and tool not in BATTLE_TOOLS:
+                # grind: every turn's hits, each inside its battle (a battle tool's one turn is logged above)
+                self._emit("turn", {"tool": tool, "action": {k: v for k, v in args.items() if k != "reason"},
+                                    "preview": None, "text": None, "status": None, "reason": None, "active": None,
+                                    "hits": ev.get("hits") or []}, after, ids=ids)
+            elif t == "move_skipped":
+                data = _from0(tool, {k: v for k, v in ev.items() if k != "type"})
+                if data.get("personality") is None:     # the battle learn names no one: never guessed from the text
+                    data["personality"] = None
+                    data["unknown"] = [*dict.fromkeys([*data.get("unknown", []), "personality"])]
+                self._emit(t, data, after, ids=ids)
+            elif t == "battle_item":
+                # whose use it is comes from the user the line names: the player's ("You" or the player's name) is ours
+                ours = str(ev.get("user") or "").strip().casefold() in player
+                if ours and (item := str(ev.get("item") or "").casefold()) in logged:
+                    logged.remove(item)          # already logged by its own event (item_used, the catch)
+                    continue
+                sd = self._battle_data or {}
+                partner = "partner" in (getattr(before, "battle_format", None), getattr(after, "battle_format", None))
+                wild = sd.get("kind") == "wild"  # a wild Pokémon uses no items: no owner is invented
+                # the player's name unread: a line naming someone else may still be ours
+                side = "you" if ours else "unknown" if partner or wild or len(player) < 2 else "foe"
+                self._emit("battle_item", {k: v for k, v in ev.items() if k != "type"}
+                           | {"side": side, "battle_kind": sd.get("kind")}
+                           | ({} if wild else {"trainer": sd.get("trainer")}), after, ids=ids)
+            elif t in MOVE_EVENTS:
+                data = _from0(tool, {k: v for k, v in ev.items() if k != "type"})
                 if t == "evolution" and data.get("to_species") is None and data.get("decision") != "cancel":
                     mon = next((m for m in getattr(after, "party", None) or []
                                 if data.get("personality") is not None and getattr(m, "personality", None) == data["personality"]), None)
                     if mon is not None:
                         data["to_species"] = mon.species  # branching evolution: read the result from the party
-                if "personality" not in data:
+                # identity from RAM, not text: the one member whose species changed in this call
+                evo = _evolved(before, after, getattr(self.engine, "shed", frozenset())) \
+                    if data.get("personality") is None else None
+                if evo and t == "evolution" and data.get("decision") != "cancel":
+                    data["personality"], was, now = evo
+                    data |= {"from": self.tables.species(was).name, "to_species": now,
+                             "to": self.tables.species(now).name}
+                elif evo and t == "move_learned" and data.get("mon") is None:
+                    data["personality"] = evo[0]
+                if data.get("personality") is None:
                     p = self._resolve(data.get("mon") or data.get("to"), after)
                     data["personality"] = p
                     if p is None:
                         data["unknown"] = ["personality"]
                 self._emit(t, data, after, ids=ids,
                            **({"shot": True, "milestone": "evolution"} if t == "evolution" else {}))
-            elif t in ("ko", "faint", "faint_unknown"):
-                self._emit(t, self._shot_data(args, ev), after, shot=True, milestone=t, ids=ids)
+            elif t in ("ko", "faint", "faint_unknown", "partner_faint"):
+                self._emit(t, self._shot_data(args, ev, getattr(before, "party", None)), after, shot=True, milestone=t, ids=ids)
             elif t == "battle_end":
                 self._ensure_battle(tool, out, before, after, ids, force=True)
                 self._open_battle = None
                 self._emit("battle_end", {k: v for k, v in ev.items() if k != "type"}, after, shot=True, ids=ids)
                 self._preview = None
+        if own and self._open_battle is None and getattr(after, "mode", None) == "battle":
+            # the battle the call ends in (grind's shiny), unless the screen still shows a battle this call ended (a
+            # learn prompt after the win): a foe the state shows that an ended battle had, or one an ended battle's
+            # events could not name, starts nothing here (the next call writes it late if a battle is really on)
+            foe = getattr((getattr(after, "enemy_party", None) or [None])[0], "personality", None)
+            segs = [evs[(ends[k - 1] + 1 if k else 0):j + 1] for k, j in enumerate(ends)]
+            known = [self._foes_of(sg) for sg in segs]
+            if foe is not None and all(known) and not any(foe in f for f in known):
+                self._ensure_battle(tool, out, before, after, ids)
         if tool in BATTLE_TOOLS and out.get("reason") == "turn" and isinstance(out.get("state_summary"), dict):
             self._preview = out["state_summary"]
-        if before is not None and after is not None:
+        if getattr(after, "mode", None) in ("overworld", "dialogue"):
+            self._ended_foes = set()       # out of battle: a later battle with those foes is a new one
+        # beside a partner the game rearranges the party itself: not a change of ours (plan's call)
+        partner = "partner" in (getattr(before, "battle_format", None), getattr(after, "battle_format", None))
+        if before is not None and after is not None and not partner:
             shed = getattr(self.engine, "shed", frozenset())
             b, a = _party_ids(before, shed), _party_ids(after, shed)
             if b != a:
@@ -643,13 +1078,47 @@ class Recorder:
             for n in sorted(set(ab) - set(bb)):
                 self._emit("badge", {"badge": n}, after, shot=True, milestone="badge", ids=ids)
 
-    def _shot_data(self, args, ev) -> dict:
+    def _shot_data(self, args, ev, party=None) -> dict:
         """Data of a ko/faint event: the actor's record plus the battle, the preview row for the move and the
-        agent's own reason (args["reason"], not the tool's status reason)."""
+        agent's own reason (args["reason"], not the tool's status reason). Rows are matched by battler identity
+        (personality), never by name or position alone: `party` is the party as the call began (index = party slot,
+        as `switch_ins` numbers it). A foe hit on ours reads `theirs` when the target was on the field in that
+        preview, or the target's own `switch_ins` row when it was on the bench (it came in this turn); our hit reads
+        `mine` when its attacker was on the field. No identified row: no prediction."""
         hit = ev.get("hit") or {}
         move = (hit.get("move") or "").casefold()
-        row = next((r for r in (self._preview or {}).get("mine") or []
+        pv = self._preview or {}
+        ap, tp = hit.get("attacker_pos"), hit.get("target_pos")
+        side = hit.get("side")
+        foe = side == "foe"
+        bench = pv.get("switch_ins")
+        mons = list(party or [])
+
+        def at(slot):
+            m = mons[slot] if isinstance(slot, int) and 0 <= slot < len(mons) else None
+            return getattr(m, "personality", None)
+        rows_of = {at(s.get("slot")): s for s in bench or [] if isinstance(s, dict)} if isinstance(bench, list) else {}
+
+        def on_field(p) -> bool:     # ours, and no bench row of that preview is it (`switch_ins` has every bench member)
+            return isinstance(bench, list) and p is not None and p not in rows_of and p in {at(i) for i in range(len(mons))}
+        # shortcut: our attacker is ruled out only when that preview had it on the bench, and the foe a row of `mine`
+        # is against is the one on the field at the preview (the preview names no foe identity): a foe sent in earlier
+        # in the same turn is not told apart
+        whom = ev.get("personality") if foe else ((ev.get("attacker") or {}).get("personality"))
+        inc = rows_of.get(whom) if foe and whom is not None else None
+        rows = (inc.get("theirs") if inc else pv.get("theirs") if on_field(whom) else None) if foe \
+            else pv.get("mine") if side == "you" and (whom is None or whom not in rows_of) else None
+        dbl = isinstance(rows, dict)        # a double battle: the attacking seat's rows, then the numbers on the target
+        rows = (rows.get(ap) or []) if dbl else rows or []
+        row = next((r for r in rows
                     if isinstance(r, dict) and move and str(r.get("name") or r.get("move") or "").casefold() == move), None)
+        if dbl and row is not None and not inc:     # a switch_ins row is already against the incoming mon
+            vs = row.get("vs") or {}
+            row = vs.get(tp) if foe else vs.get(target_name(BATTLER[tp], BATTLER[ap])) \
+                if tp in BATTLER and ap in BATTLER else None
+        text = str(hit.get("text") or "").casefold()
+        if "hurt by" in text and " used " not in text:
+            row = None        # binding damage: the move's row predicts its own hit, not the per-turn damage
         sd = self._battle_data or {}
         out = {**{k: v for k, v in ev.items() if k != "type"}, "battle_kind": sd.get("kind"),
                "trainer": sd.get("trainer"), "prediction": row, "reason": args.get("reason")}
@@ -663,34 +1132,50 @@ class Recorder:
         late, with the outcome the log can show; the rules engine closes the encounter from it."""
         if self._open_battle is None or before is None or after is None:
             return False
-        if any(e.get("type") == "battle_end" for e in out.get("new_events") or []):
-            return False
         field = ("overworld", "dialogue")
-        if not (after.mode in field or (before.mode in field and after.mode == "battle")):
+        ended = any(isinstance(e, dict) and e.get("type") == "battle_end" for e in out.get("new_events") or [])
+        # a call that began inside the open battle ends it with its own battle_end; one that began out of battle
+        # (grind) ended later battles only: theirs never close this one
+        if ended and before.mode not in field:
+            return False
+        bd = self._battle_data or {}
+        known = {m.get("personality") for m in bd.get("party") or []}
+        # beside a partner (owner's ruling): all of ours fainted is no loss, the party the game restores is no catch,
+        # and a loss text is raised (unknown), never logged as lost
+        partner = bd.get("format") == "partner"
+        # the ball worked and this call brought the catch in (it joined the party, or was named on its way to the
+        # PC): the catch is certain now, though the battle screen may still be fading out (tides-04 e000976)
+        gained = self._ball_caught and not partner and (isinstance(out.get("nickname_event"), dict) or (
+            known and party_whole(after) and not bd.get("party_unreadable")
+            and any(m.personality not in known for m in _mons(after))))
+        if not (gained or after.mode in field or (before.mode in field and after.mode == "battle")):
             return False
         # out of battle when the call began: the battle ended before it, so a mon gained during the call is no catch
         end = before if before.mode in field else after
         party = _mons(end)
-        bd = self._battle_data or {}
-        known = {m.get("personality") for m in bd.get("party") or []}
+        # the text buffer is this battle's only when the call played no other battle (grind, or a new one began)
+        text = "" if before.mode in field and (ended or after.mode == "battle") else self._last_text().lower()
         # an unreadable slot (now, or at the start) may be alive or be the "new" mon: lost/caught need the whole party
         whole = party_whole(end) and not bd.get("party_unreadable")
-        if whole and party and all(m.hp <= 0 for m in party):
+        if not partner and whole and party and all(m.hp <= 0 for m in party):
             outcome = "lost"
-        elif whole and any(m.personality not in known for m in party) and known:
+        elif not partner and whole and any(m.personality not in known for m in party) and known:
             outcome = "caught"
         elif self._ball_caught:
             outcome = "caught"   # the ball worked: a full party sends it to the PC, so no new party member shows it
-        elif any(p in self._last_text().lower() for p in LOST_PATTERNS):
-            outcome = "lost"
-        elif "got away safely" in self._last_text().lower():
+        elif self.texts.any(LOST, text):
+            outcome = None if partner else "lost"
+        elif self.texts.match("got_away", text):
             outcome = "ran"
         elif self._kos and (bd.get("kind") == "wild" or (bd.get("opponent") and self._kos >= len(bd["opponent"]))
-                            or any(w in self._last_text().lower() for w in ("defeated", "for winning"))):
+                            or self.texts.any(WON, text)):
             outcome = "won"      # a trainer's side needs all its Pokémon down (or the win text): one ko may precede an unseen white-out
         else:
             outcome = None
-        data = {"outcome": outcome or "unknown", "late": True}
+        # late: this call did not end it (it was over already, or the call failed); one this call ended (the naming
+        # keyboard or the nickname prompt closing a catch) is on time
+        late = end is before or out.get("status") == "failed"
+        data = {"outcome": outcome or "unknown", **({"late": True} if late else {})}
         if outcome:
             data["reason"] = {"won": "battle_won", "lost": "battle_lost", "caught": "caught", "ran": "ran"}[outcome]
         else:
@@ -741,27 +1226,91 @@ class Recorder:
         began = (before is None or before.mode != "battle") and (
             (after is not None and after.mode == "battle") or (tool not in BATTLE_TOOLS and out.get("reason") == "battle"))
         late = force or (not began and before is not None and before.mode == "battle")
-        src = after if (after is not None and after.enemy_party) else before
-        enemy = [{"species": m.species, "level": m.level} for m in (getattr(src, "enemy_party", None) or [])
+        # the screen still shows the battle that just closed (a grind's last win, then its learn prompt): its end is in
+        # the log, so the call that answers the prompt starts no battle
+        foe = getattr((getattr(before, "enemy_party", None) or [None])[0], "personality", None)
+        if late and not force and foe is not None and foe in self._ended_foes:
+            new = getattr((getattr(after, "enemy_party", None) or [None])[0], "personality", None) \
+                if getattr(after, "mode", None) == "battle" else None
+            if new is None or new in self._ended_foes:
+                return
+            late = False        # the closed battle's screen, then a new foe: a battle this call began
+        # a battle this call ended: the state before is its own (after it may show a later one's foe)
+        mine = before is not None and before.mode == "battle" and bool(before.enemy_party) and any(
+            isinstance(e, dict) and e.get("type") == "battle_end" for e in out.get("new_events") or [])
+        src = before if mine else after if (after is not None and after.enemy_party) else before
+        enemy = [{"species": m.species, "level": m.level, "personality": getattr(m, "personality", None)}
+                 for m in (getattr(src, "enemy_party", None) or [])
                  if hasattr(m, "species")]
         party = [{"personality": getattr(m, "personality", None), "species": m.species, "level": m.level, "hp": m.hp, "max_hp": m.max_hp}
                  for m in (before.party if before is not None else []) if hasattr(m, "species")]
-        if after is not None and after.mode != "battle" and not force:
+        if after is not None and after.mode != "battle" and not force and not mine:
             after = self._read() or after  # the transition has settled: take the enemy party from now
             src = after if after.enemy_party else src
-            enemy = [{"species": m.species, "level": m.level} for m in (getattr(src, "enemy_party", None) or [])
+            enemy = [{"species": m.species, "level": m.level, "personality": getattr(m, "personality", None)}
+                 for m in (getattr(src, "enemy_party", None) or [])
                      if hasattr(m, "species")] or enemy
         bkind, trainer = self._battle_kind(out)
+        named = self._trainer_by_party(getattr(src, "enemy_party", None)) if bkind == "trainer" else {}
         data = {"kind": bkind, "opponent": enemy, "party": party}
+        fmt = next((f for s in (after, before) if (f := getattr(s, "battle_format", None)) in ("double", "partner")),
+                   None)
+        if fmt:                             # absent in a single battle (spec issue 1)
+            data["format"] = fmt
         if before is not None and not party_whole(before):
             data["party_unreadable"] = True
-        if trainer:
-            data["trainer"] = trainer
+        if named:
+            data |= named
+            if named["trainer_id"] is None:
+                data["unknown"] = ["trainer_id"]
+        elif trainer:
+            data |= {"trainer": trainer, "trainer_basis": "text"}
+            if len(names := self._intro_names(out)) > 1:
+                data["trainers"] = names
         if late:
             data["late"] = True
+        if tool == "grind" and not late:
+            data["began_in"] = "grind"     # the actor played it inside the grind call: its next call is no new battle
         self._battle_data = data
         self._open_battle = self._emit("battle_start", data, after, shot=True, ids=ids,
                                        kind="battle_start", battle_kind=bkind)
+
+    @staticmethod
+    def _foes_of(seg) -> dict:
+        """{personality: opponent row} of the foes a battle's own events name: a ko's target, a foe hit's attacker."""
+        foes = {}
+        for e in seg:
+            f = e.get("target") if e.get("type") == "ko" else e.get("attacker") \
+                if e.get("type") == "faint" and (e.get("hit") or {}).get("side") == "foe" else None
+            if isinstance(f, dict) and f.get("species_id") is not None:
+                foes.setdefault(f.get("personality", len(foes)), {
+                    "species": f["species_id"], "level": f.get("level"), "personality": f.get("personality")})
+        return foes
+
+    def _start_from_events(self, tool, seg, before, after, ids, last=False) -> None:
+        """battle_start of a battle that began and ended inside this call (grind plays several): its foe from its own
+        ko and faint events, never from the state after the call (a later battle's); unknown when they name none.
+        `before`: the state the call began in when this is its first battle (its party), else None. `last`: the call's
+        last battle, whose kind gBattleTypeFlags still holds when the call ends out of battle."""
+        foes = self._foes_of(seg)
+        party = [{"personality": getattr(m, "personality", None), "species": m.species, "level": m.level, "hp": m.hp,
+                  "max_hp": m.max_hp} for m in (before.party if before is not None else []) if hasattr(m, "species")]
+        # grind ends wild battles only (a trainer stops it at its start); only a wild battle is caught, run from or
+        # fled; else the kind is said unknown (such a battle gets no encounter: the live kind is a later battle's)
+        wild = tool == "grind" or any(e.get("type") == "battle_end" and e.get("outcome") in ("caught", "ran", "foe_fled")
+                                      for e in seg)
+        kind = "wild" if wild else None
+        if kind is None and last and getattr(after, "mode", None) in ("overworld", "dialogue"):
+            try:
+                kind = self._live_battle_kind()
+            except Exception:  # noqa: BLE001 - unreadable: unknown
+                kind = None
+        data = {"kind": kind, "opponent": list(foes.values()), "party": party, "foe_from": "events"}
+        if unknown := (["opponent"] if not foes else []) + (["party"] if not party else []) + ([] if kind else ["kind"]):
+            data["unknown"] = unknown
+        self._battle_data = data
+        self._open_battle = self._emit("battle_start", data, after, shot=True, ids=ids,
+                                       kind="battle_start", battle_kind=kind)
 
     @staticmethod
     def _mons(state, keys, shed=frozenset()) -> list[dict]:

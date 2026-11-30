@@ -18,6 +18,7 @@
    "Chlorophyll",
    "Thick Fat"
   ],
+  "hidden_ability": "Thick Fat",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 64,
@@ -51,6 +52,7 @@
    "Chlorophyll",
    "Thick Fat"
   ],
+  "hidden_ability": "Thick Fat",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 142,
@@ -84,6 +86,7 @@
    "Chlorophyll",
    "Thick Fat"
   ],
+  "hidden_ability": "Thick Fat",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 263,
@@ -108,6 +111,7 @@
    "Solar Power",
    "Drought"
   ],
+  "hidden_ability": "Drought",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 62,
@@ -140,6 +144,7 @@
    "Solar Power",
    "Drought"
   ],
+  "hidden_ability": "Drought",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 142,
@@ -173,6 +178,7 @@
    "Solar Power",
    "Drought"
   ],
+  "hidden_ability": "Drought",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 267,
@@ -197,6 +203,7 @@
    "Rain Dish",
    "Mega Launcher"
   ],
+  "hidden_ability": "Mega Launcher",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 63,
@@ -229,6 +236,7 @@
    "Rain Dish",
    "Mega Launcher"
   ],
+  "hidden_ability": "Mega Launcher",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 142,
@@ -262,6 +270,7 @@
    "Rain Dish",
    "Mega Launcher"
   ],
+  "hidden_ability": "Mega Launcher",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 265,
@@ -285,6 +294,7 @@
    "Shield Dust",
    "Run Away"
   ],
+  "hidden_ability": "Run Away",
   "catch_rate": 255,
   "growth_rate": "medium_fast",
   "exp_yield": 39,
@@ -315,6 +325,7 @@
   "abilities": [
    "Shed Skin"
   ],
+  "hidden_ability": null,
   "catch_rate": 120,
   "growth_rate": "medium_fast",
   "exp_yield": 72,
@@ -347,6 +358,7 @@
    "Compound Eyes",
    "Tinted Lens"
   ],
+  "hidden_ability": "Tinted Lens",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 198,
@@ -371,6 +383,7 @@
    "Shield Dust",
    "Run Away"
   ],
+  "hidden_ability": "Run Away",
   "catch_rate": 255,
   "growth_rate": "medium_fast",
   "exp_yield": 39,
@@ -402,6 +415,7 @@
   "abilities": [
    "Shed Skin"
   ],
+  "hidden_ability": null,
   "catch_rate": 120,
   "growth_rate": "medium_fast",
   "exp_yield": 72,
@@ -434,6 +448,7 @@
    "Swarm",
    "Sniper"
   ],
+  "hidden_ability": "Sniper",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 198,
@@ -458,6 +473,7 @@
    "Big Pecks",
    "No Guard"
   ],
+  "hidden_ability": "No Guard",
   "catch_rate": 255,
   "growth_rate": "medium_slow",
   "exp_yield": 50,
@@ -490,6 +506,7 @@
    "Big Pecks",
    "No Guard"
   ],
+  "hidden_ability": "No Guard",
   "catch_rate": 120,
   "growth_rate": "medium_slow",
   "exp_yield": 122,
@@ -522,6 +539,7 @@
    "Big Pecks",
    "No Guard"
   ],
+  "hidden_ability": "No Guard",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 240,
@@ -546,6 +564,7 @@
    "Guts",
    "Hustle"
   ],
+  "hidden_ability": "Hustle",
   "catch_rate": 255,
   "growth_rate": "medium_fast",
   "exp_yield": 51,
@@ -578,6 +597,7 @@
    "Guts",
    "Hustle"
   ],
+  "hidden_ability": "Hustle",
   "catch_rate": 127,
   "growth_rate": "medium_fast",
   "exp_yield": 145,
@@ -602,6 +622,7 @@
    "Technician",
    "Sniper"
   ],
+  "hidden_ability": "Sniper",
   "catch_rate": 255,
   "growth_rate": "medium_fast",
   "exp_yield": 52,
@@ -634,6 +655,7 @@
    "Technician",
    "Sniper"
   ],
+  "hidden_ability": "Sniper",
   "catch_rate": 90,
   "growth_rate": "medium_fast",
   "exp_yield": 155,
@@ -659,6 +681,7 @@
    "Shed Skin",
    "Strong Jaw"
   ],
+  "hidden_ability": "Strong Jaw",
   "catch_rate": 255,
   "growth_rate": "medium_fast",
   "exp_yield": 58,
@@ -692,6 +715,7 @@
    "Shed Skin",
    "Strong Jaw"
   ],
+  "hidden_ability": "Strong Jaw",
   "catch_rate": 90,
   "growth_rate": "medium_fast",
   "exp_yield": 157,
@@ -715,6 +739,7 @@
    "Static",
    "Lightning Rod"
   ],
+  "hidden_ability": "Lightning Rod",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 112,
@@ -746,6 +771,7 @@
    "Static",
    "Lightning Rod"
   ],
+  "hidden_ability": "Lightning Rod",
   "catch_rate": 75,
   "growth_rate": "medium_fast",
   "exp_yield": 243,
@@ -770,6 +796,7 @@
    "Sand Rush",
    "Earth Eater"
   ],
+  "hidden_ability": "Earth Eater",
   "catch_rate": 255,
   "growth_rate": "medium_fast",
   "exp_yield": 60,
@@ -802,6 +829,7 @@
    "Sand Rush",
    "Earth Eater"
   ],
+  "hidden_ability": "Earth Eater",
   "catch_rate": 90,
   "growth_rate": "medium_fast",
   "exp_yield": 158,
@@ -826,6 +854,7 @@
    "Rivalry",
    "Hustle"
   ],
+  "hidden_ability": "Hustle",
   "catch_rate": 235,
   "growth_rate": "medium_slow",
   "exp_yield": 55,
@@ -858,6 +887,7 @@
    "Rivalry",
    "Hustle"
   ],
+  "hidden_ability": "Hustle",
   "catch_rate": 120,
   "growth_rate": "medium_slow",
   "exp_yield": 128,
@@ -891,6 +921,7 @@
    "Rivalry",
    "Sheer Force"
   ],
+  "hidden_ability": "Sheer Force",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 253,
@@ -915,6 +946,7 @@
    "Rivalry",
    "Hustle"
   ],
+  "hidden_ability": "Hustle",
   "catch_rate": 235,
   "growth_rate": "medium_slow",
   "exp_yield": 55,
@@ -947,6 +979,7 @@
    "Rivalry",
    "Hustle"
   ],
+  "hidden_ability": "Hustle",
   "catch_rate": 120,
   "growth_rate": "medium_slow",
   "exp_yield": 128,
@@ -980,6 +1013,7 @@
    "Rivalry",
    "Sheer Force"
   ],
+  "hidden_ability": "Sheer Force",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 253,
@@ -1004,6 +1038,7 @@
    "Magic Guard",
    "Friend Guard"
   ],
+  "hidden_ability": "Friend Guard",
   "catch_rate": 150,
   "growth_rate": "fast",
   "exp_yield": 113,
@@ -1036,6 +1071,7 @@
    "Magic Guard",
    "Unaware"
   ],
+  "hidden_ability": "Unaware",
   "catch_rate": 25,
   "growth_rate": "fast",
   "exp_yield": 242,
@@ -1060,6 +1096,7 @@
    "Flash Fire",
    "Drought"
   ],
+  "hidden_ability": "Drought",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 60,
@@ -1092,6 +1129,7 @@
    "Flash Fire",
    "Drought"
   ],
+  "hidden_ability": "Drought",
   "catch_rate": 75,
   "growth_rate": "medium_fast",
   "exp_yield": 177,
@@ -1117,6 +1155,7 @@
    "Competitive",
    "Huge Power"
   ],
+  "hidden_ability": "Huge Power",
   "catch_rate": 170,
   "growth_rate": "fast",
   "exp_yield": 95,
@@ -1150,6 +1189,7 @@
    "Competitive",
    "Huge Power"
   ],
+  "hidden_ability": "Huge Power",
   "catch_rate": 50,
   "growth_rate": "fast",
   "exp_yield": 218,
@@ -1174,6 +1214,7 @@
    "Inner Focus",
    "Infiltrator"
   ],
+  "hidden_ability": "Infiltrator",
   "catch_rate": 255,
   "growth_rate": "medium_fast",
   "exp_yield": 49,
@@ -1206,6 +1247,7 @@
    "Inner Focus",
    "Infiltrator"
   ],
+  "hidden_ability": "Infiltrator",
   "catch_rate": 90,
   "growth_rate": "medium_fast",
   "exp_yield": 159,
@@ -1238,6 +1280,7 @@
    "Chlorophyll",
    "Run Away"
   ],
+  "hidden_ability": "Run Away",
   "catch_rate": 255,
   "growth_rate": "medium_slow",
   "exp_yield": 64,
@@ -1270,6 +1313,7 @@
    "Chlorophyll",
    "Stench"
   ],
+  "hidden_ability": "Stench",
   "catch_rate": 120,
   "growth_rate": "medium_slow",
   "exp_yield": 138,
@@ -1309,6 +1353,7 @@
    "Chlorophyll",
    "Effect Spore"
   ],
+  "hidden_ability": "Effect Spore",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 245,
@@ -1334,6 +1379,7 @@
    "Damp",
    "Poison Touch"
   ],
+  "hidden_ability": "Poison Touch",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 57,
@@ -1367,6 +1413,7 @@
    "Damp",
    "Poison Touch"
   ],
+  "hidden_ability": "Poison Touch",
   "catch_rate": 75,
   "growth_rate": "medium_fast",
   "exp_yield": 142,
@@ -1392,6 +1439,7 @@
    "Tinted Lens",
    "Run Away"
   ],
+  "hidden_ability": "Run Away",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 61,
@@ -1425,6 +1473,7 @@
    "Tinted Lens",
    "Wonder Skin"
   ],
+  "hidden_ability": "Wonder Skin",
   "catch_rate": 75,
   "growth_rate": "medium_fast",
   "exp_yield": 158,
@@ -1449,6 +1498,7 @@
    "Arena Trap",
    "Sand Force"
   ],
+  "hidden_ability": "Sand Force",
   "catch_rate": 255,
   "growth_rate": "medium_fast",
   "exp_yield": 53,
@@ -1481,6 +1531,7 @@
    "Arena Trap",
    "Sand Force"
   ],
+  "hidden_ability": "Sand Force",
   "catch_rate": 50,
   "growth_rate": "medium_fast",
   "exp_yield": 149,
@@ -1505,6 +1556,7 @@
    "Technician",
    "Unnerve"
   ],
+  "hidden_ability": "Unnerve",
   "catch_rate": 255,
   "growth_rate": "medium_fast",
   "exp_yield": 58,
@@ -1537,6 +1589,7 @@
    "Technician",
    "Unnerve"
   ],
+  "hidden_ability": "Unnerve",
   "catch_rate": 90,
   "growth_rate": "medium_fast",
   "exp_yield": 154,
@@ -1561,6 +1614,7 @@
    "Cloud Nine",
    "Soundproof"
   ],
+  "hidden_ability": "Soundproof",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 64,
@@ -1594,6 +1648,7 @@
    "Cloud Nine",
    "Punk Rock"
   ],
+  "hidden_ability": "Punk Rock",
   "catch_rate": 75,
   "growth_rate": "medium_fast",
   "exp_yield": 175,
@@ -1618,6 +1673,7 @@
    "Anger Point",
    "Gorilla Tactics"
   ],
+  "hidden_ability": "Gorilla Tactics",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 61,
@@ -1650,6 +1706,7 @@
    "Anger Point",
    "Gorilla Tactics"
   ],
+  "hidden_ability": "Gorilla Tactics",
   "catch_rate": 75,
   "growth_rate": "medium_fast",
   "exp_yield": 159,
@@ -1682,6 +1739,7 @@
    "Flash Fire",
    "Fur Coat"
   ],
+  "hidden_ability": "Fur Coat",
   "catch_rate": 190,
   "growth_rate": "slow",
   "exp_yield": 70,
@@ -1714,6 +1772,7 @@
    "Flash Fire",
    "Fur Coat"
   ],
+  "hidden_ability": "Fur Coat",
   "catch_rate": 75,
   "growth_rate": "slow",
   "exp_yield": 194,
@@ -1738,6 +1797,7 @@
    "Damp",
    "Swift Swim"
   ],
+  "hidden_ability": "Swift Swim",
   "catch_rate": 255,
   "growth_rate": "medium_slow",
   "exp_yield": 60,
@@ -1770,6 +1830,7 @@
    "Damp",
    "Swift Swim"
   ],
+  "hidden_ability": "Swift Swim",
   "catch_rate": 120,
   "growth_rate": "medium_slow",
   "exp_yield": 135,
@@ -1817,6 +1878,7 @@
    "Damp",
    "Swift Swim"
   ],
+  "hidden_ability": "Swift Swim",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 255,
@@ -1841,6 +1903,7 @@
    "Inner Focus",
    "Magic Guard"
   ],
+  "hidden_ability": "Magic Guard",
   "catch_rate": 200,
   "growth_rate": "medium_slow",
   "exp_yield": 62,
@@ -1873,6 +1936,7 @@
    "Inner Focus",
    "Magic Guard"
   ],
+  "hidden_ability": "Magic Guard",
   "catch_rate": 100,
   "growth_rate": "medium_slow",
   "exp_yield": 140,
@@ -1912,6 +1976,7 @@
    "Inner Focus",
    "Magic Guard"
   ],
+  "hidden_ability": "Magic Guard",
   "catch_rate": 50,
   "growth_rate": "medium_slow",
   "exp_yield": 250,
@@ -1936,6 +2001,7 @@
    "No Guard",
    "Steadfast"
   ],
+  "hidden_ability": "Steadfast",
   "catch_rate": 180,
   "growth_rate": "medium_slow",
   "exp_yield": 61,
@@ -1968,6 +2034,7 @@
    "No Guard",
    "Steadfast"
   ],
+  "hidden_ability": "Steadfast",
   "catch_rate": 90,
   "growth_rate": "medium_slow",
   "exp_yield": 142,
@@ -2007,6 +2074,7 @@
    "No Guard",
    "Steadfast"
   ],
+  "hidden_ability": "Steadfast",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 253,
@@ -2032,6 +2100,7 @@
    "Adaptability",
    "Gluttony"
   ],
+  "hidden_ability": "Gluttony",
   "catch_rate": 255,
   "growth_rate": "medium_slow",
   "exp_yield": 60,
@@ -2065,6 +2134,7 @@
    "Adaptability",
    "Gluttony"
   ],
+  "hidden_ability": "Gluttony",
   "catch_rate": 120,
   "growth_rate": "medium_slow",
   "exp_yield": 137,
@@ -2098,6 +2168,7 @@
    "Adaptability",
    "Gluttony"
   ],
+  "hidden_ability": "Gluttony",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 245,
@@ -2123,6 +2194,7 @@
    "Liquid Ooze",
    "Rain Dish"
   ],
+  "hidden_ability": "Rain Dish",
   "catch_rate": 190,
   "growth_rate": "slow",
   "exp_yield": 67,
@@ -2156,6 +2228,7 @@
    "Liquid Ooze",
    "Rain Dish"
   ],
+  "hidden_ability": "Rain Dish",
   "catch_rate": 60,
   "growth_rate": "slow",
   "exp_yield": 180,
@@ -2181,6 +2254,7 @@
    "Sturdy",
    "Sand Veil"
   ],
+  "hidden_ability": "Sand Veil",
   "catch_rate": 255,
   "growth_rate": "medium_slow",
   "exp_yield": 60,
@@ -2214,6 +2288,7 @@
    "Sturdy",
    "Sand Veil"
   ],
+  "hidden_ability": "Sand Veil",
   "catch_rate": 120,
   "growth_rate": "medium_slow",
   "exp_yield": 137,
@@ -2254,6 +2329,7 @@
    "Sturdy",
    "Sand Veil"
   ],
+  "hidden_ability": "Sand Veil",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 248,
@@ -2278,6 +2354,7 @@
    "Flash Fire",
    "Flame Body"
   ],
+  "hidden_ability": "Flame Body",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 82,
@@ -2310,6 +2387,7 @@
    "Flash Fire",
    "Flame Body"
   ],
+  "hidden_ability": "Flame Body",
   "catch_rate": 60,
   "growth_rate": "medium_fast",
   "exp_yield": 175,
@@ -2335,6 +2413,7 @@
    "Own Tempo",
    "Regenerator"
   ],
+  "hidden_ability": "Regenerator",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 63,
@@ -2382,6 +2461,7 @@
    "Own Tempo",
    "Regenerator"
   ],
+  "hidden_ability": "Regenerator",
   "catch_rate": 75,
   "growth_rate": "medium_fast",
   "exp_yield": 172,
@@ -2407,6 +2487,7 @@
    "Sturdy",
    "Analytic"
   ],
+  "hidden_ability": "Analytic",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 65,
@@ -2440,6 +2521,7 @@
    "Sturdy",
    "Analytic"
   ],
+  "hidden_ability": "Analytic",
   "catch_rate": 60,
   "growth_rate": "medium_fast",
   "exp_yield": 163,
@@ -2480,6 +2562,7 @@
    "Inner Focus",
    "Defiant"
   ],
+  "hidden_ability": "Defiant",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 132,
@@ -2505,6 +2588,7 @@
    "Early Bird",
    "Intimidate"
   ],
+  "hidden_ability": "Intimidate",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 62,
@@ -2538,6 +2622,7 @@
    "Early Bird",
    "Intimidate"
   ],
+  "hidden_ability": "Intimidate",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 165,
@@ -2563,6 +2648,7 @@
    "Ice Scales",
    "Ice Body"
   ],
+  "hidden_ability": "Ice Body",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 65,
@@ -2596,6 +2682,7 @@
    "Ice Scales",
    "Ice Body"
   ],
+  "hidden_ability": "Ice Body",
   "catch_rate": 75,
   "growth_rate": "medium_fast",
   "exp_yield": 166,
@@ -2620,6 +2707,7 @@
    "Sticky Hold",
    "Poison Touch"
   ],
+  "hidden_ability": "Poison Touch",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 65,
@@ -2652,6 +2740,7 @@
    "Sticky Hold",
    "Poison Touch"
   ],
+  "hidden_ability": "Poison Touch",
   "catch_rate": 75,
   "growth_rate": "medium_fast",
   "exp_yield": 175,
@@ -2676,6 +2765,7 @@
    "Skill Link",
    "Overcoat"
   ],
+  "hidden_ability": "Overcoat",
   "catch_rate": 190,
   "growth_rate": "slow",
   "exp_yield": 61,
@@ -2709,6 +2799,7 @@
    "Skill Link",
    "Overcoat"
   ],
+  "hidden_ability": "Overcoat",
   "catch_rate": 60,
   "growth_rate": "slow",
   "exp_yield": 184,
@@ -2732,6 +2823,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 190,
   "growth_rate": "medium_slow",
   "exp_yield": 62,
@@ -2763,6 +2855,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 90,
   "growth_rate": "medium_slow",
   "exp_yield": 142,
@@ -2801,6 +2894,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 250,
@@ -2826,6 +2920,7 @@
    "Sturdy",
    "Weak Armor"
   ],
+  "hidden_ability": "Weak Armor",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 77,
@@ -2865,6 +2960,7 @@
    "Forewarn",
    "Nasty Surprise"
   ],
+  "hidden_ability": "Nasty Surprise",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 66,
@@ -2898,6 +2994,7 @@
    "Forewarn",
    "Nasty Surprise"
   ],
+  "hidden_ability": "Nasty Surprise",
   "catch_rate": 75,
   "growth_rate": "medium_fast",
   "exp_yield": 169,
@@ -2922,6 +3019,7 @@
    "Shell Armor",
    "Sheer Force"
   ],
+  "hidden_ability": "Sheer Force",
   "catch_rate": 225,
   "growth_rate": "medium_fast",
   "exp_yield": 65,
@@ -2954,6 +3052,7 @@
    "Shell Armor",
    "Sheer Force"
   ],
+  "hidden_ability": "Sheer Force",
   "catch_rate": 60,
   "growth_rate": "medium_fast",
   "exp_yield": 166,
@@ -2978,6 +3077,7 @@
    "Static",
    "Aftermath"
   ],
+  "hidden_ability": "Aftermath",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 66,
@@ -3010,6 +3110,7 @@
    "Static",
    "Aftermath"
   ],
+  "hidden_ability": "Aftermath",
   "catch_rate": 60,
   "growth_rate": "medium_fast",
   "exp_yield": 172,
@@ -3034,6 +3135,7 @@
    "Chlorophyll",
    "Harvest"
   ],
+  "hidden_ability": "Harvest",
   "catch_rate": 90,
   "growth_rate": "slow",
   "exp_yield": 65,
@@ -3066,6 +3168,7 @@
    "Chlorophyll",
    "Harvest"
   ],
+  "hidden_ability": "Harvest",
   "catch_rate": 45,
   "growth_rate": "slow",
   "exp_yield": 186,
@@ -3090,6 +3193,7 @@
    "Skill Link",
    "Battle Armor"
   ],
+  "hidden_ability": "Battle Armor",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 64,
@@ -3122,6 +3226,7 @@
    "Skill Link",
    "Battle Armor"
   ],
+  "hidden_ability": "Battle Armor",
   "catch_rate": 75,
   "growth_rate": "medium_fast",
   "exp_yield": 149,
@@ -3146,6 +3251,7 @@
    "Long Reach",
    "Reckless"
   ],
+  "hidden_ability": "Reckless",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 159,
@@ -3170,6 +3276,7 @@
    "Iron Fist",
    "Inner Focus"
   ],
+  "hidden_ability": "Inner Focus",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 159,
@@ -3194,6 +3301,7 @@
    "Oblivious",
    "Cloud Nine"
   ],
+  "hidden_ability": "Cloud Nine",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 77,
@@ -3226,6 +3334,7 @@
    "Neutralizing Gas",
    "Stench"
   ],
+  "hidden_ability": "Stench",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 68,
@@ -3258,6 +3367,7 @@
    "Neutralizing Gas",
    "Stench"
   ],
+  "hidden_ability": "Stench",
   "catch_rate": 60,
   "growth_rate": "medium_fast",
   "exp_yield": 172,
@@ -3283,6 +3393,7 @@
    "Rock Head",
    "Reckless"
   ],
+  "hidden_ability": "Reckless",
   "catch_rate": 120,
   "growth_rate": "slow",
   "exp_yield": 69,
@@ -3316,6 +3427,7 @@
    "Rock Head",
    "Reckless"
   ],
+  "hidden_ability": "Reckless",
   "catch_rate": 60,
   "growth_rate": "slow",
   "exp_yield": 170,
@@ -3348,6 +3460,7 @@
    "Serene Grace",
    "Healer"
   ],
+  "hidden_ability": "Healer",
   "catch_rate": 30,
   "growth_rate": "fast",
   "exp_yield": 395,
@@ -3380,6 +3493,7 @@
    "Leaf Guard",
    "Regenerator"
   ],
+  "hidden_ability": "Regenerator",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 87,
@@ -3412,6 +3526,7 @@
    "Scrappy",
    "Parental Bond"
   ],
+  "hidden_ability": "Parental Bond",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 172,
@@ -3436,6 +3551,7 @@
    "Sniper",
    "Mega Launcher"
   ],
+  "hidden_ability": "Mega Launcher",
   "catch_rate": 225,
   "growth_rate": "medium_fast",
   "exp_yield": 59,
@@ -3468,6 +3584,7 @@
    "Sniper",
    "Mega Launcher"
   ],
+  "hidden_ability": "Mega Launcher",
   "catch_rate": 75,
   "growth_rate": "medium_fast",
   "exp_yield": 154,
@@ -3500,6 +3617,7 @@
    "Sharpness",
    "Lightning Rod"
   ],
+  "hidden_ability": "Lightning Rod",
   "catch_rate": 225,
   "growth_rate": "medium_fast",
   "exp_yield": 64,
@@ -3532,6 +3650,7 @@
    "Sharpness",
    "Lightning Rod"
   ],
+  "hidden_ability": "Lightning Rod",
   "catch_rate": 60,
   "growth_rate": "medium_fast",
   "exp_yield": 158,
@@ -3556,6 +3675,7 @@
    "Natural Cure",
    "Analytic"
   ],
+  "hidden_ability": "Analytic",
   "catch_rate": 225,
   "growth_rate": "slow",
   "exp_yield": 68,
@@ -3589,6 +3709,7 @@
    "Natural Cure",
    "Analytic"
   ],
+  "hidden_ability": "Analytic",
   "catch_rate": 60,
   "growth_rate": "slow",
   "exp_yield": 182,
@@ -3614,6 +3735,7 @@
    "Filter",
    "Technician"
   ],
+  "hidden_ability": "Technician",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 161,
@@ -3639,6 +3761,7 @@
    "Technician",
    "Steadfast"
   ],
+  "hidden_ability": "Steadfast",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 100,
@@ -3686,6 +3809,7 @@
    "Forewarn",
    "Dry Skin"
   ],
+  "hidden_ability": "Dry Skin",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 159,
@@ -3709,6 +3833,7 @@
    "Static",
    "Vital Spirit"
   ],
+  "hidden_ability": "Vital Spirit",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 172,
@@ -3740,6 +3865,7 @@
    "Flame Body",
    "Vital Spirit"
   ],
+  "hidden_ability": "Vital Spirit",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 173,
@@ -3772,6 +3898,7 @@
    "Mold Breaker",
    "Moxie"
   ],
+  "hidden_ability": "Moxie",
   "catch_rate": 45,
   "growth_rate": "slow",
   "exp_yield": 175,
@@ -3796,6 +3923,7 @@
    "Anger Point",
    "Sheer Force"
   ],
+  "hidden_ability": "Sheer Force",
   "catch_rate": 45,
   "growth_rate": "slow",
   "exp_yield": 172,
@@ -3819,6 +3947,7 @@
    "Swift Swim",
    "Rattled"
   ],
+  "hidden_ability": "Rattled",
   "catch_rate": 255,
   "growth_rate": "slow",
   "exp_yield": 40,
@@ -3851,6 +3980,7 @@
    "Intimidate",
    "Moxie"
   ],
+  "hidden_ability": "Moxie",
   "catch_rate": 45,
   "growth_rate": "slow",
   "exp_yield": 189,
@@ -3876,6 +4006,7 @@
    "Shell Armor",
    "Hydration"
   ],
+  "hidden_ability": "Hydration",
   "catch_rate": 45,
   "growth_rate": "slow",
   "exp_yield": 187,
@@ -3899,6 +4030,7 @@
    "Limber",
    "Imposter"
   ],
+  "hidden_ability": "Imposter",
   "catch_rate": 35,
   "growth_rate": "medium_fast",
   "exp_yield": 101,
@@ -3923,6 +4055,7 @@
    "Adaptability",
    "Anticipation"
   ],
+  "hidden_ability": "Anticipation",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 65,
@@ -4004,6 +4137,7 @@
    "Adaptability",
    "Hydration"
   ],
+  "hidden_ability": "Hydration",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 184,
@@ -4028,6 +4162,7 @@
    "Adaptability",
    "Athletic"
   ],
+  "hidden_ability": "Athletic",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 184,
@@ -4052,6 +4187,7 @@
    "Adaptability",
    "Athletic"
   ],
+  "hidden_ability": "Athletic",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 184,
@@ -4076,6 +4212,7 @@
    "Download",
    "Analytic"
   ],
+  "hidden_ability": "Analytic",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 79,
@@ -4116,6 +4253,7 @@
    "Shell Armor",
    "Weak Armor"
   ],
+  "hidden_ability": "Weak Armor",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 71,
@@ -4149,6 +4287,7 @@
    "Shell Armor",
    "Weak Armor"
   ],
+  "hidden_ability": "Weak Armor",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 173,
@@ -4174,6 +4313,7 @@
    "Battle Armor",
    "Weak Armor"
   ],
+  "hidden_ability": "Weak Armor",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 71,
@@ -4207,6 +4347,7 @@
    "Battle Armor",
    "Weak Armor"
   ],
+  "hidden_ability": "Weak Armor",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 173,
@@ -4232,6 +4373,7 @@
    "Pressure",
    "Strong Jaw"
   ],
+  "hidden_ability": "Strong Jaw",
   "catch_rate": 45,
   "growth_rate": "slow",
   "exp_yield": 180,
@@ -4256,6 +4398,7 @@
    "Thick Fat",
    "Gluttony"
   ],
+  "hidden_ability": "Gluttony",
   "catch_rate": 25,
   "growth_rate": "slow",
   "exp_yield": 189,
@@ -4280,6 +4423,7 @@
    "Pressure",
    "Snow Cloak"
   ],
+  "hidden_ability": "Snow Cloak",
   "catch_rate": 3,
   "growth_rate": "slow",
   "exp_yield": 290,
@@ -4304,6 +4448,7 @@
    "Pressure",
    "Static"
   ],
+  "hidden_ability": "Static",
   "catch_rate": 3,
   "growth_rate": "slow",
   "exp_yield": 290,
@@ -4328,6 +4473,7 @@
    "Pressure",
    "Flame Body"
   ],
+  "hidden_ability": "Flame Body",
   "catch_rate": 3,
   "growth_rate": "slow",
   "exp_yield": 290,
@@ -4351,6 +4497,7 @@
    "Shed Skin",
    "Marvel Scale"
   ],
+  "hidden_ability": "Marvel Scale",
   "catch_rate": 45,
   "growth_rate": "slow",
   "exp_yield": 60,
@@ -4382,6 +4529,7 @@
    "Shed Skin",
    "Marvel Scale"
   ],
+  "hidden_ability": "Marvel Scale",
   "catch_rate": 45,
   "growth_rate": "slow",
   "exp_yield": 147,
@@ -4414,6 +4562,7 @@
    "Inner Focus",
    "Multiscale"
   ],
+  "hidden_ability": "Multiscale",
   "catch_rate": 45,
   "growth_rate": "slow",
   "exp_yield": 300,
@@ -4437,6 +4586,7 @@
    "Pressure",
    "Unnerve"
   ],
+  "hidden_ability": "Unnerve",
   "catch_rate": 3,
   "growth_rate": "slow",
   "exp_yield": 340,
@@ -4459,6 +4609,7 @@
   "abilities": [
    "Soul-Heart"
   ],
+  "hidden_ability": null,
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 300,
@@ -4483,6 +4634,7 @@
    "Thick Fat",
    "Triage"
   ],
+  "hidden_ability": "Triage",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 64,
@@ -4515,6 +4667,7 @@
    "Thick Fat",
    "Triage"
   ],
+  "hidden_ability": "Triage",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 142,
@@ -4548,6 +4701,7 @@
    "Thick Fat",
    "Triage"
   ],
+  "hidden_ability": "Triage",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 263,
@@ -4572,6 +4726,7 @@
    "Flash Fire",
    "Stamina"
   ],
+  "hidden_ability": "Stamina",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 62,
@@ -4604,6 +4759,7 @@
    "Flash Fire",
    "Stamina"
   ],
+  "hidden_ability": "Stamina",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 142,
@@ -4637,6 +4793,7 @@
    "Flash Fire",
    "Stamina"
   ],
+  "hidden_ability": "Stamina",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 267,
@@ -4661,6 +4818,7 @@
    "Strong Jaw",
    "Sheer Force"
   ],
+  "hidden_ability": "Sheer Force",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 63,
@@ -4693,6 +4851,7 @@
    "Strong Jaw",
    "Sheer Force"
   ],
+  "hidden_ability": "Sheer Force",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 142,
@@ -4726,6 +4885,7 @@
    "Strong Jaw",
    "Sheer Force"
   ],
+  "hidden_ability": "Sheer Force",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 265,
@@ -4750,6 +4910,7 @@
    "Keen Eye",
    "Fur Coat"
   ],
+  "hidden_ability": "Fur Coat",
   "catch_rate": 255,
   "growth_rate": "medium_fast",
   "exp_yield": 43,
@@ -4782,6 +4943,7 @@
    "Keen Eye",
    "Fur Coat"
   ],
+  "hidden_ability": "Fur Coat",
   "catch_rate": 90,
   "growth_rate": "medium_fast",
   "exp_yield": 145,
@@ -4807,6 +4969,7 @@
    "Keen Eye",
    "Tinted Lens"
   ],
+  "hidden_ability": "Tinted Lens",
   "catch_rate": 255,
   "growth_rate": "medium_fast",
   "exp_yield": 52,
@@ -4840,6 +5003,7 @@
    "Keen Eye",
    "Tinted Lens"
   ],
+  "hidden_ability": "Tinted Lens",
   "catch_rate": 90,
   "growth_rate": "medium_fast",
   "exp_yield": 158,
@@ -4865,6 +5029,7 @@
    "Iron Fist",
    "Technician"
   ],
+  "hidden_ability": "Technician",
   "catch_rate": 255,
   "growth_rate": "fast",
   "exp_yield": 53,
@@ -4898,6 +5063,7 @@
    "Iron Fist",
    "Technician"
   ],
+  "hidden_ability": "Technician",
   "catch_rate": 90,
   "growth_rate": "fast",
   "exp_yield": 137,
@@ -4923,6 +5089,7 @@
    "Insomnia",
    "Sniper"
   ],
+  "hidden_ability": "Sniper",
   "catch_rate": 255,
   "growth_rate": "fast",
   "exp_yield": 50,
@@ -4956,6 +5123,7 @@
    "Insomnia",
    "Sniper"
   ],
+  "hidden_ability": "Sniper",
   "catch_rate": 90,
   "growth_rate": "fast",
   "exp_yield": 140,
@@ -4980,6 +5148,7 @@
    "Inner Focus",
    "Infiltrator"
   ],
+  "hidden_ability": "Infiltrator",
   "catch_rate": 90,
   "growth_rate": "medium_fast",
   "exp_yield": 268,
@@ -5005,6 +5174,7 @@
    "Illuminate",
    "Water Absorb"
   ],
+  "hidden_ability": "Water Absorb",
   "catch_rate": 190,
   "growth_rate": "slow",
   "exp_yield": 66,
@@ -5038,6 +5208,7 @@
    "Illuminate",
    "Water Absorb"
   ],
+  "hidden_ability": "Water Absorb",
   "catch_rate": 75,
   "growth_rate": "slow",
   "exp_yield": 161,
@@ -5061,6 +5232,7 @@
    "Static",
    "Lightning Rod"
   ],
+  "hidden_ability": "Lightning Rod",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 41,
@@ -5093,6 +5265,7 @@
    "Magic Guard",
    "Friend Guard"
   ],
+  "hidden_ability": "Friend Guard",
   "catch_rate": 150,
   "growth_rate": "fast",
   "exp_yield": 44,
@@ -5126,6 +5299,7 @@
    "Competitive",
    "Huge Power"
   ],
+  "hidden_ability": "Huge Power",
   "catch_rate": 170,
   "growth_rate": "fast",
   "exp_yield": 42,
@@ -5157,6 +5331,7 @@
    "Serene Grace",
    "Super Luck"
   ],
+  "hidden_ability": "Super Luck",
   "catch_rate": 190,
   "growth_rate": "fast",
   "exp_yield": 49,
@@ -5189,6 +5364,7 @@
    "Serene Grace",
    "Super Luck"
   ],
+  "hidden_ability": "Super Luck",
   "catch_rate": 75,
   "growth_rate": "fast",
   "exp_yield": 142,
@@ -5222,6 +5398,7 @@
    "Early Bird",
    "Magic Bounce"
   ],
+  "hidden_ability": "Magic Bounce",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 64,
@@ -5255,6 +5432,7 @@
    "Early Bird",
    "Magic Bounce"
   ],
+  "hidden_ability": "Magic Bounce",
   "catch_rate": 75,
   "growth_rate": "medium_fast",
   "exp_yield": 165,
@@ -5278,6 +5456,7 @@
    "Static",
    "Dazzling"
   ],
+  "hidden_ability": "Dazzling",
   "catch_rate": 235,
   "growth_rate": "medium_slow",
   "exp_yield": 56,
@@ -5309,6 +5488,7 @@
    "Static",
    "Dazzling"
   ],
+  "hidden_ability": "Dazzling",
   "catch_rate": 120,
   "growth_rate": "medium_slow",
   "exp_yield": 128,
@@ -5340,6 +5520,7 @@
    "Static",
    "Dazzling"
   ],
+  "hidden_ability": "Dazzling",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 255,
@@ -5364,6 +5545,7 @@
    "Chlorophyll",
    "Healer"
   ],
+  "hidden_ability": "Healer",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 245,
@@ -5389,6 +5571,7 @@
    "Huge Power",
    "Sap Sipper"
   ],
+  "hidden_ability": "Sap Sipper",
   "catch_rate": 190,
   "growth_rate": "fast",
   "exp_yield": 88,
@@ -5422,6 +5605,7 @@
    "Huge Power",
    "Sap Sipper"
   ],
+  "hidden_ability": "Sap Sipper",
   "catch_rate": 75,
   "growth_rate": "fast",
   "exp_yield": 210,
@@ -5446,6 +5630,7 @@
    "Rock Head",
    "Solid Rock"
   ],
+  "hidden_ability": "Solid Rock",
   "catch_rate": 65,
   "growth_rate": "medium_fast",
   "exp_yield": 144,
@@ -5471,6 +5656,7 @@
    "Damp",
    "Drizzle"
   ],
+  "hidden_ability": "Drizzle",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 250,
@@ -5496,6 +5682,7 @@
    "Leaf Guard",
    "Hospitality"
   ],
+  "hidden_ability": "Hospitality",
   "catch_rate": 255,
   "growth_rate": "medium_slow",
   "exp_yield": 50,
@@ -5529,6 +5716,7 @@
    "Leaf Guard",
    "Hospitality"
   ],
+  "hidden_ability": "Hospitality",
   "catch_rate": 120,
   "growth_rate": "medium_slow",
   "exp_yield": 119,
@@ -5562,6 +5750,7 @@
    "Leaf Guard",
    "Hospitality"
   ],
+  "hidden_ability": "Hospitality",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 230,
@@ -5586,6 +5775,7 @@
    "Pickup",
    "Skill Link"
   ],
+  "hidden_ability": "Skill Link",
   "catch_rate": 45,
   "growth_rate": "fast",
   "exp_yield": 72,
@@ -5618,6 +5808,7 @@
    "Solar Power",
    "Drought"
   ],
+  "hidden_ability": "Drought",
   "catch_rate": 235,
   "growth_rate": "medium_slow",
   "exp_yield": 52,
@@ -5651,6 +5842,7 @@
    "Solar Power",
    "Drought"
   ],
+  "hidden_ability": "Drought",
   "catch_rate": 120,
   "growth_rate": "medium_slow",
   "exp_yield": 149,
@@ -5676,6 +5868,7 @@
    "Compound Eyes",
    "Wind Rider"
   ],
+  "hidden_ability": "Wind Rider",
   "catch_rate": 75,
   "growth_rate": "medium_fast",
   "exp_yield": 78,
@@ -5709,6 +5902,7 @@
    "Water Absorb",
    "Unaware"
   ],
+  "hidden_ability": "Unaware",
   "catch_rate": 255,
   "growth_rate": "medium_fast",
   "exp_yield": 42,
@@ -5742,6 +5936,7 @@
    "Water Absorb",
    "Unaware"
   ],
+  "hidden_ability": "Unaware",
   "catch_rate": 90,
   "growth_rate": "medium_fast",
   "exp_yield": 151,
@@ -5766,6 +5961,7 @@
    "Adaptability",
    "Magic Bounce"
   ],
+  "hidden_ability": "Magic Bounce",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 184,
@@ -5790,6 +5986,7 @@
    "Adaptability",
    "Inner Focus"
   ],
+  "hidden_ability": "Inner Focus",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 184,
@@ -5815,6 +6012,7 @@
    "Super Luck",
    "Prankster"
   ],
+  "hidden_ability": "Prankster",
   "catch_rate": 30,
   "growth_rate": "medium_slow",
   "exp_yield": 81,
@@ -5848,6 +6046,7 @@
    "Own Tempo",
    "Regenerator"
   ],
+  "hidden_ability": "Regenerator",
   "catch_rate": 70,
   "growth_rate": "medium_fast",
   "exp_yield": 172,
@@ -5870,6 +6069,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 45,
   "growth_rate": "fast",
   "exp_yield": 87,
@@ -5900,6 +6100,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 225,
   "growth_rate": "medium_fast",
   "exp_yield": 118,
@@ -5923,6 +6124,7 @@
    "Shadow Tag",
    "Telepathy"
   ],
+  "hidden_ability": "Telepathy",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 142,
@@ -5948,6 +6150,7 @@
    "Early Bird",
    "Sap Sipper"
   ],
+  "hidden_ability": "Sap Sipper",
   "catch_rate": 60,
   "growth_rate": "medium_fast",
   "exp_yield": 159,
@@ -5979,6 +6182,7 @@
    "Sturdy",
    "Overcoat"
   ],
+  "hidden_ability": "Overcoat",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 58,
@@ -6011,6 +6215,7 @@
    "Sturdy",
    "Overcoat"
   ],
+  "hidden_ability": "Overcoat",
   "catch_rate": 75,
   "growth_rate": "medium_fast",
   "exp_yield": 163,
@@ -6035,6 +6240,7 @@
    "Run Away",
    "Earth Eater"
   ],
+  "hidden_ability": "Earth Eater",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 145,
@@ -6075,6 +6281,7 @@
    "Sand Veil",
    "Immunity"
   ],
+  "hidden_ability": "Immunity",
   "catch_rate": 60,
   "growth_rate": "medium_slow",
   "exp_yield": 86,
@@ -6108,6 +6315,7 @@
    "Sturdy",
    "Strong Jaw"
   ],
+  "hidden_ability": "Strong Jaw",
   "catch_rate": 25,
   "growth_rate": "medium_fast",
   "exp_yield": 179,
@@ -6132,6 +6340,7 @@
    "Strong Jaw",
    "Gorilla Tactics"
   ],
+  "hidden_ability": "Gorilla Tactics",
   "catch_rate": 190,
   "growth_rate": "fast",
   "exp_yield": 60,
@@ -6165,6 +6374,7 @@
    "Strong Jaw",
    "Gorilla Tactics"
   ],
+  "hidden_ability": "Gorilla Tactics",
   "catch_rate": 75,
   "growth_rate": "fast",
   "exp_yield": 158,
@@ -6190,6 +6400,7 @@
    "Rough Skin",
    "Intimidate"
   ],
+  "hidden_ability": "Intimidate",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 88,
@@ -6215,6 +6426,7 @@
    "Technician",
    "Light Metal"
   ],
+  "hidden_ability": "Light Metal",
   "catch_rate": 25,
   "growth_rate": "medium_fast",
   "exp_yield": 175,
@@ -6240,6 +6452,7 @@
    "Gluttony",
    "Contrary"
   ],
+  "hidden_ability": "Contrary",
   "catch_rate": 190,
   "growth_rate": "medium_slow",
   "exp_yield": 177,
@@ -6265,6 +6478,7 @@
    "Guts",
    "Moxie"
   ],
+  "hidden_ability": "Moxie",
   "catch_rate": 45,
   "growth_rate": "slow",
   "exp_yield": 175,
@@ -6290,6 +6504,7 @@
    "Keen Eye",
    "Pickpocket"
   ],
+  "hidden_ability": "Pickpocket",
   "catch_rate": 60,
   "growth_rate": "medium_slow",
   "exp_yield": 86,
@@ -6322,6 +6537,7 @@
    "Quick Feet",
    "Honey Gather"
   ],
+  "hidden_ability": "Honey Gather",
   "catch_rate": 120,
   "growth_rate": "medium_fast",
   "exp_yield": 66,
@@ -6354,6 +6570,7 @@
    "Quick Feet",
    "Unnerve"
   ],
+  "hidden_ability": "Unnerve",
   "catch_rate": 60,
   "growth_rate": "medium_fast",
   "exp_yield": 175,
@@ -6386,6 +6603,7 @@
    "Flame Body",
    "Weak Armor"
   ],
+  "hidden_ability": "Weak Armor",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 50,
@@ -6419,6 +6637,7 @@
    "Flame Body",
    "Weak Armor"
   ],
+  "hidden_ability": "Weak Armor",
   "catch_rate": 75,
   "growth_rate": "medium_fast",
   "exp_yield": 151,
@@ -6444,6 +6663,7 @@
    "Thick Fat",
    "Fur Coat"
   ],
+  "hidden_ability": "Fur Coat",
   "catch_rate": 225,
   "growth_rate": "slow",
   "exp_yield": 50,
@@ -6477,6 +6697,7 @@
    "Thick Fat",
    "Fur Coat"
   ],
+  "hidden_ability": "Fur Coat",
   "catch_rate": 75,
   "growth_rate": "slow",
   "exp_yield": 158,
@@ -6510,6 +6731,7 @@
    "Natural Cure",
    "Regenerator"
   ],
+  "hidden_ability": "Regenerator",
   "catch_rate": 60,
   "growth_rate": "fast",
   "exp_yield": 144,
@@ -6534,6 +6756,7 @@
    "Sniper",
    "Moody"
   ],
+  "hidden_ability": "Moody",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 60,
@@ -6567,6 +6790,7 @@
    "Sniper",
    "Moody"
   ],
+  "hidden_ability": "Moody",
   "catch_rate": 75,
   "growth_rate": "medium_fast",
   "exp_yield": 168,
@@ -6592,6 +6816,7 @@
    "Hustle",
    "Insomnia"
   ],
+  "hidden_ability": "Insomnia",
   "catch_rate": 45,
   "growth_rate": "fast",
   "exp_yield": 116,
@@ -6617,6 +6842,7 @@
    "Water Absorb",
    "Water Veil"
   ],
+  "hidden_ability": "Water Veil",
   "catch_rate": 25,
   "growth_rate": "slow",
   "exp_yield": 170,
@@ -6642,6 +6868,7 @@
    "Sturdy",
    "Weak Armor"
   ],
+  "hidden_ability": "Weak Armor",
   "catch_rate": 25,
   "growth_rate": "slow",
   "exp_yield": 163,
@@ -6667,6 +6894,7 @@
    "Flash Fire",
    "Dark Aura"
   ],
+  "hidden_ability": "Dark Aura",
   "catch_rate": 120,
   "growth_rate": "slow",
   "exp_yield": 66,
@@ -6700,6 +6928,7 @@
    "Flash Fire",
    "Dark Aura"
   ],
+  "hidden_ability": "Dark Aura",
   "catch_rate": 45,
   "growth_rate": "slow",
   "exp_yield": 175,
@@ -6725,6 +6954,7 @@
    "Sniper",
    "Mega Launcher"
   ],
+  "hidden_ability": "Mega Launcher",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 270,
@@ -6749,6 +6979,7 @@
    "Stamina",
    "Sand Veil"
   ],
+  "hidden_ability": "Sand Veil",
   "catch_rate": 120,
   "growth_rate": "medium_fast",
   "exp_yield": 66,
@@ -6781,6 +7012,7 @@
    "Stamina",
    "Sand Veil"
   ],
+  "hidden_ability": "Sand Veil",
   "catch_rate": 60,
   "growth_rate": "medium_fast",
   "exp_yield": 175,
@@ -6805,6 +7037,7 @@
    "Download",
    "Analytic"
   ],
+  "hidden_ability": "Analytic",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 180,
@@ -6844,6 +7077,7 @@
    "Sap Sipper",
    "Frisk"
   ],
+  "hidden_ability": "Frisk",
   "catch_rate": 45,
   "growth_rate": "slow",
   "exp_yield": 163,
@@ -6876,6 +7110,7 @@
    "Technician",
    "Moody"
   ],
+  "hidden_ability": "Moody",
   "catch_rate": 45,
   "growth_rate": "fast",
   "exp_yield": 88,
@@ -6900,6 +7135,7 @@
    "Steadfast",
    "Vital Spirit"
   ],
+  "hidden_ability": "Vital Spirit",
   "catch_rate": 75,
   "growth_rate": "medium_fast",
   "exp_yield": 42,
@@ -6946,6 +7182,7 @@
    "Technician",
    "Steadfast"
   ],
+  "hidden_ability": "Steadfast",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 159,
@@ -6971,6 +7208,7 @@
    "Forewarn",
    "Hydration"
   ],
+  "hidden_ability": "Hydration",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 61,
@@ -7002,6 +7240,7 @@
    "Static",
    "Vital Spirit"
   ],
+  "hidden_ability": "Vital Spirit",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 72,
@@ -7033,6 +7272,7 @@
    "Flame Body",
    "Vital Spirit"
   ],
+  "hidden_ability": "Vital Spirit",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 73,
@@ -7065,6 +7305,7 @@
    "Scrappy",
    "Sap Sipper"
   ],
+  "hidden_ability": "Sap Sipper",
   "catch_rate": 45,
   "growth_rate": "slow",
   "exp_yield": 172,
@@ -7089,6 +7330,7 @@
    "Serene Grace",
    "Healer"
   ],
+  "hidden_ability": "Healer",
   "catch_rate": 30,
   "growth_rate": "fast",
   "exp_yield": 608,
@@ -7112,6 +7354,7 @@
    "Pressure",
    "Inner Focus"
   ],
+  "hidden_ability": "Inner Focus",
   "catch_rate": 3,
   "growth_rate": "slow",
   "exp_yield": 290,
@@ -7135,6 +7378,7 @@
    "Pressure",
    "Inner Focus"
   ],
+  "hidden_ability": "Inner Focus",
   "catch_rate": 3,
   "growth_rate": "slow",
   "exp_yield": 290,
@@ -7158,6 +7402,7 @@
    "Pressure",
    "Inner Focus"
   ],
+  "hidden_ability": "Inner Focus",
   "catch_rate": 3,
   "growth_rate": "slow",
   "exp_yield": 290,
@@ -7182,6 +7427,7 @@
    "Guts",
    "Earth Eater"
   ],
+  "hidden_ability": "Earth Eater",
   "catch_rate": 45,
   "growth_rate": "slow",
   "exp_yield": 60,
@@ -7214,6 +7460,7 @@
    "Shed Skin",
    "Earth Eater"
   ],
+  "hidden_ability": "Earth Eater",
   "catch_rate": 45,
   "growth_rate": "slow",
   "exp_yield": 144,
@@ -7246,6 +7493,7 @@
    "Sand Stream",
    "Earth Eater"
   ],
+  "hidden_ability": "Earth Eater",
   "catch_rate": 45,
   "growth_rate": "slow",
   "exp_yield": 300,
@@ -7270,6 +7518,7 @@
    "Water Power",
    "Multiscale"
   ],
+  "hidden_ability": "Multiscale",
   "catch_rate": 3,
   "growth_rate": "slow",
   "exp_yield": 340,
@@ -7294,6 +7543,7 @@
    "Soul-Heart",
    "Regenerator"
   ],
+  "hidden_ability": "Regenerator",
   "catch_rate": 3,
   "growth_rate": "slow",
   "exp_yield": 340,
@@ -7318,6 +7568,7 @@
    "Natural Cure",
    "Regenerator"
   ],
+  "hidden_ability": null,
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 300,
@@ -7342,6 +7593,7 @@
    "Unburden",
    "Sharpness"
   ],
+  "hidden_ability": "Sharpness",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 62,
@@ -7375,6 +7627,7 @@
    "Unburden",
    "Sharpness"
   ],
+  "hidden_ability": "Sharpness",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 142,
@@ -7408,6 +7661,7 @@
    "Unburden",
    "Sharpness"
   ],
+  "hidden_ability": "Sharpness",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 265,
@@ -7432,6 +7686,7 @@
    "Defiant",
    "Speed Boost"
   ],
+  "hidden_ability": "Speed Boost",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 62,
@@ -7465,6 +7720,7 @@
    "Defiant",
    "Speed Boost"
   ],
+  "hidden_ability": "Speed Boost",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 142,
@@ -7498,6 +7754,7 @@
    "Defiant",
    "Athletic"
   ],
+  "hidden_ability": "Athletic",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 265,
@@ -7522,6 +7779,7 @@
    "Damp",
    "Water Compaction"
   ],
+  "hidden_ability": "Water Compaction",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 62,
@@ -7555,6 +7813,7 @@
    "Damp",
    "Water Compaction"
   ],
+  "hidden_ability": "Water Compaction",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 142,
@@ -7588,6 +7847,7 @@
    "Damp",
    "Water Compaction"
   ],
+  "hidden_ability": "Water Compaction",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 268,
@@ -7612,6 +7872,7 @@
    "Quick Feet",
    "Moxie"
   ],
+  "hidden_ability": "Moxie",
   "catch_rate": 255,
   "growth_rate": "medium_fast",
   "exp_yield": 56,
@@ -7644,6 +7905,7 @@
    "Quick Feet",
    "Moxie"
   ],
+  "hidden_ability": "Moxie",
   "catch_rate": 127,
   "growth_rate": "medium_fast",
   "exp_yield": 147,
@@ -7668,6 +7930,7 @@
    "Gluttony",
    "Quick Feet"
   ],
+  "hidden_ability": "Quick Feet",
   "catch_rate": 255,
   "growth_rate": "medium_fast",
   "exp_yield": 56,
@@ -7700,6 +7963,7 @@
    "Gluttony",
    "Quick Feet"
   ],
+  "hidden_ability": "Quick Feet",
   "catch_rate": 90,
   "growth_rate": "medium_fast",
   "exp_yield": 147,
@@ -7723,6 +7987,7 @@
    "Shield Dust",
    "Run Away"
   ],
+  "hidden_ability": "Run Away",
   "catch_rate": 255,
   "growth_rate": "medium_fast",
   "exp_yield": 56,
@@ -7760,6 +8025,7 @@
   "abilities": [
    "Shed Skin"
   ],
+  "hidden_ability": null,
   "catch_rate": 120,
   "growth_rate": "medium_fast",
   "exp_yield": 72,
@@ -7792,6 +8058,7 @@
    "Swarm",
    "Rivalry"
   ],
+  "hidden_ability": "Rivalry",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 198,
@@ -7814,6 +8081,7 @@
   "abilities": [
    "Shed Skin"
   ],
+  "hidden_ability": null,
   "catch_rate": 120,
   "growth_rate": "medium_fast",
   "exp_yield": 72,
@@ -7846,6 +8114,7 @@
    "Unaware",
    "Compound Eyes"
   ],
+  "hidden_ability": "Compound Eyes",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 193,
@@ -7871,6 +8140,7 @@
    "Rain Dish",
    "Own Tempo"
   ],
+  "hidden_ability": "Own Tempo",
   "catch_rate": 255,
   "growth_rate": "medium_slow",
   "exp_yield": 44,
@@ -7904,6 +8174,7 @@
    "Rain Dish",
    "Grass Pelt"
   ],
+  "hidden_ability": "Grass Pelt",
   "catch_rate": 120,
   "growth_rate": "medium_slow",
   "exp_yield": 119,
@@ -7937,6 +8208,7 @@
    "Rain Dish",
    "Grass Pelt"
   ],
+  "hidden_ability": "Grass Pelt",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 240,
@@ -7961,6 +8233,7 @@
    "Early Bird",
    "Pickpocket"
   ],
+  "hidden_ability": "Pickpocket",
   "catch_rate": 255,
   "growth_rate": "medium_slow",
   "exp_yield": 44,
@@ -7994,6 +8267,7 @@
    "Early Bird",
    "Pickpocket"
   ],
+  "hidden_ability": "Pickpocket",
   "catch_rate": 120,
   "growth_rate": "medium_slow",
   "exp_yield": 119,
@@ -8027,6 +8301,7 @@
    "Wind Rider",
    "Pickpocket"
   ],
+  "hidden_ability": "Pickpocket",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 240,
@@ -8051,6 +8326,7 @@
    "Guts",
    "Scrappy"
   ],
+  "hidden_ability": "Scrappy",
   "catch_rate": 200,
   "growth_rate": "medium_slow",
   "exp_yield": 54,
@@ -8083,6 +8359,7 @@
    "Guts",
    "Scrappy"
   ],
+  "hidden_ability": "Scrappy",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 159,
@@ -8108,6 +8385,7 @@
    "Hydration",
    "Rain Dish"
   ],
+  "hidden_ability": "Rain Dish",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 54,
@@ -8141,6 +8419,7 @@
    "Drizzle",
    "Rain Dish"
   ],
+  "hidden_ability": "Rain Dish",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 154,
@@ -8166,6 +8445,7 @@
    "Trace",
    "Telepathy"
   ],
+  "hidden_ability": "Telepathy",
   "catch_rate": 235,
   "growth_rate": "slow",
   "exp_yield": 40,
@@ -8199,6 +8479,7 @@
    "Trace",
    "Telepathy"
   ],
+  "hidden_ability": "Telepathy",
   "catch_rate": 120,
   "growth_rate": "slow",
   "exp_yield": 97,
@@ -8239,6 +8520,7 @@
    "Trace",
    "Telepathy"
   ],
+  "hidden_ability": "Telepathy",
   "catch_rate": 45,
   "growth_rate": "slow",
   "exp_yield": 259,
@@ -8264,6 +8546,7 @@
    "Water Power",
    "Rain Dish"
   ],
+  "hidden_ability": "Rain Dish",
   "catch_rate": 200,
   "growth_rate": "medium_fast",
   "exp_yield": 54,
@@ -8297,6 +8580,7 @@
    "Water Power",
    "Rain Dish"
   ],
+  "hidden_ability": "Rain Dish",
   "catch_rate": 75,
   "growth_rate": "medium_fast",
   "exp_yield": 159,
@@ -8321,6 +8605,7 @@
    "Poison Heal",
    "Quick Feet"
   ],
+  "hidden_ability": "Quick Feet",
   "catch_rate": 255,
   "growth_rate": "fluctuating",
   "exp_yield": 59,
@@ -8354,6 +8639,7 @@
    "Poison Heal",
    "Technician"
   ],
+  "hidden_ability": "Technician",
   "catch_rate": 90,
   "growth_rate": "fluctuating",
   "exp_yield": 161,
@@ -8377,6 +8663,7 @@
    "Truant",
    "Slow Start"
   ],
+  "hidden_ability": "Slow Start",
   "catch_rate": 255,
   "growth_rate": "slow",
   "exp_yield": 56,
@@ -8408,6 +8695,7 @@
    "Vital Spirit",
    "Mind's Eye"
   ],
+  "hidden_ability": "Mind's Eye",
   "catch_rate": 120,
   "growth_rate": "slow",
   "exp_yield": 154,
@@ -8439,6 +8727,7 @@
    "Truant",
    "Slow Start"
   ],
+  "hidden_ability": "Slow Start",
   "catch_rate": 45,
   "growth_rate": "slow",
   "exp_yield": 285,
@@ -8464,6 +8753,7 @@
    "Shed Skin",
    "Run Away"
   ],
+  "hidden_ability": "Run Away",
   "catch_rate": 255,
   "growth_rate": "erratic",
   "exp_yield": 53,
@@ -8504,6 +8794,7 @@
    "Sharpness",
    "Infiltrator"
   ],
+  "hidden_ability": "Infiltrator",
   "catch_rate": 120,
   "growth_rate": "erratic",
   "exp_yield": 160,
@@ -8527,6 +8818,7 @@
   "abilities": [
    "Wonder Guard"
   ],
+  "hidden_ability": null,
   "catch_rate": 45,
   "growth_rate": "erratic",
   "exp_yield": 83,
@@ -8550,6 +8842,7 @@
    "Soundproof",
    "Rattled"
   ],
+  "hidden_ability": "Rattled",
   "catch_rate": 190,
   "growth_rate": "medium_slow",
   "exp_yield": 48,
@@ -8581,6 +8874,7 @@
    "Soundproof",
    "Scrappy"
   ],
+  "hidden_ability": "Scrappy",
   "catch_rate": 120,
   "growth_rate": "medium_slow",
   "exp_yield": 126,
@@ -8612,6 +8906,7 @@
    "Soundproof",
    "Scrappy"
   ],
+  "hidden_ability": "Scrappy",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 245,
@@ -8636,6 +8931,7 @@
    "Guts",
    "Sheer Force"
   ],
+  "hidden_ability": "Sheer Force",
   "catch_rate": 180,
   "growth_rate": "fluctuating",
   "exp_yield": 47,
@@ -8668,6 +8964,7 @@
    "Guts",
    "Sheer Force"
   ],
+  "hidden_ability": "Sheer Force",
   "catch_rate": 200,
   "growth_rate": "fluctuating",
   "exp_yield": 166,
@@ -8693,6 +8990,7 @@
    "Huge Power",
    "Sap Sipper"
   ],
+  "hidden_ability": "Sap Sipper",
   "catch_rate": 150,
   "growth_rate": "fast",
   "exp_yield": 38,
@@ -8725,6 +9023,7 @@
    "Magnet Pull",
    "Sand Force"
   ],
+  "hidden_ability": "Sand Force",
   "catch_rate": 255,
   "growth_rate": "medium_fast",
   "exp_yield": 75,
@@ -8757,6 +9056,7 @@
    "Normalize",
    "Wonder Skin"
   ],
+  "hidden_ability": "Wonder Skin",
   "catch_rate": 255,
   "growth_rate": "fast",
   "exp_yield": 52,
@@ -8789,6 +9089,7 @@
    "Normalize",
    "Wonder Skin"
   ],
+  "hidden_ability": "Wonder Skin",
   "catch_rate": 60,
   "growth_rate": "fast",
   "exp_yield": 140,
@@ -8814,6 +9115,7 @@
    "Stall",
    "Prankster"
   ],
+  "hidden_ability": "Prankster",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 133,
@@ -8839,6 +9141,7 @@
    "Intimidate",
    "Huge Power"
   ],
+  "hidden_ability": "Huge Power",
   "catch_rate": 45,
   "growth_rate": "fast",
   "exp_yield": 133,
@@ -8864,6 +9167,7 @@
    "Rock Head",
    "Heavy Metal"
   ],
+  "hidden_ability": "Heavy Metal",
   "catch_rate": 180,
   "growth_rate": "slow",
   "exp_yield": 66,
@@ -8897,6 +9201,7 @@
    "Rock Head",
    "Heavy Metal"
   ],
+  "hidden_ability": "Heavy Metal",
   "catch_rate": 90,
   "growth_rate": "slow",
   "exp_yield": 151,
@@ -8930,6 +9235,7 @@
    "Rock Head",
    "Heavy Metal"
   ],
+  "hidden_ability": "Heavy Metal",
   "catch_rate": 45,
   "growth_rate": "slow",
   "exp_yield": 265,
@@ -8954,6 +9260,7 @@
    "Pure Power",
    "Telepathy"
   ],
+  "hidden_ability": "Telepathy",
   "catch_rate": 180,
   "growth_rate": "medium_fast",
   "exp_yield": 56,
@@ -8986,6 +9293,7 @@
    "Athletic",
    "Pure Power"
   ],
+  "hidden_ability": "Pure Power",
   "catch_rate": 90,
   "growth_rate": "medium_fast",
   "exp_yield": 144,
@@ -9010,6 +9318,7 @@
    "Lightning Rod",
    "Electric Surge"
   ],
+  "hidden_ability": "Electric Surge",
   "catch_rate": 120,
   "growth_rate": "slow",
   "exp_yield": 59,
@@ -9042,6 +9351,7 @@
    "Lightning Rod",
    "Electric Surge"
   ],
+  "hidden_ability": "Electric Surge",
   "catch_rate": 45,
   "growth_rate": "slow",
   "exp_yield": 166,
@@ -9065,6 +9375,7 @@
    "Plus",
    "Lightning Rod"
   ],
+  "hidden_ability": "Lightning Rod",
   "catch_rate": 200,
   "growth_rate": "medium_fast",
   "exp_yield": 142,
@@ -9088,6 +9399,7 @@
    "Minus",
    "Volt Absorb"
   ],
+  "hidden_ability": "Volt Absorb",
   "catch_rate": 200,
   "growth_rate": "medium_fast",
   "exp_yield": 142,
@@ -9113,6 +9425,7 @@
    "Swarm",
    "Prankster"
   ],
+  "hidden_ability": "Prankster",
   "catch_rate": 150,
   "growth_rate": "erratic",
   "exp_yield": 151,
@@ -9138,6 +9451,7 @@
    "Tinted Lens",
    "Prankster"
   ],
+  "hidden_ability": "Prankster",
   "catch_rate": 150,
   "growth_rate": "fluctuating",
   "exp_yield": 151,
@@ -9163,6 +9477,7 @@
    "Poison Point",
    "Leaf Guard"
   ],
+  "hidden_ability": "Leaf Guard",
   "catch_rate": 150,
   "growth_rate": "medium_slow",
   "exp_yield": 140,
@@ -9195,6 +9510,7 @@
    "Sticky Hold",
    "Gluttony"
   ],
+  "hidden_ability": "Gluttony",
   "catch_rate": 225,
   "growth_rate": "fluctuating",
   "exp_yield": 60,
@@ -9227,6 +9543,7 @@
    "Sticky Hold",
    "Gluttony"
   ],
+  "hidden_ability": "Gluttony",
   "catch_rate": 75,
   "growth_rate": "fluctuating",
   "exp_yield": 163,
@@ -9251,6 +9568,7 @@
    "Rough Skin",
    "Speed Boost"
   ],
+  "hidden_ability": "Speed Boost",
   "catch_rate": 225,
   "growth_rate": "slow",
   "exp_yield": 61,
@@ -9283,6 +9601,7 @@
    "Rough Skin",
    "Speed Boost"
   ],
+  "hidden_ability": "Speed Boost",
   "catch_rate": 60,
   "growth_rate": "slow",
   "exp_yield": 161,
@@ -9307,6 +9626,7 @@
    "Oblivious",
    "Liquid Voice"
   ],
+  "hidden_ability": "Liquid Voice",
   "catch_rate": 125,
   "growth_rate": "fluctuating",
   "exp_yield": 80,
@@ -9339,6 +9659,7 @@
    "Oblivious",
    "Liquid Voice"
   ],
+  "hidden_ability": "Liquid Voice",
   "catch_rate": 60,
   "growth_rate": "fluctuating",
   "exp_yield": 175,
@@ -9364,6 +9685,7 @@
    "Simple",
    "Own Tempo"
   ],
+  "hidden_ability": "Own Tempo",
   "catch_rate": 255,
   "growth_rate": "medium_fast",
   "exp_yield": 61,
@@ -9397,6 +9719,7 @@
    "Solid Rock",
    "Anger Point"
   ],
+  "hidden_ability": "Anger Point",
   "catch_rate": 150,
   "growth_rate": "medium_fast",
   "exp_yield": 161,
@@ -9421,6 +9744,7 @@
    "Drought",
    "Shell Armor"
   ],
+  "hidden_ability": "Shell Armor",
   "catch_rate": 90,
   "growth_rate": "medium_fast",
   "exp_yield": 165,
@@ -9445,6 +9769,7 @@
    "Own Tempo",
    "Gluttony"
   ],
+  "hidden_ability": "Gluttony",
   "catch_rate": 255,
   "growth_rate": "fast",
   "exp_yield": 66,
@@ -9477,6 +9802,7 @@
    "Own Tempo",
    "Gluttony"
   ],
+  "hidden_ability": "Gluttony",
   "catch_rate": 60,
   "growth_rate": "fast",
   "exp_yield": 165,
@@ -9501,6 +9827,7 @@
    "Tangled Feet",
    "Contrary"
   ],
+  "hidden_ability": "Contrary",
   "catch_rate": 255,
   "growth_rate": "fast",
   "exp_yield": 126,
@@ -9525,6 +9852,7 @@
    "Arena Trap",
    "Sheer Force"
   ],
+  "hidden_ability": "Sheer Force",
   "catch_rate": 255,
   "growth_rate": "medium_slow",
   "exp_yield": 58,
@@ -9557,6 +9885,7 @@
    "Levitate",
    "Sheer Force"
   ],
+  "hidden_ability": "Sheer Force",
   "catch_rate": 120,
   "growth_rate": "medium_slow",
   "exp_yield": 119,
@@ -9589,6 +9918,7 @@
    "Levitate",
    "Sheer Force"
   ],
+  "hidden_ability": "Sheer Force",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 260,
@@ -9612,6 +9942,7 @@
    "Sand Veil",
    "Water Absorb"
   ],
+  "hidden_ability": "Water Absorb",
   "catch_rate": 190,
   "growth_rate": "medium_slow",
   "exp_yield": 67,
@@ -9644,6 +9975,7 @@
    "Sand Veil",
    "Water Absorb"
   ],
+  "hidden_ability": "Water Absorb",
   "catch_rate": 60,
   "growth_rate": "medium_slow",
   "exp_yield": 166,
@@ -9669,6 +10001,7 @@
    "Pixilate",
    "Fluffy"
   ],
+  "hidden_ability": "Fluffy",
   "catch_rate": 255,
   "growth_rate": "erratic",
   "exp_yield": 62,
@@ -9702,6 +10035,7 @@
    "Pixilate",
    "Fluffy"
   ],
+  "hidden_ability": "Fluffy",
   "catch_rate": 45,
   "growth_rate": "erratic",
   "exp_yield": 172,
@@ -9726,6 +10060,7 @@
    "Sharpness",
    "Toxic Boost"
   ],
+  "hidden_ability": "Toxic Boost",
   "catch_rate": 90,
   "growth_rate": "erratic",
   "exp_yield": 160,
@@ -9750,6 +10085,7 @@
    "Strong Jaw",
    "Infiltrator"
   ],
+  "hidden_ability": "Infiltrator",
   "catch_rate": 90,
   "growth_rate": "fluctuating",
   "exp_yield": 160,
@@ -9773,6 +10109,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 45,
   "growth_rate": "fast",
   "exp_yield": 161,
@@ -9796,6 +10133,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 45,
   "growth_rate": "fast",
   "exp_yield": 161,
@@ -9821,6 +10159,7 @@
    "Anticipation",
    "Hydration"
   ],
+  "hidden_ability": "Hydration",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 58,
@@ -9854,6 +10193,7 @@
    "Anticipation",
    "Hydration"
   ],
+  "hidden_ability": "Hydration",
   "catch_rate": 75,
   "growth_rate": "medium_fast",
   "exp_yield": 164,
@@ -9878,6 +10218,7 @@
    "Shell Armor",
    "Adaptability"
   ],
+  "hidden_ability": "Adaptability",
   "catch_rate": 205,
   "growth_rate": "fluctuating",
   "exp_yield": 62,
@@ -9911,6 +10252,7 @@
    "Shell Armor",
    "Adaptability"
   ],
+  "hidden_ability": "Adaptability",
   "catch_rate": 155,
   "growth_rate": "fluctuating",
   "exp_yield": 164,
@@ -9935,6 +10277,7 @@
    "Levitate",
    "Hustle"
   ],
+  "hidden_ability": "Hustle",
   "catch_rate": 255,
   "growth_rate": "medium_fast",
   "exp_yield": 60,
@@ -9967,6 +10310,7 @@
    "Levitate",
    "Huge Power"
   ],
+  "hidden_ability": "Huge Power",
   "catch_rate": 90,
   "growth_rate": "medium_fast",
   "exp_yield": 175,
@@ -9991,6 +10335,7 @@
    "Suction Cups",
    "Storm Drain"
   ],
+  "hidden_ability": "Storm Drain",
   "catch_rate": 45,
   "growth_rate": "erratic",
   "exp_yield": 71,
@@ -10023,6 +10368,7 @@
    "Suction Cups",
    "Storm Drain"
   ],
+  "hidden_ability": "Storm Drain",
   "catch_rate": 45,
   "growth_rate": "erratic",
   "exp_yield": 173,
@@ -10047,6 +10393,7 @@
    "Battle Armor",
    "Water Power"
   ],
+  "hidden_ability": "Water Power",
   "catch_rate": 45,
   "growth_rate": "erratic",
   "exp_yield": 71,
@@ -10079,6 +10426,7 @@
    "Battle Armor",
    "Water Power"
   ],
+  "hidden_ability": "Water Power",
   "catch_rate": 45,
   "growth_rate": "erratic",
   "exp_yield": 173,
@@ -10103,6 +10451,7 @@
    "Oblivious",
    "Adaptability"
   ],
+  "hidden_ability": "Adaptability",
   "catch_rate": 255,
   "growth_rate": "erratic",
   "exp_yield": 40,
@@ -10143,6 +10492,7 @@
    "Competitive",
    "Cute Charm"
   ],
+  "hidden_ability": "Cute Charm",
   "catch_rate": 60,
   "growth_rate": "erratic",
   "exp_yield": 189,
@@ -10165,6 +10515,7 @@
   "abilities": [
    "Forecast"
   ],
+  "hidden_ability": null,
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 147,
@@ -10189,6 +10540,7 @@
    "Protean",
    "Prism Armor"
   ],
+  "hidden_ability": "Prism Armor",
   "catch_rate": 200,
   "growth_rate": "medium_slow",
   "exp_yield": 154,
@@ -10214,6 +10566,7 @@
    "Frisk",
    "Cursed Body"
   ],
+  "hidden_ability": "Cursed Body",
   "catch_rate": 225,
   "growth_rate": "fast",
   "exp_yield": 59,
@@ -10247,6 +10600,7 @@
    "Frisk",
    "Cursed Body"
   ],
+  "hidden_ability": "Cursed Body",
   "catch_rate": 45,
   "growth_rate": "fast",
   "exp_yield": 159,
@@ -10270,6 +10624,7 @@
    "Levitate",
    "Frisk"
   ],
+  "hidden_ability": "Frisk",
   "catch_rate": 190,
   "growth_rate": "fast",
   "exp_yield": 59,
@@ -10301,6 +10656,7 @@
    "Pressure",
    "Frisk"
   ],
+  "hidden_ability": "Frisk",
   "catch_rate": 90,
   "growth_rate": "fast",
   "exp_yield": 159,
@@ -10334,6 +10690,7 @@
    "Solar Power",
    "Harvest"
   ],
+  "hidden_ability": "Harvest",
   "catch_rate": 200,
   "growth_rate": "slow",
   "exp_yield": 161,
@@ -10358,6 +10715,7 @@
    "Levitate",
    "Toxic Debris"
   ],
+  "hidden_ability": "Toxic Debris",
   "catch_rate": 45,
   "growth_rate": "fast",
   "exp_yield": 159,
@@ -10382,6 +10740,7 @@
    "Super Luck",
    "Sharpness"
   ],
+  "hidden_ability": "Sharpness",
   "catch_rate": 30,
   "growth_rate": "medium_slow",
   "exp_yield": 163,
@@ -10405,6 +10764,7 @@
    "Shadow Tag",
    "Telepathy"
   ],
+  "hidden_ability": "Telepathy",
   "catch_rate": 125,
   "growth_rate": "medium_fast",
   "exp_yield": 52,
@@ -10437,6 +10797,7 @@
    "Ice Body",
    "Moody"
   ],
+  "hidden_ability": "Moody",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 60,
@@ -10476,6 +10837,7 @@
    "Ice Body",
    "Moody"
   ],
+  "hidden_ability": "Moody",
   "catch_rate": 75,
   "growth_rate": "medium_fast",
   "exp_yield": 168,
@@ -10501,6 +10863,7 @@
    "Fur Coat",
    "Ice Scales"
   ],
+  "hidden_ability": "Ice Scales",
   "catch_rate": 255,
   "growth_rate": "medium_slow",
   "exp_yield": 58,
@@ -10534,6 +10897,7 @@
    "Fur Coat",
    "Ice Scales"
   ],
+  "hidden_ability": "Ice Scales",
   "catch_rate": 120,
   "growth_rate": "medium_slow",
   "exp_yield": 144,
@@ -10567,6 +10931,7 @@
    "Fur Coat",
    "Ice Scales"
   ],
+  "hidden_ability": "Ice Scales",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 265,
@@ -10590,6 +10955,7 @@
    "Shell Armor",
    "Rattled"
   ],
+  "hidden_ability": "Rattled",
   "catch_rate": 255,
   "growth_rate": "erratic",
   "exp_yield": 69,
@@ -10629,6 +10995,7 @@
    "Intimidate",
    "Water Veil"
   ],
+  "hidden_ability": "Water Veil",
   "catch_rate": 60,
   "growth_rate": "erratic",
   "exp_yield": 170,
@@ -10653,6 +11020,7 @@
    "Regenerator",
    "Hydration"
   ],
+  "hidden_ability": "Hydration",
   "catch_rate": 60,
   "growth_rate": "erratic",
   "exp_yield": 170,
@@ -10678,6 +11046,7 @@
    "Rock Head",
    "Last Survivor"
   ],
+  "hidden_ability": "Last Survivor",
   "catch_rate": 25,
   "growth_rate": "slow",
   "exp_yield": 170,
@@ -10702,6 +11071,7 @@
    "Soul-Heart",
    "Hydration"
   ],
+  "hidden_ability": "Hydration",
   "catch_rate": 225,
   "growth_rate": "fast",
   "exp_yield": 116,
@@ -10725,6 +11095,7 @@
    "Rock Head",
    "Sheer Force"
   ],
+  "hidden_ability": "Sheer Force",
   "catch_rate": 45,
   "growth_rate": "slow",
   "exp_yield": 60,
@@ -10756,6 +11127,7 @@
    "Rock Head",
    "Overcoat"
   ],
+  "hidden_ability": "Overcoat",
   "catch_rate": 45,
   "growth_rate": "slow",
   "exp_yield": 147,
@@ -10788,6 +11160,7 @@
    "Intimidate",
    "Moxie"
   ],
+  "hidden_ability": "Moxie",
   "catch_rate": 45,
   "growth_rate": "slow",
   "exp_yield": 300,
@@ -10812,6 +11185,7 @@
    "Clear Body",
    "Light Metal"
   ],
+  "hidden_ability": "Light Metal",
   "catch_rate": 3,
   "growth_rate": "slow",
   "exp_yield": 60,
@@ -10844,6 +11218,7 @@
    "Clear Body",
    "Light Metal"
   ],
+  "hidden_ability": "Light Metal",
   "catch_rate": 3,
   "growth_rate": "slow",
   "exp_yield": 147,
@@ -10876,6 +11251,7 @@
    "Clear Body",
    "Light Metal"
   ],
+  "hidden_ability": "Light Metal",
   "catch_rate": 3,
   "growth_rate": "slow",
   "exp_yield": 300,
@@ -10899,6 +11275,7 @@
    "Clear Body",
    "Sturdy"
   ],
+  "hidden_ability": "Sturdy",
   "catch_rate": 3,
   "growth_rate": "slow",
   "exp_yield": 290,
@@ -10922,6 +11299,7 @@
    "Clear Body",
    "Ice Body"
   ],
+  "hidden_ability": "Ice Body",
   "catch_rate": 3,
   "growth_rate": "slow",
   "exp_yield": 290,
@@ -10945,6 +11323,7 @@
    "Clear Body",
    "Light Metal"
   ],
+  "hidden_ability": "Light Metal",
   "catch_rate": 3,
   "growth_rate": "slow",
   "exp_yield": 290,
@@ -10968,6 +11347,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 3,
   "growth_rate": "slow",
   "exp_yield": 300,
@@ -10991,6 +11371,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 3,
   "growth_rate": "slow",
   "exp_yield": 300,
@@ -11013,6 +11394,7 @@
   "abilities": [
    "Drizzle"
   ],
+  "hidden_ability": null,
   "catch_rate": 3,
   "growth_rate": "slow",
   "exp_yield": 335,
@@ -11035,6 +11417,7 @@
   "abilities": [
    "Drought"
   ],
+  "hidden_ability": null,
   "catch_rate": 3,
   "growth_rate": "slow",
   "exp_yield": 335,
@@ -11058,6 +11441,7 @@
   "abilities": [
    "Air Lock"
   ],
+  "hidden_ability": null,
   "catch_rate": 45,
   "growth_rate": "slow",
   "exp_yield": 340,
@@ -11081,6 +11465,7 @@
   "abilities": [
    "Serene Grace"
   ],
+  "hidden_ability": null,
   "catch_rate": 3,
   "growth_rate": "slow",
   "exp_yield": 300,
@@ -11103,6 +11488,7 @@
   "abilities": [
    "Pressure"
   ],
+  "hidden_ability": null,
   "catch_rate": 3,
   "growth_rate": "slow",
   "exp_yield": 300,
@@ -11128,6 +11514,7 @@
    "Poison Point",
    "Leaf Guard"
   ],
+  "hidden_ability": "Leaf Guard",
   "catch_rate": 255,
   "growth_rate": "medium_slow",
   "exp_yield": 56,
@@ -11161,6 +11548,7 @@
    "Poison Point",
    "Technician"
   ],
+  "hidden_ability": "Technician",
   "catch_rate": 75,
   "growth_rate": "medium_slow",
   "exp_yield": 258,
@@ -11185,6 +11573,7 @@
    "Pickup",
    "Skill Link"
   ],
+  "hidden_ability": "Skill Link",
   "catch_rate": 45,
   "growth_rate": "fast",
   "exp_yield": 169,
@@ -11208,6 +11597,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 45,
   "growth_rate": "fast",
   "exp_yield": 173,
@@ -11233,6 +11623,7 @@
    "Super Luck",
    "Prankster"
   ],
+  "hidden_ability": "Prankster",
   "catch_rate": 30,
   "growth_rate": "medium_slow",
   "exp_yield": 177,
@@ -11257,6 +11648,7 @@
    "Levitate",
    "Toxic Debris"
   ],
+  "hidden_ability": "Toxic Debris",
   "catch_rate": 120,
   "growth_rate": "fast",
   "exp_yield": 57,
@@ -11289,6 +11681,7 @@
    "Rock Head",
    "Solid Rock"
   ],
+  "hidden_ability": "Solid Rock",
   "catch_rate": 255,
   "growth_rate": "medium_fast",
   "exp_yield": 58,
@@ -11322,6 +11715,7 @@
    "Filter",
    "Technician"
   ],
+  "hidden_ability": "Technician",
   "catch_rate": 145,
   "growth_rate": "medium_fast",
   "exp_yield": 62,
@@ -11354,6 +11748,7 @@
    "Serene Grace",
    "Friend Guard"
   ],
+  "hidden_ability": "Friend Guard",
   "catch_rate": 130,
   "growth_rate": "fast",
   "exp_yield": 110,
@@ -11386,6 +11781,7 @@
    "Thick Fat",
    "Gluttony"
   ],
+  "hidden_ability": "Gluttony",
   "catch_rate": 50,
   "growth_rate": "slow",
   "exp_yield": 78,
@@ -11419,6 +11815,7 @@
    "Water Absorb",
    "Water Veil"
   ],
+  "hidden_ability": "Water Veil",
   "catch_rate": 25,
   "growth_rate": "slow",
   "exp_yield": 69,
@@ -11451,6 +11848,7 @@
    "Pressure",
    "Pickpocket"
   ],
+  "hidden_ability": "Pickpocket",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 179,
@@ -11476,6 +11874,7 @@
    "Sturdy",
    "Analytic"
   ],
+  "hidden_ability": "Analytic",
   "catch_rate": 30,
   "growth_rate": "medium_fast",
   "exp_yield": 268,
@@ -11500,6 +11899,7 @@
    "Oblivious",
    "Cloud Nine"
   ],
+  "hidden_ability": "Cloud Nine",
   "catch_rate": 30,
   "growth_rate": "medium_fast",
   "exp_yield": 180,
@@ -11525,6 +11925,7 @@
    "Solid Rock",
    "Reckless"
   ],
+  "hidden_ability": "Reckless",
   "catch_rate": 30,
   "growth_rate": "slow",
   "exp_yield": 268,
@@ -11549,6 +11950,7 @@
    "Leaf Guard",
    "Regenerator"
   ],
+  "hidden_ability": "Regenerator",
   "catch_rate": 30,
   "growth_rate": "medium_fast",
   "exp_yield": 187,
@@ -11573,6 +11975,7 @@
    "Motor Drive",
    "Vital Spirit"
   ],
+  "hidden_ability": "Vital Spirit",
   "catch_rate": 30,
   "growth_rate": "medium_fast",
   "exp_yield": 270,
@@ -11597,6 +12000,7 @@
    "Flame Body",
    "Vital Spirit"
   ],
+  "hidden_ability": "Vital Spirit",
   "catch_rate": 30,
   "growth_rate": "medium_fast",
   "exp_yield": 270,
@@ -11621,6 +12025,7 @@
    "Serene Grace",
    "Super Luck"
   ],
+  "hidden_ability": "Super Luck",
   "catch_rate": 30,
   "growth_rate": "fast",
   "exp_yield": 273,
@@ -11646,6 +12051,7 @@
    "Tinted Lens",
    "Wind Rider"
   ],
+  "hidden_ability": "Wind Rider",
   "catch_rate": 30,
   "growth_rate": "medium_fast",
   "exp_yield": 180,
@@ -11670,6 +12076,7 @@
    "Adaptability",
    "Chlorophyll"
   ],
+  "hidden_ability": "Chlorophyll",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 184,
@@ -11694,6 +12101,7 @@
    "Adaptability",
    "Ice Body"
   ],
+  "hidden_ability": "Ice Body",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 184,
@@ -11719,6 +12127,7 @@
    "Sand Veil",
    "Poison Heal"
   ],
+  "hidden_ability": "Poison Heal",
   "catch_rate": 30,
   "growth_rate": "medium_slow",
   "exp_yield": 179,
@@ -11744,6 +12153,7 @@
    "Thick Fat",
    "Fur Coat"
   ],
+  "hidden_ability": "Fur Coat",
   "catch_rate": 50,
   "growth_rate": "slow",
   "exp_yield": 265,
@@ -11769,6 +12179,7 @@
    "Download",
    "Analytic"
   ],
+  "hidden_ability": "Analytic",
   "catch_rate": 30,
   "growth_rate": "medium_fast",
   "exp_yield": 268,
@@ -11794,6 +12205,7 @@
    "Sharpness",
    "Justified"
   ],
+  "hidden_ability": "Justified",
   "catch_rate": 45,
   "growth_rate": "slow",
   "exp_yield": 259,
@@ -11819,6 +12231,7 @@
    "Magnet Pull",
    "Sand Force"
   ],
+  "hidden_ability": "Sand Force",
   "catch_rate": 60,
   "growth_rate": "medium_fast",
   "exp_yield": 184,
@@ -11842,6 +12255,7 @@
    "Pressure",
    "Frisk"
   ],
+  "hidden_ability": "Frisk",
   "catch_rate": 45,
   "growth_rate": "fast",
   "exp_yield": 263,
@@ -11867,6 +12281,7 @@
    "Soul-Heart",
    "Cursed Body"
   ],
+  "hidden_ability": "Cursed Body",
   "catch_rate": 75,
   "growth_rate": "medium_fast",
   "exp_yield": 168,
@@ -11891,6 +12306,7 @@
    "Adaptability",
    "Pixilate"
   ],
+  "hidden_ability": "Pixilate",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 184,
@@ -11916,6 +12332,7 @@
    "Gluttony",
    "Bulletproof"
   ],
+  "hidden_ability": "Bulletproof",
   "catch_rate": 255,
   "growth_rate": "erratic",
   "exp_yield": 52,
@@ -11963,6 +12380,7 @@
    "Gluttony",
    "Hustle"
   ],
+  "hidden_ability": "Hustle",
   "catch_rate": 45,
   "growth_rate": "erratic",
   "exp_yield": 170,
@@ -11988,6 +12406,7 @@
    "Gluttony",
    "Thick Fat"
   ],
+  "hidden_ability": "Thick Fat",
   "catch_rate": 45,
   "growth_rate": "erratic",
   "exp_yield": 170,
@@ -12013,6 +12432,7 @@
    "Sap Sipper",
    "Fur Coat"
   ],
+  "hidden_ability": "Fur Coat",
   "catch_rate": 45,
   "growth_rate": "slow",
   "exp_yield": 263,
@@ -12038,6 +12458,7 @@
    "Technician",
    "Sharpness"
   ],
+  "hidden_ability": "Sharpness",
   "catch_rate": 15,
   "growth_rate": "medium_fast",
   "exp_yield": 175,
@@ -12063,6 +12484,7 @@
    "Bulletproof",
    "Unnerve"
   ],
+  "hidden_ability": "Unnerve",
   "catch_rate": 20,
   "growth_rate": "medium_fast",
   "exp_yield": 275,
@@ -12088,6 +12510,7 @@
    "Hustle",
    "Thick Fat"
   ],
+  "hidden_ability": "Thick Fat",
   "catch_rate": 255,
   "growth_rate": "medium_fast",
   "exp_yield": 51,
@@ -12121,6 +12544,7 @@
    "Hustle",
    "Thick Fat"
   ],
+  "hidden_ability": "Thick Fat",
   "catch_rate": 127,
   "growth_rate": "medium_fast",
   "exp_yield": 145,
@@ -12145,6 +12569,7 @@
    "Surge Surfer",
    "Levitate"
   ],
+  "hidden_ability": "Levitate",
   "catch_rate": 75,
   "growth_rate": "medium_fast",
   "exp_yield": 243,
@@ -12170,6 +12595,7 @@
    "Slush Rush",
    "Ice Scales"
   ],
+  "hidden_ability": "Ice Scales",
   "catch_rate": 255,
   "growth_rate": "medium_fast",
   "exp_yield": 60,
@@ -12203,6 +12629,7 @@
    "Slush Rush",
    "Ice Scales"
   ],
+  "hidden_ability": "Ice Scales",
   "catch_rate": 90,
   "growth_rate": "medium_fast",
   "exp_yield": 158,
@@ -12227,6 +12654,7 @@
    "Snow Cloak",
    "Snow Warning"
   ],
+  "hidden_ability": "Snow Warning",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 60,
@@ -12259,6 +12687,7 @@
    "Snow Cloak",
    "Snow Warning"
   ],
+  "hidden_ability": "Snow Warning",
   "catch_rate": 75,
   "growth_rate": "medium_fast",
   "exp_yield": 177,
@@ -12284,6 +12713,7 @@
    "Tangling Hair",
    "Sand Force"
   ],
+  "hidden_ability": "Sand Force",
   "catch_rate": 255,
   "growth_rate": "medium_fast",
   "exp_yield": 53,
@@ -12317,6 +12747,7 @@
    "Tangling Hair",
    "Sand Force"
   ],
+  "hidden_ability": "Sand Force",
   "catch_rate": 50,
   "growth_rate": "medium_fast",
   "exp_yield": 149,
@@ -12341,6 +12772,7 @@
    "Technician",
    "Rattled"
   ],
+  "hidden_ability": "Rattled",
   "catch_rate": 255,
   "growth_rate": "medium_fast",
   "exp_yield": 58,
@@ -12373,6 +12805,7 @@
    "Technician",
    "Rattled"
   ],
+  "hidden_ability": "Rattled",
   "catch_rate": 90,
   "growth_rate": "medium_fast",
   "exp_yield": 154,
@@ -12398,6 +12831,7 @@
    "Sturdy",
    "Galvanize"
   ],
+  "hidden_ability": "Galvanize",
   "catch_rate": 255,
   "growth_rate": "medium_slow",
   "exp_yield": 60,
@@ -12431,6 +12865,7 @@
    "Sturdy",
    "Galvanize"
   ],
+  "hidden_ability": "Galvanize",
   "catch_rate": 120,
   "growth_rate": "medium_slow",
   "exp_yield": 137,
@@ -12464,6 +12899,7 @@
    "Sturdy",
    "Galvanize"
   ],
+  "hidden_ability": "Galvanize",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 248,
@@ -12489,6 +12925,7 @@
    "Gluttony",
    "Power Of Alchemy"
   ],
+  "hidden_ability": "Power Of Alchemy",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 65,
@@ -12522,6 +12959,7 @@
    "Gluttony",
    "Power Of Alchemy"
   ],
+  "hidden_ability": "Power Of Alchemy",
   "catch_rate": 75,
   "growth_rate": "medium_fast",
   "exp_yield": 175,
@@ -12547,6 +12985,7 @@
    "Long Reach",
    "Harvest"
   ],
+  "hidden_ability": "Harvest",
   "catch_rate": 45,
   "growth_rate": "slow",
   "exp_yield": 186,
@@ -12572,6 +13011,7 @@
    "Lightning Rod",
    "Rock Head"
   ],
+  "hidden_ability": "Rock Head",
   "catch_rate": 75,
   "growth_rate": "medium_fast",
   "exp_yield": 149,
@@ -12595,6 +13035,7 @@
    "Static",
    "Lightning Rod"
   ],
+  "hidden_ability": "Lightning Rod",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 112,
@@ -12618,6 +13059,7 @@
    "Static",
    "Lightning Rod"
   ],
+  "hidden_ability": "Lightning Rod",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 112,
@@ -12641,6 +13083,7 @@
    "Static",
    "Lightning Rod"
   ],
+  "hidden_ability": "Lightning Rod",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 112,
@@ -12664,6 +13107,7 @@
    "Static",
    "Lightning Rod"
   ],
+  "hidden_ability": "Lightning Rod",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 112,
@@ -12687,6 +13131,7 @@
    "Static",
    "Lightning Rod"
   ],
+  "hidden_ability": "Lightning Rod",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 112,
@@ -12710,6 +13155,7 @@
    "Static",
    "Lightning Rod"
   ],
+  "hidden_ability": "Lightning Rod",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 112,
@@ -12733,6 +13179,7 @@
    "Static",
    "Lightning Rod"
   ],
+  "hidden_ability": "Lightning Rod",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 112,
@@ -12756,6 +13203,7 @@
    "Static",
    "Lightning Rod"
   ],
+  "hidden_ability": "Lightning Rod",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 112,
@@ -12779,6 +13227,7 @@
    "Static",
    "Lightning Rod"
   ],
+  "hidden_ability": "Lightning Rod",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 112,
@@ -12802,6 +13251,7 @@
    "Static",
    "Lightning Rod"
   ],
+  "hidden_ability": "Lightning Rod",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 112,
@@ -12825,6 +13275,7 @@
    "Static",
    "Lightning Rod"
   ],
+  "hidden_ability": "Lightning Rod",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 112,
@@ -12848,6 +13299,7 @@
    "Static",
    "Lightning Rod"
   ],
+  "hidden_ability": "Lightning Rod",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 112,
@@ -12871,6 +13323,7 @@
    "Static",
    "Lightning Rod"
   ],
+  "hidden_ability": "Lightning Rod",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 112,
@@ -12894,6 +13347,7 @@
    "Static",
    "Lightning Rod"
   ],
+  "hidden_ability": "Lightning Rod",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 112,
@@ -12917,6 +13371,7 @@
    "Technician",
    "Lightning Rod"
   ],
+  "hidden_ability": "Lightning Rod",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 41,
@@ -12939,6 +13394,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 225,
   "growth_rate": "medium_fast",
   "exp_yield": 118,
@@ -12961,6 +13417,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 225,
   "growth_rate": "medium_fast",
   "exp_yield": 118,
@@ -12983,6 +13440,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 225,
   "growth_rate": "medium_fast",
   "exp_yield": 118,
@@ -13005,6 +13463,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 225,
   "growth_rate": "medium_fast",
   "exp_yield": 118,
@@ -13027,6 +13486,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 225,
   "growth_rate": "medium_fast",
   "exp_yield": 118,
@@ -13049,6 +13509,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 225,
   "growth_rate": "medium_fast",
   "exp_yield": 118,
@@ -13071,6 +13532,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 225,
   "growth_rate": "medium_fast",
   "exp_yield": 118,
@@ -13093,6 +13555,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 225,
   "growth_rate": "medium_fast",
   "exp_yield": 118,
@@ -13115,6 +13578,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 225,
   "growth_rate": "medium_fast",
   "exp_yield": 118,
@@ -13137,6 +13601,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 225,
   "growth_rate": "medium_fast",
   "exp_yield": 118,
@@ -13159,6 +13624,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 225,
   "growth_rate": "medium_fast",
   "exp_yield": 118,
@@ -13181,6 +13647,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 225,
   "growth_rate": "medium_fast",
   "exp_yield": 118,
@@ -13203,6 +13670,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 225,
   "growth_rate": "medium_fast",
   "exp_yield": 118,
@@ -13225,6 +13693,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 225,
   "growth_rate": "medium_fast",
   "exp_yield": 118,
@@ -13247,6 +13716,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 225,
   "growth_rate": "medium_fast",
   "exp_yield": 118,
@@ -13269,6 +13739,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 225,
   "growth_rate": "medium_fast",
   "exp_yield": 118,
@@ -13291,6 +13762,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 225,
   "growth_rate": "medium_fast",
   "exp_yield": 118,
@@ -13313,6 +13785,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 225,
   "growth_rate": "medium_fast",
   "exp_yield": 118,
@@ -13335,6 +13808,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 225,
   "growth_rate": "medium_fast",
   "exp_yield": 118,
@@ -13357,6 +13831,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 225,
   "growth_rate": "medium_fast",
   "exp_yield": 118,
@@ -13379,6 +13854,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 225,
   "growth_rate": "medium_fast",
   "exp_yield": 118,
@@ -13401,6 +13877,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 225,
   "growth_rate": "medium_fast",
   "exp_yield": 118,
@@ -13423,6 +13900,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 225,
   "growth_rate": "medium_fast",
   "exp_yield": 118,
@@ -13445,6 +13923,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 225,
   "growth_rate": "medium_fast",
   "exp_yield": 118,
@@ -13467,6 +13946,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 225,
   "growth_rate": "medium_fast",
   "exp_yield": 118,
@@ -13489,6 +13969,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 225,
   "growth_rate": "medium_fast",
   "exp_yield": 118,
@@ -13511,6 +13992,7 @@
   "abilities": [
    "Levitate"
   ],
+  "hidden_ability": null,
   "catch_rate": 225,
   "growth_rate": "medium_fast",
   "exp_yield": 118,
@@ -13533,6 +14015,7 @@
   "abilities": [
    "Forecast"
   ],
+  "hidden_ability": null,
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 147,
@@ -13555,6 +14038,7 @@
   "abilities": [
    "Forecast"
   ],
+  "hidden_ability": null,
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 147,
@@ -13577,6 +14061,7 @@
   "abilities": [
    "Forecast"
   ],
+  "hidden_ability": null,
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 147,
@@ -13599,6 +14084,7 @@
   "abilities": [
    "Pressure"
   ],
+  "hidden_ability": null,
   "catch_rate": 3,
   "growth_rate": "slow",
   "exp_yield": 300,
@@ -13621,6 +14107,7 @@
   "abilities": [
    "Pressure"
   ],
+  "hidden_ability": null,
   "catch_rate": 3,
   "growth_rate": "slow",
   "exp_yield": 300,
@@ -13643,6 +14130,7 @@
   "abilities": [
    "Pressure"
   ],
+  "hidden_ability": null,
   "catch_rate": 3,
   "growth_rate": "slow",
   "exp_yield": 300,
@@ -13668,6 +14156,7 @@
    "Unaware",
    "Huge Power"
   ],
+  "hidden_ability": "Huge Power",
   "catch_rate": 190,
   "growth_rate": "medium_slow",
   "exp_yield": 59,
@@ -13701,6 +14190,7 @@
    "Unaware",
    "Huge Power"
   ],
+  "hidden_ability": "Huge Power",
   "catch_rate": 90,
   "growth_rate": "medium_slow",
   "exp_yield": 133,
@@ -13734,6 +14224,7 @@
    "Unaware",
    "Huge Power"
   ],
+  "hidden_ability": "Huge Power",
   "catch_rate": 45,
   "growth_rate": "medium_slow",
   "exp_yield": 253,
@@ -13759,6 +14250,7 @@
    "Inner Focus",
    "Gorilla Tactics"
   ],
+  "hidden_ability": "Gorilla Tactics",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 268,
@@ -13784,6 +14276,7 @@
    "Armor Tail",
    "Sap Sipper"
   ],
+  "hidden_ability": "Sap Sipper",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 260,
@@ -13808,6 +14301,7 @@
    "Run Away",
    "Earth Eater"
   ],
+  "hidden_ability": "Earth Eater",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 182,
@@ -13832,6 +14326,7 @@
    "Run Away",
    "Earth Eater"
   ],
+  "hidden_ability": "Earth Eater",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 182,
@@ -13857,6 +14352,7 @@
    "Gluttony",
    "Sticky Hold"
   ],
+  "hidden_ability": "Sticky Hold",
   "catch_rate": 45,
   "growth_rate": "erratic",
   "exp_yield": 170,
@@ -13888,6 +14384,7 @@
   "abilities": [
    "Mind's Eye"
   ],
+  "hidden_ability": null,
   "catch_rate": 5,
   "growth_rate": "medium_fast",
   "exp_yield": 275,
@@ -13913,6 +14410,7 @@
    "Regenerator",
    "Sticky Hold"
   ],
+  "hidden_ability": "Sticky Hold",
   "catch_rate": 10,
   "growth_rate": "erratic",
   "exp_yield": 270,
@@ -13936,6 +14434,7 @@
   "abilities": [
    "Thick Fat"
   ],
+  "hidden_ability": null,
   "catch_rate": 127,
   "growth_rate": "medium_fast",
   "exp_yield": 145,
@@ -13959,6 +14458,7 @@
   "abilities": [
    "Rock Head"
   ],
+  "hidden_ability": null,
   "catch_rate": 75,
   "growth_rate": "medium_fast",
   "exp_yield": 149,
@@ -13982,6 +14482,7 @@
    "Static",
    "Lightning Rod"
   ],
+  "hidden_ability": "Lightning Rod",
   "catch_rate": 190,
   "growth_rate": "medium_fast",
   "exp_yield": 112,
@@ -14006,6 +14507,7 @@
    "Adaptability",
    "Anticipation"
   ],
+  "hidden_ability": "Anticipation",
   "catch_rate": 45,
   "growth_rate": "medium_fast",
   "exp_yield": 65,

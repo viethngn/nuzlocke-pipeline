@@ -10,9 +10,10 @@ What it finds, each from what the screen did:
 - the keyboard grids: three 4 x 8 character tables in ROM found by their text ("ABCDEF .", "abcdef .", "01234"),
   decoded with the charmap: nothing is assumed about the layout beyond the text.
 - ``sNamingCursor`` (x) / +2 (y): u16 cursor cell; the name buffer, the current page byte and the max length live
-  in a heap struct reached through a pointer variable (``sNamingScreen``; its value moves with the heap) at fixed
-  offsets (``layouts.NamingScreen``): ``buffer_off``, ``page_off``, ``template_off`` (a ROM template whose byte 1
-  is the max length: read, not assumed).
+  in an allocated heap block (malloc MemBlock header, magic 0xA3A3) at fixed offsets from the block's data start
+  (``layouts.NamingScreen``): ``buffer_off``, ``page_off``, ``template_off`` (a ROM template whose byte 1 is the max
+  length: read, not assumed). ``sNamingScreen`` (a static pointer to the block) is evidence only: the runtime finds
+  the block by its heap header and the template at ``template_off``.
 - the cursor graph: every cell the cursor can stand on, and where Left/Right/Up/Down and SELECT take it (the
   keyboard wraps at the edges, rows differ in width, the button column has fewer rows, and a page switch lands
   on a clamped cell): explored from the screen, never modelled. The runtime plans shortest paths over it.
@@ -280,15 +281,11 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, pages: dict, lay: dic
     out.mode_signatures["naming_screen"] = sig
     notes["naming_screen"] = (f"callback2 0x{sig:08X}, not a known screen, with the ROM keyboard grids found, a live heap block "
                               "holding a naming template, and A/B typing then deleting one character")
-    # the heap struct: pointer variables whose value is a little below the buffer
-    ptrs = []
-    sn = snapshot(c, EWRAM_IWRAM)
-    for base, blob in sn.items():
-        for i in range(0, len(blob) - 3, 4):
-            v = struct.unpack_from("<I", blob, i)[0]
-            if v % 4 == 0 and EWRAM[0] <= v < EWRAM[0] + EWRAM[1] and 0 <= buf - v < BUF_SPAN:
-                ptrs.append((base + i, v))
-    structs = sorted({v for _, v in ptrs}, reverse=True)      # the block holding the buffer starts closest below it
+    # the heap struct: the data start of a live keyboard heap block a little below the buffer (offsets are relative to
+    # it, as the runtime finds the block again by its heap header; any other RAM word pointing near the buffer can be
+    # an incidental copy that dies with the emulator session)
+    blocks = keyboard_blocks(snapshot(c, EWRAM_IWRAM), data)
+    structs = sorted((v for v in blocks if 0 <= buf - v < BUF_SPAN), reverse=True)
     # the page byte: three distinct steady values over the three Select presses, back to the first
     series = []
     for i in range(4):
@@ -312,12 +309,13 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, pages: dict, lay: dic
                                         f"{[hex(v) for v in structs]}) holds a byte that cycles over three Select presses")
         return False
     p0, page = best
-    aliases = sorted(a for a, v in ptrs if v == p0)
+    aliases = blocks[p0]
     d.page = page
     out.add("sNamingScreen", aliases[0], 4,
-            f"pointer to the keyboard's heap struct 0x{p0:08X} (aliases {[hex(a) for a in aliases]}): the name buffer "
-            f"+0x{buf - p0:X} went 0xFF -> character -> 0xFF on A then B; the page byte +0x{page - p0:X} cycled over Select")
-    lay["buffer_off"], lay["page_off"], lay["aliases"] = buf - p0, page - p0, aliases
+            f"pointer to the keyboard's heap block data 0x{p0:08X} (aliases {[hex(a) for a in aliases]}; evidence only, the "
+            f"runtime finds the block by its heap header): the name buffer +0x{buf - p0:X} went 0xFF -> character -> 0xFF on "
+            f"A then B; the page byte +0x{page - p0:X} cycled over Select")
+    lay["buffer_off"], lay["page_off"] = buf - p0, page - p0
     # the max length: a ROM template struct pointed to from the heap struct: {copyExisting, maxChars, ...}
     raw = c.read(p0, BUF_SPAN)
     tmpl = []
@@ -373,9 +371,14 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, pages: dict, lay: dic
         name = next((n for n, f in PAGE_FIRST.items() if f == text), None)
         if name is not None and d.c.read(p0 + lay["buffer_off"], 1)[0] == 0xFF:
             values[name] = s[0]
+    old = lay.get("pages") or {}
     if sorted(values) != sorted(PAGE_NAMES):
-        out.pending["NamingScreen.pages"] = f"page values by typed character: {values} (need lower, upper and symbols)"
-        return False
+        # a dropped press can miss a page: an earlier complete map that every typed page agrees with is kept
+        if not values or sorted(old) != sorted(PAGE_NAMES) or any(old[k] != v for k, v in values.items()):
+            out.pending["NamingScreen.pages"] = f"page values by typed character: {values} (need lower, upper and symbols)"
+            return False
+        notes["pages"] = f"typed {values}; kept the earlier complete map {old}, which agrees"
+        values = old
     lay["pages"] = values
     lay["max_chars"] = max_chars
     lay["moves"] = encode_graph(graph)
@@ -419,14 +422,15 @@ def heap_headers(ew: bytes) -> dict[int, tuple[int, int]]:
     return out
 
 
-def keyboard_blocks(sn: dict, data: bytes) -> list[int]:
-    """Allocated heap blocks that hold a ROM naming-screen template pointer inside them and are reached from a static
-    RAM pointer variable (outside the heap): true only while the keyboard is live. A freed block from an earlier visit
-    keeps its template, but sNamingScreen is nulled and only the heap's own links (or heap data) still reach it."""
+def keyboard_blocks(sn: dict, data: bytes) -> dict[int, list[int]]:
+    """{block data address: [static RAM pointer variables holding it]}: allocated heap blocks that hold a ROM
+    naming-screen template pointer inside them and are reached from a static RAM pointer variable (outside the heap):
+    true only while the keyboard is live. A freed block from an earlier visit keeps its template, but sNamingScreen is
+    nulled and only the heap's own links (or heap data) still reach it."""
     ew = sn[EWRAM[0]]
     heads = heap_headers(ew)
     if not heads:
-        return []                 # no heap headers found: a static pointer cannot be told from heap data
+        return {}                 # no heap headers found: a static pointer cannot be told from heap data
     heap_lo = min(heads)
     heap_hi = max(h + 16 + size for h, (_, size) in heads.items())
     hits, memo = [], {}
@@ -436,7 +440,7 @@ def keyboard_blocks(sn: dict, data: bytes) -> list[int]:
                 memo[w] = template_max_chars(data, w)
             if memo[w]:
                 hits.append(EWRAM[0] + 4 * k)
-    out = set()
+    out: dict[int, list[int]] = {}
     for base, blob in sn.items():
         for k, (v,) in enumerate(struct.iter_unpack("<I", blob[:len(blob) // 4 * 4])):
             if heap_lo <= base + 4 * k < heap_hi or v % 4 or (v - 16) not in heads:
@@ -444,8 +448,8 @@ def keyboard_blocks(sn: dict, data: bytes) -> list[int]:
             allocated, size = heads[v - 16]
             j = bisect_left(hits, v)
             if allocated and j < len(hits) and hits[j] < v + min(size, BUF_SPAN):
-                out.add(v)
-    return sorted(out)
+                out.setdefault(v, []).append(base + 4 * k)
+    return out
 
 
 def rom_bytes(data: bytes, addr: int, n: int) -> bytes | None:

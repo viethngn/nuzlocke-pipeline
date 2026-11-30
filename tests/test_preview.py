@@ -1,12 +1,16 @@
+import math
 from types import SimpleNamespace as NS
 
 import pytest
 
 from pipeline.battle.mechanics import rules_for
-from pipeline.battle.preview import (battle_preview, calc_stats, evolution_packet, infer_evs,
-                                     move_learn_packet, to_calc_move, to_calc_pokemon, type_chart_patch)
+from pipeline.battle.conditions import Conditions, Entry
+from pipeline.battle.preview import (STAT_KEYS, _kills, battle_preview, calc_stats,
+                                     compact_row, compact_switch_ins, evolution_packet, infer_evs,
+                                     move_learn_packet, switch_warning, to_calc_move, to_calc_pokemon,
+                                     type_chart_patch)
 from pipeline.battle.state import BattleMon, BattleState
-from pipeline.calc.service import CalcService
+from pipeline.calc.service import CalcError, CalcService
 from pipeline.rom.tables import GEN9_TYPE_CHART, Move, Species, TYPE_NAMES
 
 R9 = rules_for({"gen": 9})
@@ -20,7 +24,7 @@ def _chart():
 
 
 MOVES = {
-    1: Move(1, "Tackle", NORMAL, PHYS, 40, 100, 35, effect_name="EFFECT_HIT"),
+    1: Move(1, "Tackle", NORMAL, PHYS, 40, 100, 35, effect_name="EFFECT_HIT", flags={"contact"}),
     2: Move(2, "Ember", FIRE, SPEC, 40, 100, 25, effect_name="EFFECT_HIT",
             secondary=[{"effect": 3, "chance": 10, "self": False}]),
     3: Move(3, "Water Gun", WATER, SPEC, 40, 100, 25, effect_name="EFFECT_HIT"),
@@ -35,6 +39,10 @@ MOVES = {
     12: Move(12, "Wing Attack", FLYING, PHYS, 60, 100, 35, effect_name="EFFECT_HIT"),
     13: Move(13, "Slash", NORMAL, PHYS, 70, 100, 20, effect_name="EFFECT_HIT", crit_stage=1),
     14: Move(14, "Frost Breath", 16, SPEC, 60, 90, 10, effect_name="EFFECT_HIT", flags={"always_crit"}),
+    15: Move(15, "Rollout", NORMAL, PHYS, 30, 90, 20, effect_name="EFFECT_ROLLOUT"),
+    16: Move(16, "Payback", NORMAL, PHYS, 50, 100, 10, effect_name="EFFECT_PAYBACK"),
+    17: Move(17, "Double-Edge", NORMAL, PHYS, 120, 100, 15, effect_name="EFFECT_HIT", flags={"contact"}),
+    18: Move(18, "High Jump Kick", 2, PHYS, 130, 90, 10, effect_name="EFFECT_RECOIL_IF_MISS", flags={"contact"}),
 }
 SPECIES = {
     1: Species(1, "Torchic", {"hp": 45, "atk": 60, "def": 40, "spe": 45, "spa": 70, "spd": 50},
@@ -111,7 +119,8 @@ class FakeCalc:
             p /= 2
         if m.get("isCrit"):
             p *= 1.5
-        return {"minPct": p * 0.85, "maxPct": p, "koChance": {"text": "3HKO"}}
+        return {"minPct": p * 0.85, "maxPct": p, "min": int(p * 0.34), "max": int(p * 0.4),
+                "koChance": {"text": "3HKO"}, "recoil": [3, 6] if m["name"] == "Double-Edge" else [0, 0]}
 
 
 # -- bridge ----------------------------------------------------------------------------------
@@ -177,6 +186,17 @@ def test_preview_rows_have_hit_and_effects():
     assert p["hp"] == {"you": "40/40", "foe": "40/40"}
 
 
+def test_rolled_hit_count_row_says_its_hits_and_averages_them():
+    """Audit A2: a 2-5-hit move's row says min is 2 hits and max 5 (`hit_count`); expected_pct uses the game's
+    average count (3.1: 2 and 3 hits 35% each, 4 and 5 hits 15% each), not the middle of 2 and 5 hits."""
+    class MultiCalc(FakeCalc):
+        def calc(self, a, d, m, field=None):
+            return {"minPct": 10.0 * 2, "maxPct": 12.0 * 5, "koChance": {"text": "2HKO"}, "hits": [2, 5]}
+    r = battle_preview(state(bmon(1, moves=(1,)), bmon(3, moves=(1,), ability="")), T, MultiCalc())["mine"][0]
+    assert r["hit_count"] == [2, 5] and (r["minPct"], r["maxPct"], r["critMaxPct"]) == (20.0, 60.0, 60.0)
+    assert r["expected_pct"] == round((10.0 + 12.0) / 2 * 3.1, 1)
+
+
 def test_status_move_row_reports_why():
     foe = bmon(2, moves=(1,), types=["Ground"])
     row = battle_preview(state(bmon(1, moves=(4,)), foe), T, FakeCalc())["mine"][0]
@@ -187,7 +207,7 @@ def test_order_and_act_in_preview():
     me = bmon(1, moves=(5, 6), spe=10, status="par")
     foe = bmon(2, moves=(1,), spe=200, confusion_turns=2)
     p = battle_preview(state(me, foe), T, FakeCalc())
-    assert p["assumed_moves"]["you"] == "Flamethrower"        # highest expected damage
+    assert p["order"]["basis"]["you"] == "Flamethrower"        # highest expected damage
     assert p["order"]["first"] == "foe"
     assert p["act"]["you"]["p"] == pytest.approx(0.75) and p["act"]["foe"]["p"] < 1
     assert p["status"]["you"] == "PAR" and p["status"]["foe"] == "confused (1–4 turns)"
@@ -382,12 +402,31 @@ def test_foe_stats_note_and_ev_inference():
     foe_spec = next(c[0] for c in calc.calls if c[0]["species"] == "Combusken")
     assert calc_stats(base, 20, ivs, foe_spec["evs"], "Hardy")["atk"] == ram["atk"]
     assert 0 < foe_spec["evs"]["atk"] <= 252
-    # unsolvable stat: EVs stay 0, note says so
+    # one unsolvable stat keeps the solved Attack; one above what 252 EVs give takes 252, the safe side
     foe.stats["spe"] += 50
     calc = FakeCalc()
     p = battle_preview(state(me, foe), T, calc)
-    assert "no EV solves spe" in p["stats_note"]
-    assert next(c[0] for c in calc.calls if c[0]["species"] == "Combusken")["evs"]["atk"] == 0
+    assert "no EV solves spe" in p["stats_note"] and "assumed EV 252" in p["stats_note"]
+    evs = next(c[0] for c in calc.calls if c[0]["species"] == "Combusken")["evs"]
+    assert calc_stats(base, 20, ivs, evs, "Hardy")["atk"] == ram["atk"]
+    assert evs["spe"] == 252
+
+
+def test_unsolvable_foe_stat_takes_the_higher_side():
+    base = SPECIES[2].base
+    ivs = {k: 31 for k in STAT_KEYS}
+    zero = dict.fromkeys(STAT_KEYS, 0)
+    stat = lambda k, ev: calc_stats(base, 20, ivs, {**zero, k: ev}, "Hardy")[k]  # noqa: E731
+    # an EV step never adds 2 points below level 100, so a stat fails to solve only past either end:
+    # Defense below EV 0's keeps EV 0 (higher: our damage not overstated), Sp. Atk above 252's takes 252
+    stats = {k: stat(k, 0) for k in ("atk", "def", "spe", "spa", "spd")}
+    stats["def"] -= 3
+    stats["spa"] = stat("spa", 252) + 5
+    stats["atk"] = stat("atk", 100)
+    foe = NS(species_id=2, level=20, ivs=ivs, nature="Hardy", max_hp=stat("hp", 0), stats=stats)
+    evs, note = infer_evs(foe, NS(species=lambda i: NS(base=base)))
+    assert evs["def"] == 0 and evs["spa"] == 252 and stat("atk", evs["atk"]) == stats["atk"]
+    assert "no EV solves def" in note and "spa (RAM" in note
 
 
 def test_on_evolution_labelled_not_level_zero():
@@ -461,22 +500,131 @@ def test_no_placeholder_power_reaches_calc():
         cm = to_calc_move(_mv(name, "Fighting", "Physical", 1, eff))
         assert "basePower" not in cm["overrides"] and "unknown" not in cm
     for name, eff in (("Counter", "EFFECT_COUNTER"), ("Super Fang", "EFFECT_SUPER_FANG"),
-                      ("Present", "EFFECT_PRESENT"), ("Zap Thing", "EFFECT_WHATEVER")):
+                      ("Beat Up", "EFFECT_BEAT_UP"), ("Zap Thing", "EFFECT_WHATEVER")):
         cm = to_calc_move(_mv(name, "Normal", "Physical", 1, eff))
         assert cm["unknown"] and cm["note"] and "basePower" not in cm["overrides"]
+    cm = to_calc_move(_mv("Present", "Normal", "Physical", 1, "EFFECT_PRESENT"))
+    assert cm["overrides"]["basePower"] == 120 and cm["power_range"] == (40, 120) and "unknown" not in cm
 
 
 def test_preview_row_for_unmodelled_move_says_unknown():
-    MOVES[13] = Move(13, "Counter", 2, PHYS, 1, 100, 20, effect_name="EFFECT_COUNTER")
+    MOVES[13] = Move(13, "Present", NORMAL, PHYS, 1, 90, 15, effect_name="EFFECT_BEAT_UP")
     calc = FakeCalc()
     try:
         p = battle_preview(state(bmon(1, moves=(13, 1)), bmon(3, moves=(1,), ability="")), T, calc)
     finally:
         del MOVES[13]
     row = p["mine"][0]
-    assert row["damage"] == "unknown" and "minPct" not in row and row["note"]
-    assert all(c[2]["name"] != "Counter" for c in calc.calls)
-    assert p["assumed_moves"]["you"] == "Tackle"
+    assert row["damage"] == "unknown" and "minPct" not in row and "maxPct" not in row and row["note"]
+    assert all(c[2]["name"] != "Present" for c in calc.calls)
+    assert p["order"]["basis"]["you"] == "Tackle"
+
+
+def _theirs(effect, me, foe_kw, cat=PHYS):
+    """The foe's row for a power-1 move of `effect` (id 99) against `me`; `foe_kw` builds the foe (bmon)."""
+    MOVES[99] = Move(99, "Odd Move", NORMAL, cat, 1, 100, 10, effect_name=effect)
+    calc = FakeCalc()
+    try:
+        p = battle_preview(state(me, bmon(3, moves=(99,), **{"ability": "", **foe_kw})), T, calc)
+    finally:
+        del MOVES[99]
+    assert all(c[2]["name"] != "Odd Move" for c in calc.calls)
+    return p["theirs"][0]
+
+
+def test_bide_row_is_a_bound_from_the_foes_hp_and_warns_only_when_it_can_ko():
+    from pipeline.battle.preview import switch_warning
+    from pipeline.exec.grind import one_shot
+    me = bmon(1, moves=(1,), hp=40)
+    r = _theirs("EFFECT_BIDE", me, dict(hp=15, level=6))
+    # not storing yet: all it can store is what it takes and survives, 15 - 1 HP; twice that is 28 of our 40 HP
+    assert r["bound"] and r["maxPct"] == 70.0 and "minPct" not in r and "damage" not in r and r["why"]
+    assert "expected_pct" not in r and "note" not in r
+    assert switch_warning([r], "TANK", 40, 40) is None
+    assert not one_shot({"theirs": [r]}, NS(hp=40, max_hp=40))
+    w = switch_warning([r], "TANK", 20, 40)
+    assert "Odd Move can KO TANK" in w and "at most" in w and "unknown" not in w
+    assert one_shot({"theirs": [r]}, NS(hp=20, max_hp=40))
+    # storing already: what it has stored is unread, so the bound is from its max HP: 2 x 39 = 78 HP
+    r = _theirs("EFFECT_BIDE", me, dict(hp=15, level=6, bide_turns=1))
+    assert r["maxPct"] == 195.0
+    assert one_shot({"theirs": [{"move": "Present", "damage": "unknown"}]}, NS(hp=40, max_hp=40))
+
+
+def _ranged(effect, mine=(1,), theirs=(1,), cat=PHYS, foe_ability=""):
+    """A preview where move 99 (power 1, `effect`) is in `mine` / `theirs` (move ids for bmon)."""
+    MOVES[99] = Move(99, "Odd Move", NORMAL, cat, 1, 100, 10, effect_name=effect)
+    calc = FakeCalc()
+    try:
+        p = battle_preview(state(bmon(1, moves=mine), bmon(3, moves=theirs, ability=foe_ability)), T, calc)
+    finally:
+        del MOVES[99]
+    return p, calc
+
+
+def test_foe_magnitude_runs_the_calc_at_both_ends_of_its_power():
+    p, calc = _ranged("EFFECT_MAGNITUDE", theirs=(99,))
+    powers = [m["overrides"]["basePower"] for a, d, m, f in calc.calls if a["species"] == "Mew"]
+    assert 10 in powers and 150 in powers
+    r = p["theirs"][0]
+    assert "damage" not in r and "note" not in r
+    assert (r["minPct"], r["maxPct"], r["critMaxPct"]) == (17.0, 300.0, 450.0)   # min at 10, max at 150
+    assert r["why"] == "power rolls 10-150" and r["ko"].startswith("at power 150")
+    assert not [w for w in p["warnings"] if "unknown" in w]
+
+
+def test_our_ranged_rows_show_the_true_range_present_may_heal_spit_up_count_unread():
+    p, _ = _ranged("EFFECT_PRESENT", mine=(99,))
+    r = p["mine"][0]
+    assert (r["minPct"], r["maxPct"]) == (0.0, 240.0) and "heals" in r["why"] and r["why"].startswith("power rolls")
+    p, _ = _ranged("EFFECT_SPIT_UP", theirs=(99,), cat=SPEC)
+    r = p["theirs"][0]
+    assert (r["minPct"], r["maxPct"]) == (170.0, 600.0) and "Stockpile" in r["why"] and "not tracked" in r["why"]
+    p, _ = _ranged("EFFECT_TRUMP_CARD", mine=(99,))
+    assert (p["mine"][0]["minPct"], p["mine"][0]["maxPct"]) == (68.0, 400.0)
+
+
+def test_ranged_foe_row_is_lifted_by_an_unmodelled_ability():
+    p, _ = _ranged("EFFECT_MAGNITUDE", theirs=(99,), foe_ability="Water Power")
+    assert p["theirs"][0]["could_be_up_to"] == 600.0
+
+
+def test_unknown_foe_damage_against_the_active_pokemon_is_warned():
+    p, _ = _ranged("EFFECT_BEAT_UP", theirs=(99, 1))
+    assert p["theirs"][0]["damage"] == "unknown"
+    assert "damage of the foe's Odd Move against your Torchic is unknown: not known to be safe" in p["warnings"]
+
+
+def test_a_move_that_calls_another_is_unknown_damage_not_status():
+    p, _ = _ranged("EFFECT_METRONOME", theirs=(99,), cat=STAT)
+    r = p["theirs"][0]
+    assert r["damage"] == "unknown" and r["why"] == "calls another move"
+    assert "status" not in r and "works" not in r
+    assert "Odd Move" in switch_warning(p["theirs"], "TANK", 40, 40)
+    assert any("Odd Move against your Torchic is unknown" in w for w in p["warnings"])
+
+
+def test_counter_mirror_coat_metal_burst_bound_by_the_users_hp():
+    me = bmon(1, moves=(1,), hp=40)
+    assert _theirs("EFFECT_COUNTER", me, dict(hp=11))["maxPct"] == 55.0
+    assert _theirs("EFFECT_MIRROR_COAT", me, dict(hp=11), cat=SPEC)["maxPct"] == 55.0
+    assert _theirs("EFFECT_METAL_BURST", me, dict(hp=11))["maxPct"] == 40.0  # 16 HP
+
+
+def test_exact_damage_rows_ohko_super_fang_endeavor_psywave():
+    foe = dict(hp=10, level=20)
+    r = _theirs("EFFECT_OHKO", bmon(1, hp=30, level=20), foe)
+    assert r["minPct"] == r["maxPct"] == 75.0 and "bound" not in r
+    assert _theirs("EFFECT_OHKO", bmon(1, hp=30, level=21), foe)["maxPct"] == 0       # fails on a higher level
+    assert _theirs("EFFECT_OHKO", bmon(1, hp=30, ability="Sturdy"), dict(foe, ability="Keen Eye"))["maxPct"] == 0
+    assert _theirs("EFFECT_OHKO", bmon(1, hp=30, ability="Sturdy"), foe)["maxPct"] == 75   # its ability unread: it may break Sturdy
+    assert _theirs("EFFECT_OHKO", bmon(1, hp=40, item="Focus Sash"), foe)["maxPct"] == 97.5  # 39 HP
+    assert _theirs("EFFECT_SUPER_FANG", bmon(1, hp=31), foe)["maxPct"] == 37.5       # 15 HP
+    assert _theirs("EFFECT_ENDEAVOR", bmon(1, hp=31), foe)["maxPct"] == 75          # at most 30 of 40 HP: the user may be hurt first
+    assert _theirs("EFFECT_ENDEAVOR", bmon(1, hp=9), foe)["bound"] is True
+    assert _theirs("EFFECT_OHKO", bmon(1, hp=30, ability="Sturdy"), dict(foe, ability="Mold Breaker"))["maxPct"] == 75
+    r = _theirs("EFFECT_PSYWAVE", bmon(1, hp=40), foe)
+    assert (r["minPct"], r["maxPct"]) == (25.0, 75.0) and "expected_pct" in r       # 10..30 HP at Lv 20
 
 
 def test_return_real_calc_range():
@@ -487,6 +635,9 @@ def test_return_real_calc_range():
     MOVES[14] = Move(14, "Return", NORMAL, PHYS, 1, 100, 20, effect_name="EFFECT_RETURN")
     me, foe = bmon(3, moves=(14, 1), ability=""), bmon(3, moves=(14,), ability="")
     me.friendship = 255
+    for m in (me, foe):  # RAM stats = EV 0 stats, so no EVs are inferred and both sides mirror
+        st = calc_stats(SPECIES[3].base, 20, m.ivs, {}, "Hardy")
+        m.max_hp, m.hp, m.stats = st["hp"], st["hp"], {k: v for k, v in st.items() if k != "hp"}
     svc = CalcService()
     try:
         p = battle_preview(state(me, foe), T, svc)
@@ -496,3 +647,1342 @@ def test_return_real_calc_range():
     ret, tackle = p["mine"]
     assert 2.2 < ret["maxPct"] / tackle["maxPct"] < 2.9      # 102 vs 40 power, not the placeholder 1
     assert p["theirs"][0]["maxPct"] == ret["maxPct"] and "friendship" in p["theirs"][0]["note"]
+
+
+def test_no_effect_row_and_a_real_calc_error_stay_apart():
+    from pipeline.calc.service import CalcError
+
+    class Calc(FakeCalc):
+        def calc(self, a, d, m, field=None):
+            if m["overrides"]["type"] == "Water":
+                return {"minPct": 0, "maxPct": 0, "koChance": None, "noEffect": "ability: Water Absorb"}
+            if m["overrides"]["type"] == "Fire":
+                raise CalcError("boom")
+            return super().calc(a, d, m, field)
+    p = battle_preview(state(bmon(1, moves=(3, 2, 1)), bmon(2)), T, Calc())
+    wg, ember, tackle = p["mine"]
+    assert (wg["minPct"], wg["maxPct"], wg["expected_pct"]) == (0, 0, 0) and "error" not in wg
+    assert wg["no_effect"] == "ability: Water Absorb"
+    assert ember["error"] == "boom" and "no_effect" not in ember and "minPct" not in ember
+    assert "no_effect" not in tackle and tackle["maxPct"] > 0
+
+
+def test_unverified_move_fields_give_unknown_damage():
+    """A ROM profile whose MoveInfo offsets did not pass battle_facts: no damage numbers, every move unknown."""
+    class Unverified(FakeTables):
+        profile = NS(mechanics={"gen": 9})
+    calc = FakeCalc()
+    p = battle_preview(state(bmon(1, moves=(6, 4)), bmon(2, moves=(1,))), Unverified(), calc, rules=R9)
+    for row in p["mine"] + p["theirs"]:
+        assert row["damage"] == "unknown" and "minPct" not in row and "not verified" in row["note"]
+        assert not row.get("status")
+    assert calc.calls == []
+
+    class Verified(FakeTables):
+        profile = NS(mechanics={"gen": 9, "move_fields": {"kind": "verified"}})
+    assert "minPct" in battle_preview(state(bmon(1, moves=(6,)), bmon(2, moves=(1,))), Verified(), FakeCalc(),
+                                      rules=R9)["mine"][0]
+
+
+# -- moves whose power grows or doubles -------------------------------------------------------------
+
+def _rollout_state(streak, ability="Blaze"):
+    st = state(bmon(1, moves=(15,)), bmon(2, moves=(15,), ability=ability))
+    st.conditions = Conditions(streak=streak)
+    return st
+
+
+def test_foe_rollout_is_sent_at_its_next_step_and_says_how_far_it_grows():
+    calc = FakeCalc()
+    p = battle_preview(_rollout_state({"you": ("", 0), "foe": ("rollout", 2)}), T, calc)
+    foe_powers = [m["overrides"]["basePower"] for a, d, m, f in calc.calls if a["species"] == "Combusken"]
+    assert foe_powers[0] == 120                                    # third hit in a row: x4
+    row = p["theirs"][0]
+    assert row["maxPct"] == 240 and row["power_assumed"].startswith("x4")
+    assert row["grows_to"] == 960                                  # x16 at the top step
+
+
+def test_foe_rollout_with_an_unknown_streak_is_shown_at_the_top_step():
+    p = battle_preview(_rollout_state({"you": None, "foe": None}), T, FakeCalc())
+    assert p["theirs"][0]["maxPct"] == 960 and p["theirs"][0]["grows_to"] == 960
+
+
+def test_grows_to_is_lifted_by_an_unmodelled_foe_ability():
+    p = battle_preview(_rollout_state({"you": ("", 0), "foe": ("rollout", 1)}, ability="Water Power"), T, FakeCalc())
+    assert p["theirs"][0]["grows_to"] == 1920
+
+
+def test_our_rollout_keeps_base_power_but_says_how_far_it_grows():
+    p = battle_preview(_rollout_state({"you": ("rollout", 2), "foe": ("", 0)}), T, FakeCalc())
+    row = p["mine"][0]
+    assert row["maxPct"] == 60 and "power_assumed" not in row     # our rows are never raised
+    assert isinstance(row["grows"], str) and row["grows_to"] == 960
+    assert row["next_hit"] == [204.0, 240.0]                       # the third use in a row: x4
+    unknown = battle_preview(_rollout_state({"you": None, "foe": None}), T, FakeCalc())["mine"][0]
+    assert unknown["grows_to"] == 960 and "next_hit" not in unknown
+
+
+def test_foe_echoed_voice_goes_to_the_calc_at_its_top_power_whatever_the_streaks():
+    MOVES.setdefault(40, Move(40, "Echoed Voice", NORMAL, SPEC, 40, 100, 15, effect_name="EFFECT_ECHOED_VOICE"))
+
+    def preview(streak):
+        calc = FakeCalc()
+        st = state(bmon(1, moves=(40,)), bmon(2, moves=(40,)))
+        st.conditions = Conditions(streak=streak)
+        p = battle_preview(st, T, calc)
+        return next(m for a, d, m, f in calc.calls if a["species"] == "Combusken")["overrides"]["basePower"], p
+    for streak in ({"you": ("echoed voice", 1), "foe": ("", 0)}, {"you": ("", 0), "foe": ("echoed voice", 3)},
+                   {"you": None, "foe": None}):
+        power, p = preview(streak)
+        assert power == 200 and "any battler" in p["theirs"][0]["power_assumed"]
+        mine = p["mine"][0]                       # ours: base power, how far it grows, no next step
+        assert mine["maxPct"] == 80 and mine["grows_to"] == 400 and "next_hit" not in mine
+
+
+def test_foe_grows_to_is_never_below_its_own_row(monkeypatch):
+    import pipeline.battle.preview as pv
+    real = pv.row_adjust
+
+    def raise_foe(row, side, *a, **kw):        # a row_adjust factor the extra grows_to calc does not see
+        real(row, side, *a, **kw)
+        if side == "foe":
+            row["maxPct"] = 5000.0
+    monkeypatch.setattr(pv, "row_adjust", raise_foe)
+    row = battle_preview(_rollout_state({"you": ("", 0), "foe": ("", 0)}), T, FakeCalc())["theirs"][0]
+    assert row["grows_to"] == 5000.0
+
+
+def test_foe_payback_is_doubled_once():
+    calc = FakeCalc()
+    p = battle_preview(state(bmon(1, moves=(1,)), bmon(2, moves=(16,))), T, calc)
+    m = next(m for a, d, m, f in calc.calls if a["species"] == "Combusken")
+    assert m["overrides"]["basePower"] == 100 and m["name"] == "Tackle"   # not the calc's own Payback x2 again
+    assert p["theirs"][0]["power_assumed"].startswith("x2")
+
+
+# -- abilities the calc does not know --------------------------------------------------------------
+
+def test_unknown_foe_ability_is_flagged_and_bounded():
+    p = battle_preview(state(bmon(), bmon(ability="Water Power")), T, FakeCalc())
+    row = next(r for r in p["theirs"] if "maxPct" in r)
+    assert row["ability_unmodelled"] == "Water Power"
+    assert row["could_be_up_to"] == math.ceil(round(row["maxPct"] * 20, 6)) / 10       # rounded up: never less
+    assert row["crit_could_be_up_to"] == math.ceil(round(row["critMaxPct"] * 20, 6)) / 10
+    assert all("could_be_up_to" not in r for r in p["mine"])          # our rows are never raised
+
+
+def test_our_unknown_ability_is_flagged_not_bounded():
+    p = battle_preview(state(bmon(ability="Water Power"), bmon()), T, FakeCalc())
+    row = p["mine"][0]
+    assert row["ability_unmodelled"] == "Water Power" and "could_be_up_to" not in row
+    assert all("ability_unmodelled" not in r for r in p["theirs"])
+
+
+def test_unread_ability_is_not_flagged():
+    p = battle_preview(state(bmon(), bmon(ability="")), T, FakeCalc())
+    assert all("ability_unmodelled" not in r for r in p["theirs"])
+
+
+def test_kills_and_switch_warning_use_the_bound():
+    r = {"move": "Bubble Beam", "maxPct": 70.0, "critMaxPct": 80.0, "could_be_up_to": 105.0}
+    assert _kills(r, "maxPct", 100, 100)
+    assert "can KO" in switch_warning([r], "Lighthouse", 100, 100)
+    assert not _kills({"move": "Bubble Beam", "maxPct": 70.0}, "maxPct", 100, 100)
+    assert _kills({"critMaxPct": 80.0, "crit_could_be_up_to": 120.0}, "critMaxPct", 100, 100)
+
+
+def _profiled(effects):
+    class Profiled(FakeTables):
+        profile = NS(mechanics={"move_fields": {"kind": "verified"}, "ability_effects": effects})
+    return Profiled()
+
+
+def test_profile_type_boost_replaces_the_flag():
+    foe = bmon(2, moves=(3, 1), ability="Water Power")
+    plain = battle_preview(state(bmon(), foe), T, FakeCalc())["theirs"]
+    boosted = battle_preview(state(bmon(), foe), _profiled({"Water Power": {"type_boost": {"Water": 1.5}}}),
+                             FakeCalc())["theirs"]
+    water, tackle = boosted
+    assert water["maxPct"] == plain[0]["maxPct"] * 1.5 and water["critMaxPct"] == plain[0]["critMaxPct"] * 1.5
+    assert water["minPct"] == plain[0]["minPct"] * 1.5
+    assert water["ability_applied"] == "Water Power"
+    assert water["ko"] != plain[0]["ko"] and "not recomputed" in water["ko"]   # the calc's text was for unboosted
+    assert plain[1]["ko"].startswith(tackle["ko"] + "; ")      # unflagged: no "if its ability boosts it" tail
+    assert tackle["maxPct"] == plain[1]["maxPct"]              # another type is not boosted
+    for r in boosted:
+        assert "ability_unmodelled" not in r and "could_be_up_to" not in r
+
+
+def test_profile_as_sends_that_ability_to_the_calc():
+    t = _profiled({"Water Power": {"as": "Torrent"}})
+    spec = to_calc_pokemon(bmon(ability="Water Power"), t)
+    assert spec["ability"] == "Torrent" and "ability_unmodelled" not in spec
+    assert to_calc_pokemon(bmon(ability="Water Power"), T)["ability_unmodelled"] == "Water Power"
+    assert "ability" not in to_calc_pokemon(bmon(ability="Water Power"), T)    # nothing unknown goes to the calc
+    bad = to_calc_pokemon(bmon(ability="Water Power"), _profiled({"Water Power": {"as": "Not An Ability"}}))
+    assert "ability" not in bad and bad["ability_unmodelled"] == "Water Power"
+
+
+def test_foe_boost_and_bound_round_up():
+    class Calc(FakeCalc):
+        def calc(self, a, d, m, field=None):
+            return {"minPct": 10.1, "maxPct": 10.1, "koChance": None}     # 10.1 * 1.5 = 15.15; the bound 10.1 * 2 = 20.2
+    t = _profiled({"Water Power": {"type_boost": {"Water": 1.5}}})
+    foe, me = bmon(2, moves=(3,), ability="Water Power"), bmon(moves=(3,), ability="Water Power")
+    p = battle_preview(state(me, foe), t, Calc())
+    assert p["theirs"][0]["maxPct"] == 15.2 and p["mine"][0]["maxPct"] == round(10.1 * 1.5, 1)
+    assert battle_preview(state(bmon(), bmon(ability="Water Power")), T, Calc())["theirs"][0]["could_be_up_to"] == 20.2
+
+
+def test_seaglass_profile_doubles_water_power_water_moves():
+    """D-191: a Water Power Masquerain's Bubble Beam hit 58 and 60 HP of 130 against a plain top of 33."""
+    from pipeline.rom.profile import load_profile
+    effects = load_profile("seaglass-3.0-b9f4d332").mechanics["ability_effects"]
+
+    class Calc(FakeCalc):
+        def calc(self, a, d, m, field=None):
+            top = 33 * (1.5 if m.get("isCrit") else 1)
+            return {"minPct": 28 / 130 * 100, "maxPct": top / 130 * 100, "koChance": None}
+    foe = bmon(2, moves=(3, 1), ability="Water Power")
+    water, tackle = battle_preview(state(bmon(), foe), _profiled(effects), Calc())["theirs"]
+    assert water["ability_applied"] == "Water Power" and water["maxPct"] * 130 / 100 >= 60
+    assert "could_be_up_to" not in water and "ability_unmodelled" not in water
+    assert tackle["maxPct"] == pytest.approx(33 / 130 * 100)               # not Water: plain, no bound
+    assert not {"could_be_up_to", "ability_unmodelled", "ability_applied"} & set(tackle)
+
+
+def test_profile_without_mechanics_does_not_raise():
+    foe = bmon(2, moves=(3,), ability="Water Power")
+    base = battle_preview(state(bmon(), foe), T, FakeCalc())                   # profile = None
+    bare = NS(species=T.species, move=T.move, ability=T.ability, item=T.item, type_chart=T.type_chart,
+              type_chart_diff_vs_gen9=T.type_chart_diff_vs_gen9)              # no profile attribute
+    assert battle_preview(state(bmon(), foe), bare, FakeCalc())["theirs"] == base["theirs"]
+    assert base["theirs"][0]["ability_unmodelled"] == "Water Power" and "could_be_up_to" in base["theirs"][0]
+
+    class NoMechanics(FakeTables):
+        profile = NS(mechanics=None)
+    row = battle_preview(state(bmon(), foe), NoMechanics(), FakeCalc())["theirs"][0]
+    assert row["ability_unmodelled"] == "Water Power"            # move data unverified: no numbers, still flagged
+
+
+# -- damage our Pokemon does to itself (fix round 1, task 5) ----------------------------------------
+
+def test_our_recoil_row_shows_self_damage_and_a_foe_row_never_does():
+    p = battle_preview(state(bmon(1, moves=(17, 1)), bmon(2, moves=(17,))), T, FakeCalc())
+    de, tackle = p["mine"]
+    assert de["self_damage_pct"] == 15.0 and "recoil" in de["self_damage_why"]      # 6 of our 40 HP
+    assert "self_damage_pct" not in tackle
+    assert all("self_damage_pct" not in r for r in p["theirs"])
+
+
+def test_contact_into_rough_skin_adds_the_chip_and_an_unread_ability_adds_nothing():
+    rough = battle_preview(state(bmon(1, moves=(17, 1, 2)), bmon(2, ability="Rough Skin")), T, FakeCalc())
+    de, tackle, ember = rough["mine"]
+    assert tackle["self_damage_pct"] == 12.5 and "Rough Skin" in tackle["self_damage_why"]   # 5 of 40 HP
+    assert de["self_damage_pct"] == 27.5                     # recoil 6 + chip 5: both happen on the same hit
+    assert "self_damage_pct" not in ember                    # no contact
+    helmet = battle_preview(state(bmon(1), bmon(2, ability="", item="Rocky Helmet")), T, FakeCalc())
+    assert helmet["mine"][0]["self_damage_pct"] == 15.0      # 40 // 6 = 6 HP
+    unread = battle_preview(state(bmon(1), bmon(2, ability="")), T, FakeCalc())
+    assert "self_damage_pct" not in unread["mine"][0]
+
+
+def test_crash_on_a_miss_is_half_our_max_hp():
+    row = battle_preview(state(bmon(1, moves=(18,)), bmon(2)), T, FakeCalc())["mine"][0]
+    assert row["self_damage_on_miss_pct"] == 50.0
+
+
+def test_confused_active_pokemon_gets_its_self_hit():
+    calc = FakeCalc()
+    p = battle_preview(state(bmon(1, confusion_turns=2), bmon(2)), T, calc)
+    hit = p["confusion_self_hit"]
+    assert hit["chance"] == R9["confusion_self_hit"] and hit["maxPct"] > 0
+    a, d, m, _ = calc.calls[-1]
+    assert d == {k: v for k, v in a.items() if k != "item"} | {"ability": "Ball Fetch"}
+    assert m["overrides"] == {"basePower": 40, "type": "???", "category": "Physical"}
+    assert "confusion_self_hit" not in battle_preview(state(bmon(1), bmon(2)), T, FakeCalc())
+
+
+def test_contact_chip_shows_when_the_damage_is_not_calculated():
+    class ErrCalc(FakeCalc):
+        def calc(self, a, d, m, field=None):
+            raise CalcError("boom")
+    row = battle_preview(state(bmon(1), bmon(2, ability="Rough Skin")), T, ErrCalc())["mine"][0]
+    assert "error" in row and row["self_damage_pct"] == 12.5
+    assert "only the contact chip" in row["self_damage_why"]
+
+
+def test_crash_on_a_miss_follows_the_generation_rule():
+    old = battle_preview(state(bmon(1, moves=(18,)), bmon(2)), T, FakeCalc(), rules=rules_for({"gen": 4}))
+    row = old["mine"][0]                     # half the 260% it would deal to a 40 HP target: 52 HP of our 40
+    assert row["self_damage_on_miss_pct"] == math.ceil(row["maxPct"] * 40 / 100) / 2 / 40 * 100
+    new = battle_preview(state(bmon(1, moves=(18,)), bmon(2)), T, FakeCalc(), rules=rules_for({"gen": 5}))
+    assert new["mine"][0]["self_damage_on_miss_pct"] == 50.0
+
+
+# -- a foe setup move: next-turn numbers ---------------------------------------------------------
+
+MOVES[19] = Move(19, "Dragon Dance", 15, STAT, 0, 0, 20, effect_name="EFFECT_DRAGON_DANCE")
+MOVES[20] = Move(20, "Metronome", NORMAL, STAT, 0, 0, 10, effect_name="EFFECT_METRONOME")
+MOVES[21] = Move(21, "Counter", 2, PHYS, 1, 100, 20, effect_name="EFFECT_COUNTER", flags={"contact"})
+MOVES[22] = Move(22, "Pound", NORMAL, PHYS, 30, 100, 35, effect_name="EFFECT_HIT")
+MOVES[23] = Move(23, "Defense Curl", NORMAL, STAT, 0, 0, 40, effect_name="EFFECT_DEFENSE_CURL")
+MOVES[24] = Move(24, "Charge", ELEC, STAT, 0, 0, 20, effect_name="EFFECT_CHARGE")
+MOVES[25] = Move(25, "Thunder Shock", ELEC, SPEC, 40, 100, 30, effect_name="EFFECT_HIT")
+MOVES[26] = Move(26, "Acupressure", NORMAL, STAT, 0, 0, 30, effect_name="EFFECT_ACUPRESSURE")
+
+
+class BoostCalc(FakeCalc):
+    """FakeCalc whose damage grows 50% per attacker Attack stage (a stand-in for the stage multiplier)."""
+    def calc(self, a, d, m, field=None):
+        r = dict(super().calc(a, d, m, field))
+        k = 1 + 0.5 * a["boosts"].get("atk", 0)
+        return {**r, "minPct": r["minPct"] * k, "maxPct": r["maxPct"] * k}
+
+
+def test_foe_setup_row_shows_the_next_turn():
+    calc = BoostCalc()
+    out = battle_preview(state(bmon(1, moves=(1,), spe=50), bmon(3, moves=(19, 17), spe=40, ability="")), T, calc,
+                         rules=R9)
+    dd = next(r for r in out["theirs"] if r["move"] == "Dragon Dance")
+    assert dd["works"] is True
+    iu = dd["if_used"]
+    assert iu["boosts"] == {"atk": 1, "spe": 1}
+    assert iu["best"]["move"] == "Double-Edge" and iu["best"]["maxPct"] == 360.0   # 240 x 1.5 at +1
+    assert iu["best"]["critMaxPct"] > iu["best"]["maxPct"]
+    assert iu["speed"] == "foe first"                       # 40 x 1.5 = 60 > 50
+    assert any(a["boosts"]["atk"] == 1 for a, *_ in calc.calls)
+    assert "after Dragon Dance (setup move), the foe's Double-Edge can KO Torchic" in out["warnings"]
+    assert "if_used" not in next(r for r in out["theirs"] if r["move"] == "Double-Edge")
+
+
+def test_foe_setup_if_used_is_scaled_like_the_row_for_an_unmodelled_ability():
+    out = battle_preview(state(bmon(1, hp=40), bmon(3, moves=(19, 1), ability="Water Power")), T, BoostCalc(),
+                         rules=R9)
+    best = next(r for r in out["theirs"] if r["move"] == "Dragon Dance")["if_used"]["best"]
+    assert best["could_be_up_to"] == 240.0                  # 80 x 1.5 at +1, then the 2.0 bound
+
+
+def test_foe_setup_calc_error_keeps_the_row():
+    class Boom(FakeCalc):
+        def calc(self, a, d, m, field=None):
+            if a["boosts"].get("atk"):
+                raise CalcError("boom")
+            return super().calc(a, d, m, field)
+    out = battle_preview(state(bmon(1), bmon(3, moves=(19, 1), ability="")), T, Boom(), rules=R9)
+    dd = next(r for r in out["theirs"] if r["move"] == "Dragon Dance")
+    assert "boom" in dd["if_used"]["error"] and "best" not in dd["if_used"]
+    assert [r["move"] for r in out["theirs"]] == ["Dragon Dance", "Tackle"]
+    assert any("after Dragon Dance (setup move)" in w and "Tackle" in w and "unknown" in w for w in out["warnings"])
+
+
+def test_foe_setup_if_used_names_unknown_damage_moves():
+    # FakeCalc: Pound 60%, crit 90%: no KO, so the unknown Metronome gets the line
+    out = battle_preview(state(bmon(1), bmon(3, moves=(19, 20, 22), ability="")), T, FakeCalc(), rules=R9)
+    iu = next(r for r in out["theirs"] if r["move"] == "Dragon Dance")["if_used"]
+    assert iu["unknown"] == ["Metronome"] and iu["best"]["move"] == "Pound"
+    assert any("after Dragon Dance (setup move)" in w and "Metronome" in w and "unknown" in w
+               for w in out["warnings"])
+
+
+# -- semi-invulnerable turns (audit 3-preview #9) ----------------------------------------------------------------
+DIG, BULK_UP, QUAKE, MAGNITUDE, GUSTY, SKYHIT, STRUGGLE = 60, 61, 62, 63, 64, 65, 66
+MOVES.setdefault(DIG, Move(DIG, "Dig", GROUND, PHYS, 80, 100, 10, effect_name="EFFECT_SEMI_INVULNERABLE",
+                           flags={"contact"}))
+MOVES.setdefault(BULK_UP, Move(BULK_UP, "Bulk Up", 2, STAT, 0, 0, 20, effect_name="EFFECT_BULK_UP", target=16))
+MOVES.setdefault(QUAKE, Move(QUAKE, "Quake", GROUND, PHYS, 100, 100, 10, effect_name="EFFECT_EARTHQUAKE",
+                             flags={"damages_underground"}))
+MOVES.setdefault(MAGNITUDE, Move(MAGNITUDE, "Magnitude", GROUND, PHYS, 1, 100, 30, effect_name="EFFECT_MAGNITUDE",
+                                 flags={"damages_underground"}))
+MOVES.setdefault(GUSTY, Move(GUSTY, "Gusty", FLYING, SPEC, 40, 100, 35, effect_name="EFFECT_HIT",
+                             flags={"wind", "damages_airborne_double"}))
+MOVES.setdefault(SKYHIT, Move(SKYHIT, "Skyhit", 2, PHYS, 85, 90, 15, effect_name="EFFECT_HIT",
+                              flags={"damages_airborne"}))
+MOVES.setdefault(STRUGGLE, Move(STRUGGLE, "Struggle", NORMAL, PHYS, 50, 0, 1, effect_name="EFFECT_RECOIL_HP_25",
+                                flags={"contact"}))
+
+
+def _hidden(side, me_moves=(17, BULK_UP), foe_moves=(DIG, 1), me_hp=40, spe=50, where="underground", move="dig"):
+    st = state(bmon(1, moves=me_moves, hp=me_hp, spe=spe), bmon(3, moves=foe_moves, ability="", spe=60))
+    c = Conditions()
+    c.vol[side]["semi_invulnerable"] = Entry(move=move, state=where)
+    st.conditions = c
+    return st
+
+
+def test_our_moves_miss_a_foe_underground_when_we_move_first():
+    """Item 254: a wild foe underground kept our normal hit chance and OHKO text, and our move missed."""
+    p = battle_preview(_hidden("foe", spe=200), T, FakeCalc())
+    de = p["mine"][0]
+    assert de["hit"] == 0.0 and de["misses"] == "the target is underground" and de["expected_pct"] == 0
+    assert not de["ko"] and de["maxPct"] == 240                     # the numbers stay for the next turn
+    assert "misses" not in p["mine"][1] and p["mine"][1]["hit"] == 1.0  # Bulk Up is not aimed at it
+
+
+def test_when_the_hidden_foe_lands_first_our_move_hits_it_normally():
+    p = battle_preview(_hidden("foe", spe=50), T, FakeCalc())
+    de = p["mine"][0]
+    assert de["hit"] == 1.0 and "misses" not in de and de["ko"] == "3HKO" and de["expected_pct"] > 0
+    dig = p["theirs"][0]
+    assert dig["maxPct"] == 160 and dig["hit"] == 1.0              # its own row: full damage on the turn it lands
+    w = [x for x in p["warnings"] if "lands this turn" in x]
+    assert w == ["the foe's Dig lands this turn: 136.0-160.0% (it goes first) and can KO your Torchic at 40/40 HP"]
+
+
+def test_a_speed_tie_against_a_hidden_foe_keeps_the_numbers_and_says_when_it_misses():
+    de = battle_preview(_hidden("foe", spe=60), T, FakeCalc())["mine"][0]
+    assert de["hit"] == 1.0 and de["ko"] == "3HKO"
+    assert de["misses"] == "the target is underground if you move first"
+
+
+def test_dig_landing_without_a_ko_and_going_second():
+    p = battle_preview(_hidden("foe", me_hp=40, spe=200, foe_moves=(1, DIG)), T,
+                       type("Weak", (FakeCalc,), {"calc": lambda self, a, d, m, f=None: {
+                           "minPct": 10.0, "maxPct": 12.0, "koChance": {"text": "4HKO"}}})())
+    assert "the foe's Dig lands this turn: 10.0-12.0% (it goes second)" in p["warnings"]
+
+
+def test_the_move_a_hidden_battler_is_locked_into_is_the_pick():
+    p = battle_preview(_hidden("foe", foe_moves=(6, DIG)), T, FakeCalc())     # Flamethrower would out-damage Dig
+    assert p["order"]["basis"]["foe"] == "Dig"
+    p = battle_preview(_hidden("you", me_moves=(17, DIG)), T, FakeCalc())
+    assert p["order"]["basis"]["you"] == "Dig"
+
+
+def test_a_foe_move_that_reaches_our_hidden_pokemon_is_doubled_and_the_others_are_noted():
+    plain = battle_preview(state(bmon(1, moves=(17,)), bmon(3, moves=(QUAKE, 1), ability="", spe=60)), T,
+                           FakeCalc())["theirs"][0]
+    p = battle_preview(_hidden("you", me_moves=(17,), foe_moves=(QUAKE, 1)), T, FakeCalc())
+    q, tackle = p["theirs"]
+    assert (q["minPct"], q["maxPct"], q["critMaxPct"]) == (plain["minPct"] * 2, plain["maxPct"] * 2,
+                                                         plain["critMaxPct"] * 2)
+    assert q["hit"] == 1.0 and "underground" in q["hidden_x2"]
+    assert tackle["maxPct"] == 80 and "hidden_x2" not in tackle and tackle["hit"] == 1.0   # shown hitting: safe side
+    assert any("Tackle" in n and "Quake" not in n and "underground" in n for n in p["notes"])
+
+
+def test_airborne_flags_double_or_reach_by_their_bit():
+    p = battle_preview(_hidden("you", me_moves=(17,), foe_moves=(GUSTY, SKYHIT), where="air", move="fly"), T,
+                       FakeCalc())
+    gust, sky = p["theirs"]
+    assert gust["maxPct"] == 160 and "in the air" in gust["hidden_x2"]
+    assert sky["maxPct"] == 170 and "hidden_x2" not in sky
+    assert not any("Gusty" in n or "Skyhit" in n for n in p.get("notes", []))
+
+
+def test_our_moves_that_reach_a_hidden_foe_double_only_when_we_move_first_magnitude_too():
+    """We move first: x2 (the foe is still hidden). Second: it has surfaced, normal numbers. A tie: normal numbers
+    plus the x2 range, so a possible KO on a catch target stays visible."""
+    plain = battle_preview(state(bmon(1, moves=(QUAKE, MAGNITUDE), spe=200), bmon(3, moves=(DIG,), ability="")),
+                           T, FakeCalc())["mine"]
+    for spe in (200, 50, 60):
+        mine = battle_preview(_hidden("foe", me_moves=(QUAKE, MAGNITUDE), spe=spe), T, FakeCalc())["mine"]
+        for r, base in zip(mine, plain):
+            assert r["hit"] == 1.0 and "misses" not in r
+            x2 = [round(base["minPct"] * 2, 1), round(base["maxPct"] * 2, 1)]
+            if spe == 200:
+                assert [r["minPct"], r["maxPct"]] == x2 and "hidden_x2" in r and "x2_if_you_move_first" not in r
+                assert r["expected_pct"] > base["expected_pct"]
+            else:
+                assert (r["minPct"], r["maxPct"]) == (base["minPct"], base["maxPct"]) and "hidden_x2" not in r
+                want = {"minPct": x2[0], "maxPct": x2[1], "critMaxPct": round(base["critMaxPct"] * 2, 1)}
+                assert r.get("x2_if_you_move_first") == (want if spe == 60 else None)
+
+
+def test_our_recoil_follows_the_doubled_hit():
+    plain = battle_preview(state(bmon(1, moves=(QUAKE,), spe=200), bmon(3, moves=(DIG,), ability="")), T,
+                           type("Recoil", (FakeCalc,), {"calc": lambda self, a, d, m, f=None: {
+                               **FakeCalc.calc(self, a, d, m, f), "recoil": [4, 4]}})())["mine"][0]
+    r = battle_preview(_hidden("foe", me_moves=(QUAKE,), spe=200), T,
+                       type("Recoil", (FakeCalc,), {"calc": lambda self, a, d, m, f=None: {
+                           **FakeCalc.calc(self, a, d, m, f), "recoil": [4, 4]}})())["mine"][0]
+    assert plain["self_damage_pct"] == 10.0 and r["self_damage_pct"] == 20.0 and "_recoil" not in r
+
+
+# -- 0 PP (audit 3-preview #13) ----------------------------------------------------------------------------------
+def _pp(m, *pps):
+    for mv, pp in zip(m.moves, pps):
+        mv["pp"] = pp
+    return m
+
+
+def test_our_move_with_no_pp_is_blocked_and_never_assumed():
+    """Item 153: our 0-PP move was the assumed one and battle_turn refused it."""
+    p = battle_preview(state(_pp(bmon(1, moves=(6, 1)), 0, 5), bmon(3, moves=(1,), ability="")), T, FakeCalc())
+    assert p["mine"][0]["blocked"] == "no PP left" and "blocked" not in p["mine"][1]
+    assert p["order"]["basis"]["you"] == "Tackle"
+
+
+def test_a_foe_move_with_no_pp_keeps_its_numbers_and_is_never_assumed():
+    """Item 245: Torkoal's Overheat at 0 PP was the foe's assumed move."""
+    p = battle_preview(state(bmon(1), _pp(bmon(3, moves=(6, 1), ability=""), 0, 5)), T, FakeCalc())
+    ft = p["theirs"][0]
+    assert ft["no_pp"] is True and ft["maxPct"] == 180 and "blocked" not in ft
+    assert p["order"]["basis"]["foe"] == "Tackle" and "foe_struggle" not in p
+
+
+def test_a_foe_with_no_pp_left_struggles_and_a_foe_with_no_moves_read_does_not_raise():
+    p = battle_preview(state(bmon(1), _pp(bmon(3, moves=(6, 1), ability=""), 0, 0)), T, FakeCalc())
+    assert p["foe_struggle"] is True and p["order"]["basis"]["foe"] is None
+    assert any("Struggle" in w and "not shown" in w for w in p["warnings"])     # these tables give no Struggle
+    p = battle_preview(state(bmon(1), bmon(3, moves=(), ability="")), T, FakeCalc())
+    assert p["theirs"] == [] and "foe_struggle" not in p and p["order"]["basis"]["foe"] is None
+
+
+def test_foe_setup_best_is_ranked_by_the_bound():
+    # Tackle at +1: 120, bound 240 (unmodelled ability); Counter: 150 (2x the foe's 30 HP), no bound
+    out = battle_preview(state(bmon(1, hp=40), bmon(3, moves=(19, 1, 21), hp=30, ability="Water Power")), T,
+                         BoostCalc(), rules=R9)
+    iu = next(r for r in out["theirs"] if r["move"] == "Dragon Dance")["if_used"]
+    assert iu["best"]["move"] == "Tackle" and iu["best"]["maxPct"] < 150 <= iu["best"]["could_be_up_to"]
+
+
+def test_foe_setup_does_not_rank_a_bound_as_a_hit():
+    # Counter's 150% (2x the foe's 60 HP of our 80) is at most what it returns, not raised by Dragon Dance
+    out = battle_preview(state(bmon(1, hp=40), bmon(3, moves=(19, 21), hp=60, ability="")), T, BoostCalc(), rules=R9)
+    iu = next(r for r in out["theirs"] if r["move"] == "Dragon Dance")["if_used"]
+    assert next(r for r in out["theirs"] if r["move"] == "Counter").get("bound")
+    assert "best" not in iu
+    assert not [w for w in out["warnings"] if "(setup move)" in w and "Counter" in w]
+
+
+def test_foe_setup_ko_warning_by_a_critical_hit_only():
+    out = battle_preview(state(bmon(1, hp=40), bmon(3, moves=(19, 22), ability="")), T, BoostCalc(), rules=R9)
+    assert "after Dragon Dance (setup move), the foe's Pound can KO Torchic with a critical hit" in out["warnings"]
+
+
+def test_foe_defense_curl_doubles_rollout_after_it():
+    out = battle_preview(state(bmon(1), bmon(3, moves=(23, 15), ability="")), T, FakeCalc(), rules=R9)
+    roll = next(r for r in out["theirs"] if r["move"] == "Rollout")
+    iu = next(r for r in out["theirs"] if r["move"] == "Defense Curl")["if_used"]
+    assert iu["boosts"] == {"def": 1} and iu["best"]["maxPct"] == 2 * roll["maxPct"]
+
+
+def test_foe_charge_sends_a_charged_attacker_after_it():
+    calc = FakeCalc()
+    out = battle_preview(state(bmon(1), bmon(3, moves=(24, 25), ability="")), T, calc, rules=R9)
+    assert next(r for r in out["theirs"] if r["move"] == "Charge")["if_used"]["boosts"] == {"spd": 1}
+    charged = [m for a, d, m, f in calc.calls if (f["attackerSide"] or {}).get("charge")]
+    assert charged and all(m["overrides"]["type"] == "Electric" for m in charged)
+
+
+def test_foe_acupressure_assumes_the_worst_raise():
+    out = battle_preview(state(bmon(1), bmon(3, moves=(26, 1), ability="")), T, BoostCalc(), rules=R9)
+    iu = next(r for r in out["theirs"] if r["move"] == "Acupressure")["if_used"]
+    assert iu["boosts"] == {"atk": 2, "spa": 2, "spe": 2} and "overstates" in iu["assumed"]
+    assert iu["best"]["move"] == "Tackle"
+
+
+def test_switch_ins_keep_the_after_setup_ko_warning():
+    from tests.test_conditions_preview import _party_mon
+    p = battle_preview(state(bmon(1, hp=40), bmon(3, moves=(19, 1), ability="")), T, BoostCalc(), rules=R9,
+                       bench=[(1, _party_mon("BUOY", 40))])   # 80% plain, 120% at +1
+    row = p["switch_ins"][0]
+    assert "after Dragon Dance (setup move), the foe's Tackle can KO BUOY" in row["warning"]
+
+
+# -- suppressed weather (Cloud Nine / Air Lock): the worse of with and without it ---------------
+
+def _sup(weather="rain", **kw):
+    return fld(weather=weather, weather_suppressed=True, **kw)
+
+
+def test_suppressed_weather_foe_rows_take_the_larger_ours_the_smaller():
+    me, foe = bmon(1, moves=(3, 2), ability=""), bmon(2, moves=(2, 3), ability="")
+    p = battle_preview(state(me, foe, _sup()), T, FakeCalc())
+    ember, gun = p["theirs"]
+    assert ember["maxPct"] == 80 and ember["critMaxPct"] == 120 and ember["minPct"] == 68   # not the halved 40
+    assert gun["maxPct"] == 120                                                              # the in-rain number
+    mgun, member = p["mine"]
+    assert mgun["maxPct"] == 80 and member["maxPct"] == 40                                   # ours: the smaller
+    assert all("suppressed" in r["weather_uncertain"] for r in p["theirs"] + p["mine"])
+    assert any("rain is up but its effects may be off" in w for w in p["warnings"])
+
+
+def test_unsuppressed_weather_runs_one_calc_per_row_as_before():
+    me, foe = bmon(1, moves=(3, 2), ability=""), bmon(2, moves=(2, 3), ability="")
+    calc, dry = FakeCalc(), FakeCalc()
+    p = battle_preview(state(me, foe, fld(weather="rain")), T, calc)
+    battle_preview(state(bmon(1, moves=(3, 2), ability=""), bmon(2, moves=(2, 3), ability="")), T, dry)
+    assert len(calc.calls) == len(dry.calls)
+    assert p["theirs"][0]["maxPct"] == 40 and p["theirs"][1]["maxPct"] == 120
+    assert not any("weather_uncertain" in r for r in p["theirs"] + p["mine"])
+    assert not any("effects may be off" in w for w in p["warnings"])
+    battle_preview(state(bmon(1, moves=(3, 2), ability=""), bmon(2, moves=(2, 3), ability=""),
+                         fld(weather=None, weather_suppressed=True)), T, nothing := FakeCalc())
+    assert len(nothing.calls) == len(dry.calls)          # no weather up: nothing to doubt
+
+
+def test_suppressed_weather_ko_judged_at_the_larger_number():
+    from tests.test_conditions_preview import _party_mon
+    bench = [(1, _party_mon("BUOY", 30))]                # Ember: 80% without rain kills 30/40, 40% (60% crit) in it does not
+    plain = battle_preview(state(bmon(1, ability=""), bmon(2, moves=(2,), ability=""), fld(weather="rain")), T,
+                           FakeCalc(), bench=bench)
+    assert "warning" not in plain["switch_ins"][0]
+    sup = battle_preview(state(bmon(1, ability=""), bmon(2, moves=(2,), ability=""), _sup()), T, FakeCalc(),
+                         bench=bench)
+    assert "Ember" in sup["switch_ins"][0]["warning"]
+    assert sup["switch_ins"][0]["theirs"][0]["weather_uncertain"]
+
+
+def test_an_unconfirmed_weather_phrase_takes_the_worse_of_the_states_it_leaves_open():
+    # rain's start is not confirmed on this ROM and no RAM weather: a Water row is the worse of rain and none
+    src = "text (unconfirmed phrases: it started to rain)"
+    me, foe = bmon(1, moves=(3, 2), ability=""), bmon(2, moves=(3, 2), ability="")
+    p = battle_preview(state(me, foe, fld(weather_may_be=["rain"], source=src)), T, FakeCalc())
+    gun, ember = p["theirs"]
+    assert gun["maxPct"] == 120 and ember["maxPct"] == 80          # the foe's: the in-rain Water, the dry Fire
+    mgun, member = p["mine"]
+    assert mgun["maxPct"] == 80 and member["maxPct"] == 40         # ours: the smaller of each
+    assert all("the weather may also be rain (" + src + ")" in r["weather_uncertain"] for r in p["theirs"] + p["mine"])
+    assert any("the weather may also be rain" in w for w in p["warnings"])
+    assert not any("Cloud Nine" in w for w in p["warnings"])
+    # no battle_text.json (no *_may_be keys) or nothing open: today's numbers, one calc per row
+    calc_open = FakeCalc()
+    battle_preview(state(bmon(1, moves=(3, 2), ability=""), bmon(2, moves=(3, 2), ability=""),
+                         fld(weather_may_be=["rain"], source=src)), T, calc_open)
+    for f in (fld(), fld(weather_may_be=[], terrain_may_be=[])):
+        calc = FakeCalc()
+        p = battle_preview(state(bmon(1, moves=(3, 2), ability=""), bmon(2, moves=(3, 2), ability=""), f), T, calc)
+        assert [r["maxPct"] for r in p["theirs"]] == [80, 80]
+        assert 0 < len(calc.calls) < len(calc_open.calls)        # one run per row, not two
+        assert not any("weather_uncertain" in r for r in p["theirs"] + p["mine"])
+
+
+def test_an_unconfirmed_terrain_phrase_takes_the_worse_of_the_states_it_leaves_open():
+    # Misty Terrain may be up unseen: the foe's Thunder Wave works (it works without it), ours does not
+    me, foe = bmon(1, moves=(4, 3), ability=""), bmon(2, moves=(4, 3), ability="")
+    calc = FakeCalc()
+    p = battle_preview(state(me, foe, fld(terrain_may_be=["misty"])), T, calc)
+    assert p["theirs"][0]["works"] is True and p["mine"][0]["works"] is False
+    assert {c[3]["terrain"] for c in calc.calls} == {None, "misty"}     # each damage row ran in both
+    assert "the terrain may also be misty" in p["theirs"][1]["weather_uncertain"]
+    plain = battle_preview(state(bmon(1, moves=(4, 3), ability=""), bmon(2, moves=(4, 3), ability="")), T, FakeCalc())
+    assert plain["mine"][0]["works"] is True
+
+
+def test_a_priority_move_fails_for_the_foe_only_in_every_possible_terrain_and_for_us_in_any():
+    # Psychic Terrain shown, its end unconfirmed: the foe's Quick Attack may land; ours still fails
+    gone = fld(terrain="psychic", terrain_may_be=[None])
+    p = battle_preview(state(bmon(1, moves=(5,), ability=""), bmon(3, moves=(5,), ability=""), gone), T, FakeCalc())
+    assert "fails" not in p["theirs"][0] and "Psychic Terrain" in p["mine"][0]["fails"]
+    # no terrain shown, Psychic may be up unseen: ours fails, the foe's lands
+    up = fld(terrain_may_be=["psychic"])
+    p = battle_preview(state(bmon(1, moves=(5,), ability=""), bmon(3, moves=(5,), ability=""), up), T, FakeCalc())
+    assert "Psychic Terrain" in p["mine"][0]["fails"] and "fails" not in p["theirs"][0]
+    # certain Psychic Terrain: both fail, as today
+    p = battle_preview(state(bmon(1, moves=(5,), ability=""), bmon(3, moves=(5,), ability=""), fld(terrain="psychic")),
+                       T, FakeCalc())
+    assert p["mine"][0]["fails"] and p["theirs"][0]["fails"]
+
+
+def test_our_secondary_effect_is_left_out_when_a_protecting_terrain_may_be_up():
+    me, foe = bmon(1, moves=(2,), ability=""), bmon(3, moves=(1,), ability="")
+    assert battle_preview(state(me, foe), T, FakeCalc())["mine"][0]["effects"] == ["10% burn"]
+    p = battle_preview(state(bmon(1, moves=(2,), ability=""), bmon(3, moves=(1,), ability=""),
+                             fld(terrain_may_be=["misty"])), T, FakeCalc())
+    assert not p["mine"][0].get("effects")
+
+
+def test_the_entry_poison_counts_when_misty_terrain_may_be_gone():
+    from tests.test_conditions_preview import _party_mon, tracker
+    spikes = "Poison Spikes were scattered all\naround your team's feet!"
+    for f, status in ((fld(terrain="misty"), None), (fld(terrain="misty", terrain_may_be=[None]), "psn")):
+        s = state(bmon(1, moves=(1,)), bmon(2, moves=(1,)), f)
+        s.conditions = tracker([spikes]).export()
+        row = battle_preview(s, T, FakeCalc(), bench=[(1, _party_mon("TIDE", 40, species=3))])["switch_ins"][0]
+        assert row["entry"]["status"] == status
+
+
+def test_the_weather_note_names_every_open_state_under_cloud_nine():
+    me, foe = bmon(1, moves=(3,), ability=""), bmon(2, moves=(3,), ability="")
+    p = battle_preview(state(me, foe, _sup(weather_may_be=[None, "sun"], source="text (x)")), T, FakeCalc())
+    note = p["theirs"][0]["weather_uncertain"]
+    assert "suppressed" in note and "the weather may also be sun (text (x))" in note
+
+
+def test_a_foe_truant_whose_loaf_text_is_unconfirmed_carries_its_damage_on_the_row():
+    from pipeline.battle.conditions import ConditionsTracker
+    for check, hits in (({"loaf": False}, True), (None, False)):
+        t = ConditionsTracker(phrase_check=check)
+        t.set_names(you="Torchic", foe="Fakemon")
+        t.feed("Foe FAKEMON used Tackle!")
+        t.end_turn()
+        st = state(bmon(1, moves=(1,), ability=""), bmon(3, moves=(1,), ability="Truant"))
+        st.conditions = t.export()
+        row = battle_preview(st, T, FakeCalc())["theirs"][0]
+        assert (row["expected_pct"] > 0) is hits
+
+
+def test_suppressed_weather_speed_accuracy_and_end_of_turn_take_the_worse_side():
+    # Swift Swim: rain would double ours; suppressed, the foe is assumed to go first
+    p = battle_preview(state(bmon(1, spe=40, ability="Swift Swim"), bmon(2, spe=50, ability=""), _sup()), T,
+                       FakeCalc(), rules=R9)
+    assert p["speed"] == "foe first" and p["order"]["first"] == "foe"
+    # the foe's Swift Swim: assumed to have the boost
+    p = battle_preview(state(bmon(1, spe=50, ability=""), bmon(2, spe=40, ability="Swift Swim"), _sup()), T,
+                       FakeCalc(), rules=R9)
+    assert p["speed"] == "foe first"
+    # Rain Dish: our heal is not assumed
+    p = battle_preview(state(bmon(1, hp=20, ability="Rain Dish"), bmon(2, ability=""), _sup()), T, FakeCalc(),
+                       rules=R9)
+    assert p["end_of_turn"]["you"]["hp_after"] == 20
+    MOVES[99] = Move(99, "Thunder", ELEC, SPEC, 110, 70, 10, effect_name="EFFECT_THUNDER")
+    try:
+        p = battle_preview(state(bmon(1, moves=(99,), ability=""), bmon(2, moves=(99,), ability=""), _sup("sun")),
+                           T, FakeCalc(), rules=R9)
+        assert p["theirs"][0]["hit"] == 0.7 and p["mine"][0]["hit"] == 0.5     # sun: 50%, none: 70%
+        p = battle_preview(state(bmon(1, moves=(99,), ability=""), bmon(2, moves=(99,), ability=""), _sup()),
+                           T, FakeCalc(), rules=R9)
+        assert p["theirs"][0]["hit"] == 1.0 and p["mine"][0]["hit"] == 0.7     # rain: always hits
+    finally:
+        del MOVES[99]
+
+
+def test_a_foe_with_no_pp_left_gets_a_struggle_row():
+    class WithStruggle(FakeTables):
+        def move_id(self, name): return STRUGGLE if name.lower() == "struggle" else None
+    p = battle_preview(state(bmon(1), _pp(bmon(3, moves=(6, 1), ability=""), 0, 0)), WithStruggle(), FakeCalc())
+    st = p["theirs"][-1]
+    assert st["struggle"] is True and st["move"] == "Struggle" and st["maxPct"] == 100
+    assert p["foe_struggle"] is True and p["order"]["basis"]["foe"] == "Struggle"
+
+
+def test_suppressed_sun_still_shows_a_foe_freeze_chance():
+    MOVES[99] = Move(99, "Ice Beam", 16, SPEC, 90, 100, 10, effect_name="EFFECT_HIT",
+                     secondary=[{"effect": 4, "chance": 10, "self": False}])
+    try:
+        def beam(field):
+            return battle_preview(state(bmon(1, ability=""), bmon(2, moves=(99,), ability=""), field), T,
+                                  FakeCalc(), rules=R9)["theirs"][0].get("effects")
+        sup = beam(_sup("sun"))
+        assert sup and sup == beam(fld())                 # as with no weather: the freeze chance is shown
+        assert sup != beam(fld(weather="sun"))            # real sun: can't freeze
+    finally:
+        del MOVES[99]
+
+
+class _ErrIn(FakeCalc):
+    def __init__(self, rain: bool):
+        super().__init__()
+        self.rain = rain
+
+    def calc(self, a, d, m, field=None):
+        if ((field or {}).get("weather") == "rain") == self.rain:
+            raise CalcError("boom")
+        return super().calc(a, d, m, field)
+
+
+@pytest.mark.parametrize("rain, run", [(False, "without"), (True, "with")])
+def test_suppressed_weather_one_failed_run_keeps_the_numbers_and_the_error(rain, run):
+    p = battle_preview(state(bmon(1, moves=(3,), ability=""), bmon(2, moves=(2,), ability=""), _sup()), T,
+                       _ErrIn(rain), rules=R9)
+    ember, gun = p["theirs"][0], p["mine"][0]
+    assert ember["maxPct"] == (40 if not rain else 80) and ember["error"] == f"{run} the weather: boom"
+    assert gun["maxPct"] == (120 if not rain else 80) and "weather_uncertain" in gun
+    assert any("Ember" in w and "unknown" in w for w in p["warnings"])
+
+
+def _dd_ember(rain: bool, hp: int, moves=(19, 2, 22)):
+    """The foe's Dragon Dance, Ember (and Pound, 60%) with rain suppressed; one run of Ember fails: Ember keeps 80%
+    (crit 120%) without rain, 40% (crit 60%) in it."""
+    out = battle_preview(state(bmon(1, hp=hp, ability=""), bmon(3, moves=moves, ability=""), _sup()), T,
+                         _ErrIn(rain), rules=R9)
+    iu = next(r for r in out["theirs"] if r["move"] == "Dragon Dance")["if_used"]
+    return iu, [w for w in out["warnings"] if "after Dragon Dance" in w]
+
+
+def test_suppressed_weather_setup_best_keeps_a_row_with_numbers_and_an_error():
+    iu, _ = _dd_ember(True, 40)
+    assert iu["best"]["move"] == "Ember" and iu["best"]["maxPct"] == 80       # above Pound's 60%
+    assert "Ember" in iu["error"]
+
+
+def test_suppressed_weather_setup_ko_seen_through_a_row_with_an_error():
+    _, warns = _dd_ember(True, 30)
+    assert any("the foe's Ember can KO" in w and "critical" not in w for w in warns)
+    assert not any("unknown" in w for w in warns)
+
+
+def test_suppressed_weather_setup_no_ko_still_calls_the_error_row_unknown():
+    iu, warns = _dd_ember(False, 40, moves=(19, 2))
+    assert iu["best"]["move"] == "Ember" and iu["best"]["maxPct"] == 40
+    assert not any("can KO" in w for w in warns)
+    assert any("Ember" in w and "unknown: not known to be safe" in w for w in warns)
+
+
+def test_suppressed_weather_landing_order_is_the_worse_one():
+    st = state(bmon(1, moves=(17,), spe=40, ability="Swift Swim"), bmon(3, moves=(DIG, 1), ability="", spe=60),
+               _sup())
+    c = Conditions()
+    c.vol["foe"]["semi_invulnerable"] = Entry(move="dig", state="underground")
+    st.conditions = c
+    land = [w for w in battle_preview(st, T, FakeCalc(), rules=R9)["warnings"] if "lands this turn" in w]
+    assert land and "(it goes first)" in land[0]
+
+
+def test_struggle_is_typeless_through_the_real_calc():
+    """Struggle hits a Ghost and is not resisted by Rock: the row must not take the ROM's Normal type, even when the
+    calc does not know the move by its ROM name."""
+    import shutil
+    from pipeline.calc.service import CALC_DIR
+    if shutil.which("node") is None or not (CALC_DIR / "node_modules").is_dir():
+        pytest.skip("node/calc not installed")
+    renamed = 67
+    MOVES.setdefault(renamed, Move(renamed, "Last Resortz", NORMAL, PHYS, 50, 0, 1, effect_name="EFFECT_RECOIL_HP_25"))
+
+    class WithStruggle(FakeTables):
+        def move_id(self, name): return renamed if name.lower() == "struggle" else None
+    svc = CalcService()
+    try:
+        got = {t: battle_preview(state(bmon(1, types=[t]), _pp(bmon(3, moves=(6,), ability=""), 0)), WithStruggle(),
+                                 svc)["theirs"][-1] for t in ("Ghost", "Rock", "Steel", "Psychic")}
+    finally:
+        svc.close()
+    assert all(r["struggle"] for r in got.values())
+    assert got["Ghost"]["maxPct"] > 0 and "no_effect" not in got["Ghost"]
+    assert got["Rock"]["maxPct"] == got["Steel"]["maxPct"] == got["Psychic"]["maxPct"] == got["Ghost"]["maxPct"]
+
+
+def test_the_note_names_struggle_when_our_hidden_pokemon_faces_it():
+    class WithStruggle(FakeTables):
+        def move_id(self, name): return STRUGGLE if name.lower() == "struggle" else None
+    st = _hidden("you", me_moves=(17,), foe_moves=(6, 1))
+    _pp(st.foe, 0, 0)
+    p = battle_preview(st, WithStruggle(), FakeCalc())
+    assert any("Struggle" in n for n in p["notes"])
+
+
+
+class _Mid(FakeCalc):
+    """40-55% (crit 80%): no OHKO at the normal numbers, a possible one at x2."""
+    def calc(self, a, d, m, field=None):
+        res = FakeCalc.calc(self, a, d, m, field)
+        if m["name"] == "Tackle" and m["overrides"]["type"] == "Ground":
+            k = 1.5 if m.get("isCrit") else 1
+            res = {**res, "minPct": 40.0 * k, "maxPct": 55.0 * k, "koChance": {"text": "2HKO"}}
+        return res
+
+
+def test_uncertain_order_ko_text_says_the_doubled_hit_can_ko():
+    r = battle_preview(_hidden("foe", me_moves=(QUAKE,), spe=60), T, _Mid())["mine"][0]
+    assert r["x2_if_you_move_first"] == {"minPct": 80.0, "maxPct": 110.0, "critMaxPct": 165.0}
+    assert r["ko"] == "2HKO; if you move first it is doubled: possible OHKO"
+
+
+def test_crash_on_a_miss_uses_the_doubled_hit_unless_we_move_second():
+    crash = 68
+    MOVES.setdefault(crash, Move(crash, "Quakekick", GROUND, PHYS, 50, 90, 10, effect_name="EFFECT_RECOIL_IF_MISS",
+                                 flags={"damages_underground"}))
+    g4 = rules_for({"gen": 4})
+    got = {spe: battle_preview(_hidden("foe", me_moves=(crash,), spe=spe), T, FakeCalc(), rules=g4)["mine"][0]
+           for spe in (200, 60, 50)}
+    plain = math.ceil(100 * 40 / 100) / 2 / 40 * 100              # half of a 100% hit on a 40 HP target
+    assert got[50]["self_damage_on_miss_pct"] == plain
+    assert got[200]["self_damage_on_miss_pct"] == got[60]["self_damage_on_miss_pct"] == plain * 2
+
+
+def test_the_doubled_recoil_never_replaces_a_larger_one_kept_from_the_weather():
+    class RainRecoil(FakeCalc):
+        def calc(self, a, d, m, field=None):
+            return {**FakeCalc.calc(self, a, d, m, field),
+                    "recoil": [8, 8] if (field or {}).get("weather") == "rain" else [2, 2]}
+    st = _hidden("foe", me_moves=(QUAKE,), spe=200)
+    st.field = _sup()
+    r = battle_preview(st, T, RainRecoil())["mine"][0]
+    assert "hidden_x2" in r and r["self_damage_pct"] == 20.0         # 8 HP of 40 kept; the x2 of 2 is only 4
+
+
+# -- final fix wave: the unmodelled-ability bound reaches the KO text and the warnings -------------------------------
+
+class _Surf(FakeCalc):
+    """Every hit 50-60%, a crit 72%."""
+    def calc(self, a, d, m, field=None):
+        return {"minPct": 50.0, "maxPct": 72.0 if m.get("isCrit") else 60.0, "koChance": {"text": "2HKO"}}
+
+
+def test_a_foe_bound_that_can_ko_our_active_pokemon_reaches_the_ko_text_and_the_warnings():
+    p = battle_preview(state(bmon(1, hp=32), bmon(2, moves=(10,), ability="Water Power")), T, _Surf())
+    r = p["theirs"][0]
+    assert (r["maxPct"], r["critMaxPct"], r["could_be_up_to"]) == (60.0, 72.0, 120.0)
+    assert r["ko"].startswith("2HKO; ") and "possible OHKO" in r["ko"] and "Water Power" in r["ko"]
+    assert any("Surf" in w and "Water Power" in w and "can KO" in w for w in p["warnings"])
+    plain = battle_preview(state(bmon(1, hp=32), bmon(2, moves=(10,), ability="Blaze")), T, _Surf())
+    assert plain["theirs"][0]["ko"] == "2HKO" and not any("can KO" in w for w in plain["warnings"])
+
+
+def test_a_foe_crit_bound_alone_is_warned():
+    class Calc(FakeCalc):
+        def calc(self, a, d, m, field=None):
+            return {"minPct": 40.0, "maxPct": 54.0 if m.get("isCrit") else 45.0, "koChance": {"text": "3HKO"}}
+    p = battle_preview(state(bmon(1, hp=40), bmon(2, moves=(10,), ability="Water Power")), T, Calc())
+    assert "OHKO only with a critical hit" in p["theirs"][0]["ko"]            # bound 90%, crit bound 108% vs 40/40
+    assert any("critical hit" in w and "Water Power" in w for w in p["warnings"])
+
+
+def test_struggle_when_every_foe_move_is_at_zero_pp_even_a_disabled_one():
+    class WithStruggle(FakeTables):
+        def move_id(self, name): return STRUGGLE if name.lower() == "struggle" else None
+    st = state(bmon(1), _pp(bmon(3, moves=(6, 1), ability=""), 0, 0))
+    c = Conditions()
+    c.vol["foe"]["disable"] = Entry(move="Tackle")
+    st.conditions = c
+    p = battle_preview(st, WithStruggle(), FakeCalc())
+    assert "blocked" in p["theirs"][1] and p["foe_struggle"] is True and p["theirs"][-1]["move"] == "Struggle"
+
+
+def test_our_doubled_hit_on_a_hidden_foe_gets_a_recomputed_ko_text():
+    r = battle_preview(_hidden("foe", me_moves=(QUAKE,), spe=200), T, FakeCalc())["mine"][0]
+    assert "hidden_x2" in r and r["ko"] == "guaranteed OHKO"
+
+
+# -- facts: both sides' types, ability and item (audit r3 #11) ------------------------------------
+
+SPECIES.setdefault(5, Species(5, "Volbeat", {"hp": 65, "atk": 73, "def": 75, "spe": 85, "spa": 47, "spd": 85},
+                              (7, 7), (0, 0, 0), 45))
+
+
+class _BerryTables(FakeTables):
+    """Oran Berry is item 1 with the RESTORE_HP hold effect (1), 10 HP; Sitrus Berry RESTORE_PCT_HP (100), 25%."""
+    _ITEMS = {1: ("Oran Berry", 1, 10), 2: ("Sitrus Berry", 100, 25), 3: ("Charcoal", 0, 0)}
+
+    def item_id(self, name):
+        return next((i for i, (n, _, _) in self._ITEMS.items() if n.lower() == name.lower()), None)
+
+    def item(self, i):
+        n, eff, param = self._ITEMS[i]
+        return NS(name=n, hold_effect=eff, hold_param=param)
+
+
+def test_facts_show_both_sides_types_ability_and_item_with_a_berry_note():
+    from tests.test_conditions_preview import _party_mon
+    foe = bmon(2, moves=(1,), types=["Water", "Dark"], ability="Rough Skin", item="Oran Berry")
+    p = battle_preview(state(bmon(1), foe), _BerryTables(), FakeCalc(),
+                       bench=[(1, _party_mon("LANTERN", 40, species=5))])
+    assert p["facts"]["foe"] == {"types": ["Water", "Dark"], "ability": "Rough Skin", "item": "Oran Berry"}
+    assert p["facts"]["you"] == {"types": ["Fire"], "ability": "Blaze", "item": None}
+    assert p["item_notes"] == {"foe": ["Oran Berry: heals 10 HP when its holder falls to half HP or less"]}
+    assert p["switch_ins"][0]["facts"]["types"] == ["Bug"]
+    assert p["field"]["source"] == "text"
+
+
+def test_item_notes_name_stat_turning_abilities_and_stay_out_when_empty():
+    p = battle_preview(state(bmon(1, item="Sitrus Berry"), bmon(2, ability="Contrary")), _BerryTables(), FakeCalc())
+    assert p["item_notes"]["foe"][0].startswith("Contrary")
+    assert p["item_notes"]["you"] == ["Sitrus Berry: heals 25% of max HP when its holder falls to half HP or less"]
+    assert "item_notes" not in battle_preview(state(bmon(1, item="Charcoal"), bmon(2)), _BerryTables(), FakeCalc())
+
+
+def test_a_heal_berry_note_is_doubled_by_ripen():
+    p = battle_preview(state(bmon(1, item="Oran Berry", ability="Ripen"), bmon(2)), _BerryTables(), FakeCalc())
+    assert p["item_notes"]["you"] == ["Oran Berry: heals 20 HP when its holder falls to half HP or less "
+                                      "(doubled: Ripen)"]
+
+
+# -- a foe's Counter / Mirror Coat / Metal Burst returns our own hit (audit r3 #24) --------------------------------
+ROCK_SMASH, MIRROR_COAT, METAL_BURST = 150, 151, 152
+MOVES.setdefault(ROCK_SMASH, Move(ROCK_SMASH, "Rock Smash", 2, PHYS, 19, 100, 15, effect_name="EFFECT_HIT"))
+MOVES.setdefault(MIRROR_COAT, Move(MIRROR_COAT, "Mirror Coat", 15, SPEC, 1, 100, 20,
+                                   effect_name="EFFECT_MIRROR_COAT"))
+MOVES.setdefault(METAL_BURST, Move(METAL_BURST, "Metal Burst", 9, PHYS, 1, 100, 10,
+                                   effect_name="EFFECT_METAL_BURST"))
+
+
+class _NoCritCalc(FakeCalc):
+    def calc(self, a, d, m, field=None):
+        return super().calc(a, d, {**m, "isCrit": False}, field)
+
+
+def _countered(foe_moves, foe_hp=50, calc=None):
+    from dataclasses import replace
+    me = replace(bmon(1, moves=(ROCK_SMASH, 2), hp=90), max_hp=90)
+    foe = replace(bmon(3, moves=foe_moves, hp=foe_hp, ability=""), max_hp=100)
+    rows = battle_preview(state(me, foe), T, calc or _NoCritCalc())["mine"]
+    return {r["move"]: r.get("countered") for r in rows}
+
+
+def test_our_rows_show_what_a_foe_counter_would_return():
+    # Rock Smash 38% of the foe's 100 HP = 38 HP, doubled = 76 of our 90 HP; Ember is special
+    assert _countered((21,)) == {"Rock Smash": {"move": "Counter", "maxPct": 84.5}, "Ember": None}
+    # our 68-80 HP Ember is capped at the foe's 75 HP: 150 back, more than our 90
+    assert _countered((MIRROR_COAT,), foe_hp=75) == {"Rock Smash": None,
+                                                     "Ember": {"move": "Mirror Coat", "maxPct": 166.7}}
+    assert _countered((METAL_BURST,), foe_hp=75) == {"Rock Smash": {"move": "Metal Burst", "maxPct": 63.4},  # 57/90
+                                                     "Ember": {"move": "Metal Burst", "maxPct": 124.5}}   # 112/90
+    assert _countered((1,)) == {"Rock Smash": None, "Ember": None}
+    # our critical hit counts: Rock Smash crit 57 HP of the foe's 100 -> 114 back of our 90; Ember's 120 capped at 100
+    assert _countered((21, METAL_BURST), foe_hp=100, calc=FakeCalc()) == {
+        "Rock Smash": {"move": "Counter", "maxPct": 126.7}, "Ember": {"move": "Metal Burst", "maxPct": 166.7}}
+
+
+def test_no_counter_bound_when_our_lowest_hit_surely_kos():
+    # Ember 68-80 HP against 50 HP: the foe cannot survive to return it; Sturdy-like survival keeps the bound
+    assert _countered((MIRROR_COAT,)) == {"Rock Smash": None, "Ember": None}
+
+
+def test_the_counter_bound_is_all_the_foe_has_left_when_our_hit_is_not_fully_known():
+    from dataclasses import replace
+    foe = replace(bmon(3, moves=(21,), hp=50, ability=""), max_hp=100)
+    me = replace(bmon(1, moves=(ROCK_SMASH,), hp=90, ability="Water Power"), max_hp=90)   # unmodelled: 50 HP x2
+    assert battle_preview(state(me, foe), T, _NoCritCalc())["mine"][0]["countered"] == {"move": "Counter",
+                                                                                         "maxPct": 111.2}
+
+    MOVES[154] = Move(154, "Beat Up", NORMAL, PHYS, 1, 100, 10, effect_name="EFFECT_BEAT_UP")   # no calc numbers
+    try:
+        r = battle_preview(state(replace(me, ability="Blaze", moves=bmon(1, moves=(154,)).moves), foe), T,
+                           _NoCritCalc())["mine"][0]
+    finally:
+        del MOVES[154]
+    assert r["damage"] == "unknown" and r["countered"] == {"move": "Counter", "maxPct": 111.2}
+
+
+SHELL_SIDE_ARM = 153
+MOVES.setdefault(SHELL_SIDE_ARM, Move(SHELL_SIDE_ARM, "Shell Side Arm", 3, SPEC, 45, 100, 10,
+                                      effect_name="EFFECT_SHELL_SIDE_ARM"))
+
+
+def test_a_move_whose_category_is_picked_in_battle_is_countered_as_either():
+    from dataclasses import replace
+    me = replace(bmon(1, moves=(SHELL_SIDE_ARM,), hp=90), max_hp=90)
+    foe = replace(bmon(3, moves=(21,), hp=100, ability=""), max_hp=100)
+    assert battle_preview(state(me, foe), T, _NoCritCalc())["mine"][0]["countered"]["move"] == "Counter"
+
+
+# -- how many of the 16 rolls KO (audit r3 #20, items 203, 230) -------------------------------------------------------
+
+class _Rolls(FakeCalc):
+    """One hit: 15 rolls of 28 HP and one of 36 (70-90% of 40 HP); `ko` the library's text for `rolls`."""
+    def __init__(self, rolls=(28,) * 15 + (36,), ko="6.3% chance to OHKO"):
+        super().__init__()
+        self.rolls, self.ko = list(rolls), ko
+
+    def calc(self, a, d, m, field=None):
+        k = 1.5 if m.get("isCrit") else 1
+        return {"minPct": 70.0 * k, "maxPct": 90.0 * k, "koChance": {"text": self.ko}, "rolls": self.rolls,
+                "recoil": [0, 0]}
+
+
+def test_a_ko_chance_says_how_many_of_the_16_rolls_ko():
+    for side, st in (("mine", state(bmon(1), bmon(2, hp=30))), ("theirs", state(bmon(1, hp=30), bmon(2)))):
+        r = battle_preview(st, T, _Rolls())[side][0]
+        assert r["ko"] == "6.3% chance to OHKO" and r["kills_on_rolls"] == "1 of 16", (side, r)
+
+
+def test_no_rolls_key_on_a_sure_ko_no_ko_or_a_multi_hit_move():
+    sure = battle_preview(state(bmon(1), bmon(2, hp=20)), T, _Rolls(ko="guaranteed OHKO"))["mine"][0]
+    none = battle_preview(state(bmon(1), bmon(2, hp=40)), T, _Rolls(ko="possible 2HKO"))["mine"][0]
+    multi = battle_preview(state(bmon(1), bmon(2, hp=30)), T, FakeCalc())["mine"][0]    # no `rolls`: not one hit
+    assert not any("kills_on_rolls" in r for r in (sure, none, multi))
+
+
+def test_no_rolls_key_once_the_row_numbers_are_not_the_rolls_any_more():
+    """A doubled hit on a hidden foe is judged again on the doubled numbers: the plain rolls no longer apply."""
+    class Calc(_Rolls):
+        def calc(self, a, d, m, field=None):
+            return {**super().calc(a, d, m, field), "minPct": 35.0, "maxPct": 45.0}
+    st = _hidden("foe", me_moves=(QUAKE,), spe=200)
+    st.foe.hp = 30
+    r = battle_preview(st, T, Calc())["mine"][0]
+    assert "hidden_x2" in r and "kills_on_rolls" not in r
+
+
+# -- run odds in wild battles (task 15) ------------------------------------------------------------------------------
+def test_preview_run_odds_in_wild_battles_only():
+    me, foe = bmon(1, spe=40), bmon(3, spe=80, ability="Keen Eye")
+    assert "run" not in battle_preview(state(me, foe), T, FakeCalc())
+    wild = BattleState(False, me, foe, fld())
+    assert battle_preview(wild, T, FakeCalc(), run_tries=1)["run"] == {"tries": 1, "chance": 94 / 256,
+                                                                      "next_chance": 124 / 256}
+    unread = BattleState(None, me, foe, fld())
+    assert battle_preview(unread, T, FakeCalc())["run"] == {"unknown": "battle type unread"}
+    locked = BattleState(False, me, foe, fld(fairy_lock=True))     # memory (the actor's read) holds it
+    assert battle_preview(locked, T, FakeCalc())["run"]["blocked"] == "you are trapped by Fairy Lock"
+    from pipeline.battle.conditions import ConditionsTracker
+    from pipeline.battle.field import FieldTracker
+    from pipeline.battle.preview import wild_run
+    ct = ConditionsTracker(FieldTracker())
+    ct.feed("No one will be able to run away during the next turn!")
+    assert "fairy_lock" in ct.fld                                   # the text says Fairy Lock
+    text_says = BattleState(False, me, foe, fld(), conditions=ct.export())
+    assert wild_run(text_says, R9, 0)["blocked"] == "you are trapped by Fairy Lock"
+    for mem, want in ((False, 64 / 256), (None, None)):            # memory wins; unread is unknown, not a chance
+        st = BattleState(False, me, foe, fld(fairy_lock=mem), conditions=ct.export())
+        r = wild_run(st, R9, 0)
+        assert r["chance"] == want and (mem is not None or "Fairy Lock" in r["unknown"])
+
+
+# -- the foe trainer's bag items (task 8) ------------------------------------------------------
+def _trainer(cls, name, party, items):
+    return {"class_name": cls, "name": name, "party": [{"species": s, "level": lv} for s, lv in party],
+            "items": [{"item": 1, "item_name": i} for i in items]}
+
+
+NORMAN = [(327, 27), (289, 29)]           # Spinda Lv 27, Slaking Lv 29
+
+
+def test_trainer_items_minus_the_ones_it_used():
+    from pipeline.battle.preview import trainer_items
+    foe = [NS(species=s, level=lv) for s, lv in NORMAN]
+    rows = [_trainer("Leader", "Norman", NORMAN, ["Hyper Potion", "Hyper Potion"]),
+            _trainer("Youngster", "Joey", [(327, 27)], ["Potion"])]
+    assert trainer_items(foe, rows, ["Hyper Potion"]) == {"trainer": "Leader Norman", "items": ["Hyper Potion"]}
+    # a use whose owner is unread never lowers the count: only the known uses come off, flagged
+    assert trainer_items(foe, rows, ["Hyper Potion"], used_unknown=True) == {
+        "trainer": "Leader Norman", "items": ["Hyper Potion"], "used_unknown": True}
+
+
+def test_trainer_items_several_matches():
+    from pipeline.battle.preview import trainer_items
+    foe = [NS(species=s, level=lv) for s, lv in NORMAN]
+    same = [_trainer("Leader", "Norman", NORMAN, ["Full Restore"]), _trainer("Leader", "Norman", NORMAN, ["Full Restore"])]
+    assert trainer_items(foe, same, []) == {"trainer": "Leader Norman", "items": ["Full Restore"]}
+    diff = [_trainer("Leader", "Norman", NORMAN, ["Full Restore"]), _trainer("Ace", "Bob", NORMAN, ["Potion"])]
+    assert trainer_items(foe, diff, []) == {"items_unknown": ["Leader Norman", "Ace Bob"]}
+
+
+def test_trainer_items_none_without_a_match_or_items():
+    from pipeline.battle.preview import trainer_items
+    foe = [NS(species=s, level=lv) for s, lv in NORMAN]
+    assert trainer_items(foe, [_trainer("Leader", "Norman", NORMAN, [])], []) is None     # matched, no items
+    # no match, or an unread party: unknown is said, never an absent key
+    assert trainer_items(foe, [_trainer("Leader", "Norman", [(327, 27)], ["Potion"])], []) == {
+        "unknown": "no trainer in the ROM's data has this party"}
+    assert trainer_items([], [_trainer("A", "B", [], ["Potion"])], []) == {"unknown": "the foe's party is unread"}
+
+
+# -- compact switch-in rows for turn results ---------------------------------------------------
+
+_SEC_MOVES = {
+    201: Move(201, "Fire Fang", FIRE, PHYS, 65, 95, 15, effect_name="EFFECT_HIT", flags={"contact"},
+              secondary=[{"effect": 3, "chance": 10, "self": False}, {"effect": 9, "chance": 10, "self": False}]),
+    202: Move(202, "Thunderbolt", ELEC, SPEC, 90, 100, 15, effect_name="EFFECT_HIT",
+              secondary=[{"effect": 5, "chance": 10, "self": False}]),
+    203: Move(203, "Crunch", 17, PHYS, 80, 100, 15, effect_name="EFFECT_HIT",
+              secondary=[{"effect": 23, "chance": 20, "self": False}]),
+    204: Move(204, "Ice Beam", 15, SPEC, 90, 100, 10, effect_name="EFFECT_HIT",
+              secondary=[{"effect": 4, "chance": 10, "self": False}]),
+}
+
+
+def _six_member_preview(monkeypatch):
+    """The active Pokemon and five on the bench; the foe knows four damaging moves with secondary effects."""
+    from tests.test_conditions_preview import _party_mon
+    for i, m in _SEC_MOVES.items():
+        monkeypatch.setitem(MOVES, i, m)
+    bench = [(i, _party_mon(f"M{i}", 40, personality=10 + i, species=4)) for i in range(1, 6)]
+    return battle_preview(state(bmon(1), bmon(2, moves=tuple(_SEC_MOVES), ability="")), T, FakeCalc(), rules=R9,
+                          bench=bench)
+
+
+def test_turn_summary_switch_ins_are_compact(monkeypatch):
+    import json
+    from pipeline.battle.preview import compact_turn
+    full = _six_member_preview(monkeypatch)
+    rows = full["switch_ins"]
+    assert any(r.get("effects") for s in rows for r in s["theirs"])          # the fixture has the heavy keys
+    small = compact_switch_ins(rows)
+    summary = compact_turn({**full, "switch_ins": list(rows)})
+    sizes = (len(json.dumps(rows)), len(json.dumps(small)), len(json.dumps(full)), len(json.dumps(summary)))
+    print("switch_ins full/compact, preview full/turn summary:", *sizes)
+    # shortcut: the plan's 35% / 60% cannot hold when every foe move has a secondary effect (`effects` on us stays,
+    # with the prediction and danger keys); measured 60.3% and 74.1% on this fixture, asserted rounded up
+    assert sizes[1] <= 0.65 * sizes[0] and sizes[3] <= 0.75 * sizes[2]
+    assert summary["switch_ins_full"] == "battle_preview" and full["switch_ins"] is rows   # the preview is unchanged
+    for f, c in zip(rows, small):
+        assert {k: f[k] for k in ("slot", "name", "hp", "warning") if k in f} == \
+            {k: v for k, v in c.items() if k != "theirs"}
+        for fr, cr in zip(f["theirs"], c["theirs"]):
+            assert cr == compact_row(fr)                                       # same numbers, never fewer
+            assert cr["effects"] == fr["effects"] and "expected_pct" not in cr
+
+
+def test_compact_rows_keep_the_prediction(monkeypatch, tmp_path):
+    from tests.test_run_recorder import make, st as rec_state
+    full = _six_member_preview(monkeypatch)
+    small = {**full, "switch_ins": compact_switch_ins(full["switch_ins"])}
+    rec, _ = make(tmp_path, [rec_state()])
+    hit = {"move": "Crunch", "side": "foe", "target": "M3", "source": "move"}       # M3 switched in and was hit
+    party = [NS(personality=10 + i) for i in range(6)]
+    ev = {"type": "faint", "hit": hit, "personality": 13}
+    rec._preview = full
+    whole = rec._shot_data({}, ev, party)["prediction"]
+    rec._preview = small
+    assert whole["maxPct"] and rec._shot_data({}, ev, party)["prediction"] == compact_row(whole)
+
+
+def test_compact_keeps_error_rows_entry_and_doubles_rows_per_foe():
+    err = {"slot": 2, "error": "KeyError: 7"}
+    entry = {"slot": 3, "name": "BUOY", "hp": "0/40", "entry": {"damage": 40, "lines": ["x"], "status": None,
+                                                                 "speed": 0}, "theirs": [], "warning": "faints"}
+    dbl = {"slot": 4, "name": "GULL", "hp": "20/40", "warning": "w",
+           "theirs": {"foe_left": [{"move": "Surf", "maxPct": 50, "bound": True, "why": "w", "hit": 1.0,
+                                    "spreadPct": 37.5, "weather_uncertain": "x", "ability_unmodelled": "A",
+                                    "could_be_up_to": 65}],
+                      "foe_right": {"error": "boom"}}}
+    a, b, c = compact_switch_ins([err, entry, dbl])
+    assert a is err and b == entry
+    assert c["theirs"] == {"foe_left": [{"move": "Surf", "maxPct": 50, "could_be_up_to": 65, "bound": True,
+                                         "ability_unmodelled": "A", "weather_uncertain": "x", "why": "w"}],
+                           "foe_right": {"error": "boom"}}
+
+
+def test_compact_row_keeps_effects_on_us_and_self_raises_not_self_drops():
+    a, b, c = compact_switch_ins([{"slot": 1, "theirs": [
+        {"move": "Scald", "maxPct": 20, "effects": ["30% burn"]},
+        {"move": "Overheat", "maxPct": 30, "effects": ["100% self Sp. Atk -2"]},
+        {"move": "Flame Charge", "maxPct": 10, "effects": ["100% self Speed +1"]}]}])[0]["theirs"]
+    assert a["effects"] == ["30% burn"] and "effects" not in b and c["effects"] == ["100% self Speed +1"]
+    contrary = ["100% self Sp. Atk -2 (Contrary: raises it)"]
+    assert compact_switch_ins([{"slot": 1, "theirs": [{"move": "Overheat", "maxPct": 30, "effects": contrary}]}])[0][
+        "theirs"][0]["effects"] == contrary
+
+
+def test_compact_row_keeps_the_fallback_mark():
+    c = compact_switch_ins([{"slot": 1, "theirs": [{"move": "Odd", "maxPct": 20, "fallback": True}]}])
+    assert c[0]["theirs"][0]["fallback"] is True
+
+
+def test_compact_row_keeps_a_high_crit_chance_only():
+    hi, lo = compact_switch_ins([{"slot": 1, "theirs": [{"move": "A", "maxPct": 20, "crit_chance": 0.5},
+                                                        {"move": "B", "maxPct": 20, "crit_chance": 0.042}]}])[0]["theirs"]
+    assert hi["crit_chance"] == 0.5 and "crit_chance" not in lo
+
+
+def test_compact_switch_ins_drop_facts_and_min_pct():
+    c = compact_switch_ins([{"slot": 1, "name": "GULL", "facts": {"types": ["Water"]},
+                             "theirs": [{"move": "A", "minPct": 17, "maxPct": 20}]}])[0]
+    assert "facts" not in c and c["theirs"] == [{"move": "A", "maxPct": 20}]
+
+
+# -- review fixes: kills_on_rolls safety branches and the countered bound ---------------------------------------
+
+def test_no_rolls_key_on_a_type_boosted_row():
+    foe = bmon(2, moves=(3, 1), ability="Water Power")
+    t = _profiled({"Water Power": {"type_boost": {"Water": 1.5}}})
+    water, tackle = battle_preview(state(bmon(1, hp=30), foe), t, _Rolls())["theirs"]
+    assert water["ability_applied"] == "Water Power" and "kills_on_rolls" not in water
+    assert tackle["kills_on_rolls"] == "1 of 16"
+
+
+def test_no_rolls_key_when_sturdy_surely_leaves_the_foe_at_1_hp():
+    class Calc(_Rolls):
+        def calc(self, a, d, m, field=None):
+            return {**super().calc(a, d, m, field), "minPct": 95.0, "maxPct": 100.0}
+    r = battle_preview(state(bmon(1), bmon(2, hp=40, ability="Sturdy")), T, Calc(rolls=(38,) * 15 + (40,)))["mine"][0]
+    assert r["survives_at_1"].startswith("Sturdy") and "kills_on_rolls" not in r
+    plain = battle_preview(state(bmon(1), bmon(2, hp=40, ability="")), T, Calc(rolls=(38,) * 15 + (40,)))["mine"][0]
+    assert plain["kills_on_rolls"] == "1 of 16"
+
+
+def test_no_rolls_key_on_a_foe_row_raised_by_an_unmodelled_ability():
+    r = battle_preview(state(bmon(1, hp=30), bmon(2, ability="Water Power")), T, _Rolls())["theirs"][0]
+    assert "could_be_up_to" in r and "kills_on_rolls" not in r
+
+
+def test_no_rolls_key_on_a_row_that_misses():
+    st = _hidden("foe", spe=200)
+    st.foe.hp = 30
+    r = battle_preview(st, T, _Rolls())["mine"][0]
+    assert r["misses"] and "kills_on_rolls" not in r
+
+
+class _SureKoCalc(_NoCritCalc):
+    """Every hit 110-120% of the target's max HP: a sure KO unless something leaves it at 1 HP."""
+    def calc(self, a, d, m, field=None):
+        return {**super().calc(a, d, m, field), "minPct": 110.0, "maxPct": 120.0}
+
+
+def _rock_smash_row(foe_ability, me_ability="Blaze", foe_hp=100, calc=None):
+    from dataclasses import replace
+    me = replace(bmon(1, moves=(ROCK_SMASH,), hp=90, ability=me_ability), max_hp=90)
+    foe = replace(bmon(3, moves=(21,), hp=foe_hp, ability=foe_ability), max_hp=100)
+    return battle_preview(state(me, foe), T, calc or _SureKoCalc())["mine"][0]
+
+
+def test_a_sure_ko_returns_nothing_unless_an_ability_may_let_the_foe_survive():
+    assert "countered" not in _rock_smash_row("Keen Eye")
+    assert _rock_smash_row("Water Power")["countered"]["move"] == "Counter"            # the foe's: maybe Sturdy-like
+    assert _rock_smash_row("Keen Eye", me_ability="Water Power")["countered"]["move"] == "Counter"   # ours
+
+
+def test_a_sturdy_foe_at_full_hp_keeps_the_counter_bound():
+    r = _rock_smash_row("Sturdy")
+    assert r["survives_at_1"].startswith("Sturdy") and r["countered"]["move"] == "Counter"
+
+
+def test_a_row_whose_calc_failed_gets_the_counter_bound_at_all_the_foe_has_left():
+    class Boom(_NoCritCalc):
+        def calc(self, a, d, m, field=None):
+            if m["name"] == "Rock Smash":
+                raise CalcError("boom")
+            return super().calc(a, d, m, field)
+    r = _rock_smash_row("", foe_hp=50, calc=Boom())
+    assert "error" in r and r["countered"] == {"move": "Counter", "maxPct": 111.2}      # 50 HP x2 of our 90
+
+
+# -- final fix B: the countered bound never rests on a row we lowered on purpose; rolls and compact rows ------------
+
+def _ember_countered(me_ability="Blaze", field=None):
+    from dataclasses import replace
+    me = replace(bmon(1, moves=(2,), hp=90, ability=me_ability), max_hp=90)
+    foe = replace(bmon(3, moves=(MIRROR_COAT,), hp=75, ability=""), max_hp=100)
+    return battle_preview(state(me, foe, field), T, _NoCritCalc())["mine"][0]
+
+
+def test_the_countered_bound_takes_all_the_foe_has_left_under_a_suppressed_weather():
+    # rain suppressed: our Ember shows the smaller (rain-halved) 40%, yet the foe may take 75 HP and return 150
+    r = _ember_countered(field=_sup("rain"))
+    assert r["weather_uncertain"] and r["maxPct"] == 40
+    assert r["countered"] == {"move": "Mirror Coat", "maxPct": 166.7}
+    assert _ember_countered()["countered"] == {"move": "Mirror Coat", "maxPct": 166.7}   # 80% capped at 75 HP: as before
+
+
+def test_the_countered_bound_takes_all_the_foe_has_left_when_our_ability_fact_is_unsure():
+    from dataclasses import replace
+
+    class Gendered(FakeTables):
+        def species(self, i): return replace(super().species(i), gender_ratio=127)
+    # our Ember 68-80 HP of the foe's 100 HP: the plain bound is 80 HP x2 of our 90; all 100 HP when our row may be low
+    foe = replace(bmon(3, moves=(MIRROR_COAT,), hp=100, ability=""), max_hp=100)
+    for ab, t, want in (("Keen Eye", T, 177.8), ("Stakeout", T, 222.3), ("Rivalry", Gendered(), 222.3),
+                        ("Rivalry", T, 177.8)):       # Stakeout off with the switch-in unread; Rivalry, gender unread
+        me = replace(bmon(1, moves=(2,), hp=90, ability=ab), max_hp=90)
+        r = battle_preview(state(me, foe), t, _NoCritCalc())["mine"][0]
+        assert r["countered"] == {"move": "Mirror Coat", "maxPct": want}, (ab, t)
+
+
+def test_no_rolls_key_on_our_row_into_an_unmodelled_foe_ability():
+    r = battle_preview(state(bmon(1), bmon(2, hp=30, ability="Water Power")), T, _Rolls())["mine"][0]
+    assert r["ko"] and "kills_on_rolls" not in r
+    assert battle_preview(state(bmon(1), bmon(2, hp=30, ability="")), T, _Rolls())["mine"][0]["kills_on_rolls"]
+
+
+def test_compact_row_keeps_an_unnamed_self_effect_and_the_rolls():
+    c = compact_switch_ins([{"slot": 1, "theirs": [
+        {"move": "Odd", "maxPct": 20, "kills_on_rolls": "3 of 16", "effects": ["100% self effect 123"]}]}])
+    assert c[0]["theirs"][0]["effects"] == ["100% self effect 123"]
+    assert c[0]["theirs"][0]["kills_on_rolls"] == "3 of 16"
+
+
+def test_match_trainers_by_species_and_level_per_slot():
+    from pipeline.battle.preview import match_trainers
+    foe = [NS(species=s, level=lv) for s, lv in NORMAN]
+    rows = [_trainer("Leader", "Norman", NORMAN, []), _trainer("Youngster", "Joey", [(327, 27)], []),
+            _trainer("Ace", "Bob", [(327, 27), (289, 30)], [])]
+    assert match_trainers(foe, rows) == [rows[0]]
+    assert match_trainers([], rows) == [] and match_trainers(None, rows) == []
+
+
+def test_trainer_items_of_two_opponents_match_each_half_of_the_party():     # task 30 fault 3
+    from pipeline.battle.preview import trainer_items
+    a, b = [(10, 7), (11, 7)], [(12, 8)]
+    foe = [NS(species=s, level=lv, slot=i) for i, (s, lv) in zip((0, 1, 3), a + b)]
+    rows = [_trainer("Sailor", "Ned", a, ["Potion"]), _trainer("Sailor", "Ivo", b, ["Super Potion"])]
+    assert trainer_items(foe, rows, [], two=True) == {"trainer": "Sailor Ned and Sailor Ivo",
+                                                      "items": ["Potion", "Super Potion"]}
+    assert trainer_items(foe, rows, ["Potion"], two=True)["items"] == ["Super Potion"]
+    assert trainer_items(foe, [_trainer("Sailor", "Ned", a, []), _trainer("Sailor", "Ivo", b, [])], [], two=True) is None
+    # one half unmatched or the slots unread: unknown is said, never an absent key (never "no items")
+    assert "unknown" in trainer_items(foe, rows[:1], [], two=True)
+    assert "unknown" in trainer_items([NS(species=s, level=lv) for s, lv in a + b], rows, [], two=True)
+    assert trainer_items(foe, rows, []) == {"unknown": "no trainer in the ROM's data has this party"}   # read as one

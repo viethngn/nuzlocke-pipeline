@@ -755,3 +755,12 @@ def test_finish_run_never_answers_a_use_next_prompt():
     assert not step_battle_ram(c, lambda q: "", "expansion", Tables(), out)
     assert c.after_run_a == 0
     assert "by hand" in out.pending["run"] and "Use next" in out.pending["run"]
+
+
+def test_condition_priors_are_the_expansion_header_bits():
+    """include/constants/battle.h at expansion/1.9.3: Fairy Lock is field bit 11, bit 31 of gStatuses3 is Sky Drop."""
+    from pipeline.battle.condition_discovery import FIELD_PRIORS, SIDE_PRIORS, STATUS3_PRIORS
+    assert FIELD_PRIORS["fairy_lock"] == 1 << 11 and FIELD_PRIORS["ion_deluge"] == 1 << 10
+    assert STATUS3_PRIORS["laser_focus"] == 1 << 29 and 1 << 31 not in STATUS3_PRIORS.values()
+    assert STATUS3_PRIORS["leech_seed"] == 1 << 2 and STATUS3_PRIORS["aqua_ring"] == 1 << 28
+    assert SIDE_PRIORS["spikes"] == 1 << 4

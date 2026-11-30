@@ -1,19 +1,21 @@
 {
  "rom_id": "seaglass-3.0-b9f4d332",
- "started": "2026-11-17T17:58:46+00:00",
- "updated": "2026-11-17T17:59:44+00:00",
+ "started": "2026-11-22T14:46:12+00:00",
+ "updated": "2026-11-22T14:46:12+00:00",
  "steps": [
   {
-   "name": "field_menus",
+   "name": "conditions",
    "status": "done",
    "found": [
-    "sPartyMenuInternal"
+    "gStatuses3",
+    "gBattleWeather"
    ],
    "evidence": [
-    "sPartyMenuInternal: EWRAM pointer 0x0201D820 at -13 bytes from gPartyMenuCursor; the only one of 64 words that lands 0..64 before sPartySubmenuActions 0x0201D82F (offset 15)"
+    "gStatuses3: 1 queued pair(s): exactly bit(s) ['leech_seed'] flipped on at the implied index",
+    "gBattleWeather: 4 queued pair(s): ['weather_rain', 'weather_sand', 'weather_sun'] set exactly one of its B_WEATHER_* bits in this u16 (expansion layout, mechanics.WEATHER_BITS); unchanged in 1 other pair(s)"
    ],
-   "started": "2026-11-17T17:58:46+00:00",
-   "ended": "2026-11-17T17:59:44+00:00"
+   "started": "2026-11-22T14:46:12+00:00",
+   "ended": "2026-11-22T14:46:12+00:00"
   }
  ],
  "question": null

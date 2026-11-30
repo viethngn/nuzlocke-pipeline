@@ -16,6 +16,7 @@ NUM_METATILES_IN_PRIMARY = 512
 NUM_METATILES_TOTAL = 1024
 BEHAVIOR_MASK = 0x00FF
 CONNECTION_DIRECTIONS = {1: "south", 2: "north", 3: "west", 4: "east", 5: "dive", 6: "emerge"}
+MAP_TYPE_UNDERWATER = 5       # include/constants/map_types.h
 
 
 @dataclass
@@ -46,6 +47,11 @@ class ObjectEvent:
     elevation: int
     script: int
     flag_id: int
+    movement_type: int = 0        # +9
+    trainer_type: int = 0         # +12: 0 none, 1 normal (sees its facing), 2 see all directions, 3 buried
+    trainer_range: int = 0        # +14 trainerRange_berryTreeId: sight in tiles for a trainer
+    range_x: int = 0              # +10 movementRangeX:4 (bits 0-3): how far a walking type strays from x
+    range_y: int = 0              # +10 movementRangeY:4 (bits 4-7)
 
 
 OBJECT_EVENT_SIZE = 24
@@ -63,6 +69,7 @@ class MapData:
     map_layout_id: int = 0
     objects: list[ObjectEvent] = field(default_factory=list)
     map_ptr: int = 0              # layout +0x0C: u16 grid (metatile | collision<<10 | elevation<<12)
+    map_type: int = 0             # header +0x17 (MAP_TYPE_*)
 
     def behavior(self, metatile_id: int) -> int:
         if metatile_id < 0:
@@ -114,7 +121,10 @@ def decode_map_header(rom: RomImage, header: bytes) -> MapData:
             a = objs_ptr + OBJECT_EVENT_SIZE * i
             objects.append(ObjectEvent(local_id=rom.u8(a), graphics_id=rom.u8(a + 1),
                                        x=rom.s16(a + 4), y=rom.s16(a + 6), elevation=rom.u8(a + 8),
-                                       script=rom.u32(a + 16), flag_id=rom.u16(a + 20)))
+                                       script=rom.u32(a + 16), flag_id=rom.u16(a + 20),
+                                       movement_type=rom.u8(a + 9), trainer_type=rom.u16(a + 12),
+                                       trainer_range=rom.u16(a + 14), range_x=rom.u8(a + 10) & 0xF,
+                                       range_y=rom.u8(a + 10) >> 4 & 0xF))
 
     connections: list[Connection] = []
     if conns_ptr:
@@ -130,7 +140,7 @@ def decode_map_header(rom: RomImage, header: bytes) -> MapData:
     return MapData(layout_ptr=layout_ptr, width=width, height=height,
                    primary_attrs=primary_attrs, secondary_attrs=secondary_attrs,
                    warps=warps, connections=connections, map_layout_id=map_layout_id,
-                   objects=objects, map_ptr=rom.u32(layout_ptr + 0x0C))
+                   objects=objects, map_ptr=rom.u32(layout_ptr + 0x0C), map_type=header[0x17])
 
 
 def read_grid(rom: RomImage, md: MapData) -> list[int]:

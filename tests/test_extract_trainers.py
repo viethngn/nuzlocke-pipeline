@@ -24,10 +24,11 @@ def a(off):
 
 class FakeTables:
     names = {25: "Pikachu", 4: "Charmander"}
+    abilities = {25: (9, 0, 31), 4: (66, 94, 0)}       # slot 2 is the hidden ability
     learn = {4: [(1, 10), (1, 52), (4, 33), (7, 40), (9, 99)]}
 
     def species(self, i):
-        return SimpleNamespace(name=self.names[i])
+        return SimpleNamespace(name=self.names[i], abilities=self.abilities[i])
 
     def move(self, i):
         return SimpleNamespace(name=f"Move{i}")
@@ -73,10 +74,10 @@ def build_bytes(party_ptr_ok=True) -> bytearray:
     return buf
 
 
-def ctx_for(buf):
+def ctx_for(buf, mechanics=None):
     prof = Profile("t", "sha", "pokeemerald", "expansion", rom_tables={
         "trainers": {"addr": a(TBL), "stride": 36, "count": 3},
-        "trainer_class_names": {"addr": a(CLS), "stride": STRIDE, "count": 3}})
+        "trainer_class_names": {"addr": a(CLS), "stride": STRIDE, "count": 3}}, mechanics=mechanics or {})
     return ExtractCtx("t", RomImage.from_bytes(bytes(buf)), prof, FakeTables(), Report())
 
 
@@ -126,6 +127,48 @@ def test_decode_trainer_synthetic():
     assert not ctx.report.undecoded_items
 
 
+def test_nature_from_party_mon_byte_29():
+    """TrainerMon byte 29: nature bits 0-4 (game order, 0 = Hardy), gender bits 5-6, shiny bit 7."""
+    buf = build_bytes()
+    buf[0x2100 + 29] = 3
+    ctx = ctx_for(buf)
+    t = T.decode_trainers(ctx)
+    assert t[2]["party"][0]["nature"] == "Adamant"
+    assert [m["nature"] for m in t[1]["party"]] == ["Hardy", "Hardy"]
+    assert not ctx.report.undecoded_items                       # a nature is decoded, not an unread tail byte
+    buf[0x2100 + 29] = 0xE3                                     # gender and shiny bits leave the nature alone
+    assert T.decode_trainers(ctx_for(buf))[2]["party"][0]["nature"] == "Adamant"
+    buf[0x2100 + 29] = 25                                       # past Quirky: no nature, reported
+    ctx = ctx_for(buf)
+    assert T.decode_trainers(ctx)[2]["party"][0]["nature"] is None
+    assert [k for k, _, _ in ctx.report.undecoded_items] == ["trainer_mon_fields"]
+
+
+RULE = {"trainer_ability": {"kind": "crc32_slot"}}
+
+
+def test_ability_rule_crc32_slot():
+    """With the profile's rule, a 0 ability field takes the species' slot CRC32(the 32 bytes) % 3; the expected
+    slots were computed outside the code (zlib.crc32: Charmander Lv11 -> 1, Lv13 -> 2, Pikachu Lv12 -> 2, Lv10 -> 1).
+    An empty slot steps down one slot at a time (expansion 1.9.3 battle_main.c, CreateNPCTrainerPartyFromTrainer)."""
+    t = T.decode_trainers(ctx_for(build_bytes(), RULE))
+    rox, charm = t[1]["party"]
+    assert (rox["ability"], "ability_basis" in rox) == (9, False)         # a set ability field stays as it is
+    assert (charm["ability"], charm["ability_name"], charm["ability_basis"]) == (94, "Ability94", "rule")
+    pika = t[2]["party"][0]
+    assert (pika["ability"], pika["ability_basis"]) == (31, "rule")       # slot 2: the hidden ability
+    buf = build_bytes()
+    buf[0x2100 + 26] = 10                                                  # slot 1, empty for Pikachu: slot 0
+    assert T.decode_trainers(ctx_for(buf, RULE))[2]["party"][0]["ability"] == 9
+    buf[0x2020 + 26] = 13                       # Charmander Lv13 hashes to slot 2, empty: one step down is slot 1
+    assert T.decode_trainers(ctx_for(buf, RULE))[1]["party"][1]["ability"] == 94
+
+
+def test_ability_without_rule_stays_unknown():
+    charm = T.decode_trainers(ctx_for(build_bytes()))[1]["party"][1]
+    assert (charm["ability"], charm["ability_name"], "ability_basis" in charm) == (None, None, False)
+
+
 def test_default_moves_last_four():
     ls = [(1, 10), (1, 52), (4, 33), (7, 40), (9, 99), (13, 7)]
     assert T.default_moves(ls, 10) == [52, 33, 40, 99]
@@ -149,11 +192,13 @@ def test_bad_mon_reported_and_skipped():
     assert [k for k, _, _ in ctx.report.undecoded_items] == ["trainer_mon"]
 
 
-def test_rival_variant_tag():
-    assert T._starter_tag([{"species_name": "Mudkip"}]) == "Torchic"
-    assert T._starter_tag([{"species_name": "Torchic"}]) == "Treecko"
-    assert T._starter_tag([{"species_name": "Sceptile"}]) == "Mudkip"
-    assert T._starter_tag([{"species_name": "Pikachu"}]) is None
+def test_gender_from_the_music_gender_byte_bit_7():
+    """F_TRAINER_FEMALE, whatever the name: the rival's player gender is read from it (story.build_bosses)."""
+    buf = build_bytes()
+    buf[TBL + 2 * 36 + T.T_MUSIC_GENDER] = 0x80 | 0x05      # Brawly: female bit set over a music id
+    buf[TBL + 36 + T.T_MUSIC_GENDER] = 0x05
+    t = T.decode_trainers(ctx_for(buf))
+    assert (t[1]["gender"], t[2]["gender"]) == ("male", "female") and "variant" not in t[2]
 
 
 def seaglass_ctx():
@@ -187,9 +232,21 @@ def test_seaglass_roxanne_is_leader():
 
 
 @needs_rom
-def test_seaglass_rival_may_route103():
+def test_seaglass_rival_genders():
+    """Survey Q3 (d): every May row has the female bit, every Brendan row not."""
     trainers = T.decode_trainers(seaglass_ctx())
-    hits = [x for x in trainers if x["name"] == "May"
-            and [(m["species_name"], m["level"]) for m in x["party"]] == [("Mudkip", 5)]]
-    assert hits and hits[0]["variant"] == {"starter": "Torchic", "player_gender": "male"}
-    assert hits[0]["maps"] == []
+    assert {x["gender"] for x in trainers if x["name"] == "May"} == {"female"}
+    assert {x["gender"] for x in trainers if x["name"] == "Brendan"} == {"male"}
+
+
+@needs_rom
+def test_seaglass_ability_rule_matches_the_live_battles():
+    """Task 2 live report (fix round 4): the battle abilities read in RAM, and round 3's Brawly fight."""
+    ctx = seaglass_ctx()
+    ctx.profile.mechanics["trainer_ability"] = {"kind": "crc32_slot"}
+    by_id = {x["id"]: x for x in T.decode_trainers(ctx)}
+    seen = {(651, 0): "Levitate", (399, 0): "Inner Focus", (416, 0): "Speed Boost",
+            (416, 1): "Neutralizing Gas", (760, 0): "Blaze", (760, 1): "Simple", (759, 0): "Static",
+            (266, 0): "Sheer Force", (266, 1): "Telepathy", (266, 2): "Guts"}
+    assert {k: by_id[k[0]]["party"][k[1]]["ability_name"] for k in seen} == seen
+    assert all(m["nature"] == "Hardy" for k in seen for m in by_id[k[0]]["party"])

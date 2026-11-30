@@ -1,6 +1,7 @@
 whiteout: run_ends              # or: continue_with_penalty
 encounters:
   first_per_area: true
+  count_from: first_balls       # a wild encounter uses the area only once the run has had Poké Balls; "start": from the first battle
   dupes_clause: true
   shiny_clause: true
   static_and_gift_count: true   # static/gift Pokémon use up the area's encounter
@@ -25,4 +26,4 @@ nicknames:
   unique: true                  # no two Pokémon in a run share a nickname (boxed and fainted ones included)
   theme: null                   # optional naming theme as plain text (a word or a paragraph); null = Claude picks
 watchdog:
-  goals_without_progress: 25    # after this many goals with no new map, badge, catch or flag, results say "consider ask_user"
+  goals_without_progress: 25    # after this many goals with nothing changed (no battle won, exp, catch, item, heal, save, flag or new map), results carry a watchdog block

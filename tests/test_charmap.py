@@ -38,3 +38,13 @@ def test_control_code_skipped():
 def test_unknown_byte():
     assert decode_text(bytes([0xF7, 0x01, 0x77, 0xFF])) == "�"
     assert decode_text(bytes([0xFC])) == ""
+
+
+def test_pkmn_ligature_glyphs_decode():
+    # pokeemerald-expansion charmap.txt: PK = 53, PKMN = 53 54, POKEBLOCK = 55 56 57 58 59
+    assert decode_text(bytes([0x53, 0x54, 0x00, 0xC7, 0xBB, 0xD3, 0xFF])) == "PKMN MAY"
+    assert decode_text(bytes([0x55, 0x56, 0x57, 0x58, 0x59, 0xFF])) == "PokéBlock"
+
+
+def test_encode_pkmn_spells_letters():
+    assert encode_text("PKMN") == bytes([0xCA, 0xC5, 0xC7, 0xC8, 0xFF])

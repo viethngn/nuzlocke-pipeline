@@ -18,21 +18,23 @@ import struct
 from pipeline.exec.menus import MenuDriver, MenuError
 from pipeline.exec.result import goal_result
 from pipeline.rom.charmap import decode_text
-from pipeline.rom.discover.naming_screen import bfs, decode_graph
+from pipeline.rom.discover.core import EWRAM, snapshot
+from pipeline.rom.discover.naming_screen import bfs, decode_graph, heap_headers, template_max_chars
+from pipeline.world.rom_image import ROM_BASE
 from pipeline.state.pokemon import NICKNAME_MAX
 
 SELECT, START = "Select", "Start"
 READ_POLLS = 10
+TEMPLATE_KINDS = {1: "player", 2: "box", 3: "pokemon", 4: "walda"}    # iconFunction -> what is being named
 
 
 def char_cells(layout: dict) -> dict[str, list[tuple[str, int, int]]]:
-    """{character: [(page name, x, y)]} from the decoded grids (blanks are not typeable)."""
+    """{character: [(page name, x, y)]} from the decoded grids (a blank cell types a space)."""
     out: dict[str, list] = {}
     for page, rows in layout["grids"].items():
         for y, row in enumerate(rows):
             for x, ch in enumerate(row):
-                if ch.strip():
-                    out.setdefault(ch, []).append((page, x, y))
+                out.setdefault(ch, []).append((page, x, y))
     return out
 
 
@@ -48,11 +50,16 @@ def plan_char(graph: dict, pages: dict, cells: dict, ch: str, here: tuple) -> tu
 
 
 class NamingDriver(MenuDriver):
+    _ptr: int | None = None
+
     def check(self) -> None:
+        """Also forgets the keyboard struct's address: each nickname call finds the live one again."""
+        self._ptr = None
         lay = self.p.layouts.get("NamingScreen") or {}
         miss = [f"layouts.NamingScreen.{k}" for k in ("grids", "moves", "pages", "buffer_off", "page_off", "template_off",
-                                                      "start_cell", "aliases") if k not in lay]
-        miss += [f"symbol:{n}" for n in ("sNamingScreen", "sNamingCursor") if n not in self.p.symbols]
+                                                      "start_cell") if k not in lay]
+        if "sNamingCursor" not in self.p.symbols:
+            miss.append("symbol:sNamingCursor")
         if "naming_screen" not in self.p.mode_signatures:
             miss.append("mode:naming_screen")
         if miss:
@@ -72,13 +79,21 @@ class NamingDriver(MenuDriver):
         return struct.unpack_from("<I", self.c.read(self._addr("gMain"), 8), 4)[0] == self.p.mode_signatures["naming_screen"]
 
     def struct_ptr(self) -> int:
-        """The keyboard struct's address: the first alias of the pointer variable that holds a heap pointer."""
-        for a in self.lay["aliases"]:
-            v = struct.unpack("<I", self.c.read(a, 4))[0]
-            if 0x02000000 <= v < 0x02040000 and v % 4 == 0:
-                return v
-        raise MenuError("not_discovered", "sNamingScreen holds no heap pointer: re-run `nuz discover <rom> --only naming_screen` "
-                        "with the keyboard open")
+        """The keyboard struct: the one allocated heap block whose data holds a ROM naming-screen template pointer at
+        ``template_off``, found by walking EWRAM's heap headers once per nickname call. A RAM word that pointed at the
+        struct when discovery ran can be an incidental copy that dies with the emulator session."""
+        if self._ptr is None:
+            off, (lo, _) = self.lay["template_off"], EWRAM
+            ew = snapshot(self.c, (EWRAM,))[lo]
+            data = self.rom.bytes_at(ROM_BASE, len(self.rom))
+            live = [h + 16 for h, (alloc, size) in heap_headers(ew).items()
+                    if alloc and size >= off + 4 and h - lo + 16 + off + 4 <= len(ew)
+                    and template_max_chars(data, struct.unpack_from("<I", ew, h - lo + 16 + off)[0])]
+            if len(live) != 1:
+                raise MenuError("not_discovered", f"{len(live)} allocated heap blocks hold a naming-screen template at "
+                                f"+0x{off:X} (need one): re-run `nuz discover <rom> --only naming_screen` with the keyboard open")
+            self._ptr = live[0]
+        return self._ptr
 
     def state(self) -> tuple[int, int, int]:
         x, y = struct.unpack("<HH", self.c.read(self._addr("sNamingCursor"), 4))
@@ -89,9 +104,17 @@ class NamingDriver(MenuDriver):
         end = raw.find(b"\xff")
         return decode_text(raw[:end if end >= 0 else len(raw)] + b"\xff")
 
-    def max_chars(self) -> int:
+    def template(self) -> bytes:
+        """The live NamingScreenTemplate {copyExistingString, maxChars, iconFunction, ...} in ROM."""
         tp = struct.unpack("<I", self.c.read(self.struct_ptr() + self.lay["template_off"], 4))[0]
-        return self.rom.bytes_at(tp, 6)[1]
+        return self.rom.bytes_at(tp, 6)
+
+    def max_chars(self) -> int:
+        return self.template()[1]
+
+    def kind(self) -> str | None:
+        """What the keyboard names, from the template's iconFunction (expansion 1.9.3 naming_screen.c sIconFunctions)."""
+        return TEMPLATE_KINDS.get(self.template()[2])
 
     def ok_state(self) -> tuple[int, int, int]:
         p, xy = self.lay["start_cell"].split(":")
@@ -158,6 +181,26 @@ class NamingDriver(MenuDriver):
             raise MenuError("menu_desync", f"START did not put the cursor on OK {ok} (at {self.state()}): nothing confirmed")
         self.tap("A", 60)
 
+    def finish_sent_to_pc(self) -> bool:
+        """A caught Pokémon named with a full party: the game shows "sent to the PC" inside the naming screen
+        (naming_screen.c MainState_WaitSentToPCMessage) and closes the keyboard only after A. True when it closed."""
+        before = self.message()
+        for _ in range(READ_POLLS):            # only that the message string is set; the printer may still be typing it
+            self.c.advance(30)
+            now = self.message()
+            if now == before:
+                break
+            before = now
+        for _ in range(2):
+            if not self.on_keyboard():         # it closed by itself: an A now would land on the next screen
+                return True
+            if self.state()[1:] != self.ok_state()[1:]:
+                return False                   # the cursor left OK: an A here would type or press something else
+            self.tap("A", 30)
+            if self.wait(lambda: not self.on_keyboard(), 12):
+                return True
+        return False
+
 
 class NamingMixin:
     """Expects Executor's client, profile, rom, _state(), _read_pc()."""
@@ -204,7 +247,7 @@ class NamingMixin:
         if not d.on_keyboard():
             return goal_result("failed", goal, "not_on_keyboard", 0, s,
                                "the naming keyboard is not open: answer yes to the game's \"give a nickname?\" prompt first "
-                               "(answer_prompt); nothing pressed")
+                               "(answer_prompt in a battle, choose(0) out of one); nothing pressed")
         if not isinstance(name, str) or not name.strip() or name != name.strip():
             return goal_result("failed", goal, "bad_name", 0, s, "give a name without leading or trailing spaces; nothing pressed")
         cells = char_cells(d.lay)
@@ -216,20 +259,25 @@ class NamingMixin:
             return out
         stored = NICKNAME_MAX[self.profile.layout]
         try:
-            limit = min(d.max_chars(), stored)
+            what, screen = d.kind(), d.max_chars()
         except MenuError as e:
             return goal_result("failed", goal, e.reason, 0, s, e.hint)
+        mon = what in ("pokemon", None)           # an unreadable kind keeps the Pokémon rules
+        limit = min(screen, stored) if mon else screen
         if len(name) > limit:
             return goal_result("failed", goal, "too_long", 0, s,
-                               f"the name has {len(name)} characters, the limit is {limit} (the screen takes {d.max_chars()}; "
-                               f"a Pokémon stores {stored} on the {self.profile.layout} layout); nothing pressed")
-        if name.strip().casefold() in self.taken_names():
+                               f"the name has {len(name)} characters, the limit is {limit} (the screen takes {screen}"
+                               + (f"; a Pokémon stores {stored} on the {self.profile.layout} layout" if mon else "")
+                               + "); nothing pressed")
+        if mon and name.strip().casefold() in self.taken_names():
             return goal_result("failed", goal, "name_taken", 0, s, f"{name!r} is already a nickname in the party or the PC; nothing pressed")
-        presses0 = d.presses
+        presses0, full, sent = d.presses, len(s.party) == 6, False
 
         def res(status, reason, st=None, hint=None, **kw):
             out = goal_result(status, goal, reason, d.presses - presses0, st or s, hint)
             out.update(kw)
+            if sent and kw.get("where") == "box":     # nothing on screen proves the message: the box readback does
+                out["sent_to_pc"] = True
             return out
 
         try:
@@ -238,12 +286,24 @@ class NamingMixin:
                 d.type_char(ch, name[:i + 1])
             d.confirm(name)
             if not d.wait(lambda: not d.on_keyboard(), 12):
-                raise MenuError("menu_desync", "the keyboard is still open after OK")
+                if not (what == "pokemon" and full and d.finish_sent_to_pc()):
+                    raise MenuError("menu_desync", "the keyboard is still open after OK")
+                sent = True
         except MenuError as e:
             if e.reason == "bad_char":
                 return res("failed", e.reason, hint=e.hint)
             return res("interrupted" if d.on_keyboard() else "failed", e.reason, self._state(),
                        e.hint + (" The keyboard is still open: call nickname again or press B to back out." if d.on_keyboard() else ""))
+        if what == "player":
+            for _ in range(READ_POLLS):
+                if self._state().player_name == name:
+                    return res("done", "named", self._state(), name=name, what=what)
+                self.client.advance(30)
+            return res("done", "named_unverified", self._state(), f"the keyboard closed after OK but the player's name "
+                       f"reads {self._state().player_name!r}, not {name!r}", what=what)
+        if not mon:
+            return res("done", "named_unverified", self._state(),
+                       f"this keyboard named the {what}, not a Pokémon: nothing was read back", what=what)
         found = None
         for _ in range(READ_POLLS):
             found = self._find_named(name)
@@ -252,8 +312,10 @@ class NamingMixin:
             self.client.advance(30)
         if not found:
             return res("done", "named_unverified", self._state(),
-                       f"the keyboard closed after OK but no party/PC Pokémon reads {name!r} yet")
-        mon, where, a, b = found
-        ev = {"type": "nickname", "personality": mon.personality, "name": name, "species": mon.species,
+                       f"the keyboard closed after OK but no party/PC Pokémon reads {name!r} yet"
+                       + ("; the keyboard's kind could not be read: this may be the player's or a box's name" if what is None else ""),
+                       what=what)
+        found_mon, where, a, b = found
+        ev = {"type": "nickname", "personality": found_mon.personality, "name": name, "species": found_mon.species,
               "where": where, **({"party_slot": a} if where == "party" else {"box": a, "box_slot": b})}
-        return res("done", "named", self._state(), nickname_event=ev, name=name, where=where)
+        return res("done", "named", self._state(), nickname_event=ev, name=name, where=where, what="pokemon")

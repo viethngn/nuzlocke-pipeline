@@ -2,9 +2,10 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from pipeline.battle.mechanics import (GEN_RULES, acc_stage_mult, act_chance, effective_speed,
+from pipeline.battle.mechanics import (GEN_RULES, run_odds, acc_stage_mult, act_chance, effective_speed,
                                        hit_chance, rules_for, secondary_summary, stage_mult,
                                        status_move_check, turn_order)
+from pipeline.battle.conditions import ConditionsTracker
 from pipeline.rom.tables import Move
 
 R9 = rules_for({"gen": 9})
@@ -74,7 +75,8 @@ def test_trick_room_reverses_and_unknown_foe_move():
 
 def test_uncertain_speed_modifiers():
     t = turn_order(mon(item="Quick Claw"), mv(), mon(ability="Stall"), mv(), KNOWN, R9)
-    assert any("Quick Claw" in u for u in t["uncertain"]) and any("Stall" in u for u in t["uncertain"])
+    assert any("Quick Claw" in u for u in t["uncertain"])
+    assert t["first"] == "you" and "Stall moves last" in t["why"]      # applied, not only listed (note 105)
 
 
 def test_hit_chance_stages():
@@ -128,6 +130,101 @@ def test_act_chance_sleep_para_confusion_infatuation():
     assert act_chance(mon(recharge=True), R9)["p"] == 0
     assert act_chance(mon(flinched=True), R9)["p"] == 0
     assert act_chance(mon(infatuated=True, ability="Oblivious"), R9)["p"] == 1
+
+
+def _truant_cond(*turns):
+    """A tracked battle: each turn's foe lines (a list), then the menu comes back."""
+    t = ConditionsTracker()
+    t.set_names(you="Torchic", foe="Slaking")
+    for lines in turns:
+        for ln in lines:
+            t.feed(ln)
+        t.end_turn()
+    return t.export()
+
+
+def test_truant_phase_with_an_unconfirmed_phrase_takes_the_worse_case():
+    slaking = mon(ability="Truant")
+    for check, why in (({"loaf": False}, "the loaf text is not confirmed on this ROM"),
+                       ({"recharge": False}, "the recharge text is not confirmed on this ROM"),
+                       ({"loaf": False, "recharge": False}, "the loaf and recharge texts are not confirmed on this ROM")):
+        t = ConditionsTracker(phrase_check=check)
+        t.set_names(you="Torchic", foe="Slaking")
+        t.feed("Foe SLAKING used Slack Off!")
+        t.feed("Torchic used Tackle!")
+        t.end_turn()
+        moved = t.export()
+        # today p 0 ("loafs this turn"): the foe is assumed to act, we are assumed to loaf
+        assert act_chance(slaking, R9, None, moved, "foe") == {
+            "p": 1.0, "reasons": [f"Truant: phase unknown, assumed to act ({why})"]}
+        assert act_chance(slaking, R9, None, moved, "you") == {
+            "p": 0.0, "reasons": [f"Truant: phase unknown, assumed to loaf ({why})"]}
+    # confirmed phrases (or no battle_text.json) keep today's rule
+    t = ConditionsTracker(phrase_check={"loaf": True, "recharge": True})
+    t.set_names(you="Torchic", foe="Slaking")
+    t.feed("Foe SLAKING used Slack Off!")
+    t.end_turn()
+    assert act_chance(slaking, R9, None, t.export(), "foe")["reasons"] == ["Truant: loafs this turn"]
+
+
+def test_truant_phase_from_the_last_turn():
+    slaking = mon(ability="Truant")
+    moved = _truant_cond(["Foe SLAKING used Slack Off!"])
+    r = act_chance(slaking, R9, None, moved, "foe")
+    assert r["p"] == 0 and r["reasons"] == ["Truant: loafs this turn"]
+    # loafed last turn, by its line or by no move after one before: acts now, loafs next
+    for cond in (_truant_cond(["Foe SLAKING used Slack Off!"], ["Foe SLAKING is loafing around!"]),
+                 _truant_cond(["Foe SLAKING used Slack Off!"], [])):
+        r = act_chance(slaking, R9, None, cond, "foe")
+        assert r["p"] == 1 and r["reasons"] == ["Truant: acts this turn, loafs next"]
+    # a Truant acts on its first turn in: the battle start, or the turn after its switch-in
+    fresh = _truant_cond()
+    assert act_chance(slaking, R9, None, fresh, "you")["reasons"] == ["Truant: acts this turn, loafs next"]
+    switched = _truant_cond(["Torchic used Tackle!"], ["Go! TORCHIC!"])
+    # our phase after a mid-battle switch-in is unverified (the engine may toggle it at the switch-in's end)
+    assert act_chance(slaking, R9, None, switched, "you") == {
+        "p": 0.0, "reasons": ["Truant: phase unknown"]}
+    foe_switched = _truant_cond(["Foe SLAKING used Slack Off!"], ["Foe sent out SLAKING!"])
+    assert act_chance(slaking, R9, None, foe_switched, "foe")["p"] == 1
+    # no action tracked after its first turn: the foe is assumed to act, we are not
+    quiet = _truant_cond([])
+    assert act_chance(slaking, R9, None, quiet, "foe")["p"] == 1
+    assert act_chance(slaking, R9, None, quiet, "you")["p"] == 0
+    # a suppressed Truant (Gastro Acid) acts every turn
+    supp = _truant_cond(["Foe SLAKING used Slack Off!", "Foe SLAKING's ability was suppressed!"])
+    assert act_chance(slaking, R9, None, supp, "foe") == {"p": 1.0, "reasons": []}
+    assert act_chance(mon(ability="Truant", gastro_acid=True), R9, None, moved, "foe")["p"] == 1
+    # a skipped menu (we recharged) folds two game turns into one: the foe's loaf is not firm, ours still counts
+    odd = _truant_cond(["Torchic used Hyper Beam!", "Foe SLAKING used Slack Off!", "Torchic must recharge!"])
+    assert act_chance(slaking, R9, None, odd, "foe")["reasons"] == ["Truant: loafs every other turn (phase unknown)"]
+    assert act_chance(slaking, R9, None, odd, "you")["p"] == 0
+    assert act_chance(slaking, R9)["reasons"] == ["Truant: loafs every other turn (phase unknown)"]
+    assert act_chance(slaking, R9)["p"] == 1
+
+
+def test_truant_dragged_in_acts_on_its_first_turn():
+    slaking = mon(ability="Truant")
+    roared = _truant_cond(["Foe ZIGZAGOON used Tackle!", "Torchic used Roar!", "Foe SLAKING was dragged out!"])
+    assert act_chance(slaking, R9, None, roared, "foe")["p"] == 1
+
+
+def test_truant_unread_loaf_wording_keeps_the_foe_acting(monkeypatch):
+    from pipeline.battle import condition_phrases as cph
+    # a folded turn (we recharge): the foe moved, then loafed; the loaf line is worded differently in this hack
+    fold = [["Foe SLAKING used Slack Off!"],
+            ["Torchic used Hyper Beam!", "Foe SLAKING used Slack Off!", "Torchic must recharge!",
+             "Foe SLAKING is loafing around!"]]
+    assert act_chance(mon(ability="Truant"), R9, None, _truant_cond(*fold), "foe")["p"] == 1
+    monkeypatch.setattr(cph, "LOAF", ("is lazing about", None))
+    assert act_chance(mon(ability="Truant"), R9, None, _truant_cond(*fold), "foe")["p"] == 1
+
+
+def test_preview_truant_foe_loafs_after_a_move():
+    from pipeline.battle.preview import battle_preview
+    from tests.test_preview import FakeCalc, T, bmon, state
+    s = state(bmon(1), bmon(2, ability="Truant"))
+    s.conditions = _truant_cond([f"Foe {T.species(2).name.upper()} used Tackle!"])
+    assert battle_preview(s, T, FakeCalc())["act"]["foe"]["p"] == 0
 
 
 TWAVE = mv("Thunder Wave", "Electric", "Status", 90, effect="EFFECT_PARALYZE")
@@ -202,6 +299,56 @@ def test_substitute_blocks_non_sound():
     assert not status_move_check(mon(), mon(ability="Magic Bounce"), TWAVE, KNOWN, R9)["works"]
 
 
+LEECH = mv("Leech Seed", "Grass", "Status", accuracy=90, effect="EFFECT_LEECH_SEED")
+
+
+def test_leech_seed_fails_on_grass_and_seeded():
+    # live tides-04: Leech Seed vs Shroomish showed "works: true"; the game said "It doesn't affect" it
+    r = status_move_check(mon(), mon(types=("Grass", "Fighting")), LEECH, KNOWN, R9)
+    assert r["works"] is False and "Grass" in r["why"]
+    r = status_move_check(mon(), mon(leech_seed=True), LEECH, KNOWN, R9)
+    assert r["works"] is False and "already seeded" in r["why"]
+    assert status_move_check(mon(), mon(substitute=True), LEECH, KNOWN, R9)["works"] is False
+    assert status_move_check(mon(), mon(ability="Magic Bounce"), LEECH, KNOWN, R9)["works"] is False
+    # Safeguard and Misty Terrain do not stop it, and the field does not matter
+    f = dict(KNOWN, known=False, terrain="Misty Terrain", side={"you": {}, "foe": {"safeguard": True}})
+    assert status_move_check(mon(), mon(), LEECH, f, R9) == {"works": True, "why": "works"}
+
+
+def test_unmodelled_status_move_is_unknown_not_works():
+    taunt = mv("Taunt", "Dark", "Status", effect="EFFECT_TAUNT")
+    r = status_move_check(mon(), mon(), taunt, KNOWN, R9)
+    assert r["works"] == "unknown" and "EFFECT_TAUNT" in r["why"]
+
+
+def test_self_targeting_move_ignores_the_targets_blockers():
+    # MOVE_TARGET_USER (16): the foe's Substitute, Magic Bounce or Good as Gold have no say over Recover
+    rec = dict(mv("Recover", "Normal", "Status", effect="EFFECT_RESTORE_HP"), target=16)
+    for foe in (mon(substitute=True), mon(ability="Magic Bounce"), mon(ability="Good as Gold"),
+                mon(types=("Dark",))):
+        assert status_move_check(mon(ability="Prankster"), foe, rec, KNOWN, R9)["works"] == "unknown"
+
+
+@pytest.mark.parametrize("user,target,move,field,word", [
+    (mon(), mon(types=("Grass",)), mv("Stun Spore", "Grass", "Status", flags={"powder"}, effect="EFFECT_PARALYZE"),
+     KNOWN, "powder"),
+    (mon(), mon(ability="Overcoat"), mv("Spore", "Grass", "Status", flags={"powder"}, effect="EFFECT_SLEEP"),
+     KNOWN, "Overcoat"),
+    (mon(), mon(types=("Poison",)), mv("Poison Gas", "Poison", "Status", effect="EFFECT_POISON"), KNOWN, "Poison"),
+    (mon(), mon(types=("Electric",)), mv("Glare", "Normal", "Status", effect="EFFECT_PARALYZE"), KNOWN, "Electric"),
+    (mon(), mon(ability="Vital Spirit"), mv("Hypnosis", "Psychic", "Status", effect="EFFECT_SLEEP"), KNOWN, "Vital"),
+    (mon(), mon(ability="Sweet Veil"), mv("Yawn", "Normal", "Status", effect="EFFECT_YAWN"), KNOWN, "Sweet"),
+    (mon(), mon(), mv("Toxic", "Poison", "Status", effect="EFFECT_TOXIC"), dict(KNOWN, terrain="Misty Terrain"),
+     "Misty"),
+    (mon(), mon(ability="Good as Gold"), mv("Toxic", "Poison", "Status", effect="EFFECT_TOXIC"), KNOWN, "Gold"),
+    (mon(ability="Prankster"), mon(types=("Dark",)), LEECH, KNOWN, "Prankster"),
+    (mon(), mon(status="slp"), mv("Toxic", "Poison", "Status", effect="EFFECT_TOXIC"), KNOWN, "already"),
+])
+def test_status_immunities(user, target, move, field, word):
+    r = status_move_check(user, target, move, field, R9)
+    assert r["works"] is False and word in r["why"]
+
+
 def test_secondary_serene_grace_shield_dust():
     m = mv("Flamethrower", "Fire", "Special", secondary=[{"effect": 3, "chance": 10, "self": False}])
     assert secondary_summary(mon(), mon(), m, R9) == ["10% burn"]
@@ -214,8 +361,46 @@ def test_secondary_serene_grace_shield_dust():
     fl = mv("Bite", secondary=[{"effect": 9, "chance": 30, "self": False}])
     assert secondary_summary(mon(), mon(), fl, R9, user_first=False) == []
     assert secondary_summary(mon(), mon(), fl, R9, user_first=True) == ["30% flinch"]
-    odd = mv("X", secondary=[{"effect": 40, "chance": 20, "self": False}])
-    assert secondary_summary(mon(), mon(), odd, R9) == ["20% effect 40"]
+    odd = mv("X", secondary=[{"effect": 99, "chance": 20, "self": False}])     # not in battle.h 1.9.3: said unknown
+    assert secondary_summary(mon(), mon(), odd, R9) == ["20% unknown effect 99"]
+    # live rows read "100% effect 55" (Knock Off) and "100% effect 14" (Sand Tomb): battle.h names them
+    ko = mv("Knock Off", secondary=[{"effect": 55, "chance": 0, "self": False}])
+    assert secondary_summary(mon(), mon(), ko, R9) == ["100% knocks off the item"]
+    trap = mv("Sand Tomb", secondary=[{"effect": 14, "chance": 0, "self": False}])
+    assert secondary_summary(mon(), mon(), trap, R9) == ["100% trap (binding)"]
+
+
+def test_secondary_stat_changes_by_name_and_contrary_simple():
+    # expansion 1.9.3 MOVE_EFFECT ids: DEF_MINUS_1 23, SPD_MINUS_1 24, ATK_DEF_DOWN 38, SP_ATK_MINUS_2 49
+    smash = mv("Rock Smash", "Fighting", secondary=[{"effect": 23, "chance": 50, "self": False}])
+    assert secondary_summary(mon(), mon(), smash, R9) == ["50% Defense -1"]
+    assert secondary_summary(mon(), mon(ability="Contrary"), smash, R9) == ["50% Defense -1 (Contrary: raises it)"]
+    assert secondary_summary(mon(), mon(ability="Simple"), smash, R9) == ["50% Defense -1 (Simple: doubled)"]
+    # Mold Breaker ignores the target's Contrary
+    assert secondary_summary(mon(ability="Mold Breaker"), mon(ability="Contrary"), smash, R9) == ["50% Defense -1"]
+    tomb = mv("Rock Tomb", "Rock", secondary=[{"effect": 24, "chance": 0, "self": False}])
+    assert secondary_summary(mon(), mon(), tomb, R9) == ["100% Speed -1"]
+    # a self effect is turned by the user's own ability
+    sp = mv("Superpower", "Fighting", secondary=[{"effect": 38, "chance": 0, "self": True}])
+    assert secondary_summary(mon(), mon(), sp, R9) == ["100% self Attack -1, Defense -1"]
+    assert secondary_summary(mon(ability="Contrary"), mon(), sp, R9) == [
+        "100% self Attack -1, Defense -1 (Contrary: raises it)"]
+    oh = mv("Overheat", "Fire", secondary=[{"effect": 49, "chance": 0, "self": True}])
+    assert secondary_summary(mon(ability="Simple"), mon(), oh, R9) == ["100% self Sp. Atk -2 (Simple: doubled)"]
+    ups = mv("Ancient Power", "Rock", secondary=[{"effect": 35, "chance": 10, "self": True}])
+    assert secondary_summary(mon(ability="Contrary"), mon(), ups, R9) == [
+        "10% self all stats +1 (Contrary: lowers it)"]
+    # the target's Shield Dust / Covert Cloak stop only effects on the target, never the user's own
+    assert secondary_summary(mon(ability="Contrary"), mon(ability="Shield Dust"), sp, R9) == [
+        "100% self Attack -1, Defense -1 (Contrary: raises it)"]
+    assert secondary_summary(mon(), mon(item="Covert Cloak"), sp, R9) == ["100% self Attack -1, Defense -1"]
+    # Sheer Force removes chance effects only: a sure self drop (chance 0) stays
+    cc = mv("Close Combat", "Fighting", secondary=[{"effect": 56, "chance": 0, "self": True}])
+    assert secondary_summary(mon(ability="Sheer Force"), mon(), cc, R9) == ["100% self Defense -1, Sp. Def -1"]
+    assert secondary_summary(mon(ability="Sheer Force"), mon(), smash, R9) == []
+    # V-create (MOVE_EFFECT_V_CREATE 62)
+    vc = mv("V-create", "Fire", secondary=[{"effect": 62, "chance": 0, "self": True}])
+    assert secondary_summary(mon(), mon(), vc, R9) == ["100% self Defense -1, Sp. Def -1, Speed -1"]
 
 
 def test_unknown_field_says_probably():
@@ -224,7 +409,7 @@ def test_unknown_field_says_probably():
     assert r["works"] and r["why"].startswith("probably")
     assert status_move_check(mon(), mon(), sleep, KNOWN, R9)["why"].startswith("works")
     r = status_move_check(mon(), mon(), mv("Odd", category="Status", effect="EFFECT_FOO"), KNOWN, R9)
-    assert r["works"] and r["why"].startswith("probably")
+    assert r["works"] == "unknown" and r["why"].startswith("unknown")
 
 
 def test_rules_for_profile_overrides():
@@ -236,3 +421,107 @@ def test_rules_for_profile_overrides():
     assert GEN_RULES[4]["sleep_turns"] == (2, 5) and GEN_RULES[5]["crit_mult"] == 2.0
     assert GEN_RULES[7]["crit_stage_chances"][0] == pytest.approx(1 / 24)
     assert GEN_RULES[6]["burn_halves_facade"] is False and GEN_RULES[5]["burn_halves_facade"] is True
+
+
+def test_raised_multi_stat_contrary_simple_and_clamp():
+    from pipeline.battle.mechanics import SETUP_STAGES, raised
+    assert raised({"atk": 0, "spe": 0}, "EFFECT_DRAGON_DANCE", "") == {"atk": 1, "spe": 1}
+    assert raised({"atk": 0, "spe": 0}, "EFFECT_DRAGON_DANCE", "Contrary") == {"atk": -1, "spe": -1}
+    assert raised({}, "EFFECT_BULK_UP", "Simple") == {"atk": 2, "def": 2}
+    assert raised({"atk": 5}, "EFFECT_ATTACK_UP_2", "") == {"atk": 6}
+    assert raised({}, "EFFECT_SHELL_SMASH", "") == {"atk": 2, "spa": 2, "spe": 2, "def": -1, "spd": -1}
+    assert raised({"atk": -3}, "EFFECT_BELLY_DRUM", "Contrary") == {"atk": 6}   # set, not raised: the foe's worst
+    assert raised({}, "EFFECT_GROWTH", "") == {"atk": 2, "spa": 2}             # sun not checked: the larger raise
+    assert "EFFECT_ACUPRESSURE" not in SETUP_STAGES
+
+
+def test_setup_moves_are_modelled_in_the_status_check():
+    dd = mv("Dragon Dance", "Dragon", "Status", effect="EFFECT_DRAGON_DANCE")
+    r = status_move_check(mon(), mon(), dd, KNOWN, R9)
+    assert r["works"] is True and "atk +0 -> +1" in r["why"]
+    assert status_move_check(mon(boosts={"atk": 6, "spe": 6}), mon(), dd, KNOWN, R9)["works"] is False
+    sd = mv("Swords Dance", "Normal", "Status", effect="EFFECT_ATTACK_UP_2")
+    assert status_move_check(mon(boosts={"atk": 6}), mon(), sd, KNOWN, R9)["works"] is False
+    bd = mv("Belly Drum", "Normal", "Status", effect="EFFECT_BELLY_DRUM")
+    assert status_move_check(mon(hp=50), mon(), bd, KNOWN, R9)["works"] is False
+    assert status_move_check(mon(hp=51), mon(), bd, KNOWN, R9)["works"] is True
+
+
+def test_a_semi_invulnerable_target_is_missed_only_by_a_move_that_goes_first_and_cannot_reach_it():
+    """Audit 3-preview #9: a foe underground kept its normal hit chance. It is missed when the attacker moves first
+    (moving second, the hidden one has landed and surfaced), unless No Guard, a move not aimed at it, or a move whose
+    ROM flag reaches that state."""
+    hidden = mon(semi_invulnerable="underground")
+    assert hit_chance(mon(), hidden, mv(accuracy=100), KNOWN, R9, moves_second=False) == 0.0
+    assert hit_chance(mon(), hidden, mv(accuracy=0), KNOWN, R9, moves_second=False) == 0.0   # a sure-hit move too
+    assert hit_chance(mon(), hidden, mv(), KNOWN, R9, moves_second=True) == 1.0
+    assert hit_chance(mon(), hidden, mv(), KNOWN, R9) == 1.0                                # order unknown
+    assert hit_chance(mon(ability="No Guard"), hidden, mv(), KNOWN, R9, moves_second=False) == 1.0
+    assert hit_chance(mon(), hidden, {**mv(accuracy=0, category="Status"), "target": 16}, KNOWN, R9,
+                      moves_second=False) == 1.0                                             # on itself
+    assert hit_chance(mon(), hidden, mv(flags={"damages_underground"}), KNOWN, R9, moves_second=False) == 1.0
+    assert hit_chance(mon(), mon(semi_invulnerable="air"), mv(flags={"damages_underground"}), KNOWN, R9,
+                      moves_second=False) == 0.0
+    for f in ("damages_airborne", "damages_airborne_double"):
+        assert hit_chance(mon(), mon(semi_invulnerable="air"), mv(flags={f}), KNOWN, R9, moves_second=False) == 1.0
+
+
+# -- running from a wild battle (task 15) --------------------------------------------------------
+def test_run_odds_by_the_escape_formula():
+    r9 = GEN_RULES[9]
+    me, foe = mon(spe=40, ability="Blaze"), mon(spe=80, ability="Keen Eye")
+    assert run_odds(me, foe, 0, r9) == {"tries": 0, "chance": 64 / 256, "next_chance": 94 / 256}
+    assert run_odds(me, foe, 1, r9)["chance"] == (64 + 30) / 256
+    assert run_odds(me, foe, 7, r9)["chance"] == (64 + 210 - 256) / 256       # a u8: it wraps
+    assert run_odds(mon(spe=90, ability="Blaze"), foe, 0, r9)["chance"] == 1.0
+    assert run_odds(mon(spe=40, boosts={"spe": 6}, ability="Blaze"), foe, 0, r9)["chance"] == 64 / 256   # raw stats
+
+
+def test_run_odds_blocked_sure_or_unknown():
+    r9 = GEN_RULES[9]
+    slow, trap = mon(spe=40, ability="Blaze"), mon(spe=80, ability="Arena Trap")
+    assert run_odds(slow, trap, 0, r9)["blocked"].startswith("the foe's Arena Trap")
+    assert run_odds(mon(spe=40, types=("Flying",), ability="Blaze"), trap, 0, r9)["chance"] == 64 / 256
+    assert run_odds(mon(spe=200, ability="Blaze"), mon(ability="Shadow Tag"), 0, r9)["chance"] == 0.0
+    assert run_odds(mon(spe=40, ability="Blaze", cant_escape=True), mon(spe=80, ability="Keen Eye"), 0, r9)["blocked"]
+    assert run_odds(mon(spe=40, ability="Run Away"), mon(spe=80, ability="Keen Eye"), 0, r9)["sure"] == "Run Away"
+    assert run_odds(mon(spe=40, item="Smoke Ball"), mon(spe=80, ability="Keen Eye"), 0, r9)["sure"] == "Smoke Ball"
+    assert run_odds(mon(spe=40, types=("Ghost",)), trap, 0, r9)["sure"] == "Ghost type"
+    assert "blocked" in run_odds(mon(spe=40, types=("Ghost",)), trap, 0, GEN_RULES[5])
+    assert run_odds(slow, mon(spe=80), 0, r9)["chance"] is None                     # the foe's ability unread
+    assert run_odds(slow, mon(spe=80, ability="Keen Eye"), None, r9)["unknown"]     # earlier tries unknown
+
+
+def test_run_odds_engine_order_traps_and_ties():
+    r9 = GEN_RULES[9]
+    slow, fast = dict(spe=40), mon(spe=80, ability="Keen Eye")
+    # Smoke Ball, Ghost and Run Away come before any trap (IsRunningFromBattleImpossible)
+    assert run_odds(mon(**slow, ability="Run Away"), mon(spe=80, ability="Arena Trap"), 0, r9)["sure"] == "Run Away"
+    assert run_odds(mon(**slow, item="Smoke Ball", cant_escape=True), fast, 0, r9)["sure"] == "Smoke Ball"
+    assert run_odds(mon(**slow, types=("Steel",), ability="Blaze"), mon(spe=80, ability="Magnet Pull"), 0,
+                    r9)["blocked"] == "the foe's Magnet Pull (you are Steel)"
+    assert run_odds(mon(**slow, ability="Blaze"), fast, 0, r9, {"fairy_lock": True})["blocked"] == \
+        "you are trapped by Fairy Lock"
+    for k, name in (("wrapped", "a binding move"), ("bound", "a binding move"), ("ingrain", "Ingrain"),
+                    ("sky_dropped", "Sky Drop"), ("octolock", "Octolock")):
+        assert run_odds(mon(**slow, ability="Blaze", **{k: True}), fast, 0, r9)["blocked"] == \
+            f"you are trapped by {name}"
+    assert run_odds(mon(**slow, ability="Blaze", item="Shed Shell", ingrain=True), fast, 0, r9)["chance"] == 64 / 256
+    unread = run_odds(mon(**slow, ability="Blaze", ingrain=None), fast, 0, r9, {"fairy_lock": None})
+    assert unread["chance"] is None and "Ingrain or Fairy Lock" in unread["unknown"]
+    assert run_odds(mon(spe=80, ability="Blaze"), fast, 0, r9)["chance"] == 1.0      # equal Speed: sure
+
+
+def test_run_odds_first_battle_blocks_before_smoke_ball():
+    r = run_odds(mon(spe=200, item="Smoke Ball"), mon(spe=80, ability="Keen Eye"), 0, GEN_RULES[9],
+                 {"first_battle": True})
+    assert r["blocked"] == "the game's first battle: no running" and r["chance"] == 0.0
+
+
+def test_move_effect_names_come_from_the_engine_data_file():
+    import pipeline.battle.mechanics as M
+    from pipeline.rom.engine import load_engine_data
+    ids = load_engine_data("move_effect_ids")["ids"]
+    assert ids["MOVE_EFFECT_FREEZE"] == 4 and M.MOVE_EFFECT_NAMES[4] == "freeze"
+    assert M._WORDS["MOVE_EFFECT_FREEZE"] == "freeze"
+    assert set(M._WORDS) <= set(ids)          # every worded name is an id of the engine

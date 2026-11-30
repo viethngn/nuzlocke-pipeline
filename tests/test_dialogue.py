@@ -12,6 +12,9 @@ from pipeline.state.reader import GameState, read_state
 OVER = 0x08001001
 LOCK, MENU, TEXT, WIN = 0x03000F2C, 0x02000800, 0x02000A00, 0x02000200
 SB1, SB2 = 0x02005000, 0x02006000
+BOX = 0x02008000                    # window 0's pixel buffer (27x4 tiles, 4bpp)
+BOX_BYTES = 27 * 4 * 32
+GLYPHS = b"\x11" * 40 + b"\x21\x32" + b"\x11" * (BOX_BYTES - 42)   # dark-gray and shadow pixels on white
 
 
 def sym(a, n=4):
@@ -32,7 +35,7 @@ def profile():
 
 
 class Mem:
-    def __init__(self, lock=0, cursor=1, wid=3, bg=0, text="Hi there", cb2=OVER):
+    def __init__(self, lock=0, cursor=1, wid=3, bg=0, text="Hi there", cb2=OVER, box=GLYPHS, n=2, shape=(6, 4)):
         m = self.mem = {}
         m[0x03000000] = struct.pack("<I", SB1)
         m[0x03000004] = struct.pack("<I", SB2)
@@ -43,10 +46,14 @@ class Mem:
         m[SB1 + 4] = bytes([1, 1])
         m[SB2] = encode_text("ABC").ljust(8, b"\xff")
         m[LOCK] = bytes([lock])
-        m[MENU] = bytes([0, 0, cursor, 0, 2, wid, 0, 0, 0, 0, 0, 0])
-        m[TEXT] = encode_text(text).ljust(0x100, b"\xff")
+        m[MENU] = bytes([0, 0, cursor, 0, n - 1, wid, 0, 0, 0, 0, 0, 0])
+        m[TEXT] = encode_text(text).ljust(1000, b"\xff")
         wins = bytearray(b"\xff" * 12 * 32)
         wins[wid * 12] = bg if bg != 0 else 0xFF
+        wins[wid * 12 + 3: wid * 12 + 5] = bytes(shape)   # width, height in tiles (default: a yes/no window)
+        if box is not None:      # the field message box: window 0 on bg 0, its pixels at BOX
+            wins[0:12] = bytes([0, 2, 15, 27, 4, 15, 1, 0]) + struct.pack("<I", BOX)
+            m[BOX] = box
         m[WIN] = bytes(wins)
         self.trips = 0
 
@@ -74,11 +81,41 @@ def test_mode_dialogue_when_locked():
     assert st.summary()["text"] == "Hello\nthere"
 
 
+def test_closed_box_text_is_stale():
+    """The nurse's "We hope to see you again!" stayed in gStringVar4 while a trainer walked up (tides-01 e000442):
+    once the box is closed (window 0 cleared to PIXEL_FILL(1), or freshly zeroed after a battle) no text is current."""
+    for box in (b"\x11" * BOX_BYTES, bytes(BOX_BYTES)):
+        st = read_state(Mem(lock=1, text="We hope to see you again!", box=box), profile())
+        assert st.mode == "dialogue" and st.text == ""
+        assert st.summary()["text"] == ""
+    assert read_state(Mem(lock=1, text="Berlioz used the\nPoké Ball.", box=None), profile()).text == ""
+
+
+def test_long_message_reads_whole():
+    """The Gym Guide's speech was cut at 256 bytes (audit r2 #16): gStringVar4 holds up to 1000."""
+    text = "The door at the left leads on. " * 20       # 620 characters
+    st = read_state(Mem(lock=1, text=text), profile())
+    assert st.text == text and st.box_sig is not None
+
+
 def test_mode_overworld_unlocked_and_prompt_flag():
     st = read_state(Mem(lock=0, bg=1), profile())
     assert st.mode == "overworld" and st.text == "" and not st.prompt_open
     st = read_state(Mem(lock=1, bg=1, cursor=2), profile())
     assert st.mode == "dialogue" and st.prompt_open and st.cursor == 2
+
+
+def test_prompt_open_rules_out_only_a_message_box_wide_window():
+    # measured false prompts: the 27x4 field message box named by a stale sMenu (speech n=1, Match Call n=2)
+    assert not read_state(Mem(lock=1, bg=1, n=1, shape=(27, 4)), profile()).prompt_open
+    assert not read_state(Mem(lock=1, bg=1, n=2, shape=(27, 4)), profile()).prompt_open
+    # measured real prompts: yes/no 5x4, bag USE/CANCEL 7x4, party submenu 10x6
+    assert read_state(Mem(lock=1, bg=1, n=2, shape=(5, 4)), profile()).prompt_open
+    assert read_state(Mem(lock=1, bg=1, n=2, shape=(7, 4)), profile()).prompt_open
+    assert read_state(Mem(lock=1, bg=1, n=3, shape=(10, 6)), profile()).prompt_open
+    # height is not 2 per entry: a 2-column grid and a scrolling list are still prompts
+    assert read_state(Mem(lock=1, bg=1, n=4, shape=(12, 4)), profile()).prompt_open
+    assert read_state(Mem(lock=1, bg=1, n=8, shape=(10, 12)), profile()).prompt_open
 
 
 def test_mode_needs_overworld_callback_and_symbols():
@@ -91,8 +128,9 @@ def test_mode_needs_overworld_callback_and_symbols():
 
 # -- executor ----------------------------------------------------------------
 class Sim:
-    def __init__(self, texts, prompt_at=None, cursor=0):
+    def __init__(self, texts, prompt_at=None, cursor=0, paging=False):
         self.texts = texts          # one dialogue page per A press
+        self.paging = paging        # window 0's pixels change on every press (a new page of one long message)
         self.i = 0
         self.prompt_at = prompt_at
         self.cursor = cursor
@@ -123,7 +161,8 @@ class Sim:
         locked = self.i < len(self.texts)
         return GameState(frame=0, mode="dialogue" if locked else "overworld", map_group=0,
                          map_num=0, x=0, y=0, text=self.texts[self.i] if locked else "",
-                         prompt_open=locked and self.prompt_open(), cursor=self.cursor)
+                         prompt_open=locked and self.prompt_open(), cursor=self.cursor,
+                         box_sig=self.i if self.paging else 7)
 
 
 def ex(sim):
@@ -152,6 +191,39 @@ def test_advance_budget():
     assert r["reason"] == "step_budget"
 
 
+def test_advance_runs_through_long_story_scene():
+    """Mom's scene (tides-01 e000361..e000368) took 47 presses: a scene whose text keeps changing is not cut at 40."""
+    pages = [f"page {i // 2}" for i in range(60)]          # two presses per message, 30 messages
+    sim = Sim(pages)
+    r = ex(sim).advance_dialog()
+    assert r["status"] == "done" and len(sim.presses) == 60
+
+
+def test_advance_stops_when_text_stops_changing():
+    """No new text for STALL_PRESSES presses (a screen A does not close): stop instead of pressing on."""
+    from pipeline.exec.dialogue import STALL_PRESSES
+    sim = Sim(["same"] * 100)
+    r = ex(sim).advance_dialog()
+    assert r["reason"] == "step_budget" and len(sim.presses) == STALL_PRESSES
+
+
+def test_advance_pages_one_long_message():
+    """One long message is one gStringVar4 string over many pages: a new page (window 0 redrawn) is progress."""
+    from pipeline.exec.dialogue import STALL_PRESSES
+    sim = Sim(["one long\nspeech\n" * 15] * (STALL_PRESSES + 5), paging=True)
+    r = ex(sim).advance_dialog()
+    assert r["status"] == "done" and r["reason"] == "closed" and len(sim.presses) == STALL_PRESSES + 5
+
+
+def test_redraws_count_as_pages_only_as_often_as_the_message_breaks():
+    """The blinking arrow redraws window 0 on almost every press: on a screen A does not move on, a message with one
+    break earns one extra press, not MAX_PRESSES."""
+    from pipeline.exec.dialogue import STALL_PRESSES
+    sim = Sim(["Stuck here\nfor good"] * 300, paging=True)
+    r = ex(sim).advance_dialog()
+    assert r["reason"] == "step_budget" and len(sim.presses) == STALL_PRESSES + 1
+
+
 def test_choose_moves_cursor_then_a():
     sim = Sim(["Menu", "Bye"], prompt_at=0, cursor=0)
     sim.after_prompt = lambda s: None
@@ -169,14 +241,144 @@ def test_choose_requires_prompt():
     assert r["status"] == "failed" and r["reason"] == "no_prompt" and sim.presses == []
 
 
+def _world(warps=(), doors=(), arrow=None):
+    """A WorldCache stand-in: warp events at `warps`, door behaviours at `doors`, an arrow warp `arrow` = (x, y, mb)."""
+    from types import SimpleNamespace as NS
+    from pipeline.world import behaviors as B
+
+    def behavior(x, y):
+        if arrow and (x, y) == arrow[:2]:
+            return arrow[2]
+        return B.MB_NON_ANIMATED_DOOR if (x, y) in doors else 0
+    world = NS(map=NS(warps=[NS(x=x, y=y) for x, y in warps]), in_bounds=lambda x, y: True, behavior=behavior)
+    return NS(get=lambda *a: world)
+
+
+def exw(sim, **kw):
+    e = ex(sim)
+    e.world_cache = _world(**kw)
+    return e
+
+
 def test_interact_turns_then_a_then_advances():
     sim = Sim([])
     sim.read = lambda c, p: GameState(
         frame=0, mode="dialogue" if 1 <= sim.presses.count("A") < 2 else "overworld",
-        map_group=0, map_num=0, x=0, y=0, text="Hi")
-    r = ex(sim).interact("up")
+        map_group=0, map_num=0, x=0, y=0, facing="down", text="Hi")
+    r = exw(sim).interact("up")
     assert sim.presses == ["Up", "A", "A"] and r["status"] == "done"
     assert r["hint"] == "Hi"
+
+
+def test_interact_already_facing_presses_no_direction():
+    sim = Sim([])
+    sim.read = lambda c, p: GameState(
+        frame=0, mode="dialogue" if 1 <= sim.presses.count("A") < 2 else "overworld",
+        map_group=0, map_num=0, x=0, y=0, facing="up", text="Hi")
+    r = ex(sim).interact("up")
+    assert sim.presses == ["A", "A"] and r["status"] == "done"
+
+
+def test_interact_stops_when_the_tap_moved_the_player():
+    sim = Sim([])
+    sim.read = lambda c, p: GameState(frame=0, mode="overworld", map_group=0, map_num=0,
+                                      x=0, y=-sim.presses.count("Up"), facing="down")
+    r = exw(sim).interact("up")
+    assert r["status"] == "interrupted" and r["reason"] == "moved" and r["map_changed"] is False
+    assert "A" not in sim.presses and "(0, 0)" in r["hint"] and "(0, -1)" in r["hint"]
+
+
+def test_interact_says_when_the_tap_changed_the_map():
+    """Live (task 24 check 1f): the step landed on a warp ~50 frames before the map changed; the result named the old
+    map and did not say the map changed."""
+    sim = Sim([])
+    sim.waited = 0
+    sim.advance = lambda n: setattr(sim, "waited", sim.waited + n)
+    sim.read = lambda c, p: GameState(frame=0, mode="overworld", map_group=0, map_num=11 if sim.waited < 50 else 3,
+                                      x=2, y=11 - sim.presses.count("Up"), facing="down")
+    r = exw(sim).interact("up")
+    assert (r["status"], r["reason"], r["map_changed"]) == ("interrupted", "moved", True), r
+    assert "the map changed" in r["hint"] and sim.presses == ["Up"]
+
+
+def test_interact_never_presses_toward_a_door():
+    """Live (task 24 check 1f, item 156): facing down below the Dewford Center door, interact("up") tapped Up and the
+    door warp took the player inside. Up toward a door warps whatever the facing."""
+    for kw in ({"warps": [(0, -1)]}, {"doors": [(0, -1)]}):
+        sim = Sim([])
+        sim.read = lambda c, p: GameState(frame=0, mode="overworld", map_group=0, map_num=0, x=0, y=0, facing="down")
+        r = exw(sim, **kw).interact("up")
+        assert (r["status"], r["reason"]) == ("failed", "door_ahead") and sim.presses == [], (kw, r)
+        assert "(0, -1)" in r["hint"] and "walk_to" in r["hint"]
+
+
+def test_interact_never_presses_along_an_arrow_warp_underfoot():
+    from pipeline.world import behaviors as B
+    sim = Sim([])
+    sim.read = lambda c, p: GameState(frame=0, mode="overworld", map_group=0, map_num=0, x=0, y=0, facing="up")
+    r = exw(sim, arrow=(0, 0, B.MB_SOUTH_ARROW_WARP)).interact("down")
+    assert (r["status"], r["reason"]) == ("failed", "door_ahead") and sim.presses == [], r
+
+
+def test_interact_already_facing_a_door_presses_only_a():
+    sim = Sim([])
+    sim.read = lambda c, p: GameState(frame=0, mode="overworld", map_group=0, map_num=0, x=0, y=0, facing="up")
+    r = exw(sim, doors=[(0, -1)]).interact("up")
+    assert sim.presses == ["A"] and (r["status"], r["reason"]) == ("done", "no_dialogue"), r
+
+
+def test_interact_with_unread_tiles_presses_nothing():
+    sim = Sim([])
+    sim.read = lambda c, p: GameState(frame=0, mode="overworld", map_group=0, map_num=0, x=0, y=0, facing="down")
+    r = ex(sim).interact("up")                    # no profile: the world cannot be read
+    assert (r["status"], r["reason"]) == ("failed", "tiles_unread") and sim.presses == [], r
+
+
+def test_interact_says_when_the_a_press_moved_the_player():
+    sim = Sim([])
+    sim.read = lambda c, p: GameState(frame=0, mode="overworld", map_group=0, map_num=0,
+                                      x=sim.presses.count("A"), y=0, facing="up")
+    r = ex(sim).interact("up")
+    assert (r["status"], r["reason"], r["map_changed"]) == ("interrupted", "moved", False), r
+
+
+def _unknown(sim):
+    sim.read = lambda c, p: GameState(frame=0, mode="unknown", map_group=0, map_num=0, x=0, y=0)
+    return sim
+
+
+def test_choose_on_unknown_screen_points_to_look():
+    sim = _unknown(Sim([]))
+    r = ex(sim).choose(0)
+    assert r["reason"] == "no_prompt" and sim.presses == []
+    assert "`look`" in r["hint"] and "new_game" in r["hint"]
+    assert "hint" not in ex(Sim(["Hello"])).choose(0)  # a field dialogue without a prompt stays as it was
+
+
+def test_advance_script_lock_on_unknown_screen_points_to_look():
+    sim = _unknown(Sim([]))
+    r = ex(sim).advance_dialog()
+    assert r["reason"] == "script_lock" and sim.presses == []
+    assert "`look`" in r["hint"] and "new_game" in r["hint"]
+
+
+def test_advance_into_a_trainer_battle_says_battle_not_unknown_scene():
+    """tides-03 e000427: the trainer's text, then the battle intro reads `unknown` for longer than a plain scene poll."""
+    for unknown_polls, reason in ((15, "battle"), (10_000, "script_lock")):
+        sim = Sim(["Hahah! Our eyes met!"])
+        sim.polls = 0
+        def read(c, p, sim=sim, n=unknown_polls):
+            if sim.i < 1:
+                return Sim.read(sim, c, p)
+            sim.polls += 1
+            return GameState(frame=0, mode="unknown" if sim.polls <= n else "battle", map_group=0, map_num=0, x=0, y=0)
+        sim.read = read
+        r = ex(sim).advance_dialog()
+        assert r["reason"] == reason and sim.presses == ["A"], r
+        if reason == "battle":
+            assert "new_game" not in (r.get("hint") or "")      # mcp_server._with_battle_hint adds battle_turn
+        else:       # bounded: a real unknown scene after text still ends with the look hint
+            assert "new_game" in r["hint"] and sim.polls < 100
 
 
 def test_interact_no_dialogue():
@@ -336,3 +538,76 @@ def test_step_dialogue_without_pc_text_presses_a_once_then_only_b():
     assert keys[0] == "A" and keys.count("A") == 1 and set(keys[1:]) == {"B"}
     assert "booted up the PC" in out.pending["dialogue"]
     assert "sMenu" not in out.symbols
+
+
+def test_interact_with_an_unread_facing_reads_again_then_refuses():
+    """Review: facing None and already facing that way, a tap would step with no sight, warp or encounter check."""
+    sim = Sim([])
+    reads = []
+    sim.read = lambda c, p: reads.append(1) or GameState(frame=0, mode="overworld", map_group=0, map_num=0, x=0, y=0,
+                                                          facing=None if len(reads) < 3 else "up")
+    r = exw(sim).interact("down")
+    assert (r["status"], r["reason"]) == ("failed", "facing_unknown") and sim.presses == [], r
+    reads.clear()                                  # read once more: the second read has it
+    sim.read = lambda c, p: reads.append(1) or GameState(
+        frame=0, mode="dialogue" if 1 <= sim.presses.count("A") < 2 else "overworld", map_group=0, map_num=0,
+        x=0, y=0, facing=None if len(reads) < 2 else "up", text="Hi")
+    r = exw(sim).interact("down")
+    assert sim.presses == ["Down", "A", "A"] and r["status"] == "done", r
+
+
+def test_interact_off_the_field_says_what_the_screen_is_like_the_walk_tools():
+    """Live: interact() at the title screen failed not_in_overworld with no hint, while walk_to named the title screen."""
+    sim = Sim([])
+    sim.read = lambda c, p: GameState(frame=0, mode="unknown", map_group=0, map_num=0, x=0, y=0)
+    r = exw(sim).interact()
+    assert (r["status"], r["reason"]) == ("failed", "not_in_overworld") and sim.presses == []
+    assert "title screen" in r["hint"] and 'help("new_game")' in r["hint"]
+
+
+# -- the Match Call (fix round 5 task 7) -----------------------------------------------------------------------------
+class CallSim:
+    """A Match Call: its "……" page, then `pages` pages of one gStringVar4 message, each printing for a poll before it
+    waits for A; then the hang-up (window cleared, then removed while the lock holds) and the field. A press on a
+    screen that does not wait is recorded as blind."""
+
+    def __init__(self, pages):
+        self.msg = "\n".join(f"call page {i}" for i in range(pages))
+        self.seq = [("match_call", "", False, -1), ("match_call", "", True, -1)]
+        for i in range(pages):
+            self.seq += [("match_call", self.msg, False, i), ("match_call", self.msg, True, i)]
+        self.seq += [("match_call", "", False, 99), (None, "", False, 99), (None, "", False, 99)]
+        self.i, self.presses, self.blind = 0, [], 0
+
+    def press(self, seq):
+        self.presses.append(seq[0].keys[0])
+        if self.i < len(self.seq) and self.seq[self.i][2]:
+            self.i += 1
+        else:
+            self.blind += 1
+
+    def advance(self, n):
+        if self.i < len(self.seq) and not self.seq[self.i][2]:
+            self.i += 1
+
+    def read(self, c, p):
+        if self.i >= len(self.seq):
+            return GameState(frame=0, mode="overworld", map_group=0, map_num=0, x=0, y=0)
+        screen, text, waits, page = self.seq[self.i]
+        return GameState(frame=0, mode="dialogue", map_group=0, map_num=0, x=0, y=0, text=text, box_sig=page,
+                         screen=screen, call_waits=waits)
+
+
+def test_a_match_call_is_paged_to_its_end_pressing_only_where_a_page_waits():
+    sim = CallSim(25)
+    r = ex(sim).advance_dialog()
+    assert r["status"] == "done" and r["reason"] == "closed"
+    assert r["hint"] == sim.msg and len(r["hint"].split("\n")) == 25 and "Registered" not in r["hint"]
+    assert sim.presses == ["A"] * 26 and sim.blind == 0           # the "……" page and 25 message pages
+
+
+def test_a_match_call_stops_at_its_press_budget():
+    from pipeline.exec.dialogue import MATCH_CALL_PRESSES
+    sim = CallSim(80)
+    r = ex(sim).advance_dialog()
+    assert r["reason"] == "step_budget" and len(sim.presses) == MATCH_CALL_PRESSES and sim.blind == 0

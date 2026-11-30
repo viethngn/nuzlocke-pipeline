@@ -182,12 +182,13 @@ def test_step_location_same_group_only_num_changes():
     assert "did not move" in out.symbols["sb1.location"].evidence[1]
 
 
-def _sb2_setup(name_bytes, tid):
+def _sb2_setup(name_bytes, tid, gender=0):
     sb2 = 0x02006000
     iw = bytearray(0x40)
     struct.pack_into("<I", iw, 0x14, sb2)          # gSaveBlock1Ptr at IW+0x10, sb2 ptr at +0x14
     ew = bytearray(0x100)
     ew[0:8] = name_bytes
+    ew[8] = gender
     struct.pack_into("<H", ew, 0xA, tid)
     out = Found()
     out.add("gSaveBlock1Ptr", IW + 0x10, 4, "x")
@@ -199,11 +200,11 @@ def test_step_saveblock2_verifies_name_and_tid():
     from pipeline.rom.discover import step_saveblock2
     name = encode_text("ASH").ljust(8, b"\xff")[:8]
     c, out = _sb2_setup(name, 12345)
-    assert step_saveblock2(c, _answers("ASH", "12345"), out) == 0x02006000
+    assert step_saveblock2(c, _answers("ASH", "", "12345"), out) == 0x02006000
     assert out.symbols["gSaveBlock2Ptr"].addr == IW + 0x14
     assert out.symbols["sb2.playerTrainerId"].addr == 0xA
     c, out = _sb2_setup(name, 12345)
-    step_saveblock2(c, _answers("ASH", ""), out)
+    step_saveblock2(c, _answers("ASH", "", ""), out)
     assert "sb2.playerTrainerId" not in out.symbols and "sb2.playerName" in out.symbols
     c, out = _sb2_setup(name, 12345)
     assert step_saveblock2(c, _answers("BOB", ""), out) is None
@@ -216,11 +217,24 @@ def test_step_saveblock2_non_numeric_tid_is_a_blank_answer():
     name = encode_text("ASH").ljust(8, b"\xff")[:8]
     for bad in ("ID 12345", "0x3039", "70000", "-1"):
         c, out = _sb2_setup(name, 12345)
-        assert step_saveblock2(c, _answers("ASH", bad), out) == 0x02006000
+        assert step_saveblock2(c, _answers("ASH", "", bad), out) == 0x02006000
         assert "sb2.playerTrainerId" not in out.symbols and "sb2.playerName" in out.symbols
     c, out = _sb2_setup(name, 12345)
-    step_saveblock2(c, _answers("ASH", "12 345"), out)  # spaces stripped
+    step_saveblock2(c, _answers("ASH", "", "12 345"), out)  # spaces stripped
     assert out.symbols["sb2.playerTrainerId"].addr == 0xA
+
+
+def test_step_saveblock2_records_the_gender_byte_only_when_it_matches():
+    from pipeline.rom.charmap import encode_text
+    from pipeline.rom.discover import step_saveblock2
+    name = encode_text("ASH").ljust(8, b"\xff")[:8]
+    for answer, byte, kept in (("girl", 1, True), ("Boy", 0, True), ("girl", 0, False), ("boy", 1, False),
+                               ("", 0, False), ("dunno", 1, False)):
+        c, out = _sb2_setup(name, 12345, gender=byte)
+        step_saveblock2(c, _answers("ASH", answer, ""), out)
+        assert ("sb2.playerGender" in out.symbols) is kept, (answer, byte)
+        if kept:
+            assert (out.symbols["sb2.playerGender"].addr, out.symbols["sb2.playerGender"].size) == (8, 1)
 
 
 def test_report_marks_battle_flags_pending():

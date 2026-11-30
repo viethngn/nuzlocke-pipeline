@@ -1,0 +1,1041 @@
+# Live run notes: what went wrong, for later fixes
+
+Kept by the controller while the game is played. One line per problem: what happened, where, how bad.
+`[blocker]` stops the run, `[bug]` gives a wrong result, `[rough]` works but misleads or wastes turns.
+
+## Test run `run-d141-test` (2026-11-19, live check of D-134..D-141)
+
+Worked live: Rare Candy level-ups, a free-slot level-up learn, the four-moves learn prompt, field `learn_move`
+replace (move_learned logged), `find_encounter`, `battle_preview` catch row, `catch` (new odds), dev cheats.
+
+1. `[blocker]` **The nickname keyboard pointer does not survive an emulator restart.** `nickname` fails with
+   `not_discovered: sNamingScreen holds no heap pointer` although the keyboard is open. The profile's
+   `sNamingScreen` alias (EWRAM 0x02033718) held 0xEEEEEEEE after a fresh boot; re-running
+   `nuz discover --only naming_screen` found a different handle (IWRAM 0x03005A54 -> 0x0202E6F0, the heap block
+   header, 16 bytes before the struct at 0x0202E700). No RAM word points at the struct itself. The discovery step
+   records an alias that is not the game's static variable.
+2. `[rough]` **The MCP server caches the ROM profile.** After a discovery step rewrites `profile.json` the tools keep
+   the old one until the server is restarted.
+3. `[rough]` **`allow_over_cap` does nothing on Seaglass.** The game itself refuses a Rare Candy at its level cap;
+   `use_item` returns `failed/no_effect` with the hint "the game's response: 'use on which pokémon?'", which is not
+   the game's refusal and does not say why.
+4. `[rough]` **A ball throw is logged as a move.** `catch` results carry a `hits` entry
+   `{attacker: "You", move: "Poké Ball", side: unknown}` from the text "You used Poké Ball!".
+5. `[rough]` **`press_buttons` with a wrong key name** (`START`) returns the raw Lua error
+   `bridge.lua:50: unknown key: START`; the docstring does not list the key names (A, B, Select, Start, Right, Left,
+   Up, Down, R, L). A release above 120 frames is refused without saying so in the docstring.
+6. `[rough]` **After "yes" to the nickname prompt** `answer_prompt` returns `interrupted/unknown_screen`
+   (`screen: naming_screen`) with no hint to call `nickname`.
+7. `[rough]` **`nuz discover --only naming_screen` ended with a pending note** "page values by typed character:
+   need lower, upper and symbols" and took about 5 minutes; the symbols page was not confirmed this time.
+8. `[rough]` **No tool reaches the overworld from the title screen.** After `start.sh` the game sits at the intro;
+   getting to CONTINUE or NEW GAME needs raw `press_buttons` and screenshots.
+9. `[rough]` **`nuz dev` argument order** is `<rom-id> <item> <qty>`; giving the item first prints "the active run is
+   for <rom>, not Rare Candy" instead of a usage error.
+
+Not checked live yet: an evolution scene (no party member evolves under the cap), a stone, a shop purchase, a rod.
+
+## Real run `tides-01` (story `tides`, started 2026-11-19; player: Sonnet 5.5 subagent, controller watching)
+
+Setup by the controller (raw presses and screenshots): NEW GAME, model 1, player name Marin. The game's default
+options are already Battle Style SET and Text Speed FAST, so nothing had to be changed.
+
+10. `[rough]` **`nickname` on the player's own name** (intro keyboard) types it correctly but returns
+    `done/named_unverified` "no party/PC Pokémon reads 'Marin' yet" and looks for a Pokémon; it works by accident.
+11. `[rough]` **Until the new game's save block loads, `get_state` shows the old save's party and map** (title screen
+    and the whole intro: mode `unknown`, party Hotwings/Poochyena, player Berlioz then Marin).
+12. `[rough]` **The start menu reads as `mode: dialogue` with `text: "2:36"`** (the clock window) and `prompt_open: true`.
+13. `[fixed, D-142]` The naming keyboard pointer (finding 1) is fixed and verified live with a 12-character name.
+
+Still unverified live: an evolution scene, a stone, a rod, heal_at_center, the PC tools, held items, party order.
+
+### Stretch 1 (Sonnet player, 149 tool uses, about 17 minutes): truck to Route 102
+Result: starter Mudkip "Tidepool" lv 8, Pokédex, 5 Poké Balls, two trainers and the rival beaten, no deaths, **no catch**.
+Routes 101, 102 and 103 are all marked used with nothing caught. 500 events logged; 19 raw button presses.
+
+14. `[bug, rules]` **A scripted battle uses up the area's encounter.** The Birch rescue fight (Zigzagoon on Route 101,
+    cannot be caught, no balls) was judged `counts: first encounter in the area` (e000192). Route 101 is spent.
+15. `[bug, rules; user ruling 2026-11-19: the first encounter counts only after the first Poké Balls are received]`
+    **Encounters before the first Poké Balls count.** Route 103's Wingull (e000269) was met while
+    fetching the rival, with no balls in the bag; it spent the area. The usual Nuzlocke rule starts counting once
+    the player can catch. Needs the user's ruling, then a rule (`encounters.count_from: first_balls`?).
+16. `[bug, rules]` **Running from the first encounter spends the area** (Route 102 Bellsprout, e000429/e000437).
+    This is the standard rule, but nothing warns the player: the preview and `find_encounter` do not say "this is
+    the area's one encounter; running or fainting it loses it".
+17. `[bug]` **The starter is not in the ledger or the cast.** No `gift` event was written for Mudkip;
+    `nuz check-log` reports `cast_out_of_step: Tidepool is in state.json's party but not in the cast`.
+18. `[bug]` **`get_state(detail=True)` always fails** in the MCP server ("Error executing tool get_state"): the
+    result carries `flags` as raw `bytes`, which cannot be serialised. The player had no detailed view all stretch.
+19. `[not a bug: user ruling 2026-11-19]` Avoiding grass is best effort; when the only way is through grass a wild
+    battle is fine and the player decides to fight or run. Original note: **`travel_to(avoid_grass=True)` walks through grass anyway** when a leg needs it (Route 101 between
+    Littleroot and Oldale), with no refusal or warning before it starts: three unplanned wild battles, and the
+    Route 103 one above.
+20. `[bug]` **Encounter method is `unknown`** for a battle that starts while walking (`travel_to`/`walk_to`):
+    e000192..e000411 all say `method: unknown`; only `find_encounter` sets `land`.
+21. `[bug, data]` **`area_info` gift list for Littleroot is wrong**: it lists Cyndaquil, Totodile, Chikorita; the
+    game offered Treecko, Torchic, Mudkip.
+22. `[bug]` **`find_encounter` / `walk_to` say `unreachable`** for Littleroot's grass although `area_info` lists
+    land encounters there; no "no reachable grass tiles" message.
+23. `[rough]` **No tool handles the starter bag, its yes/no, or the wall clock.** `choose(0)` returned `no_prompt`
+    with "Do you choose this POKéMON?" YES/NO on screen; `interact`/`advance_dialog` reported `script_lock` /
+    mode `unknown`. Raw presses were needed (6 by the player).
+24. `[rough]` **`travel_to("Littleroot Town")` from the truck returns `no_path`**; the truck's exit tile is not a
+    known warp. `walk_to(4,2)` worked.
+25. `[rough]` **`heal_at_center` needed three calls** (interrupted by wild battles on the way and by a dialogue).
+26. `[rough]` **Stale dialogue in hints**: a nearby trainer's old line ("We hope to see you again!") appeared in a
+    result as if it were current text.
+27. `[check]` **`battle_turn` returned `retried: true`** in the Sentret fight and the log shows Water Gun twice in
+    one call: confirm that a "dropped press" retry cannot make two moves happen.
+28. `[check]` **Preview said "guaranteed OHKO" for a foe at 1 HP where the hit did 5**: the `ko` line may be built
+    from a different HP than the one shown.
+29. `[rough]` **The player cannot see the screen** except by taking a `screenshot` event and opening the file:
+    12 screenshots were used for that.
+30. `[player]` **Sonnet looked for the Route 102 encounter at 15/27 HP with one Pokémon**, then ran because the
+    foe 2HKOs it. It did not heal first and did not throw a ball on turn one. Model judgement, not a tool bug; the
+    harness could refuse or warn when the only living Pokémon is hurt (see 16).
+
+### Restart for attempt 2 (2026-11-19)
+Verified live after the fix round: `get_state(detail=True)`, dialogue text while a box is open (and empty after),
+the `look` tool.
+
+31. `[bug, fixed]` **The old save's party was logged as gifts in the new run.** At the title screen the state still
+    shows the previous save (mode `unknown`, party Hotwings and Poochyena). The new "a party Pokémon the ledger does
+    not own is a gift" rule (D-143) wrote `gift` Hotwings (as the starter), `balls_received` and `gift` Poochyena
+    into tides-02 (e000003..e000005) on the first button press. Fix: no gift detection while the mode is `unknown`.
+    tides-02 is abandoned for it; the run restarts as tides-03.
+32. `[rough]` **Every code fix needs the operator to reconnect the MCP server by hand** (the server reloads a changed
+    profile now, but not changed code). Five reconnects so far in this session.
+
+## Run `tides-03` (attempt 3 of `tides`), stretch 1 (Sonnet player, 98 tool uses, 13 minutes)
+Result: goal met. Tide (Mudkip, lv 6) and Knot (Zigzagoon, lv 2, caught on Route 101 with the first ball), Pokédex,
+4 balls, rival beaten, no deaths. Route 103 still unused. `nuz check-log`: "log is complete". 13 raw presses.
+
+Worked live for the first time: `not_counted` before the first balls (e000123, e000179), the starter `gift`
+(e000124, `why: starter`), `balls_received` (e000270), `encounter_at_risk` then `confirm`, the catch and its
+nickname, walk-in battle method `land`, `look`, the `new_game` help topic (clock and starter bag sequences were right).
+
+33. `[bug]` **`battle_turn` desyncs after a turn whose text ends on the next move menu** (rival fight, e000209:
+    `failed/menu_desync` "back at the move menu after battle text (the turn may have played)"; then e000212
+    `failed/not_my_turn` "needs the action menu (screen: battle/move_menu)"). The turn had played. The player
+    had to press A with `press_buttons` in a battle to get out. The double press is gone (D-143) but the tool
+    cannot recover, and the failed result carries no HP or hits.
+34. `[rough]` **`encounter_at_risk` fires for "only one Pokémon alive" when the starter is the only Pokémon the
+    run owns**: nothing can fix that on the first route, so the first catch always needs `confirm=True`.
+35. `[bug]` **`travel_to("Littleroot Town")` from inside a house in that town says `already there`** (0 steps): a
+    place name matches its interiors. The player had to pass the map `[0, 9]`.
+36. `[rough]` **`walk_to(avoid_grass=True)` returns a bare `unreachable`** when the only way is through grass
+    (e000173, Route 103); the player guessed `avoid_grass=False`. By the user's ruling grass avoidance is best effort.
+37. `[rough]` **The starter's nickname is asked later, in Birch's lab**, not when it is chosen; nothing says so.
+38. `[check]` The caught battle's `battle_end` is `late: true` and the `catch` event (e000293) has `nickname: None`
+    although the `nickname` event (e000290) came first: check the event order and the catch event's nickname field.
+
+### tides-03 stretch 2: started on OLD server code (2026-11-19)
+The user is on Remote Control and the `nuz` MCP server cannot be reconnected from there (`/mcp reconnect nuz`:
+"Reconnect, enable, and disable aren't available in this session"; the controller cannot re-dial a project server
+either). The user chose to continue. The server process is running the code as of commit e7e3acc.
+
+**Loaded:** D-143 fixes (first-balls rule, starter gift, walk-in method, at-risk warning, `look`, `get_state` detail,
+stale-text rule, no double move press, title-screen gift guard).
+**NOT loaded, so not tested by this stretch** (all on branch `live-fixes`, D-144 and D-145):
+the built-in rules briefing and `help("rules")` briefing; battle tools returning to the Fight/Bag menu and the
+"What will" page fix (items 33); `travel_to` town name = outdoor map (35); `walk_to` unreachable reasons (36);
+lone-starter warning (34); catch nickname / `late` (38); the guide line on the starter nickname (37).
+Workarounds given to the player by hand: the rules text; "if a battle tool fails at an open move menu, `look`,
+then press B once (back) and go on".
+
+39. `[rough]` **Code fixes cannot reach a running game when the operator is remote.** The MCP server reloads a changed
+    profile but not changed code, and a project MCP server can only be reconnected from the desktop app. A way for
+    the server to pick up new code (or for the controller to restart it) is needed for unattended fix-and-play loops.
+
+### tides-03 stretch 2 result: RUN LOST (white-out on Route 102, 2026-11-19 11:36)
+66 tool uses, 12 minutes, on the old server code. Healed in Oldale, bought 8 balls and 4 Potions, caught Gull
+(Spearow, Route 103) and Kelp (Oddish, Route 102), both with one ball after weakening. Then, hurt, it called
+`heal_at_center` from Route 102; the walk crossed two trainers' sight lines. It won the first fight with Tide at
+3/27 HP, called `heal_at_center` again, was challenged by the second trainer (Wurmple, Ledyba) and lost all four.
+The log has `whiteout` and `run_end: lost` (e000504, e000505); run.json status is `lost`.
+
+40. `[blocker, missing feature]` **No tool can use an item in battle.** `use_item` is field-only (`not_in_overworld`,
+    e000406) and `battle_turn` has no item action, although the rules allow items in battle. The player held 4
+    Potions it could not use at 1 HP. The `use_item` docstring does not say it is field-only in its first words.
+41. `[bug]` **`heal_at_center` walks a hurt team past unbeaten trainers.** From Route 102 it headed for a Center along
+    the route and into two trainers' sight lines (e000379, e000425: `interrupted/dialogue`, then a trainer battle).
+    It gives no warning that the path crosses a trainer, does not prefer a path that avoids sight lines, and may not
+    have picked the Center the player expected (the player thought Oldale was behind it).
+42. `[bug]` **No movement tool knows about trainer sight lines.** `walk_to` / `travel_to` path through an unbeaten
+    trainer's line of sight as if it were empty floor; the player cannot ask for "a path with no trainer battle".
+43. `[rough]` **Nothing tells a hurt player to heal with items before walking.** With Tide at 3/27 and 4 Potions in the
+    bag the player chose the heal walk twice. Model judgement, but the result of `heal_at_center`, the guide and the
+    rules block could say: the party is hurt and you carry Potions; use them here (`use_item` works in the field).
+44. `[bug, old code]` **`battle_turn({"advance": true})` returned `menu_desync` at the start of both trainer battles**
+    and once after a switch; the move menu was open each time and one B fixed it. Expected from the unloaded
+    "What will" page fix (item 33); must be re-checked live after the reconnect.
+45. `[rough]` **`advance_dialog` after a trainer's challenge returns `script_lock`** with the hint about unknown
+    full-screen scenes and `help("new_game")`; the state was a trainer battle starting. The hint should say so.
+46. `[bug, log]` **The last faint before a white-out has no `death` event** (Knot, e000502: `check-log`
+    `faint_without_death`), and after the white-out the game revives the party, so `state.json` shows four living
+    Pokémon the cast lists as dead (`cast_out_of_step` x3).
+47. `[rough]` **A failed `heal_at_center` result carries `party_hp.before/after`** that look like a heal happened.
+48. `[rough]` **The preview does not say that stat stages reset on a switch**, and its KO-chance lines read as
+    survival guarantees ("0.1% chance to 4HKO") that the player over-trusted.
+49. `[player]` **Sonnet's judgement cost the run**: it walked for a heal at 3/27 HP with Potions in the bag, twice,
+    then kept switching fresh low-level Pokémon into a foe that out-sped them. The harness gave it no warning
+    (items 41, 43), but a careful player would not have left the spot.
+
+### After tides-03: fixed on `live-fixes`, waiting for a reconnect (D-146)
+Items 40, 41, 42, 43, 45, 46, 47 are fixed in code (1613 tests pass). 44 is expected fixed by the unloaded D-145 batch.
+48 (preview wording on stat stages and KO chances) and 49 (player judgement) are open.
+
+**First things to check live after the `nuz` server is reconnected** (nothing from D-144, D-145 or D-146 has run):
+1. `battle_turn({"advance": true})` at a battle start and after a turn: no `menu_desync`, no open move menu.
+2. A Potion in battle: `battle_turn({"item": "Potion", "target": n})`: the battle bag's Items pocket, the party cursor, the waits.
+3. `walk_to` / `travel_to` toward an unbeaten trainer: goes around, or stops one tile short with `trainer_ahead`.
+4. `heal_at_center`: names the Center it chose; from Route 102 east it should be Oldale.
+5. `help("rules")` and the server instructions carry the rules briefing.
+6. `travel_to("<town>")` from inside a building walks outside.
+7. An evolution scene (still never seen live).
+
+## Run tides-04, stretch 1 (Opus player, server on `live-fixes` 6846051)
+Truck to Route 102. Starter Mudkip (Bowline), Zigzagoon (Driftwood) on Route 101, Wingull (Spindrift) on Route 103,
+May beaten. Spindrift died on Route 102 and the area was spent (the player ran). The player stopped there.
+
+Live checks from the list above: 1 passed (39 turns, no `menu_desync`); 5 passed (`help("rules")` carries the
+briefing; see item 55); 4 passed in part (`heal_at_center` from Littleroot and Route 101 chose Oldale). 2, 3, 6 and 7
+did not come up. The D-143 gift guard held: the old save's party on the title screen was not logged.
+
+50. `[player]` **Spindrift's death was a type mistake by the player.** It switched a Lv 2 Wingull (9/14) into
+    Bellsprout's Vine Whip believing Water/Flying takes Grass at 1/4. It takes it at 1x (Water 2x, Flying 1/2), with
+    Adaptability STAB on top. The log's `effectiveness: normal` is right; the player's report blamed the tool.
+51. `[rough]` **Nothing shows what the foe does to a benched Pokémon before a switch.** `battle_preview` covers only
+    the active one. The calc had every number needed to show "Vine Whip kills Spindrift" (item 50).
+52. `[bug]` **`heal_at_center` reports a wild battle as `interrupted/script_lock`, mode `unknown`** (e000219, e000235,
+    e000321, e000347; Route 101 grass). `find_encounter` reports the same thing as a battle.
+53. `[rough]` **A heal walk took Route 101's one encounter without a word.** The only way from Littleroot to Oldale
+    crosses grass; with balls received and the area unused, the walk started the counted encounter with the lead at
+    10/26. `find_encounter` would have stopped with `encounter_at_risk`; the walking tools say nothing.
+54. `[rough]` **`battle_preview` shows catch odds on an encounter `catch` will refuse** (`area_used`, Sentret e000346).
+55. `[rough]` **The server instructions name the run the server started on** (`tides-03`) after the session moved to
+    `tides-04`; `help("rules")` is right.
+56. `[rough]` **`boss_info("May")` lists 16 teams** and does not say which one matches the player's starter.
+57. `[rough]` **`step_budget` as a reason mid-dialogue** (`interact` e000093 after 28 steps, `advance_dialog` e000152
+    after 33 of 200): both went on fine on the next call, but the reason reads like a limit was hit.
+58. `[check]` `area_info` hidden slots show `chance: 0.0`, `odds_new: null`; DexNav is now on. Not looked into.
+
+### After tides-04 stretch 1: fixed on `live-fixes`, waiting for a reconnect (D-147)
+Items 51–56 are fixed in code (1626 tests pass). Item 52 turned out wider than noted: `walk_to` and `travel_to` had
+the same fault. 57 and 58 are open. Game state left by the player: Route 102 (39,6), Bowline 14/26, Driftwood 14/14,
+Spindrift dead and not yet buried, 8 Poké Balls, 5 Potions.
+
+**To check live after the reconnect:** `switch_ins` in a real preview (real party fields into the calc); a walk that
+meets a wild battle returns `interrupted/battle`; a walk toward unused grass with a hurt lead stops with
+`encounter_at_risk`; `boss_info("May")` returns 6 entries; and the three still open from the earlier list (item in
+battle, walk past a trainer, evolution).
+
+## Run tides-04, stretch 2 (Opus player, server on `live-fixes` 36a0ec0)
+Route 102 to Route 104 north. Poliwag (Whirlpool) caught on Route 104, Shroomish (Barnacle) in Petalburg Woods,
+Spindrift buried, four trainers and the Aqua grunt beaten, Exp. Share received. No death. The stretch stopped at
+e000884: the Twins on Route 104 north are a double battle and `battle_turn` refuses it
+(`interrupted/double_battle_unsupported`, nothing pressed). Party: Barnacle Lv 9, Driftwood Lv 10, Whirlpool Lv 12,
+Bowline Lv 15 (at the cap).
+
+Seen working live for the first time: `trainer_ahead` stops (5), a wild battle met on a walk reported as a battle
+(2), `bury`, `pc_deposit`/`pc_withdraw`, `party_order`, `buy`, `grind` (7 sessions), `use_item` Potion in the field,
+`boss_info` by starter. Not seen: an item used in battle, `encounter_at_risk` on a walk, `switch_ins` acted on, an
+evolution.
+
+59. `[blocker]` **Double battles cannot be played.** `battle_turn` refuses them; Hoenn has unavoidable ones (the
+    Mossdeep gym) and optional ones on routes. Needs its own design.
+60. `[bug]` **Movement walks into a double-battle trainer without a word.** `travel_to(fight_trainers=True)` listed
+    "Twins Gina & Mia" on the path like any trainer. Until 59 exists a double trainer must be a wall with a clear
+    reason.
+61. `[bug, rules]` **`heal_at_center` heals a dead Pokémon.** Spindrift (dead, still in the party) came back 14/14;
+    the result showed it without a warning. The rule is that the dead are never healed: refuse until it is buried,
+    as `grind` does (`fainted_member`).
+62. `[bug]` **`grind` switched a Lv 2 bench Pokémon into the fight** (`slots=[1]`; Driftwood ended at 2/14). The
+    danger switch took any "healthy" member. The new grind (D-148) switches only to a member the preview says the
+    foe cannot one-shot; to check that this covers every method.
+63. `[bug]` **`grind` goes on with no damaging PP left** (Bowline: Tackle 0, Water Gun 0) and **with a poisoned
+    lead**; its stop hint speaks of HP only.
+64. `[rough]` **The preview shows the calc's raw error for an immune or absorbed move**
+    (`"error": "damage[damage.length - 1] === 0."`: Mud-Slap on Hoothoot, Water Gun into Water Absorb). The data is
+    right; it should say no effect and why.
+65. `[bug]` **`learn_move(None)` needs two calls to skip a move** (first: `failed/timeout` at "Stop learning
+    Foresight?") and logs `move_skipped` twice.
+66. `[rough]` **`travel_to("route-104")` from Petalburg loops on the gym-sign NPC**: the story gate (visit Norman
+    first) is not in the graph, and the result does not say a script turned the player back.
+67. `[bug]` **`travel_to` returned `trainer_ahead` while a wild battle was starting**; the next call failed with
+    `not_in_overworld`.
+68. `[rough]` **The heal hint ignores status.** A poisoned Pokémon is "hurt" and the hint offers Potions, not the
+    Antidote; field poison was not checked for this ROM.
+69. `[rough]` Small: `travel_to`'s hint says "walked through the grass" while `grass.avoided` is true;
+    `trainers.on_path` keeps trainers the walk never met; the cap warning says "within one level of the cap" for a
+    Pokémon at the cap.
+70. `[gap]` No way to switch the Exp. Share off, so a capped lead keeps gaining. Built in D-148 (not live yet).
+71. `[gap, from the grind agent]` A direct `use_item` of an Exp. Candy is not checked against the level cap by the
+    rules engine (only Rare Candy is); candies used inside `grind` are not logged as `item_used` events.
+
+### After tides-04 stretch 2: fixed on `live-fixes`, waiting for a reconnect (D-148, D-149)
+Items 60–65, 70 and 71 are fixed in code (1674 tests pass). 59 (double battles) is open and blocks the run at the
+Twins; 66–69 are open.
+
+72. `[check]` `grind`'s `fainted_member` stop reads HP: a dead Pokémon the nurse already revived may not stop it.
+73. `[rough]` The `switch_ins` warning treats a real calc `error` row as "no KO" instead of unknown.
+
+**To check live after the reconnect:** `exp_share()` against what the game shows, `set_exp_share` through the bag;
+`grind` with a target (candy count, order restored); a `no_effect` row in a real preview; `learn_move(None)` in one
+call; `heal_at_center` refused with a dead member; plus the earlier open ones (item in battle, `encounter_at_risk` on
+a walk, evolution).
+
+### After the user's rulings on stretch 2 (D-150)
+Items 66 (closed by ruling: `travel_to` is not story-aware; the stop explains itself), 67, 68, 69, 72 and 73 are fixed
+in code (1702 tests pass). Open: 59 (double battles; the run is paused at the Twins).
+
+74. `[rough]` `heal_at_center`'s step estimate for maps ahead plans with no objects and can route through a trainer's
+    own tile; only the estimate, the walk reads live objects.
+75. `[check]` `learn_move` with a slot given has the same dropped-press window on its first A; it fails honestly
+    (`menu_desync`) but cannot retry safely without reading the yes/no cursor.
+
+**Added to the live checks:** a walk ending on grass that starts a battle reports it; 8+ steps with a poisoned member
+(HP must not drop); a `FACE_X_AND_Y` trainer passed from a side it cannot face; a repeated scripted stop says so.
+
+### After D-151
+68 reworked by ruling (status: inform, the player decides; `grind(allow_status=True)`). 74 fixed (kept; the user
+said it was not needed). 75 closed by ruling. 1708 tests pass. Open: 59 (double battles; run paused at the Twins).
+
+76. `[check]` The ability facts in the heal and grind hints are a hand-written table of ten abilities; Seaglass may
+    have changed some of them. Replace with the ROM's ability descriptions once extracted.
+77. `[check]` How the calc handles Seaglass-only moves, species and abilities is unchecked; the only calc failure
+    ever logged was zero damage.
+
+## Double battles build (D-152, D-154), 2026-11-20
+Tasks 1 to 14 of `docs/superpowers/plans/2026-11-20-double-battles.md` are merged on `live-fixes` (1890 tests pass;
+one unrelated failure, item 78). tides-04 is paused at the Twins and untouched; the `nuz` server still runs the old
+code.
+
+78. `[env]` `tests/test_wiki_layout.py::test_wikirc_loads_with_plugin_config` fails since 03:51 on 2026-11-20: it
+    loads `config.py` from the user's other project `berlioz-claude-code-skill`, which no longer has
+    `nano_banana_key`. Not caused by this repo.
+79. `[limit]` An Encored Pokémon cannot be ordered to fight in a double battle: the game skips its move menu, the
+    driver reports the order as possibly held and backs out. Encore, Disable, Taunt and Torment are not read from
+    RAM (the game's refusal text stops the tool).
+80. `[limit]` Spread moves are refused (`not_discovered`) until the show-targets screen has been seen once by the
+    discovery step, which needs a party Pokémon that knows such a move.
+81. `[limit]` Expanding Force by a grounded user is refused in doubles (terrain is not read there).
+
+**Live task (Task 15), to run on a test copy of the Twins battle with the user at the desktop:** discovery step
+`battle_doubles`; frame waits measured (each cap set to twice the largest of three runs; the 120-frame poll after a
+move commit checked); the picker's direction and start; what B does on the right battler's menu with a left item
+order; a refused move; a switch order; an item order; a forced replacement; hits and faints in the log against HP
+changes; `check-log` on the test run. Then Task 16 lifts the wall and tides-04 resumes from its own stop state
+(D-153).
+
+### Live stage started, 2026-11-20 06:15
+tides-04 was stopped with `./stop.sh` (state `stop-20261120-061527.ss0`, a spare copy in `saves/keep/`); the test run
+`run-doubles-test` (story `pipeline-tests`) was created from a copy and loads it correctly: battle, format `double`,
+the right party.
+
+82. `[risk]` **The real run has never been saved in the game.** The battery save file next to the ROM was last
+    written on 2026-11-17 and still holds the old test save; tides-04 exists only as the emulator's memory and its
+    save states (the pipeline never uses the in-game SAVE). If the stop state could not be loaded the whole run
+    would be gone, not just the progress since a save. The state did load on the test run. Worth a rule: save in
+    the game at every Pokémon Center, or at least before `./stop.sh`.
+
+### Live stage done on the test copy, 2026-11-20 (D-156)
+`run-doubles-test` (abandoned afterwards) played the Twins battle through the pipeline, in-process: the driver, then
+the same tool functions the MCP server exposes, with the recorder and the rules engine. Passed: reading, discovery,
+orders with targets, refusals with nothing pressed, back-out, switch, item, spread and whole-field moves, forced
+replacement, the refusal text paged with one A, the win, the event log (`battle_start` with `format`, one `turn`
+per call with orders and `actives`, hits by position agreeing with HP, `ko` naming the right foe, `faint` then
+`death` for ours, the dead refused as a switch-in), `save_game` (the "different game file" warning, "saved the
+game", only the run's own battery file changed).
+
+tides-04 was resumed from its own stop state at 07:03 (`recovery` e000885): battle, format `double`, the right party,
+at "TWINS GINA & MIA would like to battle!". The `nuz` server attached to the session still runs old code: a
+reconnect is needed before a player can use it.
+
+83. `[bug, log]` A faint caused by the Pokémon's own move (Memento; Explosion would be the same, in singles too) is
+    not tied to that move: `check-log` reports `moment_unattributed`.
+84. `[rough, log]` A `death` event's cause names the first Pokémon of the foe's party, not the one that dealt the
+    blow, in both formats.
+85. `[rough]` The battle code's turn counter lives in memory: it restarts at 1 if the server restarts mid-battle.
+86. `[rough]` The unknown-item hint in a doubles order says "nothing was pressed" twice.
+87. `[check]` Not tried live: two empty positions at once; a battle against two trainers (those tiles stay walls);
+    a learn-move or evolution prompt after a double battle; `heal_at_center`'s auto-save; partner battles.
+
+## Run tides-04, stretch 3 (Opus player, server on `live-fixes` f171d8b), 2026-11-20
+The first double battle of a real run: Twins Gina & Mia beaten in five `battle_turn` calls (one advance, four turns
+of two orders), no faint. Then Rustboro City: Chingling (Buoybell) caught as the city's encounter, the team healed
+and the game saved by `heal_at_center` (`saved: true`; the run's own battery file was written at 07:18, the first
+in-game save of the run). Party: Barnacle Lv 10, Driftwood Lv 10, Whirlpool Lv 12, Bowline Lv 15 (cap, 445 exp to
+the next level, Exp. Share on), Buoybell Lv 6. `check-log`: complete.
+
+Seen working live for the first time on a real run: orders with targets; hits by position with rising turn numbers
+(1 to 4); `ko` for the right foes; the preview's damage ranges (7 against a predicted 7 to 9; 9 and 9 against 9 to
+12 and 8 to 10); the wall lift (the walk to Rustboro); the auto-save after a heal.
+
+88. `[rough]` **The player could not find an example of the orders form** and guessed it (rightly). The
+    `battle_turn` docstring has one, far into a long paragraph; the guide has none.
+89. `[rough]` **Bide's "unknown: not known to be safe" warning on every row** (a Lv 6 Seedot), on the field and on
+    each bench Pokémon. True, but noise: a bound (twice the damage it took, capped) would say more.
+90. `[rough]` **A damage row with min equal to max and `ko: null`** at very low damage (Tackle at -1 and -4
+    Attack: 9 to 9 and 4.5 to 4.5). Looks like rounding at one or two HP of damage; the KO line is missing.
+91. `[rough]` **The cap warning does not say how much exp is left** before the capped Pokémon levels (the player
+    had to call `team`: 445), and it is absent from `catch` results.
+92. `[rough]` `find_encounter` inside a building says only that the map has no encounter tiles; it could say the
+    town's outdoor map has grass.
+93. `[check, log]` The `catch` event e000985 has `nickname: null` although the `nickname` event e000976 came before
+    it (the catch was logged late, after the heal). The cast should still fold them; not looked into.
+94. `[check]` Not seen: a second order aimed at a foe that the first order knocked out (the battle ended on it).
+
+### After tides-04 stretch 3: fixed on `live-fixes`, waiting for a reconnect (D-158)
+Fixed: 83, 84, 86, 88, 89, 90, 91, 92, 93, and 85 (D-159). Still open: 87 and 94 (not seen live).
+None of the fixes has been seen live yet; the Roxanne stretch is the first chance.
+
+## Run tides-04, stretch 4 (Opus player, server on `live-fixes` be5d2e5), 2026-11-20
+Result: **Roxanne beaten, Stone Badge, nobody died.** Cap now 19. Healed and saved in the Rustboro Center. Team:
+Bowline (Mudkip 15), Barnacle (Shroomish 14), Driftwood (Zigzagoon 12), Whirlpool (Poliwag 14), Buoybell (Chingling 11),
+Harpoon (Nidoran♂ 13, caught on Route 116). `check-log`: 1 gap (e001025, a ko that names no move). The player used
+`press_buttons` five times, for menu cursors and text only. During the stretch a whole-repo audit ran (20 findings,
+reported to the user); the player was warned mid-stretch about grind's unguarded lead and the 3-hit multi-hit numbers.
+
+95. `[bug]` `grind` and `party_order` fail with menu_desync inside the Rustboro Pokémon Center ("open the slot's
+    submenu: pressed A 1x and the expected state never showed"); the same `party_order` call works outside and in the gym.
+96. `[bug]` An Encore-locked lead: `grind` and then `battle_turn {"move":1}` say "the move menu did not open after A on
+    FIGHT; nothing further was pressed", but the game used the locked move and a turn passed. The hint is false.
+    (Known limit: Encore is not read from RAM.)
+97. `[rough]` `grind` result: every member shows `skipped.exp_share: "lead_at_cap"` with a Lv 12 lead; one run said
+    `restored.exp_share: false` while `exp_share.on` was true; one run left the Exp. Share off and the party order
+    changed. 7 battles on Lv 5 wilds gave one level: slower than hand-fought battles with the Exp. Share on.
+98. `[bug]` `learn_move` with a slot failed 4 of 4: slot 0 gives forget_refused ("an HM move?" for Absorb, Tackle);
+    slots 1, 2 give menu_desync ("forget cursor is 0, expected 1 after Down"). The screen cursor had moved in one case
+    while RAM read 0. Each `move_learned` event then says `forgot: null, reason: "free slot"`: wrong in the log.
+99. `[bug]` A trainer's after-battle line ("I'm in shock--I lost?") read as `prompt_kind: yes_no`; `battle_turn advance`
+    and `advance_dialog` refuse or loop; needed `press_buttons` A.
+100. `[bug, preview]` Sturdy ignored: Water Gun on a full-HP Geodude shows "guaranteed OHKO"; it lived at 1 HP twice.
+101. `[bug, preview]` Damage against Roxanne's Lileep overstated by 30 to 40% (Double Kick predicted 16-20, dealt 12;
+    Confusion predicted 7-9, dealt 5). Other rows in the same fight matched. Cause unknown (its stats, an item, a
+    Seaglass change?). Overstating our damage is the unsafe direction for planning a KO.
+102. `[bug]` `battle_turn` item `target` is 0-based and the docstring does not say so: `target: 5` healed slot 6.
+    `use_item` is 1-based. Cost a Potion and a turn with a Pokémon at 7 HP.
+103. `[rough, preview]` Ingrain's heal in `end_of_turn` often did not happen.
+104. `[bug, preview]` Leech Seed shown as "works" against a Grass type.
+105. `[bug, preview]` Fake Out not flagged on turn 1 (order "you first", act 1.0); ours flinched.
+106. `[rough]` The cap warning said "up to 61 exp" for a KO that gave 12.
+107. `[rough]` The watchdog's `goals_since_progress` climbed to 38 through won battles and a catch.
+108. `[rough]` `travel_to` knows no building names ("Rustboro City Gym": bad_target); `[11, 3]` works but the result
+    says `map_name: "Rustboro City"` inside the gym.
+109. `[rough]` Two trainers (Johnson, Clark) stood so that walking between them starts a two-trainer battle; the player
+    went round and fought each alone. The wall worked as designed.
+
+### After the third audit (D-161, D-162): fixed on `live-fixes`, waiting for a reconnect
+Audit findings 1 to 5, 7 to 10, 12 to 20 fixed; 6 and 11 wait for the user's answer. From stretch 4: item 101 explained
+and fixed (gender for Rivalry; the hit record read HP after Ingrain's heal), item 106 fixed (the exp bound is exact on
+the logs). Still open from stretch 4: 95 to 100, 102 to 105, 107 to 109. Suite 2037 passed, 0 failed.
+
+### Future work named by the user (D-163)
+- **Fly (HM).** Not started. Needs: the Fly map screen discovered per ROM; `travel_to` fly edges (visited places only,
+  outdoors only, badge held, a party member that knows the move); the rule that a tool never presses on an unknown
+  screen applies to the Fly map too. Design before the run gets the HM.
+- **Running** (Seaglass: auto-run toggled with R, D-026). Design in progress; off until checked live on a test run.
+
+### After D-166: stretch-4 faults fixed on `live-fixes`, waiting for a reconnect
+Fixed: 96, 97, 98 (needs discovery), 99, 100, 102, 104, 105, 107, 108, the KO with no move, the hatch scene.
+103 was not a fault. 95 only narrowed (diagnostics added). Running: reworked, held on its branch until checked live.
+Owed on a test run: running checks (spec), `party_order` in a Pokémon Center, `nuz discover --only learn_move`,
+`--only run_state`, `--only egg_hatch`, an Encore turn.
+
+### Live checks on `run-live-checks` (a copy of tides-04's state), 2026-11-20 (D-167)
+110. `[bug]` A TM could not be used through `use_item` ("item menu: 0 candidate action lists for 4 entries"): fixed,
+     confirmed live up to the learn question.
+111. `[bug]` `use_item` reports the learn-move prompt while the screen is still one text page before the YES/NO box;
+     the `learn_move` discovery pressed A on that page as if it were Yes. Being fixed with the cursor redesign.
+112. `[rough]` The `run_state` discovery cannot single out the auto-run flag by itself (found by hand: sb2 + 0xF2C bit 0).
+Item 95 fixed and confirmed live. Running merged after its live checks.
+
+## Run tides-04, stretch 5 (Opus player, server on `live-fixes` 70ad874), 2026-11-20
+97 tool uses, 16 minutes. Devon errand done: theft scene, Rusturf Tunnel (Aqua Grunt beaten, Devon Parts back), Letter
+and PokéNav from Mr. Stone. Caught Snubbull "Bollard" (Rusturf Tunnel, to BOX1). Bowline evolved to Marshtomp (16).
+Nobody died. Healed and saved in the Rustboro Pokémon Center. Next: Mr. Briney on Route 104, then Dewford.
+
+113. `[bug]` `nickname` after a catch with a full party: returned interrupted/menu_desync ("the keyboard is still open
+     after OK") though the name was taken and the game showed "Bollard was transferred to SOMEONE'S PC."; then
+     `advance_dialog` refused with naming_keyboard. The player needed two `press_buttons` A (with `look`).
+114. `[bug, risk]` `battle_preview` does not grow Rollout: shown 8.6 to 10.8% each turn, real hits 4, 8, 13 HP (about
+     28% on the third). The preview showed LESS than the game dealt. Same class to check: Fury Cutter, Ice Ball, Echoed Voice.
+115. `[bug]` Evolution after a trainer win: `packet: null`, `packet_note` "no party Pokémon named 'Marin got ¥220 for
+     winning! What? Bowline'" (name parsed from joined pages). The learn prompt after it also had no packet, and the
+     `move_learned` event has `mon: null`, `forgot: null`.
+116. `[bug]` `pc(box="1")` returned BOX2; the docstring says the box counts from 1 (missed by the 0-based change, D-167).
+117. `[rough]` The forced Match Call tutorial (start menu, POKéNAV, MATCH CALL, call Mr. Stone) has no goal tool: about
+     18 calls, 8 of them `press_buttons` after a `look`.
+118. `[rough]` `travel_to("Devon Corporation")`: unknown place, empty `did_you_mean`; `travel_to([0,3,30,10])` said not
+     walkable, so the scene tile (30,9) was guessed.
+119. `[rough]` `interact("right")` beside the grunt: no_dialogue and one tile moved; the object had moved after its
+     line and the positions were stale. A second `interact` worked.
+120. `[rough]` Learn-move packets show `upcoming.level_cap: null` while the cap is known (19).
+121. `[bug]` `check-log` now shows 4 gaps (was 1): the evolution event e001677 has no personality, so the cast lost
+     Bowline (cast_out_of_step at e000131 and e001819). Follows from 115; the comic writer's cast is wrong until fixed.
+
+## Run tides-04, stretch 6 (Opus player, server on `live-fixes` 70ad874), 2026-11-21
+About 200 tool calls. Rival May beaten on Route 104; Briney's boat to Dewford; Letter delivered to Steven (TM47);
+caught Sandshrew "Dune" (Route 106) and Zubat "Squall" (Granite Cave), both to BOX1. Nobody died. Healed and saved in
+the Dewford Pokémon Center. Faults 113 to 121 stayed open by the user's choice (D-170: play on, log everything).
+
+122. `[bug]` `buy("Poké Ball", 6)` from the Rustboro Center: twice interrupted/map_changed at the Center's door with 0
+     steps, no progress on a repeat; inside the Mart on the entrance warp (3,7) it walked back out. Worked only after a
+     hand `walk_to(3,5)`.
+123. `[bug]` Briney's boat ride: `get_state` / `advance_dialog` report `prompt_open: true` with empty text and no prompt
+     on screen; `advance_dialog` returns choice_prompt, 0 steps.
+124. `[rough]` A PokéNav Match Call box (Dad's call: icon plus text) is not recognised by `advance_dialog`: about 9
+     single A presses with a `look` each (same family as 117).
+125. `[bug]` `find_encounter` on Route 106 and Dewford Town: no_encounter_tiles, each hint pointing at the other map.
+     Route 106's light sand patches do give encounters (a wild Sandshrew started there): the tile detection misses the
+     sand behaviour. Dewford Town's own encounter is unused and may be reachable the same way.
+126. `[bug]` `walk_to(55,14)` on Route 106 returned interrupted/trainer_ahead (Fisherman Elliot) while a wild battle
+     had started (mode battle, rules.species 27). Expected reason battle.
+127. `[bug, worst]` Ladder warp loop: arriving on Granite Cave 1F (24.7) at (5,10) from Steven's room (24.10) leaves the
+     player on the warp tile; every `walk_to` / `travel_to` / `heal_at_center` leg re-entered the warp. `heal_at_center`
+     and `travel_to` each burned 50 legs (leg_budget). One Right press by hand got out.
+128. `[bug]` 113 again on both catches (Dune, Squall): `nickname` menu_desync, two hand A presses each.
+129. `[rough]` Briney's cottage (17.0): `walk_to` took 7 to 11 steps for 1 to 3 tiles; object list stale (Briney shown
+     at (6,3), was at (6,6)), `interact` no_dialogue. Same family as 119.
+130. `[rough]` `area_info` puts Dewford, Route 106 and Granite Cave in segment 5 ("no path without Surf") with a
+     segment_conflict; they are reached by Briney's boat at 1 badge.
+131. `[rough]` `travel_to("Mr. Briney's Cottage")`: bad_target, suggests "marine cave" (same family as 108, 118).
+132. `[rough]` `battle_turn({"run": true})` right after a battle started from `travel_to` returns not_my_turn: one
+     extra advance each time.
+133. `[check]` `pc` shows boxed Pokémon at their capture HP (Dune 18/28, Bollard 7/22): confirm against the game.
+
+## Run tides-04, stretch 7 (Opus player, server on `live-fixes` 70ad874), 2026-11-21
+102 tool uses. Caught Nincada "Sandpiper" (Dewford Town, to BOX1); Harpoon evolved to Nidorino; three gym trainers
+beaten; Bowline at the cap (19). **Stopped inside the Brawly battle, turn 5, at the action menu** (`ask_user` q002
+open): Makuhita down; Heracross 19 at 49/65 with +1 Atk/+1 Def and a Sitrus Berry, faster than all but Whirlpool, one
+move away from a KO on every party member; Meditite 16 behind. Harpoon out at 33/50. The player judged the fight from
+types before entering; the numbers exist only inside the battle. Waiting for the user's decision.
+
+134. `[gap, cost the run this position]` No damage numbers against a boss before the battle starts: `boss_info` lists
+     the team, `battle_preview` works only in battle. The player entered on a type estimate and underrated Heracross.
+135. `[bug, risk]` Bulk Up: "works: unknown, EFFECT_BULK_UP is not modelled". Brawly's whole team carries it and uses it
+     on turn 1; no warning that the next hit would jump (Knock Off on Harpoon 44-52% became 64-76%).
+136. `[bug]` 125 again: `find_encounter` and `grind` return no_encounter_tiles in Dewford Town and on Route 106, hints
+     pointing at each other (Center says Dewford, Dewford says Route 106, Route 106 says Dewford).
+137. `[bug]` `walk_to(17,21)` returned done/reached while a wild battle had started; only `rules` showed it (see 126).
+138. `[bug]` `species_info("Nidoran♂")`: unknown species, with "Nidoran♂" in its own did_you_mean; id 32 worked.
+139. `[bug]` `grind(slots=["Harpoon"])` never put Harpoon in front with the Exp. Share off; it led with Bowline, about
+     27 exp per battle, estimate 84 to 149 battles.
+140. `[bug]` 115 again: the evolution event after `battle_turn({"evolution": "allow"})` has from, to, to_species and
+     personality null.
+141. `[bug]` 127 again at the gym entrance: `walk_to` off the arrival tile went back to Dewford Town.
+142. `[rough]` `walk_to` unreachable 7 times on tiles beside gym trainers, with no reachable neighbour named.
+143. `[bug]` Laura battle: the KO event says effectiveness "normal" while the text said "It's super effective!"
+     (Double Kick on Sneasel).
+144. `[bug]` Makuhita: the hits record shows Peck as 18 damage (36%), under the preview's 52-64%: it is net of the
+     Sitrus heal (real hit about 30).
+145. `[rough]` Makuhita preview: "speed: you first" beside order "foe first" (Fake Out), and Fake Out still assumed on
+     later turns.
+146. `[rough]` `boss_info` gives no tile for the leader; in the dark gym objects show only when near.
+147. `[check]` Controller's read of the open battle: Bullet Seed on Harpoon (33/50) shows min 24%, max 80% and
+     "approx. 95.7% chance to OHKO"; a KO needs 66%, so only 5 hits can do it. The KO chance looks overstated.
+148. `[rough]` Two gym trainers (Lilith, Brenden) with overlapping sight were skipped: two-trainer battles unsupported.
+
+## Run tides-04, stretch 8 (Opus player, server on `live-fixes` 70ad874), 2026-11-21
+About 180 tool calls. The user's ruling (D-171): the player decides. **Brawly beaten, 2 badges, cap 24, but four died**
+in the Heracross fight: Harpoon (crit Knock Off), Whirlpool (Hypnosis missed, Knock Off), Buoybell (Knock Off before
+acting), Barnacle (crit Arm Thrust, after its Stun Spore and Leech Seed turned the fight). Driftwood (Sand Attack,
+Headbutt) and Bowline finished it. All four buried (BOX14). Box Pokémon raised in Granite Cave; party now Bowline 23,
+Driftwood 19, Sandpiper 15, Squall 15, Dune 16, Bollard 16. Boat to Slateport, healed and saved. **Stopped on a
+puzzle (`ask_user` q003):** Aqua grunts queue at the Oceanic Museum door (story flag 882, object at 0.1 (28,28)); the
+shipyard NPCs gave only generic lines. Devon Parts not delivered.
+
+149. `[rough]` `user_answer` for q002 (a battle ruling) wrote its wiki line to the Dewford Town area page as a puzzle.
+150. `[bug]` 147 confirmed: multi-hit KO chance overstated. Arm Thrust on Barnacle at +2: "guaranteed OHKO" with a
+     minimum of 56.6%; real 3 hits, 45 damage, Barnacle left at 8/53. Overstating is the safe side, but it made a
+     survivable switch look impossible.
+151. `[bug]` Sitrus Berry not in `end_of_turn`: foe at 29/65 predicted 21 at turn end; the berry fired next turn before
+     its move (to 42). The hit event on Driftwood's Headbutt has `hp_before` 7 / `hp_after` 8, damage null.
+152. `[gap]` Trainer items are not foreseen: Brawly's two Super Potions came after "guaranteed OHKO" rows.
+153. `[bug]` `assumed_moves` picks 0-PP moves; `battle_turn {"move": 2}` then fails illegal_action (0 PP).
+154. `[bug]` `grind` drained Bowline's PP (never stops for no PP), asked for `party_order(0,1)` after a stop inside a
+     battle, then reported `restored: true` against the changed order: the original lead was never put back.
+155. `[rough]` `heal_at_center` / `travel_to` interrupted 5 times by wild battles on used areas (advance plus a move each).
+156. `[bug]` `interact("up")` below the Dewford Center door pressed Up and walked through the warp.
+157. `[bug]` 123 again on the boat to Slateport: `choose(1)` interrupted/choice_prompt mid-cutscene, stale
+     `prompt_open`, once `mode: menu, menu: start` while the boat sailed; the stale prompt then blocked
+     `advance_dialog` on Roxanne's Match Call (8 hand A presses).
+158. `[bug]` 127 again: `travel_to 9.1` from the shipyard door warp (2,14) looped 50 legs, each "done/reached".
+159. `[bug]` `walk_to` to the museum door tiles walked 63, 31, 28 steps away and said unreachable; the blocker (a queue
+     NPC) was not named.
+160. `[rough]` 108 again: `travel_to("Slateport City: Stern's Shipyard")` bad_target.
+
+## Run tides-04, stretch 9 (Opus player, 52 tool uses), 2026-11-21: museum puzzle, hint not found
+The player talked to every NPC it could see in the shipyard, the queue and nearby; nothing set flag 882. It saw ONE
+object on shipyard 1F (local id 2 at (10,7)) and no Dock. The controller then read the ROM: the only `setflag 882` is in
+Dock's script (0x082A12C4, text "Hi, I'm DOCK ... Are they DEVON GOODS?"), and the shipyard 1F object list has four
+objects: Dock local id 1 at (5,5) with no hide flag, id 2 at (10,7), id 3 at (18,8), id 4 at (12,11) (flag 869).
+
+161. `[bug, cost a whole stretch]` `get_state(detail=True)` on shipyard 1F listed one object of four; Dock at (5,5)
+     (no hide flag) was not listed, so the player concluded he does not exist. To confirm live.
+162. `[gap]` A closed story gate names only the flag ("flag_clear:882"); the ROM knows which script sets it and which
+     object runs that script. `travel_to` could name it ("set by the NPC at 9.0 (5,5)").
+163. `[bug]` 119 again: `interact("right")` toward a wandering NPC returned no_dialogue and walked one tile, twice.
+164. `[rough]` An object behind a fence (shipyard 2F (10,7)) carries no mark that no tile beside it is walkable.
+
+## Run tides-04, stretch 10 (Opus player, about 120 tool calls), 2026-11-21
+Dock was at shipyard 1F (5,5) as the ROM said; talking to him opened the museum. Two Aqua grunts beaten, Devon Parts
+delivered. Route 110: caught Ekans "Hawser" (to BOX1), rival May and five trainers beaten, Driftwood evolved to Linoone.
+No deaths. Healed and saved in Mauville's Pokémon Center. Party: Bowline 24 (at the cap, Exp. Share on), Driftwood 21,
+Dune 19, Bollard 19, Squall 18, Sandpiper 17. q003 was solved by the controller from the ROM, not answered by the user.
+
+165. `[bug]` 161 confirmed live: `get_state(detail=True)` on 9.0 lists only object id 2 and the follower; Dock (id 1 at
+     (5,5)) is on screen (`look`) and talks (`interact`). `walk_to(5,6)` there says not walkable.
+166. `[bug]` `catch("Poké Ball")`: the ball was thrown and broke free, result interrupted/unknown_screen with mode
+     "bag" (the Balls pocket still open). A second `catch` worked.
+167. `[check]` Catch odds 33.7% at full HP, 78.5% at half HP for the same ball: the jump looks too large.
+168. `[bug]` 113 again (Hawser).
+169. `[gap, risk]` `battle_preview` gave no warning of Rough Skin (Carvanha) on contact moves; the hit's HP was logged
+     unknown. Damage to OUR Pokémon that the preview did not show.
+170. `[gap]` Held Oran Berries (Plusle, Minun) not warned (same family as 151).
+171. `[gap]` Magnitude always "damage unknown", no range across its power roll.
+172. `[bug]` 150 again: Pin Missile "guaranteed OHKO" with minPct 53.8%.
+173. `[bug]` After a trainer's last Pokémon fainted, `battle_turn` returned prompt_kind yes_no on plain text ("Have you
+     no compassion or pity?"); `advance_dialog` then said "battle started".
+174. `[bug]` 115 again: Driftwood's evolution packet null, money line read as a name; the next learn prompt too.
+175. `[rough]` two_trainers stop for Isabel/Kaleb and Edward/Alyssa: each was an ordinary single battle when talked to.
+176. `[rough]` `heal_at_center` from Route 110 chose Slateport (116 steps); the way back cost 5 forced wild battles.
+177. `[bug]` `walk_to(6,39)` on Route 110: 22 steps to (5,38), then "unreachable" (see 159).
+178. `[gap]` 162 again: `travel_to` Mauville no_path on flag_clear:837 at (9,80); walking there fired the Birch scene
+     that sets it. The hint could say a scene at that tile opens it.
+
+## Run tides-04, stretch 11 (Opus player; cut once by the usage limit, resumed), 2026-11-22
+Caught Volbeat "Beacon" (Route 117, to the PC); Dune evolved to Sandslash (22); Wally, Breeder Isaac and three gym
+trainers beaten; Exp. Share off (Bowline at the cap). No deaths. **Stopped on the Mauville Gym barrier puzzle
+(`ask_user` q004)**, standing in the gym (10.0) at (7,12), saved. Wattson not fought. Routes 111 and 118: grass out of
+reach for now.
+
+179. `[bug, blocks the gym]` `walk_to` in the Mauville Gym does not treat floor-switch tiles as special: the route to
+     (8,9) steps on the switch at (4,12), flips the barriers and ends stuck at (7,12), three times; often 13 to 26
+     steps of wandering, then unreachable. `heal_at_center` inside: no_path "even with every gate open" (the world
+     graph does not know the barriers).
+180. `[bug]` `find_encounter` contradicts itself: Route 111 no_encounter_tiles, then from Route 118 "Route 111 has land
+     encounters 35 steps away".
+181. `[bug]` `find_encounter` / `grind` on Route 117 from (47,5) keep choosing the fenced day-care grass at (52,1):
+     unreachable. Worked after a hand walk to (31,14).
+182. `[bug]` 127 again: `pc_deposit(Bowline)` failed twice with map_changed, 0 steps, from the Center's door warp.
+183. `[bug]` 150 again, and worse: Fury Swipes "guaranteed OHKO" on a 22/35 Whismur (did 21; its min 34%); Double Kick
+     shown 228 to 271% on Poochyena, hit once for 16.
+184. `[bug]` `battle_turn` with Rollout returned failed/timeout though it played the whole lock, knocked out both foes
+     and reached the battle's end.
+185. `[bug]` 113 again (Beacon), 4 extra calls.
+186. `[gap]` `boss_info("Wally")`: unknown boss; rival battles are not in the boss data.
+187. `[gap]` 178 again: gym closed by flag_clear:804 until Wally and his uncle were talked to.
+188. `[bug]` Evolution, then "Delete a move to make room for Crush Claw?": packet null; `learn_move(1)` refused
+     not_my_turn with the prompt on screen; after a hand A it worked but stopped on unexpected_text; `advance_dialog`
+     script_lock; 4 hand A presses.
+189. `[bug]` 154 again: `grind` left the order changed (it named the fix).
+190. `[bug]` 161 again: `get_state(detail=True)` listed 3 of the gym's visible trainers.
+191. `[rough]` `advance_dialog` after Wally's battle stopped on step_budget mid-scene.
+
+### Stretch 11, second part: Wattson beaten, 3 badges, cap 29, no deaths
+The gym was passed by single-tile hops (controller's guidance; q004 never answered by the user): (3,9) switch, round to
+(8,9) switch, then `walk_to(5,3)`. Switches at (4,12), (3,9), (8,9) and one near (0,15); each sets a configuration.
+Dune (Sandslash) beat all four of Wattson's with Magnitude. Healed and saved in Mauville's Center. Exp. Share still off.
+
+192. `[bug]` 188 detail: with "Delete a move to make room for Crush Claw?" (Yes/No) on screen, `learn_move(1)` says
+     not_my_turn ("the field's question is not open") until one hand A opens the forget screen.
+193. `[bug]` 179 again: `heal_at_center` no_path from Wattson's tile after the badge; `walk_to(4,19)` worked.
+194. `[bug]` 144 again: the hit log shows the net HP change when a Sitrus Berry heals in the same turn (Magnitude 5:
+     24 damage, logged 6).
+195. `[rough]` `walk_to` to one adjacent tile reports 2 to 4 steps (turns counted as steps).
+196. `[note]` The controller's resume note guessed the wrong screen (a nickname screen; it was a move-learn prompt):
+     a resume message should tell the player to look, not say where it is.
+
+## Run tides-04, stretch 12 (Opus player), 2026-11-22
+HM06 Rock Smash got and used on Route 111 (through `interact`); caught Bonsly "Breakwater" (Route 112), Growlithe
+"Lantern" (Fiery Path), Spinda "Eddy" (Route 113), all to the PC; Squall evolved to Golbat, Sandpiper to Ninjask; four
+trainers beaten. No deaths. Healed and saved in Fallarbor's Pokémon Center. 3 badges, cap 29. Route 111's own
+encounter (desert) waits for the Go-Goggles.
+
+197. `[bug]` `travel_to` / `walk_to` do not know the Route 111 sandstorm: routes into "The sandstorm is vicious" at
+     (0,28) and three times at (16,40) (repeated_stop). A trainer's sight line (Wilton at (9,27)) is treated as a
+     wall, so the planner chose the desert instead of naming the trainer in the way. `travel_to("Lavaridge Town")`:
+     no_path "even with every gate open".
+198. `[bug]` `party_order` failed twice on the first try: menu_desync "open the slot's submenu: pressed A 1x and the
+     expected state never showed" (sMenu ids [0,35,1,2,8,32,7]); the same swap with slots in the other order worked once.
+199. `[bug]` 113 again, three times (Breakwater, Lantern, Eddy).
+200. `[bug]` `nickname("Beacon Fire")`: unsupported_character, "the keyboard has no [' ']", while the printed grid
+     shows spaces.
+201. `[bug]` 125 again: `find_encounter` sees neither the desert sand nor Route 113's ash grass.
+202. `[gap, risk]` Nature Power: "works: unknown", no damage, no unsafe mark on switch-ins, though it can be a 4x STAB hit.
+203. `[bug]` At -2 Sp. Atk Bowline's Water Gun still showed 22.8 to 34.2%, the same as at -1 (real about 23%): a
+     stat stage not applied to OUR damage (overstated). Check the same on the foe's side.
+204. `[gap]` Choice lock / Gorilla Tactics (Mankey): nothing shown before the lock was inferred.
+205. `[bug]` 115 again twice (Squall, Sandpiper): packet null, money text glued to the name, learn packets null.
+206. `[bug]` 124 again (Wally's Match Call): stale prompt_open, four hand A presses.
+207. `[bug]` `pc_deposit` in Fallarbor's Center: unreachable "no walkable way to (10,2): walls, water or one-way
+     ledges"; an NPC stands on the PC-front tile. Misleading hint, and the PC could not be used.
+208. `[bug]` `get_state` read mode "battle" (enemy [] once, a bad_checksum party slot once) for a moment after catches.
+
+## Run tides-04, stretch 13 (Opus player, about 265 tool calls), 2026-11-22
+Caught Nidorina "Cowrie" (Meteor Falls) and Lotad "Kelp" (Route 114), both to the PC; Bollard evolved to Granbull
+(Fairy/Fighting here); six trainers beaten. No deaths. Healed and saved in Fallarbor, then **stopped on a route block
+(`ask_user` q005)** on Route 113 (0,6): the cable car is closed by story flag 819 and no Magma scene fired in Meteor
+Falls. The controller read the ROM: flag 819 is set by the Meteor Falls Magma/Aqua scene (script 0x082C6FD0), fired by
+ONE coordinate trigger at (14,18), elevation 4, on the map whose Route 114 warp is at (27,18), while var 0x40BF is 0.
+
+209. `[bug, major]` `travel_to` east over Route 113 from Fallarbor looped 50 legs between 0.13 (43,6) and 0.28 (0,6),
+     about five times (leg_budget, no progress); `walk_to` from Route 113's west end walked back into Fallarbor. The
+     beaten Picnicker Sophie stands on (7,6) and blocks row 6; the planner does not see her.
+210. `[bug]` 197 again: every route south (`travel_to` Fiery Path, Mauville, `heal_at_center`) goes through the desert
+     tile (12,44): repeated_stop. `walk_to(11,40)` unreachable though one Up press from (11,44) moved freely.
+211. `[bug]` 127 again in Meteor Falls: `travel_to [0,30]` looped 50 legs Meteor Falls / Route 114 from the warp tile
+     (27,18), every leg "done/reached"; after stepping off, `walk_to(6,39)` left through Route 114 and said "reached".
+212. `[bug]` Trainers hidden in Route 113's ash (Sophie, Coby) are in no trainers / on_path list and not in the sight
+     model; three beaten trainers (Lung, Wyatt, Lawrence) read as unbeaten ("three trainers see (71,3)").
+213. `[bug]` 125 again: Route 114's brown fields and Route 113's ash start wild battles while results say grass
+     avoided; `find_encounter` no_reachable_encounter_tiles.
+214. `[rough]` Unreachable hints blame "walls, water or one-way ledges" when the cause is an object (item ball on
+     (79,5)) or elevation (the smash rock at (22,69) is reached only from (22,68)).
+215. `[bug]` 115 again (Bollard's evolution; Rage Fist learned with `forgot` null though Bite was forgotten).
+216. `[bug]` 113 again twice (Cowrie, Kelp); `get_state` briefly "battle" after the catch (208).
+217. `[gap]` 162 again: flag 819 named with no hint; the ROM names the scene and its trigger tile.
+218. `[rough]` `heal_at_center` picks Centers behind the sandstorm, or says "Rustboro City is nearer (143 steps)" over
+     a path the walk tools cannot take; `area_info` says Fiery Path needs Strength though the player walked through it.
+219. `[rough]` `stats_note` "hp 88 vs 87" right after a level-up (stale read).
+
+## Run tides-04, stretch 14 (Opus player, 109 tool uses), 2026-11-22
+The Meteor Falls scene fired on (14,18) as the ROM said. On the way back `travel_to` to the cable car took the player
+through Route 111 into the desert's north-west vestibule (about x 9 to 17, y 38 to 45), where the sandstorm triggers
+push back; the player reported being trapped ("one-way ledges") and stopped unsaved at (17,38). No deaths, no catches.
+The controller read the map: (12,39) and (13,39) are elevation-0 transition tiles (stairs) between the elevation-4
+plateau (row 38) and the vestibule, and (17,37) is plain walkable ground: probably not ledges at all; a first tap in a
+new direction only turns, which reads as "does not move". Sandstorm triggers (var 0x4003, script 0x082898BD) sit on
+(12,44), (13,43), (14,42), (16,40), (17,39), (18,38). North and south Route 111 join only through the desert or
+through Fiery Path.
+
+220. `[bug, major]` 197/210 again: `travel_to` to the cable car (Route 112 (26,31)) from Route 112 north planned
+     through Route 111's desert instead of Fiery Path, and stopped on the sandstorm trigger (12,44). The scripted
+     push-back tiles are coordinate triggers in the ROM; the planner does not treat them as closed without the
+     Go-Goggles. `walk_to` targets route across them too.
+221. `[bug]` 209 detail: the Fallarbor / Route 113 seam works only on row 10 (Sophie sleeps on (7,6) for good; rows 5,
+     7, 8 are cliff or solid). `travel_to [0,28,1,10]` still looped through (43,6).
+222. `[note]` The controller's briefing was wrong twice: the three Route 113 trainers at (71,3) were NOT beaten (the
+     tool was right; it was a real double battle, then a third trainer), and "cross on row 7 or 5" does not exist.
+223. `[bug]` 173 again after the double battle: the losers' line returned as a yes_no prompt; `advance_dialog` said
+     "battle started" with an empty action; three hand A presses, then the next trainer's battle opened.
+224. `[rough]` A first direction tap that only turns the player looks like a blocked tile to the player; `walk_to`
+     of one tile should be used, or `press_buttons` should say "turned, not moved".
+
+## Run tides-04, stretch 15 (Opus player, 287 tool uses), 2026-11-22
+Out of the sandy corner by the stairs at (13,39) (not ledges; the (17,37) way did not move in the live game though the
+grid says walkable). Fiery Path, cable car (open), Mt. Chimney: Tabitha and Maxie beaten with no losses. Squall
+evolved to Crobat. Caught Spoink "Spring" (Jagged Pass). Healed and saved in Lavaridge. **Stopped at the Lavaridge
+Gym puzzle (`ask_user` q006)**: steam floor with hidden holes to the basement (4.2). The controller computed a route
+from the ROM's warp table and tile behaviours (0x68 hole on 1F, 0x29 geyser on B1F, 0x3B south ledge).
+
+225. `[bug]` `walk_to(17,37)` from (17,38) on Route 111 said "reached" in 2 steps; the screen did not move. Farther
+     targets walked 43 and 181 steps across the sandstorm triggers (220).
+226. `[rough]` Mt. Chimney: a dozen screen-picked targets came back "not walkable"; `get_state(detail)` gives no
+     layout and does not say which object is a trainer or the boss (about 15 calls of probing).
+227. `[bug]` 127 variant: on Fiery Path's arrival warp one Down press warps straight back out.
+228. `[rough]` `heal_at_center` at Route 112 (11,37) chose Fallarbor (332 steps); Lavaridge is next door behind a ledge.
+229. `[bug]` 113 again (Spring).
+230. `[bug, risk]` `battle_preview` `ko` text against a damaged foe is wrong both ways: Camerupt at 30/82 with Water
+     Gun 34.1 to 43.9%: "6.3% chance to OHKO" (most rolls KO); Gligar at 42/74 with max 51.3%: "guaranteed 2HKO"
+     (true, but read as a finish). Check that `ko` uses current HP.
+231. `[gap]` 152 again: Maxie's two Super Potions.
+232. `[check]` Tyrogue's typing unclear from the preview ("TYPE/Poison" in the text; Mud Bomb neutral).
+233. `[bug]` `use_item(TM39)` reported qty before 1 / after 1 though the TM was consumed (second use: not_in_bag).
+234. `[bug]` `grind` on Route 112 stopped "low_hp: Dune is in danger" at 93/93, jumped a one-way ledge that cut the
+     player off from Lavaridge, and its own `party_order` fix failed with menu_desync (198).
+235. `[bug]` `grind` in Lavaridge: refused "area unused" though the town has no encounter method at all. Its estimates
+     (36 to 200 battles per member to the cap) make grinding useless at this level.
+236. `[bug]` `pc_deposit` from Route 112 routed away from Lavaridge; from Mt. Chimney's summit it looped 50 legs at
+     the Jagged Pass mouth, each "reached" (127).
+237. `[bug]` `buy("Super Potion")` in Lavaridge walked into the Herb shop: not_sold_here; `buy("Energy Root")`:
+     no_clerk_menu and the BUY menu left open.
+238. `[gap]` 179 family: the Lavaridge Gym's holes, geysers and ledges are all in the ROM (warp table plus tile
+     behaviours); the walk tools could plan this room themselves.
+
+## Run tides-04, stretch 16 (Opus player, about 100 tool calls), 2026-11-22
+The computed gym route worked with one correction: a geyser lands the player one tile FURTHER in the step's direction
+on 1F, not on its own tile. Four gym trainers beaten. **Flannery beaten, 4 badges, cap 31, but two died**: Driftwood
+(Camerupt's sun Overheat, as a switch-in at 7 HP then a second one) and Bowline, the starter (Flareon's Trop Kick, 4x,
+after Rock Slide did not flinch). Both buried (Driftwood with his held Potion). Go-Goggles got. Healed and saved in
+Lavaridge. Party of four: Dune 28, Squall 27, Bollard 27, Sandpiper 23; eight wait in box 0. Six dead in the run.
+
+239. `[note]` Controller's route data: a geyser's arrival tile on 1F is one tile on in the step direction ((1,14)
+     left gives (2,14); (0,6) up gives (1,6); (7,2) right gives (8,2); (12,12) right gives (13,12)). A planner for this
+     room must model that. Warp tiles without the hole/geyser behaviour are plain ((13,17), (4,16), (4,18), (3,6) on
+     1F), but `get_state` lists them as warps.
+240. `[bug]` `walk_to` to basement (1,14): interrupted/dialogue with pos (2,14) on map 4.1, hint "stopped at (2,14) on
+     its way to (1,14)" though the map had changed; and no two_trainers stop: the geyser landed the player between
+     two trainers, straight into a double battle.
+241. `[bug]` 198 again: `party_order(Dune, Squall)` menu_desync; the other order worked.
+242. `[gap]` Color Change (Kecleon) not accounted for: Double Kick shown 91 to 120%, 94% OHKO.
+243. `[bug]` 144 again: Rock Slide on Flareon logged as 38 damage (net of the Sitrus heal; real 56). Preview said
+     72 to 85% (61 to 72 of 85 HP?): check whether the preview overstated OUR damage here.
+244. `[rough]` Misty Terrain was up every battle with no field source shown; Shell Armor made crit chance 0.0 but the
+     ability is named nowhere in the preview.
+245. `[bug]` Torkoal's Overheat at "pp: 0" still had damage rows and was still the `assumed_moves` pick (153, foe side).
+246. `[gap, cost a death]` Switch-in rows do not say that the switch-in takes the move the foe picked against the
+     Pokémon leaving the field (Torkoal's Overheat hit Bowline on the swap; Camerupt's hit Driftwood). Weather-boosted
+     damage after Sunny Day should also be checked against the rows.
+247. `[rough]` `bury` does not warn that the dead Pokémon holds an item; `take_item` refuses on the dead, so
+     Driftwood's Potion was buried with him.
+
+## Run tides-04, stretch 17 (Opus player, about 260 tool calls), 2026-11-22
+Rebuild stretch, no deaths. Party back to six: Breakwater withdrawn (evolved to Sudowoodo at 17), **Buoy** (Baltoy,
+Route 111 desert) caught; **Undertow** (Trapinch, Mirage Tower) caught and boxed. Exp. Share on. Dune learned Rock
+Smash (HM06), Bollard Bulk Up (TM08). Travelled Lavaridge, Route 113, Meteor Falls, Route 115, Rustboro side to
+**Petalburg**; healed and saved in its Center. Norman studied, not challenged. Party: Dune 30, Squall 28, Bollard 28,
+Sandpiper 24, Buoy 23, Breakwater 20 (cap 31). About ¥13,800.
+
+248. `[bug]` 127 family: in Meteor Falls `travel_to` Petalburg "reached" the Route 115 exit (6,39) 50 legs in a row,
+     twice, while each leg walked out through the entrance door (27,18) onto Route 114. `walk_to` from the arrival
+     tile (27,17) also stepped onto the door. Worked: press Left by hand off the arrival tile, then `walk_to`.
+249. `[bug, cause of 209/221]` Route 113 eastbound: a beaten, sleeping trainer stands on the only eastbound tile
+     (7,6). The graph treats the route as open, so `travel_to` Verdanturf and `walk_to` east ran 50 legs between
+     Fallarbor and Route 113, each "reached" or "map_changed", and walked WEST into Fallarbor instead of `unreachable`.
+250. `[bug]` `travel_to` Mirage Tower: failed/no_obstacle_found at (19,102), twice; the breakable rock was at (19,100)
+     (`interact` up from (19,101) smashed it).
+251. `[bug]` 154/234 again: `grind` at Mirage Tower stopped "low_hp: Dune is in danger (one foe hit can KO it)" at
+     94/99 and 99/99 (Magnitude's unknown power), and ended the session instead of going on. It also reported
+     `battles: 0` after a won battle that ended on a move-learn prompt. Desert: `no_encounter_tiles` (125).
+252. `[bug]` 198/241 again, with a likely cause: `party_order` menu_desync on every pair once Dune knew Rock Smash
+     (a field move adds a submenu entry; ids seen [0,35,1,2,8,32,7]). The party could not be reordered at all.
+253. `[bug]` `battle_preview` turn 1 in the desert sandstorm: `weather: null`, speeds without Sand Rush, though the
+     text said the sandstorm raged. Right from turn 2.
+254. `[gap]` Semi-invulnerable foe (Dig): our moves kept normal hit chance and OHKO text; the move missed.
+255. `[check]` Catch odds: Great Ball 1.0 at 34/58 HP (Baltoy) and 36/55 (Trapinch). Both caught, but check the formula.
+256. `[bug]` 115 again: evolution packet null ("no party Pokémon named 'Breakwater grew to LV. 17! What?
+     Breakwater'"); the next learn prompt: "mon None / move 'Slam' not resolved".
+257. `[bug]` `move_learned` event slot field wrong: HM06 replaced Dune's slot 0, event said 1; TM08 replaced
+     Bollard's slot 2, event said 4. The before/after `moves` arrays were right.
+258. `[bug]` 113 again (`nickname` menu_desync after a full-party catch; name taken).
+259. `[bug]` Match Calls again: `travel_to` stops with "dialogue", empty text, `prompt_open: true`; each call cost
+     about 5 single A presses with a `look` before each (about 20 calls in the stretch).
+260. `[bug]` A trainer's closing line came back as a `yes_no` choice_prompt though it was plain text.
+261. `[note]` The `two_trainers` stop on Route 115 worked; `interact` on each trainer gave two single battles.
+262. `[check]` `buy("Full Heal")` at the Mauville Mart: not_sold_here (may be right for this shop).
+263. `[cost]` Every `battle_turn` repeats the full `switch_ins` for all five bench members, about 8 to 10k tokens a
+     turn; hand-played wild battles are very dear in context.
+
+## Run tides-04, stretch 18 (Opus player, about 230 tool calls), 2026-11-22
+All seven Petalburg Gym trainers beaten, then **Norman beaten with no deaths: 5 badges, cap 33**. Bollard carried the
+fight (Charm, Double Kick, Power-Up Punch; Slaking has Truant, Spinda has Contrary). Got TM42 Facade and HM03 Surf.
+Healed and saved in Petalburg. Party: Dune 31, Bollard 31, Squall 30, Sandpiper 26, Buoy 26, Breakwater 24. Nobody
+in the party suits Surf; Kelp (Lotad) waits in the box. About ¥22,100 (estimated).
+
+264. `[gap]` Petalburg Gym doors: `walk_to` onto a door tile is `unreachable` and pressing Up does nothing; the doors
+     open only through a sign prompt ("Do you want to go through?"). Worked: `interact("up")` below the door, then
+     `choose(0)`. The walk tools do not know this kind of door.
+265. `[bug]` `travel_to` and `heal_at_center` from the gym's deep rooms: failed/warp_did_not_fire at (6,20) or
+     failed/unreachable after one room-to-room warp; 2 to 3 calls needed, each crossing one more warp (127 family).
+266. `[bug]` 127 again: `walk_to` from an arrival doormat walked back out through the warp.
+267. `[bug]` `interact` with the Gym Guide: interrupted/step_budget twice, text cut at "The door at the left lead".
+268. `[gap]` Preview and abilities: Contrary (Spinda) not shown until a "why" line after a switch, so Rock Smash and
+     Intimidate RAISED its stats; Truant stayed "phase unknown" all fight; Counter returned 76 to Dune (to 8 HP);
+     the Sitrus Berry of George's Vigoroth not listed; trainers' Hyper Potions (one per gym trainer, two for Norman)
+     not foreseen (152).
+269. `[bug]` Match Call / empty dialogue interrupted `travel_to` and `buy` twice in Petalburg (259).
+270. `[rough]` `interact("up")` facing Norman first moved the player one tile (no_dialogue); a second call was needed.
+
+## Run tides-04, stretch 19 (Opus player, about 330 tool calls), 2026-11-22
+Surf taught to Kelp (evolved to Lombre); `travel_to` surfs by itself. Route 103 swimmers, Route 118, the Weather
+Institute (Admin Shelly) and the rival May beaten; HM02 Fly got. **Fortree reached**, healed and saved. Catches:
+**Jellyfish** (Tentacool 34, Route 118 water, over the cap, boxed), **Monsoon** (Tropius 25, Route 119), **Doldrums**
+(Castform, Weather Institute gift; kept boxed and unused, D-172). **Breakwater died** (Sudowoodo 30, Route 119: `grind`
+started a battle with her at 68/92, could not run, a wild Masquerain's Bubble Beam). Seven dead in the run. Party:
+Monsoon 26, Buoy 29, Kelp 26, Dune 33, Squall 33, Bollard 33 (cap 33); Exp. Share OFF. Fortree Gym is behind flag 969.
+
+271. `[gap, cost a death]` `grind` led a battle with Breakwater at 68/92 against a route with a super-effective move,
+     its run failed, she died. It should heal first, or refuse a lead that a likely foe can KO from the HP it has
+     (the reverse of the false low_hp stops of 154/234/251).
+272. `[bug]` 113 again, twice (`nickname` menu_desync, party full).
+273. `[bug]` 115 again: Kelp's evolution packet null, text glued to "Marin got ¥600… Kelp". A grunt's closing line
+     came back as yes_no and `advance_dialog` would not clear it (260). Castform's gift ran straight through
+     `advance_dialog` to the nickname prompt with no stop before the gift was taken.
+274. `[bug]` `bury` at the Fortree door: map_changed twice with 0 steps (warp tile, 127). Worked from inside the Center.
+275. `[bug]` 252 again: `party_order` menu_desync; `grind` calls it and stops the same way. Reordering by PC deposit
+     and withdraw worked.
+276. `[gap]` `find_encounter(method="water")`: not_discovered ("surf bit prior not confirmed") from land on Route 119;
+     `walk_to` cannot plan across water, only `travel_to` surfs (its leg returns done/surfed; the water encounter
+     counted normally).
+277. `[gap]` 162 again: `travel_to` Fortree no_path "flag_clear:890" (cleared by beating Shelly at the Weather
+     Institute); Fortree Gym "flag_clear:969". 969 has no `setflag` in the ROM: it is the hide flag of the object in
+     front of the gym (vanilla: the unseen Kecleon, removed after the Devon Scope from Steven on Route 120). A gate
+     report should name the object and what removes it.
+278. `[bug]` Two trainers watching one tile (Route 118 (7,9); the Weather Institute grunts) block `walk_to` even with
+     fight_trainers=True; a hand step in started the double battle fine.
+279. `[bug]` 259 again (Match Call: prompt_open, `advance_dialog` returns choice_prompt, `find_encounter` refuses).
+280. `[gap]` Preview: no warning that confusion from Swagger also raises our Attack for self-hits, nor that Assurance
+     doubles after one; bosses' potions not shown (152).
+281. `[bug]` `battle_turn` run: "outcome_unknown" when a wild Tropius ended the battle with Whirlwind. Run odds
+     (after Scary Face speed drops) are shown nowhere.
+282. `[cost]` 263 again: 10 to 15k tokens per battle turn.
+
+## Run tides-04, stretch 20 (Opus player, about 420 tool calls), 2026-11-22
+Devon Scope got on Route 120. **Three died**: Undertow (Trapinch) and Kelp (Lombre, the Surf carrier) in a trainer
+fight ("Cristin"; the player's context was cut, details are in the event log only), and Lighthouse (Miltank 28,
+caught this stretch on Route 121) on Route 119, switched in to save Monsoon and one-shot by a wild Masquerain's
+rain-boosted Bubble Beam (preview: 43 to 50%; real 73 of 73 HP). Ten dead in the run. Catches: **Seafoam** (Venomoth,
+Route 120), **Lighthouse** (Miltank, Route 121), **Tidewrack** (Gyarados 22, Route 122). Stopped on the call budget,
+healed and saved in Fortree; Winona not fought. Party: Buoy 33, Monsoon 33, Dune 33, Squall 33, Bollard 33,
+Sandpiper 31. No healing potions in the bag; no Surf user in the party (Tidewrack can learn it).
+
+283. `[bug, cost a death]` `battle_preview` switch-in rows left out rain (and maybe the foe's Water Power ability):
+     Bubble Beam on the switch-in shown 42.8 to 50%, real 74.5% of max, about 1.5x the top roll. The preview for the
+     Pokémon on the field after the switch did show the rain-boosted numbers. This breaks the rule that the preview
+     never shows less than the game can deal. 253 again: turn 1 `weather: null` while "It is raining".
+284. `[bug]` 252 again: `party_order(Monsoon, Seafoam)` menu_desync; the other slot order worked.
+285. `[bug]` 274 again: `bury` from the Center's entry tile (7,8) walked out through the door three times
+     (map_changed, nothing deposited). Worked after `walk_to(7,5)` first.
+286. `[bug]` `catch` returned unknown_screen once; a second `catch` call finished it.
+287. `[bug]` A Cut tree reported on Route 121 at (31,5) was walkable. An item ball blocked a ledge path until
+     picked up with `interact`.
+288. `[bug]` `take_item`: menu_desync; the item stayed held.
+289. `[bug]` 278 again: double-battle trainers blocked `walk_to`.
+290. `[rough]` `travel_to(fight_trainers=True)` said "no way around" a trainer, then avoided him on the next call.
+291. `[note]` The graveyard box holds 11: Spindrift (level 2, Route 103, before the Poké Balls) is listed with the dead.
+     Check whether the death count the tools report includes it.
+292. `[process]` The player's context was cut mid-stretch and the final report lost the first half (the fight that
+     killed Kelp and Undertow, the Devon Scope scene). 450 calls with 10 to 15k-token battle turns is too long for
+     one agent: stretches from now on are capped at about 250 calls.
+
+## Run tides-04, stretch 21 (Opus player, about 50 tool calls), 2026-11-22
+Bought 6 Hyper Potions and 5 Super Potions (¥16,290 left). Devon Scope used in front of the gym: the Kecleon fled
+with no battle (Fortree's encounter still unused). **Stopped on the gym's turnstile gates** (q007), saved inside the
+gym at (14,18). No fights, no deaths.
+
+293. `[gap, blocks play]` Rotating gates (Fortree Gym; the Trick House uses the same code): the pathfinder treats the
+     room as plain walls and floor, so `walk_to`/`travel_to` return unreachable. The gates are fully in the ROM:
+     puzzle table at 0x955D3C (8 bytes per gate: s16 x, s16 y, u8 shape, u8 orientation; 8 Fortree gates then 11
+     Trick House ones, same as vanilla), arm layout at 0x959504, the four push tables at 0x959484 (indexed by the
+     DESTINATION tile minus gate plus 2; high nibble 2 = clockwise, 1 = anticlockwise; low nibble arm*2+long), and
+     the swept-tile tables at 0x9594C4 (clockwise) and 0x9594E4. A gate sits on the top-left corner of its tile;
+     orientations reset on map load. A BFS over (tile, 8 orientations, trainer positions) finds a 99-step route from
+     the door to the leader (controller's scratch script; the route is in the stretch 22 prompt).
+294. `[bug]` `walk_to` returning failed/unreachable still walked 7 to 23 steps, once back through a gate, undoing
+     hand-made progress. Unreachable should mean no movement.
+295. `[rough]` `interact("down")` outside the gym moved the player one tile (no_dialogue) before the second call
+     opened the prompt (270 again). `travel_to` to the tile of an unseen blocker says "not walkable" with no hint.
+296. `[gap]` No way for the player to see wall and gate layout as text: it read arms from 240x160 screenshots and
+     misplaced them. A text grid of the room (walls, gates and their arms, trainers with facing and range) is needed.
+
+## Run tides-04, stretch 22 (Opus player), 2026-11-22: **the run is lost at Winona**
+The computed gate routes worked: route A matched every checkpoint (three battles where predicted: two doubles, one
+single), route B (all five beaten, fresh entry) matched to (15,3). Monsoon died in the second gym double (Wing
+Attacks from Pidgeot and Aerodactyl). Shared exp in the doubles took Dune and Squall to 34, over the cap 33: both
+benched. Winona was fought with four (Buoy, Seafoam, Bollard, Sandpiper): Fearow, Tropius, Skarmory and Pelipper
+fell, then Altaria (Dragon Dance to +2 Speed, 43/115 HP left) took all four. White-out; 15 dead in the run; 5 badges.
+The run ended after stretch 22; the user had already ordered a pause for a fix round (D-173).
+
+297. `[note]` The rotating-gate model of item 293 is confirmed live: both routes matched every checkpoint.
+298. `[gap]` `press_buttons`: the first tap of a new direction only turns the player, so a list of moves needs one
+     more press at each change of direction, and longer releases (30 to 36 frames) on gate tiles. One step went
+     off-route before the player found this. A "step" primitive that moves exactly one tile is missing.
+299. `[bug]` 285 again: `bury` from inside the gym walked out of the gym (map_changed at (5,7) outside), twice.
+300. `[gap, led to the loss]` Exp in double battles: every Pokémon sent out gains exp; nothing before the battle
+     (`battle_preview`, the cap rule) warned that members at the cap would pass it. Dune and
+     Squall, the two strongest, were benched before the leader. The warning came only after each KO.
+301. `[bug]` `grind`: switched Sandpiper in, who took heavy damage (21/87), and left the party order changed (271, 275).
+302. `[gap]` Preview: Gale Wings shown only as "priority +1" with no ability named; the Flying Gem not modelled (268).
+303. `[bug]` Hit log: 47 damage credited to "Whirlwind" on Sandpiper (the HP gap of the Pokémon dragged in).
+304. `[bug]` 252 again: `party_order(Monsoon, Buoy)` menu_desync; the other order worked.
+305. `[check]` After the white-out `save_game` and `bury` refuse with run_over (right), so the four that fell to
+     Altaria are not in the graveyard box. Check that the ledger and the event log record them as dead with cause.
+306. `[process]` The run was lost with the two best Pokémon alive on the bench and the potions spent on gym
+     trainers. The player chose to fight with four; that is its call (D-171), but the tools gave it no clear view of
+     "exp this battle would put X over the cap" before the battle.
+
+## Corrections after the audit of 2026-11-22 (docs/audits/2026-11-22/README.md)
+Old entries are not edited; these supersede them.
+- 283: the cause was the foe's Water Power ability, dropped silently by the preview (`preview.py:132`); the rain WAS in
+  the switch-in row. The prompt advice "multiply by 1.5 in weather" given to stretches 21 and 22 was wrong.
+- 203 and 230: not faults (re-run against the calc and the event log).
+- 291: Spindrift was caught after the Poké Balls and counts as a death. tides-04 ended with 16 dead, not 15.
+- 305: not a fault; the four that fell to Altaria are logged with cause and dead in the ledger.
+- New, found by the audit in the tides-04 files: no trainer name recorded in any of 89 trainer battles; 17 of 27 cast
+  members without a nickname; Castform's gift not logged; Wally's tutorial Zigzagoon counted as a gift, which spent
+  Petalburg City's encounter.
+
+## Fix rounds 1 to 3 after tides-04: what is closed (2026-11-23)
+Old entries are not edited. The items each round owns are listed in `docs/superpowers/specs/2026-11-22-fix-round-design.md`;
+the decisions are D-173 to D-198. "Proven live" means a check on a test run (`run-live-checks`, `-2`, `-3`) replayed
+the real place with the code of that round; the reports are under `.superpowers/sdd/` (git-ignored working files).
+
+**Round 1, preview safety and the cap warning.** Closed in code and tests: 114, 135, 145, 153, 169, 171, 202, 245, 251,
+253, 254, 280, 283, 300, 306. Proven live: the unmodelled-ability bound (Water Power measured at x2.0, the bound holds),
+turn-1 weather, a foe's setup move (Brawly's Bulk Up), a two-turn hidden move, growing and power-range moves, the
+exp-over-cap note in a double battle, and `check-log` finding no hit above the preview.
+
+**Round 2, walking, menus and packets.** Closed in code and tests: the door and warp loops (122, 127, 141, 158, 182, 209,
+211, 221, 227, 236, 248, 249, 265, 266, 274, 285, 299), `unreachable` / `blocked` (142, 159, 177, 207, 214, 294), the
+party submenu (198, 241, 252, 275, 284, 288, 304), `nickname` with a full party (113, 128, 168, 185, 199, 216, 229, 258,
+272), evolutions and learns (115, 121, 140, 174, 188, 192, 205, 215, 256, 273), prompts and A presses (99, 117, 123,
+124, 157, 166, 173, 206, 223, 259, 260, 269, 279, 286), the hit log (144, 152, 194, 231, 243, 281, 303), and the small
+ones (119, 156, 163, 184, 200, 233, 237, 257, 267, 270, 295). Proven live: door loops, bump and tap timing, the
+level-up boxes, naming with a full party (a space in a name, 10 and 11 characters), an evolution allowed and one
+cancelled (B held through the scene), a first catch through the Pokédex page, a catch sent to the PC logged, a TM
+taught and a TM cancelled, the berry heal order, a trainer's potion logged to its owner, Roar ending a wild battle,
+a confusion self-hit, `interact` refused at a door, a gift's yes/no and a scripted multichoice. Not reached live:
+Briney's boat prompt, "BOX X was full", a foe's Whirlwind, Fiery Path, the Petalburg Gym Guide's long dialogue.
+
+**Round 3, tools stay tools; notes and recap.** Closed in code and tests: `grind` cut down (97, 139, 154, 189, 234, 235,
+251, 271, 301), choices exposed (109, 145, 148, 176, 197 in part, 218, 228, 237, 262, 278, 289, 290), notes, recap and
+the wiki (149, 196, 222, 292), what is extracted is shown (134, 146, 151, 152, 169, 170, 204, 231, 232, 242, 244 in
+part, 268, 302), cost (164 in part, 195, 224, 226, 263, 282, 296 in part, 298), the small ones (147, 150, 172, 183,
+247, 281). Proven live: `grind` handing back on danger (Route 112 at 68% HP, Mirage Tower), no table no refusal, taking
+an item from the dead, Brawly (both sides' ability and item, the Sitrus note, his Super Potions counted down, the
+multi-hit KO text), the Counter bound, no switch-in row for the dead, the compact turn results, the run chance rising
+by 30/256 after a failed run, the two-trainer stop, the Center and shop choice, the room objects and grid, the boss's
+tile and "never below", a note tagged on a test run and read back, a restart in the middle of a battle. Not reached
+live: Norman (Truant, Contrary), the detour stop, a refused run, walks and PC tools across unused grass, a confusion
+self-KO. In part only: 161, 165, 190 (objects listed from templates; the live cause is round 5), 197 (the detour is
+shown; the sandstorm tiles are round 4's step triggers), 244 (Flannery's Misty field is read from the battle text; map
+or trainer is not settled).
+
+**New items met during the live checks** (numbering continues): the faults of the three live sessions are listed in
+the reports and assigned in D-188, D-191, D-196 and D-198. Those still open after round 3 belong to round 4 (the record
+and the world data: Leech Seed and binding damage in the hit log, slots counted from 0, trainer names, the cast, the
+sand and ash encounter tiles, objects that never move, step triggers, boats and the cable car in the world graph) and
+round 5 (the Match Call screen, battle text from the ROM's own tables).
+307. `[process]` A scratch copy of older code made with `git archive` imports the LIVE package when run with
+     `uv run python` (the package is installed editable). Without `PYTHONPATH=.` in the copy, a "this test fails
+     without the fix" check tests the current code and proves nothing.
+
+## Fix round 4 after tides-04: what is closed (2026-11-29)
+Round 4 (the run record and the world data; plan `docs/superpowers/plans/2026-11-23-fix-round-4-record-and-world.md`, decisions D-197 to D-201) was built, reviewed three times as a whole, fixed in one wave and proven on the test run `run-live-checks-3` in three live sessions: a world session (17 of 22 checks passed), a record session (10 of 14), and a re-check of every fault those two found (24 fixed, none not fixed, 3 not reached). Closed: 108, 113, 118, 125, 128, 130, 131, 136, 138, 142, 159, 160, 162, 168, 177, 178, 179, 180, 185, 187, 193, 197, 199, 201, 207, 209, 210, 213, 216, 217, 218, 220, 221, 225, 229, 238, 239, 240, 249, 250, 258, 264, 265, 271, 272, 273 (the gift part), 276, 277, 287, 301; and the record faults found on the way (a loan, trainer names, a gift into the PC, a death inside `grind`, a multi-hit KO's effectiveness: item 143's cause). In part: 121 (the cast follows evolutions), 164 (solid objects), 212 (trainers listed). Not reached live: the prompt doors behind a variable (no variable cheat yet: round 5), a faint's prediction row, the berry and Leech Seed records in a fresh battle, a trade (none tried; the ROM has four, found by round 5's survey). The cable car became a ride in round 5 (Task 18).
+
+**New items met during round 4's live checks** (the full list with calls and results is in the three live reports under `.superpowers/sdd/2026-11-23-fix-round-4-record-and-world/`; the worst are listed here):
+308. `[world]` `travel_to` walked onto a rival-scene step tile on the river route and a three-Pokémon rival battle started with no stop; a Pokémon of the test run died. Fixed (D-201 1): battle-starting step tiles stop the walk like a trainer in sight.
+309. `[record]` `grind` wrote each battle's KO one battle late and lost the finished battles when the server died mid-grind. Fixed (D-201 5).
+310. `[battle]` The defeat pages of a two-trainer battle came back as a yes/no prompt with no box on screen (a blind A press risk). Fixed (D-201 5); the raw text showed the wait-for-A code the fix relies on.
+311. `[world]` Trainer sight ignores an object standing in the line of sight: a double was predicted where the game started a single (re-check, fault 1). Open: round 5's fix wave.
+312. `[world]` `grind` on the route with the day-care fence ended `failed/blocked` on an object twice; `find_encounter` from the next tile worked. Open: round 5's fix wave.
+313. `[text]` A trigger stop on a same-map leg has no `resume`; `heal_at_center`'s trigger stop does not say "may start" or name the way through; the late area behind a variable-gated door answers "no route even with every gate open". Open: round 5 (variables are read there).
+
+## Fix round 5 after tides-04: what is closed (2026-11-30)
+Round 5 (rotating gates and ROM independence; plan `docs/superpowers/plans/2026-11-24-fix-round-5-gates-and-rom-independence.md`, decisions D-202 to D-205) was built in 28 tasks (Task 28, `choose_party` on real runs, is not built: no partner battle on this ROM), reviewed per task and as a whole in three areas, fixed in one wave plus one follow-up batch, and proven on the test run `run-live-checks-3` in three live sessions (18 PASS, 5 FAILED, 8 NOT REACHED; the re-check found all 8 fixed faults fixed). Closed: 186, 259, 264, 265, 269 (as far as the tools go: a call still stops a walk, the game locks the field), 279, 293, 294 (part), 296, 297, 311, 312; the live faults of round 5 below marked fixed. Not reached live: a turn-order-reversing field and a partner battle (neither is on this ROM), the whiteout texts, a full box, a real trade's OT id, the surf bit at the dismount, an Egg's nickname.
+
+**New items met during round 5's live checks** (full lists in `task-27a-live-report.md`, `task-27b-live-report.md`, `task-27c-live-recheck-report.md` under `.superpowers/sdd/2026-11-24-fix-round-5-gates-and-rom-independence/`):
+314. `[world]` Walks through rotating gates stopped as `interrupted/overshot` when a press only turned the player. Fixed (D-204 1).
+315. `[world]` `travel_to("Dewford Town")` from Mr. Briney's cottage walked out and failed `no_path`: the planner took a ride that was not offered. Fixed (D-204 1, 4).
+316. `[world]` Two trainers on the current routes and a two-trainer pair on Route 103 started battles with no stop: the trainers walk, and sight was read from their start tile only. Fixed (D-204 2).
+317. `[world]` `travel_to` over a current reported reached while the player was still carried. Fixed; a current that crosses a map edge now ends `interrupted/script_lock` with no hint (the next call says reached). Open.
+318. `[battle]` `battle_turn` run pressed RUN against Arena Trap (the game refused; no turn lost). Fixed (D-204 5).
+319. `[world]` Sky Pillar: `travel_to` says `no_path` from the sea; the graph builds Route 131 from base layout 47, the game loads 319. Open (honest refusal).
+320. `[battle]` A Truant battler that comes in after a faint loafs on its first turn; the preview says it acts (safe side). Open.
+321. `[battle]` The doubles preview had no rows for our right seat on the first turn (the foe's rows against it were there). Open.
+322. `[text]` The Briney ride stop keeps "may not be offered yet" while the ride is offered; the Groudon/Kyogre tile is listed as `unknown_effect` while the hint names the battle; the grid drew a trainer on Route 110 (10,19) where nobody stands. Open.
+
+## Fix round 6: what is closed (2026-11-30)
+Round 6 (the round 5 report's open items, Dive and the Mach Bike; spec `docs/superpowers/specs/2026-11-30-fix-round-6-design.md`, plan `docs/superpowers/plans/2026-11-30-fix-round-6.md`, decisions D-206 to D-211) was built in 9 tasks (Task 7c, falls, dropped by D-208), reviewed per task and as a whole in two areas, fixed in one wave, and proven on the test run `run-live-checks-3`: a live session (6 PASS, 3 FAILED) and a re-check of the live fixes (3 FIXED, 1 fixed in the guide only). Closed: 317, 319 (the planner reaches Sky Pillar from the sea; its climb is the user's, D-208), 321 (party fallback; the empty read did not come back live). Also: unusable gifts (D-206 2, D-209), cracked floors and holes, Dive both ways, straight Mach Bike rides.
+
+**New items met during round 6's live checks** (`task-9-live-report.md`, `task-9b-live-recheck-report.md` under `.superpowers/sdd/2026-11-30-fix-round-6/`):
+323. `[world]` Emerging from a dive needs B, not A; the tool pressed A. Fixed (D-211).
+324. `[world]` While riding, the bike's bag entry reads WALK, so getting off failed and every walk after a ride failed. Fixed: the entry is found by USE's function in the ROM (D-211).
+325. `[world]` A ride's walk to its start stepped on a ladder (Granite Cave B1F (8,5)) and the result said `ride_line_blocked`. Fixed (D-211).
+326. `[text]` Inside Sky Pillar, the stop at the closed door 24.78 (14,5) (`MB_SKY_PILLAR_CLOSED_DOOR`) says "pick a tile next to it" and names neither the closed door nor `ask_user`; the guide's travel topic says to `ask_user` (D-208). Open.
+327. `[text]` A `no_path` to a goal upstream of a current names a Slateport story gate. Open.
+328. `[gap]` Not reached live: a hole as a path-through and as a goal (Granite Cave has none), flag 739 at a new game (the `reachable_now` note at 0 badges), a forced unusable-gift send-out (it would end the test run), the dash's `interrupted/map_changed` path.
+329. `[minor]` Round 6 review minors left open: the "crosses a hole" text when the goal is a hole; `_yes_sends_gift` not gated on battle (a nickname yes refused out of battle when only unusable gifts are alive); the bike get-off before a walk's refusals; `_use_bike(True)` also uses the get-off alias (an Acro Bike); `nuz extract --only` rewrites the extraction report from the steps that ran only; the script walker misreads a `callnative`'s data on Route 117. Open.

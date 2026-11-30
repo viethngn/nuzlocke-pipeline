@@ -5,12 +5,14 @@ prompt ("Delete a move to make room for X?"). In order:
   1. Reads the controller function while the prompt is up and records it as
      ``battle_signatures["yes_no"]`` (D-057). Nothing is pressed before that.
   Nothing is pressed unless the screen backs the text (both buffers keep stale strings): the battle prompt needs
-  callback2 == battle and the yes/no controller; the field one needs a two-option sMenu open with the cursor on YES.
+  callback2 == battle and the yes/no controller; the field one needs the YES/NO box itself open (a two-option sMenu
+  whose window is up and 4 tiles high, cursor on YES), not only the question's text: the party menu holds the whole
+  question in gStringVar4 while it still pages "X wants to learn..." / "However..." (live, field TM).
   2. Presses A (Yes) once (battle: Up first, as its cursor is not a known symbol; only when the yes/no controller was
      recorded on an earlier run or prompt, and the live one equals it: a first sight records it and stops), finds the forget screen's callback2 -> ``mode_signatures["move_forget"]``.
-  3. Presses Down/Up (two cycles) to find the cursor byte -> symbol ``gMoveForgetCursor``. The cursor
-     lives in the summary screen's heap struct, so its address is only a candidate until it has
-     followed the presses twice; `learn_move` re-checks it before every A.
+  3. Presses Down/Up (two cycles) to find the cursor byte -> symbol ``gMoveForgetCursor``: evidence only. It lives in
+     the summary screen's heap struct (no malloc header of its own), whose address differs between the field and a
+     battle (tides-04), so `learn_move` calibrates the cursor on the screen itself every time.
   4. STOPS on the forget screen. It never presses A there (that would forget a move), and it does not
      press B: whether B on that screen returns to "Stop learning X?" is not confirmed from the
      expansion source, so the controller backs out by hand and reports what B did.
@@ -52,8 +54,9 @@ def step_learn_move(c: EmuClient, ask: Ask, out: Found) -> bool:
     # both text buffers keep their last string after the prompt closes: the text alone never earns a press
     if "should a move be deleted" in shown_var and "delete a move" not in shown:
         if cb in (over, bat) or _field_yes_no(c, out) != 0:
-            out.pending["learn_move"] = (f"field text {shown_var[:50]!r} but no YES/NO menu with the cursor on YES is open "
-                                         f"off the overworld (callback2 0x{cb:08X}); stale text? pressed nothing")
+            out.pending["learn_move"] = (f"field text {shown_var[:50]!r} but no YES/NO box with the cursor on YES is open "
+                                         f"off the overworld (callback2 0x{cb:08X}): stale text, or the question still "
+                                         "paging; press A through its pages until YES/NO shows, then run again. Pressed nothing")
             return False
         return _forget_screen(c, out, gm, over, bat, field=True)
     if "delete a move" not in shown and "give a nickname" not in shown:
@@ -81,13 +84,17 @@ def step_learn_move(c: EmuClient, ask: Ask, out: Found) -> bool:
 
 
 def _field_yes_no(c: EmuClient, out: Found) -> int | None:
-    """The cursor (0 = YES) of an open two-option sMenu, or None when none is open or it cannot be read."""
-    from pipeline.rom.discover.field_menus import read_smenu, window_open
-    sm = out.symbols.get("sMenu")
-    if sm is None:
+    """The cursor (0 = YES) of an open YES/NO box (a two-option sMenu whose window is up and 4 tiles high, as
+    MenuDriver.yes_no reads it), or None when none is open or it cannot be read."""
+    from pipeline.rom.discover.field_menus import WINDOW_BYTES, WINDOW_COUNT, read_smenu
+    sm, gw = out.symbols.get("sMenu"), out.symbols.get("gWindows")
+    if sm is None or gw is None:
         return None
     m = read_smenu(c, sm.addr)
-    return m["cursor"] if m["max"] - m["min"] == 1 and window_open(c, out, m["window"]) else None
+    if m["max"] - m["min"] != 1 or m["window"] >= WINDOW_COUNT:
+        return None
+    ent = c.read(gw.addr + m["window"] * WINDOW_BYTES, 5)
+    return m["cursor"] if ent[0] != 0xFF and ent[4] == 4 else None
 
 
 def _record_yes_no(c: EmuClient, out: Found, ctrl) -> int | None:
@@ -175,7 +182,8 @@ def _forget_screen(c: EmuClient, out: Found, gm, over, bat, *, field: bool) -> b
         out.pending.pop(FORGET_SYMBOL, None)
         out.add(FORGET_SYMBOL, cands[0], 1,
                 "forget-move screen: byte +1 on Down and back on Up, 2 cycles; 1 candidate. It sits in the "
-                "summary screen's heap struct (not a fixed global): learn_move re-reads it before every A")
+                "summary screen's heap struct (not a fixed global): evidence only, learn_move calibrates the cursor on "
+                "the screen every time")
         if _byte(c, cands[0]) > 4:
             out.pending[FORGET_SYMBOL] = f"candidate reads {_byte(c, cands[0])} after the cycles, not 0-4"
             del out.symbols[FORGET_SYMBOL]
@@ -188,3 +196,4 @@ def _forget_screen(c: EmuClient, out: Found, gm, over, bat, *, field: bool) -> b
         "returns to 'Stop learning X?' (then answer as you like); learn_move's skip path relies on No at "
         "'Delete a move?' instead, so B here is not needed by the code")
     return ok
+

@@ -6,6 +6,7 @@ import subprocess
 
 HINT = "Stop pressing buttons. Ask the user this question in chat, then call user_answer(qid, answer)."
 KINDS = ("puzzle", "rules", "other")
+TEST_TAG = "(test run)"  # after the key of a wiki note a test run wrote: readers may show or skip it
 _run = subprocess.run  # tests replace this: they must never call osascript
 
 
@@ -56,8 +57,50 @@ def _area_page(rec, ev) -> tuple[str, str]:
             return aid, ex.areas[aid]["name"]
     except Exception:  # noqa: BLE001
         pass
-    name = ev.get("map_name") or "unsorted"
+    name = ev.get("town") or ev.get("map_name") or "unsorted"     # a page per town, not per building
     return slug(name) or "unsorted", name
+
+
+def is_test_run(rec) -> bool:
+    """The run's run.json story is the test story (dev.TEST_STORY); no readable run.json is a real run."""
+    from pipeline.dev import TEST_STORY
+    from pipeline.run.context import load_run_json
+
+    try:
+        return load_run_json(rec.run.dir).get("story") == TEST_STORY
+    except Exception:  # noqa: BLE001 - no readable run.json: not a test run
+        return False
+
+
+def append_wiki_line(rec, ev, text: str, key: str) -> tuple[str, bool]:
+    """Append `- <date> <key>: <text>` to the ROM wiki page of `ev` (rulings for a rules question, else its area's page).
+    Skipped when the page has `key` already, or, for a tagged key (`run/eid [topic]`, maybe ending in TEST_TAG), a
+    line with the same tag and text (a test-run note also counts a real run's line). Returns (the page's path relative
+    to the ROM folder, whether the line was written)."""
+    from pipeline import paths
+    from pipeline.run.events import EventLog
+
+    root = paths.rom_dir(rec.run.rom_id)
+    wiki = root / "wiki" / "wiki"
+    if ev["data"].get("kind") == "rules":
+        page, title = wiki / "rulings.md", "Rulings"
+    else:
+        stem, title = _area_page(rec, ev)
+        page = wiki / "areas" / f"{stem}.md"
+    page.parent.mkdir(parents=True, exist_ok=True)
+    tag = key.partition(" ")[2]
+    # only a note's `[topic]` key dedupes on text; an answer (maybe tagged) dedupes on its key alone
+    wanted = {f"{tag}: {text}", f"{tag.removesuffix(' ' + TEST_TAG)}: {text}"} if tag.startswith("[") else set()
+    with EventLog(wiki)._locked():  # one lock (<rom>/wiki/wiki.lock) for every page: runs share the wiki
+        if not page.exists():
+            page.write_text(f"# {title}\n\n")
+        body = page.read_text(encoding="utf-8")
+        same = any(ln.split(" ", 3)[3:] and ln.split(" ", 3)[3] in wanted for ln in body.splitlines())
+        write = f" {key}: " not in body and not same
+        if write:
+            with page.open("a", encoding="utf-8") as f:
+                f.write(f"- {datetime.date.today()} {key}: {text}\n")
+    return str(page.relative_to(root)), write
 
 
 def user_answer(rec, qid: str, answer: str) -> dict:
@@ -77,22 +120,10 @@ def user_answer(rec, qid: str, answer: str) -> dict:
             rec._write_state(st, None, eid)
         else:
             eid, answer = old["id"], old["data"].get("answer", "")
-        from pipeline import paths
-
-        wiki = paths.rom_dir(rec.run.rom_id) / "wiki" / "wiki"
-        if q["data"].get("kind") == "rules":
-            page, title, d = wiki / "rulings.md", "Rulings", wiki
-        else:
-            stem, title = _area_page(rec, q)
-            page, d = wiki / "areas" / f"{stem}.md", wiki / "areas"
-        d.mkdir(parents=True, exist_ok=True)
-        if not page.exists():
-            page.write_text(f"# {title}\n\n")
-        key = f"{rec.run.run_id}/{eid}"  # event ids restart per run but the wiki is per ROM
-        if f" {key}: " not in page.read_text(encoding="utf-8"):
-            with page.open("a", encoding="utf-8") as f:
-                f.write(f"- {datetime.date.today()} {key}: Q: {_one_line(q['data']['question'])} A: {_one_line(answer)}\n")
-        out = {"status": "done", "event_id": eid, "wiki": str(page.relative_to(paths.rom_dir(rec.run.rom_id)))}
+        page, _ = append_wiki_line(rec, q, f"Q: {_one_line(q['data']['question'])} A: {_one_line(answer)}",
+                                f"{rec.run.run_id}/{eid}"  # event ids restart per run but the wiki is per ROM
+                                + (f" {TEST_TAG}" if is_test_run(rec) else ""))
+        out = {"status": "done", "event_id": eid, "wiki": page}
         return out if old is None else {**out, "already": True, "answer": answer}
     except Exception as e:  # noqa: BLE001
         return {"status": "failed", "reason": "record_error", "hint": f"{type(e).__name__}: {e}"}

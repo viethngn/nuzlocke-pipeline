@@ -17,6 +17,7 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 | sb1.pos | 0x00000000 | 0x00000000 | +0x0 | x u16 at 0x0200C9A0 +1 on Right, -1 on Left; y at x+2 on Down/Up |
 | sb1.location | 0x00000004 | 0x00000004 | +0x0 | map group/num at SaveBlock1+0x4 changed across warp (0,9 -> 1,0); SaveBlock1 relocated 0x0200C9A0 -> 0x0200C978 across the warp; all candidate offsets ['0x4', '0x5', '0x6', '0x27', '0x28', '0x2d', '0x2e', '0x31', '0x32'] |
 | sb2.playerName | 0x00000000 | 0x00000000 | +0x0 | text at SaveBlock2+0x0 decodes to 'Berlioz', matches typed name |
+| sb2.playerGender | 0x00000008 | 0x00000008 | +0x0 | added by hand (2026-11-23, fix round 4 Task 26), not by a discover run: measured live (fix round 3 Task 33 live session; fix round 4 Task 2 read it again): one read of *gSaveBlock2Ptr + 8 gave 0 with the boy player sprite on screen; vanilla offset (pret/pokeemerald include/global.h); 1 (girl) not observed on this ROM |
 | sb2.playerTrainerId | 0x0000000A | 0x0000000A | +0x0 | u16 at SaveBlock2+0xA = 14218, matches trainer card |
 | gStringVar4 | 0x0203B124 | | | live 2026-11-16 PC probe: encoded player name followed by "booted up the PC" within 40 bytes; 1 candidate; TV probe decodes "MOM might like this program..."; vanilla prior 0x02021FC4 |
 | sMenu | 0x02018AD4 | | | live PC menu: cursorPos byte at +2 (0x02018AD6) goes x -> x+1 on Down -> x on Up; 1 candidate; vanilla prior 0x0203CD90 |
@@ -24,11 +25,12 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 | sLockFieldControls | 0x03005644 | | | live: 0 when free and while walking, 1 during the PC message+menu and the TV message, 0 after close (2 independent scripts); 4 candidates behaved identically: 0x02005671 (inside gObjectEvents: follower frozen flag, excluded), 0x0201F3D0, 0x0201F510 (EWRAM alternates), 0x03005644 (IWRAM, chosen: vanilla keeps it in IWRAM) |
 | gDisplayedStringBattle | 0x020000CC | | | EWRAM buffer holds the encoded battle text (1 candidate(s): 0x020000CC); 'What will' prompt starts here |
 | gBattleMons | 0x02000360 | | | u16 species 255 + level/hp/maxHP/stats/moves/pp/nickname/personality matched the lead mon at +0x0..; entry 1 at +0x60 holds gEnemyParty[0] (species 263, level 2); layout discovered by value, not from the 1.9.3 header: species@0x0, attack@0x2, stats@0x2, defense@0x4, speed@0x6, spAttack@0x8, spDefense@0xA, moves@0xC, ivs@0x14, statStages@0x18, ability@0x20, types@0x22, pp@0x25, hp@0x2A, level@0x2C, maxHP@0x2E, item@0x30, nickname@0x32, personality@0x4C, status1@0x50, status2@0x54, otId@0x58; inferred (zero at discovery): item, status1, status2 |
-| gActionSelectionCursor | 0x02000834 | | | u8 0 at the FIGHT menu, +1 after Right, back to 0 after Left (2 cycles); 1 candidate(s): 0x02000834 |
-| gMoveSelectionCursor | 0x02000838 | | | u8 0 in the move menu, +1 after Right, back to 0 after Left (2 cycles); lead has 2 move(s) (fewer than 3, so Right/Left used instead of Down/Up); 1 candidate(s): 0x02000838 |
+| gActionSelectionCursor | 0x02000834 | | | u8 0 at the FIGHT menu, +1 after Right, back to 0 after Left (2 cycles); 1 candidate(s): 0x02000834; widened to u8[4]: 1.9.3 u8[MAX_BATTLERS_COUNT]; entry 0 discovered earlier; every use is read back |
+| gMoveSelectionCursor | 0x02000838 | | | u8 0 in the move menu, +1 after Right, back to 0 after Left (2 cycles); lead has 2 move(s) (fewer than 3, so Right/Left used instead of Down/Up); 1 candidate(s): 0x02000838; widened to u8[4]: 1.9.3 u8[MAX_BATTLERS_COUNT]; entry 0 discovered earlier; every use is read back |
 | gBattlerControllerFuncs | 0x03002244 | | | u32 [0] is ROM pointer 0x0805CD35 in the action menu (also after B from the move menu) and 0x0805D5CD in the move menu, constant across 4 / 3 snapshots over 30 frames; [1] is a ROM pointer throughout; constant 0x080666D1 during the RUN text; 1 candidate(s) after narrowing |
 | sb1.bagPokeBalls | 0x00000740 | | | u16 item id 1 (POKé BALL) at SaveBlock1+0x740; quantity XOR key16 0xC110 == 5 (the in-game count); 2 candidate(s) |
 | sb2.encryptionKey | 0x000000AC | | | u32 at SaveBlock2+0xAC has low 16 bits 0xC110, the key that makes the ball quantity read 5; vanilla offset |
+| sb2.autoRun | 0x00000F2C | | | measured live on a test run, 2026-11-20 (Route 116), five toggles labelled by the game's message: bit 0 of 0x0200C8D8 read 1 after every "Auto Run Enabled." and 0 after every "Auto Run Disabled.", and stayed 1 through a 5-step walk; gSaveBlock2Ptr read 0x0200B9AC then, so SaveBlock2+0xF2C (vanilla sizeof(SaveBlock2) is 0xF2C: Seaglass appended it); read through the pointer, the save blocks relocate |
 | gBagPosition.pocket | 0x0200B0F1 | | | battle bag: byte +/-1 on Right/Left and restored; structural: cursorPosition[pocket] == pocket+3+2*pocket (pocket 1); 2 pocket and 53 cursor candidate(s) |
 | gBagPosition.cursor | 0x0200B0F6 | | | battle bag: byte +/-1 on Down/Up and restored; structural: cursorPosition[pocket] == pocket+3+2*pocket; 2 pocket and 53 cursor candidate(s) |
 | gBagPosition | 0x0200B0EC | | | structural: struct BagPosition base = pocket byte 0x0200B0F1 - 5; 2 pocket and 53 cursor candidate(s) |
@@ -40,18 +42,25 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 | sStartMenuActions | 0x0201D334 | | | start menu: 7 (sMenu entry count) distinct u8 action ids at 0x0201D334, each indexing the ROM table of {text, func} entries at 0x0895F500; texts ['POKéDEX', 'POKéMON', 'BAG', 'DEXNAV', '', 'SAVE', 'OPTION']; 1 candidate |
 | gStartMenuCursor | 0x02018AD6 | | | start menu: u8 +1 on Down and back on Up (2 cycles), it is sMenu.cursorPos (sMenu 0x02018AD4 + 2); 6 candidate(s) |
 | gPartyMenuCursor | 0x0201996D | | | party menu: u8 +1 on Down and back on Up (2 cycles), reads [0, 1, 2, 3, 4, 5, 7, 0] over Down x7 (slots 0..5, CANCEL, wrap); 3 cycling candidate(s), the only one that leaves 0..5 on CANCEL |
-| sPartySubmenuActions | 0x0201D82F | | | party submenu: 6 (sMenu entry count) distinct u8 action ids at 0x0201D82F, each indexing the ROM table of {text, func} entries at 0x0869ECF0; texts ['SUMMARY', 'SWITCH', 'FOLLOWER', 'ITEM', 'POKéDEX', 'CANCEL']; 1 candidate |
+| sPartySubmenuActions | 0x0201D82F | | | party submenu: 6 (sMenu entry count) distinct u8 action ids at 0x0201D82F, each indexing the ROM table of {text, func} entries at 0x0869ECF0; texts ['SUMMARY', 'SWITCH', 'FOLLOWER', 'ITEM', 'POKéDEX', 'CANCEL']; 1 candidate; a heap field (PartyMenuInternal.actions = *sPartyMenuInternal + 15; the heap runs 0x0201D810-0x02039810, D-142): evidence only, never read. Live 2026-11-20 in the Rustboro Pokémon Center this address held [2, 0, 0, 0, 0, 3] (decoded FOLLOWER, SUMMARY x4, SET) while the submenu showed six entries at pointer 0x0201DA9C + 15 |
 | gPartySubmenuCursor | 0x02018AD6 | | | party submenu: u8 +1 on Down and back on Up (2 cycles), it is sMenu.cursorPos (sMenu 0x02018AD4 + 2); 2 candidate(s) |
 | sBoxCursorArea | 0x0201A174 | | | byte before the position: 0 in the box, 2 on the box title (Up from row 1) |
 | sBoxCursorPosition | 0x0201A175 | | | follows Right/Left by 1 and Down/Up by 6 over 3 cycles, steady when idle: 1 candidate (a cursor in the box) |
 | sStorage.menuItems | 0x02021720 | | | 5 8-byte entries {ROM text pointer, text id}: ['STORE', 'SUMMARY', 'MARK', 'RELEASE', 'CANCEL'] (ids [1, 6, 8, 7, 0]), found while the menu was open |
 | sChooseBoxMenu.curBox | 0x02022B4C | | | the box chooser's index: follows Right/Left by 1 over 3 cycles, steady when idle: 1 candidate (a heap struct member: re-verified on every use) |
 | sNamingCursor | 0x0203983E | | | u16 x at +0, y at +2: follow Right/Left and Down/Up by 1 (2 cycles), steady when idle; lowest of 2 pair(s) |
-| sNamingScreen | 0x02033718 | | | pointer to the keyboard's heap struct 0x0202E700 (aliases ['0x2033718']): the name buffer +0x7F0 went 0xFF -> character -> 0xFF on A then B; the page byte +0xE12 cycled over Select |
+| sNamingScreen | 0x0200B0E8 | | | pointer to the keyboard's heap block data 0x0202D6F0 (aliases ['0x200b0e8', '0x2018c48', '0x3005a34']; evidence only, the runtime finds the block by its heap header): the name buffer +0x1800 went 0xFF -> character -> 0xFF on A then B; the page byte +0x1E22 cycled over Select |
 | sMartInfo.itemList | 0x0201D284 | | | pointer to the ROM list of 11 item ids [1, 28, 43, 44, 47, 120, 114, 125, 121, 122, 199] at 0x082A1110, followed by the u16 item count (read live: the list changes per clerk and badge count) |
-| gTextPrinters | 0x0203B51C | | | while "A POKéMON's on the hook!" was on screen two EWRAM words, 0x24 apart (the TextPrinter stride), pointed into that ROM string (0x08967AFC and the same string's later character): printer[0].currentChar and printer[1].currentChar. Recorded by hand from that live check (no discovery step yet); static EWRAM, so stable across sessions. The fishing texts ("Oh! A bite!", "Not even a nibble...") are ROM strings printed directly: they never pass through gStringVar4. |
+| gTextPrinters | 0x0203B540 | | | disassembly (fix round 5, Task 7 review): IsTextPrinterActive 0x0800663C is ldr r3,=0x0203B540; r0 = id*9; r0 <<= 2; ldrb [r3+r0, #0x1B], so gTextPrinters[0] = 0x0203B540, stride 0x24; AddTextPrinter's literal pool 0x080065A4/A8 holds 0x0203B51C (sTempTextPrinter, the address recorded before) then 0x0203B540. Equal to the verified mechanics.battle_text_wait.printer; while "A POKéMON's on the hook!" was on screen two EWRAM words, 0x24 apart (the TextPrinter stride), pointed into that ROM string (0x08967AFC and the same string's later character): printer[0].currentChar and printer[1].currentChar. Recorded by hand from that live check (no discovery step yet); static EWRAM, so stable across sessions. The fishing texts ("Oh! A bite!", "Not even a nibble...") are ROM strings printed directly: they never pass through gStringVar4. |
 | gMoveForgetCursor | 0x020218EA | | | forget-move screen (the field's, after TM Facade on a 4-move Pokémon): a stricter ladder than the +1/-1 cycle: the byte reads k, k+1, k+2, k+3 over three Down presses (steady while idle) and is back at k after three Up presses; 1 candidate (the summary screen's animated tiles satisfy the plain cycle 85 times). It sits in the summary screen's heap struct (not a fixed global): learn_move re-reads it before every A |
-| sPartyMenuInternal | 0x02019960 | | | EWRAM pointer 0x0201D820 at -13 bytes from gPartyMenuCursor; the only one of 64 words that lands 0..64 before sPartySubmenuActions 0x0201D82F (offset 15) |
+| sPartyMenuInternal | 0x02019960 | | | EWRAM pointer 0x0201D820 at -13 bytes from gPartyMenuCursor; the only one of 64 words that lands 0..64 before sPartySubmenuActions 0x0201D82F (offset 15); live 2026-11-20 (test run, Rustboro Pokémon Center, slot submenu open with SUMMARY, SWITCH, FOLLOWER, ITEM, POKéDEX, CANCEL): the pointer read 0x0201DA9C, not the field's 0x0201D820 (the heap is laid out differently there); pointer + 15 (layouts.PartyMenuInternal.actions) held [0, 1, 2, 8, 32, 7], the six entries on screen |
+| gMultiUsePlayerCursor | 0x030022E4 | | | u8 battler ids [1, 2, 3] over Right, Right (Right steps forward) in the target picker of Absorb (controller 0x0805CF85); 1.9.3 cursor order (0, 2, 3, 1) over the reachable battlers [2, 3, 1], starting on battler 1; 1 candidate(s): 0x030022E4 |
+| gStatuses3 | 0x0200068C | | | 1 queued pair(s): exactly bit(s) ['leech_seed'] flipped on at the implied index |
+| gBattleWeather | 0x0200074C | | | 4 queued pair(s): ['weather_rain', 'weather_sand', 'weather_sun'] set exactly one of its B_WEATHER_* bits in this u16 (expansion layout, mechanics.WEATHER_BITS); unchanged in 1 other pair(s) |
+| sb1.vars | 0x000014EC | | | 4 pool(s) holding gSaveBlock1Ptr 0x030051B8 next to a RAM-pointer table (pools at 0x0810D0F8, 0x0810D140, 0x0810D188, 0x0810D1E0); one table 0x0826DD10 (22 RAM pointers); one negative constant 0xFFFFCA76 in those pools: offset = 2 * (C + VARS_START 0x4000) = 0x14EC; equals the flags' end 0x13C0 + 300 (SaveBlock1 order flags, vars: expansion 1.9.3 include/global.h); size 2 * VARS_COUNT 256 is the 1.9.3 constant (include/constants/vars.h), not read from code |
+| gBattlescriptCurrInstr | 0x02000510 | | | gBattleScriptingCommandsTable 0x084CE95C: the only table with >= 256 Thumb pointers dispatched as `ldr =X; ldr [X]; ldrb; ldr =table; lsl #2; ldr [rA, rT]` (at 0x08086214, 0x08086684, 0x080866DA, 0x080CA4FE); X = gBattlescriptCurrInstr 0x02000510; opcodes = the table slots in the engine's command order (data/expansion_1_9_3_battle_script_cmds.json): yesnobox 0x67 -> 0x0809A934, yesnoboxlearnmove 0x5A -> 0x08099CF0, yesnoboxstoplearningmove 0x5B -> 0x0809A0C0, trygivecaughtmonnick 0xF3 -> 0x080A7390; endselectionscript 0x44 (the forfeit box: text rule); each prompt handler's pool holds gBattlescriptCurrInstr; gBattleCommunication 0x02000690: the one RAM word both yesnobox and trygivecaughtmonnick read a byte of at +0 (the state), and yesnobox at +1 (the cursor); gBattleScripting 0x020007E8, learnMoveState at +0x1F: the one RAM word and offset both yesnoboxlearnmove and yesnoboxstoplearningmove read a byte at; state 1 = the yes/no input in all four (1.9.3 src/battle_script_commands.c Cmd_yesnobox, Cmd_yesnoboxlearnmove, Cmd_yesnoboxstoplearningmove, Cmd_trygivecaughtmonnick) |
+| gBattleCommunication | 0x02000690 | | | gBattleScriptingCommandsTable 0x084CE95C: the only table with >= 256 Thumb pointers dispatched as `ldr =X; ldr [X]; ldrb; ldr =table; lsl #2; ldr [rA, rT]` (at 0x08086214, 0x08086684, 0x080866DA, 0x080CA4FE); X = gBattlescriptCurrInstr 0x02000510; opcodes = the table slots in the engine's command order (data/expansion_1_9_3_battle_script_cmds.json): yesnobox 0x67 -> 0x0809A934, yesnoboxlearnmove 0x5A -> 0x08099CF0, yesnoboxstoplearningmove 0x5B -> 0x0809A0C0, trygivecaughtmonnick 0xF3 -> 0x080A7390; endselectionscript 0x44 (the forfeit box: text rule); each prompt handler's pool holds gBattlescriptCurrInstr; gBattleCommunication 0x02000690: the one RAM word both yesnobox and trygivecaughtmonnick read a byte of at +0 (the state), and yesnobox at +1 (the cursor); gBattleScripting 0x020007E8, learnMoveState at +0x1F: the one RAM word and offset both yesnoboxlearnmove and yesnoboxstoplearningmove read a byte at; state 1 = the yes/no input in all four (1.9.3 src/battle_script_commands.c Cmd_yesnobox, Cmd_yesnoboxlearnmove, Cmd_yesnoboxstoplearningmove, Cmd_trygivecaughtmonnick) |
+| gBattleScripting.learnMoveState | 0x02000807 | | | gBattleScriptingCommandsTable 0x084CE95C: the only table with >= 256 Thumb pointers dispatched as `ldr =X; ldr [X]; ldrb; ldr =table; lsl #2; ldr [rA, rT]` (at 0x08086214, 0x08086684, 0x080866DA, 0x080CA4FE); X = gBattlescriptCurrInstr 0x02000510; opcodes = the table slots in the engine's command order (data/expansion_1_9_3_battle_script_cmds.json): yesnobox 0x67 -> 0x0809A934, yesnoboxlearnmove 0x5A -> 0x08099CF0, yesnoboxstoplearningmove 0x5B -> 0x0809A0C0, trygivecaughtmonnick 0xF3 -> 0x080A7390; endselectionscript 0x44 (the forfeit box: text rule); each prompt handler's pool holds gBattlescriptCurrInstr; gBattleCommunication 0x02000690: the one RAM word both yesnobox and trygivecaughtmonnick read a byte of at +0 (the state), and yesnobox at +1 (the cursor); gBattleScripting 0x020007E8, learnMoveState at +0x1F: the one RAM word and offset both yesnoboxlearnmove and yesnoboxstoplearningmove read a byte at; state 1 = the yes/no input in all four (1.9.3 src/battle_script_commands.c Cmd_yesnobox, Cmd_yesnoboxlearnmove, Cmd_yesnoboxstoplearningmove, Cmd_trygivecaughtmonnick) |
 
 ## Mode signatures (callback2)
 
@@ -66,12 +75,19 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 - naming_screen: 0x08176881
 - mart_list: 0x081F5A0D
 - move_forget: 0x081C8309
+- load_map: 0x08179991
+- title: 0x08204311
+- main_menu: 0x08160551
 
 ## Battle signatures (gBattlerControllerFuncs[0])
 
 - action_menu: 0x0805CD35
 - move_menu: 0x0805D5CD
 - yes_no: 0x0805CC2D
+- target_picker: 0x0805CF85
+- show_targets: 0x0805D4AD
+- show_field: 0x0805D3D5
+- party_select: 0x0805F34D
 
 ## Layout BattlePokemon
 
@@ -116,12 +132,20 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 - names_off: +0x8344
 - evidence: "IWRAM 0x030051C0 holds 0x0200FFBC; 14 box names ('BOX1'..'BOX14') decode as game text at +0x8344", 'currentBox byte = 0 < 14 boxes', 'names_off 0x8344 = boxes_off 4 + 14 boxes * 30 slots * 80 bytes', '1 boxed Pokemon decode with a valid checksum at that size, 0 fail'
 
+## Layout AutoRun
+
+- mask: +0x1
+- on: +0x1
+
 ## Layout PlayerAvatar
 
 - flags_off: +0x0 (walking flags byte 0x21)
 - running_state_off: +0x2 (0 -> 1 -> 0 over a turn in place)
-- surf_bit: +0x8 (PLAYER_AVATAR_FLAG_SURFING prior 0x08: read clear (flags 0x21) while walking; unconfirmed until the player is seen surfing)
-- surf_bit_confirmed: false
+- surf_bit: +0x8 (read set right after the tool's own Surf at 0.34 (25,43), frame 22203 (bit 0x08 of flags; tile behaviour 0x15))
+- surf_bit_confirmed: true
+- underwater_bit: +0x10 (round 6 live (run-live-checks-3): flags 0x21 on land at Mossdeep, then travel_to's own Dive from Route 124 (44,35) to Underwater 0.50: flags read 0x10 at 0.50 (10,3) and (15,5) (bit 0x10 alone; surf bit clear); after emerging at Route 124 (44,35) and at Seafloor Cavern 24.27 (10,17) flags read 0x28 again)
+- mach_bike_bit: +0x2 (round 6 live: Mach Bike got on by the bag's USE at Oldale (10,3): flags 0x21 -> 0x22 at once and held; off by the bag's WALK on Route 101 (10,4): 0x22 -> 0x21 (bit 0x02))
+- bike_frame_counter_off: +0xA (round 6 live: holding Down on the Mach Bike from Oldale (10,3), byte +0x0A read 0 -> 1 (first 2 frames) -> 2 (by frame 8) and held while the dash went on, back to 1 then 0 as it stopped; byte +0x0B read 0 -> 1 -> 3 in the same dash (bikeSpeed))
 
 ## Layout FieldMenus
 
@@ -155,20 +179,20 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 - rows: +0x4
 - cols: +0x8
 - max_chars: +0xC
-- buffer_off: +0x7F0
-- page_off: +0xE12
-- template_off: +0xE18
-- aliases: 33765144
+- buffer_off: +0x1800
+- page_off: +0x1E22
+- template_off: +0x1E28
+- aliases: 50354772
 - grids.upper: ['ABCDEF .', 'GHIJKL ,', 'MNOPQRS ', 'TUVWXYZ ']
 - grids.lower: ['abcdef .', 'ghijkl ,', 'mnopqrs ', 'tuvwxyz ']
 - grids.symbols: ['01234   ', '56789   ', '!?♂♀/-  ', "…“”‘'   "]
 - grid_addr.upper: 141156212
 - grid_addr.lower: 141156180
 - grid_addr.symbols: 141156244
-- evidence.naming_screen: 'callback2 0x08176881, not a known screen, with the ROM keyboard grids found'
+- evidence.naming_screen: 'callback2 0x08176881, not a known screen, with the ROM keyboard grids found, a live heap block holding a naming template, and A/B typing then deleting one character'
 - evidence.cursor: 'u16 x/y at 0x0203983E; 97 cells explored with Left/Right/Up/Down/Select; the keyboard wraps, the button column (x = 8) is shorter, and a page switch lands on a clamped cell'
-- evidence.buffer: 'name buffer = struct + 0x7F0; page byte = struct + 0xE12; typed 1 char per page then B'
-- evidence.max_chars: 'ROM template at struct + 0xE18: byte 1 = 12'
+- evidence.buffer: 'name buffer = struct + 0x1800; page byte = struct + 0x1E22; typed 1 char per page then B'
+- evidence.max_chars: 'ROM template at struct + 0x1E28: byte 1 = 12'
 - evidence.start: 'START moves the cursor to cell (2, 8, 2) (the OK button); A was never pressed on it'
 - pages.symbols: 0
 - pages.upper: 1
@@ -263,12 +287,12 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 - moves.2:6,1: {'Left': '2:5,1', 'Right': '2:7,1', 'Up': '2:6,0', 'Down': '2:6,2', 'Select': '0:5,1'}
 - moves.2:6,2: {'Left': '2:5,2', 'Right': '2:7,2', 'Up': '2:6,1', 'Down': '2:6,3', 'Select': '0:5,2'}
 - moves.2:6,3: {'Left': '2:5,3', 'Right': '2:7,3', 'Up': '2:6,2', 'Down': '2:6,0', 'Select': '0:5,3'}
-- moves.2:7,0: {'Left': '2:6,0', 'Right': '2:8,0', 'Up': '2:7,3', 'Down': '2:7,1', 'Select': '0:5,0', 'Start': '2:8,2'}
+- moves.2:7,0: {'Left': '2:6,0', 'Right': '2:8,0', 'Up': '2:7,3', 'Down': '2:7,1', 'Select': '0:5,0'}
 - moves.2:7,1: {'Left': '2:6,1', 'Right': '2:8,1', 'Up': '2:7,0', 'Down': '2:7,2', 'Select': '0:5,1'}
 - moves.2:7,2: {'Left': '2:6,2', 'Right': '2:8,1', 'Up': '2:7,1', 'Down': '2:7,3', 'Select': '0:5,2'}
-- moves.2:7,3: {'Left': '2:6,3', 'Right': '2:8,2', 'Up': '2:7,2', 'Down': '2:7,0', 'Select': '0:5,3'}
+- moves.2:7,3: {'Left': '2:6,3', 'Right': '2:8,2', 'Up': '2:7,2', 'Down': '2:7,0', 'Select': '0:5,3', 'Start': '2:8,2'}
 - moves.2:8,0: {'Left': '2:7,0', 'Right': '2:0,0', 'Up': '2:8,2', 'Down': '2:8,1', 'Select': '0:6,0'}
-- moves.2:8,1: {'Left': '2:7,1', 'Right': '2:0,1', 'Up': '2:8,0', 'Down': '2:8,2', 'Select': '0:6,1'}
+- moves.2:8,1: {'Left': '2:7,2', 'Right': '2:0,2', 'Up': '2:8,0', 'Down': '2:8,2', 'Select': '0:6,1'}
 - moves.2:8,2: {'Left': '2:7,3', 'Right': '2:0,3', 'Up': '2:8,1', 'Down': '2:8,0', 'Select': '0:6,2'}
 
 ## Layout Mart

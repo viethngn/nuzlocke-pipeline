@@ -72,3 +72,130 @@ def test_answer_not_skipped_by_another_runs_line(rec, tmp_path):
     assert a["status"] == "done" and a["event_id"] == eid
     ask.user_answer(rec, q, "the left one")                 # same run, same question: still one line
     assert page.read_text().count(f"{rec.run.run_id}/{eid}: Q: which statue? A: the left one") == 1
+
+
+def _note_rec(tmp_path, monkeypatch, map_):
+    monkeypatch.setattr(paths, "ROMS", tmp_path / "roms")
+    r, d = make(tmp_path, [st(map_=map_)])
+    r._lookup_ex = type("X", (), {"map_area": {"0.34": "route-119"}, "areas": {"route-119": {"name": "Route 119"}}})()
+    r.extracted["map_names"] = {"0.40": {"name": "Lilycove City: Mart", "town": "Lilycove City"}}
+    return r, d
+
+
+def test_note_is_logged_with_kind_and_topic(tmp_path, monkeypatch):
+    rec, d = _note_rec(tmp_path, monkeypatch, (0, 34))
+    out = rec.narrate("Winona: stop Dragon Dance first", kind="note", topic="winona-plan")
+    e = events(d)[-1]
+    assert out == {"status": "done", "event_id": e["id"]} and e["type"] == "narration"
+    assert e["data"] == {"text": "Winona: stop Dragon Dance first", "kind": "note", "topic": "winona-plan"}
+    assert not (tmp_path / "roms").exists()                  # no rom=True: the wiki is untouched
+
+
+def test_rom_note_goes_to_the_area_page_once(tmp_path, monkeypatch):
+    rec, d = _note_rec(tmp_path, monkeypatch, (0, 34))
+    a = rec.narrate("Winona: stop Dragon Dance first", kind="note", topic="winona-plan", rom=True)
+    b = rec.narrate("Winona: stop Dragon Dance first", kind="note", topic="winona-plan", rom=True)
+    page = tmp_path / "roms" / "rom" / "wiki" / "wiki" / "areas" / "route-119.md"
+    body = page.read_text()
+    assert a["wiki"] == b["wiki"] == "wiki/wiki/areas/route-119.md" and body.startswith("# Route 119\n")
+    assert f" run-001/{a['event_id']} [winona-plan]: Winona: stop Dragon Dance first\n" in body
+    assert body.count("[winona-plan]") == 1 and "wiki_tagged" not in a and "(test run)" not in body
+    assert b["wiki_skipped"] == "same note on the page" and "wiki_skipped" not in a
+    assert (tmp_path / "roms" / "rom" / "wiki" / "wiki.lock").exists()
+
+
+def test_rom_note_in_a_building_goes_to_the_town_page(tmp_path, monkeypatch):
+    rec, d = _note_rec(tmp_path, monkeypatch, (0, 40))
+    out = rec.narrate("Mart sells Ultra Balls", kind="note", topic="lilycove-mart", rom=True)
+    assert out["wiki"] == "wiki/wiki/areas/lilycove-city.md"
+    assert "[lilycove-mart]: Mart sells Ultra Balls" in (tmp_path / "roms" / "rom" / out["wiki"]).read_text()
+
+
+@pytest.mark.parametrize("kw, reason", [
+    ({"kind": "memo"}, "bad_kind"),
+    ({"kind": "note", "topic": "t", "text": "x" * 401}, "bad_text"),
+    ({"kind": "note", "topic": "t", "text": "  "}, "bad_text"),
+    ({"kind": "note"}, "bad_topic"),
+    ({"kind": "note", "topic": "Winona Plan"}, "bad_topic"),
+    ({"kind": "note", "topic": "x" * 41}, "bad_topic"),
+    ({"topic": "winona-plan"}, "bad_topic"),
+    ({"rom": True}, "bad_kind"),
+])
+def test_bad_notes_write_nothing(tmp_path, monkeypatch, kw, reason):
+    rec, d = _note_rec(tmp_path, monkeypatch, (0, 34))
+    out = rec.narrate(**{"text": "a note", **kw})
+    assert out["status"] == "failed" and out["reason"] == reason and out["hint"]
+    assert not (d / "events.jsonl").exists() or not events(d)
+    assert not (tmp_path / "roms").exists()
+
+
+def test_note_of_400_chars_is_kept(tmp_path, monkeypatch):
+    rec, d = _note_rec(tmp_path, monkeypatch, (0, 34))
+    assert rec.narrate("x" * 400, kind="note", topic="t")["status"] == "done"
+
+
+def test_wiki_failure_keeps_the_logged_note_done(tmp_path, monkeypatch):
+    rec, d = _note_rec(tmp_path, monkeypatch, (0, 34))
+
+    def boom(*a, **k):
+        raise OSError("disk full")
+    monkeypatch.setattr(ask, "append_wiki_line", boom)
+    out = rec.narrate("a note", kind="note", topic="t", rom=True)
+    assert out["status"] == "done" and out["event_id"] == events(d)[-1]["id"] and "wiki" not in out
+    assert "disk full" in out["wiki_error"] and len(events(d)) == 1
+
+
+def test_test_run_wiki_note_is_tagged(tmp_path, monkeypatch):
+    import json
+
+    from pipeline.dev import TEST_STORY
+    rec, d = _note_rec(tmp_path, monkeypatch, (0, 34))
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "run.json").write_text(json.dumps({"story": TEST_STORY, "status": "active"}))
+    out = rec.narrate("a note", kind="note", topic="t", rom=True)
+    body = (tmp_path / "roms" / "rom" / out["wiki"]).read_text()
+    assert out["wiki_tagged"] == "test run" and f" run-001/{out['event_id']} [t] (test run): a note\n" in body
+
+
+def test_wiki_dedupe_matches_the_whole_text_after_the_key(tmp_path, monkeypatch):
+    rec, d = _note_rec(tmp_path, monkeypatch, (0, 34))
+    rec.narrate("x [t]: y", kind="note", topic="u", rom=True)
+    out = rec.narrate("y", kind="note", topic="t", rom=True)
+    assert f" run-001/{out['event_id']} [t]: y\n" in (tmp_path / "roms" / "rom" / out["wiki"]).read_text()
+
+
+def test_real_run_note_is_written_beside_the_same_test_run_line(tmp_path, monkeypatch):
+    rec, d = _note_rec(tmp_path, monkeypatch, (0, 34))
+    page = tmp_path / "roms" / "rom" / "wiki" / "wiki" / "areas" / "route-119.md"
+    page.parent.mkdir(parents=True)
+    page.write_text("# Route 119\n\n- 2026-01-01 other-run/e000001 [t] (test run): a note\n")
+    out = rec.narrate("a note", kind="note", topic="t", rom=True)
+    assert "wiki_skipped" not in out and f" run-001/{out['event_id']} [t]: a note\n" in page.read_text()
+
+
+def test_test_run_answer_is_tagged_and_read_back_marked(rec, tmp_path):
+    import json
+
+    from pipeline.dev import TEST_STORY
+    from pipeline.nuzlocke import lookups as L
+    area = tmp_path / "roms" / "rom" / "wiki" / "wiki" / "areas" / "home.md"
+    q = ask.ask_user(rec, "which statue?", "puzzle")["qid"]
+    real = ask.user_answer(rec, q, "left")
+    assert f" run-001/{real['event_id']}: Q: which statue? A: left\n" in area.read_text()     # a real run: no tag
+    (rec.d / "run.json").write_text(json.dumps({"story": TEST_STORY, "status": "active"}))
+    q2 = ask.ask_user(rec, "which statue?", "puzzle")["qid"]
+    out = ask.user_answer(rec, q2, "left")
+    assert set(out) == {"status", "event_id", "wiki"}                       # the result is unchanged
+    assert f" run-001/{out['event_id']} (test run): Q: which statue? A: left\n" in area.read_text()   # same text: written
+    assert ask.user_answer(rec, q2, "left")["already"] and area.read_text().count(out["event_id"]) == 1
+    ex = type("X", (), {"dir": tmp_path / "roms" / "rom" / "extracted"})()
+    assert [L._wiki_text(ln, "run-001") for ln in L.wiki_lines(ex, "home")] == [
+        "Q: which statue? A: left", "Q: which statue? A: left (test run)"]
+    assert [L._wiki_text(ln, "run-002") for ln in L.wiki_lines(ex, "home")] == [
+        "Q: which statue? A: left (from run run-001)", "Q: which statue? A: left (test run) (from run run-001)"]
+
+
+def test_a_town_page_keeps_the_gender_sign(tmp_path, monkeypatch):
+    rec, d = _note_rec(tmp_path, monkeypatch, (0, 40))
+    rec.extracted["map_names"] = {"0.40": {"name": "Nidoran♂ Town: Mart", "town": "Nidoran♂ Town"}}
+    assert rec.narrate("a note", kind="note", topic="t", rom=True)["wiki"] == "wiki/wiki/areas/nidoran-m-town.md"

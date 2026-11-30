@@ -1,0 +1,33 @@
+{
+ "addr": "0x08A3DB30",
+ "trades": [
+  {
+   "index": 0,
+   "species": 273,
+   "ot_id": 38726,
+   "requested_species": 280
+  },
+  {
+   "index": 1,
+   "species": 311,
+   "ot_id": 73996,
+   "requested_species": 313
+  },
+  {
+   "index": 2,
+   "species": 116,
+   "ot_id": 46285,
+   "requested_species": 371
+  },
+  {
+   "index": 3,
+   "species": 52,
+   "ot_id": 91481,
+   "requested_species": 300
+  }
+ ],
+ "evidence": [
+  "gSpecialVars 0x0826DD10[4] = &gSpecialVar_0x8004 0x020055E0; the only ROM pointer in its literal pools that starts a run of valid entries is 0x08A3DB30 (4 entries)",
+  "entry layout (expansion 1.9.3 struct InGameTrade as measured on Seaglass): 60 bytes, species +0xE, OT id +0x18, requested species +0x38"
+ ]
+}
