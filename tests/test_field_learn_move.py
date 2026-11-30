@@ -11,7 +11,7 @@ from pipeline.exec.menus import MenuDriver
 @pytest.fixture(autouse=True)
 def _calibrated(monkeypatch):
     """These drivers stand on the forget screen without an EWRAM: the calibration (tested on the actor) finds address 0."""
-    monkeypatch.setattr(items_mod, "calibrate_cursor", lambda c, tap: (0, ""))
+    monkeypatch.setattr(items_mod, "calibrate_cursor", lambda c, tap, start=None: (0, ""))
 
 
 class Drv:
@@ -422,7 +422,7 @@ def test_paging_desync_and_calibration_failure_clear_the_tm(monkeypatch):
     ex._menus_cache = d = PagedDrv(ex)
     d._yes_no_open = lambda: False                      # the YES/NO never opens after the pages
     assert ex.field_learn_move(0)["reason"] == "menu_desync" and ex._tm_pending is None
-    monkeypatch.setattr(items_mod, "calibrate_cursor", lambda c, tap: (None, "no byte moved"))
+    monkeypatch.setattr(items_mod, "calibrate_cursor", lambda c, tap, start=None: (None, "no byte moved"))
     ex._tm_pending = {"item": "Tm19", "item_id": 600, "qty_before": 1, "move": "Y"}
     ex._menus_cache = PagedDrv(ex)
     r = ex.field_learn_move(2)
