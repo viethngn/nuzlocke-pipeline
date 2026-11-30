@@ -41,7 +41,7 @@ from pipeline.rom.extract.script import decode_at, load_cmds, walk
 from pipeline.rom.tables import _addr
 from pipeline.state.reader import MAP_OFFSET
 from pipeline.world import behaviors as B
-from pipeline.world.mapdata import MapData, decode_map_header, read_grid
+from pipeline.world.mapdata import MAP_TYPE_UNDERWATER, MapData, decode_map_header, read_grid
 from pipeline.world.rom_image import ROM_BASE, RomImage
 from pipeline.world.world import World
 
@@ -56,7 +56,8 @@ _OPP = {"north": "south", "south": "north", "east": "west", "west": "east"}
 OBJ_ELEVATION, EV_ELEVATION, CO_VAR, CO_VALUE = 8, 4, 6, 8   # object template; coord / bg event
 # The version of the rules that split a map into regions (node ids). Bump it when such a rule changes: a stored graph
 # with an older number has node ids the live regions no longer match (travel refuses it, world_graph_stale).
-REGION_RULES = 5         # 5: muddy slopes and Acro Bike tiles are no region floor (one-way `slope` edges)
+REGION_RULES = 6         # 5: muddy slopes and Acro Bike tiles are no region floor (one-way `slope` edges)
+                         # 6: an underwater map is one floor kind (land and water tiles are one region)
 SIDE_STEP = {"north": (0, -1), "south": (0, 1), "west": (-1, 0), "east": (1, 0)}
 
 
@@ -230,6 +231,7 @@ class _Regions:
                                                                          or mb in B.ACRO_BIKE_ONLY):
                     self.gates[(x, y)] = "bike"
         self.kind: dict[tuple[int, int], str] = {}
+        self.under = under = md.map_type == MAP_TYPE_UNDERWATER     # one swims over floor and water alike there
         for y in range(self.h):
             for x in range(self.w):
                 if (x, y) in self.gates or (x, y) in self.solid:
@@ -238,7 +240,7 @@ class _Regions:
                 if (v >> 10) & 3:
                     continue
                 mb = md.behavior(v & 0x3FF)
-                if B.is_water(mb):
+                if B.is_water(mb) and not under:
                     self.kind[(x, y)] = "water"
                 elif B.jump_dir(mb) is None and mb != B.MB_MUDDY_SLOPE and mb not in B.ACRO_BIKE_ONLY:
                     self.kind[(x, y)] = "land"      # a walker never stands on an Acro Bike tile, nor stays on a slope
@@ -267,7 +269,11 @@ class _Regions:
         if self.kind[a] == "land":
             _, _, elev = self.world.tile(*a)
             cur = 0 if elev in (0, 15) else elev
-            if enter_elevation(self.world, b[0], b[1], cur) is None:
+            if self.under:          # enter_elevation's elevation rule, without its "no water" (a walker's rule)
+                eb = self.world.tile(*b)[2]
+                if not (cur == 0 or eb in (0, 15) or eb == cur):
+                    return False
+            elif enter_elevation(self.world, b[0], b[1], cur) is None:
                 return False
         elif not (self.step_ok(a, d) and self.step_ok(b, _OPP[d])):
             return False
@@ -320,6 +326,16 @@ class _Regions:
 
     def node_id(self, idx: int) -> str:
         return f"{self.src.key}:{idx}"
+
+    def dive_tiles(self) -> list[tuple[tuple[int, int], int]]:
+        """(tile, region) the player dives from (a diveable tile) or, on an underwater map, emerges from (any tile but a
+        no-surfacing one): TrySetDiveWarp, which never looks at the tile it lands on."""
+        return [(t, li) for t, li in sorted(self.label.items(), key=lambda kv: (kv[0][1], kv[0][0]))
+                if (self.beh(*t) not in B.UNABLE_TO_EMERGE if self.under else self.beh(*t) in B.DIVEABLE)]
+
+    def dive_way(self) -> str:
+        """The connection direction a dive here takes (SetDiveWarpEmerge underwater, else SetDiveWarpDive)."""
+        return "emerge" if self.under else "dive"
 
 
 def _dismount_over_bridge(r: "_Regions", start: tuple[int, int], li: int, ends: tuple[int, ...] = (0, 3)) -> bool:
@@ -413,11 +429,12 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
                              ball_scripts: set[int] | None = None,
                              script_warps: list[dict] | None = None, moved: dict | None = None,
                              triggers: dict | None = None, retiled: dict | None = None,
-                             extra: list[dict] | None = None) -> Graph:
+                             extra: list[dict] | None = None, dive_warps: list[dict] | None = None) -> Graph:
     """`ball_scripts`: item-ball object scripts; `moved`: {map key: local ids a script of that map moves}; `triggers`:
     {map key: [[x, y, elevation, item]]} item-gated push-back step triggers; `retiled`: {map key: {(x, y)}} tiles a
     script of that map turns into a walk-on warp, {(x, y): condition} (retiled_tiles: None, [{flag, set}], "var" or
-    {"var_when": ...}; a set means unconditional); `extra`: the per-ROM ride records (extra_edges)."""
+    {"var_when": ...}; a set means unconditional); `extra`: the per-ROM ride records (extra_edges); `dive_warps`: the
+    setdivewarp records (dive_warps)."""
     obstacles = obstacles or {}
     balls = ball_scripts or set()
     moved = moved or {}
@@ -501,10 +518,11 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
                 if dst is None:
                     drop(s.key, "connection", "bad_connection_dest", None, f"no map {dkey}")
                     continue
+                if c.direction != r.dive_way():
+                    continue                    # never taken: underwater only emerges, elsewhere one only dives
                 dr = regs[dkey]
-                for (x, y), li in sorted(r.label.items(), key=lambda kv: (kv[0][1], kv[0][0])):
-                    if r.regions[li]["kind"] == "water" and dr.label.get((x, y)) is not None \
-                            and dr.regions[dr.label[(x, y)]]["kind"] == "water":
+                for (x, y), li in r.dive_tiles():
+                    if (x, y) in dr.label:      # to the same (x, y), whatever its region kind
                         edges.add(nid(li), dr.node_id(dr.label[(x, y)]), "gate", "dive", (x, y), s.key)
                 continue
             if c.direction not in _OPP:
@@ -729,6 +747,27 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
                 e["var_gated"] = True   # runs only behind a game variable the story pass can not place
         notes["rides" if sw.get("ride") else "script warps"] += 1
 
+    # setdivewarp: a map with no connection the dive's way dives to the tile its map scripts set (SetDiveWarp).
+    # shortcut: a script that picks the tile by where the player stands (getplayerxy) gives each of its targets from every
+    # dive tile; read the branch if a ROM puts two such targets in one region
+    for dw in dive_warps or []:
+        r, dkey = regs.get(dw["map"]), f"{dw['dest'][0]}.{dw['dest'][1]}"
+        dr = regs.get(dkey)
+        if r is None or dr is None:
+            drop(dw["map"], "dive_warp", "bad_warp_dest", None, f"no map {dkey}")
+            continue
+        if any(c.direction == r.dive_way() for c in r.src.md.connections):
+            continue                            # the connection is taken first
+        dws, wid = dr.src.md.warps, dw["warp_id"]
+        di = dr.label.get((dws[wid].x, dws[wid].y)) if wid != WARP_ID_NONE and wid < len(dws) else \
+            dr.label.get(tuple(dw["xy"])) if dw["xy"] else None
+        if di is None:
+            drop(dw["map"], "dive_warp", "destination tile in no region", None, f"{dkey} {dw['xy']}")
+            continue
+        for t, li in r.dive_tiles():
+            edges.add(r.node_id(li), dr.node_id(di), "gate", "dive", t, r.src.key)
+        notes["dive warps (setdivewarp)"] += 1
+
     # rides from the per-ROM file: game code picks their destination, so no script shows it (extra_edges)
     for x in extra or []:
         r, dr = regs.get(x["map"]), regs.get(x["dest"])
@@ -905,8 +944,9 @@ def _implied(old: dict, new: dict) -> bool:
 
 def event_scripts(rom: RomImage, profile, maps):
     """Every object, coord and bg script of a map, then its map scripts, as {map, source: object|coord|bg|map_script,
-    at: [x, y] | None, local_id, elevation, var, value, script} (local_id for objects, var/value for coord events and
-    map-script table entries (on-frame, on-warp), None elsewhere; map scripts have no tile)."""
+    at: [x, y] | None, local_id, elevation, var, value, script, type} (local_id for objects, var/value for coord events and
+    map-script table entries (on-frame, on-warp), None elsewhere; type: a map script's MAP_SCRIPT_* type, None elsewhere;
+    map scripts have no tile)."""
     from pipeline.rom.extract import scan as S
 
     ok = rom.contains
@@ -914,9 +954,9 @@ def event_scripts(rom: RomImage, profile, maps):
         mk = f"{m.group}.{m.num}"
         found = []
 
-        def ev(source, at, sc, local_id=None, elevation=None, var=None, value=None):
+        def ev(source, at, sc, local_id=None, elevation=None, var=None, value=None, type=None):
             found.append({"map": mk, "source": source, "at": at, "local_id": local_id, "elevation": elevation,
-                          "var": var, "value": value, "script": sc})
+                          "var": var, "value": value, "script": sc, "type": type})
         try:
             if m.events_ptr and ok(m.events_ptr, 20):
                 e = m.events_ptr
@@ -949,12 +989,38 @@ def event_scripts(rom: RomImage, profile, maps):
                             if not ok(ptr + 8 * j, 8) or rom.u16(ptr + 8 * j) == 0:
                                 break
                             ev("map_script", None, rom.u32(ptr + 8 * j + 4), var=rom.u16(ptr + 8 * j),
-                               value=rom.u16(ptr + 8 * j + 2))      # runs while var == value
+                               value=rom.u16(ptr + 8 * j + 2), type=ty)      # runs while var == value
                     else:
-                        ev("map_script", None, ptr)
+                        ev("map_script", None, ptr, type=ty)
         except Exception:      # one unreadable map must not stop the others (the scan reports them)
             pass
         yield from found
+
+
+def dive_warps(rom: RomImage, profile, maps) -> list[dict]:
+    """Every setdivewarp in a map's map scripts, as {map, dest: [group, num], warp_id, xy: [x, y] | None, on: the
+    MAP_SCRIPT_* type, script}. The engine dives by the last one a map script ran on the map (sFixedDiveWarp, cleared on
+    each warp), so every type counts: the ROMs set it ON_RESUME, or ON_DIVE_WARP as the player dives."""
+    cmds = load_cmds()
+    std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
+    out: list[dict] = []
+    for e in event_scripts(rom, profile, maps):
+        sc = e["script"]
+        if e["source"] != "map_script" or not rom.contains(sc):
+            continue
+        try:
+            wr = walk(rom, sc, cmds, std).cmds
+        except Exception:  # noqa: BLE001 - an unreadable script sets nothing we can read
+            continue
+        for c in wr:
+            if c.name == "setdivewarp" and len(c.args) >= 5:
+                g, n, wid, x, y = c.args[:5]
+                rec = {"map": e["map"], "dest": [g, n], "warp_id": wid,
+                       "xy": None if x >= GAME_VARS[0] or y >= GAME_VARS[0] else [x, y],    # a variable (VarGet)
+                       "on": e["type"], "script": f"0x{sc:08X}"}
+                if rec not in out:
+                    out.append(rec)
+    return out
 
 
 def _map_scripts(rom: RomImage, profile, maps):
@@ -1254,12 +1320,14 @@ def build_graph(rom: RomImage, profile, maps, extra: list[dict] | None = None) -
     from pipeline.rom.extract.triggers import coord_triggers, trigger_gates
     gates = trigger_gates(coord_triggers(rom, profile, maps)[0])
     swaps: dict = {}
+    dw = dive_warps(rom, profile, maps)
     g = build_graph_from_sources(sources, obstacles, balls, sw, moved, gates,
-                                 retiled_tiles(rom, profile, maps, sources, swaps), extra)
+                                 retiled_tiles(rom, profile, maps, sources, swaps), extra, dw)
     g.notes["layouts"] = layouts                        # travel builds these maps from the same layout (_source_for)
     g.notes["layout swaps behind a condition (base layout, conditional doors)"] = sorted(
         f"{k} layout {lid}" for k, lid in swaps if layouts.get(k) != lid)
     g.notes["script warp commands found"] = len(sw)
+    g.notes["setdivewarp map scripts"] = dw
     g.notes["obstacle scripts"] = evidence["scripts"]
     g.notes["item-ball scripts"] = len(balls)
     g.notes["objects moved by scripts"] = moved        # map_regions needs it to rebuild a map's regions as here

@@ -55133,7 +55133,7 @@
   {
    "id": "0.50:0",
    "map": "0.50",
-   "tiles_count": 12,
+   "tiles_count": 279,
    "kind": "land",
    "sample_tile": [
     10,
@@ -55143,27 +55143,7 @@
   {
    "id": "0.50:1",
    "map": "0.50",
-   "tiles_count": 243,
-   "kind": "water",
-   "sample_tile": [
-    13,
-    4
-   ]
-  },
-  {
-   "id": "0.50:2",
-   "map": "0.50",
-   "tiles_count": 12,
-   "kind": "land",
-   "sample_tile": [
-    42,
-    4
-   ]
-  },
-  {
-   "id": "0.50:3",
-   "map": "0.50",
-   "tiles_count": 12,
+   "tiles_count": 87,
    "kind": "land",
    "sample_tile": [
     68,
@@ -55171,39 +55151,19 @@
    ]
   },
   {
-   "id": "0.50:4",
+   "id": "0.50:2",
    "map": "0.50",
-   "tiles_count": 63,
-   "kind": "water",
-   "sample_tile": [
-    58,
-    10
-   ]
-  },
-  {
-   "id": "0.50:5",
-   "map": "0.50",
-   "tiles_count": 12,
+   "tiles_count": 205,
    "kind": "land",
-   "sample_tile": [
-    65,
-    19
-   ]
-  },
-  {
-   "id": "0.50:6",
-   "map": "0.50",
-   "tiles_count": 201,
-   "kind": "water",
    "sample_tile": [
     11,
     25
    ]
   },
   {
-   "id": "0.50:7",
+   "id": "0.50:3",
    "map": "0.50",
-   "tiles_count": 12,
+   "tiles_count": 211,
    "kind": "land",
    "sample_tile": [
     30,
@@ -55211,7 +55171,7 @@
    ]
   },
   {
-   "id": "0.50:8",
+   "id": "0.50:4",
    "map": "0.50",
    "tiles_count": 12,
    "kind": "land",
@@ -55221,37 +55181,7 @@
    ]
   },
   {
-   "id": "0.50:9",
-   "map": "0.50",
-   "tiles_count": 4,
-   "kind": "land",
-   "sample_tile": [
-    13,
-    33
-   ]
-  },
-  {
-   "id": "0.50:10",
-   "map": "0.50",
-   "tiles_count": 134,
-   "kind": "water",
-   "sample_tile": [
-    30,
-    34
-   ]
-  },
-  {
-   "id": "0.50:11",
-   "map": "0.50",
-   "tiles_count": 12,
-   "kind": "land",
-   "sample_tile": [
-    44,
-    35
-   ]
-  },
-  {
-   "id": "0.50:12",
+   "id": "0.50:5",
    "map": "0.50",
    "tiles_count": 12,
    "kind": "land",
@@ -55261,7 +55191,7 @@
    ]
   },
   {
-   "id": "0.50:13",
+   "id": "0.50:6",
    "map": "0.50",
    "tiles_count": 12,
    "kind": "land",
@@ -55271,7 +55201,7 @@
    ]
   },
   {
-   "id": "0.50:14",
+   "id": "0.50:7",
    "map": "0.50",
    "tiles_count": 16,
    "kind": "land",
@@ -55281,9 +55211,9 @@
    ]
   },
   {
-   "id": "0.50:15",
+   "id": "0.50:8",
    "map": "0.50",
-   "tiles_count": 12,
+   "tiles_count": 56,
    "kind": "land",
    "sample_tile": [
     55,
@@ -55291,37 +55221,7 @@
    ]
   },
   {
-   "id": "0.50:16",
-   "map": "0.50",
-   "tiles_count": 12,
-   "kind": "land",
-   "sample_tile": [
-    10,
-    60
-   ]
-  },
-  {
-   "id": "0.50:17",
-   "map": "0.50",
-   "tiles_count": 32,
-   "kind": "water",
-   "sample_tile": [
-    54,
-    60
-   ]
-  },
-  {
-   "id": "0.50:18",
-   "map": "0.50",
-   "tiles_count": 41,
-   "kind": "water",
-   "sample_tile": [
-    13,
-    61
-   ]
-  },
-  {
-   "id": "0.50:19",
+   "id": "0.50:9",
    "map": "0.50",
    "tiles_count": 12,
    "kind": "land",
@@ -55331,30 +55231,10 @@
    ]
   },
   {
-   "id": "0.50:20",
-   "map": "0.50",
-   "tiles_count": 12,
-   "kind": "land",
-   "sample_tile": [
-    30,
-    64
-   ]
-  },
-  {
-   "id": "0.50:21",
-   "map": "0.50",
-   "tiles_count": 12,
-   "kind": "land",
-   "sample_tile": [
-    52,
-    71
-   ]
-  },
-  {
    "id": "0.51:0",
    "map": "0.51",
-   "tiles_count": 41,
-   "kind": "water",
+   "tiles_count": 63,
+   "kind": "land",
    "sample_tile": [
     24,
     1
@@ -55363,67 +55243,7 @@
   {
    "id": "0.51:1",
    "map": "0.51",
-   "tiles_count": 12,
-   "kind": "land",
-   "sample_tile": [
-    26,
-    1
-   ]
-  },
-  {
-   "id": "0.51:2",
-   "map": "0.51",
-   "tiles_count": 1,
-   "kind": "water",
-   "sample_tile": [
-    28,
-    1
-   ]
-  },
-  {
-   "id": "0.51:3",
-   "map": "0.51",
-   "tiles_count": 2,
-   "kind": "water",
-   "sample_tile": [
-    10,
-    2
-   ]
-  },
-  {
-   "id": "0.51:4",
-   "map": "0.51",
-   "tiles_count": 2,
-   "kind": "water",
-   "sample_tile": [
-    9,
-    3
-   ]
-  },
-  {
-   "id": "0.51:5",
-   "map": "0.51",
-   "tiles_count": 4,
-   "kind": "land",
-   "sample_tile": [
-    10,
-    3
-   ]
-  },
-  {
-   "id": "0.51:6",
-   "map": "0.51",
-   "tiles_count": 1,
-   "kind": "water",
-   "sample_tile": [
-    28,
-    4
-   ]
-  },
-  {
-   "id": "0.51:7",
-   "map": "0.51",
-   "tiles_count": 424,
+   "tiles_count": 1293,
    "kind": "land",
    "sample_tile": [
     32,
@@ -55431,239 +55251,29 @@
    ]
   },
   {
-   "id": "0.51:8",
+   "id": "0.51:2",
    "map": "0.51",
-   "tiles_count": 1,
-   "kind": "water",
-   "sample_tile": [
-    36,
-    11
-   ]
-  },
-  {
-   "id": "0.51:9",
-   "map": "0.51",
-   "tiles_count": 28,
-   "kind": "water",
-   "sample_tile": [
-    37,
-    12
-   ]
-  },
-  {
-   "id": "0.51:10",
-   "map": "0.51",
-   "tiles_count": 161,
-   "kind": "water",
-   "sample_tile": [
-    52,
-    13
-   ]
-  },
-  {
-   "id": "0.51:11",
-   "map": "0.51",
-   "tiles_count": 64,
+   "tiles_count": 44,
    "kind": "land",
-   "sample_tile": [
-    20,
-    14
-   ]
-  },
-  {
-   "id": "0.51:12",
-   "map": "0.51",
-   "tiles_count": 22,
-   "kind": "land",
-   "sample_tile": [
-    59,
-    16
-   ]
-  },
-  {
-   "id": "0.51:13",
-   "map": "0.51",
-   "tiles_count": 14,
-   "kind": "land",
-   "sample_tile": [
-    42,
-    17
-   ]
-  },
-  {
-   "id": "0.51:14",
-   "map": "0.51",
-   "tiles_count": 15,
-   "kind": "water",
-   "sample_tile": [
-    18,
-    20
-   ]
-  },
-  {
-   "id": "0.51:15",
-   "map": "0.51",
-   "tiles_count": 33,
-   "kind": "water",
    "sample_tile": [
     10,
     30
    ]
   },
   {
-   "id": "0.51:16",
+   "id": "0.51:3",
    "map": "0.51",
-   "tiles_count": 1,
-   "kind": "water",
-   "sample_tile": [
-    19,
-    30
-   ]
-  },
-  {
-   "id": "0.51:17",
-   "map": "0.51",
-   "tiles_count": 69,
-   "kind": "water",
-   "sample_tile": [
-    20,
-    31
-   ]
-  },
-  {
-   "id": "0.51:18",
-   "map": "0.51",
-   "tiles_count": 11,
+   "tiles_count": 68,
    "kind": "land",
-   "sample_tile": [
-    11,
-    34
-   ]
-  },
-  {
-   "id": "0.51:19",
-   "map": "0.51",
-   "tiles_count": 57,
-   "kind": "land",
-   "sample_tile": [
-    18,
-    43
-   ]
-  },
-  {
-   "id": "0.51:20",
-   "map": "0.51",
-   "tiles_count": 2,
-   "kind": "water",
-   "sample_tile": [
-    66,
-    44
-   ]
-  },
-  {
-   "id": "0.51:21",
-   "map": "0.51",
-   "tiles_count": 233,
-   "kind": "water",
-   "sample_tile": [
-    67,
-    46
-   ]
-  },
-  {
-   "id": "0.51:22",
-   "map": "0.51",
-   "tiles_count": 54,
-   "kind": "water",
-   "sample_tile": [
-    20,
-    50
-   ]
-  },
-  {
-   "id": "0.51:23",
-   "map": "0.51",
-   "tiles_count": 5,
-   "kind": "land",
-   "sample_tile": [
-    65,
-    59
-   ]
-  },
-  {
-   "id": "0.51:24",
-   "map": "0.51",
-   "tiles_count": 49,
-   "kind": "land",
-   "sample_tile": [
-    21,
-    60
-   ]
-  },
-  {
-   "id": "0.51:25",
-   "map": "0.51",
-   "tiles_count": 4,
-   "kind": "water",
-   "sample_tile": [
-    27,
-    62
-   ]
-  },
-  {
-   "id": "0.51:26",
-   "map": "0.51",
-   "tiles_count": 1,
-   "kind": "water",
-   "sample_tile": [
-    19,
-    64
-   ]
-  },
-  {
-   "id": "0.51:27",
-   "map": "0.51",
-   "tiles_count": 1,
-   "kind": "water",
-   "sample_tile": [
-    45,
-    65
-   ]
-  },
-  {
-   "id": "0.51:28",
-   "map": "0.51",
-   "tiles_count": 56,
-   "kind": "water",
    "sample_tile": [
     8,
     66
    ]
   },
   {
-   "id": "0.51:29",
-   "map": "0.51",
-   "tiles_count": 88,
-   "kind": "land",
-   "sample_tile": [
-    42,
-    66
-   ]
-  },
-  {
-   "id": "0.51:30",
-   "map": "0.51",
-   "tiles_count": 12,
-   "kind": "land",
-   "sample_tile": [
-    9,
-    67
-   ]
-  },
-  {
    "id": "0.52:0",
    "map": "0.52",
-   "tiles_count": 1,
+   "tiles_count": 42,
    "kind": "land",
    "sample_tile": [
     57,
@@ -55673,16 +55283,6 @@
   {
    "id": "0.52:1",
    "map": "0.52",
-   "tiles_count": 29,
-   "kind": "water",
-   "sample_tile": [
-    56,
-    6
-   ]
-  },
-  {
-   "id": "0.52:2",
-   "map": "0.52",
    "tiles_count": 113,
    "kind": "land",
    "sample_tile": [
@@ -55691,17 +55291,7 @@
    ]
   },
   {
-   "id": "0.52:3",
-   "map": "0.52",
-   "tiles_count": 12,
-   "kind": "land",
-   "sample_tile": [
-    57,
-    9
-   ]
-  },
-  {
-   "id": "0.52:4",
+   "id": "0.52:2",
    "map": "0.52",
    "tiles_count": 650,
    "kind": "land",
@@ -55711,7 +55301,7 @@
    ]
   },
   {
-   "id": "0.52:5",
+   "id": "0.52:3",
    "map": "0.52",
    "tiles_count": 126,
    "kind": "land",
@@ -55721,77 +55311,17 @@
    ]
   },
   {
-   "id": "0.52:6",
+   "id": "0.52:4",
    "map": "0.52",
-   "tiles_count": 2,
-   "kind": "water",
+   "tiles_count": 47,
+   "kind": "land",
    "sample_tile": [
     61,
     29
    ]
   },
   {
-   "id": "0.52:7",
-   "map": "0.52",
-   "tiles_count": 1,
-   "kind": "water",
-   "sample_tile": [
-    60,
-    30
-   ]
-  },
-  {
-   "id": "0.52:8",
-   "map": "0.52",
-   "tiles_count": 12,
-   "kind": "land",
-   "sample_tile": [
-    61,
-    30
-   ]
-  },
-  {
-   "id": "0.52:9",
-   "map": "0.52",
-   "tiles_count": 1,
-   "kind": "water",
-   "sample_tile": [
-    63,
-    30
-   ]
-  },
-  {
-   "id": "0.52:10",
-   "map": "0.52",
-   "tiles_count": 2,
-   "kind": "water",
-   "sample_tile": [
-    59,
-    31
-   ]
-  },
-  {
-   "id": "0.52:11",
-   "map": "0.52",
-   "tiles_count": 2,
-   "kind": "water",
-   "sample_tile": [
-    64,
-    31
-   ]
-  },
-  {
-   "id": "0.52:12",
-   "map": "0.52",
-   "tiles_count": 26,
-   "kind": "water",
-   "sample_tile": [
-    60,
-    33
-   ]
-  },
-  {
-   "id": "0.52:13",
+   "id": "0.52:5",
    "map": "0.52",
    "tiles_count": 123,
    "kind": "land",
@@ -55801,17 +55331,7 @@
    ]
   },
   {
-   "id": "0.52:14",
-   "map": "0.52",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    67,
-    38
-   ]
-  },
-  {
-   "id": "0.52:15",
+   "id": "0.52:6",
    "map": "0.52",
    "tiles_count": 3,
    "kind": "land",
@@ -55821,27 +55341,17 @@
    ]
   },
   {
-   "id": "0.52:16",
+   "id": "0.52:7",
    "map": "0.52",
-   "tiles_count": 55,
-   "kind": "water",
+   "tiles_count": 82,
+   "kind": "land",
    "sample_tile": [
     72,
     46
    ]
   },
   {
-   "id": "0.52:17",
-   "map": "0.52",
-   "tiles_count": 12,
-   "kind": "land",
-   "sample_tile": [
-    72,
-    48
-   ]
-  },
-  {
-   "id": "0.52:18",
+   "id": "0.52:8",
    "map": "0.52",
    "tiles_count": 4,
    "kind": "land",
@@ -55851,39 +55361,9 @@
    ]
   },
   {
-   "id": "0.52:19",
-   "map": "0.52",
-   "tiles_count": 1,
-   "kind": "water",
-   "sample_tile": [
-    67,
-    54
-   ]
-  },
-  {
-   "id": "0.52:20",
-   "map": "0.52",
-   "tiles_count": 12,
-   "kind": "land",
-   "sample_tile": [
-    68,
-    54
-   ]
-  },
-  {
-   "id": "0.52:21",
-   "map": "0.52",
-   "tiles_count": 2,
-   "kind": "water",
-   "sample_tile": [
-    66,
-    55
-   ]
-  },
-  {
    "id": "0.53:0",
    "map": "0.53",
-   "tiles_count": 419,
+   "tiles_count": 420,
    "kind": "land",
    "sample_tile": [
     29,
@@ -55911,19 +55391,9 @@
    ]
   },
   {
-   "id": "0.53:3",
-   "map": "0.53",
-   "tiles_count": 1,
-   "kind": "water",
-   "sample_tile": [
-    38,
-    26
-   ]
-  },
-  {
    "id": "0.54:0",
    "map": "0.54",
-   "tiles_count": 1,
+   "tiles_count": 108,
    "kind": "land",
    "sample_tile": [
     26,
@@ -55933,57 +55403,17 @@
   {
    "id": "0.54:1",
    "map": "0.54",
-   "tiles_count": 95,
-   "kind": "water",
-   "sample_tile": [
-    23,
-    4
-   ]
-  },
-  {
-   "id": "0.54:2",
-   "map": "0.54",
-   "tiles_count": 12,
+   "tiles_count": 57,
    "kind": "land",
-   "sample_tile": [
-    16,
-    14
-   ]
-  },
-  {
-   "id": "0.54:3",
-   "map": "0.54",
-   "tiles_count": 44,
-   "kind": "water",
    "sample_tile": [
     42,
     17
    ]
   },
   {
-   "id": "0.54:4",
-   "map": "0.54",
-   "tiles_count": 12,
-   "kind": "land",
-   "sample_tile": [
-    42,
-    19
-   ]
-  },
-  {
-   "id": "0.54:5",
-   "map": "0.54",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    32,
-    21
-   ]
-  },
-  {
    "id": "0.55:0",
    "map": "0.55",
-   "tiles_count": 1,
+   "tiles_count": 150,
    "kind": "land",
    "sample_tile": [
     13,
@@ -55993,61 +55423,11 @@
   {
    "id": "0.55:1",
    "map": "0.55",
-   "tiles_count": 137,
-   "kind": "water",
-   "sample_tile": [
-    11,
-    5
-   ]
-  },
-  {
-   "id": "0.55:2",
-   "map": "0.55",
-   "tiles_count": 12,
+   "tiles_count": 71,
    "kind": "land",
-   "sample_tile": [
-    10,
-    28
-   ]
-  },
-  {
-   "id": "0.55:3",
-   "map": "0.55",
-   "tiles_count": 57,
-   "kind": "water",
    "sample_tile": [
     19,
     52
-   ]
-  },
-  {
-   "id": "0.55:4",
-   "map": "0.55",
-   "tiles_count": 12,
-   "kind": "land",
-   "sample_tile": [
-    20,
-    53
-   ]
-  },
-  {
-   "id": "0.55:5",
-   "map": "0.55",
-   "tiles_count": 1,
-   "kind": "water",
-   "sample_tile": [
-    19,
-    56
-   ]
-  },
-  {
-   "id": "0.55:6",
-   "map": "0.55",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    17,
-    66
    ]
   },
   {
@@ -56063,7 +55443,7 @@
   {
    "id": "0.56:1",
    "map": "0.56",
-   "tiles_count": 1,
+   "tiles_count": 147,
    "kind": "land",
    "sample_tile": [
     22,
@@ -56073,168 +55453,28 @@
   {
    "id": "0.56:2",
    "map": "0.56",
-   "tiles_count": 134,
-   "kind": "water",
-   "sample_tile": [
-    15,
-    11
-   ]
-  },
-  {
-   "id": "0.56:3",
-   "map": "0.56",
-   "tiles_count": 12,
+   "tiles_count": 125,
    "kind": "land",
-   "sample_tile": [
-    8,
-    16
-   ]
-  },
-  {
-   "id": "0.56:4",
-   "map": "0.56",
-   "tiles_count": 112,
-   "kind": "water",
    "sample_tile": [
     51,
     17
    ]
   },
   {
-   "id": "0.56:5",
-   "map": "0.56",
-   "tiles_count": 12,
-   "kind": "land",
-   "sample_tile": [
-    53,
-    18
-   ]
-  },
-  {
-   "id": "0.56:6",
-   "map": "0.56",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    45,
-    30
-   ]
-  },
-  {
    "id": "0.57:0",
    "map": "0.57",
-   "tiles_count": 247,
-   "kind": "water",
+   "tiles_count": 258,
+   "kind": "land",
    "sample_tile": [
     1,
     0
    ]
   },
   {
-   "id": "0.57:1",
-   "map": "0.57",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    9,
-    0
-   ]
-  },
-  {
-   "id": "0.57:2",
-   "map": "0.57",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    19,
-    4
-   ]
-  },
-  {
-   "id": "0.57:3",
-   "map": "0.57",
-   "tiles_count": 2,
-   "kind": "land",
-   "sample_tile": [
-    9,
-    10
-   ]
-  },
-  {
-   "id": "0.57:4",
-   "map": "0.57",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    8,
-    11
-   ]
-  },
-  {
-   "id": "0.57:5",
-   "map": "0.57",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    3,
-    12
-   ]
-  },
-  {
-   "id": "0.57:6",
-   "map": "0.57",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    9,
-    12
-   ]
-  },
-  {
-   "id": "0.57:7",
-   "map": "0.57",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    13,
-    12
-   ]
-  },
-  {
-   "id": "0.57:8",
-   "map": "0.57",
-   "tiles_count": 1,
-   "kind": "water",
-   "sample_tile": [
-    3,
-    13
-   ]
-  },
-  {
-   "id": "0.57:9",
-   "map": "0.57",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    4,
-    13
-   ]
-  },
-  {
-   "id": "0.57:10",
-   "map": "0.57",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    10,
-    19
-   ]
-  },
-  {
    "id": "0.58:0",
    "map": "0.58",
-   "tiles_count": 169,
-   "kind": "water",
+   "tiles_count": 178,
+   "kind": "land",
    "sample_tile": [
     2,
     3
@@ -56243,98 +55483,8 @@
   {
    "id": "0.58:1",
    "map": "0.58",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    10,
-    8
-   ]
-  },
-  {
-   "id": "0.58:2",
-   "map": "0.58",
-   "tiles_count": 1,
-   "kind": "water",
-   "sample_tile": [
-    8,
-    9
-   ]
-  },
-  {
-   "id": "0.58:3",
-   "map": "0.58",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    17,
-    9
-   ]
-  },
-  {
-   "id": "0.58:4",
-   "map": "0.58",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    1,
-    10
-   ]
-  },
-  {
-   "id": "0.58:5",
-   "map": "0.58",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    8,
-    10
-   ]
-  },
-  {
-   "id": "0.58:6",
-   "map": "0.58",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    6,
-    11
-   ]
-  },
-  {
-   "id": "0.58:7",
-   "map": "0.58",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    0,
-    15
-   ]
-  },
-  {
-   "id": "0.58:8",
-   "map": "0.58",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    1,
-    17
-   ]
-  },
-  {
-   "id": "0.58:9",
-   "map": "0.58",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    11,
-    17
-   ]
-  },
-  {
-   "id": "0.58:10",
-   "map": "0.58",
    "tiles_count": 2,
-   "kind": "water",
+   "kind": "land",
    "sample_tile": [
     16,
     19
@@ -56343,8 +55493,8 @@
   {
    "id": "0.59:0",
    "map": "0.59",
-   "tiles_count": 72,
-   "kind": "water",
+   "tiles_count": 164,
+   "kind": "land",
    "sample_tile": [
     0,
     0
@@ -56356,175 +55506,15 @@
    "tiles_count": 1,
    "kind": "land",
    "sample_tile": [
-    6,
-    1
-   ]
-  },
-  {
-   "id": "0.59:2",
-   "map": "0.59",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    10,
-    2
-   ]
-  },
-  {
-   "id": "0.59:3",
-   "map": "0.59",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    15,
-    2
-   ]
-  },
-  {
-   "id": "0.59:4",
-   "map": "0.59",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    10,
-    4
-   ]
-  },
-  {
-   "id": "0.59:5",
-   "map": "0.59",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
     2,
     5
-   ]
-  },
-  {
-   "id": "0.59:6",
-   "map": "0.59",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    14,
-    5
-   ]
-  },
-  {
-   "id": "0.59:7",
-   "map": "0.59",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    10,
-    7
-   ]
-  },
-  {
-   "id": "0.59:8",
-   "map": "0.59",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    12,
-    7
-   ]
-  },
-  {
-   "id": "0.59:9",
-   "map": "0.59",
-   "tiles_count": 72,
-   "kind": "water",
-   "sample_tile": [
-    0,
-    9
-   ]
-  },
-  {
-   "id": "0.59:10",
-   "map": "0.59",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    10,
-    9
-   ]
-  },
-  {
-   "id": "0.59:11",
-   "map": "0.59",
-   "tiles_count": 2,
-   "kind": "land",
-   "sample_tile": [
-    13,
-    10
-   ]
-  },
-  {
-   "id": "0.59:12",
-   "map": "0.59",
-   "tiles_count": 3,
-   "kind": "land",
-   "sample_tile": [
-    10,
-    11
-   ]
-  },
-  {
-   "id": "0.59:13",
-   "map": "0.59",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    3,
-    13
-   ]
-  },
-  {
-   "id": "0.59:14",
-   "map": "0.59",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    2,
-    14
-   ]
-  },
-  {
-   "id": "0.59:15",
-   "map": "0.59",
-   "tiles_count": 3,
-   "kind": "land",
-   "sample_tile": [
-    9,
-    15
-   ]
-  },
-  {
-   "id": "0.59:16",
-   "map": "0.59",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    7,
-    16
-   ]
-  },
-  {
-   "id": "0.59:17",
-   "map": "0.59",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    18,
-    16
    ]
   },
   {
    "id": "0.60:0",
    "map": "0.60",
-   "tiles_count": 108,
-   "kind": "water",
+   "tiles_count": 132,
+   "kind": "land",
    "sample_tile": [
     9,
     1
@@ -56533,137 +55523,17 @@
   {
    "id": "0.60:1",
    "map": "0.60",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    9,
-    3
-   ]
-  },
-  {
-   "id": "0.60:2",
-   "map": "0.60",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    5,
-    9
-   ]
-  },
-  {
-   "id": "0.60:3",
-   "map": "0.60",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    7,
-    9
-   ]
-  },
-  {
-   "id": "0.60:4",
-   "map": "0.60",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    12,
-    9
-   ]
-  },
-  {
-   "id": "0.60:5",
-   "map": "0.60",
-   "tiles_count": 4,
-   "kind": "water",
-   "sample_tile": [
-    13,
-    12
-   ]
-  },
-  {
-   "id": "0.60:6",
-   "map": "0.60",
-   "tiles_count": 3,
-   "kind": "land",
-   "sample_tile": [
-    12,
-    14
-   ]
-  },
-  {
-   "id": "0.60:7",
-   "map": "0.60",
-   "tiles_count": 5,
-   "kind": "water",
-   "sample_tile": [
-    15,
-    14
-   ]
-  },
-  {
-   "id": "0.60:8",
-   "map": "0.60",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    6,
-    15
-   ]
-  },
-  {
-   "id": "0.60:9",
-   "map": "0.60",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    10,
-    16
-   ]
-  },
-  {
-   "id": "0.60:10",
-   "map": "0.60",
    "tiles_count": 2,
-   "kind": "water",
+   "kind": "land",
    "sample_tile": [
     0,
     18
    ]
   },
   {
-   "id": "0.60:11",
-   "map": "0.60",
-   "tiles_count": 3,
-   "kind": "land",
-   "sample_tile": [
-    12,
-    18
-   ]
-  },
-  {
-   "id": "0.60:12",
-   "map": "0.60",
-   "tiles_count": 2,
-   "kind": "water",
-   "sample_tile": [
-    4,
-    19
-   ]
-  },
-  {
-   "id": "0.60:13",
-   "map": "0.60",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    6,
-    19
-   ]
-  },
-  {
    "id": "0.61:0",
    "map": "0.61",
-   "tiles_count": 1,
+   "tiles_count": 149,
    "kind": "land",
    "sample_tile": [
     5,
@@ -56673,86 +55543,6 @@
   {
    "id": "0.61:1",
    "map": "0.61",
-   "tiles_count": 131,
-   "kind": "water",
-   "sample_tile": [
-    6,
-    0
-   ]
-  },
-  {
-   "id": "0.61:2",
-   "map": "0.61",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    3,
-    1
-   ]
-  },
-  {
-   "id": "0.61:3",
-   "map": "0.61",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    7,
-    2
-   ]
-  },
-  {
-   "id": "0.61:4",
-   "map": "0.61",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    8,
-    3
-   ]
-  },
-  {
-   "id": "0.61:5",
-   "map": "0.61",
-   "tiles_count": 8,
-   "kind": "water",
-   "sample_tile": [
-    9,
-    3
-   ]
-  },
-  {
-   "id": "0.61:6",
-   "map": "0.61",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    5,
-    4
-   ]
-  },
-  {
-   "id": "0.61:7",
-   "map": "0.61",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    1,
-    5
-   ]
-  },
-  {
-   "id": "0.61:8",
-   "map": "0.61",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    9,
-    8
-   ]
-  },
-  {
-   "id": "0.61:9",
-   "map": "0.61",
    "tiles_count": 1,
    "kind": "land",
    "sample_tile": [
@@ -56761,40 +55551,10 @@
    ]
   },
   {
-   "id": "0.61:10",
-   "map": "0.61",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    3,
-    12
-   ]
-  },
-  {
-   "id": "0.61:11",
-   "map": "0.61",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    16,
-    12
-   ]
-  },
-  {
-   "id": "0.61:12",
-   "map": "0.61",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    9,
-    13
-   ]
-  },
-  {
    "id": "0.62:0",
    "map": "0.62",
    "tiles_count": 1,
-   "kind": "water",
+   "kind": "land",
    "sample_tile": [
     14,
     2
@@ -56804,7 +55564,7 @@
    "id": "0.62:1",
    "map": "0.62",
    "tiles_count": 61,
-   "kind": "water",
+   "kind": "land",
    "sample_tile": [
     12,
     3
@@ -56813,8 +55573,8 @@
   {
    "id": "0.63:0",
    "map": "0.63",
-   "tiles_count": 115,
-   "kind": "water",
+   "tiles_count": 136,
+   "kind": "land",
    "sample_tile": [
     7,
     3
@@ -56823,17 +55583,7 @@
   {
    "id": "0.63:1",
    "map": "0.63",
-   "tiles_count": 3,
-   "kind": "land",
-   "sample_tile": [
-    9,
-    3
-   ]
-  },
-  {
-   "id": "0.63:2",
-   "map": "0.63",
-   "tiles_count": 1,
+   "tiles_count": 2,
    "kind": "land",
    "sample_tile": [
     12,
@@ -56841,120 +55591,10 @@
    ]
   },
   {
-   "id": "0.63:3",
-   "map": "0.63",
-   "tiles_count": 3,
-   "kind": "land",
-   "sample_tile": [
-    4,
-    5
-   ]
-  },
-  {
-   "id": "0.63:4",
-   "map": "0.63",
-   "tiles_count": 1,
-   "kind": "water",
-   "sample_tile": [
-    12,
-    5
-   ]
-  },
-  {
-   "id": "0.63:5",
-   "map": "0.63",
-   "tiles_count": 2,
-   "kind": "water",
-   "sample_tile": [
-    2,
-    8
-   ]
-  },
-  {
-   "id": "0.63:6",
-   "map": "0.63",
-   "tiles_count": 2,
-   "kind": "land",
-   "sample_tile": [
-    5,
-    8
-   ]
-  },
-  {
-   "id": "0.63:7",
-   "map": "0.63",
-   "tiles_count": 3,
-   "kind": "land",
-   "sample_tile": [
-    2,
-    9
-   ]
-  },
-  {
-   "id": "0.63:8",
-   "map": "0.63",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    8,
-    11
-   ]
-  },
-  {
-   "id": "0.63:9",
-   "map": "0.63",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    12,
-    12
-   ]
-  },
-  {
-   "id": "0.63:10",
-   "map": "0.63",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    1,
-    13
-   ]
-  },
-  {
-   "id": "0.63:11",
-   "map": "0.63",
-   "tiles_count": 3,
-   "kind": "land",
-   "sample_tile": [
-    5,
-    15
-   ]
-  },
-  {
-   "id": "0.63:12",
-   "map": "0.63",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    4,
-    17
-   ]
-  },
-  {
-   "id": "0.63:13",
-   "map": "0.63",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    6,
-    18
-   ]
-  },
-  {
    "id": "0.64:0",
    "map": "0.64",
-   "tiles_count": 132,
-   "kind": "water",
+   "tiles_count": 157,
+   "kind": "land",
    "sample_tile": [
     7,
     0
@@ -56964,7 +55604,7 @@
    "id": "0.64:1",
    "map": "0.64",
    "tiles_count": 1,
-   "kind": "water",
+   "kind": "land",
    "sample_tile": [
     11,
     1
@@ -56972,26 +55612,6 @@
   },
   {
    "id": "0.64:2",
-   "map": "0.64",
-   "tiles_count": 4,
-   "kind": "land",
-   "sample_tile": [
-    4,
-    2
-   ]
-  },
-  {
-   "id": "0.64:3",
-   "map": "0.64",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    10,
-    2
-   ]
-  },
-  {
-   "id": "0.64:4",
    "map": "0.64",
    "tiles_count": 3,
    "kind": "land",
@@ -57001,110 +55621,10 @@
    ]
   },
   {
-   "id": "0.64:5",
-   "map": "0.64",
-   "tiles_count": 5,
-   "kind": "land",
-   "sample_tile": [
-    5,
-    5
-   ]
-  },
-  {
-   "id": "0.64:6",
+   "id": "0.64:3",
    "map": "0.64",
    "tiles_count": 1,
    "kind": "land",
-   "sample_tile": [
-    14,
-    10
-   ]
-  },
-  {
-   "id": "0.64:7",
-   "map": "0.64",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    6,
-    11
-   ]
-  },
-  {
-   "id": "0.64:8",
-   "map": "0.64",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    7,
-    12
-   ]
-  },
-  {
-   "id": "0.64:9",
-   "map": "0.64",
-   "tiles_count": 2,
-   "kind": "land",
-   "sample_tile": [
-    8,
-    13
-   ]
-  },
-  {
-   "id": "0.64:10",
-   "map": "0.64",
-   "tiles_count": 3,
-   "kind": "land",
-   "sample_tile": [
-    2,
-    14
-   ]
-  },
-  {
-   "id": "0.64:11",
-   "map": "0.64",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    10,
-    14
-   ]
-  },
-  {
-   "id": "0.64:12",
-   "map": "0.64",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    9,
-    15
-   ]
-  },
-  {
-   "id": "0.64:13",
-   "map": "0.64",
-   "tiles_count": 3,
-   "kind": "water",
-   "sample_tile": [
-    10,
-    15
-   ]
-  },
-  {
-   "id": "0.64:14",
-   "map": "0.64",
-   "tiles_count": 2,
-   "kind": "land",
-   "sample_tile": [
-    11,
-    15
-   ]
-  },
-  {
-   "id": "0.64:15",
-   "map": "0.64",
-   "tiles_count": 1,
-   "kind": "water",
    "sample_tile": [
     3,
     17
@@ -61474,7 +59994,7 @@
    "id": "24.5:0",
    "map": "24.5",
    "tiles_count": 33,
-   "kind": "water",
+   "kind": "land",
    "sample_tile": [
     7,
     5
@@ -63784,7 +62304,7 @@
    "id": "24.26:0",
    "map": "24.26",
    "tiles_count": 19,
-   "kind": "water",
+   "kind": "land",
    "sample_tile": [
     4,
     5
@@ -67604,7 +66124,7 @@
    "id": "24.60:0",
    "map": "24.60",
    "tiles_count": 48,
-   "kind": "water",
+   "kind": "land",
    "sample_tile": [
     0,
     2
@@ -67644,7 +66164,7 @@
    "id": "24.64:0",
    "map": "24.64",
    "tiles_count": 106,
-   "kind": "water",
+   "kind": "land",
    "sample_tile": [
     3,
     1
@@ -67874,7 +66394,7 @@
    "id": "24.69:0",
    "map": "24.69",
    "tiles_count": 22,
-   "kind": "water",
+   "kind": "land",
    "sample_tile": [
     7,
     5
@@ -67883,21 +66403,11 @@
   {
    "id": "24.70:0",
    "map": "24.70",
-   "tiles_count": 1,
-   "kind": "water",
+   "tiles_count": 316,
+   "kind": "land",
    "sample_tile": [
     7,
     1
-   ]
-  },
-  {
-   "id": "24.70:1",
-   "map": "24.70",
-   "tiles_count": 315,
-   "kind": "land",
-   "sample_tile": [
-    6,
-    2
    ]
   },
   {
@@ -69644,7 +68154,7 @@
    "id": "24.101:0",
    "map": "24.101",
    "tiles_count": 9,
-   "kind": "water",
+   "kind": "land",
    "sample_tile": [
     8,
     6
@@ -78501,6 +77011,17 @@
    "map": "0.7"
   },
   {
+   "from": "0.7:43",
+   "to": "24.5:0",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    27,
+    52
+   ],
+   "map": "0.7"
+  },
+  {
    "from": "0.7:47",
    "to": "0.7:43",
    "kind": "gate",
@@ -80810,39 +79331,6 @@
    "at": [
     10,
     79
-   ],
-   "map": "0.20"
-  },
-  {
-   "from": "0.20:1",
-   "to": "0.55:1",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    11,
-    5
-   ],
-   "map": "0.20"
-  },
-  {
-   "from": "0.20:1",
-   "to": "0.55:3",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    19,
-    52
-   ],
-   "map": "0.20"
-  },
-  {
-   "from": "0.20:1",
-   "to": "0.55:5",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    19,
-    56
    ],
    "map": "0.20"
   },
@@ -86344,17 +84832,6 @@
    "map": "0.39"
   },
   {
-   "from": "0.39:1",
-   "to": "0.50:1",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    17,
-    4
-   ],
-   "map": "0.39"
-  },
-  {
    "from": "0.39:14",
    "to": "0.39:22",
    "kind": "gate",
@@ -86367,23 +84844,12 @@
   },
   {
    "from": "0.39:14",
-   "to": "0.50:4",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    60,
-    10
-   ],
-   "map": "0.39"
-  },
-  {
-   "from": "0.39:17",
    "to": "0.50:1",
    "kind": "gate",
    "gate": "dive",
    "at": [
-    26,
-    6
+    68,
+    9
    ],
    "map": "0.39"
   },
@@ -86444,34 +84910,45 @@
   },
   {
    "from": "0.39:31",
+   "to": "0.50:0",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    44,
+    35
+   ],
+   "map": "0.39"
+  },
+  {
+   "from": "0.39:31",
    "to": "0.50:1",
    "kind": "gate",
    "gate": "dive",
    "at": [
-    35,
-    16
+    65,
+    19
    ],
    "map": "0.39"
   },
   {
    "from": "0.39:31",
-   "to": "0.50:10",
+   "to": "0.50:2",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    13,
+    33
+   ],
+   "map": "0.39"
+  },
+  {
+   "from": "0.39:31",
+   "to": "0.50:3",
    "kind": "gate",
    "gate": "dive",
    "at": [
     30,
-    34
-   ],
-   "map": "0.39"
-  },
-  {
-   "from": "0.39:31",
-   "to": "0.50:17",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    54,
-    60
+    30
    ],
    "map": "0.39"
   },
@@ -86481,8 +84958,19 @@
    "kind": "gate",
    "gate": "dive",
    "at": [
-    59,
-    19
+    65,
+    32
+   ],
+   "map": "0.39"
+  },
+  {
+   "from": "0.39:31",
+   "to": "0.50:5",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    69,
+    37
    ],
    "map": "0.39"
   },
@@ -86492,8 +84980,41 @@
    "kind": "gate",
    "gate": "dive",
    "at": [
-    11,
-    25
+    52,
+    47
+   ],
+   "map": "0.39"
+  },
+  {
+   "from": "0.39:31",
+   "to": "0.50:7",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    63,
+    51
+   ],
+   "map": "0.39"
+  },
+  {
+   "from": "0.39:31",
+   "to": "0.50:8",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    55,
+    57
+   ],
+   "map": "0.39"
+  },
+  {
+   "from": "0.39:31",
+   "to": "0.50:9",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    70,
+    63
    ],
    "map": "0.39"
   },
@@ -86549,17 +85070,6 @@
    "at": [
     79,
     26
-   ],
-   "map": "0.39"
-  },
-  {
-   "from": "0.39:45",
-   "to": "0.50:6",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    10,
-    40
    ],
    "map": "0.39"
   },
@@ -86642,23 +85152,12 @@
   },
   {
    "from": "0.39:54",
-   "to": "0.50:10",
+   "to": "0.50:3",
    "kind": "gate",
    "gate": "dive",
    "at": [
-    28,
-    50
-   ],
-   "map": "0.39"
-  },
-  {
-   "from": "0.39:54",
-   "to": "0.50:18",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    13,
-    61
+    10,
+    60
    ],
    "map": "0.39"
   },
@@ -86697,12 +85196,12 @@
   },
   {
    "from": "0.39:6",
-   "to": "0.50:1",
+   "to": "0.50:0",
    "kind": "gate",
    "gate": "dive",
    "at": [
-    13,
-    4
+    10,
+    3
    ],
    "map": "0.39"
   },
@@ -86719,23 +85218,12 @@
   },
   {
    "from": "0.39:62",
-   "to": "0.50:10",
+   "to": "0.50:3",
    "kind": "gate",
    "gate": "dive",
    "at": [
-    29,
-    59
-   ],
-   "map": "0.39"
-  },
-  {
-   "from": "0.39:62",
-   "to": "0.50:18",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    28,
-    65
+    30,
+    64
    ],
    "map": "0.39"
   },
@@ -86751,24 +85239,13 @@
    "map": "0.39"
   },
   {
-   "from": "0.39:68",
-   "to": "0.50:18",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    23,
-    65
-   ],
-   "map": "0.39"
-  },
-  {
    "from": "0.39:7",
-   "to": "0.50:1",
+   "to": "0.50:0",
    "kind": "gate",
    "gate": "dive",
    "at": [
-    39,
-    5
+    42,
+    4
    ],
    "map": "0.39"
   },
@@ -86785,12 +85262,12 @@
   },
   {
    "from": "0.39:70",
-   "to": "0.50:17",
+   "to": "0.50:8",
    "kind": "gate",
    "gate": "dive",
    "at": [
-    55,
-    70
+    52,
+    71
    ],
    "map": "0.39"
   },
@@ -86868,17 +85345,6 @@
    "at": [
     16,
     10
-   ],
-   "map": "0.40"
-  },
-  {
-   "from": "0.40:0",
-   "to": "0.56:2",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    15,
-    11
    ],
    "map": "0.40"
   },
@@ -87115,28 +85581,6 @@
   },
   {
    "from": "0.40:3",
-   "to": "0.56:2",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    8,
-    14
-   ],
-   "map": "0.40"
-  },
-  {
-   "from": "0.40:3",
-   "to": "0.56:4",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    51,
-    17
-   ],
-   "map": "0.40"
-  },
-  {
-   "from": "0.40:3",
    "to": "0.6:3",
    "kind": "connection",
    "gate": null,
@@ -87240,36 +85684,25 @@
    "kind": "gate",
    "gate": "dive",
    "at": [
-    12,
-    3
-   ],
-   "map": "0.41"
-  },
-  {
-   "from": "0.41:2",
-   "to": "0.51:3",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
     10,
-    2
-   ],
-   "map": "0.41"
-  },
-  {
-   "from": "0.41:2",
-   "to": "0.51:4",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    9,
     3
    ],
    "map": "0.41"
   },
   {
    "from": "0.41:23",
-   "to": "0.51:15",
+   "to": "0.51:1",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    20,
+    14
+   ],
+   "map": "0.41"
+  },
+  {
+   "from": "0.41:23",
+   "to": "0.51:2",
    "kind": "gate",
    "gate": "dive",
    "at": [
@@ -87350,30 +85783,8 @@
    "kind": "gate",
    "gate": "dive",
    "at": [
-    24,
+    26,
     1
-   ],
-   "map": "0.41"
-  },
-  {
-   "from": "0.41:6",
-   "to": "0.51:2",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    28,
-    1
-   ],
-   "map": "0.41"
-  },
-  {
-   "from": "0.41:6",
-   "to": "0.51:6",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    28,
-    4
    ],
    "map": "0.41"
   },
@@ -87396,17 +85807,6 @@
    "at": [
     79,
     66
-   ],
-   "map": "0.41"
-  },
-  {
-   "from": "0.41:75",
-   "to": "0.51:28",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    4,
-    74
    ],
    "map": "0.41"
   },
@@ -87445,144 +85845,23 @@
   },
   {
    "from": "0.41:9",
-   "to": "0.51:10",
+   "to": "0.51:1",
    "kind": "gate",
    "gate": "dive",
    "at": [
-    52,
-    13
+    32,
+    9
    ],
    "map": "0.41"
   },
   {
    "from": "0.41:9",
-   "to": "0.51:14",
+   "to": "0.51:3",
    "kind": "gate",
    "gate": "dive",
    "at": [
-    19,
-    22
-   ],
-   "map": "0.41"
-  },
-  {
-   "from": "0.41:9",
-   "to": "0.51:16",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    19,
-    30
-   ],
-   "map": "0.41"
-  },
-  {
-   "from": "0.41:9",
-   "to": "0.51:17",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    20,
-    31
-   ],
-   "map": "0.41"
-  },
-  {
-   "from": "0.41:9",
-   "to": "0.51:20",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    66,
-    44
-   ],
-   "map": "0.41"
-  },
-  {
-   "from": "0.41:9",
-   "to": "0.51:21",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    67,
-    46
-   ],
-   "map": "0.41"
-  },
-  {
-   "from": "0.41:9",
-   "to": "0.51:22",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    20,
-    50
-   ],
-   "map": "0.41"
-  },
-  {
-   "from": "0.41:9",
-   "to": "0.51:25",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    27,
-    62
-   ],
-   "map": "0.41"
-  },
-  {
-   "from": "0.41:9",
-   "to": "0.51:26",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    19,
-    64
-   ],
-   "map": "0.41"
-  },
-  {
-   "from": "0.41:9",
-   "to": "0.51:27",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    45,
-    65
-   ],
-   "map": "0.41"
-  },
-  {
-   "from": "0.41:9",
-   "to": "0.51:28",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    8,
-    66
-   ],
-   "map": "0.41"
-  },
-  {
-   "from": "0.41:9",
-   "to": "0.51:8",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    36,
-    11
-   ],
-   "map": "0.41"
-  },
-  {
-   "from": "0.41:9",
-   "to": "0.51:9",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    37,
-    12
+    9,
+    67
    ],
    "map": "0.41"
   },
@@ -87845,41 +86124,52 @@
    "kind": "gate",
    "gate": "dive",
    "at": [
-    56,
-    8
+    71,
+    6
    ],
    "map": "0.42"
   },
   {
    "from": "0.42:3",
-   "to": "0.52:16",
+   "to": "0.52:2",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    24,
+    13
+   ],
+   "map": "0.42"
+  },
+  {
+   "from": "0.42:3",
+   "to": "0.52:3",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    49,
+    28
+   ],
+   "map": "0.42"
+  },
+  {
+   "from": "0.42:3",
+   "to": "0.52:5",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    12,
+    38
+   ],
+   "map": "0.42"
+  },
+  {
+   "from": "0.42:3",
+   "to": "0.52:7",
    "kind": "gate",
    "gate": "dive",
    "at": [
     68,
-    52
-   ],
-   "map": "0.42"
-  },
-  {
-   "from": "0.42:3",
-   "to": "0.52:19",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    67,
     54
-   ],
-   "map": "0.42"
-  },
-  {
-   "from": "0.42:3",
-   "to": "0.52:21",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    66,
-    55
    ],
    "map": "0.42"
   },
@@ -88006,67 +86296,12 @@
   },
   {
    "from": "0.42:44",
-   "to": "0.52:11",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    64,
-    32
-   ],
-   "map": "0.42"
-  },
-  {
-   "from": "0.42:44",
-   "to": "0.52:12",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    60,
-    33
-   ],
-   "map": "0.42"
-  },
-  {
-   "from": "0.42:44",
-   "to": "0.52:16",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    72,
-    46
-   ],
-   "map": "0.42"
-  },
-  {
-   "from": "0.42:44",
-   "to": "0.52:6",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    61,
-    29
-   ],
-   "map": "0.42"
-  },
-  {
-   "from": "0.42:44",
    "to": "0.52:7",
    "kind": "gate",
    "gate": "dive",
    "at": [
-    60,
-    30
-   ],
-   "map": "0.42"
-  },
-  {
-   "from": "0.42:44",
-   "to": "0.52:9",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    63,
-    30
+    72,
+    48
    ],
    "map": "0.42"
   },
@@ -88578,6 +86813,28 @@
   },
   {
    "from": "0.43:3",
+   "to": "0.53:0",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    29,
+    0
+   ],
+   "map": "0.43"
+  },
+  {
+   "from": "0.43:3",
+   "to": "0.53:1",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    68,
+    17
+   ],
+   "map": "0.43"
+  },
+  {
+   "from": "0.43:3",
    "to": "0.8:75",
    "kind": "connection",
    "gate": null,
@@ -88606,6 +86863,17 @@
    "at": [
     38,
     20
+   ],
+   "map": "0.43"
+  },
+  {
+   "from": "0.43:31",
+   "to": "0.53:2",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    36,
+    18
    ],
    "map": "0.43"
   },
@@ -88863,17 +87131,6 @@
    "map": "0.44"
   },
   {
-   "from": "0.44:0",
-   "to": "0.54:1",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    23,
-    4
-   ],
-   "map": "0.44"
-  },
-  {
    "from": "0.44:1",
    "to": "0.43:3",
    "kind": "connection",
@@ -88903,39 +87160,6 @@
    "at": [
     0,
     30
-   ],
-   "map": "0.44"
-  },
-  {
-   "from": "0.44:1",
-   "to": "0.54:1",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    27,
-    13
-   ],
-   "map": "0.44"
-  },
-  {
-   "from": "0.44:1",
-   "to": "0.54:3",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    42,
-    17
-   ],
-   "map": "0.44"
-  },
-  {
-   "from": "0.44:11",
-   "to": "0.54:1",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    23,
-    9
    ],
    "map": "0.44"
   },
@@ -142048,6 +140272,17 @@
    "map": "0.49"
   },
   {
+   "from": "0.49:993",
+   "to": "24.69:0",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    60,
+    30
+   ],
+   "map": "0.49"
+  },
+  {
    "from": "0.49:994",
    "to": "0.49:973",
    "kind": "gate",
@@ -142115,306 +140350,97 @@
   },
   {
    "from": "0.50:0",
-   "to": "0.50:1",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    12,
-    4
-   ],
-   "map": "0.50"
-  },
-  {
-   "from": "0.50:1",
-   "to": "0.39:1",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    17,
-    4
-   ],
-   "map": "0.50"
-  },
-  {
-   "from": "0.50:1",
-   "to": "0.39:17",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    26,
-    6
-   ],
-   "map": "0.50"
-  },
-  {
-   "from": "0.50:1",
    "to": "0.39:31",
    "kind": "gate",
    "gate": "dive",
    "at": [
-    35,
-    16
+    44,
+    35
    ],
    "map": "0.50"
   },
   {
-   "from": "0.50:1",
+   "from": "0.50:0",
    "to": "0.39:6",
    "kind": "gate",
    "gate": "dive",
    "at": [
-    13,
-    4
+    10,
+    3
    ],
    "map": "0.50"
   },
   {
-   "from": "0.50:1",
+   "from": "0.50:0",
    "to": "0.39:7",
    "kind": "gate",
    "gate": "dive",
    "at": [
-    39,
-    5
-   ],
-   "map": "0.50"
-  },
-  {
-   "from": "0.50:1",
-   "to": "0.50:0",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    13,
+    42,
     4
    ],
    "map": "0.50"
   },
   {
    "from": "0.50:1",
-   "to": "0.50:11",
+   "to": "0.39:14",
    "kind": "gate",
-   "gate": null,
+   "gate": "dive",
    "at": [
-    47,
-    36
+    68,
+    9
    ],
    "map": "0.50"
   },
   {
    "from": "0.50:1",
-   "to": "0.50:2",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    40,
-    5
-   ],
-   "map": "0.50"
-  },
-  {
-   "from": "0.50:10",
    "to": "0.39:31",
    "kind": "gate",
    "gate": "dive",
    "at": [
-    30,
-    34
-   ],
-   "map": "0.50"
-  },
-  {
-   "from": "0.50:10",
-   "to": "0.39:54",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    28,
-    50
-   ],
-   "map": "0.50"
-  },
-  {
-   "from": "0.50:10",
-   "to": "0.39:62",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    29,
-    59
-   ],
-   "map": "0.50"
-  },
-  {
-   "from": "0.50:10",
-   "to": "0.50:20",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    30,
-    63
-   ],
-   "map": "0.50"
-  },
-  {
-   "from": "0.50:10",
-   "to": "0.50:7",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    30,
-    34
-   ],
-   "map": "0.50"
-  },
-  {
-   "from": "0.50:11",
-   "to": "0.50:1",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    46,
-    36
-   ],
-   "map": "0.50"
-  },
-  {
-   "from": "0.50:15",
-   "to": "0.50:17",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    54,
-    59
-   ],
-   "map": "0.50"
-  },
-  {
-   "from": "0.50:16",
-   "to": "0.50:18",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    12,
-    61
-   ],
-   "map": "0.50"
-  },
-  {
-   "from": "0.50:17",
-   "to": "0.39:31",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    54,
-    60
-   ],
-   "map": "0.50"
-  },
-  {
-   "from": "0.50:17",
-   "to": "0.39:70",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    55,
-    70
-   ],
-   "map": "0.50"
-  },
-  {
-   "from": "0.50:17",
-   "to": "0.50:15",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    54,
-    60
-   ],
-   "map": "0.50"
-  },
-  {
-   "from": "0.50:17",
-   "to": "0.50:21",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    54,
-    71
-   ],
-   "map": "0.50"
-  },
-  {
-   "from": "0.50:18",
-   "to": "0.39:54",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    13,
-    61
-   ],
-   "map": "0.50"
-  },
-  {
-   "from": "0.50:18",
-   "to": "0.39:62",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    28,
-    65
-   ],
-   "map": "0.50"
-  },
-  {
-   "from": "0.50:18",
-   "to": "0.39:68",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    23,
-    65
-   ],
-   "map": "0.50"
-  },
-  {
-   "from": "0.50:18",
-   "to": "0.50:16",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    13,
-    61
-   ],
-   "map": "0.50"
-  },
-  {
-   "from": "0.50:18",
-   "to": "0.50:20",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    28,
-    65
+    65,
+    19
    ],
    "map": "0.50"
   },
   {
    "from": "0.50:2",
-   "to": "0.50:1",
+   "to": "0.39:31",
    "kind": "gate",
-   "gate": "surf",
+   "gate": "dive",
    "at": [
-    41,
-    5
+    13,
+    33
    ],
    "map": "0.50"
   },
   {
-   "from": "0.50:20",
-   "to": "0.50:10",
+   "from": "0.50:3",
+   "to": "0.39:31",
    "kind": "gate",
-   "gate": "surf",
+   "gate": "dive",
+   "at": [
+    30,
+    30
+   ],
+   "map": "0.50"
+  },
+  {
+   "from": "0.50:3",
+   "to": "0.39:54",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    10,
+    60
+   ],
+   "map": "0.50"
+  },
+  {
+   "from": "0.50:3",
+   "to": "0.39:62",
+   "kind": "gate",
+   "gate": "dive",
    "at": [
     30,
     64
@@ -142422,145 +140448,79 @@
    "map": "0.50"
   },
   {
-   "from": "0.50:20",
-   "to": "0.50:18",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    29,
-    65
-   ],
-   "map": "0.50"
-  },
-  {
-   "from": "0.50:21",
-   "to": "0.50:17",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    53,
-    71
-   ],
-   "map": "0.50"
-  },
-  {
-   "from": "0.50:3",
-   "to": "0.50:4",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    67,
-    10
-   ],
-   "map": "0.50"
-  },
-  {
-   "from": "0.50:4",
-   "to": "0.39:14",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    60,
-    10
-   ],
-   "map": "0.50"
-  },
-  {
    "from": "0.50:4",
    "to": "0.39:31",
    "kind": "gate",
    "gate": "dive",
    "at": [
-    59,
-    19
-   ],
-   "map": "0.50"
-  },
-  {
-   "from": "0.50:4",
-   "to": "0.50:3",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    66,
-    10
-   ],
-   "map": "0.50"
-  },
-  {
-   "from": "0.50:4",
-   "to": "0.50:5",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    63,
-    20
-   ],
-   "map": "0.50"
-  },
-  {
-   "from": "0.50:5",
-   "to": "0.50:4",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    64,
-    20
-   ],
-   "map": "0.50"
-  },
-  {
-   "from": "0.50:6",
-   "to": "0.39:31",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    11,
-    25
-   ],
-   "map": "0.50"
-  },
-  {
-   "from": "0.50:6",
-   "to": "0.39:45",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    10,
-    40
-   ],
-   "map": "0.50"
-  },
-  {
-   "from": "0.50:6",
-   "to": "0.50:9",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    13,
+    65,
     32
    ],
    "map": "0.50"
   },
   {
-   "from": "0.50:7",
-   "to": "0.50:10",
+   "from": "0.50:5",
+   "to": "0.39:31",
    "kind": "gate",
-   "gate": "surf",
+   "gate": "dive",
    "at": [
-    30,
-    33
+    69,
+    37
+   ],
+   "map": "0.50"
+  },
+  {
+   "from": "0.50:6",
+   "to": "0.39:31",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    52,
+    47
+   ],
+   "map": "0.50"
+  },
+  {
+   "from": "0.50:7",
+   "to": "0.39:31",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    63,
+    51
+   ],
+   "map": "0.50"
+  },
+  {
+   "from": "0.50:8",
+   "to": "0.39:31",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    55,
+    57
+   ],
+   "map": "0.50"
+  },
+  {
+   "from": "0.50:8",
+   "to": "0.39:70",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    52,
+    71
    ],
    "map": "0.50"
   },
   {
    "from": "0.50:9",
-   "to": "0.50:6",
+   "to": "0.39:31",
    "kind": "gate",
-   "gate": "surf",
+   "gate": "dive",
    "at": [
-    13,
-    33
+    70,
+    63
    ],
    "map": "0.50"
   },
@@ -142570,7 +140530,7 @@
    "kind": "gate",
    "gate": "dive",
    "at": [
-    12,
+    10,
     3
    ],
    "map": "0.51"
@@ -142581,39 +140541,6 @@
    "kind": "gate",
    "gate": "dive",
    "at": [
-    24,
-    1
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:0",
-   "to": "0.51:1",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    25,
-    1
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:0",
-   "to": "0.51:5",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    12,
-    3
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:1",
-   "to": "0.51:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
     26,
     1
    ],
@@ -142621,490 +140548,28 @@
   },
   {
    "from": "0.51:1",
-   "to": "0.51:2",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    27,
-    1
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:1",
-   "to": "0.51:6",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    28,
-    3
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:10",
-   "to": "0.41:9",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    52,
-    13
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:10",
-   "to": "0.51:12",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    59,
-    17
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:10",
-   "to": "0.51:7",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    52,
-    13
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:11",
-   "to": "0.51:14",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    18,
-    19
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:12",
-   "to": "0.51:10",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    59,
-    16
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:13",
-   "to": "0.51:9",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    42,
-    17
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:14",
-   "to": "0.41:9",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    19,
-    22
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:14",
-   "to": "0.51:11",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    18,
-    20
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:14",
-   "to": "0.51:7",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    18,
-    24
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:15",
    "to": "0.41:23",
    "kind": "gate",
    "gate": "dive",
    "at": [
-    10,
-    30
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:15",
-   "to": "0.51:18",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    11,
-    33
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:16",
-   "to": "0.41:9",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    19,
-    30
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:16",
-   "to": "0.51:7",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    19,
-    30
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:17",
-   "to": "0.41:9",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
     20,
-    31
+    14
    ],
    "map": "0.51"
   },
   {
-   "from": "0.51:17",
-   "to": "0.51:19",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    18,
-    42
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:17",
-   "to": "0.51:7",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    20,
-    31
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:18",
-   "to": "0.51:15",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    11,
-    34
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:19",
-   "to": "0.51:17",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    18,
-    43
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:19",
-   "to": "0.51:22",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    20,
-    49
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:2",
-   "to": "0.41:6",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    28,
-    1
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:2",
-   "to": "0.51:1",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    28,
-    1
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:20",
+   "from": "0.51:1",
    "to": "0.41:9",
    "kind": "gate",
    "gate": "dive",
    "at": [
-    66,
-    44
+    32,
+    9
    ],
    "map": "0.51"
   },
   {
-   "from": "0.51:20",
-   "to": "0.51:7",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    66,
-    44
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:21",
-   "to": "0.41:9",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    67,
-    46
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:21",
-   "to": "0.51:23",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    65,
-    58
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:21",
-   "to": "0.51:24",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    30,
-    64
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:21",
-   "to": "0.51:29",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    41,
-    66
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:21",
-   "to": "0.51:7",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    67,
-    46
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:22",
-   "to": "0.41:9",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    20,
-    50
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:22",
-   "to": "0.51:19",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    20,
-    50
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:22",
-   "to": "0.51:24",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    21,
-    59
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:23",
-   "to": "0.51:21",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    65,
-    59
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:24",
-   "to": "0.51:21",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    29,
-    64
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:24",
-   "to": "0.51:22",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    21,
-    60
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:24",
-   "to": "0.51:25",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    26,
-    62
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:24",
-   "to": "0.51:26",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    19,
-    63
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:25",
-   "to": "0.41:9",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    27,
-    62
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:25",
-   "to": "0.51:24",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    27,
-    62
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:26",
-   "to": "0.41:9",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    19,
-    64
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:26",
-   "to": "0.51:24",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    19,
-    64
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:27",
-   "to": "0.41:9",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    45,
-    65
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:27",
-   "to": "0.51:29",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    45,
-    65
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:27",
+   "from": "0.51:1",
    "to": "24.5:0",
    "kind": "warp",
    "gate": null,
@@ -143115,87 +140580,21 @@
    "map": "0.51"
   },
   {
-   "from": "0.51:28",
-   "to": "0.41:75",
+   "from": "0.51:2",
+   "to": "0.41:23",
    "kind": "gate",
    "gate": "dive",
    "at": [
-    4,
-    74
+    10,
+    30
    ],
    "map": "0.51"
   },
   {
-   "from": "0.51:28",
+   "from": "0.51:3",
    "to": "0.41:9",
    "kind": "gate",
    "gate": "dive",
-   "at": [
-    8,
-    66
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:28",
-   "to": "0.51:30",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    9,
-    66
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:29",
-   "to": "0.51:21",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    42,
-    66
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:29",
-   "to": "0.51:27",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    45,
-    66
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:3",
-   "to": "0.41:2",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    10,
-    2
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:3",
-   "to": "0.51:5",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    2
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:30",
-   "to": "0.51:28",
-   "kind": "gate",
-   "gate": "surf",
    "at": [
     9,
     67
@@ -143203,224 +140602,26 @@
    "map": "0.51"
   },
   {
-   "from": "0.51:4",
-   "to": "0.41:2",
+   "from": "0.52:0",
+   "to": "0.42:26",
    "kind": "gate",
    "gate": "dive",
    "at": [
-    9,
-    3
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:4",
-   "to": "0.51:5",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    9,
-    3
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:5",
-   "to": "0.51:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    11,
-    3
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:5",
-   "to": "0.51:3",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    10,
-    3
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:5",
-   "to": "0.51:4",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    10,
-    3
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:6",
-   "to": "0.41:6",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    28,
-    4
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:6",
-   "to": "0.51:1",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    28,
-    4
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:7",
-   "to": "0.51:10",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    51,
-    13
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:7",
-   "to": "0.51:14",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    18,
-    25
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:7",
-   "to": "0.51:16",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    19,
-    29
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:7",
-   "to": "0.51:17",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    20,
-    30
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:7",
-   "to": "0.51:20",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    66,
-    43
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:7",
-   "to": "0.51:21",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    67,
-    45
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:7",
-   "to": "0.51:8",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    36,
+    58,
     10
    ],
-   "map": "0.51"
+   "map": "0.52"
   },
   {
-   "from": "0.51:7",
-   "to": "0.51:9",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    37,
-    11
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:8",
-   "to": "0.41:9",
+   "from": "0.52:0",
+   "to": "0.42:3",
    "kind": "gate",
    "gate": "dive",
    "at": [
-    36,
-    11
+    57,
+    9
    ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:8",
-   "to": "0.51:7",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    36,
-    11
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:9",
-   "to": "0.41:9",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    37,
-    12
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:9",
-   "to": "0.51:13",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    41,
-    17
-   ],
-   "map": "0.51"
-  },
-  {
-   "from": "0.51:9",
-   "to": "0.51:7",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    37,
-    12
-   ],
-   "map": "0.51"
+   "map": "0.52"
   },
   {
    "from": "0.52:0",
@@ -143439,255 +140640,24 @@
    "kind": "gate",
    "gate": "dive",
    "at": [
-    56,
-    8
-   ],
-   "map": "0.52"
-  },
-  {
-   "from": "0.52:1",
-   "to": "0.52:0",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    57,
+    71,
     6
    ],
    "map": "0.52"
   },
   {
-   "from": "0.52:1",
-   "to": "0.52:3",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    57,
-    8
-   ],
-   "map": "0.52"
-  },
-  {
-   "from": "0.52:10",
-   "to": "0.52:8",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    59,
-    31
-   ],
-   "map": "0.52"
-  },
-  {
-   "from": "0.52:11",
-   "to": "0.42:44",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    64,
-    32
-   ],
-   "map": "0.52"
-  },
-  {
-   "from": "0.52:11",
-   "to": "0.52:8",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    64,
-    31
-   ],
-   "map": "0.52"
-  },
-  {
-   "from": "0.52:12",
-   "to": "0.42:44",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    60,
-    33
-   ],
-   "map": "0.52"
-  },
-  {
-   "from": "0.52:12",
-   "to": "0.52:14",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    67,
-    39
-   ],
-   "map": "0.52"
-  },
-  {
-   "from": "0.52:12",
-   "to": "0.52:8",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    60,
-    33
-   ],
-   "map": "0.52"
-  },
-  {
-   "from": "0.52:14",
-   "to": "24.101:0",
-   "kind": "warp",
-   "gate": null,
-   "at": [
-    67,
-    38
-   ],
-   "map": "0.52"
-  },
-  {
-   "from": "0.52:16",
+   "from": "0.52:2",
    "to": "0.42:3",
    "kind": "gate",
    "gate": "dive",
    "at": [
-    68,
-    52
+    24,
+    13
    ],
    "map": "0.52"
   },
   {
-   "from": "0.52:16",
-   "to": "0.42:44",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    72,
-    46
-   ],
-   "map": "0.52"
-  },
-  {
-   "from": "0.52:16",
-   "to": "0.52:17",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    72,
-    47
-   ],
-   "map": "0.52"
-  },
-  {
-   "from": "0.52:16",
-   "to": "0.52:20",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    68,
-    53
-   ],
-   "map": "0.52"
-  },
-  {
-   "from": "0.52:17",
-   "to": "0.52:16",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    72,
-    48
-   ],
-   "map": "0.52"
-  },
-  {
-   "from": "0.52:19",
-   "to": "0.42:3",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    67,
-    54
-   ],
-   "map": "0.52"
-  },
-  {
-   "from": "0.52:19",
-   "to": "0.52:20",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    67,
-    54
-   ],
-   "map": "0.52"
-  },
-  {
-   "from": "0.52:20",
-   "to": "0.52:16",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    68,
-    54
-   ],
-   "map": "0.52"
-  },
-  {
-   "from": "0.52:20",
-   "to": "0.52:19",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    68,
-    54
-   ],
-   "map": "0.52"
-  },
-  {
-   "from": "0.52:20",
-   "to": "0.52:21",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    67,
-    55
-   ],
-   "map": "0.52"
-  },
-  {
-   "from": "0.52:21",
-   "to": "0.42:3",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    66,
-    55
-   ],
-   "map": "0.52"
-  },
-  {
-   "from": "0.52:21",
-   "to": "0.52:20",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    66,
-    55
-   ],
-   "map": "0.52"
-  },
-  {
-   "from": "0.52:3",
-   "to": "0.52:1",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    57,
-    9
-   ],
-   "map": "0.52"
-  },
-  {
-   "from": "0.52:4",
+   "from": "0.52:2",
    "to": "0.53:0",
    "kind": "connection",
    "gate": null,
@@ -143698,24 +140668,68 @@
    "map": "0.52"
   },
   {
-   "from": "0.52:6",
+   "from": "0.52:3",
+   "to": "0.42:3",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    49,
+    28
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:4",
    "to": "0.42:44",
    "kind": "gate",
    "gate": "dive",
    "at": [
     61,
-    29
+    30
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:4",
+   "to": "24.101:0",
+   "kind": "warp",
+   "gate": null,
+   "at": [
+    67,
+    38
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:5",
+   "to": "0.42:3",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    12,
+    38
    ],
    "map": "0.52"
   },
   {
    "from": "0.52:6",
-   "to": "0.52:8",
+   "to": "0.42:65",
    "kind": "gate",
-   "gate": null,
+   "gate": "dive",
    "at": [
-    61,
-    29
+    79,
+    45
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:7",
+   "to": "0.42:3",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    68,
+    54
    ],
    "map": "0.52"
   },
@@ -143725,113 +140739,36 @@
    "kind": "gate",
    "gate": "dive",
    "at": [
-    60,
-    30
-   ],
-   "map": "0.52"
-  },
-  {
-   "from": "0.52:7",
-   "to": "0.52:8",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    60,
-    30
+    72,
+    48
    ],
    "map": "0.52"
   },
   {
    "from": "0.52:8",
-   "to": "0.52:10",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    60,
-    31
-   ],
-   "map": "0.52"
-  },
-  {
-   "from": "0.52:8",
-   "to": "0.52:11",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    63,
-    31
-   ],
-   "map": "0.52"
-  },
-  {
-   "from": "0.52:8",
-   "to": "0.52:12",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    60,
-    32
-   ],
-   "map": "0.52"
-  },
-  {
-   "from": "0.52:8",
-   "to": "0.52:6",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    61,
-    30
-   ],
-   "map": "0.52"
-  },
-  {
-   "from": "0.52:8",
-   "to": "0.52:7",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    61,
-    30
-   ],
-   "map": "0.52"
-  },
-  {
-   "from": "0.52:8",
-   "to": "0.52:9",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    62,
-    30
-   ],
-   "map": "0.52"
-  },
-  {
-   "from": "0.52:9",
-   "to": "0.42:44",
+   "to": "0.42:71",
    "kind": "gate",
    "gate": "dive",
    "at": [
-    63,
-    30
-   ],
-   "map": "0.52"
-  },
-  {
-   "from": "0.52:9",
-   "to": "0.52:8",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    63,
-    30
+    79,
+    50
    ],
    "map": "0.52"
   },
   {
    "from": "0.53:0",
-   "to": "0.52:4",
+   "to": "0.43:3",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    29,
+    0
+   ],
+   "map": "0.53"
+  },
+  {
+   "from": "0.53:0",
+   "to": "0.52:2",
    "kind": "connection",
    "gate": null,
    "at": [
@@ -143842,28 +140779,6 @@
   },
   {
    "from": "0.53:0",
-   "to": "0.53:3",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    38,
-    27
-   ],
-   "map": "0.53"
-  },
-  {
-   "from": "0.53:3",
-   "to": "0.53:0",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    38,
-    26
-   ],
-   "map": "0.53"
-  },
-  {
-   "from": "0.53:3",
    "to": "24.26:0",
    "kind": "warp",
    "gate": null,
@@ -143872,6 +140787,50 @@
     26
    ],
    "map": "0.53"
+  },
+  {
+   "from": "0.53:1",
+   "to": "0.43:3",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    68,
+    17
+   ],
+   "map": "0.53"
+  },
+  {
+   "from": "0.53:2",
+   "to": "0.43:31",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    36,
+    18
+   ],
+   "map": "0.53"
+  },
+  {
+   "from": "0.54:0",
+   "to": "0.44:0",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    26,
+    3
+   ],
+   "map": "0.54"
+  },
+  {
+   "from": "0.54:0",
+   "to": "0.44:1",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    16,
+    14
+   ],
+   "map": "0.54"
   },
   {
    "from": "0.54:0",
@@ -143886,108 +140845,9 @@
   },
   {
    "from": "0.54:1",
-   "to": "0.44:0",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    23,
-    4
-   ],
-   "map": "0.54"
-  },
-  {
-   "from": "0.54:1",
    "to": "0.44:1",
    "kind": "gate",
    "gate": "dive",
-   "at": [
-    27,
-    13
-   ],
-   "map": "0.54"
-  },
-  {
-   "from": "0.54:1",
-   "to": "0.44:11",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    23,
-    9
-   ],
-   "map": "0.54"
-  },
-  {
-   "from": "0.54:1",
-   "to": "0.54:0",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    26,
-    4
-   ],
-   "map": "0.54"
-  },
-  {
-   "from": "0.54:1",
-   "to": "0.54:2",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    16,
-    13
-   ],
-   "map": "0.54"
-  },
-  {
-   "from": "0.54:2",
-   "to": "0.54:1",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    16,
-    14
-   ],
-   "map": "0.54"
-  },
-  {
-   "from": "0.54:3",
-   "to": "0.44:1",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    42,
-    17
-   ],
-   "map": "0.54"
-  },
-  {
-   "from": "0.54:3",
-   "to": "0.54:4",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    42,
-    18
-   ],
-   "map": "0.54"
-  },
-  {
-   "from": "0.54:3",
-   "to": "0.54:5",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    32,
-    22
-   ],
-   "map": "0.54"
-  },
-  {
-   "from": "0.54:4",
-   "to": "0.54:3",
-   "kind": "gate",
-   "gate": "surf",
    "at": [
     42,
     19
@@ -143995,7 +140855,7 @@
    "map": "0.54"
   },
   {
-   "from": "0.54:5",
+   "from": "0.54:1",
    "to": "24.101:0",
    "kind": "warp",
    "gate": null,
@@ -144004,6 +140864,17 @@
     21
    ],
    "map": "0.54"
+  },
+  {
+   "from": "0.55:0",
+   "to": "0.20:1",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    10,
+    28
+   ],
+   "map": "0.55"
   },
   {
    "from": "0.55:0",
@@ -144022,123 +140893,13 @@
    "kind": "gate",
    "gate": "dive",
    "at": [
-    11,
-    5
-   ],
-   "map": "0.55"
-  },
-  {
-   "from": "0.55:1",
-   "to": "0.55:0",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    13,
-    5
-   ],
-   "map": "0.55"
-  },
-  {
-   "from": "0.55:1",
-   "to": "0.55:2",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    27
-   ],
-   "map": "0.55"
-  },
-  {
-   "from": "0.55:2",
-   "to": "0.55:1",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    10,
-    28
-   ],
-   "map": "0.55"
-  },
-  {
-   "from": "0.55:3",
-   "to": "0.20:1",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    19,
-    52
-   ],
-   "map": "0.55"
-  },
-  {
-   "from": "0.55:3",
-   "to": "0.55:4",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    20,
-    52
-   ],
-   "map": "0.55"
-  },
-  {
-   "from": "0.55:3",
-   "to": "0.55:6",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    17,
-    67
-   ],
-   "map": "0.55"
-  },
-  {
-   "from": "0.55:4",
-   "to": "0.55:3",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
     20,
     53
    ],
    "map": "0.55"
   },
   {
-   "from": "0.55:4",
-   "to": "0.55:5",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    19,
-    55
-   ],
-   "map": "0.55"
-  },
-  {
-   "from": "0.55:5",
-   "to": "0.20:1",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    19,
-    56
-   ],
-   "map": "0.55"
-  },
-  {
-   "from": "0.55:5",
-   "to": "0.55:4",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    19,
-    56
-   ],
-   "map": "0.55"
-  },
-  {
-   "from": "0.55:6",
+   "from": "0.55:1",
    "to": "24.101:0",
    "kind": "warp",
    "gate": null,
@@ -144147,6 +140908,28 @@
     66
    ],
    "map": "0.55"
+  },
+  {
+   "from": "0.56:0",
+   "to": "0.40:1",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    69,
+    0
+   ],
+   "map": "0.56"
+  },
+  {
+   "from": "0.56:1",
+   "to": "0.40:3",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    8,
+    16
+   ],
+   "map": "0.56"
   },
   {
    "from": "0.56:1",
@@ -144161,97 +140944,9 @@
   },
   {
    "from": "0.56:2",
-   "to": "0.40:0",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    15,
-    11
-   ],
-   "map": "0.56"
-  },
-  {
-   "from": "0.56:2",
    "to": "0.40:3",
    "kind": "gate",
    "gate": "dive",
-   "at": [
-    8,
-    14
-   ],
-   "map": "0.56"
-  },
-  {
-   "from": "0.56:2",
-   "to": "0.56:1",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    22,
-    11
-   ],
-   "map": "0.56"
-  },
-  {
-   "from": "0.56:2",
-   "to": "0.56:3",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    8,
-    15
-   ],
-   "map": "0.56"
-  },
-  {
-   "from": "0.56:3",
-   "to": "0.56:2",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    8,
-    16
-   ],
-   "map": "0.56"
-  },
-  {
-   "from": "0.56:4",
-   "to": "0.40:3",
-   "kind": "gate",
-   "gate": "dive",
-   "at": [
-    51,
-    17
-   ],
-   "map": "0.56"
-  },
-  {
-   "from": "0.56:4",
-   "to": "0.56:5",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    53,
-    17
-   ],
-   "map": "0.56"
-  },
-  {
-   "from": "0.56:4",
-   "to": "0.56:6",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    45,
-    31
-   ],
-   "map": "0.56"
-  },
-  {
-   "from": "0.56:5",
-   "to": "0.56:4",
-   "kind": "gate",
-   "gate": "surf",
    "at": [
     53,
     18
@@ -144259,7 +140954,7 @@
    "map": "0.56"
   },
   {
-   "from": "0.56:6",
+   "from": "0.56:2",
    "to": "24.101:0",
    "kind": "warp",
    "gate": null,
@@ -144282,138 +140977,6 @@
   },
   {
    "from": "0.57:0",
-   "to": "0.57:1",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    0
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:0",
-   "to": "0.57:10",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    18
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:0",
-   "to": "0.57:2",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    19,
-    3
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:0",
-   "to": "0.57:3",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    8,
-    10
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:0",
-   "to": "0.57:4",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    8,
-    10
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:0",
-   "to": "0.57:5",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    2,
-    12
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:0",
-   "to": "0.57:6",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    9,
-    13
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:0",
-   "to": "0.57:7",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    13,
-    11
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:0",
-   "to": "0.57:8",
-   "kind": "gate",
-   "gate": "flag_clear:641",
-   "at": [
-    3,
-    15
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:0",
-   "to": "0.57:8",
-   "kind": "gate",
-   "gate": "flag_clear:642",
-   "at": [
-    2,
-    12
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:0",
-   "to": "0.57:9",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    4,
-    12
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:0",
-   "to": "0.57:9",
-   "kind": "gate",
-   "gate": "flag_clear:639",
-   "at": [
-    5,
-    12
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:0",
    "to": "0.58:0",
    "kind": "connection",
    "gate": null,
@@ -144425,7 +140988,7 @@
   },
   {
    "from": "0.57:0",
-   "to": "0.58:10",
+   "to": "0.58:1",
    "kind": "connection",
    "gate": null,
    "at": [
@@ -144447,18 +141010,7 @@
   },
   {
    "from": "0.57:0",
-   "to": "0.59:9",
-   "kind": "connection",
-   "gate": null,
-   "at": [
-    19,
-    14
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:0",
-   "to": "0.60:10",
+   "to": "0.60:1",
    "kind": "connection",
    "gate": null,
    "at": [
@@ -144469,7 +141021,7 @@
   },
   {
    "from": "0.57:0",
-   "to": "0.61:1",
+   "to": "0.61:0",
    "kind": "connection",
    "gate": null,
    "at": [
@@ -144490,182 +141042,6 @@
    "map": "0.57"
   },
   {
-   "from": "0.57:1",
-   "to": "0.57:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    9,
-    0
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:10",
-   "to": "0.57:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    10,
-    19
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:2",
-   "to": "0.57:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    19,
-    4
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:3",
-   "to": "0.57:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    9,
-    10
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:4",
-   "to": "0.57:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    8,
-    11
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:5",
-   "to": "0.57:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    3,
-    12
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:5",
-   "to": "0.57:8",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    3,
-    12
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:6",
-   "to": "0.57:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    9,
-    12
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:7",
-   "to": "0.57:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    13,
-    12
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:8",
-   "to": "0.57:0",
-   "kind": "gate",
-   "gate": "flag_clear:641",
-   "at": [
-    3,
-    13
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:8",
-   "to": "0.57:0",
-   "kind": "gate",
-   "gate": "flag_clear:642",
-   "at": [
-    3,
-    13
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:8",
-   "to": "0.57:5",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    3,
-    13
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:8",
-   "to": "0.57:9",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    3,
-    13
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:9",
-   "to": "0.57:0",
-   "kind": "gate",
-   "gate": "flag_clear:639",
-   "at": [
-    4,
-    13
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:9",
-   "to": "0.57:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    4,
-    13
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:9",
-   "to": "0.57:8",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    4,
-    13
-   ],
-   "map": "0.57"
-  },
-  {
    "from": "0.58:0",
    "to": "0.57:0",
    "kind": "connection",
@@ -144673,94 +141049,6 @@
    "at": [
     1,
     19
-   ],
-   "map": "0.58"
-  },
-  {
-   "from": "0.58:0",
-   "to": "0.58:1",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    7
-   ],
-   "map": "0.58"
-  },
-  {
-   "from": "0.58:0",
-   "to": "0.58:3",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    17,
-    8
-   ],
-   "map": "0.58"
-  },
-  {
-   "from": "0.58:0",
-   "to": "0.58:4",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    1,
-    9
-   ],
-   "map": "0.58"
-  },
-  {
-   "from": "0.58:0",
-   "to": "0.58:5",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    7,
-    10
-   ],
-   "map": "0.58"
-  },
-  {
-   "from": "0.58:0",
-   "to": "0.58:6",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    6,
-    10
-   ],
-   "map": "0.58"
-  },
-  {
-   "from": "0.58:0",
-   "to": "0.58:7",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    0,
-    14
-   ],
-   "map": "0.58"
-  },
-  {
-   "from": "0.58:0",
-   "to": "0.58:8",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    1,
-    16
-   ],
-   "map": "0.58"
-  },
-  {
-   "from": "0.58:0",
-   "to": "0.58:9",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    11,
-    16
    ],
    "map": "0.58"
   },
@@ -144788,17 +141076,6 @@
   },
   {
    "from": "0.58:1",
-   "to": "0.58:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    10,
-    8
-   ],
-   "map": "0.58"
-  },
-  {
-   "from": "0.58:10",
    "to": "0.57:0",
    "kind": "connection",
    "gate": null,
@@ -144809,105 +141086,6 @@
    "map": "0.58"
   },
   {
-   "from": "0.58:2",
-   "to": "0.58:5",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    8,
-    9
-   ],
-   "map": "0.58"
-  },
-  {
-   "from": "0.58:3",
-   "to": "0.58:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    17,
-    9
-   ],
-   "map": "0.58"
-  },
-  {
-   "from": "0.58:4",
-   "to": "0.58:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    1,
-    10
-   ],
-   "map": "0.58"
-  },
-  {
-   "from": "0.58:5",
-   "to": "0.58:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    8,
-    10
-   ],
-   "map": "0.58"
-  },
-  {
-   "from": "0.58:5",
-   "to": "0.58:2",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    8,
-    10
-   ],
-   "map": "0.58"
-  },
-  {
-   "from": "0.58:6",
-   "to": "0.58:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    6,
-    11
-   ],
-   "map": "0.58"
-  },
-  {
-   "from": "0.58:7",
-   "to": "0.58:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    0,
-    15
-   ],
-   "map": "0.58"
-  },
-  {
-   "from": "0.58:8",
-   "to": "0.58:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    1,
-    17
-   ],
-   "map": "0.58"
-  },
-  {
-   "from": "0.58:9",
-   "to": "0.58:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    11,
-    17
-   ],
-   "map": "0.58"
-  },
-  {
    "from": "0.59:0",
    "to": "0.57:0",
    "kind": "connection",
@@ -144915,116 +141093,6 @@
    "at": [
     0,
     0
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:0",
-   "to": "0.59:1",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    6,
-    0
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:0",
-   "to": "0.59:10",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    10
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:0",
-   "to": "0.59:11",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    13,
-    9
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:0",
-   "to": "0.59:12",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    10
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:0",
-   "to": "0.59:2",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    1
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:0",
-   "to": "0.59:3",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    15,
-    1
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:0",
-   "to": "0.59:4",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    5
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:0",
-   "to": "0.59:6",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    13,
-    5
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:0",
-   "to": "0.59:7",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    6
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:0",
-   "to": "0.59:8",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    12,
-    6
    ],
    "map": "0.59"
   },
@@ -145034,311 +141102,25 @@
    "kind": "connection",
    "gate": null,
    "at": [
-    7,
-    0
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:0",
-   "to": "0.60:10",
-   "kind": "connection",
-   "gate": null,
-   "at": [
-    0,
-    0
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:0",
-   "to": "0.60:12",
-   "kind": "connection",
-   "gate": null,
-   "at": [
     4,
     0
    ],
    "map": "0.59"
   },
   {
-   "from": "0.59:1",
-   "to": "0.59:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    6,
-    1
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:10",
-   "to": "0.59:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    10,
-    9
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:11",
-   "to": "0.59:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    13,
-    10
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:11",
-   "to": "0.59:9",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    13,
-    10
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:12",
-   "to": "0.59:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    10,
-    11
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:12",
-   "to": "0.59:9",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    12,
-    11
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:13",
-   "to": "0.59:9",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    3,
-    13
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:14",
-   "to": "0.59:9",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    2,
-    14
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:15",
-   "to": "0.59:9",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    9,
-    15
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:16",
-   "to": "0.59:9",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    7,
-    16
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:17",
-   "to": "0.59:9",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    18,
-    16
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:2",
-   "to": "0.59:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    10,
-    2
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:3",
-   "to": "0.59:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    15,
-    2
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:4",
-   "to": "0.59:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    10,
-    4
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:6",
-   "to": "0.59:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    14,
-    5
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:7",
-   "to": "0.59:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    10,
-    7
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:8",
-   "to": "0.59:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    12,
-    7
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:9",
-   "to": "0.57:0",
+   "from": "0.59:0",
+   "to": "0.60:1",
    "kind": "connection",
    "gate": null,
    "at": [
     0,
-    9
+    0
    ],
    "map": "0.59"
   },
   {
-   "from": "0.59:9",
-   "to": "0.59:11",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    13,
-    11
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:9",
-   "to": "0.59:12",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    13,
-    11
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:9",
-   "to": "0.59:13",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    2,
-    13
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:9",
-   "to": "0.59:14",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    2,
-    13
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:9",
-   "to": "0.59:15",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    9,
-    16
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:9",
-   "to": "0.59:16",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    7,
-    15
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:9",
-   "to": "0.59:17",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    18,
-    15
-   ],
-   "map": "0.59"
-  },
-  {
-   "from": "0.59:9",
-   "to": "0.61:1",
+   "from": "0.59:0",
+   "to": "0.61:0",
    "kind": "connection",
    "gate": null,
    "at": [
@@ -145364,123 +141146,13 @@
    "kind": "connection",
    "gate": null,
    "at": [
-    7,
+    4,
     19
-   ],
-   "map": "0.60"
-  },
-  {
-   "from": "0.60:0",
-   "to": "0.60:1",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    9,
-    2
-   ],
-   "map": "0.60"
-  },
-  {
-   "from": "0.60:0",
-   "to": "0.60:11",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    12,
-    19
-   ],
-   "map": "0.60"
-  },
-  {
-   "from": "0.60:0",
-   "to": "0.60:13",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    6,
-    18
-   ],
-   "map": "0.60"
-  },
-  {
-   "from": "0.60:0",
-   "to": "0.60:2",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    5,
-    8
-   ],
-   "map": "0.60"
-  },
-  {
-   "from": "0.60:0",
-   "to": "0.60:3",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    7,
-    8
-   ],
-   "map": "0.60"
-  },
-  {
-   "from": "0.60:0",
-   "to": "0.60:4",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    12,
-    8
-   ],
-   "map": "0.60"
-  },
-  {
-   "from": "0.60:0",
-   "to": "0.60:6",
-   "kind": "gate",
-   "gate": "item_ball:658",
-   "at": [
-    11,
-    15
-   ],
-   "map": "0.60"
-  },
-  {
-   "from": "0.60:0",
-   "to": "0.60:8",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    6,
-    14
-   ],
-   "map": "0.60"
-  },
-  {
-   "from": "0.60:0",
-   "to": "0.60:9",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    15
    ],
    "map": "0.60"
   },
   {
    "from": "0.60:1",
-   "to": "0.60:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    9,
-    3
-   ],
-   "map": "0.60"
-  },
-  {
-   "from": "0.60:10",
    "to": "0.57:0",
    "kind": "connection",
    "gate": null,
@@ -145491,7 +141163,7 @@
    "map": "0.60"
   },
   {
-   "from": "0.60:10",
+   "from": "0.60:1",
    "to": "0.59:0",
    "kind": "connection",
    "gate": null,
@@ -145502,205 +141174,7 @@
    "map": "0.60"
   },
   {
-   "from": "0.60:11",
-   "to": "0.60:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    12,
-    18
-   ],
-   "map": "0.60"
-  },
-  {
-   "from": "0.60:11",
-   "to": "0.60:7",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    14,
-    18
-   ],
-   "map": "0.60"
-  },
-  {
-   "from": "0.60:12",
-   "to": "0.59:0",
-   "kind": "connection",
-   "gate": null,
-   "at": [
-    4,
-    19
-   ],
-   "map": "0.60"
-  },
-  {
-   "from": "0.60:12",
-   "to": "0.60:13",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    5,
-    19
-   ],
-   "map": "0.60"
-  },
-  {
-   "from": "0.60:13",
-   "to": "0.60:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    6,
-    19
-   ],
-   "map": "0.60"
-  },
-  {
-   "from": "0.60:13",
-   "to": "0.60:12",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    6,
-    19
-   ],
-   "map": "0.60"
-  },
-  {
-   "from": "0.60:2",
-   "to": "0.60:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    5,
-    9
-   ],
-   "map": "0.60"
-  },
-  {
-   "from": "0.60:3",
-   "to": "0.60:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    7,
-    9
-   ],
-   "map": "0.60"
-  },
-  {
-   "from": "0.60:4",
-   "to": "0.60:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    12,
-    9
-   ],
-   "map": "0.60"
-  },
-  {
-   "from": "0.60:5",
-   "to": "0.60:6",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    13,
-    13
-   ],
-   "map": "0.60"
-  },
-  {
-   "from": "0.60:6",
-   "to": "0.60:0",
-   "kind": "gate",
-   "gate": "item_ball:658",
-   "at": [
-    12,
-    14
-   ],
-   "map": "0.60"
-  },
-  {
-   "from": "0.60:6",
-   "to": "0.60:5",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    13,
-    14
-   ],
-   "map": "0.60"
-  },
-  {
-   "from": "0.60:6",
-   "to": "0.60:7",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    14,
-    14
-   ],
-   "map": "0.60"
-  },
-  {
-   "from": "0.60:7",
-   "to": "0.60:11",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    15,
-    18
-   ],
-   "map": "0.60"
-  },
-  {
-   "from": "0.60:7",
-   "to": "0.60:6",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    15,
-    14
-   ],
-   "map": "0.60"
-  },
-  {
-   "from": "0.60:8",
-   "to": "0.60:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    6,
-    15
-   ],
-   "map": "0.60"
-  },
-  {
-   "from": "0.60:9",
-   "to": "0.60:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    10,
-    16
-   ],
-   "map": "0.60"
-  },
-  {
    "from": "0.61:0",
-   "to": "0.61:1",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    5,
-    0
-   ],
-   "map": "0.61"
-  },
-  {
-   "from": "0.61:1",
    "to": "0.57:0",
    "kind": "connection",
    "gate": null,
@@ -145711,8 +141185,8 @@
    "map": "0.61"
   },
   {
-   "from": "0.61:1",
-   "to": "0.59:9",
+   "from": "0.61:0",
+   "to": "0.59:0",
    "kind": "connection",
    "gate": null,
    "at": [
@@ -145722,128 +141196,7 @@
    "map": "0.61"
   },
   {
-   "from": "0.61:1",
-   "to": "0.61:0",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    5,
-    1
-   ],
-   "map": "0.61"
-  },
-  {
-   "from": "0.61:1",
-   "to": "0.61:10",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    3,
-    11
-   ],
-   "map": "0.61"
-  },
-  {
-   "from": "0.61:1",
-   "to": "0.61:11",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    16,
-    13
-   ],
-   "map": "0.61"
-  },
-  {
-   "from": "0.61:1",
-   "to": "0.61:12",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    9,
-    12
-   ],
-   "map": "0.61"
-  },
-  {
-   "from": "0.61:1",
-   "to": "0.61:2",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    3,
-    2
-   ],
-   "map": "0.61"
-  },
-  {
-   "from": "0.61:1",
-   "to": "0.61:3",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    7,
-    1
-   ],
-   "map": "0.61"
-  },
-  {
-   "from": "0.61:1",
-   "to": "0.61:4",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    7,
-    3
-   ],
-   "map": "0.61"
-  },
-  {
-   "from": "0.61:1",
-   "to": "0.61:6",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    5,
-    3
-   ],
-   "map": "0.61"
-  },
-  {
-   "from": "0.61:1",
-   "to": "0.61:7",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    1,
-    4
-   ],
-   "map": "0.61"
-  },
-  {
-   "from": "0.61:1",
-   "to": "0.61:8",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    9,
-    7
-   ],
-   "map": "0.61"
-  },
-  {
-   "from": "0.61:1",
-   "to": "0.61:8",
-   "kind": "gate",
-   "gate": "flag_clear:644",
-   "at": [
-    8,
-    7
-   ],
-   "map": "0.61"
-  },
-  {
-   "from": "0.61:1",
+   "from": "0.61:0",
    "to": "0.62:1",
    "kind": "connection",
    "gate": null,
@@ -145854,145 +141207,13 @@
    "map": "0.61"
   },
   {
-   "from": "0.61:1",
+   "from": "0.61:0",
    "to": "0.64:0",
    "kind": "connection",
    "gate": null,
    "at": [
     0,
     1
-   ],
-   "map": "0.61"
-  },
-  {
-   "from": "0.61:10",
-   "to": "0.61:1",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    3,
-    12
-   ],
-   "map": "0.61"
-  },
-  {
-   "from": "0.61:11",
-   "to": "0.61:1",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    16,
-    12
-   ],
-   "map": "0.61"
-  },
-  {
-   "from": "0.61:12",
-   "to": "0.61:1",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    9,
-    13
-   ],
-   "map": "0.61"
-  },
-  {
-   "from": "0.61:2",
-   "to": "0.61:1",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    3,
-    1
-   ],
-   "map": "0.61"
-  },
-  {
-   "from": "0.61:3",
-   "to": "0.61:1",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    7,
-    2
-   ],
-   "map": "0.61"
-  },
-  {
-   "from": "0.61:4",
-   "to": "0.61:1",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    8,
-    3
-   ],
-   "map": "0.61"
-  },
-  {
-   "from": "0.61:4",
-   "to": "0.61:5",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    8,
-    3
-   ],
-   "map": "0.61"
-  },
-  {
-   "from": "0.61:5",
-   "to": "0.61:4",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    9,
-    3
-   ],
-   "map": "0.61"
-  },
-  {
-   "from": "0.61:6",
-   "to": "0.61:1",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    5,
-    4
-   ],
-   "map": "0.61"
-  },
-  {
-   "from": "0.61:7",
-   "to": "0.61:1",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    1,
-    5
-   ],
-   "map": "0.61"
-  },
-  {
-   "from": "0.61:8",
-   "to": "0.61:1",
-   "kind": "gate",
-   "gate": "flag_clear:644",
-   "at": [
-    9,
-    8
-   ],
-   "map": "0.61"
-  },
-  {
-   "from": "0.61:8",
-   "to": "0.61:1",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    9,
-    8
    ],
    "map": "0.61"
   },
@@ -146009,7 +141230,7 @@
   },
   {
    "from": "0.62:1",
-   "to": "0.61:1",
+   "to": "0.61:0",
    "kind": "connection",
    "gate": null,
    "at": [
@@ -146044,120 +141265,10 @@
    "from": "0.63:0",
    "to": "0.63:1",
    "kind": "gate",
-   "gate": null,
-   "at": [
-    8,
-    3
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:0",
-   "to": "0.63:10",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    1,
-    12
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:0",
-   "to": "0.63:11",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    5,
-    14
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:0",
-   "to": "0.63:12",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    4,
-    16
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:0",
-   "to": "0.63:13",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    7,
-    18
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:0",
-   "to": "0.63:3",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    5,
-    4
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:0",
-   "to": "0.63:4",
-   "kind": "gate",
    "gate": "item_ball:663",
    "at": [
     11,
     6
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:0",
-   "to": "0.63:6",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    7,
-    8
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:0",
-   "to": "0.63:7",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    2,
-    10
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:0",
-   "to": "0.63:8",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    8,
-    12
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:0",
-   "to": "0.63:9",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    12,
-    13
    ],
    "map": "0.63"
   },
@@ -146176,164 +141287,10 @@
    "from": "0.63:1",
    "to": "0.63:0",
    "kind": "gate",
-   "gate": "surf",
-   "at": [
-    9,
-    3
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:10",
-   "to": "0.63:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    1,
-    13
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:11",
-   "to": "0.63:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    5,
-    15
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:12",
-   "to": "0.63:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    4,
-    17
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:13",
-   "to": "0.63:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    6,
-    18
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:2",
-   "to": "0.63:4",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    12,
-    4
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:3",
-   "to": "0.63:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    5,
-    5
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:4",
-   "to": "0.63:0",
-   "kind": "gate",
    "gate": "item_ball:663",
    "at": [
     12,
     5
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:4",
-   "to": "0.63:2",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    12,
-    5
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:5",
-   "to": "0.63:7",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    2,
-    8
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:6",
-   "to": "0.63:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    6,
-    8
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:7",
-   "to": "0.63:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    2,
-    9
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:7",
-   "to": "0.63:5",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    2,
-    9
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:8",
-   "to": "0.63:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    8,
-    11
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:9",
-   "to": "0.63:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    12,
-    12
    ],
    "map": "0.63"
   },
@@ -146350,7 +141307,7 @@
   },
   {
    "from": "0.64:0",
-   "to": "0.61:1",
+   "to": "0.61:0",
    "kind": "connection",
    "gate": null,
    "at": [
@@ -146367,358 +141324,6 @@
    "at": [
     7,
     0
-   ],
-   "map": "0.64"
-  },
-  {
-   "from": "0.64:0",
-   "to": "0.64:10",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    2,
-    13
-   ],
-   "map": "0.64"
-  },
-  {
-   "from": "0.64:0",
-   "to": "0.64:11",
-   "kind": "gate",
-   "gate": "item_ball:666",
-   "at": [
-    12,
-    14
-   ],
-   "map": "0.64"
-  },
-  {
-   "from": "0.64:0",
-   "to": "0.64:12",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    8,
-    15
-   ],
-   "map": "0.64"
-  },
-  {
-   "from": "0.64:0",
-   "to": "0.64:14",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    12,
-    14
-   ],
-   "map": "0.64"
-  },
-  {
-   "from": "0.64:0",
-   "to": "0.64:14",
-   "kind": "gate",
-   "gate": "item_ball:666",
-   "at": [
-    12,
-    14
-   ],
-   "map": "0.64"
-  },
-  {
-   "from": "0.64:0",
-   "to": "0.64:2",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    5,
-    2
-   ],
-   "map": "0.64"
-  },
-  {
-   "from": "0.64:0",
-   "to": "0.64:3",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    9,
-    2
-   ],
-   "map": "0.64"
-  },
-  {
-   "from": "0.64:0",
-   "to": "0.64:5",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    5,
-    4
-   ],
-   "map": "0.64"
-  },
-  {
-   "from": "0.64:0",
-   "to": "0.64:6",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    14,
-    9
-   ],
-   "map": "0.64"
-  },
-  {
-   "from": "0.64:0",
-   "to": "0.64:7",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    6,
-    10
-   ],
-   "map": "0.64"
-  },
-  {
-   "from": "0.64:0",
-   "to": "0.64:8",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    7,
-    11
-   ],
-   "map": "0.64"
-  },
-  {
-   "from": "0.64:0",
-   "to": "0.64:9",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    7,
-    13
-   ],
-   "map": "0.64"
-  },
-  {
-   "from": "0.64:10",
-   "to": "0.64:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    2,
-    14
-   ],
-   "map": "0.64"
-  },
-  {
-   "from": "0.64:11",
-   "to": "0.64:0",
-   "kind": "gate",
-   "gate": "item_ball:666",
-   "at": [
-    10,
-    14
-   ],
-   "map": "0.64"
-  },
-  {
-   "from": "0.64:11",
-   "to": "0.64:13",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    10,
-    14
-   ],
-   "map": "0.64"
-  },
-  {
-   "from": "0.64:11",
-   "to": "0.64:14",
-   "kind": "gate",
-   "gate": "item_ball:666",
-   "at": [
-    10,
-    14
-   ],
-   "map": "0.64"
-  },
-  {
-   "from": "0.64:12",
-   "to": "0.64:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    9,
-    15
-   ],
-   "map": "0.64"
-  },
-  {
-   "from": "0.64:12",
-   "to": "0.64:13",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    9,
-    15
-   ],
-   "map": "0.64"
-  },
-  {
-   "from": "0.64:13",
-   "to": "0.64:11",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    15
-   ],
-   "map": "0.64"
-  },
-  {
-   "from": "0.64:13",
-   "to": "0.64:12",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    9,
-    16
-   ],
-   "map": "0.64"
-  },
-  {
-   "from": "0.64:13",
-   "to": "0.64:14",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    15
-   ],
-   "map": "0.64"
-  },
-  {
-   "from": "0.64:14",
-   "to": "0.64:0",
-   "kind": "gate",
-   "gate": "item_ball:666",
-   "at": [
-    11,
-    15
-   ],
-   "map": "0.64"
-  },
-  {
-   "from": "0.64:14",
-   "to": "0.64:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    12,
-    15
-   ],
-   "map": "0.64"
-  },
-  {
-   "from": "0.64:14",
-   "to": "0.64:11",
-   "kind": "gate",
-   "gate": "item_ball:666",
-   "at": [
-    11,
-    15
-   ],
-   "map": "0.64"
-  },
-  {
-   "from": "0.64:14",
-   "to": "0.64:13",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    11,
-    15
-   ],
-   "map": "0.64"
-  },
-  {
-   "from": "0.64:2",
-   "to": "0.64:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    4,
-    2
-   ],
-   "map": "0.64"
-  },
-  {
-   "from": "0.64:3",
-   "to": "0.64:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    10,
-    2
-   ],
-   "map": "0.64"
-  },
-  {
-   "from": "0.64:5",
-   "to": "0.64:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    5,
-    5
-   ],
-   "map": "0.64"
-  },
-  {
-   "from": "0.64:6",
-   "to": "0.64:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    14,
-    10
-   ],
-   "map": "0.64"
-  },
-  {
-   "from": "0.64:7",
-   "to": "0.64:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    6,
-    11
-   ],
-   "map": "0.64"
-  },
-  {
-   "from": "0.64:8",
-   "to": "0.64:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    7,
-    12
-   ],
-   "map": "0.64"
-  },
-  {
-   "from": "0.64:9",
-   "to": "0.64:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    8,
-    13
    ],
    "map": "0.64"
   },
@@ -154237,12 +148842,23 @@
   },
   {
    "from": "24.5:0",
-   "to": "0.51:27",
+   "to": "0.51:1",
    "kind": "warp",
    "gate": null,
    "at": [
     9,
     8
+   ],
+   "map": "24.5"
+  },
+  {
+   "from": "24.5:0",
+   "to": "0.7:43",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    7,
+    5
    ],
    "map": "24.5"
   },
@@ -156422,12 +151038,23 @@
   },
   {
    "from": "24.26:0",
-   "to": "0.53:3",
+   "to": "0.53:0",
    "kind": "warp",
    "gate": null,
    "at": [
     6,
     7
+   ],
+   "map": "24.26"
+  },
+  {
+   "from": "24.26:0",
+   "to": "24.27:2",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    4,
+    5
    ],
    "map": "24.26"
   },
@@ -156472,6 +151099,17 @@
    "at": [
     7,
     10
+   ],
+   "map": "24.27"
+  },
+  {
+   "from": "24.27:2",
+   "to": "24.26:0",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    8,
+    16
    ],
    "map": "24.27"
   },
@@ -166973,6 +161611,17 @@
    "map": "24.58"
   },
   {
+   "from": "24.58:3",
+   "to": "24.64:0",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    13,
+    6
+   ],
+   "map": "24.58"
+  },
+  {
    "from": "24.58:4",
    "to": "24.58:3",
    "kind": "gate",
@@ -167046,6 +161695,17 @@
    "at": [
     4,
     7
+   ],
+   "map": "24.60"
+  },
+  {
+   "from": "24.60:0",
+   "to": "24.65:1",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    2,
+    3
    ],
    "map": "24.60"
   },
@@ -167125,6 +161785,17 @@
     6
    ],
    "map": "24.63"
+  },
+  {
+   "from": "24.64:0",
+   "to": "24.58:3",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    3,
+    1
+   ],
+   "map": "24.64"
   },
   {
    "from": "24.64:0",
@@ -167211,6 +161882,17 @@
    "at": [
     9,
     8
+   ],
+   "map": "24.65"
+  },
+  {
+   "from": "24.65:1",
+   "to": "24.60:0",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    0,
+    9
    ],
    "map": "24.65"
   },
@@ -167392,6 +162074,17 @@
   },
   {
    "from": "24.69:0",
+   "to": "0.49:993",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    7,
+    5
+   ],
+   "map": "24.69"
+  },
+  {
+   "from": "24.69:0",
    "to": "24.70:0",
    "kind": "warp",
    "gate": null,
@@ -167400,6 +162093,17 @@
     8
    ],
    "map": "24.69"
+  },
+  {
+   "from": "24.70:0",
+   "to": "0.49:993",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    7,
+    1
+   ],
+   "map": "24.70"
   },
   {
    "from": "24.70:0",
@@ -167414,23 +162118,12 @@
   },
   {
    "from": "24.70:0",
-   "to": "24.70:1",
+   "to": "24.71:1",
    "kind": "gate",
-   "gate": null,
+   "gate": "dive",
    "at": [
     7,
     1
-   ],
-   "map": "24.70"
-  },
-  {
-   "from": "24.70:1",
-   "to": "24.70:0",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    7,
-    2
    ],
    "map": "24.70"
   },
@@ -167453,6 +162146,17 @@
    "at": [
     10,
     2
+   ],
+   "map": "24.71"
+  },
+  {
+   "from": "24.71:1",
+   "to": "24.70:0",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    9,
+    18
    ],
    "map": "24.71"
   },
@@ -169647,6 +164351,17 @@
    "map": "24.100"
   },
   {
+   "from": "24.101:0",
+   "to": "24.102:1",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    8,
+    6
+   ],
+   "map": "24.101"
+  },
+  {
    "from": "24.102:0",
    "to": "24.102:1",
    "kind": "gate",
@@ -169665,6 +164380,17 @@
    "at": [
     14,
     1
+   ],
+   "map": "24.102"
+  },
+  {
+   "from": "24.102:1",
+   "to": "24.101:0",
+   "kind": "gate",
+   "gate": "dive",
+   "at": [
+    8,
+    16
    ],
    "map": "24.102"
   },
@@ -176006,6 +170732,13 @@
     2
    ],
    "detail": "29.0 warpsilent"
+  },
+  {
+   "map": "0.32",
+   "kind": "dive_warp",
+   "reason": "destination tile in no region",
+   "at": null,
+   "detail": "0.64 None"
   }
  ],
  "notes": {
@@ -176021,6 +170754,7 @@
   "script warps": 247,
   "rides": 4,
   "prompt doors": 20,
+  "dive warps (setdivewarp)": 16,
   "extra edges": 3,
   "layouts": {
    "0.46": 319
@@ -176042,6 +170776,243 @@
    "24.85 layout 438"
   ],
   "script warp commands found": 291,
+  "setdivewarp map scripts": [
+   {
+    "map": "0.7",
+    "dest": [
+     24,
+     5
+    ],
+    "warp_id": 255,
+    "xy": [
+     9,
+     6
+    ],
+    "on": 5,
+    "script": "0x0827B353"
+   },
+   {
+    "map": "0.32",
+    "dest": [
+     0,
+     64
+    ],
+    "warp_id": 1,
+    "xy": null,
+    "on": 3,
+    "script": "0x0828C602"
+   },
+   {
+    "map": "0.49",
+    "dest": [
+     24,
+     69
+    ],
+    "warp_id": 255,
+    "xy": [
+     8,
+     6
+    ],
+    "on": 5,
+    "script": "0x08290640"
+   },
+   {
+    "map": "24.5",
+    "dest": [
+     0,
+     7
+    ],
+    "warp_id": 255,
+    "xy": [
+     29,
+     53
+    ],
+    "on": 5,
+    "script": "0x082C8BC6"
+   },
+   {
+    "map": "24.26",
+    "dest": [
+     24,
+     27
+    ],
+    "warp_id": 255,
+    "xy": [
+     10,
+     17
+    ],
+    "on": 5,
+    "script": "0x082CFE4E"
+   },
+   {
+    "map": "24.27",
+    "dest": [
+     24,
+     26
+    ],
+    "warp_id": 255,
+    "xy": [
+     6,
+     5
+    ],
+    "on": 5,
+    "script": "0x082CFEEF"
+   },
+   {
+    "map": "24.57",
+    "dest": [
+     24,
+     60
+    ],
+    "warp_id": 255,
+    "xy": [
+     5,
+     4
+    ],
+    "on": 5,
+    "script": "0x082D3819"
+   },
+   {
+    "map": "24.58",
+    "dest": [
+     24,
+     64
+    ],
+    "warp_id": 255,
+    "xy": [
+     17,
+     4
+    ],
+    "on": 5,
+    "script": "0x082D3A47"
+   },
+   {
+    "map": "24.60",
+    "dest": [
+     24,
+     65
+    ],
+    "warp_id": 255,
+    "xy": [
+     0,
+     10
+    ],
+    "on": 5,
+    "script": "0x082D3B26"
+   },
+   {
+    "map": "24.64",
+    "dest": [
+     24,
+     58
+    ],
+    "warp_id": 255,
+    "xy": [
+     13,
+     7
+    ],
+    "on": 5,
+    "script": "0x082D43ED"
+   },
+   {
+    "map": "24.65",
+    "dest": [
+     24,
+     60
+    ],
+    "warp_id": 255,
+    "xy": [
+     5,
+     4
+    ],
+    "on": 5,
+    "script": "0x082D4401"
+   },
+   {
+    "map": "24.69",
+    "dest": [
+     0,
+     49
+    ],
+    "warp_id": 255,
+    "xy": [
+     60,
+     31
+    ],
+    "on": 5,
+    "script": "0x082D4B4F"
+   },
+   {
+    "map": "24.70",
+    "dest": [
+     24,
+     71
+    ],
+    "warp_id": 255,
+    "xy": [
+     10,
+     19
+    ],
+    "on": 6,
+    "script": "0x082D4B5E"
+   },
+   {
+    "map": "24.70",
+    "dest": [
+     0,
+     49
+    ],
+    "warp_id": 255,
+    "xy": [
+     60,
+     31
+    ],
+    "on": 6,
+    "script": "0x082D4B5E"
+   },
+   {
+    "map": "24.71",
+    "dest": [
+     24,
+     70
+    ],
+    "warp_id": 255,
+    "xy": [
+     12,
+     44
+    ],
+    "on": 5,
+    "script": "0x082D4BAA"
+   },
+   {
+    "map": "24.101",
+    "dest": [
+     24,
+     102
+    ],
+    "warp_id": 255,
+    "xy": [
+     10,
+     17
+    ],
+    "on": 5,
+    "script": "0x082D6E9F"
+   },
+   {
+    "map": "24.102",
+    "dest": [
+     24,
+     101
+    ],
+    "warp_id": 255,
+    "xy": [
+     9,
+     6
+    ],
+    "on": 5,
+    "script": "0x082D6EAE"
+   }
+  ],
   "obstacle scripts": [
    {
     "script": "0x0832DFC9",
@@ -178142,6 +173113,6 @@
     ]
    ]
   },
-  "region_rules": 5
+  "region_rules": 6
  }
 }
