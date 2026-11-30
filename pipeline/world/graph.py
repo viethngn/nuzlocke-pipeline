@@ -55,6 +55,7 @@ GATE_BY_MOVE = {"Cut": "cut", "Rock Smash": "rock_smash", "Strength": "strength"
 GATE_PRIORITY = ("acro", "mach", "strength", "rock_smash", "cut", "waterfall", "flag_clear", "item_ball", "item")
 _BLOCKED_TILE = 1 << 10                      # collision bit: the border around the map is solid
 _OPP = {"north": "south", "south": "north", "east": "west", "west": "east"}
+_DELTA = {b: (dx, dy) for dx, dy, b in _DIRS.values()}
 OBJ_ELEVATION, EV_ELEVATION, CO_VAR, CO_VALUE = 8, 4, 6, 8   # object template; coord / bg event
 # The version of the rules that split a map into regions (node ids). Bump it when such a rule changes: a stored graph
 # with an older number has node ids the live regions no longer match (travel refuses it, world_graph_stale).
@@ -472,8 +473,15 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
         # warps (a warp under a prompt door is not stepped on: the door's script is the way through)
         doors = {tuple(sw["at"]) for sw in script_warps or [] if sw.get("prompt_door") and sw["map"] == s.key
                  and sw["xy"] is not None}
+        arrows = {(w.x, w.y): (B.arrow_warp_dir(r.beh(w.x, w.y)), w.dest_group, w.dest_num) for w in md.warps
+                  if 0 <= w.x < md.width and 0 <= w.y < md.height and B.arrow_warp_dir(r.beh(w.x, w.y))}
         for w in md.warps:
             at = (w.x, w.y)
+            a = arrows.get(at)
+            if a and arrows.get((w.x - _DELTA[a[0]][0], w.y - _DELTA[a[0]][1])) == a:
+                # doubled arrow warps: pressing the arrow on the front one fires it, so this one is never reached
+                notes["arrow warps behind a same-way arrow warp to the same map (unreachable)"] += 1
+                continue
             if at in doors:
                 notes["warps under a prompt door (the door's edge replaces them)"] += 1
                 continue
