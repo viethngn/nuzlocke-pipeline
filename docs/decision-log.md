@@ -2400,3 +2400,14 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** a frame-exact riding routine in the Lua script with a turn planner and falls (large, timing unproven); leaving the climb open.
 - **Cost if wrong / revisit when:** each run needs the user once at Sky Pillar; build the Lua routine if that becomes a burden or another hack needs turns.
 - **Refs:** `.superpowers/sdd/2026-11-30-fix-round-6/task-7b-report.md` (fix section); commits 91e54d9, be2441e.
+
+### D-209 · 2026-11-30 · An unusable gift sent out at a battle's start fights; it is boxed right after
+- **By:** user ("Continue the battle to the end, can use the gift. But after that need to box it immediately"); claude (how the tools carry it out)
+- **Scope:** general
+- **Decision:**
+  1. When an unusable gift (D-177) is on the field at a battle's start (a doubles right seat, or the lead after the others were deposited), the battle goes on and the gift may act. A rule note records it; the run does not end.
+  2. After that battle, every result says to box it now, and the tools that start a battle on purpose (`find_encounter`, `fish`, `grind`, `travel_to`/`walk_to` with `fight_trainers`) are refused until it is deposited. Walking to a PC and `pc_deposit` stay allowed.
+  3. D-206 2 stands for the forced case: when only unusable gifts are left and the game demands one, the run ends, as a white-out under the run's own white-out rule. At a wild battle's "Use next Pokémon?" with only unusable gifts left, `answer_prompt("yes")` is refused and the player is told to answer no and flee.
+- **Why:** the whole-round review of round 6 found the battle-start case unhandled (the gift fought unnoticed) and the forced run end not gated on the white-out rule.
+- **Cost if wrong / revisit when:** a player who keeps an unusable gift in the party gets battle tools refused until it is boxed.
+- **Refs:** `.superpowers/sdd/2026-11-30-fix-round-6/final-review-battle-rules.md`.
