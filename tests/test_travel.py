@@ -191,6 +191,18 @@ def test_a_leg_a_current_carried_off_its_tile_plans_on_from_where_it_settled():
     assert r["status"] == "done" and sim.walks == [(7, 2, False), (7, 2, False), (8, 2, False)], (r, sim.walks)
 
 
+def test_a_leg_a_current_carried_across_a_map_edge_ends_the_trip_on_the_target_map():
+    """Item 317: a carry across the edge is `carried` onto the next map; on the target map the trip is reached."""
+    sim = Sim()
+
+    def on_walk(sim, x, y):
+        sim.s.map_num, sim.s.x, sim.s.y = 3, 1, 1
+        return {"status": "interrupted", "reason": "carried", "steps": 4, "hint": "carried on to map 0.3"}
+    sim.on_walk = on_walk
+    r = sim.travel_to([0, 3])
+    assert (r["status"], r["reason"]) == ("done", "reached") and len(sim.walks) == 1, (r, sim.walks)
+
+
 def test_a_loop_of_three_legs_is_returned_whole():
     sim = Sim()
 

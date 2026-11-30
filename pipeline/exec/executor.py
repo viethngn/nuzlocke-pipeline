@@ -441,16 +441,20 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
 
     def _ride_out(self, st: GameState) -> tuple[GameState, bool]:
         """(state, still moving): on a current the game moves the player on by itself (ForcedMovement, no input) until
-        calm water or a blocked push; wait until two reads a tile apart agree or the tile is calm, at most CARRY_READS."""
+        calm water or a blocked push; wait until two reads a tile apart agree or the tile is calm, at most CARRY_READS.
+        A carry across a map edge reads locked with no message while the next map loads (item 317): still the ride."""
         for _ in range(CARRY_READS):
-            if st.mode != "overworld":
-                return st, False
-            world = self.world_cache.get(self.client, self.profile, self.rom, st)
-            if not (world.in_bounds(st.x, st.y) and B.current_dir(world.behavior(st.x, st.y))):
-                return st, False
+            silent = st.mode == "dialogue" and not st.text      # only after a carried step: we enter on the overworld
+            if not silent:
+                if st.mode != "overworld":
+                    return st, False
+                world = self.world_cache.get(self.client, self.profile, self.rom, st)
+                if not (world.in_bounds(st.x, st.y) and B.current_dir(world.behavior(st.x, st.y))):
+                    return st, False
             self.client.advance(TILE_FRAMES)
             last, st = st, self._state()
-            if (st.x, st.y, st.map_group, st.map_num) == (last.x, last.y, last.map_group, last.map_num):
+            if last.mode == "overworld" and \
+                    (st.x, st.y, st.map_group, st.map_num) == (last.x, last.y, last.map_group, last.map_num):
                 return st, False
         return st, True
 
@@ -855,6 +859,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
     def _settled(self, st: GameState, status: str, reason: str, hint) -> tuple:
         """(status, reason, hint, state) once the last step has landed: a wild battle, a message or a hatch it started
         replaces the stop the walk had. A water current still carrying the player is waited out first (bounded)."""
+        before = (st.map_group, st.map_num, st.x, st.y)
         st, moving = self._ride_out(st)
         if moving:
             return "interrupted", "still_moving", (
@@ -865,7 +870,12 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             status, reason, hint = "interrupted", "battle", (
                 f"a wild battle started as the last step landed (the walk had stopped with {status}/{reason})")
         elif settled.mode != "overworld":
-            status, reason, hint = "interrupted", "dialogue" if settled.text else "script_lock", settled.text or None
+            rode = (settled.map_group, settled.map_num, settled.x, settled.y) != before
+            status, reason, hint = "interrupted", "dialogue" if settled.text else "script_lock", settled.text or (
+                f"the field locked with no message at {(settled.x, settled.y)} of map "
+                f"{settled.map_group}.{settled.map_num}"
+                + (", where a water current had carried you" if rode else " as the last step landed")
+                + f" (the walk had stopped with {status}/{reason}): look (get_state) before the next move")
             if self._stop_reason(settled, st) == "egg_hatching":
                 reason, hint = "egg_hatching", HATCH_STOP_HINT + self._hatch_tail()
         return status, reason, hint, settled
