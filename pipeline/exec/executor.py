@@ -479,11 +479,21 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
 
     def _not_walkable(self, s: GameState) -> tuple:
         """(status, reason, state, hint) for a walking tool called off the overworld: a battle open or starting is
-        interrupted/battle; anything else is failed/not_in_overworld saying what the screen is. Nothing is pressed."""
+        interrupted/battle (its hint names a learn-move prompt or an evolution scene left open after it, and the call
+        that answers it); anything else is failed/not_in_overworld saying what the screen is. Nothing is pressed."""
         if self._locked(s):
             s = self._await_battle(s, LOCK_WAIT_FRAMES + 120)
+        b = getattr(self, "_battle", None)        # _battle, not .battle: never builds the actor here
         if s.mode == "battle":
-            return "interrupted", "battle", s, "a battle is open: nothing walked"
+            pend = (b._pending_learn if b is not None else None) or {}
+            if pend or any(k in " ".join(s.text.lower().split()) for k in ("make room for", "stop learning")):
+                who = f" ({pend['mon']} learning {pend['move']})" if pend.get("mon") and pend.get("move") else ""
+                return ("interrupted", "battle", s, f"a learn-move prompt is open after the battle{who}: answer it with "
+                        "learn_move(forget=slot or None); nothing walked")
+            return "interrupted", "battle", s, "a battle is open: battle_turn plays it on; nothing walked"
+        if b is not None and b._evo is not None and b.in_evolution_scene():
+            return ("interrupted", "battle", s, "an evolution scene is open after the battle: battle_turn({\"evolution\":"
+                    " \"allow\"|\"cancel\"}), or learn_move at its learn-move question; nothing walked")
         if s.mode == "dialogue":
             what = f"a message is open ({s.text!r}): advance_dialog, or choose at a question" if s.text else \
                 "the field is locked by a script with no message (a cutscene): look"
