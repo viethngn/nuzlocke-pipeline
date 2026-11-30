@@ -133,7 +133,7 @@ def test_catch_carries_gender_shiny_and_unknown(tmp_path):
     rec.emit("catch", {"species": 280, "personality": 99, "level": 5}, state=st(party=[p]))
     a, b = [e["data"] for e in events(d) if e["type"] == "catch"]
     assert a["gender"] == "M" and a["shiny"] is True and a["moves"] == ["Tackle"]
-    assert b["gender"] is None and b["unknown"] == ["gender", "shiny"]
+    assert b["gender"] == "M" and b["shiny"] is None and b["unknown"] == ["shiny"]   # in the PC: gender from personality
 
 
 def test_cast_nature_is_the_effective_one(tmp_path):
