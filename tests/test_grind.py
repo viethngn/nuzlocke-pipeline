@@ -189,8 +189,8 @@ def test_recoil_poison_and_confusion_count_with_the_foe_hit():
     g.foe_hits, g.mine_extra = 15.0, {"Ember": {"self_damage_pct": 5.0}}
     r = g.grind(move=2, cap=15)
     assert r["reason"] == "danger" and "Tackle" in r["hint"] and g.actions() == [{"advance": True}]
-    g = Sim([mon(1, hp=8, mx=40, status=PSN)])                      # poisoned: 5 HP at the end of the turn
-    g.foe_hits, g.pv_extra = 10.0, {"end_of_turn": {"you": {"hp_after": 3, "max_hp": 40}}}
+    g = Sim([mon(1, hp=8, mx=40)])                                  # poisoned in this battle: 5 HP at the end of the turn
+    g.foe_hits, g.pv_extra = 10.0, {"end_of_turn": {"you": {"hp_after": 3, "max_hp": 40}}, "status": {"you": "PSN"}}
     assert g.grind(move=2, cap=15)["reason"] == "danger" and "move" not in g.names()
     g = Sim([mon(1, hp=8, mx=40)])                                  # confused: a self-hit of up to 15%
     g.foe_hits, g.pv_extra = 10.0, {"confusion_self_hit": {"chance": 0.33, "maxPct": 15.0}}
@@ -405,12 +405,14 @@ def test_a_fainted_member_or_an_unreadable_slot_stops_grind_before_walking():
     assert Sim([mon(1, level=9, exp=729), egg]).grind(move=2, target_level=10, cap=15)["reason"] == "target_reached"
 
 
-def test_a_status_the_player_started_with_trains_on_but_a_lead_that_cannot_act_stops():
-    assert Sim([mon(1, level=9, exp=729, status=PSN)]).grind(move=2, target_level=10, cap=15)["reason"] == "target_reached"
-    g = Sim([mon(1, status=SLP2, nick="Bowline")])
-    r = g.grind(move=2, target_level=12, cap=15)
-    assert (r["status"], r["reason"]) == ("interrupted", "status") and g.calls == []
-    assert "Bowline is asleep" in r["hint"] and "Center" in r["hint"]
+def test_a_leads_starting_status_always_stops_but_a_non_leads_trains_on():   # note 340
+    for status, word in ((PSN, "poisoned"), (SLP2, "asleep")):
+        g = Sim([mon(1, status=status, nick="Bowline")])
+        r = g.grind(move=2, target_level=12, cap=15)
+        assert (r["status"], r["reason"], r["battles"]) == ("interrupted", "status", 0) and g.calls == []
+        assert f"Bowline is {word}" in r["hint"] and "Center" in r["hint"]
+    g = Sim([mon(1, level=9, exp=729), mon(2, status=PSN)])
+    assert g.grind(move=2, target_level=10, cap=15)["reason"] == "target_reached"
 
 
 def test_a_status_gained_during_the_call_stops_after_that_battle_with_the_facts():
@@ -661,3 +663,95 @@ def test_a_server_death_inside_a_grind_keeps_the_battles_already_played(tmp_path
     restarted = events(tmp_path / "inside") + [{"id": "e999999", "type": "goal_start", "data": {"tool": "battle_turn"}}]
     ob = open_battle_log(restarted)
     assert ob is not None and ob["complete"] is False
+
+
+# -- mid-battle hand-backs: Bide, status, trap, move lock, stat drops (notes 340, 351, 353) ------------------------------
+
+def staged(g, *turns):
+    """Each preview adds turns[i] (i = the hits so far; the last one repeats)."""
+    g.battle_preview = lambda: {**Sim.battle_preview(g), **turns[min(g.hits, len(turns) - 1)]}
+    return g
+
+
+def bide(foe_hp=None):
+    return {"conditions": {"foe": {"volatiles": {"bide": True}}}, **({"hp": {"you": "30/30", "foe": foe_hp}} if foe_hp else {})}
+
+
+BIDE_ROW = [{"move": "Tackle", "maxPct": 10.0, "critMaxPct": 15.0}, {"move": "Bide", "maxPct": 200.0, "critMaxPct": 200.0}]
+
+
+def test_bide_that_stores_nothing_never_stops_and_its_row_is_not_danger():
+    for turns in (({},), (bide("20/20"),), ({"hp": {"you": "30/30", "foe": "20/20"}}, bide("20/20"))):
+        g = staged(Sim([mon(1, level=9, exp=729)]), *turns)
+        g.theirs = BIDE_ROW
+        assert g.grind(move=2, target_level=10, cap=15)["reason"] == "target_reached", turns
+
+
+def test_bide_storing_damage_hands_back_with_what_it_took():
+    for turns in (({"hp": {"you": "30/30", "foe": "20/20"}}, bide("14/20")), (bide("20/20"), bide("14/20"))):
+        g = staged(Sim([mon(1)]), *turns)
+        r = g.grind(move=2, cap=15)
+        assert (r["status"], r["reason"], r["battles"]) == ("interrupted", "bide_stored", 0), turns
+        assert "6 HP" in r["hint"] and "M1" in r["hint"] and g.names().count("move") == 1 and g.enemy is not None
+    g = staged(Sim([mon(1)]), bide())                           # its HP unread: never guessed safe
+    r = g.grind(move=2, cap=15)
+    assert r["reason"] == "bide_stored" and "an unread amount" in r["hint"] and "move" not in g.names()
+
+
+def test_a_lock_on_the_lead_hands_back_the_open_battle():
+    for lock, says in (({"by": "Encore", "forced": "Ember", "turns": 2}, "M1 is locked into Ember by Encore"),
+                       ({"by": "Outrage", "forced": None}, "M1 is locked into one move by Outrage"),
+                       ({"by": "recharging", "skips_turn": True}, "M1 is recharging: no move this turn"),
+                       ({"blocked": {"Growl": "Taunt"}, "turns": {"taunt": 2}}, "M1 cannot use Growl (Taunt)")):
+        g = staged(Sim([mon(1)]), {"lock": lock})
+        r = g.grind(move=2, cap=15)
+        assert (r["status"], r["reason"]) == ("interrupted", "move_locked") and says in r["hint"], lock
+        assert "move" not in g.names() and r["preview"]["lock"] == lock
+
+
+def test_a_bad_status_on_the_lead_in_battle_hands_back_but_confusion_does_not():
+    for shown, word in (("PAR", "paralyzed"), ("SLP 2 turns", "asleep"), ("TOX 3", "badly poisoned"), ("BRN", "burned")):
+        g = staged(Sim([mon(1)]), {}, {"status": {"you": shown}})
+        r = g.grind(move=2, cap=15)
+        assert (r["status"], r["reason"]) == ("interrupted", "status") and f"M1 is {word}" in r["hint"], shown
+        assert g.names().count("move") == 1 and g.enemy is not None
+    g = staged(Sim([mon(1, level=9, exp=729)]), {"status": {"you": "confused"}, "conditions": {"you": {"volatiles": {"confusion": 2}}}})
+    assert g.grind(move=2, target_level=10, cap=15)["reason"] == "target_reached"
+
+
+def test_a_stage_at_minus_four_hands_back_minus_three_does_not():
+    g = staged(Sim([mon(1)]), {"boosts": {"you": {"atk": -4, "spe": -1}}})
+    r = g.grind(move=2, cap=15)
+    assert r["reason"] == "stat_drop" and "Attack -4" in r["hint"] and "Speed" not in r["hint"] and "move" not in g.names()
+    g = staged(Sim([mon(1, level=9, exp=729)]), {"boosts": {"you": {"atk": -3, "acc": -3}, "foe": {"def": -6}}})
+    assert g.grind(move=2, target_level=10, cap=15)["reason"] == "target_reached"
+
+
+def test_a_blocked_run_hands_back_but_the_first_battle_sure_or_unknown_run_does_not():
+    blocked = {"chance": 0.0, "next_chance": 0.0, "blocked": "the foe's Shadow Tag"}
+    g = staged(Sim([mon(1)]), {"run": blocked})
+    r = g.grind(move=2, cap=15)
+    assert r["reason"] == "trapped" and "M1 cannot escape: the foe's Shadow Tag" in r["hint"] and "move" not in g.names()
+    for run in ({"chance": 0.0, "blocked": "the game's first battle: no running"}, {"chance": 1.0, "sure": "Run Away"},
+                {"chance": None, "unknown": "the foe's ability is unread"}):
+        g = staged(Sim([mon(1, level=9, exp=729)]), {"run": run})
+        assert g.grind(move=2, target_level=10, cap=15)["reason"] == "target_reached", run
+
+
+def test_danger_wins_over_every_new_hand_back_on_the_same_turn():
+    g = staged(Sim([mon(1, hp=8, mx=40)]), {"status": {"you": "PAR"}, "run": {"blocked": "you are trapped by Mean Look"},
+                                            "lock": {"by": "Encore", "forced": "Ember"}, "boosts": {"you": {"atk": -6}}})
+    g.foe_hits = 30.0
+    assert g.grind(move=2, cap=15)["reason"] == "danger"
+
+
+def test_an_evolution_after_a_win_names_the_prompt_and_counts_the_battle():   # note 353
+    for extra, says in (({"mon": "M1", "to": "Ivysaur"}, "M1 is evolving into Ivysaur"), ({}, "a party Pokémon is evolving")):
+        g = Sim([mon(1, level=9, exp=729)])
+        real = g.battle_turn
+        g.battle_turn = lambda a, real=real, extra=extra: (r := real(a))["reason"] != "battle_won" and r or {
+            "status": "interrupted", "reason": "evolution", "steps": 1, "new_events": [{"type": "battle_end", "outcome": "won"}], **extra}
+        r = g.grind(move=2, target_level=12, cap=15)
+        assert (r["status"], r["reason"], r["battles"]) == ("interrupted", "evolution", 1)
+        assert says in r["hint"] and 'battle_turn({"evolution": "allow"})' in r["hint"] and '{"evolution": "cancel"}' in r["hint"]
+        assert {x: r[x] for x in extra} == extra

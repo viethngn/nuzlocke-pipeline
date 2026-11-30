@@ -2524,3 +2524,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** live-run note 344: with the start menu open, `advance_dialog` said `choice_prompt` with no text, walks and `buy` said `not_in_overworld`, and `choose` moved the menu cursor and pressed A (opening a menu entry).
 - **Cost if wrong / revisit when:** one extra `press_buttons` call for the player; reads that show a field prompt pay 2-3 more bridge reads. Not yet seen live. Known gap: the menu's clock text can join the hint's pages (xfail test, fix pending).
 - **Refs:** `pipeline/exec/menus.py`, `pipeline/state/reader.py`, `pipeline/run/recorder.py`, `pipeline/exec/dialogue.py`, `tests/test_start_menu.py`, note 344
+
+### D-222 · 2026-12-01 · grind hands the open battle to the player when the lead is crippled
+- **By:** user (rulings 2026-12-01: stop on stored Bide only; can't escape → hand over; any status or a stat at -4 or lower → hand over; any move lock, by the foe or a Choice item → hand over; the player finishes the battle and calls grind again)
+- **Scope:** general
+- **Decision:** inside a battle `grind` stops (`interrupted/<reason>`, the battle left open, nothing more pressed) on: `bide_stored` (the foe's Bide has stored damage; a foe that only knows Bide is no longer a danger row), `trapped` (`preview.run.blocked`), `move_locked` (`preview.lock`, D-220, including the lead's own Choice/rampage/recharge), `status` (any major status on the lead), `stat_drop` (any stage of the lead ≤ -4). Between battles a lead with any status is refused before a battle. An evolution stop names the prompt and `battle_turn({"evolution": ...})`. The existing one_shot/danger stop stays and wins on the same turn.
+- **Why:** live-run notes 340 (grind kept attacking with a paralysed, -6 Attack lead), 351 (a Bide false alarm, yet Shuckle's Wrap and Encore ran inside a grind) and 353 (an evolution stop read as mode unknown).
+- **Cost if wrong / revisit when:** stored Bide damage is approximated by the HP the foe lost (gBideDmg is not read); errs toward stopping. Grinding with Thrash/Outrage/Hyper Beam or a Choice item stops after one use. Not yet seen live.
+- **Refs:** `pipeline/exec/grind.py`, `pipeline/guide.py`, `tests/test_grind.py`, notes 340, 351, 353
