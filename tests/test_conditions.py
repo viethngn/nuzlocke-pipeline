@@ -195,6 +195,52 @@ def test_last_move_ignores_items_and_unknown_battlers():
     assert t.export().first_move["you"] == "ember" and t.export().last_move["you"] == "scratch"
 
 
+def test_streak_counts_landed_uses_in_a_row():
+    t = tracker()
+    assert t.export().streak == {"you": ("", 0), "foe": ("", 0)}          # battle start: known, nothing yet
+    feed(t, "Foe RATTATA used Rollout!", "Foe RATTATA used Rollout!")
+    assert t.export().streak["foe"] == ("rollout", 2)
+    feed(t, "Foe RATTATA used Rollout!", "Foe RATTATA's attack missed!")
+    assert t.export().streak["foe"] == ("rollout", 0)                     # a miss ends the chain
+    feed(t, "Foe RATTATA used Rollout!", "Foe RATTATA used Tackle!")
+    assert t.export().streak["foe"] == ("tackle", 1)
+    feed(t, "Foe RATTATA used Rollout!", "But it failed!")
+    assert t.export().streak["foe"] == ("rollout", 0)
+    feed(t, "Foe RATTATA used Rollout!", "YOUNGSTER JOEY sent out RATTATA!")
+    assert t.export().streak["foe"] == ("", 0)
+    feed(t, "Foe RATTATA used Rollout!", "Foe RATTATA fainted!")
+    assert t.export().streak["foe"] == ("", 0)                            # a switch or faint resets it
+
+
+def test_streak_is_unknown_without_the_full_text():
+    assert conditions_from_state(state(bmon(1), bmon(2))).streak == {"you": None, "foe": None}
+    t = tracker()
+    t.restore_note = "log incomplete"
+    assert t.export().streak == {"you": None, "foe": None}
+
+
+def test_unknown_streak_stays_unknown_until_that_side_switches():
+    t = tracker()
+    t.streak = {"you": None, "foe": None}                                  # a restart with nothing to replay
+    feed(t, "Foe RATTATA used Rollout!", "Foe RATTATA used Rollout!", "Foe RATTATA's attack missed!")
+    assert t.export().streak["foe"] is None
+    feed(t, "YOUNGSTER JOEY sent out RATTATA!", "Foe RATTATA used Rollout!")
+    assert t.export().streak == {"you": None, "foe": ("rollout", 1)}
+
+
+def test_a_miss_line_only_ends_the_chain_of_the_move_just_used():
+    t = tracker()
+    feed(t, "Foe RATTATA used Rollout!", "Foe RATTATA used Rollout!", "The wild RATTATA's ATTACK fell!")
+    feed(t, "Hotwings avoided the attack!")                               # not right after a "used" line
+    assert t.export().streak["foe"] == ("rollout", 2)
+    feed(t, "Foe RATTATA used Rollout!")
+    t.end_turn()
+    feed(t, "But it failed!")                                             # a new turn: not about Rollout
+    assert t.export().streak["foe"] == ("rollout", 3)
+    feed(t, "Foe RATTATA used Rollout!\nFoe RATTATA's attack missed!")    # one page with both lines
+    assert t.export().streak["foe"] == ("rollout", 0)
+
+
 # -- RAM tier ----------------------------------------------------------------------------------
 def test_ram_beats_text():
     t = tracker()
@@ -325,6 +371,20 @@ def test_end_of_turn_line():
     assert end_of_turn("you", lo, foe, tracker().export(), {"terrain": "grassy"}, R9)["hp_after"] == 120
 
 
+@pytest.mark.parametrize("hp,healed", [(23, 25), (18, 20), (39, 40), (40, None)])
+def test_ingrain_heal_tides04_roxanne_lileep(hp, healed):
+    """Live tides-04 Roxanne: Lileep (40 max HP) with Ingrain healed 2 (1/16) every turn it ended below full
+    (e.g. 23 -> 16 by Confusion -> 18), and nothing at 40/40; ours is projected the same way."""
+    for side, name, text in (("foe", "Lileep", "Foe Lileep planted its roots!"),
+                             ("you", "Buoybell", "Buoybell planted its roots!")):
+        cs = feed(tracker(you="Buoybell", foe="Lileep"), text)
+        m = bmon(1, hp=hp)
+        m.max_hp, m.hp = 40, hp
+        r = end_of_turn(side, overlay(m, cs, side), bmon(2), cs, {}, R9)
+        lines = [ln for ln in r["lines"] if ln["effect"].startswith("Ingrain")]
+        assert r["hp_after"] == (healed or hp) and len(lines) == (0 if healed is None else 1), name
+
+
 def test_end_of_turn_primal_weather():
     c, foe = tracker().export(), bmon(2, hp=50)
     sp = bmon(1, ability="Solar Power")
@@ -388,7 +448,7 @@ def test_preview_conditions_block_and_blocked_moves():
                                "foe": {"volatiles": {"leech_seed": True}}, "field": {"gravity": 4}, "turn": 2}
     sd = next(r for r in p["mine"] if r["move"] == "Swords Dance")
     assert "Taunt" in sd["blocked"] and "blocked" not in p["mine"][0]
-    assert p["assumed_moves"]["you"] != "Swords Dance"
+    assert p["order"]["basis"]["you"] != "Swords Dance"
     assert calc.calls[0][3]["gravity"] is True
     assert p["end_of_turn"]["note"].startswith("HP after end-of-turn effects")
     assert any("Leech Seed" in ln["effect"] for ln in p["end_of_turn"]["foe"]["lines"])
@@ -516,3 +576,22 @@ def test_go_and_do_it_switch_lines_only_match_at_the_start_of_the_page():
         assert "you switch" not in t.feed(line), line
     assert t.export().has("you", "substitute")
     assert "you switch" in t.feed("Do it! MANGO!")
+
+
+def test_a_semi_invulnerable_move_hides_its_user_until_its_move_lands_or_it_leaves():
+    """Audit 3-preview #9: the charging line sets the state (all four moves share one effect, the line names it);
+    the user's next move line (the landing turn) or a switch or faint ends it."""
+    t = tracker()
+    c = feed(t, "Foe RATTATA used Dig!", "Foe RATTATA dug a hole!")
+    e = c.get("foe", "semi_invulnerable")
+    assert (e.state, e.move) == ("underground", "dig")
+    assert c.compact()["foe"]["volatiles"]["semi_invulnerable"] == {"move": "dig", "state": "underground"}
+    t.end_turn()
+    assert t.export().has("foe", "semi_invulnerable")                    # lasts into the turn it lands
+    assert not feed(t, "Foe RATTATA used Dig!").has("foe", "semi_invulnerable")
+    for line, state in (("Hotwings flew\nup high!", "air"), ("Hotwings sprang up!", "air"),
+                        ("Hotwings hid\nunderwater!", "underwater"), ("Hotwings vanished\ninstantly!", "vanished")):
+        assert feed(t, line).get("you", "semi_invulnerable").state == state
+    assert not feed(t, "Hotwings, come back!").has("you", "semi_invulnerable")
+    feed(t, "Foe RATTATA dug a hole!")
+    assert not feed(t, "Foe RATTATA\nfainted!").has("foe", "semi_invulnerable")

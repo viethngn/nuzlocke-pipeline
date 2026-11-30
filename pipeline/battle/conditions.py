@@ -48,6 +48,9 @@ DISCOVERABLE_VOL = {"leech_seed", "taunt", "encore", "disable", "drowsy", "peris
                     "gastro_acid", "smack_down", "imprison", "salt_cure", "syrup_bomb", "octolock",
                     "throat_chop", "power_trick", "tar_shot", "no_retreat", "miracle_eye", "minimize"}
 
+RESTORE_NOTE = ("the server restarted mid-battle and the log misses some of the battle's text: weather, terrain, "
+                "screens, hazards and volatiles from before the restart may be missing (unknown, not absent)")
+
 MOVE_RE = re.compile(r"^(.*?) used (.+?)!")
 DISABLE_RE = re.compile(r"'s (.+?) was disabled!")
 PERISH_RE = re.compile(r"perish count fell to (\d)")
@@ -63,6 +66,7 @@ class Entry:
     move: str | None = None        # Encore / Disable target move
     hp: int | None = None          # Substitute HP at creation (damage taken is not shown by the text)
     autodec: bool = True
+    state: str | None = None       # semi_invulnerable: "underground" | "air" | "underwater" | "vanished"
 
     def compact(self, name: str):
         extra = {}
@@ -70,6 +74,8 @@ class Entry:
             extra["move"] = self.move
         if self.hp is not None:
             extra["hp_at_start"] = self.hp
+        if self.state:
+            extra["state"] = self.state
         left = None
         if self.turns is not None:
             left = f"≈{self.turns}" if self.approx else self.turns
@@ -91,10 +97,21 @@ class Conditions:
     field: dict = dfield(default_factory=dict)
     last_move: dict = dfield(default_factory=lambda: {s: None for s in SIDES})
     first_move: dict = dfield(default_factory=lambda: {s: None for s in SIDES})
+    # (move, landed uses in a row) per side, ("", 0) before any move; None = unknown (no tracker or missing text)
+    streak: dict = dfield(default_factory=lambda: {s: None for s in SIDES})
+    # (turn, used a move: True / loafed: False, firm) of the side's last tracked action since it came in; None = none.
+    # firm: that turn and the current one are plain (no lock, no skipped menu), so its turn number is the game's
+    acted: dict = dfield(default_factory=lambda: {s: None for s in SIDES})
+    # the turn the side came in (0 at the battle start), so its first turn is came_in + 1; None = unknown (no tracker,
+    # or a restart with no log)
+    came_in: dict = dfield(default_factory=lambda: {s: None for s in SIDES})
     weather: str | None = None
     terrain: str | None = None
     trick_room: bool | None = None
     notes: list = dfield(default_factory=list)
+    # Truant's phase phrases ("loaf", "recharge") this ROM's battle strings do not confirm (phrase_check false)
+    unconfirmed: list = dfield(default_factory=list)
+    hits: dict | None = None       # HitMemory.export() of the hit tracker (set by the actor); None = no memory
 
     def has(self, side: str, name: str) -> bool:
         return name in self.vol[side]
@@ -128,6 +145,8 @@ class Conditions:
         return out
 
 
+# volatiles under which a side skips its action menu or is locked into its move: the turn count can drift from the game's
+TURN_LOCKS = {"recharging", "thrashing", "bide", "uproar", "semi_invulnerable"}
 HAZARD_NAMES = {"spikes", "toxic_spikes", "stealth_rock", "sticky_web", "steelsurge"}
 
 
@@ -136,8 +155,11 @@ def _opp(side: str) -> str:
 
 
 class ConditionsTracker:
-    def __init__(self, field_tracker: FieldTracker | None = None, ram_confirmed: bool = True) -> None:
-        self.field = field_tracker if field_tracker is not None else FieldTracker()
+    def __init__(self, field_tracker: FieldTracker | None = None, ram_confirmed: bool = True,
+                 phrase_check: dict | None = None) -> None:
+        # battle_text.json's phrase_check; None (no file): every phrase counts as confirmed
+        self.phrase_check = phrase_check or {}
+        self.field = field_tracker if field_tracker is not None else FieldTracker(phrase_check)
         # False while the profile's status2 offset is only inferred: RAM may add, never delete text.
         self.ram_confirmed = ram_confirmed
         self.names: dict[str, str | None] = {"you": None, "foe": None}
@@ -151,12 +173,20 @@ class ConditionsTracker:
         self.fld: dict[str, Entry] = {}
         self.last_move: dict[str, str | None] = {s: None for s in SIDES}
         self.first_move: dict[str, str | None] = {s: None for s in SIDES}
+        # None = unknown (a restart with no log to replay) until that side switches
+        self.streak: dict[str, tuple[str, int] | None] = {s: ("", 0) for s in SIDES}
+        self.acted: dict[str, tuple[int, bool, bool] | None] = {s: None for s in SIDES}
+        self.came_in: dict[str, int] = {s: 0 for s in SIDES}   # in before turn 1; a switch-in on turn T acts first on T+1
+        self._odd = False                      # this turn was not plain (a lock, a recharge, two moves of one side)
+        self._used: dict[str, int] = {s: 0 for s in SIDES}
+        self._mover: str | None = None         # the side whose "used" line was the line before, which a miss line ends
         self.names = {"you": None, "foe": None}
         self.max_hp = {"you": None, "foe": None}
         self._disagree: dict[tuple, str] = {}
         self._confirmed_seen: set = set()
         self.start_events: list[dict] = []     # start lines whose RAM home is unknown (discovery hook)
         self.unmatched: list[str] = []
+        self.restore_note: str | None = None   # RESTORE_NOTE after a replay of an incomplete log (BattleActor)
         self.field.reset()
 
     # -- identity ------------------------------------------------------------------------
@@ -187,10 +217,22 @@ class ConditionsTracker:
         changes: list[str] = []
         if not t:
             return changes
+        had = self.field.weather
         changes += self.field.feed(text)
+        w, wc = self.field.weather, self.field.counters["weather"]
+        if w and w != had and wc and wc["elapsed"] == 0:      # a start line, not "already up"
+            self.start_events.append({"name": f"weather_{w}", "side": None, "kind": "weather"})
+        mover, self._mover = self._mover, None
         self._feed_moves(t, changes)
+        self._feed_miss(t, self._mover or mover)      # a page may hold the "used" line and the miss
         self._feed_switches(t, changes)
         first = self._first_side(t)
+        if first and cph.LOAF[0] in t:
+            self.acted[first] = (self.turn, False, False)
+        # a hack that words these differently leaves the turn unread: `unconfirmed` (phrase_check) makes the
+        # preview assume the foe Truant acts
+        if cph.RECHARGE[0] in t or any(n in self.vol[s] for s in SIDES for n in TURN_LOCKS):
+            self._odd = True
         for p in cph.ALL:
             if p.match not in t or not all(a in t for a in p.also) or any(n in t for n in p.not_):
                 continue
@@ -225,19 +267,41 @@ class ConditionsTracker:
         if who is None or not move:
             return
         self.last_move[who] = move
+        self.acted[who] = (self.turn, True, False)
+        self._used[who] += 1
+        self._odd |= self._used[who] > 1      # a skipped menu folds two game turns into one tracked turn
+        if self.streak[who] is not None:
+            prev, n = self.streak[who]
+            self.streak[who] = (move, n + 1 if prev == move else 1)
+        self._mover = who
         if self.first_move[who] is None:
             self.first_move[who] = move
+        self.vol[who].pop("semi_invulnerable", None)     # the landing turn prints its move line again
         mv = move.casefold()
         if mv != "destiny bond":
             self.vol[who].pop("destiny_bond", None)
         if mv in ("minimize", "defense curl", "dragon cheer"):
             self._set_vol(who, mv.replace(" ", "_"), Entry(), changes)
 
+    def _feed_miss(self, t: str, mover: str | None) -> None:
+        # the lines hits.py reads as a miss or no effect, plus a failure, read only right after the mover's "used"
+        # line (the game prints them there): each ends a growing chain (Rollout)
+        # shortcut: English words, not the ROM's string table; a hack's own miss wording keeps the chain counting
+        # up (shows more, never less); a matching line right after a "used" line that is not about that move
+        # would end the chain early (shows less); read the battle strings if either misleads
+        low = t.casefold()
+        if mover and self.streak[mover] is not None and any(
+                w in low for w in ("missed", "avoided", "protected itself", "doesn't affect", "unaffected",
+                                   "had no effect", "but it failed")):
+            self.streak[mover] = (self.streak[mover][0], 0)
+
     def _feed_switches(self, t: str, changes: list[str]) -> None:
         # one list of switch lines (condition_phrases, checked against the ROM); "in", not startswith: the real
         # line is "Your foe's weak! Get 'em, X!"; "^" anchors a match to the page start
         hit = {side for match, side, _ in cph.SWITCH_IN + cph.SWITCH_OUT
                if (t.startswith(match[1:]) if match.startswith("^") else match in t)}
+        if cph.DRAGGED_IN[0] in t:      # only the opponent's name carries a prefix
+            hit.add("foe" if t.startswith(FOE_PREFIXES) else "you")
         for side in ("foe", "you"):
             if side not in hit:
                 continue
@@ -251,6 +315,10 @@ class ConditionsTracker:
         self.vol[side] = keep
         self.last_move[side] = None
         self.first_move[side] = None
+        self.streak[side] = ("", 0)
+        self.acted[side] = None
+        self.came_in[side] = self.turn
+        self._mover = None
 
     def _set_vol(self, side: str, name: str, e: Entry, changes: list[str]) -> bool:
         cur = self.vol[side].get(name)
@@ -285,6 +353,14 @@ class ConditionsTracker:
             if name == "substitute" and self.max_hp[who]:
                 e.hp = max(1, self.max_hp[who] // 4)
             return f"{who} {name}" if self._set_vol(who, name, e, []) else None
+        if k == "hidden":
+            # shortcut: set from this line only; a tracker restarted mid-battle with no log to replay leaves it unset
+            # (our rows then show the normal hit chance), and a turn the user cannot move (full paralysis) ends it in
+            # the game with no move line, so it stays until that side's next move line; read STATUS3 if either bites
+            if who is None:
+                return None
+            self.vol[who]["semi_invulnerable"] = Entry(move=self.last_move[who], state=name)
+            return f"{who} {name}"
         if k == "vol_end":
             if who is None:
                 return None
@@ -328,7 +404,11 @@ class ConditionsTracker:
     # -- the turn clock ------------------------------------------------------------------
     def end_turn(self) -> None:
         """One full turn passed (the action menu came back): count it down."""
+        odd = self._odd or any(n in self.vol[s] for s in SIDES for n in TURN_LOCKS)
+        self.acted = {s: a and (a if a[0] != self.turn else (a[0], a[1], not odd)) for s, a in self.acted.items()}
+        self._odd, self._used = False, {s: 0 for s in SIDES}
         self.turn += 1
+        self._mover = None
         self.field.end_turn()
         for group in (*self.vol.values(), *self.side.values(), self.fld):
             for name in [n for n, e in group.items() if e.turns is not None and e.autodec]:
@@ -384,7 +464,14 @@ class ConditionsTracker:
         c = Conditions(turn=self.turn, weather=fe["weather"], terrain=fe["terrain"],
                        trick_room=fe["trick_room"])
         c.last_move, c.first_move = dict(self.last_move), dict(self.first_move)
-        c.notes = sorted(self._disagree.values())
+        if not self.restore_note:      # a replay that misses text cannot count a chain
+            c.streak = dict(self.streak)
+            now_odd = any(n in self.vol[s] for s in SIDES for n in TURN_LOCKS)
+            c.acted = {s: a and (a[0], a[1], a[2] and not now_odd) for s, a in self.acted.items()}
+            # a side's streak is None after a restart with no log: when it came in is unknown too
+            c.came_in = {s: self.came_in[s] if self.streak[s] is not None else None for s in SIDES}
+        c.notes = sorted(self._disagree.values()) + ([self.restore_note] if self.restore_note else [])
+        c.unconfirmed = [n for n in ("loaf", "recharge") if self.phrase_check.get(n) is False]
         for s in SIDES:
             c.vol[s] = {n: Entry(**vars(e)) for n, e in self.vol[s].items()}
             c.side[s] = {n: Entry(**vars(e)) for n, e in self.side[s].items()}
@@ -418,9 +505,11 @@ def _field_entry(counter: dict) -> Entry:
 def conditions_from_state(state) -> Conditions:
     """The tracker-less fallback: only what `status2` shows (source "ram")."""
     t = ConditionsTracker()
-    t.apply_ram("you", state.player.volatile or {})
-    t.apply_ram("foe", state.foe.volatile or {})
-    return t.export()
+    t.apply_ram("you", getattr(state.player, "volatile", None) or {})   # an empty seat in doubles is None
+    t.apply_ram("foe", getattr(state.foe, "volatile", None) or {})
+    c = t.export()
+    c.streak = {s: None for s in SIDES}     # no battle text: a chain's length is unknown
+    return c
 
 
 def status2_confirmed(profile) -> bool:

@@ -1,7 +1,10 @@
+import json
 from types import SimpleNamespace as NS
 
 import pytest
 
+from pipeline.exec.executor import Executor
+from pipeline.exec.navigator import map_var
 from pipeline.exec.travel import GateView, Nav, TravelMixin
 from pipeline.state.reader import GameState, Obj
 from pipeline.world.graph import Graph
@@ -52,14 +55,13 @@ class Sim(TravelMixin):
                            objects=list(objects), badges=list(badges), flags=b"")
         self.hm = hm if hm is not None else {"Cut": True, "Surf": True}
         self.flagset = set(flags)
-        self.walks, self.interacts, self.chooses = [], [], []
+        self.walks, self.interacts, self.chooses, self.confirms, self.buttons = [], [], [], [], []
         self.on_walk = None          # (sim, x, y) -> result dict | None
         self.dialog = None           # (text, is_prompt) after interact
         self.travel_calls = 0
         self._travel_nav = nav()
-        self.grass = 0
-        self.world = NS(map=NS(objects=[NS(x=6, y=5, script=0xAB)], connections=[NS(direction="east", group=0,
-                        num=3, offset=0)]), width=8, height=8)
+        self.world = NS(map=NS(objects=[NS(x=6, y=5, script=0xAB)], warps=[], connections=[NS(direction="east", group=0,
+                        num=3, offset=0)], map_type=0), width=8, height=8)
 
     def _state(self):
         import copy
@@ -70,18 +72,17 @@ class Sim(TravelMixin):
         return NS(get=lambda c, p, r, s: self.world)
 
     client = profile = rom = None
+    _not_walkable, _locked = Executor._not_walkable, Executor._locked
 
     def _regions(self, key):
         return LABELS[key], lambda i: f"{key}:{i}"
 
     def _gate_view(self, state):
-        return GateView(set(state.badges), dict(self.hm), lambda n: n in self.flagset)
+        return GateView(set(state.badges), dict(self.hm), lambda n: n in self.flagset, var=map_var(state))
 
-    def _grass_tiles(self, world, s, goal, avoid):
-        return self.grass
-
-    def walk_to(self, x, y, *, avoid_grass=True, max_steps=200, swim=False):
+    def walk_to(self, x, y, *, avoid_grass=True, max_steps=200, swim=False, fight_trainers=False, confirm=True, detour_limit=1.5):
         self.walks.append((x, y, swim))
+        self.confirms.append(confirm)
         if self.on_walk:
             r = self.on_walk(self, x, y)
             if r is not None:
@@ -89,8 +90,9 @@ class Sim(TravelMixin):
         self.s.x, self.s.y = x, y
         return {"status": "done", "reason": "reached", "steps": 3}
 
-    def interact(self, direction=None):
+    def interact(self, direction=None, button="A"):
         self.interacts.append(direction)
+        self.buttons.append(button)
         text, prompt = self.dialog
         self.s.mode = "dialogue"
         self.s.text, self.s.prompt_open = text, prompt
@@ -105,6 +107,9 @@ class Sim(TravelMixin):
 
     def after_choose(self):
         pass
+
+    def _confirm_surf_bit(self, s):
+        return {}
 
 
 def warp_to(sim, key, pos):
@@ -126,6 +131,26 @@ def test_two_legs_across_a_warp():
     assert [l["kind"] for l in r["legs"]] == ["warp"] and r["steps"] == 4
 
 
+
+def test_a_world_graph_built_with_older_region_rules_refuses_every_route_and_walks_nothing(tmp_path):
+    """Review of e5d6456: a stored graph's node ids no longer match the live regions once the rules change."""
+    from pipeline.world.graph import REGION_RULES
+
+    (tmp_path / "world_graph.json").write_text(json.dumps(Graph(nodes=[node("0.0", 0)], edges=[]).to_json()))
+    assert Nav.load(tmp_path).stale is True
+    (tmp_path / "world_graph.json").write_text(json.dumps(
+        Graph(nodes=[node("0.0", 0)], edges=[], notes={"region_rules": REGION_RULES}).to_json()))
+    assert Nav.load(tmp_path).stale is False
+    sim = Sim()
+    sim.on_walk = lambda sim, x, y: warp_to(sim, "0.1", (1, 1)) if (x, y) == (3, 3) else None
+    sim._travel_nav.stale = True
+    r = sim.travel_to([0, 1])
+    assert (r["status"], r["reason"], r["steps"]) == ("failed", "world_graph_stale", 0) and sim.walks == []
+    assert r["hint"] == "the world data was extracted before the current walk rules: re-extract it (nuz extract)"
+    assert sim._routes(["0.1"], sim.s) == []
+    sim._travel_nav.stale = False
+    assert sim.travel_to([0, 1])["reason"] == "reached"
+
 def test_connection_walks_to_edge_then_off_map():
     sim = Sim()
 
@@ -138,10 +163,115 @@ def test_connection_walks_to_edge_then_off_map():
     assert sim.walks == [(7, 2, False), (8, 2, False)]
 
 
+def test_a_trip_back_to_a_leg_start_stops_on_a_loop():
+    sim = Sim()
+
+    def on_walk(sim, x, y):
+        if (x, y) == (8, 2):                       # the connection lands in the building instead
+            return warp_to(sim, "0.1", (1, 1))
+        if (sim.s.map_group, sim.s.map_num) == (0, 1):   # and its door puts you back where leg 1 began
+            return warp_to(sim, "0.0", (0, 0))
+    sim.on_walk = on_walk
+    r = sim.travel_to([0, 3])
+    assert r["status"] == "failed" and r["reason"] == "loop"
+    assert len(r["loop"]) == 2 and len(r["legs"]) < 5
+
+
+def test_a_leg_a_current_carried_off_its_tile_plans_on_from_where_it_settled():
+    """Follow-up item 3: a walk carried on by a current is `carried`; the trip plans again from the settled tile."""
+    sim = Sim()
+
+    def on_walk(sim, x, y):
+        if (x, y) == (7, 2) and not sim.walks[:-1]:
+            sim.s.x, sim.s.y = 2, 0
+            return {"status": "interrupted", "reason": "carried", "steps": 4, "hint": "carried"}
+        if (x, y) == (8, 2):
+            return warp_to(sim, "0.3", (0, 0))
+    sim.on_walk = on_walk
+    r = sim.travel_to([0, 3])
+    assert r["status"] == "done" and sim.walks == [(7, 2, False), (7, 2, False), (8, 2, False)], (r, sim.walks)
+
+
+def test_a_leg_a_current_carried_across_a_map_edge_ends_the_trip_on_the_target_map():
+    """Item 317: a carry across the edge is `carried` onto the next map; on the target map the trip is reached."""
+    sim = Sim()
+
+    def on_walk(sim, x, y):
+        sim.s.map_num, sim.s.x, sim.s.y = 3, 1, 1
+        return {"status": "interrupted", "reason": "carried", "steps": 4, "hint": "carried on to map 0.3"}
+    sim.on_walk = on_walk
+    r = sim.travel_to([0, 3])
+    assert (r["status"], r["reason"]) == ("done", "reached") and len(sim.walks) == 1, (r, sim.walks)
+
+
+def test_a_loop_of_three_legs_is_returned_whole():
+    sim = Sim()
+
+    def on_walk(sim, x, y):
+        key = (sim.s.map_group, sim.s.map_num)
+        if key == (0, 0) and (x, y) == (8, 2):
+            return warp_to(sim, "0.3", (0, 0))
+        if key == (0, 3):                          # the warp to the cave lands in the building instead
+            return warp_to(sim, "0.1", (2, 2))
+        if key == (0, 1):                          # whose door puts you back where leg 1 began
+            return warp_to(sim, "0.0", (0, 0))
+    sim.on_walk = on_walk
+    r = sim.travel_to([0, 4])
+    assert r["status"] == "failed" and r["reason"] == "loop"
+    assert len(r["loop"]) == 3 and r["loop"] == r["legs"][-3:]
+
+
+def test_a_wrong_warp_leg_passes_from_tile_and_no_resume():
+    sim = Sim()
+    sim.on_walk = lambda sim, x, y: {"status": "interrupted", "reason": "wrong_warp", "steps": 2,
+                                     "hint": "entered map 0.4", "from_tile": [3, 2]}
+    r = sim.travel_to([0, 1])
+    assert r["reason"] == "wrong_warp" and r["from_tile"] == [3, 2] and "resume" not in r
+
+
+def test_a_blocked_leg_passes_what_is_in_the_way_and_no_resume():
+    sim = Sim()
+    sim.on_walk = lambda sim, x, y: {"status": "failed", "reason": "blocked", "steps": 4, "hint": "the step ...",
+                                     "blocked": [[2, 0, "right"]], "moved": {"from": [0, 0], "steps": 2}}
+    r = sim.travel_to([0, 1])
+    assert r["reason"] == "blocked" and "resume" not in r
+    assert r["blocked"] == [[2, 0, "right"]] and r["moved"] == {"from": [0, 0], "steps": 2}
+
+
+def test_a_two_trainer_leg_resumes_with_fight_trainers():
+    """D-179: fight_trainers=True crosses the tile, so the stop says how to resume."""
+    sim = Sim()
+    sim.on_walk = lambda sim, x, y: {"status": "interrupted", "reason": "trainer_ahead", "steps": 2, "hint": "A and B",
+                                     "double": True, "two_trainers": True}
+    r = sim.travel_to([0, 1])
+    assert r["double"] is True and r["two_trainers"] is True and "fight_trainers=True" in r["resume"]
+
+
+def test_cross_tries_the_next_tile_only_when_nothing_was_pressed():
+    def run(reason):
+        sim = Sim()
+        sim.on_walk = lambda sim, x, y: {"status": "failed", "reason": reason, "steps": 0 if reason == "unreachable" else 3}
+        e = edge("0.0:0", "0.0:1", "gate", "surf", at=(2, 0))
+        sim._cross(sim._travel_nav, e, sim._state(), sim.world, True, {"needed_legs": []}, {"leg": 1}, 0)
+        return sim.walks
+    assert len(run("unreachable")) == 2
+    assert len(run("blocked")) == 1
+
+
 def test_tile_target_walks_last_stretch():
     sim = Sim(pos=(1, 1), key="0.1")
     r = sim.travel_to([0, 1, 2, 2])
     assert r["status"] == "done" and sim.walks == [(2, 2, False)]
+
+
+def test_a_bad_target_says_why_in_its_hint():
+    """task-24 live, fault 18: the reason was only in `error`, the hint was empty."""
+    sim = Sim(pos=(1, 1), key="0.1")
+    r = sim.travel_to([0, 1, 5, 5])
+    assert (r["status"], r["reason"]) == ("failed", "bad_target") and sim.walks == []
+    assert r["hint"].startswith("tile (5, 5) on map 0.1 is not walkable; nothing was pressed") and r["error"]
+    r = sim.travel_to("Oldale Twon")
+    assert r["hint"].startswith("unknown place") and "(see `did_you_mean`)" in r["hint"] and r["did_you_mean"]
 
 
 def test_resume_after_battle():
@@ -196,6 +326,41 @@ def test_surf_prompt_and_swim_flag():
     assert sim.walks[-1] == (2, 2, True)
 
 
+def test_the_first_own_surf_confirms_the_surf_bit_once(monkeypatch):
+    """A done Surf with the bit read set on water confirms it in the profile (saved once); the leg says so."""
+    from pipeline.exec.field import FieldMixin
+    from pipeline.rom.profile import Profile
+    from pipeline.world import behaviors as B
+
+    class SurfSim(Sim):
+        _confirm_surf_bit = FieldMixin._confirm_surf_bit
+        _surf_contradiction = FieldMixin._surf_contradiction
+
+        def _is_surfing(self, s):
+            return (s.x, s.y) == (2, 1)
+
+    saves = []
+    monkeypatch.setattr("pipeline.rom.profile.save_profile", lambda p: saves.append(p))
+    sim = SurfSim(pos=(2, 0), badges=(5,), hm={"Surf": True})
+    sim.profile = Profile("r", "s", "emerald", "expansion",
+                          layouts={"PlayerAvatar": {"flags_off": 0, "surf_bit": 8, "surf_bit_confirmed": False}})
+    sim.world.in_bounds = lambda x, y: True
+    sim.world.behavior = lambda x, y: B.MB_OCEAN_WATER if y >= 1 else 0
+    sim.world.tile_attrs = None
+    sim.dialog = ("Would you like to SURF?", True)
+    sim.after_choose = lambda: setattr(sim.s, "x", 2) or setattr(sim.s, "y", 1)
+    r = sim.travel_to([0, 0, 2, 2])
+    surf_leg = next(lg for lg in r["legs"] if lg.get("gate") == "surf")
+    assert surf_leg["surf_bit_confirmed"] is True and r["surf_bit_confirmed"] is True and len(saves) == 1
+    assert sim.profile.layouts["PlayerAvatar"]["surf_bit_confirmed"] is True
+    assert "read set right after the tool's own Surf at 0.0 (2,1), frame 0" in \
+        sim.profile.layouts["PlayerAvatar.evidence"]["surf_bit"]
+    sim.s.x, sim.s.y = 2, 0         # a second surf leg: already confirmed, nothing saved or said
+    r = sim.travel_to([0, 0, 2, 2])
+    assert len(saves) == 1 and "surf_bit_confirmed" not in r
+    assert all("surf_bit_confirmed" not in lg for lg in r["legs"])
+
+
 def test_no_path_names_gates():
     sim = Sim(pos=(0, 0), badges=(), hm={"Cut": False})
     r = sim.travel_to([0, 0, 6, 5])
@@ -210,10 +375,93 @@ def test_unknown_hm_is_said_not_guessed():
     assert r["reason"] == "no_path" and "unknown" in r["closed"][0]["why"]
 
 
-def test_strength_and_dive_are_closed():
+def test_strength_is_closed():
     sim = Sim(pos=(1, 1), key="0.4", badges=(1, 4, 5, 7))
     r = sim.travel_to([0, 4, 3, 3])
     assert r["reason"] == "no_path" and "strength puzzles not supported yet" in r["hint"]
+
+
+# 0.5: a sea route (deep water 0.5:0); 0.6: its underwater map, one floor (0.6:0). Dive down at (1, 1), emerge at (2, 2).
+DIVE_GRAPH = Graph(nodes=[node("0.5", 0, "water"), node("0.6", 0)],
+                   edges=[edge("0.5:0", "0.6:0", "gate", "dive", at=(1, 1)),
+                          edge("0.6:0", "0.5:0", "gate", "dive", at=(2, 2))])
+DIVE_LABELS = {"0.5": {(0, 0): 0, (1, 1): 0, (2, 2): 0}, "0.6": {(0, 0): 0, (1, 1): 0, (2, 2): 0}}
+
+
+def dive_sim(pos=(0, 0), key="0.5", badges=(7,), hm=None):
+    sim = Sim(pos=pos, key=key, badges=badges, hm={"Dive": True} if hm is None else hm)
+    sim._travel_nav = Nav(DIVE_GRAPH, map_names={"0.5": "Route 124", "0.6": "Underwater"})
+    sim._regions = lambda k: (DIVE_LABELS[k], lambda i: f"{k}:{i}")
+    sim._poll_map_change = lambda pm: sim._state()
+    return sim
+
+
+def test_a_dive_leg_walks_onto_the_dive_tile_presses_a_there_and_answers_only_the_dive_prompt():
+    sim = dive_sim()
+    sim.dialog = ("The sea is deep here. Would you like to use DIVE?", True)
+    sim.after_choose = lambda: warp_to(sim, "0.6", (1, 1))
+    r = sim.travel_to([0, 6])
+    assert (r["status"], r["reason"]) == ("done", "reached"), r
+    assert sim.walks == [(1, 1, True)] and sim.interacts == [None] and sim.chooses == [0] and sim.buttons == ["A"]
+    assert r["legs"][0]["gate"] == "dive" and r["legs"][0]["result"] == "done/dove"
+
+
+def test_an_emerge_leg_is_a_dive_from_the_underwater_side_presses_b_and_passes_the_walks_bit_note():
+    """Round 6 live F2: underwater the surfacing prompt opens on B (field_control_avatar.c TrySetupDiveEmergeScript)."""
+    sim = dive_sim(key="0.6")
+    sim.world.map.map_type = 5          # MAP_TYPE_UNDERWATER
+    sim.dialog = ("Light is filtering down from above. Would you like to use DIVE?", True)
+    sim.after_choose = lambda: warp_to(sim, "0.5", (2, 2))
+
+    def on_walk(sim, x, y):
+        sim.s.x, sim.s.y = x, y
+        return {"status": "done", "reason": "reached", "steps": 2, "underwater_bit_unverified": "by the map type"}
+    sim.on_walk = on_walk
+    r = sim.travel_to([0, 5])
+    assert (r["status"], r["reason"]) == ("done", "reached"), r
+    assert sim.walks == [(2, 2, False)] and sim.interacts == [None] and sim.chooses == [0] and sim.buttons == ["B"]
+    assert r["underwater_bit_unverified"] == "by the map type"
+
+
+def test_a_prompt_on_the_dive_tile_that_does_not_name_dive_is_not_answered():
+    sim = dive_sim()
+    sim.dialog = ("Would you like to use SURF?", True)
+    r = sim.travel_to([0, 6])
+    assert (r["status"], r["reason"]) == ("interrupted", "unexpected_prompt") and sim.chooses == []
+    assert "Would you like to use SURF?" in r["hint"]
+
+
+def test_only_the_open_prompts_own_message_counts_not_earlier_pages_that_name_the_move():
+    """Review of c22382d0: A on the dive tile may talk to an NPC whose earlier lines say dive, then ask anything."""
+    for move_word, key, target, extra in (("dive", "0.5", [0, 6], {}),
+                                          ("cut", "0.0", [0, 0, 6, 5], {"pos": (5, 5), "badges": (1,), "objects": TREE})):
+        sim = dive_sim(key=key, **extra) if key == "0.5" else Sim(hm={"Cut": True}, **extra)
+
+        def interact(direction=None, button="A", sim=sim):
+            sim.interacts.append(direction)
+            sim.s.mode, sim.s.text, sim.s.prompt_open = "dialogue", "Want to buy a Pokeblock?", True
+            return {"status": "interrupted", "reason": "choice_prompt", "steps": 2,
+                    "hint": f"I love to {move_word} here!"}
+        sim.interact = interact
+        r = sim.travel_to(target)
+        assert (r["status"], r["reason"]) == ("interrupted", "unexpected_prompt") and sim.chooses == [], (move_word, r)
+        assert f"I love to {move_word} here!" in r["hint"] and "Pokeblock" in r["hint"]
+
+
+def test_a_dive_that_does_not_change_the_map_fails():
+    sim = dive_sim()
+    sim.dialog = ("The sea is deep here. Would you like to use DIVE?", True)
+    r = sim.travel_to([0, 6])
+    assert (r["status"], r["reason"]) == ("failed", "dive_no_warp") and sim.chooses == [0]
+
+
+def test_dive_without_its_badge_is_no_path_naming_dive():
+    sim = dive_sim(badges=(1, 5))
+    r = sim.travel_to([0, 6])
+    assert r["reason"] == "no_path" and r["closed"][0]["gate"] == "dive"
+    assert "Dive needs badge 7" in r["closed"][0]["why"] and sim.walks == [] and sim.interacts == []
+    r = dive_sim(hm={"Dive": False}).travel_to([0, 6])
+    assert r["reason"] == "no_path" and "Dive needs its HM in the bag" in r["closed"][0]["why"]
 
 
 def test_flag_gate_follows_the_flag():
@@ -223,8 +471,59 @@ def test_flag_gate_follows_the_flag():
     assert n.plan("0.0:0", {"0.0:2"}, GateView(flag=lambda k: k == 77))["cost"] > 0
 
 
+
+SETTERS = {"hide_flag_of": {"882": [{"map": "9.0", "local_id": 1, "at": [5, 5]}]},
+           "setters": {"882": [{"map": "9.0", "source": "object", "at": [5, 5], "local_id": 1, "script": "0x08000010",
+                                "how": "setflag", "needs": {"items": [], "flags": [], "var": None}}],
+                       "819": [{"map": "24.0", "source": "coord", "at": [14, 18], "local_id": None, "script": "0x08000020",
+                                "how": "setflag", "needs": {"items": [20], "flags": [], "var": [0x40BF, 0]}}]}}
+
+
+def test_a_closed_flag_gate_names_the_object_and_what_sets_the_flag():
+    e = edge("9.0:0", "9.0:1", "gate", "flag_clear:882", at=(5, 5))
+    ok, why = GateView(setters=SETTERS).check(e)
+    assert not ok and why == ("the object at 9.0 (5,5) (local id 1) blocks this way until flag 882 is set; "
+                              "flag 882 is set by talking to object 1 at 9.0 (5,5)")
+    why = GateView(setters=SETTERS).check(edge("0.0:0", "0.0:1", "gate", "flag_clear:819"))[1]
+    assert why.endswith("flag 819 is set by stepping on (14,18) of 24.0 while var 0x40BF is 0 (with item 20 in the bag)")
+    why = GateView(setters=SETTERS).check(edge("0.0:0", "0.0:1", "gate", "flag_clear:5"))[1]
+    assert why.endswith("; no setter found in the scripts read (code, a special or a command the reader cannot follow "
+                        "may set it)")
+    seen = dict(SETTERS, hide_flag_of={"5": [{"map": "3.1", "local_id": 2, "at": [1, 1]}]},
+                unknown=[{"map": "3.1", "source": "map_script", "how": "removeobject", "object": "var 0x800F",
+                          "on_map": "3.1"}])
+    assert GateView(setters=seen).check(edge("3.1:0", "3.1:1", "gate", "flag_clear:5"))[1].endswith(
+        "; a script of 3.1 removes an object it names by a variable (maybe this one): a setter was seen but could not "
+        "be read fully")
+    assert GateView().check(edge("0.0:0", "0.0:1", "gate", "flag_clear:5"))[1] == (
+        "story flag 5 not set yet (an NPC or object still blocks the way)")      # no flag_setters.json: today's text
+    four = {"setters": {"7": [dict(SETTERS["setters"]["882"][0], local_id=i) for i in range(5)]}}
+    assert GateView(setters=four).check(edge("0.0:0", "0.0:1", "gate", "flag_clear:7"))[1].endswith(" and 2 more")
+
+
+def test_nav_load_reads_the_flag_setters(tmp_path):
+    (tmp_path / "world_graph.json").write_text(json.dumps(Graph(nodes=[node("0.0", 0)], edges=[]).to_json()))
+    assert Nav.load(tmp_path).flag_setters == {}
+    (tmp_path / "flag_setters.json").write_text(json.dumps(SETTERS))
+    assert Nav.load(tmp_path).flag_setters == SETTERS
+
+def test_an_item_gate_opens_with_the_item_in_the_key_items_pocket():
+    e = edge("0.26:0", "0.26:1", "gate", "item:266", at=(12, 62))
+    assert GateView(key_items={266}).check(e) == (True, None)
+    assert GateView(key_items=set(), item_names={266: "Go-Goggles"}).check(e) == (
+        False, "a step trigger past (12, 62) of map 0.26 turns you back unless you carry Go-Goggles")
+    assert GateView().check(e) == (False, "a step trigger past (12, 62) of map 0.26 needs item 266: the bag is unread")
+
+
+def test_an_item_ball_gate_opens_once_its_flag_is_set():
+    e = edge("0.0:0", "0.0:2", "gate", "item_ball:1039", at=(4, 2))
+    ok, why = GateView(flag=lambda k: False).check(e)
+    assert not ok and why == "an item ball at (4, 2) of map 0.0 is in the way: pick it up with interact"
+    assert GateView(flag=lambda k: k == 1039).check(e) == (True, None)
+
+
 @pytest.mark.parametrize("target,maps,tile", [
-    ("oldale-town", {"0.0", "0.1"}, None), ("Oldale Town", {"0.0", "0.1"}, None),
+    ("oldale-town", {"0.0"}, None), ("Oldale Town", {"0.0"}, None), ([0, 1], {"0.1"}, None), ("Cave", {"0.4"}, None),
     ("route 9", {"0.3"}, None), ([0, 3], {"0.3"}, None), ([0, 3, 1, 1], {"0.3"}, (1, 1)), ("0.4", {"0.4"}, None)])
 def test_target_forms(target, maps, tile):
     r = nav().resolve(target)
@@ -239,10 +538,69 @@ def test_unknown_target_suggests():
 
 def test_grass_reported():
     sim = Sim()
-    sim.grass = 2
+    sim.on_walk = lambda sim, x, y: ({**warp_to(sim, "0.1", (1, 1)), "grass": {"avoided": False, "needed": True}}
+                                     if (x, y) == (3, 3) else None)
+    r = sim.travel_to([0, 1], avoid_grass=True)
+    assert r["grass"] == {"avoided": False, "needed": True, "needed_legs": [1]}
+    assert "leg 1" in r["hint"] and "0.0" in r["hint"]
+
+
+def test_grass_a_leg_walked_makes_the_whole_trip_not_avoided_and_the_hint_names_the_leg():
+    from pipeline.exec.executor import GRASS_HINT
+    sim = Sim()                  # the estimate saw no grass; the walk itself did and met a wild battle
+    sim.on_walk = lambda sim, x, y: {"status": "interrupted", "reason": "battle", "steps": 2, "hint": GRASS_HINT,
+                                     "grass": {"avoided": False, "needed": True}}
+    r = sim.travel_to([0, 1], avoid_grass=True)
+    assert r["reason"] == "battle"
+    assert r["grass"] == {"avoided": False, "needed": True, "needed_legs": [1]}
+    assert r["hint"] != GRASS_HINT and "leg 1" in r["hint"] and "Oldale Town" in r["hint"]
+
+
+def test_a_legs_own_plan_through_grass_is_not_counted_when_the_walk_went_around(monkeypatch):
+    """Task 19: grass is counted from the walk itself; a second plan of the leg (here through grass) says nothing."""
+    import pipeline.exec.travel as travel
+    real = travel.plan_path
+    monkeypatch.setattr(travel, "plan_path", lambda *a, **k: ["right"] if "avoid_grass" in k else real(*a, **k))
+    sim = Sim()
+    sim.world.is_grass = sim.world.in_bounds = lambda x, y: True
+    sim.world.behavior = lambda x, y: 0
     sim.on_walk = lambda sim, x, y: warp_to(sim, "0.1", (1, 1)) if (x, y) == (3, 3) else None
     r = sim.travel_to([0, 1], avoid_grass=True)
-    assert r["grass"] == {"avoided": True, "needed_legs": [1]}
+    assert r["status"] == "done" and r["grass"] == {"avoided": True, "needed_legs": []} and "hint" not in r
+
+
+def test_a_leg_stopped_before_unused_grass_counts_the_grass_its_walk_planned():
+    """A stopped walk still carries grass.needed (walk_to plans, then stops before the first risky tile)."""
+    sim = Sim()
+    sim.on_walk = lambda sim, x, y: {"status": "interrupted", "reason": "encounter_at_risk", "steps": 0,
+                                     "hint": "no balls", "grass": {"avoided": False, "needed": True}}
+    r = sim.travel_to([0, 1], avoid_grass=True)
+    assert r["reason"] == "encounter_at_risk" and r["grass"]["needed_legs"] == [1]
+
+
+def test_no_grass_on_the_way_is_avoided_with_no_hint():
+    sim = Sim()
+    sim.on_walk = lambda sim, x, y: warp_to(sim, "0.1", (1, 1)) if (x, y) == (3, 3) else None
+    r = sim.travel_to([0, 1], avoid_grass=True)
+    assert r["grass"] == {"avoided": True, "needed_legs": []} and "hint" not in r
+
+
+def test_unused_grass_stops_a_leg_until_confirmed_and_its_note_reaches_the_result():
+    sim = Sim()
+    risk = {"status": "interrupted", "reason": "encounter_at_risk", "steps": 2,
+            "hint": "this is Route 101's one encounter. At risk: the lead is hurt"}
+    sim.on_walk = lambda sim, x, y: risk if not sim.confirms[-1] else None
+    r = sim.travel_to([0, 1], confirm=False)
+    assert r["status"] == "interrupted" and r["reason"] == "encounter_at_risk" and "Route 101" in r["hint"]
+    assert "confirm=True" in r["resume"] and sim.confirms == [False]
+
+    def on_walk(sim, x, y):
+        warp_to(sim, "0.1", (1, 1))
+        return {"status": "done", "reason": "reached", "steps": 4, "grass": {"avoided": False, "needed": True,
+                                                                             "note": "Route 101 is unused"}}
+    sim.on_walk = on_walk
+    r = sim.travel_to([0, 1], confirm=True)
+    assert r["status"] == "done" and r["grass"]["note"] == "Route 101 is unused" and sim.confirms[-1] is True
 
 
 def test_plan_crosses_a_connection_then_a_warp():
@@ -253,13 +611,29 @@ def test_plan_crosses_a_connection_then_a_warp():
 
 def test_not_in_overworld_refuses():
     sim = Sim()
-    sim.s.mode = "dialogue"
-    assert sim.travel_to([0, 1])["reason"] == "not_in_overworld"
+    sim.s.mode, sim.s.text = "dialogue", "Hi!"
+    r = sim.travel_to([0, 1])
+    assert r["reason"] == "not_in_overworld" and "Hi!" in r["hint"] and sim.walks == []
+
+
+def test_called_in_a_battle_is_interrupted_battle():
+    sim = Sim()
+    sim.s.mode = "battle"
+    r = sim.travel_to([0, 1])
+    assert r["status"] == "interrupted" and r["reason"] == "battle" and sim.walks == []
 
 
 def test_already_there():
     r = Sim(pos=(1, 1), key="0.1").travel_to([0, 1])
     assert r["status"] == "done" and r["legs"] == []
+
+
+def test_town_name_from_a_house_in_it_walks_outside():
+    sim = Sim(pos=(1, 1), key="0.1")              # a building of Oldale Town
+    sim.on_walk = lambda sim, x, y: warp_to(sim, "0.0", (3, 3)) if (x, y) == (1, 1) else None
+    r = sim.travel_to("Oldale Town")
+    assert r["status"] == "done" and r["state_summary"]["map"] == [0, 0]
+    assert [l["kind"] for l in r["legs"]] == ["warp"] and r["map_name"] == "Oldale Town"
 
 
 def test_swim_walks_on_water_only_when_swimming():
@@ -289,13 +663,13 @@ def test_locate_uses_the_rom_grid_like_the_graph(monkeypatch):
     """The live grid (a script opened the wall) would merge the two regions and renumber them; the graph's node ids
     come from the ROM grid, so travel locates the player on the ROM grid."""
     import pipeline.rom.extract.maps as maps_mod
-    import pipeline.world.mapdata as mapdata
+    import pipeline.world.graph as graph_mod
     from tests.test_world_graph import make_map
 
     rom_map = make_map("0.0", ["..#.."])
-    monkeypatch.setattr(maps_mod, "list_maps", lambda rom, profile: [NS(group=0, num=0, header_addr=0)])
-    monkeypatch.setattr(mapdata, "decode_map_header", lambda rom, raw: rom_map.md)
-    monkeypatch.setattr(mapdata, "read_grid", lambda rom, md: rom_map.grid)
+    monkeypatch.setattr(maps_mod, "list_maps", lambda rom, profile: [NS(group=0, num=0, header_addr=0, mapsec_name="")])
+    monkeypatch.setattr(graph_mod, "decode_map_header", lambda rom, raw: rom_map.md)
+    monkeypatch.setattr(graph_mod, "read_grid", lambda rom, md: rom_map.grid)
 
     class T(TravelMixin):
         rom = NS(bytes_at=lambda a, n: b"")
@@ -339,3 +713,1067 @@ def test_gate_from_land_onto_water_is_not_walked_without_surf():
               edges=[edge("0.0:0", "0.0:1", "gate", "flag_clear:743"), edge("0.0:0", "0.0:1", "gate", "cut")])
     r = Nav(g).plan("0.0:0", {"0.0:1"}, GateView(badges={1}, hm={"Cut": True}, flag=lambda n: True))
     assert r["no_path"] and "Surf" in r["reason"]
+
+
+def test_no_path_from_a_map_with_no_graph_exit_says_so():
+    # the moving truck (25.40): its exits are warps to MAP_DYNAMIC that a coord script sets, so no graph edge
+    sim = Sim(pos=(0, 0), key="0.5")
+    sim._travel_nav = Nav(Graph(nodes=GRAPH.nodes + [node("0.5", 0)], edges=GRAPH.edges), map_names=NAMES, areas=AREAS)
+    sim._regions = lambda key: ({(0, 0): 0, (4, 2): 0} if key == "0.5" else LABELS[key], lambda i: f"{key}:{i}")
+    sim.world.map.warps = [NS(x=4, y=1), NS(x=4, y=2)]
+    r = sim.travel_to([0, 0])
+    assert r["status"] == "failed" and r["reason"] == "no_path" and sim.walks == []
+    assert "no exit in the world graph" in r["hint"] and "get_state(detail=True)" in r["hint"]
+    assert "(4, 1)" in r["hint"]
+
+
+def flat_world(w, h, warps=(), connections=()):
+    from pipeline.world.mapdata import MapData, Warp
+    from pipeline.world.world import World
+    md = MapData(0, w, h, bytes(1024), bytes(1024), warps=[Warp(x, y, 0, i, g, n) for x, y, i, g, n in warps],
+                 connections=[NS(direction=d, offset=0, group=g, num=n) for d, g, n in connections])
+    return World(0, 0, w, h, [0] * ((w + 15) * (h + 14)), md, {d for d, _, _ in connections})
+
+
+def test_routes_count_steps_and_the_trainers_whose_sight_each_way_crosses():
+    """tides-03: on Route 102 near Oldale the graph called Petalburg's Center (west, past the trainers) as near as
+    Oldale's; in steps the east one is nearer, so the choice needs real steps and the sight lines on each way."""
+    route = flat_world(10, 5, connections=[("west", 1, 1), ("east", 1, 2)])
+    worlds = {"1.1": flat_world(5, 5, warps=[(2, 2, 0, 1, 3)]), "1.2": flat_world(5, 5, warps=[(2, 2, 0, 1, 4)]),
+              "1.3": flat_world(3, 3, warps=[(1, 2, 0, 1, 1)]), "1.4": flat_world(3, 3, warps=[(1, 2, 0, 1, 2)])}
+    g = Graph(nodes=[node(k, 0) for k in ("1.0", "1.1", "1.2", "1.3", "1.4")],
+              edges=[edge("1.0:0", "1.1:0", "connection", at=(0, 2)), edge("1.0:0", "1.2:0", "connection", at=(9, 2)),
+                     edge("1.1:0", "1.3:0", "warp", at=(2, 2)), edge("1.2:0", "1.4:0", "warp", at=(2, 2))])
+    sim = Sim(pos=(7, 2), key="1.0")
+    sim._travel_nav = Nav(g)
+    sim.world = route
+    sim._regions = lambda key: ({(7, 2): 0}, lambda i: f"{key}:{i}")
+    sim._map_world = lambda key: worlds[key]
+    rick = {"trainer": "Bug Catcher Rick", "at": [8, 0], "team": ["Wurmple Lv4"]}
+    sights = {id(route): [{"tiles": {(8, y) for y in range(5)}, **rick}]}
+    sim._watchers = lambda s, w, objects=None: sights.get(id(w), [])
+    r = {x["map"]: x for x in sim._routes(["1.3", "1.4"], sim.s)}
+    assert r["1.4"]["steps"] == 2 + 1 + 2 and r["1.4"]["trainers_on_path"] == [{**rick, "map": "1.0"}]
+    assert r["1.3"]["steps"] == 7 + 1 + 2 and r["1.3"]["trainers_on_path"] == []
+    # a trainer on a map ahead (from the ROM templates, no live objects) counts too
+    sights[id(worlds["1.1"])] = [{"tiles": {(3, y) for y in range(5)}, "trainer": "Youngster Calvin", "at": [3, 0]}]
+    r = {x["map"]: x for x in sim._routes(["1.3", "1.4"], sim.s)}
+    assert [t["trainer"] for t in r["1.3"]["trainers_on_path"]] == ["Youngster Calvin"]
+    assert r["1.3"]["trainers_on_path"][0]["map"] == "1.1"
+    assert "two_trainers" not in r["1.3"] and "two_trainers" not in r["1.4"]
+    # a doubleBattle trainer is no wall (D-156); a tile two trainers see at once marks the way (heal ranks it last)
+    sights[id(route)] = [{"tiles": {(8, y) for y in range(5)}, **rick, "double": True}]
+    assert "two_trainers" not in {x["map"]: x for x in sim._routes(["1.4"], sim.s)}["1.4"]
+    sights[id(route)].append({"tiles": {(8, y) for y in range(5)}, "trainer": "Lass Tiana", "at": [8, 4]})
+    assert {x["map"]: x for x in sim._routes(["1.4"], sim.s)}["1.4"]["two_trainers"] is True
+
+
+def test_a_repeated_scripted_stop_has_no_resume():
+    sim = Sim()
+    sim.on_walk = lambda sim, x, y: {"status": "interrupted", "reason": "dialogue", "steps": 1, "repeated_stop": True,
+                                     "hint": 'on screen: "Wait!"; twice in a row'}
+    r = sim.travel_to([0, 1])
+    assert r["reason"] == "dialogue" and r["repeated_stop"] and "resume" not in r and '"Wait!"' in r["hint"]
+
+
+def _ahead_sim():
+    """Route 1.0 (player at (7, 2)) west to 1.1, whose warp at (2, 2) leads into 1.3; arrival on 1.1 is (4, 2)."""
+    worlds = {"1.1": flat_world(5, 5, warps=[(2, 2, 0, 1, 3)]), "1.3": flat_world(3, 3, warps=[(1, 2, 0, 1, 1)])}
+    g = Graph(nodes=[node(k, 0) for k in ("1.0", "1.1", "1.3")],
+              edges=[edge("1.0:0", "1.1:0", "connection", at=(0, 2)), edge("1.1:0", "1.3:0", "warp", at=(2, 2))])
+    sim = Sim(pos=(7, 2), key="1.0")
+    sim._travel_nav = Nav(g)
+    sim.world = flat_world(10, 5, connections=[("west", 1, 1)])
+    sim._regions = lambda key: ({(7, 2): 0}, lambda i: f"{key}:{i}")
+    sim._map_world = lambda key: worlds[key]
+    return sim, worlds
+
+
+def npc(x, y, flag=0, **kw):
+    from pipeline.world.mapdata import ObjectEvent
+    return ObjectEvent(local_id=1, graphics_id=5, x=x, y=y, elevation=0, script=0, flag_id=flag, **kw)
+
+
+def test_routes_on_a_map_ahead_go_around_an_npc_template_and_not_a_hidden_one():
+    """Item 74: maps ahead were planned with no objects, so a route ran through an NPC's (or a trainer's) tile."""
+    sim, worlds = _ahead_sim()
+    sim._watchers = lambda s, w, objects=None: []
+    assert sim._routes(["1.3"], sim.s)[0]["steps"] == 7 + 1 + 2
+    worlds["1.1"].map.objects = [npc(3, 2)]                     # on the straight line (4, 2) -> (2, 2)
+    assert sim._routes(["1.3"], sim.s)[0]["steps"] == 7 + 1 + 4
+    worlds["1.1"].map.objects = [npc(3, 2, flag=0x20)]          # its hide flag is set: not there
+    sim.s.flags = bytes(4) + b"\x01"
+    assert sim._routes(["1.3"], sim.s)[0]["steps"] == 7 + 1 + 2
+
+
+def test_routes_on_the_current_map_use_live_objects_not_templates():
+    sim, _ = _ahead_sim()
+    sim._watchers = lambda s, w, objects=None: []
+    sim.world.map.objects = [npc(6, 2)]                         # a template on the path, not there live
+    assert sim._routes(["1.3"], sim.s)[0]["steps"] == 7 + 1 + 2
+    sim.s.objects = [Obj(1, 5, 2, 0, 5, False)]                 # a live NPC on the path: walk around it
+    assert sim._routes(["1.3"], sim.s)[0]["steps"] == 7 + 2 + 1 + 2
+
+
+def test_a_trainer_in_a_one_tile_corridor_on_a_map_ahead_is_not_a_free_route():
+    """The only way runs through a wandering trainer's tile: its sight (all four ways) covers the corridor, so it is
+    counted on the path. (A trainer that never moves, a FACE_* type, is a wall there instead: navigator.STILL_TYPES.)"""
+    from pipeline.state.reader import MAP_OFFSET
+    sim, worlds = _ahead_sim()
+    sim._watchers = lambda s, w, objects=None: Executor._watchers(sim, s, w, objects)
+    sim._battle_triggers = lambda s, w: []
+    sim._trainer_id = lambda script: None
+    sim._trainer_info = lambda tid: {"trainer": "Youngster Calvin"}
+    w = worlds["1.1"]
+    for gx in range(w.grid_width):                              # walls on rows 1 and 3: row 2 is a corridor
+        for y in (1, 3):
+            w.grid[(y + MAP_OFFSET) * w.grid_width + gx] = 1 << 10
+    w.map.objects = [npc(3, 2, movement_type=2, trainer_type=1, trainer_range=3)]     # MOVEMENT_TYPE_WANDER_AROUND
+    r = sim._routes(["1.3"], sim.s)
+    assert [t["trainer"] for t in r[0]["trainers_on_path"]] == ["Youngster Calvin"]
+
+
+def test_nudge_never_steps_onto_the_other_tile_of_a_two_wide_door():
+    from pipeline.world.mapdata import MapData, Warp
+    from pipeline.world.world import World
+    w, h, gw = 8, 6, 23
+    grid = [0] * (gw * (h + 14))
+    for x, y in ((3, 2), (3, 4), (2, 3)):
+        grid[(y + 7) * gw + x + 7] = 1 << 10
+    for x in (3, 4):
+        grid[(3 + 7) * gw + x + 7] = 1                         # metatile 1: a door (the table below)
+    table = bytearray(1024)
+    table[2] = 0x60                                            # MB_NON_ANIMATED_DOOR
+    world = World(0, 0, w, h, grid, MapData(0, w, h, bytes(table), bytes(1024),
+                                            warps=[Warp(3, 3, 0, 0, 1, 1), Warp(4, 3, 0, 1, 1, 1)]), set())
+    walks = []
+    fake = NS(walk_to=lambda x, y, **kw: walks.append((x, y)) or {"status": "done", "steps": 1})
+    s = GameState(frame=0, mode="overworld", map_group=0, map_num=0, x=3, y=3, objects=[])
+    r = TravelMixin._nudge_warp(fake, {"at": [3, 3]}, s, world, "0.0", 0)
+    assert r["reason"] == "warp_did_not_fire" and walks == []
+
+
+def test_detour_limit_reaches_each_leg_and_the_detours_add_up():
+    sim = Sim()
+    seen = []
+
+    def walk(x, y, *, avoid_grass=True, max_steps=200, swim=False, fight_trainers=False, confirm=True, detour_limit=1.5):
+        seen.append(detour_limit)
+        r = warp_to(sim, "0.1", (1, 1)) if (x, y) == (3, 3) else {"status": "done", "reason": "reached", "steps": 3}
+        if (x, y) == (2, 2):
+            sim.s.x, sim.s.y = x, y
+        return {**r, "trainers": {"avoided": True, "on_path": [], "detour_steps": 4, "short_way": ["Youngster A"]}}
+    sim.walk_to = walk
+    r = sim.travel_to([0, 1, 2, 2], detour_limit=None)
+    assert r["status"] == "done" and seen == [None, None]
+    assert r["trainers"]["detour_steps"] == 8 and r["trainers"]["short_way"] == ["Youngster A"] * 2
+
+
+def test_a_detour_stop_resumes_with_either_choice():
+    sim = Sim()
+    sim.on_walk = lambda sim, x, y: {"status": "interrupted", "reason": "trainer_ahead", "steps": 0, "hint": "around",
+                                     "detour": True}
+    r = sim.travel_to([0, 1])
+    assert r["detour"] is True and "fight_trainers=True" in r["resume"] and "detour_limit=None" in r["resume"]
+
+
+def test_the_final_tile_walk_passes_on_a_detour_stop():
+    sim = Sim()
+    sim.on_walk = lambda sim, x, y: {"status": "interrupted", "reason": "trainer_ahead", "steps": 0, "detour": True}
+    r = sim.travel_to([0, 0, 2, 2])
+    assert r["reason"] == "trainer_ahead" and r["detour"] is True
+
+
+def test_a_leg_moved_by_a_step_trigger_has_no_resume_and_names_it():
+    t = {"at": [3, 0], "kind": "push_back", "what": "a step trigger at (3,0) pushes you back"}
+    sim = Sim()
+    sim.on_walk = lambda sim, x, y: {"status": "interrupted", "reason": "step_trigger", "steps": 1, "trigger": t,
+                                     "hint": "the press right from (2, 0) left you at (1, 0)"}
+    r = sim.travel_to([0, 1])
+    assert r["reason"] == "step_trigger" and "resume" not in r and r["trigger"] == t
+
+
+def test_a_dialogue_stop_on_a_trigger_keeps_its_trigger_and_a_leg_names_its_crossings():
+    t = {"at": [3, 0], "kind": "scene", "what": "a step trigger at (3,0) starts a scene"}
+    sim = Sim()
+    sim.on_walk = lambda sim, x, y: {"status": "interrupted", "reason": "dialogue", "steps": 1, "trigger": t,
+                                     "triggers_on_path": [t], "hint": 'on screen: "Hey!"'}
+    r = sim.travel_to([0, 1])
+    assert r["reason"] == "dialogue" and r["trigger"] == t and r["legs"][-1]["triggers_on_path"] == [t]
+
+
+# -- prompt doors and the obstacle's own cell ---------------------------------------------------
+
+def test_a_prompt_door_is_open_by_the_checks_it_can_read_and_tried_on_a_variable():
+    door = {**edge("8.1:0", "8.1:1", "script_warp", "prompt_door", at=(1, 0))}
+    assert GateView().check(door) == (True, None)
+    beaten = {**door, "needs": [{"trainer": 0x47, "beaten": True}]}
+    ok, why = GateView(trainer_beaten=lambda t: False).check(beaten)
+    assert not ok and why == "the door at (1, 0) of map 8.1 opens only once trainer 71 is beaten"
+    assert GateView(trainer_beaten=lambda t: t == 0x47).check(beaten) == (True, None)
+    assert GateView(flag=lambda n: n == 0x500 + 0x47).check(beaten) == (True, None)   # unknown base: tried at the door
+    assert GateView().unknown_doors([beaten]) == [{"map": "8.1", "at": [1, 0], "needs": [
+        "once trainer 71 is beaten"]}]
+    assert GateView().check({**door, "needs": [{"var": 0x4085, "op": ">=", "value": 6}]}) == (True, None)
+    ok, why = GateView().check({**door, "needs": [{"item": 734, "held": True}]})
+    assert not ok and why.endswith("the bag is unread")
+    assert not GateView().check(edge("8.1:0", "8.1:1", "script_warp", "story"))[0]
+
+
+def _door_sim(text, prompt):
+    g = Graph(nodes=[node("8.1", 0), node("8.1", 1)],
+              edges=[{**edge("8.1:0", "8.1:1", "script_warp", "prompt_door", at=(1, 0)),
+                      "needs": [{"var": 0x4085, "op": ">=", "value": 6}]}])
+    sim = Sim(pos=(3, 3), key="8.1")
+    sim._travel_nav = Nav(g)
+    labels = {(1, 1): 0, (1, 2): 0, (3, 3): 0, (5, 5): 1}
+    sim._regions = lambda key: (labels, lambda i: f"8.1:{i}")
+    sim.world = flat_world(8, 8)
+    sim.dialog = (text, prompt)
+    return sim
+
+
+def test_travel_walks_up_to_a_prompt_door_facing_it_and_stops_at_its_question():
+    sim = _door_sim("SPEED ROOM, the sign says. Do you want to go through?", True)
+    r = sim.travel_to([8, 1, 5, 5], try_doors=True)
+    assert sim.walks == [(1, 2, False), (1, 1, False)] and sim.interacts == ["up"] and sim.chooses == []
+    assert (r["status"], r["reason"], r["door"]) == ("interrupted", "prompt_door", {"at": [1, 0], "map": "8.1",
+                                                                                     "face": "up"})
+    assert "choose(0) (YES)" in r["resume"] and "go through?" in r["hint"]
+    assert r["legs"][0]["gate"] == "prompt_door" and "game variable 0x4085 >= 6" in r["legs"][0]["needs"][0]
+
+
+def test_a_prompt_door_that_says_it_is_locked_fails_and_names_what_opens_it():
+    sim = _door_sim("This door appears to be locked right now.", False)
+    r = sim.travel_to([8, 1, 5, 5], try_doors=True)
+    assert (r["status"], r["reason"]) == ("failed", "door_locked") and "resume" not in r
+    assert "locked right now" in r["hint"] and "0x4085 >= 6" in r["hint"]
+
+
+def test_a_field_move_faces_the_obstacles_own_cell_named_by_the_graph():
+    sim = Sim(pos=(5, 5), objects=[Obj(5, 5, 6, 3, 0, False)])
+    e = {**edge("0.0:0", "0.0:2", "gate", "cut", at=(5, 5)), "obstacle": [5, 6]}
+    assert sim._obstacle_dir(nav(), e, sim._state(), sim.world, (5, 5)) == "down"
+    sim.s.objects = []
+    assert sim._obstacle_dir(nav(), e, sim._state(), sim.world, (5, 5)) == "present-gone"
+    assert sim._obstacle_dir(nav(), {**e, "obstacle": [7, 7]}, sim._state(), sim.world, (5, 5)) is None
+
+
+def _rec(kind, moves=False):
+    return {"at": [3, 0], "elevation": 0, "var": 0x4003, "value": 0, "script": "0x08000001", "kind": kind, "item": None,
+            "kinds": [kind], "branches": [{"when": [], "classes": [kind], "moves_player": moves}]}
+
+
+def test_every_record_on_a_trigger_tile_is_named_and_only_costed_ones_are_listed():
+    sim = Sim()
+    recs = {(3, 0): [_rec("scene"), _rec("push_back", moves=True), _rec("ambient"), _rec("map_change")]}
+    t = sim._trigger_on(recs, [(3, 0)], 3, moving=True)
+    assert t["kind"] == "push_back" and t["what"].count("; also a step trigger at (3,0)") == 3
+    assert sim._trigger_on(recs, [(3, 0)], 3)["kind"] == "push_back"           # a costed kind before the scene
+    assert [v["kind"] for v in sim._triggers_crossed(recs, [(3, 0, 3)])] == ["push_back", "map_change"]
+
+
+def test_the_bag_is_read_by_each_items_own_pocket_and_an_unread_pocket_is_not_held(monkeypatch):
+    import pipeline.state.bag as bag
+
+    sim = Sim()
+    sim._item_table = lambda: {734: {"id": 734, "name": "Go-Goggles", "pocket": "Items"},
+                               5: {"id": 5, "name": "Pass", "pocket": "Key Items"}}
+    monkeypatch.setattr(bag, "read_bag", lambda c, p, i: {"Items": [{"id": 734}], "Key Items": "not_discovered"})
+    monkeypatch.setattr(bag, "pocket_flags", lambda p: {})
+    g = TravelMixin._gate_view(sim, sim._state())
+    assert (g.holds(734), g.holds(5)) == (True, None)
+    gate = edge("0.0:0", "0.0:1", "gate", "item:5", at=(2, 3))
+    assert not g.check(gate)[0] and "the bag is unread" in g.check(gate)[1]
+
+
+# -- a room a script changed: the trip starts from the live grid (Task 20)
+GYM = Graph(nodes=GRAPH.nodes + [node("0.6", 0), node("0.6", 1)],
+            edges=GRAPH.edges + [edge("0.6:1", "0.0:0", "warp", at=(2, 4))])
+
+
+def _gym_sim(pos, rom_labels, walls=()):
+    """Gym 0.6 (5x5, exit warp (2,4) to the town): the ROM grid's regions are `rom_labels`; the live grid is open
+    except `walls` (a barrier a script opened is open here, still a wall in the ROM layout)."""
+    from pipeline.state.reader import MAP_OFFSET
+
+    sim = Sim(pos=pos, key="0.6")
+    sim._travel_nav = Nav(GYM, map_names=NAMES, areas=AREAS)
+    sim._regions = lambda key: (rom_labels if key == "0.6" else LABELS[key], lambda i: f"{key}:{i}")
+    sim.world = flat_world(5, 5, warps=[(2, 4, 0, 0, 0)])
+    for x, y in walls:
+        sim.world.grid[(y + MAP_OFFSET) * sim.world.grid_width + x + MAP_OFFSET] = 1 << 10
+    sim.on_walk = lambda sim, x, y: warp_to(sim, "0.0", (3, 3)) if (sim.s.map_num, x, y) == (6, 2, 4) else None
+    return sim
+
+
+# ROM layout: a barrier on row 2 cuts the player's region (0.6:0) off from the exit's (0.6:1)
+SPLIT = {(x, y): 0 for x in range(5) for y in (0, 1)} | {(x, y): 1 for x in range(5) for y in (3, 4)}
+
+
+def test_a_room_a_script_opened_is_left_by_the_live_grid_before_the_graph_takes_over():
+    sim = _gym_sim((2, 0), SPLIT)
+    r = sim.travel_to([0, 0])
+    assert (r["status"], r["reason"]) == ("done", "reached")
+    assert sim.walks == [(2, 4, False)]
+    assert r["legs"][0]["kind"] == "live_grid" and r["legs"][0]["at"] == [2, 4]
+
+
+def test_no_warp_reachable_on_the_live_grid_is_no_path_naming_the_warps_tried_and_the_live_region():
+    sim = _gym_sim((2, 0), SPLIT, walls=[(x, 2) for x in range(5)])
+    r = sim.travel_to([0, 0])
+    assert (r["status"], r["reason"]) == ("failed", "no_path") and sim.walks == []
+    assert r["tried_warps"] == [[2, 4]] and r["live_nodes"] == ["0.6:0"]
+    assert "live grid" in r["hint"]
+
+
+def test_a_tile_the_rom_walls_off_is_located_by_the_live_region_when_it_matches_one_node():
+    rom = {(0, 0): 0, (1, 0): 0}           # the player's (4,2) is a wall in the ROM layout, 3 tiles from region 0
+    sim = _gym_sim((4, 2), rom, walls=[(x, 2) for x in range(4)] + [(3, 3), (3, 4)])
+    sim._travel_nav = Nav(Graph(nodes=GYM.nodes, edges=GYM.edges + [edge("0.6:0", "0.0:0", "warp", at=(0, 0))]),
+                          map_names=NAMES, areas=AREAS)
+    sim.on_walk = lambda sim, x, y: warp_to(sim, "0.0", (3, 3)) if (sim.s.map_num, x, y) == (6, 0, 0) else None
+    r = sim.travel_to([0, 0])
+    assert (r["status"], r["reason"]) == ("done", "reached") and r["legs"][0]["kind"] == "warp"
+    assert sim.walks == [(0, 0, False)]
+
+
+def test_a_tile_on_no_region_with_a_live_region_matching_two_nodes_says_so_and_picks_neither():
+    rom = {(0, 0): 0, (4, 0): 1}
+    sim = _gym_sim((1, 4), rom)
+    sim._travel_nav = Nav(Graph(nodes=GYM.nodes, edges=GRAPH.edges), map_names=NAMES, areas=AREAS)
+    r = sim.travel_to([0, 0])
+    assert (r["status"], r["reason"]) == ("failed", "not_on_graph") and sim.walks == []
+    assert r["live_nodes"] == ["0.6:0", "0.6:1"] and r["tried_warps"] == []
+    assert "2 regions" in r["hint"]
+
+
+def test_a_prompt_door_front_the_live_grid_walls_off_is_not_walked_to():
+    from pipeline.state.reader import MAP_OFFSET
+
+    sim = _door_sim("SPEED ROOM. Go through?", True)
+    for x, y in ((1, 0), (0, 1), (2, 1), (1, 2)):   # the door, and a script walled its only front tile in
+        sim.world.grid[(y + MAP_OFFSET) * sim.world.grid_width + x + MAP_OFFSET] = 1 << 10
+    r = sim.travel_to([8, 1, 5, 5], try_doors=True)
+    assert (r["status"], r["reason"]) == ("failed", "no_door_front") and sim.walks == [] and sim.interacts == []
+    assert "live grid" in r["hint"]
+
+
+def test_a_leg_stopped_by_a_next_map_trainer_carries_the_arrival_and_resumes_with_fight_trainers():
+    sim = Sim()
+    sim.on_walk = lambda sim, x, y: {"status": "interrupted", "reason": "trainer_ahead", "steps": 2, "hint": "x",
+                                     "arrival": {"map": "0.1", "at": [1, 1]}}
+    r = sim.travel_to([0, 1])
+    assert r["arrival"] == {"map": "0.1", "at": [1, 1]} and "fight_trainers=True" in r["resume"]
+
+
+def test_a_live_grid_failure_names_the_gate_that_closes_the_way_past_the_exit():
+    """Review of 161e8ff: the exit the live grid reaches leads on, but past it a Cut tree the player can't cut."""
+    sim = _gym_sim((2, 0), SPLIT)
+    sim.hm, sim.s.badges = {"Cut": False}, []
+    r = sim.travel_to([0, 0, 6, 5])
+    assert (r["status"], r["reason"]) == ("failed", "no_path") and sim.walks == []
+    assert r["closed"][0]["gate"] == "cut" and "cut at 0.0" in r["hint"] and "every gate open" not in r["hint"]
+
+
+def test_routes_from_a_tile_off_the_rom_regions_start_from_the_live_region():
+    sim = _gym_sim((2, 0), {(0, 4): 1, (4, 4): 1})      # (2, 0) is 4 tiles from any ROM region
+    sim._watchers = lambda s, w, objects=None: []
+    assert [r["map"] for r in sim._routes(["0.0"], sim.s)] == ["0.0"]
+    walled = _gym_sim((2, 0), {(0, 4): 1, (4, 4): 1}, walls=[(1, 4), (3, 4), (2, 3)])    # the exit warp walled off
+    walled._watchers = lambda s, w, objects=None: []
+    assert walled._routes(["0.0"], walled.s) == []
+
+
+def test_the_nearest_region_fallback_needs_the_live_grid_to_join_the_player_to_it_alone():
+    sim = _gym_sim((1, 1), {(0, 0): 0, (4, 4): 1})      # (0, 0) is next to the player; the open room joins both
+    assert sim._locate(sim.s, sim.world) is None
+    sealed = _gym_sim((1, 1), {(0, 0): 0}, walls=[(1, 0), (0, 1), (2, 1), (1, 2)])
+    assert sealed._locate(sealed.s, sealed.world) is None
+    alone = _gym_sim((1, 1), {(0, 0): 0}, walls=[(2, 0), (2, 1), (0, 2), (1, 2), (2, 2)])
+    assert alone._locate(alone.s, alone.world) == "0.6:0"
+    alone._live_nodes = lambda s, w: None              # the room in memory can not be read: no start, said so
+    assert alone._locate(alone.s, alone.world) is None
+    r = alone.travel_to([0, 0])
+    assert r["status"] == "failed" and r.get("live_unread") is True and "could not be read" in r["hint"]
+
+
+def test_the_live_grid_escape_takes_the_shortest_walk_not_the_nearest_warp_in_a_line():
+    sim = _gym_sim((0, 0), {(0, 0): 0, (0, 1): 0, (4, 4): 1}, walls=[(1, y) for y in range(4)])
+    sim._travel_nav = Nav(Graph(nodes=GYM.nodes, edges=GRAPH.edges + [edge("0.6:1", "0.0:0", "warp", at=(2, 0)),
+                                                                      edge("0.6:1", "0.0:0", "warp", at=(0, 4))]),
+                          map_names=NAMES, areas=AREAS)
+    sim.world.map.warps = sim.world.map.warps[:0]
+    sim.on_walk = lambda sim, x, y: warp_to(sim, "0.0", (3, 3)) if sim.s.map_num == 6 else None
+    r = sim.travel_to([0, 0])
+    assert r["status"] == "done" and sim.walks == [(0, 4, False)]
+
+
+def test_a_room_in_memory_that_cannot_be_read_says_so():
+    sim = _gym_sim((2, 0), SPLIT, walls=[(x, 2) for x in range(5)])
+    sim._live_nodes = lambda s, w: None
+    r = sim.travel_to([0, 0])
+    assert r["reason"] == "no_path" and r["live_unread"] is True and "could not be read" in r["hint"]
+
+
+def test_a_door_whose_lock_cannot_be_read_stops_the_trip_before_any_press_until_confirmed():
+    """Review of 431d36a: the lock was named only at the door, after every earlier leg was walked."""
+    sim = _door_sim("SPEED ROOM. Go through?", True)
+    r = sim.travel_to([8, 1, 5, 5])
+    assert (r["status"], r["reason"]) == ("interrupted", "door_condition_unknown") and sim.walks == []
+    assert r["doors"] == [{"map": "8.1", "at": [1, 0], "needs": [GateView().need_text(
+        {"var": 0x4085, "op": ">=", "value": 6})]}]
+    assert "try_doors=True" in r["hint"] and "0x4085 >= 6" in r["hint"]
+
+
+def test_the_door_and_the_encounter_each_keep_their_own_consent():
+    """Review of 2f8247a: confirm=True answered the door stop and the encounter stop at once."""
+    sim = _door_sim("SPEED ROOM. Go through?", True)
+    r = sim.travel_to([8, 1, 5, 5], confirm=True)            # the encounter's consent does not open the door stop
+    assert r["reason"] == "door_condition_unknown" and sim.walks == []
+    sim = _door_sim("SPEED ROOM. Go through?", True)
+    sim.travel_to([8, 1, 5, 5], try_doors=True)               # the door's consent does not waive the encounter stop
+    assert sim.walks and not any(sim.confirms)
+
+
+def test_a_door_whose_room_a_variable_picks_after_the_question_is_closed_for_planning():
+    door = {**edge("8.1:0", "8.1:1", "script_warp", "prompt_door", at=(1, 0)),
+            "needs": [{"var": 0x4085, "op": "==", "value": 3, "picks": True}]}
+    ok, why = GateView().check(door)
+    assert not ok and "which room the door at (1, 0) of map 8.1 leads to is picked by a game variable (not readable)" == why
+    assert GateView().unknown_doors([door]) == []
+
+
+def test_a_door_reached_from_the_side_that_interact_refuses_names_its_front_tile_and_no_resume():
+    sim = _door_sim("SPEED ROOM. Go through?", True)
+    sim.interact = lambda d=None: {"status": "failed", "reason": "door_ahead", "steps": 0, "hint": "door"}
+    r = sim.travel_to([8, 1, 5, 5], try_doors=True)
+    assert r["reason"] == "door_ahead" and "resume" not in r
+    assert "(1, 1)" in r["hint"] and "Face up" in r["hint"]
+
+
+def test_a_walk_to_the_door_front_that_lands_elsewhere_presses_nothing_there():
+    sim = _door_sim("SPEED ROOM. Go through?", True)
+    sim.on_walk = lambda sim, x, y: warp_to(sim, "0.0", (3, 3)) if (x, y) == (1, 1) else None
+    r = sim.travel_to([8, 1, 5, 5], try_doors=True)
+    assert sim.interacts == [] and r["legs"][0]["result"] == "done/reached"
+
+
+def test_the_unread_bag_refusal_names_the_item():
+    e = {**edge("0.0:0", "0.0:2", "gate", "item:734", at=(5, 5))}
+    ok, why = GateView(item_names={734: "Go-Goggles"}).check(e)
+    assert not ok and "needs Go-Goggles: the bag is unread" in why
+
+
+def test_a_bad_target_lists_the_towns_buildings():
+    """Task 24: a wrong building name in a known town gets that town's named buildings, never a guess."""
+    sim = Sim(pos=(1, 1), key="0.1")
+    sim._travel_nav.map_names = {**sim._travel_nav.map_names, "0.1": "Oldale Town: Devon Corp."}
+    sim._travel_nav.towns = {"0.0": "Oldale Town", "0.1": "Oldale Town", "0.3": "Route 9", "0.4": "Cave"}
+    r = sim.travel_to("Oldale Bakery")
+    assert (r["status"], r["reason"]) == ("failed", "bad_target") and sim.walks == []
+    assert r["buildings"] == ["Oldale Town: Devon Corp."] and "`buildings`" in r["hint"]
+
+
+def test_place_names_keep_the_gender_signs():
+    from pipeline.exec.travel import _norm
+
+    assert _norm("Nidoran♂ House") != _norm("Nidoran♀ House")
+
+
+# -- rides (D-199): travel_to walks to a ride's start, stops and names it; it never rides
+def _ride_sim(ride: dict, extra_edges=()):
+    """Map 0.0 (land 0) with a ride at (4, 2) to the island 0.7, whose warp leads into the house 0.8."""
+    g = Graph(nodes=[node("0.0", 0), node("0.7", 0), node("0.8", 0)],
+              edges=[{**edge("0.0:0", "0.7:0", "script_warp", "story", at=(4, 2)), **ride},
+                     edge("0.7:0", "0.8:0", "warp", at=(1, 1)), *extra_edges])
+    labels = {"0.0": {(x, y): 0 for x in range(6) for y in range(4) if (x, y) != (4, 2)},
+              "0.7": {(1, 1): 0, (2, 2): 0}, "0.8": {(0, 0): 0}}
+    sim = Sim(pos=(0, 0))
+    sim._travel_nav = Nav(g, map_names={"0.0": "Port", "0.7": "Isle", "0.8": "Isle"})
+    sim._regions = lambda key: (labels[key], lambda i: f"{key}:{i}")
+    return sim
+
+
+def test_an_island_behind_a_ride_stops_at_the_ride_and_names_it():
+    sim = _ride_sim({"hide_flag": 740, "checks": {"items": [], "flags": [149]}})
+    r = sim.travel_to([0, 8])
+    assert (r["status"], r["reason"]) == ("interrupted", "ride"), r
+    assert sim.walks == [(4, 1, False)] and sim.interacts == [] and sim.chooses == []      # nothing pressed at the ride
+    ride = r["ride"]
+    assert ride["map"] == "0.0" and ride["at"] == [4, 2] and ride["to"] == "0.7" and ride["to_name"] == "Isle"
+    assert ride["stand"] == [4, 1] and ride["face"] == "down"
+    assert "story flag 740" in ride["condition"] and "may not be offered yet" in r["hint"]
+    assert "interact" in r["hint"] and "choose (YES is 0)" in r["hint"] and "never rides" in r["hint"]
+    again = sim.travel_to([0, 8])                                   # called again at the ride: the same stop, no walk
+    assert again["reason"] == "ride" and len(sim.walks) == 1 and again["legs"] == []
+
+
+def test_a_ride_with_an_unknown_condition_is_named_never_dropped_or_sure():
+    r = _ride_sim({"var_gated": True}).travel_to([0, 7])
+    assert r["reason"] == "ride" and "game variable" in r["ride"]["condition"]
+    assert "this ride may not be offered yet" in r["hint"]
+    sim = _ride_sim({"ride": True})
+    sim.s.flags = bytes(200)                                        # an unconditioned ride: nothing in doubt
+    r = sim.travel_to([0, 7])
+    assert r["reason"] == "ride" and "condition" not in r["ride"] and "Note" not in r["hint"]
+    sim = _ride_sim({"hide_flag": 740})
+    sim.s.flags = bytes(200)                                        # its hide flag read clear: offered
+    assert "condition" not in sim.travel_to([0, 7])["ride"]
+    r = _ride_sim({"ride": True, "at": [0, 0]}).travel_to([0, 7])  # a map script's ride: no tile to walk to
+    assert (r["status"], r["reason"]) == ("failed", "ride") and "map script" in r["hint"] and "stand" not in r["ride"]
+
+
+def test_a_ride_stop_says_how_the_ride_goes_when_the_edge_does():
+    sim = _ride_sim({"ride": True, "via": "cable car"})
+    sim.s.flags = bytes(200)
+    assert sim.travel_to([0, 7])["ride"]["via"] == "cable car"
+    sim = _ride_sim({"ride": True})
+    sim.s.flags = bytes(200)
+    assert "via" not in sim.travel_to([0, 7])["ride"]
+
+
+def test_a_normal_path_is_unchanged_and_a_doubtful_ride_is_not_preferred():
+    sim = _ride_sim({"hide_flag": 740}, [edge("0.0:0", "0.7:0", "warp", at=(5, 3))])
+
+    def on_walk(sim, x, y):
+        if (x, y) == (5, 3):
+            return warp_to(sim, "0.7", (1, 1))
+    sim.on_walk = on_walk
+    r = sim.travel_to([0, 7])
+    assert (r["status"], r["reason"]) == ("done", "reached") and "ride" not in r and sim.walks == [(5, 3, False)]
+    gates = GateView()
+    nav_ = sim._nav()
+    long_way = {"cost": 9.0, "edges": []}
+    sure = _ride_sim({"ride": True})
+    sure.s.flags = bytes(200)
+    assert sure._ride_plan(sure._nav(), "0.0:0", {"0.7:0"}, gates, long_way, sure.s)["edges"][0]["gate"] == "story"
+    assert sim._ride_plan(nav_, "0.0:0", {"0.7:0"}, gates, long_way, sim.s) is None   # in doubt: the walk wins
+
+
+def test_the_door_consent_is_asked_after_a_live_grid_leg_before_any_press_at_the_door():
+    """Final review (world 3): the consent was checked only while no leg had been walked."""
+    g = Graph(nodes=[node("0.6", 0), node("0.6", 1), node("0.0", 0), node("0.0", 5)],
+              edges=[edge("0.6:1", "0.0:0", "warp", at=(2, 4)),
+                     {**edge("0.0:0", "0.0:5", "script_warp", "prompt_door", at=(1, 0)),
+                      "needs": [{"var": 0x4085, "op": ">=", "value": 6}]}])
+    sim = _gym_sim((2, 0), SPLIT)
+    sim._travel_nav = Nav(g, map_names=NAMES, areas=AREAS)
+    town = {(1, 1): 0, (3, 3): 0, (6, 6): 5}
+    sim._regions = lambda key: (SPLIT if key == "0.6" else town, lambda i: f"{key}:{i}")
+    sim.dialog = ("Go through?", True)
+    r = sim.travel_to([0, 0, 6, 6])
+    assert (r["status"], r["reason"]) == ("interrupted", "door_condition_unknown"), r
+    assert sim.walks == [(2, 4, False)] and sim.interacts == [] and r["legs"][0]["kind"] == "live_grid"
+    assert "nothing was pressed at a door" in r["hint"]
+    sim = _gym_sim((2, 0), SPLIT)
+    sim._travel_nav = Nav(g, map_names=NAMES, areas=AREAS)
+    sim._regions = lambda key: (SPLIT if key == "0.6" else town, lambda i: f"{key}:{i}")
+    sim.dialog = ("Go through?", True)
+    r = sim.travel_to([0, 0, 6, 6], try_doors=True)                # with the consent the door is tried
+    assert sim.interacts and r["reason"] == "prompt_door"
+
+
+def test_a_rides_own_checked_flags_and_items_are_named_and_such_a_ride_loses_to_a_walk():
+    """Final review (world 2): a ride whose script checks a story flag first was called surely offered."""
+    from pipeline.exec.travel import ride_doubt
+
+    flags = bytearray(200)
+    flags[149 // 8] |= 1 << (149 % 8)
+    s = NS(flags=bytes(flags), flag=lambda n: bool(flags[n // 8] >> (n % 8) & 1))
+    e = {"kind": "script_warp", "gate": "story", "ride": True, "checks": {"flags": [149, 189], "items": [5]}}
+    why = ride_doubt(e, s, GateView(key_items=set(), item_names={5: "Letter"}))
+    assert "story flag 189 first" in why and "149" not in why and "Letter" in why
+    assert ride_doubt({**e, "checks": {"flags": [149], "items": [5]}}, s, GateView(key_items={5})) is None
+    assert "item 5" in ride_doubt({**e, "checks": {"items": [5]}}, s)          # the bag unread: not known held
+    sim = _ride_sim({"ride": True, "checks": {"items": [], "flags": [189]}})
+    sim.s.flags = bytes(200)
+    r = sim.travel_to([0, 7])
+    assert r["reason"] == "ride" and "story flag 189" in r["ride"]["condition"] and "189" in r["hint"]
+    assert sim._ride_plan(sim._nav(), "0.0:0", {"0.7:0"}, GateView(), {"cost": 9.0, "edges": []}, sim.s) is None
+
+
+def test_heal_at_center_behind_a_ride_stops_at_the_ride_and_a_second_call_neither_walks_nor_presses():
+    """Final review (world 1, 4): heal_at_center turned travel's ride stop into "call again", which walked back to
+    the same stop for ever, and dropped `ride`."""
+    from pipeline.exec.field import FieldMixin
+
+    class HealSim(Sim):
+        heal_at_center = FieldMixin.heal_at_center
+
+        def _heal_items_line(self, s):
+            return None
+
+    sim = _ride_sim({"ride": True})
+    sim.__class__ = HealSim
+    sim.s.flags = bytes(200)
+    sim._travel_nav.places = [{"kind": "pokemon_center", "map": "0.8", "town": "Isle",
+                               "object": {"x": 0, "y": 0, "local_id": 1}}]
+    sim._watchers = lambda s, w, objects=None: []
+    r = sim.heal_at_center()
+    assert (r["status"], r["reason"]) == ("interrupted", "ride"), r
+    assert "resume" not in r and r["ride"]["to"] == "0.7" and "call heal_at_center again" in r["hint"]
+    assert "face down and interact" in r["hint"] and sim.walks == [(4, 1, False)] and sim.interacts == []
+    again = sim.heal_at_center()
+    assert again["reason"] == "ride" and "resume" not in again and again["ride"] == r["ride"]
+    assert sim.walks == [(4, 1, False)] and sim.interacts == [] and sim.chooses == []
+
+
+def test_the_walk_to_a_ride_stops_as_any_leg_and_resumes_keep_try_doors():
+    t = {"at": [3, 0], "kind": "push_back", "what": "a step trigger pushes you back"}
+    sim = _ride_sim({"ride": True})
+    sim.on_walk = lambda sim, x, y: {"status": "interrupted", "reason": "step_trigger", "steps": 1, "trigger": t}
+    r = sim.travel_to([0, 7])
+    assert r["reason"] == "step_trigger" and "resume" not in r and r["trigger"] == t and r["ride"]["to"] == "0.7"
+    sim = _ride_sim({"ride": True})
+    sim.on_walk = lambda sim, x, y: {"status": "interrupted", "reason": "trainer_ahead", "steps": 1}
+    r = sim.travel_to([0, 7], try_doors=True)
+    assert r["resume"] == ("call travel_to again with the same target and try_doors=True and fight_trainers=True "
+                           "to continue from here")
+
+
+def test_routes_reach_a_prompt_door_on_a_solid_tile_by_its_front():
+    """Final review (world 7): the plan was tried to the door tile itself, which a solid door with no warp refuses."""
+    from pipeline.state.reader import MAP_OFFSET
+
+    g = Graph(nodes=[node("8.1", 0), node("8.2", 0)],
+              edges=[edge("8.1:0", "8.2:0", "script_warp", "prompt_door", at=(1, 0))])
+    sim = Sim(pos=(3, 3), key="8.1")
+    sim._travel_nav = Nav(g)
+    labels = {"8.1": {(1, 1): 0, (1, 2): 0, (3, 3): 0}, "8.2": {(0, 0): 0}}
+    sim._regions = lambda key: (labels[key], lambda i: f"{key}:{i}")
+    sim.world = flat_world(8, 8)
+    sim.world.grid[(0 + MAP_OFFSET) * sim.world.grid_width + 1 + MAP_OFFSET] = 1 << 10     # the door's tile is solid
+    sim._watchers = lambda s, w, objects=None: []
+    assert [r["map"] for r in sim._routes(["8.2"], sim.s)] == ["8.2"]
+
+
+def test_an_invisible_object_on_the_only_way_is_no_path_from_the_live_grid_with_no_bump():
+    """Live fault (Fortree): the live-grid leg walked into an invisible object (MOVEMENT_TYPE_INVISIBLE) on every call;
+    it never leaves its tile, so it is a wall and the trip ends no_path, nothing walked."""
+    from pipeline.state.reader import Obj
+    from pipeline.world.mapdata import ObjectEvent
+
+    sim = _gym_sim((2, 0), SPLIT, walls=[(x, 2) for x in range(5) if x != 2])
+    sim.world.map.objects = [ObjectEvent(local_id=6, graphics_id=1, x=2, y=2, elevation=0, script=0, flag_id=969,
+                                         movement_type=0x4C)]
+    sim.s.objects = [Obj(6, 2, 2, 0, 1, False)]
+    r = sim.travel_to([0, 0])
+    assert (r["status"], r["reason"]) == ("failed", "no_path") and sim.walks == []
+
+
+def test_every_field_yes_no_text_names_a_tool_that_answers_a_field_prompt():
+    """Live fault: the ride hint, help("walking") and the prompt door said answer_prompt, which answers only battle
+    prompts (and an Egg's) and refused Mr. Briney's YES/NO; choose(0) answered it."""
+    import inspect
+
+    from pipeline.exec import menus, naming
+    from pipeline.exec.dialogue import DialogueMixin
+    from pipeline.guide import TOPICS
+
+    assert "prompt_open" in inspect.getsource(DialogueMixin.choose)          # choose answers an open field prompt
+    field_texts = [inspect.getsource(TravelMixin.travel_to), inspect.getsource(TravelMixin._prompt_door),
+                   inspect.getsource(Executor._not_walkable), inspect.getsource(menus.not_ours_hint),
+                   TOPICS["walking"]["details"]["travel_to"]]
+    for text in field_texts:
+        assert "answer_prompt" not in text and "choose" in text, text[:80]
+    assert "choose(0) out of one" in inspect.getsource(naming)
+
+
+def test_a_ride_whose_giver_reads_hidden_is_not_walked_to_the_way_is_closed_until_it_is_offered():
+    """Live fault (Dewford): flag 740 read set (Mr. Briney absent), yet the stop said 'not known clear' and the trip
+    walked to face empty water."""
+    sim = _ride_sim({"hide_flag": 740})
+    flags = bytearray(200)
+    flags[740 // 8] |= 1 << (740 % 8)
+    sim.s.flags = bytes(flags)
+    sim.flagset = {740}                                             # the gate view reads the same flag
+    r = sim.travel_to([0, 8])
+    assert (r["status"], r["reason"]) == ("failed", "no_path") and sim.walks == [] and sim.interacts == []
+    assert "not offered now" in r["hint"] and "not there" in r["hint"] and "closed until the ride is offered" in r["hint"]
+    assert "not known clear" not in r["ride"]["condition"] and "reads set" in r["ride"]["condition"]
+
+
+def test_a_warp_of_a_swapped_layout_is_open_only_when_its_condition_reads_so():
+    var = {**edge("0.0:0", "0.1:0", "warp", at=(36, 6)), "var_gated": True}
+    ok, why = GateView().check(var)
+    assert not ok and "layout a map script swaps in" in why and "game variable" in why
+    flagged = {**edge("0.0:0", "0.1:0", "warp", at=(36, 6)), "layout_flags": [{"flag": 5, "set": True}]}
+    assert GateView(flag=lambda n: n == 5).check(flagged) == (True, None)
+    ok, why = GateView(flag=lambda n: False).check(flagged)
+    assert not ok and "flag 5 is set" in why
+
+
+def test_a_battle_trigger_stop_resumes_by_walking_onto_that_tile_not_only_by_fighting_every_trainer():
+    sim = Sim()
+    sim.on_walk = lambda sim, x, y: {"status": "interrupted", "reason": "trainer_ahead", "steps": 2, "hint": "x",
+                                     "trigger": {"at": [15, 53], "kind": "scene", "battle": "trainer", "what": "w"}}
+    r = sim.travel_to([0, 1])
+    assert r["resume"].startswith("walk_to(15, 53) steps onto the trigger tile") and "fight_trainers=True" in r["resume"]
+
+
+def test_a_mach_gate_opens_with_the_mach_bike_in_the_bag_and_acro_or_old_bike_gates_stay_closed_and_named():
+    """D-207: the tools ride the Mach Bike only. An old graph's `bike` gate asks for a re-extract."""
+    names = {707: "Mach Bike", 708: "Acro Bike"}
+    mach = edge("0.0:0", "0.1:0", "gate", "mach", at=(3, 3))
+    assert GateView(key_items={707}, item_names=names).check(mach) == (True, None)
+    ok, why = GateView(key_items={708}, item_names=names).check(mach)
+    assert not ok and "needs the Mach Bike in the bag" in why
+    ok, why = GateView(key_items=None, item_names=names).check(mach)
+    assert not ok and "bag is unread" in why
+    ok, why = GateView(key_items={707, 708}, item_names=names).check(edge("0.0:0", "0.1:0", "gate", "acro", at=(3, 3)))
+    assert not ok and "Acro Bike" in why and "only the Mach Bike" in why
+    ok, why = GateView(key_items={707}, item_names=names).check(edge("0.0:0", "0.1:0", "gate", "bike", at=(3, 3)))
+    assert not ok and "re-extract" in why
+
+
+def test_a_cracked_floor_mach_gate_without_the_bike_closes_travel_with_no_path_naming_it():
+    sim = Sim(pos=(0, 0))
+    sim._travel_nav = Nav(Graph(nodes=[node("0.0", 0), node("0.0", 2)],
+                                edges=[edge("0.0:0", "0.0:2", "gate", "mach", at=(5, 5))]), map_names=NAMES, areas=AREAS)
+    r = sim.travel_to([0, 0, 6, 6])
+    assert r["status"] == "failed" and r["reason"] == "no_path" and sim.walks == []
+    assert r["closed"][0]["gate"] == "mach" and "Mach Bike" in r["closed"][0]["why"]
+
+
+# map 0.7: a column x=2 between walls; floor (2,3)-(2,5) (region 0), a cracked floor (2,2), floor (2,1) (region 1), a
+# wall (2,0). Map 0.8 is past region 1 (a warp at (2,1)).
+RIDE_GRAPH = Graph(nodes=[node("0.7", 0), node("0.7", 1), node("0.8", 0)],
+                   edges=[edge("0.7:0", "0.7:1", "gate", "mach", at=(2, 3)), edge("0.7:1", "0.7:0", "gate", "mach", at=(2, 1)),
+                          edge("0.7:1", "0.8:0", "warp", at=(2, 1))])
+RIDE_LABELS = {(2, 3): 0, (2, 4): 0, (2, 5): 0, (2, 1): 1}
+
+
+def ride_world():
+    from pipeline.world import behaviors as B
+    from pipeline.world.mapdata import MapData
+    from pipeline.world.world import World
+    w, h, gw = 8, 6, 8 + 15
+    grid = [0] * (gw * (h + 14))
+    for x, y in [(1, y) for y in range(h)] + [(3, y) for y in range(h)] + [(2, 0)]:
+        grid[(y + 7) * gw + x + 7] = 1 << 10
+    grid[(2 + 7) * gw + 2 + 7] = 1                       # metatile 1: the cracked floor
+    table = bytearray(1024)
+    table[2] = B.MB_CRACKED_FLOOR
+    return World(0, 7, w, h, grid, MapData(0, w, h, bytes(table), bytes(1024)), set())
+
+
+def ride_sim(pos=(2, 4), riding=False, measured=True):
+    sim = Sim(pos=pos, key="0.7")
+    sim._travel_nav = Nav(RIDE_GRAPH, map_names={"0.7": "Sky Pillar", "0.8": "Sky Pillar"})
+    sim._regions = lambda k: (RIDE_LABELS, lambda i: f"{k}:{i}")
+    sim.world = ride_world()
+    sim.riding, sim.bike_uses, sim.seqs = riding, [], []
+    sim._bike_state = lambda: {"mach": sim.riding, "frame_counter": 0} if measured else None
+
+    def use_bike(on):
+        sim.bike_uses.append(on)
+        sim.riding = on
+        return {"status": "done", "reason": "got_on" if on else "got_off", "steps": 1}
+    sim._use_bike = use_bike
+    sim._watchers = lambda s, w, objects=None: []
+    sim._step_triggers = lambda s: ({}, {})
+    sim._gate_view = lambda s: GateView(set(s.badges), {}, lambda n: False, key_items={707},
+                                        item_names={707: "Mach Bike"}, var=map_var(s))
+
+    def press(seq):
+        sim.seqs.append(seq)
+        if sim.riding:      # held straight at full speed the bike crosses and stops at the wall: (2,1)
+            sim.s.x, sim.s.y = 2, 1
+        return 0
+    sim.client = NS(press=press)
+    return sim
+
+
+def test_a_ride_leg_walks_to_the_run_up_gets_on_and_holds_one_direction_across_the_strip():
+    """D-207: two run-up steps (bike.c: full speed from the third), one held press with no release until the bike stops
+    at the wall past the cracked floor (field_tasks.c: a stop on a cracked floor drops you)."""
+    from pipeline.exec.navigator import ride_frames
+    sim = ride_sim()
+    r = sim.travel_to([0, 7, 2, 1])
+    assert (r["status"], r["reason"]) == ("done", "reached"), r
+    assert sim.walks == [(2, 5, False)] and sim.bike_uses == [True] and len(sim.seqs) == 1
+    seq = sim.seqs[0]
+    assert {k.keys for k in seq} == {("Up",)} and all(k.release == 0 for k in seq[:-1])
+    assert sum(k.hold for k in seq) >= ride_frames(4)
+    assert r["legs"][0]["gate"] == "mach" and r["legs"][0]["result"] == "done/rode" and r["legs"][0]["bike"] == "riding"
+
+
+def test_after_a_ride_the_bike_is_put_away_only_when_the_next_leg_walks():
+    sim = ride_sim()
+    r = sim.travel_to([0, 8])
+    assert sim.bike_uses == [True, False] and r["legs"][0]["bike"] == "got off" and r["legs"][1]["kind"] == "warp"
+    sim = ride_sim(riding=True)
+    r = sim.travel_to([0, 7, 2, 1])
+    assert sim.bike_uses == [] and r["legs"][0]["bike"] == "riding"       # on already: nothing used
+
+
+def test_unmeasured_bike_bits_stop_the_ride_before_anything_is_pressed():
+    sim = ride_sim(measured=False)
+    r = sim.travel_to([0, 7, 2, 1])
+    assert (r["status"], r["reason"]) == ("failed", "bike_state_unverified") and "resume" not in r
+    assert sim.walks == [] and sim.seqs == [] and sim.bike_uses == [] and "mach_bike_bit" in r["hint"]
+
+
+def test_a_ride_with_no_straight_run_up_is_refused_with_nothing_ridden():
+    sim = ride_sim()
+    sim._regions = lambda k: ({(2, 3): 0, (2, 1): 1}, lambda i: f"{k}:{i}")      # region 0 is one tile: no run-up
+    r = sim.travel_to([0, 7, 2, 1])
+    assert (r["status"], r["reason"]) == ("failed", "no_ride_line") and sim.seqs == [] and sim.bike_uses == []
+    assert "ask_user" in r["hint"] and "D-208" in r["hint"] and "by hand" in r["hint"]
+
+
+def test_a_walk_to_the_rides_start_that_changes_map_says_so_and_rides_nothing():
+    """Round 6 live F3: the walk to the run-up took a ladder; the stop named a blocked line, not the map change."""
+    sim = ride_sim()
+    sim.on_walk = lambda sim, x, y: warp_to(sim, "0.8", (2, 5))
+    r = sim.travel_to([0, 7, 2, 1])
+    leg = r["legs"][0]
+    assert leg["result"] == "interrupted/map_changed" and r["live_nodes"] == ["0.8:0"], r
+    assert r["reason"] != "ride_line_blocked" and sim.seqs == [] and sim.bike_uses == []
+
+
+def test_a_ride_that_ends_off_its_line_says_where():
+    sim = ride_sim()
+    sim.client = NS(press=lambda seq: sim.seqs.append(seq))       # the bike did not move (an unseen wall, say)
+    r = sim.travel_to([0, 7, 2, 1])
+    assert (r["status"], r["reason"]) == ("failed", "ride_short") and "(2, 5)" in r["hint"]
+
+
+def test_the_live_grid_leg_keeps_a_closed_story_gates_object_tile_closed():
+    """Live (Route 119): the stored graph closes the bridge by flag 890 (Aqua guards it shows; a script moves them), the
+    live grid showed the tile free at the plan and the leg walked into a guard. The tile stays closed: no_path, naming
+    the flag, nothing walked."""
+    from pipeline.world.mapdata import ObjectEvent
+
+    sim = _gym_sim((2, 0), SPLIT, walls=[(x, 2) for x in range(5) if x != 2])
+    sim._travel_nav = Nav(Graph(nodes=GYM.nodes, edges=GYM.edges + [edge("0.6:0", "0.6:1", "gate", "flag_clear:890",
+                                                                          at=(2, 1))]), map_names=NAMES, areas=AREAS)
+    sim.world.map.objects = [ObjectEvent(local_id=24, graphics_id=1, x=2, y=2, elevation=0, script=0, flag_id=890,
+                                         movement_type=10)]
+    r = sim.travel_to([0, 0])
+    assert (r["status"], r["reason"]) == ("failed", "no_path") and sim.walks == []
+    assert "flag 890" in r["hint"]
+
+
+def test_a_bump_into_an_object_a_story_flag_hides_names_the_flag():
+    from pipeline.world.mapdata import ObjectEvent
+
+    sim = Sim()
+    sim.world.map.objects = [ObjectEvent(local_id=24, graphics_id=1, x=2, y=2, elevation=0, script=0, flag_id=890,
+                                         movement_type=10)]
+    sim.on_walk = lambda sim, x, y: {"status": "failed", "reason": "blocked", "steps": 3, "hint": "object local id 24 at "
+                                     "(2,2) was in the way", "blocked": [[2, 1, "down"]],
+                                     "blocked_by": [{"local_id": 24, "at": [2, 2]}]}
+    r = sim.travel_to([0, 1])
+    assert r["closed"][0]["gate"] == "flag_clear:890" and "flag 890" in r["hint"]
+    flags = bytearray(200)
+    flags[890 // 8] |= 1 << (890 % 8)
+    sim.s.flags = bytes(flags)
+    r = sim.travel_to([0, 1])
+    assert "reads set" in r["closed"][0]["why"] and "map is loaded again" in r["hint"]
+
+
+def test_a_building_resolves_by_its_first_words():
+    """World live fault 7: "Devon Corp" names "Rustboro City: Devon Corporation" (no word equals "Corp")."""
+    sim = Sim()
+    sim._travel_nav.map_names = {**sim._travel_nav.map_names, "0.1": "Rustboro City: Devon Corporation"}
+    assert sim._travel_nav.resolve("Devon Corp")["maps"] == {"0.1"}
+    assert sim._travel_nav.resolve("Rustboro City Devon Corp")["maps"] == {"0.1"}
+    sim.on_walk = lambda sim, x, y: warp_to(sim, "0.1", (1, 1)) if (x, y) == (3, 3) else None
+    assert sim.travel_to("Devon Corp")["status"] == "done"
+
+
+def test_two_buildings_with_the_same_first_words_are_both_offered():
+    nv = nav()
+    nv.map_names = {**nv.map_names, "0.1": "Rustboro City: Devon Corporation",
+                    "0.4": "Rustboro City: Devon Corporate Annex"}
+    both = ["Rustboro City: Devon Corporate Annex", "Rustboro City: Devon Corporation"]
+    r = nv.resolve("Devon Corp")
+    assert "error" in r and r["did_you_mean"] == both
+    r = nv.resolve("Devon")               # a whole word in both: the word rule already lists them
+    assert "error" in r and r["candidates"] == both
+
+
+# -- an extra ride (a per-ROM file: the cable car) goes through the same ride stop ---------------------------
+def test_a_ride_from_the_per_rom_file_stops_at_its_attendant_like_any_ride():
+    from pipeline.world.graph import build_graph_from_sources, map_regions
+    from tests.test_world_graph import _cable, _stations
+
+    up, down = _stations()
+    g = build_graph_from_sources([up, down], extra=[_cable()])
+    sim = Sim(pos=(1, 3))
+    sim.s.flags = bytes(200)
+    sim._travel_nav = Nav(g, map_names={"0.0": "Station", "0.1": "Summit station"})
+    regions = {s.key: map_regions(s) for s in (up, down)}
+    sim._regions = lambda key: regions[key]
+    r = sim.travel_to([0, 1])
+    assert (r["status"], r["reason"]) == ("interrupted", "ride"), r
+    assert sim.walks == [(1, 2, False)] and sim.interacts == [] and sim.chooses == []
+    ride = r["ride"]
+    assert (ride["map"], ride["at"], ride["stand"], ride["face"], ride["to"]) == ("0.0", [1, 1], [1, 2], "up", "0.1")
+    assert "condition" not in ride and "never rides" in r["hint"]
+
+
+def test_a_cut_word_never_picks_one_of_several_places():
+    """Review of 24d63cd: "cav" named one cave of five; a cut word is a choice list, a cut number matches nothing."""
+    nv = nav()
+    nv.map_names = {**nv.map_names, "0.1": "Cave Of Origin", "0.3": "Granite Cave",
+                    "0.4": "Oldale Town: building (door at 39,29)"}
+    r = nv.resolve("cav")
+    assert "error" in r and r["did_you_mean"] == ["Cave Of Origin", "Granite Cave"]
+    assert nv.resolve("granite ca")["maps"] == {"0.3"}
+    r = nv.resolve("building door at 3")
+    assert "maps" not in r and r["error"] == "unknown place 'building door at 3'"
+
+
+# -- Task 15 (round 5): doors, rides and swapped layouts are judged by the game's variables when they can be read
+def _vars(by):
+    import struct
+    b = bytearray(0x200)
+    for n, v in by.items():
+        struct.pack_into("<H", b, 2 * (n - 0x4000), v)
+    return bytes(b)
+
+
+def test_a_prompt_door_on_a_variable_is_open_or_closed_by_its_read_value_and_unknown_only_unread():
+    door = {**edge("8.1:0", "8.1:1", "script_warp", "prompt_door", at=(7, 105)),
+            "needs": [{"var": 0x4085, "op": ">=", "value": 6}]}
+    gates = GateView(var=lambda n: 6)
+    assert gates.check(door) == (True, None) and gates.unknown_doors([door]) == []
+    gates = GateView(var=lambda n: 2)
+    assert gates.check(door) == (False, "the door at (7, 105) of map 8.1 opens only while game variable 0x4085 >= 6 "
+                                        "(it reads 2)")
+    assert gates.unknown_doors([door]) == []
+    assert GateView().unknown_doors([door]) == [{"map": "8.1", "at": [7, 105], "needs": [
+        "while game variable 0x4085 >= 6 (not readable: tried at the door)"]}]
+
+
+def test_a_swapped_layouts_warp_follows_its_var_when_and_a_temporary_variable_stays_unknown():
+    when = [[{"var": 0x405E, "op": ">=", "value": 4}, {"flag": 5, "set": True}], [{"var": 0x405E, "op": "<", "value": 2}]]
+    warp = {**edge("0.46:0", "24.77:0", "warp", at=(36, 6)), "var_gated": True, "var_when": when}
+    assert GateView(var=lambda n: 4, flag=lambda n: True).check(warp) == (True, None)
+    assert GateView(var=lambda n: 1).check(warp) == (True, None)             # the second path holds
+    ok, why = GateView(var=lambda n: 3, flag=lambda n: True).check(warp)
+    assert not ok and "variable 0x405e is at least 4 and while flag 5 is set or while variable 0x405e is below 2" in why
+    assert "reads otherwise now" in why
+    ok, why = GateView(var=lambda n: 4, flag=lambda n: None).check(warp)    # the flag unread: not known open
+    assert not ok and "can not be read" in why
+    ok, why = GateView(var=lambda n: 4).check({k: v for k, v in warp.items() if k != "var_when"})
+    assert not ok and "can not be read" in why                                # an old graph: as before
+    from pipeline.exec.navigator import map_var
+    s = GameState(frame=0, mode="overworld", map_group=0, map_num=46, x=0, y=0)
+    s.vars = _vars({0x4001: 9})
+    temp = {**warp, "var_when": [[{"var": 0x4001, "op": "==", "value": 9}]]}
+    assert not GateView(var=map_var(s)).check(temp)[0]                       # a temporary variable: never judged
+
+
+def test_a_ride_offered_by_its_variable_has_no_doubt_and_one_not_offered_is_no_path_with_the_ride():
+    ride = {"var_gated": True, "var_when": [[{"var": 0x405E, "op": ">=", "value": 4}]]}
+    sim = _ride_sim(ride)
+    sim.s.vars = _vars({0x405E: 4})
+    r = sim.travel_to([0, 8])
+    assert r["reason"] == "ride" and "condition" not in r["ride"]
+    sim = _ride_sim(ride)
+    sim.s.vars = _vars({0x405E: 1})
+    r = sim.travel_to([0, 8])
+    assert (r["status"], r["reason"]) == ("failed", "no_path") and sim.walks == [] and r["ride"]["to"] == "0.7"
+    assert "not offered now" in r["hint"] and "variable 0x405e is at least 4" in r["hint"]
+    assert "variable condition does not hold now" in r["hint"]
+    assert "story flag None" not in r["hint"] and "not there" not in r["hint"] and "giver" not in r["hint"]
+    r = _ride_sim(ride).travel_to([0, 8])                                    # unread: today's doubt
+    assert r["reason"] == "ride" and "can not be read" in r["ride"]["condition"]
+
+
+def test_a_trigger_stop_on_a_same_map_walk_leg_has_a_resume():
+    """Round 4 live re-check N4: travel_to([0,25,34,62]) on Route 110 stopped at the rival trigger with no resume."""
+    sim = Sim()
+    sim.on_walk = lambda sim, x, y: {"status": "interrupted", "reason": "trainer_ahead", "steps": 2, "hint": "x",
+                                     "trigger": {"at": [1, 0], "kind": "scene", "battle": "trainer", "what": "w"}}
+    r = sim.travel_to([0, 0, 2, 0])
+    assert r["reason"] == "trainer_ahead" and r["trigger"]["at"] == [1, 0]
+    assert r["resume"].startswith("walk_to(1, 0) steps onto the trigger tile") and "fight_trainers=True" in r["resume"]
+
+
+def test_a_warp_the_live_grid_does_not_reach_names_its_own_gate_and_surf_never_every_gate_open():
+    """Round 4 live re-check N3 (Sky Pillar): no_path said "even with every gate open" with an empty `closed` while the
+    variable-gated door was the way (and Surf, which the party lacks, to reach it)."""
+    door = {**edge("0.6:1", "0.0:0", "warp", at=(2, 4)), "var_gated": True}
+    g = Graph(nodes=[node("0.6", 0), node("0.6", 1, "water"), node("0.0", 0)], edges=[door])
+    sim = _gym_sim((2, 0), SPLIT, walls=[(x, 2) for x in range(5)])
+    sim._travel_nav = Nav(g, map_names=NAMES, areas=AREAS)
+    sim.hm = {"Surf": False}
+    r = sim.travel_to([0, 0])
+    assert (r["status"], r["reason"]) == ("failed", "no_path") and sim.walks == []
+    assert [c["gate"] for c in r["closed"]] == ["var_gated", "surf"] and "every gate open" not in r["hint"]
+    assert "can not be read" in r["hint"] and "Surf needs its HM" in r["hint"]
+    sim = _gym_sim((2, 0), SPLIT, walls=[(x, 2) for x in range(5)])
+    sim._travel_nav = Nav(Graph(nodes=g.nodes, edges=[{**door, "var_when": [[{"var": 0x405E, "op": ">=", "value": 4}]]}]),
+                          map_names=NAMES, areas=AREAS)
+    sim.hm = {"Surf": False}
+    sim.s.vars = _vars({0x405E: 4})                                          # read open: only Surf closes it
+    assert [c["gate"] for c in sim.travel_to([0, 0])["closed"]] == ["surf"]
+    sim = _gym_sim((2, 0), SPLIT, walls=[(x, 2) for x in range(5)])
+    lf = {k: v for k, v in door.items() if k != "var_gated"} | {"layout_flags": [{"flag": 9, "set": True}]}
+    sim._travel_nav = Nav(Graph(nodes=g.nodes, edges=[lf]), map_names=NAMES, areas=AREAS)
+    sim.hm = {"Surf": True}
+    r = sim.travel_to([0, 0])
+    assert [c["gate"] for c in r["closed"]] == ["layout_flags"] and "None" not in r["hint"]
+
+
+def _hidden(*ns):
+    flags = bytearray(200)
+    for n in ns:
+        flags[n // 8] |= 1 << (n % 8)
+    return bytes(flags)
+
+
+def test_a_ride_not_offered_now_is_never_planned_over_another_ride_takes_its_place():
+    """Fix wave round 5, item 2 (live fault 3): GateView opened every ride, so the plan could pick one whose giver
+    reads hidden and walk toward it."""
+    sim = _ride_sim({"hide_flag": 740}, [{**edge("0.0:0", "0.7:0", "script_warp", "story", at=(0, 3)), "ride": True}])
+    sim.s.flags, sim.flagset = _hidden(740), {740}
+    r = sim.travel_to([0, 7])
+    assert (r["status"], r["reason"]) == ("interrupted", "ride") and r["ride"]["at"] == [0, 3], r
+    ok, why = GateView(flag=lambda n: n == 740, rides=True).check(sim._nav().graph.edges[0])
+    assert not ok and "not offered now" in why
+
+
+def test_a_ride_not_offered_now_behind_a_warp_is_no_path_before_any_step_naming_the_ride_once():
+    """Live fault 3: from Mr. Briney's cottage the trip walked out of the door toward Route 104's sail (not offered),
+    then failed; the text also said "not offered now: it is not offered now"."""
+    ride = {"var_gated": True, "var_when": [[{"var": 0x408E, "op": "==", "value": 1}]]}
+    sim = _ride_sim(ride, [edge("0.9:0", "0.0:0", "warp", at=(1, 1))])
+    sim._travel_nav = Nav(Graph(nodes=[*sim._nav().graph.nodes, node("0.9", 0)], edges=sim._nav().graph.edges),
+                          map_names={"0.0": "Port", "0.7": "Isle", "0.8": "Isle", "0.9": "Cottage"})
+    labels = sim._regions
+    sim._regions = lambda key: ({(0, 0): 0, (1, 1): 0}, lambda i: f"{key}:{i}") if key == "0.9" else labels(key)
+    warp_to(sim, "0.9", (0, 0))
+    sim.s.vars = _vars({0x408E: 2})
+    r = sim.travel_to([0, 7])
+    assert (r["status"], r["reason"]) == ("failed", "no_path") and sim.walks == [] and r["ride"]["to"] == "0.7", r
+    assert r["hint"].count("not offered now") == 1 and "variable 0x408e is 1" in r["hint"]
+
+
+def test_source_for_builds_a_map_from_the_layout_the_graph_stored_so_region_ids_match():
+    """Review focus 5 of item 319: the stored layout moves the door to another region than the base layout's; the
+    leg planned on _regions starts from the graph's own node."""
+    from pipeline.world.graph import build_graph
+    from tests.test_world_graph import layout_swap_rom
+
+    rom, profile, maps = layout_swap_rom(every_path=True)
+    g = build_graph(rom, profile, maps)
+    (door,) = [e for e in g.edges if e["kind"] == "warp" and e["map"] == "0.0"]
+
+    class T(TravelMixin):
+        pass
+
+    t = T()
+    t.rom, t.profile, t._map_infos, t._travel_nav = rom, profile, maps, Nav(g)
+    assert t._source_for("0.0").md.map_layout_id == 2
+    label, nid = t._regions("0.0")
+    assert nid(label[(3, 0)]) == door["from"]
+    base = T()
+    base.rom, base.profile, base._map_infos, base._travel_nav = rom, profile, maps, Nav(Graph(nodes=g.nodes, edges=g.edges))
+    label, nid = base._regions("0.0")
+    assert base._source_for("0.0").md.map_layout_id == 1 and nid(label[(3, 0)]) != door["from"]

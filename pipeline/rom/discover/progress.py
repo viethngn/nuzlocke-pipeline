@@ -63,6 +63,11 @@ class Progress:
         self.question = None
         self._write()
 
+    def pending(self, step: str, reason: str) -> None:
+        """The step ran (or could not start) and found nothing: still pending, with why."""
+        self._entry(step).update(status="pending", ended=_now(), reason=reason)
+        self._write()
+
     def skipped(self, step: str) -> None:
         self._entry(step).update(status="skipped", ended=_now())
         self._write()

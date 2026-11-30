@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-# tools the guide lists before they are registered (none left: bag/team/pc landed with the M5c-1 lookups).
-PLANNED: set[str] = set()
 
 GROUPS: dict[str, dict[str, str]] = {
     "look": {
         "get_state": "mode, map, position, party; detail=True adds exits and grass",
         "bag": "what you carry: items by pocket, balls, TMs and key items",
         "team": "your party in full: stats, moves, level, EXP, held item",
+        "exp_share": "whether you have the Exp. Share and whether it is on",
+        "running": "whether this ROM can run and whether running is on",
         "pc": "boxed Pokemon, box names and which box is the graveyard",
         "battle_preview": "damage numbers and turn order for the current battle",
         "area_info": "an area's encounters by method, odds of new families, dupes, gifts",
@@ -18,37 +18,44 @@ GROUPS: dict[str, dict[str, str]] = {
         "next_boss": "the next boss for your badge count",
         "find_item": "where to get an item",
         "item_info": "what an item does, its price and pocket",
-        "screenshot": "save a screenshot of the game screen into the run log, with an optional note",
+        "look": "see the game screen now (an image); not recorded",
+        "screenshot": "save a screenshot into the run log for the comic writer (also shows it)",
         "help": "this guide, or which tool answers what for a topic",
+        "recap": "the run so far from its log: party, the dead, used areas, your notes, open questions",
     },
     "act": {
         "walk_to": "walk to a map tile, re-planning around obstacles",
-        "travel_to": "go to a place or map tile across maps: warps, routes, Surf/Cut gates; resumes after a battle",
+        "step": "move exactly N tiles one way (a turn is not a step), with walk_to's stops",
+        "travel_to": "go to a place or map tile across maps: warps, routes, Surf/Cut/Dive gates",
         "find_encounter": "pace on grass, cave or surfed water, or keep casting a rod, until a wild battle starts",
         "fish": "cast a rod once at the water next to you (not live-verified yet)",
-        "heal_at_center": "go to the nearest Pokemon Center and heal the whole team",
-        "party_order": "swap two party slots (set your lead before a boss)",
+        "heal_at_center": "go to a Pokemon Center and heal the whole team (then saves the game)",
+        "save_game": "save the game in-game (start menu SAVE) into this run's own save file",
+        "party_order": "swap two party slots (the lead is slot 0)",
         "give_item": "give a bag item to a party Pokemon to hold",
         "take_item": "take a Pokemon's held item back into the bag",
-        "use_item": "use a bag item on a party Pokemon: medicine, Rare Candy, stones, PP items, TMs",
+        "use_item": "field only: use a bag item on a party Pokemon: medicine, Rare Candy, stones, PP items, TMs",
         "use_repel": "use a Repel from the bag (unless the rules forbid it)",
+        "set_exp_share": "switch the key-item Exp. Share on or off (read back after)",
+        "set_running": "run or walk (auto-run toggle or held B, as this ROM has it)",
         "pc_deposit": "put a party Pokemon in a PC box (at a Pokemon Center PC)",
         "pc_withdraw": "take a boxed Pokemon into the party (never a dead one)",
         "pc_move": "move a boxed Pokemon to another box",
         "bury": "put a dead party Pokemon in the graveyard box",
         "bench": "box a Pokemon that is over the level cap",
         "unbench": "take a benched Pokemon back once it is under the cap",
-        "grind": "fight wild battles on a used area for experience, up to a target level under the cap",
-        "buy": "buy an item at a Pokemon Mart (travels to the nearest one)",
+        "grind": "wild battles on a used area with your lead and one move, up to the cap or a lower level",
+        "buy": "buy an item at a Pokemon Mart (travels to one that sells it)",
         "sell": "sell a bag item to a Mart clerk",
         "nickname": "type a name on the game's keyboard (after answering yes to \"give a nickname?\")",
         "interact": "face a direction and press A on what is there",
         "advance_dialog": "press through open dialogue",
         "choose": "pick an option in an open prompt menu",
-        "battle_turn": "make one battle decision: move, switch, run, advance",
+        "battle_turn": "make one battle decision: move, switch, item, run, advance",
         "catch": "throw a ball at the wild Pokemon",
         "learn_move": "answer the learn-a-move prompt",
         "answer_prompt": "answer a battle yes/no prompt (use next, nickname, shift)",
+        "choose_party": "pick the 1 to 3 Pokemon that fight beside a partner, in order (test runs only)",
         "press_buttons": "raw key escape hatch, only when no goal tool fits",
     },
     "speak": {
@@ -59,32 +66,39 @@ GROUPS: dict[str, dict[str, str]] = {
 }
 
 HABITS: list[str] = [
-    "Check `team` and `bag` before decisions (what you can field, heal and throw).",
-    "Call `area_info` before taking an encounter: the method, the odds of a new family, dupes.",
-    "Call `boss_info` or `next_boss` before a boss or a gym.",
-    "Call `item_info` for any item you do not know.",
-    "Call `species_info` before catching or evolving decisions.",
-    "Call `battle_preview` before each battle turn and pick moves by its numbers.",
-    "Use `travel_to` for any trip longer than one map; use `walk_to` inside a map.",
-    "Pass `reason` on act tools (`travel_to`, `walk_to`, `find_encounter`, `heal_at_center`, `fish`, `party_order`, `give_item`, `take_item`, `use_item`, `use_repel`, `pc_deposit`, `pc_withdraw`, `pc_move`, `bury`, `bench`, `unbench`, `nickname`, `buy`, `sell`, `grind`, `interact`, `choose`, `battle_turn`, `catch`, `learn_move`) for real decisions.",
-    "Call `heal_at_center` when the team is hurt, before a gym or a long route; never walk on with a fainting-low team.",
-    "Heal with `use_item` (a Potion on a hurt Pokemon) instead of walking to a Center when it is cheaper; a fainted Pokemon is dead: never revive it.",
-    "Set your lead with `party_order` before a boss or a risky route; check `team` after.",
-    "Use `find_encounter` to look for the area's first encounter; pass purpose=\"grind\" only to train on a used area.",
-    "`bury` a Pokemon the moment it dies (it goes in the graveyard box and never comes back); `bench` one that is over the level cap and `unbench` it when the cap rises.",
-    "Every catch and gift gets a unique nickname: answer yes to the game's nickname prompt (`answer_prompt`), then call `nickname`; follow the run's naming theme (`help(\"nicknames\")`).",
-    "Shop with `buy` and `sell` at a Mart: the clerk's real list is the truth (it grows with badges); `item_info` has prices and `find_item` says where an item is sold.",
-    "Use `grind` to train up to the level cap on a used area (it stops for low HP, trainers and the cap); heal when it says low_hp.",
-    "Use `narrate` at story moments: plans, reactions, deaths, wins.",
-    "When stuck (a puzzle, a rules doubt, a result with a watchdog block), call `ask_user`, stop pressing buttons, ask the user in chat, then `user_answer` with the reply.",
-    "Never use `press_buttons` when a goal tool exists.",
-    "A result reason rule_check_failed or cap_unknown means the rules could not be checked (an unreadable read): nothing was pressed; check `get_state` or `team`, then retry or `ask_user`; never work around it with `press_buttons`.",
-    "A result reason double_battle_unsupported means a double battle: nothing was pressed; never use `press_buttons` in it; call `ask_user` (the operator plays or skips that battle).",
+    "Start or resume a stretch with `recap`, then `get_state` and `look`: trust the screen, not a note.",
+    "Before you stop, leave notes with narrate(kind=\"note\", topic=...) (`narrate`); `recap` reads them back. A lesson true for every run of this ROM gets rom=True: `area_info` and `boss_info` read it back as notes (\"(test run)\" when a test run wrote it).",
+    "When stuck (a puzzle, a rules doubt, a wall no tool gets past), call `ask_user` (a battle ruling as kind=\"rules\"), stop pressing buttons and ask in chat. Every answer, from the user or the controller, MUST be recorded with `user_answer`: an answer left in chat stays open in `recap` for the next player.",
+    "Before a boss, boss_info(name, vs_party=True) (`boss_info`): matchup is each boss Pokémon's best hit on each living member and back (worst case over its unknown nature and abilities; singles numbers), exp what its team could give each member; its items are the bag items it may use (in battle, `battle_preview` trainer_items: what is left). In a double battle every Pokémon of yours sent out gains exp (exp_over_cap).",
+    "Look first: `team` and `bag`, `area_info` before an encounter, `species_info` before a catch or evolution, `item_info` for an unknown item.",
+    "Call `battle_preview` before each turn: goes_first is the worst case for you over the other side's usable moves; unknown damage is never safe; could_be_up_to is a bound; in a wild battle run is the chance to flee or what blocks it. Turn results carry compact switch-in rows; `battle_preview` has the full ones.",
+    "Before a switch read switch_ins in `battle_preview`: hp after entry hazards and the foe's moves against each bench Pokémon; a warning means it faints on entry, one hit can KO it or a damage is unknown.",
+    "In battle an item is a `battle_turn` order and spends the turn (`use_item` is field only).",
+    "Use `travel_to` across maps, `walk_to` inside one. `step` moves exactly one tile per count. With `press_buttons`, the first tap in a new direction only turns.",
+    "Running (`set_running`): as far as known it changes no encounter or trainer sight; walks stay exact.",
+    "Walks go around unbeaten trainers' sight. A trainer_ahead stop: check `team`, then another way or fight_trainers=True; double: true is a double battle (battle_turn orders). A two_trainers stop: one double battle against both, crossed with fight_trainers=True only when no other way exists.",
+    "A long detour stops (detour: true, detour_steps): take the short way (fight_trainers=True) or the long one (detour_limit=None) on `walk_to`, `travel_to` or `heal_at_center`.",
+    "`find_encounter` without purpose takes an unused area's encounter; purpose=\"grind\" and `grind` battle only on used areas.",
+    "`grind` fights with your lead and the move you name, never past the cap, and hands the battle back on any danger, on a KO past the cap, on a shiny or on no PP: then you switch, run or fight with `battle_turn`.",
+    "`heal_at_center` heals and saves the game (town= picks the Center); its hint lists each status, what the ability does with it and the cure. `save_game` saves at other moments: a safety copy, not an undo (no tool loads it).",
+    "Name Pokémon by nickname in every slot argument (`battle_turn`, `use_item`, `party_order`, `pc_deposit`...); every index counts from 0, as `team` and `pc` show; resolved names who a slot went to.",
+    "`buy` goes to a Mart whose clerk sells the item (town= picks one); the clerk's list is the truth. `find_item` says where an item is.",
+    "Pass `reason` on act tools for real decisions; `narrate` story moments: plans, reactions, deaths, wins.",
+    "A watchdog block means many calls changed nothing (its recent list says which): change approach. Never use `press_buttons` when a goal tool exists.",
+    "The start of a new game (title screen and main menu, intro speech, wall clock, starter bag) has no goal tool: there, and only there, use `press_buttons` one press at a time with `look` before and after (help(\"new_game\")).",
+    "rule_check_failed or cap_unknown: rules unread, nothing pressed; check `get_state` or `team`, retry or `ask_user`. heal_at_center, find_encounter, fish and grind go ahead and say checks_not_run in rules.warnings (a dead Pokémon the nurse would revive: `bury` it).",
+    "double_battle_unsupported (a wild double battle or one beside a partner): nothing was pressed; never `press_buttons` there; call `ask_user`.",
+    "Before a battle beside a partner pick who fights with `choose_party`; on a real run it refuses (not_live_checked): `ask_user`.",
+    "In a double battle call `battle_preview` first; one `battle_turn` carries an order for each of your Pokémon that can act; a refused order presses nothing; give a target only on needs_target (help(\"doubles\")).",
 ]
 
 TOPICS: dict[str, dict] = {
     "items": {"question": "What is this item, where do I get it, what do I carry?",
-              "tools": {"item_info": "what an item does", "find_item": "where to get it", "bag": "what you carry"}},
+              "tools": {"item_info": "what an item does", "find_item": "where to get it", "bag": "what you carry"},
+              "details": {
+               "bag": "Each item's effect line reads like \"heals 20 HP\" or \"teaches Surf\"; an HM says whether the "
+                      "badge for its field use is owned. Pockets named only from the game's table order carry "
+                      "`unverified: true`; undiscovered pockets are listed under `not_discovered`."}},
     "team": {"question": "What can my Pokemon do?",
              "tools": {"team": "party stats, moves, EXP", "species_info": "a species' moves and evolutions",
                        "battle_preview": "numbers in the current battle"}},
@@ -103,15 +117,1200 @@ TOPICS: dict[str, dict] = {
     "encounters": {"question": "What can I catch here, and should I?",
                    "tools": {"area_info": "encounters, odds of new families, dupes",
                              "species_info": "what a species is and where else it lives",
-                             "catch": "throw the ball"}},
+                             "catch": "throw the ball"},
+                   "details": {
+                    "area_info": "Methods: land, water, hidden, old_rod, good_rod, super_rod, rock_smash. Each has `open`"
+                                 " (now) or `opens` (what it needs: HM + badge for Surf/Rock Smash, the rod), the species"
+                                 " grouped by evolution family with each family's chance %, level range, `new` (family "
+                                 "not yet caught) and `odds_new`: the chance % of each family that is still new, "
+                                 "renormalised after the dupes clause (empty and `all_caught` when nothing new remains; "
+                                 "null with `unknown: [\"odds_new\"]` when the slots have no chances, as for `hidden`). "
+                                 "Gifts and statics: one with `choice` is one of several (`starter`: the starter pick); "
+                                 "one with `flag` is a map object only while its hide flag is clear (`shown` with the "
+                                 "emulator). Run-state fields are left out without an active run. `reachable_now` (with the emulator; not for an "
+                                 "event-only area or a used encounter): a way behind a game variable (a boat ride) whose "
+                                 "condition reads holding now and that reaches the area ahead of `first_segment`: \"<way>, "
+                                 "offered now (<check> reads <value>)\", or \"may be offered (...): <why>\" when its script "
+                                 "checks story flags not known set (as travel_to says). `trainers`: the area's "
+                                 "trainers by map name, keyed \"Name (group.num)\" when several maps share a name "
+                                 "(travel_to takes the group.num). Each row is {name, at: [[x, y], ...] (empty with "
+                                 "at_unknown when a script starts the battle), double (only when true), team: [\"Species "
+                                 "LvN\"] (left out once beaten; \"unknown\" without trainer data), beaten (the game's "
+                                 "trainer flag; null with beaten_unknown when it cannot be read; absent with no game "
+                                 "state)}. A rival's fight for another starter is left out where this run's fight stands "
+                                 "on the same tile; any other rival variant stays with `variant_unknown: true`; "
+                                 "`player_gender` names which player gender a rival row is for; when the game's gender is read, "
+                                 "the other gender's row is left out where this run's row stands on the same tile. "
+                                 "`segment_conflict` {level, reach, why}: the segment from levels and the one from the "
+                                 "world graph disagree; `why` names gates with no path around them (ways a story event "
+                                 "holds closed, an NPC in the way, are not counted), a story script (a "
+                                 "ride or warp) whose opening segment is not read, or a story script offered by a hidden"
+                                 " object or run behind a game variable that may reach it at an earlier segment, or a gate closing every way "
+                                 "whose opening is not placed (the segment is then no earlier than where that way is "
+                                 "reached). It informs only. `notes`: this area's page in the ROM's wiki, newest lines last,"
+                                 " whole lines up to about 4,000 characters (`notes_left_out` counts the older lines left"
+                                 " out): solved user questions (`Q: .. A: ..`) and notes kept with narrate(kind=\"note\", "
+                                 "rom=True) (`[topic]: text`). A line ending in \"(test run)\" was written by a test run, "
+                                 "not confirmed by a real one. A line ending in \"(from run <run id>)\" was written by "
+                                 "another run of this ROM (the wiki is shared by every run of it): its question, answer "
+                                 "or party was that run's, not this one's. No page, no `notes`. Ids keep the gender "
+                                 "signs as \"-m\" / \"-f\" (\"nidoran-m\"); older ids still find their area or boss."}},
     "bosses": {"question": "What am I about to fight?",
-               "tools": {"next_boss": "the next boss and level cap", "boss_info": "any boss by name"}},
+               "tools": {"next_boss": "the next boss and level cap", "boss_info": "any boss by name"},
+               "details": {
+                "boss_info": "Team rows: species, `species_id` (several forms share one species name), level, moves, "
+                             "item, `ability` or `ability_one_of` (the slot 0 or 1 abilities a Pokemon with no set "
+                             "ability may have; `may_include_hidden: true` when the ROM data cannot tell the hidden "
+                             "slot apart) and `ivs`; `nature` when the ROM gives it, and `ability_basis: \"rule\"` when `ability` "
+                             "comes from the engine's rule for an empty ability field (it may be the hidden one). `items`: the trainer's bag (the items it may use; "
+                             "\"unknown\" without its trainer data). `at`: a list of {map, map_name, x, y} where the "
+                             "boss stands (empty, with `at_unknown: true`, when the data has none). Also `maps`, "
+                             "`segment`, `cap`, `kind`, `class`. `notes`: the ROM wiki lines of the boss's areas that"
+                             " name it (its name as written or in capitals, or its id in a note's topic), as "
+                             "area_info's `notes` (`notes_left_out`). A name shared by several fights returns {error,"
+                             " did_you_mean: [every id], matches: [{id, segment, kind, maps}]} (none cut): pick the "
+                             "id of the segment you are in; when only one of them has a segment it is returned with "
+                             "`other_ids`. Once the run has a starter, a rival's fights for another starter are left "
+                             "out (`variants_left_out`) and each rival fight says `variant`: yours or unknown. "
+                             "vs_party=True adds `matchup`: per boss Pokemon {foe, level, item, ability or "
+                             "ability_one_of, nature, field?, vs: [{name, foe_best, my_best, faster, warnings?}]}, "
+                             "one entry per living party member of yours (the dead, a partner's and unreadable slots "
+                             "left out). `foe_best`: the foe's best hit on it (move, maxPct, critMaxPct, ko, "
+                             "kills_on_rolls, goes_first, survives_at_1 / may_survive_at_1; `grows_to` / `power_assumed` for a "
+                             "growing move (Rollout, Ice Ball, Fury Cutter): it is ranked by its top step, `maxPct` "
+                             "its next hit; `fallback` when the calc used a stand-in; `could_be_up_to` when the"
+                             " foe's ability is not modelled; `bounds` [{move, up_to, why}] for moves whose damage is"
+                             " only bounded, such as Counter or Bide; `unknown` names foe moves whose damage is "
+                             "unknown: not known to be safe). `my_best`: your best hit on the foe (move, maxPct, ko; "
+                             "`may_survive_at_1` when an ability it may have can leave it at 1 HP). `faster`: you, "
+                             "foe or tie. `warnings`: the battle preview's warnings, such as a priority move that "
+                             "goes first and can KO, and the foe's best hit after one use of a setup move. Each foe "
+                             "is built from the ROM tables: its IVs, EVs 0, full HP, turn 1; your Pokemon at their "
+                             "current HP and status. A foe whose ability or nature is not known is computed with each"
+                             " possible ability and with natures that raise each of its stats; every number is the "
+                             "worst for you (nature: \"unknown: worst case shown\"; a known nature is used as it is). "
+                             "`worst_case_over` on a foe row names what was unknown and run at its worst for you "
+                             "(\"abilities A, B\", \"ability (unknown, not modelled)\", \"nature\"): why a number can be "
+                             "well above the one in battle. `foe_best.by_ability`: the one possible ability whose runs "
+                             "gave that top hit (absent when another ability gives the same). A foe's Intimidate is counted "
+                             "(your Attack -1); weather or terrain its ability sets on entry is counted both ways and"
+                             " `field` says so. The numbers are for a single battle: in a double battle spread moves "
+                             "do less. A six-Pokemon boss gives about 9,000 to 13,000 characters. Numbers only: they "
+                             "pick no lead and no move. `exp`: {members: [{name, level, cap, exp_to_next, gain_up_to,"
+                             " passes_cap}], note}: for each living member at or under the cap, the exp the whole "
+                             "boss team could give it (as if it took every KO: an upper bound) and whether that "
+                             "passes the cap; null numbers when a foe's exp is not known; `over_cap` [{name, level, cap}]: "
+                             "living members over the cap now, left out of `members` and named in the note. A name "
+                             "match tells the gender signs apart (\"nidoran m\" works); a boss whose name is a common "
+                             "word is found in notes only in capitals, capitalised mid-sentence, as a possessive or "
+                             "alone at a sentence start, or by its [topic] id. When the player's gender is read, "
+                             "fights tagged for the other gender are left out (`variants_left_out`, `player_gender`). "
+                             "Without the emulator "
+                             "`matchup` is {error}; without a run `exp` is {error}. With no boss of that name or id, "
+                             "it shows any trainer of that name from the ROM's trainer table (`kind: \"trainer\"`, "
+                             "`boss: false`, `segment: null`, `cap: null`); several such trainers give `matches` and "
+                             "`did_you_mean` with ids like \"<name>-<trainer id>\".",
+                "next_boss": "Without readable badges it returns {error} with `unknown`; past the last badge, when "
+                             "the log cannot tell which league boss is next, {error, did_you_mean}; `assumed_badges: "
+                             "0` without a run."}},
     "rules": {"question": "What do the Nuzlocke rules allow?",
               "tools": {"area_info": "whether the area's encounter is used and what counts as a dupe",
                         "catch": "refuses throws the rules block (see its `rules` block)",
                         "get_state": "run state",
                         "team": "each Pokemon's standing: dead, over the level cap, how and where it was obtained",
-                        "pc": "which box is the graveyard for fallen Pokemon"}},
+                        "pc": "which box is the graveyard for fallen Pokemon"},
+              "gifts_and_loans": [
+                  "A gift that arrives after its area's encounter was used is kept and named but never fielded "
+                  "(D-177): pc_withdraw, unbench, choose_party, party_order into the lead, a battle switch, and "
+                  "find_encounter / fish / grind with it in front or in the party refuse with rule_blocked (\"... it is"
+                  " kept but never fielded (D-177)\"). If one lands in the party, deposit it with pc_deposit at once: the "
+                  "gift's result, `team` and `get_state` warn while it stays. A battle that sends it out at its start (a "
+                  "double battle sends out two) goes on and it may fight (a rule_note); after that battle every result"
+                  " says to box it, and find_encounter, fish, grind and walk_to / travel_to / step with fight_trainers "
+                  "are refused until it is deposited (walking to a PC is not) (D-209). If the rest faint and the game "
+                  "sends it out (no other living Pokemon of yours can come out), it is a white-out under the run's "
+                  "white-out rule: under run_ends the run ends (run_end, lost); beside a partner the battle's end "
+                  "decides. In a wild battle answer no at \"Use next POKeMON?\" and flee: yes is refused. With the run's "
+                  "rule static_and_gift_count off, no gift is unusable.",
+                  "Pokemon a script lends you (yours left the party with no PC tool, faint or death, and others took "
+                  "their place) are a loan: never the run's, they use no area, and their faints are no deaths.",
+                  "An in-game trade is no loan: when the one who arrives carries the original-trainer id and species "
+                  "of an entry of the ROM's trade table and the one who left is the species it asks for, the newcomer "
+                  "is a gift (judged by the gift rules above; `in_game_trade` on the gift names who was given).",
+                  "A gift sent straight to the PC has an unknown level in the log."]},
+    "new_game": {"question": "The game just started: how do I get through the scenes no tool knows?",
+                 "tools": {"look": "see the screen before and after every press (get_state says mode unknown here)",
+                           "press_buttons": "one press at a time, only in these scenes",
+                           "nickname": "the naming keyboard for your own name",
+                           "ask_user": "a screen you do not recognise"},
+                 "scenes": ["title screen and main menu (CONTINUE / NEW GAME / OPTION): at the title screen "
+                            "(get_state `screen: \"title\"`) press Start once; at the main menu (`screen: "
+                            "\"main_menu\"`) CONTINUE (A on the top entry) resumes a saved game, NEW GAME starts over",
+                            "intro speech (the professor, the player model, the name)",
+                            "wall clock in the bedroom",
+                            "starter bag (a full-screen chooser; `choose` does not see it)"]},
+    "doubles": {"question": "How do I play a double battle?",
+                "tools": {"battle_preview": "the numbers, by position (left, right, foe_left, foe_right)",
+                          "battle_turn": "one order per Pokemon of yours that acts, all in one call",
+                          "ask_user": "a battle the tools refuse"},
+                "steps": [
+                    "Call `battle_preview` first. `mine`: per seat of yours (left, right), one row per move; "
+                    "`needs_target: true` means the move opens the target picker; `vs` is its damage per target "
+                    "(its keys are the targets it can take); a row with `refused` is a move battle_turn refuses. "
+                    "`theirs`: each foe's moves against each of your seats. `switch_ins`: what each foe does to each "
+                    "bench Pokemon as it comes in, with a `warning` when one hit or both foes together can KO it. "
+                    "`order`: by speed (`tie` means the game picks at random); `priority` lists a battler's moves outside "
+                    "priority 0: they go before every lower priority, whatever the speed.",
+                    "One battle_turn orders every Pokemon of yours that gets a menu this turn: "
+                    "{\"orders\": [{\"pos\": \"left\", \"move\": 1, \"target\": \"foe_right\"}, "
+                    "{\"pos\": \"right\", \"switch\": 4}]}; an item is {\"pos\": \"left\", \"item\": \"Potion\", "
+                    "\"target\": 2} (a party slot, counted from 0). A slot can be the Pokémon's nickname instead, "
+                    "which is safer: {\"pos\": \"right\", \"switch\": \"Harpoon\"}, {\"pos\": \"left\", \"item\": "
+                    "\"Potion\", \"target\": \"Buoybell\"}; the result's `resolved` names who each slot went to. Leave out a position that is empty or gets no menu (recharge, a "
+                    "locked move, Bide).",
+                    "Give a move's `target` (foe_left, foe_right, ally, self) only when its row says needs_target, "
+                    "and then one of its `vs` keys; otherwise leave it out.",
+                    "Every order is checked before any press: a refused order (`refused`, with a hint each) presses "
+                    "nothing. When an order fails after another was entered, the tool backs out: `held` lists the "
+                    "orders the game still holds, `unknown` those it could not tell, `at` where it stopped. A call "
+                    "made at the right's menu while the left can act takes the held left order back first.",
+                    "When one of yours faints: interrupted/choose_switch with `position` (whose party menu is open) "
+                    "and `empty` (positions that stay empty); battle_turn({\"switch\": n}) fills it (with two to "
+                    "fill, another choose_switch follows).",
+                    "Still refused: a wild double battle and a battle beside a partner (double_battle_unsupported, "
+                    "nothing pressed: `ask_user`). A walk's stop with two_trainers is a tile two trainers see at once: "
+                    "with fight_trainers=True it is crossed only when no other way exists, and with two usable Pokemon "
+                    "that starts one double battle against both."]},
+    "walking": {"question": "How do I get somewhere, and why did a walk stop?",
+        "tools": {
+            "get_state": "where you are, the room's objects (detail=True) and a text grid (detail=\"grid\")",
+            "walk_to": "a tile of this map",
+            "step": "exactly N tiles one way",
+            "travel_to": "a place on another map",
+            "find_encounter": "pace or cast until a wild battle",
+            "fish": "one cast",
+            "heal_at_center": "a Pokemon Center heal"},
+        "details": {
+            "get_state": "`map_name` is the map's own name (indoors \"<town>: Gym\", \"<town>: building (door at x,y)\")."
+                         " With the start menu open, mode is `menu` and `menu` is `start`. `battle`: {phase, you: "
+                         "{name, hp, status}, foe: {...}, prompt_kind (when a yes/no prompt is open; with "
+                         "`prompt_basis`: \"script\" when the battle script's own state said a yes/no box is up, "
+                         "\"text\" when only the question's text did)}; in a double "
+                         "battle also `format` (double|partner), `chooser` and `battlers` [{pos, seat, name, species,"
+                         " level, hp, status, party_slot (from 0), empty?}]. `map` [group, num] and `pos` [x, y] have the same "
+                         "keys with or without detail. detail=True `objects`: every object of "
+                         "the map from the ROM's templates, each {id, at, live, kind}. `live: false` means not seen "
+                         "in memory now: its position is the ROM's template and may be stale (moved, removed or off "
+                         "screen). kind: trainer (`trainer`, `beaten`; `sight` and `can_face`, the ways it can look, "
+                         "for a trainer that battles on sight), item (`item`), gift or static (`species`), npc, or "
+                         "unknown (no events data, or a live object with no template). `taken` on items, gifts and "
+                         "statics says whether its flag is set. `beaten: null` comes with `beaten_unknown`: \"no "
+                         "flags\" (flags unread), \"no trainer id\" or \"no trainer flag base (profile "
+                         "mechanics.flag_bases) or the flag is past the flags read\". A taken item ball or a gone NPC is not listed; "
+                         "signs are not listed. Outside the overworld and dialogue there is no `objects` but "
+                         "`objects_unavailable`. detail=\"grid\" adds `grid`: {origin, rows, legend, sight_unmarked?, "
+                         "sight_unmarked_more?}: 15 x 11 tiles around you, one string per row; a cell's map x, y = "
+                         "origin + (column, row). `legend` explains the marks (@ you, # wall, . floor, \" tall grass, "
+                         "~ water, v^<> ledge, D warp, ? special tile, ! floor an unbeaten trainer sees, T B I O U "
+                         "objects: capitals seen now, lower case the ROM's spot, maybe gone); heights (bridges) are "
+                         "not drawn. `sight_unmarked`: up to 3 sighted tiles [x, y] that carry another mark (grass, a"
+                         " ledge, water, an object), `sight_unmarked_more` how many more. It shows the room; it plans"
+                         " no route. In another mode `grid` is {error}. A `detail` other than true, false or \"grid\" "
+                         "returns {error}. detail=True `tall_grass` (the old key name is kept) lists the nearest land "
+                         "encounter tiles: grass, sand, ash, cave floor and whatever else the ROM's tile table marks "
+                         "for wild battles (without the table, a hand list of tile kinds). `player_gender`: \"male\", "
+                         "\"female\", or null when it cannot be read. `screen`: \"title\" at the title screen, "
+                         "\"main_menu\" at the CONTINUE / NEW GAME menu (mode stays unknown on both; no tool presses "
+                         "there: help(\"new_game\")), \"match_call\" while a PokéNav Match Call is up; the plain call shows"
+                         " it only when known, detail=True always (null otherwise) with `call_waits`: true when that "
+                         "call's page waits for A. During a Match Call mode is dialogue with the call's text once its "
+                         "message prints (the ringing \"……\" page has no text): advance_dialog pages it. In a room with "
+                         "rotating gates the grid draws each arm from the positions read now: `=` an arm on the tile's "
+                         "top edge, `|` on its left edge, `+` both (the legend says so); `grid.gates_unread` (no arm "
+                         "drawn) when they cannot be read.",
+            "walk_to": "interrupted/battle: a wild battle the last step started (waited for), or a call made while a "
+                       "battle is open or starting (nothing pressed). failed/not_in_overworld: a message, menu or "
+                       "cutscene; the hint says what the screen is. A warp target counts as reached only on the map "
+                       "it leads to (a warp whose destination a script sets: on any map); landing anywhere else is "
+                       "interrupted/wrong_warp with `from_tile` (the tile pressed from) and the map entered in the "
+                       "hint. interrupted/map_changed: another map was entered before the goal. `grass`: {avoided: "
+                       "false, needed: true} when the only way was through tall grass (a wild battle may start); "
+                       "`grass.note` says the area is unused and a wild battle there will count. Trainers: an "
+                       "unbeaten trainer's sight (range and the ways it can face, from the ROM; stopped by a wall or "
+                       "a change of elevation; a turning trainer sees only the way it faces when you step, so one on "
+                       "`on_path` may let you pass; an unreadable beaten flag counts as unbeaten) is avoided when "
+                       "there is a way around; when the only way crosses one, the walk stops on the tile before with "
+                       "interrupted/trainer_ahead (the trainer, its team and your party in the hint) unless "
+                       "fight_trainers=True, which takes the short way and fights whoever sees it. `trainers`: "
+                       "{avoided, on_path: [{trainer, at, team (\"Species Lv (held item)\"), items (the healing and "
+                       "battle items in its bag, from the ROM's trainer data), double?}]} when the map has an "
+                       "unbeaten trainer; an unknown trainer shows its name only. A double-battle trainer (its ROM "
+                       "flag) is avoided and fought like any: its stop has `double: true` and the hint says to play "
+                       "it with battle_turn({\"orders\": [...]}), and, with fewer than two usable Pokemon, that the "
+                       "game does not start a double battle then. A tile two unbeaten trainers see at once (one "
+                       "double battle against both) is walked around; when it is the only way the walk stops before "
+                       "it with trainer_ahead, `double: true`, `two_trainers: true` and both trainers named, unless "
+                       "fight_trainers=True (then it walks in; with two usable Pokemon that starts one double battle "
+                       "against both). Sight is judged as the game does: an object that never moves (a live one, standing in the "
+                       "line) blocks a trainer's view past it; a trainer that walks (its ROM movement type has a range) "
+                       "is taken to see from every tile of its range; and the trainers are read again after each press "
+                       "(one that moved, appeared or stepped aside replans the way on). A single trainer's stop also "
+                       "names, with `two_trainers: true`, a tile two trainers see at once that the way "
+                       "fight_trainers=True would walk then crosses. detour_limit (default 1.5): before the first step, if the way around unbeaten "
+                       "trainers' sight is longer than detour_limit x the short way, it stops with "
+                       "interrupted/trainer_ahead and `detour: true`, nothing pressed; `trainers.detour_steps` is the"
+                       " extra steps and `trainers.short_way` names the trainers only the short way meets; the hint "
+                       "also names any trainer the way around still passes. Call again with fight_trainers=True (the "
+                       "short way) or detour_limit=None (walk around). None never stops for a detour; 0 stops on any."
+                       " A done walk that detoured reports `trainers.detour_steps`; a replan after a bump never stops"
+                       " for a detour. Encounter tiles: when the way crosses an unused area's land encounter tiles "
+                       "or water while surfing (whatever avoid_grass says; in a cave there is no way around) it stops"
+                       " before the first one with interrupted/encounter_at_risk only when that encounter is at risk (no "
+                       "Poke Balls, a dead lead or one below half HP, or one Pokemon alive while another waits in the"
+                       " PC) unless confirm=True; otherwise it walks in and `grass.note` says the encounter counts. A "
+                       "surfer's way that gets off onto land is judged by the land encounter; an encounter check that "
+                       "cannot be read stops too (encounter_at_risk, \"the encounter rules could not be checked: "
+                       "...\"): call again with confirm=True to go anyway. "
+                       "failed/current_drift: a water current pushed you off the path again and again (pick a target "
+                       "downstream or go around). A walk that ends on a current waits until the current lets go "
+                       "(bounded) before it judges the goal: interrupted/carried when it carried you off the goal tile "
+                       "(the goal is on the current: pick a calm tile), interrupted/still_moving when it still carried "
+                       "you at the last read (look first). "
+                       "failed/unreachable (nothing pressed): the hint says what blocks the tile (the nearest tile "
+                       "you can reach, or walls, water, ledges). A muddy slope is crossed only downhill (it slides you "
+                       "to its foot; up only on the Mach Bike at full speed) and an Acro Bike tile (a bumpy slope, a "
+                       "rail) or a cracked floor is a wall on foot: walk_to and step do not ride (travel_to "
+                       "rides the Mach Bike), and the hint says when one is why. On the Mach Bike walk_to moves a tile a "
+                       "press as on foot (it never holds a direction). failed/blocked after the walk has moved: `blocked: "
+                       "[[x, y, dir], ...]` (the steps that did not move you, in order: the last one stopped the "
+                       "walk, the earlier ones were walked around), `moved: {from, steps}` and a hint naming, for "
+                       "each bump, the object in the way (`object local id N at (x,y) was in the way`) or something "
+                       "not in the map data; `blocked: []` means the way closed without a refused step (the hint "
+                       "gives the map's reason). A refused press, or a step onto a costly step trigger (a switch), "
+                       "reads the room again first: a barrier a script drew since the plan is planned around. interrupted/dialogue and interrupted/script_lock: the hint has the "
+                       "text on screen, the tile the walk stopped on and the one it was heading for, and says when a "
+                       "script moved you off the planned path; `repeated_stop: true` when dialogue stopped a walk on "
+                       "the same tile twice in a row (a scripted stop: the same call will stop there again). "
+                       "interrupted/egg_hatching: an Egg is hatching (\"Oh?\"): nothing more is pressed; call "
+                       "advance_dialog, then answer_prompt and nickname. interrupted/fainted; "
+                       "interrupted/step_budget. Each press moves at most one tile, running or not; "
+                       "interrupted/overshot if a press ever moved further (the tiles crossed were not checked). "
+                       "After a map change, a dialogue or script-lock hint says \"the map changed to g.n (<name>); "
+                       "the walk stopped at (x, y)\". "
+                       "Objects: one that never moves (standing, looking around, facing or turning in place, or an "
+                       "invisible one: a hidden object still fills its tile) is a "
+                       "wall where it stands now; any other object is avoided only when there is another way. "
+                       "failed/occupied (nothing pressed): such an object stands on the goal tile; `occupied` is "
+                       "{local_id, at}. Step triggers (floor tiles whose script runs when you step on them): "
+                       "`triggers_on_path` lists {at, kind, item?, what} for each costly one the planned way enters "
+                       "(kind push_back, map_change, unknown_effect or unknown; `what` says in plain words what its "
+                       "script does; it may already be inert). The walk goes around one when a way of similar length "
+                       "exists and crosses it when not; it never refuses because of one. A push-back whose item is "
+                       "in the Key Items pocket costs nothing. interrupted/step_trigger: a press left you off the "
+                       "planned way on a tile whose trigger can move you; the walk stopped rather than press that "
+                       "step again. A stop by dialogue, a script lock or step_trigger on or right after a trigger tile"
+                       " names it in `trigger` ({at, kind, item?, what}, every record of that tile) and in the hint. "
+                       "A step trigger whose script starts a trainer battle not yet fought (no beaten flag of its "
+                       "trainer; unread flags count as not fought) is treated as a trainer's sight on its own tile: "
+                       "walked around when a way exists, else trainer_ahead before it (nothing pressed, `trigger` and "
+                       "the hint name the tile and the trainer; `trainers.on_path` has its team, or `variants` when "
+                       "the script picks one by a check not read). The walking tools read the game's variables: a "
+                       "trigger that runs only while a game variable holds a value is no stop, no cost and not in "
+                       "`triggers_on_path` or `trainers.on_path` when the variable reads another value, and \"starts\""
+                       " a battle when it reads that value. It MAY start one (the hint says so) when the variable can"
+                       " not be read (an old profile, or a temporary variable 0x4000-0x400F, which is judged only on "
+                       "the map it was read on) or when another step trigger on this map can set it to that value. Its own way through is walk_to(x, y) "
+                       "to exactly that tile (every other stop of that walk holds; travel_to's `resume` says it; no other tool, "
+                       "pacing included, ever steps on one); "
+                       "fight_trainers=True also steps on, but lifts every trainer stop of the call. One whose script "
+                       "starts a wild battle stops before it with encounter_at_risk unless confirm=True (no longer once the flag its "
+                       "map script arms it under reads spent); its hint says \"it runs while variable X is V (it reads W)\" when "
+                       "that variable is read, else that it is not read. "
+                       "trainer_ahead with `detour: true` may carry `detour_triggers`: the step triggers the way "
+                       "around crosses. trainer_ahead is also returned before a warp or a step off the map edge when "
+                       "an unbeaten trainer of the next map sees the arrival tile or a tile next to it: `arrival` "
+                       "{map, at} names that tile, `trainers.on_path` entries carry `map`, nothing is pressed for "
+                       "that step; fight_trainers=True goes on. A warp event whose tile is no warp in the game (not a "
+                       "door, ladder, stairs, hole or other warp behaviour) is only where another warp lands: walked "
+                       "over as floor, never taken (also in travel_to's world graph). An on_path entry with `beaten_unknown` (\"no flags\" "
+                       "or \"no trainer id\") counts as unbeaten. interrupted/warp_ahead also comes before a step onto"
+                       " a hole whose landing the ROM's warps do not give (a map script sets it); walk_to with the "
+                       "hole as the goal drops through it. Encounter tiles come from the ROM's tile table (grass, "
+                       "sand, ash, cave floor and whatever else the hack marks); without the table a hand list is "
+                       "used and the result says `tiles_basis: \"hand list\"`. avoid_grass avoids every land "
+                       "encounter tile but cave floor (`grass.needed` is true when the way had to cross one). With "
+                       "the table, water battles start only on water the table marks (not on currents); surfing "
+                       "under a bridge is water too. Surf bit: the first Surf the tools make checks the surfing bit. "
+                       "`surf_bit_confirmed: true`: it read set on water and the confirmation is saved to the ROM's "
+                       "profile (once per ROM). `surf_bit_unconfirmed`: why it could not be confirmed; land and water"
+                       " judgements stay cautious. `surf_bit_unsaved`: confirmed for this session only. "
+                       "`surf_bit_contradiction`: the confirmed bit disagrees with your tile, so land or water here "
+                       "is uncertain: ask_user. `underwater_bit_unverified`: underwater is judged by the map's type, "
+                       "the avatar's underwater bit not being measured on this ROM; seaweed counts as water encounters "
+                       "there. While the bit is unconfirmed, a walk on foot over a bridge in an "
+                       "unused area stops with encounter_at_risk too. failed/unreachable for a water tile names the "
+                       "travel_to([g, n, x, y]) that gets there. Rotating gates: in a room with them every move is "
+                       "planned and checked against the gates' positions read from the game; `gates_turned` lists "
+                       "each gate a press turned as {gate, at, from, to} (orientation 0..3 = 0/90/180/270 degrees; "
+                       "`at` is the gate's tile, whose top-left corner is its pivot). failed/gates_unread: the "
+                       "positions can not be read, or the ROM's puzzle data for this room was refused; nothing "
+                       "pressed (interrupted/gates_unread after a press: they could no longer be read, nothing more "
+                       "pressed). interrupted/gate_mismatch: after a press the gates read differently from the plan; "
+                       "nothing more pressed. failed/gates_search_limit: the search passed 2,000,000 gate positions "
+                       "without finding a way; nothing more pressed. failed/unreachable there: no order of gate pushes "
+                       "from the positions read now opens a way.",
+            "step": "Before each tile, with nothing pressed for it: interrupted/warp_ahead when the tile is a warp, "
+                    "or a ledge, ice or a current would carry you onto one, or you stand on an arrow warp facing out "
+                    "(walk_to that tile takes it); interrupted/trainer_ahead when an unbeaten trainer sees the tile "
+                    "or a tile the press carries you to (`trainers`, `double`, `two_trainers` as walk_to) unless "
+                    "fight_trainers=True; interrupted/encounter_at_risk before an unused area's encounter tile (water "
+                    "too while the surf state cannot be read), as walk_to, unless confirm=True (else `grass.note`). After a press: done/stepped when every tile "
+                    "moved exactly one; failed/blocked with `blocked: [x, y, dir]` when a tile did not let you "
+                    "through after two presses (the hint names an object standing there); interrupted/overshot with "
+                    "`moved: {from, to}` when one press carried you further (a ledge, ice or a current: look, then "
+                    "step again); interrupted/still_moving with `moved` when the press was still carrying you at the "
+                    "last read (look before the next move); interrupted/map_changed through a map edge; "
+                    "interrupted/battle, dialogue, script_lock (`repeated_stop` as walk_to), egg_hatching or fainted."
+                    " failed/bad_count and failed/bad_direction press nothing; off the overworld it fails as walk_to "
+                    "does. As walk_to: `triggers_on_path`, `trigger` and interrupted/step_trigger; warp_ahead "
+                    "before a hole; trainer_ahead for a trainer of the next map with `arrival`; `tiles_basis` and "
+                    "the surf bit keys. In a rotating-gate room as walk_to (`gates_turned`, gates_unread, "
+                    "gate_mismatch); a step into a gate arm whose swing is walled is failed/blocked, \"a rotating "
+                    "gate's arm at (x, y) can not turn that way\", nothing pressed.",
+            "travel_to": "Targets: a town or route name means its outdoor map, not the houses in it; a building is "
+                         "\"<town>: Gym\" (also \"<town> Gym\") or \"<town>: building (door at x,y)\" as map_name gives it;"
+                         " a name that fits several places fails with `candidates`; failed/bad_target for a map or "
+                         "tile it cannot use (the hint says why; nothing pressed). A name that matches no place word "
+                         "for word resolves by its first words, the whole name's or the building part's after the town"
+                         " (\"Devon Corp\" finds \"<town>: Devon Corporation\"): every word but the last must be a whole "
+                         "word of the name, the last may be cut short, a number is never cut; several such places give "
+                         "bad_target with `did_you_mean`. Field moves are used where a gate needs one (yes is pressed only when "
+                         "the prompt names the move). A field-move gate stays closed, with the reason in `closed`, on "
+                         "\"<Move> needs a party member that knows it (none does)\" (on a ROM whose rule needs one), "
+                         "\"<Move>: the party is unread, so whether a member knows it is unknown (not guessing)\" or "
+                         "\"<Move>: its badge is not in the profile's field-move table, not guessing\". Dive (down from deep water, up "
+                         "from the sea floor) is pressed standing on the dive tile (A to dive, B to come up); yes only when the prompt names Dive "
+                         "(another prompt: interrupted/unexpected_prompt with its text); failed/dive_no_warp: yes was "
+                         "answered but the map did not change. A `mach` gate is ridden: the leg walks to the start of a straight run (two "
+                         "steps of plain floor before the first cracked floor or slope, a slope only going up, and a "
+                         "wall past the far side that stops the bike on floor (a map side with no connection counts, a "
+                         "door or warp never does); no object, trainer's sight, step trigger or warp on it), gets on the Mach Bike (the bag's USE, or SELECT when registered; off by the bag entry that takes USE's place while riding), and holds the "
+                         "direction in one press until the bike stops at that wall (it never stops on a cracked floor: "
+                         "that drops you). Encounters on the run are judged as on foot. The leg's `bike` says \"riding\" "
+                         "(it stays on while the next leg rides too, or when the trip ends) or \"got off\" (the next leg "
+                         "walks). Any walk (walk_to, a leg's walk to a run-up) gets off the bike first: a bike collides "
+                         "with no-running and long-grass tiles. failed/bike_state_unverified (nothing pressed): the bike's bits in gPlayerAvatar are "
+                         "not measured on this ROM; failed/no_ride_line: no such run crosses the gate: that climb is the user's (D-208): "
+                         "call ask_user, the user rides it by hand, then call travel_to again to carry on; failed/ride_line_blocked: the run was not "
+                         "clear once there (look first); a run never starts on a warp; a walk to its start that enters another map "
+                         "is interrupted/map_changed and the trip plans on from there; failed/bike_refused "
+                         "with the game's words (cycling not allowed here); failed/ride_short: the bike stopped elsewhere "
+                         "(look before moving); failed/fell: it dropped to the floor below. Underwater the floor and the seaweed are walked as one "
+                         "floor; seaweed is water for encounter_at_risk. Strength puzzles are not supported yet. It stops early"
+                         " on a battle (also when called while one is open or starting), dialogue or an unexpected "
+                         "prompt: call it again with the same target to resume from where you stand. failed/loop: a "
+                         "leg ended where an earlier leg began (the same tile on the same graph node); `loop` has the"
+                         " legs from that one on. interrupted/wrong_warp (with `from_tile`, no `resume`: calling "
+                         "again can take the same warp) and failed/blocked (its `blocked`, `moved` and `blocked_by`, no `resume`; "
+                         "a bumped object a story flag hides is named in `closed` with what sets the flag) "
+                         "as walk_to. A dialogue or script lock stops it as walk_to does (text, tiles, a moved "
+                         "player, `repeated_stop`; no `resume` then). failed/no_path names the gates that block the "
+                         "way and why (`closed`), or says this map has no exit in the graph (scripted exits: walk_to "
+                         "one from get_state(detail=True)); when the only way is a warp the live grid does not reach, "
+                         "`closed` names that warp's own gate (`var_gated`) and Surf when the way to it is on water. "
+                         "A no_path (or a leg's failed/unreachable) for a floor of the building you are in that the tools "
+                         "cannot reach from your floor (a climb, a fall or a closed door they do not handle) is a puzzle: "
+                         "call ask_user (D-208), the user does it by hand, then call travel_to again. "
+                         "`grass` is for the whole trip; with avoid_grass=True, avoided false and `needed_legs` (the "
+                         "legs whose own walk had to cross tall grass; a leg that stopped early counts when the walk it"
+                         " planned crossed grass), and the hint names those legs and maps. Each "
+                         "leg avoids unbeaten trainers' sight and stops as walk_to does (trainer_ahead with `double`,"
+                         " `two_trainers`, `detour`; encounter_at_risk unless confirm=True); `trainers` sums the legs"
+                         " and `trainers.detour_steps` sums their detours. `avoid_grass` keeps each leg out of tall grass "
+                         "when it can. interrupted/leg_budget: 50 legs in one call (call again to continue); "
+                         "failed/not_on_graph: your tile is in no walkable region of the world graph; "
+                         "failed/warp_did_not_fire: a door or warp tile was reached but the map did not change; "
+                         "failed/field_move_refused: no prompt for the gate's field move appeared. "
+                         "Closed gates (`closed[].why`, the no_path hint): an item ball on the way (gate "
+                         "`item_ball:<flag>`): pick it up with interact; a step trigger that turns you back unless you"
+                         " carry an item (gate `item:<id>`; \"the bag is unread\" when its pocket cannot be read); a warp "
+                         "that is a door only in a layout a map script swaps in (open or closed by its flags and game "
+                         "variables as they read; closed with \"can not be read\" when one check can not be read); cracked floors or a muddy slope up (gate `mach`: "
+                         "open with the Mach Bike in the bag); Acro Bike tiles (gate `acro`: always closed, the tools "
+                         "ride only the Mach Bike); gate `bike` (a graph extracted before the Mach Bike was ridden: "
+                         "re-extract); a "
+                         "story flag: the objects it hides and what sets it (talking to an object, stepping on a tile "
+                         "while a game variable holds a value, checking a tile, or a map script, with any item or flag "
+                         "that script checks first), or \"no setter found in the scripts read\" or \"a setter was seen"
+                         " but could not be read fully\". A gate edge with `also` is open only when every gate it names"
+                         " is open too. Doors that ask yes/no: a leg through one carries `needs` (what opens it, in "
+                         "words). interrupted/prompt_door: the trip faced the door and pressed A, and its question is "
+                         "open (`door` {at, map, face}): choose(0) (YES) goes through, then call again (`resume` "
+                         "says so). failed/door_locked: the door showed only a message; the hint has the text and what "
+                         "opens it. failed/no_door_front: no walkable tile in front of the door on the planned side "
+                         "(\"reachable on the live grid\": the room in memory walls it off). failed/door_ahead: you "
+                         "stand on a door's front tile facing another way; the hint names the tile and the way to face."
+                         " A door that opens on a game variable is open or closed by its value: its `needs` says \"(it "
+                         "reads N)\". interrupted/door_condition_unknown (before any press): the way goes through a door whose "
+                         "lock is a game variable that cannot be read, or a beaten trainer whose flag cannot be read (asked on any plan of the call, also after a live-grid "
+                         "leg or a replan; earlier legs may have been walked); `doors` [{map, at, needs}]; call again with "
+                         "try_doors=True to walk there and try it (each `resume` then keeps try_doors=True). A door whose room a game variable picks after its "
+                         "question is closed for planning. Live grid: when the stored graph has no route or no region "
+                         "for your tile, the trip first walks on the room as it is in memory to the nearest warp whose "
+                         "far side leads on (a leg with `kind: \"live_grid\"`). no_path and not_on_graph then carry "
+                         "`tried_warps` (warp tiles of this map that lead on but the live grid cannot reach; up to 4, "
+                         "nearest first; [] when none leads on), `live_nodes` (the stored regions your live region "
+                         "shares tiles with; several or none: the room differs from the ROM layout) or `live_unread: "
+                         "true`, and `closed` for a gate past a warp the live grid reaches. Legs carry "
+                         "`triggers_on_path` and a stopped leg's `trigger`; step_trigger and warp_ahead stops give no "
+                         "`resume`; a stop before a battle step trigger carries `resume` on every leg, the last walk to "
+                         "the target tile included (walk_to onto that tile, then call travel_to again). trainer_ahead with `arrival` and the surf bit keys as walk_to. "
+                         "failed/world_graph_stale (also heal_at_center, the PC tools, buy and sell): the world data "
+                         "was extracted before the current walk rules; nothing was pressed; walk_to, step and "
+                         "find_encounter still work. failed/bad_target for an unknown place may carry `buildings` (the "
+                         "named buildings, up to 10, of a town a word of the query names) and `buildings_not_listed` "
+                         "(how many more). A building may be named from the sign nearest its door (\"<town>: <name>\");"
+                         " one with no readable sign keeps \"building (door at x,y)\". Names match with the gender "
+                         "signs kept and accents folded. Rides (a boat or another story script that takes you to "
+                         "another map): travel_to never rides. When the only way, or a cheaper way whose ride is surely "
+                         "offered, goes over one, it walks next to the ride's start and stops with interrupted/ride, "
+                         "nothing pressed there: `ride` {map, at, to, to_name, via?, stand, face, condition?}; `via` "
+                         "says how it goes (\"cable car\") when the world data knows it. Face `face` and"
+                         " interact, then advance_dialog, and choose (YES is 0) at its question; once you land, call "
+                         "travel_to again. `condition` says why the ride may not be offered yet (the one who offers it"
+                         " is hidden by a story flag not known clear, its script runs only behind a game variable "
+                         "that can not be read, or it checks a story flag not known set or an item not known in the "
+                         "bag first); such a ride never wins over a walking way; one whose variable condition reads "
+                         "holding carries no variable doubt. When that story flag reads set (the one who offers it is "
+                         "not there) or its variable condition reads failing, it is \"not offered now\" and nothing is "
+                         "walked: failed/no_path with `ride`, the way closed until the ride is offered. The walk to the ride's start stops as "
+                         "any leg does; that holds when the ride is behind a warp too, and such a ride is never planned while "
+                         "another ride or way exists. A leg a current carried on (carried) is planned on from where "
+                         "you settled. failed/ride: a ride a map script starts (no tile to walk to); the hint"
+                         " says so. Any other story script still closes the way (no_path).",
+            "find_encounter": "Ends done/battle when one begins; interrupted on a stop while pacing (dialogue, a map "
+                              "change, step_budget after max_steps; rods: max_casts). failed with nothing pressed: "
+                              "bad_method, not_in_overworld (the hint says what the screen is and the call that fits it; a battle open"
+                              " or starting is interrupted/battle as walk_to), not_surfing, no_encounter_tiles (none on this map) or "
+                              "no_free_tile_to_pace (tiles can be reached but no tile next to one is free to pace onto: a "
+                              "wall, a warp or a trainer's sight on every side) or "
+                              "no_reachable_encounter_tiles (the hint names the nearest tile and the gate, e.g. a Cut"
+                              " tree, that walls it off); both hints name the nearest map you can reach with "
+                              "encounters of that method, the travel_to to get there and whether its encounter is still "
+                              "unused, already used (or not counting yet: a battle there spends nothing) or not known: "
+                              "it never walks there itself. A tile the live grid walls off (an object in a gap) is "
+                              "skipped for the map's next reachable one. Rods cast from the shore you face, like `fish`. "
+                              "Water needs you to be surfing (the surf bit is still a prior: refused as "
+                              "not_discovered while it reads not surfing). rule_blocked when this area's encounter is"
+                              " already used, unless purpose=\"grind\" (battles for experience, only on a used area: on"
+                              " an unused one it is rule_blocked). A map with no wild table for the method (a town "
+                              "with no grass) is never refused as unused: there it says no_encounter_tiles. "
+                              "encounter_at_risk (nothing pressed): no Poke Balls in the bag, the lead below half HP or an unusable gift (D-177),"
+                              " or only one Pokemon alive while the run owns another living one (in the PC); call "
+                              "again with confirm=True to go ahead. Refused (rule_blocked, nothing pressed, even with"
+                              " confirm=True) while the lead is dead by the rules (healed after it fell): bury it "
+                              "first. An Egg hatching stops it as walk_to does. Encounter tiles come from the ROM's "
+                              "tile table (`tiles_basis` as walk_to); the hints say \"land encounter tiles\" or \"water "
+                              "encounter tiles\" and which basis was used. no_encounter_tiles also comes before any "
+                              "pacing when the area data gives this map no table for the method. Tiles behind a step "
+                              "trigger that needs an item are used only when the bag holds it (an unread pocket keeps "
+                              "them closed, and the refusal says so); it paces off costly trigger tiles when it can. "
+                              "Refused (rule_blocked, nothing pressed) while the lead is an unusable gift (D-177): "
+                              "deposit it or put another in front.",
+            "fish": "Uses the rod from the bag (start menu, BAG, the rod, USE; no registered-item shortcut) after "
+                    "turning to the adjacent water: failed/no_water when none is next to you (walk_to a shore tile), "
+                    "failed/no_rod when you carry none, failed/not_discovered when the Key Items pocket is not "
+                    "discovered. Presses A the moment \"Oh! A bite!\" shows. done/battle: the encounter's method is the"
+                    " rod; done/no_bite (cast: no_nibble or got_away). rule_blocked when this area's (rod) encounter "
+                    "is used: grind with find_encounter(method=\"rod\", purpose=\"grind\"). encounter_at_risk as "
+                    "find_encounter. Refused (rule_blocked, nothing pressed) while the lead is dead by the rules "
+                    "(bury it first) or an unusable gift (D-177).",
+            "heal_at_center": "Without `town` the pick is the Center whose way crosses the fewest unbeaten trainers' "
+                              "sight (none when any way is safe; a way across a tile two trainers see at once ranks "
+                              "last), then the fewest steps; when that pick is not the nearest Center, nothing is "
+                              "pressed: interrupted/choose_center with `center` (the pick and why) and `centers`: "
+                              "call again with town=<name>. `center`: {town, map, steps, trainers_on_path, why}; "
+                              "`centers`: up to 6 reachable Centers by steps [{town, map, steps, trainers_on_path, "
+                              "two_trainers?}]; `steps_note`: the steps come from the map graph, which does not know "
+                              "scripted blocks (a road closed by the story, weather that needs an item). An unknown "
+                              "`town` is failed/bad_target with `towns`, nothing pressed; failed/no_places when the "
+                              "ROM's place data has no Center. When the way crosses an unbeaten trainer's sight it "
+                              "returns interrupted/trainer_ahead at once (nothing pressed; the trainers and their "
+                              "teams in the hint, a double-battle trainer marked, `double` / `two_trainers` on the "
+                              "stop; a battle step trigger is named as one that \"starts\" or \"may start\" a battle, "
+                              "with walk_to(x, y) onto exactly that tile as its way through) unless fight_trainers=True. The walk's own stops (detour, encounter_at_risk "
+                              "unless confirm=True, a battle, dialogue, any prompt it does not know) come back with "
+                              "travel_to's `resume` said for heal_at_center: call it again. A ride, step_trigger or warp_ahead stop comes back as travel_to gives it, with no `resume`, its `ride`, `door`, `trigger` and `arrival` copied: do what its hint says first (take the ride: interact at it, answer as the game asks), then call again."
+                              " A result without a heal has `healed: false` and `party_hp: "
+                              "{now}` only, and its hint names a member under half HP with the potions in the bag "
+                              "(use_item heals where you stand) and every member with a status, with what its ability"
+                              " does with it (e.g. Poison Heal, Guts), its cure in the bag or the Center, and for "
+                              "poison whether walking hurts it in this game; `party_hp` rows carry each member's "
+                              "`status`. done/healed records a `heal` event with every member's HP before and after; "
+                              "done/healed_unverified: some party slots could not be read, so no heal event is "
+                              "written (check `team`); failed/not_healed: the dialogue ended but the hint's Pokemon "
+                              "are still hurt; failed/nurse_not_found: no one at the nurse's tile; failed/no_access_to_nurse: no "
+                              "reachable tile in front of her; an `interact` refusal at the nurse (door_ahead, "
+                              "facing_unknown, tiles_unread) or interrupted/moved comes back as itself with its hint; "
+                              "failed/no_heal_prompt: talking to her opened no choice "
+                              "prompt (`text_seen`). Refused (rule_blocked, nothing pressed) while a dead Pokemon is in the"
+                              " party, since the nurse would revive it. After done/healed it saves: `saved: true`, or"
+                              " `saved: false` with `save: {status, reason, hint}` (a failed save never fails the "
+                              "heal). failed/nurse_blocked: an object stands on every reachable tile in front of the "
+                              "nurse (a wanderer is waited for once, 300 frames, nothing pressed); `blocked_by` "
+                              "{local_id, at} names it (\"the only reachable tile\" when there is one); "
+                              "heal_at_center(town=...) goes to another Center. That wait may end in "
+                              "interrupted/battle or failed/not_in_overworld. A door_condition_unknown stop names the "
+                              "travel_to(<target>, try_doors=True) to make first, as heal_at_center takes no "
+                              "try_doors."}},
+    "battle": {"question": "What do the battle numbers mean, and what can a battle tool return?",
+        "tools": {
+            "battle_preview": "the numbers",
+            "battle_turn": "one decision",
+            "catch": "throw a ball",
+            "learn_move": "the learn-a-move prompt",
+            "answer_prompt": "the other yes/no prompts",
+            "choose_party": "who fights beside a partner"},
+        "details": {
+            "battle_preview": "Rows (`mine`: your active Pokemon's moves against the foe; `theirs`: the foe's against"
+                              " you): minPct/maxPct are % of the target's max HP; `ko` accounts for its current HP; "
+                              "`expected_pct` (average roll x hit chance x chance to act); `hit`, `crit_chance`, "
+                              "`critMaxPct` (the top roll on a crit); `pp` on your rows. `kills_on_rolls`: \"n of 16\" "
+                              "on a one-hit move whose `ko` is a chance: how many of the 16 damage rolls KO the "
+                              "target at its current HP (crits not counted); absent on a sure or no KO, on multi-hit "
+                              "moves and when the row's numbers were adjusted after the calc. A 2-5-hit move has "
+                              "`hit_count` [fewest, most]: minPct assumes the fewest, maxPct, critMaxPct and ko the "
+                              "most, expected_pct the average; its `ko` for a one-hit KO reads e.g. \"OHKO on 4 or 5 "
+                              "hits (30%)\" (weighted by the game's hit odds: 2 and 3 hits 35% each, 4 and 5 hits 15% "
+                              "each; with Loaded Dice 4 or 5 at half each), for a 2HKO or slower both ends, e.g. "
+                              "\"guaranteed 3HKO at 5 hits; possible 6HKO at 2 hits\"; Skill Link reads as a fixed 5 "
+                              "hits. `no_effect` (the reason: a type immunity or an ability such as Water Absorb; "
+                              "0%). `effects`: secondary effects, stat changes named (\"50% Defense -1\"), with "
+                              "\"(Contrary: raises it)\", \"(Contrary: lowers it)\" or \"(Simple: doubled)\" when the "
+                              "affected Pokemon's ability turns it; the target's Shield Dust or Covert Cloak hides "
+                              "only effects on the target, Sheer Force only chance effects. Against a Pokemon "
+                              "underground, in the air or underwater (Dig, Fly, Dive): `misses` (it cannot reach it "
+                              "if it moves first), `hidden_x2` (its numbers are doubled) or `x2_if_you_move_first` "
+                              "{minPct, maxPct, critMaxPct} (the order is uncertain; `ko` adds the KO they make). "
+                              "`survives_at_1` (Sturdy or a Focus Sash at full HP, every fact read: that one hit "
+                              "cannot KO, and `ko` says so; a second hit, a multi-hit move or a Mold Breaker-type "
+                              "attacker still KOs) or `may_survive_at_1` (a Focus Band, or the attacker's ability "
+                              "unread: `ko` says \"unless\", still counted as a KO). `blocked` and `fails` say why a "
+                              "move is blocked or fails now; a status move has `works` (true, false, or \"unknown\" "
+                              "when its effect is not modelled: never count on it) and `why`. `damage: \"unknown\"` and"
+                              " no numbers when a move's power cannot be known (every move when the ROM's move data "
+                              "is not verified: see `note`); moves whose damage a rule fixes (OHKO moves, Super Fang,"
+                              " Endeavor, Psywave) have those numbers; moves that return damage taken (Counter, "
+                              "Mirror Coat, Metal Burst, Bide) have only `maxPct` with `bound: true` (at most that) "
+                              "and `why`. `ability_unmodelled` (an ability the calc does not know) gives a foe row, "
+                              "and our row against our own ally, `could_be_up_to` / `crit_could_be_up_to`: judge KOs "
+                              "by these bounds, not maxPct (`ko` and `warnings` do); `ability_applied` names a ROM "
+                              "ability already in the numbers. `if_used` on a foe setup move: its best hit, speed and"
+                              " boosts after it. `self_damage_pct` (recoil, contact chip), `self_damage_on_miss_pct` "
+                              "(a crash on a miss) and the top-level `confusion_self_hit` are damage to your own "
+                              "Pokemon. `grows` / `grows_to` / `next_hit` / `power_assumed`: a move whose power "
+                              "changes (our growing move can out-damage its maxPct by `grows_to`). `no_pp`: a foe "
+                              "move at 0 PP (numbers kept); `foe_struggle` with a `struggle` row: the foe has no PP "
+                              "left and will use Struggle. `weather_uncertain`: the weather may be suppressed, or a "
+                              "weather or terrain line this ROM may word differently left the field open (`field.source`"
+                              " reads \"text (unconfirmed phrases: ...)\", `weather_may_be` / `terrain_may_be` list the "
+                              "states it may be in, a warning names them); the row is then the worse of every state: a"
+                              " foe row the larger numbers, yours the smaller, and a foe move is shown failing (such as "
+                              "under Psychic Terrain) only if it fails in every state, yours if it fails in any. `fallback`: the calc did not know a name and used a "
+                              "stand-in. `countered` on your damage rows: {move, maxPct} when the foe knows Counter /"
+                              " Mirror Coat / Metal Burst for this move's category: the most it could send back, % of"
+                              " your max HP, from your top hit (crit counted, capped at the HP the foe has left; all the"
+                              " foe has left (x the factor) when our row is unsure or lowered on purpose: unknown hit,"
+                              " an unmodelled ability of ours, suppressed weather, an unsure Flash Fire / Stakeout / "
+                              "Slow Start / Supreme Overlord fact, or Rivalry with a gender unread); Shell Side Arm and "
+                              "Photon Geyser count as both categories; in doubles a spread move's bound is from its "
+                              "full hit; absent when your lowest hit surely KOs and nothing lets the foe survive at 1"
+                              " HP. Order: each row has `goes_first`, 1, 0 or the chance it moves first: for your row"
+                              " the worst case over the foe's usable moves, for a foe row the worst case for you over"
+                              " your usable moves (usable: not blocked and not failing, and not at 0 PP for your own "
+                              "moves; a foe move shown at 0 PP still counts, its PP read may be stale; only the "
+                              "locked move when a side is locked). `goes_first_range` [min, max] when it depends on "
+                              "which move the other side picks. `goes_first_unknown: true` on your rows when the "
+                              "foe's moves are unread: `goes_first` is shown as 0 (unknown is not safe) and your rows"
+                              " claim no flinch and no \"moves first\". `order` says who moves first for the pair named"
+                              " in `order.basis` {you, foe} (each side's highest expected-damage usable move, not a "
+                              "prediction) and why (speed, priority, Trick Room, Stall / Lagging Tail); `speed` is "
+                              "the plain speed comparison; `order.priority` lists every move of either side outside "
+                              "priority 0 (Prankster, Gale Wings, Triage, Grassy Glide included) with the other "
+                              "side's moves it goes before or after, or why it fails (Psychic Terrain against a "
+                              "grounded target, Queenly Majesty, Fake Out after its user's first turn); such a row "
+                              "has `priority`. `act`: each side's chance to act this turn (sleep, paralysis, "
+                              "confusion, flinch) with `reasons`; yours is the worst case over the foe's moves that "
+                              "go first and can flinch you (Fake Out on its first turn: 0). Truant reasons: \"Truant: "
+                              "loafs this turn\" (p 0), \"Truant: acts this turn, loafs next\" (it loafed last turn, "
+                              "moved two turns ago, or just came in; a Pokemon dragged in by Roar, Whirlwind, Dragon "
+                              "Tail, Circle Throw or Red Card counts as switched in), \"Truant: loafs every other turn"
+                              " (phase unknown)\" (the foe, p kept) or \"Truant: loafs every other turn (phase unknown,"
+                              " assumed to loaf)\" (yours, p 0; always so in doubles for now); when this ROM's battle "
+                              "strings do not confirm the loaf or recharge line, a foe's reads \"Truant: phase unknown, "
+                              "assumed to act (...)\" and yours \"assumed to loaf\"; a suppressed Truant "
+                              "(Gastro Acid) gets none. `hp`, `status`; `boosts`: non-zero stat stages per side "
+                              "(absent when none); `conditions`: statuses, screens, hazards and locks inferred from "
+                              "battle text and RAM; `field`: weather and terrain (`field_known` false when nothing "
+                              "was tracked); `end_of_turn`: the residual damage and healing after the moves; "
+                              "`stats_note`; `notes`. `warnings` flag what changes the call: a foe about to heal, a "
+                              "move lock, uncertain stats, a foe setup move's KO, a foe priority move that goes first"
+                              " and can KO or flinch you (a positive-priority foe move when it goes before any of "
+                              "your usable moves, a priority-0 or lower one only when it goes before all of them). "
+                              "`facts`: each side's types, ability and held item ({\"you\", \"foe\"}; doubles per "
+                              "position; each switch-in row has its own). `item_notes`: one line per side for a held "
+                              "healing berry (when it heals; the amount doubled for a holder with Ripen, and the note"
+                              " says so) and for an ability that turns stat changes or the holder's type (Contrary, "
+                              "Simple, Color Change); absent when there is nothing to say. `switch_ins`: per living "
+                              "bench Pokemon (none dead by the rules, even above 0 HP; one sharing a personality with a "
+                              "fielded one, a Shedinja beside its Ninjask, is listed, though battle_turn refuses that "
+                              "switch) {slot, name, hp (after entry "
+                              "hazards), entry (with hazards on your side: damage, lines, status, speed it takes on "
+                              "coming in), facts, theirs (the foe's moves against it at that HP, with the entry "
+                              "status and Speed drop, stat stages otherwise zero; each row with `goes_first` and "
+                              "maybe `goes_first_range`), warning (it faints on entry; one foe hit, or a crit, can KO"
+                              " it; a foe move's damage against it is unknown, or the foe's moves are unread: never "
+                              "safe)}. `catch` (wild battles): each ball's odds (`catch_assumes` says what they "
+                              "assume), or {\"refused\": ...} with the rules engine's refusal (area used, dupe, not "
+                              "counted, run over). `run` (wild battles only; {\"unknown\": \"battle type unread\"} when the battle's "
+                              "kind cannot be read): {chance, next_chance, tries}: the "
+                              "chance RUN works now and on the next try (each failed try adds 30/256 by the game's "
+                              "formula; it uses the raw Speed stats, stat stages do not count); `sure` names what "
+                              "guarantees escape (Ghost type, Smoke Ball, Run Away, or you are not slower: chance "
+                              "1.0); `blocked` names what stops it (the foe's Shadow Tag, Arena Trap, Magnet Pull, or"
+                              " a trap on you: chance 0); `chance: null` with `unknown` when a factor cannot be known"
+                              " (the foe's ability unread, or earlier tries lost to a server restart). Running uses "
+                              "the area's encounter. `trainer_items` (trainer battles): the foe trainer's bag items "
+                              "from the ROM's trainer data, minus the ones this battle's text shows it used: "
+                              "{trainer, items}, with `used_unknown: true` when some item lines were not read (then "
+                              "`items` may list more than it has left, never fewer); {items_unknown: [names]}: "
+                              "several trainers have this party with different items; {unknown: why}: the trainer "
+                              "could not be matched or read, its items are not known (never read that as \"no items\");"
+                              " no key for a matched trainer with no items or a wild battle. Held items are in "
+                              "`facts` / `item_notes`. `exp_over_cap` {members: [{name, level, cap, exp_to_next, "
+                              "gain_up_to, from (the foe), passes_cap}], note} in any battle (wild or trainer, single"
+                              " or double) when one KO of a living foe could take a living member past the level cap:"
+                              " who gains is the whole party with the Exp. Share on, else the Pokemon on the field; "
+                              "gain_up_to is an upper bound (no double-battle split). In a wild battle with balls the"
+                              " same note is `catch_level_cap` (a catch gives exp as a KO does; catching is never "
+                              "refused for it). Both only inform. Doubles: `format`, `seats` and, per position, "
+                              "`mine` {left, right: rows per move with `screen`, `needs_target`, `spread` and `vs` "
+                              "per target it can hit}, `theirs` {foe_left, foe_right: each foe move against each of "
+                              "yours}, `partner` (partner battles: its moves), `switch_ins`, `order` (by effective "
+                              "speed; `tie: true` on battlers of equal speed, which the game orders at random; "
+                              "`priority` lists the moves outside priority 0, which go before every lower priority "
+                              "whatever the speed), `field` (`field_known` false and a \"field unknown\" note when "
+                              "nothing was tracked), `warnings` (including the two foes together KOing one of yours) "
+                              "and `notes`; their rows carry no `goes_first`: read `order`. Damage against your "
+                              "Pokemon is always the full number (a spread move's reduced number is the extra "
+                              "`spreadPct`); your spread move against the foes shows the reduced number while it hits"
+                              " two or more (`fullPct` is the full one, which applies if the other target faints "
+                              "first; `fullPct_x2_if_you_move_first` its double against a hidden foe). A row with "
+                              "`refused` opens a target screen not discovered for this ROM (battle_turn refuses it). "
+                              "The foe's moves come from RAM and its EVs are inferred: its numbers are estimates.",
+            "battle_turn": "{\"move\": 0-3}: with every move at 0 PP, any slot presses FIGHT and the game uses Struggle"
+                           " (`struggle: true`); under Encore (battle_preview warns: must use X) FIGHT opens no move "
+                           "menu: any slot plays the locked move, done/turn with `forced` {move, asked, note}. "
+                           "{\"switch\": 0-5 or nickname}: a party slot from the `party` list, never the one on the "
+                           "field or a fainted one: from the action menu it switches voluntarily; at the party menu a"
+                           " faint or \"Use next POKeMON?\" opens (interrupted/choose_switch) it sends that slot out, "
+                           "and slots then follow the menu's order, which can differ from the party order after a "
+                           "switch: take the slot from the `party` list in the choose_switch result, never from an "
+                           "earlier get_state or preview. A slot dead by the rules is refused (rule_blocked) whatever"
+                           " its HP reads; so is an unusable gift (D-177) unless no other living usable Pokemon of "
+                           "yours is in the party (then the forced switch goes through: a white-out under the run's rule, D-206); a Pokemon that shares its "
+                           "personality with one on the field (a Shedinja beside its Ninjask) is refused "
+                           "(illegal_action, \"... not supported yet\"); nothing is pressed if the menu is not as expected; the foe hits the "
+                           "incoming Pokemon this turn (the preview's `switch_ins`). {\"run\": true}: refused with "
+                           "nothing pressed in a known trainer battle, and in a wild battle whose preview `run` reads `blocked` "
+                           "(failed/illegal_action, the reason in the hint: Arena Trap, a binding move...); allowed "
+                           "while the battle kind cannot be read "
+                           "(in a trainer battle the game itself then says no). {\"item\": name, \"target\": ...}: by its"
+                           " in-game name, if the rules allow items in battle: medicine on the party slot `target` "
+                           "(from 0 as for switch, or a nickname; the in-battle menu's own order is matched by "
+                           "personality), or an X item / Guard Spec. / Poke Doll on the active Pokemon with no "
+                           "target. Refused with nothing pressed: unknown_item, not_in_bag, needs_target, bad_slot, "
+                           "dead (0 HP: no Revive either), not_usable (no battle use; a ball: use catch; an "
+                           "Ether-type item that asks for a move), bad_action (a target for an item that takes none),"
+                           " rule_blocked (banned, or no items in battle). failed/no_effect when the game says it "
+                           "won't have any effect: back at the action menu, the item kept, the turn not spent. A used"
+                           " item comes back as `item_event` (item_used, HP before and at the end of the call). "
+                           "{\"evolution\": \"allow\"|\"cancel\"}: answers an evolution scene it stopped at (the packet "
+                           "shows the stats and moves before and after; cancel holds B through the scene and is permanent for "
+                           "that level-up). After a cancel `evolution` says what happened: {asked, evolved (true, false "
+                           "or null when unknown), species}; if the game evolved it anyway the log has the evolution "
+                           "and its moves, not a cancel. Names: unknown_name and bad_slot are refused with the party by index in the "
+                           "hint, nothing pressed. Results. done/turn: `state_summary` is the next preview "
+                           "(battle_preview's fields). Its `switch_ins` rows are compact: slot, name, hp, entry, "
+                           "warning, and each foe move's prediction (move, maxPct, critMaxPct, ko, could_be_up_to, "
+                           "crit_could_be_up_to, bound, damage, grows_to, x2_if_you_move_first, fullPct, goes_first, "
+                           "no_effect, blocked, fails), its dangers and unknowns (ability_unmodelled, kills_on_rolls,"
+                           " weather_uncertain, why, error, status, works, fallback), its `effects` on the incoming "
+                           "Pokemon (not the foe's own \"self\" effects) and `crit_chance` when 50% or more; "
+                           "`switch_ins_full: \"battle_preview\"`: battle_preview has the full rows (minPct, facts, "
+                           "every effect, hit, expected_pct). In a double battle the per-target rows (`mine[].vs`, `theirs[].vs`) "
+                           "drop the repeated `pp` and a `crit_chance` under 0.5, and the foes' rows also drop "
+                           "`minPct`, `hit` and `expected_pct`. Hit records: `source: \"leech_seed\"` is the seeded one's drain, with `heal: true` "
+                           "the seeder healed (negative `damage`; `unknown: [\"heal_cap\"]`: at most that much); a "
+                           "binding move's damage each turn is `source: \"move\"` with that `move` and the user's side "
+                           "(`attacker` null with `unknown: [\"attacker\"]` when its use was not seen); a move that "
+                           "targets its own user writes none. done/battle_won, battle_lost, ran, caught, foe_fled "
+                           "when the battle ends (`state_summary` is the overworld state); done/outcome_unknown when "
+                           "it ended but how could not be read (logged as unknown, never as a loss). "
+                           "interrupted/choice_prompt with prompt_kind, `prompt_basis` (\"script\" or \"text\", as "
+                           "get_state) and text (learn_move: call learn_move; "
+                           "use_next, nickname, shift: call answer_prompt); interrupted/evolution with a packet; "
+                           "interrupted/choose_switch at the party menu; interrupted/unknown_screen when the screen "
+                           "is not recognised (nothing pressed); interrupted/double_battle_unsupported in a wild "
+                           "double battle or one beside a partner (nothing pressed: call ask_user, never "
+                           "press_buttons). failed with nothing or only the cursor moved: not_my_turn, "
+                           "illegal_action, bad_action, menu_desync, not_discovered, timeout; failed/move_refused "
+                           "when the game refused the move (its text in the hint; never retried); failed/trapped when"
+                           " the game refused a switch (a trapping move or ability); failed/switch_unconfirmed when "
+                           "the party menu closed but the chosen Pokemon never showed as active (check get_state "
+                           "before acting). A result whose hint is not the battle text carries `lines`, the battle "
+                           "pages the call read (a failed call's too); a KO whose move page was never read names the "
+                           "move from PP, an Encore/Choice lock or the last move (the hit's `move_source`). `retried:"
+                           " true`: a dropped move press was pressed once more; when the turn played and the next "
+                           "turn's move menu ended up open, one B gives done/turn at the action menu, else "
+                           "failed/menu_desync still carries the turn's `hits` and HP and nothing more is pressed. "
+                           "Battle tools return to the Fight/Bag menu themselves from an open move menu or battle bag"
+                           " (one B per menu level, read back after each; failed/menu_desync if it does not appear; "
+                           "`closed_first` in the result says which they closed); "
+                           "the party menu, prompts and text get no B. Double battles (get_state's `battle.format` is"
+                           " \"double\"; a walking tool's trainer_ahead stop with `double: true` says one is coming): "
+                           "each order is {\"pos\": \"left\"|\"right\"} plus exactly one of \"move\": 0-3 (+ \"target\"), "
+                           "\"switch\": 0-5 or nickname, or \"item\": name (+ \"target\": a party slot or nickname). A "
+                           "move's `target` (\"foe_left\", \"foe_right\", \"ally\" or \"self\") is required exactly when its "
+                           "preview row has `needs_target: true` (the game opens the target picker this turn) and "
+                           "must be one of the row's `vs` keys; otherwise leave it out (if given, it must be the one "
+                           "Pokemon the move will hit). Leave out a position that is empty or gets no action menu this "
+                           "turn: recharge, a move that locks it for several turns (Rollout, Outrage, Thrash, Uproar)"
+                           " or Bide; an order for it is refused (`refused` reason bad_action, \"leave it out\"). The single forms are refused in a double battle (bad_action) and "
+                           "`orders` in a single battle; {\"advance\": true} works in both. Every order is checked "
+                           "before any press: failed/illegal_action with `refused` [{pos, reason, hint}] (bad_action,"
+                           " illegal_action, rule_blocked or not_discovered: a missing or extra order, a foe's "
+                           "position, an empty move slot, 0 PP, a move blocked by Disable, Taunt, Encore or a Choice "
+                           "lock, a move whose target screen is not discovered, a wrong or missing target, a fainted,"
+                           " Egg or on-field switch slot, a slot ordered twice, a Pokemon dead by the rules on the "
+                           "field, whose only order is a switch) and nothing pressed. Orders are entered left, then "
+                           "right. If one fails after another was entered, the tool backs out with B through screens "
+                           "it has identified (read back after each) and the result has `entered`, `held` (the orders"
+                           " the game still holds), `unknown` (those it could not tell; only when any) and `at` "
+                           "({pos, phase} now); every other failed or interrupted result after orders were entered "
+                           "also has `held` and, when any, `unknown` (none held once the turn's text was paged). A "
+                           "call made at the right's action menu while the left can act first takes the left's held "
+                           "order back with B; failed/menu_desync if the game keeps it (call ask_user). "
+                           "failed/move_refused: the game refused an order (the position, the move and the game's "
+                           "text in the hint); the tool pages that text with one A, reads the seat's menu back and "
+                           "backs out to your first action menu, so `held` is normally []; if no menu came back, "
+                           "`held` and `unknown` say what the game may still hold. failed/no_effect: an item would "
+                           "have no effect (kept, turn not spent). Under Encore the Pokemon still gets its menu: order the "
+                           "locked move's slot (others "
+                           "are refused when the lock is known): done/turn has `forced` {positions, note}. done/turn "
+                           "adds `format`, `entered`, `item_events`, `switched_in` {pos: {nickname, personality}} and"
+                           " `actives` {pos: personality}; `hits` carry `attacker_pos` and `target_pos` (one hit per "
+                           "target of a spread move), faint events carry `pos`. No B is pressed to leave a move menu "
+                           "or bag in a double battle: battle_turn needs one of your action menus (else not_my_turn, "
+                           "nothing pressed). When one of yours faints: interrupted/choose_switch with `position` "
+                           "(whose party menu is open) and `empty` (positions that will stay empty: no Pokemon left "
+                           "to send); {\"switch\": n} fills that position (with two empty, another choose_switch "
+                           "follows); a Pokemon already on the field or already sent to the other position is "
+                           "refused, nothing pressed.",
+            "catch": "Opens the bag, the Poke Balls pocket, selects `ball` and uses it; needs that ball in the bag. "
+                     "From an open move menu or battle bag it returns to the Fight/Bag menu first (one B per menu "
+                     "level, read back after each; failed/menu_desync if it does not appear; `closed_first` says "
+                     "which it closed). failed/not_discovered "
+                     "when the bag is not yet discovered for this ROM (nothing pressed); failed/menu_desync when the "
+                     "bag cursor did not land on that ball (nothing thrown; the bag may still be open: check "
+                     "get_state); interrupted/double_battle_unsupported in a wild double battle or one beside a "
+                     "partner (nothing pressed: call ask_user); a trainer double battle is refused like any trainer "
+                     "battle (illegal_action). The rules engine refuses (rule_blocked, nothing pressed) when the "
+                     "encounter's area is used, it is a dupe, it does not count (not_counted: no Poke Balls received "
+                     "yet), the ball is in the rules' banned_items, or the run is over; rule_check_failed when the "
+                     "rules cannot be checked (e.g. no encounter verdict for this battle): fail closed, nothing "
+                     "pressed. A catch gives exp as a KO does: `level_cap` (the preview's `catch_level_cap`, read "
+                     "before the throw) is a note, never a refusal. A first catch's Pokedex page (\"... data was added to "
+                     "the POKeDEX.\") gets one A, as the level-up box does, and the call goes on to the nickname "
+                     "question. failed/no_ball (nothing pressed): that ball is not "
+                     "in the bag.",
+            "learn_move": "The previous result's prompt packet has the new move and the current ones. A slot answer "
+                          "to an open \"Stop learning X?\" is refused with nothing pressed. In a battle: done/turn or "
+                          "the battle's end after the text, or interrupted/choice_prompt if another prompt follows; "
+                          "None logs move_skipped only once \"did not learn X\" shows (else "
+                          "interrupted/unexpected_text, nothing more pressed). Outside a battle (TM, Rare Candy): "
+                          "done/replaced or done/skipped (a `move_skipped` event {move, slot, personality, item when a TM} in "
+                          "`new_events`, logged only after the game's \"did not learn\" page, else failed/not_verified; "
+                          "its `slot` is the party slot counted from 0, a field it could not read is null and named in "
+                          "`unknown`); when a Rare Candy's learn goes on, interrupted/learn_move "
+                          "(another level-up move), interrupted/evolution_learn_move (with `packet` and `move`: call "
+                          "learn_move again) or interrupted/evolution_learn_refused (call ask_user); its result "
+                          "carries an `evolution` event when the learn went on into an evolution (stopped, with a "
+                          "note, when the use_item that raised the question had allow_evolution=False). "
+                          "failed/bad_slot outside 0-3. On the forget screen it presses Down, Down, Up, Up (or Up, "
+                          "Up, Down, Down near the bottom) to find its cursor, then moves to the slot; "
+                          "failed/menu_desync (no A on a move; the hint says what was pressed and gives the hand "
+                          "steps) when it cannot; move_learned is logged from the party's moves, also when you finish"
+                          " by hand, and `warning` says so if another move than the slot's was forgotten; "
+                          "failed/not_discovered (nothing pressed) when the forget screen is not yet discovered; a "
+                          "forget screen an earlier call left open is finished by learn_move(slot) from where its "
+                          "cursor is. failed/forget_refused (an HM move): the forget screen is still open; its hint "
+                          "says how to get back to the prompt and pick another slot or None. It works the same in a "
+                          "trainer double battle; interrupted/double_battle_unsupported if the text after it leads "
+                          "into a wild double battle or one beside a partner (call ask_user).",
+            "answer_prompt": "Outside a battle it answers only an Egg hatch's \"nickname the newly hatched X?\" (after "
+                             "advance_dialog's interrupted/hatch_nickname_prompt): yes opens the naming keyboard "
+                             "(interrupted/naming_keyboard: call nickname), no goes back to the field; "
+                             "failed/not_discovered (nothing pressed, the hand steps in the hint) where this ROM's "
+                             "hatch scene is not discovered. It works the same in a trainer double battle (a party "
+                             "menu then stops as battle_turn's choose_switch, with `position`); "
+                             "interrupted/double_battle_unsupported in a wild double battle or one beside a partner "
+                             "(nothing pressed: call ask_user). Refused with nothing pressed: failed/cursor_on_no for \"yes\" "
+                             "while the yes/no cursor reads on NO (A would answer No; \"no\" always presses B), "
+                             "failed/wrong_tool on a learn-move "
+                             "or \"Stop learning X?\" prompt (use learn_move), failed/unknown_prompt on a prompt it does "
+                             "not handle (`text` in the result). Refused with rule_blocked for \"yes\" while only unusable gifts (D-177) of "
+                             "yours are alive and none is on the field: at a wild battle's \"Use next POKeMON?\" it would "
+                             "send one out, a white-out (D-206); answer no and flee (D-209). Its refusals in a battle carry `prompt_basis` "
+                             "(\"script\" or \"text\", as get_state) beside `prompt_kind`.",
+            "choose_party": "Each pick is chosen by ENTER in its submenu and read back in RAM, then CONFIRM: "
+                            "done/chosen with `chosen` [{slot (from 0), nickname, personality}]. Pick fewer than 3 "
+                            "when fewer can fight. Refused with nothing pressed: not_live_checked (until battles "
+                            "beside a partner are live-checked only a test run may use it: call ask_user), bad_action"
+                            " (not 1 to 3 different slots), illegal_action (an empty slot, an Egg or 0 HP), "
+                            "not_choose_screen (that party screen is not open), not_discovered, rule_blocked (a "
+                            "Pokemon dead by the rules or an unusable gift, D-177), unknown_name, bad_slot. Any unexpected screen stops with "
+                            "nothing more pressed (failed/menu_desync, no_enter: the submenu shows NO ENTRY, "
+                            "too_many), with `chosen` so far: call ask_user, never press_buttons."}},
+    "field": {"question": "How do the party, item, PC, shop and naming tools work, and what can they return?",
+        "tools": {
+            "team": "the party",
+            "exp_share": "the Exp. Share",
+            "running": "running",
+            "pc": "the boxes",
+            "party_order": "swap slots",
+            "give_item": "hold an item",
+            "take_item": "take it back",
+            "use_item": "use an item in the field",
+            "use_repel": "a Repel",
+            "set_exp_share": "Exp. Share on/off",
+            "set_running": "run or walk",
+            "save_game": "save",
+            "pc_deposit": "party -> box",
+            "pc_withdraw": "box -> party",
+            "pc_move": "box -> box",
+            "bury": "the dead -> graveyard box",
+            "bench": "over the cap -> box",
+            "unbench": "back from the bench",
+            "buy": "a Mart purchase",
+            "sell": "a Mart sale",
+            "nickname": "the naming keyboard",
+            "interact": "press A on something",
+            "advance_dialog": "page dialogue",
+            "choose": "a prompt menu",
+            "press_buttons": "raw keys"},
+        "details": {
+            "party_order": "Start menu, POKeMON, slot A, SWITCH, slot B; entries chosen by their on-screen text, "
+                           "every press checked in RAM, the order read back: done/reordered with `from`, `to` (from "
+                           "0) and `personalities`. Refused (rule_blocked, nothing pressed) when a Pokemon dead by "
+                           "the rules or an unusable gift (D-177) would go to slot 0, whatever its HP reads. B back to the overworld at the end "
+                           "or on any failure; interrupted/menu_desync with `menu` (what was read instead) when a "
+                           "press did not reach the expected screen; failed/not_discovered when the field menus are "
+                           "not discovered (nothing pressed). An unknown name (unknown_name) or an index past the "
+                           "party (bad_slot) is refused with the party by index in the hint, nothing pressed; "
+                           "`resolved` names who the slot went to.",
+            "give_item": "Party menu, ITEM, GIVE, the item in its pocket. A \"swap items?\" prompt is answered yes only"
+                         " when its text names both the held item and the new one; any other prompt stops it "
+                         "(interrupted/unexpected_prompt) and presses No. done/given once the held item reads back. "
+                         "Refused with nothing pressed: rule_blocked (a dead Pokemon), not_in_bag, unknown_item, or "
+                         "the item already held. interrupted/menu_desync when the bag cursor is not on that item "
+                         "(nothing given, menus closed with B): check `bag`, then call again. An unknown name "
+                         "(unknown_name) or an index past the party (bad_slot) is refused with the party by index in "
+                         "the hint, nothing pressed; `resolved` names who the slot went to.",
+            "take_item": "Party menu, ITEM, TAKE; done/taken once the held item reads empty. Refused "
+                         "(holding_nothing) for one holding nothing. An unknown name (unknown_name) or an index past "
+                         "the party (bad_slot) is refused with the party by index in the hint, nothing pressed; "
+                         "`resolved` names who the slot went to.",
+            "use_item": "Start menu, BAG, the item, USE, then the Pokemon. PP items: `move` picks the move (from 0, "
+                        "in the order `team` lists them); failed/no_such_move when it names an empty move slot "
+                        "(nothing pressed). TMs/HMs teach the move: failed/cannot_learn or failed/already_knows with "
+                        "the game's text. done/used is checked in RAM (HP, level, species, moves, PP, bag count). "
+                        "failed/no_effect when the game used nothing up (its text, e.g. \"It won't have any effect.\", "
+                        "in the hint). interrupted/menu_desync when the bag row, move row or TM question was not the "
+                        "expected one (nothing chosen, menus closed with B): check `bag` and `team`, then call again. "
+                        "The Mach Bike with no slot gets on or off (SELECT when registered, else the bag's USE): "
+                        "done/got_on or got_off read back from the bike bit; failed/bike_refused with the game's words; "
+                        "failed/bike_state_unverified while the bit is not measured on this ROM (nothing pressed)."
+                        " An `evolution` event gives `from` and `to` as species names and `to_species` as the species id."
+                        " A move-learn prompt (Rare Candy level-up, TM with four moves) is NOT answered: "
+                        "interrupted/learn_move with the prompt text. An evolution that then asks to learn a move: "
+                        "interrupted/evolution_learn_move with `packet` and `move` (call learn_move), or "
+                        "interrupted/evolution_learn_refused when the scene could not be handed over (call ask_user)."
+                        " Evolutions are let through (B is never pressed on an evolution scene) unless "
+                        "allow_evolution=False, which stops a Rare Candy's evolution; a stone's cannot be stopped (it"
+                        " evolves and the notes say so); the learn_move that answers its interrupted/learn_move "
+                        "follows the same allow_evolution. Refused with nothing pressed: a dead or 0-HP Pokemon "
+                        "(revives included), an Egg, a banned item, an item not in the bag, and a Rare Candy or Exp. "
+                        "Candy that would pass the level cap (rule_blocked; for an Exp. Candy the hint says how many "
+                        "of each size still fit) or while caps are on but the cap (or, for an Exp. Candy, the "
+                        "Pokemon's growth rate or exp) cannot be read (cap_unknown), unless allow_over_cap=True "
+                        "(logged as a rule_note). An Exp. Candy's exp comes from this ROM's candy exp table "
+                        "(profile.mechanics.exp_candy); while that table is not known an Exp. Candy under a level cap "
+                        "is refused too (cap_unknown, \"this ROM's candy exp table is not known\"; allow_over_cap=True "
+                        "uses it anyway, logged as a rule_note over_cap with `unknown: [\"candy_exp\"]`; Rare Candy still works). allow_over_cap only lifts this refusal: a ROM with its own Rare "
+                        "Candy cap still answers failed/no_effect. Repels: use_repel. An unknown name (unknown_name) "
+                        "or an index past the party (bad_slot) is refused with the party by index in the hint, "
+                        "nothing pressed; `resolved` names who the slot went to.",
+            "use_repel": "Start menu, BAG, the item, USE. Refused (rule_blocked) when the run's rules set "
+                         "`encounters.repel_manipulation: forbidden` or ban the item.",
+            "save_game": "Start menu, SAVE (chosen by its text), YES to \"save the game?\" and to the overwrite "
+                         "question (or the WARNING about a different game file), then the game's own \"saved the game\""
+                         " back to the overworld. A is pressed only on a recognised question with the cursor read on "
+                         "YES; any other text stops it (interrupted/unknown_text, nothing more pressed). Otherwise "
+                         "failed/save_error, canceled, not_saved, battery_not_written or no_run_battery (the emulator"
+                         " was not started with this run's battery file: nothing pressed), with `texts` seen. The "
+                         "save goes to runs/<run>/saves/, never another run's.",
+            "set_exp_share": "The game says \"turned on\" / \"turned off\", then B to the overworld; the state is read "
+                             "back from its flag, else the game's text; done/toggled has `texts`.",
+            "set_running": "kind hold_b: done/set, nothing pressed; every later walked step holds B while on. kind "
+                           "auto_run_toggle: taps the profile's key, reads the game's message (the one the profile "
+                           "records) as the proof, closes it with A and ends in the overworld; when the first tap "
+                           "gave the other state it taps once more: done/toggled (verified_by message, `texts`), "
+                           "failed/unexpected_text (any other text: nothing more pressed), failed/not_closed, "
+                           "failed/unverified. A toggle that shows no message is tapped only when RAM knows the state"
+                           " (verified_by ram). Refused with nothing pressed: failed/state_unknown, "
+                           "failed/no_running, failed/unknown_kind, failed/not_in_overworld.",
+            "running": "auto_run_toggle: `on` is read from RAM when the profile knows the flag, else from the game's "
+                       "own message the last time the key was pressed (set_running, press_buttons or a walk that met "
+                       "it), kept in this server's memory, so a restart forgets it. Running does not change the walk "
+                       "tools' stops.",
+            "pc": "HP and status of a boxed Pokemon are as stored in the box; one at 0 HP counts as dead and is never"
+                  " withdrawn. The graveyard box is rules.yaml `pc.graveyard_box`, default the last box.",
+            "pc_deposit": "At the PC: storage PC, DEPOSIT POKeMON, the slot, STORE, the box in the \"Deposit in which "
+                          "BOX?\" chooser. Every press is checked in RAM (cursor area and position, the menu's own "
+                          "entry texts, the chooser's box) and the result read back from the PC and the party: "
+                          "done/deposited with `box`, `box_slot` (from 0) and a `pc_deposit` event. RELEASE is never "
+                          "selected. Refused before any press: rule_blocked (a dead Pokemon outside the graveyard "
+                          "box: use bury; a living one into it), failed/last_pokemon (the last living party member), "
+                          "bad_box, box_full, bad_slot. failed/not_deposited when the read-back disagrees. Every PC "
+                          "tool travels to the nearest Pokemon Center first when you are not in one; it takes no fight_trainers, detour_limit or try_doors: on a "
+                          "trainer_ahead stop, travel_to(\"pokemon_center\", fight_trainers=True) (or "
+                          "detour_limit=None) first, then call it again. A way across an unused area's land encounter tiles or surfed water stops with "
+                          "interrupted/encounter_at_risk as travel_to does; confirm=True goes ahead. After a walk to the Center, `steps` counts "
+                          "the tiles walked as well as the presses, and `moved` says from where (map, tile) to where you "
+                          "stand now, whether the tool finished or stopped; a `blocked`"
+                          " or failed way is met again by the same call: clear the way, or travel_to another Center "
+                          "first. An `interact` refusal at the PC (door_ahead, facing_unknown, tiles_unread) or "
+                          "interrupted/moved comes back as itself with its hint. failed/pc_blocked: an object stands on every reachable tile in front of the PC (a wanderer is waited for once, 300 frames, nothing pressed); `blocked_by` {local_id, at} names it; use another Center's PC (travel_to(\"<town> pokemon center\")), then call again; that wait may end in interrupted/battle or failed/not_in_overworld. A door_condition_unknown stop names the travel_to(\"pokemon_center\", try_doors=True) to make first. A ride, step_trigger or warp_ahead stop comes back as travel_to gives it, with no `resume`, its `ride`, `door`, `trigger` and `arrival` copied: do what its hint says first (take the ride: interact at it, answer as the game asks), then call again. Other failures: no_places, not_in_center, "
+                          "no_access_to_pc, no_pc_menu, not_closed, menu_desync, not_discovered (the PC storage is "
+                          "not discovered or cannot be read). An unknown name (unknown_name) or an index past the "
+                          "party (bad_slot) is refused with the party by index in the hint, nothing pressed; "
+                          "`resolved` names who the slot went to.",
+            "pc_withdraw": "At the PC: storage PC, WITHDRAW POKeMON, the box title arrows, the slot, WITHDRAW. "
+                           "Verified by the PC contents and the party: done/withdrawn with `party_slot` (from 0) and "
+                           "a `pc_withdraw` event. Refused before any press: an unusable gift (rule_blocked: \"it is kept but never fielded (D-177)\"), a dead Pokemon (one at 0 HP in the box "
+                           "included), anything in the graveyard box (nothing leaves it), a full party, an empty "
+                           "slot, a bad box or slot. failed/not_withdrawn when the read-back disagrees. Every PC tool"
+                           " travels to the nearest Pokemon Center first when you are not in one; it takes no fight_trainers, detour_limit or try_doors: on a "
+                           "trainer_ahead stop, travel_to(\"pokemon_center\", fight_trainers=True) (or "
+                           "detour_limit=None) first, then call it again. A way across an unused area's land encounter tiles or surfed water stops with "
+                          "interrupted/encounter_at_risk as travel_to does; confirm=True goes ahead. After a walk to the Center, `steps` counts "
+                          "the tiles walked as well as the presses, and `moved` says from where (map, tile) to where you "
+                          "stand now, whether the tool finished or stopped; a `blocked`"
+                          " or failed way is met again by the same call: clear the way, or travel_to another Center "
+                          "first. An `interact` refusal at the PC (door_ahead, facing_unknown, tiles_unread) or "
+                          "interrupted/moved comes back as itself with its hint. failed/pc_blocked: an object stands on every reachable tile in front of the PC (a wanderer is waited for once, 300 frames, nothing pressed); `blocked_by` {local_id, at} names it; use another Center's PC (travel_to(\"<town> pokemon center\")), then call again; that wait may end in interrupted/battle or failed/not_in_overworld. A door_condition_unknown stop names the travel_to(\"pokemon_center\", try_doors=True) to make first. A ride, step_trigger or warp_ahead stop comes back as travel_to gives it, with no `resume`, its `ride`, `door`, `trigger` and `arrival` copied: do what its hint says first (take the ride: interact at it, answer as the game asks), then call again. Other failures: no_places, not_in_center, "
+                           "no_access_to_pc, no_pc_menu, not_closed, menu_desync, not_discovered (the PC storage is "
+                           "not discovered or cannot be read). A box slot counts from 0 (0-29, row by row, 6 across, "
+                           "as `pc` lists it); an unknown name (unknown_name) or a slot past 29 (bad_slot) is refused"
+                           " with the box's Pokemon by slot in the hint, nothing pressed; `resolved` names who the "
+                           "slot went to.",
+            "pc_move": "MOVE POKeMON, pick it up (MOVE), carry it across the box arrows, PLACE. Verified by the PC "
+                       "contents: done/moved with `box`, `box_slot` (from 0) and a `pc_move` event. Refused before "
+                       "any press: moving out of the graveyard box, a living Pokemon into it, a dead one (0 HP "
+                       "included) anywhere else, the same box, a full target box, an empty slot. If a step fails "
+                       "while the Pokemon is in the cursor's hand the result says so: check `pc`. failed/not_moved "
+                       "when the read-back disagrees. Every PC tool travels to the nearest Pokemon Center first when "
+                       "you are not in one; it takes no fight_trainers"
+                       " or detour_limit: on a trainer_ahead stop, travel_to(\"pokemon_center\", fight_trainers=True) "
+                       "(or detour_limit=None) first, then call it again. A way across an unused area's land encounter tiles or surfed water stops with "
+                          "interrupted/encounter_at_risk as travel_to does; confirm=True goes ahead. After a walk to the Center, `steps` counts "
+                          "the tiles walked as well as the presses, and `moved` says from where (map, tile) to where you "
+                          "stand now, whether the tool finished or stopped; a `blocked`"
+                          " or failed way is met again by the same call: clear the way, or travel_to another Center "
+                          "first. An `interact` refusal at the PC (door_ahead, facing_unknown, tiles_unread) or "
+                          "interrupted/moved comes back as itself with its hint. failed/pc_blocked: an object stands on every reachable tile in front of the PC (a wanderer is waited for once, 300 frames, nothing pressed); `blocked_by` {local_id, at} names it; use another Center's PC (travel_to(\"<town> pokemon center\")), then call again; that wait may end in interrupted/battle or failed/not_in_overworld. A door_condition_unknown stop names the travel_to(\"pokemon_center\", try_doors=True) to make first. A ride, step_trigger or warp_ahead stop comes back as travel_to gives it, with no `resume`, its `ride`, `door`, `trigger` and `arrival` copied: do what its hint says first (take the ride: interact at it, answer as the game asks), then call again. Other failures: no_places, not_in_center, "
+                       "no_access_to_pc, no_pc_menu, not_closed, menu_desync, not_discovered (the PC storage is not "
+                       "discovered or cannot be read). A box slot counts from 0 (0-29, row by row, 6 across, as `pc` "
+                       "lists it); an unknown name (unknown_name) or a slot past 29 (bad_slot) is refused with the "
+                       "box's Pokemon by slot in the hint, nothing pressed; `resolved` names who the slot went to.",
+            "bury": "Same checks and presses as pc_deposit; the graveyard box is rules.yaml `pc.graveyard_box` "
+                    "(default the last box). holds_item: the result names `held_item` and the hint says so; after "
+                    "another refusal (last_pokemon) the hint names only the held item. A buried Pokemon keeps its "
+                    "held item in the graveyard box, where no tool reaches it; give_item to the fallen is refused. An"
+                    " unknown name (unknown_name) or an index past the party (bad_slot) is refused with the party by "
+                    "index in the hint, nothing pressed; `resolved` names who the slot went to.",
+            "bench": "Same presses as pc_deposit. Refused (rule_blocked) unless the Pokemon is above the current cap;"
+                     " force=True with a `reason` lifts that (logged as a rule_note); never a dead Pokemon (bury) or "
+                     "the last living one. An unknown name (unknown_name) or an index past the party (bad_slot) is "
+                     "refused with the party by index in the hint, nothing pressed; `resolved` names who the slot "
+                     "went to.",
+            "unbench": "Same presses as pc_withdraw. Refused (rule_blocked) while it is still over the cap, for an unusable gift (D-177), for a "
+                       "dead one (0 HP in the box included) or anything in the graveyard box; cap_unknown while caps "
+                       "are on but the cap cannot be read. A box slot counts from 0 (0-29, row by row, 6 across, as "
+                       "`pc` lists it); an unknown name (unknown_name) or a slot past 29 (bad_slot) is refused with "
+                       "the box's Pokemon by slot in the hint, nothing pressed; `resolved` names who the slot went "
+                       "to.",
+            "buy": "In a Mart it buys there, unless `town` names another; else it walks with travel_to to the nearest"
+                   " Mart whose clerk sells the item (the ROM's shop data), or to the one in `town`. It stands in "
+                   "front of a clerk, BUY, the item in the clerk's live list, the quantity, then YES only when the "
+                   "shop's prompt names the item and shows exactly quantity x the item's price; a prompt that differs"
+                   " is backed out (interrupted/price_mismatch, nothing spent). A clerk may have several shop "
+                   "variants and lists grow with badges: the live list is the truth. done/bought with `money`, "
+                   "`qty_in_bag` {before, after}, `shop` {map, town, steps} and a `bought` event. Refused before "
+                   "pressing: unknown_item, bad_quantity, not_enough_money, rule_blocked (a banned item), "
+                   "not_sold_here (no Mart, or none in `town`, sells it in any shop variant; none of the Marts that "
+                   "sell it can be reached from here; no clerk of this Mart sells it; or it is not in the live list)."
+                   " Every not_sold_here lists `sold_at` [{map, map_name, town}] (up to 5, nearest first): call again"
+                   " with town= one of them. failed/bad_target with `towns` for an unknown `town`. The walk stops as "
+                   "travel_to does (encounter_at_risk unless confirm=True; after a battle or dialogue call again to "
+                   "continue); after the walk `steps` counts the tiles walked as well as the presses and `moved` says from "
+                   "where (map, tile) to where you stand now, whether it finished or stopped; and a `blocked` or failed way is met again by the same call: clear the way, or travel_to "
+                   "another Mart first. An `interact` refusal at the clerk (door_ahead, facing_unknown, "
+                   "tiles_unread) or interrupted/moved comes back as itself with its hint. buy and sell take"
+                   " no fight_trainers or detour_limit: on a trainer_ahead stop the hint names the travel_to(\"<g.n>\","
+                   " fight_trainers=True) (or detour_limit=None) to make first, then call again; a door_condition_unknown stop "
+                   "names the travel_to(<target>, try_doors=True) to make first. A ride, step_trigger or warp_ahead stop comes back as travel_to gives it, with no `resume`, its `ride`, `door`, `trigger` and `arrival` copied: do what its hint says first (take the ride: interact at it, answer as the game asks), then call again. failed/clerk_blocked: objects stand "
+                   "on every reachable tile in front of the clerk (a wanderer is waited for once); `blocked_by` "
+                   "{local_id, at} names the first. not_sold_here may carry `sold_at_order` when the world data is "
+                   "stale: `sold_at` is then in map order, not nearest first. Other failures: "
+                   "no_places, not_in_mart, no_access_to_clerk, no_clerk_menu, not_closed, not_verified.",
+            "sell": "Outside a Mart it walks to the nearest one first, as buy does (confirm, trainer_ahead). SELL "
+                    "opens the bag in sell mode; YES only when the offer equals quantity x the item's price / the "
+                    "ROM's sell divisor. Money and the bag are read back: done/sold with `qty_in_bag` and a `sold` "
+                    "event. Refused before pressing: unknown_item, bad_quantity, not_sellable (key items, HMs, items "
+                    "without a price), not_in_bag (more than the bag holds). interrupted/menu_desync when the bag "
+                    "cursor is not on that item (nothing sold, the shop closed with B): check `bag`, then call again;"
+                    " interrupted/price_mismatch when the offer differs. Other failures as buy.",
+            "nickname": "The keyboard's character grids come from the ROM; every cursor move is read back from RAM (a"
+                        " dropped press is re-planned), A is pressed only on the target cell, and the name buffer is "
+                        "checked after every letter (a wrong one is deleted and retyped); then START and A on OK. "
+                        "Refused before pressing: failed/not_on_keyboard, unsupported_character (the result lists the"
+                        " keyboard), too_long (the screen's limit, at most 12 stored on an expansion ROM, 10 on "
+                        "vanilla), name_taken or rule_blocked (nicknames are unique across the ledger, party, PC and "
+                        "the fallen). `what` (pokemon, player, box; from the ROM template): the player's own name "
+                        "(new-game intro) skips the Pokemon rules, is checked against the player name and records no "
+                        "`nickname` event. done/named records a `nickname` event for a Pokemon; done/named_unverified"
+                        " (the keyboard closed but the name does not read back yet: check `team`; the hint says when "
+                        "the kind was unreadable) records none. A catch with a full party is sent to the PC after the name: "
+                        "the result has `where: \"box\"`, and the log records the catch "
+                        "(`in_party: false`), which uses the area like any catch, and `sent_to_pc: true` when the box read-back "
+                        "proves it. The run's naming `theme` is guidance, not checked. done/named carries "
+                        "`nickname_event` {name, species, where, party_slot or box and box_slot}, counted from 0 like "
+                        "every index the tools show. A catch with no nickname at the end of its battle is noted in the "
+                        "log (nickname_missing) until a name is logged; after nickname or a PC tool, one named in a box"
+                        " but unnamed in the log gets its `nickname` event from the box. A name typed past the tools "
+                        "(raw presses) that is already used in the run is noted (nickname_duplicate); the log keeps "
+                        "the true name.",
+            "advance_dialog": "A PokéNav Match Call (get_state `screen: \"match_call\"`): it pages the call to its end, "
+                              "pressing A only on a call page that waits for it (at most 60 presses), and returns "
+                              "done/closed with the call's text. An Egg's hatch: it pages \"Oh?\", then waits through the hatch scene pressing nothing "
+                              "and stops at interrupted/hatch_nickname_prompt; on a ROM where that scene is not "
+                              "discovered yet it stops at interrupted/egg_hatching with the steps to do by hand.",
+            "interact": "Turns with one tap only when not facing that way already (facing it, it presses A only), so it "
+                        "never walks. Refused with nothing pressed: failed/door_ahead (the tap would take a door or "
+                        "warp ahead, or an arrow warp underfoot: walk_to it to go through), failed/facing_unknown, "
+                        "failed/tiles_unread. If a press still moved the player: interrupted/moved with `map_changed` "
+                        "(true when it went through a warp), nothing pressed after it."}},
+    "grind": {"question": "How does grind train, and why did it stop?",
+        "tools": {
+            "grind": "wild battles with one move up to a level",
+            "party_order": "the lead it fights with",
+            "set_exp_share": "who shares the exp",
+            "battle_turn": "play a battle grind handed back"},
+        "details": {
+            "grind": "It searches only a used area's land encounter tiles (grass, sand, ash, cave floor: the ROM's tile "
+                     "table), first those reached without stepping into a live object's tile (one may stand in a "
+                     "fence gap). "
+                     "`target_level` defaults to the level cap, or 100 with caps off. "
+                     "Refused with nothing pressed: failed/bad_move (not a damaging move of the lead, by slot or "
+                     "name), failed/bad_max_battles (1..100), failed/no_party, failed/cap_unknown (caps on but "
+                     "unreadable), failed/rule_blocked (the area's encounter is unused) or rule_check_failed, "
+                     "interrupted/party_unreadable. Between battles: done/target_reached, done/max_battles, "
+                     "interrupted/fainted_member (bury it), interrupted/status (the lead is asleep or frozen, or a "
+                     "member gained a status during this call; a status it had when you called is your call), "
+                     "interrupted/no_pp (the chosen move), interrupted/step_budget (three searches in a row found no "
+                     "battle), or another find_encounter stop. A map with no wild table for the method is never "
+                     "refused as unused. Inside a battle it hands the open battle back, nothing more pressed, with "
+                     "the `preview` that caused it: interrupted/danger (a foe hit or crit at the preview's upper "
+                     "bound, plus your move's recoil, a confusion self-hit and the end-of-turn damage such as poison,"
+                     " burn, weather or Leech Seed, can KO the lead at its live battle HP; or a damage, your own "
+                     "move's included, is unknown; the hint names the moves), interrupted/cap_limit (the next KO "
+                     "would take the lead, or anyone while the Exp. Share is on or unread, over the cap), "
+                     "interrupted/cap_unknown, interrupted/shiny (the foe is shiny; first turn, nothing pressed after"
+                     " the opening text), interrupted/no_effect (the chosen move has no effect on this foe), "
+                     "interrupted/no_pp (the move's live PP is 0; grind never reaches Struggle), "
+                     "interrupted/move_blocked (the chosen move is blocked or fails now), interrupted/perish_count "
+                     "(the lead has a Perish Song count), interrupted/destiny_bond (the foe has Destiny Bond up: a KO"
+                     " would take the lead with it), interrupted/trainer_battle, interrupted/double_battle (a wild double "
+                     "battle: grind hands it back before any move; the battle is yours), interrupted/turn_limit. Any other "
+                     "battle result (a learn-move prompt, an evolution, a loss) is returned as it is, unanswered. "
+                     "`lead`: {name, before, after, gained_exp, exp_per_battle, battles_to_target}; `exp_share` as "
+                     "read. failed/at_cap (nothing pressed): the lead is at or over the level cap before any battle; "
+                     "the hint names its level and the cap. done/target_reached with `battles: 0`: the lead was "
+                     "already at or over target_level; the hint says no battle was played. bad_move's hint lists the"
+                     " lead's damaging moves by slot from 0. danger's hint names only what the preview shows. "
+                     "failed/no_encounter_tiles: none on this map; grind never travels, and battles only on the land "
+                     "tiles of a used area (one recap's `areas_used` names with no method or with \"(land)\"). "
+                     "rule_blocked while an unusable gift (D-177) is in the party: deposit it first. `new_events` "
+                     "lists, in order, the events of every battle of the call (KOs, faints, level-ups, battle "
+                     "ends), so a faint in an earlier battle shows there. On an emulator or bridge error the result "
+                     "is {error, new_events} with the battles already played. The per-turn `hits` events are left out of "
+                     "`new_events` here (they are in the log); `hits_left_out` counts them. Deaths, faints, catches, "
+                     "level-ups, learn and evolution prompts and rule notes always stay."}},
+    "notes": {"question": "How do I keep notes, read the run back, ask the user, or leave something for the comic?",
+        "tools": {
+            "narrate": "a story line or a note",
+            "recap": "the run so far, notes included",
+            "ask_user": "a question for the user",
+            "user_answer": "record the reply",
+            "screenshot": "keep a screen for the comic",
+            "look": "see the screen"},
+        "details": {
+            "narrate": "A note is a fact or plan you want back later; notes stay in the run's log, so a restarted "
+                       "server or a fresh session reads them back. rom=True writes it on the current area's page of "
+                       "the ROM's wiki (the town's page inside a building), for every later run of this ROM: the "
+                       "result has `wiki` (the page). If the page already has the same note under the same topic, "
+                       "nothing is added and the result has `wiki_skipped: \"same note on the page\"`. In a test run "
+                       "the wiki line is tagged \"(test run)\" and the result has `wiki_tagged: \"test run\"`. If the "
+                       "wiki write fails, the note is still logged: `done` with `wiki_error` (calling again would log"
+                       " it twice). Refused with nothing written: bad_kind (kind is story or note; rom=True on a "
+                       "story), bad_text (empty, or a note over 400 characters), bad_topic (a note without a valid "
+                       "topic, or a story with one); failed/no_run without an active run.",
+            "recap": "`as_of` (the last event id) and `state_as_of` (the id the last state snapshot was taken at; "
+                     "when it is older than `as_of`, `where`, `party` and `pc` may be out of date). `where`, `party` "
+                     "(slot from 0, name, species, level, hp; `dead: true` for a member that died but is still in the"
+                     " party) and `pc` (Pokemon per box, graveyard count) come from that snapshot (null before the "
+                     "first one; `dead` is matched by Pokemon key, or by name with `matched_by: \"name\"` when the "
+                     "snapshot's team does not line up; `unusable: true` for a gift that came after its area was "
+                     "used, D-177, matched like `dead`: by the snapshot's team slot, else by name with `matched_by`; "
+                     "matched by a name more than one Pokemon of the log carried, "
+                     "`dead` or `unusable` reads \"ambiguous\", never a guess). Also `badges`, `level_cap`, `next_boss`, `dead` (one line each: name, species, "
+                     "level, what killed it, where, in the battle the fatal faint happened in; a death by its own hand reads \"hurt itself in its confusion\" or \"its own <move>\"), `areas_used`, `families_caught`, `trainers_beaten` (count, and "
+                     "the last 10 names the log holds), the newest 5 `open_questions` (ask_user questions with no "
+                     "user_answer yet), `notes` (your newest note per topic, newest first, whole, up to 20 topics or "
+                     "4,000 characters) and the last `narrations` story lines. Questions and stories "
+                     "are cut at 150 characters with `cut: true`; `notes_left_out`, `questions_left_out` and "
+                     "`trainers_beaten.names_left_out` count what was left out; `trainers_beaten.names_unknown` counts battles won "
+                     "whose trainer name the log does not hold. It leaves out what the log cannot "
+                     "tell. Without an active run: {error}.",
+            "user_answer": "The wiki line goes on the area's page for puzzle and other questions, on rulings for "
+                           "rules ones. In a test run it is tagged \"(test run)\". A retry for an answered qid writes "
+                           "nothing new: it returns the first answer with `already: true`. failed/unknown_qid: no such "
+                           "question in this run's log; failed/record_error: the log or wiki write failed (the hint "
+                           "names the error).",
+            "ask_user": "failed/record_error: the question could not be logged (the hint names the error); "
+                        "a failed notification still returns waiting_for_user with `notify_error`."}},
 }
 
 
@@ -119,21 +1318,135 @@ def all_tools() -> set[str]:
     return {t for g in GROUPS.values() for t in g}
 
 
+def _active_rules() -> tuple[dict | None, str]:
+    """(the active run's rules.yaml, label); (None, "default rules; ...") without a run or when it cannot be read."""
+    import yaml
+
+    from pipeline.run.context import active_run
+
+    run = active_run()
+    if run is None:
+        return None, "default rules; no active run"
+    try:
+        return yaml.safe_load((run.dir / "rules.yaml").read_text()) or {}, f"run {run.rom_id}/{run.run_id}"
+    except Exception:  # noqa: BLE001 - unreadable rules: the briefing falls back to the defaults and says so
+        return None, f"default rules; the rules.yaml of run {run.rom_id}/{run.run_id} could not be read"
+
+
+def rules_briefing(data: dict | None = None, label: str | None = None) -> list[str]:
+    """How this Nuzlocke run works and how to play it, worded from the rules (rules.yaml over the template's defaults).
+    No `data`: the active run's rules, or the defaults when there is none."""
+    import yaml
+
+    from pipeline.nuzlocke.rules import TEMPLATE, Rules, _merge
+
+    if data is None and label is None:
+        data, label = _active_rules()
+    d = _merge(yaml.safe_load(TEMPLATE.read_text()) or {}, data or {})
+    r = Rules.from_dict(d)
+    gy = r.graveyard_box
+    # rules.yaml numbers the box from 1 (the owner's config); the player counts from 0
+    gy = "the last PC box" if gy == "last" else f"box {gy - 1}" if isinstance(gy, int) else f"the box {gy!r}"
+    out = [f"How this Nuzlocke run works and how to play it ({label or 'this run'}; help(\"rules\") is always current):",
+           f"- A Pokemon that faints is dead: never revived, healed or used again. `bury` it at once (it goes to {gy}).",
+           "- " + ("Losing a battle or a white-out (every Pokemon fainted) ends the run."
+                   if r.whiteout == "run_ends" else
+                   f"A white-out does not end the run ({r.whiteout}), but every fainted Pokemon stays dead.")]
+    if r.first_per_area:
+        out.append("- " + ("Encounters count only once you have received Poke Balls: wild battles before that are free "
+                           "(results say not_counted)." if r.count_from == "first_balls" else
+                           "Encounters count from the very first wild battle, Poke Balls or not."))
+        out.append("- Then the first wild battle in an area is that area's one chance, whether you looked for it or walked "
+                   "into it: if it faints, flees or you run, the area is spent"
+                   + (" (land, water and each rod are separate chances)." if r.separate_fishing_surf
+                      else " (one chance per area, whatever the method: grass, cave, surf or rod)."))
+        out.append("- So before entering an unused area's grass, cave or water: be healed and carry Poke Balls. In that "
+                   "battle weaken it without a KO (`battle_preview` shows damage ranges: never use a move whose range can "
+                   "KO it), then `catch`.")
+        out.append("- `find_encounter`, `fish`, and `walk_to` / `step` / `travel_to` / `heal_at_center` / `buy` / `sell` / PC "
+                   "tools when their way crosses an "
+                   "unused area's land encounter tiles or surfed water (even with avoid_grass=False), stop once with encounter_at_risk (no balls, a dead lead or one below half HP, or one "
+                   "Pokemon alive while another waits in the PC): fix it, or call again with confirm=True. `grind` battles only on used areas.")
+        if r.dupes_clause:
+            out.append("- Dupes clause: a Pokemon whose family you already caught does not use the area; keep looking "
+                       "(`area_info` lists dupes).")
+        out.append("- " + ("Static and gift Pokemon use the area's encounter too." if r.static_and_gift_count
+                           else "Static and gift Pokemon are free: they do not use the area."))
+    else:
+        out.append("- No one-per-area limit: any wild Pokemon may be caught.")
+    if r.shiny_clause:
+        out.append("- Shiny clause: a shiny can always be caught and does not use the area.")
+    if r.nicknames_required or r.nicknames_unique:
+        theme = (d.get("nicknames") or {}).get("theme")
+        out.append("- " + " ".join(filter(None, [
+            "Every catch and gift gets a nickname: answer yes (`answer_prompt`, or `choose` out of battle), then `nickname`."
+            if r.nicknames_required else None,
+            "No two Pokemon in the run share a name (the fallen included)." if r.nicknames_unique else None,
+            f"Naming theme: {str(theme).strip()}" if theme else "No naming theme: pick a name that suits the Pokemon."])))
+    cap = d.get("level_cap") or {}
+    if r.level_cap_enabled:
+        src = cap.get("source")
+        src = ("the next gym leader's highest level, then the Elite Four's and the Champion's"
+               if src == "next_gym_leader_highest" else str(src))
+        out.append(f"- Level cap: {src} (`next_boss` shows it)."
+                   + (" A Pokemon over the cap is benched (`bench`; `unbench` when the cap rises)." if r.over_cap == "bench"
+                      else f" Over the cap: {r.over_cap}.")
+                   + " A catch gives exp as a KO does (`battle_preview`'s `catch_level_cap` names who it could take over;"
+                   " its `exp_over_cap` names who one KO could take over in any battle, trainers' and doubles' included)."
+                   + (" `grind`, Rare Candy and Exp. Candies stop at the cap." if r.grinding == "up_to_cap" else ""))
+    else:
+        out.append("- No level cap.")
+    if r.banned_items:
+        out.append(f"- Banned items (never use, give or buy): {', '.join(map(str, d.get('banned_items')))}.")
+    if r.repel_manipulation == "forbidden":
+        out.append("- Repels are forbidden.")
+    battle = d.get("battle") or {}
+    if battle.get("style") == "set":
+        out.append("- Battle style Set: no free switch when a foe faints (the game option).")
+    if battle.get("items_allowed") is False:
+        out.append("- No items in battle.")
+    else:
+        out.append("- Items are allowed in battle: `battle_turn({\"item\": name, \"target\": nickname})` (it spends the turn).")
+    if d.get("cheats_and_codes") == "forbidden":
+        out.append("- No cheats or codes.")
+    out.append("- An Egg in the party: hatch it as soon as possible by walking back and forth where no encounter is at "
+               "stake (a town or a used area; `team` shows about how many steps are left). Until it hatches it takes a "
+               "party slot and never fights (it is never the lead). When it hatches (\"Oh?\") the walk stops with "
+               "egg_hatching: call `advance_dialog` (it waits to the nickname question), then "
+               "`answer_prompt(\"yes\")` and `nickname`.")
+    out.append("- The tools refuse what breaks a rule (rule_blocked, not_counted, encounter_at_risk, cap_unknown): a refusal "
+               "is the rule working, not a bug; never work around it with `press_buttons`. The rest is your judgement: "
+               "when to take an encounter, how to weaken, when to heal; `ask_user` on a rules doubt.")
+    return out
+
+
 def instructions() -> str:
-    lines = ["Nuzlocke playing guide. Tools by group (each docstring starts with its group in brackets):"]
+    """Built once at server start and fixed for the session, so it names no run: the session may switch runs since."""
+    lines = ["Nuzlocke playing guide. FIRST call help(\"rules\"): the rules of the active run and how to play them.\n"]
+    lines += rules_briefing(_active_rules()[0], "the rules as of server start, maybe not the current run's")
+    lines.append("\nTools by group (each docstring starts with its group in brackets):")
     for g, tools in GROUPS.items():
         lines.append(f"\n[{g}]")
         lines += [f"- {t}: {d}" for t, d in tools.items()]
     lines.append("\nHabits:")
     lines += [f"- {h}" for h in HABITS]
-    lines.append("\nCall help(topic) (items, team, pc, nicknames, encounters, bosses, rules, ask_user) to see which tool answers what.")
+    lines.append(f"\nCall help(topic) ({', '.join(TOPICS)}) to see which tool answers what; the topics also hold each tool's details.")
     return "\n".join(lines)
 
 
-def help_info(topic: str | None = None) -> dict:
+def help_info(topic: str | None = None, rom_notes: dict | None = None) -> dict:
+    """`rom_notes`: the active ROM's hack_features.yaml `guide_notes` ({topic: [line, ...]}); the topic's lines
+    come back as `rom_notes` (seen on that ROM, not tool facts)."""
     if topic is None:
         return {"groups": GROUPS, "habits": HABITS, "topics": sorted(TOPICS)}
     t = TOPICS.get(topic)
+    home = next((n for n, x in TOPICS.items() if topic in x.get("details", {})), None)   # a tool's details' topic
+    if t is None and topic in all_tools():      # a tool name: its details and the topic that holds them
+        return {"tool": topic, "topic": home, "details": TOPICS[home]["details"][topic] if home else None}
     if t is None:
         return {"error": f"unknown topic {topic!r}", "topics": sorted(TOPICS)}
-    return {"topic": topic, **t}
+    notes = (rom_notes or {}).get(topic)
+    # a name that is a topic and a tool whose details sit in another topic (ask_user): those details too
+    tool = {"tool_details": TOPICS[home]["details"][topic], "tool_details_topic": home} if home not in (None, topic) else {}
+    return {"topic": topic, **t, **({"briefing": rules_briefing()} if topic == "rules" else {}),
+            **({"rom_notes": notes} if notes else {}), **tool}

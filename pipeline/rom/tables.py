@@ -12,14 +12,14 @@ from __future__ import annotations
 import json
 import struct
 from dataclasses import dataclass, field
-from pathlib import Path
 
 from pipeline.rom.charmap import REPLACEMENT, decode_text, encode_text
+from pipeline.rom.engine import engine_data
 from pipeline.rom.evo_methods import EVO_LEVEL, EVO_NONE
 from pipeline.rom.profile import Profile
 from pipeline.world.rom_image import ROM_BASE, RomImage
 
-EFFECTS_JSON = Path(__file__).resolve().parent / "data" / "expansion_1_9_3_move_effects.json"
+EFFECTS_JSON = engine_data("move_effects")
 
 # Expansion type ids -> @smogon/calc type names.
 TYPE_NAMES = {
@@ -45,15 +45,17 @@ MOVE_BF1_OFF = 0x0A          # u16: type:5 category:2 power:9
 MOVE_BF2_OFF = 0x0C          # u16: accuracy:7 target:9
 MOVE_PP_OFF = 0x0E           # u8
 MOVE_W1_OFF = 0x14           # u32: priority s4 @0, strikeCount @11-14, crit @15-16, alwaysCrit @17, numAdditional @18-19, flags
-MOVE_W2_OFF = 0x18           # u32: dance @0, wind @1, slicing @2, healing @3, ignoresSubstitute @13
+MOVE_W2_OFF = 0x18           # u32: dance @0, wind @1, slicing @2, healing @3, damages* @7-10, ignoresSubstitute @13
 MOVE_DESC_OFF = 0x04         # MoveInfo.description (const u8 *)
 MOVE_ADDL_PTR_OFF = 0x24     # AdditionalEffect *
 W1_FLAGS = {
     "always_crit": 17, "contact": 20, "ignores_protect": 21, "magic_coat": 22, "punching": 25,
     "biting": 27, "pulse": 28, "sound": 29, "ballistic": 30, "powder": 31,
 }
-W2_FLAGS = {"dance": 0, "wind": 1, "slicing": 2, "healing": 3, "thaws_user": 12,
-            "ignores_substitute": 13}
+# bits 7-10: the move still hits a target underground / underwater / in the air (Dig, Dive, Fly), the airborne one
+# of bit 10 for double damage (checked on Seaglass: Earthquake, Surf, Thunder, Gust)
+W2_FLAGS = {"dance": 0, "wind": 1, "slicing": 2, "healing": 3, "damages_underground": 7, "damages_underwater": 8,
+            "damages_airborne": 9, "damages_airborne_double": 10, "thaws_user": 12, "ignores_substitute": 13}
 
 # gTypeEffectivenessTable at Gen 9 settings (B_UPDATED_TYPE_MATCHUPS >= GEN_6), indexed
 # [attacker][defender] over type ids 0..20 (None, Normal, Fighting, Flying, Poison, Ground,
@@ -303,7 +305,7 @@ class RomTables:
         return addr + id_ * stride, stride
 
     def _text(self, addr: int, n: int) -> str:
-        return _display(_decode_name(self.rom.bytes_at(addr, n)))
+        return _display(decode_text(self.rom.bytes_at(addr, n)))
 
     def species(self, id_: int) -> Species:
         def make():
@@ -339,7 +341,8 @@ class RomTables:
             if n_add and ROM_BASE <= ptr < ROM_BASE + len(r):
                 for k in range(n_add):
                     eff, bits, chance = struct.unpack("<HBB", r.bytes_at(ptr + 4 * k, 4))
-                    secondary.append({"effect": eff, "chance": chance, "self": bool(bits & 1)})
+                    if eff:      # MOVE_EFFECT 0 is the engine's "no effect" (battle.h starts at SLEEP 1)
+                        secondary.append({"effect": eff, "chance": chance, "self": bool(bits & 1)})
             name = decode_text(r.bytes_at(r.u32(a), 24))
             return Move(
                 id_, _display(name), bf1 & 0x1F, bf1 >> 5 & 3, bf1 >> 7,
@@ -354,7 +357,7 @@ class RomTables:
         r = self.rom
         if not (ROM_BASE <= ptr < ROM_BASE + len(r)):
             return ""
-        return _decode_name(r.bytes_at(ptr, min(DESC_MAX, ROM_BASE + len(r) - ptr))).strip()
+        return decode_text(r.bytes_at(ptr, min(DESC_MAX, ROM_BASE + len(r) - ptr))).strip()
 
     def _species_field(self, name: str) -> int:
         t = self.profile.rom_tables.get("species") or {}
@@ -515,32 +518,9 @@ def tables_json(rom: RomImage, profile: Profile) -> dict:
 MAX_BLANK_RUN = 512
 
 
-LIGATURE_TEXT = {0x53: "PK", 0x54: "MN", 0x55: "Po", 0x56: "ké", 0x57: "Bl", 0x58: "oc", 0x59: "k"}
-_LIGATURES = bytes(LIGATURE_TEXT)     # Gen 3 PK / MN / POKe-BLOCK glyph pieces: real text, no charmap entry
-
-
-def _decode_name(b: bytes) -> str:
-    """decode_text plus the Gen 3 PK / MN / POKeBLOCK glyph pieces (0x53-0x59), which the
-    charmap has no entry for ("PKMN Box Link", "POKEBLOCK Case")."""
-    out, chunk = "", bytearray()
-    for x in b:
-        if x in LIGATURE_TEXT:
-            out += decode_text(bytes(chunk) + b"\xff") if chunk else ""
-            chunk.clear()
-            out += LIGATURE_TEXT[x]
-        else:
-            chunk.append(x)
-            if x == 0xFF:
-                break
-    return out + (decode_text(bytes(chunk)) if chunk else "")
-
-
 def _valid_name(b: bytes) -> bool:
     end = b.find(0xFF)
-    if end <= 0:
-        return False
-    body = bytes(0xBB if x in _LIGATURES else x for x in b[:end + 1])   # 0xBB = 'A'
-    return REPLACEMENT not in decode_text(body)
+    return end > 0 and REPLACEMENT not in decode_text(b[:end + 1])
 
 
 def _find_species_fields(rom: RomImage, found: dict) -> dict | None:

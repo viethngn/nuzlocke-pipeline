@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from pipeline.emu.client import EmuClient
 from pipeline.rom.profile import Profile, require
 from pipeline.state.reader import MAP_OFFSET
+from pipeline.world import behaviors as B
 from pipeline.world.mapdata import MAP_HEADER_SIZE, MapData, decode_map_header
 from pipeline.world.rom_image import RomImage
 
@@ -19,14 +20,11 @@ class World:
     grid: list[int]
     map: MapData
     connection_sides: set[str] = field(default_factory=set)
+    tile_attrs: dict | None = None      # profile rom_tables.tile_attributes; None: encounter tiles by the hand lists
 
     @property
     def grid_width(self) -> int:
         return self.width + 2 * MAP_OFFSET + 1
-
-    @property
-    def grid_height(self) -> int:
-        return self.height + 2 * MAP_OFFSET
 
     def in_bounds(self, x: int, y: int) -> bool:
         """Inside the full backup grid (includes the connected maps' edge tiles)."""
@@ -45,6 +43,18 @@ class World:
 
     def behavior(self, x: int, y: int) -> int:
         return self.map.behavior(self.tile(x, y)[0])
+
+    def encounter_kind(self, x: int, y: int) -> str | None:
+        return B.encounter_kind(self.tile_attrs, self.behavior(x, y))
+
+    def is_grass(self, x: int, y: int) -> bool:
+        return B.is_grass(self.tile_attrs, self.behavior(x, y))
+
+
+def warps(world: World) -> list:
+    """The map's warp events a step (or an arrow press) can take: B.fires_warp on its tile's behaviour, read from this
+    grid (live: a script's setmetatile counts). A warp event on any other tile is only another warp's landing point."""
+    return [w for w in world.map.warps if not world.in_bounds(w.x, w.y) or B.fires_warp(world.behavior(w.x, w.y))]
 
 
 def exits(world: World) -> dict:
@@ -104,4 +114,5 @@ class WorldCache:
         grid = [int.from_bytes(raw[i : i + 2], "little") for i in range(0, cells * 2, 2)]
         return World(map_group=gk[0], map_num=gk[1], width=md.width, height=md.height,
                      grid=grid, map=md,
-                     connection_sides={cn.direction for cn in md.connections})
+                     connection_sides={cn.direction for cn in md.connections},
+                     tile_attrs=p.rom_tables.get("tile_attributes"))

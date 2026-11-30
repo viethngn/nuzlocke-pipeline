@@ -9,11 +9,12 @@ in `runs/<run-id>/discovery_queue.jsonl` when the actor knows a run directory.
 and records a symbol when exactly one candidate fits: an aligned word in which the one bit the text
 implies flipped on and nothing else in that word changed. Per-battler arrays (`gStatuses3`) are
 checked at base + 4 * battler (you = 0, foe = 1), so the candidate array is the same for every pair.
-Timers and counters (`gDisableStructs`, `gSideTimers`, `gFieldTimers`, `gBattleWeather`) need value
-pairs that a text line does not pin down; they stay pending.
+`gBattleWeather` is found from weather start lines ("It started to rain!"): the one u16 that took exactly one
+bit of that weather (`mechanics.WEATHER_BITS`). Timers and counters (`gDisableStructs`, `gSideTimers`,
+`gFieldTimers`) need value pairs that a text line does not pin down; they stay pending.
 
-The bit values are priors from the expansion headers (1.9.x, quoted from memory, not verified against
-this ROM): a wrong prior gives no unique candidate and the item stays pending, never a wrong symbol.
+The bit values are priors copied from the expansion header at tag expansion/1.9.3 (not verified against
+this ROM unless the profile says so): a wrong prior gives no unique candidate and the item stays pending, never a wrong symbol.
 """
 
 from __future__ import annotations
@@ -22,23 +23,26 @@ import json
 import struct
 from pathlib import Path
 
+from pipeline.battle.mechanics import WEATHER_BITS
+
 QUEUE_NAME = "discovery_queue.jsonl"
 PER_ITEM_CAP = 3
 WINDOW_BEFORE, WINDOW_AFTER = 0x200, 0x1800     # bytes around gBattleMons that the actor snapshots
 
-# STATUS3_* bits of gStatuses3[battler] (u32 per battler).
+# STATUS3_* bits of gStatuses3[battler] (u32 per battler); pokeemerald-expansion include/constants/battle.h at tag
+# expansion/1.9.3, lines 157-184 (bit 31 is STATUS3_SKY_DROPPED, line 186). leech_seed is verified on Seaglass.
 STATUS3_PRIORS = {
     "leech_seed": 1 << 2, "minimize": 1 << 8, "charge": 1 << 9, "ingrain": 1 << 10, "imprison": 1 << 13,
-    "gastro_acid": 1 << 16, "embargo": 1 << 17, "smack_down": 1 << 23, "telekinesis": 1 << 25,
-    "miracle_eye": 1 << 27, "magnet_rise": 1 << 28, "heal_block": 1 << 29, "aqua_ring": 1 << 30,
-    "laser_focus": 1 << 31,
+    "gastro_acid": 1 << 16, "embargo": 1 << 17, "smack_down": 1 << 21, "telekinesis": 1 << 23,
+    "miracle_eye": 1 << 25, "magnet_rise": 1 << 26, "heal_block": 1 << 27, "aqua_ring": 1 << 28,
+    "laser_focus": 1 << 29,
 }
-# SIDE_STATUS_* bits of gSideStatuses[side] (u16 or u32 per side) for the hazards the text announces.
-SIDE_PRIORS = {"spikes": 1 << 2}
-# STATUS_FIELD_* bits of gFieldStatuses (one u32).
+# SIDE_STATUS_* bits of gSideStatuses[side] (u16 or u32 per side) for the hazards the text announces; same header, line 229.
+SIDE_PRIORS = {"spikes": 1 << 4}
+# STATUS_FIELD_* bits of gFieldStatuses (one u32); same header, lines 255-266.
 FIELD_PRIORS = {"magic_room": 1 << 0, "wonder_room": 1 << 2, "mud_sport": 1 << 3, "water_sport": 1 << 4,
-                "gravity": 1 << 5, "ion_deluge": 1 << 6, "fairy_lock": 1 << 7}
-PENDING_TIMERS = ("gDisableStructs", "gSideTimers", "gFieldTimers", "gBattleWeather")
+                "gravity": 1 << 5, "ion_deluge": 1 << 10, "fairy_lock": 1 << 11}
+PENDING_TIMERS = ("gDisableStructs", "gSideTimers", "gFieldTimers")
 
 
 class DiscoveryQueue:
@@ -99,6 +103,50 @@ def _array_candidates(pairs: list[dict], priors: dict, sizes: tuple, per: str) -
     return common or set(), None
 
 
+def _u16s(p: dict) -> tuple[tuple, tuple]:
+    before, after = bytes.fromhex(p["before"]), bytes.fromhex(p["after"])
+    n = min(len(before), len(after)) // 2
+    return struct.unpack_from(f"<{n}H", before), struct.unpack_from(f"<{n}H", after)
+
+
+def _weather(pairs: list[dict], pending: dict) -> dict:
+    """gBattleWeather from weather start lines: the one aligned u16 that went from no weather (or another weather)
+    to exactly one bit of the announced weather in every weather pair, and stayed unchanged in every other queued
+    pair (at least one: a lone 0 -> 1 flip is too common to trust)."""
+    mine = [p for p in pairs if p["item"].startswith("weather_")]
+    if not mine:
+        pending["gBattleWeather"] = "no queued pair for it yet (play a battle where a move or ability starts weather)"
+        return {}
+    any_w = sum(1 << b for b in WEATHER_BITS)
+    common: set | None = None
+    for p in mine:
+        want = sum(1 << b for b, n in WEATHER_BITS.items() if f"weather_{n}" == p["item"])
+        b, a = _u16s(p)
+        found = {p["base"] + 2 * i for i in range(len(a))
+                 if a[i] & want and a[i] & (a[i] - 1) == 0 and a[i] & ~want == 0
+                 and b[i] & want == 0 and b[i] & ~any_w == 0}
+        common = found if common is None else common & found
+    calm: dict = {}                      # candidate -> non-weather pairs in which it stayed unchanged
+    for p in (p for p in pairs if not p["item"].startswith("weather_")):
+        b, a = _u16s(p)
+        for addr in set(common):
+            i = (addr - p["base"]) // 2
+            if not 0 <= i < len(a):
+                continue
+            if a[i] == b[i]:
+                calm[addr] = calm.get(addr, 0) + 1
+            elif (a[i] | b[i]) & ~any_w:
+                common.discard(addr)
+            # else weather word to weather word (a weather end, say): no evidence either way
+    if common and len(common) == 1 and calm.get(addr := next(iter(common))):
+        return {"gBattleWeather": {"addr": addr, "size": 2, "evidence": [
+            f"{len(mine)} queued pair(s): {sorted({p['item'] for p in mine})} set exactly one of its B_WEATHER_* "
+            f"bits in this u16 (expansion layout, mechanics.WEATHER_BITS); unchanged in {calm[addr]} other pair(s)"]}}
+    pending["gBattleWeather"] = (f"{len(common or ())} candidates from {len(mine)} weather pair(s)"
+                                 + ("" if len(common or ()) != 1 else "; no other queued pair shows it unchanged yet"))
+    return {}
+
+
 def resolve_pairs(pairs: list[dict]) -> dict:
     """Symbols that the queued pairs pin down: {"gStatuses3": {"addr", "size", "evidence"}, ...,
     "pending": {symbol: why}}. Ambiguous or unsupported items stay in `pending`."""
@@ -120,6 +168,7 @@ def resolve_pairs(pairs: list[dict]) -> dict:
         else:
             out["pending"][sym] = (f"{len(cands)} candidates from {len(mine)} pair(s)"
                                    + (f": {', '.join(f'0x{a:08X}/{s}' for a, s in sorted(cands)[:4])}" if cands else ""))
+    out.update(_weather(pairs, out["pending"]))
     for sym in PENDING_TIMERS:
         out["pending"][sym] = "timers/counters: a text line does not pin their value; needs value pairs"
     return out

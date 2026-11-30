@@ -56,9 +56,19 @@ def test_area_order_by_min_level_and_confirmed_kept():
     assert [a["order"] for a in kept["areas"]] == [0, 1, 2, 3]
 
 
-def tr(i, cls, name, lv, maps, **kw):
+def tr(i, cls, name, lv, maps, species=1, **kw):
     return {"id": i, "class_name": cls, "name": name, "maps": maps,
-            "party": [{"species": 1, "species_name": "X", "level": l} for l in lv], **kw}
+            "party": [{"species": species, "species_name": "X", "level": l} for l in lv], **kw}
+
+
+def fight(tid, script, map_="0.1"):
+    return {"type": "trainer_battle", "map": map_, "script": script, "trainer": tid}
+
+
+# three starters (species 100, 200, 300) and their lines; the rival scripts compare the starter variable
+FACTS = {"champion": [4], "elite_four": [3], "starters": ["Sproutle", "Embrit", "Puddlet"],
+         "families": [[100, 101], [200, 201], [300, 301]], "rival_starter": {5: 1, 6: 1}}
+CLASSES = {"team_admin": [11], "team_leader": [13]}
 
 
 def world():
@@ -67,39 +77,71 @@ def world():
         tr(2, "Leader", "Brawly", [19], ["3.3"]),
         tr(3, "Elite Four", "Sidney", [49], ["16.0"]),
         tr(4, "Champion", "Wallace", [58], ["16.4"]),
-        tr(5, "Pkmn Trainer", "May", [5], ["0.18"], variant={"starter": "Torchic"}),
-        tr(6, "Pkmn Trainer", "May", [17], ["0.25"], variant={"starter": "Torchic"}),
-        tr(7, "Aqua Admin", "Matt", [30], ["24.25"]),
+        tr(5, "Pkmn Trainer", "May", [5], ["0.18"], species=300, gender="female"),
+        tr(6, "Pkmn Trainer", "May", [17], ["0.25"], species=301, gender="female"),
+        tr(7, "Aqua Admin", "Matt", [30], ["24.25"], **{"class": 11}),
         tr(8, "Leader", "Roxanne", [37], []),
         tr(9, "Pkmn Trainer", "Wally", [16], ["0.2"]),
-        tr(10, "Team Aqua", "Grunt", [10], ["0.1"]),
+        tr(10, "Team Aqua", "Grunt", [10], ["0.1"], **{"class": 3}),
+        tr(12, "Pkmn Trainer", "May", [5], ["0.18"], species=100, gender="female"),
+        tr(13, "Pkmn Trainer", "May", [5], ["0.18"], species=200, gender="female"),
     ]
-    events = [{"type": "badge", "map": "3.3", "badge": 2, "flag": 2152},
-              {"type": "badge", "map": "11.3", "badge": 1, "flag": 2151}]
+    events = [{"type": "badge", "map": "3.3", "badge": 2, "flag": 2152, "script": "0x2"},
+              {"type": "badge", "map": "11.3", "badge": 1, "flag": 2151, "script": "0x1"},
+              fight(1, "0x1", "11.3"), fight(1, "0x1", "11.3"), fight(2, "0x2", "3.3")]
     return trainers, events
 
 
 def test_segments_from_badges():
     trainers, events = world()
     rep = Report()
-    out = S.build_bosses(trainers, events, rep)
+    out = S.build_bosses(trainers, events, rep, FACTS, CLASSES)
     assert [(s["id"], s["cap"]) for s in out["segments"]] == [
         ("badge-1", 15), ("badge-2", 19), ("elite-four-1", 49), ("champion", 58)]
     assert out["segments"][0]["boss"] == "roxanne-1"
     ids = {b["name"] for b in out["bosses"]}
     assert "Wally" not in ids and "Grunt" not in ids
     reroll = next(b for b in out["bosses"] if b["trainer"] == 8)
-    assert reroll["rematch"] and reroll["segment"] is None
+    assert reroll["kind"] == "gym" and reroll["rematch"] and reroll["segment"] is None
     assert any("incomplete" in c for c in rep.confirmations)  # only 2 badges decoded
+
+
+def test_gym_leader_is_the_trainer_of_the_badge_script_whatever_his_class():
+    """A hack's own class name ("Kapitän") and a badge given on another map than the fight: the script decides."""
+    trainers = [tr(1, "Kapitän", "Wilko", [14], ["5.1"]), tr(2, "Leader", "Brawly", [19], ["3.3"])]
+    events = [{"type": "badge", "map": "5.2", "badge": 1, "flag": 2151, "script": "0x9"}, fight(1, "0x9", "5.1"),
+              fight(2, "0x7", "3.3")]
+    out = S.build_bosses(trainers, events, Report())
+    assert [(s["id"], s["boss"], s["cap"]) for s in out["segments"]] == [("badge-1", "wilko-1", 14)]
+    assert [(b["kind"], b["segment"]) for b in out["bosses"]] == [("gym", "badge-1")]   # Brawly gives no badge
+
+
+def test_rival_is_the_class_with_a_fight_for_every_starter():
+    """"Rin" holds one starter line per fight, one fight per starter; the script's compare names the player's starter
+    and the gender bit (1, female) makes the player male. One line missing: no rival."""
+    trainers = [tr(1, "Leader", "Roxanne", [15], ["11.3"])] + [
+        tr(20 + k, "Rivalin", "Rin", [5], ["0.18"], species=sp, gender="female") for k, sp in enumerate((100, 201, 300))]
+    events = [{"type": "badge", "map": "11.3", "badge": 1, "flag": 2151, "script": "0x1"}, fight(1, "0x1", "11.3")]
+    facts = {**FACTS, "rival_starter": {20: 2, 21: 0, 22: 1}}
+    by = {b["trainer"]: b for b in S.build_bosses(trainers, events, None, facts)["bosses"]}
+    assert {i: (by[i]["kind"], by[i]["segment"], by[i]["variant"]) for i in (20, 21, 22)} == {
+        20: ("rival", "badge-1", {"starter": "Puddlet", "player_gender": "male"}),
+        21: ("rival", "badge-1", {"starter": "Sproutle", "player_gender": "male"}),
+        22: ("rival", "badge-1", {"starter": "Embrit", "player_gender": "male"})}
+    by = {b["trainer"] for b in S.build_bosses(trainers[:-1], events, None, facts)["bosses"]}
+    assert by == {1}
 
 
 def test_rival_takes_segment_cap():
     trainers, events = world()
-    out = S.build_bosses(trainers, events)
+    out = S.build_bosses(trainers, events, None, FACTS, CLASSES)
     by = {b["trainer"]: b for b in out["bosses"]}
-    assert (by[5]["segment"], by[5]["cap"]) == ("badge-1", 15) and by[5]["variant"]
+    assert (by[5]["segment"], by[5]["cap"]) == ("badge-1", 15)
+    assert by[5]["variant"] == {"starter": "Embrit", "player_gender": "male"}
+    assert by[12]["variant"] == {"starter": None, "player_gender": "male"}     # no compare read: not guessed
     assert (by[6]["segment"], by[6]["cap"]) == ("badge-2", 19)
     assert (by[7]["segment"], by[7]["cap"]) == ("elite-four-1", 49) and by[7]["kind"] == "team_admin"
+    assert 7 not in {b["trainer"] for b in S.build_bosses(trainers, events, None, FACTS)["bosses"]}  # no class ids
 
 
 def test_elite_four_rooms_sort_by_map_number_not_text():
@@ -107,7 +149,7 @@ def test_elite_four_rooms_sort_by_map_number_not_text():
     trainers, events = world()
     trainers[2] = tr(3, "Elite Four", "Glacia", [53], ["16.10"])
     trainers.append(tr(11, "Elite Four", "Sidney", [49], ["16.9"]))
-    segs = S.build_bosses(trainers, events)["segments"]
+    segs = S.build_bosses(trainers, events, None, {**FACTS, "elite_four": [3, 11]})["segments"]
     e4 = [s for s in segs if s["kind"] == "elite_four"]
     assert [(s["id"], s["cap"]) for s in e4] == [("elite-four-1", 49), ("elite-four-2", 53)]
 
@@ -128,26 +170,51 @@ def test_cap_table_mismatch_reported():
     assert S.find_level_cap_table(_rom_with(b"\x00" * 24), flags) is None
 
 
-@needs_rom
-def test_seaglass_story():
-    ex = rom_dir(SEAGLASS) / "extracted"
-    from pipeline.rom.profile import load_profile
-    from pipeline.rom.tables import RomTables  # noqa: F401
+EXTRACTED = rom_dir(SEAGLASS) / "extracted"
+needs_extracted = pytest.mark.skipif(not (EXTRACTED / "bosses.json").exists(), reason="extracted json not present")
 
-    trainers = json.loads((ex / "trainers.json").read_text())
-    events = json.loads((ex / "script_events.json").read_text())
-    out = S.build_bosses(trainers, events, Report())
-    seg = out["segments"]
-    assert [s["kind"] for s in seg] == ["badge"] * 8 + ["elite_four"] * 4 + ["champion"]
-    caps = [s["cap"] for s in seg]
-    assert all(a < b for a, b in zip(caps, caps[1:]))
-    assert seg[0]["boss"].startswith("roxanne")
-    assert all(b["team"] for b in out["bosses"])
+
+def _stored():
+    trainers = json.loads((EXTRACTED / "trainers.json").read_text())
+    events = [e for e in json.loads((EXTRACTED / "script_events.json").read_text()) if not e.get("forbidden")]
+    bosses = json.loads((EXTRACTED / "bosses.json").read_text())
+    for s in bosses["segments"]:
+        s.pop("rom_cap", None)          # check_caps adds it after build_bosses
+    return trainers, events, bosses
+
+
+@needs_extracted
+def test_seaglass_badge_segments_from_the_badge_scripts_equal_todays():
+    trainers, events, bosses = _stored()
+    seg = S.build_bosses(trainers, events, Report())["segments"]
+    assert seg == bosses["segments"][:8] and [s["kind"] for s in seg] == ["badge"] * 8
+
+
+@needs_rom
+@needs_extracted
+def test_seaglass_story():
+    """Every segment and cap as before the script rules; the bosses too, less the two rival-named trainers with no
+    starter line and no map (853, 854)."""
+    from pipeline.rom.extract.maps import list_maps
+    from pipeline.rom.profile import load_profile
+    from pipeline.rom.tables import RomTables
+
+    trainers, events, bosses = _stored()
     rom = RomImage(ROM_FILE)
+    prof = load_profile(SEAGLASS)
+    t = prof.rom_tables["trainers"]
+    for x in trainers:      # the gender bit, if this trainers.json predates it
+        x.setdefault("gender", "female" if rom.u8(int(str(t["addr"]), 0) + x["id"] * int(t["stride"]) + 0x11) & 0x80
+                     else "male")
+    facts = S.boss_facts(rom, prof, list_maps(rom, prof), events, RomTables(rom, prof))
+    assert (facts["champion"], facts["elite_four"]) == ([335], [261, 262, 263, 264])
+    out = S.build_bosses(trainers, events, Report(), facts, prof.mechanics.get("boss_classes"))
+    assert out["segments"] == bosses["segments"] and out["gym_order_complete"]
+    assert out["bosses"] == [b for b in bosses["bosses"] if b["trainer"] not in (853, 854)]
+    assert all(b["team"] for b in out["bosses"])
     flags = [e["flag"] for e in sorted((e for e in events if e["type"] == "badge"), key=lambda e: e["badge"])]
     table = S.find_level_cap_table(rom, flags)
     assert table is None or len(table["entries"]) >= 8
-    load_profile(SEAGLASS)
 
 
 def ev_gift(item, name, mp_, move=None):
@@ -245,17 +312,17 @@ def test_rods_by_item_name_and_unlocatable_null_with_note():
     assert m["rock_smash"]["available_from_segment"] is None
     assert m["rock_smash"]["requires"] == [{"item_name": "Rock Smash", "move": "Rock Smash"}, {"badge": 3}]
     assert any("Super Rod" in n for n in rep.notes) and any("Rock Smash" in n for n in rep.notes)
-    assert any("Gen 3 rule" in n for n in rep.notes)
+    assert any("HM badge requirements: Cut 1" in n and "base reference" in n for n in rep.notes)
 
 
 def test_unplaced_bosses():
     trainers, events = world()
-    trainers += [tr(11, "Pkmn Trainer", "May", [5], []), tr(12, "Leader", "Roxanne", [10], [])]
+    trainers += [tr(11, "Pkmn Trainer", "May", [5], [], species=300), tr(14, "Leader", "Roxanne", [10], [])]
     rep = Report()
-    out = S.build_bosses(trainers, events, rep)
+    out = S.build_bosses(trainers, events, rep, FACTS, CLASSES)
     by = {b["trainer"]: b for b in out["bosses"]}
     assert by[11]["placed"] is False and "rematch" not in by[11] and by[11]["segment"] is None
-    assert by[8]["rematch"] and "rematch" not in by[12]   # only a higher-level copy is a rematch
+    assert by[8]["rematch"] and "rematch" not in by[14]   # only a higher-level copy is a rematch
     assert not any(n.startswith("unplaced") for n, _, _ in rep.checks)
     assert len(rep.notes) == 3 and all(n.startswith("unplaced") for n in rep.notes)
     assert any(n.startswith("unplaced (rematch): ") and " L" in n for n in rep.notes)
@@ -287,4 +354,14 @@ def test_seaglass_availability():
 def test_slug_folds_accents():
     assert S.slug("Flabébé") == "flabebe"
     assert S.slug("Poké Ball") == "poke-ball"
-    assert S.slug("Nidoran♀") == "nidoran"
+    assert S.slug("Nidoran♀") == "nidoran-f" and S.slug("Nidoran♂") == "nidoran-m"     # two species, two slugs
+    assert S.old_slug("Nidoran♂") == S.old_slug("Nidoran♀") == "nidoran"                  # what old ids hold
+
+
+def test_by_map_counts_the_methods_of_every_header_variant():
+    """A later variant (picked by a story variable) may add a table the first lacks: the gate must see it."""
+    maps = [mp(0, 16, 16, "Route 104")]
+    enc = {"0.16": {"methods": {"land": slots(3, 4)}, "variants": [{"methods": {"land": slots(5, 6), "old_rod": slots(5, 10, 7)}}]}}
+    r = S.build_areas(maps, enc, [], segments=SEGS)["areas"][0]
+    assert set(r["by_map"]["0.16"]) == {"land", "old_rod"}
+    assert r["by_map"]["0.16"]["land"]["slots"][0]["min"] == 3          # the first variant's table stays the one shown

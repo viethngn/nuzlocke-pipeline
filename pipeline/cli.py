@@ -20,7 +20,7 @@ def cmd_identify(args: argparse.Namespace) -> int:
 
 
 def cmd_discover(args: argparse.Namespace) -> int:
-    from pipeline.rom.discover import ALL_STEPS, EXTRA_STEPS, PENDING_M2, Found, discover
+    from pipeline.rom.discover import ALL_STEPS, EXTRA_STEPS, PENDING_M2, PRESSING_STEPS, Found, discover
 
     only = None
     if args.only:
@@ -29,9 +29,23 @@ def cmd_discover(args: argparse.Namespace) -> int:
         if bad:
             print(f"unknown step(s) {sorted(bad)}; choose from {', '.join(ALL_STEPS + EXTRA_STEPS)}", file=sys.stderr)
             return 2
+        # battle_text_wait decides when a battle "?" line gets an A; egg_hatch needs a hatch: test runs only
+        for step in sorted(only & {"battle_text_wait", "egg_hatch"}):
+            from pipeline.dev import DevError, require_test_run
+            try:
+                require_test_run(args.rom_id)
+            except DevError as e:
+                print(f"refused: {step} runs only on a test run ({e})", file=sys.stderr)
+                return 1
     found = Found()
-    prof = discover(args.rom_id, layout=args.layout, ask=lambda q: input(q + " > "),
-                    only=only, out=found)
+    from pipeline.dev import DevError
+    try:
+        prof = discover(args.rom_id, layout=args.layout, ask=lambda q: input(q + " > "),
+                        only=only, out=found)
+    except DevError as e:
+        steps = sorted((only or set(ALL_STEPS)) & PRESSING_STEPS)
+        print(f"refused: {', '.join(steps)} presses keys: never on a real run ({e})", file=sys.stderr)
+        return 1
     left = [n for n in PENDING_M2 + ["gPlayerAvatar"] if n not in prof.symbols]
     print(f"wrote profile with {len(prof.symbols)} symbols; deferred: {', '.join(left) or 'none'}")
     for name, why in found.pending.items():
@@ -97,21 +111,51 @@ def cmd_dev(args: argparse.Namespace) -> int:
     from pipeline.emu.client import EmuClient
     from pipeline.rom.profile import load_profile
 
+    if not rom_dir(args.rom_id).is_dir():     # a forgotten rom id shifts the arguments: say that, not "wrong run"
+        usage = " ".join(["<rom-id>", {"give-item": "<item> <qty>", "remove-item": "<item> [--qty n]", "set-money": "<amount>",
+                                     "set-party-mon": "<party-slot> [--level ...]", "set-flag": "<flag> <on|off>", "set-var": "<var> <value>",
+                                     "set-badges": "<count>", "add-party-mon": "<party-slot>", "warp": "<map-group> <map-num> <x> <y>"
+                                     }.get(args.dev_cmd, "")]).strip()
+        print(f"refused: unknown ROM id {args.rom_id!r} (usage: nuz dev {args.dev_cmd} {usage})")
+        return 1
     try:
         run = dev.require_test_run(args.rom_id)
         c, prof = EmuClient(), load_profile(args.rom_id)
         try:
             if args.dev_cmd == "give-item":
                 out = dev.give_item(c, prof, dev.load_items(args.rom_id), args.item, args.qty)
+            elif args.dev_cmd == "remove-item":
+                out = dev.remove_item(c, prof, dev.load_items(args.rom_id), args.item, args.qty)
             elif args.dev_cmd == "set-money":
                 out = dev.set_money(c, prof, args.amount)
+            elif args.dev_cmd == "set-party-mon":
+                out = dev.set_party_mon(c, prof, dev.load_tables(args.rom_id, prof), args.slot, level=args.level,
+                                        exp=args.exp, exp_to_next=args.exp_to_next, hp=args.hp, status=args.status,
+                                        moves=args.move, held_item=args.item, species=dev.load_species(args.rom_id))
+            elif args.dev_cmd == "add-party-mon":
+                out = dev.add_party_mon(c, prof, dev.load_tables(args.rom_id, prof), args.from_slot,
+                                        personality=args.personality)
+            elif args.dev_cmd == "set-flag":
+                out = dev.set_flag(c, prof, args.flag, args.on == "on")
+            elif args.dev_cmd == "set-var":
+                out = dev.set_var(c, prof, args.var, args.value)
+            elif args.dev_cmd == "set-badges":
+                out = dev.set_badges(c, prof, args.count)
+            elif args.dev_cmd == "warp":
+                size = dev.map_size(args.rom_id, prof, args.map_group, args.map_num)
+                if size is None:
+                    raise dev.DevError(f"no map {args.map_group}.{args.map_num} in the ROM")
+                out = dev.warp(c, prof, args.map_group, args.map_num, args.x, args.y, size)
             else:
-                out = dev.heal_party(c, prof)
+                out = dev.heal_party(c, prof, dev.dead_personalities(run))
         except dev.DevError:
             raise
         except Exception as e:      # e.g. a bridge failure after a write: the cheat may have landed, so log it
             dev.log_cheat(run, args.dev_cmd, {
-                **{k: v for k, v in vars(args).items() if k in ("item", "qty", "amount")},
+                **{k: v for k, v in vars(args).items() if k in ("item", "qty", "amount", "slot", "move", "level", "exp",
+                                                              "exp_to_next", "hp", "status", "flag", "on", "count",
+                                                              "map_group", "map_num", "x", "y", "from_slot",
+                                                              "personality", "var", "value")},
                 "verified": False, "error": f"{type(e).__name__}: {e}", "maybe_written": True})
             print(f"failed: {type(e).__name__}: {e}")
             return 1
@@ -261,7 +305,8 @@ def build_parser() -> argparse.ArgumentParser:
                                        "world graph, places and reach from the ROM into roms/<id>/extracted/")
     p.add_argument("rom_id")
     p.add_argument("--only", nargs="+", default=None, metavar="NAME",
-                   help="steps to run, plus the steps they need (an unknown name lists the choices)")
+                   help="steps to run, plus every step built from their output and the steps they need "
+                        "(an unknown name lists the choices)")
     p.set_defaults(func=cmd_extract)
 
     p = sub.add_parser("sprites", help="export Pokemon, trainer and item sprites as PNGs "
@@ -293,17 +338,56 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true", help="machine-readable output")
     p.set_defaults(func=cmd_check_log)
 
-    p = sub.add_parser("dev", help="test-run cheats (only in an active `pipeline-tests` run): give-item, set-money, heal-party")
+    p = sub.add_parser("dev", help="test-run cheats (only in an active `pipeline-tests` run): give-item, remove-item, set-money, heal-party, set-party-mon, add-party-mon, set-flag, set-var, set-badges, warp; never inside a battle")
     dsub = p.add_subparsers(dest="dev_cmd", required=True)
     q = dsub.add_parser("give-item", help="add an item to the bag")
     q.add_argument("rom_id")
     q.add_argument("item")
     q.add_argument("qty", nargs="?", type=int, default=1)
+    q = dsub.add_parser("remove-item", help="take an item out of the bag (all of it unless --qty)")
+    q.add_argument("rom_id")
+    q.add_argument("item")
+    q.add_argument("--qty", type=int)
     q = dsub.add_parser("set-money", help="set the money")
     q.add_argument("rom_id")
     q.add_argument("amount", type=int)
-    q = dsub.add_parser("heal-party", help="full HP and no status for the party")
+    q = dsub.add_parser("heal-party", help="full HP and no status for the party, but never for the dead by the rules")
     q.add_argument("rom_id")
+    q = dsub.add_parser("set-party-mon", help="outside a battle, rewrite a party member (stats and checksum follow); "
+                        "level or exp sets the other, exp-to-next counts down to the next level")
+    q.add_argument("rom_id")
+    q.add_argument("slot", type=int, help="party slot 0..5")
+    q.add_argument("--level", type=int)
+    q.add_argument("--exp", type=int)
+    q.add_argument("--exp-to-next", type=int, dest="exp_to_next")
+    q.add_argument("--hp", type=int)
+    q.add_argument("--status", help="none, slp, psn, brn, frz, par, tox or frb")
+    q.add_argument("--move", action="append", help="a move name or id, repeat for up to 4 (replaces all moves, full PP)")
+    q.add_argument("--item", help="held item name or id, or none")
+    q = dsub.add_parser("add-party-mon", help="outside a battle, copy a party member into the first empty party slot "
+                        "(new personality, nickname = species name)")
+    q.add_argument("rom_id")
+    q.add_argument("from_slot", type=int, help="party slot 0..5 to copy")
+    q.add_argument("--personality", type=lambda v: int(v, 0), help="the copy's personality (0x.. for hex); default random")
+    q = dsub.add_parser("set-flag", help="set or clear one event flag")
+    q.add_argument("rom_id")
+    q.add_argument("flag", type=lambda v: int(v, 0), help="flag number (0x.. for hex)")
+    q.add_argument("on", choices=("on", "off"))
+    q = dsub.add_parser("set-var", help="set one saved game variable (0x4000 up to the profile's sb1.vars size)")
+    q.add_argument("rom_id")
+    q.add_argument("var", type=lambda v: int(v, 0), help="variable number (0x.. for hex)")
+    q.add_argument("value", type=lambda v: int(v, 0), help="0..65535 (0x.. for hex)")
+    q = dsub.add_parser("set-badges", help="own the first N badges and none of the rest")
+    q.add_argument("rom_id")
+    q.add_argument("count", type=int)
+    q = dsub.add_parser("warp", help="on the overworld, load map GROUP.NUM with the player on tile (x, y) through the "
+                        "game's own map load (needs `nuz discover <rom> --only load_map`); returns once the map has settled (overworld "
+                        "back and the field lock clear, bounded; `settled: false` with a warning when the lock stays)")
+    q.add_argument("rom_id")
+    q.add_argument("map_group", type=int)
+    q.add_argument("map_num", type=int)
+    q.add_argument("x", type=int)
+    q.add_argument("y", type=int)
     p.set_defaults(func=cmd_dev)
 
     return parser

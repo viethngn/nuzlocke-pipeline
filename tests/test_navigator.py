@@ -1,7 +1,7 @@
 from pipeline.exec.navigator import plan_path
 from pipeline.state.reader import Obj
 from pipeline.world import behaviors as B
-from pipeline.world.mapdata import MapData, Warp
+from pipeline.world.mapdata import MapData, ObjectEvent, Warp
 from pipeline.world.world import World
 
 W, H = 8, 6
@@ -13,7 +13,8 @@ def make_world(cells=None, behaviours=None, sides=(), warps=()):
     Metatile id = 1 + index of behaviour, behaviour table built per distinct value."""
     grid = [0] * (GW * (H + 14))
     behs = {0: 0}
-    for (x, y), v in (behaviours or {}).items():
+    behaviours = {**{(w.x, w.y): B.MB_NON_ANIMATED_DOOR for w in warps}, **(behaviours or {})}    # a warp: a door
+    for (x, y), v in behaviours.items():
         mt = behs.setdefault(v, len(behs))
         grid[(y + 7) * GW + x + 7] = mt
     for (x, y), (coll, elev) in (cells or {}).items():
@@ -73,6 +74,37 @@ def test_npc_soft_obstacle_prefers_detour():
     # no way around: still goes through
     cells = {(x, y): (1, 0) for x in range(1, 4) for y in range(H) if y != 1}
     assert plan_path(make_world(cells), (0, 1), 0, (4, 1), [obj(2, 1)]) == ["right"] * 4
+
+
+def _long_way_round():
+    """Row 0 x 0..2 is the short way (object on (1,0)); the way round goes down column 0, along row 5, up column 7
+    and back along row 3 and up column 2: 22 steps against 2."""
+    open_ = {(0, 0), (1, 0), (2, 0)} | {(0, y) for y in range(6)} | {(x, 5) for x in range(8)} \
+        | {(7, y) for y in range(3, 6)} | {(x, 3) for x in range(2, 8)} | {(2, y) for y in range(4)}
+    return make_world({(x, y): (1, 0) for x in range(W) for y in range(H) if (x, y) not in open_})
+
+
+def _with_template(w, movement_type):
+    w.map.objects = [ObjectEvent(local_id=1, graphics_id=0, x=1, y=0, elevation=0, script=0, flag_id=0,
+                                 movement_type=movement_type)]
+    return w
+
+
+def test_an_object_that_never_moves_is_a_wall_a_wanderer_a_cost():
+    face_down, wander = 8, 2      # MOVEMENT_TYPE_FACE_DOWN, MOVEMENT_TYPE_WANDER_AROUND
+    p = plan_path(_with_template(_long_way_round(), face_down), (0, 0), 0, (2, 0), [obj(1, 0)])
+    assert p is not None and len(p) == 22
+    assert plan_path(_with_template(_long_way_round(), wander), (0, 0), 0, (2, 0), [obj(1, 0)]) == ["right"] * 2
+    # no template for the live object: a cost as today; an unknown movement type too
+    assert plan_path(_long_way_round(), (0, 0), 0, (2, 0), [obj(1, 0)]) == ["right"] * 2
+    assert plan_path(_with_template(_long_way_round(), 0x99), (0, 0), 0, (2, 0), [obj(1, 0)]) == ["right"] * 2
+
+
+def test_a_still_object_with_no_way_round_closes_the_way_at_its_live_position():
+    cells = {(x, y): (1, 0) for x in range(1, 4) for y in range(H) if y != 1}
+    w = _with_template(make_world(cells), 7)       # template at (1, 0); it stands at (2, 1) now
+    assert plan_path(w, (0, 1), 0, (4, 1), [obj(2, 1)]) is None
+    assert plan_path(w, (0, 1), 0, (4, 1), [obj(2, 1, True)]) == ["right"] * 4      # the follower is never one
 
 
 def test_follower_ignored():
@@ -208,3 +240,362 @@ def test_route_120_bridge_west_end_on_the_rom():
     w = _make_world(MapSource("0.35", md, read_grid(rom, md)))
     assert w.tile(7, 15)[2] == 0
     assert plan_path(w, (15, 15), 4, (6, 15), []) == ["left"] * 9
+
+
+def _visits(start, path):
+    x, y, out = *start, []
+    for d in path:
+        x, y = x + {"up": 0, "down": 0, "left": -1, "right": 1}[d], y + {"up": -1, "down": 1, "left": 0, "right": 0}[d]
+        out.append((x, y))
+    return out
+
+
+def test_non_goal_warp_is_avoided_when_a_detour_exists():
+    w = make_world(warps=[Warp(2, 0, 0, 0, 1, 1)])
+    path = plan_path(w, (0, 0), 0, (4, 0), [])
+    assert path is not None and (2, 0) not in _visits((0, 0), path)
+
+
+def test_non_goal_warp_is_crossed_in_a_one_tile_corridor():
+    w = make_world({(x, 1): (1, 0) for x in range(W)}, warps=[Warp(2, 0, 0, 0, 1, 1)])
+    assert plan_path(w, (0, 0), 0, (4, 0), []) == ["right"] * 4
+
+
+def test_never_leave_an_arrow_warp_its_way():
+    warps = [Warp(3, 3, 0, 0, 1, 1)]
+    w = make_world(behaviours={(3, 3): B.MB_SOUTH_ARROW_WARP}, warps=warps)
+    path = plan_path(w, (3, 3), 0, (3, 5), [])
+    assert path is not None and path[0] != "down"
+    walled = make_world({(2, 3): (1, 0), (4, 3): (1, 0), (3, 2): (1, 0)},
+                        behaviours={(3, 3): B.MB_SOUTH_ARROW_WARP}, warps=warps)
+    assert plan_path(walled, (3, 3), 0, (3, 5), []) is None
+
+
+def test_path_stays_on_the_map_until_the_connection_step():
+    w = make_world({(x, 1): (1, 0) for x in range(7)}, sides={"west"})
+    path = plan_path(w, (0, 2), 0, (0, 0), [])
+    assert path is not None and (7, 1) in _visits((0, 2), path)
+    assert all(x >= 0 for x, _ in _visits((0, 2), path))
+    assert plan_path(w, (1, 2), 0, (-1, 2), []) == ["left"] * 2
+
+
+def test_surfer_reaches_an_offmap_goal():
+    beh = {(x, y): B.MB_OCEAN_WATER for x in range(-7, 4) for y in range(H)}
+    w = make_world(behaviours=beh, sides={"west"})
+    assert plan_path(w, (1, 2), 0, (-1, 2), [], swim=True) == ["left"] * 2
+
+
+def test_ledge_onto_a_non_goal_warp_takes_the_detour():
+    w = make_world(behaviours={(2, 2): B.MB_JUMP_SOUTH}, warps=[Warp(2, 3, 0, 0, 1, 1)])
+    path = plan_path(w, (2, 1), 0, (2, 4), [])
+    assert path is not None and (2, 3) not in _visits((2, 1), path)
+
+
+def test_a_current_into_the_border_strip_ends_the_plan():
+    beh = {(x, y): B.MB_OCEAN_WATER for x in range(-7, W) for y in range(H)}
+    beh[(0, 2)] = B.MB_WESTWARD_CURRENT
+    w = make_world(behaviours=beh, sides={"west"})
+    assert plan_path(w, (0, 2), 0, (0, 0), [], swim=True) is None
+    path = plan_path(w, (1, 2), 0, (0, 0), [], swim=True)
+    assert path is not None and (0, 2) not in _visits((1, 2), path)
+
+
+def test_a_ledge_into_the_border_strip_only_as_the_goal():
+    w = make_world(behaviours={(0, 2): B.MB_JUMP_WEST}, sides={"west"})
+    assert plan_path(w, (1, 2), 0, (-1, 2), []) == ["left"]
+    assert plan_path(w, (1, 2), 0, (-2, 2), []) is None
+
+
+# -- step triggers (Task 18)
+from pipeline.exec.navigator import trigger_costs, trigger_view  # noqa: E402
+
+
+def trig(at, kind="push_back", item=None, elevation=3, var=0x4003, value=0, branches=None, script="0x082898BD"):
+    if branches is None:
+        branches = [{"when": [{"item": item, "held": False}] if item else [], "classes": [kind],
+                     "moves_player": kind == "push_back", "message": True}]
+    return {"at": list(at), "elevation": elevation, "var": var, "value": value, "script": script, "kind": kind,
+            "kinds": [kind], "item": item, "branches": branches}
+
+
+GOGGLES = 734
+
+
+def _fenced():
+    """A wall down x=3 open only at y=0 (the trigger) and y=5: the way round is 10 steps longer."""
+    return make_world({(3, y): (1, 3) for y in range(1, 5)} | {(x, y): (0, 3) for x in range(W) for y in range(H)
+                                                                if x != 3 or y in (0, 5)})
+
+
+def test_a_push_back_without_its_item_is_gone_round_and_with_it_crossed():
+    recs = {(3, 0): [trig((3, 0), item=GOGGLES)]}
+    p = plan_path(_fenced(), (0, 0), 3, (6, 0), [], triggers=trigger_costs(recs, set()))
+    assert len(p) == 16 and "down" in p
+    p = plan_path(_fenced(), (0, 0), 3, (6, 0), [], triggers=trigger_costs(recs, {GOGGLES}))
+    assert p == ["right"] * 6
+    # unread bag (None): it costs
+    assert len(plan_path(_fenced(), (0, 0), 3, (6, 0), [], triggers=trigger_costs(recs, None))) == 16
+
+
+def test_a_trigger_is_never_a_wall():
+    w = make_world({(3, y): (1, 3) for y in range(1, H)} | {(x, y): (0, 3) for x in range(W) for y in range(H)
+                                                            if x != 3 or y == 0})
+    for kind in ("push_back", "map_change", "unknown_effect", "unknown"):
+        recs = {(3, 0): [trig((3, 0), kind=kind)]}
+        assert plan_path(w, (0, 0), 3, (6, 0), [], triggers=trigger_costs(recs, set())) == ["right"] * 6
+
+
+def test_scene_and_ambient_cost_nothing():
+    for kind in ("scene", "ambient"):
+        assert trigger_costs({(3, 0): [trig((3, 0), kind=kind)]}, set()) == {}
+        assert plan_path(_fenced(), (0, 0), 3, (6, 0), [],
+                         triggers=trigger_costs({(3, 0): [trig((3, 0), kind=kind)]}, set())) == ["right"] * 6
+
+
+def test_a_trigger_on_another_elevation_costs_nothing():
+    recs = {(3, 0): [trig((3, 0), kind="map_change", elevation=4)]}
+    assert plan_path(_fenced(), (0, 0), 3, (6, 0), [], triggers=trigger_costs(recs, set())) == ["right"] * 6
+    recs = {(3, 0): [trig((3, 0), kind="map_change", elevation=0)]}     # 0: any elevation
+    assert len(plan_path(_fenced(), (0, 0), 3, (6, 0), [], triggers=trigger_costs(recs, set()))) == 16
+
+
+def test_a_trigger_on_an_elevation_0_tile_fires_for_the_elevation_the_player_came_with():
+    """PlayerGetElevation is the last elevation other than 0 and 15: on a 0 tile, the one of the tile before."""
+    w = _fenced()
+    w.grid[(0 + 7) * GW + 3 + 7] &= ~(0xF << 12)                 # the gap at (3, 0) is an elevation-0 tile
+    recs = {(3, 0): [trig((3, 0), kind="map_change", elevation=3)]}
+    crossed = []
+    assert len(plan_path(w, (0, 0), 3, (6, 0), [], triggers=trigger_costs(recs, set()), crossed=crossed)) == 16
+    assert len(plan_path(w, (0, 0), 3, (2, 0), [], crossed=crossed)) == 2
+    assert plan_path(w, (2, 0), 3, (3, 0), [], crossed=crossed) == ["right"] and crossed == [(3, 0, 3)]
+
+
+def test_crossed_lists_each_entered_tile_with_its_elevation():
+    crossed = []
+    assert plan_path(make_world(), (0, 0), 0, (2, 0), [], crossed=crossed) == ["right", "right"]
+    assert crossed == [(1, 0, 0), (2, 0, 0)]
+
+
+def test_trigger_view_says_the_condition_in_plain_words():
+    names = {GOGGLES: "Go-Goggles"}.get
+    v = trigger_view(trig((16, 40), item=GOGGLES), lambda i: names(i, f"item {i}"))
+    assert v == {"at": [16, 40], "kind": "push_back", "item": "Go-Goggles",
+                 "what": "a step trigger at (16,40) pushes you back unless item Go-Goggles is in the bag; "
+                         "it runs only while variable 0x4003 is 0"}
+    flag = trig((1, 1), branches=[{"when": [{"flag": 149, "set": False}], "classes": ["push_back"]},
+                                  {"when": [{"flag": 149, "set": True}], "classes": ["scene"]}])
+    assert trigger_view(flag, str)["what"].startswith("a step trigger at (1,1) pushes you back unless flag 149 is set;")
+    var = trig((1, 1), var=0, branches=[{"when": [{"var": 0x4093, "op": "!=", "value": 2}], "classes": ["push_back"]}])
+    assert trigger_view(var, str)["what"] == ("a step trigger at (1,1) pushes you back while variable 0x4093 is not 2; "
+                                               "it runs on every step")
+    for kind in ("unknown_effect", "unknown"):
+        assert "whose effect is unknown" in trigger_view(trig((1, 1), kind=kind), str)["what"]
+    weather = trig((17, 38), kind="ambient", var=8, script="0x00000000")
+    assert trigger_view(weather, str)["what"] == "a step trigger at (17,38) changes the weather"
+
+
+def test_a_trigger_that_warps_names_the_map_it_warps_to():
+    """Review of 109c74a: a scene that warps read as "code the reader can not follow"."""
+    rec = trig((1, 1), kind="unknown_effect", branches=[{"when": [], "classes": ["unknown_effect"], "warps": [[1, 2, 3, 4, 5]],
+                                                          "specials": [], "natives": [], "moves_objects": []}])
+    assert trigger_view(rec, str)["what"].startswith("a step trigger at (1,1) warps you to map 1.2;")
+    push = trig((1, 1), kind="push_back", item=None, branches=[
+        {"when": [], "classes": ["push_back"]}, {"when": [], "classes": ["unknown_effect"], "warps": [[3, 4, 0, 1, 1]]}])
+    what = trigger_view(push, str)["what"]
+    assert what.startswith("a step trigger at (1,1) pushes you back") and "a branch of it warps you to map 3.4" in what
+
+
+def test_sand_with_the_encounter_bit_is_avoided_like_grass():
+    """Round 1 fault 15: desert sand starts wild battles; the ROM's tile table says so, the hand list did not."""
+    w = make_world(behaviours={(x, 0): 0x25 for x in range(1, 4)})
+    assert plan_path(w, (0, 0), 0, (4, 0), []) == ["right"] * 4             # by the hand list sand is floor
+    w.tile_attrs = {"encounter": [0x25], "surfable": []}
+    assert plan_path(w, (0, 0), 0, (4, 0), [])[0] == "down"
+
+
+def test_a_muddy_slope_is_crossed_only_downhill_and_an_acro_bike_tile_is_a_wall():
+    """Live fault (Route 111): MB_MUDDY_SLOPE (0xD0) was floor both ways; the walk wandered 100 steps and failed.
+    ForcedMovement_MuddySlope slides a walker south; CheckAcroBikeCollision makes a bumpy slope or a rail a wall."""
+    slope = {(2, y): B.MB_MUDDY_SLOPE for y in (1, 2)}
+    walls = {(x, y): (1, 0) for x in (1, 3) for y in (1, 2)}         # a slope column between two walls
+    w = make_world(walls, slope)
+    assert plan_path(w, (2, 0), 0, (2, 3), []) == ["down"] * 3
+    w = make_world({**walls, **{(x, 1): (1, 0) for x in range(W) if x != 2}}, slope)   # the slope is the only way up
+    assert plan_path(w, (2, 3), 0, (2, 0), []) is None
+    assert plan_path(w, (2, 3), 0, (2, 0), [], climb=True) is not None
+    bumpy = make_world({(x, 1): (1, 0) for x in range(W) if x != 2}, {(2, 1): B.MB_BUMPY_SLOPE})
+    assert plan_path(bumpy, (2, 0), 0, (2, 2), []) is None and plan_path(bumpy, (2, 2), 0, (2, 0), []) is None
+
+
+# -- Task 15 (round 5): a trigger is judged by its own variable when it can be read
+def test_a_push_back_whose_variable_reads_off_costs_nothing_in_plan_path():
+    recs = {(3, 0): [trig((3, 0), var=0x4050, value=0)]}
+    p = plan_path(_fenced(), (0, 0), 3, (6, 0), [], triggers=trigger_costs(recs, set(), lambda n: 1))
+    assert p == ["right"] * 6
+    for var in (lambda n: 0, lambda n: None, None):            # on, unread, or no reader (an old caller): it costs
+        assert len(plan_path(_fenced(), (0, 0), 3, (6, 0), [], triggers=trigger_costs(recs, set(), var))) == 16
+
+
+def test_map_var_reads_a_temporary_variable_only_on_the_map_it_was_read_on():
+    import struct
+
+    from pipeline.exec.navigator import map_var
+    from pipeline.state.reader import GameState
+
+    s = GameState(frame=0, mode="overworld", map_group=3, map_num=1, x=0, y=0, party=[], facing="down", objects=[])
+    assert map_var(s, "3.1")(0x4050) is None                   # an old profile: no vars read
+    b = bytearray(0x200)
+    struct.pack_into("<H", b, 2 * 3, 5)
+    struct.pack_into("<H", b, 2 * 0x50, 9)
+    s.vars = bytes(b)
+    assert map_var(s, "3.1")(0x4003) == 5 and map_var(s, "3.2")(0x4003) is None and map_var(s)(0x4003) is None
+    assert map_var(s, "3.2")(0x4050) == 9 and map_var(s)(0x4050) == 9
+
+
+# -- Task 17 (round 5): rotating gates, planned over the orientations read live
+def _gate_corridor(extra_walls=()):
+    """Wall column x=4 open at (4,2) and (4,3), (3,3) walled: the only way east crosses the left edge of (4,2), where the
+    N arm of an L1 gate pivoting at (4,3)'s top-left corner lies (made-up gate)."""
+    walls = {(4, y) for y in range(H) if y not in (2, 3)} | {(3, 3), *extra_walls}
+    return make_world({t: (1, 0) for t in walls})
+
+
+def test_a_gate_arm_on_the_only_way_is_pushed_and_the_plan_carries_the_turn():
+    from tests.test_gates import L1, room
+    r, gp = room((4, 3, L1, 0)), []
+    assert plan_path(_gate_corridor(), (0, 2), 0, (7, 2), [], gates=(r, (0,)), gate_plan=gp) == ["right"] * 7
+    assert gp == [(0,)] * 3 + [(1,)] * 4                  # the step into (4,2) turns it clockwise
+
+
+def test_a_gate_whose_swing_is_walled_closes_the_way():
+    from tests.test_gates import L1, room
+    w = _gate_corridor({(4, 3)})                          # (4,3) is in the arm's swing
+    assert plan_path(w, (0, 2), 0, (7, 2), [], gates=(room((4, 3, L1, 0)), (0,))) is None
+    assert plan_path(w, (0, 2), 0, (7, 2), []) == ["right"] * 7       # gate-blind, the arm is not seen
+
+
+_TWO_GATE_WALLS = [(0, 1), (0, 3), (0, 4), (1, 2), (1, 5), (2, 2), (2, 3), (2, 4), (4, 0), (4, 4), (5, 1), (5, 4), (6, 5),
+                   (7, 2), (7, 3)]
+
+
+def test_two_gates_where_the_first_must_be_pushed_twice():
+    """Made-up room (found by search, each push checked necessary): gate 0 (shape 11, at 270) must turn twice and gate
+    1 (shape 9) once; with gate 0 allowed only one turn, or gate 1 held, there is no way."""
+    from tests.test_gates import TABLES, GateRoom, puzzle
+    w = make_world({t: (1, 0) for t in _TWO_GATE_WALLS})
+    p, o = puzzle((7, 1, 11, 3), (4, 2, 9, 0)), (3, 0)
+    r, gp = GateRoom(p, TABLES), []
+    path = plan_path(w, (0, 0), 0, (7, 0), [], gates=(r, o), gate_plan=gp)
+    assert path is not None
+    seq = [o, *gp]
+    assert [t for a, b in zip(seq, seq[1:]) for t in r.turns(a, b)] == [
+        {"gate": 1, "at": [4, 2], "from": 0, "to": 3}, {"gate": 0, "at": [7, 1], "from": 3, "to": 0},
+        {"gate": 0, "at": [7, 1], "from": 0, "to": 1}]
+
+    class Once(GateRoom):
+        def move_effect(self, dest, d, orient, solid):
+            e = super().move_effect(dest, d, orient, solid)
+            return (0, None) if e and e[1] and e[0] == 0 and orient[0] != 3 else e
+
+    class Held(GateRoom):
+        def move_effect(self, dest, d, orient, solid):
+            e = super().move_effect(dest, d, orient, solid)
+            return (1, None) if e and e[0] == 1 else e
+    assert plan_path(w, (0, 0), 0, (7, 0), [], gates=(Once(p, TABLES), o)) is None
+    assert plan_path(w, (0, 0), 0, (7, 0), [], gates=(Held(p, TABLES), o)) is None
+
+
+def test_the_gate_search_is_bounded(monkeypatch):
+    import pytest
+
+    import pipeline.exec.navigator as nav
+    from pipeline.world.gates import GateSearchLimit
+    from tests.test_gates import L1, room
+    monkeypatch.setattr(nav, "GATE_STATES", 10)
+    with pytest.raises(GateSearchLimit):
+        plan_path(_gate_corridor(), (0, 2), 0, (7, 2), [], gates=(room((4, 3, L1, 0)), (0,)))
+    assert plan_path(_gate_corridor(), (0, 2), 0, (7, 2), []) is not None    # no gates: no bound
+
+
+def test_fortree_gym_from_the_door_to_the_leader_over_the_gates_read_on_entry():
+    """The real puzzle (12.1) from the ROM with Task 2's entry bytes: a way from the door (15,24) to the leader's tile
+    (15,2) exists only by turning gates (item 293 found 99 steps); replaying it move by move agrees with the plan."""
+    import pytest
+    from tests.test_world_graph import ROM_FILE, SEAGLASS
+    if not ROM_FILE.exists():
+        pytest.skip("Seaglass ROM not present")
+    from pipeline.exec.navigator import DELTA
+    from pipeline.rom.extract.gates import find_gate_puzzles, find_gate_tables
+    from pipeline.rom.extract.maps import list_maps
+    from pipeline.rom.profile import load_profile
+    from pipeline.world.gates import GateRoom, solid
+    from pipeline.world.graph import MapSource, _make_world
+    from pipeline.world.mapdata import MAP_HEADER_SIZE, decode_map_header, read_grid
+    from pipeline.world.rom_image import RomImage
+    rom = RomImage(ROM_FILE)
+    maps = list_maps(rom, load_profile(SEAGLASS))
+    tables = find_gate_tables(rom)
+    r = GateRoom(find_gate_puzzles(rom, tables, maps)["puzzles"]["12.1"], tables)
+    m = next(m for m in maps if (m.group, m.num) == (12, 1))
+    md = decode_map_header(rom, rom.bytes_at(m.header_addr, MAP_HEADER_SIZE))
+    w = _make_world(MapSource("12.1", md, read_grid(rom, md)))
+    o = r.orient_from_vars({0x4000: 0x0201, 0x4001: 0x0101, 0x4002: 0x0000, 0x4003: 0x0200}.get)
+    gp = []
+    path = plan_path(w, (15, 24), w.tile(15, 24)[2], (15, 2), [], gates=(r, o), gate_plan=gp)
+    assert path is not None and 90 <= len(path) <= 110 and gp[-1] != o
+    x, y, cur = 15, 24, o
+    for d, want in zip(path, gp):
+        x, y = x + DELTA[d][0], y + DELTA[d][1]
+        eff = r.move_effect((x, y), d, cur, solid(w))
+        assert eff is None or eff[1] is not None
+        cur = cur if eff is None else eff[1]
+        assert cur == want
+    assert len(plan_path(w, (15, 24), w.tile(15, 24)[2], (15, 2), [])) < len(path)   # gate-blind: through the arms
+
+
+# -- Task 7b (round 6, D-207): the Mach Bike's straight dash over cracked floors and up muddy slopes
+def _strip(gate=B.MB_CRACKED_FLOOR, top_wall=True, extra=None):
+    """Column x=2 between walls: floor (2,5)..(2,3), the gate tile at (2,2), floor (2,1), a wall at (2,0)."""
+    cells = {(x, y): (1, 0) for x in (1, 3) for y in range(H)}
+    if top_wall:
+        cells[(2, 0)] = (1, 0)
+    return make_world(cells, {(2, 2): gate, **(extra or {})})
+
+
+def test_a_ride_line_runs_up_two_tiles_crosses_the_strip_and_ends_against_a_wall():
+    """bike.c MachBikeTransition_TrySpeedUp: the first step is at normal speed, the second fast, the third onwards at
+    PLAYER_SPEED_FASTEST (bikeFrameCounter 2); field_tasks.c CrackedFloorPerStepCallback drops a player who enters a
+    cracked floor slower than that, and a held direction against a wall stops the bike (Bike_SetBikeStill)."""
+    from pipeline.exec.navigator import ride_lines
+    below, above = {(2, y) for y in (3, 4, 5)}, {(2, 1)}
+    (line,) = ride_lines(_strip(), below, above)
+    assert (line["start"], line["dir"], line["end"], line["gates"]) == ((2, 5), "up", (2, 1), [(2, 2)])
+    assert line["tiles"] == [(2, 4), (2, 3), (2, 2), (2, 1)]
+    assert ride_lines(_strip(), {(2, 4), (2, 3)}, above) == []          # one step of run-up (or none) is too slow
+    # a map side with no connection is a wall (fieldmap.c GetMapGridBlockAt); one with a connection is a map change
+    (edge,) = ride_lines(_strip(top_wall=False), below, above | {(2, 0)})
+    assert edge["end"] == (2, 0)
+    open_north = _strip(top_wall=False)
+    open_north.connection_sides = {"north"}
+    assert ride_lines(open_north, below, above | {(2, 0)}) == []
+    # a door, or a warp (passed in `avoid`), never stops the dash: held into it the bike may take it
+    assert ride_lines(_strip(extra={(2, 0): B.MB_ANIMATED_DOOR}), below, above) == []
+    assert ride_lines(_strip(), below, above, avoid={(2, 0)}) == []
+    assert ride_lines(_strip(), below, above, avoid={(2, 1)}) == []     # an object (a trainer's sight, a trigger) on it
+    assert ride_lines(_strip(), below, above, avoid={(2, 5)}) == []     # a warp on the start (round 6 live: a ladder)
+    assert ride_lines(_strip(extra={(2, 1): B.MB_CRACKED_FLOOR_HOLE}), below, above | {(2, 1)}) == []
+    row = make_world({**{(x, y): (1, 0) for x in range(W) for y in (1, 3)}, (0, 2): (1, 0)}, {(4, 2): B.MB_CRACKED_FLOOR})
+    (west,) = ride_lines(row, {(5, 2), (6, 2), (7, 2)}, {(1, 2), (2, 2), (3, 2)})      # any way, not only north
+    assert (west["start"], west["dir"], west["end"]) == ((7, 2), "left", (1, 2))
+
+
+def test_a_muddy_slope_is_ridden_only_up_and_only_after_the_run_up():
+    """field_player_avatar.c ForcedMovement_MuddySlope: the slope holds only a player moving north at
+    PLAYER_SPEED_FASTEST; any other way slides him south."""
+    from pipeline.exec.navigator import ride_lines
+    w = _strip(B.MB_MUDDY_SLOPE)
+    (line,) = ride_lines(w, {(2, y) for y in (3, 4, 5)}, {(2, 1)})
+    assert (line["start"], line["dir"], line["gates"]) == ((2, 5), "up", [(2, 2)])
+    assert ride_lines(w, {(2, 4), (2, 3)}, {(2, 1)}) == []
+    assert ride_lines(_strip(B.MB_MUDDY_SLOPE, top_wall=False), {(2, 1), (2, 0)}, {(2, 3), (2, 4), (2, 5)}) == []
+

@@ -7,9 +7,11 @@ offsets below are the ones the anchors proved (D-055: anchors decide, headers do
 from __future__ import annotations
 
 import struct
+import zlib
 
+from pipeline.battle.state import NATURES
 from pipeline.rom.charmap import decode_text, encode_text
-from pipeline.rom.tables import _decode_name, _display, _occurrences, _rom_bytes, find_name_table
+from pipeline.rom.tables import _display, _occurrences, _rom_bytes, find_name_table
 from pipeline.world.rom_image import ROM_BASE, RomImage
 
 # Trainer entry, 36 bytes. Same field order as 1.9.3 (aiFlags is u32 here, partySize last), but
@@ -20,17 +22,13 @@ T_CLASS, T_MUSIC_GENDER, T_PIC, T_NAME, T_NAME_LEN, T_FLAGS, T_PARTY_SIZE = \
 # Party mon (32 bytes): nickname ptr, EV ptr, IV word, moves[4], then u16 species/item/ability.
 M_STRIDE = 32
 M_NICK, M_EVS, M_IVS, M_MOVES, M_SPECIES, M_ITEM, M_ABILITY, M_LEVEL = 0, 4, 8, 12, 20, 22, 24, 26
-M_TAIL = range(27, 32)        # ball, friendship, nature/gender/shiny, dynamax, tera: unused in Seaglass
+M_TAIL = range(27, 32)        # ball, friendship, nature/gender/shiny, tera/gigantamax, dynamax level: all 0 in Seaglass
+M_NATURE, NATURE_BITS = 29, 0x1F   # byte 29: nature bits 0-4 (game order, 0 = Hardy), gender 5-6, shiny 7
 MAX_PARTY = 6
 MAX_EMPTY_RUN = 8             # placeholder trainers in a row the forward walk steps over
 CLASS_NAME_LEN = 13           # inline name; the 3 bytes after it in each 16-byte entry are not decoded
 IV_STATS = ("hp", "atk", "def", "spe", "spa", "spd")
-# rival's starter line -> the starter the player took (Mudkip rival = Torchic player, D-067)
-RIVAL_LINES = {"Treecko": ("treecko", "grovyle", "sceptile"),
-               "Torchic": ("torchic", "combusken", "blaziken"),
-               "Mudkip": ("mudkip", "marshtomp", "swampert")}
-PLAYER_FOR_RIVAL = {"Mudkip": "Torchic", "Torchic": "Treecko", "Treecko": "Mudkip"}
-RIVAL_GENDER = {"may": "male", "brendan": "female"}     # the rival is the opposite gender of the player
+F_TRAINER_FEMALE = 0x80       # T_MUSIC_GENDER bit 7 (1.9.3 include/data.h:87, include/constants/trainers.h:371)
 
 
 def _name_ok(b: bytes) -> bool:
@@ -146,7 +144,7 @@ def find_trainer_class_names(rom: RomImage, tables=None, trainers: dict | None =
 
 
 def _name_ok_class(b: bytes) -> bool:
-    """Inline class name: 0xFF-terminated, only padding after (PKMN glyphs aren't in the charmap)."""
+    """Inline class name: 0xFF-terminated, only padding after."""
     b = b[:CLASS_NAME_LEN]
     end = b.find(0xFF)
     return 0 < end < len(b) and b[0] != 0 and all(x in (0, 0xFF) for x in b[end + 1:])
@@ -165,6 +163,12 @@ class _Lookup:
             return self.t.species(id_).name.strip() or None
         except Exception:
             return None
+
+    def abilities(self, id_: int) -> tuple:
+        try:
+            return tuple(self.t.species(id_).abilities)
+        except Exception:
+            return ()
 
     def learnset(self, id_: int) -> list[tuple[int, int]]:
         try:
@@ -205,9 +209,21 @@ def _decode_mon(ctx, lk: _Lookup, a: int) -> dict | None:
     if sname is None or not 1 <= level <= 100:
         ctx.report.undecoded("trainer_mon", a, f"species {sp} level {level}: not a valid party mon")
         return None
-    if nick or evs or any(b[i] for i in M_TAIL):
-        ctx.report.undecoded("trainer_mon_fields", a, "nickname/EV pointer or tail byte set: "
+    nature = b[M_NATURE] & NATURE_BITS
+    if nick or evs or any(b[i] for i in M_TAIL if i != M_NATURE) or b[M_NATURE] & ~NATURE_BITS \
+            or nature >= len(NATURES):
+        ctx.report.undecoded("trainer_mon_fields", a, "nickname/EV pointer, tail byte or nature out of range set: "
                              + b.hex(" "))
+    basis = None
+    rule = ((ctx.profile.mechanics or {}).get("trainer_ability") or {}).get("kind")
+    if not ability and rule == "crc32_slot" and (slots := lk.abilities(sp)):
+        # the engine's own pick (profile mechanics.trainer_ability): slot CRC32(the 32 bytes) % 3, stepping down
+        # one slot while it is empty (expansion 1.9.3 battle_main.c, B_TRAINER_MON_RANDOM_ABILITY)
+        h = zlib.crc32(b) % 3
+        while h and not slots[h]:
+            h -= 1
+        ability = slots[h]
+        basis = "rule" if ability else None
     computed = not moves
     if computed:
         moves = default_moves(lk.learnset(sp), level)
@@ -215,7 +231,10 @@ def _decode_mon(ctx, lk: _Lookup, a: int) -> dict | None:
            "move_names": [lk.named("move", m) for m in moves], "computed_moves": computed,
            "item": item or None, "item_name": lk.named("item", item) if item else None,
            "ability": ability or None,
-           "ability_name": lk.named("ability", ability) if ability else None}
+           "ability_name": lk.named("ability", ability) if ability else None,
+           "nature": NATURES[nature] if nature < len(NATURES) else None}
+    if basis:
+        mon["ability_basis"] = basis
     if ivw:
         mon["ivs"] = {s: ivw >> (5 * k) & 31 for k, s in enumerate(IV_STATS)}
     for kind, v in (("move", moves), ("item", [item] if item else []),
@@ -224,13 +243,6 @@ def _decode_mon(ctx, lk: _Lookup, a: int) -> dict | None:
             if lk.named(kind, x) is None:
                 ctx.report.undecoded(f"trainer_mon_{kind}", a, f"{kind} id {x} has no name")
     return mon
-
-
-def _starter_tag(party: list[dict]) -> str | None:
-    for line, names in RIVAL_LINES.items():
-        if any(m["species_name"].lower() in names for m in party):
-            return PLAYER_FOR_RIVAL[line]
-    return None
 
 
 def decode_trainers(ctx) -> list[dict]:
@@ -250,7 +262,7 @@ def decode_trainers(ctx) -> list[dict]:
         cname = None
         if classes and cls < int(classes["count"]):
             ca, cs = int(str(classes["addr"]), 0), int(classes["stride"])
-            cname = _display(_decode_name(rom.bytes_at(ca + cls * cs, min(cs, CLASS_NAME_LEN))))
+            cname = _display(decode_text(rom.bytes_at(ca + cls * cs, min(cs, CLASS_NAME_LEN))))
         items = [x for x in struct.unpack_from("<4H", b, T_ITEMS) if x]
         party: list[dict] = []
         if n and (ptr % 4 or not rom.contains(ptr, n * M_STRIDE)):
@@ -263,16 +275,13 @@ def decode_trainers(ctx) -> list[dict]:
                     party.append(mon)
         name = _display(decode_text(b[T_NAME:T_NAME + T_NAME_LEN])).strip()
         tr = {"id": i, "class": cls, "class_name": cname, "name": name,
+              "gender": "female" if b[T_MUSIC_GENDER] & F_TRAINER_FEMALE else "male",
               "double": bool(b[T_FLAGS] & 1),
               "ai_flags": struct.unpack_from("<I", b, T_AI_FLAGS)[0],
               "items": [{"item": x, "item_name": lk.named("item", x)} for x in items],
               "party": party, "party_ptr": f"0x{ptr:08X}" if ptr else None, "maps": []}
         if i and n == 0:
             tr["placeholder"] = True          # party size 0: an unused slot inside the table, not a decode failure
-        if name.lower() in RIVAL_GENDER:
-            tag = _starter_tag(party)
-            if tag:
-                tr["variant"] = {"starter": tag, "player_gender": RIVAL_GENDER[name.lower()]}
         out.append(tr)
     return out
 
@@ -293,5 +302,3 @@ def run_trainers_step(ctx) -> None:
     holes = [x["id"] for x in trainers if x.get("placeholder")]
     if holes:
         ctx.report.note(f"placeholder trainers (party size 0) inside the table: {holes}")
-    tagged = sum(1 for x in trainers if "variant" in x)
-    ctx.report.check("rival starter variants tagged", tagged > 0, f"{tagged} rival trainers tagged")

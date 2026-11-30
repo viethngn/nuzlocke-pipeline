@@ -1,15 +1,14 @@
-"""Preview with conditions where the real calc raises on a 0-damage (immune) result."""
+"""Preview with conditions where the real calc gives a 0-damage (immune) result."""
 from pipeline.battle.conditions import ConditionsTracker
 from pipeline.battle.preview import battle_preview
-from pipeline.calc.service import CalcError
 from tests.test_preview import FakeCalc, T, bmon, state
 
 
 class StrictCalc(FakeCalc):
-    """Like CalcService: Ground vs a Flying type raises instead of returning 0."""
+    """Like CalcService: Ground vs a Flying type is a 0% row with the reason in noEffect."""
     def calc(self, a, d, m, field=None):
         if m["overrides"]["type"] == "Ground" and "Flying" in d["overrides"]["types"] and not (field or {}).get("gravity"):
-            raise CalcError("damage[damage.length - 1] === 0.")
+            return {"minPct": 0, "maxPct": 0, "koChance": None, "noEffect": "type immunity: Ground does not affect Flying"}
         return super().calc(a, d, m, field)
 
 
@@ -21,13 +20,14 @@ def tracker(lines, you="Torchic", foe="Combusken"):
     return t
 
 
-def test_ground_move_into_flying_after_smack_down_when_the_calc_raises():
+def test_ground_move_into_flying_after_smack_down_when_the_calc_gives_no_effect():
     s = state(bmon(1, moves=(8,)), bmon(2, moves=(1,), types=["Flying"]))
     plain = battle_preview(s, T, StrictCalc())
-    assert "error" in plain["mine"][0] and "grounded" not in plain["mine"][0]
+    r0 = plain["mine"][0]
+    assert "error" not in r0 and r0["maxPct"] == 0 and "Flying" in r0["no_effect"] and "grounded" not in r0
     s.conditions = tracker(["Foe COMBUSKEN fell\nstraight down!"]).export()
     row = battle_preview(s, T, StrictCalc())["mine"][0]
-    assert "error" not in row and row["maxPct"] > 0 and "Smack Down" in row["grounded"]
+    assert "error" not in row and "no_effect" not in row and row["maxPct"] > 0 and "Smack Down" in row["grounded"]
 
 
 def test_magnet_rise_row_replaces_the_error_with_an_immunity():
@@ -51,28 +51,62 @@ def test_minimize_doubles_stomp_damage_and_never_misses():
         tp.MOVES.pop(99)
 
 
+ROCKS = "Pointed stones float in the air\naround your team!"
+
+
 def test_switch_in_options_and_notes():
-    from types import SimpleNamespace as NS
     s = state(bmon(1, moves=(1,)), bmon(2, moves=(1,)))
-    t = tracker(["Pointed stones float in the air\naround your team!",
-                 "A deluge of ions showers\nthe battlefield!"])
-    s.conditions = t.export()
-    bench = [(1, NS(species=1, nickname="BENCHED", hp=40, max_hp=40, held_item=0, ability_slot=0))]
-    p = battle_preview(s, T, FakeCalc(), bench=bench)
-    so = p["switch_in"][0]
-    assert so["slot"] == 1 and so["entry_damage"] == 10 and so["entry_pct"] == 25.0      # Fire: Rock is 2x of 1/8
+    s.conditions = tracker([ROCKS, "A deluge of ions showers\nthe battlefield!"]).export()
+    p = battle_preview(s, T, FakeCalc(), bench=[(1, _party_mon("BENCHED", 40))])
+    row = p["switch_ins"][0]
+    assert row["slot"] == 1 and row["entry"]["damage"] == 10 and row["hp"] == "30/40"   # Fire: Rock is 2x of 1/8
+    assert "Stealth Rock: -10 (2x of 1/8)" in row["entry"]["lines"] and "switch_in" not in p
     assert any("Ion Deluge" in n for n in p["notes"])
-    no_hazard = battle_preview(state(bmon(1), bmon(2)), T, FakeCalc(), bench=bench)
-    assert "switch_in" not in no_hazard
+    plain = battle_preview(state(bmon(1), bmon(2)), T, FakeCalc(), bench=[(1, _party_mon("BENCHED", 40))])
+    assert "entry" not in plain["switch_ins"][0] and plain["switch_ins"][0]["hp"] == "40/40"
 
 
-def test_switch_in_shows_bench_status_and_a_statused_mon_is_not_poisoned():
-    from types import SimpleNamespace as NS
+def test_switch_in_judges_the_ko_at_the_hp_after_stealth_rock():
+    from pipeline.rom.tables import Move
+    from tests import test_preview as tp
+    tp.MOVES[98] = Move(98, "Pebble", tp.NORMAL, tp.PHYS, 7, 100, 20, effect_name="EFFECT_HIT")   # FakeCalc: top roll 14% = 5.6 HP
+    try:
+        bench = [(1, _party_mon("SHELL", 10, species=3))]          # Normal: Stealth Rock is 1x of 1/8 = 5 HP
+        s = state(bmon(1, moves=(1,)), bmon(2, moves=(98,)))
+        s.conditions = tracker([ROCKS]).export()
+        calc = FakeCalc()
+        row = battle_preview(s, T, calc, bench=bench)["switch_ins"][0]
+        assert row["entry"]["damage"] == 5 and row["hp"] == "5/40" and "can KO SHELL" in row["warning"]
+        assert any(d["curHP"] == 5 for _, d, m, _ in calc.calls if m["overrides"]["basePower"] == 7)
+        plain = battle_preview(state(bmon(1, moves=(1,)), bmon(2, moves=(98,))), T, FakeCalc(), bench=bench)
+        assert "warning" not in plain["switch_ins"][0]                # crit 21% = 8.4 HP < 10
+    finally:
+        tp.MOVES.pop(98)
 
-    from pipeline.battle.preview_conditions import bench_options
-    asleep = NS(species=1, nickname="SLEEPY", hp=40, max_hp=40, held_item=0, ability_slot=0, status=2)
-    row = bench_options([(1, asleep)], T, {"toxic_spikes": 2}, T.type_chart(), {})[0]
-    assert row["status_now"] == "slp" and row["status"] is None and "no effect" in row["lines"][0]
+
+def test_switch_in_that_faints_on_entry_says_so():
+    s = state(bmon(1, moves=(1,)), bmon(2, moves=(1,)))
+    s.conditions = tracker([ROCKS]).export()
+    row = battle_preview(s, T, FakeCalc(), bench=[(1, _party_mon("EMBER", 10))])["switch_ins"][0]
+    assert row["entry"]["damage"] == 10 and row["hp"] == "0/40"
+    assert row["warning"].startswith("EMBER faints on entry: Stealth Rock: -10")
+
+
+def test_switch_in_takes_the_entry_poison_and_speed_drop_and_a_statused_mon_is_not_poisoned():
+    spikes = "Poison Spikes were scattered all\naround your team's feet!"
+    s = state(bmon(1, moves=(1,)), bmon(2, moves=(1,), spe=50))
+    s.conditions = tracker([spikes, spikes]).export()
+    calc = FakeCalc()
+    row = battle_preview(s, T, calc, bench=[(1, _party_mon("TIDE", 40, species=3))])["switch_ins"][0]
+    assert row["entry"]["status"] == "tox" and row["entry"]["damage"] == 0 and row["hp"] == "40/40"
+    assert any(d.get("status") == "tox" for _, d, _, _ in calc.calls)
+    asleep = _party_mon("SLEEPY", 40, species=3, status=2)
+    row = battle_preview(s, T, FakeCalc(), bench=[(1, asleep)])["switch_ins"][0]
+    assert row["entry"]["status"] is None and "no effect" in row["entry"]["lines"][0]
+    s.conditions = tracker(["A sticky web spreads out on the\nground around your team!"]).export()
+    calc = FakeCalc()
+    row = battle_preview(s, T, calc, bench=[(1, _party_mon("TIDE", 40, species=3))])["switch_ins"][0]
+    assert row["entry"]["speed"] == -1 and any(d["boosts"]["spe"] == -1 for _, d, _, _ in calc.calls)
 
 
 def test_bench_excludes_eggs():
@@ -80,8 +114,8 @@ def test_bench_excludes_eggs():
 
     from pipeline.battle.actor import BattleActor
     a = BattleActor.__new__(BattleActor)
-    egg = NS(hp=10, is_egg=True)
-    mon = NS(hp=10, is_egg=False)
+    egg = NS(hp=10, is_egg=True, personality=1)
+    mon = NS(hp=10, is_egg=False, personality=2)
     a._party = lambda: [mon, egg, mon]
     assert [i for i, _ in a._bench()] == [2]
 
@@ -97,3 +131,66 @@ def test_hazards_never_reach_the_damage_calc():
     for *_, field in calc.calls:
         for side in ("attackerSide", "defenderSide"):
             assert not {"spikes", "stealth_rock", "steelsurge"} & set(field[side]), field
+
+
+def _party_mon(nick, hp, max_hp=40, personality=7, species=1, status=0):
+    from types import SimpleNamespace as NS
+    return NS(species=species, nickname=nick, hp=hp, max_hp=max_hp, held_item=0, ability_slot=0, status=status,
+              level=5,
+              moves=[1], pp=[10], evs=None, ivs={k: 31 for k in ("hp", "atk", "def", "spe", "spa", "spd")},
+              stats={"atk": 10, "def": 10, "spe": 99, "spa": 10, "spd": 10}, nature=0, personality=personality,
+              friendship=70, is_egg=False)
+
+
+def test_switch_ins_mark_a_bench_member_the_foe_one_shots():
+    s = state(bmon(1, moves=(1,)), bmon(2, moves=(6, 1)))      # FakeCalc: Flamethrower 180%, Tackle 80% of max HP
+    bench = [(1, _party_mon("GULL", 9, 14)), (2, _party_mon("TANK", 40, personality=8))]
+    p = battle_preview(s, T, FakeCalc(), bench=bench)
+    gull, tank = p["switch_ins"]
+    assert gull["slot"] == 1 and gull["hp"] == "9/14" and "Flamethrower" in gull["warning"]
+    assert [r["move"] for r in gull["theirs"]] == ["Flamethrower", "Tackle"] and "first" not in gull
+    assert "Flamethrower" in tank["warning"] and set(tank["theirs"][0]) <= set(p["theirs"][0])
+
+
+def test_switch_ins_take_zero_stages_and_warn_of_a_crit_ko():
+    calc = FakeCalc()
+    s = state(bmon(1, moves=(1,), boosts={"def": -6}), bmon(2, moves=(1,)))
+    row = battle_preview(s, T, calc, bench=[(1, _party_mon("TANK", 40))])["switch_ins"][0]
+    assert row["theirs"][0]["maxPct"] == 80 and "crit" in row["warning"]          # 80% plain, 120% on a crit
+    assert any(d["boosts"]["def"] == 0 and d["curHP"] == 40 and a["species"] == "Combusken" for a, d, _, _ in calc.calls)
+
+
+def test_switch_ins_leave_dead_members_out_and_a_lone_pokemon_gets_none():
+    from types import SimpleNamespace as NS
+
+    from pipeline.battle.actor import BattleActor
+    a = BattleActor.__new__(BattleActor)
+    active, dead, other = (NS(hp=10, is_egg=False, personality=p, species=3) for p in (1, 2, 3))
+    dead.hp = 0
+    a._party = lambda: [other, dead, active]
+    assert [i for i, _ in a._bench((1, 3))] == [0]          # after a switch the active one can be any slot
+    assert battle_preview(state(bmon(1), bmon(2)), T, FakeCalc(), bench=[])["switch_ins"] == []
+
+
+def test_switch_ins_warn_when_a_foe_move_has_unknown_damage():
+    from pipeline.battle.preview import CalcError
+
+    class ErrCalc(FakeCalc):
+        def calc(self, a, d, m, field=None):
+            if m["overrides"]["type"] == "Fire":
+                raise CalcError("calc failed")
+            return super().calc(a, d, m, field)
+    s = state(bmon(1, moves=(1,)), bmon(2, moves=(6, 4)))     # Flamethrower errors; Thunder Wave is status
+    row = battle_preview(s, T, ErrCalc(), bench=[(1, _party_mon("TANK", 40))])["switch_ins"][0]
+    assert row["warning"] == "damage of the foe's Flamethrower against TANK is unknown: not known to be safe"
+
+
+def test_switch_warning_known_rows_are_safe_and_ko_and_unknown_both_show():
+    from pipeline.battle.preview import switch_warning
+    safe = [{"move": "Earthquake", "minPct": 0, "maxPct": 0, "critMaxPct": 0, "no_effect": "type immunity"},
+            {"move": "Bite", "blocked": "Taunt"}, {"move": "Thunder Wave", "status": True}]
+    assert switch_warning(safe, "TANK", 40, 40) is None
+    w = switch_warning([{"move": "Surf", "maxPct": 120, "critMaxPct": 180},
+                        {"move": "Return", "damage": "unknown"}], "TANK", 40, 40)
+    assert "Surf can KO TANK in one hit" in w and "Return against TANK is unknown" in w
+    assert "nothing is known" in switch_warning([], "TANK", 40, 40)

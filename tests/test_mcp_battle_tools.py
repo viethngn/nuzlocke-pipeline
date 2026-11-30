@@ -87,7 +87,7 @@ def test_answer_prompt_refuses_unknown_prompt():
 
 
 def test_walk_to_battle_hint():
-    ex = NS(walk_to=lambda x, y, avoid_grass=True: {"status": "interrupted", "reason": "battle"},
+    ex = NS(walk_to=lambda x, y, avoid_grass=True, fight_trainers=False, confirm=False, detour_limit=1.5, onto_trigger=False: {"status": "interrupted", "reason": "battle"},
             interact=lambda d=None: {"status": "done", "reason": "reached", "hint": "x"})
     mcp_server._ctx.update(client=None, profile=None, executor=ex)
     out = mcp_server.walk_to(1, 2)
@@ -146,3 +146,17 @@ def test_get_state_battle_block(monkeypatch):
     assert b["you"]["hp"] == "18/20"
     assert "prompt_kind" not in b
     f.cur = "a"
+
+
+def test_orders_form_documented():
+    doc = mcp_server.battle_turn.__doc__
+    for word in ("orders", "needs_target", "held", "position", "refused", "empty", "foe_left", "ally"):
+        assert word in doc, word
+
+
+def test_battle_turn_examples_come_first():
+    # live-run note 88: the player guessed the orders shape; both forms stand right after the summary line
+    head = mcp_server.battle_turn.__doc__[:500]
+    assert '{"move": 0}' in head
+    assert '{"orders": [{"pos": "left", "move": 1, "target": "foe_right"}, {"pos": "right", "switch": 4}]}' in head
+    assert '{"pos": "left", "item": "Potion", "target": 2}' in head

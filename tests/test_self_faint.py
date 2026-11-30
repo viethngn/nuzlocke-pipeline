@@ -1,0 +1,104 @@
+"""A faint caused by the fainted Pokémon's own move (Memento, Explosion, recoil, crash) names that move (item 83)."""
+import json
+
+from pipeline.battle.hits import HitTracker
+from pipeline.battle.hits_doubles import FieldHitTracker
+from pipeline.run.check_log import check_log
+from tests.test_hits import snap
+from tests.test_hits_doubles import mon
+
+EFFECTS = {"Memento": "EFFECT_MEMENTO", "EXPLOSION": "EFFECT_EXPLOSION", "TACKLE": "EFFECT_HIT",
+           "DOUBLE-EDGE": "EFFECT_HIT", "HIGH JUMP KICK": "EFFECT_RECOIL_IF_MISS", "Tackle": "EFFECT_HIT"}
+
+
+def run(tracker, pages, settled=None):
+    t = tracker(lambda: settled, effect=EFFECTS.get)
+    ev = []
+    for text, s in pages:
+        ev += t.feed(text, s)
+    return ev, t.take_hits()
+
+
+def drift(right):
+    """The test run's field at e000050 (run-doubles-test): Driftwood the Zigzagoon on the right."""
+    return {"left": mon("left", "Barnacle", 29, 968843449, species="Shroomish"),
+            "foe_left": mon("foe_left", "Seedot", 13, 0xB0), "right": mon("right", "Driftwood", right, 863685821,
+                                                                            species="Zigzagoon"),
+            "foe_right": mon("foe_right", "Lotad", 14, 0xB2)}
+
+
+def test_memento_in_doubles_replayed_from_the_log():
+    # e000050's text, page by page: Memento sets the user's HP to 0 and the user faints
+    ev, hits = run(FieldHitTracker, [("Driftwood used Memento!", drift(28)),
+                                     ("Foe Lotad's Attack harshly fell!", drift(0)),
+                                     ("Foe Lotad's Sp. Atk harshly fell!", drift(0)), ("Driftwood fainted!", drift(0))])
+    f = ev[0]
+    assert f["type"] == "faint" and f["self"] is True and f["self_kind"] == "sacrifice"
+    h = f["hit"]
+    assert (h["source"], h["move"], h["attacker"], h["side"], h["attacker_pos"], h["target_pos"]) == \
+        ("self", "Memento", "Driftwood", "you", "right", "right")
+    assert (h["hp_before"], h["hp_after"], h["damage"]) == (28, 0, 28) and "cause" not in h["unknown"]
+    assert f["attacker"]["personality"] == f["target"]["personality"] == 863685821 and f["unknown"] == []
+    assert hits[-1] is h
+
+
+def test_explosion_in_a_single_battle():
+    ev, _ = run(HitTracker, [("HOTWINGS used EXPLOSION!", snap(you_hp=18, foe_hp=20)),
+                             ("Wild WURMPLE fainted!", snap(you_hp=0, foe_hp=0)),
+                             ("HOTWINGS fainted!", snap(you_hp=0, foe_hp=0))])
+    assert ev[0]["type"] == "ko" and ev[0]["hit"]["move"] == "EXPLOSION"     # the foe's KO is unchanged
+    f = ev[1]
+    assert f["type"] == "faint" and f["self"] is True and f["self_kind"] == "sacrifice"
+    assert (f["hit"]["source"], f["hit"]["move"], f["hit"]["attacker"], f["hit"]["target"]) == \
+        ("self", "EXPLOSION", "HOTWINGS", "HOTWINGS")
+    assert f["hit"]["damage"] == 18 and f["attacker"]["personality"] == f["target"]["personality"] == 1
+
+
+def test_recoil_faint_names_the_move():
+    ev, _ = run(HitTracker, [("HOTWINGS used DOUBLE-EDGE!", snap(you_hp=4, foe_hp=20)),
+                             ("HOTWINGS is hit with recoil!", snap(you_hp=4, foe_hp=8)),
+                             ("HOTWINGS fainted!", snap(you_hp=0, foe_hp=8))])
+    f = ev[0]
+    assert f["self"] is True and f["self_kind"] == "recoil" and f["hit"]["source"] == "recoil"
+    assert (f["hit"]["move"], f["hit"]["attacker"], f["hit"]["damage"]) == ("DOUBLE-EDGE", "HOTWINGS", 4)
+    assert f["attacker"]["personality"] == 1
+
+
+def test_crash_faint_from_a_missed_high_jump_kick():
+    ev, _ = run(HitTracker, [("HOTWINGS used HIGH JUMP KICK!", snap(you_hp=5)),
+                             ("Wild WURMPLE avoided the attack!", snap(you_hp=5)),
+                             ("HOTWINGS kept going and crashed!", snap(you_hp=0)),
+                             ("HOTWINGS fainted!", snap(you_hp=0))])
+    f = ev[0]
+    assert f["self"] is True and f["self_kind"] == "crash" and f["hit"]["move"] == "HIGH JUMP KICK"
+
+
+def test_hit_after_its_own_move_keeps_the_hit():
+    ev, _ = run(HitTracker, [("HOTWINGS used EXPLOSION!", snap(you_hp=18, foe_hp=20)),
+                             ("Wild WURMPLE used TACKLE!", snap(you_hp=18, foe_hp=20)),
+                             ("HOTWINGS fainted!", snap(you_hp=0, foe_hp=20))])
+    assert "self" not in ev[0] and ev[0]["hit"]["move"] == "TACKLE" and ev[0]["hit"]["side"] == "foe"
+
+
+def test_unexplained_faint_stays_unknown():
+    # a plain move whose user faints with no recoil/crash text and no sacrifice effect: no guess
+    ev, _ = run(HitTracker, [("HOTWINGS used TACKLE!", snap(you_hp=3)), ("HOTWINGS fainted!", snap(you_hp=0))])
+    assert "self" not in ev[0] and "cause" in ev[0]["hit"]["unknown"] and ev[0]["hit"]["move"] is None
+    ev, _ = run(FieldHitTracker, [("Driftwood used Tackle!", drift(3)), ("Driftwood fainted!", drift(0))])
+    assert "self" not in ev[0] and "cause" in ev[0]["hit"]["unknown"] and ev[0]["hit"]["move"] is None
+
+
+def _log(tmp_path, faint_data):
+    rows = [{"id": "e1", "type": "battle_start", "data": {}, "shot": None},
+            {"id": "e2", "type": "turn", "data": {"text": "x fainted!", "hits": [faint_data["hit"]]}},
+            {"id": "e3", "type": "faint", "data": {**faint_data, "battle_kind": "wild"}},
+            {"id": "e4", "type": "death", "data": {"personality": faint_data["personality"], "cause_event": "e3"}}]
+    (tmp_path / "events.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
+    return [g["kind"] for g in check_log(tmp_path)]
+
+
+def test_check_log_tells_a_self_faint_but_not_an_unknown_one(tmp_path):
+    ev, _ = run(FieldHitTracker, [("Driftwood used Memento!", drift(28)), ("Driftwood fainted!", drift(0))])
+    assert "moment_unattributed" not in _log(tmp_path, {k: v for k, v in ev[0].items() if k != "type"})
+    ev, _ = run(FieldHitTracker, [("Driftwood used Tackle!", drift(3)), ("Driftwood fainted!", drift(0))])
+    assert "moment_unattributed" in _log(tmp_path, {k: v for k, v in ev[0].items() if k != "type"})

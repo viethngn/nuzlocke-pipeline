@@ -1,9 +1,11 @@
 """FieldTracker: weather, terrain, screens and Trick Room from battle text (D-061).
 
-Until the field RAM discovery step exists, the only source is the battle text, which announces
-every start and end. `FieldTracker.feed(text)` updates the field from one text line;
+The weather comes from `gBattleWeather` once discovery found it (`weather_from_ram`, it wins); otherwise,
+and for the rest of the field, the source is the battle text, which announces every start and end.
+`FieldTracker.feed(text)` updates the field from one text line;
 `end_turn()` advances the turn counters; `export()` gives the dict `BattleState.field` expects
-(`source: "text"`). Every phrase carries the ROM fragment it was confirmed against
+(`source: "text"`; `"text (unconfirmed phrases: ...)"` while a phrase the ROM's battle strings do not confirm
+leaves the weather or terrain open, with the states it may be in under `weather_may_be` / `terrain_may_be`). Every phrase carries the ROM fragment it was confirmed against
 (`rom`, the longest placeholder-free piece of the string as stored in Seaglass 3.0, with `\\n` for
 a line break) or None when it is only a fallback for a hack or expansion wording that Seaglass
 does not contain. `tests/test_field_phrases_rom.py` re-checks every `rom` fragment against the ROM.
@@ -13,6 +15,8 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+
+from pipeline.battle.mechanics import WEATHER_BITS
 
 # Side words in the rendered text. The ROM builds side names from placeholders ("Ally"/"Foe",
 # "Your team"/"The foe's"), so both wordings are accepted.
@@ -27,8 +31,8 @@ LASTS = {"reflect": "5 or 8", "light_screen": "5 or 8", "aurora_veil": "5 or 8",
 
 @dataclass(frozen=True)
 class Phrase:
-    kind: str          # weather_start | weather_continue | weather_end | terrain_start | terrain_end
-    #                    | screen_start | screen_end | trick_start | trick_end | clear_screens
+    kind: str          # weather_start | weather_continue | weather_suppressed | weather_end | terrain_start
+    #                    | terrain_end | screen_start | screen_end | trick_start | trick_end | clear_screens
     match: str         # lowercase substring of the whitespace-normalised line
     value: str | None  # weather / terrain / screen name
     lasts: str | None  # "5", "5 or 8", "4" or "permanent"
@@ -63,9 +67,16 @@ PHRASES: tuple[Phrase, ...] = (
     P("weather_continue", "the downpour continues", "rain", None, "The downpour continues."),
     P("weather_continue", "the sunlight is strong", "sun", None, "The sunlight is strong."),
     P("weather_continue", "the sandstorm rages", "sand", None, "The sandstorm rages."),
-    P("weather_continue", "the sandstorm is raging", "sand", None, None),
+    P("weather_continue", "it is raining", "rain", None, "It is raining."),
+    P("weather_continue", "sandstorm is raging", "sand", None, "A sandstorm is raging."),
+    P("weather_continue", "it is hailing", "hail", None, None),     # expansion wording; not in the ROM checked
+    #                                                                  by test_field_phrases_rom
+    P("weather_continue", "it is snowing", "snow", None, None),
     P("weather_continue", "hail continues to fall", "hail", None, "Hail continues to fall."),
     P("weather_continue", "snow continues to fall", "snow", None, "Snow continues to fall."),
+    # -- Cloud Nine / Air Lock: the weather stays up but has no effect while the holder is in
+    P("weather_suppressed", "the effects of weather disappeared", None, None,
+      "The effects of weather\\ndisappeared."),
     # -- weather end
     P("weather_end", "the rain stopped", "rain", None, "The rain stopped."),
     P("weather_end", "the sunlight faded", "sun", None, "The sunlight faded."),
@@ -135,7 +146,10 @@ def line_side(t: str) -> str | None:
 
 
 class FieldTracker:
-    def __init__(self) -> None:
+    def __init__(self, phrase_check: dict | None = None) -> None:
+        # battle_text.json's phrase_check: a phrase whose `rom` fragment is false there may print otherwise on this
+        # ROM, so its weather / terrain change can go unseen. None (no file): every phrase counts as confirmed
+        self.phrase_check = phrase_check or {}
         self.reset()
 
     def reset(self) -> None:
@@ -146,6 +160,12 @@ class FieldTracker:
         self.counters: dict = {"weather": None, "terrain": None, "trick_room": None,
                                "side": {"you": {}, "foe": {}}}
         self.seen = False          # any battle line fed since reset
+        self.ram = False           # the weather was read from gBattleWeather since reset
+        self.ram_read = False      # the latest read gave a weather the tracker took (the actor resets it per read)
+        self.ram_error: str | None = None   # why the last gBattleWeather read failed (text was used)
+        # shortcut: a holder leaving is not tracked, so it stays set for the battle; the preview treats it as
+        # "weather may or may not apply".
+        self.weather_suppressed = False
         self.unmatched: list[str] = []   # lines with field-ish words but no phrase (for the log)
 
     # -- counters
@@ -164,6 +184,17 @@ class FieldTracker:
         for s in ("you", "foe"):
             for c in self.counters["side"][s].values():
                 bump(c)
+
+    def ram_weather(self, w: str, verified: bool) -> None:
+        """gBattleWeather's weather: it wins over the text when its bit layout is `verified` (the profile's
+        `weather_bits`), else it only fills a weather the text has not seen. The counter is the text's while they
+        agree."""
+        if not verified and self.weather not in (None, w):
+            return
+        self.ram = self.ram_read = True
+        if self.weather != w:
+            self.weather = w
+            self.counters["weather"] = self._counter(None, None)
 
     # -- feed
     def feed(self, text: str) -> list[str]:
@@ -198,6 +229,9 @@ class FieldTracker:
                 self.counters["weather"] = self._counter(None, None)   # start unseen
                 return f"weather {p.value} (already up)"
             return None
+        if k == "weather_suppressed":
+            self.weather_suppressed = True
+            return "weather suppressed"
         if k == "weather_end":
             if self.weather is None:
                 return None
@@ -245,6 +279,24 @@ class FieldTracker:
             return ", ".join(out) or None
         return None
 
+    def _may_be(self, kind: str, now: str | None) -> tuple[list, list[str]]:
+        """(the other states `kind` (weather / terrain) may be in, None = none up; the unconfirmed phrases behind
+        them): a start of another value, or an end of the one up, that this ROM may word unseen."""
+        alts, names = [], []
+        for p in PHRASES:
+            if not p.rom or self.phrase_check.get(f"field.{p.kind}.{p.match}") is not False:
+                continue
+            if p.kind in (f"{kind}_start", f"{kind}_continue") and p.value != now:
+                alt = p.value
+            elif p.kind == f"{kind}_end" and now is not None and p.value in (None, now):
+                alt = None
+            else:
+                continue
+            names.append(p.match)
+            if alt not in alts:
+                alts.append(alt)
+        return alts, names
+
     # -- export
     def export(self) -> dict:
         counters = {
@@ -253,7 +305,28 @@ class FieldTracker:
             "side": {s: {n: dict(c) for n, c in self.counters["side"][s].items()}
                      for s in ("you", "foe")},
         }
+        # a read with no weather (word 0, or a bit the profile does not map) leaves the text's doubt open: the actor's
+        # `_tracked` sets ram_read on every read, so any number of exports (ConditionsTracker's too) see that read
+        weather_may_be, w_names = self._may_be("weather", self.weather) if self.seen and not self.ram_read else ([], [])
+        terrain_may_be, t_names = self._may_be("terrain", self.terrain) if self.seen else ([], [])
+        unconfirmed = ", ".join(w_names + t_names)
         return {"weather": self.weather, "terrain": self.terrain, "trick_room": self.trick_room,
                 "side": {"you": dict(self.side["you"]), "foe": dict(self.side["foe"])},
-                "known": self.seen, "source": "text" if self.seen else "none",
-                "counters": counters}
+                "known": self.seen or self.ram,
+                "source": (f"text (unconfirmed phrases: {unconfirmed})" if unconfirmed else "text") if self.seen
+                else "ram" if self.ram else "none",
+                "weather_may_be": weather_may_be, "terrain_may_be": terrain_may_be,
+                "counters": counters, "weather_suppressed": self.weather_suppressed, "ram_error": self.ram_error}
+
+
+def weather_from_ram(client, profile) -> str | None:
+    """The battle weather in gBattleWeather, by the profile's `weather_bits` (only the weathers verified on that ROM)
+    or the expansion's layout; None when the profile has no such symbol, the word is 0 or its set bit is not in the
+    profile's map: None leaves the text's weather as it is, never "no weather"."""
+    sym = profile.symbols.get("gBattleWeather") if profile is not None else None
+    if sym is None or not sym.evidence:
+        return None
+    word = int.from_bytes(client.read(sym.addr, sym.size), "little")
+    bits = profile.mechanics.get("weather_bits")
+    names = {int(b): n for b, n in bits.items()} if bits else WEATHER_BITS
+    return next((names[b] for b in sorted(names) if word >> b & 1), None)

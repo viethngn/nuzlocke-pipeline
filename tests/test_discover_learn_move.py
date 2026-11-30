@@ -90,6 +90,7 @@ def test_step_learn_move_records_yes_no_forget_screen_and_cursor():
     assert out.mode_signatures["move_forget"] == CB_FORGET
     assert out.symbols["gMoveForgetCursor"].addr == HEAP_CURSOR
     assert "heap" in " ".join(out.symbols["gMoveForgetCursor"].evidence)
+    assert "sMonSummaryScreen" not in out.symbols       # the runtime calibrates the cursor on the screen instead
     # A (Yes) once, then only Down/Up: never A on the forget screen, never B (unconfirmed), no forgetting
     assert c.presses[:2] == [("Up", "prompt"), ("A", "prompt")]     # Up puts the YES/NO cursor on YES first
     assert all(k in ("Down", "Up") for k, ph in c.presses[1:] if ph == "forget")
@@ -154,8 +155,9 @@ class FieldSim(PromptSim):
     """The party menu's "Should a move be deleted...?" YES/NO (sMenu, window 3); A on YES closes it and prints the
     forget question, the next A opens the forget screen. A on NO opens "Stop trying to teach X?" with the cursor on YES."""
 
-    def __init__(self, cursor=0, cb2=CB_PARTY, menu_open=True):
+    def __init__(self, cursor=0, cb2=CB_PARTY, menu_open=True, height=4):
         self.fcur, self.fcb2, self.menu_open, self.var = cursor, cb2, menu_open, "Should a move be deleted and replaced with Ember?"
+        self.height = height                  # the sMenu window's height in tiles: 4 is the YES/NO box
         super().__init__(text="Wild TORCHIC appeared!")
         self.phase = "fprompt"
         self._sync()
@@ -167,6 +169,7 @@ class FieldSim(PromptSim):
             self.ew[VAR4 - EW:VAR4 - EW + 80] = encode_text(self.var).ljust(80, b"\xff")
             self.ew[SMENU - EW:SMENU - EW + 6] = bytes([0, 0, self.fcur, 0, 1, 3])
             self.ew[WINDOWS - EW + 3 * 12] = 0 if self.menu_open and self.phase != "fwhich" else 0xFF
+            self.ew[WINDOWS - EW + 3 * 12 + 4] = self.height
         else:
             super()._sync()
 
@@ -207,6 +210,14 @@ def test_field_stale_text_in_the_overworld_presses_nothing():
     c, out = FieldSim(cb2=CB_OVER, menu_open=False), field_found()
     assert not step_learn_move(c, lambda q: "", out)
     assert c.presses == [] and "stale" in out.pending["learn_move"]
+
+
+def test_field_question_still_paging_presses_nothing():
+    # live (field TM): gStringVar4 holds the whole question while the party menu still pages "X wants to learn..." /
+    # "However..."; an sMenu with two entries and an open window that is not the 4-tile YES/NO box earns no A
+    c, out = FieldSim(height=2), field_found()
+    assert not step_learn_move(c, lambda q: "", out)
+    assert c.presses == [] and "paging" in out.pending["learn_move"]
 
 
 def test_field_cursor_on_no_presses_nothing():

@@ -14,7 +14,11 @@ from pipeline.exec.pc import PcDriver
 from pipeline.rom.charmap import encode_text
 from pipeline.rom.discover import EWRAM, IWRAM
 from pipeline.rom.profile import Profile, Symbol
-from pipeline.state.reader import GameState
+import dataclasses
+
+from pipeline.state.reader import GameState, Obj
+from pipeline.world.mapdata import MapData, ObjectEvent
+from pipeline.world.world import World
 from pipeline.world.rom_image import ROM_BASE, RomImage
 from tests.test_nuzlocke_engine import Sink, env, make_engine, mon, st  # noqa: F401 - env is a fixture
 
@@ -146,6 +150,12 @@ class PcGame:
     # -- screens -------------------------------------------------------------------------
     def on_over(self, k):
         self.bad.append(f"over {k}")
+
+    def on_talk(self, k):                                       # dialogue that is not the PC menu
+        if k == "B":
+            self.screen = "over"
+        else:
+            self.bad.append(f"talk {k}")
 
     def on_pcmenu(self, k):
         if k in ("Down", "Up"):
@@ -289,7 +299,7 @@ class PcGame:
     @staticmethod
     def _mon(m):
         return NS(personality=m["p"], species=m["sp"], level=m["lv"], hp=m["hp"], max_hp=20, nickname=m["nick"],
-                  is_egg=m.get("egg", False), held_item=0, status=0)
+                  is_egg=m.get("egg", False), held_item=m.get("item", 0), status=0)
 
     def storage_view(self):
         names = [f"BOX{i + 1}" for i in range(BOXES)]
@@ -306,11 +316,27 @@ def make_exec(g):
     ex = Executor(g, make_profile(), ROM, reader=lambda c, p: g.state())
     ex._read_pc = g.storage_view
 
-    def reach(goal, s, res):
+    def reach(goal, s, res, confirm=False, **kw):
         g.screen, g.cur = "pcmenu", 0                           # travel, stand in front, interact: tested live
         g.sync()
         return None
     ex._reach_pc = reach
+    return ex
+
+
+def real_reach_exec(g, opens, reason="choice_prompt"):
+    """An executor whose _reach_pc runs for real: in the Center, in front of the PC; interact opens ``opens``."""
+    ex = make_exec(g)
+    del ex._reach_pc
+    ex._nav = lambda: NS(places=[{"map": "8.4", "kind": "pc", "tile": (10, 1)}])
+    ex.world_cache = NS(get=lambda *a: None)
+    ex._nurse_spot = lambda world, s, tile, held=None: ((10, 2), "up")
+
+    def interact(face):
+        g.screen, g.cur = opens, 0
+        g.sync()
+        return {"status": "interrupted", "reason": reason, "hint": "Which one will you access?"}
+    ex.interact = interact
     return ex
 
 
@@ -326,6 +352,267 @@ def clean(g):
     assert g.bad == [] and "RELEASE" not in g.entries and "SUMMARY" not in g.entries and "MARK" not in g.entries
     assert g.screen == "over"
 
+
+# -- reaching the PC -------------------------------------------------------------------------------
+def test_the_pc_menu_is_recognised_by_its_screen_not_its_text():
+    g = PcGame(party3())
+    r = real_reach_exec(g, "pcmenu").pc_deposit(2, 1)
+    assert r["status"] == "done" and r["reason"] == "deposited"
+    clean(g)
+
+
+@pytest.mark.parametrize("stop", [{"two_trainers": True, "double": True}, {}, {"detour": True}])
+def test_a_trainer_stop_on_the_way_to_the_pc_names_the_travel_to_call_first(stop):
+    """The PC tools take no fight_trainers or detour_limit: a two-trainer stop's "call again with fight_trainers=True"
+    is not passed on alone (calling the PC tool again stopped at the same tile); the hint names the walk that can."""
+    g = PcGame(party3())
+    ex = real_reach_exec(g, "pcmenu")
+    ex._nav = lambda: NS(places=[{"map": "9.9", "kind": "pc", "tile": (1, 1)}])
+    ex.travel_to = lambda target, **kw: {"status": "interrupted", "reason": "trainer_ahead",
+                                   "hint": "call again with fight_trainers=True", **stop}
+    r = ex.pc_deposit(2, 1)
+    assert r["reason"] == "trainer_ahead" and "take no fight_trainers or detour_limit" in r["hint"]
+    assert 'travel_to("pokemon_center", fight_trainers=True)' in r["hint"]
+    assert 'travel_to("pokemon_center", detour_limit=None)' in r["hint"]
+    assert r["resume"] == "walk there with travel_to first (see hint), then call the tool again"
+
+
+def test_a_door_stop_on_the_way_to_the_pc_names_the_travel_that_can_try_it():
+    """Review of a5d0b6b: the PC tools take no try_doors: the hint names travel_to."""
+    from pipeline.exec.travel import TRY_DOORS
+    g = PcGame(party3())
+    ex = real_reach_exec(g, "pcmenu")
+    ex._nav = lambda: NS(places=[{"map": "9.9", "kind": "pc", "tile": (1, 1)}])
+    ex.travel_to = lambda target, **kw: {"status": "interrupted", "reason": "door_condition_unknown", "steps": 0,
+                                         "doors": [{"map": "0.1", "at": [3, 3], "needs": ["flag 0x50 set"]}],
+                                         "hint": "nothing was pressed: the way goes through the door at (3, 3) of map 0.1, "
+                                                 "which opens only flag 0x50 set" + TRY_DOORS}
+    r = ex.pc_deposit(2, 1)
+    assert r["reason"] == "door_condition_unknown" and r["doors"]
+    assert "Call again" not in r["hint"] and 'travel_to("pokemon_center", try_doors=True)' in r["hint"]
+    assert r["resume"] == "walk there with travel_to first (see hint), then call the tool again"
+
+
+def _away_from_the_center(g, ex, travel):
+    """The player starts on map 9.9; the PC is on 8.4. ``travel(kw)`` answers the travel_to("pokemon_center") call."""
+    from dataclasses import replace
+    here = g.state
+    g.state = lambda: replace(here(), map_group=9, map_num=9)
+    ex._nav = lambda: NS(places=[{"map": "8.4", "kind": "pc", "tile": (10, 1)}])
+
+    def travel_to(target, **kw):
+        out = travel(kw)
+        if out["status"] == "done":
+            g.state = here
+        return out
+    ex.travel_to = travel_to
+
+
+RISK = {"status": "interrupted", "reason": "encounter_at_risk", "steps": 0, "legs": [{"leg": 1}],
+        "grass": {"note": "route-104 is unused"}, "hint": "no Poké Balls; call again with confirm=True",
+        "resume": "call travel_to again with the same target and confirm=True to continue from here"}
+
+
+def test_an_encounter_at_risk_on_the_way_to_the_pc_is_handed_back():
+    g = PcGame(party3())
+    ex = real_reach_exec(g, "pcmenu")
+    calls = []
+    _away_from_the_center(g, ex, lambda kw: calls.append(kw) or dict(RISK))
+    r = ex.pc_deposit(2, 1)
+    assert calls == [{"confirm": False}]
+    assert (r["status"], r["reason"], r["hint"], r["grass"], r["legs"]) == \
+        ("interrupted", "encounter_at_risk", RISK["hint"], RISK["grass"], RISK["legs"])
+    assert r["resume"] == "call the tool again with confirm=True to continue from here"
+    assert g.screen == "over" and g.entries == []                 # nothing pressed after the stop
+
+
+
+def test_a_stale_world_graph_refuses_the_walk_to_the_pc_and_presses_nothing():
+    g = PcGame(party3())
+    ex = real_reach_exec(g, "pcmenu")
+    calls = []
+    _away_from_the_center(g, ex, lambda kw: calls.append(kw) or {"status": "done", "reason": "arrived", "steps": 3})
+    ex._graph_stale = lambda: True
+    r = ex.pc_deposit(2, 1)
+    assert (r["status"], r["reason"]) == ("failed", "world_graph_stale") and "nuz extract" in r["hint"]
+    assert calls == [] and g.entries == [] and g.screen == "over"
+
+def test_a_blocked_way_to_the_pc_counts_the_steps_says_it_moved_and_promises_no_continue():
+    """task-24 live, faults 8 and 9: bury walked ~30 tiles, said steps 0 and no moved, and "call again" met the same block."""
+    g = PcGame(party3())
+    ex = real_reach_exec(g, "pcmenu")
+    blocked = {"status": "failed", "reason": "blocked", "steps": 30, "legs": [{"leg": 1}], "blocked": [[7, 6, "left"]],
+               "hint": "object local id 15 at (7, 6) was in the way"}
+
+    def travel(kw):
+        from dataclasses import replace
+        g.state = lambda: replace(here(), map_group=9, map_num=9, x=8, y=6)
+        return dict(blocked)
+    here = g.state
+    _away_from_the_center(g, ex, travel)
+    start = g.state()
+    r = ex.pc_deposit(2, 1)
+    assert (r["status"], r["reason"], r["steps"], r["blocked"]) == ("failed", "blocked", 30, [[7, 6, "left"]])
+    assert r["moved"] == {"from": {"map": "9.9", "at": [start.x, start.y]}, "steps": 30, "to": {"map": "9.9", "at": [8, 6]}}
+    assert r["hint"].startswith("object local id 15 at (7, 6) was in the way. Calling the tool again meets the same stop")
+    assert "resume" not in r                                       # travel gives none: calling again meets it again
+    assert g.entries == []
+
+
+def test_after_a_trip_a_refused_or_done_pc_goal_counts_the_steps_and_says_where_the_player_stands():
+    for refusal in (True, False):
+        g = PcGame(party3())
+        ex = real_reach_exec(g, "pcmenu")
+        _away_from_the_center(g, ex, lambda kw: {"status": "done", "reason": "arrived", "steps": 12})
+        start = g.state()
+        if refusal:
+            ex.interact = lambda face: {"status": "failed", "reason": "facing_unknown", "hint": "facing unread", "steps": 0}
+        r = ex.pc_deposit(2, 1)
+        end = g.state()
+        assert r["moved"] == {"from": {"map": "9.9", "at": [start.x, start.y]}, "steps": 12,
+                              "to": {"map": f"{end.map_group}.{end.map_num}", "at": [end.x, end.y]}}
+        if refusal:
+            assert (r["status"], r["reason"], r["steps"]) == ("failed", "facing_unknown", 12) and g.entries == []
+        else:
+            assert r["status"] == "done" and r["steps"] > 12          # the PC's presses, then the 12 tiles
+
+
+def test_confirm_true_goes_on_to_the_pc():
+    g = PcGame(party3())
+    ex = real_reach_exec(g, "pcmenu")
+    calls = []
+    _away_from_the_center(g, ex, lambda kw: calls.append(kw) or {"status": "done", "reason": "arrived", "steps": 5})
+    r = ex.pc_deposit(2, 1, confirm=True)
+    assert calls == [{"confirm": True}] and r["status"] == "done" and r["reason"] == "deposited"
+    clean(g)
+
+
+def test_bury_bench_unbench_pass_confirm_to_the_pc_tool():
+    g = PcGame(party3())
+    ex = make_exec(g)
+    seen = []
+    ex.pc_deposit = lambda *a, **kw: seen.append(kw.get("confirm")) or {"status": "done"}
+    ex.pc_withdraw = lambda *a, **kw: seen.append(kw.get("confirm")) or {"status": "done"}
+    ex.bury(1, keep_item=True, confirm=True)
+    ex.bench(2, confirm=True)
+    ex.unbench(1, 1, confirm=True)
+    ex.bury(1, keep_item=True)
+    assert seen == [True, True, True, False]
+
+
+def test_the_walk_to_the_pc_takes_no_detour_limit():
+    """The PC tools have no detour_limit: inside a Center a detour stop would name an argument they cannot take."""
+    g = PcGame(party3())
+    ex = real_reach_exec(g, "pcmenu")
+    ex._nurse_spot = lambda world, s, tile, held=None: ((10, 3), "up")
+    calls = []
+    ex.walk_to = lambda *a, **kw: calls.append((a, kw)) or {"status": "done", "reason": "arrived"}
+    assert ex.pc_deposit(2, 1)["status"] == "done"
+    assert calls == [((10, 3), {"confirm": True, "detour_limit": None})]
+
+
+def test_someone_elses_prompt_at_the_pc_is_left_alone():
+    g = PcGame(party3())
+    r = real_reach_exec(g, "talk").pc_deposit(2, 1)
+    assert r["status"] == "failed" and r["reason"] == "no_pc_menu" and r["closed"] is False
+    assert "choose (YES is 0)" in r["hint"] and g.log == []
+
+
+def test_a_script_still_running_at_the_pc_is_left_alone():
+    g = PcGame(party3())
+    r = real_reach_exec(g, "talk", reason="step_budget").pc_deposit(2, 1)
+    assert r["reason"] == "no_pc_menu" and r["closed"] is False and "advance_dialog" in r["hint"] and g.log == []
+
+
+def test_a_reach_that_lands_on_the_storage_main_menu_closes_it_with_b():
+    g = PcGame(party3())
+    r = real_reach_exec(g, "main").pc_deposit(2, 1)
+    assert r["reason"] == "no_pc_menu" and r["closed"] is True and [k for k, *_ in g.log] == ["B", "B"]
+    clean(g)
+
+
+# -- a PC whose only front tile is taken (round 2 live fault 10: Fallarbor Center, an NPC on (10,2)) -----------
+def held_pc_exec(g, movement_type, leaves_after=None, walls=((9, 1), (11, 1), (10, 0))):
+    """The Fallarbor Center: PC (10,1) walled on its other sides, so (10,2) is the only tile in front; the player at
+    (10,4); object 4 (template ``movement_type``) on (10,2) until ``leaves_after`` frames have passed."""
+    ex = real_reach_exec(g, "pcmenu")
+    del ex._nurse_spot
+    ex._nav = lambda: NS(places=[{"map": "8.4", "kind": "pc", "tile": {"x": 10, "y": 1}}])     # places.json's shape
+    w, h = 14, 6
+    gw = w + 15
+    grid = [0] * (gw * (h + 14))
+    for x, y in walls:
+        grid[(y + 7) * gw + x + 7] = 1 << 10
+    world = World(8, 4, w, h, grid, MapData(0, w, h, bytes(1024), bytes(1024)), set())
+    world.map.objects = [ObjectEvent(local_id=4, graphics_id=20, x=10, y=2, elevation=0, script=0, flag_id=0,
+                                     movement_type=movement_type)]
+    ex.world_cache = NS(get=lambda *a: world)
+    frames = [0]
+    g.advance = lambda n: frames.__setitem__(0, frames[0] + n) or 0
+    base = g.state
+    g.state = lambda: dataclasses.replace(base(), y=4, objects=[] if leaves_after is not None and frames[0] >= leaves_after
+                                          else [Obj(4, 10, 2, 0, 20, False)])
+    ex.walks = []
+    ex.walk_to = lambda *a, **kw: ex.walks.append(a) or {"status": "done", "reason": "reached", "steps": 2}
+    return ex, frames
+
+
+def test_a_pc_front_tile_held_by_an_object_that_never_moves_refuses_at_once():
+    g = PcGame(party3())
+    ex, frames = held_pc_exec(g, 8)            # MOVEMENT_TYPE_FACE_DOWN
+    r = ex.pc_deposit(2, 1)
+    assert r["status"] == "failed" and r["reason"] == "pc_blocked"
+    assert r["blocked_by"] == {"local_id": 4, "at": [10, 2]}
+    assert r["hint"].startswith("object local id 4 stands on (10,2), the only reachable tile in front of this PC; another "
+                                "Center's PC: travel_to('<town> pokemon center'), then call again")
+    assert frames == [0] and ex.walks == [] and g.log == []
+
+
+def test_a_wanderer_on_the_pc_front_tile_is_waited_for_once_then_the_deposit_goes_on():
+    g = PcGame(party3())
+    ex, frames = held_pc_exec(g, 2, leaves_after=100)      # MOVEMENT_TYPE_WANDER_AROUND
+    r = ex.pc_deposit(2, 1)
+    assert r["status"] == "done" and r["reason"] == "deposited" and ex.walks == [(10, 2)]
+
+
+def test_a_wanderer_that_stays_on_the_pc_front_tile_is_named_after_one_wait():
+    g = PcGame(party3())
+    ex, frames = held_pc_exec(g, 2)
+    r = ex.pc_deposit(2, 1)
+    assert r["reason"] == "pc_blocked" and r["blocked_by"] == {"local_id": 4, "at": [10, 2]}
+    assert "still there after waiting 300 frames" in r["hint"]
+    assert frames == [300] and ex.walks == [] and g.log == []
+
+
+def test_a_held_front_tile_leaves_the_free_one_used_without_a_wait(monkeypatch):
+    monkeypatch.setattr("pipeline.exec.field.HELD_WAIT", 4321)          # a wait no menu press would make
+    g = PcGame(party3())
+    ex, _ = held_pc_exec(g, 2, walls=((9, 1), (10, 0)))          # a wanderer on (10,2); (11,1) beside the PC is free
+    waits = []
+    g.advance = lambda n: waits.append(n) or 0
+    r = ex.pc_deposit(2, 1)
+    assert r["status"] == "done" and ex.walks == [(11, 1)] and 4321 not in waits
+
+
+def test_an_object_with_no_template_on_the_front_tile_is_waited_for_once():
+    g = PcGame(party3())
+    ex, frames = held_pc_exec(g, 8)
+    ex.world_cache.get().map.objects = []                             # not in the map's templates: it may move
+    r = ex.pc_deposit(2, 1)
+    assert r["reason"] == "pc_blocked" and frames == [300] and ex.walks == []
+
+
+def test_a_pc_blocked_after_a_travel_carries_the_steps_and_where_the_player_stands():
+    g = PcGame(party3())
+    ex, frames = held_pc_exec(g, 8)
+    _away_from_the_center(g, ex, lambda kw: {"status": "done", "reason": "arrived", "steps": 12})
+    ex._nav = lambda: NS(places=[{"map": "8.4", "kind": "pc", "tile": {"x": 10, "y": 1}}])
+    start = g.state()
+    r = ex.pc_deposit(2, 1)
+    end = g.state()
+    assert (r["reason"], r["steps"]) == ("pc_blocked", 12)
+    assert r["moved"] == {"from": {"map": "9.9", "at": [start.x, start.y]}, "steps": 12,
+                          "to": {"map": f"{end.map_group}.{end.map_num}", "at": [end.x, end.y]}}
 
 # -- pc_deposit ------------------------------------------------------------------------------------
 def test_deposit_happy_path_is_verified_by_the_box_and_the_party():
@@ -431,6 +718,25 @@ def test_withdraw_walks_to_the_box_and_slot_by_readbacks():
     clean(g)
 
 
+def shed_exec(g):
+    """make_exec with Nincada (290) -> Shedinja (292) by EVO_LEVEL_SHEDINJA: Ninjask (291) and Shedinja share a personality."""
+    from pipeline.rom.evo_methods import EVO_LEVEL_SHEDINJA
+    ex = make_exec(g)
+    ex._species_cache = {"290": {"evolutions": [{"method": EVO_LEVEL_SHEDINJA, "target": 292}]}}
+    return ex
+
+
+def test_deposit_and_withdraw_tell_ninjask_and_shedinja_apart_by_species():
+    g = PcGame([pm(100), pm(7, species=291, name="Gale"), pm(7, species=292, name="Husk")])
+    r = shed_exec(g).pc_deposit(3, 1)             # Gale, same personality, stays in the party
+    assert (r["status"], r["reason"]) == ("done", "deposited") and g.boxes[0][0]["sp"] == 292
+    boxes = [{} for _ in range(BOXES)]
+    boxes[4] = {0: pm(7, species=291, name="Gale"), 1: pm(7, species=292, name="Husk")}
+    g = PcGame([pm(100)], boxes=boxes)
+    r = shed_exec(g).pc_withdraw(5, 2)            # Gale, same personality, stays in the box
+    assert (r["status"], r["reason"], r["party_slot"]) == ("done", "withdrawn", 2) and g.party[1]["sp"] == 292
+
+
 def test_withdraw_refuses_before_pressing():
     boxes = [{} for _ in range(BOXES)]
     boxes[0] = {0: pm(200)}
@@ -477,6 +783,46 @@ def test_bury_goes_to_the_last_box_and_names_the_graveyard():
     assert r["status"] == "done" and r["pc_event"]["box"] == 14 and r["pc_event"]["why"] == "bury"
     assert g.boxes[13][0]["p"] == 101 and r["goal"]["type"] == "bury"
     clean(g)
+
+
+def _holder(*others):
+    dead = pm(101, dead=True, name="Gone")
+    dead["item"] = 13
+    g = PcGame([*others, dead])
+    ex = make_exec(g)
+    ex._items_cache = {13: {"name": "Potion"}}
+    return g, ex
+
+
+def test_bury_refuses_a_holder_before_any_press():
+    g, ex = _holder(pm(100))
+    r = ex.bury(2)
+    assert r["status"] == "failed" and r["reason"] == "holds_item" and r["held_item"] == "Potion"
+    assert "take_item" in r["hint"] and "keep_item=True" in r["hint"]
+    assert g.log == [] and [m["p"] for m in g.party] == [100, 101]
+
+
+def test_bury_with_keep_item_buries_it_with_the_item():
+    g, ex = _holder(pm(100))
+    r = ex.bury(2, keep_item=True)
+    assert r["status"] == "done" and r["held_item"] == "Potion"
+    assert r["hint"].startswith("Gone held Potion: the item went to the graveyard box with it")
+    assert g.boxes[13][0]["item"] == 13
+
+
+def test_bury_of_a_holder_refused_for_another_reason_still_names_the_item():
+    g, ex = _holder(pm(100, dead=True))
+    r = ex.bury(2)
+    assert r["reason"] == "last_pokemon" and r["held_item"] == "Potion" and g.log == []
+    assert r["hint"].startswith("Gone holds Potion") and "keep_item" not in r["hint"]    # it cannot help here
+    g, ex = _holder(pm(100, dead=True))
+    r = ex.bury(2, keep_item=True)
+    assert r["reason"] == "last_pokemon" and r["held_item"] == "Potion" and "keep_item" not in r["hint"]
+
+
+def test_bury_of_one_holding_nothing_is_unchanged():
+    r = make_exec(PcGame([pm(100), pm(102, dead=True)])).bury(2)
+    assert r["status"] == "done" and "held_item" not in r
 
 
 def test_bury_honours_a_named_graveyard_and_bench_skips_it():
@@ -694,3 +1040,61 @@ def test_a_moved_chooser_byte_stops_not_discovered():
     r = ex.pc_deposit(2, 3)
     assert r["status"] == "failed" and r["reason"] == "not_discovered" and "--only pc_storage" in r["hint"]
     assert g.screen == "over" and len(g.party) == 3 and all(not b for b in g.boxes)
+
+
+def test_a_pc_goal_clears_stale_evolution_answers_like_every_field_goal():
+    # one goal runner for menus, mart and PC: a goal from the overworld drops a battle's stale evolution scene and an
+    # abandoned use_item's allow_evolution, so neither can answer a later learn-move or evolution prompt
+    g = PcGame(party3())
+    ex = make_exec(g)
+    ex._battle = NS(_evo={"cb2": 1, "nick": "M1"})
+    ex._learn_allow_evo = False
+    assert ex.pc_deposit(2, 1)["status"] == "done"
+    assert ex._battle._evo is None and ex._learn_allow_evo is True
+
+
+def test_engine_and_pc_share_one_box_look_up():
+    from pipeline.exec import pc as pc_mod
+    from pipeline.nuzlocke import engine as eng_mod
+    from pipeline.state.storage import box_index
+    assert eng_mod.box_index is box_index and pc_mod.box_index is box_index
+    st = {"boxes": [{"index": 0, "name": "BOX 1"}, {"index": 1, "name": "Graves"}, {"index": 2, "name": "graves "}]}
+    assert box_index(st, 2) == 1 and box_index(st, " 3") == 2 and box_index(st, "box  1") == 0
+    assert box_index(st, "graves") is None and box_index(st, True) is None and box_index(st, 4) is None
+
+
+def test_interacts_refusals_pass_through_with_their_own_hint():
+    for reason in ("door_ahead", "facing_unknown", "tiles_unread"):
+        g = PcGame(party3())
+        ex = real_reach_exec(g, "over")
+        ex.interact = lambda face, reason=reason: {"status": "failed", "reason": reason, "hint": f"{reason} hint"}
+        r = ex.pc_deposit(2, 1)
+        assert (r["status"], r["reason"], r["hint"]) == ("failed", reason, f"{reason} hint") and g.entries == []
+
+
+def test_the_pc_tools_pass_travels_stop_through_whole():
+    """Final review (world 1, rest 3): the PC tools said "call the tool again" at a ride, a step trigger, a door."""
+    from tests.test_mart import TRIP_STOPS
+
+    for stop, resume, key in TRIP_STOPS:
+        g = PcGame(party3())
+        ex = real_reach_exec(g, "pcmenu")
+        _away_from_the_center(g, ex, lambda kw, stop=stop: dict(stop))
+        r = ex.pc_deposit(2, 1)
+        assert r["reason"] == stop["reason"] and r.get("resume") == resume and g.entries == [], r
+        assert key is None or r[key] == stop[key]
+        assert "travel_to again with the same target" not in r["hint"]
+
+
+def test_heal_at_center_passes_travels_stop_through_whole():
+    from tests.test_field import two_center_sim
+    from tests.test_mart import TRIP_STOPS
+
+    for stop, resume, key in TRIP_STOPS:
+        sim = two_center_sim([{"map": "0.5", "steps": 12, "trainers_on_path": []}])
+        sim.travel_to = lambda t, stop=stop, **kw: dict(stop)
+        r = sim.heal_at_center()
+        assert r["reason"] == stop["reason"] and r.get("resume") == (resume and resume.replace(
+            "the tool", "heal_at_center")) and sim.interacts == [], r
+        assert key is None or r[key] == stop[key]
+        assert "travel_to again with the same target" not in r["hint"]

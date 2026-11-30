@@ -21,6 +21,7 @@ def _merge(base: dict, over: dict) -> dict:
 class Rules:
     whiteout: str = "run_ends"
     first_per_area: bool = True
+    count_from: str = "first_balls"       # "start": encounters count before the first Poké Balls too
     dupes_clause: bool = True
     shiny_clause: bool = True
     static_and_gift_count: bool = True
@@ -33,8 +34,9 @@ class Rules:
     nicknames_unique: bool = True
     repel_manipulation: str = "allowed"   # "forbidden" refuses use_repel
     banned_items: tuple = ()
+    battle_items: bool = True           # battle.items_allowed: False refuses battle_turn({"item": ...})
     graveyard_box: object = "last"      # "last", a 1-based box number or a box name
-    watchdog_goals: int = 25            # goals without progress before the result says "consider ask_user"
+    watchdog_goals: int = 25            # goals without progress before the result carries a watchdog block
 
     @property
     def shedinja_separate(self) -> bool:
@@ -47,6 +49,7 @@ class Rules:
         return cls(
             whiteout=d.get("whiteout", "run_ends"),
             first_per_area=bool(enc.get("first_per_area", True)),
+            count_from=str(enc.get("count_from", "first_balls")),
             dupes_clause=bool(enc.get("dupes_clause", True)),
             shiny_clause=bool(enc.get("shiny_clause", True)),
             static_and_gift_count=bool(enc.get("static_and_gift_count", True)),
@@ -59,6 +62,7 @@ class Rules:
             nicknames_unique=bool(nick.get("unique", True)),
             repel_manipulation=str(enc.get("repel_manipulation", "allowed")),
             banned_items=tuple(str(x).lower() for x in (d.get("banned_items") or [])),
+            battle_items=bool((d.get("battle") or {}).get("items_allowed", True)),
             graveyard_box=(d.get("pc") or {}).get("graveyard_box", "last") or "last",
             watchdog_goals=int((d.get("watchdog") or {}).get("goals_without_progress", 25)),
         )
@@ -115,9 +119,24 @@ def segment_index(segments: list, badges: int | None, bosses=None, battles=None)
     return i
 
 
+def badge_count(state, ledger=None) -> int | None:
+    """The one badge count every level cap uses (engine, look-ups and state.json; D-133): the read, never above the
+    ledger's count, since a stale save-block pointer reads as every badge (a real rise reaches the ledger once the
+    engine confirms it). None when the badges cannot be read: no guess from the ledger. No state (no emulator): the
+    ledger's count. No ledger (no run yet, or the raw read the engine checks a rise with): the read as is, as there
+    is no confirmed count to guard with and no rule (bench, Rare Candy) is enforced without a run."""
+    if state is None:
+        return getattr(ledger, "badges", None)
+    b = getattr(state, "badges", None)
+    if b is None:
+        return None
+    n = b if isinstance(b, int) else len(b)
+    return n if ledger is None else min(n, ledger.badges)
+
+
 def level_cap(segments: list, rules: "Rules | None", badges: int | None, bosses=None, battles=None) -> int | None:
-    """The one level-cap computation (engine, state.json and lookups share it). None = no cap, or unknown when the
-    segment cannot be told (see segment_index; never segment 0 by default)."""
+    """The one level-cap computation (engine, state.json and lookups share it, all with `badge_count`'s guarded
+    count). None = no cap, or unknown when the segment cannot be told (see segment_index; never segment 0 by default)."""
     if rules is not None and not rules.level_cap_enabled:
         return None
     i = segment_index(segments, badges, bosses, battles)

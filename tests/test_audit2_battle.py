@@ -101,7 +101,7 @@ def test_learn_move_none_answers_stop_learning():
     assert r["status"] == "done", r
     assert f.presses[n0] == ("stop", "A") and "B" not in [k for _, k in f.presses[n0:]]
     assert [e for e in r["new_events"] if e["type"] == "move_skipped"] == [
-        {"type": "move_skipped", "move": "Ember", "reason": "keep my moves"}]
+        {"type": "move_skipped", "move": "Ember", "reason": "keep my moves", "personality": 0x11111111}]
 
 
 def test_learn_move_slot_at_stop_learning_presses_nothing():
@@ -151,7 +151,15 @@ def test_player_teleport_or_smoke_ball_is_ran():
 
 
 def test_wild_battle_ended_silently_with_a_live_foe_is_unknown():
-    assert wild_outcome(["Wild Abra appeared!", "HOTWINGS used\nRoar!"]) == "unknown"
+    assert wild_outcome(["Wild Abra appeared!", "HOTWINGS used\nGrowl!"]) == "unknown"
+
+
+def test_a_bad_move_table_read_does_not_lose_the_battle_end():
+    f, a = mk(simple_turn(), foe=bmon(63, name="Abra", hp=18))
+    f.cur = "over"
+    a._battle_lines = ["Wild Abra appeared!", "HOTWINGS used\nEmber!"]
+    a.tables.move = lambda i: 1 / 0
+    assert a._outcome(a._begin({})) == "unknown"
 
 
 def test_wild_battle_ends_with_the_battlers_cleared_so_a_0_hp_foe_is_no_evidence():
@@ -212,3 +220,10 @@ def test_sticky_web_switch_in_is_not_a_catch():
     web = "Foe Galvantula was\ncaught in a Sticky Web!"
     assert trainer_end(web)["reason"] == "battle_won"
     assert wild_outcome(["Wild Abra appeared!", "Gotcha!\nAbra was caught!"]) == "caught"
+
+
+def test_the_actor_hands_the_trackers_an_item_lookup_that_never_raises():
+    f, a = mk(simple_turn())
+    assert a.hits._is_item("Potion") and a.field_hits._is_item("Potion") and not a.hits._is_item("Tackle")
+    a.tables.item_id = lambda n: 1 / 0                     # a profile with no items table
+    assert a.hits._is_item("Potion") is False

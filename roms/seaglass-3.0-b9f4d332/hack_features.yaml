@@ -22,16 +22,21 @@ level_caps:
     scope: next gym leader's highest level
     toggle: true
     where: options book on the player's desk (Littleroot bedroom); Hard Mode is a separate toggle there
+    rare_candy: refused by the game at or over the cap ("It won't have any effect.", not used up; expansion B_RARE_CANDY_CAP); use_item's allow_over_cap cannot override it (live run, 2026-11-19)
   source: D1 p2 "reach the gym leader's max, then halves exp gain for the next few levels, then cuts it more"; D1 p4; desk book checked 2026-11-16 (Level caps ON)
   confirmed: true
 exp_share:
   value: party-wide EXP Share, given by Scott in Petalburg right after Wally's catching tutorial (not active before that)
   source: D1 p2
   confirmed: false
-tms_reusable:
-  value: true
-  source: S2 "Reusable TMs"
+field_poison:
+  value: none     # walking does not hurt a poisoned Pokémon (expansion OW_POISON_DAMAGE >= GEN_5); profile mechanics.field_poison
+  source: ROM decode 2026-11-20 (find_field_poison) - EventScript_FieldPoison at 0x0830faf1 is never loaded by code; vanilla Emerald loads it from 0x0809ca44
   confirmed: false
+tms_reusable:
+  value: false
+  source: live run (live-run note 233) - use_item(TM39) used the TM up, a second use said not_in_bag; S2 "Reusable TMs" is wrong
+  confirmed: true
 hm_system:
   value: if the HM is in the bag and the right badge is owned, any Pokémon that can learn the move uses it in the field; no move slot needed
   source: D1 p3, S1
@@ -64,6 +69,16 @@ minigames:
   value: [Scuba Safari (Pacifidlog; 200 steps or 5 encounters; rewards incl. HM Waterfall), Pinball (Mauville and Mossdeep Game Corners; Pinball Points for balls, items, Alolan forms), Contests moved to Verdanturf, Rustboro Wishing Well (Wishing Star -> random Pokémon), Battle Frontier]
   source: D1 p3, S1
   confirmed: false
+# Play notes the help tool returns as `rom_notes` with help(topic): seen on this ROM, not tool facts.
+guide_notes:
+  items:
+    - "TMs are used up when taught (tms_reusable: false)"
+  new_game:   # one run of this ROM, not verified drivers
+    - "title: Start, Start, A shows the menu; Down, A picks NEW GAME"
+    - "intro: A through the speech; A on \"Model 1\"; then the naming keyboard (`nickname` worked)"
+    - "wall clock: A presses; at \"Is this the correct time?\" press Up (to YES), then A"
+    - "starter bag: Right, A, then A on YES at \"Do you choose this POKeMON?\""
+    - "the starter's nickname is not asked at the bag: the professor asks later in his lab (yes, then `nickname`)"
 docs:
   value:
     - https://pokemonemeraldseaglass.com
@@ -83,3 +98,8 @@ docs:
 #   all Gen 1-3 legendaries reachable (several via the Mossdeep eye-patch Sailor's quests). Gifts count as the area's encounter.
 # - D1 pages 4-19: full species table (types and locations) - cross-check for the M4 wiki.
 # - Following Pokémon: overworld follower (visual); Pokémon Box Link (PC anywhere) from Slateport after Wattson.
+# - Hack ability "Water Power" (measured live 2026-11-22, run-live-checks-3, D-191): a wild Masquerain's Bubble Beam did 58 and
+#   60 HP against a plain top of 33, so Water moves are boosted x2.0; its Air Cutter and Gust were not boosted. The official
+#   docs give no number. profile.json mechanics.ability_effects carries it as a Water boost of 2.0; its other moves show plain
+#   numbers. The other hack abilities with no number in the docs (Athletic, Last Survivor, Nasty Surprise) are not measured:
+#   their rows keep the general x2.0 bound until someone measures them the same way.

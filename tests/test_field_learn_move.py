@@ -1,8 +1,17 @@
 """field_learn_move after the forget press: credits the Pokémon that learned, presses A only on the learn texts."""
 from types import SimpleNamespace as NS
 
+import pytest
+
+import pipeline.exec.items as items_mod
 from pipeline.exec.items import ItemsMixin
 from pipeline.exec.menus import MenuDriver
+
+
+@pytest.fixture(autouse=True)
+def _calibrated(monkeypatch):
+    """These drivers stand on the forget screen without an EWRAM: the calibration (tested on the actor) finds address 0."""
+    monkeypatch.setattr(items_mod, "calibrate_cursor", lambda c, tap: (0, ""))
 
 
 class Drv:
@@ -47,7 +56,7 @@ class Drv:
 class Ex(ItemsMixin):
     def __init__(self, texts):
         self.party = [NS(personality=11, moves=[1, 2, 3, 4]), NS(personality=22, moves=[1, 2, 3, 4])]
-        self.profile = NS(mode_signatures={"move_forget": 1}, symbols={"gMoveForgetCursor": 1})
+        self.profile = NS(mode_signatures={"move_forget": 1}, symbols={}, battle_signatures={})
         self._menus_cache = Drv(self, texts)
         self._items_cache = {682: {"id": 682, "name": "Hm01", "tm_move": 15}, 600: {"id": 600, "name": "Tm19", "tm_move": 2}}
 
@@ -64,8 +73,10 @@ def test_non_lead_learner_is_credited():
 
 def test_unknown_text_stops_with_nothing_more_pressed():
     ex = Ex(["something odd"])
+    ex._tm_pending = {"item": "Tm19", "item_id": 600, "qty_before": 1, "move": "Y", "seen": True}   # on its forget screen
     r = ex.field_learn_move(0)
     assert r["reason"] == "unexpected_text" and ex._menus_cache.log == ["A"]
+    assert ex._tm_pending is None           # a later learn is never taken for this TM's
 
 
 def test_hm_refused_stops_and_names_the_way_out():
@@ -88,6 +99,9 @@ class OnForgetDrv(Drv):
         yes_no = self.cb2 == 2
         return NS(cb2=self.cb2, window_open=yes_no, menu={"min": 0, "max": 1}, window_height=4)
 
+    def message(self):
+        return {2: "stop trying to teach y?", 3: "m0 did not learn y."}.get(self.cb2, "")
+
     def tap(self, k, n):
         self.presses += 1
         self.log.append(k)
@@ -95,8 +109,8 @@ class OnForgetDrv(Drv):
             self.b_left -= 1
             if self.b_left == 0:
                 self.cb2 = 2
-        elif self.cb2 == 2:
-            self.cb2 = 3
+        elif self.cb2 in (2, 3):
+            self.cb2 += 1
 
 
 def test_skip_from_the_forget_screen_backs_out_to_the_overworld():
@@ -136,6 +150,7 @@ class PagedDrv(Drv):
         super().__init__(ex, [])
         self.msg, self.page, self.t, self.st, self.fcur, self.turns = msg, 0, 0, "question", 0, 0
         self.learns = True
+        self.skip_shown = True
         self.c = NS(read=lambda a, n: bytes([self.fcur if self.st == "forget" else 0]), advance=self._adv)
 
     def _adv(self, n):
@@ -185,7 +200,9 @@ class PagedDrv(Drv):
                 self.ex.party[0].moves = [1, 2, 9, 4]   # slot 1 learned move 9 in place of move 3
             if not self.texts:
                 self.st = "done"
-        elif self.st == "stop":
+        elif self.st == "stop":                         # YES -> "m0 did not learn y." until a press
+            self.st, self.msg = ("didnot", "m0 did not learn y.") if self.skip_shown else ("done", self.msg)
+        elif self.st == "didnot":
             self.st = "done"
 
 
@@ -216,7 +233,7 @@ def test_handover_on_page_one_declines_at_the_yes_no():
     ex._menus_cache = d = PagedDrv(ex)
     r = ex.field_learn_move(None)
     assert r["status"] == "done" and r["reason"] == "skipped", r
-    assert d.turns == 2 and d.log[-2:] == ["B", "A"] and ex.party[0].moves == [1, 2, 3, 4]
+    assert d.turns == 2 and d.log[-3:] == ["B", "A", "B"] and ex.party[0].moves == [1, 2, 3, 4]   # B: "did not learn"
 
 
 def test_other_party_menu_text_presses_nothing():
@@ -224,3 +241,189 @@ def test_other_party_menu_text_presses_nothing():
     ex._menus_cache = d = PagedDrv(ex, msg="m0 learned y!")
     r = ex.field_learn_move(0)
     assert r["status"] == "failed" and r["reason"] == "not_my_turn" and d.log == []
+
+
+def test_tm_handed_over_reports_the_count_after_the_learn_and_the_move_slot():
+    """audit r2 #12, #13: use_item handed a TM over at the question (the game spends it only after the learn); the
+    learn reads the bag again, logs tm_taught with the item and move_slot (the new move's index), and the item_used."""
+    ex = Ex([])
+    ex._menus_cache = PagedDrv(ex)
+    ex._items_cache[600]["pocket"] = "TM/HM"
+    ex.party[0].__dict__.update(species=7, hp=10, level=9, status=0, pp=[5, 5, 5, 5])
+    bag = {"TM/HM": [{"id": 600, "qty": 1}]}
+    ex._read_bag = lambda: bag
+    ex._tm_pending = {"item": "Tm19", "item_id": 600, "qty_before": 1, "move": "Y"}
+    orig = ex._menus_cache.tap
+
+    def tap(k, n):          # the game removes the TM once the move is written
+        orig(k, n)
+        if ex.party[0].moves == [1, 2, 9, 4]:
+            bag["TM/HM"][0]["qty"] = 0
+    ex._menus_cache.tap = tap
+    r = ex.field_learn_move(2)
+    assert r["status"] == "done" and r["qty"] == {"before": 1, "after": 0}, r
+    ev = r["new_events"][0]
+    assert ev["type"] == "tm_taught" and ev["item"] == "Tm19" and ev["move_slot"] == 2 and ev["slot"] == 1, ev
+    assert r["item_event"]["type"] == "item_used" and r["item_event"]["item"] == "Tm19"
+    assert ex._tm_pending is None
+
+
+def test_a_plain_learn_has_move_slot_and_no_item():
+    ex = Ex(["1, 2 and... poof!", "forgot x.", "learned y!"])
+    r = ex.field_learn_move(0)
+    ev = r["new_events"][0]
+    assert ev["type"] == "move_learned" and ev["move_slot"] == 0 and "item" not in ev and "qty" not in r
+
+
+def test_a_declined_tm_learn_spends_nothing_and_logs_no_item():
+    ex = Ex([])
+    ex._menus_cache = PagedDrv(ex)
+    ex._items_cache[600]["pocket"] = "TM/HM"
+    ex._read_bag = lambda: {"TM/HM": [{"id": 600, "qty": 1}]}
+    ex._tm_pending = {"item": "Tm19", "item_id": 600, "qty_before": 1, "move": "Y"}
+    r = ex.field_learn_move(None)
+    assert r["status"] == "done" and r["reason"] == "skipped" and r["qty"] == {"before": 1, "after": 1}, r
+    assert not any(e["type"] == "tm_taught" for e in r["new_events"]) and "item_event" not in r
+    assert ex._tm_pending is None
+
+
+def test_a_stale_tm_never_turns_a_later_learn_into_tm_taught():
+    """use_item(TM) handed over, learn_move came back early (not_my_turn) and the player finished the TM by hand;
+    later a move tutor asks the same party-menu question for another move: a move_learned, no tm_taught, no item_used."""
+    ex = Ex([])
+    ex._items_cache[600]["pocket"] = "TM/HM"
+    ex._read_bag = lambda: {"TM/HM": [{"id": 600, "qty": 0}]}
+    ex._tm_pending = {"item": "Tm19", "item_id": 600, "qty_before": 1, "move": "Surf"}
+    ex._menus_cache = PagedDrv(ex, msg="m0 learned surf!")
+    assert ex.field_learn_move(0)["reason"] == "not_my_turn" and ex._tm_pending is None
+    ex._tm_pending = {"item": "Tm19", "item_id": 600, "qty_before": 1, "move": "Surf"}   # cleared or not: a tutor's question
+    ex._menus_cache = PagedDrv(ex)
+    r = ex.field_learn_move(2)
+    assert r["status"] == "done" and r["new_events"][0]["type"] == "move_learned", r
+    assert "item_event" not in r and "qty" not in r and ex._tm_pending is None
+
+
+def test_a_tm_learn_that_failed_leaves_no_tm_for_a_later_forget_screen():
+    """The TM's question was seen, then a MenuError closed the menus: a later learn on the forget screen (reached
+    another way) is a move_learned, with no item_used of the TM."""
+    ex = Ex([])
+    ex._items_cache[600]["pocket"] = "TM/HM"
+    ex._read_bag = lambda: {"TM/HM": [{"id": 600, "qty": 1}]}
+    ex._tm_pending = {"item": "Tm19", "item_id": 600, "qty_before": 1, "move": "Y"}
+    ex._menus_cache = d = PagedDrv(ex)
+    d.sel_cursor = lambda: 1                    # the YES/NO cursor is not on YES
+    r = ex.field_learn_move(2)
+    assert (r["status"], r["reason"]) == ("interrupted", "menu_desync") and ex._tm_pending is None, r
+    ex._menus_cache = Drv(ex, ["1, 2 and... poof!", "forgot x.", "learned y!"])
+    r = ex.field_learn_move(0)
+    assert r["new_events"][0]["type"] == "move_learned" and "item_event" not in r and "qty" not in r, r
+
+
+TABLES = NS(species=lambda i: NS(name={256: "Combusken", 257: "Blaziken"}[i]),
+            move_id=lambda n: {"rock tomb": 317}.get(n.lower()), move=lambda i: NS(name={317: "Rock Tomb"}[i]))
+ROCK_TOMB_Q = Q.replace("with y?", "with rock tomb?")
+
+
+def test_a_cancelled_tm_learn_logs_move_skipped_with_the_tm(monkeypatch):
+    """live round 2 fault 12: TM39 on a member with four moves, learn_move(None): one move_skipped naming the move and the
+    TM (the learner is the party slot the item was used on, gPartyMenuCursor), still no tm_taught or item use."""
+    ex = Ex([])
+    ex.profile.symbols["gPartyMenuCursor"] = NS(addr=0)
+    ex._items_cache[600] = {"id": 600, "name": "TM39", "pocket": "TM/HM"}
+    ex._read_bag = lambda: {"TM/HM": [{"id": 600, "qty": 1}]}
+    ex._tm_pending = {"item": "TM39", "item_id": 600, "qty_before": 1, "move": "Rock Tomb"}
+    monkeypatch.setitem(globals(), "Q", ROCK_TOMB_Q)          # PagedDrv checks every A against Q
+    ex._menus_cache = PagedDrv(ex, msg=ROCK_TOMB_Q)
+    r = ex.field_learn_move(None)
+    assert r["status"] == "done" and r["reason"] == "skipped" and r["qty"] == {"before": 1, "after": 1}, r
+    assert r["new_events"] == [{"type": "move_skipped", "move": "Rock Tomb", "slot": 1, "personality": 11,
+                                "item": "TM39"}], r
+    assert "item_event" not in r and ex._tm_pending is None
+    assert r["hint"].endswith("did not learn Rock Tomb")          # the hint names the move (task 30 misleading text)
+
+
+def test_a_cancelled_plain_learn_names_the_move_from_the_question(monkeypatch):
+    ex = Ex([])
+    ex.battle = NS(tables=TABLES)
+    ex.profile.symbols["gPartyMenuCursor"] = NS(addr=0)
+    monkeypatch.setitem(globals(), "Q", ROCK_TOMB_Q)
+    ex._menus_cache = d = PagedDrv(ex, msg=ROCK_TOMB_Q)
+    orig = d.tap
+
+    def tap(k, n):
+        orig(k, n)
+        if d.st == "stop":
+            d.msg = "stop trying to teach rock tomb?"
+    d.tap = tap
+    r = ex.field_learn_move(None)
+    assert r["new_events"] == [{"type": "move_skipped", "move": "Rock Tomb", "slot": 1, "personality": 11}], r
+
+
+def test_field_evolutions_name_their_species():
+    """D-189 for the field: `from` / `to` are names, `to_species` the id (both the learn's and use_item's events)."""
+    ex = Ex(["1, 2 and... poof!", "forgot x.", "learned y!"])
+    ex.battle = NS(tables=TABLES)
+    ex.party[1].species = 256
+    d, orig = ex._menus_cache, ex._menus_cache.tap
+
+    def tap(k, n):
+        orig(k, n)
+        if not d.texts:
+            ex.party[1].species = 257
+    d.tap = tap
+    r = ex.field_learn_move(0)
+    evo = [e for e in r["new_events"] if e["type"] == "evolution"]
+    assert evo and evo[0] | {"slot": 0} == {"type": "evolution", "from": "Combusken", "to": "Blaziken", "to_species": 257,
+                                            "slot": 0, "personality": 22}, r
+    mon = NS(personality=5, species=256, level=36, moves=[1, 0, 0, 0], hp=10, status=0, pp=[1, 0, 0, 0])
+    ev = ex._use_events(mon, NS(**{**vars(mon), "species": 257}), 1, False, "Fire Stone")["new"]
+    assert ev == [{"type": "evolution", "from": "Combusken", "to": "Blaziken", "to_species": 257, "slot": 1,
+                   "personality": 5}]
+
+
+def test_a_skip_the_game_never_confirmed_is_not_logged():
+    """As the battle learn: A on "Stop trying to teach X?" dropped (no "did not learn" page): no move_skipped, failed."""
+    ex = Ex([])
+    ex._menus_cache = d = PagedDrv(ex)
+    d.skip_shown = False
+    r = ex.field_learn_move(None)
+    assert (r["status"], r["reason"]) == ("failed", "not_verified") and r["new_events"] == [], r
+    assert "not confirmed" in r["hint"]
+
+
+def test_a_skip_with_nothing_readable_marks_it_unknown():
+    """No gPartyMenuCursor, tables unreadable, or a stop text that names no move: nulls, each listed in `unknown`."""
+    for stop in ("stop trying to teach y?", "stop trying to teach"):
+        ex = Ex([])
+        ex._menus_cache = d = PagedDrv(ex)
+        orig = d.tap
+
+        def tap(k, n, d=d, orig=orig, stop=stop):
+            orig(k, n)
+            if d.st == "stop":
+                d.msg = stop
+        d.tap = tap
+        r = ex.field_learn_move(None)
+        assert r["new_events"] == [{"type": "move_skipped", "move": None, "slot": None, "personality": None,
+                                    "unknown": ["move", "slot", "personality"]}], (stop, r)
+
+
+def test_unreadable_tables_keep_the_species_ids():
+    ex = Ex([])
+    mon = NS(personality=5, species=256, level=36, moves=[1, 0, 0, 0], hp=10, status=0, pp=[1, 0, 0, 0])
+    ev = ex._use_events(mon, NS(**{**vars(mon), "species": 257}), 1, False, "Fire Stone")["new"]
+    assert ev[0] == {"type": "evolution", "from": 256, "to": 257, "to_species": 257, "slot": 1, "personality": 5}
+
+
+def test_paging_desync_and_calibration_failure_clear_the_tm(monkeypatch):
+    """Round 2's rule: every exit of a TM's learn clears _tm_pending."""
+    ex = Ex([])
+    ex._tm_pending = {"item": "Tm19", "item_id": 600, "qty_before": 1, "move": "Y"}
+    ex._menus_cache = d = PagedDrv(ex)
+    d._yes_no_open = lambda: False                      # the YES/NO never opens after the pages
+    assert ex.field_learn_move(0)["reason"] == "menu_desync" and ex._tm_pending is None
+    monkeypatch.setattr(items_mod, "calibrate_cursor", lambda c, tap: (None, "no byte moved"))
+    ex._tm_pending = {"item": "Tm19", "item_id": 600, "qty_before": 1, "move": "Y"}
+    ex._menus_cache = PagedDrv(ex)
+    r = ex.field_learn_move(2)
+    assert (r["status"], r["reason"]) == ("failed", "menu_desync") and ex._tm_pending is None, r

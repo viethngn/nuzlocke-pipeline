@@ -12,14 +12,20 @@ from pipeline.battle.condition_discovery import step_conditions
 from pipeline.rom.discover.bag import step_bag_pockets
 from pipeline.rom.discover.storage import step_storage
 from pipeline.rom.discover.battle import step_bag, step_battle_ram, step_trainer
-from pipeline.rom.discover.core import ALL_STEPS, Ask, Found, merge_profile, render_report
+from pipeline.rom.discover.core import ALL_STEPS, PRESSING_STEPS, Ask, Found, merge_profile, render_report
 from pipeline.rom.discover.dialogue import step_dialogue
+from pipeline.rom.discover.doubles import step_battle_doubles
+from pipeline.rom.discover.egg_hatch import step_egg_hatch
 from pipeline.rom.discover.field_menus import step_field_menus
 from pipeline.rom.discover.flags import step_flags
 from pipeline.rom.discover.learn_move import step_learn_move
+from pipeline.rom.discover.load_map import step_load_map
 from pipeline.rom.discover.mart import step_mart
 from pipeline.rom.discover.naming_screen import step_naming_screen
 from pipeline.rom.discover.pc_storage import step_pc_storage
+from pipeline.rom.discover.run_state import step_run_state
+from pipeline.rom.discover.text_wait import step_battle_text_wait
+from pipeline.rom.discover.title import step_title
 from pipeline.rom.discover.m1 import (
     step_battle, step_location, step_party, step_position, step_saveblock1, step_saveblock2,
 )
@@ -36,7 +42,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
                   queue_files: list[Path] | None = None,
                   progress: Progress | None = None,
                   flag_signature: dict | None = None, items: dict | None = None,
-                  places: list | None = None) -> Found:
+                  places: list | None = None, profile: Profile | None = None) -> Found:
     """Run the discovery steps; ``only`` restricts to those names (default: all).
 
     map/objects need ``rom_path``. In a full run they follow the M1 steps and use the
@@ -105,6 +111,12 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
             return False
         step_bag(c, ask, tables, out)
 
+    def s_battle_doubles():   # test run or no run, trainer double battle: A on FIGHT / POKéMON / a move only, never confirms
+        if tables is None:
+            out.pending["battle_doubles"] = no_tables
+            return False
+        return step_battle_doubles(c, ask, out, tables)
+
     def s_bag():            # pure RAM reads: never presses a button, never asks
         return step_bag_pockets(c, out, items)
 
@@ -129,6 +141,41 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
             return False
         return step_mart(c, out, RomImage(rom_path) if rom_path is not None else None, items, places)
 
+    def s_battle_text_wait():   # presses nothing: reads a text page, then an open yes/no box
+        if only is None:
+            return False
+        return step_battle_text_wait(c, ask, out, RomImage(rom_path) if rom_path is not None else None)
+
+    def s_egg_hatch():          # presses nothing: reads the hatch scene at its nickname question
+        if only is None:
+            return False
+        return step_egg_hatch(c, ask, out)
+
+    def s_load_map():           # presses nothing: reads callback2 each frame while the user walks through a door
+        if only is None:
+            return False
+        return step_load_map(c, ask, out, RomImage(rom_path) if rom_path is not None else None)
+
+    def s_title():              # presses nothing: reads callback2 while the user holds the title screen, then the main menu
+        if only is None:
+            return False
+        return step_title(c, ask, out)
+
+    def s_run_state():      # never on a real run (discover checks): steps out and back on an open tile, taps R (even times)
+        if only is None:
+            return False
+        if profile is None:
+            out.pending["autoRun"] = "needs the ROM's profile (mechanics.run, dialogue symbols)"
+        else:
+            from pipeline.state.reader import read_state
+
+            def screen(cl):
+                st = read_state(cl, profile)
+                return st.mode, st.text
+            if step_run_state(c, out, (profile.mechanics or {}).get("run") or {}, screen):
+                return True
+        return ("pending", out.pending["autoRun"])      # it ran (or could not start) and found nothing: say why
+
     def s_trainer():
         step_trainer(c, ask, out)
 
@@ -150,10 +197,12 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
     plan = [("position", s_position), ("saveblock", s_saveblock), ("location", s_location),
             ("saveblock2", s_saveblock2), ("party", s_party), ("battle", s_battle),
             ("map", s_map), ("objects", s_objects), ("dialogue", s_dialogue),
-            ("battle_ram", s_battle_ram), ("battle_bag", s_battle_bag), ("bag", s_bag), ("storage", s_storage),
+            ("battle_ram", s_battle_ram), ("battle_bag", s_battle_bag), ("battle_doubles", s_battle_doubles), ("bag", s_bag), ("storage", s_storage),
             ("field_menus", s_field_menus), ("trainer", s_trainer),
             ("learn_move", s_learn_move), ("conditions", s_conditions),
-            ("flags", s_flags), ("pc_storage", s_pc_storage), ("naming_screen", s_naming_screen), ("mart", s_mart)]
+            ("flags", s_flags), ("pc_storage", s_pc_storage), ("naming_screen", s_naming_screen), ("mart", s_mart),
+            ("battle_text_wait", s_battle_text_wait), ("egg_hatch", s_egg_hatch), ("run_state", s_run_state),
+            ("load_map", s_load_map), ("title", s_title)]
     plan = [(n, f) for n, f in plan if n in want]
     current = [""]
     if progress is not None:
@@ -181,6 +230,8 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
         if progress is not None:
             if ran is False:
                 progress.skipped(name)
+            elif isinstance(ran, tuple) and ran[0] == "pending":
+                progress.pending(name, ran[1])
             else:
                 progress.done(name, before, out)
     return out
@@ -193,6 +244,9 @@ def discover(rom_id: str, layout: str | None = None, ask: Ask = input,
     from pipeline.rom.profile import ProfileError, load_profile
     from pipeline.state.reader import read_state
 
+    if (set(ALL_STEPS) if only is None else only) & PRESSING_STEPS:    # never press keys in a real run
+        from pipeline.dev import require_test_run
+        require_test_run(rom_id, allow_no_run=True)                   # no run at all: onboarding a new ROM
     rom_path = rom_path or find_rom(rom_id)
     info = identify(rom_path)
     c = client or EmuClient()
@@ -214,7 +268,7 @@ def discover(rom_id: str, layout: str | None = None, ask: Ask = input,
             st = read_state(c, existing)
             pos = (st.x, st.y)
     tables = None
-    if only and only & {"battle_ram", "battle_bag"}:
+    if only and only & {"battle_ram", "battle_bag", "battle_doubles"}:
         from pipeline.rom.tables import RomTables
         tables = RomTables(RomImage(rom_path), existing)
     items_path = rom_dir(rom_id) / "extracted" / "items.json"
@@ -247,7 +301,7 @@ def discover(rom_id: str, layout: str | None = None, ask: Ask = input,
 
     try:
         found = run_discovery(c, ask, layout, out, rom_path=rom_path, only=only, pos=pos,
-                              tables=tables, queue_files=queue_files, flag_signature=flag_signature, items=items, places=places,
+                              tables=tables, queue_files=queue_files, flag_signature=flag_signature, items=items, places=places, profile=existing,
                               progress=Progress(rom_dir(rom_id) / "discovery.json", rom_id))
     except BaseException:  # keep what the earlier steps found (the user did them in the game), then re-raise
         save(out)

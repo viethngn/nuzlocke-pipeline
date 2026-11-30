@@ -122,7 +122,7 @@ class FishingMixin:
         if key is None:
             return res("failed", "bad_rod", hint="rod is old_rod, good_rod, super_rod or rod (the best you carry)")
         if s.mode != "overworld":
-            return res("failed", "not_in_overworld")
+            return res(*self._not_walkable(s))   # what the screen is and which call fits it
         try:
             self.menus.check()
         except MenuError as e:

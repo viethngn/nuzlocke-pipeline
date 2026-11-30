@@ -6,20 +6,25 @@ field effect started and awaited with the same argument, a `incrementgamestat`, 
 animation: HealPlayerParty). PC: the Center's PC is not an object: it is the map tile whose metatile behaviour is
 MB_PC (0x83), the tile the game's field-interaction code turns into the shared PC script; every Center map (a map
 with a nurse) is scanned for them. Mart: an object whose script walks to `pokemart` (script_events `shop`) on a
-map with no connections (an interior, not a street vendor).
+map with no connections (an interior, not a street vendor). Signs: every bg event script with text (kind 0-4), its
+first message's first line, kept as `signs` for the place names (pipeline/world/place_names.py names a building
+from the sign by its door).
 """
 from __future__ import annotations
 
 from collections import Counter
 
+from pipeline.rom.charmap import PLACEHOLDER, decode_text, encode_text
 from pipeline.rom.extract.script import FLOW_STOP, Cmd, decode_at, load_cmds, walk
 from pipeline.rom.tables import _addr
 from pipeline.world.behaviors import MB_PC
 from pipeline.world.mapdata import read_grid
-from pipeline.world.rom_image import RomError
+from pipeline.world.rom_image import ROM_BASE, RomError
 
 ENTRY_CMDS = 6            # commands of an object script scanned for the call to the shared script
 MIN_NURSES = 5
+SIGN_TEXT_MAX = 256       # bytes read for a sign's text; its first line ends long before
+PLAYER_NAME = bytes([PLACEHOLDER, 0x01])     # {PLAYER} (pokeemerald PLACEHOLDER_ID_PLAYER): its name is not in the ROM
 
 
 def entry_calls(rom, script: int, cmds) -> list[int]:
@@ -76,6 +81,20 @@ def find_pc_tiles(md, grid: list[int]) -> list[tuple[int, int]]:
         if md.behavior(v & 0x3FF) == MB_PC:
             out.append((i % md.width, i // md.width))
     return out
+
+
+def sign_text(rom, script: int, cmds) -> str | None:
+    """The first line of the texts a script shows (`message ptr`, or msgbox's `loadword 0, ptr`), trimmed; None when
+    it shows none, or when the texts it can reach start differently (a branch, e.g. on the player's gender, picks the
+    text: one line would be wrong for the other branch). Control codes and the other placeholders drop out in
+    decode_text; the player's name reads "Player"."""
+    lines = set()
+    for c in walk(rom, script, cmds).cmds:
+        p = c.args[0] if c.name == "message" else c.args[1] if c.name == "loadword" and c.args[0] == 0 else None
+        if p is not None and rom.contains(p):
+            raw = rom.bytes_at(p, min(SIGN_TEXT_MAX, ROM_BASE + len(rom) - p))
+            lines.add(" ".join(decode_text(raw.replace(PLAYER_NAME, encode_text("Player")[:-1])).split("\n")[0].split()))
+    return (lines.pop() or None) if len(lines) == 1 else None
 
 
 def find_places(rom, profile, maps, events: list[dict]) -> dict:
@@ -139,21 +158,30 @@ def find_places(rom, profile, maps, events: list[dict]) -> dict:
         places.append({"kind": "mart", "map": e["map"], "town": names[e["map"]],
                        "object": {"x": e["x"], "y": e["y"], "local_id": e["object_id"]}})
     info["marts skipped (shop object on an outdoor map)"] = skipped
+    from pipeline.world.graph import event_scripts       # graph imports this package
+
+    signs = []
+    for e in event_scripts(rom, profile, [m for m in maps if f"{m.group}.{m.num}" in mdata]):
+        if e["source"] == "bg" and e["script"] and rom.contains(e["script"]):
+            text = sign_text(rom, e["script"], cmds)
+            if text:
+                signs.append({"map": e["map"], "at": e["at"], "text": text})
     places.sort(key=lambda p: (p["kind"], [int(v) for v in p["map"].split(".")],
                                (p.get("object") or {}).get("local_id", 0), (p.get("tile") or {}).get("x", 0)))
-    return {"places": places, "info": info}
+    return {"places": places, "signs": signs, "info": info}
 
 
 def step_places(ctx) -> None:
     from pipeline.rom.extract.output import write_json
 
     res = find_places(ctx.rom, ctx.profile, ctx.data["maps"], ctx.data.get("script_events") or [])
-    write_json(ctx.rom_id, "places", {"places": res["places"]})
+    write_json(ctx.rom_id, "places", {"places": res["places"], "signs": res["signs"]})
     ps = res["places"]
     centers = [p for p in ps if p["kind"] == "pokemon_center"]
     marts = [p for p in ps if p["kind"] == "mart"]
     pcs = [p for p in ps if p["kind"] == "pc"]
     ctx.report.table("places", {"pokemon centers": len(centers), "center PCs": len(pcs), "marts": len(marts),
+                                "signs with text": len(res["signs"]),
                                 "centers in": sorted({f"{p['town']} {p['map']}" for p in centers}),
                                 **{k: v for k, v in res["info"].items() if k != "evidence"},
                                 "evidence": res["info"]["evidence"] + [

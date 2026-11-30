@@ -165,6 +165,86 @@ def find_item_fields(rom, tables) -> tuple[dict[str, int], list[str], list[str]]
     return offsets, evidence, problems
 
 
+# -- Exp. Share --------------------------------------------------------------------------
+
+def _r0_calls(rom, start: int, limit: int = 0x80) -> list[tuple[int | None, int]]:
+    """(r0 constant, target) for each Thumb BL from ``start`` to the first ``bx`` / ``pop {pc}``: r0 is the constant
+    the instruction just before the BL loads (``movs r0, #imm`` or ``ldr r0, [pc, #]``), else None."""
+    out, a, r0 = [], start & ~1, None
+    for _ in range(limit // 2):
+        h = rom.u16(a)
+        if h >> 11 == 0b11110:                                  # BL: two halfwords, 22-bit signed offset
+            off = ((h & 0x7FF) << 12) | ((rom.u16(a + 2) & 0x7FF) << 1)
+            out.append((r0, a + 4 + off - (0x800000 if off & 0x400000 else 0)))
+            r0, a = None, a + 4
+            continue
+        if h & 0xFF87 == 0x4700 or h >> 8 == 0xBD:              # bx rN / pop {.., pc}: the function returns
+            break
+        r0 = h & 0xFF if h >> 8 == 0x20 else rom.u32(((a + 4) & ~3) + (h & 0xFF) * 4) if h >> 8 == 0x48 else None
+        a += 2
+    return out
+
+
+def find_exp_share(rom, tables) -> dict:
+    """``profile.mechanics["exp_share"]``: kind none (no such item), held (not a key item: the old held Exp. Share) or
+    party (expansion I_EXP_SHARE_ITEM >= GEN_6, a key item toggled from the bag). For party the flag is read from the
+    item's field-use function (item_use.c ItemUseOutOfBattle_ExpShare): its first call is IsGen6ExpShareEnabled,
+    whose body is FlagGet(I_EXP_SHARE_FLAG); the same constant must be loaded again for a later call (FlagToggle).
+    ``flag`` is None when that does not decode."""
+    iid = tables.item_id("Exp. Share")
+    if iid is None:
+        return {"kind": "none", "evidence": ["no item named Exp. Share in the item table"]}
+    it = tables.item(iid)
+    if it.pocket != _KEY:
+        return {"kind": "held", "item": iid, "flag": None,
+                "evidence": [f"Exp. Share (item {iid}) is in pocket {POCKET_NAMES.get(it.pocket, it.pocket)}, not "
+                             "Key Items: a held item"]}
+    out = {"kind": "party", "item": iid, "flag": None}
+    fn = it.field_use_func
+    calls = _r0_calls(rom, fn) if _is_ptr(fn) else []
+    inner = _r0_calls(rom, calls[0][1]) if calls and _is_ptr(calls[0][1]) else []
+    flag = inner[0][0] if len(inner) == 1 else None
+    toggle = next((t for r0, t in calls[1:] if flag is not None and r0 == flag and t != inner[0][1]), None)
+    if flag is None or toggle is None:
+        out["evidence"] = [f"Exp. Share (item {iid}) is a key item; its field-use function {fn:#010x} did not decode "
+                           "to FlagGet / FlagToggle of one constant: the flag is unknown"]
+        return out
+    out["flag"] = flag
+    out["evidence"] = [f"Exp. Share (item {iid}) is a key item; field-use function {fn:#010x} calls {calls[0][1]:#010x} "
+                       f"(IsGen6ExpShareEnabled = FlagGet({flag:#x}) via {inner[0][1]:#010x}) and later "
+                       f"{toggle:#010x}({flag:#x}) (FlagToggle): I_EXP_SHARE_FLAG = {flag:#x}"]
+    return out
+
+
+# -- field poison ------------------------------------------------------------------------
+
+# data/scripts/field_poison.inc EventScript_FieldPoison: lockall; special TryFieldPoisonWhiteOut; waitstate;
+# goto_if_eq VAR_RESULT, x, ptr (twice); releaseall; end
+_FIELD_POISON_SCRIPT = re.compile(rb"\x69\x25..\x27\x21\x0d\x80..\x06\x01...\x08\x21\x0d\x80..\x06\x01...\x08\x6b\x02", re.S)
+
+
+def find_field_poison(rom) -> dict:
+    """``profile.mechanics["field_poison"]``: does walking hurt a poisoned Pokémon? Only the step code
+    (field_control_avatar.c, compiled when expansion OW_POISON_DAMAGE < GEN_5) loads EventScript_FieldPoison, so a
+    code literal holding the script's address means steps hurt (1 HP every 4 steps; faint at 0 in Gen 3, 1 HP left in
+    Gen 4: not told apart here); no literal means none. kind: none, steps or unknown (script not found)."""
+    data = rom.bytes_at(ROM_BASE, len(rom))
+    hits = [m.start() for m in _FIELD_POISON_SCRIPT.finditer(data)]
+    if len(hits) != 1:
+        return {"kind": "unknown", "evidence": [f"EventScript_FieldPoison matched {len(hits)} times, not once"]}
+    addr = ROM_BASE + hits[0]
+    word, i, refs = addr.to_bytes(4, "little"), data.find(addr.to_bytes(4, "little")), []
+    while i != -1:
+        if i % 4 == 0:
+            refs.append(ROM_BASE + i)
+        i = data.find(word, i + 1)
+    if refs:
+        return {"kind": "steps", "evidence": [f"EventScript_FieldPoison at {addr:#010x} is loaded from {refs[0]:#010x}: "
+                                              "the step code is compiled (OW_POISON_DAMAGE < GEN_5)"]}
+    return {"kind": "none", "evidence": [f"EventScript_FieldPoison at {addr:#010x} is never loaded by code: "
+                                         "OW_POISON_DAMAGE >= GEN_5, no field poison damage"]}
+
+
 # -- sources -----------------------------------------------------------------------------
 
 SOURCE_TYPES = ("shop", "item_ball", "hidden_item", "gift_item")
@@ -352,8 +432,13 @@ def step_items(ctx) -> None:
     tab["fields"] = fields
     tab["evidence"] = [e for e in tab.get("evidence", []) if not e.startswith("ItemInfo ")] + \
         [f"ItemInfo {e}" for e in evidence]
-    save_profile(ctx.profile)
     ctx.tables._cache = {k: v for k, v in ctx.tables._cache.items() if k[0] != "items"}
+    ctx.profile.mechanics["exp_share"] = exp = find_exp_share(ctx.rom, ctx.tables)
+    rep.check("Exp. Share kind decoded (flag found for a key item)", exp["kind"] != "party" or exp["flag"] is not None,
+              "; ".join(exp["evidence"]))
+    ctx.profile.mechanics["field_poison"] = fp = find_field_poison(ctx.rom)
+    rep.check("field poison decoded", fp["kind"] != "unknown", "; ".join(fp["evidence"]))
+    save_profile(ctx.profile)
     areas = ctx.data.get("areas")
     if areas is None:
         path = extracted_dir(ctx.rom_id) / "areas.json"
@@ -362,6 +447,10 @@ def step_items(ctx) -> None:
     data = decode_items(ctx, fields, build_sources(events, areas))
     ctx.data["items"] = data
     write_json(ctx.rom_id, "items", data)
+    from pipeline.rom.extract.battle_facts import record_exp_candy
+    ec = record_exp_candy(ctx.profile.mechanics, ctx.rom, data.values())
+    rep.check("Exp. Candy exp table known (ROM, or a measured one kept)", bool(ec["values"]), "; ".join(ec["evidence"]))
+    save_profile(ctx.profile)
 
     by_name = {v["name"]: v for v in data.values()}
     pb = by_name.get("Poké Ball", {})

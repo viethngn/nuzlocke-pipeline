@@ -2,7 +2,6 @@ import json
 
 import pytest
 
-from pipeline.nuzlocke.families import load_families
 from pipeline.paths import rom_dir
 
 SEAGLASS = "seaglass-3.0-b9f4d332"
@@ -24,11 +23,10 @@ def test_species_json_bulbasaur_and_pikachu():
     pid, pika = next((k, v) for k, v in _by_name(data, "pikachu") if v["evolutions"])
     pichu_id, pichu = _by_name(data, "pichu")[0]
     assert any(e["target"] == int(pid) for e in pichu["evolutions"])
-    assert pika["family"] == int(pichu_id) == load_families(EXTRACTED)[int(pid)]
-    fam = load_families(EXTRACTED)
+    assert pika["family"] == int(pichu_id)
     for n in ("pikachu", "raichu", "pichu"):
         for k, _ in _by_name(data, n):
-            assert fam[int(k)] == int(pichu_id)
+            assert data[k]["family"] == int(pichu_id)
 
 
 @needs_rom
@@ -91,3 +89,46 @@ def test_failed_step_is_printed_to_stderr_and_exits_non_zero_while_other_steps_r
     assert ex.run_extract("t", None) == 1
     assert ran == ["items"]
     assert "step species failed: species.json NOT written" in capsys.readouterr().err
+
+
+def test_species_json_names_the_hidden_ability_apart(monkeypatch):
+    """A trainer mon with no set ability takes slot 0 or 1, never the hidden slot (+0x1C): species.json must tell it
+    apart. `abilities` stays the deduped list; `hidden_ability` is null when the hidden slot adds nothing new."""
+    from types import SimpleNamespace as NS
+
+    from pipeline.rom.extract import species as S
+    from pipeline.rom.tables import Species
+
+    names = {1: "Own Tempo", 2: "Tangled Feet", 3: "Contrary", 4: "Levitate"}
+    mons = {1: Species(1, "Spinda", {k: 1 for k in ("hp", "atk", "def", "spa", "spd", "spe")}, (0,), (1, 2, 3), 45),
+            2: Species(2, "Baltoy", {k: 1 for k in ("hp", "atk", "def", "spa", "spd", "spe")}, (0,), (4, 0, 4), 45),
+            3: Species(3, "Plain", {k: 1 for k in ("hp", "atk", "def", "spa", "spd", "spe")}, (0,), (1, 0, 0), 45)}
+    tables = NS(species=lambda i: mons.get(i, Species(i, "", {}, (), (), 0)), evolutions=lambda i: [],
+                ability=lambda a: NS(name=names.get(a, "")))
+    monkeypatch.setattr(S, "growth_rate", lambda ctx, i: "fast")
+    monkeypatch.setattr(S, "exp_yield", lambda ctx, i: 1)
+    out = S.decode_species(NS(tables=tables, profile=NS(rom_tables={"species": {"count": 4}})))
+    assert out["1"]["abilities"] == ["Own Tempo", "Tangled Feet", "Contrary"] and out["1"]["hidden_ability"] == "Contrary"
+    assert out["2"]["abilities"] == ["Levitate"] and out["2"]["hidden_ability"] is None
+    assert out["3"]["hidden_ability"] is None
+
+
+def test_a_missing_tile_table_is_a_failed_check_and_the_steps_still_run(tmp_path, monkeypatch):
+    """Final review (world 6): the tile table's readers fall back to the hand list, so it does not abort the extraction."""
+    import pipeline.rom.extract as ex
+    import pipeline.rom.profile as pm
+    from pipeline.rom.extract.output import Report
+    from pipeline.rom.profile import Profile
+
+    monkeypatch.setattr(pm, "rom_dir", lambda i: tmp_path)
+    monkeypatch.setattr(ex, "rom_dir", lambda i: tmp_path)
+    (tmp_path / "rom").mkdir()
+    (tmp_path / "rom" / "x.gba").write_bytes(bytes(0x100))
+    pm.save_profile(Profile("t", "sha", "pokeemerald", "expansion"))
+    ran, checks = [], []
+    monkeypatch.setattr(ex, "_finders", lambda: {"tile_attributes": lambda rom: {"not_found": "2 candidates"}})
+    monkeypatch.setattr(ex, "STEPS", {"items": ex.Step(lambda ctx: ran.append("items"))})
+    monkeypatch.setattr(Report, "write", lambda self, rom_id: tmp_path / "report.md")
+    monkeypatch.setattr(Report, "check", lambda self, name, ok, why="": checks.append((name, ok, why)))
+    assert ex.run_extract("t", None) == 0 and ran == ["items"]
+    assert checks == [("table tile_attributes found", False, "2 candidates; its readers use their fallback")]

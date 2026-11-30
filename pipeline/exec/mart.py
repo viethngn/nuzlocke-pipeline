@@ -22,14 +22,19 @@ import json
 import re
 
 from pipeline import paths
-from pipeline.exec.menus import BRIDGE_ERRORS, MenuDriver, MenuError
+from pipeline.exec.dialogue import INTERACT_REFUSALS
+from pipeline.exec.field import held_hint
+from pipeline.exec.menus import MenuDriver, MenuError, not_ours_hint
+from pipeline.exec.pc import with_trip
 from pipeline.exec.result import goal_result
+from pipeline.exec.travel import PLACE_RE, STALE_HINT, _norm, door_stop_hint, said_for, trip_stop
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.discover.mart import money, parse_buy_prompt, parse_sell_prompt
 
 MAX_QTY = 99
 GOAL_BACK = 14
 POLLS = 12
+SOLD_AT_LISTED = 5
 TEXT_POLLS = 48                    # x 15 frames: a shop question printing at slow text speed (8 frames a letter)
 QTY_RE = re.compile(r"^×(\d+)$")
 THATLL_RE = re.compile(r"^you wanted (.+?)\? that'll be\D*([\d,]+)")
@@ -167,7 +172,7 @@ class MartDriver(MenuDriver):
 
 
 class MartMixin:
-    """Expects Executor's client, profile, rom, world_cache, _state(), travel_to, interact, walk_to, _nav, _nurse_spot,
+    """Expects Executor's client, profile, rom, world_cache, _state(), travel_to, interact, walk_to, _nav, _front_spot,
     _find_item, _read_bag."""
 
     _mart_cache: MartDriver | None = None
@@ -203,81 +208,158 @@ class MartMixin:
                     break
         return out
 
-    def _reach_clerk(self, goal: dict, s, res, iid: int | None):
-        """Stand in front of a clerk (one that can sell ``iid`` when given) and open the clerk menu. None when open."""
+    def _sellers(self, iid: int) -> dict[str, dict]:
+        """Mart maps (places.json) with a clerk whose shop event lists ``iid`` -> the place."""
+        return {p["map"]: p for p in self._nav().places if p["kind"] == "mart" and self._clerks(p["map"], iid)}
+
+    def _nearest_first(self, s, maps) -> list[str]:
+        """``maps`` by walked steps (_routes) from here; those _routes did not reach or rank go last, by key."""
+        maps = sorted(maps)
+        if len(maps) < 2:
+            return maps
+        near = [r["map"] for r in sorted(self._routes(maps, s, limit=SOLD_AT_LISTED), key=lambda r: r["steps"])]
+        return near + [m for m in maps if m not in near]
+
+    def _sold_at(self, s, iid: int) -> list[dict]:
+        """Where the shop events sell ``iid``: [{map, map_name, town}], nearest first (by map key on a stale world graph:
+        no distances), at most SOLD_AT_LISTED."""
+        sellers, names = self._sellers(iid), getattr(self._nav(), "map_names", {})
+        return [{"map": k, "map_name": names.get(k), "town": sellers[k].get("town")}
+                for k in self._nearest_first(s, sellers)[:SOLD_AT_LISTED]]
+
+    def _reach_clerk(self, goal: dict, s, res, iid: int | None, town: str | None = None, confirm: bool = False,
+                     shop: dict | None = None, trip: dict | None = None):
+        """Stand in front of a clerk (one that can sell ``iid`` when given) and open the clerk menu. None when open.
+        Outside a mart, buy (``iid``) goes to the nearest mart whose clerk sells it, or to one in ``town``; sell to the
+        nearest mart. ``confirm`` goes to travel_to (its encounter_at_risk stop); ``shop`` gets {map, town, steps}."""
         nav = self._nav()
         marts = {p["map"] for p in nav.places if p["kind"] == "mart"}
         if not marts:
             return res("failed", "no_places", hint="extracted/places.json has no mart (run nuz extract --only places)")
         key = f"{s.map_group}.{s.map_num}"
-        if key not in marts:
-            t = self.travel_to("mart")
+        target = "mart" if key not in marts else None
+        if iid is not None and (key not in marts or town):
+            sellers = self._sellers(iid)
+            if town:                            # a town, "<town> mart" or the mart's map "g.n"
+                want = _norm(town)
+                m = PLACE_RE.fullmatch(want)
+                want = (m.group("town") or "") if m and m.group("mart") else want
+                in_town = {p["map"] for p in nav.places if p["kind"] == "mart" and (p["map"] == town.strip() or want == _norm(p.get("town") or ""))}
+                if not in_town:
+                    return res("failed", "bad_target", hint=f"no mart in {town!r}; nothing was pressed",
+                               towns=sorted({p.get("town") for p in nav.places if p["kind"] == "mart" and p.get("town")}))
+                sellers = {k: p for k, p in sellers.items() if k in in_town}
+            if not sellers:
+                return res("failed", "not_sold_here", hint=f"no shop the map data (places.json) marks as a mart"
+                           f"{f' in {town}' if town else ''} sells this item in any shop variant (script_events.json); "
+                           "nothing was pressed")
+            if key not in sellers and getattr(self, "_graph_stale", bool)():
+                return res("failed", "world_graph_stale", hint=STALE_HINT)
+            near = [] if key in sellers or len(sellers) < 2 else self._routes(sorted(sellers), s, limit=SOLD_AT_LISTED)
+            if key in sellers:
+                target = None
+            elif len(sellers) == 1:
+                target = next(iter(sellers))
+            elif not near:
+                return res("failed", "not_sold_here", hint=f"none of the {len(sellers)} marts that sell this item can be "
+                           "reached from here (no plan over the world graph); nothing was pressed")
+            else:
+                target = min(near, key=lambda r: r["steps"])["map"]
+        steps = 0
+        trip = trip if trip is not None else {}
+        trip.update({"from": {"map": key, "at": [s.x, s.y]}, "steps": 0})
+        if target is not None and getattr(self, "_graph_stale", bool)():
+            return res("failed", "world_graph_stale", hint=STALE_HINT)
+        if target is not None:
+            t = self.travel_to(target, confirm=confirm)
+            steps = trip["steps"] = t.get("steps", 0)
             if t["status"] != "done":
-                return res(t["status"], t["reason"], self._state(), t.get("hint"), legs=t.get("legs"),
-                           resume="call the tool again to continue")
+                now = self._state()
+                kw = {k: t[k] for k in ("trainers", "grass", "blocked", "repeated_stop") if t.get(k)}
+                if steps:       # the walk stopped part-way: the player is no longer where the call began
+                    kw["moved"] = {"from": {"map": key, "at": [s.x, s.y]}, "steps": steps,
+                                   "to": {"map": f"{now.map_group}.{now.map_num}", "at": [now.x, now.y]}}
+                # a block or a failed plan is met again by the same call: the travel replans the same way
+                stuck = t["status"] == "failed" or t["reason"] == "blocked"
+                hint = said_for(t.get("hint") or "", "the tool") or None
+                if t["reason"] == "trainer_ahead":
+                    hint = (f"{t.get('hint')}. buy and sell take no fight_trainers or detour_limit: walk there first "
+                            f'with travel_to("{target}", fight_trainers=True) (or travel_to("{target}", detour_limit=None) '
+                            "to walk around), then call the tool again")
+                elif t["reason"] == "door_condition_unknown":
+                    hint, kw["doors"] = door_stop_hint(hint, "buy and sell take", target), t.get("doors")
+                elif stuck:
+                    hint = (f"{hint or t['reason']}. Calling the tool again meets the same stop until the way is clear; "
+                            "or walk to another Mart with travel_to first, then call the tool again")
+                kw.update(trip_stop(t, "the tool"))     # travel's resume (none where it gives none), ride, door, ...
+                if t["reason"] in ("trainer_ahead", "door_condition_unknown"):
+                    kw["resume"] = "walk there with travel_to first (see hint), then call the tool again"
+                return res(t["status"], t["reason"], now, hint, legs=t.get("legs"), steps=steps, **kw)
             s = self._state()
             key = f"{s.map_group}.{s.map_num}"
             if key not in marts:
                 return res("failed", "not_in_mart", s, hint=f"travel ended on map {key}, not in a Mart")
+        if shop is not None:
+            shop.update(map=key, town=next((p.get("town") for p in nav.places if p["kind"] == "mart" and p["map"] == key),
+                                           None), steps=steps)
         clerks = self._clerks(key, iid)
         if not clerks:
             return res("failed", "not_sold_here", s, hint=f"no clerk in this mart ({key}) sells that item in any shop variant "
                        "(script_events.json): another mart may")
         world = self.world_cache.get(self.client, self.profile, self.rom, s)
-        spot = None
+        spot, held = None, []
         for o in clerks:
-            spot = self._nurse_spot(world, s, o)
+            spot, s, h = self._front_spot(world, s, o)
+            if s.mode != "overworld":
+                return res(*self._not_walkable(s))
+            held += h
             if spot:
                 break
+        if spot is None and held:
+            return res("failed", "clerk_blocked", s, held_hint(held, "the clerk", "another Mart: "
+                       "travel_to('<town> mart'), then call again"),
+                       blocked_by={k: held[0][k] for k in ("local_id", "at")})
         if spot is None:
             return res("failed", "no_access_to_clerk", s, hint="no reachable tile in front of a clerk")
         stand, face = spot
         if (s.x, s.y) != stand:
-            w = self.walk_to(*stand)
+            # buy and sell take no detour_limit: inside a Mart a way around is never long enough to ask about
+            w = self.walk_to(*stand, confirm=True, detour_limit=None)
+            trip["steps"] += w.get("steps", 0)
             if w["status"] != "done":
-                return res(w["status"], w["reason"], self._state(), w.get("hint"))
+                return res(w["status"], w["reason"], self._state(), w.get("hint"),
+                           **({"trainers": w["trainers"]} if w.get("trainers") else {}))
         r = self.interact(face)
         st = self._state()
         text = " ".join(x for x in (r.get("hint"), st.text) if x)
-        if r["status"] == "interrupted" and r["reason"] == "battle":
-            return res("interrupted", "battle", st)
-        if r["reason"] != "choice_prompt" or not re.search(r"serve|help you", text, re.I):
-            return res("failed", "no_clerk_menu", st, text or None, text_seen=text or None)
+        if r["status"] == "interrupted" and r["reason"] in ("battle", "moved") or r["reason"] in INTERACT_REFUSALS:
+            return res(r["status"], r["reason"], st, r.get("hint"))
+        sc = self.mart_driver.mart_screen()
+        if sc == "clerk_menu":
+            return None
+        if sc in ("mart_list", "sell_bag"):  # our own screen: B (only B) closes it
+            closed = self.mart_driver.back_to_overworld()
+            return res("failed", "no_clerk_menu", self._state(), text or None, text_seen=text or None, closed=closed)
+        return res("failed", "no_clerk_menu", st, not_ours_hint(r["reason"], sc, text, "the clerk menu"), text_seen=text or None,
+                   closed=False)
         return None
 
-    def _mart_run(self, goal: dict, s, body, iid: int | None, **extra) -> dict:
-        d = self.mart_driver
-        presses0 = d.presses
-
-        def res(status, reason, st=None, hint=None, **kw):
-            out = goal_result(status, goal, reason, d.presses - presses0, st or s, hint)
-            out.update(extra)
-            out.update(kw)
-            return out
-
-        try:
-            d.check()
-            if self._state().mode != "overworld":
-                return res("failed", "not_in_overworld", hint="shops open from the overworld only; nothing pressed")
-            r = self._reach_clerk(goal, s, res, iid)
-            if r is not None:
-                return r
-            return body(d, res)
-        except MenuError as e:
-            back = d.back_to_overworld() if d.presses > presses0 else True
-            status = "failed" if e.reason in ("not_discovered", "not_sold_here", "entry_not_found", "not_in_overworld", "quantity_unavailable") else "interrupted"
-            return res(status, e.reason, self._state(), e.hint + ("" if back else " (could not close the shop with B: close it by hand)"))
-        except BRIDGE_ERRORS as e:
-            st, hint = d.after_bridge_error(e, d.presses > presses0, self._state)
-            return res("interrupted", "bridge_error", st, hint)
+    def _mart_run(self, goal: dict, s, body, iid: int | None, town: str | None = None, confirm: bool = False,
+                  shop: dict | None = None, **extra) -> dict:
+        trip: dict = {}
+        out = self._goal_run(self.mart_driver, goal, s, body,
+                             reach=lambda res: self._reach_clerk(goal, s, res, iid, town, confirm=confirm, shop=shop,
+                                                                 trip=trip),
+                             failed=("not_sold_here", "quantity_unavailable"), opens="shops open", noun="the shop", **extra)
+        return with_trip(out, trip, self._state()) if trip.get("steps") else out
 
     @staticmethod
     def _qty_ok(qty) -> bool:
         return isinstance(qty, int) and not isinstance(qty, bool) and 1 <= qty <= MAX_QTY
 
     # -- buy ------------------------------------------------------------------------------------------------
-    def buy(self, item: str, qty: int = 1) -> dict:
-        goal = {"type": "buy", "item": item, "qty": qty}
+    def buy(self, item: str, qty: int = 1, town: str | None = None, confirm: bool = False) -> dict:
+        goal = {"type": "buy", "item": item, "qty": qty, **({"town": town} if town else {})}
         s = self._state()
         rec, near = self._find_item(item)
         if rec is None:
@@ -345,13 +427,18 @@ class MartMixin:
             return res("done", "bought", self._state(), mart_event=ev, qty_in_bag={"before": have0, "after": have},
                        money={"before": money0, "after": now})
 
-        return self._mart_run(goal, s, body, iid, item=name)
-
-    def _item_name(self, iid: int) -> str:
-        return (self._item_table().get(iid) or {}).get("name") or f"item {iid}"
+        shop: dict = {}
+        r = self._mart_run(goal, s, body, iid, town, confirm=confirm, shop=shop, item=name)
+        if r["status"] == "done":
+            r["shop"] = shop
+        if r["reason"] == "not_sold_here":
+            r["sold_at"] = self._sold_at(self._state(), iid)
+            if getattr(self, "_graph_stale", bool)():
+                r["sold_at_order"] = "by map key, not distance: the world graph is stale"
+        return r
 
     # -- sell -----------------------------------------------------------------------------------------------
-    def sell(self, item: str, qty: int = 1) -> dict:
+    def sell(self, item: str, qty: int = 1, confirm: bool = False) -> dict:
         goal = {"type": "sell", "item": item, "qty": qty}
         s = self._state()
         rec, near = self._find_item(item)
@@ -407,4 +494,4 @@ class MartMixin:
             return res("done", "sold", self._state(), mart_event=ev, qty_in_bag={"before": have0, "after": have},
                        money={"before": money0, "after": now})
 
-        return self._mart_run(goal, s, body, None, item=name)
+        return self._mart_run(goal, s, body, None, confirm=confirm, item=name)

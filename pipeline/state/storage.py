@@ -60,6 +60,11 @@ def exp_for_level(n: int, rate: str) -> int:
     return max(v, 0) if n > 1 else 0
 
 
+def exp_to_next(level: int, exp: int, rate: str) -> int:
+    """Experience a Pokémon at ``level`` with ``exp`` still needs for the next level (the EXP shown by `team`)."""
+    return max(0, exp_for_level(level + 1, rate) - exp)
+
+
 def level_from_exp(exp: int, rate: str) -> int:
     lv = 1
     for n in range(2, 101):
@@ -243,3 +248,18 @@ def read_storage(client, profile, species: dict | None) -> dict:
         n = lay["names_off"] + NAME_LEN * b
         out["boxes"].append({"index": b, "name": decode_text(blob[n:n + NAME_LEN]), "mons": mons})
     return out
+
+
+def box_index(storage: dict, box) -> int | None:
+    """0-based index of ``box`` in a ``read_storage`` result: a 1-based number (int or digits) or a unique box name
+    (case and spacing ignored). None when out of range, ambiguous or unknown. The rules engine's graveyard check and the
+    PC tools both use this, so they always mean the same box."""
+    boxes = storage["boxes"]
+    if isinstance(box, bool):
+        return None
+    if isinstance(box, int) or (isinstance(box, str) and box.strip().isdigit()):
+        i = int(box) - 1
+        return i if 0 <= i < len(boxes) else None
+    want = " ".join(str(box).lower().split())
+    hits = [b["index"] for b in boxes if " ".join(b["name"].lower().split()) == want]
+    return hits[0] if len(hits) == 1 else None

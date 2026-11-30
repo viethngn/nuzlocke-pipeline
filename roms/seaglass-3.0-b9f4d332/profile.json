@@ -19,7 +19,10 @@
     "pc_storage": 136035381,
     "naming_screen": 135751809,
     "mart_list": 136272397,
-    "move_forget": 136086281
+    "move_forget": 136086281,
+    "load_map": 135764369,
+    "title": 136332049,
+    "main_menu": 135660881
   },
   "hack_features": {},
   "rom_tables": {
@@ -298,6 +301,45 @@
       "evidence": [
         "Poke Ball (id 1) and Potion (id 28) decode to 24x24 with a transparent corner; pic ptr @ name+0x34, palette ptr @ name+0x38 (both LZ77: 288 bytes and up to 32 bytes; short palettes are zero-padded)"
       ]
+    },
+    "tile_attributes": {
+      "addr": "0x086994FC",
+      "count": 240,
+      "encounter": [
+        2,
+        3,
+        5,
+        6,
+        8,
+        11,
+        16,
+        17,
+        18,
+        21,
+        34,
+        36,
+        37,
+        42
+      ],
+      "surfable": [
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        25,
+        34,
+        42,
+        80,
+        81,
+        82,
+        83,
+        108,
+        109,
+        111
+      ],
+      "basis": "the one 4-aligned table of bytes 0..7 with MB_NORMAL bits 0-1 clear, tall/long grass bit 0, surfable water bit 1, and a literal-pool word pointing at it (5 words, first at 0x0816be08)"
     }
   },
   "layouts": {
@@ -423,16 +465,26 @@
         "1 boxed Pokemon decode with a valid checksum at that size, 0 fail"
       ]
     },
+    "AutoRun": {
+      "mask": 1,
+      "on": 1
+    },
     "PlayerAvatar": {
       "flags_off": 0,
       "running_state_off": 2,
       "surf_bit": 8,
-      "surf_bit_confirmed": false
+      "surf_bit_confirmed": true,
+      "underwater_bit": 16,
+      "mach_bike_bit": 2,
+      "bike_frame_counter_off": 10
     },
     "PlayerAvatar.evidence": {
       "flags_off": "walking flags byte 0x21",
       "running_state_off": "0 -> 1 -> 0 over a turn in place",
-      "surf_bit": "PLAYER_AVATAR_FLAG_SURFING prior 0x08: read clear (flags 0x21) while walking; unconfirmed until the player is seen surfing"
+      "surf_bit": "read set right after the tool's own Surf at 0.34 (25,43), frame 22203 (bit 0x08 of flags; tile behaviour 0x15)",
+      "underwater_bit": "round 6 live (run-live-checks-3): flags 0x21 on land at Mossdeep, then travel_to's own Dive from Route 124 (44,35) to Underwater 0.50: flags read 0x10 at 0.50 (10,3) and (15,5) (bit 0x10 alone; surf bit clear); after emerging at Route 124 (44,35) and at Seafloor Cavern 24.27 (10,17) flags read 0x28 again",
+      "mach_bike_bit": "round 6 live: Mach Bike got on by the bag's USE at Oldale (10,3): flags 0x21 -> 0x22 at once and held; off by the bag's WALK on Route 101 (10,4): 0x22 -> 0x21 (bit 0x02)",
+      "bike_frame_counter_off": "round 6 live: holding Down on the Mach Bike from Oldale (10,3), byte +0x0A read 0 -> 1 (first 2 frames) -> 2 (by frame 8) and held while the dash went on, back to 1 then 0 as it stopped; byte +0x0B read 0 -> 1 -> 3 in the same dash (bikeSpeed)"
     },
     "FieldMenus": {
       "start_menu_entries": [
@@ -526,18 +578,18 @@
         "symbols": 141156244
       },
       "evidence": {
-        "naming_screen": "callback2 0x08176881, not a known screen, with the ROM keyboard grids found",
+        "naming_screen": "callback2 0x08176881, not a known screen, with the ROM keyboard grids found, a live heap block holding a naming template, and A/B typing then deleting one character",
         "cursor": "u16 x/y at 0x0203983E; 97 cells explored with Left/Right/Up/Down/Select; the keyboard wraps, the button column (x = 8) is shorter, and a page switch lands on a clamped cell",
-        "buffer": "name buffer = struct + 0x7F0; page byte = struct + 0xE12; typed 1 char per page then B",
-        "max_chars": "ROM template at struct + 0xE18: byte 1 = 12",
+        "buffer": "name buffer = struct + 0x1800; page byte = struct + 0x1E22; typed 1 char per page then B",
+        "max_chars": "ROM template at struct + 0x1E28: byte 1 = 12",
         "start": "START moves the cursor to cell (2, 8, 2) (the OK button); A was never pressed on it"
       },
-      "buffer_off": 2032,
-      "page_off": 3602,
+      "buffer_off": 6144,
+      "page_off": 7714,
       "aliases": [
-        33765144
+        50354772
       ],
-      "template_off": 3608,
+      "template_off": 7720,
       "pages": {
         "symbols": 0,
         "upper": 1,
@@ -1180,8 +1232,7 @@
           "Right": "2:8,0",
           "Up": "2:7,3",
           "Down": "2:7,1",
-          "Select": "0:5,0",
-          "Start": "2:8,2"
+          "Select": "0:5,0"
         },
         "2:7,1": {
           "Left": "2:6,1",
@@ -1202,7 +1253,8 @@
           "Right": "2:8,2",
           "Up": "2:7,2",
           "Down": "2:7,0",
-          "Select": "0:5,3"
+          "Select": "0:5,3",
+          "Start": "2:8,2"
         },
         "2:8,0": {
           "Left": "2:7,0",
@@ -1212,8 +1264,8 @@
           "Select": "0:6,0"
         },
         "2:8,1": {
-          "Left": "2:7,1",
-          "Right": "2:0,1",
+          "Left": "2:7,2",
+          "Right": "2:0,2",
           "Up": "2:8,0",
           "Down": "2:8,2",
           "Select": "0:6,1"
@@ -1252,13 +1304,18 @@
   "battle_signatures": {
     "action_menu": 134597941,
     "move_menu": 134600141,
-    "yes_no": 134597677
+    "yes_no": 134597677,
+    "target_picker": 134598533,
+    "show_targets": 134599853,
+    "show_field": 134599637,
+    "party_select": 134607693
   },
   "mechanics": {
     "gen": 9,
     "overrides": {},
     "evidence": [
-      "expansion 1.9.3 GEN_LATEST=GEN_9; Seaglass docs list no B_* overrides"
+      "expansion 1.9.3 GEN_LATEST=GEN_9; Seaglass docs list no B_* overrides",
+      "engine pokeemerald-expansion 1.9.3: the struct layouts and tables confirmed on ROM anchors (D-015, D-055)"
     ],
     "badge_flags": [
       2151,
@@ -1269,7 +1326,301 @@
       2156,
       2157,
       2158
-    ]
+    ],
+    "exp_share": {
+      "kind": "party",
+      "item": 461,
+      "flag": 32,
+      "evidence": [
+        "Exp. Share (item 461) is a key item; field-use function 0x08152d4d calls 0x080d00d0 (IsGen6ExpShareEnabled = FlagGet(0x20) via 0x0810d35c) and later 0x0810d2ac(0x20) (FlagToggle): I_EXP_SHARE_FLAG = 0x20"
+      ]
+    },
+    "exp_cap": {
+      "kind": "soft",
+      "at_cap_divisor": 2,
+      "proven_caps": [
+        15
+      ],
+      "below_cap_boost": false,
+      "evidence": [
+        "Seaglass doc D1 p2: at the gym leader's max level exp gain is halved for a few levels, then cut further (hack_features level_cap kind soft)",
+        "tides-01/03/04 save states + battle text, 59 KO/catch gains and 24 multi-KO totals: all match exactly yield*lv//5, //2 for a benched Exp. Share holder, //2 at the cap BEFORE the level scaling, then the Gen 5 scaling +1",
+        "halving at the cap, proven at cap 15 (0 badges) only: Bowline Lv 15 sent in got 69 from Lileep Lv 12 (unhalved 138) and benched got 14 from Geodude Lv 8 (halving after the scaling would give 13)",
+        "below the cap no B_LEVEL_CAP_EXP_UP: Driftwood Lv 10, 5 under the cap, benched, got 5 from Caterpie Lv 3 (with the boost: 10)",
+        "the game's own cap is not read: the halving applies only at a level that equals the rules cap and a proven cap"
+      ]
+    },
+    "field_poison": {
+      "kind": "none",
+      "evidence": [
+        "EventScript_FieldPoison at 0x0830faf1 is never loaded by code: OW_POISON_DAMAGE >= GEN_5, no field poison damage"
+      ]
+    },
+    "run": {
+      "kind": "auto_run_toggle",
+      "key": "R",
+      "messages": {
+        "on": "Auto Run Enabled.",
+        "off": "Auto Run Disabled."
+      },
+      "evidence": [
+        "developer docs (D-026): auto-run is toggled with R",
+        "test run 2026-11-20 (Rustboro): R opens a message box \"Auto Run Enabled.\" / \"Auto Run Disabled.\"; movement waits until it is closed (A closed it)"
+      ]
+    },
+    "move_targets": {
+      "kind": "expansion",
+      "checked": {
+        "Tackle": 0,
+        "Counter": 1,
+        "Acupressure": 144,
+        "Outrage": 4,
+        "Rock Slide": 8,
+        "Swords Dance": 16,
+        "Earthquake": 32,
+        "Spikes": 64,
+        "Helping Hand": 128,
+        "Haze": 272
+      },
+      "evidence": [
+        "Tackle (move 33) target 0, expected 0",
+        "Counter (move 68) target 1, expected 1",
+        "Acupressure (move 367) target 144, expected 144",
+        "Outrage (move 200) target 4, expected 4",
+        "Rock Slide (move 157) target 8, expected 8",
+        "Swords Dance (move 14) target 16, expected 16",
+        "Earthquake (move 89) target 32, expected 32",
+        "Spikes (move 191) target 64, expected 64",
+        "Helping Hand (move 270) target 128, expected 128",
+        "Haze (move 114) target 272, expected 272"
+      ]
+    },
+    "move_fields": {
+      "kind": "verified",
+      "checked": {
+        "Pound": [
+          40,
+          1,
+          0,
+          35,
+          0
+        ],
+        "Ember": [
+          40,
+          11,
+          1,
+          25,
+          0
+        ],
+        "Thunderbolt": [
+          90,
+          14,
+          1,
+          15,
+          0
+        ],
+        "Quick Attack": [
+          40,
+          1,
+          0,
+          30,
+          1
+        ],
+        "Water Gun": [
+          40,
+          12,
+          1,
+          25,
+          0
+        ],
+        "Surf": [
+          90,
+          12,
+          1,
+          15,
+          0
+        ],
+        "Flamethrower": [
+          90,
+          11,
+          1,
+          15,
+          0
+        ],
+        "Ice Beam": [
+          90,
+          16,
+          1,
+          10,
+          0
+        ],
+        "Earthquake": [
+          100,
+          5,
+          0,
+          10,
+          0
+        ],
+        "Psychic": [
+          90,
+          15,
+          1,
+          10,
+          0
+        ],
+        "Extreme Speed": [
+          80,
+          1,
+          0,
+          5,
+          2
+        ],
+        "Swords Dance": [
+          0,
+          1,
+          2,
+          20,
+          0
+        ]
+      },
+      "evidence": [
+        "12 of 12 anchor moves match (need more than half)"
+      ]
+    },
+    "battle_text_wait": {
+      "kind": "verified",
+      "printer": "0x0203B540",
+      "comment": "added by hand (2026-11-20), not by a discover run: the emulator was live. It is what pipeline/rom/discover/text_wait.py step_battle_text_wait wrote when run read-only on two tides-04 save states (decoded, never loaded). The recorded gTextPrinters (0x0203B51C) is sTempTextPrinter: its windowId follows every print (28, 12, 13, 3, 1, 0 across the states); the entry 0x24 later reads windowId 0 in every tides-04 save state. The next `nuz discover --only battle_text_wait` on a test run replaces this entry.",
+      "evidence": [
+        "saves/stop-20261120-061527.ss0, text page 'TWINS GINA & MIA would like to battle!' (callback2 battle, controller 0x080666D1): printer 0x0203B540 currentChar 0x020000F3 windowId 0 active 1 state 2 (RENDER_STATE_CLEAR: waits for A)",
+        "saves/milestone-faint-e000418.ss0 and milestone-death-e000419.ss0, yes/no box 'Use next POK\u00e9MON?' (controller battle_signatures.yes_no; sTempTextPrinter windowId 12 with currentChar 0x084CA8EF right after the ROM string 'Yes\\nNo'): printer 0x0203B540 currentChar 0x020000DE windowId 0 active 0 state 0 (not waiting)",
+        "learn-move states e001109/e001343/e001519 ('Delete a move...?' still printing, controller 0x080666D1): active 1 state 0, not waiting; goal-e001534 ('Poof!' mid-print pause): state 6, not waiting"
+      ]
+    },
+    "load_map": {
+      "kind": "verified",
+      "evidence": [
+        "across a warp callback2 read 0x08179791 -> 0x08179991 -> 0x0813DF8D -> 0x081799C1 -> 0x08179791; the first new function's literal pool (0x08179990+0x40) holds the next two (CB2_DoChangeMap, CB2_LoadMap2) and gMain 0x030014B4"
+      ]
+    },
+    "ability_effects": {
+      "Water Power": {
+        "type_boost": {
+          "Water": 2.0
+        }
+      }
+    },
+    "weather_bits": {
+      "0": "rain",
+      "1": "rain",
+      "2": "rain",
+      "4": "sand",
+      "5": "sand",
+      "6": "sun",
+      "7": "sun"
+    },
+    "trainer_ability": {
+      "kind": "crc32_slot",
+      "comment": "added by hand (2026-11-23, fix round 4 Task 13), not by an extract run",
+      "evidence": [
+        "fix round 4 Task 2 live measurement (run-live-checks-3, Route 119): a trainer Pokemon whose TrainerMon ability field (bytes 24-25) is 0 holds abilityNum = CRC32(its 32 TrainerMon bytes) % 3 (zlib CRC-32); an empty slot steps down one slot until a slot holds an ability (expansion 1.9.3 src/battle_main.c 1997-2004: while (abilities[ability] == ABILITY_NONE) ability--), so an empty slot 1 gives slot 0",
+        "fits all 9 stored abilityNum reads and 7 battle abilities (Levitate, Inner Focus, Speed Boost, Neutralizing Gas, Blaze, Simple, Static via the empty-slot fallback) and round 3's Brawly (Sheer Force, Guts, Telepathy); 'first ability' and 'personality & 1' each fail on several",
+        "not observed live: a hash on an empty slot 2 (it steps down to slot 1, then slot 0 if that is empty too; from the engine source, not measured on this ROM)"
+      ]
+    },
+    "engine": "pokeemerald-expansion 1.9.3",
+    "boss_classes": {
+      "team_leader": [
+        13,
+        53
+      ],
+      "team_admin": [
+        11,
+        49
+      ],
+      "evidence": [
+        "added by hand (fix round 5, D-202 item 4): no script fact identifies a team leader or admin on this ROM; the survey (task-1-rom-survey.md Q3 c) found these class ids by decoding the trainer class names in the ROM's class-name table: Aqua Admin 11 (trainers 30, 32, 33), Aqua Leader 13 (34), Magma Admin 49 (514, 597, 732), Magma Leader 53 (601, 602, 734); the grunt classes Team Aqua 3 and Team Magma 9 are not bosses"
+      ]
+    },
+    "title": {
+      "kind": "verified",
+      "evidence": [
+        "title: callback2 0x08204311 over 60 reads",
+        "main_menu: callback2 0x08160551 over 60 reads"
+      ]
+    },
+    "flag_bases": {
+      "trainer_flags_start": 1280,
+      "system_flags": 2144,
+      "evidence": [
+        "trainer_flags_start 0x500: decoded from code, never a literal word: battle_setup builds it as mov rX,#0xA0; lsl rX,#3 and adds gTrainerBattleOpponent_A before FlagGet/FlagSet/FlagClear (20 mov/lsl sites in 0x080AB5E0..0x080AC52E, e.g. 0x080AB652; ROM survey 2026-11-24 Q5)",
+        "trainer_flags_start agrees with flag_signature.json: flags 0x500 + 318, 615, 333, 603, 535 (the Route 102/103 trainers) set and 0x500 + 265, 266 (Roxanne, Brawly) clear at 0 badges",
+        "system_flags 0x860: FLAG_SYS_POKEMON_GET, set by exactly one script (0x082846D2 setflag 0x860, the one that calls special ChooseStarter); the extract scripts step finds the starter there",
+        "the badge flags (mechanics.badge_flags 0x867..0x86E): each set by exactly one script, the one with that gym leader's trainerbattle (extract report check)"
+      ]
+    },
+    "field_moves": {
+      "rule": "hm_in_bag",
+      "badges": {
+        "Cut": 1,
+        "Flash": 2,
+        "Rock Smash": 3,
+        "Strength": 4,
+        "Surf": 5,
+        "Fly": 6,
+        "Dive": 7,
+        "Waterfall": 8
+      },
+      "evidence": {
+        "Cut": "obstacle script 0x0832DC72 checkflag 0x867 = badge 1 (mechanics.badge_flags)",
+        "Flash": "base reference, not read from this ROM",
+        "Rock Smash": "obstacle script 0x0832DD7D checkflag 0x869 = badge 3 (mechanics.badge_flags)",
+        "Strength": "obstacle script 0x0832DFC9 checkflag 0x86A = badge 4 (mechanics.badge_flags)",
+        "Surf": "base reference, not read from this ROM",
+        "Fly": "base reference, not read from this ROM",
+        "Dive": "base reference, not read from this ROM",
+        "Waterfall": "base reference, not read from this ROM",
+        "rule": "hm_in_bag: every obstacle script (3) makes the check checkitem; taken for every field move (the Surf, Waterfall and Dive checks in game code are not read)"
+      }
+    },
+    "battle_prompts": {
+      "opcodes": {
+        "yesnobox": 103,
+        "yesnoboxlearnmove": 90,
+        "yesnoboxstoplearningmove": 91,
+        "trygivecaughtmonnick": 243
+      },
+      "text_opcodes": {
+        "endselectionscript": 68
+      },
+      "state": {
+        "yesnobox": "gBattleCommunication+0",
+        "trygivecaughtmonnick": "gBattleCommunication+0",
+        "yesnoboxlearnmove": "gBattleScripting.learnMoveState",
+        "yesnoboxstoplearningmove": "gBattleScripting.learnMoveState"
+      },
+      "cursor": "gBattleCommunication+1",
+      "evidence": [
+        "gBattleScriptingCommandsTable 0x084CE95C: the only table with >= 256 Thumb pointers dispatched as `ldr =X; ldr [X]; ldrb; ldr =table; lsl #2; ldr [rA, rT]` (at 0x08086214, 0x08086684, 0x080866DA, 0x080CA4FE); X = gBattlescriptCurrInstr 0x02000510",
+        "opcodes = the table slots in the engine's command order (data/expansion_1_9_3_battle_script_cmds.json): yesnobox 0x67 -> 0x0809A934, yesnoboxlearnmove 0x5A -> 0x08099CF0, yesnoboxstoplearningmove 0x5B -> 0x0809A0C0, trygivecaughtmonnick 0xF3 -> 0x080A7390; endselectionscript 0x44 (the forfeit box: text rule); each prompt handler's pool holds gBattlescriptCurrInstr",
+        "gBattleCommunication 0x02000690: the one RAM word both yesnobox and trygivecaughtmonnick read a byte of at +0 (the state), and yesnobox at +1 (the cursor)",
+        "gBattleScripting 0x020007E8, learnMoveState at +0x1F: the one RAM word and offset both yesnoboxlearnmove and yesnoboxstoplearningmove read a byte at",
+        "state 1 = the yes/no input in all four (1.9.3 src/battle_script_commands.c Cmd_yesnobox, Cmd_yesnoboxlearnmove, Cmd_yesnoboxstoplearningmove, Cmd_trygivecaughtmonnick)"
+      ]
+    },
+    "exp_candy": {
+      "addr": 143910680,
+      "values": [
+        100,
+        800,
+        3000,
+        10000,
+        30000
+      ],
+      "evidence": [
+        "Exp. Candy field-use function 0x08153B8D stores callback 0x081872B1, which reads 0x0893E718 as a table indexed by hold_param - 1 at 0x0818748A, 0x081874C8: the only such table within 0x600 bytes holding 5 increasing u32 <= 1640000"
+      ]
+    }
   },
   "symbols": {
     "gSaveBlock1Ptr": {
@@ -1309,6 +1660,13 @@
       "size": 8,
       "evidence": [
         "text at SaveBlock2+0x0 decodes to 'Berlioz', matches typed name"
+      ]
+    },
+    "sb2.playerGender": {
+      "addr": "0x00000008",
+      "size": 1,
+      "evidence": [
+        "added by hand (2026-11-23, fix round 4 Task 26), not by a discover run: measured live (fix round 3 Task 33 live session; fix round 4 Task 2 read it again): one read of *gSaveBlock2Ptr + 8 gave 0 with the boy player sprite on screen; vanilla offset (pret/pokeemerald include/global.h); 1 (girl) not observed on this ROM"
       ]
     },
     "sb2.playerTrainerId": {
@@ -1418,16 +1776,18 @@
     },
     "gActionSelectionCursor": {
       "addr": "0x02000834",
-      "size": 1,
+      "size": 4,
       "evidence": [
-        "u8 0 at the FIGHT menu, +1 after Right, back to 0 after Left (2 cycles); 1 candidate(s): 0x02000834"
+        "u8 0 at the FIGHT menu, +1 after Right, back to 0 after Left (2 cycles); 1 candidate(s): 0x02000834",
+        "widened to u8[4]: 1.9.3 u8[MAX_BATTLERS_COUNT]; entry 0 discovered earlier; every use is read back"
       ]
     },
     "gMoveSelectionCursor": {
       "addr": "0x02000838",
-      "size": 1,
+      "size": 4,
       "evidence": [
-        "u8 0 in the move menu, +1 after Right, back to 0 after Left (2 cycles); lead has 2 move(s) (fewer than 3, so Right/Left used instead of Down/Up); 1 candidate(s): 0x02000838"
+        "u8 0 in the move menu, +1 after Right, back to 0 after Left (2 cycles); lead has 2 move(s) (fewer than 3, so Right/Left used instead of Down/Up); 1 candidate(s): 0x02000838",
+        "widened to u8[4]: 1.9.3 u8[MAX_BATTLERS_COUNT]; entry 0 discovered earlier; every use is read back"
       ]
     },
     "gBattlerControllerFuncs": {
@@ -1449,6 +1809,13 @@
       "size": 4,
       "evidence": [
         "u32 at SaveBlock2+0xAC has low 16 bits 0xC110, the key that makes the ball quantity read 5; vanilla offset"
+      ]
+    },
+    "sb2.autoRun": {
+      "addr": "0x00000F2C",
+      "size": 1,
+      "evidence": [
+        "measured live on a test run, 2026-11-20 (Route 116), five toggles labelled by the game's message: bit 0 of 0x0200C8D8 read 1 after every \"Auto Run Enabled.\" and 0 after every \"Auto Run Disabled.\", and stayed 1 through a 5-step walk; gSaveBlock2Ptr read 0x0200B9AC then, so SaveBlock2+0xF2C (vanilla sizeof(SaveBlock2) is 0xF2C: Seaglass appended it); read through the pointer, the save blocks relocate"
       ]
     },
     "gBattleTypeFlags": {
@@ -1540,7 +1907,8 @@
       "addr": "0x0201D82F",
       "size": 6,
       "evidence": [
-        "party submenu: 6 (sMenu entry count) distinct u8 action ids at 0x0201D82F, each indexing the ROM table of {text, func} entries at 0x0869ECF0; texts ['SUMMARY', 'SWITCH', 'FOLLOWER', 'ITEM', 'POK\u00e9DEX', 'CANCEL']; 1 candidate"
+        "party submenu: 6 (sMenu entry count) distinct u8 action ids at 0x0201D82F, each indexing the ROM table of {text, func} entries at 0x0869ECF0; texts ['SUMMARY', 'SWITCH', 'FOLLOWER', 'ITEM', 'POK\u00e9DEX', 'CANCEL']; 1 candidate",
+        "a heap field (PartyMenuInternal.actions = *sPartyMenuInternal + 15; the heap runs 0x0201D810-0x02039810, D-142): evidence only, never read. Live 2026-11-20 in the Rustboro Pok\u00e9mon Center this address held [2, 0, 0, 0, 0, 3] (decoded FOLLOWER, SUMMARY x4, SET) while the submenu showed six entries at pointer 0x0201DA9C + 15"
       ]
     },
     "gPartySubmenuCursor": {
@@ -1586,10 +1954,10 @@
       ]
     },
     "sNamingScreen": {
-      "addr": "0x02033718",
+      "addr": "0x0200B0E8",
       "size": 4,
       "evidence": [
-        "pointer to the keyboard's heap struct 0x0202E700 (aliases ['0x2033718']): the name buffer +0x7F0 went 0xFF -> character -> 0xFF on A then B; the page byte +0xE12 cycled over Select"
+        "pointer to the keyboard's heap block data 0x0202D6F0 (aliases ['0x200b0e8', '0x2018c48', '0x3005a34']; evidence only, the runtime finds the block by its heap header): the name buffer +0x1800 went 0xFF -> character -> 0xFF on A then B; the page byte +0x1E22 cycled over Select"
       ]
     },
     "sMartInfo.itemList": {
@@ -1600,9 +1968,10 @@
       ]
     },
     "gTextPrinters": {
-      "addr": "0x0203B51C",
+      "addr": "0x0203B540",
       "size": 1152,
       "evidence": [
+        "disassembly (fix round 5, Task 7 review): IsTextPrinterActive 0x0800663C is ldr r3,=0x0203B540; r0 = id*9; r0 <<= 2; ldrb [r3+r0, #0x1B], so gTextPrinters[0] = 0x0203B540, stride 0x24; AddTextPrinter's literal pool 0x080065A4/A8 holds 0x0203B51C (sTempTextPrinter, the address recorded before) then 0x0203B540. Equal to the verified mechanics.battle_text_wait.printer",
         "while \"A POK\u00e9MON's on the hook!\" was on screen two EWRAM words, 0x24 apart (the TextPrinter stride), pointed into that ROM string (0x08967AFC and the same string's later character): printer[0].currentChar and printer[1].currentChar. Recorded by hand from that live check (no discovery step yet); static EWRAM, so stable across sessions. The fishing texts (\"Oh! A bite!\", \"Not even a nibble...\") are ROM strings printed directly: they never pass through gStringVar4."
       ]
     },
@@ -1617,7 +1986,72 @@
       "addr": "0x02019960",
       "size": 4,
       "evidence": [
-        "EWRAM pointer 0x0201D820 at -13 bytes from gPartyMenuCursor; the only one of 64 words that lands 0..64 before sPartySubmenuActions 0x0201D82F (offset 15)"
+        "EWRAM pointer 0x0201D820 at -13 bytes from gPartyMenuCursor; the only one of 64 words that lands 0..64 before sPartySubmenuActions 0x0201D82F (offset 15)",
+        "live 2026-11-20 (test run, Rustboro Pok\u00e9mon Center, slot submenu open with SUMMARY, SWITCH, FOLLOWER, ITEM, POK\u00e9DEX, CANCEL): the pointer read 0x0201DA9C, not the field's 0x0201D820 (the heap is laid out differently there); pointer + 15 (layouts.PartyMenuInternal.actions) held [0, 1, 2, 8, 32, 7], the six entries on screen"
+      ]
+    },
+    "gMultiUsePlayerCursor": {
+      "addr": "0x030022E4",
+      "size": 1,
+      "evidence": [
+        "u8 battler ids [1, 2, 3] over Right, Right (Right steps forward) in the target picker of Absorb (controller 0x0805CF85); 1.9.3 cursor order (0, 2, 3, 1) over the reachable battlers [2, 3, 1], starting on battler 1; 1 candidate(s): 0x030022E4"
+      ]
+    },
+    "gStatuses3": {
+      "addr": "0x0200068C",
+      "size": 16,
+      "evidence": [
+        "1 queued pair(s): exactly bit(s) ['leech_seed'] flipped on at the implied index"
+      ]
+    },
+    "gBattleWeather": {
+      "addr": "0x0200074C",
+      "size": 2,
+      "evidence": [
+        "4 queued pair(s): ['weather_rain', 'weather_sand', 'weather_sun'] set exactly one of its B_WEATHER_* bits in this u16 (expansion layout, mechanics.WEATHER_BITS); unchanged in 1 other pair(s)"
+      ]
+    },
+    "sb1.vars": {
+      "addr": "0x000014EC",
+      "size": 512,
+      "evidence": [
+        "4 pool(s) holding gSaveBlock1Ptr 0x030051B8 next to a RAM-pointer table (pools at 0x0810D0F8, 0x0810D140, 0x0810D188, 0x0810D1E0); one table 0x0826DD10 (22 RAM pointers)",
+        "one negative constant 0xFFFFCA76 in those pools: offset = 2 * (C + VARS_START 0x4000) = 0x14EC",
+        "equals the flags' end 0x13C0 + 300 (SaveBlock1 order flags, vars: expansion 1.9.3 include/global.h)",
+        "size 2 * VARS_COUNT 256 is the 1.9.3 constant (include/constants/vars.h), not read from code"
+      ]
+    },
+    "gBattlescriptCurrInstr": {
+      "addr": "0x02000510",
+      "size": 4,
+      "evidence": [
+        "gBattleScriptingCommandsTable 0x084CE95C: the only table with >= 256 Thumb pointers dispatched as `ldr =X; ldr [X]; ldrb; ldr =table; lsl #2; ldr [rA, rT]` (at 0x08086214, 0x08086684, 0x080866DA, 0x080CA4FE); X = gBattlescriptCurrInstr 0x02000510",
+        "opcodes = the table slots in the engine's command order (data/expansion_1_9_3_battle_script_cmds.json): yesnobox 0x67 -> 0x0809A934, yesnoboxlearnmove 0x5A -> 0x08099CF0, yesnoboxstoplearningmove 0x5B -> 0x0809A0C0, trygivecaughtmonnick 0xF3 -> 0x080A7390; endselectionscript 0x44 (the forfeit box: text rule); each prompt handler's pool holds gBattlescriptCurrInstr",
+        "gBattleCommunication 0x02000690: the one RAM word both yesnobox and trygivecaughtmonnick read a byte of at +0 (the state), and yesnobox at +1 (the cursor)",
+        "gBattleScripting 0x020007E8, learnMoveState at +0x1F: the one RAM word and offset both yesnoboxlearnmove and yesnoboxstoplearningmove read a byte at",
+        "state 1 = the yes/no input in all four (1.9.3 src/battle_script_commands.c Cmd_yesnobox, Cmd_yesnoboxlearnmove, Cmd_yesnoboxstoplearningmove, Cmd_trygivecaughtmonnick)"
+      ]
+    },
+    "gBattleCommunication": {
+      "addr": "0x02000690",
+      "size": 2,
+      "evidence": [
+        "gBattleScriptingCommandsTable 0x084CE95C: the only table with >= 256 Thumb pointers dispatched as `ldr =X; ldr [X]; ldrb; ldr =table; lsl #2; ldr [rA, rT]` (at 0x08086214, 0x08086684, 0x080866DA, 0x080CA4FE); X = gBattlescriptCurrInstr 0x02000510",
+        "opcodes = the table slots in the engine's command order (data/expansion_1_9_3_battle_script_cmds.json): yesnobox 0x67 -> 0x0809A934, yesnoboxlearnmove 0x5A -> 0x08099CF0, yesnoboxstoplearningmove 0x5B -> 0x0809A0C0, trygivecaughtmonnick 0xF3 -> 0x080A7390; endselectionscript 0x44 (the forfeit box: text rule); each prompt handler's pool holds gBattlescriptCurrInstr",
+        "gBattleCommunication 0x02000690: the one RAM word both yesnobox and trygivecaughtmonnick read a byte of at +0 (the state), and yesnobox at +1 (the cursor)",
+        "gBattleScripting 0x020007E8, learnMoveState at +0x1F: the one RAM word and offset both yesnoboxlearnmove and yesnoboxstoplearningmove read a byte at",
+        "state 1 = the yes/no input in all four (1.9.3 src/battle_script_commands.c Cmd_yesnobox, Cmd_yesnoboxlearnmove, Cmd_yesnoboxstoplearningmove, Cmd_trygivecaughtmonnick)"
+      ]
+    },
+    "gBattleScripting.learnMoveState": {
+      "addr": "0x02000807",
+      "size": 1,
+      "evidence": [
+        "gBattleScriptingCommandsTable 0x084CE95C: the only table with >= 256 Thumb pointers dispatched as `ldr =X; ldr [X]; ldrb; ldr =table; lsl #2; ldr [rA, rT]` (at 0x08086214, 0x08086684, 0x080866DA, 0x080CA4FE); X = gBattlescriptCurrInstr 0x02000510",
+        "opcodes = the table slots in the engine's command order (data/expansion_1_9_3_battle_script_cmds.json): yesnobox 0x67 -> 0x0809A934, yesnoboxlearnmove 0x5A -> 0x08099CF0, yesnoboxstoplearningmove 0x5B -> 0x0809A0C0, trygivecaughtmonnick 0xF3 -> 0x080A7390; endselectionscript 0x44 (the forfeit box: text rule); each prompt handler's pool holds gBattlescriptCurrInstr",
+        "gBattleCommunication 0x02000690: the one RAM word both yesnobox and trygivecaughtmonnick read a byte of at +0 (the state), and yesnobox at +1 (the cursor)",
+        "gBattleScripting 0x020007E8, learnMoveState at +0x1F: the one RAM word and offset both yesnoboxlearnmove and yesnoboxstoplearningmove read a byte at",
+        "state 1 = the yes/no input in all four (1.9.3 src/battle_script_commands.c Cmd_yesnobox, Cmd_yesnoboxlearnmove, Cmd_yesnoboxstoplearningmove, Cmd_trygivecaughtmonnick)"
       ]
     }
   },

@@ -131,8 +131,10 @@ def test_failed_while_asking_clears_question(tmp_path, monkeypatch):
 
 
 def test_no_progress_still_works(monkeypatch):
-    _patch(monkeypatch, step_position=lambda c, ask: ([], []))
-    runner.run_discovery(None, lambda q: "", "expansion", Found(), only={"position"})
+    ran = []
+    _patch(monkeypatch, step_position=lambda c, ask: ran.append(1) or ([], []))
+    out = Found()
+    assert runner.run_discovery(None, lambda q: "", "expansion", out, only={"position"}) is out and ran == [1]
 
 
 def test_flags_step_in_progress_and_signature_passed(tmp_path, monkeypatch):

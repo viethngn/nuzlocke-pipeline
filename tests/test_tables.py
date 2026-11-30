@@ -133,6 +133,9 @@ def test_move_flags_and_priority():
                        "dance", "slicing", "thaws_user", "ignores_substitute"}
     buf[0x438:0x470] = _move_entry(ROM_BASE + 0x100, w1=0xF)      # s4 -1
     assert _tables_for_moves(buf).move(1).priority == -1
+    buf[0x438:0x470] = _move_entry(ROM_BASE + 0x100, w2=0b1111 << 7)
+    assert _tables_for_moves(buf).move(1).flags == {"damages_underground", "damages_underwater", "damages_airborne",
+                                                     "damages_airborne_double"}
 
 
 def test_additional_effects_decode():
@@ -144,6 +147,9 @@ def test_additional_effects_decode():
     assert m.secondary == [{"effect": 3, "chance": 10, "self": False},
                            {"effect": 9, "chance": 30, "self": True}]
     buf[0x438:0x470] = _move_entry(ROM_BASE + 0x100)
+    assert _tables_for_moves(buf).move(1).secondary == []
+    buf[0x200:0x204] = struct.pack("<HBB", 0, 0, 100)                 # effect 0 with a chance: no effect, skipped
+    buf[0x438:0x470] = _move_entry(ROM_BASE + 0x100, w1=1 << 18, addl=ROM_BASE + 0x200)
     assert _tables_for_moves(buf).move(1).secondary == []
 
 
@@ -338,6 +344,14 @@ def test_learnset_and_evolution_anchors(sea):
     for n in ("Ember", "Tackle"):
         mv = next(t.move(i) for i in range(1, 867) if t.move(i).name == n)
         assert "thaws_user" not in mv.flags, n
+    hidden = {"damages_underground", "damages_underwater", "damages_airborne", "damages_airborne_double"}
+    for n, want in (("Earthquake", {"damages_underground"}), ("Magnitude", {"damages_underground"}),
+                    ("Surf", {"damages_underwater"}), ("Whirlpool", {"damages_underwater"}),
+                    ("Thunder", {"damages_airborne"}), ("Sky Uppercut", {"damages_airborne"}),
+                    ("Gust", {"damages_airborne_double"}), ("Twister", {"damages_airborne_double"}),
+                    ("Tackle", set()), ("Swift", set())):
+        mv = next(t.move(i) for i in range(1, 867) if t.move(i).name == n)
+        assert mv.flags & hidden == want, n
 
 
 # -- descriptions (M4 part 2) -------------------------------------------------------------

@@ -1,7 +1,7 @@
 """`nuz extract`: decode game data from the ROM into roms/<id>/extracted/.
 
-Each step registers in STEPS with the steps it depends on; `--only X` runs X's
-dependencies first. Undecodable things go to `Report.undecoded`, never guessed.
+Each step registers in STEPS with the steps whose output it reads; `--only X` runs X's
+dependencies first and every step downstream of X after it. Undecodable things go to `Report.undecoded`, never guessed.
 """
 from __future__ import annotations
 
@@ -15,7 +15,8 @@ from pipeline.rom.profile import Profile, load_profile, save_profile
 from pipeline.rom.tables import RomTables
 from pipeline.world.rom_image import RomImage
 
-ORDER = ["maps", "trainers", "encounters", "scripts", "learnsets", "species", "story"]
+# world_graph before story: it writes profile.mechanics.field_moves, whose badges story reads (field_move_badges)
+ORDER = ["maps", "trainers", "encounters", "scripts", "learnsets", "species", "world_graph", "story"]
 
 
 @dataclass
@@ -31,7 +32,7 @@ class ExtractCtx:
 @dataclass
 class Step:
     fn: Callable[[ExtractCtx], None]
-    deps: list[str] = field(default_factory=list)
+    deps: list[str] = field(default_factory=list)     # steps whose output this step reads (plan() walks both ways)
     writes: list[str] = field(default_factory=list)   # extracted/*.json files besides <step name>.json
 
 
@@ -66,9 +67,10 @@ STEPS["trainers"] = Step(_step_trainers, deps=["maps"])
 from pipeline.rom.extract.encounters import step_encounters  # noqa: E402
 STEPS["encounters"] = Step(step_encounters, deps=["maps"])
 from pipeline.rom.extract.scan import step_scripts  # noqa: E402
-STEPS["scripts"] = Step(step_scripts, deps=["maps", "trainers"], writes=["script_events"])
+STEPS["scripts"] = Step(step_scripts, deps=["maps", "trainers"], writes=["script_events", "trainers"])
 from pipeline.rom.extract.story import step_story  # noqa: E402
-STEPS["story"] = Step(step_story, deps=["maps", "trainers", "encounters", "scripts"], writes=["areas", "bosses"])
+STEPS["story"] = Step(step_story, deps=["maps", "trainers", "encounters", "scripts", "world_graph"],
+                      writes=["areas", "bosses"])
 
 from pipeline.rom.extract.learnsets import step_learnsets  # noqa: E402
 STEPS["learnsets"] = Step(step_learnsets, deps=[])
@@ -76,17 +78,24 @@ from pipeline.rom.extract.species import step_species  # noqa: E402
 STEPS["species"] = Step(step_species, deps=[])
 from pipeline.rom.extract.items import step_items  # noqa: E402
 STEPS["items"] = Step(step_items, deps=["scripts", "story"])
+from pipeline.rom.extract.battle_facts import step_battle_facts  # noqa: E402
+STEPS["battle_facts"] = Step(step_battle_facts, deps=[])
 
 # Finders for tables the steps need: profile key -> (finder, required)
+# tables whose readers have a planned fallback (World.tile_attrs None: the hand list, tiles_basis "hand list")
+OPTIONAL_TABLES = {"tile_attributes"}
+
+
 def _finders() -> dict[str, Callable]:
     from pipeline.rom.extract.maps import find_map_groups, find_region_map_names
     from pipeline.rom.extract.trainers import find_trainer_class_names, find_trainers
     from pipeline.rom.extract.scan import find_createmon_native, find_object_item_native, find_static_mon_special, find_std
+    from pipeline.rom.extract.tiles import find_tile_attributes
     return {"map_groups": find_map_groups, "region_map_names": find_region_map_names,
             "trainers": find_trainers, "trainer_class_names": find_trainer_class_names,
             "std_scripts": find_std, "createmon_native": find_createmon_native,
             "object_item_native": find_object_item_native,
-            "static_mon_special": find_static_mon_special}
+            "static_mon_special": find_static_mon_special, "tile_attributes": find_tile_attributes}
 
 
 def step_writing(output: str) -> str | None:
@@ -94,21 +103,30 @@ def step_writing(output: str) -> str | None:
     return output if output in STEPS else next((n for n, s in STEPS.items() if output in s.writes), None)
 
 
+def _outputs(name: str) -> set[str]:
+    return {name, *STEPS[name].writes}
+
+
 def plan(only: list[str] | None) -> list[str]:
-    """Steps to run, in ORDER, including the dependencies of the ones asked for."""
+    """Steps to run, in ORDER: the ones asked for and every step reading their output (its file would go
+    stale), then the inputs of those, and every step sharing a file with one that runs (trainers.json gets
+    its maps from scripts, areas.json its reach fields from reach: a lone rewrite would drop them)."""
     known = [n for n in ORDER if n in STEPS] + [n for n in STEPS if n not in ORDER]
-    wanted = set(known if not only else only)
-    for _ in range(2):  # second pass: walk the deps of reach and scripts, added below
-        stack = list(wanted)
-        while stack:
-            for d in STEPS[stack.pop()].deps:
-                if d not in wanted:
-                    wanted.add(d)
-                    stack.append(d)
-        if "story" in wanted and "reach" in STEPS:  # story rewrites areas.json, so reach re-adds its fields
-            wanted.add("reach")
-        if "trainers" in wanted and "scripts" in STEPS:  # trainers writes empty maps; scripts fills them
-            wanted.add("scripts")
+    if not only:
+        return known
+    wanted = set(only)
+    grew = True
+    while grew:  # downstream: a re-run step's readers re-run too
+        more = {n for n, s in STEPS.items() if wanted & set(s.deps)} - wanted
+        wanted |= more
+        grew = bool(more)
+    grew = True
+    while grew:  # inputs and co-writers only re-make what they made before (same ROM), so not their readers
+        more = {d for n in wanted for d in STEPS[n].deps}
+        more |= {m for n in wanted for m in STEPS if _outputs(m) & _outputs(n)}
+        more -= wanted
+        wanted |= more
+        grew = bool(more)
     return [n for n in known if n in wanted]
 
 
@@ -132,8 +150,12 @@ def run_extract(rom_id: str, only: list[str] | None) -> int:
         if name not in profile.rom_tables:
             found = finder(rom, trainers=profile.rom_tables.get("trainers")) \
                 if name == "trainer_class_names" else finder(rom)
-            if found is None:
-                missing.append(name)
+            if found is None or "not_found" in found:     # a finder may say why (how many candidates, where)
+                why = found["not_found"] if found else "not found in ROM"
+                if name in OPTIONAL_TABLES:     # its readers fall back (and say so): the steps still run
+                    report.check(f"table {name} found", False, f"{why}; its readers use their fallback")
+                else:
+                    missing.append((name, why))
                 continue
             found = dict(found)
             found["addr"] = f"0x{found['addr']:08X}"
@@ -142,7 +164,7 @@ def run_extract(rom_id: str, only: list[str] | None) -> int:
     for name, t in profile.rom_tables.items():
         if name in ("map_groups", "region_map_names", "trainers", "trainer_class_names",
                     "std_scripts", "createmon_native", "object_item_native",
-                    "static_mon_special"):
+                    "static_mon_special", "tile_attributes"):
             report.table(name, {k: v for k, v in t.items() if k != "groups"}
                          | ({"groups": len(t["groups"]),
                              "maps": sum(t["groups"])} if "groups" in t else {}))
@@ -151,10 +173,10 @@ def run_extract(rom_id: str, only: list[str] | None) -> int:
         if t and "named" in t:
             report.table(name, {"table size": t["count"], "named": t["named"]})
     if missing:
-        for n in missing:
-            report.check(f"table {n} found", False, "not found in ROM")
+        for n, why in missing:
+            report.check(f"table {n} found", False, why)
         report.write(rom_id)
-        print(f"NOT FOUND: {', '.join(missing)}", file=sys.stderr)
+        print(f"NOT FOUND: {', '.join(n for n, _w in missing)}", file=sys.stderr)
         return 1
     ctx = ExtractCtx(rom_id, rom, profile, RomTables(rom, profile), report)
     failed = False
@@ -173,4 +195,18 @@ STEPS["world_graph"] = Step(step_world_graph, deps=["maps"])
 from pipeline.rom.extract.places import step_places  # noqa: E402
 STEPS["places"] = Step(step_places, deps=["maps", "scripts"])
 from pipeline.rom.extract.reach import step_reach  # noqa: E402
-STEPS["reach"] = Step(step_reach, deps=["world_graph", "story"])
+STEPS["reach"] = Step(step_reach, deps=["world_graph", "story"], writes=["areas"])
+from pipeline.rom.extract.flags import step_flag_setters  # noqa: E402
+STEPS["flag_setters"] = Step(step_flag_setters, deps=["maps", "scripts"])
+from pipeline.rom.extract.triggers import step_triggers  # noqa: E402
+STEPS["triggers"] = Step(step_triggers, deps=["maps", "scripts"])
+from pipeline.rom.extract.vars import step_vars  # noqa: E402
+STEPS["vars"] = Step(step_vars, deps=[])
+from pipeline.rom.extract.battle_text import step_battle_text  # noqa: E402
+STEPS["battle_text"] = Step(step_battle_text, deps=[])
+from pipeline.rom.extract.gates import step_rotating_gates  # noqa: E402
+STEPS["rotating_gates"] = Step(step_rotating_gates, deps=["maps"])
+from pipeline.rom.extract.battle_script import step_battle_script  # noqa: E402
+STEPS["battle_script"] = Step(step_battle_script, deps=[])
+from pipeline.rom.extract.trades import step_trades  # noqa: E402
+STEPS["trades"] = Step(step_trades, deps=[])

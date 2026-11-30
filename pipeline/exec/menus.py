@@ -19,7 +19,7 @@ from pipeline.battle.screen import flat
 from pipeline.emu.client import BridgeError, BridgeTimeout, EmuClient, KeyPress
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.profile import Profile
-from pipeline.world.rom_image import RomImage
+from pipeline.world.rom_image import ROM_BASE, RomImage
 
 TAP_HOLD, TAP_RELEASE = 4, 20
 POLLS = 8
@@ -33,12 +33,38 @@ SETTLE_FRAMES = 90
 
 
 BRIDGE_ERRORS = (BridgeError, BridgeTimeout, OSError)
+EWRAM_LO, EWRAM_HI = 0x02000000, 0x02040000
+PARTY_INTERNAL = "sPartyMenuInternal"     # static pointer to the heap struct whose actions[] lists the slot submenu
 
 
 class MenuError(Exception):
-    def __init__(self, reason: str, hint: str, screen: str | None = None):
+    def __init__(self, reason: str, hint: str, screen: str | None = None, facts: dict | None = None):
         super().__init__(f"{reason}: {hint}")
-        self.reason, self.hint, self.screen = reason, hint, screen
+        self.reason, self.hint, self.screen, self.facts = reason, hint, screen, facts
+
+
+def not_ours_hint(reason: str, screen: str, text: str, menu: str) -> str:
+    """A reach that met something other than ``menu`` presses nothing on it (B could answer NO to a gift): say what
+    is open and what the player calls next."""
+    what = ("nobody answered: nothing is open" if screen == "overworld" else
+            f"a prompt that is not {menu} is open: answer it with choose (YES is 0)" if reason == "choice_prompt" else
+            f"text that is not {menu} is still open: call advance_dialog" if screen == "dialogue" else
+            f"an unknown screen ({screen}) is open: look with screenshot")
+    return f"{what}; nothing was pressed after the interact" + (f" (text: {text})" if text else "")
+
+
+def party_actions_addr(client, p: Profile) -> int:
+    """Address of the party submenu's action ids, read now: *sPartyMenuInternal + layouts.PartyMenuInternal.actions.
+    The struct is a heap block that sits elsewhere per map (tides-04 item 95: 0x0201D820 on the field, 0x0201DA9C in
+    a Pokémon Center), so the field address sPartySubmenuActions is evidence only and never read."""
+    sym, off = p.symbols.get(PARTY_INTERNAL), (p.layouts.get("PartyMenuInternal") or {}).get("actions")
+    if sym is None or off is None:
+        raise MenuError("not_discovered", f"needs {PARTY_INTERNAL} and layouts.PartyMenuInternal.actions in the "
+                        "profile: run `nuz discover <rom> --only field_menus` (nothing was pressed)")
+    ptr = struct.unpack("<I", client.read(sym.addr, 4))[0]
+    if not EWRAM_LO <= ptr < EWRAM_HI - off - 8:
+        raise MenuError("menu_desync", f"{PARTY_INTERNAL} reads 0x{ptr:08X}: no party menu is open")
+    return ptr + off
 
 
 @dataclass
@@ -53,7 +79,7 @@ class Snap:
 
 class MenuDriver:
     NEEDS = ("gMain", "sMenu", "sLockFieldControls", "gStartMenuCursor", "gPartyMenuCursor",
-             "gPartySubmenuCursor", "sStartMenuActions", "sPartySubmenuActions", "gPlayerPartyCount")
+             "gPartySubmenuCursor", "sStartMenuActions", PARTY_INTERNAL, "gPlayerPartyCount")
 
     def __init__(self, client: EmuClient, profile: Profile, rom: RomImage, reader=None):
         self.c, self.p, self.rom = client, profile, rom
@@ -61,7 +87,8 @@ class MenuDriver:
         self.presses = 0
         self._rom_data = None
         self._use_bases = None
-        self._ctx_hits: dict = {}         # item-menu entry count -> (buffer addr, ROM table base, texts, result)
+        self._table_lens: dict[int, int] = {}
+        self._ctx_at: tuple | None = None  # (EWRAM address of the bag's context-menu fields, ROM action table base)
 
     # -- profile ---------------------------------------------------------------------------
     def check(self) -> None:
@@ -69,6 +96,8 @@ class MenuDriver:
         miss += [f"mode_signatures.{n}" for n in ("overworld", "party_menu") if n not in self.p.mode_signatures]
         if not self.p.layouts.get("FieldMenus"):
             miss.append("layouts.FieldMenus")
+        if "actions" not in (self.p.layouts.get("PartyMenuInternal") or {}):
+            miss.append("layouts.PartyMenuInternal.actions")
         if miss:
             raise MenuError("not_discovered", f"needs {', '.join(miss)} in the profile: run "
                             "`nuz discover <rom> --only field_menus` (nothing was pressed)")
@@ -92,29 +121,48 @@ class MenuDriver:
         cb = struct.unpack("<I", res[3])[0] if bp else None
         return Snap(cb2, res[1][0], menu, win, height, cb)
 
-    def text_at(self, base: int, idx: int) -> str | None:
-        """Decoded text of table[idx] at ROM ``base`` (a {ROM text ptr, Thumb func} entry), or None."""
+    def _entry_text_ptr(self, base: int, idx: int) -> int | None:
+        """table[idx]'s text pointer when the entry has the shape of a {ROM text ptr, Thumb func} entry, else None."""
         try:
             tp, fp = struct.unpack("<II", self.rom.bytes_at(base + idx * ENTRY_SIZE, ENTRY_SIZE))
-            if not (0x08000000 <= tp < 0x0A000000 and 0x08000000 <= fp < 0x0A000000 and fp & 1):
-                return None
-            return decode_text(self.rom.bytes_at(tp, MAX_TEXT))
+        except Exception:  # noqa: BLE001 - outside the ROM
+            return None
+        return tp if 0x08000000 <= tp < 0x0A000000 and 0x08000000 <= fp < 0x0A000000 and fp & 1 else None
+
+    def text_at(self, base: int, idx: int) -> str | None:
+        """Decoded text of table[idx] at ROM ``base`` (a {ROM text ptr, Thumb func} entry), or None."""
+        tp = self._entry_text_ptr(base, idx)
+        try:
+            return None if tp is None else decode_text(self.rom.bytes_at(tp, MAX_TEXT))
         except Exception:  # noqa: BLE001 - outside the ROM
             return None
 
+    def table_len(self, base: int) -> int:
+        """Entries in the {ROM text, Thumb func} table at ``base``: the first index without that shape (cached)."""
+        if base not in self._table_lens:
+            n = 0
+            while n < 256 and self._entry_text_ptr(base, n) is not None:   # action ids are u8
+                n += 1
+            self._table_lens[base] = n
+        return self._table_lens[base]
+
     def entries(self, kind: str, count: int | None = None) -> list[str]:
         """The open menu's entry texts, read now: ``start`` or ``party_submenu``."""
-        arr, tbl = {"start": ("sStartMenuActions", "start_menu_items_table"),
-                    "party_submenu": ("sPartySubmenuActions", "party_submenu_items_table")}[kind]
+        tbl = {"start": "start_menu_items_table", "party_submenu": "party_submenu_items_table"}[kind]
         fm = self.p.layouts["FieldMenus"]
         n = count if count is not None else (lambda m: m["max"] - m["min"] + 1)(self._snap().menu)
         if not 1 <= n <= 12 or tbl not in fm:
             raise MenuError("menu_desync", f"{kind} menu entry count {n} is not plausible")
-        ids = self.c.read(self._addr(arr), n)
-        texts = [self.text_at(fm[tbl], i) for i in ids]
+        ids = self.c.read(self._actions_addr(kind), n)
+        # expansion draws a field move's label (id MENU_FIELD_MOVES + move) from the move name, past the table's end
+        end = self.table_len(fm[tbl]) if kind == "party_submenu" else 256
+        texts = ["<field move>" if i >= end else self.text_at(fm[tbl], i) for i in ids]
         if None in texts:
             raise MenuError("menu_desync", f"{kind} menu action ids {list(ids)} do not index the ROM table")
         return texts
+
+    def _actions_addr(self, kind: str) -> int:
+        return self._addr("sStartMenuActions") if kind == "start" else party_actions_addr(self.c, self.p)
 
     def screen(self) -> str:
         """overworld | dialogue | start_menu | party_menu | party_submenu | field_bag | bag | other."""
@@ -139,6 +187,25 @@ class MenuDriver:
             fb = fm.get("field_bag_callback")
             return "field_bag" if fb is not None and sn.bag_callback == fb else "bag"
         return "other"
+
+    def facts(self) -> dict:
+        """What screen() read, raw, for a failure's result and the event log: its verdict, callback2, the field lock,
+        the sMenu bytes, its window, and the open list's decoded entries (action ids when they do not decode)."""
+        sn = self._snap()
+        out = {"screen": self.screen(), "cb2": hex(sn.cb2), "lock": sn.lock, "sMenu": sn.menu,
+               "window_open": sn.window_open, "window_height": sn.window_height}
+        kind = {self.p.mode_signatures.get("overworld"): "start",
+                self.p.mode_signatures.get("party_menu"): "party_submenu"}.get(sn.cb2)
+        if kind and sn.window_open:
+            n = sn.menu["max"] - sn.menu["min"] + 1
+            try:
+                try:
+                    out["entries"] = self.entries(kind, n)
+                except MenuError:
+                    out["ids"] = list(self.c.read(self._actions_addr(kind), n)) if 1 <= n <= 12 else []
+            except (KeyError, MenuError):   # a profile without the field-menu symbols or tables: the rest still stands
+                pass
+        return out
 
     def _lists_as(self, sn: Snap, kind: str, need: tuple[str, ...], last: bool = False) -> bool:
         try:
@@ -167,8 +234,11 @@ class MenuDriver:
             self.tap(key)
             if self.wait(pred):
                 return
-        raise MenuError("menu_desync", f"{what}: pressed {key} {2 if retry else 1}x and the expected state never showed",
-                        self.screen())
+        f = self.facts()
+        seen = f"read {f['screen']} (sMenu {f['sMenu']}, window open={f['window_open']} height={f['window_height']}" + (
+            f", entries {f['entries']})" if "entries" in f else f", ids {f['ids']})" if "ids" in f else ")")
+        raise MenuError("menu_desync", f"{what}: pressed {key} {2 if retry else 1}x and the expected state never showed; "
+                        f"{seen}", f["screen"], f)
 
     def move_cursor(self, sym: str | int, target: int, what: str) -> None:
         """Down/Up until the u8 at ``sym`` (a symbol or an address) is ``target``; every press must change it (retry once)."""
@@ -219,7 +289,7 @@ class MenuDriver:
         after gPartyMenuCursor (slotId2, seen live: slotId keeps the slot being moved); ``second`` selects it."""
         n = self.party_count()
         if not 0 <= idx < n:
-            raise MenuError("bad_slot", f"party slot {idx + 1} of {n}")
+            raise MenuError("bad_slot", f"party slot {idx} (counted from 0) of 0..{n - 1}")
         addr = self._addr("gPartyMenuCursor") + (1 if second else 0)
         cur = self.c.read(addr, 1)[0]
         for _ in range(n + 3):
@@ -233,7 +303,7 @@ class MenuDriver:
                 cur = self.c.read(addr, 1)[0]
                 if cur == before:
                     raise MenuError("menu_desync", f"party cursor stuck at {cur}", self.screen())
-        raise MenuError("menu_desync", f"party cursor never reached slot {idx + 1} (at {cur})", self.screen())
+        raise MenuError("menu_desync", f"party cursor never reached slot {idx} (counted from 0; at {cur})", self.screen())
 
     def open_submenu(self, idx: int) -> None:
         """From the party menu: cursor on slot ``idx`` (verified), A, wait for the submenu."""
@@ -293,44 +363,134 @@ class MenuDriver:
                     "then close it by hand.")
 
     # -- bag context menu ------------------------------------------------------------------
+    def _ctx_text(self, base: int, k: int) -> str | None:
+        """entry_text, plus "" for ACTION_DUMMY ({gText_EmptyString2, NULL}): the blank cell of a 2 x 2 item menu."""
+        from pipeline.rom.discover.field_menus import entry_text
+        t = entry_text(self._rom_data, base, k)
+        o = base - ROM_BASE + k * ENTRY_SIZE
+        if t is None and 0 <= o <= len(self._rom_data) - ENTRY_SIZE:
+            tp, fp = struct.unpack_from("<II", self._rom_data, o)
+            if fp == 0 and ROM_BASE <= tp < ROM_BASE + len(self._rom_data) and self._rom_data[tp - ROM_BASE] == 0xFF:
+                return ""
+        return t
+
+    def _ctx_ids(self, a: int, raw: bytes, n: int) -> bytes | None:
+        """The ``n`` action ids the BagMenu fields at EWRAM ``a`` point at (see _ctx_readings), or None."""
+        ptr = struct.unpack_from("<I", raw)[0]
+        if raw[8] != n:
+            return None
+        if ptr == a + 4 and n <= 4:
+            return raw[4:4 + n]
+        if ROM_BASE <= ptr < ROM_BASE + len(self._rom_data) - n:
+            return self._rom_data[ptr - ROM_BASE:ptr - ROM_BASE + n]
+        return None
+
+    def _ctx_readings(self, a: int, raw: bytes, n: int, bases) -> list[tuple[int, list[str]]]:
+        """(table base, texts) for the BagMenu fields at EWRAM ``a`` (``raw``: its 9 bytes): ``const u8
+        *contextMenuItemsPtr; u8 contextMenuItemsBuffer[4]; u8 contextMenuNumItems`` (item_menu.c OpenContextMenu).
+        The pointer is that buffer (Items, Key Items: copied and patched there) or a const ROM list the code names by a
+        literal (TM/HM, Poké Balls, Berries). Every list ends with CANCEL; a blank cell reads "" and its other texts
+        are distinct."""
+        from pipeline.rom.discover.field_menus import MAX_INDEX, _literal_refs
+        ptr = struct.unpack_from("<I", raw)[0]
+        data = self._rom_data
+        ids = self._ctx_ids(a, raw, n)
+        if ids is None or max(ids) >= MAX_INDEX or len(set(ids)) != n:
+            return []
+        out = []
+        for base in bases:
+            texts = [self._ctx_text(base, k) for k in ids]
+            named = [t for t in texts if t]
+            if None not in texts and texts[-1] == "CANCEL" and len(set(named)) == len(named):
+                out.append((base, texts))
+        if out and ptr != a + 4 and not _literal_refs(data, ptr):
+            return []
+        return out
+
     def context_entries(self) -> list[str]:
-        """Texts of the open bag item menu (USE / GIVE / TOSS / CANCEL ...): the u8 action-id buffer that is followed
-        by its own count, indexing the ROM item-menu action table (found through the pointer to "USE")."""
+        """Texts of the open bag item menu, in grid order ("" for a blank cell): e.g. Items [USE, GIVE, TOSS, CANCEL],
+        TM/HM [USE, GIVE, "", CANCEL], read through the bag's own pointer to its action ids (found once by a scan of
+        EWRAM, then re-read at that address)."""
         from pipeline.rom.discover.core import snapshot
-        from pipeline.rom.discover.field_menus import entry_text, find_action_lists, referenced_table_bases
+        from pipeline.rom.discover.field_menus import referenced_table_bases
         sn = self._snap()
         n = sn.menu["max"] - sn.menu["min"] + 1
-        if not sn.window_open or not 2 <= n <= 8:
+        if not sn.window_open or not 1 <= n <= 8:
             raise MenuError("menu_desync", f"no item menu is open (sMenu count {n})", self.screen())
         if self._rom_data is None:
-            from pipeline.world.rom_image import ROM_BASE
             self._rom_data = self.rom.bytes_at(ROM_BASE, len(self.rom))
         if self._use_bases is None:
             self._use_bases = referenced_table_bases(self._rom_data, "USE")       # ROM-side: fixed for the session
-        hit = self._ctx_hits.get(n)
-        if hit is not None:            # the buffer seen last time, re-read and re-decoded: unchanged -> same menu
-            addr, base, texts, out = hit
-            raw = self.c.read(addr, n + 1)
-            if raw[n] == n and [entry_text(self._rom_data, base, k) for k in raw[:n]] == texts:
-                return out
-        ew = snapshot(self.c, ((0x02000000, 0x40000),))[0x02000000]
-        kw = {"count_after": True, "bases": self._use_bases}
-        found = find_action_lists(ew, self._rom_data, n, ("USE", "CANCEL"), last="CANCEL", **kw)
-        loose = find_action_lists(ew, self._rom_data, n, ("USE", "CANCEL"), **kw) if n == 4 else []
-        if len(loose) > 1 and all(f[2][0] == "USE" for f in loose) and len(found) <= 1 and (not found or found[0][2].count("USE") > 1):
-            found = loose                                  # the 2 x 2 TM / Key Items menus: ambiguous readings, see below
-        if not found:      # the Key Items menu is a 2 x 2 grid (USE, REGISTER / CANCEL, blank): CANCEL is not last there
-            found = find_action_lists(ew, self._rom_data, n, ("USE", "CANCEL"), **kw)
-        if len(found) > 1 and all(f[2][0] == "USE" for f in found):
-            # several ROM tables read the same ids differently (the TM menu): every reading agrees that entry 0 is USE,
-            # which is all the callers press (the cursor starts there); the other entries are not claimed
-            out = ["USE"] + [f"?{i}" for i in range(1, n)]
-        elif len(found) != 1:
-            raise MenuError("menu_desync", f"item menu: {len(found)} candidate action lists for {n} entries", self.screen())
-        else:
-            out = found[0][2]
-        self._ctx_hits[n] = (found[0][0], found[0][1], found[0][2], out)
-        return out
+        if self._ctx_at is not None:      # the fields seen last time, re-read: still a valid list -> this menu
+            a, base = self._ctx_at
+            got = self._ctx_readings(a, self.c.read(a, 9), n, [base])
+            if got:
+                return got[0][1]
+        ew = snapshot(self.c, ((EWRAM_LO, 0x40000),))[EWRAM_LO]
+        found = [(EWRAM_LO + i, base, texts) for i in range(0, len(ew) - 9, 4) if ew[i + 8] == n
+                 for base, texts in self._ctx_readings(EWRAM_LO + i, ew[i:i + 9], n, self._use_bases)]
+        if len({tuple(t) for _, _, t in found}) != 1:
+            f = self.facts()
+            f["candidates"] = [t for _, _, t in found]
+            raise MenuError("menu_desync", f"item menu: {len(found)} candidate action lists for {n} entries "
+                            f"{f['candidates']}; read {f['screen']} (sMenu {f['sMenu']}, window open={f['window_open']} "
+                            f"height={f['window_height']})", f["screen"], f)
+        self._ctx_at = found[0][:2]
+        return found[0][2]
+
+    def ctx_alias(self, want: str) -> str:
+        """``want`` when the open item menu has it; else its one entry that runs the function an entry reading ``want``
+        runs in the same ROM action table, under another text: on a bike being ridden 1.9.3 item_menu.c
+        (LoadContextMenu) puts ACTION_WALK in USE's cell, and sItemMenuActions gives WALK USE's function
+        (ItemMenu_UseOutOfBattle). ``want`` again when there is no single such entry (ctx_select then says so)."""
+        from pipeline.rom.discover.field_menus import MAX_INDEX
+        texts = self.context_entries()
+        if want in texts:
+            return want
+        a, base = self._ctx_at
+        ids = self._ctx_ids(a, self.c.read(a, 9), len(texts))
+
+        def func(k):
+            o = base - ROM_BASE + k * ENTRY_SIZE + 4
+            return struct.unpack_from("<I", self._rom_data, o)[0] if 0 <= o <= len(self._rom_data) - 4 else None
+        runs = {func(k) for k in range(MAX_INDEX) if self._ctx_text(base, k) == want}
+        hits = [t for k, t in zip(ids or (), texts) if t and func(k) in runs]
+        return hits[0] if len(hits) == 1 else want
+
+    def ctx_select(self, want: str, what: str) -> int:
+        """Cursor of the open item menu onto its one entry reading ``want``, moved as the game moves it (item_menu.c
+        Task_ItemContext_MultipleRows: a 2-column grid, Up/Down by a row, Left/Right within a row, never into a blank
+        cell; a 1-2 entry menu is one column), every press read back from sMenu.cursor. Returns the entry's index;
+        the caller presses A."""
+        texts = self.context_entries()
+        if not want or texts.count(want) != 1:
+            raise MenuError("entry_not_found", f"{what}: the item menu has {texts}: no single {want!r} entry; nothing chosen")
+        n, target = len(texts), texts.index(want)
+
+        def steps(p):
+            if n <= 2:
+                return {"Up": p - 1, "Down": p + 1}
+            return {"Up": p - 2, "Down": p + 2 if p < n - 2 else -1,
+                    "Left": p - 1 if p & 1 else -1, "Right": p + 1 if not p & 1 else -1}
+        cur = self.sel_cursor()
+        prev, queue = {cur: None}, [cur]
+        for p in queue:                                   # breadth-first over the cells the game lets the cursor enter
+            for key, q in steps(p).items():
+                if 0 <= q < n and texts[q] and q not in prev:
+                    prev[q] = (p, key)
+                    queue.append(q)
+        if target not in prev:
+            raise MenuError("menu_desync", f"{what}: {want} cannot be reached from cursor {cur} in {texts}", self.screen())
+        path, q = [], target
+        while prev[q] is not None:
+            p, key = prev[q]
+            path.append((key, q))
+            q = p
+        for key, q in reversed(path):
+            self.press_expect(key, lambda q=q: self.sel_cursor() == q, f"{what}: {key} to {texts[q] or 'a blank cell'}")
+        if self.sel_cursor() != target or self.context_entries()[target] != want:
+            raise MenuError("menu_desync", f"{what}: the cursor is not on {want}", self.screen())
+        return target
 
     # -- bag -------------------------------------------------------------------------------
     def bag_pos(self, pocket: int) -> tuple[int, int, int]:

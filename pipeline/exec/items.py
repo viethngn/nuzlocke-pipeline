@@ -8,10 +8,14 @@ the reason; a prompt is answered only when its text names the items involved.
 from __future__ import annotations
 
 import difflib
+import re
 
+from pipeline.battle.learn import calibrate_cursor, learn_discovered
 from pipeline.battle.screen import flat, read_screen
 from pipeline.exec.menus import BRIDGE_ERRORS, MenuDriver, MenuError
+from pipeline.emu.client import KeyPress
 from pipeline.exec.result import goal_result
+from pipeline.exec.travel import BIKE_UNVERIFIED, MACH_BIKE
 from pipeline.rom.profile import ProfileError
 
 LEARN_WORDS = ("delete a move", "make room for", "trying to learn", "stop learning", "wants to learn", "should a move be deleted",
@@ -43,6 +47,7 @@ class ItemsMixin:
     _items_cache: dict | None = None
     _menus_cache: MenuDriver | None = None
     _learn_allow_evo: bool = True       # the allow_evolution of the use_item whose learn question is open
+    _tm_pending: dict | None = None     # {"item", "item_id", "qty_before", "move"}: the TM/HM whose learn question is open
 
     @property
     def menus(self) -> MenuDriver:
@@ -61,7 +66,7 @@ class ItemsMixin:
     def _find_item(self, name: str) -> tuple[dict | None, list[str]]:
         items = self._item_table()
         by = {v["name"].lower(): v for v in items.values() if v.get("name")}
-        rec = by.get((name or "").strip().lower())
+        rec = by.get((name or "").lower())      # exact, as the rules engine and RomTables.item_id match: a padded name fails closed
         return rec, ([] if rec else difflib.get_close_matches((name or "").lower(), list(by), n=3))
 
     def _read_bag(self):
@@ -69,9 +74,13 @@ class ItemsMixin:
         return read_bag(self.client, self.profile, self._item_table())
 
     # -- shared plumbing ---------------------------------------------------------------------
-    def _menu_run(self, goal: dict, s, body, **extra) -> dict:
-        d = self.menus
+    def _goal_run(self, d: MenuDriver, goal: dict, s, body, *, reach=None, failed=("bad_slot",), opens="menus open",
+                  noun="the menu", held: list | None = None, **extra) -> dict:
+        """The one runner of every field-menu goal (menus, mart, PC): refuse outside the overworld, clear stale evolution
+        answers, ``reach(res)`` (None when there), ``body(d, res)``; a MenuError or bridge error B's out and is a result.
+        ``held`` names a Pokémon the goal took out of a box and has not placed yet (the PC's cursor hand)."""
         presses0 = d.presses
+        held = held if held is not None else []
 
         def res(status, reason, st=None, hint=None, **kw):
             out = goal_result(status, goal, reason, d.presses - presses0, st or s, hint)
@@ -79,24 +88,39 @@ class ItemsMixin:
             out.update(kw)
             return out
 
-        self._learn_allow_evo = True            # a new goal: no use_item's learn question is being answered
         try:
             d.check()
             if self._state().mode != "overworld":
-                return res("failed", "not_in_overworld", hint="menus open from the overworld only; nothing pressed")
+                return res("failed", "not_in_overworld", hint=f"{opens} from the overworld only; nothing pressed")
+            # a new goal from the overworld: no learn question or evolution scene is open, so a use_item's
+            # allow_evolution and a battle's evolution scene are stale (cleared only here: a refused call keeps them)
+            self._learn_allow_evo, self._tm_pending = True, None
             if self._battle is not None:
-                self._battle._evo = None        # in the overworld no evolution scene is pending: a battle's is stale
+                self._battle._evo = None
+            r = reach(res) if reach is not None else None
+            if r is not None:
+                return r
             return body(d, res)
         except MenuError as e:
             back = d.back_to_overworld() if d.presses > presses0 else True
             st = self._state()
-            status = "failed" if e.reason in ("not_discovered", "bad_slot", "entry_not_found", "not_in_overworld") else "interrupted"
-            return res(status, e.reason, st, e.hint + ("" if back else " (could not close the menu with B: close it by hand)"))
+            ok = ("not_discovered", "entry_not_found", "not_in_overworld", *failed)
+            hint = e.hint + ("" if back else f" (could not close {noun} with B: close it by hand)")
+            if held:
+                hint += f" A Pokémon ({held[0]}) may still be in the cursor's hand: check `pc` and the party."
+            return res("failed" if e.reason in ok else "interrupted", e.reason, st, hint,
+                       **({"menu": e.facts} if e.facts else {}))
         except BRIDGE_ERRORS as e:
-            st, hint = d.after_bridge_error(e, d.presses > presses0, self._state)
+            hand = f"; a Pokémon ({held[0]}) may still be in the cursor's hand: check `pc` and the party" if held else ""
+            st, hint = d.after_bridge_error(e, d.presses > presses0, self._state, hand)
             return res("interrupted", "bridge_error", st, hint)
 
+    def _menu_run(self, goal: dict, s, body, **extra) -> dict:
+        return self._goal_run(self.menus, goal, s, body, **extra)
+
     def _slot(self, s, slot: int):
+        # ``slot`` is the executor's 1-based party slot (the game's screen); the MCP boundary converts the player's
+        # index (counted from 0) to it, and every hint prints slot - 1
         if not isinstance(slot, int) or not 1 <= slot <= len(s.party):
             return None
         m = s.party[slot - 1]
@@ -122,7 +146,7 @@ class ItemsMixin:
         s = self._state()
         n = len(s.party)
         if not (isinstance(slot_a, int) and isinstance(slot_b, int) and 1 <= slot_a <= n and 1 <= slot_b <= n):
-            return goal_result("failed", goal, "bad_slot", 0, s, f"slots are 1..{n}")
+            return goal_result("failed", goal, "bad_slot", 0, s, f"party slots count from 0: 0..{n - 1}")
         if slot_a == slot_b:
             return goal_result("failed", goal, "same_slot", 0, s, "pick two different slots")
         before = _pers(s)
@@ -153,7 +177,7 @@ class ItemsMixin:
         s = self._state()
         mon = self._slot(s, slot)
         if mon is None:
-            return goal_result("failed", goal, "bad_slot", 0, s, f"slots are 1..{len(s.party)}")
+            return goal_result("failed", goal, "bad_slot", 0, s, f"party slots count from 0: 0..{len(s.party) - 1}")
         if not mon.held_item:
             return goal_result("failed", goal, "holding_nothing", 0, s, f"{mon.nickname} holds no item; nothing pressed")
         items = self._item_table()
@@ -185,7 +209,7 @@ class ItemsMixin:
         s = self._state()
         mon = self._slot(s, slot)
         if mon is None:
-            return goal_result("failed", goal, "bad_slot", 0, s, f"slots are 1..{len(s.party)}")
+            return goal_result("failed", goal, "bad_slot", 0, s, f"party slots count from 0: 0..{len(s.party) - 1}")
         rec, near = self._find_item(item)
         if rec is None:
             return goal_result("failed", goal, "unknown_item", 0, s, f"no item {item!r}" + (f"; did you mean {near}" if near else ""))
@@ -261,8 +285,10 @@ class ItemsMixin:
         rows = self._read_bag().get(rec.get("pocket"))
         return sum(r["qty"] for r in rows if r["id"] == rec["id"]) if isinstance(rows, list) else 0
 
-    def _open_item_menu(self, d: MenuDriver, rec: dict, name: str, what: str) -> None:
-        """Start menu -> BAG -> the item's pocket and position (verified) -> A -> its menu with the cursor on USE -> A."""
+    def _open_item_menu(self, d: MenuDriver, rec: dict, name: str, what: str, alias: bool = False) -> None:
+        """Start menu -> BAG -> the item's pocket and position (verified) -> A -> its menu (2 x 2 with a blank cell for
+        TMs and Key Items) -> the cursor onto USE (with ``alias``, the entry that runs USE's function: WALK on a bike
+        being ridden), read back -> A."""
         rows = self._read_bag().get(rec.get("pocket"))
         pidx = ((self.profile.layouts.get("Bag") or {}).get("pockets") or {}).get(rec.get("pocket"), {}).get("index")
         if not isinstance(rows, list) or pidx is None:
@@ -272,10 +298,7 @@ class ItemsMixin:
         d.c.advance(90)
         d.bag_to_item(pidx, lambda: self._read_bag().get(rec.get("pocket")), rec["id"], f"find {name}")
         d.tap("A", 60)                                          # the verified item: opens its menu, selects nothing
-        texts = d.context_entries()
-        cur = d.sel_cursor()
-        if "USE" not in texts or texts.index("USE") != cur or texts.count("USE") != 1:
-            raise MenuError("entry_not_found", f"{name}'s menu {texts} has no USE under the cursor ({cur}): {what} stopped")
+        d.ctx_select(d.ctx_alias("USE") if alias else "USE", f"{name}'s menu ({what})")
         d.press_expect("A", lambda: d.screen() != "field_bag" or d.message() != "", what, retry=False)
 
     def _battle_text(self, d: MenuDriver) -> str | None:
@@ -333,6 +356,21 @@ class ItemsMixin:
                 d.tap("B", 60)
         raise MenuError("menu_desync", "the menus did not close with B")
 
+    def _field_learn_packet(self, mon, move: str | None, text: str) -> dict:
+        """The battle learn prompt's `packet` and `move` for a field learn prompt: `mon` as read before the use (its
+        moves now), `move` the TM's, else read from the question; `packet_note` says why there is none."""
+        from pipeline.battle.preview import move_learn_packet
+        t = self.battle.tables
+        if move is None and (m := re.search(r"(?:learn the move|make room for) (.+?)[.?!]", text, re.I)):
+            move = m.group(1).strip()
+        try:
+            mid = t.move_id(move) if move else None
+            if mid is None:
+                return {"packet": None, "move": move, "packet_note": f"no packet: move {move!r} not resolved"}
+            return {"packet": move_learn_packet(mon, mid, t), "move": t.move(mid).name}
+        except Exception as e:  # noqa: BLE001 - the prompt is still handed over, nothing was pressed on it
+            return {"packet": None, "move": move, "packet_note": f"packet failed: {type(e).__name__}: {e}"}
+
     def _scenes_handed(self, d: MenuDriver, allow_evolution: bool, notes: list, who):
         """_scenes, with an evolution's learn-move question handed to the battle actor (as after a battle) for the
         Pokémon whose personality ``who()`` names (read once the scene stopped there). Returns
@@ -385,10 +423,13 @@ class ItemsMixin:
         tm = rec.get("pocket") == "TM/HM"
         if not rec.get("field_use") and not tm:
             return goal_result("failed", goal, "not_usable", 0, s, f"{name} has no field use (nothing pressed)")
+        if name == MACH_BIKE and slot is None:
+            bs = self._bike_state()
+            return self._use_bike(not bs["mach"] if bs else True)
         mon = self._slot(s, slot) if slot is not None else None
         if mon is None:
             return goal_result("failed", goal, "needs_slot" if slot is None else "bad_slot", 0, s,
-                               f"{name} is used on a party Pokémon: slot 1..{len(s.party)}")
+                               f"{name} is used on a party Pokémon: slot 0..{len(s.party) - 1} (counted from 0) or its nickname")
         if mon.hp <= 0:
             return goal_result("failed", goal, "dead", 0, s, f"{mon.nickname} has 0 HP (dead): no item is used on it")
         needs_move = rec.get("field_use") == 5 or name.startswith("PP ")
@@ -412,6 +453,7 @@ class ItemsMixin:
                 raise MenuError("menu_desync", f"USE did not open the party screen for {name}")
             d.c.advance(90)
             d.party_cursor_to(slot - 1)
+            self._cast_reset()                                  # the refusal is printed straight from ROM (gTextPrinters)
             d.tap("A", 60)
             if needs_move:
                 # the game's move list: an sMenu with one entry per known move in an 8-tile-high window (party_menu.c)
@@ -425,9 +467,17 @@ class ItemsMixin:
                 if not move_list() or d.sel_cursor() != move:
                     raise MenuError("menu_desync", f"{name}: move cursor not on move {move}")
                 d.tap("A", 60)
-            d.wait(lambda: self._changed(before, self._at(self._state().party, slot - 1, mon.personality)) or self._bag_qty(rec) < qty0
-                             or (not allow_evolution and "is evolving" in d.message()), 14)
-            text = d.message()
+            # "It won't have any effect." never reaches gStringVar4 (party_menu.c prints gText_WontHaveEffect directly and
+            # gStringVar4 keeps "Use on which POKéMON?"): keep the first new printer text seen while waiting
+            first: list = []
+
+            def settled() -> bool:
+                if not first and (t := self._cast_text(d)):
+                    first.append(t)
+                return (self._changed(before, self._at(self._state().party, slot - 1, mon.personality))
+                        or self._bag_qty(rec) < qty0 or (not allow_evolution and "is evolving" in d.message()))
+            d.wait(settled, 14)
+            text = first[0] if first else d.message()
 
             def used() -> dict:
                 st = self._state()
@@ -448,15 +498,72 @@ class ItemsMixin:
             if hand:
                 handoff.append(hand)
                 if hand[0] == "learn_move":
+                    extra = {**extra, **self._field_learn_packet(mon, rec.get("tm_move_name") if tm else None, hand[1])}
                     self._learn_allow_evo = allow_evolution   # learn_move answers it and plays what follows
+                    # the game spends the TM only after the learn: field_learn_move reads the count again
+                    self._tm_pending = ({"item": name, "item_id": iid, "qty_before": qty0,
+                                         "move": rec.get("tm_move_name")} if tm else None)
+                    if tm:                  # one item_used per TM: field_learn_move writes it once the move is learned
+                        got.pop("item_event")
             if not got.pop("changed") and not hand:
-                return res("failed", "no_effect", got["st"], f"the game's response: {text!r} (the item was not used up)")
+                # party_menu.c ItemUseCB_TMHM: gText_PkmnCantLearnMove / gText_PkmnAlreadyKnows, then the menu closes
+                why = tm and ("cannot_learn" if "not compatible" in text else "already_knows" if "already knows" in text else None)
+                if why:
+                    return res("failed", why, got["st"], f"the game's response: {text!r} (the TM was not used up)")
+                cap =(" The game has its own level cap on Rare Candy (expansion B_RARE_CANDY_CAP): at or over it the game "
+                       "refuses, and allow_over_cap only lifts the pipeline's own refusal, it cannot override the game."
+                       if name == "Rare Candy" else "")
+                return res("failed", "no_effect", got["st"], f"the game's response: {text!r} (the item was not used up).{cap}")
             out = res("interrupted" if hand else "done", hand[0] if hand else "used", got.pop("st"), notes=notes,
                       **got, **extra)
             out["steps"] += steps
             return out
 
         return self._menu_run(goal, s, body, item=name)
+
+    def _use_bike(self, on: bool) -> dict:
+        """Get on (`on`) or off the Mach Bike: SELECT when the save reads it registered (profile `sb1.registeredItem`),
+        else the bag's USE, WALK while riding (a key item with no party target: item_use.c ItemUseOutOfBattle_Bike
+        closes the bag and GetOnOffBike flips the avatar's flag). Done when the Mach bit (FieldMixin._bike_state) reads `on`."""
+        goal = {"type": "use_bike", "on": on}
+        s = self._state()
+        bs = self._bike_state()
+        if bs is None:
+            return goal_result("failed", goal, "bike_state_unverified", 0, s, BIKE_UNVERIFIED)
+        if bs["mach"] == on:
+            return {**goal_result("done", goal, "already", 0, s), "bike": bs}
+        rec = self._find_item(MACH_BIKE)[0]
+        if rec is None or self._bag_qty(rec) < 1:
+            return goal_result("failed", goal, "no_mach_bike", 0, s, "no Mach Bike in the bag (nothing pressed)")
+        reason = "got_on" if on else "got_off"
+        if s.mode == "overworld" and self._registered_item() == rec["id"]:
+            self.client.press([KeyPress(keys=("Select",), hold=2, release=30)])
+            self.client.advance(60)
+            st = self._state()
+            if (self._bike_state() or {}).get("mach") == on:
+                return {**goal_result("done", goal, reason, 1, st), "bike": self._bike_state()}
+            return goal_result("failed", goal, "bike_refused", 1, st, f"SELECT (the bike is registered) did not "
+                               f"{'get on' if on else 'get off'}: on screen {st.text!r}")
+
+        def body(d, res):
+            self._open_item_menu(d, rec, rec["name"], f"use {rec['name']}", alias=True)
+            ok = d.wait(lambda: (self._bike_state() or {}).get("mach") == on, 12)
+            text = d.message()
+            closed = d.back_to_overworld()
+            if not ok:
+                return res("failed", "bike_refused", self._state(), f"the game's response: {text!r}"
+                           + ("" if closed else " (the bag did not close with B: close it by hand)"))
+            return res("done", reason, self._state(), bike=self._bike_state())
+
+        return self._menu_run(goal, s, body, item=rec["name"])
+
+    def _registered_item(self) -> int | None:
+        """The item on SELECT (save block 1 registeredItem, profile `sb1.registeredItem`); None when not in the profile."""
+        syms = self.profile.symbols
+        if "sb1.registeredItem" not in syms or "gSaveBlock1Ptr" not in syms:
+            return None
+        base = int.from_bytes(self.client.read(syms["gSaveBlock1Ptr"].addr, 4), "little")
+        return int.from_bytes(self.client.read(base + syms["sb1.registeredItem"].addr, 2), "little")
 
     def _tm_prompts(self, d: MenuDriver, rec: dict) -> None:
         """USE on a TM plays "Booted up a TM." / "It contained <move>." and asks "Teach <move> to a POKéMON?": A through the
@@ -482,15 +589,17 @@ class ItemsMixin:
     def field_learn_move(self, forget: int | None) -> dict:
         """The field's learn-a-move question (a TM or Rare Candy on a Pokémon that knows four moves): "Should a move be deleted
         and replaced with X?" is open (use_item hands it over). ``forget`` 0-3 answers YES, goes through "Which move should be
-        forgotten?" to the forget screen, puts the cursor (``gMoveForgetCursor``, read back after every press) on that move and
-        presses A; ``None`` answers No and then YES to "Stop trying to teach X?". Presses nothing when that question is not open."""
+        forgotten?" to the forget screen, puts the cursor (the summary screen's byte, calibrated with Down, Down, Up, Up and read back
+        after every press) on that move and presses A; ``None`` answers No and then YES to "Stop trying to teach X?". Presses nothing when
+        that question is not open."""
         goal = {"type": "learn_move", "forget": forget, "field": True}
         s = self._state()
         d = self.menus
         sig = self.profile.mode_signatures.get("move_forget")
-        cur_sym = self.profile.symbols.get("gMoveForgetCursor")
-        if sig is None or cur_sym is None:
-            return goal_result("failed", goal, "not_discovered", 0, s, "needs mode:move_forget and gMoveForgetCursor: run `nuz discover <rom> --only learn_move` at this prompt")
+        miss = [m for m in learn_discovered(self.profile, slot=forget is not None) if m != "battle_signatures.yes_no"]
+        if miss:
+            return goal_result("failed", goal, "not_discovered", 0, s, f"needs {', '.join(miss)}: run `nuz discover <rom> "
+                               "--only learn_move` at this prompt (test run); nothing pressed")
         if forget is not None and not (isinstance(forget, int) and 0 <= forget <= 3):
             return goal_result("failed", goal, "bad_slot", 0, s, "forget is a move slot 0-3, or None to skip")
         p0 = d.presses
@@ -501,10 +610,12 @@ class ItemsMixin:
             return out
 
         species0 = [(getattr(m, "personality", None), getattr(m, "species", None)) for m in s.party]
+        tm = self._tm_pending
 
         def evolutions() -> list:
             party = self._state().party
-            return [{"type": "evolution", "from": sp, "to": m.species, "slot": i + 1, "personality": p}
+            return [{"type": "evolution", "from": self._species_name(sp), "to": self._species_name(m.species),
+                     "to_species": m.species, "slot": i + 1, "personality": p}
                     for i, (p, sp) in enumerate(species0)
                     if (m := self._at(party, i, p)) is not None and getattr(m, "species", None) != sp]
 
@@ -525,16 +636,21 @@ class ItemsMixin:
             try:
                 hand, extra, steps = self._scenes_handed(d, allow, notes, who)
             except (MenuError, *BRIDGE_ERRORS) as e:
-                self._learn_allow_evo = True
+                self._learn_allow_evo, self._tm_pending = True, None
                 got = self._close_error(e, what, read)
                 return res("failed", got.pop("reason"), got.pop("hint"), notes=notes, **got)
             got = learned()
             if not hand and reason == "replaced" and not got["learned"]:
                 status, reason, what = "failed", "not_verified", ("pressed the forget A and the result pages and closed "
                                                                   "the menus, but no party Pokémon's moves changed: check `team`")
+            elif not hand and reason == "not_verified":
+                status = "failed"
             else:
                 status, reason = ("interrupted", hand[0]) if hand else ("done", reason)
             self._learn_allow_evo = allow if hand and hand[0] == "learn_move" else True
+            self._tm_pending = None
+            if tm:
+                got["qty"] = {"before": tm["qty_before"], "after": self._bag_qty(self._item_table()[tm["item_id"]])}
             out = res(status, reason, new_events=got.pop("new_events") + evolutions(), notes=notes,
                       **{"hint": what, **got, **extra})
             out["steps"] += steps
@@ -543,10 +659,18 @@ class ItemsMixin:
         try:
             on_forget = d._snap().cb2 == sig
             q = d.message()
+            # a TM counts only for the question naming its move (or the forget screen that question opened): a TM the
+            # player finished by hand must not turn a later move tutor's learn into a tm_taught
+            if tm and not (tm.get("seen") if on_forget else
+                           tm.get("move") and f"replaced with {flat(tm['move'])}?" in flat(q or "")):
+                tm = self._tm_pending = None
+            elif tm:
+                tm["seen"] = True
             # the party menu's question is ONE gStringVar4 with two page breaks (expansion strings.c
             # gText_PkmnNeedsToReplaceMove): use_item hands over on page 1, the YES/NO opens after two more pages
             paging = not on_forget and not d.yes_no() and d.screen() == "party_menu" and "should a move be deleted" in q
             if not on_forget and not paging and not (d.yes_no() and "should a move be deleted" in q):
+                self._tm_pending = None             # its question is not open: the TM's learn is over
                 return res("failed", "not_my_turn", "the field's 'Should a move be deleted...?' question is not open; nothing pressed")
             hm = self._hm_forget_check(d, forget)
             if hm:
@@ -560,19 +684,34 @@ class ItemsMixin:
                         break
                     d.tap("A", 30)                                      # a page turn of that same question
                 if not d.wait(d.yes_no, 12) or d.message() != q:
+                    self._tm_pending = None
                     return res("interrupted", "menu_desync", "turned the question's pages with A but its YES/NO did not "
                                f"open (screen shows {d.message()!r}); nothing more pressed")
             if forget is None:
+                who = self._learner(d)
                 # No, or B on the forget screen (twice at most: the first may only close "HM moves can't be
                 # forgotten"): both lead to "Stop trying to teach X?"
                 for _ in range(2 if on_forget else 1):
                     d.tap("B", 80)
                     if d.wait(lambda: d._snap().cb2 != sig, 6):
                         break
-                if not d.wait(d.yes_no, 12) or d.sel_cursor() != 0:
+                if not d.wait(d.yes_no, 12) or d.sel_cursor() != 0 or "stop trying to teach" not in d.message():
                     raise MenuError("menu_desync", "'Stop trying to teach' is not open with the cursor on YES")
+                asked = re.fullmatch(r"stop trying to teach (.+)\?", d.message())
+                skip = {"type": "move_skipped", "move": tm["move"] if tm else asked and self._move_named(asked[1]),
+                        "slot": who and who[0] + 1, "personality": who and getattr(who[1], "personality", None),
+                        **({"item": tm["item"]} if tm else {})}
+                if unknown := [k for k in ("move", "slot", "personality") if skip[k] is None]:
+                    skip["unknown"] = unknown
                 d.tap("A", 90)
-                return finish("skipped", "did not learn the move", lambda: {"learned": False, "new_events": []})
+                # as the battle learn: the skip is logged only once the game says "<mon> did not learn <move>."
+                if not d.wait(lambda: "did not learn" in d.message(), 12):
+                    return finish("not_verified", "pressed A on 'Stop trying to teach?' but 'did not learn' never showed: "
+                                  "the skip is not confirmed and not logged; check `team`",
+                                  lambda: {"learned": False, "new_events": []})
+                name = (getattr(who[1], "nickname", None) if who else None) or "the Pokémon"
+                return finish("skipped", f"{name} did not learn {skip['move'] or 'the move'}",
+                              lambda: {"learned": False, "new_events": [skip]})
             if not on_forget:
                 if d.sel_cursor() != 0:
                     raise MenuError("menu_desync", "the YES/NO cursor is not on YES")
@@ -593,12 +732,26 @@ class ItemsMixin:
                         learner, before, after = (i, m), old, m.moves
                         break
                 new = [m for m in after if m and m not in before]
-                events = [{"type": "move_learned", "move": m, "slot": learner[0] + 1, "personality": learner[1].personality,
-                           "forgot": next((b for b in before if b not in after), None)} for m in new]
-                return {"moves": {"before": before, "after": list(after)}, "learned": bool(new), "new_events": events}
+                # slot: the party slot counted from 1 (as since the first run); move_slot: the new move's index
+                events = [{"type": "tm_taught" if tm else "move_learned", "move": m, "slot": learner[0] + 1,
+                           "personality": learner[1].personality, "move_slot": list(after).index(m),
+                           "forgot": next((b for b in before if b not in after), None),
+                           **({"item": tm["item"]} if tm else {})} for m in new]
+                out = {"moves": {"before": before, "after": list(after)}, "learned": bool(new), "new_events": events}
+                if tm and new:
+                    out["item_event"] = self._use_events(s.party[learner[0]], learner[1], learner[0] + 1, True,
+                                                         tm["item"])["item"]
+                return out
 
-            d.move_cursor("gMoveForgetCursor", forget, "forget screen cursor")
-            if d.c.read(d._addr("gMoveForgetCursor"), 1)[0] != forget:
+            # the cursor byte is calibrated on the screen (Down, Down, Up, Up): no address of the summary struct is fixed
+            addr, why = calibrate_cursor(d.c, lambda k: d.tap(k, 30))
+            if addr is None:          # no B: on this screen B starts "Stop trying to teach?"
+                self._tm_pending = None
+                return res("failed", "menu_desync", f"the forget screen's cursor could not be found ({why}); pressed "
+                           "Down, Down, Up, Up there (then maybe Up, Up, Down, Down), no A on a move. By hand: press_buttons "
+                           "Up/Down one row at a time (`look` after each) to the move, A, then advance_dialog")
+            d.move_cursor(addr, forget, "forget screen cursor")
+            if d.c.read(addr, 1)[0] != forget:
                 raise MenuError("menu_desync", "the forget cursor is not on the chosen move")
             d.tap("A", 90)
             for _ in range(30):
@@ -616,11 +769,13 @@ class ItemsMixin:
                     break
                 # the stale "Which move should be forgotten?" (e.g. an HM refused) contains "forgot" but must not earn an A
                 if "forgotten" in msg or not any(w in msg for w in LEARN_TEXTS):
+                    self._tm_pending = None     # the menus are left as they are: the TM's learn is over
                     return res("interrupted", "unexpected_text", f"after the forget press the screen shows {msg!r}, not the learn texts; nothing more pressed",
                                **learned())
                 d.tap("A", 60)
             return finish("replaced", "the move was replaced", learned)
         except MenuError as e:
+            self._tm_pending = None                 # the menus are closed (or left as they are): the TM's learn is over
             back = d.back_to_overworld() if d.presses > p0 else True
             return res("interrupted", e.reason, e.hint + ("" if back else " (could not close the menus with B)"))
 
@@ -647,12 +802,10 @@ class ItemsMixin:
     def _hm_forget_check(self, d: MenuDriver, forget: int | None) -> str | None:
         """Why move slot ``forget`` can't be forgotten (an HM move: the game refuses it), or None. The learner is the
         party slot the item was used on (gPartyMenu.slotId, the party cursor byte); unreadable -> None (not checked)."""
-        sym = self.profile.symbols.get("gPartyMenuCursor")
-        if forget is None or sym is None:
+        who = self._learner(d) if forget is not None else None
+        if who is None:
             return None
-        party = self._state().party
-        idx = d.c.read(sym.addr, 1)[0]
-        mon = party[idx] if idx < len(party) else None
+        idx, mon = who
         moves = getattr(mon, "moves", None) or []
         if forget >= len(moves):
             return None
@@ -660,9 +813,34 @@ class ItemsMixin:
                if str(v.get("name", "")).lower().startswith("hm") and v.get("tm_move")}
         if moves[forget] not in hms:
             return None
-        return (f"move slot {forget} of {getattr(mon, 'nickname', None) or f'party slot {idx + 1}'} is an HM move and "
+        return (f"move slot {forget} of {getattr(mon, 'nickname', None) or f'party slot {idx}'} is an HM move and "
                 "can't be forgotten; nothing pressed. Call learn_move again with another slot, or learn_move(None) to "
                 "keep the old moves.")
+
+    def _learner(self, d: MenuDriver) -> tuple[int, object] | None:
+        """(party index, Pokémon) the item was used on (gPartyMenu.slotId, the party cursor byte); None when unreadable."""
+        sym = self.profile.symbols.get("gPartyMenuCursor")
+        if sym is None:
+            return None
+        party = self._state().party
+        idx = d.c.read(sym.addr, 1)[0]
+        return (idx, party[idx]) if idx < len(party) else None
+
+    def _species_name(self, sid):
+        """A species' name for the log (D-189); its id when the tables cannot be read."""
+        try:
+            return self.battle.tables.species(sid).name
+        except Exception:  # noqa: BLE001
+            return sid
+
+    def _move_named(self, text: str) -> str | None:
+        """The move's own name for the game's (lowercased) text of it; None when the tables do not know it."""
+        try:
+            t = self.battle.tables
+            i = t.move_id(text)
+            return t.move(i).name if i is not None else None
+        except Exception:  # noqa: BLE001
+            return None
 
     def _changed(self, before, now) -> bool:
         if now is None:
@@ -674,12 +852,15 @@ class ItemsMixin:
         p = before.personality
         new: list[dict] = []
         if now.species != before.species:
-            new.append({"type": "evolution", "from": before.species, "to": now.species, "slot": slot, "personality": p})
+            new.append({"type": "evolution", "from": self._species_name(before.species), "to": self._species_name(now.species),
+                        "to_species": now.species, "slot": slot, "personality": p})
         if now.level > before.level:
             new.append({"type": "level_up", "level": now.level, "slot": slot, "personality": p, "species": now.species})
         learned = [m for m in now.moves if m and m not in before.moves]
         for m in learned:
-            new.append({"type": "tm_taught" if tm else "move_learned", "move": m, "slot": slot, "personality": p, "item": name})
+            new.append({"type": "tm_taught" if tm else "move_learned", "move": m, "slot": slot, "personality": p, "item": name,
+                        "move_slot": list(now.moves).index(m)})
+        # field item/level/move events log `slot` counted from 1, as since the first run; the MCP shows them from 0
         item = {"type": "item_used", "item": name, "slot": slot, "personality": p,
                 "effect": {"hp": [before.hp, now.hp], "level": [before.level, now.level],
                            "status": [before.status, now.status], "pp": [list(before.pp), list(now.pp)]}}
@@ -711,5 +892,81 @@ class ItemsMixin:
                 return res("failed", "no_effect", self._state(), f"the game's response: {text!r} (the repel was not used up)")
             return res("done", "used", self._state(), qty={"before": qty0, "after": q1}, notes=notes,
                        item_event={"type": "repel_used", "item": name, "item_id": rec["id"], "qty_before": qty0, "qty_after": q1})
+
+        return self._menu_run(goal, s, body, item=name)
+
+    # -- Exp. Share ------------------------------------------------------------------------------
+    def _exp_share_rec(self) -> dict | None:
+        iid = ((self.profile.mechanics or {}).get("exp_share") or {}).get("item")
+        return self._item_table().get(iid) if iid is not None else self._find_item("Exp. Share")[0]
+
+    def exp_share(self) -> dict:
+        """{have, on, kind, source}, read-only. kind from profile mechanics.exp_share (`nuz extract --only items`):
+        party (a key item toggling I_EXP_SHARE_FLAG: on is that flag), held (on: a party Pokemon holds it), none,
+        unknown (not extracted). on is None when it cannot be read."""
+        m = (self.profile.mechanics or {}).get("exp_share")
+        kind = (m or {}).get("kind", "unknown")
+        if kind == "none":
+            return {"have": False, "on": None, "kind": "none", "source": "this ROM has no Exp. Share item"}
+        rec = self._exp_share_rec()
+        have = bool(rec) and self._bag_qty(rec) > 0
+        if kind == "held":
+            held = bool(rec) and any(getattr(p, "held_item", None) == rec["id"] for p in self._state().party)
+            return {"have": have or held, "on": held, "kind": "held",
+                    "source": "a held item: on means a party Pokemon holds it (give_item / take_item)"}
+        if kind != "party":
+            return {"have": have, "on": None, "kind": "unknown",
+                    "source": "profile has no mechanics.exp_share: run `nuz extract <rom> --only items`"}
+        flag, s = m.get("flag"), self._state()
+        if flag is None:
+            return {"have": have, "on": None, "kind": "party",
+                    "source": "key item, but its flag did not decode from the ROM: " + "; ".join(m.get("evidence", []))}
+        if not s.flags:
+            return {"have": have, "on": None, "kind": "party", "source": f"flag {flag:#x}, but sb1.flags is not readable"}
+        return {"have": have, "on": s.flag(flag), "kind": "party",
+                "source": f"flag {flag:#x} (I_EXP_SHARE_FLAG, decoded from the item's use function)"}
+
+    def set_exp_share(self, on: bool) -> dict:
+        """Use the key-item Exp. Share from the bag until it is ``on``, read back from its flag; when the flag cannot
+        be read, from the game's "turned on" / "turned off" text (then at most two uses: the first text shows which
+        way it went)."""
+        on = bool(on)
+        goal = {"type": "set_exp_share", "on": on}
+        s, info = self._state(), self.exp_share()
+
+        def refuse(status, reason, hint=None):
+            return {**goal_result(status, goal, reason, 0, s, hint), "exp_share": info}
+
+        if info["kind"] == "held":
+            return refuse("failed", "not_toggleable", "this ROM's Exp. Share is a held item: give_item it to a party "
+                                                      "Pokemon (on) or take_item it back (off)")
+        rec = self._exp_share_rec()
+        if info["kind"] == "none" or rec is None or not info["have"]:
+            return refuse("failed", "no_exp_share", "no Exp. Share in the bag (nothing pressed)")
+        if info["on"] is not None and info["on"] == on:
+            return refuse("done", "already")
+        name, texts = rec["name"], []
+
+        def said() -> bool | None:
+            t = texts[-1] if texts else ""
+            return True if "turned on" in t else False if "turned off" in t else None
+
+        def body(d, res):
+            for _ in range(1 if info["on"] is not None else 2):
+                self._open_item_menu(d, rec, name, f"use {name}")
+                d.wait(lambda: "turned o" in d.message(), 12)
+                texts.append(d.message())
+                if not d.back_to_overworld():
+                    return res("failed", "not_closed", hint=f"used {name}, but the bag did not close with B: close it by hand",
+                               texts=texts)
+                if said() is not (not on):
+                    break                       # used twice only to undo a use whose text went the wrong way
+            now = self.exp_share()
+            got = now["on"] if now["on"] is not None else said()
+            if got is not on:
+                return res("failed", "unverified", self._state(), f"used {name} {len(texts)}x but read back on={now['on']}, "
+                           f"game text {texts!r}: not on={on}", exp_share=now, texts=texts)
+            return res("done", "toggled", self._state(), exp_share=now, texts=texts,
+                       verified_by="flag" if now["on"] is not None else "text")
 
         return self._menu_run(goal, s, body, item=name)

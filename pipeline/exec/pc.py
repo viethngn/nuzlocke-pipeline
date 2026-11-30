@@ -12,12 +12,25 @@ failed/interrupted with the reason. Nothing writes memory.
 """
 from __future__ import annotations
 
-import re
 from types import SimpleNamespace
 
-from pipeline.exec.menus import BRIDGE_ERRORS, MenuDriver, MenuError, flat
+from pipeline.exec.dialogue import INTERACT_REFUSALS
+from pipeline.exec.field import held_hint
+from pipeline.exec.travel import STALE_HINT, door_stop_hint, said_for, trip_stop
+from pipeline.exec.menus import MenuDriver, MenuError, not_ours_hint
 from pipeline.exec.result import goal_result
 from pipeline.rom.charmap import decode_text
+from pipeline.state.storage import box_index
+
+
+def with_trip(out: dict, trip: dict, now) -> dict:
+    """A PC or Mart result after a walk there: the tiles walked count in `steps` (with the presses) and `moved` says
+    from where to where (``now``: the state at the end); a result that already says `moved` is left as it is."""
+    if trip.get("steps") and "moved" not in out:
+        out["steps"] = out.get("steps", 0) + trip["steps"]
+        out["moved"] = {"from": trip["from"], "steps": trip["steps"],
+                        "to": {"map": f"{now.map_group}.{now.map_num}", "at": [now.x, now.y]}}
+    return out
 
 ALLOWED_ENTRIES = ("STORE", "WITHDRAW", "MOVE", "PLACE")   # the only Pokémon-menu entries A is ever pressed on
 PARTY_SLOTS = 6
@@ -202,7 +215,7 @@ class PcDriver(MenuDriver):
             if pos == idx:
                 return
             self.press_until("Down", lambda: self.pc_cursor()[1], (pos + 1) % (PARTY_SLOTS + 1), "party cursor")
-        raise MenuError("menu_desync", f"the party cursor never reached slot {idx + 1}", self.pc_screen())
+        raise MenuError("menu_desync", f"the party cursor never reached party slot {idx}", self.pc_screen())
 
     def to_title(self) -> None:
         """Up until the cursor is on the box title (area 2): the row above the first box row."""
@@ -233,7 +246,7 @@ class PcDriver(MenuDriver):
             key, nxt = ("Right", (cur + 1) % n) if fwd <= n // 2 else ("Left", (cur - 1) % n)
             self.press_until(key, self.cur_box, nxt, "box arrow")
         if self.cur_box() != target:
-            raise MenuError("menu_desync", f"the displayed box never reached box {target + 1}", self.pc_screen())
+            raise MenuError("menu_desync", f"the displayed box never reached box {target}", self.pc_screen())
 
     def box_goto(self, slot: int) -> None:
         """Box area: the cursor onto box slot ``slot`` (0-based): off the title with Down, then Left/Right, then
@@ -256,7 +269,7 @@ class PcDriver(MenuDriver):
             else:
                 key, nxt = ("Down", pos + cols) if r < rt else ("Up", pos - cols)
             self.press_until(key, lambda: self.pc_cursor()[1], nxt, "box cursor")
-        raise MenuError("menu_desync", f"the box cursor never reached slot {slot + 1}", self.pc_screen())
+        raise MenuError("menu_desync", f"the box cursor never reached box slot {slot}", self.pc_screen())
 
     def mon_menu_pick(self, text: str, what: str) -> None:
         """A on the Pokémon under the cursor, wait for its menu, pick ``text`` (only STORE/WITHDRAW/MOVE/PLACE)."""
@@ -301,7 +314,7 @@ class PcDriver(MenuDriver):
             key, nxt = ("Right", (cur + 1) % n) if fwd <= n // 2 else ("Left", (cur - 1) % n)
             arrow(key, nxt)
         if self.chooser() != target:
-            raise MenuError("menu_desync", f"{what}: the chooser never reached box {target + 1}")
+            raise MenuError("menu_desync", f"{what}: the chooser never reached box {target}")
         self.tap("A", 60)
 
     # -- leaving: back_to_overworld (MenuDriver) on the PC screens. Every PC screen takes B as cancel; an unknown
@@ -330,18 +343,6 @@ class PcMixin:
 
     # -- helpers ---------------------------------------------------------------------------
     @staticmethod
-    def _box_index(storage: dict, box) -> int | None:
-        boxes = storage["boxes"]
-        if isinstance(box, bool):
-            return None
-        if isinstance(box, int) or (isinstance(box, str) and box.strip().isdigit()):
-            i = int(box) - 1
-            return i if 0 <= i < len(boxes) else None
-        want = flat(str(box))
-        hits = [b["index"] for b in boxes if flat(b["name"]) == want]
-        return hits[0] if len(hits) == 1 else None
-
-    @staticmethod
     def _others_alive(party: list, slot: int) -> bool:
         """The game's STORE check (IsRemovingLastPartyMon): some party member other than ``slot`` (1-based) is a
         living non-egg, whatever the stored one's own HP. An unreadable member counts as not alive."""
@@ -366,93 +367,109 @@ class PcMixin:
         per = max([m["slot"] for b in storage["boxes"] for m in b["mons"]] + [29]) + 1
         return next((s for s in range(per) if s not in used), None)
 
-    def _find_pc(self, personality: int, storage: dict | None = None):
+    def _find_pc(self, key: int, storage: dict | None = None):
+        """(box, slot) of the boxed Pokémon whose _mon_key is ``key`` (not personality alone: Ninjask/Shedinja share one)."""
         st = storage if storage is not None else self._read_pc()
         for b in st["boxes"]:
             for m in b["mons"]:
-                if getattr(m["mon"], "personality", None) == personality:
+                if self._mon_key(m["mon"]) == key:
                     return b["index"], m["slot"]
         return None
 
     # -- reaching the PC --------------------------------------------------------------------
-    def _reach_pc(self, goal: dict, s, res):
-        """Stand in front of a Center PC and open its menu. Returns None when the PC menu is open, else a result."""
+    def _reach_pc(self, goal: dict, s, res, confirm: bool = False, trip: dict | None = None):
+        """Stand in front of a Center PC and open its menu. Returns None when the PC menu is open, else a result.
+        ``confirm`` goes to the travel (its encounter_at_risk stop is handed back); ``trip`` gets {from, steps} walked."""
+        trip = trip if trip is not None else {}
         nav = self._nav()
         pcs = {p["map"]: p for p in nav.places if p["kind"] == "pc"}
         if not pcs:
             return res("failed", "no_places", hint="extracted/places.json has no PC tile (run nuz extract --only places)")
         key = f"{s.map_group}.{s.map_num}"
         steps = 0
+        trip.update({"from": {"map": key, "at": [s.x, s.y]}, "steps": 0})
+        if key not in pcs and getattr(self, "_graph_stale", bool)():
+            return res("failed", "world_graph_stale", hint=STALE_HINT)
         if key not in pcs:
-            t = self.travel_to("pokemon_center")
+            t = self.travel_to("pokemon_center", confirm=confirm)
             steps += t.get("steps", 0)
+            trip["steps"] = steps
             if t["status"] != "done":
-                return res(t["status"], t["reason"], self._state(), t.get("hint"), legs=t.get("legs"),
-                           resume="call the tool again to continue")
+                now = self._state()
+                kw = {k: t[k] for k in ("trainers", "grass", "blocked", "repeated_stop") if t.get(k)}
+                if steps:       # the walk stopped part-way: the player is no longer where the call began
+                    kw["moved"] = {"from": {"map": key, "at": [s.x, s.y]}, "steps": steps,
+                                   "to": {"map": f"{now.map_group}.{now.map_num}", "at": [now.x, now.y]}}
+                # a block or a failed plan is met again by the same call: the travel replans the same way
+                stuck = t["status"] == "failed" or t["reason"] == "blocked"
+                hint = said_for(t.get("hint") or "", "the tool") or None
+                if t["reason"] == "trainer_ahead":
+                    hint = (f"{t.get('hint')}. The PC tools take no fight_trainers or detour_limit: walk there first "
+                            'with travel_to("pokemon_center", fight_trainers=True) (or travel_to("pokemon_center", '
+                            "detour_limit=None) to walk around), then call the tool again")
+                elif t["reason"] == "door_condition_unknown":
+                    hint, kw["doors"] = door_stop_hint(hint, "The PC tools take", "pokemon_center"), t.get("doors")
+                elif stuck:
+                    hint = (f"{hint or t['reason']}. Calling the tool again meets the same stop until the way is clear; "
+                            "or walk to another Center with travel_to first, then call the tool again")
+                kw.update(trip_stop(t, "the tool"))     # travel's resume (none where it gives none), ride, door, ...
+                if t["reason"] in ("trainer_ahead", "door_condition_unknown"):
+                    kw["resume"] = "walk there with travel_to first (see hint), then call the tool again"
+                return res(t["status"], t["reason"], now, hint, legs=t.get("legs"), steps=steps, **kw)
             s = self._state()
             key = f"{s.map_group}.{s.map_num}"
             if key not in pcs:
                 return res("failed", "not_in_center", s, hint=f"travel ended on map {key}, not in a Pokémon Center")
         tile = pcs[key]["tile"]
         world = self.world_cache.get(self.client, self.profile, self.rom, s)
-        spot = self._nurse_spot(world, s, tile)
+        spot, s, held = self._front_spot(world, s, tile)
+        if s.mode != "overworld":
+            return res(*self._not_walkable(s))
+        if spot is None and held:
+            return res("failed", "pc_blocked", s, held_hint(held, "this PC", "another Center's PC: "
+                       "travel_to('<town> pokemon center'), then call again"),
+                       blocked_by={k: held[0][k] for k in ("local_id", "at")})
         if spot is None:
             return res("failed", "no_access_to_pc", s, hint="no reachable tile in front of the PC")
         stand, face = spot
         if (s.x, s.y) != stand:
-            w = self.walk_to(*stand)
+            # the PC tools take no detour_limit: inside a Center a way around is never long enough to ask about
+            w = self.walk_to(*stand, confirm=True, detour_limit=None)
+            trip["steps"] += w.get("steps", 0)
             if w["status"] != "done":
                 return res(w["status"], w["reason"], self._state(), w.get("hint"))
         r = self.interact(face)
         st = self._state()
         text = " ".join(x for x in (r.get("hint"), st.text) if x)
-        if r["status"] == "interrupted" and r["reason"] == "battle":
-            return res("interrupted", "battle", st)
-        if r["reason"] != "choice_prompt" or not re.search(r"\bpc\b", text, re.I):
-            return res("failed", "no_pc_menu", st, text or None, text_seen=text or None)
+        if r["status"] == "interrupted" and r["reason"] in ("battle", "moved") or r["reason"] in INTERACT_REFUSALS:
+            return res(r["status"], r["reason"], st, r.get("hint"))
+        sc = self.pc_driver.pc_screen()
+        if sc == "pc_menu":
+            return None
+        if sc in ("pc_main", "pss"):  # our own screen: B (only B) closes it
+            closed = self.pc_driver.back_to_overworld()
+            return res("failed", "no_pc_menu", self._state(), text or None, text_seen=text or None, closed=closed)
+        return res("failed", "no_pc_menu", st, not_ours_hint(r["reason"], sc, text, "the PC menu"), text_seen=text or None,
+                   closed=False)
         return None
 
     # -- the shared shell -----------------------------------------------------------------------
-    def _pc_run(self, goal: dict, s, body, **extra) -> dict:
+    def _pc_run(self, goal: dict, s, body, confirm: bool = False, **extra) -> dict:
         d = self.pc_driver
-        presses0 = d.presses
         held: list = []                                # a Pokémon taken out of a box by this goal, not yet placed
-
-        def res(status, reason, st=None, hint=None, **kw):
-            out = goal_result(status, goal, reason, d.presses - presses0, st or s, hint)
-            out.update(extra)
-            out.update(kw)
-            return out
-
-        try:
-            d.check()
-            if self._state().mode != "overworld":
-                return res("failed", "not_in_overworld", hint="the PC opens from the overworld only; nothing pressed")
-            r = self._reach_pc(goal, s, res)
-            if r is not None:
-                return r
-            d.open_storage()
-            return body(d, res, held)
-        except MenuError as e:
-            back = d.back_to_overworld() if d.presses > presses0 else True
-            st = self._state()
-            status = "failed" if e.reason in ("not_discovered", "bad_slot", "entry_not_found", "not_in_overworld", "last_pokemon") else "interrupted"
-            hint = e.hint + ("" if back else " (could not close the PC with B: close it by hand)")
-            if held:
-                hint += f" A Pokémon ({held[0]}) may still be in the cursor's hand: check `pc` and the party."
-            return res(status, e.reason, st, hint)
-        except BRIDGE_ERRORS as e:
-            hand = f"; a Pokémon ({held[0]}) may still be in the cursor's hand: check `pc` and the party" if held else ""
-            st, hint = d.after_bridge_error(e, d.presses > presses0, self._state, hand)
-            return res("interrupted", "bridge_error", st, hint)
+        trip: dict = {}
+        out = self._goal_run(d, goal, s, lambda d, res: body(d, res, held),
+                             reach=lambda res: self._reach_pc(goal, s, res, confirm, trip=trip) or d.open_storage(),
+                             failed=("bad_slot", "last_pokemon"), opens="the PC opens", noun="the PC", held=held, **extra)
+        return with_trip(out, trip, self._state()) if trip.get("steps") else out
 
     # -- pc_deposit ---------------------------------------------------------------------------
-    def pc_deposit(self, slot: int, box, why: str = "manual") -> dict:
+    def pc_deposit(self, slot: int, box, why: str = "manual", confirm: bool = False) -> dict:
         goal = {"type": "pc_deposit", "slot": slot, "box": box}
         s = self._state()
         n = len(s.party)
         if not isinstance(slot, int) or isinstance(slot, bool) or not 1 <= slot <= n or not hasattr(s.party[slot - 1], "personality"):
-            return goal_result("failed", goal, "bad_slot", 0, s, f"party slots are 1..{n}")
+            return goal_result("failed", goal, "bad_slot", 0, s, f"party slots count from 0: 0..{n - 1}")
         if not self._others_alive(s.party, slot):
             return goal_result("failed", goal, "last_pokemon", 0, s, "no other party Pokémon is alive and not an egg: the "
                                "game refuses STORE (\"That's your last POKéMON!\"); catch or withdraw a living one first")
@@ -463,13 +480,15 @@ class PcMixin:
             return goal_result("failed", goal, "not_discovered", 0, s, f"the PC cannot be read: {e}")
         if not isinstance(st.get("boxes"), list):
             return goal_result("failed", goal, "not_discovered", 0, s, "PC storage is not discovered (nuz discover --only storage)")
-        b = self._box_index(st, box)
+        b = box_index(st, box)
         if b is None:
-            return goal_result("failed", goal, "bad_box", 0, s, f"boxes are 1..{len(st['boxes'])} or a box name")
+            return goal_result("failed", goal, "bad_box", 0, s, f"boxes count from 0: 0..{len(st['boxes']) - 1}, or a box name")
         free = self._free_slot(st, b)
         if free is None:
-            return goal_result("failed", goal, "box_full", 0, s, f"box {b + 1} ({st['boxes'][b]['name']}) is full: pick another")
-        pers = mon.personality
+            return goal_result("failed", goal, "box_full", 0, s, f"box {b} ({st['boxes'][b]['name']}) is full: pick another")
+        pers, k = mon.personality, self._mon_key(mon)
+        # pc_* event data (box, slot, party_slot, from_box, from_slot) count from 1, as logged since the first run; the MCP
+        # boundary shows the player its copy counted from 0
         event = {"type": "pc_deposit", "personality": pers, "species": mon.species, "nickname": mon.nickname,
                  "box": b + 1, "box_name": st["boxes"][b]["name"], "slot": free + 1, "party_slot": slot, "why": why}
 
@@ -485,21 +504,21 @@ class PcMixin:
                     raise
                 raise MenuError("last_pokemon", "the game answered STORE with \"That's your last POKéMON!\": no other "
                                 "party Pokémon is alive and not an egg") from e
-            if not d.wait(lambda: self._find_pc(pers) is not None, POLL_STORAGE):
+            if not d.wait(lambda: self._find_pc(k) is not None, POLL_STORAGE):
                 raise MenuError("menu_desync", f"{mon.nickname} is not in a box after STORE")
             if not d.back_to_overworld():
                 return res("failed", "not_closed", hint="deposited, but the PC did not close with B")
-            now = self._find_pc(pers)
-            party = [getattr(m, "personality", None) for m in self._state().party]
-            if now is None or pers in party:
-                return res("failed", "not_deposited", hint=f"after the goal {mon.nickname} is {'still in the party' if pers in party else 'nowhere'}")
+            now = self._find_pc(k)
+            party = [self._mon_key(m) for m in self._state().party]
+            if now is None or k in party:
+                return res("failed", "not_deposited", hint=f"after the goal {mon.nickname} is {'still in the party' if k in party else 'nowhere'}")
             event.update(box=now[0] + 1, slot=now[1] + 1, box_name=st["boxes"][now[0]]["name"])
             return res("done", "deposited", self._state(), pc_event=event, box=now[0] + 1, box_slot=now[1] + 1)
 
-        return self._pc_run(goal, s, body)
+        return self._pc_run(goal, s, body, confirm=confirm)
 
     # -- pc_withdraw -----------------------------------------------------------------------------
-    def pc_withdraw(self, box, box_slot: int, why: str = "manual") -> dict:
+    def pc_withdraw(self, box, box_slot: int, why: str = "manual", confirm: bool = False) -> dict:
         goal = {"type": "pc_withdraw", "box": box, "box_slot": box_slot}
         s = self._state()
         try:
@@ -508,17 +527,17 @@ class PcMixin:
             return goal_result("failed", goal, "not_discovered", 0, s, f"the PC cannot be read: {e}")
         if not isinstance(st.get("boxes"), list):
             return goal_result("failed", goal, "not_discovered", 0, s, "PC storage is not discovered (nuz discover --only storage)")
-        b = self._box_index(st, box)
+        b = box_index(st, box)
         if b is None:
-            return goal_result("failed", goal, "bad_box", 0, s, f"boxes are 1..{len(st['boxes'])} or a box name")
+            return goal_result("failed", goal, "bad_box", 0, s, f"boxes count from 0: 0..{len(st['boxes']) - 1}, or a box name")
         if not isinstance(box_slot, int) or isinstance(box_slot, bool) or not 1 <= box_slot <= 30:
-            return goal_result("failed", goal, "bad_slot", 0, s, "box slots are 1..30 (row by row, 6 across)")
+            return goal_result("failed", goal, "bad_slot", 0, s, "box slots count from 0: 0..29 (row by row, 6 across)")
         mon = self._box_mon(st, b, box_slot - 1)
         if mon is None or not hasattr(mon, "personality"):
-            return goal_result("failed", goal, "empty_slot", 0, s, f"box {b + 1} slot {box_slot} holds no Pokémon")
+            return goal_result("failed", goal, "empty_slot", 0, s, f"box {b} slot {box_slot - 1} holds no Pokémon")
         if len(s.party) >= PARTY_SLOTS:
             return goal_result("failed", goal, "party_full", 0, s, "the party has 6 Pokémon: deposit one first")
-        pers = mon.personality
+        pers, k = mon.personality, self._mon_key(mon)
         name = mon.nickname or str(mon.species)
         event = {"type": "pc_withdraw", "personality": pers, "species": mon.species, "nickname": mon.nickname,
                  "box": b + 1, "box_name": st["boxes"][b]["name"], "slot": box_slot, "why": why}
@@ -531,23 +550,23 @@ class PcMixin:
             if d.pc_cursor() != (d.lay["areas"]["box"], box_slot - 1) or d.cur_box() != b:
                 raise MenuError("menu_desync", "the cursor is not on the Pokémon to withdraw")
             now = self._box_mon(self._read_pc(), b, box_slot - 1)
-            if now is None or now.personality != pers:
-                raise MenuError("menu_desync", f"box {b + 1} slot {box_slot} no longer holds {name}")
+            if now is None or self._mon_key(now) != k:
+                raise MenuError("menu_desync", f"box {b} slot {box_slot - 1} no longer holds {name}")
             d.mon_menu_pick("WITHDRAW", f"withdraw {name}")
-            if not d.wait(lambda: self._find_pc(pers) is None, POLL_STORAGE):
+            if not d.wait(lambda: self._find_pc(k) is None, POLL_STORAGE):
                 raise MenuError("menu_desync", f"{name} is still in the box after WITHDRAW")
             if not d.back_to_overworld():
                 return res("failed", "not_closed", hint="withdrawn, but the PC did not close with B")
-            party = [getattr(m, "personality", None) for m in self._state().party]
-            if pers not in party:
+            party = [self._mon_key(m) for m in self._state().party]
+            if k not in party:
                 return res("failed", "not_withdrawn", hint=f"{name} left the box but is not in the party")
-            event["party_slot"] = party.index(pers) + 1
+            event["party_slot"] = party.index(k) + 1
             return res("done", "withdrawn", self._state(), pc_event=event, party_slot=event["party_slot"])
 
-        return self._pc_run(goal, s, body)
+        return self._pc_run(goal, s, body, confirm=confirm)
 
     # -- pc_move -------------------------------------------------------------------------------
-    def pc_move(self, from_box, from_slot: int, to_box, why: str = "manual") -> dict:
+    def pc_move(self, from_box, from_slot: int, to_box, why: str = "manual", confirm: bool = False) -> dict:
         goal = {"type": "pc_move", "from_box": from_box, "from_slot": from_slot, "to_box": to_box}
         s = self._state()
         try:
@@ -556,20 +575,20 @@ class PcMixin:
             return goal_result("failed", goal, "not_discovered", 0, s, f"the PC cannot be read: {e}")
         if not isinstance(st.get("boxes"), list):
             return goal_result("failed", goal, "not_discovered", 0, s, "PC storage is not discovered (nuz discover --only storage)")
-        fb, tb = self._box_index(st, from_box), self._box_index(st, to_box)
+        fb, tb = box_index(st, from_box), box_index(st, to_box)
         if fb is None or tb is None:
-            return goal_result("failed", goal, "bad_box", 0, s, f"boxes are 1..{len(st['boxes'])} or a box name")
+            return goal_result("failed", goal, "bad_box", 0, s, f"boxes count from 0: 0..{len(st['boxes']) - 1}, or a box name")
         if fb == tb:
             return goal_result("failed", goal, "same_box", 0, s, "pick a different box: moving inside a box is not supported")
         if not isinstance(from_slot, int) or isinstance(from_slot, bool) or not 1 <= from_slot <= 30:
-            return goal_result("failed", goal, "bad_slot", 0, s, "box slots are 1..30 (row by row, 6 across)")
+            return goal_result("failed", goal, "bad_slot", 0, s, "box slots count from 0: 0..29 (row by row, 6 across)")
         mon = self._box_mon(st, fb, from_slot - 1)
         if mon is None or not hasattr(mon, "personality"):
-            return goal_result("failed", goal, "empty_slot", 0, s, f"box {fb + 1} slot {from_slot} holds no Pokémon")
+            return goal_result("failed", goal, "empty_slot", 0, s, f"box {fb} slot {from_slot - 1} holds no Pokémon")
         free = self._free_slot(st, tb)
         if free is None:
-            return goal_result("failed", goal, "box_full", 0, s, f"box {tb + 1} ({st['boxes'][tb]['name']}) is full")
-        pers = mon.personality
+            return goal_result("failed", goal, "box_full", 0, s, f"box {tb} ({st['boxes'][tb]['name']}) is full")
+        pers, k = mon.personality, self._mon_key(mon)
         name = mon.nickname or str(mon.species)
         event = {"type": "pc_move", "personality": pers, "species": mon.species, "nickname": mon.nickname,
                  "from_box": fb + 1, "from_slot": from_slot, "box": tb + 1, "box_name": st["boxes"][tb]["name"],
@@ -581,45 +600,62 @@ class PcMixin:
             d.set_box(fb)
             d.box_goto(from_slot - 1)
             now = self._box_mon(self._read_pc(), fb, from_slot - 1)
-            if d.cur_box() != fb or now is None or now.personality != pers:
-                raise MenuError("menu_desync", f"box {fb + 1} slot {from_slot} no longer holds {name}")
+            if d.cur_box() != fb or now is None or self._mon_key(now) != k:
+                raise MenuError("menu_desync", f"box {fb} slot {from_slot - 1} no longer holds {name}")
             d.mon_menu_pick("MOVE", f"pick up {name}")
             held.append(name)
-            if not d.wait(lambda: self._find_pc(pers) is None, POLL_STORAGE):
+            if not d.wait(lambda: self._find_pc(k) is None, POLL_STORAGE):
                 raise MenuError("menu_desync", f"{name} was not picked up")
             d.to_title()
             d.set_box(tb)
             d.box_goto(free)
             if d.cur_box() != tb or d.pc_cursor() != (d.lay["areas"]["box"], free):
-                raise MenuError("menu_desync", f"the cursor is not on the free slot {free + 1} of box {tb + 1}")
+                raise MenuError("menu_desync", f"the cursor is not on the free slot {free} of box {tb}")
             d.mon_menu_pick("PLACE", f"place {name}")
-            if not d.wait(lambda: self._find_pc(pers) is not None, POLL_STORAGE):
+            if not d.wait(lambda: self._find_pc(k) is not None, POLL_STORAGE):
                 raise MenuError("menu_desync", f"{name} is not in a box after PLACE")
             held.clear()
             if not d.back_to_overworld():
                 return res("failed", "not_closed", hint="moved, but the PC did not close with B")
-            got = self._find_pc(pers)
+            got = self._find_pc(k)
             if got is None:
                 return res("failed", "not_moved", hint=f"{name} is nowhere after the move")
             event.update(box=got[0] + 1, slot=got[1] + 1)
             return res("done", "moved", self._state(), pc_event=event, box=got[0] + 1, box_slot=got[1] + 1)
 
-        return self._pc_run(goal, s, body)
+        return self._pc_run(goal, s, body, confirm=confirm)
 
     # -- bury / bench / unbench ------------------------------------------------------------------
-    def bury(self, slot: int, graveyard="last") -> dict:
-        """Deposit the dead party Pokémon in ``slot`` into the graveyard box."""
+    def bury(self, slot: int, graveyard="last", keep_item: bool = False, confirm: bool = False) -> dict:
+        """Deposit the dead party Pokémon in ``slot`` into the graveyard box. One holding an item is refused
+        (holds_item, nothing pressed) unless ``keep_item``: no tool reaches an item in the graveyard box."""
+        goal = {"type": "bury", "slot": slot}
         s = self._state()
         try:
             st = self._read_pc()
             g = self._graveyard(st, graveyard)
         except Exception as e:  # noqa: BLE001
-            return goal_result("failed", {"type": "bury", "slot": slot}, "not_discovered", 0, s, f"the PC cannot be read: {e}")
-        out = self.pc_deposit(slot, g + 1, why="bury")
-        out["goal"] = {"type": "bury", "slot": slot}
+            return goal_result("failed", goal, "not_discovered", 0, s, f"the PC cannot be read: {e}")
+        mon = s.party[slot - 1] if isinstance(slot, int) and not isinstance(slot, bool) and 1 <= slot <= len(s.party) else None
+        held = getattr(mon, "held_item", 0)
+        item = ((self._item_table().get(held) or {}).get("name") or f"item {held}") if held else None
+        # a last_pokemon refusal comes from pc_deposit, which presses nothing either; it still names the item below
+        if item and not keep_item and self._others_alive(s.party, slot):
+            out = goal_result("failed", goal, "holds_item", 0, s,
+                              f"{mon.nickname} holds {item}: take_item first, or bury(..., keep_item=True) to bury it "
+                              "with the item (it is then out of reach in the graveyard box)")
+            out["held_item"] = item
+            return out
+        out = self.pc_deposit(slot, g + 1, why="bury", confirm=confirm)
+        out["goal"] = goal
+        if item:
+            out["held_item"] = item
+            note = (f"{mon.nickname} held {item}: the item went to the graveyard box with it" if out.get("status") == "done"
+                    else f"{mon.nickname} holds {item}")
+            out["hint"] = f"{note}; {out['hint']}" if out.get("hint") else note
         return out
 
-    def bench(self, slot: int, box=None, graveyard="last") -> dict:
+    def bench(self, slot: int, box=None, graveyard="last", confirm: bool = False) -> dict:
         """Deposit the party Pokémon in ``slot`` into a non-graveyard box: ``box``, else the first with room."""
         goal = {"type": "bench", "slot": slot, "box": box}
         s = self._state()
@@ -633,13 +669,13 @@ class PcMixin:
             if pick is None:
                 return goal_result("failed", goal, "box_full", 0, s, "every box but the graveyard is full")
             box = pick + 1
-        elif self._box_index(st, box) == g:
+        elif box_index(st, box) == g:
             return goal_result("failed", goal, "graveyard_box", 0, s, "the graveyard box takes the dead only (use bury)")
-        out = self.pc_deposit(slot, box, why="bench")
+        out = self.pc_deposit(slot, box, why="bench", confirm=confirm)
         out["goal"] = goal
         return out
 
-    def unbench(self, box, box_slot: int) -> dict:
-        out = self.pc_withdraw(box, box_slot, why="unbench")
+    def unbench(self, box, box_slot: int, confirm: bool = False) -> dict:
+        out = self.pc_withdraw(box, box_slot, why="unbench", confirm=confirm)
         out["goal"] = {"type": "unbench", "box": box, "box_slot": box_slot}
         return out

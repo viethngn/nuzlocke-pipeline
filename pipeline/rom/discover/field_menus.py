@@ -382,10 +382,11 @@ PTR_SCAN = 128                  # bytes either side of gPartyMenuCursor searched
 ACTIONS_MAX = 64                # largest offset of the actions array inside the struct
 
 
-def _party_internal(c: EmuClient, out: Found, cursor: int, actions: int) -> None:
+def _party_internal(c: EmuClient, out: Found, cursor: int, actions: int) -> bool:
     """sPartyMenuInternal: the EWRAM pointer (near gPartyMenuCursor) to the heap struct whose actions[] array is
-    sPartySubmenuActions. Needed because that array moves with the heap: in a battle the submenu's ids are at
-    pointer + layouts.PartyMenuInternal.actions, not at the field address. Exactly one candidate must fit."""
+    sPartySubmenuActions. Needed because that array moves with the heap (in a battle, and per map: tides-04 item 95,
+    a Pokémon Center): the menu driver reads pointer + layouts.PartyMenuInternal.actions every time and never the
+    field address, which stays as evidence only. Exactly one candidate must fit."""
     lo = (cursor - PTR_SCAN) & ~3
     raw = c.read(lo, 2 * PTR_SCAN + 4)
     hits = []
@@ -397,7 +398,7 @@ def _party_internal(c: EmuClient, out: Found, cursor: int, actions: int) -> None
         out.pending["sPartyMenuInternal"] = (f"party menu internal pointer: {len(hits)} u32 within {PTR_SCAN} bytes of "
                                              f"gPartyMenuCursor point 0..{ACTIONS_MAX} bytes before sPartySubmenuActions "
                                              f"0x{actions:08X}; need exactly 1")
-        return
+        return False
     addr, ptr = hits[0]
     out.pending.pop("sPartyMenuInternal", None)
     out.add("sPartyMenuInternal", addr, 4,
@@ -405,6 +406,10 @@ def _party_internal(c: EmuClient, out: Found, cursor: int, actions: int) -> None
             f"{PTR_SCAN // 2} words that lands 0..{ACTIONS_MAX} before sPartySubmenuActions 0x{actions:08X} "
             f"(offset {actions - ptr})")
     out.layouts["PartyMenuInternal"] = {"actions": actions - ptr}
+    out.symbols["sPartySubmenuActions"].evidence.append(
+        f"a heap field (PartyMenuInternal.actions, block 0x{ptr:08X} on this map): evidence only, never read; the "
+        "submenu is read through sPartyMenuInternal + layouts.PartyMenuInternal.actions")
+    return True
 
 
 def _bag_symbols(c: EmuClient, out: Found) -> str:
@@ -513,7 +518,8 @@ def _drive_menus(c: EmuClient, out: Found, data: bytes, gm: int, over: int, smen
         else:
             texts2, base2 = got2
             fm["party_submenu_entries"] = texts2
-            _party_internal(c, out, pcur, out.symbols["sPartySubmenuActions"].addr)
+            if not _party_internal(c, out, pcur, out.symbols["sPartySubmenuActions"].addr):
+                ok = False                                      # the field menus cannot read the submenu without it
             fm["party_submenu_items_table"] = base2
             if _menu_cursor(c, out, "gPartySubmenuCursor", "party submenu", smenu, 0) is None:
                 ok = False

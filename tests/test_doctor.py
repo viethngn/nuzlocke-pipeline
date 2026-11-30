@@ -1,5 +1,6 @@
 import asyncio
 import json
+from types import SimpleNamespace
 
 from pipeline import cli, mcp_server
 from pipeline.rom import doctor
@@ -102,3 +103,58 @@ def test_learn_move_needs_the_yes_no_signature(monkeypatch):
 def test_battle_turn_switch_needs_come_from_the_switch_driver():
     from pipeline.battle.switch import NEEDS_SYMBOLS
     assert {f"symbol:{s}" for s in NEEDS_SYMBOLS} <= set(doctor.TOOL_NEEDS["battle_turn"][1])
+
+
+def test_heap_field_without_its_pointer_is_flagged(monkeypatch):
+    """tides-04 item 95: sPartySubmenuActions is a heap field; a profile holding it without sPartyMenuInternal +
+    layouts.PartyMenuInternal is flagged, and party_order then needs the pointer."""
+    from pipeline.rom.profile import load_profile
+    p = load_profile(ROM)
+    flagged = {u["what"] for u in doctor.unverified(p)}
+    assert "symbol:sPartySubmenuActions" not in flagged
+    # no pointer: learn_move calibrates the forget cursor on the screen every time
+    assert {"symbol:sStorage.menuItems", "symbol:sChooseBoxMenu.curBox", "symbol:gMoveForgetCursor"} <= flagged
+    p.symbols.pop("sPartyMenuInternal")
+    monkeypatch.setattr(doctor, "load_profile", lambda _id: p)
+    rep = doctor.diagnose(ROM, ["party_order"])
+    row = next(u for u in rep["unverified"] if u["what"] == "symbol:sPartySubmenuActions")
+    assert "heap field" in row["why"] and row["fix"][0] == "field_menus"
+    assert "symbol:sPartyMenuInternal" in rep["tools"][0]["missing"]
+
+
+def _diag_engine(monkeypatch, engine, tools):
+    from pipeline.rom.profile import load_profile
+    p = load_profile(ROM)
+    p.mechanics.pop("engine", None)
+    if engine:
+        p.mechanics["engine"] = engine
+    monkeypatch.setattr(doctor, "load_profile", lambda _id: p)
+    return doctor.diagnose(ROM, tools)
+
+
+def test_a_rom_on_another_engine_version_is_flagged_for_the_walk_battle_and_extracted_tools(monkeypatch):
+    from pipeline.rom.engine import ENGINE, engine_mismatch
+    tools = ["walk_to", "travel_to", "battle_turn", "area_info", "choose_party", "advance_dialog", "get_state",
+             "screenshot", "narrate"]
+    rep = _diag_engine(monkeypatch, "pokeemerald-expansion 1.10.0", tools)
+    by = {t["tool"]: t for t in rep["tools"]}
+    for t in ("walk_to", "travel_to", "battle_turn", "area_info", "choose_party", "advance_dialog", "get_state"):
+        assert "mechanics:engine" in by[t]["missing"], t
+        row = next(r for r in by[t]["requires"] if r["need"] == "mechanics:engine")
+        assert "1.10.0" in row["why"] and "1.9.3" in row["why"]
+    assert by["screenshot"]["status"] == "ready" and by["narrate"]["status"] == "ready"
+    out = doctor.render(rep)
+    assert "MISSING walk_to" in out and "needs mechanics:engine" in out and "1.10.0" in out
+    assert engine_mismatch(SimpleNamespace(mechanics={"engine": ENGINE})) is None
+
+
+def test_a_profile_without_the_engine_says_engine_not_recorded(monkeypatch):
+    rep = _diag_engine(monkeypatch, None, ["walk_to"])
+    row = next(r for r in rep["tools"][0]["requires"] if r["need"] == "mechanics:engine")
+    assert row["present"] is False and row["why"].startswith("engine not recorded")
+
+
+def test_seaglass_records_its_engine():
+    from pipeline.rom.engine import ENGINE, engine_mismatch
+    from pipeline.rom.profile import load_profile
+    assert load_profile(ROM).mechanics["engine"] == ENGINE and engine_mismatch(load_profile(ROM)) is None

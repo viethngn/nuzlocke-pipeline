@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 from pipeline.rom.extract.output import write_json
-from pipeline.rom.extract.story import HM_BADGE, METHOD_ROD
+from pipeline.rom.extract.story import METHOD_ROD
+from pipeline.rom.field_moves import field_move_badges, field_moves
 
 
 def start_nodes(areas: list[dict], graph) -> tuple[set[str], str]:
@@ -20,6 +21,7 @@ def start_nodes(areas: list[dict], graph) -> tuple[set[str], str]:
 
 
 def step_reach(ctx) -> None:
+    from pipeline.rom.extract.flags import flag_setters
     from pipeline.world.reach import apply_reach
 
     doc = ctx.data["areas"]
@@ -28,7 +30,10 @@ def step_reach(ctx) -> None:
     segments = ctx.data["bosses"]["segments"]
     areas = doc["areas"]
     seeds, evidence = start_nodes(areas, graph)
-    out = apply_reach(areas, graph, ev, segments, seeds, HM_BADGE, rods=METHOD_ROD)
+    setters = flag_setters(ctx.rom, ctx.profile, ctx.data["maps"])[0]      # the flag_setters step keeps no ctx.data
+    fm = field_moves(ctx.profile)
+    out = apply_reach(areas, graph, ev, segments, seeds, field_move_badges(ctx.profile), rods=METHOD_ROD,
+                      flag_setters=setters)
     r = out["reach"]
     write_json(ctx.rom_id, "areas", doc)
     changed = [a for a in areas if a["segment_basis"] == "reach" and a["first_segment_reach"] != a["first_segment"]]
@@ -42,12 +47,15 @@ def step_reach(ctx) -> None:
         "nodes reached": len(r.node_seg), "of": len(graph.nodes),
         "moves usable from segment": ", ".join(f"{m} {s}" for m, s in sorted(r.usable_seg.items())),
         "evidence": [evidence,
-                     "two passes: free (script_warp and flag_clear edges closed) and story (open); an area reachable only through "
+                     "two passes: free (script_warp and flag_clear edges closed, but a script warp checking only flags that "
+                     "scripts on reachable maps set opens then) and story (open); an area reachable only through "
                      "story edges gets max(story segment, level estimate) (basis reach+levels); the earlier candidate wins",
                      "gates: a move is open from the segment where its badge is owned and its HM item is "
                      "obtainable on a map reachable by then; ledge, water-to-land and flag_clear edges are open "
                      "(story flags are not simulated: a flag_clear edge may be a harmless NPC or a story blocker)",
-                     "HM badges are story.HM_BADGE, the Gen 3 rule (not verified in the ROM)"]})
+                     "HM badges from profile mechanics.field_moves: " + "; ".join(
+                         f"{m} {b} ({fm['evidence'].get(m) or fm.get('basis', 'no evidence')})"
+                         for m, b in fm["badges"].items())]})
     ctx.report.check("start node found", bool(seeds), evidence)
     ctx.report.check("every HM gate has an HM item", not r.moves_without_item,
                      ", ".join(r.moves_without_item) or "all located")
@@ -75,6 +83,6 @@ def step_reach(ctx) -> None:
     ctx.report.table("Reach vs levels conflicts", {"count": len(conflicts), "areas": sum(1 for a in areas if a.get("segment_conflict")),
                                                     "methods": len(conflicts) - sum(1 for a in areas if a.get("segment_conflict")),
                                                     "evidence": conflicts})
-    ctx.report.note("reach segment = earliest possible (all warps and connections free; boats and story-only "
-                    "blockers are not modelled); area `order` stays the confirmed/level order, `order_reach` is the reach order")
+    ctx.report.note("reach segment = earliest possible (all warps and connections free; a boat is modelled only as a "
+                    "script that hides the player and shows him on another map; story-only blockers are not modelled); area `order` stays the confirmed/level order, `order_reach` is the reach order")
     ctx.data["reach"] = r
