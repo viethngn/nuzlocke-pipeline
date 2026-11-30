@@ -813,6 +813,10 @@ TOPICS: dict[str, dict] = {
                               " two or more (`fullPct` is the full one, which applies if the other target faints "
                               "first; `fullPct_x2_if_you_move_first` its double against a hidden foe). A row with "
                               "`refused` opens a target screen not discovered for this ROM (battle_turn refuses it). "
+                              "`lock` (only when your Pokemon's moves are limited): {by, forced, turns} when it must "
+                              "use one move (Encore, Choice item, rampage, Bide, Uproar, a two-turn move), {by: "
+                              "recharging, skips_turn} while it recharges, else {blocked: {move: why}, turns} "
+                              "(Disable, Taunt, Torment, Imprison ...); the other rows show `blocked`. "
                               "The foe's moves come from RAM and its EVs are inferred: its numbers are estimates.",
             "battle_turn": "{\"move\": 0-3}: with every move at 0 PP, any slot presses FIGHT and the game uses Struggle"
                            " (`struggle: true`); under Encore (battle_preview warns: must use X) FIGHT opens no move "

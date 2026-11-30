@@ -2508,3 +2508,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** live-run note 350: `species_info("Vulpix")` said "unknown species" and suggested "Vulpix" twice (ids 37 and 961). A default form would be a guess, wrong when the player means the regional one.
 - **Cost if wrong / revisit when:** one extra call when the player means the common form; forms with the same name and types (Seaglass's ~10 Pikachu) differ only by id.
 - **Refs:** `pipeline/nuzlocke/lookups.py`, `tests/test_lookups_shared_names.py`, note 350
+
+### D-220 · 2026-12-01 · battle_preview shows move locks; Encore and Disable held until the game's end line
+- **By:** user (ruling: the preview must show a locked-in status for the player to decide)
+- **Scope:** general
+- **Decision:** a shared helper `move_lock(mon, cond, side, opp_mon)` (`pipeline/battle/condition_rules.py`) names what limits our active Pokémon's moves: forced (two-turn move, Bide, rampage, Uproar, Encore, Choice lock, with the move and turns left when known), recharging, or blocked moves (Disable, Taunt, Torment, Imprison, Heal Block, Throat Chop, Gravity). `battle_preview` adds it as a top-level `lock` and marks our other rows `blocked`. The conditions tracker keeps Encore and Disable (Gen 3: 3-6 and 2-5 turns) at "≈1" past their countdown until the game prints their end line, a switch or a faint.
+- **Why:** live-run note 352: Encore was detected but dropped one turn early (Gen 9 length 3), so the preview offered Morning Sun while the game forced Gust.
+- **Cost if wrong / revisit when:** a missed end line leaves the lock shown as "≈1" (in doubles `orders.py` would refuse a legal move until a switch). Charging turns (Solar Beam) are not tracked.
+- **Refs:** `pipeline/battle/conditions.py`, `condition_rules.py`, `preview.py`, `tests/test_move_lock.py`, note 352
