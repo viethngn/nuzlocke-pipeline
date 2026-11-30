@@ -316,6 +316,43 @@ def _method_families(ex, slots, fam, caught):
     return sorted(out, key=lambda g: -g["chance"])
 
 
+def _reachable_now(ex: Extracted, a: dict, state, ledger) -> str | None:
+    """The ways behind a game variable (`var_gated`) whose condition reads holding now, when opening them reaches the
+    area by the current segment and reach without them does not: "<way>, offered now (<check> reads <value>)". The
+    static segment stays (the late, safe value); an unread condition stays closed."""
+    from pipeline.exec.navigator import map_var
+    from pipeline.exec.travel import _ride_when
+    from pipeline.rom.extract.reach import start_nodes
+    from pipeline.world.graph import Graph
+    from pipeline.world.reach import compute_reach
+
+    seg = segment_index(ex.segments, badge_count(state, ledger), ex.bosses, getattr(ledger, "trainer_battles", None))
+    if seg is None or not ex._load("world_graph"):
+        return None
+    g = Graph.from_json(ex._load("world_graph"))
+    ways = [e for e in g.edges if _ride_when(e, state, None)]
+    if not ways:
+        return None
+    args = (g, [e for e in ex._load("script_events") or [] if not e.get("forbidden")], ex.segments,
+            start_nodes(list(ex.areas.values()), g)[0], ex.hm_badges)
+
+    def by_now(**kw) -> bool:
+        r = compute_reach(*args, flag_setters=ex._load("flag_setters"), **kw)
+        return any(r.map_seg.get(k, seg + 1) <= seg for k in a.get("maps") or ())
+    if by_now() or not by_now(open_edges={(e["from"], e["to"]) for e in ways}):
+        return None
+    mn, var = _map_names(ex), map_var(state)
+
+    def read(c) -> str:
+        return (f"flag {c['flag']} reads {'set' if state.flag(c['flag']) else 'clear'}" if "flag" in c
+                else f"variable {c['var']:#x} reads {var(c['var'])}")
+    # shortcut: every way that holds is named, not only the ones on this area's path; upgrade if several hold at once
+    return "; ".join(
+        f"{e.get('via') or 'the way from ' + (mn.get(e['map']) or e['map'])}, offered now ("
+        + " and ".join(map(read, next(p for p in e["var_when"] if _ride_when({**e, "var_when": [p]}, state, None))))
+        + ")" for e in ways)
+
+
 def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, area: str = "here",
               bag: dict | None = None, bag_flags: dict | None = None) -> dict:
     areas = ex.areas
@@ -349,6 +386,8 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
         out["note"] = note
     if a.get("segment_conflict"):
         out["segment_conflict"] = a["segment_conflict"]
+    if getattr(state, "flags", b"") and (now := _reachable_now(ex, a, state, ledger)):
+        out["reachable_now"] = now
     if run:
         ids = ex.ids_of(aid)
         used = [k for k in ledger.areas_used if k.split(":")[0] in ids]

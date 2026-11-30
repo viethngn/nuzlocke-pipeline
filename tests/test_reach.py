@@ -505,3 +505,13 @@ def test_areas_behind_dive_open_at_the_dive_segment():
     r = compute_reach(g, [hm_event("1.0", "Surf", 101, "Hm03"), hm_event("1.0", "Dive", 102, "Hm08")], SEGMENTS,
                       {"1.0:0"}, {"Surf": 5, "Dive": 7})
     assert r.map_seg["1.1"] == 7 and r.map_seg["1.2"] == 7
+
+
+def test_open_edges_open_only_the_var_gated_edges_named():
+    """Task 8: `open_edges` opens a var_gated edge (its condition read holding now); any other gate stays as reach has it."""
+    g = Graph(nodes=[node("1.0:0"), node("1.1:0"), node("1.2:0")],
+              edges=[{**edge("1.0:0", "1.1:0", "script_warp", "story"), "var_gated": True},
+                     edge("1.0:0", "1.2:0", "gate", "acro")])
+    assert "1.1" not in compute_reach(g, [], SEGMENTS, {"1.0:0"}, {}).map_seg
+    r = compute_reach(g, [], SEGMENTS, {"1.0:0"}, {}, open_edges={("1.0:0", "1.1:0"), ("1.0:0", "1.2:0")})
+    assert r.map_seg["1.1"] == 0 and "1.2" not in r.map_seg
