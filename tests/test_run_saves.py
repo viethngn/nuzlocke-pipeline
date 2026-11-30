@@ -131,3 +131,39 @@ def test_cli_recover_refuses_a_run_the_session_is_not_playing(tmp_path, monkeypa
     session.append(ctx.RunRef("rom", "run-A", runs / "run-A"))
     assert cli.main(argv) == 0
     assert len(c.loaded) == 1 and (runs / "run-A" / "events.jsonl").exists()
+
+
+def _goals(tmp_path):
+    return sorted(f.name for f in (tmp_path / "saves").glob("goal-*"))
+
+
+def test_a_dropped_goal_save_never_evicts_a_kept_one(tmp_path):
+    p = S.SavePolicy(Client(), tmp_path)
+    for i in range(1, 6):
+        p.at_goal_start(f"e{i:06d}")
+    assert p.at_goal_start("e000006") == "saves/goal-e000006.ss0"
+    assert p.drop_goal("e000006")
+    assert _goals(tmp_path) == [f"goal-e{i:06d}.ss0" for i in range(1, 6)]
+
+
+def test_next_goal_start_prunes_to_five_before_writing(tmp_path):
+    c = Client()
+    p = S.SavePolicy(c, tmp_path)
+    for i in range(1, 7):
+        p.at_goal_start(f"e{i:06d}")
+    assert len(_goals(tmp_path)) == 6
+    seen = []
+    c.save_state = lambda path: seen.append(_goals(tmp_path)) or Path(path).write_bytes(b"ss")
+    p.at_goal_start("e000007")
+    assert seen == [[f"goal-e{i:06d}.ss0" for i in range(2, 7)]]   # five on disk when the new one is written
+    assert _goals(tmp_path) == [f"goal-e{i:06d}.ss0" for i in range(2, 8)]
+
+
+def test_milestone_and_trainer_saves_never_pruned(tmp_path):
+    p = S.SavePolicy(Client(), tmp_path)
+    keep = [p.milestone("e000001", "gym-1"), p.before_trainer_battle("e000002")]
+    for i in range(3, 15):
+        p.at_goal_start(f"e{i:06d}")
+        p.drop_goal(f"e{i:06d}") if i % 2 else None
+    assert all((tmp_path / k).exists() for k in keep)
+    assert len(_goals(tmp_path)) <= 6
