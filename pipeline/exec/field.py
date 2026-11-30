@@ -72,6 +72,16 @@ class FieldMixin(StatusMixin):
             return bool(self.client.read(sym.addr + lay.get("flags_off", 0), 1)[0] & lay["underwater_bit"]), False
         return world.map.map_type == MAP_TYPE_UNDERWATER, True
 
+    def _on_water(self) -> bool | None:
+        """For a walk-started wild battle's method: True surfing or underwater (seaweed battles use the water table,
+        as walk_to judges them), else the surf bit as read (None: unread)."""
+        surfing = self._is_surfing(None)
+        if surfing:
+            return True
+        s = self._state()
+        return True if self._is_underwater(s, self.world_cache.get(self.client, self.profile, self.rom, s))[0] \
+            else surfing
+
     def _surf_bit_confirmed(self) -> bool:
         """False while the surfing bit is only the expansion prior (layouts.PlayerAvatar.surf_bit_confirmed)."""
         prof = getattr(self, "profile", None)

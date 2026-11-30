@@ -1463,7 +1463,8 @@ class TravelMixin:
         if r["reason"] == "choice_prompt":
             st = self._state()
             text = " ".join(x for x in (r.get("hint"), st.text) if x)
-            if re.search(PROMPT_WORDS[move], text, re.I):
+            # only the open prompt's own message counts: an earlier message (an NPC's lines) may name the move
+            if st.text and re.search(PROMPT_WORDS[move], st.text, re.I):
                 a = self.choose(0)
                 a["steps"] = a.get("steps", 0) + r.get("steps", 0)
                 if a["status"] == "done":

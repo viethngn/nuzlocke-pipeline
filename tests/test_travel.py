@@ -428,6 +428,23 @@ def test_a_prompt_on_the_dive_tile_that_does_not_name_dive_is_not_answered():
     assert "Would you like to use SURF?" in r["hint"]
 
 
+def test_only_the_open_prompts_own_message_counts_not_earlier_pages_that_name_the_move():
+    """Review of c22382d0: A on the dive tile may talk to an NPC whose earlier lines say dive, then ask anything."""
+    for move_word, key, target, extra in (("dive", "0.5", [0, 6], {}),
+                                          ("cut", "0.0", [0, 0, 6, 5], {"pos": (5, 5), "badges": (1,), "objects": TREE})):
+        sim = dive_sim(key=key, **extra) if key == "0.5" else Sim(hm={"Cut": True}, **extra)
+
+        def interact(direction=None, sim=sim):
+            sim.interacts.append(direction)
+            sim.s.mode, sim.s.text, sim.s.prompt_open = "dialogue", "Want to buy a Pokeblock?", True
+            return {"status": "interrupted", "reason": "choice_prompt", "steps": 2,
+                    "hint": f"I love to {move_word} here!"}
+        sim.interact = interact
+        r = sim.travel_to(target)
+        assert (r["status"], r["reason"]) == ("interrupted", "unexpected_prompt") and sim.chooses == [], (move_word, r)
+        assert f"I love to {move_word} here!" in r["hint"] and "Pokeblock" in r["hint"]
+
+
 def test_a_dive_that_does_not_change_the_map_fails():
     sim = dive_sim()
     sim.dialog = ("The sea is deep here. Would you like to use DIVE?", True)
