@@ -558,3 +558,42 @@ def test_an_object_blocks_only_on_a_compatible_elevation():
         sim.s.objects = [Obj(1, 4, 0, 3, 0, False), Obj(2, 4, 2, elev, 0, False)]
         (w,) = ex._watchers(sim.s, sim.world)
         assert ((4, 3) not in w["tiles"]) is blocked, elev
+
+
+def test_two_in_a_row_hint_on_two_trainer_stops_only():
+    """Note 370: a turner may face away, so the pair comes as two battles with no turn on the field between; the
+    two-trainer stop and the fight_trainers-way note say so, a single trainer's stop does not."""
+    from pipeline.exec.executor import TWO_IN_A_ROW
+    cells = {(x, y): (1, 0) for x in range(W) for y in range(H) if y != 2 and (x, y) not in ((4, 1), (4, 3))}
+    world = make_world(cells=cells)
+    world.map.objects = [trainer(4, 1), ObjectEvent(local_id=2, graphics_id=0, x=4, y=3, elevation=0, script=SCRIPT,
+                                                    flag_id=0, movement_type=7, trainer_type=1, trainer_range=3)]
+    sim = Sim(world, pos=(0, 2), party=(10, 10))
+    sim.s.objects = [Obj(1, 4, 1, 0, 0, False), Obj(2, 4, 3, 0, 0, False)]
+    r = make(sim).walk_to(7, 2)
+    assert r["two_trainers"] is True and TWO_IN_A_ROW in r["hint"] and "(4, 1)" in r["hint"] and "(4, 3)" in r["hint"]
+    # _two_on_fight_way: a single trainer's stop with a two-trainer tile further on
+    cells = {(x, y): (1, 0) for x in range(W) for y in range(H) if y != 2 and (x, y) not in ((2, 1), (5, 1), (5, 3))}
+    world = make_world(cells=cells)
+    world.map.objects = [trainer(2, 1, rng=1),
+                         ObjectEvent(local_id=2, graphics_id=0, x=5, y=1, elevation=0, script=SCRIPT, flag_id=0,
+                                     movement_type=FACE_DOWN, trainer_type=1, trainer_range=1),
+                         ObjectEvent(local_id=3, graphics_id=0, x=5, y=3, elevation=0, script=SCRIPT, flag_id=0,
+                                     movement_type=7, trainer_type=1, trainer_range=1)]
+    sim = Sim(world, pos=(0, 2), party=(10, 10))
+    sim.s.objects = [Obj(1, 2, 1, 0, 0, False), Obj(2, 5, 1, 0, 0, False), Obj(3, 5, 3, 0, 0, False)]
+    r = make(sim).walk_to(7, 2)
+    assert r["reason"] == "trainer_ahead" and TWO_IN_A_ROW in r["hint"]
+    assert "(5, 1)" in r["hint"] and "(5, 3)" in r["hint"]
+    # one trainer alone: no two-in-a-row text
+    sim, ex = setup(corridor(), trainer(4, 1))
+    r = ex.walk_to(7, 2)
+    assert r["reason"] == "trainer_ahead" and "two_trainers" not in r
+    assert TWO_IN_A_ROW not in r["hint"] and "party_order cannot run" not in r["hint"]
+
+
+def test_help_topics_mention_two_battles_in_a_row():
+    from pipeline import guide
+    for topic in ("walking", "doubles"):
+        t = str(guide.help_info(topic))
+        assert "two battles in a row" in t and "no turn on the field between" in t, topic
