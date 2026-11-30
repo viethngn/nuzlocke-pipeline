@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import difflib
 import json
 import os
 import socket
@@ -103,11 +104,27 @@ def battery_save() -> Path | None:
     return Path(path) if path else None
 
 
+def check_run(rom_id: str, run_id: str) -> None:
+    """Refuse a run id with no run.json (a typo would start mGBA and log under default rules); creates nothing."""
+    runs = rom_dir(rom_id) / "runs"
+    run = runs / run_id
+    if (run / "run.json").is_file():
+        return
+    if run.is_dir():
+        raise SystemExit(f"run {run_id!r} has no run.json: uv run nuz new-run {rom_id} {run_id} --adopt")
+    known = sorted(p.parent.name for p in runs.glob("*/run.json"))
+    close = difflib.get_close_matches(run_id, known, n=3, cutoff=0.5)
+    raise SystemExit(f"no run {run_id!r} for {rom_id}" + (f" (did you mean {', '.join(close)}?)" if close else "")
+                     + f"; to start a new one: uv run nuz new-run {rom_id} {run_id}")
+
+
 def start(rom_id: str, run_id: str | None, recover: bool, reason: str | None = None) -> None:
     port = bridge_port()
     if port_in_use(port):
         raise SystemExit(f"port {port} in use: another mGBA/bridge is running (run ./stop.sh)")
     rom = find_rom(rom_id)
+    if run_id:
+        check_run(rom_id, run_id)
     ensure_calc_deps()
     if recover and not (run_id and reason and reason.strip()):
         raise SystemExit("--recover needs a run id and --reason TEXT")
