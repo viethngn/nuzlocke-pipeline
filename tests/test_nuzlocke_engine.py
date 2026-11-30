@@ -673,6 +673,7 @@ def test_grind_cap_uses_the_guarded_badge_count(env, monkeypatch):
 def test_over_cap_and_warning(env):
     eng, s = make_engine(env), Sink()
     party = [mon(1, 1, level=16, nick="Big"), mon(2, 10, level=14, nick="Near"), mon(3, 30, level=5)]
+    _own(eng, party)                      # caught earlier: no gift (and no gift warning) on the walk below
     r = eng.after("battle_turn", {}, {}, st("battle", party=party), st("battle", party=party), [], s)
     assert r["cap"] == 15 and r["over_cap"] == ["Big"]
     assert any("Near" in w for w in r["warnings"]) and not any("Big" in w for w in r["warnings"])
@@ -2301,27 +2302,43 @@ def _unusable_pair(eng, s):
     assert eng.ledger.unusable == {2}
 
 
-def test_a_forced_switch_to_the_only_living_unusable_gift_goes_through_and_is_noted(env):
+GIFT_WARNING = ("Gale is an unusable gift (D-177): box it now with pc_deposit; while it is in the party and the rest "
+                "faint, the game sends it out and the run ends")
+
+
+def test_an_unusable_gift_in_the_party_is_told_to_be_boxed_and_one_in_the_box_is_not(env):
+    eng, s = make_engine(env), Sink()
+    _used_area(eng, s, party=PARTY)
+    res = eng.after("interact", {}, {}, st(party=PARTY), st(party=PARTY + [mon(2, 10, nick="Gale")]), [], s)
+    assert GIFT_WARNING in res["warnings"]
+    eng2, s2 = make_engine(env), Sink()
+    _used_area(eng2, s2)
+    res = _box_gift(eng2, s2)
+    assert s2.of("gift")[-1][1]["where"] == "box" and eng2.ledger.unusable == {77}
+    assert not [w for w in res["warnings"] if "unusable gift" in w]
+
+
+def test_a_forced_switch_to_the_only_living_unusable_gift_goes_through_and_ends_the_run(env):
     eng, s = make_engine(env), Sink()
     _unusable_pair(eng, s)
     foe = [mon(500, 10)]
     live = st("battle", party=[mon(100, 1, 5), mon(2, 10, nick="Gale")], enemy=foe)
     assert eng.check("battle_turn", {"action": {"switch": 1}}, live).startswith("rule_blocked: Gale")   # A alive: refused
-    fainted = st("battle", party=[mon(100, 1, 5, hp=0), mon(2, 10, nick="Gale")], enemy=foe)
-    assert eng.check("battle_turn", {"action": {"switch": 1}}, fainted) is None
-    eng.after("battle_turn", {"action": {"switch": 1}}, {"status": "done"}, fainted, fainted, [], s)
-    notes = [c[1] for c in s.of("rule_note") if c[1]["note"] == "unusable_fielded_forced"]
-    assert len(notes) == 1 and notes[0]["personality"] == 2 and notes[0]["name"] == "Gale"
-    assert not s.of("run_end")
-    eng.after("battle_turn", {}, {"status": "done"}, fainted, fainted, [], s)      # logged once
-    assert len([c for c in s.of("rule_note") if c[1]["note"] == "unusable_fielded_forced"]) == 1
     third = st("battle", party=[mon(100, 1, 5, hp=0), mon(2, 10, nick="Gale"), mon(3, 30)], enemy=foe)
     _own(eng, [mon(3, 30)])
     assert eng.check("battle_turn", {"action": {"switch": 1}}, third).startswith("rule_blocked: Gale")  # another one lives
+    fainted = st("battle", party=[mon(100, 1, 5, hp=0), mon(2, 10, nick="Gale")], enemy=foe)
+    assert eng.check("battle_turn", {"action": {"switch": 1}}, fainted) is None
+    eng.after("battle_turn", {"action": {"switch": 1}}, {"status": "done"}, fainted, fainted, [], s)
+    assert [c[1] for c in s.of("run_end")] == [
+        {"status": "lost", "why": "only unusable gifts were left: the game sent one out (D-177, D-206)"}]
+    assert not [c for c in s.of("rule_note") if c[1]["note"] == "unusable_fielded_forced"]
+    eng.after("battle_turn", {}, {"status": "done"}, fainted, fainted, [], s)      # logged once
+    assert len(s.of("run_end")) == 1
 
 
 @pytest.mark.parametrize("restart", [False, True])
-def test_a_forced_switch_never_played_leaves_no_note_on_a_later_turn(env, restart):
+def test_a_forced_switch_never_played_does_not_end_the_run_on_a_later_turn(env, restart):
     eng, s = make_engine(env), Sink()
     _unusable_pair(eng, s)
     fainted = st("battle", party=[mon(100, 1, 5, hp=0), mon(2, 10, nick="Gale")], enemy=[mon(500, 10)])
@@ -2332,7 +2349,7 @@ def test_a_forced_switch_never_played_leaves_no_note_on_a_later_turn(env, restar
     else:
         assert eng.check("battle_turn", {"action": {"move": 0}}, fainted) is None
     eng.after("battle_turn", {"action": {"move": 0}}, {"status": "done"}, fainted, fainted, [], s)
-    assert not [c for c in s.of("rule_note") if c[1]["note"] == "unusable_fielded_forced"]
+    assert not s.of("run_end")
 
 
 def test_an_unusable_lead_is_refused_where_a_dead_lead_is(env):
