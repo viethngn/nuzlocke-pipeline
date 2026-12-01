@@ -2650,3 +2650,19 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   every doubles call (`shortcut:` comment in `_whole`); ability/item still reading null after a switch-in is not
   addressed.
 - **Refs:** pipeline/battle/state.py, pipeline/battle/doubles.py, pipeline/battle/preview_doubles.py; notes 391
+
+### D-236 · 2026-12-01 · An evolution after a catch's nickname is driven and logged (385/386)
+- **By:** claude (user approved the fix round)
+- **Scope:** general
+- **Decision:** the battle actor remembers it stopped at a catch's naming keyboard (`naming_open`); `nickname` then
+  hands back to the actor (`after_naming`), which drives on like `answer_prompt` to `interrupted/evolution` (packet,
+  allow/cancel, `learn_move` in the scene) or the battle's end. `battle_turn`'s evolution decision also identifies an
+  "is evolving" scene no call stopped at. The recorder logs any party species change no tool logged as an
+  `evolution` with `decision: None` (unknown: decision), and keeps the battle open while a post-catch evolution scene
+  is held, so there is one battle_end.
+- **Why:** tides-05: Mime Jr. → Mr. Mime and Electrike → Manectric after catches had no tool (press_buttons), no
+  evolution or move_learned event, and cast.json kept the old species (`cast_out_of_step`).
+- **Cost if wrong / revisit when:** a catch keyboard left by press_buttons keeps `naming_open` until the next actor
+  call (a later gift/Egg naming could hand over); the net's memory of logged evolutions is in-memory only (a restart
+  mid-evolution could log twice).
+- **Refs:** pipeline/battle/actor.py, pipeline/exec/naming.py, pipeline/run/recorder.py, pipeline/guide.py; notes 385, 386
