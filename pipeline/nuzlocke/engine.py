@@ -998,7 +998,8 @@ class RulesEngine:
         Exp. Share is on or unread (as if it fought: the bound for one that was never sent in is half), else
         ``battlers`` (the personalities on the field: one in singles, both in doubles; None: every member; a foe's
         personality in it marks that foe as on the field).
-        members: [{name, level, cap, exp_to_next, gain_up_to, from, passes_cap}] per member that gains. The bound
+        members: [{name, level, cap, exp_to_next, gain_up_to, from, passes_cap}] per member that gains ; with the share off,
+        ``if_sent_in`` holds the same rows for the members not on the field: what each would gain if sent in). The bound
         covers one turn: ``gain_up_to`` is the largest _exp_up_to over the living foes (an upper bound, no
         double-battle split), and in a double or partner battle, or one whose format is unread, the sum of the two
         largest (a spread move or both of ours can KO two foes in one turn): of the foes on the field when ``battlers``
@@ -1020,9 +1021,10 @@ class RulesEngine:
         # shortcut: with the share off, a member sent out earlier in this battle and switched back is not tracked;
         # the note names that case
         for m in self._ours(state):
-            if (getattr(m, "is_egg", False) or self._is_dead(m) or m.level > cap
-                    or (share_off and battlers is not None and m.personality not in battlers)):
+            if getattr(m, "is_egg", False) or self._is_dead(m) or m.level > cap:
                 continue
+            # share off: only those sent out gain; the others' rows say what they would gain if sent in
+            benched = share_off and battlers is not None and m.personality not in battlers
             gains = sorted(((g, f) for f in foes if (g := self._exp_up_to(m, f, state, cap, bag)) is not None),
                            key=lambda gf: gf[0], reverse=True)[:2 if two_kos else 1]
             if not gains:
@@ -1033,7 +1035,9 @@ class RulesEngine:
                          "gain_up_to": gain,
                          "from": " and ".join((self.species.get(f.species) or {}).get("name") or str(f.species)
                                               for _, f in gains),
-                         "passes_cap": passes})
+                         "passes_cap": passes, **({"if_sent_in": True} if benched else {})})
+        sent_in = [{k: v for k, v in r.items() if k != "if_sent_in"} for r in rows if r.get("if_sent_in")]
+        rows = [r for r in rows if not r.get("if_sent_in")]
         if not any(r["passes_cap"] for r in rows):
             return None
         wild = self.ledger.battle_kind == "wild"
@@ -1042,13 +1046,15 @@ class RulesEngine:
                        + f") can gain up to {r['gain_up_to']} exp in one turn from a KO of {r['from']}"
                        + (" or its catch" if wild else "") + ", which can take it past the level cap (then it is benched)."
                        for r in rows if r["passes_cap"])
-        return {"members": rows, "note": (
+        return {"members": rows, **({"if_sent_in": sent_in} if sent_in else {}), "note": (
             ("a catch gives exp as a KO does, to" if wild else "a KO gives exp to")
             + " the Pokémon that fought the foe"
             + ("" if share_off else " and, with the Exp. Share on, half to the rest of the party")
             + f": {who} Your call" + (": catching is still allowed" if wild else "")
-            + ". Switching it out now does not help: a Pokémon sent out against this foe keeps its share"
-            + ((" (one sent out earlier in this battle gains too and is not listed)" if battlers is not None else "")
+            + ". Switching it out now does not help: every Pokémon sent out against this foe gets the full amount (exp is"
+            " not split), so sending more in lowers no one's gain"
+            + ((" (one sent out earlier in this battle gains too and is not listed; `if_sent_in` gives what each other "
+                "living member would gain if sent in)" if battlers is not None else "")
                if share_off else
                "; the Exp. Share switches off only outside battle (set_exp_share before the next one)") + ".")}
 

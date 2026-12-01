@@ -131,7 +131,10 @@ TOPICS: dict[str, dict] = {
                                  "event-only area or a used encounter): a way behind a game variable (a boat ride) whose "
                                  "condition reads holding now and that reaches the area ahead of `first_segment`: \"<way>, "
                                  "offered now (<check> reads <value>)\", or \"may be offered (...): <why>\" when its script "
-                                 "checks story flags not known set (as travel_to says). `trainers`: the area's "
+                                 "checks story flags not known set (as travel_to says). `gates` (with the emulator): each "
+                                 "story-flag or carried-item gate on the area's maps that reads closed now, with why (travel_to's "
+                                 "text: the object that blocks and what sets its flag, or the item needed); an unread flag is "
+                                 "left out. `trainers`: the area's "
                                  "trainers by map name, keyed \"Name (group.num)\" when several maps share a name "
                                  "(travel_to takes the group.num). Each row is {name, at: [[x, y], ...] (empty with "
                                  "at_unknown when a script starts the battle), double (only when true), team: [\"Species "
@@ -321,7 +324,8 @@ TOPICS: dict[str, dict] = {
                          " no route. In another mode `grid` is {error}. A `detail` other than true, false or \"grid\" "
                          "returns {error}. detail=True `tall_grass` (the old key name is kept) lists the nearest land "
                          "encounter tiles: grass, sand, ash, cave floor and whatever else the ROM's tile table marks "
-                         "for wild battles (without the table, a hand list of tile kinds). `player_gender`: \"male\", "
+                         "for wild battles (without the table, a hand list of tile kinds); `water` the same for water encounter "
+                         "tiles (surf). `player_gender`: \"male\", "
                          "\"female\", or null when it cannot be read. `screen`: \"title\" at the title screen, "
                          "\"main_menu\" at the CONTINUE / NEW GAME menu (mode stays unknown on both; no tool presses "
                          "there: help(\"new_game\")), \"pokenav\" while the PokéNav itself is open (mode unknown; no tool "
@@ -335,7 +339,8 @@ TOPICS: dict[str, dict] = {
                          "top edge, `|` on its left edge, `+` both (the legend says so); `grid.gates_unread` (no arm "
                          "drawn) when they cannot be read.",
             "walk_to": "interrupted/battle: a wild battle the last step started (waited for), or a call made while a "
-                       "battle is open or starting (nothing pressed). failed/not_in_overworld: a message, menu or "
+                       "battle is open or starting (nothing pressed); interrupted/choice_prompt when that battle shows "
+                       "a learn-move question (answer it with learn_move). failed/not_in_overworld: a message, menu or "
                        "cutscene; the hint says what the screen is. A warp target counts as reached only on the map "
                        "it leads to (a warp whose destination a script sets: on any map); landing anywhere else is "
                        "interrupted/wrong_warp with `from_tile` (the tile pressed from) and the map entered in the "
@@ -1105,7 +1110,9 @@ TOPICS: dict[str, dict] = {
                        "it), kept in this server's memory, so a restart forgets it. Running does not change the walk "
                        "tools' stops.",
             "pc": "HP and status of a boxed Pokemon are as stored in the box; one at 0 HP counts as dead and is never"
-                  " withdrawn. The graveyard box is rules.yaml `pc.graveyard_box`, default the last box.",
+                  " withdrawn. On a ROM whose profile says the PC heals on withdrawal (mechanics.pc_heals_on_withdraw) "
+                  "a hurt or statused one shows full HP and no status, with `stored_hp` and `stored_status` as the box "
+                  "holds them (the 0 HP rule reads the stored HP). The graveyard box is rules.yaml `pc.graveyard_box`, default the last box.",
             "pc_deposit": "At the PC: storage PC, DEPOSIT POKeMON, the slot, STORE, the box in the \"Deposit in which "
                           "BOX?\" chooser. Every press is checked in RAM (cursor area and position, the menu's own "
                           "entry texts, the chooser's box) and the result read back from the PC and the party: "

@@ -2025,21 +2025,27 @@ class _FakeBattle:
 
 
 def _refused(mode, text="", battle=None):
-    """walk_to, travel_to and step each called on that screen: the results and the presses."""
+    """walk_to, travel_to and step each called on that screen: the results and the presses. In battle `text` is the
+    battle screen's (read_screen at a prompt), never GameState.text (read only in dialogue)."""
+    from types import SimpleNamespace
+    from unittest import mock
+
+    scr = SimpleNamespace(phase="prompt", all_text=text, script_kind=None)
     out = []
     for call in (lambda ex: ex.walk_to(3, 0), lambda ex: ex.travel_to("x"), lambda ex: ex.step("right")):
         sim = Sim(make_world())
-        sim.s.mode, sim.s.text = mode, text
+        sim.s.mode = mode
         ex = make(sim)
         ex._battle = battle
-        out.append((call(ex), sim.presses))
+        with mock.patch("pipeline.battle.screen.read_screen", lambda *a: scr):
+            out.append((call(ex), sim.presses))
     return out
 
 
 def test_a_pending_learn_move_names_the_mon_the_move_and_learn_move():
     for r, presses in _refused("battle", "Delete a move to make room for Bite?",
                                _FakeBattle({"mon": "Zubby", "move": "Bite"})):
-        assert r["status"] == "interrupted" and r["reason"] == "battle" and presses == []
+        assert r["status"] == "interrupted" and r["reason"] == "choice_prompt" and presses == []
         assert "learn-move prompt" in r["hint"] and "Zubby learning Bite" in r["hint"] and "learn_move" in r["hint"]
 
 
@@ -2053,7 +2059,7 @@ def test_a_stale_pending_learn_does_not_name_a_new_battle():
 @pytest.mark.parametrize("text", ["Delete a move to make room for Bite?", "Stop learning Bite?"])
 def test_learn_move_text_on_screen_names_the_prompt_without_who(text):
     for r, presses in _refused("battle", text, _FakeBattle()):
-        assert r["status"] == "interrupted" and r["reason"] == "battle" and presses == []
+        assert r["status"] == "interrupted" and r["reason"] == "choice_prompt" and presses == []
         assert "a learn-move prompt is open after the battle: answer it with learn_move" in r["hint"]
 
 

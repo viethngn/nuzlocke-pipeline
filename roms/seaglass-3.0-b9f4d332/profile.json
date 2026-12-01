@@ -1340,7 +1340,8 @@
       "kind": "soft",
       "at_cap_divisor": 2,
       "proven_caps": [
-        15
+        15,
+        33
       ],
       "below_cap_boost": false,
       "evidence": [
@@ -1348,7 +1349,14 @@
         "tides-01/03/04 save states + battle text, 59 KO/catch gains and 24 multi-KO totals: all match exactly yield*lv//5, //2 for a benched Exp. Share holder, //2 at the cap BEFORE the level scaling, then the Gen 5 scaling +1",
         "halving at the cap, proven at cap 15 (0 badges) only: Bowline Lv 15 sent in got 69 from Lileep Lv 12 (unhalved 138) and benched got 14 from Geodude Lv 8 (halving after the scaling would give 13)",
         "below the cap no B_LEVEL_CAP_EXP_UP: Driftwood Lv 10, 5 under the cap, benched, got 5 from Caterpie Lv 3 (with the boost: 10)",
+        "halving at the cap proven at cap 33 too: tides-05 events e008504 and e008528, at-cap gains at Lv 33 matched the halved estimate exactly",
         "the game's own cap is not read: the halving applies only at a level that equals the rules cap and a proven cap"
+      ]
+    },
+    "pc_heals_on_withdraw": {
+      "heals": true,
+      "evidence": [
+        "tides-05 e007123 / e007129: a Pokemon caught straight to the PC, hurt in its box record (hpLost and status kept), came out of pc_withdraw at full HP with no status; the in-game mechanism (which script or callback heals) is not traced"
       ]
     },
     "field_poison": {
