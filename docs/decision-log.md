@@ -2866,3 +2866,16 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   refused.
 - **Cost if wrong / revisit when:** with an unreadable ledger nothing is refused, as in doubles.
 - **Refs:** pipeline/battle/actor.py, tests/test_singles_dead_refusal.py
+
+### D-252 · 2026-12-01 · A spread move's later KO keeps the target's known HP; effectiveness and crit stay unknown
+- **By:** claude (issue 406; supersedes D-234's "HP before and effectiveness stay unknown")
+- **Scope:** general
+- **Decision:** the record `_spread_hit` builds for a spread move's second (or later) target:
+  - takes `hp_before` from the seat's HP at the move's start (`_move_before`), so damage follows;
+  - has `effectiveness: None` and `crit: None`, both listed in `unknown`. Before, it copied the first target's
+    effectiveness and `crit: false`.
+- **Why:** live doubles check: Aerodactyl's KO by Discharge logged `hp_before: null` though its 28 HP was known, and
+  "super" while `unknown` listed effectiveness. That record contradicted itself.
+- **Cost if wrong / revisit when:** a seat whose HP at the move's start was not read stays `hp_before: null` with "hp"
+  in `unknown`.
+- **Refs:** pipeline/battle/hits_doubles.py, tests/test_doubles_recording.py
