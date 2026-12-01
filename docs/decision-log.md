@@ -2764,3 +2764,21 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** a ROM path that doesn't heal (a box move, a trade) would show a hurt Pokémon as
   healthy until withdrawn.
 - **Refs:** roms/seaglass-3.0-b9f4d332/profile.json, pipeline/nuzlocke/lookups.py
+
+### D-245 · 2026-12-01 · The turn counter syncs before a page is observed; discovery needs a locked span to choose (396 review)
+- **By:** claude (review round of D-237; supersedes its parts named here)
+- **Scope:** general
+- **Decision:** `_observe` syncs the game's turn counter first; a page read after the counter moved is held back
+  (`call.turn_passed`) until `_on_battle`/`_on_double` make the locked stop (nothing more observed) or observe it
+  under the new turn. The last synced counter lives on the actor (reset with the battle) and `_begin` syncs from it,
+  so turns played with press_buttons between calls run their `end_turn`. Without the counter, `turns_note` doesn't
+  count the move a calling move (ROM effect in `CALLS_A_MOVE`) uses right after it. Discovery no longer takes the
+  lowest of several candidates: it asks for one more span with Hyper Beam (or Rollout/Outrage/Thrash) and keeps the
+  candidates that rose by the most (more than 1) while one action menu passed; still several → nothing written, listed
+  in `pending`.
+- **Why:** with D-237 the next turn's first page still landed in the stopped call (`_screen`/`_fscreen` observe before
+  the sync); a per-call counter lost press_buttons turns; Metronome-style moves set off the two-turns note; four
+  ordinary turns can't tell the turn counter from a count of action menus (which doesn't step on locked turns).
+- **Cost if wrong / revisit when:** a `_screen` read outside the drive loop that presses on while a page is held back
+  drops that page; a Hyper Beam that KOs leaves the candidates unseparated.
+- **Refs:** pipeline/battle/actor.py, doubles.py, pipeline/rom/discover/battle_turn.py, tests/test_locked_turns.py
