@@ -85,11 +85,18 @@ def _path_positions(world: World, start: tuple[int, int], path: list[str]) -> li
     return pos
 
 
+def _object_on(objects, tile):
+    """The object standing on `tile` (another object before the player's following Pokémon), or None."""
+    on = [o for o in objects if (o.x, o.y) == tuple(tile)]
+    return next((o for o in on if not o.is_follower), on[0] if on else None)
+
+
 def _why_unreachable(world: World, goal: tuple[int, int], swim: bool, goal_special: bool, *,
                      start: tuple[int, int], start_elev: int, objects: list, bumps: list = (),
                      blocked_edges: set = frozenset(), gates: tuple | None = None) -> str:
     """`bumps`: the refused steps in the order they happened, (x, y, dir, local id of the object on the tile
-    stepped into at that moment, or None); the last one is what stopped the walk. `blocked_edges`: edges bumped
+    stepped into at that moment, or None[, True when that object is the following Pokémon]); the last one is what
+    stopped the walk. `blocked_edges`: edges bumped
     earlier in the walk, kept closed in the map-based reason. `gates` (a rotating-gate room's (GateRoom, orientations)):
     no gate-blind search names a cause there."""
     x, y = goal
@@ -101,8 +108,10 @@ def _why_unreachable(world: World, goal: tuple[int, int], swim: bool, goal_speci
         return (f"the target tile ({x},{y}) is water: travel_to([{world.map_group}, {world.map_num}, {x}, {y}]) surfs "
                 "there when the party can use Surf")
     if bumps:       # the map says the way is open: name what the bumps found, not a guess from the map
-        def say(bx, by, d, oid):
+        def say(bx, by, d, oid, follower=False):
             tx, ty = bx + DELTA[d][0], by + DELTA[d][1]
+            if follower:
+                return f"your following Pokémon was at ({tx},{ty}) (object local id {oid})"
             return (f"object local id {oid} at ({tx},{ty}) was in the way" if oid is not None else
                     f"the step from ({bx},{by}) {d} into ({tx},{ty}) did not move you: something not in the map data "
                     "is there")
@@ -993,7 +1002,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                          None)
         goal_arrow = B.arrow_warp_dir(world.behavior(x, y)) if world.in_bounds(x, y) else None
         blocked: set = set()
-        bumps: list = []        # (x, y, dir, object local id there or None, press count), in the order they happened
+        bumps: list = []        # (x, y, dir, object local id there or None, press count, it is the follower), in order
         replans = drifts = 0
         retried: set = set()
         positions = [(s.x, s.y)]
@@ -1128,7 +1137,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 # the last press was refused: the bumps tell what stopped the walk; else the map is all there is
                 bumped = bool(bumps) and bumps[-1][4] == steps
                 why = _why_unreachable(world, goal, swim, goal_special, start=(s.x, s.y), start_elev=s.elevation,
-                                       objects=s.objects, bumps=[b[:4] for b in bumps] if bumped else (),
+                                       objects=s.objects, bumps=[(*b[:4], b[5]) for b in bumps] if bumped else (),
                                        blocked_edges=frozenset(blocked), gates=gates)
                 if not steps:
                     return res("failed", "unreachable", s, why)
@@ -1137,7 +1146,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                     why = f"no step was refused; the way closed after the walk started: {why}"
                 out = res("failed", "blocked", s, why)
                 out["blocked"] = [list(b[:3]) for b in bumps] if bumped else []
-                if bumped and (by := [{"local_id": b[3], "at": [b[0] + DELTA[b[2]][0], b[1] + DELTA[b[2]][1]]}
+                if bumped and (by := [{"local_id": b[3], "at": [b[0] + DELTA[b[2]][0], b[1] + DELTA[b[2]][1]],
+                                       **({"follower": True} if b[5] else {})}
                                       for b in bumps if b[3] is not None]):
                     out["blocked_by"] = by      # the objects bumped: travel names a story flag that removes one
                 out["moved"] = {"from": list(start), "steps": abs(s.x - start[0]) + abs(s.y - start[1])}
@@ -1317,8 +1327,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                     blocked.add((here, d))
                     # what stood there now: an NPC may walk off (or onto) the tile before the walk ends
                     tx, ty = here[0] + DELTA[d][0], here[1] + DELTA[d][1]
-                    oid = next((o.local_id for o in s.objects if not o.is_follower and (o.x, o.y) == (tx, ty)), None)
-                    bumps.append((*here, d, oid, steps))
+                    o = _object_on(s.objects, (tx, ty))
+                    bumps.append((*here, d, o and o.local_id, steps, bool(o and o.is_follower)))
                     replans += 1
                     if replans >= MAX_REPLANS:
                         return res("failed", "stuck", s)
@@ -1521,11 +1531,14 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                            f"the step {d} from {here} left you at {(s.x, s.y)}; {pushy['what']}. Nothing more was "
                            "pressed for it", trigger=pushy)
             if (s.x, s.y) == here:
-                oid = next((o.local_id for o in s.objects if not o.is_follower and (o.x, o.y) == nxt), None)
+                o = _object_on(s.objects, nxt)
                 return res("failed", "blocked", s,
                            f"{nxt} did not let you through after 2 presses: "
-                           + (f"object local id {oid} was in the way" if oid is not None else
-                              "a wall, a ledge's wrong side or something not in the map data"), blocked=[*here, d])
+                           + ("a wall, a ledge's wrong side or something not in the map data" if o is None else
+                              f"your following Pokémon was there (object local id {o.local_id})" if o.is_follower else
+                              f"object local id {o.local_id} was in the way"), blocked=[*here, d],
+                           **({"blocked_by": [{"local_id": o.local_id, "at": list(nxt),
+                                               **({"follower": True} if o.is_follower else {})}]} if o else {}))
             if (s.x, s.y) != nxt:
                 return res("interrupted", "overshot", s,
                            f"one press moved you from {here} to {(s.x, s.y)}, not one tile to {nxt}: a ledge, ice or a "

@@ -202,6 +202,8 @@ class GateView:
     rule: str | None = "hm_in_bag"
     party_knows: dict[str, bool | None] = field(default_factory=dict)
     trainer_beaten: object = lambda tid: None        # GameState.trainer_beaten: None when not readable
+    trainer_name: object = lambda tid: f"trainer {tid}"  # id -> "Cooltrainer Mary (trainer 89) at (4,94) of map 8.1"
+    live_warps: tuple | None = None                  # (map key, {(x, y)}): the player's map's warps a step takes now
 
     def holds(self, i: int) -> bool | None:
         """Item `i` is in the bag; None when its pocket (or the bag) can not be read."""
@@ -241,6 +243,11 @@ class GateView:
                                    + ("by a game variable" if "var" in n else f"by its {n.get('check')} check")
                                    + " (not readable)")
             return True, None       # a lock that can not be read (an unread game variable) is named before the trip (unknown_doors)
+        if edge["kind"] == "warp" and self.live_warps and edge["map"] == self.live_warps[0] \
+                and tuple(edge["at"]) not in self.live_warps[1] \
+                and all(self._need(c) for c in edge.get("layout_flags") or ()):    # else its own check says why
+            return False, (f"the warp at {tuple(edge['at'])} of map {edge['map']} takes no step on the live grid now "
+                           "(no door there yet: a script places it later)")
         if edge["kind"] == "warp" and edge.get("var_gated"):
             ok = when_holds(edge["var_when"], self.var, self.flag, self.holds) if "var_when" in edge else None
             if ok:
@@ -250,8 +257,13 @@ class GateView:
                               if ok is False else
                               "script swaps in while a game variable holds a value, which can not be read"))
         if edge["kind"] == "warp" and (lf := edge.get("layout_flags")):
-            if all(bool(self.flag(c["flag"])) == c["set"] for c in lf):
+            if all(self._need(c) for c in lf):
                 return True, None
+            if any("flag" not in c for c in lf):     # a door a script places once a trainer is beaten (retiled_tiles)
+                return False, (f"the warp at {tuple(edge['at'])} of map {edge['map']} is a door only after a script "
+                               "places it, " + " and ".join(self.need_text(c) for c in lf)
+                               + (" (the trainer flags can not be read now)" if any(self._need(c) is None for c in lf)
+                                  else ""))
             return False, (f"the warp at {tuple(edge['at'])} of map {edge['map']} is a door only in a layout a map "
                            "script swaps in while " + " and ".join(f"flag {c['flag']} is {'set' if c['set'] else 'clear'}"
                                                                for c in lf))
@@ -330,6 +342,11 @@ class GateView:
             return False if have is None else have == n["held"]
         if "var" in n:
             return var_holds(n, self.var)
+        if "any" in n:      # alternatives (retiled_tiles): open once every check of one holds
+            alts = [[self._need(x) for x in alt] for alt in n["any"]]
+            if any(all(v is True for v in a) for a in alts):
+                return True
+            return False if all(False in a for a in alts) else None
         return None
 
     def need_text(self, n: dict) -> str:
@@ -337,7 +354,10 @@ class GateView:
         if "flag" in n:
             return f"while flag {n['flag']} is {'set' if n['set'] else 'clear'}"
         if "trainer" in n:
-            return f"once trainer {n['trainer']} is beaten" if n["beaten"] else f"while trainer {n['trainer']} is unbeaten"
+            who = self.trainer_name(n["trainer"])
+            return f"once {who} is beaten" if n["beaten"] else f"while {who} is unbeaten"
+        if "any" in n:
+            return " or ".join(" and ".join(self.need_text(x) for x in alt) for alt in n["any"])
         if "item" in n:
             name = self.item_names.get(n["item"], f"item {n['item']}")
             return f"with {name} in the bag" if n["held"] else f"without {name} in the bag"
@@ -368,7 +388,7 @@ class GateView:
                 return (f"{who}; a script of {_first3(seen)} removes an object it names by a variable (maybe this one): "
                         "a setter was seen but could not be read fully")
             return f"{who}; no setter found in the scripts read (code, a special or a command the reader cannot follow may set it)"
-        ways = list(dict.fromkeys(_setter_text(r) for r in rows))
+        ways = list(dict.fromkeys(_setter_text(r, self._item, edge) for r in rows))
         return f"{who}; flag {n} is set by " + _first3(ways, " or ")
 
 
@@ -376,12 +396,18 @@ def _first3(parts: list[str], sep: str = ", ") -> str:
     return sep.join(parts[:3]) + (f" and {len(parts) - 3} more" if len(parts) > 3 else "")
 
 
-def _setter_text(r: dict) -> str:
-    """One setter of flag_setters.json in words: where, and what its script checks first."""
+def _setter_text(r: dict, item=lambda i: f"item {i}", edge: dict | None = None) -> str:
+    """One setter of flag_setters.json in words: where, and what its script checks first (`item`: id -> name). An object
+    next to the gate tile of `edge` (the tile the gate is crossed from) is talked to from there."""
     xy = f"({r['at'][0]},{r['at'][1]})" if r.get("at") else ""
     src = r["source"]
     if src == "object":
         s = f"talking to object {r['local_id']} at {r['map']} {xy}"
+        if edge and r.get("at") and r["map"] == edge.get("map"):
+            d = next((d for d, (dx, dy) in DELTA.items()
+                      if (edge["at"][0] + dx, edge["at"][1] + dy) == tuple(r["at"])), None)
+            if d:
+                s += f" from the gate tile ({edge['at'][0]},{edge['at'][1]}), facing {d}"
     elif src == "coord":
         s = f"stepping on {xy} of {r['map']}"
     elif src == "bg":
@@ -391,7 +417,7 @@ def _setter_text(r: dict) -> str:
     need = r.get("needs") or {}
     if need.get("var"):
         s += f" while var 0x{need['var'][0]:04X} is {need['var'][1]}"
-    extra = [f"item {i} in the bag" for i in need.get("items", [])] + [f"flag {f} set" for f in need.get("flags", [])]
+    extra = [f"{item(i)} in the bag" for i in need.get("items", [])] + [f"flag {f} set" for f in need.get("flags", [])]
     return s + (f" (with {', '.join(extra)})" if extra else "")
 
 
@@ -731,10 +757,28 @@ class TravelMixin:
                 hm[mv] = (it["id"] in have) if known else None
                 knows[mv] = any(not m.is_egg and it.get("tm_move") in m.moves for m in state.party) if state.party else None
         read = len(state.flags or b"")      # an unread flag is None (falsy, as before; a var_when check needs it read)
+        try:        # the player's map as it is now: a warp event no step takes yet (a door a script places later) is shut
+            world = self.world_cache.get(self.client, self.profile, self.rom, state)
+            live = (f"{state.map_group}.{state.map_num}", {(w.x, w.y) for w in warps(world)})
+        except Exception:  # noqa: BLE001 - no live grid: the graph's warps as stored
+            live = None
         return GateView(badges, hm, lambda n: state.flag(n) if read > n // 8 else None, self._nav().flag_setters, keys,
                         {it["id"]: it["name"] for it in items.values() if "id" in it and it.get("name")}, unread,
                         var=map_var(state), hm_badges=hm_badges, rule=field_move_rule(self.profile), party_knows=knows,
-                        trainer_beaten=state.trainer_beaten)
+                        trainer_beaten=state.trainer_beaten, trainer_name=self._trainer_where, live_warps=live)
+
+    def _trainer_where(self, tid: int) -> str:
+        """Trainer `tid` in words: class and name (trainers.json), its id, and the tile of the object whose
+        trainerbattle names it, on the maps trainers.json places it."""
+        who = f"{self._trainer_info(tid)['trainer']} (trainer {tid})"
+        for key in (getattr(self, "_trainers", None) or {}).get(tid, {}).get("maps", []):
+            try:
+                o = next((o for o in self._source_for(key).md.objects if self._trainer_id(o.script) == tid), None)
+            except Exception:  # noqa: BLE001 - map not readable: the name alone
+                o = None
+            if o is not None:
+                return f"{who} at ({o.x},{o.y}) of map {key}"
+        return who
 
     # -- step triggers
     def _step_triggers(self, s) -> tuple[dict, dict]:
@@ -827,7 +871,7 @@ class TravelMixin:
             return []
         out = []
         for b in blocked_by:
-            t = temps.get(b["local_id"])
+            t = None if b.get("follower") else temps.get(b["local_id"])
             if t is None or not t.flag_id:
                 continue
             edge = {"map": key, "at": b["at"]}
@@ -1420,8 +1464,8 @@ class TravelMixin:
         if r["reason"] == "door_ahead":
             return {"status": "failed", "reason": "door_ahead", "steps": steps, "door": door,
                     "hint": f"you stand on {front}, the tile in front of {where}, facing {s.facing}: interact refused to "
-                            f"turn {d} toward it (the press would step through the door). Face {d} on {front}, then "
-                            "interact() to hear its question"}
+                            f"turn {d} toward it: {at} is a warp tile a step takes, so a press would step through it, not ask. "
+                            f"walk_to{at} to go through"}
         if r["reason"] == "choice_prompt":
             return {"status": "interrupted", "reason": "prompt_door", "steps": steps, "door": door,
                     "hint": f"{where} asks: {text!r}. This yes/no is the door's own question: choose(0) (YES) to go "
