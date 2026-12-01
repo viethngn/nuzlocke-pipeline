@@ -858,6 +858,13 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                                  "{'item': name, 'target': 0-5}, {'evolution': 'allow'|'cancel'}"
         if st is None:
             return "not_my_turn", "no battle state readable"
+        if self.run_ledger and ("move" in action or "item" in action):
+            # check_orders' rule for singles: matched by personality, as the active one's slot is not read here
+            party = self._party()
+            dead = self._dead(party)
+            if any(i in dead and m.personality == st.player.personality for i, m in enumerate(party) if m):
+                return "rule_blocked", (f"{st.player.nickname or st.player.name} is dead by the rules: its only "
+                                        "order is a switch; nothing was pressed")
         if "move" in action:
             slot = action["move"]
             if not isinstance(slot, int) or isinstance(slot, bool) or not 0 <= slot <= 3:
