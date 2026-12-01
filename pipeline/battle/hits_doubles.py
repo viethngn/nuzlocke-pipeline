@@ -205,7 +205,8 @@ class FieldHitTracker(HitTracker):
         """A spread move (ROM target both / foes_and_ally) that fainted two: the first faint page closed its record
         before the second battler's HP dropped (399), so `pos` has none. This turn's last move, when its target bits
         reach `pos`, `pos` was alive as it began and no page says it missed `pos`: a copy aimed at `pos`, at 0 HP, its
-        HP before and its own effectiveness / crit unknown."""
+        HP before the seat's as the move began; its own effectiveness and crit null and unknown (the pages may be
+        the first target's)."""
         v = self._move
         if v is None or v["turn"] != self.turn or v["source"] != "move" or not v["attacker_pos"] \
                 or v["attacker_pos"] == pos or not (_hp(self._move_before, pos) or 0) > 0 or pos in self._spared:
@@ -215,8 +216,9 @@ class FieldHitTracker(HitTracker):
                 BATTLER[pos] not in hits(bits, BATTLER[v["attacker_pos"]], set(range(4))):
             return None
         tgt = snap.get(pos) or {}
-        r = {**v, "target": tgt.get("nickname") or tgt.get("species"), "target_pos": pos, "hp_before": None,
-             "hp_after": 0, "crit": False, "missed": False, "unknown": list(v["unknown"]) + ["effectiveness"]}
+        r = {**v, "target": tgt.get("nickname") or tgt.get("species"), "target_pos": pos,
+             "hp_before": _hp(self._move_before, pos), "hp_after": 0, "crit": None, "missed": False,
+             "effectiveness": None, "unknown": list(v["unknown"]) + ["effectiveness", "crit"]}
         r.pop("target_left", None)
         self._settle(r)
         return r
