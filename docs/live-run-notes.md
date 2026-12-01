@@ -1395,3 +1395,18 @@ D-237 with the D-248 counter: Jetty (Donphan) used Rollout on Fearow from turn 2
     Rollout still rolling.
   - No turn went missing, and no hit was half-empty.
 - Not a fault, but a gap: Roost heals are not logged as hits; the next hit's `hp_before` shows the healed HP.
+
+### Live check: battle party screen after D-262 to D-267 (test run run-live-checks-8, Route 119)
+- Discovery `battle_flag`, first try: 8 bits still fit after 8 snapshots. Most were bytes of callback words, a RAM
+  pointer and a frame counter. With the pointer filter and repeated rounds (D-265), a second try recorded
+  0x030018ED mask 0x02 over 7 snapshots. That is the same bit the first try had singled out (D-266).
+- After merging to main and reconnecting nuz:
+  - field party screen: `get_state` gives mode `unknown`, screen `party_menu` (as before, correct);
+  - the battle's party screen (wild Linoone): mode `battle`, screen `party_menu`, the foe listed;
+  - `learn_move(forget=0)` there: failed/not_my_turn, 0 steps (D-264);
+  - `battle_turn({"advance": true})` there: failed/not_my_turn, nothing pressed. This is not new: B returns to the
+    action menu, and `run` then worked.
+- Seen on the way, not fixed:
+  - after a `press_buttons` mid-battle, `battle_preview`'s `run` turned unknown ("a server restart lost the battle
+    text"), although the server had not restarted;
+  - Roost heal records (D-263) have not been seen live: no Roost user came up.
