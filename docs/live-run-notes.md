@@ -1437,3 +1437,22 @@ in Petalburg's Center. 11 `narrate` lines, all story lines in theme; fewer than 
      rival is May. `walk_to` (10,5) and (9,5) said not walkable; the player reached May by facing up from (10,4).
 412. `[note]` Not a fault: `travel_to`/`heal_at_center` walked through tall grass before balls (free), and stopped
      with encounter_at_risk once balls were held and the lead was hurt.
+
+## Run odyssey-01, stretch 2 (Sonnet player, about 222 tool calls), 2026-12-02
+Petalburg (Wally's scene; Petalburg's encounter not spent; Exp. Share from the scout) → Route 104 → Petalburg Woods →
+Rustboro. Catches: Marill Calypso (Huge Power, Route 104), Shroomish Circe (Poison Heal, Petalburg Woods, after dupe
+Wurmples and Silcoons), Chingling Siren (Rustboro City, to the PC). Darian, Billy, Cindy, Lyle, the Aqua grunt and the
+Twins beaten. No deaths. Roxanne not fought: the player judged the team too weak (Water Gun at most ~32% to
+Nosepass) and stopped healed and saved in Rustboro's Center. 11 `narrate` lines again, below the asked rate.
+
+413. `[bug]` `learn_move(forget=3)` for Calypso's Bubble: failed/menu_desync "forget cursor is -1, expected 3 after
+     Down". `look` then `press_buttons A` on the forget screen worked. Same family as the tides-05 s7 note.
+414. `[text]` Petalburg: Wally's push-back trigger at (8,11)/(8,12) blocked every westward `travel_to` until the gym
+     scene ran. The hint named "talk to object 1 at 8.1 (4,2)" (unreachable); the scene started from the trainer
+     object at (4,108).
+415. `[rough]` `grind` hands the battle back on every Wrap (Chingling) or Shadow Tag (Wynaut) foe, which makes
+     Rustboro's grass slow. Each result lists 30+ event ids and runs to several KB; double-battle results are ~12 KB.
+416. `[rough]` `travel_to("Rustboro City")` crossed Petalburg Woods grass. The wild battle there was a dupe, so the
+     result said "dupe/area_not_used" instead of stopping with encounter_at_risk first. Check whether the walk should
+     have stopped before the woods' unused grass.
+417. `[note]` `find_encounter` answers no_encounter_tiles inside a building; `party_order` swaps two slots. Not faults.
