@@ -1070,7 +1070,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 if _fainted(prev, s):
                     return res("interrupted", "fainted", s)
             if (goal_landing is not None and (s.map_group, s.map_num) == pm and s.mode == "overworld"
-                    and (s.x, s.y) == goal_landing and abs(prev.x - x) + abs(prev.y - y) <= 1):
+                    and (s.x, s.y) == goal_landing and (s.x, s.y) != (prev.x, prev.y)
+                    and abs(prev.x - x) + abs(prev.y - y) <= 1):
                 return res("done", "reached", s, f"warped within map {pm[0]}.{pm[1]} to ({s.x},{s.y})")
             if self._locked(s):                 # a battle intro locks the field before gMain says battle
                 s = self._await_battle(s)
