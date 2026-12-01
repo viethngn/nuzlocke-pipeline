@@ -329,7 +329,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("recover", help="operator only: load a save state of a run (logged, needs --reason)")
     p.add_argument("rom_id")
     p.add_argument("run_id")
-    p.add_argument("--state", default=None, help="state file (default: the newest in the run's saves/)")
+    p.add_argument("--state", default=None, help="state file: a path (relative to the current directory), or a name in the run's saves/ (default: the newest in saves/)")
     p.add_argument("--reason", required=True, help="why; written to the run's recovery event")
     p.set_defaults(func=cmd_recover)
 
