@@ -2068,6 +2068,13 @@
         "gBattleScripting 0x020007E8, learnMoveState at +0x1F: the one RAM word and offset both yesnoboxlearnmove and yesnoboxstoplearningmove read a byte at",
         "state 1 = the yes/no input in all four (1.9.3 src/battle_script_commands.c Cmd_yesnobox, Cmd_yesnoboxlearnmove, Cmd_yesnoboxstoplearningmove, Cmd_trygivecaughtmonnick)"
       ]
+    },
+    "gBattleResults.battleTurnCounter": {
+      "addr": "0x03002299",
+      "size": 1,
+      "evidence": [
+        "read 0..3 at the action menus of turns 1-4 (outside the heap); +4 over a locked span with one action menu; candidates 0x03002299"
+      ]
     }
   },
   "area_order": {
