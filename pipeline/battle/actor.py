@@ -862,10 +862,11 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         if st is None:
             return "not_my_turn", "no battle state readable"
         if self.run_ledger and ("move" in action or "item" in action):
-            # check_orders' rule for singles: matched by personality, as the active one's slot is not read here
+            # check_orders' rule for singles: matched by personality and species (Ninjask/Shedinja share a personality), as the active one's slot is not read here
             party = self._party()
             dead = self._dead(party)
-            if any(i in dead and m.personality == st.player.personality for i, m in enumerate(party) if m):
+            if any(i in dead and m.personality == st.player.personality and m.species == st.player.species_id
+                   for i, m in enumerate(party) if m):
                 return "rule_blocked", (f"{st.player.nickname or st.player.name} is dead by the rules: its only "
                                         "order is a switch; nothing was pressed")
         if "move" in action:
