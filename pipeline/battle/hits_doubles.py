@@ -7,6 +7,7 @@ move: one record per battler (spread). The text names a side and a name; two bat
 apart by HP (the one at 0 for a faint) or left unknown. A Pokémon whose faint was logged is not matched again (by seat
 and personality: twins' and partner trainers' copies share one).
 Leech Seed heals the position that used it: one position of a side seen using it is the seeder, else it is unknown.
+A move healing its user (Roost, Recover) writes its heal on the user's position (`target_pos` = `attacker_pos`).
 """
 
 from __future__ import annotations
@@ -171,6 +172,8 @@ class FieldHitTracker(HitTracker):
                 seat = next(iter(s)) if len(s := self._seeders.get(h["side"], ())) == 1 else None
                 out.append(self._sap(r, o, tp, seat, SIDE_POS.get(h["side"], ())))
         self._closed += out
+        if o.get("self_move") and (ap := h["attacker_pos"]) and (r := self._self_heal(h, b.get(ap), a.get(ap))):
+            self._closed.append({**r, "target_pos": ap})
         if not o["residual"]:
             self._volley, self._move = out, h
         return out
