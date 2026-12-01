@@ -205,12 +205,14 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._items_ctx: tuple | None = None     # (foe party, player names) read once per battle for trainer_items
         self._run_tries: int | None = 0          # this battle's run actions that reached the escape formula; None: unknown
         self._battle_key: int | None = None      # battle_starts in the run ledger: a rematch keeps the foe ids
+        self.naming_open = False                 # the last call ended at this battle's naming keyboard (a catch)
 
     # -- primitives ---------------------------------------------------------------------------
     def _begin(self, goal: dict) -> Call:
         self._check_new_battle()
         self._restore_turn()
         self._call = Call(goal=goal)
+        self.naming_open = False
         return self._call
 
     def _restore_turn(self) -> None:
@@ -765,6 +767,13 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._tap(call, "A" if answer == "yes" else "B")
         call.expect_leave = False
         return self._drive(call)
+
+    def after_naming(self) -> dict:
+        """nickname closed this battle's keyboard (a catch): the battle goes on to its end, and a Pokémon that levelled
+        up evolves after it. Drives like battle_turn: interrupted/evolution with the packet (then battle_turn's
+        {"evolution": ...} and learn_move answer it) or the battle's end (done/caught). Presses nothing on an unknown
+        screen."""
+        return self._drive(self._begin({"type": "after_naming"}))
 
     def _advance(self, call: Call, scr: Screen) -> dict:
         """A through battle text (intro, "appeared!") up to the next decision; never B."""
@@ -1393,6 +1402,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             return self._turn_done(call, back, "after the turn's text an A opened the battle bag; B closed it (nothing "
                                                "was used)") if back is not None else self._back_failed(call)
         if scr.mode == "naming_screen":    # the expected result of yes to "Give a nickname?"
+            self.naming_open = True
             return self._res(call, "interrupted", "naming_keyboard", self._basic(None, scr),
                              "the naming keyboard is open: call nickname(name)", observed_callback2=scr.cb2)
         if scr.mode is None:
@@ -1423,6 +1433,9 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
     def _evolution_decision(self, call: Call, action: dict) -> dict:
         choice = action["evolution"]
         scr = self._screen()
+        if self._evo is None and scr.mode not in ("battle", "overworld") and "is evolving" in flat(scr.all_text):
+            self._evolution_stop(call, scr)       # a scene no call stopped at (reached under another tool): identify it
+            self._call = call                     # _evolution_stop's result is dropped: this call goes on
         on_scene = self._evo is not None and scr.mode != "battle" and scr.mode != "overworld" \
             and scr.cb2 == self._evo["cb2"]
         if choice not in ("allow", "cancel") or len(action) != 1:
