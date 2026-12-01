@@ -3094,3 +3094,20 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** a map whose warp lands within two tiles of the warp itself. A plain step there
   could read as a warp.
 - **Refs:** pipeline/exec/executor.py, tests/test_walk_to_same_map_warp.py
+
+### D-270 · 2026-12-02 · odyssey-01: a fresh real run with a Sonnet player and an Odyssey naming theme
+- **By:** user (new real run, Sonnet at medium effort as the player, theme The Odyssey, narrated, go as far as it
+  can), claude (the setup)
+- **Scope:** general
+- **Decision:**
+  - odyssey-01 (story `odyssey`, attempt 1) is played from the main checkout, set up like tides-05 (D-213). The player
+    plays the intro and narrates its decisions with `narrate`. The controller sends one stretch at a time, monitors,
+    and logs findings in docs/live-run-notes.md.
+  - The player subagent runs on Sonnet at medium effort, not Opus.
+  - `nicknames.theme`: "The Odyssey: its heroes, gods, monsters, nymphs, islands and ships (Odysseus, Penelope,
+    Telemachus, Athena, Poseidon, Circe, Calypso, Scylla, Charybdis, Polyphemus, Ithaca, the Sirens)".
+- **Why:** the user wants to see how a smaller player model does on the same pipeline, and to check its narration in
+  the log.
+- **Cost if wrong / revisit when:** if Sonnet's play or narration falls short, compare its stretch notes with
+  tides-05's before changing the guide.
+- **Refs:** main checkout `roms/seaglass-3.0-b9f4d332/runs/odyssey-01/`
