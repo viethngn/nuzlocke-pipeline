@@ -1418,3 +1418,6 @@ D-237 with the D-248 counter: Jetty (Donphan) used Rollout on Fearow from turn 2
 - `nuz dev set-party-mon 0 --move ... --move Roost`, then a wild Exeggcute on Route 119: Lightship's Roost logged
   `{"move": "Roost", "target": "Lightship", "damage": -20, "hp_before": 67, "hp_after": 87, "heal": true}`,
   text "Lightship used Roost! Lightship regained health!". The foe's next hit had hp_before 87. D-263 confirmed live.
+- Re-check after D-268: still the false hint. The real cause (D-269): the warp lands on event (7,105), and the game
+  then steps the player out of the door to (7,106). After D-269, `walk_to(1, 98)` from (1,97) gives done/reached
+  "warped within map 8.1 to (7,106)". D-261/D-267/D-268/D-269 confirmed live.
