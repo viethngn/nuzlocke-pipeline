@@ -311,11 +311,27 @@ class NamingMixin:
                 break
             self.client.advance(30)
         if not found:
-            return res("done", "named_unverified", self._state(),
+            return self._battle_goes_on(res("done", "named_unverified", self._state(),
                        f"the keyboard closed after OK but no party/PC Pokémon reads {name!r} yet"
                        + ("; the keyboard's kind could not be read: this may be the player's or a box's name" if what is None else ""),
-                       what=what)
+                       what=what))
         found_mon, where, a, b = found
         ev = {"type": "nickname", "personality": found_mon.personality, "name": name, "species": found_mon.species,
               "where": where, **({"party_slot": a} if where == "party" else {"box": a, "box_slot": b})}
-        return res("done", "named", self._state(), nickname_event=ev, name=name, where=where, what="pokemon")
+        return self._battle_goes_on(res("done", "named", self._state(), nickname_event=ev, name=name, where=where,
+                                        what="pokemon"))
+
+    def _battle_goes_on(self, out: dict) -> dict:
+        """A catch's keyboard (the battle actor stopped at it): naming does not end the battle. Off the field the actor
+        drives on as battle_turn would, so an evolution after the battle stops at interrupted/evolution with its packet
+        (issues 385/386); the naming's keys ride on its result, `named` keeping the naming's reason."""
+        b = getattr(self, "_battle", None)        # _battle, not .battle: never builds the actor here
+        if b is None or not b.naming_open:
+            return out                            # a gift's or an Egg's keyboard: no battle goes on
+        b.naming_open = False
+        if self._state().mode in ("overworld", "dialogue"):
+            return out
+        r = b.after_naming()
+        hint = "\n".join(h for h in (out.get("hint"), r.get("hint")) if h)
+        keep = {k: out[k] for k in ("goal", "nickname_event", "name", "where", "what", "sent_to_pc") if k in out}
+        return {**r, **keep, "named": out["reason"], **({"hint": hint} if hint else {})}

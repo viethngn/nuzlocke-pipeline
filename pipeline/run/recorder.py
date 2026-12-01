@@ -162,14 +162,19 @@ def _party_ids(state, shed=frozenset()) -> list:
     return [mon_key(m.personality, m.species, shed) for m in getattr(state, "party", []) or [] if hasattr(m, "personality")]
 
 
-def _evolved(before, after, shed=frozenset()) -> tuple | None:
-    """(personality, species before, species after) of the one party member, matched by mon_key (a Shedinja apart
-    from its Ninjask), whose species changed between the two states; None when none or several did."""
+def _species_changes(before, after, shed=frozenset()) -> set:
+    """{(personality, species before, species after)} of the party members, matched by mon_key (a Shedinja apart from
+    its Ninjask), whose species changed between the two states."""
     def key(m):
         return mon_key(m.personality, m.species, shed)
     was = {key(m): m.species for m in getattr(before, "party", None) or [] if hasattr(m, "personality")}
-    hit = {(m.personality, was[key(m)], m.species) for m in getattr(after, "party", None) or []
-           if hasattr(m, "personality") and key(m) in was and was[key(m)] != m.species}
+    return {(m.personality, was[key(m)], m.species) for m in getattr(after, "party", None) or []
+            if hasattr(m, "personality") and key(m) in was and was[key(m)] != m.species}
+
+
+def _evolved(before, after, shed=frozenset()) -> tuple | None:
+    """The one party member whose species changed (as _species_changes); None when none or several did."""
+    hit = _species_changes(before, after, shed)
     return next(iter(hit)) if len(hit) == 1 else None
 
 
@@ -198,6 +203,8 @@ class Recorder:
         self._preview = None
         self._battle_data: dict | None = None  # data of that battle_start (kind, trainer)
         self._open_battle: str | None = None   # id of the battle_start with no battle_end yet
+        # (personality, to_species) of every evolution logged: the party-diff net never logs one twice (None: unnamed)
+        self._evos_logged: set = set()
         self._kos = 0                          # foe `ko` events logged in the open battle
         self._ball_caught = False              # a logged turn of the open battle showed the "Gotcha! X was caught!" text
         self._start_foes: set = set()          # foe personalities of the latest battle_start
@@ -1049,6 +1056,8 @@ class Recorder:
                     data["personality"] = p
                     if p is None:
                         data["unknown"] = ["personality"]
+                if t == "evolution" and data.get("decision") != "cancel":
+                    self._evos_logged.add((data.get("personality"), data.get("to_species")))
                 self._emit(t, data, after, ids=ids,
                            **({"shot": True, "milestone": "evolution"} if t == "evolution" else {}))
             elif t in ("ko", "faint", "faint_unknown", "partner_faint"):
@@ -1075,6 +1084,16 @@ class Recorder:
         partner = "partner" in (getattr(before, "battle_format", None), getattr(after, "battle_format", None))
         if before is not None and after is not None and not partner:
             shed = getattr(self.engine, "shed", frozenset())
+            # an evolution no tool logged (a scene played under press_buttons): the party shows it, the choice is unknown
+            for p, was, now in sorted(_species_changes(before, after, shed)):
+                if (None, now) in self._evos_logged:
+                    self._evos_logged -= {(None, now)}    # this one's own event, logged unnamed
+                    self._evos_logged.add((p, now))
+                elif (p, now) not in self._evos_logged:
+                    self._evos_logged.add((p, now))
+                    self._emit("evolution", {"decision": None, "from": self.tables.species(was).name,
+                                             "to": self.tables.species(now).name, "to_species": now, "personality": p,
+                                             "unknown": ["decision"]}, after, ids=ids, shot=True, milestone="evolution")
             b, a = _party_ids(before, shed), _party_ids(after, shed)
             if b != a:
                 added = [p for p in a if p not in b]
@@ -1160,6 +1179,8 @@ class Recorder:
         # (grind) ended later battles only: theirs never close this one
         if ended and before.mode not in field:
             return False
+        if out.get("status") == "interrupted" and out.get("reason") == "evolution":
+            return False   # the actor holds the scene after a catch: the call that decides it writes the battle_end
         bd = self._battle_data or {}
         known = {m.get("personality") for m in bd.get("party") or []}
         # beside a partner (owner's ruling): all of ours fainted is no loss, the party the game restores is no catch,
