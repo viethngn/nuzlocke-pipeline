@@ -1,17 +1,20 @@
-# Handover: development and live play (written 2026-11-30)
+# Handover: development and live play (written 2026-11-30, updated 2026-12-01 after tides-05)
 
 Read this first in any fresh session on this repo, whether it builds the pipeline or runs a real Nuzlocke run. It
 collects the method, the rules and the lessons of tides-01 to tides-04 and fix rounds 1 to 6. Sections 2-3 and 5-7
 are for live play; sections 9-12 are for development; sections 4 and 8 apply to both. The details behind each line
-are in `docs/decision-log.md` (D-001 to D-212) and `docs/live-run-notes.md` (items 1 to 329). Keep this file
+are in `docs/decision-log.md` (D-001 to D-231) and `docs/live-run-notes.md` (items 1 to 400). Keep this file
 current: update it at the end of each play session or fix round.
 
 ## 1. Where things stand
-- `main` has everything (live-fixes merged at 8a509c4, D-212). Full suite: 3585 passed (`uv run pytest -q`).
+- `main` has D-212..D-231 (fix rounds during tides-05). Branch `claude/live-run-commentary-44664c` adds only the
+  stretch 9-12 notes. Suite: 3756 passed (`uv run pytest -q -m "not live"`).
 - ROM: Pokémon Seaglass 3.0, id `seaglass-3.0-b9f4d332` (pokeemerald-expansion 1.9.3, English, Emerald base).
-- Story `tides`: attempts 1-2 abandoned, 3 lost, **tides-04 lost at Winona** (5 badges, 16 dead; Altaria at +2 Speed
-  swept the last four). The next real run is **tides-05**.
-- Nothing is pushed. Never push or merge without the user.
+- Story `tides`: attempts 1-2 abandoned, 3 lost, tides-04 lost at Winona, **tides-05 lost at Winona** (5 badges, 9
+  dead: 3 at Norman, then a white-out to a +6 Dragon Dance Altaria; story log complete, `run_end` e009389). Next real
+  run: tides-06 (same steps as section 2, with the new id). The player's lessons board
+  (`roms/seaglass-3.0-b9f4d332/player-lessons.md`, git-ignored) carries the Winona and Norman lessons.
+- tides-05 stretches 9-12 ran in log-and-continue mode: items 380-400 are logged, not fixed (section 7).
 
 ## 2. Starting tides-05
 1. `./stop.sh` if an emulator is running (only one you started; never kill other processes without the user).
@@ -116,6 +119,13 @@ current: update it at the end of each play session or fix round.
 - `press_buttons`: the first tap of a new direction only turns the player; check position with `get_state`.
 
 ## 7. Open items (not fixed; the player may meet them)
+- From tides-05 (details in live-run-notes): 355-361, 364, 375-378, and the log-and-continue batch 380-400. Most
+  important: 385/386 (an evolution right after a catch has no tool and goes unlogged; the cast drifts), 396
+  (`battle_turn` runs every Rollout-locked turn in one call), 380/381 (Petalburg Gym's prompt doors: no tool passes
+  them), 393 (the exp-share line in the preview misread; show each participant's share), 391 (moves unread after a
+  switch-in in a double), 392 (no pointer to the nearest water), 382, 383, 387/399, 388, 389, 394, 397, 398.
+- Live checks still pending: 344's start menu with a yes/no before the Pokédex; the item-watch fix (benched target,
+  status cure, doubles).
 - 320: a Truant Pokémon that comes in after a faint loafs on its first turn; the preview says it acts (safe side).
 - 322: the Briney ride stop can still say "may not be offered yet"; the Groudon/Kyogre tile listed as
   `unknown_effect`; the grid drew a trainer on Route 110 (10,19) where nobody stands.
