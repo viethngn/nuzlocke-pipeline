@@ -74,7 +74,8 @@ def recover(client, run_dir, reason: str | None, state: str | None = None) -> Pa
     if state:
         path = Path(state)
         if not path.is_absolute():
-            path = run_dir / "saves" / path.name if (run_dir / "saves" / path.name).exists() else run_dir / path
+            # cwd first, then the run's saves/ (a bare file name), then the run folder
+            path = next((c for c in (path, run_dir / "saves" / path.name, run_dir / path) if c.exists()), path)
     else:
         path = newest_state(run_dir)
     if path is None or not path.exists():
