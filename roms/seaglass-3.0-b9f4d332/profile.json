@@ -2075,6 +2075,14 @@
       "evidence": [
         "read 0..3 at the action menus of turns 1-4 (outside the heap); +4 over a locked span with one action menu; candidates 0x03002299"
       ]
+    },
+    "gMain.inBattle": {
+      "addr": "0x030018ED",
+      "size": 1,
+      "evidence": [
+        "gMain+0x439 bit mask 0x02: set in every battle snapshot (action menu, party screen), clear on the overworld and the field party screen (7 snapshots)"
+      ],
+      "mask": "0x02"
     }
   },
   "area_order": {

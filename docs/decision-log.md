@@ -3047,3 +3047,14 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** a flag byte that shares an aligned word with a byte that looks like a pointer's
   top byte would be dropped. The step then records nothing and says so.
 - **Refs:** pipeline/rom/discover/battle_flag.py, tests/test_battle_flag.py
+
+### D-266 · 2026-12-01 · Seaglass: the in-battle flag is gMain+0x439 mask 0x02 (0x030018ED)
+- **By:** claude (battle_flag discovery on test run run-live-checks-8)
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** the profile records `gMain.inBattle` at 0x030018ED, size 1, mask 0x02. With the pointer filter
+  (D-265), two wild battles narrowed 12 candidate bits to this one over 7 snapshots. It is the same bit the first
+  run singled out from its 8.
+- **Why:** the D-262 reader needs it to read the battle's party screen as mode "battle".
+- **Cost if wrong / revisit when:** get_state calls a non-battle party screen "battle", or the reverse. Re-run
+  `nuz discover <rom> --only battle_flag` on a test run.
+- **Refs:** roms/seaglass-3.0-b9f4d332/profile.json, roms/seaglass-3.0-b9f4d332/profile_report.md
