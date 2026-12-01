@@ -1306,3 +1306,27 @@ tried. Party: Jetty (Donphan 28), Lightship (Manectric 29), Whirlpool (Poliwhirl
 394. `[gap]` `area_info("Fortree City")` doesn't mention the gym's blocker; only `travel_to("12.1")`'s `no_path` named
      the gate (flag 969, item 735 = Devon Scope).
 395. `[note]` A Match Call (Isabel) interrupted `bench`; `advance_dialog` cleared it and the retry worked. Fine.
+
+## Run tides-05, stretch 12 (Opus player, about 178 tool calls), 2026-12-01: run over (lost to Winona)
+Fortree pond surfed (catch: Remoraid Spindrift, Lv19). Whirlpool and Undertow boxed at the cap; Spindrift and Seawolf
+out, Exp. Share on, Route 120 grinding with Jetty leading. Devon Scope on the Kecleon (it fled, no battle). Gym party
+Lightship, Jetty, Mirage, Spindrift, Undertow, Whirlpool (Seawolf, with Roar, left in the box). Gym trainers
+Flint + Edwardo (double) and Darius beaten. Winona: Lightship's Discharge took Fearow, Tropius, Skarmory, Pelipper;
+Altaria (Dragon/Fairy, Sitrus, 2 Hyper Potions) Dragon Danced to +6 while Jetty chipped with Body Slam and Rollout
+(down to 11 HP once), then one-shot the whole team; Sludge's poison left it at 19 HP. All six died (logged
+e009321..e009387), white-out, `run_end` lost (e009389). 5 badges. 13 story lines + 2 notes. `check-log`: 1 new gap
+(e009162).
+
+396. `[bug]` `battle_turn({"move": 0})` with Rollout ran every locked turn in one call until Jetty fainted (Rollout
+     11, 21; Earthquake to 23 HP; Rollout 41; Earthquake KO). The player had no turn boundary to react (e.g. a
+     Super Potion before the KO, which items can't do mid-lock anyway, or a switch). A locked turn with no menu
+     should still return after each turn with its hits.
+397. `[gap]` `grind` with a move-learn prompt open after a KO returned `interrupted/battle` (wild foe at 0 HP) instead
+     of naming the learn prompt; `learn_move` answered it.
+398. `[world]` The Kecleon at Fortree 0.4: `travel_to` [0,4,24,8] and [0,4,26,8] gave `bad_target`, [0,4,25,9]
+     `no_path` behind flag 969; only walking to (25,7) on the raised path and facing down worked. The Devon Scope
+     use then made it flee (no battle).
+399. `[record]` e009162: another `moment_unattributed` KO (Route 120 or the gym double). The `cast_out_of_step` for
+     Mirage and Lightship (385) stayed to the end of the run.
+400. `[note]` Not faults: the `illegal_action` refusal of an order for a Rollout-locked Jetty in a double was right
+     and clear; a Match Call (Ethan) interrupted `heal_at_center` and `advance_dialog` cleared it.
