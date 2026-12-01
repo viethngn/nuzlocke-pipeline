@@ -520,7 +520,7 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
                 if isinstance(cond, dict):
                     e["var_when"] = cond["var_when"]
             elif cond:
-                e["layout_flags"] = cond    # a door only while these flags read so (the layout swap's checks)
+                e["layout_flags"] = cond    # a door only while these checks hold (flags of a layout swap, trainers beaten)
 
         # connections (side tiles -> the neighbour's landing tile)
         for c in md.connections:
@@ -896,7 +896,7 @@ def prompt_warps(rom: RomImage, sc: int, cmds: dict, std: int | None) -> dict[in
     var named as that game var, in triggers.py's shape ({"flag", "set"}, {"item", "held"}, {"var", "op", "value"}, {"check", "taken"}) plus
     {"trainer": id, "beaten": b} for checktrainerflag."""
     from pipeline.rom.extract.flags import VAR_RESULT, VARS_FROM
-    from pipeline.rom.extract.triggers import COND_TRUE, SPECIAL_VARS, VAR_WRITES, _branch, script_paths
+    from pipeline.rom.extract.triggers import SPECIAL_VARS, VAR_WRITES, _branch, script_paths
 
     out: dict[int, list[dict]] = defaultdict(list)
     for _when, trail, _why in script_paths(rom, sc, cmds, std)[0]:
@@ -930,11 +930,7 @@ def prompt_warps(rom: RomImage, sc: int, cmds: dict, std: int | None) -> dict[in
                 taken = trail[i + 1].addr == target
                 p, p2 = (trail[i - 1] if i else None), (trail[i - 2] if i > 1 else None)
                 if p is not None and p.name == "checktrainerflag":
-                    tid = consts.get(p.args[0]) if p.args[0] >= VARS_FROM else p.args[0]
-                    vals = {v for v in (0, 1) if v in COND_TRUE.get(c.args[0], set())}
-                    vals = vals if taken else {0, 1} - vals
-                    cond = ({"trainer": tid, "beaten": vals == {1}} if tid is not None and len(vals) == 1
-                            else {"check": "checktrainerflag", "taken": taken})
+                    cond = _trainer_flag_cond(p, c, taken, consts)
                 else:
                     cond = next((cd for side, cd in _branch(p, p2, c.args[0], consts, {}) if side == taken), None)
                 if cond and "var" in cond:
@@ -946,6 +942,40 @@ def prompt_warps(rom: RomImage, sc: int, cmds: dict, std: int | None) -> dict[in
                 if cond and cond not in needs:
                     needs = [x for x in needs if not _implied(x, cond)] + [cond]
     return dict(out)
+
+
+def _trainer_flag_cond(check, branch, taken: bool, consts: dict) -> dict:
+    """The side `taken` of `branch` (a goto_if / call_if) after `check` (checktrainerflag): {"trainer": id, "beaten": b},
+    or {"check": "checktrainerflag", "taken": taken} when the id or the side's value can not be told."""
+    from pipeline.rom.extract.flags import COND_TRUE, VARS_FROM
+
+    tid = consts.get(check.args[0]) if check.args[0] >= VARS_FROM else check.args[0]
+    vals = {v for v in (0, 1) if v in COND_TRUE.get(branch.args[0], set())}
+    vals = vals if taken else {0, 1} - vals
+    return ({"trainer": tid, "beaten": vals == {1}} if tid is not None and len(vals) == 1
+            else {"check": "checktrainerflag", "taken": taken})
+
+
+def _retile_trainer(rom: RomImage, trail, j: int, std: int | None) -> list[dict] | None:
+    """The trainer condition a path's command `j` (a setmetatile) runs under: the nearest trainer evidence before it on
+    the path, a `trainerbattle` (won: its trainers beaten) or a checktrainerflag branch whose side is known, as
+    [{"trainer": id, "beaten": b}]; None when there is none. shortcut: only the nearest trainer check counts, other
+    checks of the path (flags, variables) are not read; upgrade if a ROM puts a door behind both."""
+    from pipeline.rom.extract.script import TB_TWO_TRAINERS
+
+    for i in range(j - 1, -1, -1):
+        c = trail[i]
+        if c.name == "trainerbattle":
+            ids = [c.args[1], c.args[3]] if c.args[0] == TB_TWO_TRAINERS else [c.args[1]]
+            return [{"trainer": t, "beaten": True} for t in ids]
+        if c.name in _BRANCH_CMDS and i and trail[i - 1].name == "checktrainerflag":
+            try:
+                target = c.args[-1] if c.name in ("goto_if", "call_if") else rom.u32(std + 4 * c.args[1])
+            except Exception:  # noqa: BLE001 - no std table: the side taken is unknown
+                return None
+            cond = _trainer_flag_cond(trail[i - 1], c, trail[i + 1].addr == target, {})
+            return [cond] if "trainer" in cond else None
+    return None
 
 
 def _implied(old: dict, new: dict) -> bool:
@@ -1125,9 +1155,18 @@ def _swap_condition(paths: list) -> object:
 
 def _keep_cond(old, new):
     """Two ways to one retiled tile: the least conditional wins (none, then flags, then a variable); two variable
-    conditions join their paths, and an unknown one ("var") makes the tile's unknown."""
+    conditions join their paths, and an unknown one ("var") makes the tile's unknown. Two trainer conditions (doors a
+    script places once a trainer is beaten) join as [{"any": [[need, ...], ...]}]: open once any one holds."""
     def rank(c):
         return 0 if c is None else 1 if isinstance(c, list) else 2
+
+    def alts(c):        # a trainer-only condition as its alternatives, else None
+        if not isinstance(c, list) or not c or not all("trainer" in n or "any" in n for n in c):
+            return None
+        return c[0]["any"] if "any" in c[0] else [c]
+    a, b = alts(old), alts(new)
+    if a is not None and b is not None and old != new:
+        return [{"any": a + [x for x in b if x not in a]}]
     if rank(new) != rank(old) or rank(new) < 2:
         return new if rank(new) < rank(old) else old
     if isinstance(old, dict) and isinstance(new, dict):
@@ -1181,8 +1220,9 @@ def always_layouts(rom: RomImage, profile, maps) -> dict[str, int]:
 def retiled_tiles(rom: RomImage, profile, maps, sources: list[MapSource] | None = None,
                   found: dict | None = None) -> dict[str, dict]:
     """{map key: {(x, y): condition}}: warp tiles a script of the map turns into a walk-on warp at run time. A
-    `setmetatile` that places a walk-on warp metatile (its condition is not read: None), and every tile that is a walk-on warp
-    in a layout a `setmaplayoutindex` of the map swaps in (the swap's condition, _swap_condition). `found`, when given,
+    `setmetatile` that places a walk-on warp metatile (None, or [{trainer, beaten}] when a trainer check comes first:
+    _retile_trainer, joined by _keep_cond), and every tile that is a walk-on warp in a layout a `setmaplayoutindex` of
+    the map swaps in (the swap's condition, _swap_condition). `found`, when given,
     gets {(map key, layout id): condition} of every swap read."""
     from pipeline.rom.extract.triggers import script_paths
 
@@ -1206,10 +1246,25 @@ def retiled_tiles(rom: RomImage, profile, maps, sources: list[MapSource] | None 
         except Exception:  # noqa: BLE001 - an unreadable script changes nothing here
             continue
         src = by_key.get(key)
-        for c in wr:
-            # only a metatile whose behaviour is a walk-on warp makes the tile one (a closed door placed is not)
-            if c.name == "setmetatile" and src is not None and B.fires_warp(src.md.behavior(c.args[2] & 0x3FF)):
-                keep(key, (c.args[0], c.args[1]), None)
+
+        def door(c):        # only a metatile whose behaviour is a walk-on warp makes the tile one (a closed door is not)
+            return c.name == "setmetatile" and src is not None and B.fires_warp(src.md.behavior(c.args[2] & 0x3FF))
+        placed = {c.addr for c in wr if door(c)}
+        if placed:
+            # a door placed after a trainer is beaten (its object's trainerbattle, an on-load checktrainerflag) opens
+            # only then; a placing the paths do not reach (cut short) keeps no condition. shortcut: past PATH_LIMIT the
+            # paths read stand for the rest (an on-load script checking 7 trainers has more); upgrade if a ROM places a
+            # door unconditionally only on a path not read
+            paths, _over = script_paths(rom, sc, cmds, std)
+            seen = set()
+            for _when, trail, _why in paths:
+                for j, c in enumerate(trail):
+                    if c.addr in placed:
+                        seen.add(c.addr)
+                        keep(key, (c.args[0], c.args[1]), _retile_trainer(rom, trail, j, std))
+            for c in wr:
+                if door(c) and c.addr not in seen:
+                    keep(key, (c.args[0], c.args[1]), None)
         if any(c.name == "setmaplayoutindex" for c in wr):
             paths, over = script_paths(rom, sc, cmds, std)
             if over:

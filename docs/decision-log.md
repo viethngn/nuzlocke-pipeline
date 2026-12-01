@@ -2683,3 +2683,38 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** a lock that sets none of the LOCKED bits still runs on; the gHeap bound assumes
   HEAP_SIZE 0x1C000. Not yet seen live.
 - **Refs:** pipeline/rom/discover/battle_turn.py, pipeline/battle/actor.py, doubles.py, state.py, guide.py; notes 396
+
+### D-238 · 2026-12-01 · A warp event is a door only if a step takes it (380)
+- **By:** claude (user approved the fix round)
+- **Scope:** general
+- **Decision:** `_warp_ahead` and travel's live planning use `warps(world)` (`B.fires_warp` on the live grid): a warp
+  event on a plain tile is only a landing point, so `interact` presses A on it (the Petalburg Gym's "Do you want to go
+  through?" tiles). The unworkable "Face d, then interact()" hint in `_prompt_door` is gone.
+- **Why:** tides-05: `interact(up)` refused `door_ahead` at every gym room door; the player used press_buttons 4 times.
+- **Refs:** pipeline/exec/dialogue.py, pipeline/exec/travel.py; notes 380
+
+### D-239 · 2026-12-01 · A door a script places after a trainer opens only once that trainer is beaten (381)
+- **By:** claude (user approved the fix round)
+- **Scope:** general
+- **Decision:** `retiled_tiles` gives a door `setmetatile` the need of the nearest `trainerbattle` or
+  `checktrainerflag` branch before it on each script path (shared `_trainer_flag_cond`, also used by `prompt_warps`);
+  different trainers join as `{"any": ...}`. Also, while planning on the player's map, a warp whose tile doesn't fire
+  on the live grid is shut. Re-extract: 21 Petalburg Gym doors now need their room trainer or Norman; the Champion
+  room's Hall of Fame door needs Wallace.
+- **Why:** tides-05: `heal_at_center` planned through the Strength room's (1,20) door, shut while Parker was
+  unbeaten (`warp_did_not_fire`); Barnacle fought Norman paralyzed and died.
+- **Alternatives:** travel_to walking partway toward a trainer-gated door with `fight_trainers=True`: deferred (needs
+  plan/no_path changes); the `no_path` text names the trainer and tile instead.
+- **Cost if wrong / revisit when:** past `script_paths`' 1024-path limit the paths read stand for the rest (the gym's
+  "all doors open" var branch is never reached); only the nearest trainer check counts (`shortcut:` comments).
+- **Refs:** pipeline/world/graph.py, pipeline/exec/travel.py, extracted/world_graph.json; notes 381
+
+### D-240 · 2026-12-01 · Travel hints name trainers, items, the gate tile and the follower (380, 398, 389)
+- **By:** claude (user approved the fix round)
+- **Scope:** general
+- **Decision:** trainer needs give class, name, id and the object's tile; flag setters give item names and, for an
+  adjacent object, the gate tile and facing ("from the gate tile (25,7), facing down"); a bump on the following
+  Pokémon says so, and `blocked` results list the blockers in `blocked_by` (`follower: True`).
+- **Why:** tides-05: "item 735" for the Devon Scope, no tile to stand on for the Kecleon, and a "not in the map data"
+  block on Route 118 that was likely the follower (hypothesis).
+- **Refs:** pipeline/exec/travel.py, pipeline/exec/executor.py; notes 380, 389, 398
