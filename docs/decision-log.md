@@ -3067,3 +3067,17 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** without it, a blocked press read as a warp that never happened.
 - **Cost if wrong / revisit when:** none known. The blocked case falls through to walk_to's ordinary handling.
 - **Refs:** pipeline/exec/executor.py, tests/test_walk_to_same_map_warp.py
+
+### D-268 · 2026-12-02 · walk_to checks the same-map landing after the fade wait (covers arrow warps; extends D-261)
+- **By:** claude (live check at Petalburg Gym 8.1)
+- **Scope:** general
+- **Decision:** in `after_press`, the D-261/D-267 landing check now runs after the lock and battle wait, not
+  before it. It is the same check, shared by plain and arrow warps. An arrow warp into its own map now gives
+  done/reached "warped within map G.N to (x,y)". "arrow warp press did not change map" stays for a press that went
+  nowhere.
+- **Why:** live, `walk_to(1, 98)` on the gym's exit mat took the player to (7,106) but said "arrow warp press did not
+  change map". The map id never changes, so the press's own wait ended mid-fade, with the field locked and mode
+  unknown, and the check missed.
+- **Cost if wrong / revisit when:** a fade longer than both waits (60 frames, then 120) ends as interrupted, not
+  reached.
+- **Refs:** pipeline/exec/executor.py, tests/test_walk_to_same_map_warp.py

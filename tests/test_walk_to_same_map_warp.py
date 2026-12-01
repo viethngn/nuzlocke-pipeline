@@ -1,4 +1,5 @@
 """D-261: walk_to onto a goal warp that leads into its own map is reached once the player stands on the landing tile."""
+from pipeline.world import behaviors as B
 from pipeline.world.mapdata import Warp
 from pipeline.world.world import warp_landing
 from tests.test_executor import Sim, make, make_world
@@ -56,3 +57,36 @@ def test_blocked_press_from_the_landing_tile_is_not_a_warp():
     sim = Sim(world, pos=LANDING, walls=[(7, 4)])
     r = make(sim).walk_to(7, 4)
     assert r["hint"] != "warped within map 0.0 to (6,4)"
+
+
+def _arrow_world():
+    return make_world(behaviours={(2, 0): B.MB_EAST_ARROW_WARP, LANDING: 0},
+                      warps=[Warp(2, 0, 0, 1, 0, 0), Warp(*LANDING, 0, 0, 0, 0)])
+
+
+def test_arrow_goal_warp_into_its_own_map_is_reached_after_the_fade():
+    # the arrow press locks the field (fade) past the press's lock wait; the player then stands on the landing tile
+    sim = Sim(_arrow_world(), pos=(1, 0), facing="right")
+    fired = []
+
+    def hook(sim, key):
+        if key == "Right" and (sim.s.x, sim.s.y) == (2, 0):
+            sim.s.mode, (sim.s.x, sim.s.y) = "unknown", LANDING
+            fired.append(sim.advances)
+            return True
+        return False
+
+    def after_advance(sim):
+        if fired and sim.advances - fired[0] >= 150:
+            sim.s.mode = "overworld"
+    sim.hook, sim.after_advance = hook, after_advance
+    r = make(sim).walk_to(2, 0)
+    assert (r["status"], r["reason"]) == ("done", "reached")
+    assert r["hint"] == "warped within map 0.0 to (6,4)"
+    assert (sim.s.x, sim.s.y) == LANDING
+
+
+def test_arrow_goal_warp_that_does_not_fire_still_says_so():
+    sim = Sim(_arrow_world(), pos=(1, 0), facing="right", walls=[(3, 0)])
+    r = make(sim).walk_to(2, 0)
+    assert (r["status"], r["reason"], r["hint"]) == ("done", "reached", "arrow warp press did not change map")
