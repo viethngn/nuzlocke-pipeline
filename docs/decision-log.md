@@ -2666,3 +2666,20 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   call (a later gift/Egg naming could hand over); the net's memory of logged evolutions is in-memory only (a restart
   mid-evolution could log twice).
 - **Refs:** pipeline/battle/actor.py, pipeline/exec/naming.py, pipeline/run/recorder.py, pipeline/guide.py; notes 385, 386
+
+### D-237 · 2026-12-01 · battle_turn stops after every game turn; the game's turn counter is the turn clock (396)
+- **By:** user (option A, with the discovery step)
+- **Scope:** general
+- **Decision:** a new discovery step (`nuz discover <rom> --only battle_turn`, test runs only, presses nothing: the
+  turns are played while it reads) finds `gBattleResults.battleTurnCounter`: a byte outside gHeap that reads 0..3 at
+  the action menus of turns 1-4 (the lowest candidate, all listed in the evidence; a conflict with a recorded address
+  writes nothing). With it the drive loop runs `end_turn` at each counter change (not at the action menu) and stops
+  with `done/turn` plus `locked` when our side holds a LOCKED status2 bit; `{"advance": true}` or `{"move": forced
+  slot}` plays exactly one turn (a wrong slot is refused, nothing pressed). Doubles stop when no seat of ours can act.
+  Without the symbol the old behaviour stays, and `turns_note` says so when one call played two or more of our moves.
+- **Why:** tides-05 Winona: Rollout ran 3 game turns in one call until Jetty fainted; every hit carried turn 15 and
+  countdowns (Encore, screens, weather) lost two turns.
+- **Alternatives:** keep one call per lock and count turns right (option B); text-based turn boundaries (fragile).
+- **Cost if wrong / revisit when:** a lock that sets none of the LOCKED bits still runs on; the gHeap bound assumes
+  HEAP_SIZE 0x1C000. Not yet seen live.
+- **Refs:** pipeline/rom/discover/battle_turn.py, pipeline/battle/actor.py, doubles.py, state.py, guide.py; notes 396
