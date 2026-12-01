@@ -3005,3 +3005,20 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** a bit that tracks the screen rather than the battle. Re-run the step across a
   second battle. The step overwrites an earlier record without comparing them.
 - **Refs:** pipeline/rom/discover/battle_flag.py, pipeline/rom/profile.py, pipeline/state/reader.py
+
+### D-263 · 2026-12-01 · A move that heals its own user writes a heal record
+- **By:** claude (gap found in the D-259 live re-check: Fearow's Roosts were not logged)
+- **Scope:** general
+- **Decision:**
+  - When a move with no Pokémon target closes and the same battler on the user's seat has more HP than at its "used"
+    page, the trackers write a heal record: source "move", the move, target = the user, `heal: true`, negative
+    damage, hp_before and hp_after. This covers Roost, Recover and Rest; singles and doubles (doubles adds
+    `attacker_pos` = `target_pos`).
+  - The HP change decides the record. The "regained health" and Rest texts (`heal_move`, `heal_rest`, from the ROM's
+    battle strings) only join its text. A move that heals nothing writes nothing.
+  - battle_text extraction now keeps both strings; Seaglass's extracted file is regenerated.
+- **Why:** the comic and the log saw only the next hit's higher hp_before, never the heal.
+- **Cost if wrong / revisit when:** in singles, if a call ends with no page after the move, the end-of-call HP is used.
+  An end-of-turn heal with no page of its own (Leftovers) can then fold into the move's heal. Wish is not covered.
+- **Refs:** pipeline/battle/hits.py, pipeline/battle/hits_doubles.py, pipeline/battle/texts.py,
+  pipeline/rom/extract/battle_text.py

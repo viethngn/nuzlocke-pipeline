@@ -11,7 +11,9 @@ changes HP, so its page closes the hit before it. A heal's damage is negative. W
 its change, it and the move before it are split by its known amount (1/d of max HP) and marked "damage" (inferred).
 Leech Seed's sap (source "leech_seed") also writes the seeder seat's heal (source "leech_seed", "heal": true); an item's
 heal names it (`item`); a binding move's damage each
-turn is that move's (source "move", its user when seen); a move with no Pokémon target (its user, a field) hits no one.
+turn is that move's (source "move", its user when seen); a move with no Pokémon target (its user, a field) hits no one,
+but one that raised its user's HP (Roost, Recover, Rest: its user's HP between its "used" page and the next record) writes
+that heal: source "move", target = its user, "heal": true, damage negative; its "regained health" page joins its text.
 `FieldHitTracker` (hits_doubles.py) is this tracker with the format hooks (`_on_field`, `_seats`, `_begin`, `_close`,
 `_faint`) for a field of positions.
 """
@@ -24,7 +26,7 @@ from pipeline.battle import condition_phrases as cph
 from pipeline.battle.conditions import FOE_PREFIXES, MOVE_RE, YOU_PREFIXES
 from pipeline.battle.field import normalize
 from pipeline.battle.seats import MOVE_TARGET
-from pipeline.battle.texts import FALLBACK, HEALS, Texts
+from pipeline.battle.texts import FALLBACK, HEALS, SELF_HEALS, Texts
 from pipeline.rom.engine import load_engine_data
 
 SPLIT = re.compile(r"(?<=[!.…])\s+")
@@ -375,6 +377,8 @@ class HitTracker:
                 o["multi"] = int(m.group(1))
             elif (k := said_self(low)):
                 o["said"] = k
+            elif o.get("self_move") and self.texts.any(SELF_HEALS, s):
+                pass                        # the heal's page: `_self_heal` reads its HP change
             else:
                 self._volley = []           # any other page ends the last move's late pages (see below)
                 return
@@ -506,6 +510,16 @@ class HitTracker:
         self._unfold(o, {seat}, h["hp_before"])            # None when the heal is not known: then so is that
         return h
 
+    def _self_heal(self, h: dict, was: dict | None, now: dict | None) -> dict | None:
+        """The heal record of a no-target move `h` whose user's HP rose from `was` to `now` (its seat's reads, one
+        battler), else None (no rise: "HP is full!", a miss, another battler on the seat)."""
+        if not was or not now or was.get("personality") != now.get("personality"):
+            return None
+        r = {**h, "target": was.get("nickname") or was.get("species"), "hp_before": was.get("hp"),
+             "hp_after": now.get("hp"), "heal": True, "unknown": list(h["unknown"])}
+        self._settle(r, True)
+        return r if (r["damage"] or 0) < 0 else None
+
     def _begin(self, snap: dict, text: str, *, tside, unknown, target=None, heal=False, d=None, residual=False,
                **kw) -> None:
         target = target or ((snap.get(tside) or {}).get("nickname") or (snap.get(tside) or {}).get("species")
@@ -529,6 +543,9 @@ class HitTracker:
         h = o["hit"]
         if o.get("self_move"):               # its user is its target: no hit on the other side (it can faint its user)
             self._own = (h, self_kind(self._effect, h["move"], o["said"]), o["ahp"])
+            s = h["side"] if h["side"] in ("you", "foe") else None
+            if s and (r := self._self_heal(h, o["before"].get(s), o["after"].get(s))):
+                self._closed.append(r)
             return None
         h["hp_after"] = (o["after"].get(o["tside"]) or {}).get("hp") if o["tside"] else None
         if o["tpid"] is not None and (o["after"].get(o["tside"]) or {}).get("personality") not in (None, o["tpid"]):
