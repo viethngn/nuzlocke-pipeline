@@ -3,8 +3,9 @@ get_state reads the party menu opened inside a battle (its callback2 is the fiel
 
 Found by its behaviour, not by offset: gMain's bytes are snapshotted on the overworld, the field party menu, a battle's
 action menu and that battle's party menu; a bit set in every battle snapshot and clear in every other one is a
-candidate. Several candidates get one more round (a later turn, the battle's party menu again, the overworld after the
-battle, the field party menu again), each skippable. Exactly one: written as ``gMain.inBattle`` (addr of its byte,
+candidate, unless its aligned word looks like a pointer in any snapshot. Several candidates get more rounds (a later
+turn, the battle's party menu again, the overworld after the battle, the field party menu again; up to ``ROUNDS``
+times), each skippable. Exactly one: written as ``gMain.inBattle`` (addr of its byte,
 size 1, ``mask`` its bit); otherwise nothing is written. Presses nothing: the user moves the game between the states.
 Runs only through ``nuz discover <rom> --only battle_flag`` on a test run (the CLI checks ``require_test_run``).
 """
@@ -17,6 +18,8 @@ from pipeline.rom.discover.core import Ask, Found
 from pipeline.state.reader import BATTLE_FLAG
 
 SPAN = 0x500    # read when the profile does not record gMain's size
+ROUNDS = 3      # most repeats of the optional MORE round while several bits still fit
+POINTER_TOPS = (0x02, 0x03, 0x08, 0x09)   # GBA memory map: EWRAM, IWRAM, ROM
 
 BASE = [
     ("Walk to the overworld with no menu or message open (not in a battle); press nothing more, then press Enter",
@@ -40,9 +43,14 @@ MORE = [
 
 
 def flag_candidates(snaps: list[tuple[bytes, bool]]) -> list[tuple[int, int]]:
-    """(offset, bit mask) of the bits set in every battle snapshot and clear in every other one."""
+    """(offset, bit mask) of the bits set in every battle snapshot and clear in every other one, skipping every byte of
+    a 4-byte-aligned word that holds a pointer (top byte EWRAM/IWRAM/ROM) in any snapshot: a flag is never a pointer."""
+    n = min(len(s) for s, _ in snaps)
+    ptr = {w for s, _ in snaps for w in range(n // 4) if s[w * 4 + 3] in POINTER_TOPS}
     out = []
-    for off in range(min(len(s) for s, _ in snaps)):
+    for off in range(n):
+        if off // 4 in ptr:
+            continue
         bits = 0xFF
         for s, battle in snaps:
             bits &= s[off] if battle else ~s[off]
@@ -77,7 +85,7 @@ def step_battle_flag(c: EmuClient, ask: Ask, out: Found) -> bool:
         if not take(q, screen, battle, False):
             return False
     found = flag_candidates(snaps)
-    for q, screen, battle in MORE:
+    for q, screen, battle in MORE * ROUNDS:
         if len(found) <= 1:
             break
         got = take(f"{len(found)} bits still fit. " + q, screen, battle, True)
