@@ -2926,3 +2926,12 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   species.
 - **Why:** Ninjask and Shedinja share a personality. A living Shedinja would be refused while Ninjask is dead.
 - **Refs:** pipeline/battle/actor.py
+
+### D-257 · 2026-12-01 · The post-switch redraw wait runs before the singles/doubles dispatch (review of D-253)
+- **By:** claude (batch review finding 1)
+- **Scope:** general
+- **Decision:** D-253's wait for a known screen moves from the singles `_advance` into `battle_turn`, before
+  `_double_stop` and the doubles dispatch. It runs for `{"advance": true}` when the first read has no mode.
+- **Why:** after a hand switch in a double, an `advance` during the redraw read no mode, skipped the doubles path, and
+  ran the singles bookkeeping on doubles text (doubles observe only through `_fscreen`).
+- **Refs:** pipeline/battle/actor.py

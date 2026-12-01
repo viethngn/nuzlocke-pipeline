@@ -674,6 +674,9 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         if "evolution" in action:
             return self._evolution_decision(call, action)
         scr = self._screen()
+        if action == {"advance": True} and scr.mode is None:   # back from the party menu (a SHIFT by hand): the battle screen is redrawn under a callback2 no signature names; wait before the singles/doubles dispatch
+            call.transient.append(scr.cb2)
+            scr = self._await(call, lambda s: s.mode is not None, BACK_FRAMES) or self._screen()
         if stop := self._double_stop(call, scr):
             return stop
         if scr.double and scr.mode in ("battle", "party_menu"):
@@ -838,9 +841,6 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
 
     def _advance(self, call: Call, scr: Screen) -> dict:
         """A through battle text (intro, "appeared!") up to the next decision; never B."""
-        if scr.mode is None:     # back from the party menu (a SHIFT by hand): the battle screen is redrawn under a callback2 no signature names
-            call.transient.append(scr.cb2)
-            scr = self._await(call, lambda s: s.mode is not None, BACK_FRAMES) or self._screen()
         if scr.mode == "bag":               # no text paged yet: nothing is pressed on a bag
             hint = ("the battle bag is open; a move, item or run action closes it with B; advance does not"
                     if self._battle_bag() else None)
