@@ -2842,3 +2842,15 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** a path typed from the repo root was joined to the run folder and not found.
 - **Cost if wrong / revisit when:** a bare name that also exists in the current directory loads that file.
 - **Refs:** pipeline/run/saves.py, pipeline/cli.py, tests/test_recover_state_path.py
+
+### D-250 · 2026-12-01 · A `nuz recover` load ends the actor's open battle
+- **By:** claude (issue 405)
+- **Scope:** general
+- **Decision:**
+  - `RunLedger` counts `recovery` events (`recoveries`).
+  - The actor keys its open battle on `(battle_starts, recoveries)`. A change in the recovery count resets the battle
+    memory (turn counter, trainer items, conditions), even after a late battle_start.
+- **Why:** reloading the same battle's start state kept the old battle in the server: turn 1 was logged as turn 6 and
+  `trainer_items.used_unknown` stayed set.
+- **Cost if wrong / revisit when:** the reset happens on the first play call after a recovery, whatever the tool.
+- **Refs:** pipeline/nuzlocke/ledger.py, pipeline/battle/actor.py
