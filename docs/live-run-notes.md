@@ -1522,3 +1522,13 @@ healed and saved, Wattson not fought. 15 `narrate` lines.
      `choose(0)`). `walk_to` onto a gym trainer's row did not start the fight; `interact` from the next tile did.
 432. `[rough]` `heal_at_center`/`pc_deposit` interrupted by Match Call with empty text (twice); `advance_dialog`
      cleared it. `get_state(detail=True)` ~10k tokens; doubles results 12-14k tokens per turn (see 421, 428).
+
+## Run odyssey-01, stretch 7 (Sonnet player, about 55 tool calls), 2026-12-02
+Angelo and Shawn beaten; Exp. Share off and Argos lead-grinded on Route 110 (18→22, Sandslash, Crush Claw); then
+**Wattson beaten by Argos alone: badge 3, cap 29**. No deaths, no catches (Mauville City has no encounters). 5
+`narrate` lines.
+
+433. `[text]` `boss_info("Wattson")` gave his order as Volbeat, Flaaffy, Magneton, Manectric; the real order was
+     Volbeat, Manectric, Magneton, Flaaffy.
+434. `[note]` `grind` stops worked as designed: Match Call (empty text), danger, move_locked (Plusle's Encore), a
+     learn prompt; evolution in a grind battle (`evolution: allow` then `learn_move`) worked first try.
