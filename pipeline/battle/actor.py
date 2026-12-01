@@ -213,7 +213,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._items_unread = False               # a battle open at a restart: its earlier item lines are not counted
         self._items_ctx: tuple | None = None     # (foe party, player names) read once per battle for trainer_items
         self._run_tries: int | None = 0          # this battle's run actions that reached the escape formula; None: unknown
-        self._battle_key: int | None = None      # battle_starts in the run ledger: a rematch keeps the foe ids
+        self._battle_key: tuple | None = None    # (battle_starts, recoveries) in the run ledger: a rematch keeps the foe ids
         self.naming_open = False                 # the last call ended at this battle's naming keyboard (a catch)
 
     # -- primitives ---------------------------------------------------------------------------
@@ -1662,13 +1662,15 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         behind."""
         try:
             led = self.run_ledger() if self.run_ledger else None
-            key = None if led is None else led.battle_starts    # a reloaded ledger is a new object, same battle
+            # a reloaded ledger is a new object, same battle; a `nuz recover` load (even of this battle's start) is new
+            key = None if led is None else (led.battle_starts, getattr(led, "recoveries", 0))
         except Exception:  # noqa: BLE001 - no ledger: the personality alone tells battles apart
             key = None
         # a late start, or one a grind wrote after the battle it handed back, is written by a call of the battle the
         # actor is already in: no reset mid-battle
         lb = led.last_battle if key is not None else {}
-        if key is not None and self._battle_key not in (None, key) and not (lb.get("late") or lb.get("began_in")):
+        if key is not None and self._battle_key not in (None, key) and (
+                self._battle_key[1] != key[1] or not (lb.get("late") or lb.get("began_in"))):
             self._reset_battle()
         if key is not None:
             self._battle_key = key
