@@ -157,7 +157,7 @@ M1_STEPS = ("position", "saveblock", "location", "saveblock2", "party", "battle"
 ALL_STEPS = M1_STEPS + ("map", "objects", "dialogue", "bag", "storage", "field_menus")
 # Run only through ``--only``; never part of a default full run.
 EXTRA_STEPS = ("battle_ram", "battle_bag", "battle_doubles", "trainer", "learn_move", "conditions", "flags", "pc_storage", "naming_screen", "mart",
-               "battle_text_wait", "egg_hatch", "run_state", "load_map", "title", "pokenav", "battle_turn")
+               "battle_text_wait", "egg_hatch", "run_state", "load_map", "title", "pokenav", "battle_turn", "battle_flag")
 # Steps that press keys or walk the player: refused while a real run is active (`discover` checks).
 PRESSING_STEPS = frozenset({"position", "dialogue", "field_menus", "battle_ram", "battle_bag", "battle_doubles",
                             "learn_move", "pc_storage", "naming_screen", "mart", "run_state"})
@@ -236,7 +236,8 @@ def render_report(p: Profile) -> str:
         )
     for name, s in p.symbols.items():
         if name not in ref.symbols:
-            lines.append(f"| {name} | 0x{s.addr:08X} | | | {'; '.join(s.evidence)} |")
+            bit = f" mask 0x{s.mask:02X}" if s.mask is not None else ""
+            lines.append(f"| {name} | 0x{s.addr:08X}{bit} | | | {'; '.join(s.evidence)} |")
     if p.mode_signatures:
         lines += ["", "## Mode signatures (callback2)", ""]
         lines += [f"- {k}: 0x{v:08X}" for k, v in p.mode_signatures.items()]

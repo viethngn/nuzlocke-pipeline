@@ -13,6 +13,7 @@ from pipeline.rom.charmap import decode_text
 from pipeline.rom.profile import Profile, ProfileError, require
 from pipeline.state.pokemon import PARTY_MON_SIZE, Mon, decode_party_mon
 
+BATTLE_FLAG = "gMain.inBattle"   # a bit set only in a battle (discover --only battle_flag); its mask in the symbol
 Mode = Literal["overworld", "battle", "dialogue", "unknown"]
 ROM_BASE = 0x08000000
 EWRAM_START, EWRAM_END = 0x02000000, 0x02040000
@@ -103,7 +104,8 @@ class GameState:
     player_gender: str | None = None   # "male" / "female" from SaveBlock2 playerGender; None unread or not 0/1
     box_sig: int | None = None     # hash of window 0's pixels (a new page of the message changes it); None when unread
     screen: str | None = None      # "match_call" while a PokéNav call's window is up (field locked); "title" / "main_menu"
-                                   # / "pokenav" / "party_menu" (mode unknown) when the profile's signatures name the screen;
+                                   # / "pokenav" / "party_menu" when the profile's signatures name the screen (mode unknown;
+                                   # the party menu inside a battle is mode battle when the profile has gMain.inBattle);
                                    # "start_menu" (mode dialogue: the menu locks the field) set by menus.mark_start_menu
     call_waits: bool = False       # that call's page waits for A (its printer pages, or its message has printed)
     # Not dataclass fields (set by read_state after construction): get_state's asdict output stays as it was, raw bytes
@@ -221,6 +223,7 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     key_sym = _optional(p, "sb2.encryptionKey") if sb2_ptr else None
     tid_sym = _optional(p, "sb2.playerTrainerId") if sb2_ptr else None
     gender_sym = _optional(p, "sb2.playerGender") if sb2_ptr else None
+    inbattle_sym = _optional(p, BATTLE_FLAG)
     dialogue_syms = bool(lock_sym and menu_sym and text_sym and win_sym)
 
     # Round trip 1: all fixed addresses.
@@ -239,6 +242,8 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
         ranges.append((lock_sym.addr, 1))
         ranges.append((menu_sym.addr, MENU_BYTES))
         ranges.append((win_sym.addr, WINDOW_BYTES * WINDOW_COUNT))   # window 0 is the field message box
+    if inbattle_sym:
+        ranges.append((inbattle_sym.addr, 1))                        # last: the indices above stay as they are
     res = c.read_many(ranges)
     sb1_base = struct.unpack("<I", res[0])[0]
     sb2_base = struct.unpack("<I", res[1])[0] if sb2_ptr else 0
@@ -263,12 +268,16 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     overworld_cb = p.mode_signatures.get("overworld") == callback2
     if mode != "battle" and dialogue_syms and lock == 1 and overworld_cb:
         mode = "dialogue"
+    # The party menu's callback2 is the same in and out of a battle: gMain.inBattle (when discovered) tells them apart
+    in_battle = bool(inbattle_sym) and bool(res[-1][0] & (inbattle_sym.mask if inbattle_sym.mask is not None else 0xFF))
+    if mode == "unknown" and in_battle and p.mode_signatures.get("party_menu") == callback2:
+        mode = "battle"
     if count > 6:
         count = 0
         mode = "unknown"
     # The mode stays unknown there: every caller already presses nothing on unknown and never takes its party as real.
-    # The party menu is named but not as a battle: its callback2 is the same in and out of one, and no ROM-independent
-    # flag tells them apart there (gBattleTypeFlags outlives a battle; only expansion clears gBattleMons)
+    # The party menu is named; inside a battle its mode is battle only through gMain.inBattle (above): without that
+    # symbol it stays unknown (gBattleTypeFlags outlives a battle; only expansion clears gBattleMons)
     screen = next((n for n in ("title", "main_menu", "pokenav", "party_menu") if p.mode_signatures.get(n) == callback2), None)
 
     if not EWRAM_START <= sb1_base <= EWRAM_END - 8:
