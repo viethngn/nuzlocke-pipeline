@@ -22,7 +22,7 @@ import struct
 from dataclasses import dataclass, field, replace
 
 from pipeline.battle.catch import CatchMixin
-from pipeline.battle.condition_rules import choice_lock
+from pipeline.battle.condition_rules import choice_lock, move_lock
 from pipeline.battle.condition_discovery import WINDOW_AFTER, WINDOW_BEFORE, DiscoveryQueue
 from pipeline.battle.conditions import FOE_PREFIXES, MOVE_RE, RESTORE_NOTE, ConditionsTracker, status2_confirmed
 from pipeline.battle.doubles import DoublesMixin
@@ -30,13 +30,13 @@ from pipeline.battle.field import FieldTracker, normalize, weather_from_ram
 from pipeline.battle.hits import SPLIT, HitTracker
 from pipeline.battle.hits_doubles import FieldHitTracker, snap_row
 from pipeline.battle.learn import LearnMixin, learn_discovered
-from pipeline.battle.orders import fielded, switch_refusal
+from pipeline.battle.orders import LOCKED, fielded, switch_refusal
 from pipeline.battle.mechanics import rules_for
 from pipeline.battle.preview import (battle_preview, compact_turn, evolution_packet, move_learn_packet,
                                      trainer_items, wild_run)
 from pipeline.battle.screen import STABLE_FRAMES, Screen, flat, prompt_kind, read_screen, stable_overworld
 from pipeline.battle.seats import PARTNER_BATTLES_SUPPORTED, POSITIONS, seat, you_battlers
-from pipeline.battle.state import NATURES, read_battle
+from pipeline.battle.state import NATURES, TURN_COUNTER, read_battle, read_turn_counter
 from pipeline.battle.switch import SwitchMixin
 from pipeline.battle.texts import FAINTED, FALLBACK, KEYS, LOST, MOVE_REFUSALS, PLAYER_FLED, WON, load_texts
 from pipeline.battle.use_item import ItemMixin
@@ -69,6 +69,11 @@ GRID_KEYS = (("Right", lambda s: s + 1, lambda s: s % 2 == 0), ("Left", lambda s
              ("Down", lambda s: s + 2, lambda s: s < 2), ("Up", lambda s: s - 2, lambda s: s >= 2))
 FORCE_OUT_EFFECTS = frozenset({"EFFECT_ROAR", "EFFECT_HIT_SWITCH_TARGET"})   # in a wild battle they end it (D-178)
 ANSWERABLE_PROMPTS = ("use_next", "nickname", "shift")
+LOCKED_NOTE = ("your Pokémon gets no action menu next turn (a locked or recharging move): battle_turn({'advance': "
+               "true}) or {'move': <the forced slot>} plays exactly one turn")
+NO_COUNTER_NOTE = ("this call played more than one of your turns: a locked move (Rollout, Outrage, a recharge...) runs "
+                   "on to the next action menu, since the profile has no battle turn counter (run `nuz discover <rom> "
+                   "--only battle_turn`)")
 FIELD_SCENE_EXITS = ("party_menu", "bag", "field_bag", "overworld")   # where a field evolution scene hands back
 
 
@@ -116,6 +121,7 @@ class Call:
     closed_first: str | None = None    # the sub-menu this action closed with B before acting ("bag", "move_menu")
     forced: str | list | None = None   # FIGHT opened no move menu, the game took it (Encore): the move asked (singles)
                                        # or the positions (doubles)
+    turn_ctr: int | None = None        # the game's battle turn counter last read (None: the profile has none)
 
 
 EVOLVING = KEYS["evolving"][1]
@@ -210,8 +216,29 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
     def _begin(self, goal: dict) -> Call:
         self._check_new_battle()
         self._restore_turn()
-        self._call = Call(goal=goal)
+        self._call = Call(goal=goal, turn_ctr=read_turn_counter(self.client, self.profile))
         return self._call
+
+    def _sync_turns(self, call: Call) -> bool:
+        """The game's turn counter (BattleTurnPassed, before the next action selection) is the turn clock when the
+        profile has it: one end_turn per turn it moved on, and the committed action is no longer open. True on a move."""
+        if call.turn_ctr is None:
+            return False
+        now = read_turn_counter(self.client, self.profile)
+        if now is None or now == call.turn_ctr:
+            return False
+        for _ in range(now - call.turn_ctr):      # a drop is a new battle's reset: no turn passed
+            self.conditions.end_turn()
+        call.turn_ctr, self._turn_open = now, False
+        return True
+
+    def _locked_stop(self, call: Call, scr: Screen) -> dict | None:
+        """A turn just passed and our Pokémon is locked (no action menu follows): stop before the next turn's text."""
+        st = self._battle_state()
+        if st is None or not any((st.player.volatile or {}).get(k) for k in LOCKED):
+            return None
+        self._pp_mark(st)
+        return self._res(call, "done", "turn", self._turn_summary(st, scr), self._log(call), locked=LOCKED_NOTE)
 
     def _restore_turn(self) -> None:
         """Once per actor (a server start): a battle already open in the run's log is replayed into the conditions
@@ -431,6 +458,10 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             out["retried"] = True                    # a dropped move press was pressed once more
         if call.transient:
             out["transient_callback2"] = list(call.transient)
+        no_counter = call.turn_ctr is None and TURN_COUNTER not in (getattr(self.profile, "symbols", None) or {})
+        if no_counter and not dbl and sum(1 for ln in call.lines if (m := MOVE_RE.match(ln)) and not _foe_named(m)
+                                          and not self._is_item(m.group(2).strip())) > 1:   # two of our moves: 2 turns
+            out["turns_note"] = NO_COUNTER_NOTE
         out.update(extra)
         return out
 
@@ -635,6 +666,18 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             return self._back_failed(call)
         if advance:
             return self._advance(call, scr)
+        if list(action) == ["move"] and scr.mode == "battle" and scr.phase in ("busy", "printing"):
+            st = self._battle_state()
+            if st is not None and any((st.player.volatile or {}).get(k) for k in LOCKED):   # no action menu comes
+                slot, names = action["move"], [m["name"] for m in st.player.moves]
+                forced = (move_lock(st.player, st.conditions) or {}).get("forced")
+                if not (isinstance(slot, int) and not isinstance(slot, bool) and 0 <= slot < len(names)) or (
+                        forced and names[slot] != forced):
+                    return self._res(call, "failed", "illegal_action", self._basic(st, scr),
+                                     f"{st.player.nickname or st.player.name} is locked"
+                                     + (f" into {forced}" if forced else "") + ": pass its slot or "
+                                     "{'advance': true}; nothing was pressed")
+                return self._advance(call, scr)
         if scr.mode == "party_menu" and list(action) == ["switch"]:
             return self._switch_at_menu(call, action["switch"], scr)
         if scr.mode != "battle" or scr.phase != "action_menu":
@@ -1020,6 +1063,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             return self._evolution_stop(call, scr)
         if scr.double:
             return self._on_double(call, scr)
+        if self._sync_turns(call) and (stop := self._locked_stop(call, scr)):
+            return stop
         ph = scr.phase
         if ph in ("action_menu", "move_menu"):
             if call.expect_leave and not call.seen_busy:
@@ -1066,9 +1111,11 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         return None
 
     def _turn_done(self, call: Call, scr: Screen, note: str | None = None) -> dict:
+        self._sync_turns(call)
         if self._turn_open:                         # once per committed action, however many calls the turn took
             self._turn_open = False
-            if not (call.goal.get("run") and len(call.lines) <= 1):   # a refused RUN plays no turn (_run_try)
+            # without the game's counter: a refused RUN plays no turn (_run_try)
+            if call.turn_ctr is None and not (call.goal.get("run") and len(call.lines) <= 1):
                 self.conditions.end_turn()
         st = self._battle_state()
         self._pp_mark(st)

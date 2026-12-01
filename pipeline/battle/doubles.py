@@ -660,6 +660,10 @@ class DoublesMixin:
             self._wait(call, IDLE_STEP)
             return None
         ph = f.phase
+        if self._sync_turns(call) and ph not in CHOOSING:       # a turn passed: both seats locked get no menu
+            fs = self._field()
+            if fs is not None and fs.alive() & set(you_battlers(fs.format)) and not acting_battlers(fs):
+                return self._doubles_turn_done(call, f)
         if ph in CHOOSING:
             if f.chooser not in you_battlers(f.format or "double"):
                 return self._dfail(call, "menu_desync", f"{self._where(f)} is not a seat of yours; nothing was pressed")
@@ -702,9 +706,11 @@ class DoublesMixin:
         return None
 
     def _doubles_turn_done(self, call, fscr: FieldScreen) -> dict:
+        self._sync_turns(call)
         if self._turn_open:                     # once per committed turn, however many calls it took
             self._turn_open = False
-            self.conditions.end_turn()
+            if call.turn_ctr is None:           # else the game's turn counter ran end_turn (_sync_turns)
+                self.conditions.end_turn()
         self._replaced = {}
         fs = self._settled_field(call)
         summary = {"phase": fscr.phase, "format": fscr.format, "battlers": fs.rows() if fs is not None else []}

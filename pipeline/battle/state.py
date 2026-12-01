@@ -168,6 +168,21 @@ def move_entry(tables: RomTables, mid: int, pp: int) -> dict:
             "category": CATEGORIES.get(m.category, "Status"), "power": m.power, "accuracy": m.accuracy}
 
 
+TURN_COUNTER = "gBattleResults.battleTurnCounter"     # u8, found by `nuz discover --only battle_turn`
+
+
+def read_turn_counter(c: EmuClient, p: Profile) -> int | None:
+    """The game's own battle turn counter (0 on turn 1, +1 as each turn passes, before the next action menu); None
+    when the profile has no verified symbol or the read fails."""
+    sym = (getattr(p, "symbols", None) or {}).get(TURN_COUNTER)
+    if sym is None or not sym.evidence:
+        return None
+    try:
+        return c.read(sym.addr, 1)[0]
+    except Exception:  # noqa: BLE001 - unread: the caller keeps its old behaviour
+        return None
+
+
 def read_battle(c: EmuClient, p: Profile, tables: RomTables,
                 *, was_in_battle: bool = False) -> BattleState | None:
     """Current battle state, or None outside battle. The phase, cursors and text come from `screen.read_screen`.
