@@ -348,7 +348,7 @@ def _add_battle_block(ex, out: dict) -> None:
 
 @mcp.tool()
 def get_state(detail: bool | str = False) -> dict:
-    """[look] Current game state: mode, map, position, party; `map_name` (the map's own name) and `town`. In a battle it adds `battle`; after a lost run `run_over`. `detail`: False, True (adds `objects`: every object of the map with its kind, `exits` and the nearest `tall_grass`; outside the overworld and dialogue `objects_unavailable`) or "grid" (adds `grid`: a text picture of the room). Read-only. Details: help("walking")"""
+    """[look] Current game state: mode, map, position, party; `map_name` (the map's own name) and `town`. In a battle it adds `battle`; after a lost run `run_over`. `detail`: False, True (adds `objects`: every object of the map with its kind, `exits`, the nearest `tall_grass` and `water`; outside the overworld and dialogue `objects_unavailable`) or "grid" (adds `grid`: a text picture of the room). Read-only. Details: help("walking")"""
     if detail not in (True, False, "grid"):
         return {"error": 'detail is true, false or "grid"'}
 
@@ -376,6 +376,8 @@ def get_state(detail: bool | str = False) -> dict:
             # land encounter tiles by the ROM's tile table (sand, ash, cave floor too); the key name is kept
             out["tall_grass"] = nearest_tiles(world, (st.x, st.y),
                                               lambda mb: encounter_kind(world.tile_attrs, mb) == "land")
+            out["water"] = nearest_tiles(world, (st.x, st.y),
+                                         lambda mb: encounter_kind(world.tile_attrs, mb) == "water")
             out["objects"] = ex.room_objects(st)
         else:      # room_objects needs the map's world, built only on the field: no raw rows that read like them
             del out["objects"]
@@ -918,7 +920,7 @@ def pc(box: str | None = None) -> dict:
 
 @mcp.tool()
 def area_info(area: str = "here") -> dict:
-    """[look] An area (id such as "route-102", its name, or "here"): its maps, whether its one encounter is used (with a run), and per method whether it is `open`, the species by evolution family with chance %, levels, `new` and `odds_new`. Also gifts and statics, `trainers` by map (with `beaten`; it informs only), `notes` (the ROM wiki's lines) and `reachable_now` (a gated way open now). Unknown names return {error, did_you_mean}. Read-only. Details: help("encounters")"""
+    """[look] An area (id e.g. "route-102", name, or "here"): its maps, whether its one encounter is used (with a run), and per method whether it is `open`, the species by evolution family with chance %, levels, `new` and `odds_new`. Also gifts and statics, `trainers` by map (with `beaten`), `notes` (the ROM wiki's lines), `reachable_now` (a gated way open now), `gates` (closed). Unknown names return {error, did_you_mean}. Read-only. Details: help("encounters")"""
     return _lookup("area_info", live="area", area=area)
 
 

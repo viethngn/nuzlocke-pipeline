@@ -69,14 +69,20 @@ class Extracted:
         return self._c["areas#"]
 
     @property
+    def mechanics(self) -> dict:
+        """The ROM profile's mechanics (profile.json beside extracted/); {} without one."""
+        if "mechanics#" not in self._c:
+            try:
+                self._c["mechanics#"] = json.loads((self.dir.parent / "profile.json").read_text()).get("mechanics") or {}
+            except (OSError, ValueError):
+                self._c["mechanics#"] = {}
+        return self._c["mechanics#"]
+
+    @property
     def hm_badges(self) -> dict[str, int]:
         """field_move_badges of the ROM's profile (profile.json beside extracted/); the base reference's without one."""
         if "hm_badges#" not in self._c:
-            try:
-                mech = json.loads((self.dir.parent / "profile.json").read_text()).get("mechanics") or {}
-            except (OSError, ValueError):
-                mech = {}
-            self._c["hm_badges#"] = field_move_badges(SimpleNamespace(mechanics=mech))
+            self._c["hm_badges#"] = field_move_badges(SimpleNamespace(mechanics=self.mechanics))
         return self._c["hm_badges#"]
 
     @property
@@ -361,6 +367,30 @@ def _reachable_now(ex: Extracted, a: dict, state, ledger) -> str | None:
     return "; ".join(map(say, ways))
 
 
+def _closed_gates(ex: Extracted, a: dict, state, bag: dict | None) -> list[str]:
+    """Why each story-flag or carried-item gate on the area's maps is closed now (travel's gate text), one per gate.
+    An unread flag is left out; an item gate with an unread bag says the bag is unread."""
+    from pipeline.exec.travel import GateView
+
+    maps = set(a.get("maps") or ())
+    flags = state.flags or b""
+    lists = [rows for rows in (bag or {}).values() if isinstance(rows, list)]
+    view = GateView(flag=lambda n: state.flag(n) if len(flags) > n // 8 else None,
+                    setters=ex._load("flag_setters") or {},
+                    key_items={r["id"] for rows in lists for r in rows} if lists else None,
+                    item_names={i: it["name"] for i, it in ex.items.items() if it.get("name")})
+    out: dict[str, str] = {}
+    for e in (ex._load("world_graph") or {}).get("edges", ()):
+        g = e.get("gate") or ""
+        if e.get("kind") == "gate" and e.get("map") in maps and g.startswith(("flag_clear:", "item:")) and g not in out:
+            if g.startswith("flag_clear:") and view.flag(int(g.split(":")[1])) is None:
+                continue
+            ok, why = view.check({**e, "also": ()})
+            if not ok:      # travel's setter text numbers the items: named here
+                out[g] = f"{g}: " + re.sub(r"\bitem (\d+) in the bag", lambda m: f"{view._item(int(m[1]))} in the bag", why)
+    return list(out.values())
+
+
 def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, area: str = "here",
               bag: dict | None = None, bag_flags: dict | None = None) -> dict:
     areas = ex.areas
@@ -402,6 +432,8 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
     if not a.get("event") and not used and getattr(state, "flags", b"") \
             and (now := _reachable_now(ex, a, state, ledger)):
         out["reachable_now"] = now
+    if getattr(state, "flags", b"") and (gates := _closed_gates(ex, a, state, bag)):
+        out["gates"] = gates
     cur = _map_key(state)
     mn = _map_names(ex)
     tables = _map_tables(a)
@@ -1155,6 +1187,7 @@ def pc(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, box=N
     grave = graveyard_index(rules, names)
     cap = _cap(ex, ledger, state, rules)
     cur = storage.get("current_box")
+    heals = (ex.mechanics.get("pc_heals_on_withdraw") or {}).get("heals") is True
     pick = None
     if box is not None:
         if isinstance(box, int) or str(box).strip().isdigit():
@@ -1172,6 +1205,10 @@ def pc(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, box=N
             continue
         mons = [dict(slot=m["slot"], **_mon_view(ex, m["mon"], ledger, rules, cap, state, tables,
                                                       detail=pick is not None)) for m in b["mons"]]
+        for v in mons if heals else ():     # the game heals on withdrawal: show that, keep what the box stores
+            # a boxed Pokemon at 0 HP stays as stored: it counts as dead (engine._is_dead reads the stored HP)
+            if v.get("hp") and v.get("max_hp") and (v["hp"] < v["max_hp"] or v.get("status")):
+                v.update(stored_hp=v["hp"], stored_status=v["status"], hp=v["max_hp"], status=None)
         out_boxes.append({"box": i, "name": b["name"], "count": len(mons), "graveyard": i == grave,
                           "mons": mons})
     return {"current_box": cur,

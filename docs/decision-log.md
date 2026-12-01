@@ -2718,3 +2718,49 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** tides-05: "item 735" for the Devon Scope, no tile to stand on for the Kecleon, and a "not in the map data"
   block on Route 118 that was likely the follower (hypothesis).
 - **Refs:** pipeline/exec/travel.py, pipeline/exec/executor.py; notes 380, 389, 398
+
+### D-241 · 2026-12-01 · Overworld hints: grind names the gate on the way, area_info lists gates, get_state points to water (383, 394, 392)
+- **By:** claude (user approved the fix round)
+- **Scope:** general
+- **Decision:** when no encounter tile is reachable on foot, `find_encounter`/`grind` name the closed gates on the way
+  with the fewest of them (this map's gate edges) and say to travel_to past them first (walking still opens no
+  field-move gate). `area_info` lists `gates`: each `flag_clear:`/`item:` gate on the area's maps that reads closed,
+  with travel's text and item names (unread flags left out). `get_state(detail=True)` gives the nearest `water`
+  encounter tiles next to `tall_grass`.
+- **Why:** tides-05: grind refused Route 111's desert behind the Rock Smash rock and pointed elsewhere; Fortree's gym
+  blocker showed only in travel_to's no_path; the player never found Fortree's pond.
+- **Cost if wrong / revisit when:** the hint can name a gate whose obstacle is already gone, and adds the "travel uses
+  field moves" advice even for a flag gate.
+- **Refs:** pipeline/exec/field.py, pipeline/nuzlocke/lookups.py, pipeline/mcp_server.py, pipeline/guide.py
+
+### D-242 · 2026-12-01 · Walking tools read an in-battle learn question from the battle screen (397)
+- **By:** claude (user approved the fix round)
+- **Scope:** general
+- **Decision:** in battle mode `_not_walkable` reads `read_screen` + `prompt_kind` (GameState.text is read only in
+  dialogue) and returns `interrupted/choice_prompt` with the learn_move hint; a read error falls back to the plain
+  battle hint. The unit tests that set `sim.s.text` in battle mode (which hid this) now patch the screen read.
+- **Why:** tides-05 e008914, e009040: grind returned `interrupted/battle` with a learn prompt open.
+- **Refs:** pipeline/exec/executor.py, tests/test_executor.py
+
+### D-243 · 2026-12-01 · The exp-cap note says exp is not split; others' gains listed "if sent in" (393)
+- **By:** claude (user approved the fix round)
+- **Scope:** general
+- **Decision:** `exp_cap_note` says every Pokémon sent out gets the full amount (no split between battlers, Gen 6+),
+  so sending more in lowers no one's gain. With the Exp. Share off, other living members' possible gains are listed
+  under `if_sent_in` (they never set the note off).
+- **Why:** tides-05: "keeps its share" read as a split; four were sent in to dilute Sonar's share and Sonar went over
+  the cap (see D-232).
+- **Refs:** pipeline/nuzlocke/engine.py
+
+### D-244 · 2026-12-01 · Seaglass: cap 33 proven; the PC heals on withdrawal (393, 388)
+- **By:** claude (user approved the fix round)
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** `mechanics.exp_cap.proven_caps` is [15, 33] (tides-05 e008504, e008528: the at-cap halving at Lv33
+  matched exactly). New profile field `mechanics.pc_heals_on_withdraw.heals: true` (e007123, e007129; the in-game
+  mechanism not traced): `pc` shows a hurt or statused boxed Pokémon at full HP, no status, with `stored_hp` and
+  `stored_status`; one at 0 HP stays as stored (the death rule reads stored HP). ROMs without the field are unchanged.
+- **Why:** the preview over-estimated at-cap exp 2x; `pc` showed Jetty 59/75 asleep and Mirage asleep, both came out
+  full.
+- **Cost if wrong / revisit when:** a ROM path that doesn't heal (a box move, a trade) would show a hurt Pokémon as
+  healthy until withdrawn.
+- **Refs:** roms/seaglass-3.0-b9f4d332/profile.json, pipeline/nuzlocke/lookups.py

@@ -8,6 +8,7 @@ to her and answers the yes/no only when its text is the heal question. Neither p
 from __future__ import annotations
 
 import dataclasses
+from collections import deque
 import json
 import re
 
@@ -207,7 +208,8 @@ class FieldMixin(StatusMixin):
                                 "pace onto (a wall, a warp or a trainer's sight on every side)" + (near or "; try another area"))
             return res("failed", "no_reachable_encounter_tiles",
                        hint=f"this map has {what}, but the nearest, {pair[0]}, can not be reached on foot from here"
-                            + (f" (the way is closed by {pair[1]})" if pair[1] else "")
+                            + (f" (the way is closed by {pair[1]}: travel_to a tile past it first (travel uses field "
+                               "moves such as Rock Smash), then grind/find_encounter)" if pair[1] else "")
                             + (near or "; try another area"))
         legs = 0
         while True:
@@ -294,7 +296,8 @@ class FieldMixin(StatusMixin):
         return out
 
     def _foot_regions(self, s):
-        """(region label per tile, labels reachable on foot from the player) from the world graph, or None when this
+        """(region label per tile, labels reachable on foot from the player, label by node id, edges by node id, the
+        on-foot test of an edge) from the world graph, or None when this
         map has no graph regions. On foot: free steps, ledges, currents, flag_clear / item_ball gates whose flag is set or
         unread, and item gates (a step trigger that turns back a player without the item) whose item is in the bag (an
         unread bag or pocket keeps the gate closed, as travel's does); no field move (walk_to can not use one)."""
@@ -327,7 +330,7 @@ class FieldMixin(StatusMixin):
                 if j is not None and j not in seen and walkable(e):
                     seen.add(j)
                     todo.append(j)
-        return label, seen, ids, out
+        return label, seen, ids, out, walkable
 
     def _unread_note(self, s, gate) -> str:
         """" (the bag could not be read)" for an item gate whose item's pocket can not be read, else ""."""
@@ -349,12 +352,25 @@ class FieldMixin(StatusMixin):
         nearest = cands[0]
         foot = self._foot_regions(s)
         if foot is not None:
-            label, seen, ids, out = foot
+            label, seen, ids, out, walkable = foot
             cands = [t for t in cands if label.get(t) in seen]
-            if not cands:          # name the gate into the nearest tile's region (the world graph's static view)
-                gate = next((f"{e['gate']} at {tuple(e['at'])}" + self._unread_note(s, e["gate"]) for n, i in ids.items()
-                             if i in seen for e in out.get(n, ()) if ids.get(e["to"]) == label.get(nearest)), None)
-                return (nearest, gate)
+            if not cands:          # name the closed gates on the way to the nearest tile's region (static view)
+                start = label.get((s.x, s.y))
+                back, cost, todo = {start: None}, {start: 0}, deque([start])
+                node = {i: n for n, i in ids.items()}
+                while todo:                # 0-1 BFS over this map's gate edges: the fewest closed gates on the way
+                    i = todo.popleft()
+                    for e in out.get(node[i], ()):
+                        j, c = ids.get(e["to"]), cost[i] + (not walkable(e))
+                        if e["kind"] == "gate" and j is not None and c < cost.get(j, c + 1):
+                            back[j], cost[j] = (i, e), c
+                            todo.append(j) if c > cost[i] else todo.appendleft(j)
+                gates, i = [], label.get(nearest)
+                while back.get(i):
+                    i, e = back[i]
+                    if not walkable(e):
+                        gates.append(f"{e['gate']} at {tuple(e['at'])}" + self._unread_note(s, e["gate"]))
+                return (nearest, ", then ".join(reversed(gates)) or None)
         # out of unbeaten trainers' sight and off step triggers the walk costs (a push-back would end every leg) first:
         # such a tile comes only when no other pair is found
         watchers = self._watchers(s, world) if hasattr(self, "_watchers") else []
