@@ -999,7 +999,7 @@ class RulesEngine:
         ``battlers`` (the personalities on the field: one in singles, both in doubles; None: every member; a foe's
         personality in it marks that foe as on the field).
         members: [{name, level, cap, exp_to_next, gain_up_to, from, passes_cap}] per member that gains ; with the share off,
-        ``if_sent_in`` holds the same rows for the members not on the field: what each would gain if sent in). The bound
+        on an exp gen 6+ (no split), ``if_sent_in`` holds the same rows for the members not on the field: what each would gain if sent in). The bound
         covers one turn: ``gain_up_to`` is the largest _exp_up_to over the living foes (an upper bound, no
         double-battle split), and in a double or partner battle, or one whose format is unread, the sum of the two
         largest (a spread move or both of ours can KO two foes in one turn): of the foes on the field when ``battlers``
@@ -1036,7 +1036,11 @@ class RulesEngine:
                          "from": " and ".join((self.species.get(f.species) or {}).get("name") or str(f.species)
                                               for _, f in gains),
                          "passes_cap": passes, **({"if_sent_in": True} if benched else {})})
-        sent_in = [{k: v for k, v in r.items() if k != "if_sent_in"} for r in rows if r.get("if_sent_in")]
+        from pipeline.exec.grind import exp_gen
+        gen = exp_gen(self._profile)
+        no_split = gen is not None and gen >= 6         # expansion B_SPLIT_EXP: Gen 6+ splits none, older gens split
+        # a split gen's share for one sent in is unknown, so its if_sent_in rows are left out
+        sent_in = [{k: v for k, v in r.items() if k != "if_sent_in"} for r in rows if r.get("if_sent_in") and no_split]
         rows = [r for r in rows if not r.get("if_sent_in")]
         if not any(r["passes_cap"] for r in rows):
             return None
@@ -1051,10 +1055,14 @@ class RulesEngine:
             + " the Pokémon that fought the foe"
             + ("" if share_off else " and, with the Exp. Share on, half to the rest of the party")
             + f": {who} Your call" + (": catching is still allowed" if wild else "")
-            + ". Switching it out now does not help: every Pokémon sent out against this foe gets the full amount (exp is"
-            " not split), so sending more in lowers no one's gain"
-            + ((" (one sent out earlier in this battle gains too and is not listed; `if_sent_in` gives what each other "
-                "living member would gain if sent in)" if battlers is not None else "")
+            + ". Switching it out now does not help: "
+            + ("every Pokémon sent out against this foe gets the full amount (exp is not split), so sending more in"
+               " lowers no one's gain" if no_split else
+               "a Pokémon sent out against this foe keeps its share (exp is split between the Pokémon sent in"
+               + (", if this ROM splits it" if gen is None else "") + ")")
+            + ((" (one sent out earlier in this battle gains too and is not listed"
+                + ("; `if_sent_in` gives what each other living member would gain if sent in" if sent_in else "") + ")"
+                if battlers is not None else "")
                if share_off else
                "; the Exp. Share switches off only outside battle (set_exp_share before the next one)") + ".")}
 
