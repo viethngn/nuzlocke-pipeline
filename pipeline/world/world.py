@@ -57,6 +57,15 @@ def warps(world: World) -> list:
     return [w for w in world.map.warps if not world.in_bounds(w.x, w.y) or B.fires_warp(world.behavior(w.x, w.y))]
 
 
+def warp_landing(world: World, wp) -> tuple[int, int] | None:
+    """The tile warp `wp` lands on when it leads into this same map (rooms of one map joined by warps): its warp_id
+    indexes this map's warps. The caller checks the destination is this map; None for a warp_id out of range."""
+    if wp.warp_id >= len(world.map.warps):
+        return None
+    d = world.map.warps[wp.warp_id]
+    return d.x, d.y
+
+
 def exits(world: World) -> dict:
     return {
         "warps": [{"x": w.x, "y": w.y, "to": [w.dest_group, w.dest_num]} for w in world.map.warps],
