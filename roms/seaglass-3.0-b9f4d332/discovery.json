@@ -1,15 +1,19 @@
 {
  "rom_id": "seaglass-3.0-b9f4d332",
- "started": "2026-11-30T17:04:05+00:00",
- "updated": "2026-11-30T17:04:06+00:00",
+ "started": "2026-12-01T13:26:28+00:00",
+ "updated": "2026-12-01T13:29:25+00:00",
  "steps": [
   {
-   "name": "pokenav",
+   "name": "battle_turn",
    "status": "done",
-   "found": [],
-   "evidence": [],
-   "started": "2026-11-30T17:04:05+00:00",
-   "ended": "2026-11-30T17:04:06+00:00"
+   "found": [
+    "gBattleResults.battleTurnCounter"
+   ],
+   "evidence": [
+    "gBattleResults.battleTurnCounter: read 0..3 at the action menus of turns 1-4 (outside the heap); +4 over a locked span with one action menu; candidates 0x03002299"
+   ],
+   "started": "2026-12-01T13:26:28+00:00",
+   "ended": "2026-12-01T13:29:25+00:00"
   }
  ],
  "question": null

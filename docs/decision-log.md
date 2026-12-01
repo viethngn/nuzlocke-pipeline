@@ -2817,3 +2817,15 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** a real counter that wraps at 255 within one discovery battle (it can't: it caps at
   0xFF).
 - **Refs:** pipeline/rom/discover/battle_turn.py, tests/test_locked_turns.py
+
+### D-248 · 2026-12-01 · Seaglass 3.0: the battle turn counter is 0x03002299
+- **By:** claude (live discovery, `nuz discover seaglass-3.0-b9f4d332 --only battle_turn`, run-live-checks-3)
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** profile symbol `gBattleResults.battleTurnCounter` = 0x03002299 (u8, IWRAM).
+- **Why:** turns 1–4 of the Winona replay read 0..3 in two bytes, 0x03002299 and 0x0201DBCF. Over a span with a KO, a
+  switch and a two-turn Rollout, 0x03002299 rose by 4. In the first attempt, over a switch, Rollout ×5 and a faint, it
+  read exactly 10 at turn 11's action menu. 0x0201DBCF resets on a switch-in, so it counts turns on the field and isn't
+  the battle's clock (it is what D-247 guards against).
+- **Cost if wrong / revisit when:** turn labels would drift in long battles; check against the game's turn after a
+  locked move on the next run.
+- **Refs:** roms/seaglass-3.0-b9f4d332/profile.json, roms/seaglass-3.0-b9f4d332/discovery.json
