@@ -1421,3 +1421,19 @@ D-237 with the D-248 counter: Jetty (Donphan) used Rollout on Fearow from turn 2
 - Re-check after D-268: still the false hint. The real cause (D-269): the warp lands on event (7,105), and the game
   then steps the player out of the door to (7,106). After D-269, `walk_to(1, 98)` from (1,97) gives done/reached
   "warped within map 8.1 to (7,106)". D-261/D-267/D-268/D-269 confirmed live.
+
+## Run odyssey-01, stretch 1 (Sonnet player at medium effort, about 190 tool calls), 2026-12-02
+Fresh real run (D-270), played from the main checkout. The player played the intro: NEW GAME, Ulysses, Mudkip
+(Odysseus). Catches: Wurmple Penelope (Route 101), Zigzagoon Telemachus (Route 103), Lotad Lotos (Route 102). May
+beaten (her Treecko left at 1 HP, Odysseus at 6/25). Calvin, Rick, Allen and Tiana beaten. No deaths. Healed and saved
+in Petalburg's Center. 11 `narrate` lines, all story lines in theme; fewer than asked (about one per 17 calls).
+`nuz check-log odyssey-01`: complete.
+
+410. `[check]` The new run's mGBA showed CONTINUE with an old save (Berlioz, Torchic Lv9), although
+     `runs/odyssey-01/saves/` was new. The player chose NEW GAME, and the first save overwrote it. Where mGBA found
+     that save is not known (start.sh's `savegamePath`, or a .sav next to the ROM). The title-screen `get_state`
+     also showed that save's party.
+411. `[world]` Route 103's object list names the rival "Pkmn Trainer Brendan" at (10,3) for a male player whose
+     rival is May. `walk_to` (10,5) and (9,5) said not walkable; the player reached May by facing up from (10,4).
+412. `[note]` Not a fault: `travel_to`/`heal_at_center` walked through tall grass before balls (free), and stopped
+     with encounter_at_risk once balls were held and the lead was hurt.
