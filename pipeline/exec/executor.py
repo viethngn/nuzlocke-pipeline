@@ -25,7 +25,7 @@ from pipeline.world.gates import GATE_STATES, GateRoom, GateSearchLimit, solid
 from pipeline.world.mapdata import MAP_TYPE_UNDERWATER
 from pipeline.world.grid import GATE_LEGEND, LEGEND, SIGHT_LIST_MAX, sight_unmarked, text_grid
 from pipeline.world.rom_image import RomImage
-from pipeline.world.world import World, WorldCache, warps
+from pipeline.world.world import World, WorldCache, warp_landing, warps
 
 ARROW_TO_KEY = {"north": "up", "south": "down", "east": "right", "west": "left"}
 KEY_TO_ARROW = {v: k for k, v in ARROW_TO_KEY.items()}
@@ -1014,6 +1014,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         goal_dest = next(((w.dest_group, w.dest_num) for w in warps(world) if (w.x, w.y) == goal
                           and w.warp_id != WARP_ID_NONE and (w.dest_group, w.dest_num) != (DYNAMIC_MAP, DYNAMIC_MAP)),
                          None)
+        # where a goal warp into this same map lands (rooms of one map): the map id never changes there
+        goal_landing = next((warp_landing(world, w) for w in warps(world) if (w.x, w.y) == goal
+                             and (w.dest_group, w.dest_num) == (s.map_group, s.map_num)), None)
         goal_arrow = B.arrow_warp_dir(world.behavior(x, y)) if world.in_bounds(x, y) else None
         blocked: set = set()
         bumps: list = []        # (x, y, dir, object local id there or None, press count, it is the follower), in order
@@ -1066,6 +1069,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                     return res("done", "reached", s, "warp did not trigger")
                 if _fainted(prev, s):
                     return res("interrupted", "fainted", s)
+            if (goal_landing is not None and (s.map_group, s.map_num) == pm and s.mode == "overworld"
+                    and (s.x, s.y) == goal_landing and abs(prev.x - x) + abs(prev.y - y) <= 1):
+                return res("done", "reached", s, f"warped within map {pm[0]}.{pm[1]} to ({s.x},{s.y})")
             if self._locked(s):                 # a battle intro locks the field before gMain says battle
                 s = self._await_battle(s)
             if s.mode == "battle":
