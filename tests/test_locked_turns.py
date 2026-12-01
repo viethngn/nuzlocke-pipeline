@@ -99,10 +99,13 @@ GM, CT, CB_BATTLE, CB_OTHER, MENU, BUSY = 0x03001000, 0x03002244, 0x08002001, 0x
 
 
 class DiscFake:
-    """EWRAM/IWRAM a snapshot reads; each ask is the next turn's action menu (callback and controller per turn)."""
+    """EWRAM/IWRAM a snapshot reads; each ask is the next action menu (callback and controller per ask). `turn` is the
+    turn counter per ask, `menus` a count of action menus shown (alike on ordinary turns; +1 over a locked span)."""
 
-    def __init__(self, cbs=(CB_BATTLE,) * 4, fns=(MENU,) * 4):
-        self.cbs, self.fns, self.k = cbs, fns, -1
+    def __init__(self, cbs=(CB_BATTLE,) * 5, fns=(MENU,) * 5, turn=(0, 1, 2, 3, 5), menus=(0, 1, 2, 3, 4),
+                 answers=()):
+        self.cbs, self.fns, self.turn, self.menus, self.k = cbs, fns, turn, menus, -1
+        self.answers = list(answers)
         self.ew, self.iw = bytearray(0x40000), bytearray(0x8000)
         self.asks = []
 
@@ -110,11 +113,11 @@ class DiscFake:
         self.asks.append(q)
         self.k += 1
         k = self.k
-        self.ew[0x30000], self.ew[0x30010], self.ew[0x100] = k, 7 * k, k     # counter, timer, heap byte
-        self.iw[0x500], self.iw[0x4000] = k, (0, 200, 13, 77)[k]             # 2nd counter (higher), RNG
+        self.ew[0x30000], self.ew[0x30010], self.ew[0x100] = self.turn[k], 7 * k, k     # counter, timer, heap byte
+        self.iw[0x500], self.iw[0x4000] = self.menus[k], (0, 200, 13, 77, 9)[k]       # menu count (higher), RNG
         struct.pack_into("<I", self.iw, GM + 4 - 0x03000000, self.cbs[k])
         struct.pack_into("<I", self.iw, CT - 0x03000000, self.fns[k])
-        return ""
+        return self.answers.pop(0) if self.answers else ""
 
     def read_many(self, ranges):
         return [bytes(self.iw[a - 0x03000000:a - 0x03000000 + n]) if a >= 0x03000000 else
@@ -134,16 +137,27 @@ def found(old=None):
     return out
 
 
-def test_step_writes_the_lowest_candidate_with_all_listed():
+def test_step_keeps_the_candidate_a_locked_span_moves_most():
     c, out = DiscFake(), found()
-    assert step_battle_turn(c, c.ask, out) is True and len(c.asks) == 4
+    assert step_battle_turn(c, c.ask, out) is True and len(c.asks) == 5 and "Hyper Beam" in c.asks[4]
     s = out.symbols[TURN_COUNTER]
     assert (s.addr, s.size) == (0x02030000, 1) and TURN_COUNTER not in out.pending
-    assert "0x02030000" in s.evidence[0] and "0x03000500" in s.evidence[0] and "0x02000100" not in s.evidence[0]
+    assert "+2 over a locked span" in s.evidence[0] and "0x03000500" not in s.evidence[0]
+
+
+def test_step_writes_nothing_while_candidates_stay_alike():
+    for kw in ({"answers": ("", "", "", "", "skip")}, {"turn": (0, 1, 2, 3, 4)}, {"menus": (0, 1, 2, 3, 5)}):
+        c, out = DiscFake(**kw), found()
+        assert step_battle_turn(c, c.ask, out) is False and TURN_COUNTER not in out.symbols, kw
+        p = out.pending[TURN_COUNTER]
+        assert "0x02030000" in p and "0x03000500" in p and "nothing written" in p and "Hyper Beam" in p, (kw, p)
+    c, out = DiscFake(menus=(0, 9, 9, 9, 9)), found()           # one candidate: no extra turn asked
+    assert step_battle_turn(c, c.ask, out) is True and len(c.asks) == 4 and out.symbols[TURN_COUNTER].addr == 0x02030000
 
 
 def test_step_writes_nothing_on_a_wrong_callback_or_controller():
-    for kw in ({"cbs": (CB_BATTLE, CB_BATTLE, CB_OTHER, CB_BATTLE)}, {"fns": (MENU, BUSY, MENU, MENU)}):
+    for kw in ({"cbs": (CB_BATTLE, CB_BATTLE, CB_OTHER, CB_BATTLE)}, {"fns": (MENU, BUSY, MENU, MENU)},
+               {"fns": (MENU, MENU, MENU, MENU, BUSY)}):
         c, out = DiscFake(**kw), found()
         assert step_battle_turn(c, c.ask, out) is False, kw
         assert TURN_COUNTER not in out.symbols and "nothing written" in out.pending[TURN_COUNTER], kw
@@ -153,8 +167,10 @@ def test_step_conflict_keeps_the_recorded_address_and_a_match_keeps_it_too():
     c, out = DiscFake(), found(old=0x02031234)
     assert step_battle_turn(c, c.ask, out) is False
     assert out.symbols[TURN_COUNTER].addr == 0x02031234 and out.pending[TURN_COUNTER].startswith("conflict")
-    c, out = DiscFake(), found(old=0x03000500)          # the recorded one is a candidate (not the lowest): kept
+    c, out = DiscFake(answers=("",) * 4 + ("skip",)), found(old=0x03000500)     # still a candidate: kept
     assert step_battle_turn(c, c.ask, out) is True and out.symbols[TURN_COUNTER].addr == 0x03000500
+    c, out = DiscFake(), found(old=0x03000500)          # the locked span rules it out (a menu count): conflict
+    assert step_battle_turn(c, c.ask, out) is False and out.pending[TURN_COUNTER].startswith("conflict")
 
 
 def test_step_needs_its_prerequisites_and_reads_nothing():
@@ -279,14 +295,33 @@ def test_doubles_run_on_while_a_seat_of_ours_can_act():
     assert a.conditions.turn == 2 and not f.unexpected
 
 
-@pytest.mark.xfail(strict=True, reason="actor.py _on_battle observes the page (hits.turn = conditions.turn) before "
-                   "_sync_turns: when the first poll after the counter moved already shows the next turn's "
-                   "'used X!' page, that hit carries the old turn and the stop comes after it")
 def test_counter_and_the_next_turns_first_page_in_one_poll():
     n = thrash()
     n["t1b"] = text("Wild Wurmple lost\n20% of HP!", "t2")
     n["t2"] = text("HOTWINGS used Thrash!", "t2b", set={"turn": 1, "s2": THRASH})
     f, a, _ = mk(n)
     r1 = a.battle_turn({"move": 0})
+    assert f.cur == "t2" and "locked" in r1, r1                          # stopped before t2's page was pressed
+    assert r1["hint"].count("used Thrash!") == 1, r1                    # its log holds only turn 1
     r2 = a.battle_turn({"advance": True})
     assert hit_turns(r1) == {1} and hit_turns(r2) == {2}, (hit_turns(r1), hit_turns(r2))
+    assert r2["hint"].startswith("HOTWINGS used Thrash!"), r2           # the next call reads the held-back page
+
+
+def test_a_turn_played_between_calls_is_counted():
+    f, a, ends = mk(thrash())
+    a.battle_turn({"move": 0})                           # stops at p1: counter 1
+    f.vals["turn"] = 2                                   # press_buttons played turn 2
+    call = a._begin({"type": "battle_turn", "advance": True})
+    assert ends == [1, 2] and call.turn_ctr == 2 and call.turn_passed is False
+    a._reset_battle()
+    assert a._turn_ctr is None
+
+
+def test_no_counter_note_skips_the_move_a_calling_move_uses():
+    f, a, _ = mk(thrash(), counter=False)
+    a._move_effect = lambda n: "EFFECT_METRONOME" if n == "Metronome" else None
+    one = ["HOTWINGS used Metronome!", "HOTWINGS used Thrash!", "Wild Wurmple lost 20% of HP!"]
+    assert a._our_moves(one) == 1
+    assert a._our_moves(one + ["Wild Wurmple used Tackle!", "HOTWINGS used Metronome!", "HOTWINGS used Tackle!"]) == 2
+    assert a._our_moves(["HOTWINGS used Thrash!", "HOTWINGS used Thrash!"]) == 2      # not a caller: two turns

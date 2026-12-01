@@ -31,6 +31,7 @@ from pipeline.battle.hits import SPLIT, HitTracker
 from pipeline.battle.hits_doubles import FieldHitTracker, snap_row
 from pipeline.battle.learn import LearnMixin, learn_discovered
 from pipeline.battle.orders import LOCKED, fielded, switch_refusal
+from pipeline.battle.power_rules import CALLS_A_MOVE
 from pipeline.battle.mechanics import rules_for
 from pipeline.battle.preview import (battle_preview, compact_turn, evolution_packet, move_learn_packet,
                                      trainer_items, wild_run)
@@ -122,6 +123,7 @@ class Call:
     forced: str | list | None = None   # FIGHT opened no move menu, the game took it (Encore): the move asked (singles)
                                        # or the positions (doubles)
     turn_ctr: int | None = None        # the game's battle turn counter last read (None: the profile has none)
+    turn_passed: bool = False          # the counter moved: pages held back until the drive loop checks for a lock
 
 
 EVOLVING = KEYS["evolving"][1]
@@ -199,6 +201,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._pending_learn: dict | None = None
         self._learn_ctx: dict | None = None
         self._turn_open = False                  # a move/run/switch/ball was committed and its turn not yet counted
+        self._turn_ctr: int | None = None        # the turn counter last synced, across calls (press_buttons turns)
         self._enemy_id: int | None = None        # gEnemyParty[0].personality of the battle the trackers belong to
         self._last_page: str | None = None       # the last battle page observed, across calls
         self._trainer = False                    # a battle screen of this battle read BATTLE_TYPE_TRAINER
@@ -217,7 +220,10 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
     def _begin(self, goal: dict) -> Call:
         self._check_new_battle()
         self._restore_turn()
-        self._call = Call(goal=goal, turn_ctr=read_turn_counter(self.client, self.profile))
+        ctr = self._turn_ctr if self._turn_ctr is not None else read_turn_counter(self.client, self.profile)
+        self._call = Call(goal=goal, turn_ctr=ctr)
+        self._sync_turns(self._call)             # turns played between calls (press_buttons) end here
+        self._call.turn_passed = False           # ... and stop nothing: this call has not played yet
         self.naming_open = False
         return self._call
 
@@ -231,7 +237,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             return False
         for _ in range(now - call.turn_ctr):      # a drop is a new battle's reset: no turn passed
             self.conditions.end_turn()
-        call.turn_ctr, self._turn_open = now, False
+        call.turn_ctr = self._turn_ctr = now
+        self._turn_open, call.turn_passed = False, True
         return True
 
     def _locked_stop(self, call: Call, scr: Screen) -> dict | None:
@@ -461,11 +468,22 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         if call.transient:
             out["transient_callback2"] = list(call.transient)
         no_counter = call.turn_ctr is None and TURN_COUNTER not in (getattr(self.profile, "symbols", None) or {})
-        if no_counter and not dbl and sum(1 for ln in call.lines if (m := MOVE_RE.match(ln)) and not _foe_named(m)
-                                          and not self._is_item(m.group(2).strip())) > 1:   # two of our moves: 2 turns
+        if no_counter and not dbl and self._our_moves(call.lines) > 1:     # two of our moves: 2 turns
             out["turns_note"] = NO_COUNTER_NOTE
         out.update(extra)
         return out
+
+    def _our_moves(self, lines: list[str]) -> int:
+        """Our "X used <move>!" lines, the move a calling move (Metronome, Sleep Talk...) uses right after it not
+        counted again (the ROM's move effect)."""
+        n, caller = 0, False
+        for ln in lines:
+            m = MOVE_RE.match(ln)
+            ours = m is not None and not _foe_named(m) and not self._is_item(m.group(2).strip())
+            if ours and not caller:
+                n += 1
+            caller = ours and not caller and self._move_effect(m.group(2).strip()) in CALLS_A_MOVE
+        return n
 
     def _log(self, call: Call, prefix: str = "") -> str | None:
         body = "\n".join(call.lines)
@@ -1069,12 +1087,15 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._trainer = self._trainer or scr.is_trainer is True
         if not scr.double:      # doubles observe through _fscreen, whose reads only move forward (382/387)
             self._observe(call, scr.text)
+            if call.turn_passed:      # the turn ended on this read: stop (locked) before its page, else observe it now
+                if stop := self._locked_stop(call, scr):    # the flag stays set: the stop's reads observe nothing
+                    return stop
+                call.turn_passed = False
+                self._observe(call, scr.text)
         if "is evolving" in flat(scr.text) and call.evo_mode != "allow":
             return self._evolution_stop(call, scr)
         if scr.double:
             return self._on_double(call, scr)
-        if self._sync_turns(call) and (stop := self._locked_stop(call, scr)):
-            return stop
         ph = scr.phase
         if ph in ("action_menu", "move_menu"):
             if call.expect_leave and not call.seen_busy:
@@ -1132,6 +1153,9 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         return self._res(call, "done", "turn", self._turn_summary(st, scr), note or self._log(call))
 
     def _observe(self, call: Call, text: str) -> None:
+        self._sync_turns(call)      # first: a page read after the counter moved belongs to the next turn
+        if call.turn_passed:        # held back (not fed, not logged) until the drive loop checks for a lock
+            return
         raw = " ".join(text.split())
         if not raw or (call.lines and call.lines[-1] == raw):
             return
@@ -1624,6 +1648,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._snap_before = None
         self._evo = self._pending_learn = self._learn_ctx = None
         self._turn_open = False
+        self._turn_ctr = None
         self._last_page = None
         self._trainer = False
         self._items_used, self._items_unread = [], False
