@@ -1,0 +1,224 @@
+"""D-236 (issues 385/386): an evolution after a catch's nickname is handed to the battle actor, and the recorder
+logs it once (a safety-net evolution when no tool did) with one battle_end."""
+import dataclasses
+
+import pipeline.battle.actor as actor_mod
+from pipeline.run.cast import fold_cast
+from tests.helpers.fake_battle import CB2, FakeBattle, make_profile
+from tests.test_actor import FADE, OVER, tables
+from tests.test_actor_learn import mkc
+from tests.test_cast import ev as cast_ev
+from tests.test_naming import Keyboard, make_exec
+from tests.test_rules_wiring import _drive, _enter_battle
+from tests.test_run_recorder import events, make, mon, st
+from pipeline.battle.actor import BattleActor
+
+
+# -- nickname hands over to the actor -------------------------------------------------------------------------
+class StubActor:
+    def __init__(self, result, naming_open=True):
+        self.naming_open, self.result, self.calls = naming_open, result, 0
+
+    def after_naming(self):
+        self.calls += 1
+        return dict(self.result)
+
+
+EVO = {"status": "interrupted", "reason": "evolution", "goal": {"type": "after_naming"}, "mon": "Hotwings",
+       "packet": {"packet": "E"}, "hint": "allow or cancel", "new_events": []}
+
+
+def naming_exec(mode, actor=None, read_back=True):
+    kb = Keyboard()
+    ex = make_exec(kb, party=["Hotwings"], read_back=read_back)
+    orig = ex._read
+    ex._read = lambda c, p: dataclasses.replace(orig(c, p), mode=mode)
+    ex._battle = actor
+    return kb, ex
+
+
+def test_nickname_after_a_catch_with_an_evolution_scene_hands_over():
+    actor = StubActor(EVO)
+    kb, ex = naming_exec("evolution", actor)
+    r = ex.nickname("Pebble")
+    assert actor.calls == 1 and not actor.naming_open
+    assert (r["status"], r["reason"], r["named"]) == ("interrupted", "evolution", "named"), r
+    assert r["nickname_event"]["name"] == "Pebble" and r["name"] == "Pebble" and r["what"] == "pokemon"
+    assert r["goal"] == {"type": "nickname", "name": "Pebble"}          # the naming's goal, not the actor's
+    assert r["packet"] == {"packet": "E"} and r["mon"] == "Hotwings"
+
+
+def test_named_unverified_also_hands_over():
+    actor = StubActor(EVO)
+    kb, ex = naming_exec("evolution", actor, read_back=False)
+    ex._find_named = lambda name: None
+    r = ex.nickname("Pebble")
+    assert actor.calls == 1 and r["reason"] == "evolution" and r["named"] == "named_unverified", r
+    assert "no party/PC Pokémon reads" in r["hint"] and "allow or cancel" in r["hint"]
+
+
+def test_nickname_ending_on_the_field_does_not_drive_the_actor():
+    for mode in ("overworld", "dialogue"):
+        actor = StubActor(EVO)
+        kb, ex = naming_exec(mode, actor)
+        r = ex.nickname("Pebble")
+        assert (r["status"], r["reason"]) == ("done", "named") and "named" not in r, r
+        assert actor.calls == 0 and not actor.naming_open       # the flag is spent either way
+
+
+def test_nickname_with_no_scene_ends_at_the_battle_end():
+    end = {"status": "done", "reason": "caught", "goal": {"type": "after_naming"},
+           "new_events": [{"type": "battle_end", "outcome": "caught"}]}
+    actor = StubActor(end)
+    kb, ex = naming_exec("battle", actor)
+    r = ex.nickname("Pebble")
+    assert (r["status"], r["reason"], r["named"]) == ("done", "caught", "named"), r
+    assert [e["outcome"] for e in r["new_events"]] == ["caught"] and r["nickname_event"]["name"] == "Pebble"
+
+
+def test_a_gift_or_egg_keyboard_never_hands_over():
+    for actor in (None, StubActor(EVO, naming_open=False)):
+        kb, ex = naming_exec("evolution", actor)
+        r = ex.nickname("Pebble")
+        assert (r["status"], r["reason"]) == ("done", "named") and "named" not in r, r
+        assert actor is None or actor.calls == 0
+        assert ex._battle is actor                                 # never built here
+
+
+# -- the actor: naming_open and after_naming ------------------------------------------------------------------
+def evo_after_naming():
+    f, a = mkc(known=("over", "battle", "bag", "dex", "naming", "evo"))
+    a.catch("Great Ball")
+    f.nodes["nick"]["on"]["A"] = "kb"
+    f.nodes["kb"] = {"cb2": "naming", "on": {}}
+    f.nodes["evo"] = {"cb2": "evo", "vartext": "What?\nHOTWINGS is evolving!", "on": {"A": "evo2"}}
+    f.nodes["evo2"] = {"cb2": "evo", "vartext": "Congratulations! Your HOTWINGS\nevolved into Sp256!",
+                       "on": {"A": "fade"}}
+    f.nodes["fade"], f.nodes["over"] = FADE, OVER
+    return f, a
+
+
+def test_the_naming_keyboard_sets_naming_open_and_the_next_call_clears_it():
+    f, a = evo_after_naming()
+    assert not a.naming_open
+    r = a.answer_prompt("yes")
+    assert r["reason"] == "naming_keyboard" and a.naming_open
+    a._begin({"type": "x"})
+    assert not a.naming_open
+
+
+def test_after_naming_stops_at_the_evolution_with_its_packet(monkeypatch):
+    monkeypatch.setattr(actor_mod, "evolution_packet", lambda mon, a_, b_, tb: {"packet": "E"})
+    f, a = evo_after_naming()
+    a.answer_prompt("yes")
+    f._enter("evo")                                            # the keyboard closed; the battle's end evolves HOTWINGS
+    r = a.after_naming()
+    assert not a.naming_open
+    assert (r["status"], r["reason"]) == ("interrupted", "evolution") and r["mon"] == "HOTWINGS", r
+    assert r["observed_callback2"] == CB2["evo"] and f.cur == "evo"     # nothing pressed on the scene
+    r2 = a.battle_turn({"evolution": "allow"})
+    evo = [e for e in r2["new_events"] if e["type"] == "evolution"]
+    assert r2["status"] == "done" and evo and evo[0]["decision"] == "allow", r2
+
+
+def test_the_backup_identifies_a_scene_no_call_stopped_at():
+    n = {"evo": {"cb2": "evo", "vartext": "What?\nHOTWINGS is evolving!", "on": {"A": "evo2"}},
+         "evo2": {"cb2": "evo", "vartext": "Congratulations! Your HOTWINGS\nevolved into Sp256!", "on": {"A": "fade"}},
+         "fade": FADE, "over": OVER}
+    t = tables()
+    t.evolutions = lambda sid: [{"method": 4, "param": 16, "target": 256}] if sid == 255 else []
+    f = FakeBattle(n, "evo")
+    a = BattleActor(f, make_profile(("over", "battle", "evo")), t, reader=f.reader)
+    assert a._evo is None
+    r = a.battle_turn({"evolution": "allow"})
+    evo = [e for e in r["new_events"] if e["type"] == "evolution"]
+    assert r["reason"] != "not_my_turn" and evo, r
+    assert (evo[0]["decision"], evo[0]["from"], evo[0]["personality"]) == ("allow", "Sp255", 0x11111111), evo
+    assert "evo2" in f.visited
+
+
+def test_the_backup_needs_the_evolving_text():
+    n = {"evo": {"cb2": "evo", "vartext": "HOTWINGS evolved into Sp256!", "on": {}}, "over": OVER}
+    f = FakeBattle(n, "evo")
+    a = BattleActor(f, make_profile(("over", "battle", "evo")), tables(), reader=f.reader)
+    r = a.battle_turn({"evolution": "allow"})
+    assert (r["status"], r["reason"]) == ("failed", "not_my_turn") and f.presses == [], r
+
+
+# -- the recorder's safety net ---------------------------------------------------------------------------------
+def _call(rec, tool="press_buttons", new_events=()):
+    return rec.around(tool, {"seq": [{"keys": ["A"]}]} if tool == "press_buttons" else {"evolution": "allow"},
+                      lambda: {"status": "done", "reason": "x", "frame": 1, "new_events": list(new_events)})
+
+
+def _evos(d):
+    return [e["data"] for e in events(d) if e["type"] == "evolution"]
+
+
+def test_a_species_change_with_no_evolution_event_logs_one_unknown_decision(tmp_path):
+    rec, d = make(tmp_path, [st(party=[mon(7, 258)]), st(party=[mon(7, 259)])])
+    _call(rec)
+    assert _evos(d) == [{"decision": None, "from": "S258", "to": "S259", "to_species": 259, "personality": 7,
+                         "unknown": ["decision"]}]
+
+
+def test_no_safety_net_when_the_tool_logged_the_evolution(tmp_path):
+    for i, ev in enumerate(({"personality": 7, "to_species": 259}, {"personality": None, "to_species": None})):
+        sub = tmp_path / str(i)
+        rec, d = make(sub, [st(party=[mon(7, 258)]), st(party=[mon(7, 259)]), st(party=[mon(7, 259)]),
+                            st(party=[mon(7, 259)])])
+        _call(rec, "battle_turn", [{"type": "evolution", "decision": "allow", "from": "S258", "to": None, **ev}])
+        _call(rec)                                                 # a later call: the party still shows it, no repeat
+        evos = _evos(d)
+        assert len(evos) == 1 and evos[0]["decision"] == "allow", evos
+
+
+def test_two_members_evolving_in_one_call_get_one_event_each(tmp_path):
+    rec, d = make(tmp_path, [st(party=[mon(7, 258), mon(8, 270)]), st(party=[mon(7, 259), mon(8, 271)])])
+    _call(rec)
+    got = sorted((e["personality"], e["to_species"], e["decision"]) for e in _evos(d))
+    assert got == [(7, 259, None), (8, 271, None)]
+
+
+def test_fold_cast_takes_a_safety_net_evolution():
+    mem = fold_cast({}, [cast_ev(1, "catch", {"species": 258, "personality": 7, "level": 5}),
+                         cast_ev(2, "nickname", {"personality": 7, "name": "Tide", "species": 258})], None)
+    fold_cast(mem, [cast_ev(3, "evolution", {"decision": None, "from": "S258", "to": "S259", "to_species": 259,
+                                             "personality": 7, "unknown": ["decision"]})], None)
+    m = next(iter(mem.values()))
+    assert m["species"] == 259 and m["nickname"] == "Tide"
+    assert m["moments"][-1]["line"] == "Evolved from S258 into S259"
+
+
+def test_one_battle_end_when_an_evolution_follows_the_catchs_nickname(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    rec._trainer = False
+    _enter_battle(rec, cur)
+    rec.around("catch", {"ball": "Poke Ball"}, lambda: {
+        "status": "interrupted", "reason": "choice_prompt", "prompt_kind": "nickname",
+        "hint": "Gotcha!\nPoochyena was caught!"})
+
+    def yes():
+        cur["s"] = st("unknown", map_=(0, 16))
+        return {"status": "interrupted", "reason": "naming_keyboard"}
+    rec.around("answer_prompt", {"answer": "yes"}, yes)
+    knot = mon(77, species=261)
+    knot.nickname = "Knot"
+
+    def name():
+        cur["s"] = st("evolution", map_=(0, 16), party=[mon(1), knot])
+        return {"status": "interrupted", "reason": "evolution", "named": "named", "nickname_event": {
+            "type": "nickname", "personality": 77, "name": "Knot", "species": 261, "where": "party", "party_slot": 1}}
+    named = rec.around("nickname", {"name": "Knot"}, name)
+    assert "battle_end" not in {e["type"] for e in events(d) if e["id"] in named["event_ids"]}
+
+    def allow():
+        cur["s"] = st(map_=(0, 16), party=[mon(1, species=281), knot])
+        return {"status": "done", "reason": "caught", "new_events": [
+            {"type": "evolution", "decision": "allow", "from": "S280", "to": "S281", "to_species": 281,
+             "personality": 1}, {"type": "battle_end", "outcome": "caught"}]}
+    rec.around("battle_turn", {"evolution": "allow"}, allow)
+    rec.around("heal_at_center", {}, lambda: {"status": "done", "reason": "healed"})
+    ends = [e["data"] for e in events(d) if e["type"] == "battle_end"]
+    assert len(ends) == 1 and ends[0]["outcome"] == "caught", ends
+    assert len(_evos(d)) == 1
