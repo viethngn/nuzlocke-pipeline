@@ -206,11 +206,11 @@
 - nodes: 7441
 - nodes land: 2782
 - nodes water: 4659
-- edges: 8547
+- edges: 8545
 - edges connection: 366
 - edges gate: 6847
 - edges script_warp: 194
-- edges warp: 1140
+- edges warp: 1138
 - gate acro: 42
 - gate current: 4757
 - gate cut: 70
@@ -236,6 +236,7 @@
 - warp events on a tile that takes no warp (landing points only): 62
 - warps under a prompt door (the door's edge replaces them): 12
 - warps with a dynamic destination (warp id 0xFF or map 127.127): 45
+- arrow warps behind a same-way arrow warp to the same map (unreachable): 2
 - script warps: 247
 - rides: 4
 - prompt doors: 20
