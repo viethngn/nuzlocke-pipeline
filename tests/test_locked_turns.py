@@ -1,5 +1,6 @@
 """D-237 (issue 396): the game's battle turn counter as the turn clock. The `battle_turn` discovery step, the counter
-read, and the actor stopping after every game turn of a locked move (singles and doubles), on scripted fakes."""
+read, and the actor playing a locked span in one call with a turn label per game turn (singles and doubles), on
+scripted fakes; a call that starts mid-span refuses any slot but the forced one."""
 import struct
 
 import pytest
@@ -199,37 +200,38 @@ def test_read_turn_counter_none_without_a_verified_symbol_or_a_read():
     assert read_turn_counter(Broken(), profile()) is None
 
 
-# -- singles: a locked move stops after every game turn ----------------------------------------------------
-def test_locked_move_stops_once_per_game_turn():
+# -- singles: a locked span plays in one call, each hit labelled with its game turn -------------------------
+def test_locked_span_plays_in_one_call_with_a_turn_per_hit():
     f, a, ends = mk(thrash())
-    r1 = a.battle_turn({"move": 0})
-    assert (r1["status"], r1["reason"]) == ("done", "turn") and "locked" in r1, r1
-    assert f.cur == "p1" and hit_turns(r1) == {1} and len(ends) == 1 and not f.unexpected
-    r2 = a.battle_turn({"advance": True})                # exactly one locked turn
-    assert (r2["reason"], f.cur) == ("turn", "p2") and "locked" in r2 and hit_turns(r2) == {2}, r2
-    assert len(ends) == 2
-    r3 = a.battle_turn({"move": 0})                      # the forced slot: plays the last locked turn
-    assert (r3["status"], r3["reason"], f.cur) == ("done", "turn", "act2") and "locked" not in r3, r3
-    assert hit_turns(r3) == {3} and ends == [1, 2, 3] and a.conditions.turn == 4
-    assert "turns_note" not in r1 and "turns_note" not in r3 and not f.unexpected
+    r = a.battle_turn({"move": 0})
+    assert (r["status"], r["reason"], f.cur) == ("done", "turn", "act2") and "locked" not in r, r
+    assert hit_turns(r) == {1, 2, 3} and ends == [1, 2, 3] and a.conditions.turn == 4
+    assert "turns_note" not in r and not f.unexpected
+
+
+def started_locked(lock=THRASH):
+    """A call that starts mid-span (after press_buttons): counter at 1, an earlier call saw the move used."""
+    f, a, ends = mk(thrash(lock), start="p1")
+    a.conditions.last_move["you"] = "thrash"
+    return f, a, ends
 
 
 def test_wrong_slot_on_a_locked_turn_is_refused_with_nothing_pressed():
-    f, a, _ = mk(thrash())
-    a.battle_turn({"move": 0})
+    f, a, _ = started_locked()
     before = list(f.presses)
     for slot in (1, 3, 9, True, "0"):
         r = a.battle_turn({"move": slot})
         assert (r["status"], r["reason"]) == ("failed", "illegal_action"), (slot, r)
         assert "locked" in r["hint"] and "nothing was pressed" in r["hint"], r
     assert "into Thrash" in r["hint"] and f.presses == before and f.cur == "p1"
+    r = a.battle_turn({"move": 0})                       # the forced slot plays through to the next decision
+    assert (r["status"], r["reason"], f.cur) == ("done", "turn", "act2") and len(hit_turns(r)) == 2, r   # turns 2, 3
 
 
 def test_recharge_accepts_any_slot():
-    f, a, ends = mk(thrash(lock=RECHARGE))
-    a.battle_turn({"move": 0})
-    r = a.battle_turn({"move": 1})                       # recharging: no forced move, any real slot plays the turn
-    assert (r["status"], r["reason"], f.cur) == ("done", "turn", "p2"), r
+    f, a, ends = started_locked(lock=RECHARGE)
+    r = a.battle_turn({"move": 1})                       # recharging: no forced move, any real slot plays on
+    assert (r["status"], r["reason"], f.cur) == ("done", "turn", "act2"), r
     assert len(ends) == 2
 
 
@@ -288,11 +290,11 @@ def dmk(ally_lock):
     return f, BattleActor(f, p, Tables(), reader=f.reader)
 
 
-def test_doubles_stop_when_no_seat_of_ours_can_act():
+def test_doubles_run_on_while_no_seat_of_ours_can_act():
     f, a = dmk(ally_lock=True)
     r = a.battle_turn({"advance": True})
-    assert (r["status"], r["reason"], f.cur) == ("done", "turn", "p1"), r
-    assert a.conditions.turn == 2 and not f.unexpected
+    assert (r["status"], r["reason"], f.cur) == ("done", "turn", "nxt"), r
+    assert a.conditions.turn == 3 and not f.unexpected
 
 
 def test_doubles_run_on_while_a_seat_of_ours_can_act():
@@ -307,20 +309,17 @@ def test_counter_and_the_next_turns_first_page_in_one_poll():
     n["t1b"] = text("Wild Wurmple lost\n20% of HP!", "t2")
     n["t2"] = text("HOTWINGS used Thrash!", "t2b", set={"turn": 1, "s2": THRASH})
     f, a, _ = mk(n)
-    r1 = a.battle_turn({"move": 0})
-    assert f.cur == "t2" and "locked" in r1, r1                          # stopped before t2's page was pressed
-    assert r1["hint"].count("used Thrash!") == 1, r1                    # its log holds only turn 1
-    r2 = a.battle_turn({"advance": True})
-    assert hit_turns(r1) == {1} and hit_turns(r2) == {2}, (hit_turns(r1), hit_turns(r2))
-    assert r2["hint"].startswith("HOTWINGS used Thrash!"), r2           # the next call reads the held-back page
+    r = a.battle_turn({"move": 0})
+    assert f.cur == "act2" and "locked" not in r, r                      # one call plays the whole span
+    assert hit_turns(r) == {1, 2, 3}, r                                 # t2's page, read with the counter: turn 2
 
 
 def test_a_turn_played_between_calls_is_counted():
     f, a, ends = mk(thrash())
-    a.battle_turn({"move": 0})                           # stops at p1: counter 1
-    f.vals["turn"] = 2                                   # press_buttons played turn 2
+    a.battle_turn({"move": 0})                           # plays the span: counter 3
+    f.vals["turn"] = 4                                   # press_buttons played turn 4
     call = a._begin({"type": "battle_turn", "advance": True})
-    assert ends == [1, 2] and call.turn_ctr == 2 and call.turn_passed is False
+    assert ends == [1, 2, 3, 4] and call.turn_ctr == 4
     a._reset_battle()
     assert a._turn_ctr is None
 

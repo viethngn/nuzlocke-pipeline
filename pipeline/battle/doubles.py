@@ -672,14 +672,7 @@ class DoublesMixin:
             self._wait(call, IDLE_STEP)
             return None
         ph = f.phase
-        self._sync_turns(call)          # _fscreen synced first when it observed the page (held back on a move)
-        if call.turn_passed:            # a turn passed: both seats locked get no menu
-            fs = self._field() if ph not in CHOOSING else None
-            if fs is not None and fs.alive() & set(you_battlers(fs.format)) and not acting_battlers(fs):
-                return self._doubles_turn_done(call, f)     # the flag stays set: the stop's reads observe nothing
-            call.turn_passed = False
-            f = self._fscreen()         # observes the page held back (a read only, nothing pressed)
-            ph = f.phase
+        self._sync_turns(call)          # _fscreen synced first when it observed the page
         if ph in CHOOSING:
             if f.chooser not in you_battlers(f.format or "double"):
                 return self._dfail(call, "menu_desync", f"{self._where(f)} is not a seat of yours; nothing was pressed")

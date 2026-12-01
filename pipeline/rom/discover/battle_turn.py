@@ -1,4 +1,4 @@
-"""`battle_turn` discovery (issue 396): the game's battle turn counter, so the actor stops after every game turn,
+"""`battle_turn` discovery (issue 396): the game's battle turn counter, so the actor labels every game turn,
 a locked move's (Rollout, Outrage, a recharge) included, and counts turns by the game's clock.
 
 pokeemerald / expansion: ``gBattleResults.battleTurnCounter`` (u8): 0 on turn 1, +1 in BattleTurnPassed before the
