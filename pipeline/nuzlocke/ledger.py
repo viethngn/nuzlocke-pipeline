@@ -48,6 +48,7 @@ class RunLedger:
         self.starter: int | None = None              # species id of the `why: starter` gift
         self.battle_open = False                     # a battle_start with no battle_end yet
         self.battle_starts = 0                       # battle_start events of any kind: a new one is a new battle
+        self.recoveries = 0                          # `nuz recover` loads: a battle open before one is over
         self.open_start: str | None = None           # id of the open battle's battle_start
         self._enc_linked: set[str] = set()           # encounter ids that carry their battle_start (this log shape)
         self._catch_calls: int | None = None         # an old-shape unread catch: goal_end events since it
@@ -77,7 +78,9 @@ class RunLedger:
 
     def apply(self, ev: dict) -> None:
         t, d = ev.get("type"), ev.get("data") or {}
-        if t == "battle_start":
+        if t == "recovery":
+            self.recoveries += 1
+        elif t == "battle_start":
             self.battle_starts += 1
             self.open_start = ev.get("id")
             self.battle_open = True
