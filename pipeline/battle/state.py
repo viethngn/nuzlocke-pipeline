@@ -139,8 +139,8 @@ def decode_battle_mon(raw: bytes, lay: dict, tables: RomTables) -> BattleMon | N
     moves = []
     for i in range(4):
         mid = struct.unpack_from("<H", raw, lay["moves"] + 2 * i)[0]
-        if mid == 0:
-            continue
+        if mid == 0:        # the game packs moves: a gap is a read mid-update, and index i must stay slot i (391)
+            break
         moves.append(move_entry(tables, mid, raw[lay["pp"] + i]))
     item_id = u16("item")
     ivs_raw = u32("ivs")

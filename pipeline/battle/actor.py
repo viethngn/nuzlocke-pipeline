@@ -1015,7 +1015,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         if stop := self._double_stop(call, scr):
             return stop
         self._trainer = self._trainer or scr.is_trainer is True
-        self._observe(call, scr.text)
+        if not scr.double:      # doubles observe through _fscreen, whose reads only move forward (382/387)
+            self._observe(call, scr.text)
         if "is evolving" in flat(scr.text) and call.evo_mode != "allow":
             return self._evolution_stop(call, scr)
         if scr.double:
