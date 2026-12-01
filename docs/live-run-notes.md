@@ -1456,3 +1456,23 @@ Nosepass) and stopped healed and saved in Rustboro's Center. 11 `narrate` lines 
      result said "dupe/area_not_used" instead of stopping with encounter_at_risk first. Check whether the walk should
      have stopped before the woods' unused grass.
 417. `[note]` `find_encounter` answers no_encounter_tiles inside a building; `party_order` swaps two slots. Not faults.
+
+## Run odyssey-01, stretch 3 (Sonnet player, about 195 tool calls), 2026-12-02
+Rustboro Gym juniors (Josh, Tommy, Marc), Route 104 trainers (Ivan, Haley, Winston), ~15 wild grind battles, then
+**Roxanne beaten: badge 1, cap 19**. Deaths: **Odysseus** (Mudkip Lv15, gambled at 10 HP into Lileep's super-effective
+Absorb) and **Circe** (Shroomish Lv13, Rock Tomb after a Potion went to the wrong Pokémon, item 418). Penelope evolved
+to Beautifly, Lotos to Lombre. 14 `narrate` lines, much better placed (every trainer battle, the boss plan, the turns,
+the verdict) after the prompt named the moments instead of a rate.
+
+418. `[bug]` **Slot numbers mean different Pokémon in `battle_turn`'s switch and item.** Party at battle start
+     (team order): 0 Odysseus, 1 Penelope, 2 Telemachus, 3 Lotos, 4 Calypso, 5 Circe. After Odysseus fainted
+     (choose_switch), `{"switch": 4}` sent in **Circe**. Two turns later `{"item": "Potion", "target": 4}` healed
+     **Calypso** (event e001781: personality 2429511291, HP 14→34). Circe, at 11 HP, then died to Rock Tomb. The item
+     result named "Potion on Calypso (party slot 4)" but gave no warning. One of the two maps slots in another order
+     (likely choose_switch's `party` list, or the battle's own party order after switches). It cost a Pokémon.
+     Workaround given to the player: use nicknames for switches and item targets.
+419. `[bug]` Evolution in battle (Silcoon→Beautifly), then the learn prompt "Delete a move to make room for Gust?":
+     `get_state` mode unknown, `choose(0)` failed/no_prompt; `learn_move(forget=3)` worked but returned unknown_screen,
+     and the "learned Gust" text needed manual A presses (hold 10, release 90).
+420. `[bug]` `learn_move(forget=3)` menu_desync "forget cursor is -1" again (Calypso's Bubble Beam); `look` + one A.
+421. `[rough]` `battle_preview` is about 8k tokens per turn; long boss fights get expensive.
