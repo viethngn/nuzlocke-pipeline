@@ -26,7 +26,7 @@ from pipeline.names import norm_words
 from pipeline.rom.field_moves import field_move_badges, field_move_rule
 from pipeline.state.reader import MAP_OFFSET, Obj
 from pipeline.world import behaviors as B
-from pipeline.world.world import warps
+from pipeline.world.world import warp_landing, warps
 from pipeline.world.graph import DYNAMIC_MAP, REGION_RULES, WARP_ID_NONE, Graph, MapSource, map_regions
 from pipeline.world.mapdata import MAP_TYPE_UNDERWATER
 from pipeline.world.reach import MACH_BIKE
@@ -1490,8 +1490,7 @@ class TravelMixin:
         wp = next((w for w in warps(world) if [w.x, w.y] == list(edge["at"])), None)
         if wp is None or f"{wp.dest_group}.{wp.dest_num}" != edge["map"]:
             return False
-        dest = world.map.warps[wp.warp_id] if wp.warp_id < len(world.map.warps) else None
-        return (dest is not None and (dest.x, dest.y) == (s.x, s.y)) or (
+        return warp_landing(world, wp) == (s.x, s.y) or (
             edge["to"] != edge["from"] and self._locate(s, world) == edge["to"])
 
     def _nudge_warp(self, edge, s, world, key, steps, fight=False, confirm=True) -> dict:
