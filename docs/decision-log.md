@@ -2962,3 +2962,14 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   forced move is unknown and any valid slot is accepted.
 - **Refs:** pipeline/battle/actor.py, pipeline/battle/doubles.py, pipeline/guide.py, pipeline/mcp_server.py,
   tests/test_locked_turns.py
+
+### D-260 · 2026-12-01 · Mid-lock in doubles: the locked seat is left out of the orders (corrects D-259's scope)
+- **By:** claude (doubles test for D-259)
+- **Scope:** general
+- **Decision:** D-259's "a call that starts mid-span accepts only `advance` or the forced slot" holds for singles
+  only. In doubles a locked seat gets no action menu, so the orders leave it out. Any order that names it is refused
+  (`illegal_action` with a `bad_action` entry for that seat, "no action menu"), the forced move included, and nothing
+  is pressed. The free seat is ordered alone. No code changed; tests now pin this.
+- **Why:** `acting_battlers` already leaves out a seat with a lock volatile. There is no forced-slot check to run there.
+- **Cost if wrong / revisit when:** a ROM where a locked doubles seat does get a menu.
+- **Refs:** pipeline/battle/orders.py, pipeline/battle/doubles.py, tests/test_locked_turns_doubles.py
