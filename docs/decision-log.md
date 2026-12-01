@@ -2599,3 +2599,17 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Decision:** (1) a name seen on both seats of one side stays a twin for the rest of the battle (`Conditions.twins`, recorded by the actor's `_tracked`): its chain stays unknown with the shared-name reason after one twin faints, never x1 (refines D-229). (2) `calibrate_cursor` returns every surviving candidate byte; the battle forget screen and the TM path require all of them to read the target slot before A, else `menu_desync` with no A (refines D-228's 369). (3) `_enter_move` clears a seat's aim before a new order; `_aimed` leaves a miss's target unknown when Follow Me / Rage Powder was used this turn or a Lightning Rod / Storm Drain holder meets an Electric / Water move (refines D-228's 371). Not changed: a mid-battle mGBA restart keeps the old battle state until that battle closes (not a regression; recoveries restart outside battles).
 - **Why:** the batch review found a regression (a twin's faint reset the survivor's Rollout to x1, understating damage) and two risks (an unchecked lower-address byte could forget the wrong move; a stale or redirected pick could name the wrong miss target).
 - **Refs:** `pipeline/battle/conditions.py`, `actor.py`, `learn.py`, `doubles.py`, `hits_doubles.py`, `pipeline/exec/items.py`; tests `test_preview_rollout_streak.py`, `test_actor_learn.py`, `test_field_learn_move.py`, `test_hits_doubles_aims.py`
+
+### D-232 · 2026-12-01 · Seaglass's soft level cap is player knowledge, not code
+- **By:** user (ruling relayed by the content session)
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** Seaglass 3.0's level cap is soft (`hack_features.yaml` `level_caps.kind: soft`): at the next leader's
+  top level the game halves exp (then cuts it more) but never stops a level-up; only Rare Candy is refused. This goes
+  in the player's notes (the lessons board), not the tools: a Pokémon at the cap must not take part in a KO or hold
+  the Exp. Share unless the player accepts it going over the cap and being benched.
+- **Why:** tides-05: Sonar at Lv33 (cap), ~100 exp short, took 187 halved exp from a Wailmer and reached 34 (e008504,
+  e008528, over_cap e008532), was benched and missed Winona, where the run was lost; Undertow the same at Flannery
+  (e006185). The player blamed an exp split; there is none (exp is never split between battlers).
+- **Cost if wrong / revisit when:** a ROM whose cap is hard; the preview's `exp_over_cap` already names who one KO
+  pushes over (its at-cap halving needs the cap in `proven_caps`, see the 393 fix).
+- **Refs:** docs/live-run-notes.md 393; roms/seaglass-3.0-b9f4d332/player-lessons.md (git-ignored)
