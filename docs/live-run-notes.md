@@ -1386,3 +1386,12 @@ D-237 with the D-248 counter: Jetty (Donphan) used Rollout on Fearow from turn 2
        loses log lines.
      - The counter (D-248) still helps: it can label the hits of a span played in one call with the right game
        turn.
+
+## Live re-check of locked spans after D-259 (2026-12-01, run-live-checks-7, tides-05 battle-e009249)
+- After `nuz recover` of the same battle's start, the battle began fresh: turn 1, no `used_unknown` (405, D-250).
+- Jetty's Rollout played each locked span in one call, with every hit labelled by its game turn:
+  - a short span (turns 2–3, ended by a miss);
+  - a long span (turns 4–8): Rollout through three Roosts, Fearow's KO at turn 7, then Pelipper's KO at turn 8 with
+    Rollout still rolling.
+  - No turn went missing, and no hit was half-empty.
+- Not a fault, but a gap: Roost heals are not logged as hits; the next hit's `hp_before` shows the healed HP.
