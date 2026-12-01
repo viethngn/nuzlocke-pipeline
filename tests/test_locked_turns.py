@@ -16,7 +16,8 @@ from tests.test_doubles_entry import KNOWN, PARTY, Tables, mon
 TURN = 0x0203F200                       # the fake's gBattleResults.battleTurnCounter
 THRASH = 2 << 10                        # status2 lock_confuse_turns = 2 (a LOCKED bit)
 RECHARGE = 1 << 22
-NAMES = {37: "Thrash", 33: "Tackle"}
+ROLLOUT = 1 << 12                       # status2 multiple_turns: LOCKED, but no tracked lock (move_lock has no forced)
+NAMES = {37: "Thrash", 33: "Tackle", 205: "Rollout"}
 
 
 class TurnFake(FakeBattle):
@@ -53,8 +54,8 @@ def profile(counter=True, **kw):
     return p
 
 
-def mk(nodes, start="act", counter=True, s2=THRASH):
-    f = TurnFake(nodes, start, player=bmon(255, moves=(37, 33, 0, 0), pp=(10, 10, 0, 0)), vals={"act": 0})
+def mk(nodes, start="act", counter=True, s2=THRASH, move=37):
+    f = TurnFake(nodes, start, player=bmon(255, moves=(move, 33, 0, 0), pp=(10, 10, 0, 0)), vals={"act": 0})
     a = BattleActor(f, profile(counter), tables(), reader=f.reader)
     ends = []
     real = a.conditions.end_turn
@@ -62,9 +63,12 @@ def mk(nodes, start="act", counter=True, s2=THRASH):
     return f, a, ends
 
 
-def thrash(lock=THRASH):
+def thrash(lock=THRASH, move="Thrash"):
     """Thrash over three game turns: no action menu on turns 2 and 3. Each `pN` is the busy screen after turn N's
     last page (text still in the buffer) where the game's counter has already moved on."""
+    if move != "Thrash":
+        return {k: {**v, "text": v["text"].replace("Thrash", move)} if "text" in v else v
+                for k, v in thrash(lock).items()}
     return {"act": act(lambda f: {0: "move"}.get(f.vals["act"])),
             "move": move_menu(lambda f: "t1", nmoves=2),
             "t1": text("HOTWINGS used Thrash!", "t1b"),
@@ -331,3 +335,38 @@ def test_no_counter_note_skips_the_move_a_calling_move_uses():
     assert a._our_moves(one) == 1
     assert a._our_moves(one + ["Wild Wurmple used Tackle!", "HOTWINGS used Metronome!", "HOTWINGS used Tackle!"]) == 2
     assert a._our_moves(["HOTWINGS used Thrash!", "HOTWINGS used Thrash!"]) == 2      # not a caller: two turns
+
+
+def test_rollout_mid_span_refuses_another_slot_from_the_last_move():
+    """Live 408: Rollout sets only status2 multiple_turns, which the text tracker keeps no lock for; the forced move
+    comes from the last move used."""
+    f, a, _ = mk(thrash(ROLLOUT, "Rollout"), start="p1", move=205)
+    a.conditions.last_move["you"] = "rollout"
+    before = list(f.presses)
+    r = a.battle_turn({"move": 1})
+    assert (r["status"], r["reason"]) == ("failed", "illegal_action"), r
+    assert "into Rollout" in r["hint"] and "nothing was pressed" in r["hint"], r
+    assert f.presses == before and f.cur == "p1"
+    r = a.battle_turn({"move": 0})
+    assert (r["status"], r["reason"], f.cur) == ("done", "turn", "act2") and len(hit_turns(r)) == 2, r   # turns 2, 3
+    assert not f.unexpected
+
+
+def test_counter_rising_twice_in_one_poll_labels_the_next_page_with_the_later_turn():
+    """The fake reads one page per poll, so "two turns in one poll" is turn 2 played wholly between reads: the counter
+    jumps 0 -> 2, both turns end, turn 2's page is never seen and turn 3's hit keeps its own label."""
+    n = thrash()
+    n["p1"] = text("Wild Wurmple lost\n20% of HP!", "t3", set={"turn": 2, "s2": THRASH})
+    f, a, ends = mk(n)
+    r = a.battle_turn({"move": 0})
+    assert (r["status"], r["reason"], f.cur) == ("done", "turn", "act2"), r
+    assert hit_turns(r) == {1, 3} and ends == [1, 2, 3] and a.conditions.turn == 4, r
+
+
+def test_no_counter_span_is_one_call_and_its_hits_share_one_turn():
+    f, a, ends = mk(thrash(), counter=False)
+    r = a.battle_turn({"move": 0})
+    assert (r["status"], r["reason"], f.cur) == ("done", "turn", "act2"), r
+    hits = [h for e in r["new_events"] if e["type"] == "hits" for h in e["hits"]]
+    assert len(hits) == 3 and {h["turn"] for h in hits} == {1}, hits
+    assert r["turns_note"] == NO_COUNTER_NOTE and "carry one turn" in NO_COUNTER_NOTE and ends == [1]
