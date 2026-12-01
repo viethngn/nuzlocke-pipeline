@@ -26,7 +26,7 @@ SEAT_FRAMES = 100           # FIGHT -> move menu 5, POKéMON -> party menu 18, l
 BACK_FRAMES_D = 60          # B: picker/show -> move menu 4, move -> action 5, right -> left menu 5, party/bag -> action 30
 AIM_KEYS = 4                # Right presses at most in the target picker
 D_IDLE, D_CURSOR_WAIT = 10, 24
-SETTLE_FRAMES = 120         # a battle's first action menu: a seat's moves and party struct can read none a moment (note 372)
+SETTLE_FRAMES = 240         # a menu after a switch-in: a seat's moves and party struct can read none or part (372, 391)
 MENU_OF = {"action": "action_menu", "move": "move_menu"}
 SCREEN_PHASE = {"picker": "target_picker", "show_targets": "show_targets", "show_field": "show_field"}
 SEAT_SCREENS = ("move_menu", "target_picker", "show_targets", "show_field")   # a move order not yet taken
@@ -47,9 +47,11 @@ class DoublesMixin:
     def _fscreen(self) -> FieldScreen:
         f = read_field_screen(self.client, self.profile)
         raw = " ".join(f.text.split())
-        if self._call is not None and self._doubles() and f.mode == "battle" and f.phase == "busy" and raw \
-                and not raw.lower().startswith("what will"):
-            self._observe(self._call, f.text)   # every turn page a call reads, even one it then fails on (D-160)
+        # every turn page a call reads, even one it then fails on (D-160); prompts and the menu prompt too (its
+        # read resets the re-read check), as _on_battle's own observe did before 382/387
+        if self._call is not None and self._doubles() and f.mode == "battle" and raw and (
+                f.phase in ("busy", "prompt") or raw.lower().startswith("what will")):
+            self._observe(self._call, f.text)
         return f
 
     def _set_format(self, fscr: FieldScreen) -> str:
@@ -114,16 +116,26 @@ class DoublesMixin:
         return replace(fs, battlers=battlers)
 
     def _settled_field(self, call) -> FieldState | None:
-        """A fresh read; while a living seat of ours reads no moves even from the party (the first action menu can open
-        a moment before both are whole: note 372), poll idle up to SETTLE_FRAMES, never pressing."""
+        """A fresh read; while a living seat of ours reads no moves even from the party, or (its party mon read, not
+        Transformed) moves other than its party mon's (a menu can open a moment before both are whole: notes 372,
+        391), poll idle up to SETTLE_FRAMES, never pressing."""
         waited = 0
         while True:
             fs = self._field()
             pf = fs and self._party_moves(fs)
-            if pf is None or waited >= SETTLE_FRAMES or all(pf.battlers[b].moves for b in (0, 2) if b in pf.alive()):
+            if pf is None or waited >= SETTLE_FRAMES or all(self._whole(pf.battlers[b]) for b in (0, 2)
+                                                             if b in pf.alive()):
                 return fs
             self._wait(call, D_IDLE)
             waited += D_IDLE
+
+    def _whole(self, bm) -> bool:
+        """`bm` (one of our battlers, party-filled) reads moves, and its party mon's when that reads (a Mimic waits
+        out the window: shortcut: no Mimic flag is read, upgrade if a Mimic user plays doubles often)."""
+        me = self._mon_by_pers(bm.personality)
+        if me is None or bm.moves_from_party or bm.volatile.get("transformed"):
+            return bool(bm.moves)
+        return [m["id"] for m in bm.moves] == [mid for mid in me.moves if mid]
 
     def _doubles_preview_of(self, fs: FieldState, fscr: FieldScreen) -> dict:
         self._set_format(fscr)

@@ -560,5 +560,5 @@ def test_our_seat_with_no_moves_read_says_unread():
     """Item 321: our right seat reads no moves: no rows, and a warning as the foe side's "unread" one."""
     out = preview(field_state(right=mon("Knot", ())))
     assert out["mine"]["right"] == []
-    assert "your Knot's moves read none (unread): battle_turn refuses its order until they read" in out["warnings"]
+    assert "your Knot's moves read none (unread): battle_turn refuses its order until they read (re-read on the next call)" in out["warnings"]
     assert not any("Gale's moves read none" in w for w in out["warnings"])
