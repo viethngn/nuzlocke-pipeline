@@ -1492,3 +1492,19 @@ slot mix-ups.
 424. `[rough]` `grind` uses a fixed move slot (a low-PP move must be swapped by hand) and stops with `danger` on
      Rollout Geodudes and Fury Swipes Sableye, each with a large payload. `battle_turn` right after a
      `find_encounter`/`catch` needs `{"advance": true}` first (by design, but it caught the player twice).
+
+## Run odyssey-01, stretch 5 (Sonnet player, about 130 tool calls), 2026-12-02
+Granite Cave B1F training (Penelope 15→18), Steven found in 24.10 (Letter delivered, TM47 Steel Wing), then
+**Brawly beaten with no losses: badge 2, cap 24**. Penelope (Beautifly Lv18, faster than Heracross) swept with Gust.
+Exp. Share was turned off for the gym and back on after. 6 `narrate` lines (fewer again, though every key moment had one).
+
+425. `[world]` `get_state(detail=True)` on 24.10 shows Steven (7,8) as kind "gift". `area_info` lists a static
+     Mewtwo Lv80 on 24.10, never seen in play: likely a data artifact.
+426. `[world]` Granite Cave B1F (24.9): items at (29,4) Rare Candy and (4,4) Repel show `taken: false`, but
+     `walk_to(29,5)` is unreachable.
+427. `[text]` `buy("Super Potion")` in Dewford: `not_sold_here` and "none of the 10 marts can be reached". True (Dewford
+     is an island reached by Briney's boat), but it reads like a fault.
+428. `[rough]` `heal_at_center("Dewford Town")` from B1F routed back through the cave and was stopped by 4 wild battles.
+     Every `battle_turn`/`battle_preview` result carries the full `switch_ins` block (3-5k tokens) (see 421).
+429. `[text]` `learn_move` answered one learn prompt and returned interrupted/choice_prompt for the next move (Take
+     Heart); its `reason` read like the final state.
