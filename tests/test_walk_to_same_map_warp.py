@@ -90,3 +90,18 @@ def test_arrow_goal_warp_that_does_not_fire_still_says_so():
     sim = Sim(_arrow_world(), pos=(1, 0), facing="right", walls=[(3, 0)])
     r = make(sim).walk_to(2, 0)
     assert (r["status"], r["reason"], r["hint"]) == ("done", "reached", "arrow warp press did not change map")
+
+
+def test_arrow_goal_warp_into_its_own_map_is_reached_when_stepped_out_of_the_door():
+    # Petalburg Gym 8.1: the game moves the player one tile out of the arrival doorway
+    sim = Sim(_arrow_world(), pos=(1, 0), facing="right")
+
+    def hook(sim, key):
+        if key == "Right" and (sim.s.x, sim.s.y) == (2, 0):
+            sim.s.x, sim.s.y = LANDING[0], LANDING[1] + 1
+            return True
+        return False
+    sim.hook = hook
+    r = make(sim).walk_to(2, 0)
+    assert (r["status"], r["reason"]) == ("done", "reached")
+    assert r["hint"] == "warped within map 0.0 to (6,5)"
