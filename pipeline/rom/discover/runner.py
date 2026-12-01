@@ -10,6 +10,7 @@ from pathlib import Path
 from pipeline.emu.client import EmuClient
 from pipeline.battle.condition_discovery import step_conditions
 from pipeline.rom.discover.bag import step_bag_pockets
+from pipeline.rom.discover.battle_flag import step_battle_flag
 from pipeline.rom.discover.battle_turn import step_battle_turn
 from pipeline.rom.discover.storage import step_storage
 from pipeline.rom.discover.battle import step_bag, step_battle_ram, step_trainer
@@ -173,6 +174,11 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
             return False
         return step_battle_turn(c, ask, out)
 
+    def s_battle_flag():        # presses nothing: snapshots gMain on the field, the field party menu and in a battle
+        if only is None:
+            return False
+        return step_battle_flag(c, ask, out)
+
     def s_run_state():    # never on a real run (discover checks): steps out and back on an open tile, taps R (even times)
         if only is None:
             return False
@@ -214,7 +220,8 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
             ("learn_move", s_learn_move), ("conditions", s_conditions),
             ("flags", s_flags), ("pc_storage", s_pc_storage), ("naming_screen", s_naming_screen), ("mart", s_mart),
             ("battle_text_wait", s_battle_text_wait), ("egg_hatch", s_egg_hatch), ("run_state", s_run_state),
-            ("load_map", s_load_map), ("title", s_title), ("pokenav", s_pokenav), ("battle_turn", s_battle_turn)]
+            ("load_map", s_load_map), ("title", s_title), ("pokenav", s_pokenav), ("battle_turn", s_battle_turn),
+            ("battle_flag", s_battle_flag)]
     plan = [(n, f) for n, f in plan if n in want]
     current = [""]
     if progress is not None:
