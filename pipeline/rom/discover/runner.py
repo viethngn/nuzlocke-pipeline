@@ -168,7 +168,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
             return False
         return step_pokenav(c, ask, out)
 
-    def s_battle_turn():        # presses nothing: snapshots RAM at four action menus while the user plays the turns
+    def s_battle_turn():        # presses nothing: snapshots RAM at four action menus (five: a locked span) while the user plays
         if only is None:
             return False
         return step_battle_turn(c, ask, out)
