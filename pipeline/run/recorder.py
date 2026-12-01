@@ -1086,6 +1086,8 @@ class Recorder:
             shed = getattr(self.engine, "shed", frozenset())
             # an evolution no tool logged (a scene played under press_buttons): the party shows it, the choice is unknown
             for p, was, now in sorted(_species_changes(before, after, shed)):
+                if now not in {e["target"] for e in self.tables.evolutions(was)}:
+                    continue    # an in-battle form change (Mega, Castform, Aegislash, Zen Mode...) or its revert
                 if (None, now) in self._evos_logged:
                     self._evos_logged -= {(None, now)}    # this one's own event, logged unnamed
                     self._evos_logged.add((p, now))

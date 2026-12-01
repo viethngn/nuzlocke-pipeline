@@ -2782,3 +2782,26 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** a `_screen` read outside the drive loop that presses on while a page is held back
   drops that page; a Hyper Beam that KOs leaves the candidates unseparated.
 - **Refs:** pipeline/battle/actor.py, doubles.py, pipeline/rom/discover/battle_turn.py, tests/test_locked_turns.py
+
+### D-246 · 2026-12-01 · Review fixes: exp-note wording by exp gen, the evolution net logs targets only, catch-only hand-over, spread-hit guards
+- **By:** claude (review round of D-234, D-236, D-243; supersedes their parts named here)
+- **Scope:** general
+- **Decision:**
+  - `exp_cap_note` says exp is not split (and lists `if_sent_in`) only when `exp_gen(profile)` is 6+; Gen 3-5 says
+    "keeps its share (exp is split between the Pokémon sent in)"; an unknown gen adds ", if this ROM splits it".
+    Below Gen 6 or unknown, `if_sent_in` is left out (the unsplit bound would overstate a share).
+  - The recorder logs an untracked species change as an `evolution` only when the new species is one of
+    `tables.evolutions(old)`'s targets, so in-battle form changes (Mega, Castform, Aegislash, Zen Mode, Minior) and
+    their reverts aren't logged as evolutions.
+  - `nickname` hands over to the actor only when the named Pokémon's personality is in `gEnemyParty` (a catch stays
+    there until the next battle); unread name or party → `naming_open` alone decides. A stale flag can no longer take
+    over an Egg's nickname.
+  - `_spread_hit` also needs the seat alive as the move began and no "doesn't affect"/"avoided"/"unaffected"/
+    "protected itself" page from that move naming it.
+- **Why:** the batch review: D-243's wording was false on split-exp ROMs; form changes would be logged twice as
+  evolutions; a press_buttons'd catch keyboard left `naming_open` for a later hatch; a spread move could take a
+  faint it didn't cause.
+- **Cost if wrong / revisit when:** a ROM that clears `gEnemyParty` before the naming screen closes stops the hand-over
+  (the net still logs the evolution, decision unknown): live check pending; an evolution method stored as EVO_NONE
+  misses the net.
+- **Refs:** pipeline/nuzlocke/engine.py, pipeline/run/recorder.py, pipeline/exec/naming.py, pipeline/battle/hits_doubles.py

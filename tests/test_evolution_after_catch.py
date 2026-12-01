@@ -12,6 +12,10 @@ from tests.test_naming import Keyboard, make_exec
 from tests.test_rules_wiring import _drive, _enter_battle
 from tests.test_run_recorder import events, make, mon, st
 from pipeline.battle.actor import BattleActor
+from pipeline.rom.profile import Symbol
+from pipeline.state.reader import PARTY_BYTES
+from tests.helpers.mon_builder import build_party_mon
+from tests.test_naming import EW
 
 
 # -- nickname hands over to the actor -------------------------------------------------------------------------
@@ -83,6 +87,31 @@ def test_a_gift_or_egg_keyboard_never_hands_over():
         assert (r["status"], r["reason"]) == ("done", "named") and "named" not in r, r
         assert actor is None or actor.calls == 0
         assert ex._battle is actor                                 # never built here
+
+
+def _enemy_party(kb, ex, *personalities):
+    """gEnemyParty in the fake EWRAM holding mons with these personalities (expansion layout)."""
+    addr = EW + 0x30000
+    ex.profile.symbols["gEnemyParty"] = Symbol(addr, PARTY_BYTES, ["t"])
+    raw = b"".join(build_party_mon(layout="expansion", personality=p) for p in personalities)
+    kb.ew[addr - EW:addr - EW + len(raw)] = raw
+
+
+def test_a_stale_flag_never_takes_over_an_eggs_nickname():
+    actor = StubActor(EVO)                               # a catch keyboard left by press_buttons: the flag stayed
+    kb, ex = naming_exec("unknown", actor)                # the hatch scene
+    _enemy_party(kb, ex, 99)                             # the last battle's foe, not the hatched Pokémon (pers 2)
+    r = ex.nickname("Pebble")
+    assert (r["status"], r["reason"]) == ("done", "named") and "named" not in r, r
+    assert actor.calls == 0 and not actor.naming_open
+
+
+def test_a_catchs_pokemon_in_the_enemy_party_hands_over():
+    actor = StubActor(EVO)
+    kb, ex = naming_exec("unknown", actor)
+    _enemy_party(kb, ex, 2)                               # the named Pokémon (pers 2) is the battle's foe
+    r = ex.nickname("Pebble")
+    assert actor.calls == 1 and r["reason"] == "evolution" and r["named"] == "named", r
 
 
 # -- the actor: naming_open and after_naming ------------------------------------------------------------------
@@ -160,6 +189,20 @@ def test_a_species_change_with_no_evolution_event_logs_one_unknown_decision(tmp_
     _call(rec)
     assert _evos(d) == [{"decision": None, "from": "S258", "to": "S259", "to_species": 259, "personality": 7,
                          "unknown": ["decision"]}]
+
+
+def test_a_branching_evolution_target_is_logged(tmp_path):
+    rec, d = make(tmp_path, [st(party=[mon(7, 280)]), st(party=[mon(7, 292)])])     # 280's second target
+    _call(rec)
+    assert [(e["personality"], e["to_species"]) for e in _evos(d)] == [(7, 292)]
+
+
+def test_an_in_battle_form_change_and_its_revert_log_no_evolution(tmp_path):
+    rec, d = make(tmp_path, [st(party=[mon(7, 258)]), st(party=[mon(7, 900)]), st(party=[mon(7, 900)]),
+                             st(party=[mon(7, 258)])])          # 900: a form, not an evolution target of 258
+    _call(rec, "battle_turn")
+    _call(rec, "battle_turn")                                    # the battle's end writes the base species back
+    assert _evos(d) == []
 
 
 def test_no_safety_net_when_the_tool_logged_the_evolution(tmp_path):

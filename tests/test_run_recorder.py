@@ -19,6 +19,9 @@ class Tables:
     def move(self, i):
         return NS(name=f"M{i}")
 
+    def evolutions(self, i):                     # every species evolves into the next id, 280 also into 292
+        return [{"method": 4, "param": 16, "target": i + 1}] + ([{"method": 4, "param": 20, "target": 292}] * (i == 280))
+
 
 def mon(p, species=280, hp=20, level=5):
     return NS(personality=p, species=species, nickname=f"N{p}", level=level, hp=hp, max_hp=20, status=0,
