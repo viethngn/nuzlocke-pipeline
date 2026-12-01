@@ -2805,3 +2805,15 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   (the net still logs the evolution, decision unknown): live check pending; an evolution method stored as EVO_NONE
   misses the net.
 - **Refs:** pipeline/nuzlocke/engine.py, pipeline/run/recorder.py, pipeline/exec/naming.py, pipeline/battle/hits_doubles.py
+
+### D-247 · 2026-12-01 · Turn-counter discovery: a candidate's rise over the locked span is not taken mod 256
+- **By:** claude (live check of D-237/D-245; supersedes D-245's rise arithmetic)
+- **Scope:** general
+- **Decision:** `step_battle_turn` measures each candidate's rise over the locked span as a plain difference. A byte
+  that fell (reset) has a negative rise and can't win.
+- **Why:** live (tides-05 Winona replay on run-live-checks-3): two candidates counted turns 1–4 alike. Over a span with
+  a switch, Rollout ×5 and a faint, 0x03002299 rose 3 → 10 (the true count), but 0x0201DBCF reset 3 → 0. Mod 256 that
+  read +253, so the step wrote the wrong byte. The write was reverted before any commit.
+- **Cost if wrong / revisit when:** a real counter that wraps at 255 within one discovery battle (it can't: it caps at
+  0xFF).
+- **Refs:** pipeline/rom/discover/battle_turn.py, tests/test_locked_turns.py

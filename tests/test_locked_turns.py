@@ -145,6 +145,13 @@ def test_step_keeps_the_candidate_a_locked_span_moves_most():
     assert "+2 over a locked span" in s.evidence[0] and "0x03000500" not in s.evidence[0]
 
 
+def test_step_a_byte_that_resets_over_the_locked_span_is_not_the_counter():
+    # live (tides-05 Winona replay): a candidate fell 3 -> 0 over a switch, a faint and Rollout; mod 256 read +253
+    c, out = DiscFake(turn=(0, 1, 2, 3, 10), menus=(0, 1, 2, 3, 0)), found()
+    assert step_battle_turn(c, c.ask, out) is True and out.symbols[TURN_COUNTER].addr == 0x02030000
+    assert "+7 over a locked span" in out.symbols[TURN_COUNTER].evidence[0]
+
+
 def test_step_writes_nothing_while_candidates_stay_alike():
     for kw in ({"answers": ("", "", "", "", "skip")}, {"turn": (0, 1, 2, 3, 4)}, {"menus": (0, 1, 2, 3, 5)}):
         c, out = DiscFake(**kw), found()

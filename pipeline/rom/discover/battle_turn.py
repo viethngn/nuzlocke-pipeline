@@ -71,7 +71,7 @@ def step_battle_turn(c: EmuClient, ask: Ask, out: Found) -> bool:
             if not at_menu(TURNS):
                 return False
             last = snapshot(c)
-            rise = {a: (_byte(last, a) - (TURNS - 1)) & 0xFF for a in found}
+            rise = {a: _byte(last, a) - (TURNS - 1) for a in found}     # no wrap: a byte that reset fell, not rose
             if max(rise.values()) > 1:
                 found = [a for a in found if rise[a] == max(rise.values())]
                 how += f"; +{max(rise.values())} over a locked span with one action menu"
