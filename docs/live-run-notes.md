@@ -1410,3 +1410,11 @@ D-237 with the D-248 counter: Jetty (Donphan) used Rollout on Fearow from turn 2
   - after a `press_buttons` mid-battle, `battle_preview`'s `run` turned unknown ("a server restart lost the battle
     text"), although the server had not restarted;
   - Roost heal records (D-263) have not been seen live: no Roost user came up.
+
+### Live check: walk_to same-map warp and Roost heal (test run run-live-checks-8, with dev cheats)
+- `nuz dev warp` to Petalburg Gym 8.1 at (1,97), then `walk_to(1, 98)` (an arrow warp, the room's exit mat, into the
+  same map). The player landed at (7,106) but the result was done/reached with hint "arrow warp press did not change
+  map", which is false. The check ran before the fade wait ended. Fixed by D-268; live re-check pending.
+- `nuz dev set-party-mon 0 --move ... --move Roost`, then a wild Exeggcute on Route 119: Lightship's Roost logged
+  `{"move": "Roost", "target": "Lightship", "damage": -20, "hp_before": 67, "hp_after": 87, "heal": true}`,
+  text "Lightship used Roost! Lightship regained health!". The foe's next hit had hp_before 87. D-263 confirmed live.
