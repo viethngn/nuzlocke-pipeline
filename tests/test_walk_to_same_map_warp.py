@@ -48,3 +48,11 @@ def test_warp_landing_is_none_for_an_out_of_range_or_none_warp_id():
     assert warp_landing(world, world.map.warps[0]) == LANDING
     assert warp_landing(world, Warp(2, 0, 0, 2, 0, 0)) is None          # one past the last warp
     assert warp_landing(world, Warp(2, 0, 0, 0xFF, 0, 0)) is None      # WARP_ID_NONE
+
+
+def test_blocked_press_from_the_landing_tile_is_not_a_warp():
+    # standing on the landing tile next to the goal, a press that does not move the player warped nowhere
+    world = make_world(warps=[Warp(7, 4, 0, 1, 0, 0), Warp(*LANDING, 0, 0, 0, 0)], behaviours={LANDING: 0})
+    sim = Sim(world, pos=LANDING, walls=[(7, 4)])
+    r = make(sim).walk_to(7, 4)
+    assert r["hint"] != "warped within map 0.0 to (6,4)"

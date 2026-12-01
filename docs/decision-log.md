@@ -3058,3 +3058,12 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** get_state calls a non-battle party screen "battle", or the reverse. Re-run
   `nuz discover <rom> --only battle_flag` on a test run.
 - **Refs:** roms/seaglass-3.0-b9f4d332/profile.json, roms/seaglass-3.0-b9f4d332/profile_report.md
+
+### D-267 · 2026-12-02 · walk_to's same-map warp check also needs the player to have moved (corrects D-261)
+- **By:** claude (review of the batch)
+- **Scope:** general
+- **Decision:** D-261's "warped within map" result now also needs the press to have changed the player's position.
+  A press blocked while standing on a landing tile next to the goal warp is no longer reported as a warp.
+- **Why:** without it, a blocked press read as a warp that never happened.
+- **Cost if wrong / revisit when:** none known. The blocked case falls through to walk_to's ordinary handling.
+- **Refs:** pipeline/exec/executor.py, tests/test_walk_to_same_map_warp.py
