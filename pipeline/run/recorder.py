@@ -90,7 +90,8 @@ def open_battle_log(events) -> dict | None:
             grind = d.get("tool") == "grind"
         elif t == "goal_end" and d.get("tool") == "grind":
             grind = False
-        if t == "battle_start":
+        if t == "battle_start" or (t == "recovery" and turn is not None):
+            # a `nuz recover` load starts the open battle afresh, as BattleActor._check_new_battle does (D-250)
             turn, committed, steps, complete, prev = 1, False, [], True, None
             pending = None
         elif t == "battle_end":
