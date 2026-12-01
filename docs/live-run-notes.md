@@ -1330,3 +1330,40 @@ e009321..e009387), white-out, `run_end` lost (e009389). 5 badges. 13 story lines
      Mirage and Lightship (385) stayed to the end of the run.
 400. `[note]` Not faults: the `illegal_action` refusal of an order for a Rollout-locked Jetty in a double was right
      and clear; a Match Call (Ethan) interrupted `heal_at_center` and `advance_dialog` cleared it.
+
+## Live checks of the 380–400 fixes (2026-12-01, test runs run-live-checks-3 to -6, tides-05 states)
+The test runs replay tides-05 save states. run-live-checks-4/5/6 are forks of tides-05's log, cut before the replayed
+scene, so the ledger matches the party. Checked and working:
+- turn-counter discovery (after the 401 fix; D-248);
+- doubles recording: no repeated lines, a spread double KO credited to the mover (D-234), switch-in moves read at once
+  (391);
+- the in-battle learn prompt as `choice_prompt`/`learn_move`;
+- `exp_over_cap.if_sent_in` (393): the preview said Sonar would gain up to 187 vs Wailmer; the game gave 187;
+- Petalburg Gym prompt doors via `interact(up)` (380);
+- the `pc` heal view (`stored_hp`/`stored_status`, 388);
+- `area_info("Fortree City").gates` (394);
+- `get_state(detail=True).water` (392);
+- the Kecleon gate text in `travel_to`'s `no_path` (398).
+
+Not checked: the Rollout stop per turn (396; it needs D-248 on main), evolution right after a catch (no state before
+such a catch), grind's gate hint (383), the follower bump (389), 344, the item-watch fix.
+
+401. `[bug]` Fixed (D-247). Turn-counter discovery took the rise of a candidate over the locked span mod 256. A byte
+     that reset (3 → 0, a per-battler turn count) read +253 and won, so the profile got the wrong address
+     (0x0201DBCF). The write was reverted; the re-run wrote 0x03002299 (D-248).
+402. `[bug]` Right after a switch made on the in-battle party screen (by `press_buttons`), `battle_turn({"advance":
+     true})` failed `not_my_turn`, "screen: None/None", with the switch-in text on screen. A retry worked. Reproduced
+     twice. While on that party screen, `get_state` reads mode `unknown` with `enemy: null`.
+403. `[bug]` `heal_at_center` from a Petalburg Gym room took the room's exit warp (1,98), which lands on the same map
+     (8.1, the next room at (7,106)), then reported `failed/unreachable` ("no walkable way from here to (1, 97)"). A
+     second call healed. A warp leg whose destination is on the same map is read as not taken.
+404. `[rules]` In a single battle, `battle_turn({"move": 0})` let Jetty use Rollout although the ledger had it dead
+     (test run). In a double, the same Jetty's order was refused ("dead by the rules: its only order is a switch").
+     Singles should refuse it too.
+405. `[record]` After `nuz recover` reloaded the same battle's start, the actor kept the old battle's turn count
+     (turn 1 logged as turn 6), and `trainer_items.used_unknown` stayed set. Operator-only path, but the log is
+     wrong.
+406. `[record]` A spread move's second KO (Discharge on Aerodactyl, 28 HP known) logged `damage: null`,
+     `hp_before: null`, `unknown: ["effectiveness", "hp"]`, with effectiveness "super" filled in anyway.
+407. `[cli]` `nuz recover --state <relative path>` resolves the path against the run folder, not the current
+     directory.
