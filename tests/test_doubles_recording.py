@@ -125,8 +125,9 @@ def test_e009162_discharge_kos_both_foes():
     first, second = kos[0]["hit"], kos[1]["hit"]
     assert (first["hp_before"], first["hp_after"], first["unknown"]) == (20, 0, [])
     assert (second["target_pos"], second["target"], second["hp_before"], second["hp_after"]) == (
-        "foe_right", "PELIPPER", None, 0)
-    assert "effectiveness" in second["unknown"] and not second["crit"] and not second["missed"]
+        "foe_right", "PELIPPER", 20, 0)                                        # its HP as Discharge began (406)
+    assert (second["damage"], second["effectiveness"], second["crit"], second["missed"]) == (20, None, None, False)
+    assert second["unknown"] == ["effectiveness", "crit"]
     assert [h["target_pos"] for h in hits] == ["foe_left", "foe_right"]      # the second KO is a hit record too
 
 
