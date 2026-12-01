@@ -111,6 +111,8 @@ class LearnMixin:
         """In battle the controller must be the yes/no box; elsewhere the text alone identifies it."""
         if scr.cb2 == self.profile.mode_signatures.get("move_forget"):
             return False                          # the forget screen keeps the question text: A would pick a move
+        if scr.mode == "party_menu":
+            return False                          # no question of the actor's is open there: gStringVar4 is stale
         want = self.profile.battle_signatures.get("yes_no")
         if scr.mode == "battle" and want is not None:
             return scr.ctrl == want
