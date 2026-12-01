@@ -38,3 +38,17 @@ def test_get_state_names_the_party_menu_by_its_signature():
     st = read_state(Fake(cb2=CB2["party"]), p)
     assert (st.mode, st.screen, st.summary()["screen"]) == ("unknown", "party_menu", "party_menu")
     assert read_state(Fake(cb2=CB2["party"]), make_profile()).screen is None
+
+
+
+def test_a_double_battle_waits_out_the_redraw_before_the_doubles_dispatch(monkeypatch):
+    from tests.test_doubles_turn import mk as mk_double, nodes as double_nodes
+    f, a = mk_double(double_nodes(redraw={"cb2": "mystery", "auto": (30, "t1")}), start="redraw")
+    seen, doubles_turn = [], type(a)._doubles_turn
+    monkeypatch.setattr(type(a), "_doubles_turn", lambda self, *x: seen.append(x[2].mode) or doubles_turn(self, *x))
+    r = a.battle_turn({"advance": True})
+    assert (r["status"], r["reason"], r.get("format")) == ("done", "turn", "double"), r
+    assert seen == ["battle"]                                    # the doubles path, after the wait (the singles path ends alike)
+    assert r["transient_callback2"] == [CB2["mystery"]]
+    assert all(node != "redraw" for node, _ in f.presses)        # nothing pressed during the wait
+    assert f.keys() == ["A", "A"] and f.cur == "nxt" and f.unexpected == []
