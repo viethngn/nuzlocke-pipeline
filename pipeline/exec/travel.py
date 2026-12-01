@@ -1377,6 +1377,11 @@ class TravelMixin:
             r = self._walk(at[0], at[1], s, world, avoid_grass, grass, leg, swim, fight, confirm, detour)
             steps += r.get("steps", 0)
             if r["status"] != "done":
+                # the walk planned on toward the warp tile from the room the warp took it to (its map unchanged)
+                if edge["kind"] == "warp" and r["reason"] in ("blocked", "stuck", "unreachable") \
+                        and (now := self._state()).mode == "overworld" \
+                        and self._warped_within(edge, now, self.world_cache.get(self.client, self.profile, self.rom, now)):
+                    return {"status": "done", "reason": "warped", "steps": steps}
                 return r
             s = self._state()
             if f"{s.map_group}.{s.map_num}" != key:
@@ -1384,6 +1389,8 @@ class TravelMixin:
             world = self.world_cache.get(self.client, self.profile, self.rom, s)
         kind, gate = edge["kind"], edge["gate"]
         if kind == "warp":
+            if self._warped_within(edge, s, world):
+                return {"status": "done", "reason": "warped", "steps": steps}
             return self._nudge_warp(edge, s, world, key, steps, fight, confirm)
         if kind == "connection":
             off = self._offmap_tile(world, edge, at)
@@ -1475,6 +1482,17 @@ class TravelMixin:
             return r
         return {"status": "failed", "reason": "door_locked", "steps": steps, "door": door,
                 "hint": f"{where} did not ask to go through" + (f": {text}" if text else "") + opens}
+
+    def _warped_within(self, edge, s, world) -> bool:
+        """A warp into its own map (rooms of one map) took the player: the map key stays, he stands at its far side."""
+        if edge["kind"] != "warp" or f"{s.map_group}.{s.map_num}" != edge["map"]:
+            return False
+        wp = next((w for w in warps(world) if [w.x, w.y] == list(edge["at"])), None)
+        if wp is None or f"{wp.dest_group}.{wp.dest_num}" != edge["map"]:
+            return False
+        dest = world.map.warps[wp.warp_id] if wp.warp_id < len(world.map.warps) else None
+        return (dest is not None and (dest.x, dest.y) == (s.x, s.y)) or (
+            edge["to"] != edge["from"] and self._locate(s, world) == edge["to"])
 
     def _nudge_warp(self, edge, s, world, key, steps, fight=False, confirm=True) -> dict:
         """Walking onto the warp tile did not change the map (standing on it already): step off and on."""
