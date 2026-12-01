@@ -103,7 +103,7 @@ class GameState:
     player_gender: str | None = None   # "male" / "female" from SaveBlock2 playerGender; None unread or not 0/1
     box_sig: int | None = None     # hash of window 0's pixels (a new page of the message changes it); None when unread
     screen: str | None = None      # "match_call" while a PokéNav call's window is up (field locked); "title" / "main_menu"
-                                   # / "pokenav" (mode unknown) when the profile's signatures name the screen;
+                                   # / "pokenav" / "party_menu" (mode unknown) when the profile's signatures name the screen;
                                    # "start_menu" (mode dialogue: the menu locks the field) set by menus.mark_start_menu
     call_waits: bool = False       # that call's page waits for A (its printer pages, or its message has printed)
     # Not dataclass fields (set by read_state after construction): get_state's asdict output stays as it was, raw bytes
@@ -266,8 +266,10 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     if count > 6:
         count = 0
         mode = "unknown"
-    # The mode stays unknown there: every caller already presses nothing on unknown and never takes its party as real
-    screen = next((n for n in ("title", "main_menu", "pokenav") if p.mode_signatures.get(n) == callback2), None)
+    # The mode stays unknown there: every caller already presses nothing on unknown and never takes its party as real.
+    # The party menu is named but not as a battle: its callback2 is the same in and out of one, and no ROM-independent
+    # flag tells them apart there (gBattleTypeFlags outlives a battle; only expansion clears gBattleMons)
+    screen = next((n for n in ("title", "main_menu", "pokenav", "party_menu") if p.mode_signatures.get(n) == callback2), None)
 
     if not EWRAM_START <= sb1_base <= EWRAM_END - 8:
         # Garbage SaveBlock1 pointer (title screen / mid-load): nothing pointer-relative is valid.
