@@ -44,7 +44,7 @@ class Settling(FakeBattle):
 
 def mk(start="act", *, party=None, ally=None, **glitch):
     f = Settling(nodes(), start, trainer=True, double=True, party=[dict(p) for p in (party or PARTY)],
-                 player=mon("Gale", 0xA0, (1, 3, 4, 107)), foe=mon("FoeA", 0xB0),
+                 player=mon("Gale", 0xA0, (1, 3, 4, 0)), foe=mon("FoeA", 0xB0),
                  ally=ally or mon("Knot", 0xA2), foe2=mon("FoeB", 0xB2))
     for k, v in glitch.items():
         setattr(f, k, v)

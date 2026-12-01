@@ -188,7 +188,7 @@ def doubles_preview(fs, tables, calc, *, screens: set[str], bench: list | None =
             rows.append(r)
         mine[POSITIONS[u]] = rows
         if not rows:
-            warns.append(f"{label(u)}'s moves read none (unread): battle_turn refuses its order until they read")
+            warns.append(f"{label(u)}'s moves read none (unread): battle_turn refuses its order until they read (re-read on the next call)")
 
     theirs = {POSITIONS[f]: [{"move": m["name"], "pp": m["pp"],
                               "vs": {POSITIONS[o]: row(o, f, i, "theirs") for o in ours}}

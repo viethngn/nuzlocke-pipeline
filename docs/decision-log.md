@@ -2613,3 +2613,40 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** a ROM whose cap is hard; the preview's `exp_over_cap` already names who one KO
   pushes over (its at-cap halving needs the cap in `proven_caps`, see the 393 fix).
 - **Refs:** docs/live-run-notes.md 393; roms/seaglass-3.0-b9f4d332/player-lessons.md (git-ignored)
+
+### D-233 · 2026-12-01 · Doubles observe each text page once, from forward-only reads (382/387)
+- **By:** claude (user approved the fix round)
+- **Scope:** general
+- **Decision:** `_on_battle` no longer observes its own screen read in a double. `_double_stop`/`_on_double` read
+  newer pages through `_fscreen`, and the older read was observed after them, so pages ran A B A B past the re-read
+  check and were fed twice. `_fscreen` now also observes prompt pages and the "What will" page (the two things that
+  observe did for doubles).
+- **Why:** 25 of 72 doubles turns in tides-05 had it (0 singles): KOs with no attacker (e007351, e007358, and e005663,
+  which D-228 had put down to shared personalities), duplicate level_ups, phantom hits, a sandstorm hit with hp_before
+  92 over max 87 (e006498).
+- **Cost if wrong / revisit when:** a doubles prompt or turn page missing from the logged lines.
+- **Refs:** pipeline/battle/actor.py, pipeline/battle/doubles.py; live-run-notes 382, 387
+
+### D-234 · 2026-12-01 · A spread move's second KO keeps its attacker (399)
+- **By:** claude (user approved the fix round)
+- **Scope:** general
+- **Decision:** `FieldHitTracker` keeps the turn's last closed move hit. A faint with no open record for its position
+  uses it when the move's ROM target bits (both foes / all others) reach that position and the attacker isn't that
+  position; HP before and effectiveness stay unknown, not guessed.
+- **Why:** e009162: Discharge KO'd Pidgeot and Pelipper; the per-target pages closed and cleared the volley before
+  Pelipper fainted, so its KO had no move.
+- **Refs:** pipeline/battle/hits_doubles.py; live-run-notes 399
+
+### D-235 · 2026-12-01 · Battle moves stop at the first empty slot; the doubles settle waits for party-equal moves (391)
+- **By:** claude (user approved the fix round)
+- **Scope:** general
+- **Decision:** moves are packed in-game, so an empty slot before a filled one is a torn read: `decode_battle_mon` now
+  cuts at the gap (index = slot) instead of skipping it, which could shift `moves[order.move]` to the wrong move.
+  `_settled_field` waits (up to 240 frames, was 120, no presses) until our seats' battle move ids equal the party
+  mon's when that reads (Transformed excluded). The empty-moves warning says they are re-read on the next call.
+- **Why:** Weather Institute tag double (stretch 11): a switched-in Whirlpool read no moves/ability after 120 frames;
+  a partial list (Sonar: only Cross Poison) passed every check.
+- **Cost if wrong / revisit when:** a Mimic user (moves legitimately differ from the party) idles the full window on
+  every doubles call (`shortcut:` comment in `_whole`); ability/item still reading null after a switch-in is not
+  addressed.
+- **Refs:** pipeline/battle/state.py, pipeline/battle/doubles.py, pipeline/battle/preview_doubles.py; notes 391
