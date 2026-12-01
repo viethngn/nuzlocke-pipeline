@@ -1074,8 +1074,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             if s.mode == "battle":
                 return res("interrupted", "battle", s)
             # after the lock wait: an arrow warp's fade can outlast the press's own wait (Petalburg Gym 8.1)
+            # the game steps the player out of the arrival door: he may stand one tile off the landing
             if (goal_landing is not None and (s.map_group, s.map_num) == pm and s.mode == "overworld"
-                    and (s.x, s.y) == goal_landing and (s.x, s.y) != (prev.x, prev.y)
+                    and abs(s.x - goal_landing[0]) + abs(s.y - goal_landing[1]) <= 1 and (s.x, s.y) != (prev.x, prev.y)
                     and abs(prev.x - x) + abs(prev.y - y) <= 1):
                 return res("done", "reached", s, f"warped within map {pm[0]}.{pm[1]} to ({s.x},{s.y})")
             if (s.map_group, s.map_num) != (prev.map_group, prev.map_num):
