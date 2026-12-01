@@ -78,6 +78,9 @@ KEYS: dict[str, tuple[str | None, str]] = {
     "heal_little_ability": ("STRINGID_PKMNSXRESTOREDHPALITTLE2", r"^(.+)'s (.+?) restored its hp a little"),
     "heal_ability": ("STRINGID_PKMNRESTOREDHPUSING", r"^(.+?) restored hp using its "),
     "heal_berry": ("STRINGID_PKMNSITEMRESTOREDHEALTH", r"^(.+)'s (.+?) restored health"),
+    # a move healing its own user (Roost, Recover, Rest): the page of the record hits.py writes from the HP change
+    "heal_move": ("STRINGID_PKMNREGAINEDHEALTH", r"^(.+?) regained health"),
+    "heal_rest": ("STRINGID_PKMNSLEPTHEALTHY", r"^(.+?) slept and became healthy"),
 }
 
 PROMPTS = (("delete_a_move", "learn_move"), ("make_room_for", "learn_move"), ("stop_learning", "stop_learning"),
@@ -91,6 +94,7 @@ WON = ("defeated", "two_defeated", "referee_defeated", "prize_money")
 PLAYER_FLED = ("fled_from", "fled_using_its", "fled_using")
 FAINTED = ("target_fainted", "attacker_fainted")
 HEALS = ("heal_ingrain", "heal_aqua_ring", "heal_little_item", "heal_little_ability", "heal_ability", "heal_berry")
+SELF_HEALS = ("heal_move", "heal_rest")
 
 # keys whose fallback literal was never wrong: a name with "!" or "?" (the naming keyboard has both) breaks the ROM
 # rule's placeholder, so either rule matches
