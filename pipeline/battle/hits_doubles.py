@@ -74,6 +74,14 @@ class FieldHitTracker(HitTracker):
         self._seeders: dict[str, set] = {}     # side -> the positions seen using Leech Seed
         self.aims: dict[str, tuple[int, str]] = {}   # pos -> (turn, the position its order picked), set by the actor
         self._move: dict | None = None         # the last move's hit (its per-target pages clear `_volley`)
+        self._move_before: dict = {}           # the field snap as the last move began
+        self._spared: set = set()              # positions the last move's pages say it missed / didn't affect
+
+    def _sentence(self, s: str, snap: dict, events: list) -> None:
+        super()._sentence(s, snap, events)
+        for rx in TARGET_TEXT:                 # read even after a faint page closed the move's record (399)
+            if t := rx.search(s):
+                self._spared.add(position_of(t.group(1), snap, side_of(t.group(1), snap)))
 
     def feed(self, text: str, snap: dict | None) -> list[dict]:
         # a battler alive at a logged faint's seat is another one: two trainers' copies can share a personality
@@ -112,6 +120,8 @@ class FieldHitTracker(HitTracker):
                "effectiveness": "normal", "missed": False, "multi_hit_index": None, "source": kw.pop("source"),
                "text": text, "unknown": list(unknown), "attacker_pos": apos, "target_pos": None}
         prev = self._last.get(fixed) if fixed else None
+        if not residual and hit["source"] == "move":
+            self._move_before, self._spared = snap, set()
         self._open = {"hit": hit, "before": snap, "after": snap, "multi": None, "fixed": fixed,
                       "residual": residual or hit["source"] != "move", "text_pos": None, "said": None, "heal": heal, "d": d,
                       "prev": prev if prev and prev["turn"] == self.turn else None}
@@ -194,10 +204,11 @@ class FieldHitTracker(HitTracker):
     def _spread_hit(self, pos: str, snap: dict) -> dict | None:
         """A spread move (ROM target both / foes_and_ally) that fainted two: the first faint page closed its record
         before the second battler's HP dropped (399), so `pos` has none. This turn's last move, when its target bits
-        reach `pos`: a copy aimed at `pos`, at 0 HP, its HP before and its own effectiveness / crit unknown."""
+        reach `pos`, `pos` was alive as it began and no page says it missed `pos`: a copy aimed at `pos`, at 0 HP, its
+        HP before and its own effectiveness / crit unknown."""
         v = self._move
         if v is None or v["turn"] != self.turn or v["source"] != "move" or not v["attacker_pos"] \
-                or v["attacker_pos"] == pos:
+                or v["attacker_pos"] == pos or not (_hp(self._move_before, pos) or 0) > 0 or pos in self._spared:
             return None
         bits = getattr(_ask(self._move_row, v["move"]), "target", None) or 0
         if not bits & (MOVE_TARGET["both"] | MOVE_TARGET["foes_and_ally"]) or \
