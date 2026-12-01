@@ -37,6 +37,14 @@ def test_candidates_cover_only_the_shortest_snapshot():
     assert flag_candidates([(bytes([0, 0]), False), (bytes([1]), True)]) == [(0, 0x01)]
 
 
+def test_bytes_of_a_word_that_holds_a_pointer_in_any_snapshot_drop_out():
+    # word 0 is a callback in battle (0x08...), word 1 an IWRAM pointer only on the field; byte 8 is the real flag
+    field, battle = bytearray(12), bytearray(12)
+    field[4:8], battle[0:4] = (0x03000010).to_bytes(4, "little"), (0x08001001).to_bytes(4, "little")
+    battle[8] = 0x02
+    assert flag_candidates([(bytes(field), False), (bytes(battle), True)]) == [(8, 0x02)]
+
+
 # -- step_battle_flag ------------------------------------------------------------------------------------------------
 def gmain(cb2: int, flag: int, noise: int = 0) -> bytes:
     b = bytearray(0x500)
@@ -95,6 +103,15 @@ def test_several_candidates_take_more_rounds_until_one_is_left():
     c, out = Snapper(states), found()
     assert step_battle_flag(c, c.ask, out) is True
     assert out.symbols[BATTLE_FLAG].mask == 0x02 and len(c.asked) == 5 and "2 bits still fit" in c.asked[4]
+
+
+def test_the_extra_round_repeats_while_several_bits_still_fit():
+    # bit 0x01 survives the whole first extra round and drops on the second round's action menu
+    states = [gmain(OVER, 0), gmain(PARTY, 0), gmain(BATTLE, 0x03), gmain(PARTY, 0x03),
+              gmain(BATTLE, 0x03), gmain(PARTY, 0x03), gmain(OVER, 0), gmain(PARTY, 0), gmain(BATTLE, 0x02)]
+    c, out = Snapper(states), found()
+    assert step_battle_flag(c, c.ask, out) is True
+    assert out.symbols[BATTLE_FLAG].mask == 0x02 and len(c.asked) == 9
 
 
 def test_skipping_the_extra_rounds_with_several_candidates_writes_nothing():
