@@ -17,7 +17,7 @@ from pipeline.battle.conditions import FOE_PREFIXES, YOU_PREFIXES
 from pipeline.battle.field import normalize
 from pipeline.battle.hits import HitTracker, _ask, _names, by_own_move, self_kind, side_of
 from pipeline.rom.tables import TYPE_NAMES
-from pipeline.battle.seats import BATTLER, POSITIONS as BATTLER_POS
+from pipeline.battle.seats import BATTLER, MOVE_TARGET, POSITIONS as BATTLER_POS, hits
 
 SIDE_POS = {"you": ("left", "right"), "foe": ("foe_left", "foe_right")}
 PREFIXES = sorted(FOE_PREFIXES + YOU_PREFIXES, key=len, reverse=True)
@@ -73,6 +73,7 @@ class FieldHitTracker(HitTracker):
         self._fainted: set[tuple] = set()      # (pos, personality) of battlers whose faint was logged
         self._seeders: dict[str, set] = {}     # side -> the positions seen using Leech Seed
         self.aims: dict[str, tuple[int, str]] = {}   # pos -> (turn, the position its order picked), set by the actor
+        self._move: dict | None = None         # the last move's hit (its per-target pages clear `_volley`)
 
     def feed(self, text: str, snap: dict | None) -> list[dict]:
         # a battler alive at a logged faint's seat is another one: two trainers' copies can share a personality
@@ -161,7 +162,7 @@ class FieldHitTracker(HitTracker):
                 out.append(self._sap(r, o, tp, seat, SIDE_POS.get(h["side"], ())))
         self._closed += out
         if not o["residual"]:
-            self._volley = out
+            self._volley, self._move = out, h
         return out
 
     def _aimed(self, h: dict, b: dict) -> str | None:
@@ -190,6 +191,25 @@ class FieldHitTracker(HitTracker):
         return bool(rod) and any(((m or {}).get("ability") or "").replace(" ", "").casefold() == rod
                                  for p, m in b.items() if p != h["attacker_pos"])
 
+    def _spread_hit(self, pos: str, snap: dict) -> dict | None:
+        """A spread move (ROM target both / foes_and_ally) that fainted two: the first faint page closed its record
+        before the second battler's HP dropped (399), so `pos` has none. This turn's last move, when its target bits
+        reach `pos`: a copy aimed at `pos`, at 0 HP, its HP before and its own effectiveness / crit unknown."""
+        v = self._move
+        if v is None or v["turn"] != self.turn or v["source"] != "move" or not v["attacker_pos"] \
+                or v["attacker_pos"] == pos:
+            return None
+        bits = getattr(_ask(self._move_row, v["move"]), "target", None) or 0
+        if not bits & (MOVE_TARGET["both"] | MOVE_TARGET["foes_and_ally"]) or \
+                BATTLER[pos] not in hits(bits, BATTLER[v["attacker_pos"]], set(range(4))):
+            return None
+        tgt = snap.get(pos) or {}
+        r = {**v, "target": tgt.get("nickname") or tgt.get("species"), "target_pos": pos, "hp_before": None,
+             "hp_after": 0, "crit": False, "missed": False, "unknown": list(v["unknown"]) + ["effectiveness"]}
+        r.pop("target_left", None)
+        self._settle(r)
+        return r
+
     def _faint(self, name: str, snap: dict, text: str) -> dict:
         side = side_of(name, snap)
         live = {p: m for p, m in snap.items() if m and (p, m.get("personality")) not in self._fainted}
@@ -203,6 +223,8 @@ class FieldHitTracker(HitTracker):
         hit = self._last.pop(pos, None) if pos else None
         if hit is not None and hit["turn"] != self.turn:
             hit = None
+        if hit is None and pos and (hit := self._spread_hit(pos, snap)) is not None:
+            self._closed.append(hit)
         own = self._own.pop(pos, None) if pos else None
         if own and (own[0]["turn"] != self.turn or own[3] != (snap.get(pos) or {}).get("personality")):
             own = None
