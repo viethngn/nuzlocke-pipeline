@@ -2986,3 +2986,22 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** the check runs after the 180-frame warp poll, because the map id never changes.
   A same-map warp slower than that still reads "warp did not trigger".
 - **Refs:** pipeline/exec/executor.py, pipeline/exec/travel.py, pipeline/world/world.py
+
+### D-262 · 2026-12-01 · A discovered in-battle bit makes the battle's party screen read mode "battle"
+- **By:** claude (open item after D-253: get_state read "unknown" on the battle's party screen)
+- **Scope:** general
+- **Decision:**
+  - A new discovery step, `battle_flag` (`--only`, test runs only, presses nothing), snapshots the gMain struct in four
+    states: overworld, the field party screen, a battle's action menu and the battle's party screen. Optional rounds
+    narrow it further. It records the one bit set in every battle snapshot and clear in every other as the symbol
+    `gMain.inBattle`, with a `mask`. If zero or several bits fit, it records nothing and lists them.
+  - `Symbol` gains an optional `mask`. Profiles without it are unchanged.
+  - The reader reports mode "battle" (screen "party_menu") when the mode would be "unknown", callback2 is the party
+    menu's and the bit is set. No other screen changes. Without the symbol, it still reads unknown.
+  - The battle actor keeps its own screen reader, so D-253's wait is unchanged. Field tools now say interrupted/battle
+    there instead of not_in_overworld, and `learn_move` goes to the battle scene.
+- **Why:** the party menu's callback is the same in and out of battle, so mode was "unknown" while a battle ran. That
+  is a misread.
+- **Cost if wrong / revisit when:** a bit that tracks the screen rather than the battle. Re-run the step across a
+  second battle. The step overwrites an earlier record without comparing them.
+- **Refs:** pipeline/rom/discover/battle_flag.py, pipeline/rom/profile.py, pipeline/state/reader.py

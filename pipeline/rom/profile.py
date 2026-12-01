@@ -19,6 +19,7 @@ class Symbol:
     addr: int
     size: int
     evidence: list[str] = field(default_factory=list)
+    mask: int | None = None        # a flag bit inside the byte(s) at addr (e.g. gMain.inBattle); None: the whole value
 
 
 @dataclass
@@ -61,7 +62,8 @@ def to_dict(p: Profile) -> dict:
         "battle_signatures": p.battle_signatures,
         "mechanics": p.mechanics,
         "symbols": {
-            n: {"addr": f"0x{s.addr:08X}", "size": s.size, "evidence": list(s.evidence)}
+            n: {"addr": f"0x{s.addr:08X}", "size": s.size, "evidence": list(s.evidence),
+                **({"mask": f"0x{s.mask:02X}"} if s.mask is not None else {})}
             for n, s in p.symbols.items()
         },
     }
@@ -81,6 +83,7 @@ def from_dict(d: dict) -> Profile:
                 addr=int(s["addr"], 16) if isinstance(s["addr"], str) else int(s["addr"]),
                 size=int(s["size"]),
                 evidence=list(s.get("evidence", [])),
+                mask=int(s["mask"], 16) if isinstance(s.get("mask"), str) else s.get("mask"),
             )
             for n, s in d.get("symbols", {}).items()
         },
