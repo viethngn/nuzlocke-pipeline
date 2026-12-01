@@ -3022,3 +3022,14 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   An end-of-turn heal with no page of its own (Leftovers) can then fold into the move's heal. Wish is not covered.
 - **Refs:** pipeline/battle/hits.py, pipeline/battle/hits_doubles.py, pipeline/battle/texts.py,
   pipeline/rom/extract/battle_text.py
+
+### D-264 · 2026-12-01 · The actor's learn path never answers a learn question on the party screen
+- **By:** claude (bug the D-262 tests found)
+- **Scope:** general
+- **Decision:** `LearnMixin._on_yes_no` returns False when the actor's screen is the party menu. So `learn_move` on a
+  battle's party screen refuses (`failed/not_my_turn`) and presses nothing, even when gStringVar4 still holds an old
+  "Delete a move…?" question. The field TM and Rare Candy path (`field_learn_move`) is unchanged.
+- **Why:** after D-262, get_state calls that screen a battle, so `learn_move` goes to the battle actor. That path
+  trusted the leftover text there and pressed A or B, which ended in menu_desync.
+- **Cost if wrong / revisit when:** a ROM that asks a learn question on top of the party menu inside a battle.
+- **Refs:** pipeline/battle/learn.py, tests/test_battle_flag.py
