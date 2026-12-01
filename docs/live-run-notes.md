@@ -1476,3 +1476,19 @@ the verdict) after the prompt named the moments instead of a rate.
      and the "learned Gust" text needed manual A presses (hold 10, release 90).
 420. `[bug]` `learn_move(forget=3)` menu_desync "forget cursor is -1" again (Calypso's Bubble Beam); `look` + one A.
 421. `[rough]` `battle_preview` is about 8k tokens per turn; long boss fights get expensive.
+
+## Run odyssey-01, stretch 4 (Sonnet player, about 250 tool calls), 2026-12-02
+Route 116 → Rusturf Tunnel (Aqua grunt, Devon Parts) → Devon (PokéNav, Letter) → May beaten on Route 104 → Briney to
+Dewford → Granite Cave → Route 106. Catches: Skitty Nausicaa (Route 116), Swinub Eumaeus (Rusturf), Wingull Aeolus
+(Dewford), Geodude Polyphemus (Granite Cave), Sandshrew Argos (Route 106). Calypso evolved to Azumarill. No deaths.
+Brawly not fought: Heracross (Guts, Sitrus) outspeeds and OHKOs half the team; stopped healed and saved in Dewford.
+Steven's letter undelivered. 21 `narrate` lines, at the named moments. Nicknames used for every switch and item: no
+slot mix-ups.
+
+422. `[bug]` `sell("Big Mushroom")` from the Devon building walked to an NPC at map 11.1 (labelled "Mart"):
+     `no_clerk_menu`; `buy` there said `not_sold_here`. Rustboro's real mart is 11.7.
+423. `[world]` Briney's cottage: `get_state(detail=True)` listed two objects; the one at (9,4) was Peeko. Briney at
+     (6,4) was found by `interact` down from (6,3). About 6 calls lost.
+424. `[rough]` `grind` uses a fixed move slot (a low-PP move must be swapped by hand) and stops with `danger` on
+     Rollout Geodudes and Fury Swipes Sableye, each with a large payload. `battle_turn` right after a
+     `find_encounter`/`catch` needs `{"advance": true}` first (by design, but it caught the player twice).
