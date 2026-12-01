@@ -2935,3 +2935,12 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** after a hand switch in a double, an `advance` during the redraw read no mode, skipped the doubles path, and
   ran the singles bookkeeping on doubles text (doubles observe only through `_fscreen`).
 - **Refs:** pipeline/battle/actor.py
+
+### D-258 · 2026-12-01 · A recovery inside an open battle restarts the battle's replay log (review of D-250)
+- **By:** claude (batch review finding 2)
+- **Scope:** general
+- **Decision:** `open_battle_log` treats a `recovery` event in an open battle like a battle start: turn 1, no steps.
+  Outside a battle a recovery changes nothing.
+- **Why:** D-250's reset lives in the running server. After `nuz recover` and a server restart, `_restore_turn`
+  replayed the steps from before the recovery, which is issue 405 again.
+- **Refs:** pipeline/run/recorder.py
