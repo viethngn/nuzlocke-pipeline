@@ -1367,3 +1367,22 @@ such a catch), grind's gate hint (383), the follower bump (389), 344, the item-w
      `hp_before: null`, `unknown: ["effectiveness", "hp"]`, with effectiveness "super" filled in anyway.
 407. `[cli]` `nuz recover --state <relative path>` resolves the path against the run folder, not the current
      directory.
+
+## Live check of the Rollout stop per turn (2026-12-01, run-live-checks-7, tides-05 battle-e009249)
+D-237 with the D-248 counter: Jetty (Donphan) used Rollout on Fearow from turn 2.
+- Turn 2: `battle_turn({"move": 0})` stopped after one game turn with `locked` (correct), and the preview showed only
+  the forced move with `next_hit` doubled.
+- `nuz recover --state` with a path relative to the repo root worked (407).
+
+408. `[bug]` During the lock, `battle_turn({"move": 1})` (not the forced slot) was not refused. It played the locked
+     turn and returned done/turn.
+409. `[design]` The game plays locked turns on its own between calls. Battle text pages itself and a locked
+     Pokémon gets no menu, so the game does not wait for the tool.
+     - The `advance` for turn 4 returned with phase `printing`, and its Rollout hit was logged with
+       `hp_after: null`, `damage: null` and `target_left: true`. Fearow stayed in, at 25/83.
+     - By the next call, turn 5 had played unseen: a third Roost (to 66/83) and Rollout's end. The next `advance`
+       logged no events, and nothing in the log records turn 5.
+     - So a per-turn stop gives the player no real decision point (no switch or item is possible mid-lock) and
+       loses log lines.
+     - The counter (D-248) still helps: it can label the hits of a span played in one call with the right game
+       turn.
