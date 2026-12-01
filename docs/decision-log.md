@@ -3081,3 +3081,16 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** a fade longer than both waits (60 frames, then 120) ends as interrupted, not
   reached.
 - **Refs:** pipeline/exec/executor.py, tests/test_walk_to_same_map_warp.py
+
+### D-269 · 2026-12-02 · A same-map warp counts when the player stands on its landing tile or next to it (corrects D-268's cause)
+- **By:** claude (live re-check at Petalburg Gym 8.1 after D-268)
+- **Scope:** general
+- **Decision:** walk_to's same-map warp check accepts the landing tile or a tile next to it (Manhattan distance 1 or
+  less). The other conditions stay: same map, overworld, the player moved on this press, and the press was from the
+  goal or next to it. The hint names the tile the player stands on.
+- **Why:** D-268's timing fix did not change the live result. The real cause: exit mat (1,98) lands on warp event
+  (7,105), and the game then steps the player out of the doorway to (7,106). The exact-tile check never matched.
+  travel's `_warped_within` already falls back to the room the player is in, so it is unchanged.
+- **Cost if wrong / revisit when:** a map whose warp lands within two tiles of the warp itself. A plain step there
+  could read as a warp.
+- **Refs:** pipeline/exec/executor.py, tests/test_walk_to_same_map_warp.py
