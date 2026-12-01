@@ -2879,3 +2879,26 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** a seat whose HP at the move's start was not read stays `hp_before: null` with "hp"
   in `unknown`.
 - **Refs:** pipeline/battle/hits_doubles.py, tests/test_doubles_recording.py
+
+### D-253 · 2026-12-01 · `advance` waits out the battle redraw after a party-screen switch; get_state names the party menu
+- **By:** claude (issue 402)
+- **Scope:** general
+- **Decision:**
+  - `_advance` on a screen with no known mode (a callback2 no signature names) records it in `transient_callback2`.
+    It then waits up to BACK_FRAMES for a known screen, pressing nothing, before it refuses `not_my_turn`.
+  - get_state's `screen` is `party_menu` while the party menu's callback2 runs.
+- **Why:** after a SHIFT by hand on the in-battle party menu, `advance` refused once ("screen: None/None") while the
+  battle screen was redrawn; a second call worked.
+- **Cost if wrong / revisit when:**
+  - The party menu's callback2 is the same in and out of battle, so get_state's mode stays `unknown` there (`enemy`
+    null). Reading "battle" needs a discovered in-battle flag such as gMain.inBattle; that is open.
+  - The in-battle bag has the same gap.
+- **Refs:** pipeline/battle/actor.py, pipeline/state/reader.py
+
+### D-254 · 2026-12-01 · Correction to D-252: a seat with unread HP gets no spread-move KO record
+- **By:** claude (tester finding while adding D-252's tests)
+- **Scope:** general
+- **Decision:** D-252's "Cost if wrong" line is wrong. `_spread_hit` builds no record unless the seat's HP at the
+  move's start was read and above 0 (D-246's alive-at-move-start guard). So `hp_before` is never null in its records.
+  The behaviour is kept.
+- **Refs:** pipeline/battle/hits_doubles.py
