@@ -1069,14 +1069,15 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                     return res("done", "reached", s, "warp did not trigger")
                 if _fainted(prev, s):
                     return res("interrupted", "fainted", s)
-            if (goal_landing is not None and (s.map_group, s.map_num) == pm and s.mode == "overworld"
-                    and (s.x, s.y) == goal_landing and (s.x, s.y) != (prev.x, prev.y)
-                    and abs(prev.x - x) + abs(prev.y - y) <= 1):
-                return res("done", "reached", s, f"warped within map {pm[0]}.{pm[1]} to ({s.x},{s.y})")
             if self._locked(s):                 # a battle intro locks the field before gMain says battle
                 s = self._await_battle(s)
             if s.mode == "battle":
                 return res("interrupted", "battle", s)
+            # after the lock wait: an arrow warp's fade can outlast the press's own wait (Petalburg Gym 8.1)
+            if (goal_landing is not None and (s.map_group, s.map_num) == pm and s.mode == "overworld"
+                    and (s.x, s.y) == goal_landing and (s.x, s.y) != (prev.x, prev.y)
+                    and abs(prev.x - x) + abs(prev.y - y) <= 1):
+                return res("done", "reached", s, f"warped within map {pm[0]}.{pm[1]} to ({s.x},{s.y})")
             if (s.map_group, s.map_num) != (prev.map_group, prev.map_num):
                 if s.mode != "overworld":
                     return stopped(self._stop_reason(s, prev), prev)
