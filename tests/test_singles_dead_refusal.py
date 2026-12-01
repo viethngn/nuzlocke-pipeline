@@ -48,3 +48,15 @@ def test_no_ledger_no_refusal():
     f, a = _actor(ledger=False)
     r = a.battle_turn({"move": 0})
     assert r["status"] == "done" and r["reason"] == "turn", r
+
+
+def test_dead_member_sharing_the_personality_but_not_the_species_does_not_block_the_active():
+    party = [dict(p) for p in PARTY4]
+    party[0]["species"] = 300                        # dead Ninjask-alike; the living active (species 255) shares its personality
+    f, a = mk(simple_turn(), party=party, player=bmon(255, personality=ACTIVE))
+    led = RunLedger()
+    led.dead[led.key(party[0])] = "e1"
+    a.run_ledger = lambda: led
+    r = a.battle_turn({"move": 0})
+    assert r["status"] == "done" and r["reason"] == "turn", r
+    assert f.presses
