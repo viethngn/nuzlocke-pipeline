@@ -2918,3 +2918,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** `walk_to` alone still reports such a warp as reached / "warp did not trigger".
   Only travel legs read it (open).
 - **Refs:** pipeline/exec/travel.py
+
+### D-256 · 2026-12-01 · The singles dead check matches personality and species (review of D-251)
+- **By:** claude (batch review finding 3)
+- **Scope:** general
+- **Decision:** D-251's singles check refuses only when a dead slot has both the active Pokémon's personality and its
+  species.
+- **Why:** Ninjask and Shedinja share a personality. A living Shedinja would be refused while Ninjask is dead.
+- **Refs:** pipeline/battle/actor.py
