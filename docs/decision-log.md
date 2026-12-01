@@ -2944,3 +2944,21 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** D-250's reset lives in the running server. After `nuz recover` and a server restart, `_restore_turn`
   replayed the steps from before the recovery, which is issue 405 again.
 - **Refs:** pipeline/run/recorder.py
+
+### D-259 · 2026-12-01 · A locked move plays its whole span in one call; the turn counter labels each hit (supersedes D-237's per-turn stop)
+- **By:** user choice after the live check (items 408, 409), claude implementing
+- **Scope:** general
+- **Decision:**
+  - `battle_turn` again plays a locked span (Rollout, Outrage, Thrash, a recharge) through to the next real decision
+    in one call: an action menu, a switch, a prompt or the battle's end. There is no `locked` note and no per-turn
+    stop.
+  - Each rise of the battle turn counter (D-248) during the span ends a turn in the trackers, so every hit carries
+    its game turn. This holds in singles and doubles.
+  - A call that starts mid-span accepts only `advance` or the forced slot. The forced move is from the lock, else the
+    last move we used. Any other slot is `illegal_action` and nothing is pressed (408).
+- **Why:** battle text pages itself and a locked Pokémon gets no menu, so the game played the next locked turn between
+  calls. Turn 5 went unlogged and turn 4's hit was half-empty. A mid-lock stop gives the player no decision anyway.
+- **Cost if wrong / revisit when:** without a counter, a span's hits share one turn label. After a restart mid-span the
+  forced move is unknown and any valid slot is accepted.
+- **Refs:** pipeline/battle/actor.py, pipeline/battle/doubles.py, pipeline/guide.py, pipeline/mcp_server.py,
+  tests/test_locked_turns.py

@@ -32,7 +32,7 @@ from pipeline.battle.hits_doubles import FieldHitTracker, snap_row
 from pipeline.battle.learn import LearnMixin, learn_discovered
 from pipeline.battle.orders import LOCKED, fielded, switch_refusal
 from pipeline.battle.power_rules import CALLS_A_MOVE
-from pipeline.battle.mechanics import rules_for
+from pipeline.battle.mechanics import _n, rules_for
 from pipeline.battle.preview import (battle_preview, compact_turn, evolution_packet, move_learn_packet,
                                      trainer_items, wild_run)
 from pipeline.battle.screen import STABLE_FRAMES, Screen, flat, prompt_kind, read_screen, stable_overworld
@@ -70,11 +70,9 @@ GRID_KEYS = (("Right", lambda s: s + 1, lambda s: s % 2 == 0), ("Left", lambda s
              ("Down", lambda s: s + 2, lambda s: s < 2), ("Up", lambda s: s - 2, lambda s: s >= 2))
 FORCE_OUT_EFFECTS = frozenset({"EFFECT_ROAR", "EFFECT_HIT_SWITCH_TARGET"})   # in a wild battle they end it (D-178)
 ANSWERABLE_PROMPTS = ("use_next", "nickname", "shift")
-LOCKED_NOTE = ("your Pokémon gets no action menu next turn (a locked or recharging move): battle_turn({'advance': "
-               "true}) or {'move': <the forced slot>} plays exactly one turn")
-NO_COUNTER_NOTE = ("this call played more than one of your turns: a locked move (Rollout, Outrage, a recharge...) runs "
-                   "on to the next action menu, since the profile has no battle turn counter (run `nuz discover <rom> "
-                   "--only battle_turn`)")
+NO_COUNTER_NOTE = ("this call played more than one of your turns (a locked move: Rollout, Outrage, a recharge...); "
+                   "the profile has no battle turn counter, so turns are labelled by counting action menus and the "
+                   "whole span's hits carry one turn (run `nuz discover <rom> --only battle_turn`)")
 FIELD_SCENE_EXITS = ("party_menu", "bag", "field_bag", "overworld")   # where a field evolution scene hands back
 
 
@@ -123,7 +121,6 @@ class Call:
     forced: str | list | None = None   # FIGHT opened no move menu, the game took it (Encore): the move asked (singles)
                                        # or the positions (doubles)
     turn_ctr: int | None = None        # the game's battle turn counter last read (None: the profile has none)
-    turn_passed: bool = False          # the counter moved: pages held back until the drive loop checks for a lock
 
 
 EVOLVING = KEYS["evolving"][1]
@@ -223,7 +220,6 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         ctr = self._turn_ctr if self._turn_ctr is not None else read_turn_counter(self.client, self.profile)
         self._call = Call(goal=goal, turn_ctr=ctr)
         self._sync_turns(self._call)             # turns played between calls (press_buttons) end here
-        self._call.turn_passed = False           # ... and stop nothing: this call has not played yet
         self.naming_open = False
         return self._call
 
@@ -238,16 +234,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         for _ in range(now - call.turn_ctr):      # a drop is a new battle's reset: no turn passed
             self.conditions.end_turn()
         call.turn_ctr = self._turn_ctr = now
-        self._turn_open, call.turn_passed = False, True
+        self._turn_open = False
         return True
-
-    def _locked_stop(self, call: Call, scr: Screen) -> dict | None:
-        """A turn just passed and our Pokémon is locked (no action menu follows): stop before the next turn's text."""
-        st = self._battle_state()
-        if st is None or not any((st.player.volatile or {}).get(k) for k in LOCKED):
-            return None
-        self._pp_mark(st)
-        return self._res(call, "done", "turn", self._turn_summary(st, scr), self._log(call), locked=LOCKED_NOTE)
 
     def _restore_turn(self) -> None:
         """Once per actor (a server start): a battle already open in the run's log is replayed into the conditions
@@ -693,7 +681,11 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             st = self._battle_state()
             if st is not None and any((st.player.volatile or {}).get(k) for k in LOCKED):   # no action menu comes
                 slot, names = action["move"], [m["name"] for m in st.player.moves]
-                forced = (move_lock(st.player, st.conditions) or {}).get("forced")
+                lock = move_lock(st.player, st.conditions) or {}
+                forced = lock.get("forced")
+                if not forced and not lock.get("skips_turn") and not (st.player.volatile or {}).get("recharge"):
+                    last = _n(self.conditions.last_move.get("you") or "")   # Rollout & co: no tracked lock (408)
+                    forced = next((n for n in names if _n(n) == last), None)
                 if not (isinstance(slot, int) and not isinstance(slot, bool) and 0 <= slot < len(names)) or (
                         forced and names[slot] != forced):
                     return self._res(call, "failed", "illegal_action", self._basic(st, scr),
@@ -1098,11 +1090,6 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._trainer = self._trainer or scr.is_trainer is True
         if not scr.double:      # doubles observe through _fscreen, whose reads only move forward (382/387)
             self._observe(call, scr.text)
-            if call.turn_passed:      # the turn ended on this read: stop (locked) before its page, else observe it now
-                if stop := self._locked_stop(call, scr):    # the flag stays set: the stop's reads observe nothing
-                    return stop
-                call.turn_passed = False
-                self._observe(call, scr.text)
         if "is evolving" in flat(scr.text) and call.evo_mode != "allow":
             return self._evolution_stop(call, scr)
         if scr.double:
@@ -1164,9 +1151,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         return self._res(call, "done", "turn", self._turn_summary(st, scr), note or self._log(call))
 
     def _observe(self, call: Call, text: str) -> None:
-        self._sync_turns(call)      # first: a page read after the counter moved belongs to the next turn
-        if call.turn_passed:        # held back (not fed, not logged) until the drive loop checks for a lock
-            return
+        self._sync_turns(call)      # first: a page read after the counter moved belongs to the next turn (its label)
         raw = " ".join(text.split())
         if not raw or (call.lines and call.lines[-1] == raw):
             return
