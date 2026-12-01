@@ -29,8 +29,9 @@ def cmd_discover(args: argparse.Namespace) -> int:
         if bad:
             print(f"unknown step(s) {sorted(bad)}; choose from {', '.join(ALL_STEPS + EXTRA_STEPS)}", file=sys.stderr)
             return 2
-        # battle_text_wait decides when a battle "?" line gets an A; egg_hatch needs a hatch: test runs only
-        for step in sorted(only & {"battle_text_wait", "egg_hatch"}):
+        # battle_text_wait decides when a battle "?" line gets an A; egg_hatch needs a hatch; battle_turn plays
+        # four turns of a battle: test runs only
+        for step in sorted(only & {"battle_text_wait", "egg_hatch", "battle_turn"}):
             from pipeline.dev import DevError, require_test_run
             try:
                 require_test_run(args.rom_id)
