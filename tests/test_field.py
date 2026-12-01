@@ -38,7 +38,7 @@ PLACES = [{"kind": "pokemon_center", "map": CENTER, "town": "Town", "object": {"
 
 class Sim(FieldMixin):
     client = profile = rom = None
-    _not_walkable, _locked = Executor._not_walkable, Executor._locked
+    _not_walkable, _locked, _learn_prompt_open = Executor._not_walkable, Executor._locked, Executor._learn_prompt_open
 
     def __init__(self, world, pos=(0, 0), key="0.0", objects=(), party=None, surfing=False):
         g, n = key.split(".")

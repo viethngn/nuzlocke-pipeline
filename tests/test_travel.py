@@ -72,7 +72,7 @@ class Sim(TravelMixin):
         return NS(get=lambda c, p, r, s: self.world)
 
     client = profile = rom = None
-    _not_walkable, _locked = Executor._not_walkable, Executor._locked
+    _not_walkable, _locked, _learn_prompt_open = Executor._not_walkable, Executor._locked, Executor._learn_prompt_open
 
     def _regions(self, key):
         return LABELS[key], lambda i: f"{key}:{i}"

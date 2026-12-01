@@ -484,6 +484,19 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             st = self._state()
         return self._await_battle(st, LOCK_WAIT_FRAMES + 120) if self._locked(st) else st
 
+    def _learn_prompt_open(self, b) -> bool:
+        """A learn-move question (learn_move / stop_learning) is up on the battle screen; False when unreadable."""
+        from pipeline.battle.screen import prompt_kind, read_screen
+        from pipeline.battle.texts import load_texts
+
+        try:
+            texts = getattr(b, "texts", None) or load_texts(getattr(self.profile, "rom_id", None))
+            scr = read_screen(self.client, self.profile, texts)
+            return scr.phase == "prompt" and prompt_kind(scr.all_text, texts, scr.script_kind) in ("learn_move",
+                                                                                                    "stop_learning")
+        except Exception:  # noqa: BLE001 - no battle screen read: the plain battle hint
+            return False
+
     def _not_walkable(self, s: GameState) -> tuple:
         """(status, reason, state, hint) for a walking tool called off the overworld: a battle open or starting is
         interrupted/battle (its hint names a learn-move prompt or an evolution scene left open after it, and the call
@@ -493,11 +506,12 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         b = getattr(self, "_battle", None)        # _battle, not .battle: never builds the actor here
         if s.mode == "battle":
             pend = (b._pending_learn if b is not None else None) or {}
-            # the screen names the prompt; a stale _pending_learn (answered by press_buttons) only names who
-            if any(k in " ".join(s.text.lower().split()) for k in ("make room for", "stop learning")):
+            # the battle screen names the prompt (GameState.text is read only in dialogue); a stale _pending_learn
+            # (answered by press_buttons) only names who
+            if self._learn_prompt_open(b):
                 who = f" ({pend['mon']} learning {pend['move']})" if pend.get("mon") and pend.get("move") else ""
-                return ("interrupted", "battle", s, f"a learn-move prompt is open after the battle{who}: answer it with "
-                        "learn_move(forget=slot or None); nothing walked")
+                return ("interrupted", "choice_prompt", s, f"a learn-move prompt is open after the battle{who}: answer "
+                        "it with learn_move(forget=slot or None); nothing walked")
             return "interrupted", "battle", s, "a battle is open: battle_turn plays it on; nothing walked"
         if b is not None and b._evo is not None and b.in_evolution_scene():
             return ("interrupted", "battle", s, "an evolution scene is open after the battle: battle_turn({\"evolution\":"
