@@ -3033,3 +3033,17 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   trusted the leftover text there and pressed A or B, which ended in menu_desync.
 - **Cost if wrong / revisit when:** a ROM that asks a learn question on top of the party menu inside a battle.
 - **Refs:** pipeline/battle/learn.py, tests/test_battle_flag.py
+
+### D-265 · 2026-12-01 · battle_flag drops pointer words and repeats its narrowing round
+- **By:** claude (first live run of D-262's step)
+- **Scope:** general
+- **Decision:**
+  - `flag_candidates` skips every byte of a 4-byte-aligned word whose top byte is 0x02, 0x03, 0x08 or 0x09 in any
+    snapshot. These are EWRAM, IWRAM and ROM pointers on the GBA memory map; a flag byte is never part of a pointer.
+  - The optional narrowing round (battle turn → battle party screen → overworld → field party screen) repeats up to
+    3 times while more than one bit fits. "skip" ends it.
+- **Why:** on Seaglass all 8 snapshots still left 8 bits. Six were bytes of the callback words and of a RAM pointer,
+  which differ between battle and field by design. One was a frame counter. The real flag was 0x030018ED mask 0x02.
+- **Cost if wrong / revisit when:** a flag byte that shares an aligned word with a byte that looks like a pointer's
+  top byte would be dropped. The step then records nothing and says so.
+- **Refs:** pipeline/rom/discover/battle_flag.py, tests/test_battle_flag.py
