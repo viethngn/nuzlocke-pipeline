@@ -1532,3 +1532,17 @@ Angelo and Shawn beaten; Exp. Share off and Argos lead-grinded on Route 110 (18�
      Volbeat, Manectric, Magneton, Flaaffy.
 434. `[note]` `grind` stops worked as designed: Match Call (empty text), danger, move_locked (Plusle's Encore), a
      learn prompt; evolution in a grind battle (`evolution: allow` then `learn_move`) worked first try.
+
+## Run odyssey-01, stretch 8 (Sonnet player, about 250 tool calls), 2026-12-02
+Route 117 (Anna & Meg, Isaac, Maria, Derek, Lydia; Tangela Scylla caught) → Verdanturf → Route 111 west (the four
+Winstrates, Irene, Travis) → HM06 from Mauville's Rock Smash Guy → Route 112 (Jigglypuff Ino; Larry, Carol, Trent) →
+Fiery Path (Koffing Lampetia; Bryant + Shayla double) → Route 111 north (Wilton). Calypso learned Play Rough. No
+deaths. Out of budget before Fallarbor; walked back to Mauville to heal and save. **31 `narrate` lines**, the best
+yet, after the prompt said narration is half the job and named a target.
+
+435. `[note]` Controller error, not a tool fault: my brief said Rock Smash was usable after the Dynamo Badge; HM06 was
+     not in the bag. `travel_to` named the gate (rock_smash at 0.26 (18,102)) and `find_item` showed where the HM is.
+436. `[world]` Route 117's Brandi, Melina and Triathlete Dylan wander; `walk_to(fight_trainers=True)` and `travel_to`
+     skipped or lost them. A status (sleep) stayed on Telemachus out of battle until a Center, as in the games.
+437. `[rough]` Wild battles on used areas keep stopping `travel_to`/`heal_at_center` (2-3 calls each); `heal_at_center`
+     without a town stops with choose_center when trainers stand on the way to the nearest one.
