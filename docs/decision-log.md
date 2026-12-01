@@ -2854,3 +2854,15 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   `trainer_items.used_unknown` stayed set.
 - **Cost if wrong / revisit when:** the reset happens on the first play call after a recovery, whatever the tool.
 - **Refs:** pipeline/nuzlocke/ledger.py, pipeline/battle/actor.py
+
+### D-251 · 2026-12-01 · Single battles refuse a move or item for an active Pokémon dead by the rules
+- **By:** claude (issue 404)
+- **Scope:** general
+- **Decision:** `BattleActor._check_action` gives the singles the doubles' rule (`check_orders`):
+  - A move or item order for an active Pokémon that the ledger has dead (matched by personality) is `rule_blocked`,
+    and nothing is pressed.
+  - A switch or a run still goes through.
+- **Why:** a dead-by-the-rules Jetty (state reloaded with HP) used Rollout in a single. The same order in a double was
+  refused.
+- **Cost if wrong / revisit when:** with an unreadable ledger nothing is refused, as in doubles.
+- **Refs:** pipeline/battle/actor.py, tests/test_singles_dead_refusal.py
