@@ -2973,3 +2973,16 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** `acting_battlers` already leaves out a seat with a lock volatile. There is no forced-slot check to run there.
 - **Cost if wrong / revisit when:** a ROM where a locked doubles seat does get a menu.
 - **Refs:** pipeline/battle/orders.py, pipeline/battle/doubles.py, tests/test_locked_turns_doubles.py
+
+### D-261 · 2026-12-01 · walk_to counts a goal warp into its own map as taken (closes D-255's open walk_to case)
+- **By:** claude (issue 403 follow-up)
+- **Scope:** general
+- **Decision:** when `walk_to`'s goal is a warp leading into the current map, it returns `done/reached` once the
+  player stands on that warp's landing tile on the same map, in overworld, after a press from the goal tile or next
+  to it. The hint is "warped within map G.N to (x,y)". It does not report "warp did not trigger" and does not walk
+  back. `warp_landing(world, wp)` in world.py is shared with travel's `_warped_within`.
+- **Why:** rooms of one map joined by warps (Petalburg Gym) never change the map id, so walk_to read the warp as not
+  taken.
+- **Cost if wrong / revisit when:** the check runs after the 180-frame warp poll, because the map id never changes.
+  A same-map warp slower than that still reads "warp did not trigger".
+- **Refs:** pipeline/exec/executor.py, pipeline/exec/travel.py, pipeline/world/world.py
