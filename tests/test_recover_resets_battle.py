@@ -56,3 +56,28 @@ def test_a_late_start_without_a_recovery_keeps_the_open_battle(monkeypatch):
     led.apply({"type": "battle_start", "data": {"kind": "trainer", "late": True}})
     a.preview()
     assert a.conditions.turn == 5 and a._items_used and a._items_unread
+
+
+def _turn(text, hit):
+    return {"type": "turn", "data": {"tool": "battle_turn", "action": {"move": 0}, "reason": "turn",
+                                     "lines": [text], "hits": [{"turn": hit}]}}
+
+
+def test_open_battle_log_restarts_the_open_battle_on_a_recovery():
+    """D-258: after `nuz recover` and a server restart, _restore_turn must not replay the steps before the recovery."""
+    from pipeline.run.recorder import open_battle_log
+    assert open_battle_log([TRAINER, _turn("Foe used Tackle!", 1), RECOVERY]) == {
+        "turn": 1, "steps": [], "complete": True}
+
+
+def test_open_battle_log_ignores_a_recovery_outside_a_battle():
+    from pipeline.run.recorder import open_battle_log
+    assert open_battle_log([RECOVERY]) is None
+    closed = [TRAINER, _turn("Foe used Tackle!", 1), {"type": "battle_end", "data": {}}]
+    assert open_battle_log(closed + [RECOVERY]) is None
+
+
+def test_open_battle_log_keeps_only_the_turns_after_a_recovery():
+    from pipeline.run.recorder import open_battle_log
+    ob = open_battle_log([TRAINER, RECOVERY, _turn("Foe used Growl!", 1)])
+    assert ob == {"turn": 2, "steps": [{"lines": ["Foe used Growl!"], "ended": True}], "complete": True}
