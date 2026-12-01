@@ -8,6 +8,7 @@ from pipeline.emu.client import KeyPress
 from pipeline.exec import hatch
 from pipeline.exec.navigator import DELTA
 from pipeline.world import behaviors as B
+from pipeline.world.world import warps
 from pipeline.exec.menus import START_MENU_HINT
 from pipeline.exec.result import goal_result
 from pipeline.state.reader import GameState
@@ -259,7 +260,7 @@ class DialogueMixin:
         x, y = s.x + dx, s.y + dy
         try:
             world = self.world_cache.get(self.client, self.profile, self.rom, s)
-            warp = (x, y) in {(w.x, w.y) for w in world.map.warps} \
+            warp = (x, y) in {(w.x, w.y) for w in warps(world)} \
                 or (world.in_bounds(x, y) and B.is_door(world.behavior(x, y)))
             arrow = world.in_bounds(s.x, s.y) and B.arrow_warp_dir(world.behavior(s.x, s.y)) == \
                 {"up": "north", "down": "south", "left": "west", "right": "east"}[direction]

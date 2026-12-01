@@ -306,7 +306,7 @@ def test_interact_says_when_the_tap_changed_the_map():
 def test_interact_never_presses_toward_a_door():
     """Live (task 24 check 1f, item 156): facing down below the Dewford Center door, interact("up") tapped Up and the
     door warp took the player inside. Up toward a door warps whatever the facing."""
-    for kw in ({"warps": [(0, -1)]}, {"doors": [(0, -1)]}):
+    for kw in ({"warps": [(0, -1)], "doors": [(0, -1)]}, {"doors": [(0, -1)]}):    # a warp event on a plain tile is no door (380)
         sim = Sim([])
         sim.read = lambda c, p: GameState(frame=0, mode="overworld", map_group=0, map_num=0, x=0, y=0, facing="down")
         r = exw(sim, **kw).interact("up")

@@ -1149,7 +1149,7 @@ def test_a_door_reached_from_the_side_that_interact_refuses_names_its_front_tile
     sim.interact = lambda d=None: {"status": "failed", "reason": "door_ahead", "steps": 0, "hint": "door"}
     r = sim.travel_to([8, 1, 5, 5], try_doors=True)
     assert r["reason"] == "door_ahead" and "resume" not in r
-    assert "(1, 1)" in r["hint"] and "Face up" in r["hint"]
+    assert "(1, 1)" in r["hint"] and "walk_to(1, 0)" in r["hint"] and "Face up" not in r["hint"]   # 380: no unworkable hint
 
 
 def test_a_walk_to_the_door_front_that_lands_elsewhere_presses_nothing_there():
