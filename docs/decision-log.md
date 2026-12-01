@@ -2902,3 +2902,19 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   move's start was read and above 0 (D-246's alive-at-move-start guard). So `hp_before` is never null in its records.
   The behaviour is kept.
 - **Refs:** pipeline/battle/hits_doubles.py
+
+### D-255 · 2026-12-01 · A warp leg into its own map counts as taken when the player stands at its far side
+- **By:** claude (issue 403)
+- **Scope:** general
+- **Decision:** `_do_edge` (travel_to, heal_at_center) reports a warp leg `done/warped` when the player is still on
+  the leg's map and stands on the warp's destination tile, or `_locate` puts him in the edge's `to` node. The warp
+  must lead into that same map. This check runs:
+  - before `_nudge_warp`;
+  - after a walk that ended blocked, stuck or unreachable.
+
+  The trip goes on with the next leg in the same call.
+- **Why:** Petalburg Gym's rooms are one map joined by warps. `heal_at_center` took the room's exit warp, then failed
+  `unreachable`, still walking toward the warp tile from the next room.
+- **Cost if wrong / revisit when:** `walk_to` alone still reports such a warp as reached / "warp did not trigger".
+  Only travel legs read it (open).
+- **Refs:** pipeline/exec/travel.py
