@@ -1508,3 +1508,17 @@ Exp. Share was turned off for the gym and back on after. 6 `narrate` lines (fewe
      Every `battle_turn`/`battle_preview` result carries the full `switch_ins` block (3-5k tokens) (see 421).
 429. `[text]` `learn_move` answered one learn prompt and returned interrupted/choice_prompt for the next move (Take
      Heart); its `reason` read like the final state.
+
+## Run odyssey-01, stretch 6 (Sonnet player, about 235 tool calls), 2026-12-02
+Briney to Slateport → Stern's shipyard (Dock) → museum (two Aqua grunts, Archie) → Route 110 (Minun Hermes caught;
+Pokéfan double, May, Edward + Alyssa double) → Mauville (Wally, gym trainers Kirk, Vivian, Ben). Telemachus evolved to
+Linoone. Argos (Sandshrew) trained from 8 to 17 for Wattson. No deaths. Stopped at the budget in Mauville's Center,
+healed and saved, Wattson not fought. 15 `narrate` lines.
+
+430. `[bug]` Museum entrance fee prompt: `choose(0)` failed cursor_mismatch (reported cursor 1, the screen showed YES
+     selected); `press_buttons` A worked.
+431. `[world]` Slateport museum: `travel_to` no_path (flag 882) until Dock in Stern's Shipyard (9.0, stand at 5,4, face
+     down) was talked to. Mauville gym: no_path (flag 804) until Wally at (8,7) on 0.2 (face up, `interact`,
+     `choose(0)`). `walk_to` onto a gym trainer's row did not start the fight; `interact` from the next tile did.
+432. `[rough]` `heal_at_center`/`pc_deposit` interrupted by Match Call with empty text (twice); `advance_dialog`
+     cleared it. `get_state(detail=True)` ~10k tokens; doubles results 12-14k tokens per turn (see 421, 428).
