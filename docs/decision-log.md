@@ -2829,3 +2829,16 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** turn labels would drift in long battles; check against the game's turn after a
   locked move on the next run.
 - **Refs:** roms/seaglass-3.0-b9f4d332/profile.json, roms/seaglass-3.0-b9f4d332/discovery.json
+
+### D-249 · 2026-12-01 · `nuz recover --state`: a relative path is read from the current directory first
+- **By:** claude (issue 407)
+- **Scope:** general
+- **Decision:** a relative `--state` resolves to the first that exists:
+  1. the path from the current directory;
+  2. `<run>/saves/<name>`, for a bare name;
+  3. `<run>/<path>`.
+
+  The error names the path as typed.
+- **Why:** a path typed from the repo root was joined to the run folder and not found.
+- **Cost if wrong / revisit when:** a bare name that also exists in the current directory loads that file.
+- **Refs:** pipeline/run/saves.py, pipeline/cli.py, tests/test_recover_state_path.py
