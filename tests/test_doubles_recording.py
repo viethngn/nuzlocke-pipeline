@@ -164,6 +164,21 @@ def test_spread_hit_never_lends_a_single_ally_or_self_move_nor_to_the_attacker(m
     assert t._spread_hit(pos, snap) is None
 
 
+@pytest.mark.parametrize("spared", ["Foe PELIPPER avoided the attack!", "It doesn't affect Foe PELIPPER…"])
+def test_a_spread_move_that_missed_the_seat_never_takes_its_later_faint(spared):
+    ev, _ = feed([("SPARK used Discharge!", f_()), ("Foe PIDGEOT fainted!", f_(fl=0)), (spared, f_(fl=0)),
+                  ("Foe PELIPPER fainted!", f_(fl=0, fr=0))])         # fainted to something unread (weather)
+    ko = next(e for e in ev if e.get("pos") == "foe_right")
+    assert ko["hit"].get("move") != "Discharge"
+
+
+def test_spread_hit_needs_the_seat_alive_as_the_move_began():
+    t = FieldHitTracker(lambda: None, lambda m: "EFFECT_HIT", move_row=ROWS.get)
+    for txt, s in [("SPARK used Discharge!", f_(fr=0)), ("Foe PIDGEOT fainted!", f_(fl=0, fr=0))]:
+        t.feed(txt, s)
+    assert t._spread_hit("foe_right", f_(fl=0, fr=0)) is None
+
+
 # -- D-235: packed moves and the settle -----------------------------------------------------------------------------
 def test_decode_cuts_moves_at_the_first_empty_slot():
     m = decode_battle_mon(bmon(moves=(5, 0, 7, 0), pp=(1, 0, 2, 0)), LAY, FakeTables())

@@ -331,7 +331,22 @@ class NamingMixin:
         b.naming_open = False
         if self._state().mode in ("overworld", "dialogue"):
             return out
+        p = (out.get("nickname_event") or {}).get("personality")
+        if p is not None and not self._a_foe(p):
+            return out                            # a stale flag (keyboard left by press_buttons): an Egg's or a gift's
         r = b.after_naming()
         hint = "\n".join(h for h in (out.get("hint"), r.get("hint")) if h)
         keep = {k: out[k] for k in ("goal", "nickname_event", "name", "where", "what", "sent_to_pc") if k in out}
         return {**r, **keep, "named": out["reason"], **({"hint": hint} if hint else {})}
+
+    def _a_foe(self, personality: int) -> bool:
+        """Whether ``personality`` is in gEnemyParty: a catch's Pokémon stays there until the next battle starts; an
+        Egg's, a gift's or a renamed one is not. True when unreadable (naming_open alone decides)."""
+        from pipeline.state.reader import PARTY_BYTES, _decode_slots, _optional
+
+        sym = _optional(self.profile, "gEnemyParty")
+        try:
+            raw = self.client.read(sym.addr, PARTY_BYTES) if sym is not None else None
+        except Exception:  # noqa: BLE001 - unreadable: the flag decides
+            raw = None
+        return raw is None or any(m.personality == personality for m in _decode_slots(raw, 6, self.profile.layout))

@@ -132,6 +132,17 @@ def test_exp_note_says_exp_is_not_split_and_lists_others_if_sent_in(env):  # noq
     assert "keeps its share" not in note["note"] and "`if_sent_in`" in note["note"]
 
 
+@pytest.mark.parametrize("gen, unknown", [(3, False), (5, False), (None, True)])
+def test_exp_note_before_gen_6_says_exp_is_split_and_has_no_if_sent_in(env, gen, unknown):  # noqa: F811
+    eng, b = _seaglass_catch(env, 16 ** 3 - 10)
+    eng._profile["mechanics"]["gen"] = gen                 # gen 3-5 (B_SPLIT_EXP below Gen 6) or unknown
+    note = eng.exp_cap_note(b, battlers=[1])
+    assert "if_sent_in" not in note and "`if_sent_in`" not in note["note"]
+    assert "exp is not split" not in note["note"] and "lowers no one's gain" not in note["note"]
+    assert "keeps its share (exp is split between the Pokémon sent in" in note["note"]
+    assert ("if this ROM splits it" in note["note"]) is unknown
+
+
 def test_if_sent_in_never_triggers_the_note(env):  # noqa: F811
     eng, b = _seaglass_catch(env, 16 ** 3 - 10)
     assert eng.exp_cap_note(b, battlers=[2]) is None          # only Capped (not in front) could pass the cap
