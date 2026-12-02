@@ -3778,3 +3778,19 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   snapshots will show `unknown` more often; that is the honest answer. Add a species.json to fixture-rom-b only with
   a second fixture ROM that keeps the `#N` path covered.
 - **Refs:** .claude/skills/story-beats/scripts/record.py, tests/test_story_record.py
+
+### D-313 · 2026-12-03 · general: story-craft gets a Range section; citations follow the shape's log beats
+- **By:** claude (final-review fix wave, findings I2, I5a and M1)
+- **Scope:** general
+- **Decision:**
+  - New `## Range` in `story-craft.md`, between "Nuzlocke as a source of story" and "Failure modes": the place that
+    hurts and the place that breathes are told at different distances and speeds, one moment plays out in real time
+    while the rest compresses, each episode takes one risk the brief allows, and one image does the work instead of
+    a simile habit. Short guidance, not a checklist. `story-shape`, `story-draft` and `story-review` read it.
+  - Citations: cite the ids the shape lists under `## Log beats it needs`; cite a battle turn or an NPC line only
+    when the page quotes it or turns on it. A citation goes at the end of the panel or paragraph, not "a line".
+- **Why:** the end-to-end draft read "competent but too even", and cited 10 of 17 paragraphs because "cite only log
+  beats" read as "cite every log fact".
+- **Cost if wrong / revisit when:** if drafts start forcing a "risk" into every episode as a set piece, cut that
+  line back to a mention under Failure modes.
+- **Refs:** .claude/skills/story-craft.md, tests/test_story_skills.py

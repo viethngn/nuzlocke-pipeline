@@ -85,6 +85,22 @@ A roll call of the fallen is a trap.
 
 > The new one answered to Flint by the second day. Nobody said where the name came from, and Moss didn't ask.
 
+## Range
+
+An episode told at one distance and one speed reads as machine-made, however good each line is.
+
+The place that hurts and the place that breathes should not sound alike. Where it hurts, get close and slow down:
+short sentences, one thing at a time, little explained. Where it breathes, step back. A day can pass in a
+paragraph, and the teller can wander or joke.
+
+Play one moment out in real time, nearly turn by turn, and compress everything around it. The reader feels the
+change of speed.
+
+Take one risk per episode, inside what the brief allows: the big moment seen from an odd angle, a joke in the middle
+of grief, a scene where nobody's feeling is said at all.
+
+Find one image and let it do the work. A simile in every paragraph is a habit, and readers hear habits.
+
 ## Failure modes
 
 These are the ways a language model pulls a story out of shape. They come from upstream (see `NOTICE`), bent toward
@@ -185,12 +201,12 @@ conventions say.
 ## Citations
 
 A citation points a page back at the log entry it uses: `[eNNNNNN]` when the brief lists one run,
-`[<run-id>:eNNNNNN]` when it lists more. It goes at the end of a line, outside any text the reader sees: never inside
-a caption, a bubble or a sentence of prose.
+`[<run-id>:eNNNNNN]` when it lists more. It goes at the end of the panel or paragraph, outside any text the reader
+sees: never inside a caption, a bubble or a sentence of prose.
 
-Cite outcomes when a page uses them: a catch, a nickname, an evolution, a death, a badge, a wipe. A battle turn or
-a line of NPC dialogue can be cited when the page builds on it. Invented material has no citation, and most lines
-have none.
+Cite the log beats the shape lists, where the page uses them: a catch, a nickname, an evolution, a death, a badge, a
+wipe. Cite a battle turn or a line of NPC dialogue only when the page quotes it or turns on it. Invented material has
+no citation, and most panels and paragraphs have none.
 
 A cited fact is never bent to suit the story. A death stays a death, and the species is the one the log gives at
 that moment. If the story needs something the log does not say, invent it openly
