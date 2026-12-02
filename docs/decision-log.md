@@ -3360,3 +3360,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** encoding either in tool logic (rejected: tools carry no play logic, D-style rule "tools ROM-independent, no play logic").
 - **Cost if wrong / revisit when:** if players keep skipping them, move them into the default guide text.
 - **Refs:** roms/<rom-id>/player-lessons.md (git-ignored), stretch briefs from s14 on.
+
+### D-288 · 2026-12-02 · general: Elite Four planning covers every variant sheet, not one per member (extends D-287)
+- **By:** user
+- **Scope:** general
+- **Decision:** D-287's Elite Four practice reads "every team sheet of all five": where an E4 member or the Champion has several sheets (variants by starter, gender or story), the player plans against all of them. The lessons board and briefs tell the player to open every id `boss_info` returns in `other_ids`, `did_you_mean` or `matches`. No code change.
+- **Why:** So the player never plans on the first sheet only. Checked on Seaglass 3.0's extraction: Sidney, Phoebe, Glacia, Drake and Wallace each have one sheet; gym leaders have four extra rematch sheets each and rivals several by starter. `boss_info` by name returns the segment's sheet in full and the others only as `other_ids`; with no segment sheet it returns all as `matches`.
+- **Cost if wrong / revisit when:** if a player misses an `other_ids` sheet, make `boss_info` inline every sheet.
+- **Refs:** pipeline/nuzlocke/lookups.py `boss_info`; roms/seaglass-3.0-b9f4d332/extracted/bosses.json; D-287.
