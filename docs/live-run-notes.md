@@ -1657,3 +1657,19 @@ not healed. 6 `narrate` lines.
      Route 119 battle (456). Together they cost this stretch its narration.
 463. `[world]` Route 121's way to Lilycove is behind a Cut tree at 0.36 (31,5) in Seaglass; HM01 is in Rustboro,
      Cutter's House (7,5). `bury` needs a Center (walked ~140 steps back to Fortree).
+
+## Run odyssey-01, stretch 15 (Sonnet player, about 205 tool calls), 2026-12-02
+Fly (by hand through the party menu) to Rustboro → HM01 from the Cutter's House → Cut on Proteus → Fly to Fortree →
+Route 119 grind and trainers (Ninja Boys Hideo, Yasu; Guitarist Fabian): **Drowzee → Hypno** (Phemius 24→30),
+Proteus 25→28, Calypso learned Liquidation → down the ledge again → Route 121: cut the tree, Cooltrainers Marcel and
+Cristin → **Lilycove City**, healed and saved. No deaths, no catches. 13 `narrate` lines.
+
+464. `[rough]` `walk_to` a trainer's own tile says "not walkable" (true: it is occupied) with no hint; walking to a
+     neighbour tile with fight_trainers=True worked. A hint naming the trainer and a free neighbour would save calls.
+465. `[check]` `battle_turn` kept showing Calypso "asleep, 3 turns left" after a turn passed (the player switched out
+     needlessly). Sleep counts down only when the sleeper tries to move, so it may be right; check whether the
+     counter is read or assumed.
+466. `[gap]` Fly by hand worked (Start > POKéMON > Antinous > Fly, cursor with `look`), but the Fly map leaves blank
+     labels on unvisited stops and "Can't use that here" indoors; still no tool (460).
+467. `[world]` HM moves cannot be forgotten in Seaglass: `learn_move` returns forget_refused on an HM slot, so Cut and
+     Fly are permanent. Poison does not hurt outside battle in this ROM.
