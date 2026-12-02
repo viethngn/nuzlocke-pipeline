@@ -265,9 +265,13 @@ class MartMixin:
                 target = None
             elif len(sellers) == 1:
                 target = next(iter(sellers))
-            elif not near:
-                return res("failed", "not_sold_here", hint=f"none of the {len(sellers)} marts that sell this item can be "
-                           "reached from here (no plan over the world graph); nothing was pressed")
+            elif not near:      # sold, but not on foot from here (an island a story boat reaches, a closed gate)
+                sold = self._sold_at(s, iid)
+                where = ", ".join(m["map_name"] or m["map"] for m in sold)
+                return res("failed", "no_path", hint=f"{len(sellers)} marts sell this item ({where}"
+                           f"{', ...' if len(sellers) > len(sold) else ''}) but no walking path over the world graph "
+                           "reaches any of them from here: a boat or other scripted ride, or a closed gate, is needed "
+                           "first; nothing was pressed", sold_at=sold)
             else:
                 target = min(near, key=lambda r: r["steps"])["map"]
         steps = 0

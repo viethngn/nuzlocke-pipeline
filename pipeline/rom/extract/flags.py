@@ -4,6 +4,9 @@
  "clearers": {"<flag>": [{... how: clearflag, needs}]},
  "hide_flag_of": {"<flag>": [{map, local_id, at}]}, "unknown": [...]}
 
+An object row adds `moved_to` [[x, y]] when a script of its map moves it (setobjectxyperm anywhere, setobjectxy in a
+map script): `at` is its template tile, `moved_to` where it stands once that script has run.
+
 `clearers`: the scripts that `clearflag` it (a hide flag cleared: its object is shown from then on).
 
 `removeobject <id>` sets the hide flag of object <id> on the script's map (RemoveObjectEventByLocalIdAndMap).
@@ -122,6 +125,7 @@ def flag_setters(rom, profile, maps) -> tuple[dict, Counter]:
     seen: dict = {}
     rows: dict = {}
     bad: Counter = Counter()
+    moved: dict[tuple[str, int], set] = defaultdict(set)     # (map, local id) -> tiles a script moves the object to
     for e in event_scripts(rom, profile, maps):
         sc = e["script"]
         try:
@@ -136,6 +140,15 @@ def flag_setters(rom, profile, maps) -> tuple[dict, Counter]:
         base = {"map": e["map"], "source": e["source"], "at": e["at"], "local_id": e["local_id"],
                 "script": f"0x{sc:08X}"}
         for c in wr.cmds:
+            # setobjectxyperm moves the template for good; setobjectxy in a map script places it on every load
+            if (c.name == "setobjectxyperm" or (c.name == "setobjectxy" and e["source"] == "map_script")) \
+                    and len(c.args) == 3:
+                who, x, y = c.args
+                if who == VAR_LAST_TALKED and e["source"] == "object":
+                    who = e["local_id"]
+                if max(who, x, y) < VARS_FROM:
+                    moved[(e["map"], who)].add((x, y))
+                continue
             if c.name in ("setflag", "clearflag") and c.args:
                 flag, how = c.args[0], c.name
             elif c.name in ("removeobject", "removeobject_map") and c.args:
@@ -165,6 +178,10 @@ def flag_setters(rom, profile, maps) -> tuple[dict, Counter]:
             row["needs"] = {"items": sorted(i for k, i in n if k == "item"),
                             "flags": sorted(i for k, i in n if k == "flag"),
                             "var": [e["var"], e["value"]] if e["var"] else None}
+    for group in (setters, clearers, hide_of):
+        for r in (r for rs in group.values() for r in rs if r.get("source", "object") == "object"):
+            if (to := moved.get((r["map"], r["local_id"]))):
+                r["moved_to"] = sorted([x, y] for x, y in to)
     data = {"setters": dict(sorted(setters.items(), key=lambda kv: int(kv[0]))),
             "clearers": dict(sorted(clearers.items(), key=lambda kv: int(kv[0]))),
             "hide_flag_of": dict(sorted(hide_of.items(), key=lambda kv: int(kv[0]))), "unknown": unknown}
