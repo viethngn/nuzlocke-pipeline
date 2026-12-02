@@ -27,7 +27,9 @@ from pipeline.exec.field import held_hint
 from pipeline.exec.menus import MenuDriver, MenuError, not_ours_hint
 from pipeline.exec.pc import with_trip
 from pipeline.exec.result import goal_result
-from pipeline.exec.travel import PLACE_RE, STALE_HINT, _norm, door_stop_hint, match_towns, said_for, trip_stop
+from pipeline.exec.navigator import map_var
+from pipeline.exec.travel import (PLACE_RE, STALE_HINT, _norm, _when_text, door_stop_hint, match_towns, said_for,
+                                  trip_stop, when_holds)
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.discover.mart import money, parse_buy_prompt, parse_sell_prompt
 
@@ -208,9 +210,28 @@ class MartMixin:
                     break
         return out
 
-    def _sellers(self, iid: int) -> dict[str, dict]:
-        """Mart maps (places.json) with a clerk whose shop event lists ``iid`` -> the place."""
-        return {p["map"]: p for p in self._nav().places if p["kind"] == "mart" and self._clerks(p["map"], iid)}
+    def _shut(self, s) -> dict[tuple[str, int], dict]:
+        """{(map, local id): place} of the clerks whose `when` (places.json: the checks every path of their script to the
+        shop passes) reads failing now: that shop is not open yet (a story flag or variable). An unread check shuts none."""
+        flag = lambda n: s.flag(n) if len(s.flags or b"") > n // 8 else None  # noqa: E731
+        return {(p["map"], p["object"]["local_id"]): p for p in self._nav().places
+                if p["kind"] == "mart" and p.get("when")
+                and when_holds(p["when"], map_var(s), flag, lambda i: None) is False}
+
+    def _open_clerks(self, key: str, iid: int | None, shut: dict) -> list[dict]:
+        clerks = self._clerks(key, iid)
+        return [o for o in clerks if (key, o["local_id"]) not in shut] if shut else clerks
+
+    @staticmethod
+    def _closed_marts(shut: dict) -> list[dict]:
+        """The shut clerks as a result names them: {map, town, opens (the condition, in words)}."""
+        return [{"map": k[0], "town": p.get("town"), "opens": _when_text(p["when"], lambda i: f"item {i}")}
+                for k, p in sorted(shut.items())]
+
+    def _sellers(self, iid: int, s) -> dict[str, dict]:
+        """Mart maps (places.json) with a clerk, open now, whose shop event lists ``iid`` -> the place."""
+        shut = self._shut(s)
+        return {p["map"]: p for p in self._nav().places if p["kind"] == "mart" and self._open_clerks(p["map"], iid, shut)}
 
     def _nearest_first(self, s, maps) -> list[str]:
         """``maps`` by walked steps (_routes) from here; those _routes did not reach or rank go last, by key."""
@@ -223,7 +244,7 @@ class MartMixin:
     def _sold_at(self, s, iid: int) -> list[dict]:
         """Where the shop events sell ``iid``: [{map, map_name, town}], nearest first (by map key on a stale world graph:
         no distances), at most SOLD_AT_LISTED."""
-        sellers, names = self._sellers(iid), getattr(self._nav(), "map_names", {})
+        sellers, names = self._sellers(iid, s), getattr(self._nav(), "map_names", {})
         return [{"map": k, "map_name": names.get(k), "town": sellers[k].get("town")}
                 for k in self._nearest_first(s, sellers)[:SOLD_AT_LISTED]]
 
@@ -237,9 +258,22 @@ class MartMixin:
         if not marts:
             return res("failed", "no_places", hint="extracted/places.json has no mart (run nuz extract --only places)")
         key = f"{s.map_group}.{s.map_num}"
-        target = "mart" if key not in marts else None
-        if iid is not None and (key not in marts or town):
-            sellers = self._sellers(iid)
+        shut = self._shut(s)        # a clerk whose shop opens only after a story step is no Mart to go to yet
+        open_marts = {p["map"] for p in nav.places if p["kind"] == "mart" and (p["map"], p["object"]["local_id"]) not in shut} \
+            if shut else marts
+        closed = {"closed_marts": self._closed_marts(shut)} if shut else {}
+        target = "mart" if key not in open_marts else None
+        if iid is None and shut and target:     # sell: travel_to("mart") would pick the nearest of all, shut ones too
+            if getattr(self, "_graph_stale", bool)():
+                return res("failed", "world_graph_stale", hint=STALE_HINT)
+            near = self._routes(sorted(open_marts), s, limit=SOLD_AT_LISTED)
+            if not near:
+                return res("failed", "no_places", hint="no Mart whose shop is open now can be reached from here (no plan over "
+                           "the world graph); some marts are shut until a story step (`closed_marts`); nothing was pressed",
+                           **closed)
+            target = min(near, key=lambda r: r["steps"])["map"]
+        if iid is not None and (key not in open_marts or town):
+            sellers = self._sellers(iid, s)
             if town:                            # a town, "<town> mart" or the mart's map "g.n"
                 want = _norm(town)
                 m = PLACE_RE.fullmatch(want)
@@ -256,8 +290,9 @@ class MartMixin:
                 sellers = {k: p for k, p in sellers.items() if k in in_town}
             if not sellers:
                 return res("failed", "not_sold_here", hint=f"no shop the map data (places.json) marks as a mart"
-                           f"{f' in {town}' if town else ''} sells this item in any shop variant (script_events.json); "
-                           "nothing was pressed")
+                           f"{f' in {town}' if town else ''} sells this item in any shop variant (script_events.json)"
+                           f"{' that is open now (`closed_marts`: shut until a story step)' if shut else ''}; "
+                           "nothing was pressed", **closed)
             if key not in sellers and getattr(self, "_graph_stale", bool)():
                 return res("failed", "world_graph_stale", hint=STALE_HINT)
             near = [] if key in sellers or len(sellers) < 2 else self._routes(sorted(sellers), s, limit=SOLD_AT_LISTED)
@@ -306,11 +341,12 @@ class MartMixin:
                 return res("failed", "not_in_mart", s, hint=f"travel ended on map {key}, not in a Mart")
         if shop is not None:
             shop.update(map=key, town=next((p.get("town") for p in nav.places if p["kind"] == "mart" and p["map"] == key),
-                                           None), steps=steps)
-        clerks = self._clerks(key, iid)
+                                           None), steps=steps, **closed)
+        clerks = self._open_clerks(key, iid, shut)
         if not clerks:
             return res("failed", "not_sold_here", s, hint=f"no clerk in this mart ({key}) sells that item in any shop variant "
-                       "(script_events.json): another mart may")
+                       "(script_events.json)" + (" that is open now (`closed_marts`)" if shut else "") + ": another mart may",
+                       **closed)
         world = self.world_cache.get(self.client, self.profile, self.rom, s)
         spot, held = None, []
         for o in clerks:
