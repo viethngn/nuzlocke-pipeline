@@ -600,7 +600,7 @@ def test_unused_grass_stops_a_leg_until_confirmed_and_its_note_reaches_the_resul
                                                                              "note": "Route 101 is unused"}}
     sim.on_walk = on_walk
     r = sim.travel_to([0, 1], confirm=True)
-    assert r["status"] == "done" and r["grass"]["note"] == "Route 101 is unused" and sim.confirms[-1] is True
+    assert r["status"] == "done" and r["grass"]["note"] == "leg 1: Route 101 is unused" and sim.confirms[-1] is True
 
 
 def test_plan_crosses_a_connection_then_a_warp():
