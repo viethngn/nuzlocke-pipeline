@@ -182,3 +182,40 @@ def test_a_fly_arrival_is_logged_as_a_map_enter(tmp_path):
     rec.around("fly", {"destination": "Route 101"}, lambda: {"status": "done", "reason": "flew"})
     (me,) = [e for e in events(d) if e["type"] == "map_enter"]
     assert me["data"]["from"] == [0, 9] and me["data"]["to"] == [0, 16]
+
+
+def test_a_missing_fly_json_is_not_cached(tmp_path, monkeypatch):
+    from pipeline import paths
+    monkeypatch.setattr(paths, "rom_dir", lambda rom_id: tmp_path)
+    ex = fly_exec(FlyGame())
+    ex._fly_cache = None
+    assert ex._fly_data() is None
+    (tmp_path / "extracted").mkdir()
+    (tmp_path / "extracted" / "fly.json").write_text(json.dumps(FLY))     # `nuz extract` ran mid-session
+    assert ex._fly_data() == FLY
+
+
+def test_fly_map_closed_without_a_map_change_presses_nothing_more():
+    g = FlyGame()
+    real = g.press
+
+    def press(seq):
+        if g.screen == "flymap" and any("A" in s.keys for s in seq):
+            g.keys.append(("A",))
+            g.screen = "over"                       # the Fly map closed, the map did not change
+            g.sync()
+            return 0
+        return real(seq)
+    g.press = press
+    r = fly_exec(g).fly("Rustboro City")
+    assert r["status"] == "failed" and r["reason"] == "not_flown" and "nothing more was pressed" in r["hint"], r
+    assert "closed it with B" not in r["hint"] and [k for k, _ in g.log].count("B") == 0 and g.map == (0, 20)
+
+
+def test_an_unexpected_fly_screen_names_the_screen_left_open():
+    g = FlyGame()
+    ex = fly_exec(g)
+    ex.profile.mode_signatures["fly_map"] = CB_FLY + 2
+    r = ex.fly("Rustboro City")
+    assert r["status"] == "interrupted" and r["reason"] == "menu_desync", r
+    assert "Fly map" in r["hint"] and "party menu" not in r["hint"] and g.screen == "flymap" and g.keys == []

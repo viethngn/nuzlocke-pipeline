@@ -53,10 +53,10 @@ class FlyMixin:
     _fly_tables = None
 
     def _fly_data(self) -> dict | None:
-        if self._fly_cache is None:
+        if not self._fly_cache:          # a missing file is not cached: `nuz extract` may write it mid-session
             from pipeline import paths
             p = paths.rom_dir(self.profile.rom_id) / "extracted" / "fly.json"
-            self._fly_cache = json.loads(p.read_text()) if p.exists() else {}
+            self._fly_cache = json.loads(p.read_text()) if p.exists() else None
         return self._fly_cache or None
 
     def _fly_move_names(self, mon) -> list[str | None]:
@@ -142,7 +142,11 @@ class FlyMixin:
                                 f"(its field moves {mine}); nothing chosen")
             d.move_cursor("gPartySubmenuCursor", idx, f"{mon.nickname}'s menu -> Fly")
             d.tap("A", 30)
-            cb2 = self._fly_map_open(d)
+            try:
+                cb2 = self._fly_map_open(d)
+            except MenuError as e:        # B on a screen not known to be the Fly map could do anything: leave it
+                return res("interrupted", e.reason, self._state(), e.hint + ". The screen Fly opened (the Fly map?) "
+                           "is still open: close it by hand (B)", **({"menu": e.facts} if e.facts else {}))
             if cb2 is None:
                 msg = d.message()
                 raise MenuError("fly_refused", f"Fly did not open the Fly map; the game says {msg!r}" if msg else
@@ -160,6 +164,10 @@ class FlyMixin:
             if (st.map_group, st.map_num) != prev:
                 return res("failed", "wrong_destination", st, f"landed on map {here}, expected {dest['map']} "
                            f"({dest['name']}): the Fly map cursor missed (cursor steps are unverified)",
+                           destination=dest["name"], fly_map=fly_map)
+            if self._cb2() != cb2:        # the Fly map closed yet no map change: the field may be locked, press nothing
+                return res("failed", "not_flown", st, f"the Fly map closed but the player is still on map {here} "
+                           f"after {ARRIVE_POLLS * ARRIVE_FRAMES} frames; nothing more was pressed: check get_state",
                            destination=dest["name"], fly_map=fly_map)
             closed = self._close_fly_map(d, cb2)
             return res("failed", "not_flown", self._state(), "A on the Fly map did not fly (the cursor was not on a "
