@@ -108,6 +108,8 @@ class GameState:
                                    # the party menu inside a battle is mode battle when the profile has gMain.inBattle);
                                    # "start_menu" (mode dialogue: the menu locks the field) set by menus.mark_start_menu
     call_waits: bool = False       # that call's page waits for A (its printer pages, or its message has printed)
+    party_order: str = "team"      # "menu": the in-battle party menu is open and the team order could not be put back
+                                   # (team_order): `party` is in the menu's battle order, a slot number is ambiguous
     # Not dataclass fields (set by read_state after construction): get_state's asdict output stays as it was, raw bytes
     # being no JSON. dataclasses.replace drops them, which reads as unread (None), never as a wrong value.
     vars = b""                     # the SaveBlock1 vars array (u16 from VARS_START), b"" when the profile has no sb1.vars
@@ -212,17 +214,17 @@ def battle_menu_open(p: Profile, callback2: int, flag: int | None) -> bool:
             and bool(flag & (sym.mask if sym.mask is not None else 0xFF)))
 
 
-def team_order(mons: list, menu_open: bool) -> list:
+def team_order(mons: list, menu_open: bool) -> list | None:
     """The party in team order (as outside a battle). While the party menu is open in a battle the game holds
     gPlayerParty in battle order (UpdatePartyToBattleOrder: the active one first; field order again when it closes):
-    it is put back by personality against the last read outside that menu. Not matched (no such read, an unreadable
-    slot, other Pokemon): as read."""
+    it is put back by personality against the last read outside that menu. None when that cannot be done (no such
+    read, an unreadable slot, other Pokemon): the team order is unknown, the party is only in the menu's order."""
     keys = [(getattr(m, "personality", None), getattr(m, "species", None)) for m in mons]
     if not menu_open:
         _team[:] = keys
         return mons
     if any(k[0] is None for k in keys) or sorted(k[0] for k in keys) != sorted(k[0] for k in _team):
-        return mons
+        return None
     left, out = list(range(len(mons))), []
     for pers, sp in _team:     # the species tells apart two that share a personality (Ninjask and Shedinja)
         i = next((i for i in left if keys[i] == (pers, sp)), None)
@@ -403,6 +405,8 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
 
     raw_mons = _decode_slots(party_raw, count, p.layout)
     mons = team_order(raw_mons, battle_menu_open(p, callback2, res[-1][0] if inbattle_sym else None))
+    party_order = "team" if mons is not None else "menu"
+    mons = raw_mons if mons is None else mons
     if mons is not raw_mons:
         for i, m in enumerate(mons):
             m.slot = i      # its team slot (all are Mons: team_order matched each by personality)
@@ -425,7 +429,7 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
         elevation=elevation, last_elevation=player_last_elevation(obj_raw) if obj_raw else None, facing=facing,
         objects=objects,
         frame=frame, mode=mode, map_group=map_group, map_num=map_num, x=x, y=y,
-        party=mons, enemy_party=enemy_mons, player_name=player,
+        party=mons, party_order=party_order, enemy_party=enemy_mons, player_name=player,
         text=text, prompt_open=prompt_open, cursor=cursor,
         badges=badges, money=money, flags=flags,
         player_id=struct.unpack("<I", res2[tid_idx])[0] if tid_idx >= 0 else None,
