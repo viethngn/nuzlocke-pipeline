@@ -9,10 +9,28 @@ import os
 import tempfile
 from pathlib import Path
 
+import pydantic_core
+
 try:
     from mcp.server.fastmcp import FastMCP, Image
+    from mcp.server.fastmcp.utilities import func_metadata as _fm
 except ImportError:  # mcp 2.x renamed FastMCP to MCPServer
     from mcp.server.mcpserver import Image, MCPServer as FastMCP
+    from mcp.server.mcpserver.utilities import func_metadata as _fm
+
+
+def _compact(convert):
+    """The SDK renders a dict result as indent=2 JSON (about 1.67x the characters): same data, compact text."""
+    def wrapped(result):
+        if isinstance(result, dict):
+            result = pydantic_core.to_json(result, fallback=str).decode()
+        return convert(result)
+    return wrapped
+
+
+# shortcut: patches the SDK's private result renderer; if an mcp upgrade renames it, results go back to indented
+if hasattr(_fm, "_convert_to_content"):
+    _fm._convert_to_content = _compact(_fm._convert_to_content)
 
 from pipeline.guide import help_info, instructions
 from pipeline.emu.client import BridgeError, BridgeTimeout, EmuClient, KeyPress
@@ -363,8 +381,13 @@ def get_state(detail: bool | str = False) -> dict:
                 out["grid"] = ex.room_grid(st) if st.mode in ("overworld", "dialogue") else \
                     {"error": f"no room grid in mode {st.mode}"}
             return _run_over(out, st)
-        out = _map_place(p, st, dataclasses.asdict(st))
-        del out["flags"]   # raw SaveBlock1 bytes: not JSON, and no use to the player (badges are decoded already)
+        out = _map_place(p, st, _lean(dataclasses.asdict(st), _STATE_DEFAULTS))
+        out.pop("flags", None)   # raw SaveBlock1 bytes: not JSON, and no use to the player (badges are decoded already)
+        if not st.prompt_open:
+            out.pop("cursor", None)   # a menu cursor only means something with a prompt open
+        for side in ("party", "enemy_party"):
+            if out.get(side):
+                out[side] = [_lean(m, _MON_DEFAULTS) if "personality" in m else m for m in out[side]]
         for k in ("map_group", "map_num", "x", "y"):   # the plain call's `map` and `pos`: one shape for both
             del out[k]
         out.update(map=[st.map_group, st.map_num], pos=[st.x, st.y])
@@ -385,6 +408,18 @@ def get_state(detail: bool | str = False) -> dict:
         return _run_over(start_menu_view(out), st)
 
     return _guard(run)
+
+
+# get_state(detail=True) leaves out a key at its default: None (unread or not in play), no text, no prompt, no item
+_STATE_DEFAULTS = {"enemy_party": None, "last_elevation": None, "facing": None, "text": "", "prompt_open": False,
+                   "badges": None, "money": None, "flags": b"", "battle_format": None, "player_id": None,
+                   "player_gender": None, "box_sig": None, "screen": None, "call_waits": False}
+_MON_DEFAULTS = {"held_item": 0, "is_egg": False, "shiny": False, "status": 0, "pp_bonuses": [0, 0, 0, 0],
+                 "evs": dict.fromkeys(("hp", "atk", "def", "spe", "spa", "spd"), 0), "friendship": None}
+
+
+def _lean(d: dict, defaults: dict) -> dict:
+    return {k: v for k, v in d.items() if k not in defaults or v != defaults[k]}
 
 
 def _map_place(p, st, out: dict) -> dict:

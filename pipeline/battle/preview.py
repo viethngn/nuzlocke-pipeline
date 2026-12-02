@@ -1356,11 +1356,12 @@ def compact_row(r: dict) -> dict:
 
 
 def compact_switch_ins(rows: list[dict]) -> list[dict]:
-    """switch_ins for a turn result: each row's slot, name, hp, entry and warning, and its `theirs` rows cut by
-    compact_row (a doubles row's `theirs` per foe position). An `error` row is kept whole. `facts` (our own Pokemon)
-    and `minPct` are in battle_preview."""
-    def cut(rs):
-        return [compact_row(r) for r in rs] if isinstance(rs, list) else rs
+    """switch_ins for a turn result: each row's slot, name, hp, entry and warning, and `worst_hit`: the one foe move
+    that hits it hardest (a KO first, then the highest maxPct or could_be_up_to), cut by compact_row; a doubles row's
+    adds `foe` (the position). The warning already names every KO and unknown. An `error` row is kept whole. The other
+    moves, `facts` and `minPct` are in battle_preview."""
+    def pct(r):
+        return max(r.get("could_be_up_to") or 0, r.get("maxPct") or 0) if isinstance(r, dict) else -1
 
     out = []
     for row in rows:
@@ -1368,9 +1369,13 @@ def compact_switch_ins(rows: list[dict]) -> list[dict]:
             out.append(row)
             continue
         c = {k: row[k] for k in _COMPACT_ROW if k in row}
-        if "theirs" in row:
-            t = row["theirs"]
-            c["theirs"] = {p: cut(rs) for p, rs in t.items()} if isinstance(t, dict) else cut(t)
+        t = row.get("theirs")
+        hits = [(None, r) for r in t] if isinstance(t, list) else \
+            [(p, r) for p, rs in t.items() if isinstance(rs, list) for r in rs] if isinstance(t, dict) else []
+        if hits:
+            p, r = max(hits, key=lambda h: (bool(h[1].get("ko")), pct(h[1])))
+            if pct(r) > 0:
+                c["worst_hit"] = {**({"foe": p} if p else {}), **compact_row(r)}
         out.append(c)
     return out
 
