@@ -3258,3 +3258,15 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** a guard test fails if an SDK change breaks the wrapper or a tool stops registering.
 - **Refs:** pipeline/mcp_server.py `_compact_tool`, `_lean`; pipeline/battle/preview.py `compact_switch_ins`;
   pipeline/run/recorder.py `_full_summary`
+
+### D-281 · 2026-12-02 · general: a run order pages the battle's text first
+- **By:** claude
+- **Scope:** general
+- **Context:** odyssey-01 item 438: `battle_turn({"run": true})` right after a wild battle started failed not_my_turn
+  while the intro text paged; every run cost two calls.
+- **Decision:** for exactly `{"run": true}` in a single battle on a busy or printing screen, battle_turn first pages the
+  text through the same path as `{"advance": true}` (A only; never a prompt answer or a move), then runs as before.
+  A stop met while paging (prompt, evolution, timeout) is returned and nothing is run. The result carries `intro`.
+- **Why:** one call per run; no new decision is made for the player.
+- **Cost if wrong / revisit when:** paging fires on any battle text, not only the intro (as advance would).
+- **Refs:** pipeline/battle/actor.py `battle_turn`, tests/test_actor.py

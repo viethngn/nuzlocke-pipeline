@@ -666,6 +666,20 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
 
     # -- the decision -------------------------------------------------------------------------
     def battle_turn(self, action: dict) -> dict:
+        """{"run": true} while the intro text still pages ("Wild X appeared!"): page it as {"advance": true} does (A
+        on text, nothing else), then run. A stop on the way (a prompt, evolution...) is returned as it is."""
+        paged = None
+        if action == {"run": True} and (scr := self._screen()).mode == "battle" and not scr.double \
+                and scr.phase in ("busy", "printing"):
+            paged = self._advance(self._begin({"type": "battle_turn", "advance": True}), scr)
+            if (paged["status"], paged["reason"]) != ("done", "turn"):
+                return paged
+        out = self._battle_turn(action)
+        if paged:
+            out = {**out, "intro": paged.get("hint"), "new_events": paged["new_events"] + out["new_events"]}
+        return out
+
+    def _battle_turn(self, action: dict) -> dict:
         call = self._begin({"type": "battle_turn", **action})
         if "evolution" in action:
             return self._evolution_decision(call, action)
