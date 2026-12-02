@@ -1120,7 +1120,6 @@ def test_a_field_bag_after_battle_text_gets_no_b():
     {"ctrl": "yesno", "text": "Delete a move to make\nroom for Ember?", "on": {}},
     {"cb2": "evo", "text": "What? HOTWINGS is evolving!", "on": {}},
     {"cb2": "mystery", "on": {}},
-    {"text": "Wild Wurmple used Tackle!", "on": {}},
 ])
 def test_no_b_outside_a_recognised_sub_menu(node):
     f, a = mk(simple_turn({"here": node}), start="here", known=("over", "battle", "bag", "party", "evo"), bag=True,
@@ -1128,6 +1127,57 @@ def test_no_b_outside_a_recognised_sub_menu(node):
     for r in (a.battle_turn({"run": True}), a.catch("Poké Ball")):
         assert r["status"] == "failed" and r["reason"] == "not_my_turn", r
     assert f.presses == []
+
+
+def test_run_on_busy_text_pages_with_a_never_b_and_stops_when_the_text_does_not_move():
+    """Run on battle text pages it as advance does (A only); text that never reaches a decision is returned, not run."""
+    n = simple_turn({"here": {"text": "Wild Wurmple used Tackle!", "on": {}}})
+    f, a = mk(n, start="here", known=("over", "battle", "bag", "party", "evo"), bag=True, yes_no=True)
+    r = a.battle_turn({"run": True})
+    assert (r["status"], r["reason"]) == ("failed", "timeout") and f.presses and set(f.keys()) == {"A"}, r
+
+
+INTRO = {"intro": text("Wild Wurmple\nappeared!", "t1"), "t1": text("Wild Wurmple used\nTackle!", "t2"),
+         "t2": text("HOTWINGS lost\n10% of HP!", "act")}
+
+
+def test_run_on_the_wild_intro_text_pages_it_then_runs_with_both_events_merged():
+    f, a = mk(simple_turn(INTRO), start="intro", vals={"act": 3})
+    r = a.battle_turn({"run": True})
+    assert r["reason"] == "ran" and "HOTWINGS lost" in r["intro"], r
+    assert f.keys()[:3] == ["A", "A", "A"] and "B" not in f.keys() and not f.unexpected
+    assert [e["type"] for e in r["new_events"]] == ["hits", "battle_end"], r["new_events"]     # paged, then the run's
+
+
+@pytest.mark.parametrize("node", [
+    {"ctrl": "yesno", "text": "Use next POKéMON?", "on": {}},
+    {"cb2": "evo", "text": "What? HOTWINGS is evolving!", "on": {}},
+])
+def test_run_met_a_prompt_or_evolution_while_paging_returns_it_and_runs_nothing(node):
+    n = simple_turn({"intro": text("Wild Wurmple\nappeared!", "stop"), "stop": node})
+    f, a = mk(n, start="intro", known=("over", "battle", "bag", "party", "evo"), yes_no=True, vals={"act": 3})
+    r = a.battle_turn({"run": True})
+    assert (r["status"], r["reason"]) != ("done", "turn") and r["reason"] != "ran" and "intro" not in r, r
+    assert f.keys() == ["A"] and f.cur == "stop", (r, f.keys())
+
+
+def test_run_in_a_trainer_battle_pages_the_text_then_refuses_as_before():
+    f, a = mk(simple_turn(INTRO), start="intro", trainer=True, vals={"act": 3})
+    r = a.battle_turn({"run": True})
+    assert (r["status"], r["reason"]) == ("failed", "illegal_action"), r
+    assert f.keys() == ["A", "A", "A"] and f.cur == "act", f.keys()
+
+
+def test_run_on_the_action_menu_is_unchanged_no_intro():
+    f, a = mk(simple_turn(), vals={"act": 3})
+    r = a.battle_turn({"run": True})
+    assert r["reason"] == "ran" and "intro" not in r and f.keys()[0] != "B", r
+
+
+def test_double_run_pages_nothing_and_has_no_intro():
+    f, a = mk(simple_turn(INTRO), start="intro", trainer=False, double=True)
+    r = a.battle_turn({"run": True})
+    assert r["reason"] == "double_battle_unsupported" and "intro" not in r and f.presses == [], r
 
 
 def test_battle_turn_at_an_open_move_menu_backs_out_for_run():
