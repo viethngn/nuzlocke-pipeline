@@ -1818,3 +1818,15 @@ player stopped before the fight. Saved and healed in the Lilycove Center (13.6).
      (dupes here; `on_wild="run"` handled them).
 506. `[play]` Alcinous died attacking a Pokémon storing Bide: Bide returns double the damage taken, typeless.
      The preview showed it storing; the player guessed the release.
+
+## Run odyssey-01, stretch 23 (Sonnet player, about 50 tool calls), 2026-12-03
+
+Ground Route 121 with Exp. Share: Elpenor 39→42 (at the cap; learned Rage Fist), Glaucus 33→35 (Aura Sphere), Zeus
+34→36, Mentor 28→31, Atlas 28→30, Ajax 25→28. Stopped early on purpose, healed and saved in the Lilycove Center: the
+player judged Tate & Liza's team out of reach within one stretch. No deaths, no catches. 6 `narrate` lines.
+
+507. `[play]` The player stopped at ~50 of ~250 calls because levelling the bench would take "100+ calls". My brief's
+     "stop if the numbers say they would kill the team" read as "stop if it is slow". Next brief: slow is fine, keep
+     going; stop only at the call budget or a real block.
+508. `[rough]` `grind` with a Normal move stops `no_effect` on Ghost wilds (Route 121 Noctowl/Shuppet are Ghost here);
+     one move for the whole session. `learn_move(None)` can chain into another member's learn prompt.
