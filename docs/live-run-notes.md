@@ -1718,3 +1718,20 @@ Lv43). Party Lv35-42. 11 `narrate` lines.
      Double-battle move indexes are 0-3; Surf as index 4 gave illegal_action (correct, but the error could say why).
 480. `[puzzle]` Aqua Hideout grunt at (13,11) stays until flag 821, set by stepping on Slateport 9.9 (8,11)-(8,13)
      while var 0x40A0 == 1. Put to the user as q001.
+
+## Run odyssey-01, stretch 18 (Sonnet player, about 135 tool calls), 2026-12-02
+q001 answered from a walkthrough (Slateport: Stern's Shipyard, then the harbor scene) → Fly by hand to Slateport →
+searched the Shipyard, the Museum and the Harbor (stood on 9.9 (8,12)): no Stern, no scene. **Stopped at a puzzle**
+(`ask_user` q002), not saved since the last save (no fights). No battles, no deaths.
+
+481. `[world]` **The harbor scene's var 0x40A0 = 1 is set only inside Maxie's battle script at the Magma Hideout**
+     (24.91 (16,21), script 0x082D640C; `setvar 0x40A0, 1` at 0x082D6501, found by a byte search of the ROM). So in
+     Seaglass the order is Mt. Pyre → Magma Hideout (Tabitha, Maxie Lv37-39) → Slateport harbor (sets flag 821) →
+     Aqua Hideout → Matt. The walkthrough step was right but one step late.
+482. `[gap]` The extractor did not record that setvar: `area_info`/`flag_setters` name var 0x40A0 == 1 as the need
+     but nothing as its setter, so the player could not find the prior step. A var's setters should be extracted
+     like a flag's (here a `setvar` inside a trainer battle's after-script).
+483. `[rough]` Fly by hand: the map cursor moves ~16 px a press and blinks; Left x30 clamps it (Route 105), then
+     count. `travel_to("9.2")` entered the Battle Tent with no warning; `help("walking")` is ~10k tokens.
+484. `[correction]` Item 469 is not a mapping fault: Mt. Pyre's floors 24.15-24.20 are a dead-end tower and the
+     summit (24.21 → 24.22) is reached only from 1F's back door (24.15 (3,6)), so walking down was the only way.
