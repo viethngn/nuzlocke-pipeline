@@ -1776,3 +1776,25 @@ deaths. Saved on Lilycove water at 0.5 (70,6), full HP, 6 badges, cap 42, about 
 494. `[rough]` `grind` "danger" stops still return a ~6k-token preview each (455, 462).
 495. `[play]` The boulder reset was never needed (Escape Rope exit), so leave-and-re-enter stays unconfirmed (D-295).
      Lavaridge Mart sells no Hyper Potions; Lilycove does.
+
+## Run odyssey-01, stretch 21 (Sonnet player), 2026-12-03
+
+`fly` worked on its first real calls (Slateport, Lilycove). The harbor trigger fired on 9.9 (8,13); the Aqua Hideout
+opened. Caught Ajax (Tentacool, Slateport water), Zeus (Electrode, Aqua Hideout static), Scheria (Wailmer, Lilycove
+water), Glaucus (Horsea, Route 124). Beat the Hideout grunts and Admin Matt; Master Ball and Nugget taken. Mossdeep gym
+trainers all beaten; Alcinous evolved to Slowbro. The Virgil/Nate double put Antinous and Phemius at Lv43 (cap 42):
+both benched. Stopped before Tate & Liza in the Mossdeep Center, healed and saved. No deaths. ~17 `narrate` lines.
+
+496. `[gap]` **No way to pick an evolution branch.** Slowpoke's prompt offered Slowbro and Slowking;
+     `battle_turn({"evolution": "Slowking"})` is refused (only allow/cancel) and allow gave Slowbro.
+497. `[rough]` `travel_to [14,0,23,8]` (Tate & Liza) is no_path ("no route in the world graph"): the Mossdeep gym's
+     warp pads are not in the graph; the player walked each pad by hand. Gym trainers also fight from step-trigger
+     tiles, so `walk_to` without fight_trainers still meets them.
+498. `[rough]` Aqua Hideout: `walk_to`/`travel_to` to Matt said occupied/unreachable from the wrong pad region;
+     `travel_to [24,24,15,11]` planned the whole warp chain and worked.
+499. `[rough]` Doubles orders: the Fly user on its turn 2 (charging) must be left out of `orders`, else refused
+     ("no action menu this turn"); the hint could say why.
+500. `[play]` Capped leads in gym doubles: the first two party slots go out, so a capped Pokémon in front gains a KO's
+     exp and goes over. Antinous and Phemius (the Tate & Liza answers) are now benched until the cap rises.
+501. `[world]` Seaglass: freeze does not thaw in the field; Matt is not in bosses.json (`boss_info` "unknown boss");
+     the Aqua Hideout Electrode statics use the area's encounter.
