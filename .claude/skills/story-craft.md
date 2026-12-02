@@ -173,11 +173,11 @@ conventions say.
 ```
 ## Page 3
 
-1. Route 2 in fog. Moss walks ahead. The new Flint lags behind, nose in the grass.
-2. Moss stops and waits without turning round.
+1. The ridge path in fog. Wren walks ahead. The new Cobble lags behind, nose in the grass.
+2. Wren stops and waits without turning round.
    Caption: He's slower than he lets on.
-3. Flint trots past him, pleased with himself.
-4. Something moves in the fog above them. [try-2:e000011]
+3. Cobble trots past him, pleased with himself.
+4. Something moves in the fog above them. [run-b:e000431]
 ```
 
 **prose.** One `## <scene title>` heading per scene, then paragraphs. No panel numbers.

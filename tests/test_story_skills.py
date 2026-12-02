@@ -184,3 +184,24 @@ def test_story_review_names_its_lanes_and_rules():
     assert re.search(r"suggest what to try", text, re.I)
     assert re.search(r"never (as )?pass.?/.?fail", text, re.I)
     assert re.search(r"never revise", text, re.I) and re.search(r"two rounds", text, re.I)
+
+
+def test_story_continuity_names_its_rules():
+    text = (SKILLS / "story-continuity/SKILL.md").read_text()
+    assert "record.py" in text and "--state-at" in text
+    for fact in ["name", "species", "alive", "badges", "deaths"]:
+        assert fact in text, fact
+    assert "invented.md" in text and "brief" in text and re.search(r"sibling files", text, re.I)
+    assert re.search(r"report only", text, re.I) and re.search(r"never fix", text, re.I)
+    assert "issues.md" in text and re.search(r"both ids", text, re.I)
+    assert re.search(r"later entry counts", text, re.I) and re.search(r"never block", text, re.I)
+    assert re.search(r"log beats the brief", text, re.I) and re.search(r"never edit the brief", text, re.I)
+    assert "inferred" in text and "unknown" in text
+    assert re.search(r"never (as )?a contradiction", text, re.I)
+    assert re.search(r"old form after it is a contradiction", text, re.I)
+
+
+def test_seeded_error_draft_shows_the_wrong_form_on_a_cited_page():
+    draft = (ROOT / "tests/fixtures/story/seeded-error-draft.md").read_text()
+    page = next(p for p in draft.split("## Page ") if "[try-2:e000009]" in p)
+    assert "Sproutling" in page and "Sprouthorn" not in draft
