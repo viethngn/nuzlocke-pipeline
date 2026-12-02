@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from pathlib import Path
 
 import pytest
@@ -71,3 +72,64 @@ def test_about_matches_species_name_and_kinds_take_types():
 def test_cli_prints_lines(capsys):
     assert record.main([str(TRY1), "--kinds", "outcome"]) == 0
     assert "death" in capsys.readouterr().out
+
+
+def test_state_tracks_rename_level_and_evolution_inference():
+    evs = record.load_runs([TRY1, TRY2]); names = record.species_names(TRY2)
+    s = record.state_at(evs, "try-2:e000009", names)
+    moss = next(m for m in s["mons"] if m["key"] == 21)
+    assert moss["species"] == "Sprouthorn" and "species" in moss["inferred"]
+    assert moss["level"] == 7 and "level" in moss["inferred"]
+    assert s["badges"] == 1 and s["deaths"] == 0
+
+
+def test_state_is_per_run_and_stops_at_ref():
+    evs = record.load_runs([TRY1, TRY2]); names = record.species_names(TRY1)
+    s = record.state_at(evs, "try-1:e000002", names)
+    assert [m["name"] for m in s["mons"]] == ["Flint"] and s["mons"][0]["names"] == ["Pebblet", "Flint"]
+    assert s["mons"][0]["alive"]
+
+
+def test_evolution_with_no_later_snapshot_is_unknown():
+    evs = record.load_runs([TRY2])[:7]   # cut the log before the party_change
+    s = record.state_at(evs, "e000006", record.species_names(TRY2))
+    assert next(m for m in s["mons"] if m["key"] == 21)["species"] == "unknown"
+
+
+def test_graveyard_across_tries_marks_reused_names():
+    evs = record.load_runs([TRY1, TRY2]); g = record.graveyard(evs, record.species_names(TRY1))
+    assert [d["qid"] for d in g] == ["try-1:e000006", "try-2:e000011"] and all(d["reused"] for d in g)
+    assert "Gustling" in g[0]["cause"]
+
+
+def test_death_line_falls_back_to_attacker_species_id():
+    ev = {"qid": "e1", "type": "death", "data": {"nickname": "Flint", "cause": {"attacker": {"species_id": 4}}}}
+    assert "Gustling" in record.line(ev, record.species_names(TRY1))
+
+
+def test_cli_state_at_and_graveyard(capsys):
+    assert record.main([str(TRY2), "--state-at", "e000009"]) == 0
+    assert json.loads(capsys.readouterr().out)["badges"] == 1
+    assert record.main([str(TRY1), str(TRY2), "--graveyard"]) == 0
+    assert len(capsys.readouterr().out.splitlines()) == 2
+
+
+def test_cli_missing_log_is_an_error(tmp_path, capsys):
+    assert record.main([str(tmp_path)]) == 2
+    assert capsys.readouterr().err.startswith("error:")
+
+
+def test_cli_unknown_kind_is_an_error(capsys):
+    assert record.main([str(TRY1), "--kinds", "outcomes"]) == 2
+    assert "outcomes" in capsys.readouterr().err
+
+
+def test_cli_bad_json_line_is_an_error(tmp_path, capsys):
+    (tmp_path / "events.jsonl").write_text("{not json\n")
+    assert record.main([str(tmp_path)]) == 2
+    assert capsys.readouterr().err.startswith("error:")
+
+
+def test_death_line_falls_back_to_cause_opponent():
+    ev = {"qid": "e1", "type": "death", "data": {"nickname": "Flint", "cause": {"opponent": 4}}}
+    assert "Gustling" in record.line(ev, record.species_names(TRY1))

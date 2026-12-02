@@ -3491,3 +3491,42 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** if writers want "everything about the mon that started as X", follow personality
   for species too.
 - **Refs:** .claude/skills/story-beats/scripts/record.py, tests/test_story_record.py
+
+### D-298 · 2026-12-02 · general: record.py `--about` with a species name can follow a mon (corrects D-297)
+- **By:** claude (task 2 of the story-writing plan, from task 1's review)
+- **Scope:** general
+- **Decision:** D-297 says asking `--about` for a species does not pull in a mon's later events. That is not always
+  true: a mon's first nickname is often its species name (a gift or catch logged before it is renamed), and that
+  name lands in the mon's name history, so `--about pebblet` follows that mon through every later event, under any
+  later name. A species name that was never a nickname still matches only events that name the species. Behaviour
+  unchanged; this entry only describes it accurately.
+- **Why:** the name history is keyed by run + personality and holds every nickname, including a default one.
+- **Cost if wrong / revisit when:** if writers get unwanted events when asking for a species, drop nicknames that
+  equal the species name from the history.
+- **Refs:** .claude/skills/story-beats/scripts/record.py (`select`), D-297
+
+### D-299 · 2026-12-02 · general: record.py `--state-at` / `--graveyard` rulings and CLI errors
+- **By:** claude (task 2 of the story-writing plan)
+- **Scope:** general
+- **Decision:**
+  - Mons are replayed only from own-mon event types (gift, catch, nickname, evolution, level_up, party_change,
+    death). `ko`, `encounter`, `item_used` and others also carry `data.personality`, often a foe's; counting them
+    made hundreds of nameless "mons" on a real run.
+  - A mon with no nickname is named by its species. A null-personality `level_up` matches the living mon whose
+    current name (or species, when unnamed) equals `data.mon`.
+  - `inferred` accumulates: a later direct value (e.g. a party_change level) overwrites the value but keeps the
+    flag, so a reader knows the log once had a gap there.
+  - An evolution whose personality is also null cannot be attached to a mon and is skipped; the species is fixed by
+    the next party_change/death that names it.
+  - `badges` counts `badge` events; `deaths` counts `death` events, both up to the ref in the ref's run.
+  - `reused`: the death's name is in the name history of any other mon in the listed runs (same run included).
+  - `--graveyard` uses the first run dir's species names (one story = one ROM).
+  - The death line's killer falls back from `cause.attacker.species` to `cause.attacker.species_id`, then
+    `cause.opponent` (older logs record only that), looked up in the names; with none of them it shows `?`.
+  - CLI errors (missing `events.jsonl`, a bad JSON line, an unknown `--kinds` value, a bad id) print `error: ...` to
+    stderr and exit 2. A `--kinds` value is known if it is a group, a grouped type, or a type in the loaded log.
+    A broken pipe (piped into `head`) exits 0 quietly.
+- **Why:** the brief's inference rules plus what the real logs hold (seaglass tides-01..05, odyssey-01: death
+  counts match, no "unknown" species after the type filter).
+- **Cost if wrong / revisit when:** a new own-mon event type with a personality must join `MON_TYPES`.
+- **Refs:** .claude/skills/story-beats/scripts/record.py, tests/test_story_record.py
