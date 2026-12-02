@@ -1830,3 +1830,19 @@ player judged Tate & Liza's team out of reach within one stretch. No deaths, no 
      going; stop only at the call budget or a real block.
 508. `[rough]` `grind` with a Normal move stops `no_effect` on Ghost wilds (Route 121 Noctowl/Shuppet are Ghost here);
      one move for the whole session. `learn_move(None)` can chain into another member's learn prompt.
+
+## Run odyssey-01, stretch 24 (Sonnet player, about 220 tool calls), 2026-12-03
+
+Deposited Elpenor (at the cap) and levelled the uncapped six on trainers: Mossdeep gym Maura, Samantha, Blake, Macey;
+Route 126 swimmers Leonardo, Isobel, Dean, Nikki, Barry, Sienna, Pablo. Mentor evolved to Blissey, Ajax to Tentacruel.
+Caught Phaeacia (Mantine Lv27, Route 126 water). Zeus 36→40, Glaucus 35→38, Mentor 31→36, Atlas 30→34, Ajax 28→32.
+No deaths. Healed and saved in the Mossdeep Center (14.3). Tate & Liza not fought. 14 `narrate` lines.
+
+509. `[bug?]` Mossdeep gym: the player could not reach Hannah (6,3), Sylvia (7,5) or the leader. `get_state` grid shows
+     the floor's arrow/spin pads as walls ("#") while the screenshot shows arrow pads; `walk_to` says unreachable /
+     object in the way (beaten Nate, Virgil and the guide NPC stand in corridors). Unvisited pads (13,32), (11,35),
+     (21,10), (11,3) were "elevation"/no path. Pad pairs found: (3,28)<->(1,23), (1,33)->(20,24), (23,20)<->(9,18),
+     (7,18)->(8,12). The player did not `ask_user`. Also `get_state(detail=True)` put Nate at (9,8), `walk_to` at (9,9).
+510. `[rough]` Route 126 trainer Dean fought from one tile off his `area_info` position.
+511. `[world]` Mossdeep gym trainers are Lv36 here; Route 126 swimmers (Brenda needs Dive) are the best exp before
+     Tate & Liza; Route 124 surf wilds are Lv7-26, not worth grinding.
