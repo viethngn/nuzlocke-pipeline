@@ -3210,3 +3210,21 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   Gates on variables cleared at map load read unknown and never shut. The repo's seaglass extracted data was
   regenerated for places/script_events; emerald-us needs a re-extract.
 - **Refs:** pipeline/rom/extract/scan.py, pipeline/rom/extract/places.py, pipeline/exec/mart.py `_open_clerks`
+
+### D-278 · 2026-12-02 · general: trainer data lists every team sheet; a team list is not send-out order
+- **By:** user (the ruling: list all possible team sheets every time and let the player decide; report the team sheet
+  only, no AI-order knowledge in tools), claude (the change)
+- **Scope:** general
+- **Context:** odyssey-01 items 411 and 433. The Route 103 rival object was labelled "Brendan" for a male player (the
+  first trainer_battle row of a branching script). `boss_info("Wattson")` listed his party in party order, read as
+  send-out order; the game's AI picks replacements. Supersedes the rival filtering in D-147 (`variants_left_out`).
+- **Decision:**
+  - `room_objects` labels an object whose script can fight several trainers with all of them joined by " / "; `beaten`
+    is true once any is beaten.
+  - `boss_info`, `next_boss` and `area_info` list every rival variant, none filtered; each sheet carries the raw ROM
+    tags `for_starter` and `player_gender` only. No comparison with the run's starter or gender.
+  - Every boss view carries `team_note`: the list is the trainer's party (team sheet), not the order it sends them out,
+    and in doubles the first two are not necessarily the leads.
+- **Why:** tools hold no game logic; the player decides which sheet applies and how the AI will play.
+- **Cost if wrong / revisit when:** rival results are larger (route-110 trainers ~104 chars each).
+- **Refs:** pipeline/exec/executor.py `room_objects`, pipeline/nuzlocke/lookups.py `_variant_tags`, `TEAM_NOTE`
