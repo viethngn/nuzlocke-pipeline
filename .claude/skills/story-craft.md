@@ -89,15 +89,16 @@ A roll call of the fallen is a trap.
 
 An episode told at one distance and one speed reads as machine-made, however good each line is.
 
-The place that hurts and the place that breathes should not sound alike. Where it hurts, get close and slow down:
-short sentences, one thing at a time, little explained. Where it breathes, step back. A day can pass in a
-paragraph, and the teller can wander or joke.
+The place that hurts and the place that breathes should not sound alike. Which way each one goes is a choice,
+and the choice should change from episode to episode. A loss can come up close and slow, or from far off in a
+single plain sentence, or in one long run-on that never stops for breath. If every blow lands in clipped short
+lines, that is a habit too. Where it breathes, a day can pass in a paragraph and the teller can wander or joke.
 
-Play one moment out in real time, nearly turn by turn, and compress everything around it. The reader feels the
-change of speed.
+Often one moment wants playing out nearly turn by turn while everything around it is compressed. The reader feels
+the change of speed.
 
-Take one risk per episode, inside what the brief allows: the big moment seen from an odd angle, a joke in the middle
-of grief, a scene where nobody's feeling is said at all.
+Most episodes have room for a risk the brief allows: the big moment seen from an odd angle, a joke in the middle of
+grief, a scene where nobody's feeling is said at all. Don't force one where nothing fits.
 
 Find one image and let it do the work. A simile in every paragraph is a habit, and readers hear habits.
 

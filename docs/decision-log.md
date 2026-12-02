@@ -3826,3 +3826,14 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** a page set at two moments with one citation will be checked at that citation
   for both; if that misfires, ask drafts to cite per scene. Deferred on purpose: M15 to M22.
 - **Refs:** .claude/skills/story-{beats,shape,draft,review,continuity}/SKILL.md, tests/test_story_skills.py
+
+### D-315 · 2026-12-03 · general: story-craft Range leaves the direction of hurt and breathe open (refines D-313)
+- **By:** claude (re-review of the final fix wave; user approved the fix)
+- **Scope:** general
+- **Decision:** `## Range` no longer says where it hurts the telling gets close, slow and short. It says the hurt and
+  breathe places must differ and that how is a choice that changes between episodes (close and slow, far off in
+  one plain sentence, one long run-on). "Play one moment in real time" and "one risk per episode" become "often"
+  and "most episodes", not quotas. story-draft points at Range instead of listing the levers.
+- **Why:** a fixed direction gave every peak the same clipped register, itself a machine signal.
+- **Cost if wrong / revisit when:** if drafts lose contrast again, tighten with examples, not a rule.
+- **Refs:** .claude/skills/story-craft.md, .claude/skills/story-draft/SKILL.md
