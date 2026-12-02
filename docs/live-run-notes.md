@@ -1756,3 +1756,23 @@ Saved in Maxie's room, NOT healed, Lotos not yet buried. ~12 `narrate` lines.
      first rock). Maxie's Gliscor U-turns for ~50% and returns. Magma Hideout wilds give 250-800 exp each.
 489. `[play]` Lotos died attacking with a foe crit max at or above its HP: the preview showed it. Calypso at the cap
      was the only answer to Ursaring, so a capped Pokémon entered a boss fight and went over.
+
+## Run odyssey-01, stretch 20 (Sonnet player, about 177 tool calls), 2026-12-03
+
+Paused early by the overseer (to live-test the new `fly` tool). Left the Magma Hideout with an Escape Rope found in
+24.92, buried Lotos, benched Calypso (Lv43), added Alcinous (Slowpoke, taught Surf) and Elpenor (Shuppet, evolved to
+Banette). Played the Slateport Stern/Archie scene, then travelled Routes 118-121 to Lilycove and the Aqua Hideout
+door: the grunt at (13,11) still blocks it (flag 821 not set). Beat Julio, Dalton, Ranger Lorenzo, Kate & Joy; no
+deaths. Saved on Lilycove water at 0.5 (70,6), full HP, 6 badges, cap 42, about ¥32k. 9 `narrate` lines.
+
+490. `[world]` Seaglass: after the Stern interview the cutscene leaves the player in Slateport Harbor 9.9 (11,14);
+     flag 821 (Aqua Hideout grunt moves) needs a step on (8,11)-(8,13) of 9.9 by hand. `travel_to` away skips it.
+     `travel_to("9.9")` is no_path until the object at 0.1 (27/28,13) is talked to.
+491. `[gap]` Fly by hand from the Start menu is unusable for the player (blinking cursor, blank labels on non-town
+     squares, 15+ calls, abandoned). The `fly` tool (D-297/D-298) is merged, not yet live-tested.
+492. `[rough]` Escape Rope through `use_item` returned menu_desync but worked (landed on Jagged Pass 24.13).
+     Party-menu A after Start is sometimes swallowed and needs a repeat.
+493. `[rough]` Jagged Pass ledges: `travel_to` reports "blocked"; step over them by hand (same as 459).
+494. `[rough]` `grind` "danger" stops still return a ~6k-token preview each (455, 462).
+495. `[play]` The boulder reset was never needed (Escape Rope exit), so leave-and-re-enter stays unconfirmed (D-295).
+     Lavaridge Mart sells no Hyper Potions; Lilycove does.
