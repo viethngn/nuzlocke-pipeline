@@ -656,7 +656,7 @@ TOPICS: dict[str, dict] = {
                               "last), then the fewest steps; when that pick is not the nearest Center, nothing is "
                               "pressed: interrupted/choose_center with `center` (the pick and why) and `centers`: "
                               "call again with town=<name>. `center`: {town, map, steps, trainers_on_path, why}; "
-                              "`centers`, only on interrupted/choose_center and failed/no_path (every other result has "
+                              "`centers`, only on interrupted/choose_center, interrupted/trainer_ahead and failed/no_path (every other result has "
                               "`center` only): up to 6 reachable Centers by steps [{town, map, steps, trainers_on_path, "
                               "two_trainers?}]; `steps_note` (with `centers`): the steps come from the map graph, which does not know "
                               "scripted blocks (a road closed by the story, weather that needs an item). An unknown "

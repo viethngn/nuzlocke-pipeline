@@ -32,7 +32,7 @@ TILE_CANDIDATES = 12
 PACE_STEPS = 20
 HELD_WAIT = 300                              # frames waited once (nothing pressed) for a wanderer on a front tile to leave
 CENTERS_LISTED = 6                           # the Centers heal_at_center lists for the player to pick from
-CENTERS_STOPS = ("choose_center", "no_path")   # the stops that list `centers`; every other result has `center` only
+CENTERS_STOPS = ("choose_center", "trainer_ahead", "no_path")   # the stops that list `centers`; every other result has `center` only
 STEPS_NOTE = ("steps are walked on the map graph: it does not know scripted blocks (a road closed by the story, "
               "weather that needs an item)")
 HEAL_EFFECTS = {"heal_hp", "heal_percent", "heal_full"}     # items.json effects that restore HP
