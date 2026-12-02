@@ -1595,3 +1595,24 @@ Played on the tools from main (c467f325): the fix batch D-271..D-286 was not liv
      `interact` did not. Its Cooltrainers fight only on `interact`. `advance_dialog` stopped at its 77-press budget in
      the post-badge scene and needed a second call.
 448. `[text]` Slaking's Truant phase read "unknown" in the preview the turn after Norman's Hyper Potion.
+
+## Run odyssey-01, stretch 12 (Sonnet player, about 195 tool calls), 2026-12-02
+First stretch on the D-271..D-286 tools. Surf taught (Lotos) → Petalburg shopping → Route 103 double (Isabelle, Pete) →
+Route 118/110 trainers (Air Cutter cleared the Rose + Deandre double; Calypso's Play Rough killed Chester's birds) →
+Doduo **Antinous** (Route 118) → Girafarig **Eurycleia** (Route 119) → Rangers Catherine, Jackson → Weather Institute
+(Aqua grunts, **Shelly** beaten, gift Castform **Leucothea** to the PC) → rival May won, HM02 Fly. **Death: Nausicaa**
+(Skitty Lv25), switched in as a sacrifice so Penelope could take a Super Potion. Stopped healed and saved in Fortree's
+Center **without challenging Winona**: `boss_info` showed Skarmory (Gale Wings Aerial Ace, Flying Gem) OHKOing
+Penelope or Lotos and Calypso pinned at the cap. 16 `narrate` lines.
+
+449. `[rough]` `use_item("HM03 Surf")` failed unknown_item; only `hm03` worked. The bag shows the long name, so the
+     lookup should accept it (or the error should name the accepted form).
+450. `[bug]` `heal_at_center` from Route 118 failed "blocked" ("something not in the map data is there") at
+     (39,13)->(38,13); from Fortree it worked. Same class as 443/444; recheck what object stands there.
+451. `[rough]` `battle_turn` with a switch right after a trainer intro returned not_my_turn until
+     `{"advance": true}`; it should advance the intro itself or say so in the refusal.
+452. `[check]` Calypso reached the cap through Seaglass's split exp on Route 119 trainer fights (Play Rough KOs)
+     earlier than `exp_over_cap` suggested to the player; confirm the preview's split-exp estimate is not short now
+     (after 441's halving fix).
+453. `[world]` `grind` stops with "danger" when a wild foe can KO the lead: working as designed. Route 119 grass gives
+     600-800 exp per wild KO at Lv29-31.
