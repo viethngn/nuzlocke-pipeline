@@ -716,7 +716,7 @@ def _without_hits(out):
 
 @mcp.tool()
 def buy(item: str, qty: int = 1, town: str | None = None, confirm: bool = False, reason: str | None = None) -> dict:
-    """[act] Buy `qty` (1-99) of `item` at a Pokémon Mart: in a Mart it buys there; else it travels to the nearest Mart whose clerk sells the item, or to the one in `town` (a town, "<town> mart" or its map "g.n"). done/bought with `money`, `qty_in_bag` and `shop`; a `bought` event. failed/not_sold_here lists `sold_at` (where it is sold). The walk has travel_to's stops (`confirm=True` past encounter_at_risk); no fight_trainers or detour_limit. Refused with nothing pressed for an unknown, banned or unaffordable item or a bad quantity. `reason` is logged. Details: help("field")"""
+    """[act] Buy `qty` (1-99) of `item` at a Pokémon Mart: in a Mart it buys there; else it travels to the nearest Mart whose clerk sells the item, or to the one in `town` (a town, "<town> mart" or its map "g.n"). done/bought with `money`, `qty_in_bag` and `shop`; a `bought` event. failed/not_sold_here or no_path (not on foot) lists `sold_at`. The walk has travel_to's stops (`confirm=True` past encounter_at_risk); no fight_trainers or detour_limit. Refused with nothing pressed for an unknown, banned or unaffordable item or a bad quantity. `reason` is logged. Details: help("field")"""
     args = {"item": item, "qty": qty, "town": town, "confirm": confirm, "reason": reason}
     return _play("buy", args, lambda: _guard(lambda: _get_ctx()[2].buy(item, qty, town=town, confirm=confirm)))
 
