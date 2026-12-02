@@ -178,7 +178,7 @@ def catch_options(balls, *, catch_rate: int, max_hp: int, hp: int, status, ctx: 
     for name, count in balls:
         rate = catch_rate_adjust(name, catch_rate, ctx, gen)
         p = catch_chance(rate, max_hp, hp, status, ball_modifier(name, ctx, gen))
-        out.append({"ball": name, "count": count, "chance": round(p, 3)})
+        out.append({"ball": name, "count": count, "chance": 1.0 if p >= 1 else min(round(p, 3), 0.999)})   # below 1 never shows as a sure catch
         note = unknown_note(name, ctx)
         if note:
             out[-1]["note"] = note
