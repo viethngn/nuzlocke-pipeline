@@ -1673,3 +1673,26 @@ Cristin → **Lilycove City**, healed and saved. No deaths, no catches. 13 `narr
      labels on unvisited stops and "Can't use that here" indoors; still no tool (460).
 467. `[world]` HM moves cannot be forgotten in Seaglass: `learn_move` returns forget_refused on an HM slot, so Cut and
      Fly are permanent. Poison does not hurt outside battle in this ROM.
+
+## Run odyssey-01, stretch 16 (Sonnet player, about 219 tool calls), 2026-12-02
+Lilycove: rival **May** (Tropius, Sceptile, Ninetales, Pelipper) won → restock (5 Antidotes, 6 Hyper Potions, 10 Great
+Balls) → Exp. Share turned **on** → Route 121 grind → Route 122: Slowpoke **Alcinous** Lv34 caught (boxed) → Mt. Pyre:
+Shuppet **Elpenor** Lv29 caught (boxed); Pokéfan Vanessa, Mark + Leah (double), Zander, Kayla, Gabrielle, William,
+Atsushi. Calypso reached the cap (42); the rest Lv34-38. Tate & Liza not reached. Healed and saved at the Lilycove
+Center. No deaths. 7 `narrate` lines.
+
+468. `[bug]` **`buy("Antidote")` with no town walked out to Route 121 grass** (and met a wild Shuppet) instead of the
+     Lilycove Department Store; `buy(town="Lilycove City")` said no_path while rival May stood at (27,7). no_path
+     should name the blocking NPC (as trainer_ahead does), and a buy with no town should not pick a Mart through
+     wild grass when the player is in a town with one.
+469. `[rough]` `travel_to([24,21])` / `travel_to([24,22])` on Mt. Pyre walked back down the mountain through wild
+     floors to reach maps one warp away (24.15 (3,6) leads into 24.21); 24.20 is a dead end off the summit path.
+470. `[rough]` `heal_at_center` from Mt. Pyre was cut by wilds three times, and each interruption returned a ~4k-token
+     `centers` list. The list belongs on a no_path/ambiguous answer, not on every interruption.
+471. `[rough]` `grind` stops on any status and refuses with a paralyzed lead when there is no Paralyze Heal (456);
+     it also does not notice the lead's chosen move is out of PP (Pluck at 0 PP).
+472. `[rough]` `learn_move` prompts each cost a call and ~4k tokens of option text; with the Exp. Share on they come
+     several times a stretch.
+473. `[world]` Exp. Share on gives every party member exp per kill (about 500-1,700 each on Route 121 / Mt. Pyre);
+     at the cap it banks without a level (Calypso). Kecleon's Color Change makes it a poor grinder. Wild Miltank
+     uses Bide; Sunflora/Weepinbell/Gloom/Shuppet/Jynx paralyze.
