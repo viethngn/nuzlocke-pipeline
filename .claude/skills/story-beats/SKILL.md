@@ -45,9 +45,9 @@ You read files only. Never call `nuz` tools, and never edit the brief.
    span's ids (`try-2-e000000-e000011.md`). The file has these sections, in this order:
 
    - `## Candidate beats`: one bullet each. What happened in plain words, its ids in brackets, and why it might
-     matter to this teller. Good candidates: a death and the turns before it, an escape on single-digit HP, a
-     catch that took several balls, a reused name, an evolution, a badge. Several events can make one beat; a
-     routine fight makes none.
+     matter to this teller. Good candidates: a death and the turns before it, an escape on single-digit HP (a turn
+     line ending "left at 3 HP"), a catch that took several balls, a reused name, an evolution, a badge. Several
+     events can make one beat; a routine fight makes none.
    - `## Scene openings`: moments a scene could be built on: a line an NPC said (the game's text may be quoted),
      the first visit to a map, the place where something happened. One line each, with its id.
    - `## What the player felt`: the player's narration as fact and feeling, in your own words. "Before the
@@ -75,6 +75,7 @@ Made up; the names and ids belong to no run or fixture:
 
 ```markdown
 ## Candidate beats
-- Wren, the Cindrel caught on the first route, dies to a trainer's Gloomrat at Lv12 in Ashfield Gym, three turns
-  after surviving on 3 HP [run-b:e004210] [run-b:e004207]. The teller swore Wren would never fight that gym.
+- Wren, the Cindrel caught on the first route, dies to a trainer's Gloomrat at Lv12 in Ashfield Gym
+  [run-b:e004210], three turns after a hit left it at 3 HP [run-b:e004207]. The teller swore Wren would never
+  fight that gym.
 ```

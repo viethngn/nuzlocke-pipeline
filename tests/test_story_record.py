@@ -76,6 +76,13 @@ def test_line_names_the_place():
     assert " @ " not in record.line({"qid": "e1", "type": "badge", "data": {"badge": 1}}, names)
 
 
+def test_turn_line_shows_our_mon_left_on_low_hp():
+    evs = record.load_runs([TRY2]); names = record.species_names(TRY2)
+    assert record.line(evs[4], names).endswith("used Vine Lash; Sproutling left at 3 HP")
+    hits = [{"side": "you", "target": "Gustling", "hp_after": 2}, {"side": "foe", "target": "Moss", "hp_after": 0}]
+    assert "left at" not in record.line({"qid": "e1", "type": "turn", "data": {"hits": hits}}, names)
+
+
 def test_cli_prints_lines(capsys):
     assert record.main([str(TRY1), "--kinds", "outcome"]) == 0
     assert "death" in capsys.readouterr().out

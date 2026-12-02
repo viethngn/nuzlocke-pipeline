@@ -3623,3 +3623,17 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   wild one).
 - **Cost if wrong / revisit when:** lines get longer; if the place makes them hard to scan, move it to the end.
 - **Refs:** .claude/skills/story-beats/scripts/record.py, .claude/skills/story-beats/SKILL.md, tests/test_story_record.py, D-303
+
+### D-305 · 2026-12-03 · general: record.py turn lines show our mon left on low HP (refines D-304)
+- **By:** claude (task 4 review fix round 2; ruling from the coordinator)
+- **Scope:** general
+- **Decision:** a `turn` line adds `<target> left at <hp_after> HP` for each hit in `data.hits` with
+  `side: "foe"` that our mon survives (`hp_after` > 0), after `used <move>`, joined with `; `. The fixture's try-2
+  turn (e000004) now carries a foe hit leaving the Sproutling at 3 HP. The story-beats example cites a turn id for
+  its 3 HP clause, and the candidate list points at the "left at N HP" line.
+- **Why:** close calls on low HP are a core beat in the spec, and before this the tool could not show a mon's own
+  HP after a hit it survived (ko lines show only the KO'd foe, `--state-at` has no HP). Real turn events carry
+  `data.hits` (checked read-only in a real run's events.jsonl).
+- **Cost if wrong / revisit when:** every surviving hit is listed, so a long fight's lines grow; filter to low HP
+  only if lines get noisy. Hits our side takes from something other than a foe move (poison, recoil) are not shown.
+- **Refs:** .claude/skills/story-beats/scripts/record.py, tests/test_story_record.py, tests/fixtures/story/roms/fixture-rom-a/runs/try-2/events.jsonl, .claude/skills/story-beats/SKILL.md, D-304
