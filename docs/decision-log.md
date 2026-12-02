@@ -3568,3 +3568,20 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   through; a genre word missing from the allowlist makes the test fail on a harmless skill line (add it there).
 - **Refs:** .claude/skills/story-craft.md, .claude/skills/NOTICE, .claude/skills/story-beats/resources/,
   docs/stories/README.md, tests/test_story_skills.py
+
+### D-302 · 2026-12-03 · general: leak test catches cast-list names and the teller; craft examples vary register (refines D-301)
+- **By:** claude (task 3 review fix round 1 from the coordinator)
+- **Scope:** general
+- **Decision:**
+  - The leak test's proper nouns now include the first word of a heading, bullet, numbered or bold line (cast lists
+    in `invented.md` use these) and words after quotes or brackets; only a plain paragraph's first word and words
+    after `.!?` count as sentence starts. Each brief's front-matter `teller` is added as a name unless it is "none".
+  - To keep that wider net quiet, a candidate is dropped if its own file or the skill text uses it in lower case:
+    a word the skills use as ordinary vocabulary is not a leaked name.
+  - `story-craft.md` says its examples show a move, not a register (the brief and `voice_samples` set the
+    register), and adds two loud/comic stronger examples next to the quiet ones.
+- **Why:** review found `## Name`, `- Name: trait` and a quoted YAML teller all slipped through D-301's heuristic;
+  and every stronger example was the same deadpan prop beat, which would teach one house style.
+- **Cost if wrong / revisit when:** a real name that is also a common word the skills use in lower case is not
+  checked; switch to an explicit cast list in the brief if that matters.
+- **Refs:** tests/test_story_skills.py, .claude/skills/story-craft.md, D-301
