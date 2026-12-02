@@ -1798,3 +1798,23 @@ both benched. Stopped before Tate & Liza in the Mossdeep Center, healed and save
      exp and goes over. Antinous and Phemius (the Tate & Liza answers) are now benched until the cap rises.
 501. `[world]` Seaglass: freeze does not thaw in the field; Matt is not in bosses.json (`boss_info` "unknown boss");
      the Aqua Hideout Electrode statics use the area's encounter.
+
+## Run odyssey-01, stretch 22 (Sonnet player, about 150 tool calls), 2026-12-03
+
+Built a Tate & Liza six from uncapped Pokémon: Glaucus (Horsea, evolved to Seadra) and Zeus (Electrode) joined.
+Ground on Route 121 with Exp. Share; Proteus and Penelope reached the cap and were deposited per D-301, then taken back.
+**Alcinous (Slowbro Lv40) died** to a wild Miltank's Bide (5 HP left, 45 stored; it released more than Alcinous's 92 HP).
+`boss_info(vs_party)` showed Mismagius/Lunatone/Claydol's Moonblast and Psychic 2HKO or OHKO most of the team, so the
+player stopped before the fight. Saved and healed in the Lilycove Center (13.6). 13 `narrate` lines.
+
+502. `[correction]` My s22 brief said all Mossdeep gym trainers were beaten (from the s21 report). The log shows six
+     beaten (Preston, Clifford, Kathleen, Nicholas, Virgil, Nate); Hannah, Sylvia, Blake, Samantha, Macey and Maura
+     are not, and `area_info` said so correctly.
+503. `[ruling-check]` `fly` refused no_fly_user and `pc_withdraw` refused the benched Antinous (Lv43 over cap 42):
+     both as ruled (D-300). The player walked.
+504. `[rough]` `grind` stops often (status, stat drops, danger, no_effect, no_pp, bide_stored, evolution), each with a
+     ~3k-token preview; it never switches, so a type-immune foe interrupts it.
+505. `[rough]` `travel_to` / `pc_withdraw` / `heal_at_center` legs over Mossdeep's unused water meet wild battles
+     (dupes here; `on_wild="run"` handled them).
+506. `[play]` Alcinous died attacking a Pokémon storing Bide: Bide returns double the damage taken, typeless.
+     The preview showed it storing; the player guessed the release.
