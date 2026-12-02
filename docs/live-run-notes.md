@@ -1696,3 +1696,25 @@ Center. No deaths. 7 `narrate` lines.
 473. `[world]` Exp. Share on gives every party member exp per kill (about 500-1,700 each on Route 121 / Mt. Pyre);
      at the cap it banks without a level (Calypso). Kecleon's Color Change makes it a poor grinder. Wild Miltank
      uses Bide; Sunflora/Weepinbell/Gloom/Shuppet/Jynx paralyze.
+
+## Run odyssey-01, stretch 17 (Sonnet player, about 147 tool calls), 2026-12-02
+Lilycove (5 Paralyze Heals) → Routes 121/122 → Mt. Pyre: Hex Maniacs Tasha and Valerie, Psychic Cedric, Young Couple
+Dez & Luke (double), four Team Aqua grunts on the summit; Archie takes the Red Orb, the **Magma Emblem** received →
+Lilycove's way east is closed (flags 112/852, set by beating Aqua Admin Matt in 24.25) → Aqua Hideout (24.23): a grunt
+at (13,11) blocks the way north ("Are you a TEAM MAGMA grunt?"). **Stopped at a puzzle** (`ask_user` q001), healed and
+saved. No deaths, no catches; Lilycove's water encounter still unused. Exp. Share turned off (Calypso 521 exp from
+Lv43). Party Lv35-42. 11 `narrate` lines.
+
+474. `[bug]` Cap-warning exp estimates (`exp_over_cap` / gain_up_to) overstate about 2x: "gain_up_to 1934" for
+     Calypso was 385 and 422 for the two KOs.
+475. `[world]` Exp. Share on used-area wild kills gave the bench only ~55-110 exp each; trainer fights give far more
+     (~1,300 Phemius on a Gengar, ~2,000 each in a double). This contradicts s16's 500-1,700 per wild kill (473);
+     levels or the level of the foes may explain it. Unverified.
+476. `[rough]` `heal_at_center` / `travel_to` payloads with the full `centers` list ~5k tokens (470).
+477. `[rough]` `walk_to` fight_trainers=True stopped one tile short of a double's sight line; `step` finished it (461).
+478. `[check]` `get_state` grid in Aqua Hideout showed a wall between the water and an item-ball island that the
+     screenshot shows adjacent. Unresolved.
+479. `[rough]` A switch refused with `trapped` (Shadow Tag) left the party menu open; `press_buttons` [B,B] needed.
+     Double-battle move indexes are 0-3; Surf as index 4 gave illegal_action (correct, but the error could say why).
+480. `[puzzle]` Aqua Hideout grunt at (13,11) stays until flag 821, set by stepping on Slateport 9.9 (8,11)-(8,13)
+     while var 0x40A0 == 1. Put to the user as q001.
