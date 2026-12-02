@@ -51,10 +51,11 @@ You read files only. Never call `nuz` tools, and never edit the brief.
 
 5. **Offer alternate takes on the pivotal pages, each changing one named variable.** The pivotal pages are the
    ones the shape names under `## Where it breathes, where it hurts`. For each, write one or two takes to
-   `<story folder>/episodes/<episode>-takes.md`, headed `## Page N, take B: <variable>` (or the scene title for
-   prose). The variable is one thing, and the rest of the page stays as it was: who speaks first, whether the death
-   is shown or happens offstage, the panel the blow lands on, a line said or held back. A take that changes several
-   things tells the author nothing about any of them.
+   `<story folder>/takes/<episode>.md`, never into `episodes/`, which holds only the episodes the next skill reads.
+   Head each take `## Page N, take B: <variable>` (or the scene title for prose). The variable is one thing, and
+   the rest of the page stays as it was: who speaks first, whether the death is shown or happens offstage, the panel
+   the blow lands on, a line said or held back. A take that changes several things tells the author nothing about
+   any of them.
 
 6. **Reread once for machine signals.** Go through "Machine signals" in the craft file against the draft and fix
    what is a pattern, not a single choice. The craft file's review questions belong to `story-review`: never draft

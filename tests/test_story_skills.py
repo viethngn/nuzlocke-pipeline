@@ -166,3 +166,9 @@ def test_story_draft_names_its_output_and_rules():
 def test_story_draft_does_not_draft_from_review_questions():
     text = (SKILLS / "story-draft/SKILL.md").read_text()
     assert re.search(r"review questions.{0,80}never", text, re.I | re.S)
+
+
+def test_story_draft_keeps_takes_out_of_episodes():
+    text = (SKILLS / "story-draft/SKILL.md").read_text()
+    assert "<story folder>/takes/<episode>.md" in text
+    assert not re.search(r"episodes/[^`\s]*takes", text)
