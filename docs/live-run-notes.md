@@ -1546,3 +1546,16 @@ yet, after the prompt said narration is half the job and named a target.
      skipped or lost them. A status (sleep) stayed on Telemachus out of battle until a Center, as in the games.
 437. `[rough]` Wild battles on used areas keep stopping `travel_to`/`heal_at_center` (2-3 calls each); `heal_at_center`
      without a town stops with choose_center when trainers stand on the way to the nearest one.
+
+## Run odyssey-01, stretch 9 (Sonnet player, about 250 tool calls), 2026-12-02
+Route 113 (Ponyta Helios; Jaylen, Twins, Madeline, Lao, Sophie + Coby) → Fallarbor → Route 114 (Swablu Athena; Lucas,
+Lenny, Angelina, Nancy, Bernie) → Meteor Falls (Zubat Tiresias; Magma/Archie scene) → Route 112 cable car → Mt. Chimney
+(Magma grunt double beaten). No deaths. Stopped at the budget on Mt. Chimney (24.12, 10,16), saved but not healed;
+Tabitha and Maxie still ahead. 22 `narrate` lines.
+
+438. `[rough]` `battle_turn({"run": true})` right after a wild battle starts fails not_my_turn: every run costs two
+     calls (advance, then run). Constant wild battles on used caves (Fiery Path, Route 113) make crossings expensive.
+439. `[text]` The Great Ball's catch preview showed 100% on a damaged Swablu (the catch worked; the odds may be
+     overstated). The Meteor Falls scene did not open the cable car by itself; it was running anyway.
+440. `[world]` Mt. Chimney: `travel_to("Jagged Pass")` is blocked by flag 926 until Maxie's scene (object at 24.12
+     (13,6)); `travel_to([24,12,13,7])` routes to the grunts and Maxie.
