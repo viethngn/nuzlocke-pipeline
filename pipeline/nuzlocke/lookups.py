@@ -575,9 +575,8 @@ def _area_trainers(ex, a, state, mn, starter=None) -> dict[str, list[dict]]:
     """The trainer_battle events on the area's maps (script_events.json) joined with trainers.json, by map name
     ("Name (group.num)" when several maps share that name). `beaten` is the game's trainer flag
     (absent with no state, null when the flags are not read); a beaten trainer's team is left out to keep a busy
-    route short. A rival's fight for another starter or the other player gender (state.player_gender) is left out
-    where this run's fight stands on the same tile (bosses.json variants, as boss_info does); any other variant stays
-    with variant_unknown."""
+    route short. Every rival variant (bosses.json: each starter's and player gender's fight) is listed, none picked:
+    one not known to be this run's starter's has variant_unknown, and player_gender names the gender it is for."""
     ev = ex._load("script_events") or []
     ev = ev if isinstance(ev, list) else ev.get("events", [])
     maps = set(a.get("maps") or [])
@@ -591,14 +590,7 @@ def _area_trainers(ex, a, state, mn, starter=None) -> dict[str, list[dict]]:
                 tiles.append([e["x"], e["y"]])
     trs = {t.get("id"): t for t in ex._load("trainers") or []}
     tags = {b.get("trainer"): b["variant"] for b in ex.bosses if b.get("variant")}
-    gender = getattr(state, "player_gender", None)
     mine = lambda tid: tid in tags and tags[tid].get("starter") == starter     # noqa: E731
-    other = lambda tid: tid in tags and bool(starter and not mine(tid)     # noqa: E731
-                                             or gender and tags[tid].get("player_gender") not in (None, gender))
-    ours = {(k[1], *xy) for k, (_, tiles) in seen.items() if k[0] in tags and not other(k[0]) for xy in tiles}
-    # another starter's or gender's fight goes only where this run's fight stands on the same tile; else it may be
-    # the only one
-    seen = {k: v for k, v in seen.items() if not (other(k[0]) and any((k[1], *xy) in ours for xy in v[1]))}
     name_of = {m: mn.get(m) or e.get("map_name") or m for (_, m, *_), (e, _) in seen.items()}
     shared = {n for n in name_of.values() if sum(v == n for v in name_of.values()) > 1}
     out: dict = {}
@@ -726,6 +718,10 @@ def _boss_at(ex, trainer, mn) -> list[dict]:
     return rows
 
 
+TEAM_NOTE = ("`team` is the trainer's party list (its team sheet), not the order it sends them out; in a double "
+             "battle the first two are not necessarily the two leads")
+
+
 def _boss_view(ex, b, cap_only=False, starter=None) -> dict:
     mn = _map_names(ex)
     tr = next((t for t in ex._load("trainers") or [] if t.get("id") == b.get("trainer")), None)
@@ -739,7 +735,7 @@ def _boss_view(ex, b, cap_only=False, starter=None) -> dict:
                      **({"ability": t["ability_name"]} if t.get("ability_name")
                         else ability_one_of(ex, t.get("species"))),
                      **{k: t[k] for k in ("ability_basis", "nature") if t.get(k)},
-                     "ivs": t.get("ivs")} for t in b.get("team") or []]}
+                     "ivs": t.get("ivs")} for t in b.get("team") or []], "team_note": TEAM_NOTE}
     if starter and b.get("kind") == "rival":
         out["variant"] = _variant(b, starter)
     areas = dict.fromkeys(a for m in b.get("maps") or [] if (a := ex.map_area.get(m)))
@@ -758,30 +754,23 @@ def boss_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
         return _boss_view(ex, by_id[name_or_id], starter=starter)
     q = _norm(name_or_id)
     hits = [b for b in bosses if _norm(b["name"]) == q or _norm(b["id"]) == q]
-    left_out = 0
-    if starter and len(hits) > 1:       # a rival's fights for another starter are not this run's: leave them out
-        mine = [b for b in hits if not _variant(b, starter).startswith("not yours")]
-        hits, left_out = mine, len(hits) - len(mine)
-    gender = getattr(state, "player_gender", None)
-    if gender and len(hits) > 1:        # the other player gender's fights too, while one tagged for this one stays
-        mine = [b for b in hits if (b.get("variant") or {}).get("player_gender") in (None, gender)]
-        if any((b.get("variant") or {}).get("player_gender") == gender for b in mine):
-            hits, left_out = mine, left_out + len(hits) - len(mine)
-    extra = {"variants_left_out": left_out, "starter": starter, "player_gender": gender} if left_out else {}
+    # every fight of that name stays (no starter or gender picks one): which one applies is the player's call
     if len(hits) == 1:
-        return {**_boss_view(ex, hits[0], starter=starter), **extra}
+        return _boss_view(ex, hits[0], starter=starter)
     main = [b for b in hits if b.get("segment")]
     if len(hits) > 1 and len(main) == 1:
-        return {**_boss_view(ex, main[0], starter=starter), "other_ids": [b["id"] for b in hits if b is not main[0]],
-                **extra}
+        return {**_boss_view(ex, main[0], starter=starter), "other_ids": [b["id"] for b in hits if b is not main[0]]}
     if len(hits) > 1:
         mn = _map_names(ex)
         return {"error": f"{name_or_id!r} matches several bosses; pass an id",
                 "did_you_mean": [b["id"] for b in hits],       # every match: a rival's late fights come last
-                "matches": [{"id": b["id"], "segment": b.get("segment"), "kind": b.get("kind"),
+                "matches": [{"id": b["id"], "name": b["name"], "class": b.get("class_name"),
+                             "segment": b.get("segment"), "kind": b.get("kind"),
                              "maps": [mn.get(m) or m for m in b.get("maps") or []],
-                             **({"variant": _variant(b, starter)} if starter and b.get("kind") == "rival" else {})}
-                            for b in hits], **extra}
+                             "team": [f"{t['species_name']} Lv{t['level']}" for t in b.get("team") or []],
+                             **({"variant": _variant(b, starter)} if starter and b.get("kind") == "rival" else {}),
+                             **({"player_gender": g} if (g := (b.get("variant") or {}).get("player_gender")) else {})}
+                            for b in hits], "team_note": TEAM_NOTE}
     trs = {f"{slug(t['name'])}-{t['id']}": t for t in ex._load("trainers") or [] if t.get("party") and t.get("name")}
     picks = [k for k, t in trs.items() if k == name_or_id or _norm(t["name"]) == q]    # no boss: any trainer
     if len(picks) == 1:
