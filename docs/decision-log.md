@@ -3165,3 +3165,17 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** live hints change only after `nuz extract --only flag_setters` (not run during the
   live run). A single unreachable seller still returns travel_to's own no_path without `sold_at`.
 - **Refs:** pipeline/rom/extract/flags.py, pipeline/exec/travel.py `_moved_text`, pipeline/exec/mart.py `_reach_clerk`
+
+### D-275 · 2026-12-02 · general: travel_to keeps every leg's unused-encounter note and shows it
+- **By:** claude
+- **Scope:** general
+- **Context:** odyssey-01 items 416 and 442 read as "travel_to crossed an unused area without encounter_at_risk".
+  Every leg already runs walk_to's check: with balls and a healthy lead the rule is to walk on with a note, not stop
+  (help("rules"): the stop is for no balls, a dead lead or one below half HP, or one alive while another waits). The
+  real fault: each leg's note overwrote the last, so only the final leg's survived and it never named its leg.
+- **Decision:** `grass.note` holds one "leg N: <area>'s encounter is still unused..." line per leg, without repeats;
+  when the trip has no other hint, the note is also the hint. No rule change.
+- **Why:** the player must see every unused area the trip crossed.
+- **Cost if wrong / revisit when:** if the user wants a stop before every unused area whatever the party, that is a
+  rule change for a new entry.
+- **Refs:** pipeline/exec/travel.py `_leg_note`, tests/test_travel.py

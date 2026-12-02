@@ -179,6 +179,15 @@ def ride_doubt(edge: dict, s, gates: GateView | None = None) -> str | None:
     return "this ride may not be offered yet: " + "; ".join(why) if why else None
 
 
+def _leg_note(grass: dict, n, r: dict) -> None:
+    """Add a walk's grass note (an unused area's encounter the way crossed) to the trip's, naming its leg: every
+    leg's note is kept, not only the last."""
+    if note := (r.get("grass") or {}).get("note"):
+        line = f"leg {n}: {note}"
+        if line not in (grass.get("note") or ""):
+            grass["note"] = "; ".join(x for x in (grass.get("note"), line) if x)
+
+
 # -- live gates ---------------------------------------------------------------------------------
 
 @dataclass
@@ -944,8 +953,7 @@ class TravelMixin:
                 if "detour_steps" in r["trainers"]:
                     trainers["detour_steps"] = trainers.get("detour_steps", 0) + r["trainers"]["detour_steps"]
                     trainers.setdefault("short_way", []).extend(r["trainers"]["short_way"])
-            if (r.get("grass") or {}).get("note"):
-                grass["note"] = r["grass"]["note"]
+            _leg_note(grass, n, r)
 
         s = self._state()
 
@@ -960,6 +968,8 @@ class TravelMixin:
                     where = ", ".join(f"leg {n} (map " + ", ".join(x for x in (maps.get(n), names.get(maps.get(n))) if x)
                                       + ")" for n in grass["needed_legs"])
                     hint = f"no way around the tall grass on {where}: walked through it (a wild battle may start)"
+            if hint is None and grass.get("note"):      # an unused area's encounter the trip crossed: never silent
+                hint = grass["note"]
             out = goal_result(status, goal, reason, total["steps"], st, hint)
             out["legs"] = legs
             out["grass"] = grass
@@ -1358,8 +1368,7 @@ class TravelMixin:
         # an edge may walk several times and return only its last walk: each walk's own grass counts here
         if (r.get("grass") or {}).get("needed") and leg["leg"] not in grass["needed_legs"]:
             grass["needed_legs"].append(leg["leg"])
-        if (r.get("grass") or {}).get("note"):
-            grass["note"] = r["grass"]["note"]
+        _leg_note(grass, leg["leg"], r)
         return r
 
     def _do_edge(self, nav: Nav, edge: dict, s, world, avoid_grass, grass, leg, fight=False, confirm=True,

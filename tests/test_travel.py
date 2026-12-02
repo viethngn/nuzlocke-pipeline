@@ -600,7 +600,67 @@ def test_unused_grass_stops_a_leg_until_confirmed_and_its_note_reaches_the_resul
                                                                              "note": "Route 101 is unused"}}
     sim.on_walk = on_walk
     r = sim.travel_to([0, 1], confirm=True)
-    assert r["status"] == "done" and r["grass"]["note"] == "Route 101 is unused" and sim.confirms[-1] is True
+    assert r["status"] == "done" and r["grass"]["note"] == "leg 1: Route 101 is unused" and sim.confirms[-1] is True
+
+
+def _two_leg_sim(note1, note2, risk_on=None):
+    """0.0 -> 0.3 (a connection: leg 1) -> 0.4 (a warp: leg 2); each leg's last walk carries its grass note."""
+    sim = Sim()
+
+    def on_walk(sim, x, y):
+        if risk_on and (x, y) == risk_on:
+            return {"status": "interrupted", "reason": "encounter_at_risk", "steps": 0, "hint": "no balls",
+                    "grass": {"avoided": False, "needed": True, "note": "at risk"}}
+        if (x, y) == (8, 2):
+            r, note = warp_to(sim, "0.3", (0, 0)), note1
+        elif (x, y) == (1, 1):
+            r, note = warp_to(sim, "0.4", (1, 1)), note2
+        else:
+            return None
+        return {**r, "grass": {"avoided": False, "needed": True, "note": note}} if note else r
+    sim.on_walk = on_walk
+    return sim
+
+
+def test_every_legs_unused_area_note_is_kept_and_names_its_leg():
+    r = _two_leg_sim("Route 101's encounter is still unused", "Route 102's encounter is still unused").travel_to([0, 4])
+    assert r["status"] == "done" and len(r["legs"]) == 2
+    assert r["grass"]["note"] == ("leg 1: Route 101's encounter is still unused; "
+                                  "leg 2: Route 102's encounter is still unused")
+
+
+def test_the_same_area_note_twice_is_not_repeated():
+    from pipeline.exec.travel import _leg_note
+    g = {"avoided": True, "needed_legs": []}
+    for _ in range(2):           # one leg reporting its note again (an edge that walks twice) adds nothing
+        _leg_note(g, 1, {"grass": {"note": "Route 101 is unused"}})
+    assert g["note"] == "leg 1: Route 101 is unused"
+    _leg_note(g, 2, {"grass": {"note": "Route 101 is unused"}})        # another leg is another line
+    assert g["note"] == "leg 1: Route 101 is unused; leg 2: Route 101 is unused"
+    _leg_note(g, 3, {})
+    assert g["note"].count("leg") == 2
+
+
+def test_an_empty_hint_is_filled_with_the_note_and_an_own_hint_is_kept():
+    r = _two_leg_sim("Route 101 is unused", "Route 102 is unused").travel_to([0, 4], avoid_grass=False)
+    assert r["hint"] == r["grass"]["note"] == "leg 1: Route 101 is unused; leg 2: Route 102 is unused"
+    r = _two_leg_sim(None, None).travel_to([0, 4])
+    assert "hint" not in r and "note" not in r["grass"]
+    sim = _two_leg_sim("Route 101 is unused", None)       # a result with its own hint keeps it
+    inner = sim.on_walk
+    sim.on_walk = lambda s, x, y: ({**inner(s, x, y), "grass": {"avoided": False, "needed": True,
+                                    "note": "Route 101 is unused"}} if (x, y) == (8, 2) else inner(s, x, y))
+    r = sim.travel_to([0, 4], avoid_grass=True)
+    assert r["hint"].startswith("no way around the tall grass on leg 1") and "Route 101" not in r["hint"]
+    assert r["grass"]["note"] == "leg 1: Route 101 is unused"
+
+
+def test_an_at_risk_party_stops_before_the_unused_tiles_with_encounter_at_risk():
+    sim = _two_leg_sim("Route 101 is unused", "Route 102 is unused", risk_on=(1, 1))
+    r = sim.travel_to([0, 4], confirm=False)
+    assert r["status"] == "interrupted" and r["reason"] == "encounter_at_risk" and "no balls" in r["hint"]
+    assert "confirm=True" in r["resume"] and sim.confirms == [False, False, False]
+    assert (1, 1, False) == sim.walks[-1] and not sim.s.map_num == 4      # leg 2 never crossed
 
 
 def test_plan_crosses_a_connection_then_a_warp():
