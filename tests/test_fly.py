@@ -57,9 +57,9 @@ def test_cursor_path_goes_to_the_corner_then_to_the_square():
 class FlyGame(Game):
     """Game plus a Fly user whose submenu has two field-move entries (Cut, Fly) and a Fly map with a blind cursor."""
 
-    def __init__(self, refuse=None, step=1, **kw):
+    def __init__(self, refuse=None, step=1, sub=(0, 7, 12, 1, 3, 6), **kw):
         super().__init__(held=(0, 0), **kw)
-        self.map, self.cx, self.cy, self.refuse, self.step = (0, 20), 9, 7, refuse, step
+        self.map, self.cx, self.cy, self.refuse, self.step, self.sub = (0, 20), 9, 7, refuse, step, list(sub)
         self.keys = []
 
     def sync(self):
@@ -88,7 +88,7 @@ class FlyGame(Game):
     def on_party(self, k):
         super().on_party(k)
         if self.screen == "sub" and self.pcur == 1:
-            self.sub_ids = [0, 7, 12, 1, 3, 6]          # SUMMARY, Cut (7 + 0), Fly (7 + 5), SWITCH, ITEM, CANCEL
+            self.sub_ids = list(self.sub)       # default: SUMMARY, Cut (7 + 0), Fly (7 + 5), SWITCH, ITEM, CANCEL
 
     def on_sub(self, k):
         if k == "A" and self.sub_ids[self.cur] >= 7:
@@ -102,12 +102,12 @@ class FlyGame(Game):
         super().on_sub(k)
 
 
-def fly_exec(g, visited=(0, 1, 2), map_type=3, badges=(1, 2, 3, 4, 5, 6)):
+def fly_exec(g, visited=(0, 1, 2), map_type=3, badges=(1, 2, 3, 4, 5, 6), known=("Cut", "Tackle", "Fly")):
     flags = bytearray(0x120)
     for i in visited:
         f = 0x86F + i
         flags[f // 8] |= 1 << (f % 8)
-    names = [["Tackle"], ["Cut", "Tackle", "Fly"]]
+    names = [["Tackle"], list(known)]
 
     def state(c, p):
         mons = [NS(personality=m["p"], held_item=0, nickname=f"M{i}", species=1, level=30, hp=20, max_hp=20, status=0,
@@ -219,3 +219,46 @@ def test_an_unexpected_fly_screen_names_the_screen_left_open():
     r = ex.fly("Rustboro City")
     assert r["status"] == "interrupted" and r["reason"] == "menu_desync", r
     assert "Fly map" in r["hint"] and "party menu" not in r["hint"] and g.screen == "flymap" and g.keys == []
+
+
+def test_fly_map_unverified_is_dropped_once_the_profile_has_its_id():
+    g = FlyGame()
+    ex = fly_exec(g)
+    ex.profile.mode_signatures["fly_map"] = CB_FLY
+    r = ex.fly("Rustboro City")
+    assert r["reason"] == "flew" and "unverified" not in r["fly_map"], r
+
+
+def test_extra_field_entries_after_the_known_ones():
+    """Seaglass (run-live-checks-4): a Fly user with HM01 in the bag shows Fly, then Cut it has not learned."""
+    g = FlyGame(sub=(0, 12, 7, 1, 3, 6))
+    r = fly_exec(g, known=("Fly", "Tackle")).fly("Rustboro City")
+    assert r["reason"] == "flew" and g.bad == [], r
+
+
+def test_fewer_field_entries_than_known_moves_refuses():
+    g = FlyGame(sub=(0, 12, 1, 3, 6))
+    r = fly_exec(g, known=("Cut", "Fly", "Surf")).fly("Rustboro City")
+    assert r["reason"] == "entry_not_found" and g.bad == [] and g.keys == [], r
+
+
+def test_field_entries_named_from_the_roms_field_move_table(monkeypatch):
+    from pipeline.exec.menus import FIELD_MOVES
+    from pipeline.rom import tables
+    from pipeline.world.rom_image import ROM_BASE, RomImage
+    from tests.test_menus import make_rom
+    monkeypatch.setattr(tables, "RomTables", lambda rom, p: NS(move=lambda m: NS(name={15: "Cut", 19: "Fly"}.get(m, "X"))))
+    g = FlyGame(sub=(0, 7, 12, 1, 3, 6))            # Cut (not known) first: only the names place Fly
+    ex = fly_exec(g, known=("Fly", "Tackle"))
+    data = bytearray(make_rom().bytes_at(ROM_BASE, 0x4000))
+    data[0x3800:0x3800 + len(FIELD_MOVES)] = FIELD_MOVES
+    ex.rom = RomImage.from_bytes(bytes(data))
+    r = ex.fly("Rustboro City")
+    assert r["reason"] == "flew" and g.bad == [], r
+
+
+def test_a_refusal_drawn_outside_gstringvar4_does_not_quote_the_old_prompt():
+    g = FlyGame(refuse="Do what with this PKMN?")    # the buffer still holds the submenu's prompt
+    g.msg = "Do what with this PKMN?"
+    r = fly_exec(g).fly("Rustboro City")
+    assert r["reason"] == "fly_refused" and "text unread" in r["hint"] and "do what" not in r["hint"].lower(), r

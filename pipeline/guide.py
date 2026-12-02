@@ -676,8 +676,8 @@ TOPICS: dict[str, dict] = {
                    " hint); the menus are closed with B. done/flew: you are on the town's map (`destination`, `user`). "
                    "failed/wrong_destination: you landed elsewhere (the map is in the state); failed/not_flown: A on the"
                    " Fly map flew nowhere and it was closed with B (the hint says if it could not be). `fly_map` holds "
-                   "what was seen (its screen id, the town's square) and `unverified`: the cursor is moved without "
-                   "reading it back, so check where you landed. The arrival is logged as a map_enter like a walk's.",
+                   "what was seen (its screen id, the town's square; `unverified` when the profile lacks its id); the "
+                   "cursor is not read back. The arrival is logged as a map_enter like a walk's.",
             "heal_at_center": "Without `town` the pick is the Center whose way crosses the fewest unbeaten trainers' "
                               "sight (none when any way is safe; a way across a tile two trainers see at once ranks "
                               "last), then the fewest steps; when that pick is not the nearest Center, nothing is "
