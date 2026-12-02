@@ -308,7 +308,7 @@ TOPICS: dict[str, dict] = {
                          "the map from the ROM's templates, each {id, at, live, kind}. `live: false` comes with `spawned: false`: "
                          "the game has not spawned it yet (too far from the camera), so `at` is its map spot; it is "
                          "there, walk closer to see it. `wanders: true`: it walks around, so `at` is a snapshot. kind: trainer (`trainer`, `beaten`; `sight` and `can_face`, the ways it can look, "
-                         "for a trainer that battles on sight), item (`item`), gift or static (`species`), npc, or "
+                         "for a trainer that battles on sight), item (`item`), gift_item (an NPC giving `item`), gift or static (a Pokemon, `species`; with `flag` and `shown` in area_info when a hide flag decides whether it is there), npc, or "
                          "unknown (no events data, or a live object with no template). `taken` on items, gifts and "
                          "statics says whether its flag is set. `beaten: null` comes with `beaten_unknown`: \"no "
                          "flags\" (flags unread), \"no trainer id\" or \"no trainer flag base (profile "
