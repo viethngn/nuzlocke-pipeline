@@ -1616,3 +1616,22 @@ Penelope or Lotos and Calypso pinned at the cap. 16 `narrate` lines.
      (after 441's halving fix).
 453. `[world]` `grind` stops with "danger" when a wild foe can KO the lead: working as designed. Route 119 grass gives
      600-800 exp per wild KO at Lv29-31.
+
+## Run odyssey-01, stretch 13 (Sonnet player, about 300 tool calls), 2026-12-02
+Fortree shopping (9 Super, 4 Hyper Potions), TM34 Shock Wave → Eurycleia, TM39 Rock Tomb → Argos → Route 119 rotation
+grind (~14 fights) → Route 120: Parasol Lady Clarissa, Kecleon **Proteus** caught, Steven's Kecleon beaten, Devon Scope →
+the Fortree Kecleon fled → gym: Flint + Edwardo double, Darius → **Winona beaten: badge 6, cap 42**, TM40 Aerial Ace.
+**Deaths: Argos** (Sandslash Lv33, sacrificed into sun Solar Beam) and **Telemachus** (Linoone Lv32, Aerial Ace) in the
+Winona fight; Calypso swept the last three. Stopped healed and saved in Fortree's Center with a 4-Pokémon party.
+About 17 `narrate` lines.
+
+454. `[check]` The two stretches disagree on exp: s12 said Calypso capped through Seaglass's split exp; s13 says every
+     Pokémon sent out gets the full amount (and `exp_over_cap` says it is not split). The lessons board carries both
+     claims (s11 "splits exp"); read the participation rule from the ROM/engine and correct the board and the preview.
+455. `[rough]` `battle_turn` in doubles and gym fights returns state_summary blobs of about 6k tokens each; one boss
+     fight ate a large part of the player's context. Trim the summary (deltas, or a compact field).
+456. `[rough]` `grind` kept stopping with "danger" plus a full preview; the player fell back to `find_encounter` +
+     `battle_turn` because it was cheaper. The danger stop should return a short reason, not the whole preview.
+457. `[world]` Fortree Gym is gated by an invisible Kecleon: Devon Scope from Steven on Route 120 (bridge, 13,16).
+     `travel_to` the gym said no_path until the scope was in the bag (correct, but `next_boss`/brief gave no hint).
+458. `[text]` Wild Parasect here is Bug/Ghost (Seaglass change); Kecleon changes type to the move that hit it.
