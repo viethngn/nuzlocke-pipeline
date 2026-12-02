@@ -3398,3 +3398,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Refs:** pipeline/nuzlocke/lookups.py (`_fight_key`, `_fight_view`, `_upcoming_fight`, `next_boss`),
   pipeline/mcp_server.py, pipeline/guide.py, pipeline/run/recap.py, tests/test_lookups.py, tests/test_mcp_tools.py;
   D-287, D-288.
+
+### D-293 · 2026-12-02 · rom:seaglass-3.0: the Magma Hideout comes before the Slateport harbor scene
+- **By:** overseer (ROM finding, answering the player's q002)
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** In Seaglass 3.0 the Slateport Harbor scene (9.9 (8,11)-(8,14), needs var 0x40A0 == 1; sets flag 821, which moves the Aqua Hideout grunt) is unlocked only by Maxie's battle in the Magma Hideout (24.91 (16,21), script 0x082D640C, `setvar 0x40A0, 1` at 0x082D6501, the only such setvar in the ROM). The run is sent to the Magma Hideout (Tabitha, Maxie Lv37-39) before Slateport and the Aqua Hideout. Numbers D-290..D-292 are taken by unmerged fix branches.
+- **Why:** The player followed a walkthrough's Slateport step, found no scene, and the extracted data named var 0x40A0 as the need but no setter (the extractor records flag setters, not var setters).
+- **Cost if wrong / revisit when:** if the harbor scene still does not fire after Maxie, read the var live. Extracting var setters is a separate fix (run notes 482).
+- **Refs:** docs/live-run-notes.md items 481-482; roms/seaglass-3.0-b9f4d332/extracted/triggers.json 9.9, bosses.json maxie-601.
