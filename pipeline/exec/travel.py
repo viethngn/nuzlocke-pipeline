@@ -1390,7 +1390,8 @@ class TravelMixin:
         if edge["gate"] == "prompt_door":
             return self._prompt_door(edge, s, world, avoid_grass, grass, leg, fight, confirm, detour)
 
-        if (s.x, s.y) != at or edge["kind"] == "warp":
+        # a ledge is crossed by _cross's own walk: any hop of the ledge, round an object on the way to the first one `at`
+        if ((s.x, s.y) != at and edge["gate"] != "ledge") or edge["kind"] == "warp":
             r = self._walk(at[0], at[1], s, world, avoid_grass, grass, leg, swim, fight, confirm, detour)
             steps += r.get("steps", 0)
             if r["status"] != "done":
@@ -1714,7 +1715,7 @@ class TravelMixin:
         for t in cands:
             r = self._walk(t[0], t[1], s, world, avoid_grass, grass, leg, swim, fight, confirm, detour)
             r["steps"] = r.get("steps", 0) + steps
-            if r["status"] == "failed" and r["reason"] == "unreachable":
+            if r["status"] == "failed" and r["reason"] in ("unreachable", "occupied"):     # occupied: an object stands there
                 last = r
                 continue
             return r
