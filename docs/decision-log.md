@@ -3544,3 +3544,27 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** a nickname chosen to equal some species name is no longer flagged. Track each
   mon's species history if that matters.
 - **Refs:** .claude/skills/story-beats/scripts/record.py, tests/test_story_record.py, D-299
+
+### D-301 · 2026-12-03 · general: story craft file, brief template and the leak test
+- **By:** claude (task 3 of the story-writing skills plan; rulings from the coordinator noted)
+- **Scope:** general
+- **Decision:**
+  - `.claude/skills/story-craft.md` is editor's guidance in plain prose with made-up weak/stronger examples, about
+    180 lines, with the headings the skills cite. Its upstream material (the ten failure modes, the machine
+    signals, the reader reward channels) is adapted from haowjy/creative-writing-skills at commit 7dbbe3c, credited
+    in `.claude/skills/NOTICE` (Apache-2.0). A test keeps em dashes out of it.
+  - `## Formats` fixes the draft layout `metrics.py` parses: `## Page N` with panels `1.` to `4.` for panel-4,
+    `## <scene title>` with paragraphs for prose.
+  - `brief-example.md` lists both fixture runs (try-1, try-2), oldest first, with Moss as teller (coordinator
+    ruling), so a dry run sees the first Flint as an earlier try.
+  - The leak test scans every file under `.claude/skills/` (not only `story-*`) for: proper nouns from
+    `docs/stories/*/brief.md` and `invented.md`, every run id under `roms/*/runs/`, and every `run.json` `"story"`.
+    A proper noun is a capitalised word not at a line or sentence start (after `.!?`, an opening quote or a
+    bracket), minus words the same file also uses in lower case and a small set of genre words (Pokémon, Gym,
+    Route...). It does not scan `tests/fixtures`, and passes with no stories.
+- **Why:** the user's top bar is stories that never read as machine-made, so the shared file must read like an
+  editor, not a template; the leak test keeps any one story's names out of the general skills.
+- **Cost if wrong / revisit when:** a real name that is also a common word used in lower case in its own brief slips
+  through; a genre word missing from the allowlist makes the test fail on a harmless skill line (add it there).
+- **Refs:** .claude/skills/story-craft.md, .claude/skills/NOTICE, .claude/skills/story-beats/resources/,
+  docs/stories/README.md, tests/test_story_skills.py
