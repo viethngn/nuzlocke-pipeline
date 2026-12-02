@@ -908,3 +908,47 @@ def test_a_copy_reading_alike_through_every_read_forgets_the_slot():
     r = a.learn_move(2, "x")
     assert r["status"] == "done" and f.vals["forget"] == 2 and _learned(r)[0]["forgot"] == "Scratch", r
     assert [k for _, k in f.presses[n0:]][:8] == ["A", *CAL, "Down", "Down", "A"]
+
+
+# -- note 419: a party slot read mid-rewrite during an allowed evolution scene
+BAD_HOTWINGS = dict(PARTY4[0], checksum_override=0xDEAD)   # the slot the evolution is rewriting: decodes to None
+
+
+def _evo_mid_rewrite_nodes():
+    n = _evo_learn_nodes()
+    n["evo"] = {"cb2": "evo", "vartext": "What?\nHOTWINGS is evolving!", "on": {"A": "mid"}}
+    n["mid"] = {"cb2": "evo", "vartext": "What?\nHOTWINGS is evolving!", "party": [BAD_HOTWINGS] + PARTY4[1:],
+                "auto": (30, "evo2")}
+    n["evo2"] = {"cb2": "evo", "vartext": "HOTWINGS evolved into Sp256!", "party": PARTY4, "on": {"A": "evo3"}}
+    return n
+
+
+def test_unread_party_slot_in_an_allowed_scene_waits_then_goes_on_to_learn_move():
+    f, a = mk(_evo_mid_rewrite_nodes(), party=PARTY4, known=KNOWN, yes_no=True, forget_cursor=True)
+    assert a.battle_turn({"move": 0})["reason"] == "evolution"
+    r = a.battle_turn({"evolution": "allow"})
+    assert r["status"] == "interrupted" and r["reason"] == "choice_prompt" and r["prompt_kind"] == "learn_move", r
+    assert [k for node, k in f.presses if node == "mid"] == []          # waited out, nothing pressed on the bad read
+    assert a._evo["decision"] == "allow" and a._evo["nick"] == "HOTWINGS"
+    assert not [e for e in r["new_events"] if e["type"] == "evolution" and "decision" not in e]
+    r = a.learn_move(3, "x")
+    assert r["status"] == "done" and r["reason"] == "battle_won", r
+    assert f.unexpected == [] and "B" not in f.keys()
+    ml = [e for e in r["new_events"] if e["type"] == "move_learned"]
+    assert [(e["mon"], e["forgot"]) for e in ml] == [("HOTWINGS", "Vine Whip")], r
+
+
+def test_unread_slot_does_not_hide_a_named_other_evolution():
+    n = win_nodes("evo")
+    n["evo"] = {"cb2": "evo", "vartext": "What?\nHOTWINGS is evolving!", "on": {"A": "evo2"}}
+    n["evo2"] = {"cb2": "evo", "vartext": "HOTWINGS evolved into Sp256!", "on": {"A": "evo_b"}}
+    n["evo_b"] = {"cb2": "evo", "vartext": "What?\nSIDEKICK is evolving!", "on": {"A": "fade", "B": "fade"}}
+    n["fade"], n["over"] = FADE, OVER
+    party = [PARTY4[0], dict(PARTY4[1], hp=20), dict(PARTY4[2], checksum_override=0xDEAD)]
+    f, a = mk(n, party=party)
+    assert a._party()[2] is None
+    assert a.battle_turn({"move": 0})["reason"] == "evolution"
+    before = len(f.presses)
+    r = a.battle_turn({"evolution": "allow"})
+    assert r["status"] == "interrupted" and r["reason"] == "evolution" and r["mon"] == "SIDEKICK", r
+    assert f.cur == "evo_b" and [k for _, k in f.presses[before:]] == ["A", "A"]
