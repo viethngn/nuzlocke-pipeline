@@ -2031,3 +2031,48 @@ def test_a_bad_on_wild_fails_before_anything_is_pressed():
     r = sim.travel_to([0, 1], on_wild="fight")
     assert (r["status"], r["reason"]) == ("failed", "bad_on_wild") and "nothing was pressed" in r["hint"]
     assert sim.walks == [] and sim.turns == [] and sim.parts == []
+
+
+# -- D-290: a still object on the only live way is named (blocked_by)
+def _doorway_sim(movement_type=8, rows=None):
+    """Gym 0.6 walled on row 2 but (2, 2), where object 3 stands (template `movement_type`); exit warp (2, 4)."""
+    from pipeline.world.mapdata import ObjectEvent
+
+    sim = _gym_sim((2, 0), SPLIT, walls=[(x, 2) for x in range(5) if x != 2])
+    sim.world.map.objects = [ObjectEvent(local_id=3, graphics_id=20, x=2, y=2, elevation=0, script=0, flag_id=0,
+                                         movement_type=movement_type)]
+    sim.s.objects = [Obj(3, 2, 2, 0, 20, False)]
+    if rows is not None:
+        sim.room_objects = lambda s: rows
+    return sim
+
+
+def test_a_still_trainer_on_the_only_way_is_no_path_naming_it_and_where_to_talk_from():
+    sim = _doorway_sim(rows=[{"id": 3, "at": [2, 2], "kind": "trainer", "trainer": "May"}])
+    r = sim.travel_to([0, 0])
+    assert (r["status"], r["reason"]) == ("failed", "no_path")
+    assert r["blocked_by"] == [{"local_id": 3, "name": "May", "kind": "trainer", "at": [2, 2], "talk_from": [2, 1],
+                                "facing": "down"}]
+    assert ("the way is blocked by May at (2, 2): talk to them (interact facing down from (2, 1)) or they may move "
+            "after a story event") in r["hint"]
+    assert sim.walks == [] and sim.interacts == [] and sim.buttons == []      # nothing pressed
+
+
+def test_a_still_object_without_room_rows_is_named_by_local_id():
+    r = _doorway_sim().travel_to([0, 0])
+    assert r["blocked_by"][0]["name"] == "object local id 3" and r["blocked_by"][0]["kind"] is None
+    r = _doorway_sim(rows=[{"id": 3, "at": [2, 2], "kind": "npc"}]).travel_to([0, 0])
+    assert r["blocked_by"][0]["name"] == "object local id 3 (npc)" and r["blocked_by"][0]["kind"] == "npc"
+
+
+def test_a_way_closed_by_a_wall_names_no_blocker():
+    sim = _gym_sim((2, 0), SPLIT, walls=[(x, 2) for x in range(5)])
+    r = sim.travel_to([0, 0])
+    assert r["reason"] == "no_path" and not r.get("blocked_by") and "blocked by" not in r["hint"]
+
+
+def test_a_moving_npc_on_the_way_is_not_a_still_blocker():
+    sim = _doorway_sim(movement_type=2)              # WANDER_AROUND: not a wall for the planner
+    r = sim.travel_to([0, 0])
+    assert r["status"] == "done" and not r.get("blocked_by")
+    assert sim._still_blockers(sim._travel_nav, sim.s, sim.world, [[2, 4]], None) == []
