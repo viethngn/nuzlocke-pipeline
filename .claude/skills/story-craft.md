@@ -5,6 +5,8 @@ teller, the cast, the tone, the format and the reader of a particular story come
 `invented.md`, never from here.
 
 The examples below are made up. Flint, Moss and the species in them belong to the test fixtures, not to a real run.
+Each pair shows a move, not a register. Many of the stronger lines here happen to be quiet, and a story may want
+loud, comic or chatty pages instead. The brief and its `voice_samples` set the register; copy the move.
 
 ## The log is a skeleton
 
@@ -41,6 +43,11 @@ A report, then a teller:
 
 > I'd told him to stay behind me. He never once did.
 
+A louder teller makes the same move with a different voice:
+
+> Flint's whole plan, every fight, was run at it and yell. I used to tell him that wasn't a plan. It worked
+> right up until it didn't, and now I'm the one stuck doing the yelling.
+
 The teller only knows what they have lived through. You have the whole log in view, including how the run ends; the
 teller does not. Write from what they know right now, what they would notice and what they would miss.
 
@@ -65,6 +72,9 @@ The speech, then the quiet version:
 
 **One chance per area** turns every encounter into a small gamble. A catch that took four balls and a prayer can hold
 a page. Ten routine catches can share a line, or vanish. The trap is narrating every throw.
+
+> Four balls. FOUR. The last one I threw like it owed me money, and the Pebblet climbed in out of what I can
+> only call pity.
 
 **The wipe** hangs over the whole run. Once the reader knows the rule, they carry it for you. A careless moment on
 a page reminds them better than any line that says so. Mention it on every page and it stops meaning anything.

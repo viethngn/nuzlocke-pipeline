@@ -1,6 +1,7 @@
 """The story skills stay general: no story leaks in, and the shared files keep the shape the skills cite."""
 import json
 import re
+import sys
 from pathlib import Path
 
 import yaml
@@ -19,23 +20,31 @@ GENRE = {"Pokémon", "Pokemon", "Nuzlocke", "Gym", "Elite", "Four", "Champion", 
          "Ball", "Poké", "Rival", "Route", "Professor", "Prof"}
 
 
-def proper_nouns(text):
-    """Capitalised words not at a sentence start, minus words the same text also uses in lower case."""
+def proper_nouns(text, common=""):
+    """Capitalised words that are not a plain paragraph's first word and don't follow .!?, minus words this text
+    (or `common`) also uses in lower case. Heading, bullet, bold and numbered-line starts count: cast lists use them."""
     found = set()
     for line in text.splitlines():
-        line = re.sub(r"^\s*(?:[#>*-]+|\d+\.)?\s*", "", line)
+        marked = re.match(r"\s*(?:#+|>|[-*+]|\d+\.|\*\*)\s*", line)
+        line = line[marked.end():] if marked else line
         for m in re.finditer(r"\b[A-Z][\w'’-]*[a-z][\w'’-]*", line):
-            before = line[:m.start()].rstrip()
-            if not before or before[-1] in ".!?\"“‘(":
+            before = re.sub(r"[\s\"“‘'(*_\[]+$", "", line[:m.start()])
+            if (not before and not marked) or (before and before[-1] in ".!?"):
                 continue
             found.add(re.sub(r"['’]s$", "", m.group()))
-    return {w for w in found if w not in GENRE and not re.search(rf"\b{re.escape(w.lower())}\b", text)}
+    lower = text + "\n" + common
+    return {w for w in found if w not in GENRE and not re.search(rf"\b{re.escape(w.lower())}\b", lower)}
 
 
 def real_names():
+    common = skill_text()  # a word the skills use in lower case is ordinary vocabulary there, not a leaked name
     names = set()
     for f in [*ROOT.glob("docs/stories/*/brief.md"), *ROOT.glob("docs/stories/*/invented.md")]:
-        names |= proper_nouns(f.read_text())
+        names |= proper_nouns(f.read_text(), common)
+    for f in ROOT.glob("docs/stories/*/brief.md"):
+        teller = str((front_matter(f) or {}).get("teller") or "").strip()
+        if teller and teller.lower() != "none":
+            names.add(teller)
     for run in ROOT.glob("roms/*/runs/*"):
         if run.is_dir():
             names.add(run.name)
@@ -59,6 +68,19 @@ def front_matter(path):
 def test_proper_nouns_finds_names_mid_sentence_only():
     text = "The teller is Quillon. Later, Quillon meets Brasswick at the Gym.\nRun away, the run says."
     assert proper_nouns(text) == {"Quillon", "Brasswick"}
+
+
+def test_proper_nouns_finds_cast_list_shapes():
+    text = '---\nteller: "Quillon"\n---\n## Brasswick\n- Tamsin: reckless, loud.\n**Orrel** jokes a lot.\n'
+    assert proper_nouns(text) == {"Quillon", "Brasswick", "Tamsin", "Orrel"}
+
+
+def test_teller_from_brief_front_matter_is_a_name(tmp_path, monkeypatch):
+    brief = tmp_path / "docs/stories/s1/brief.md"
+    brief.parent.mkdir(parents=True)
+    brief.write_text("---\nruns: []\nteller: the old ferryman\nformat: prose\n---\nPremise.\n")
+    monkeypatch.setattr(sys.modules[__name__], "ROOT", tmp_path)
+    assert "the old ferryman" in real_names()
 
 
 def test_no_story_content_in_skills():
