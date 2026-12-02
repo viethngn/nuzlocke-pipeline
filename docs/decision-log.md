@@ -3495,3 +3495,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** learnset or HM-in-bag checks in fly (ruled out by the user: player knowledge); waiting for gStringVar4 to change (the refusal never goes through it).
 - **Cost if wrong / revisit when:** a hack that reorders sFieldMoves but keeps the same ids would not be found (fallback applies). If the init callback ever holds 60 frames, the fly_map check reports menu_desync; widen STABLE_POLLS then.
 - **Refs:** pipeline/exec/menus.py (FIELD_MOVES, _field_move), pipeline/exec/fly.py, pipeline/guide.py; roms/seaglass-3.0-b9f4d332/profile.json, profile_report.md; tests/test_fly.py.
+
+### D-300 · 2026-12-03 · general: HM users may be borrowed from the bench or the graveyard (soft rule)
+- **By:** user
+- **Scope:** general
+- **Decision:** When no party Pokémon can use a needed HM field move, the player may take a benched (over-cap) Pokémon into the party only to use the HM, then bench it again at once; if no living Pokémon can, a dead one may be taken out only for that use and put back in the graveyard box. It is a soft rule and game knowledge for the player (lessons board, briefs), not code. `fly` keeps refusing with no_fly_user when no party member knows Fly.
+- **Why:** Stretch 21 benched Antinous (the run's only Fly user) over the cap; Seaglass HM moves otherwise need a party member that can use them.
+- **Cost if wrong / revisit when:** the rules engine still refuses `pc_withdraw` of a Pokémon over the cap ("stays in the box until the cap rises") and anything in the graveyard box or dead ("not withdrawn"), so the player cannot act on this rule through the tools today; revisit if the user wants an exception there.
+- **Refs:** docs/live-run-notes.md items 496-501; pipeline/nuzlocke/engine.py PC rules (pc_withdraw/unbench).
