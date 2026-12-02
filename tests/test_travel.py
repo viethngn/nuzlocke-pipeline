@@ -2058,6 +2058,30 @@ def test_a_still_trainer_on_the_only_way_is_no_path_naming_it_and_where_to_talk_
     assert sim.walks == [] and sim.interacts == [] and sim.buttons == []      # nothing pressed
 
 
+def test_a_beaten_still_trainer_is_named_beaten_in_blocked_by_and_hint():
+    r = _doorway_sim(rows=[{"id": 3, "at": [2, 2], "kind": "trainer", "trainer": "May", "beaten": True}]).travel_to([0, 0])
+    assert r["blocked_by"][0]["beaten"] is True
+    assert "the way is blocked by May at (2, 2) (trainer, beaten): talk to them" in r["hint"]
+    assert "starts a battle" not in r["hint"]
+
+
+def test_a_still_trainer_with_beaten_unread_says_unknown():
+    for row in ({"id": 3, "at": [2, 2], "kind": "trainer", "trainer": "May"},
+                {"id": 3, "at": [2, 2], "kind": "trainer", "trainer": "May", "beaten": None}):
+        r = _doorway_sim(rows=[row]).travel_to([0, 0])
+        assert r["blocked_by"][0].get("beaten") is None
+        assert ("the way is blocked by May at (2, 2) (trainer, beaten unknown: talking may start a battle): "
+                "talk to them") in r["hint"]
+
+
+def test_a_still_non_trainer_npc_has_no_beaten_and_the_plain_hint():
+    r = _doorway_sim(rows=[{"id": 3, "at": [2, 2], "kind": "npc"}]).travel_to([0, 0])
+    assert "beaten" not in r["blocked_by"][0]
+    assert ("the way is blocked by object local id 3 (npc) at (2, 2): talk to them (interact facing down from (2, 1)) "
+            "or they may move after a story event") in r["hint"]
+    assert "trainer" not in r["hint"]
+
+
 def test_a_still_object_without_room_rows_is_named_by_local_id():
     r = _doorway_sim().travel_to([0, 0])
     assert r["blocked_by"][0]["name"] == "object local id 3" and r["blocked_by"][0]["kind"] is None
