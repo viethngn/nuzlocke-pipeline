@@ -378,7 +378,7 @@ def test_unknown_hm_is_said_not_guessed():
 def test_strength_is_closed():
     sim = Sim(pos=(1, 1), key="0.4", badges=(1, 4, 5, 7))
     r = sim.travel_to([0, 4, 3, 3])
-    assert r["reason"] == "no_path" and "strength puzzles not supported yet" in r["hint"]
+    assert r["reason"] == "no_path" and "routes treat it as a wall at its starting tile" in r["hint"]
 
 
 # 0.5: a sea route (deep water 0.5:0); 0.6: its underwater map, one floor (0.6:0). Dive down at (1, 1), emerge at (2, 2).

@@ -39,7 +39,7 @@ FIELD_GATES = tuple(GATE_MOVE)
 # copied to the trip's result
 SURF_KEYS = ("surf_bit_confirmed", "surf_bit_unconfirmed", "surf_bit_unsaved", "surf_bit_contradiction",
              "underwater_bit_unverified")
-CLOSED_ALWAYS = {"strength": "strength puzzles not supported yet",
+CLOSED_ALWAYS = {"strength": "a Strength boulder: routes treat it as a wall at its starting tile, even after you push it. Push or walk past it by hand (look, walk_to); if a pushed boulder blocks the way, leave the map and come back to reset it, then ask_user if still stuck",
                  "acro": "a way only the Acro Bike crosses (a bumpy slope or rails): the tools ride only the Mach Bike",
                  "bike": "a way only a bike crosses, in a world graph extracted before the Mach Bike was ridden (D-207):"
                          " re-extract it (nuz extract)"}

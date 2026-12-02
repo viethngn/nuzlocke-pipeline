@@ -3453,3 +3453,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** The cost is moderate, not severe, and any change to what the player decides from risks a death; the saving does not justify it.
 - **Cost if wrong / revisit when:** if long boss fights (Norman 37 turns ≈ 51k tokens) start exhausting the player's context, revisit with the study's no-risk list (doubles `vs` rows repeating the move name, fixed doubles `notes`, empty/null fields).
 - **Refs:** run notes 455, 462, 472; study scripts were kept in the session scratchpad only.
+
+### D-295 · 2026-12-02 · general: Strength boulder no_path text tells the truth
+- **By:** user (chose to keep boulder solving with the player and only fix the message)
+- **Scope:** general
+- **Decision:** The `strength` hint in `CLOSED_ALWAYS` (travel_to / bury no_path) now says the route planner treats a Strength boulder as a wall at its starting tile even after it is pushed, and tells the player to push or walk past it by hand (look, walk_to), to leave the map and come back to reset a boulder that blocks the way, then ask_user if still stuck. No pushed-boulder tracking.
+- **Why:** Live run odyssey-01 stretch 19 (run notes item 485): bury/travel_to said no_path out of the Magma Hideout after the player had pushed the boulders; the old text "strength puzzles not supported yet" misled. Tracking pushed boulders was rejected: a wrongly pushed boulder can block the way anyway, and puzzle solving is play logic that stays with the player.
+- **Cost if wrong / revisit when:** if players keep stalling at boulder maps, revisit tracking boulder positions from RAM.
+- **Refs:** pipeline/exec/travel.py CLOSED_ALWAYS; tests/test_travel.py; docs/live-run-notes.md item 485.
