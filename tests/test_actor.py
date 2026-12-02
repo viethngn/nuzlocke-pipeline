@@ -1583,8 +1583,10 @@ def test_turn_summary_carries_compact_switch_ins_and_preview_keeps_the_full_rows
            "theirs": [{"move": "Ember", "maxPct": 80, "hit": 1.0, "effects": ["10% burn"], "expected_pct": 70}]}
     a._preview_of = lambda st: {"theirs": [], "switch_ins": [dict(row)]}
     out = a._turn_summary(object(), NS(phase="action_menu"))
-    assert out["switch_ins"] == [{**row, "theirs": [{"move": "Ember", "maxPct": 80, "effects": ["10% burn"]}]}]
+    assert out["switch_ins"] == [{"slot": 1, "name": "GULL", "hp": "9/14", "warning": "w",
+                                  "worst_hit": {"move": "Ember", "maxPct": 80, "effects": ["10% burn"]}}]
     assert out["switch_ins_full"] == "battle_preview" and out["phase"] == "action_menu"
+    assert a.turn_switch_ins[0] is out["switch_ins"] and a.turn_switch_ins[1] == [row]   # the recorder's full rows
     assert a.preview()["switch_ins"] == [row]          # battle_preview keeps every key
 
 
