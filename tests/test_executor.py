@@ -1312,6 +1312,20 @@ def test_room_objects_lists_every_template_with_its_kind():
     assert all(len(json.dumps(r)) <= 160 for r in rows)
 
 
+def test_room_objects_item_giving_npc_is_gift_item_not_gift():
+    sim, ex = _room(bytes(400))
+    ex._script_events = [{"type": "gift_item", "map": "0.0", "object_id": 3, "source": "object",
+                          "item_name": "TM Surf", "flag": 41}]            # an NPC giving a TM: no Pokemon in the event
+    row = next(r for r in ex.room_objects(sim.read(None, None)) if r["id"] == 3)
+    assert row["kind"] == "gift_item" and row["item"] == "TM Surf" and row["taken"] is False and "species" not in row
+    flags = bytearray(400)
+    flags[41 // 8] |= 1 << (41 % 8)
+    sim, ex = _room(bytes(flags))                                          # the TM was received: taken
+    ex._script_events = [{"type": "gift_item", "map": "0.0", "object_id": 3, "source": "object",
+                          "item_name": "TM Surf", "flag": 41}]
+    assert next(r for r in ex.room_objects(sim.read(None, None)) if r["id"] == 3)["taken"] is True
+
+
 def test_room_objects_beaten_trainer_hidden_template_and_untemplated_live_object():
     flags = bytearray(400)
     for n in (0x500 + 318, 40, 41):

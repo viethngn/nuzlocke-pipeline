@@ -730,7 +730,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 row |= {"kind": "static" if e["type"] == "static_mon" else "gift", "species": e.get("species_name"),
                         "taken": taken}
             elif e.get("type") == "gift_item":
-                row |= {"kind": "gift", "taken": taken}
+                row |= {"kind": "gift_item", "item": e.get("item_name"), "taken": taken}   # "gift" is a gift Pokemon only
             elif e.get("type") == "item_ball":
                 row |= {"kind": "item", "item": e.get("item_name"), "taken": taken}
             else:

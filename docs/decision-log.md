@@ -3119,3 +3119,18 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** tools report state truthfully; a rounded 100% reads as a sure catch, a rounded 0% as a hopeless one.
 - **Cost if wrong / revisit when:** none expected; revisit if the player wants more digits near the ends.
 - **Refs:** pipeline/battle/catching.py `catch_options`, tests/test_catching.py
+
+### D-272 · 2026-12-02 · general: gift items are not gift Pokemon; statics carry their hide flag
+- **By:** claude
+- **Scope:** general
+- **Context:** odyssey-01 item 425: Steven (gives TM47) showed as kind "gift"; `area_info` listed a static Mewtwo Lv80 on
+  Granite Cave 24.10 that never appears.
+- **Decision:**
+  - `room_objects` gives an item-giving NPC kind `gift_item` with `item` and `taken`; "gift" means a gift Pokemon only.
+  - The scanner carries the object's hide flag on `setwildbattle` and special statics as it did on gift Pokemon;
+    `area_info` statics report `flag`, `note` and `shown` like gifts. The Mewtwo carries flag 621 (checked in memory).
+- **Why:** tools report state truthfully: the player could not tell a TM giver from a gift Pokemon, or a hidden static
+  from a live one.
+- **Cost if wrong / revisit when:** `area_info` shows the flag only after a re-extract of the ROM's `extracted/`
+  (not done during the live run).
+- **Refs:** pipeline/exec/executor.py `room_objects`, pipeline/rom/extract/scan.py `_hide`, pipeline/nuzlocke/lookups.py
