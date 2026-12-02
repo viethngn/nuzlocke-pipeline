@@ -3338,3 +3338,16 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** an empty cache at battle start whose first read lands in the menu-opening frames
   can still cache battle order (needs a RAM symbol to rule out).
 - **Refs:** pipeline/state/reader.py `team_order`, `battle_flag_on`; tests/test_team_order.py
+
+### D-286 · 2026-12-02 · general: the recorder's part() returns its rules block, so on_wild sees the verdict
+- **By:** claude
+- **Scope:** general
+- **Context:** review of D-284: `_run_wild` read the verdict from `_part(...)`, but the recorder's inner `part()` threw
+  the rules block away and `GrindMixin._part` returned None, so in the real server every wild battle stopped as
+  "unjudged". The tests stubbed `_part` and missed it.
+- **Decision:** `part()` returns the rules block and `_part` returns it; `_run_wild` makes one `{"run": true}` call
+  (D-281 pages the intro). A test drives the real recorder and RulesEngine end to end.
+- **Why:** the feature must work outside a stub, and its reason must be true.
+- **Cost if wrong / revisit when:** none expected; grind ignores the return value.
+- **Refs:** pipeline/run/recorder.py `part`, pipeline/exec/grind.py `_part`, pipeline/exec/travel.py `_run_wild`,
+  tests/test_wild_run_recorded.py

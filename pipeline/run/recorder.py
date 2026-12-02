@@ -721,9 +721,10 @@ class Recorder:
             if preview is not None:
                 self.saw_preview(preview)
             now = self._read() or seg["before"]
-            _, e, _ = self._record(t, a, o, seg["before"], now, ids)
+            rb, e, _ = self._record(t, a, o, seg["before"], now, ids)
             seg["before"], seg["n"] = now, seg["n"] + len(o.get("new_events") or [])
             seg["errs"].append(e)
+            return rb
         token = PART.set(part)
         try:
             out = call()
