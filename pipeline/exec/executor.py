@@ -696,9 +696,12 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             self._script_events = ev if isinstance(ev, list) else ev.get("events", [])
         key = f"{s.map_group}.{s.map_num}"
         events: dict[int, dict] = {}
+        battles: dict[int, list] = {}      # object id -> every trainer id its script can fight, in event order
         rank = ("trainer_battle", "static_mon", "gift_mon", "gift_item", "item_ball")   # an object's main event first
         for e in self._script_events:
             if e.get("source") == "object" and e.get("map") == key and e.get("type") in rank:
+                if e["type"] == "trainer_battle" and e.get("trainer") not in battles.setdefault(e["object_id"], []):
+                    battles[e["object_id"]].append(e.get("trainer"))
                 old = events.get(e["object_id"])
                 if old is None or rank.index(e["type"]) < rank.index(old["type"]):
                     events[e["object_id"]] = e
@@ -718,11 +721,14 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 row["wanders"] = True          # walks within its range: `at` is a snapshot
             if t.trainer_type or e.get("type") == "trainer_battle":
                 tid = self._trainer_id(t.script)
-                tid = e.get("trainer") if tid is None else tid
-                row |= {"kind": "trainer", "trainer": self._trainer_info(tid)["trainer"],
-                        "beaten": s.trainer_beaten(tid) if tid is not None else None}
+                # a script that branches (the starter, the player's gender) names every trainer it can fight: none picked
+                tids = [tid] if tid is not None else battles.get(t.local_id) or [None]
+                vals = [s.trainer_beaten(x) if x is not None else None for x in tids]
+                row |= {"kind": "trainer",
+                        "trainer": " / ".join(dict.fromkeys(self._trainer_info(x)["trainer"] for x in tids)),
+                        "beaten": True if True in vals else None if None in vals else False}   # any variant fought
                 if row["beaten"] is None:
-                    row["beaten_unknown"] = beaten_unknown(s, tid)
+                    row["beaten_unknown"] = beaten_unknown(s, tids[vals.index(None)])
                 if t.trainer_type:                 # a trainer without one (a leader) battles only when talked to
                     row |= {"sight": t.trainer_range, "can_face": list(_FACINGS.get(t.movement_type, DELTA))
                             if t.trainer_type == 1 else list(DELTA)}
