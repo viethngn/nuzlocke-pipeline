@@ -859,3 +859,123 @@ def test_unreachable_sellers_say_a_boat_or_closed_gate_is_needed():
     ex._routes = lambda keys, s, limit=4: []
     h = ex.buy("Potion", 1)["hint"]
     assert "2 marts sell this item" in h and "boat" in h and "closed gate" in h and "nothing was pressed" in h
+
+
+# -- a clerk whose shop opens only after a story flag (places.json mart `when`): buy/sell go to another mart ---------
+GATE = [[{"flag": 272, "set": True}]]
+LOCAL = {"1.1": 1, "1.2": 2, "2.2": 3, "3.3": 4, "8.6": 5}
+
+
+def flags_with(*ns):
+    fl = bytearray(64)
+    for n in ns:
+        fl[n // 8] |= 1 << n % 8
+    return bytes(fl)
+
+
+def gated_exec(g, sells, flags=flags_with(), when=GATE, here=None):
+    """shop_exec whose Lavaridge Herb Shop (1.1, the nearest) is gated by ``when``; the world flags read ``flags``."""
+    ex, went = shop_exec(g, sells)
+    ex._nav = lambda: NS(places=[dict(p, object={"local_id": LOCAL[p["map"]]}, **({"when": when} if p["map"] in ("1.1", here) else {}))
+                                 for p in SHOPS + ([{"map": here, "kind": "mart", "town": "Here"}] if here else [])],
+                         map_names={k: f"Map {k}" for k in STEPS})
+    ex._clerks = lambda key, iid: [{"local_id": LOCAL[key]}] if key in sells else []
+    base = g.state
+    ex._state = lambda: dataclasses.replace(base(), flags=flags)
+    return ex, went
+
+
+def test_buy_leaves_out_a_shut_clerk_and_goes_to_the_open_one():
+    ex, went = gated_exec(MartGame(money=1000), {"1.1", "1.2"})
+    ex.buy("Potion", 1)
+    assert went == ["1.2"]                                           # 1.1 is nearer, but shut
+
+
+def test_the_clerk_is_open_again_once_the_flag_is_set():
+    ex, went = gated_exec(MartGame(money=1000), {"1.1", "1.2"}, flags=flags_with(272))
+    r = ex.buy("Potion", 1)
+    assert went == ["1.1"] and "closed_marts" not in r
+
+
+def test_a_gate_that_cannot_be_read_shuts_nothing():
+    for flags in (b"", bytes(10)):                                   # no flags read; flag 272 lies past the flags read
+        ex, went = gated_exec(MartGame(money=1000), {"1.1", "1.2"}, flags=flags)
+        r = ex.buy("Potion", 1)
+        assert went == ["1.1"] and "closed_marts" not in r
+    ex, went = gated_exec(MartGame(money=1000), {"1.1", "1.2"}, when=[[{"var": 0x4000, "op": "eq", "value": 3}]])
+    ex.buy("Potion", 1)                                              # a variable check nothing reads (no `var`)
+    assert went == ["1.1"]
+
+
+def test_one_open_path_of_the_gate_keeps_the_clerk_open():
+    ex, went = gated_exec(MartGame(money=1000), {"1.1", "1.2"}, when=GATE + [[{"flag": 273, "set": True}]],
+                          flags=flags_with(273))
+    ex.buy("Potion", 1)
+    assert went == ["1.1"]
+
+
+def test_a_done_buy_names_the_marts_it_left_out_and_when_they_open():
+    g = MartGame(money=1000)
+    ex, went = gated_exec(g, {"1.1", "1.2"})
+
+    def travel(target, **kw):
+        went.append(target)
+        g.map = (1, 2)
+        return {"status": "done", "reason": "arrived", "steps": 9}
+    ex.travel_to = travel
+    r = ex.buy("Potion", 1)
+    assert r["status"] == "done" and went == ["1.2"]
+    (c,) = r["shop"]["closed_marts"]
+    assert (c["map"], c["town"]) == ("1.1", "Lavaridge Town") and "272" in c["opens"]
+
+
+def test_when_only_a_shut_clerk_sells_it_nothing_is_walked_and_the_hint_says_why():
+    g = MartGame(money=1000)
+    ex, went = gated_exec(g, {"1.1"})
+    r = ex.buy("Potion", 1)
+    assert (r["status"], r["reason"], went, g.log) == ("failed", "not_sold_here", [], [])
+    assert r["sold_at"] == [] and [c["map"] for c in r["closed_marts"]] == ["1.1"] and "closed_marts" in r["hint"]
+
+
+def test_buy_inside_a_shut_mart_goes_to_an_open_seller():
+    ex, went = gated_exec(MartGame(money=1000), {"1.2", "8.6"}, here="8.6")
+    ex.buy("Potion", 1)
+    assert went == ["1.2"]
+
+
+def test_sell_walks_to_the_nearest_open_mart_not_the_nearest_of_all():
+    ex, went = gated_exec(MartGame(money=1000), set())
+    ex.sell("Potion", 1)
+    assert went == ["1.2"]                                           # the shut 1.1 (5 steps) is left out
+    ex, went = gated_exec(MartGame(money=1000), set(), flags=flags_with(272))
+    ex.sell("Potion", 1)
+    assert went == ["mart"]                                          # nothing shut: travel_to picks the nearest itself
+
+
+def test_sell_inside_a_shut_mart_walks_to_an_open_one():
+    ex, went = gated_exec(MartGame(money=1000), set(), here="8.6")
+    ex.sell("Potion", 1)
+    assert went == ["1.2"]
+
+
+def test_sell_with_no_open_mart_reachable_presses_nothing_and_names_the_shut_ones():
+    g = MartGame(money=1000)
+    ex, went = gated_exec(g, set())
+    ex._routes = lambda keys, s, limit=4: []
+    r = ex.sell("Potion", 1)
+    assert (r["status"], r["reason"], went, g.log) == ("failed", "no_places", [], [])
+    assert [c["map"] for c in r["closed_marts"]] == ["1.1"]
+
+
+def test_sell_with_a_stale_world_graph_refuses_when_a_clerk_is_shut():
+    ex, went = gated_exec(MartGame(money=1000), set())
+    ex._graph_stale = lambda: True
+    assert ex.sell("Potion", 1)["reason"] == "world_graph_stale" and went == []
+
+
+def test_no_gated_clerk_leaves_the_walk_unchanged():
+    ex, went = gated_exec(MartGame(money=1000), {"1.1", "1.2"}, when=None)
+    r = ex.buy("Potion", 1)
+    assert went == ["1.1"] and "closed_marts" not in r
+    ex.sell("Potion", 1)
+    assert went == ["1.1", "mart"]

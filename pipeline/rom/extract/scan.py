@@ -436,7 +436,8 @@ class Scanner:
             elif n == "pokemart":
                 items = self._mart(m, c.args[0])
                 if items is not None:
-                    self._emit(m, origin, "shop", (c.addr,), items=[self._item(i) for i in items])
+                    self._emit(m, origin, "shop", (c.addr,), items=[self._item(i) for i in items],
+                               **self._shop_when(entry, c))
             elif n == "callnative" and c.args[0] == self.createmon:
                 self._createmon(m, origin, prev, c, mapid, forb)
             elif n == "setwildbattle":
@@ -453,6 +454,17 @@ class Scanner:
             elif n == "setflag" and c.args[0] in self.badge_of:
                 self._emit(m, origin, "badge", (c.args[0],), badge=self.badge_of[c.args[0]],
                            flag=c.args[0])
+
+    def _shop_when(self, entry: int, c: Cmd) -> dict:
+        """{"when": paths} (graph._var_when's shape: the shop opens when every check of one path holds) when every path
+        of the script to the `pokemart` command `c` checks a flag, variable or item; {} when one path is free or unread."""
+        from pipeline.rom.extract.triggers import script_paths
+        from pipeline.world.graph import _var_when
+
+        paths, over = script_paths(self.rom, entry, self.cmds, self.std)
+        mine = [(w, trail) for w, trail, _ in paths if any(t.addr == c.addr for t in trail)]
+        when = None if over or not mine else _var_when(mine)
+        return {"when": when} if when and all(when) else {}
 
     def _mart(self, m, ptr: int) -> list[int] | None:
         if not self.rom.contains(ptr, 2):

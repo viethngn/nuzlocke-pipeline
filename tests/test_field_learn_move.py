@@ -453,36 +453,90 @@ def test_a_tm_forget_with_one_cursor_byte_is_calibrated_as_before(monkeypatch):
     assert keys[:7] == ["Down", "Down", "Up", "Up", "Down", "Down", "A"] and e.m[Ewram.CUR] == 2
 
 
-@pytest.mark.parametrize("off", [0, 1])
-def test_a_tm_forget_needs_every_cursor_candidate_on_the_slot_before_a(monkeypatch, off):
-    """Review of note 369: a byte that copied the cursor through calibration (Ewram twin) and then reads off by
-    `off`: 0 forgets as before, 1 refuses with no A and no B and clears the TM."""
+def _ewram_forget(monkeypatch, copy, forget, after_cal=None, tm=False):
+    """field_learn_move(forget) on an Ewram forget screen with a twin byte that copies the cursor through calibration,
+    then reads copy(row) (written after each Up/Down; after_cal(driver) runs once the cursor reached the slot).
+    tm: a TM's learn (the fake party has no species for its done path, so only for a refusal).
+    Returns (ex, result, keys, cursor row at each A)."""
     import pipeline.battle.learn as learn_mod
     from tests.test_actor_learn import Ewram
     monkeypatch.setattr(items_mod, "calibrate_cursor", learn_mod.calibrate_cursor)
     e = Ewram(twin=0)
     ex = Ex(["1, 2 and... poof!", "forgot x.", "learned y!"])
-    if off:                                            # a TM's learn (the fake party has no species for its done path)
+    if tm:
         ex._tm_pending = {"item": "Tm19", "item_id": 600, "qty_before": 1, "move": "Y", "seen": True}
     d = ex._menus_cache
     d.c = NS(read=lambda a, n: e.read_many([(a, n)])[0], read_many=e.read_many, advance=e.advance)
     d.move_cursor = MenuDriver.move_cursor.__get__(d)
-    keys, tap = [], d.tap
+    keys, at_a, tap = [], [], d.tap
 
     def ewram_tap(k, n):
         keys.append(k)
-        if len(keys) == 5:
-            e.twin = off                               # calibration done: the copy (moved first) now reads row + off
         if k in ("Up", "Down"):
             e.tap(k)
+            if len(keys) > 4:                          # calibration (4 keys) done: the twin reads copy(row)
+                e.m[0x100] = copy(e.m[Ewram.CUR])
+                if after_cal and e.m[Ewram.CUR] == forget:
+                    after_cal(d)
         else:
+            at_a.append(e.m[Ewram.CUR])
             tap(k, n)
     d.tap = ewram_tap
+    return ex, ex.field_learn_move(forget), keys, at_a
+
+
+@pytest.mark.parametrize("copy", [lambda row: row - 1, lambda row: row + 1], ids=["lag", "jump"])
+def test_a_tm_forget_drops_a_copy_that_parts_during_navigation(monkeypatch, copy):
+    """Review of note 369, superseded: the real byte reads the wanted row, the parting copy is dropped, A on slot 2."""
+    ex, r, keys, at_a = _ewram_forget(monkeypatch, copy, 2)
+    assert keys[:7] == ["Down", "Down", "Up", "Up", "Down", "Down", "A"] and at_a[0] == 2, (r, keys)
+    assert r["status"] == "done" and r["learned"], r
+
+
+def test_a_tm_forget_live_copy_stuck_at_row_2_forgets_slot_3(monkeypatch):
+    """Live: the copy tracks rows 0-2 then sticks at 2; the TM forget of slot 3 drops it and presses A on row 3."""
+    ex, r, keys, at_a = _ewram_forget(monkeypatch, lambda row: min(row, 2), 3)
+    assert keys[:8] == ["Down", "Down", "Up", "Up", "Down", "Down", "Down", "A"] and at_a[0] == 3, (r, keys)
+    assert r["status"] == "done" and r["learned"], r
+
+
+def test_a_tm_forget_with_no_candidate_on_the_wanted_row_presses_no_a(monkeypatch):
+    """Both bytes stop moving after calibration (the real cursor too): the cursor is stuck (MenuError: interrupted,
+    menu_desync), no A, the TM is cleared."""
+    import pipeline.battle.learn as learn_mod
+    from tests.test_actor_learn import Ewram
+    monkeypatch.setattr(items_mod, "calibrate_cursor", learn_mod.calibrate_cursor)
+    e = Ewram(twin=0)
+    ex = Ex([])
+    ex._tm_pending = {"item": "Tm19", "item_id": 600, "qty_before": 1, "move": "Y", "seen": True}
+    d = ex._menus_cache
+    d.c = NS(read=lambda a, n: e.read_many([(a, n)])[0], read_many=e.read_many, advance=e.advance)
+    d.move_cursor = MenuDriver.move_cursor.__get__(d)
+    d.screen = lambda: "other"
+    keys = []
+
+    def ewram_tap(k, n):
+        keys.append(k)
+        if k in ("Up", "Down") and len(keys) <= 4:     # after calibration every key is dropped
+            e.tap(k)
+    d.tap = ewram_tap
     r = ex.field_learn_move(2)
-    if off == 0:
-        assert r["status"] == "done" and r["learned"] and keys[:7] == ["Down", "Down", "Up", "Up", "Down", "Down", "A"]
-        assert e.m[Ewram.CUR] == e.m[0x100] == 2
-        return
+    assert (r["status"], r["reason"]) == ("interrupted", "menu_desync") and "stuck at 0 on Down" in r["hint"], r
+    assert "A" not in keys and ex._tm_pending is None, keys
+
+
+def test_a_tm_forget_refuses_when_the_kept_bytes_part_before_a(monkeypatch):
+    """Both bytes read slot 2 after the last Down, then the copy reads 4 at the check before A: refused, no A."""
+    def part(d):
+        read, n = d.c.read, [0]
+
+        def rd(a, k):
+            if a == 0x02000100:
+                n[0] += 1
+                if n[0] > 1:                           # 1: move_cursor's read after the Down; 2: the check before A
+                    return bytes([4])
+            return read(a, k)
+        d.c.read = rd
+    ex, r, keys, at_a = _ewram_forget(monkeypatch, lambda row: row, 2, part, tm=True)
     assert (r["status"], r["reason"]) == ("failed", "menu_desync") and "candidate bytes disagree" in r["hint"], r
-    assert keys == ["Down", "Down", "Up", "Up", "Down"] and e.m[Ewram.CUR] == 1 and e.m[0x100] == 2
-    assert ex._tm_pending is None and "press_buttons Up/Down" in r["hint"]
+    assert keys == ["Down", "Down", "Up", "Up", "Down", "Down"] and at_a == [] and ex._tm_pending is None

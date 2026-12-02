@@ -222,25 +222,25 @@ def test_boss_info_stored_nature_reaches_the_matchup(tmp_path, monkeypatch):
         assert all(r.player.boosts["atk"] == (-1 if r.foe.ability == "Intimidate" else 0) for r in rs)
 
 
-def test_boss_info_rival_keeps_the_runs_starter_variant(ex):
-    # tides-04: starter Mudkip, the Route 103 rival had Treecko Lv5 (trainer 529, tagged variant starter Mudkip)
+def test_boss_info_rival_lists_every_variant_with_its_tags(ex):
+    # tides-04: starter Mudkip. The tools never pick a variant for the run: every fight is listed, tagged raw.
     led = RunLedger.from_events([{"type": "gift", "data": {"species": sid(ex, "Mudkip"), "personality": 1,
                                                            "why": "starter"}}], families=ex.families(None))
     assert led.starter == sid(ex, "Mudkip")
     for name in ("May", "Brendan"):
-        every = L.boss_info(ex, name_or_id=name)              # no run: every variant, as before
+        every = L.boss_info(ex, name_or_id=name)
         out = L.boss_info(ex, led, None, Rules(), name_or_id=name)
-        assert out["variants_left_out"] > 0
-        assert len(out["matches"]) + out["variants_left_out"] == len(every["matches"])
-        assert all(m["variant"] in ("yours", "unknown") for m in out["matches"])
-        r103 = [m for m in out["matches"] if "Route 103" in m["maps"]]
-        assert len(r103) == 1 and r103[0]["variant"] == "yours"
-        team = L.boss_info(ex, led, None, Rules(), name_or_id=r103[0]["id"])
-        assert team["variant"] == "yours" and [t["species"] for t in team["team"]] == ["Treecko"]
-    assert L.boss_info(ex, led, None, Rules(), name_or_id="may-535")["variant"] == "not yours (Torchic starter)"
-    # may-854 (no starter line, no map) leaves bosses.json at the next extraction: then a plain trainer, no variant
-    assert L.boss_info(ex, led, None, Rules(), name_or_id="may-854").get("variant", "unknown") == "unknown"
-    assert "variant" not in L.boss_info(ex, name_or_id="may-529")
+        assert out == every and "variants_left_out" not in out and out["team_note"] == L.TEAM_NOTE
+        assert {m["for_starter"] for m in out["matches"]} == {"Mudkip", "Treecko", "Torchic"}   # not the run's alone
+        r103 = {m["for_starter"]: m for m in out["matches"] if "Route 103" in m["maps"]}
+        assert sorted(r103) == ["Mudkip", "Torchic", "Treecko"]
+        assert all(m["name"] == name and m["class"] and m["team"] for m in out["matches"])
+        assert r103["Mudkip"]["team"] == ["Treecko Lv5"] or name == "Brendan"
+        team = L.boss_info(ex, led, None, Rules(), name_or_id=r103["Mudkip"]["id"])
+        assert team["for_starter"] == "Mudkip" and team["team_note"] == L.TEAM_NOTE
+    may = L.boss_info(ex, led, None, Rules(), name_or_id="may-535")     # another starter's fight: shown, tagged
+    assert may["for_starter"] == "Torchic" and [t["species"] for t in may["team"]] == ["Mudkip"]
+    assert "for_starter" not in L.boss_info(ex, name_or_id="may-854")      # a plain trainer: no tags
 
 
 def test_find_item_potion_shop(ex):
@@ -447,11 +447,11 @@ def test_area_info_lists_trainers_and_which_are_beaten(tmp_path):
 def test_area_info_trainers_stay_small(ex):
     import json
     led = ledger(ex)
-    led.starter = sid(ex, "Mudkip")         # a run knows its starter: the rival's other variants drop out
+    led.starter = sid(ex, "Mudkip")         # a run knows its starter; every rival variant is listed anyway
     n = lambda a, lg=None: sum(map(len, L.area_info(ex, lg, area=a)["trainers"].values()))      # noqa: E731
     worst = max(ex.areas, key=n)
     rows = L.area_info(ex, led, area=worst)["trainers"]
-    assert n(worst, led) >= 30 and len(json.dumps(rows)) <= 100 * n(worst, led)    # ~2,000 chars for 20 unbeaten
+    assert n(worst, led) >= 30 and len(json.dumps(rows)) <= 105 * n(worst, led)    # was 100 before every rival variant was listed (route-110: ~104)
 
 
 def _rival_rom(tmp_path):
@@ -462,7 +462,7 @@ def _rival_rom(tmp_path):
         "areas": {"areas": [{"id": "mt-ash", "name": "Mt. Ash", "maps": ["5.1", "5.2", "5.3"], "encounters": {}}]},
         "species": {"1": {"name": "Treecko"}, "2": {"name": "Mudkip"}},
         "trainers": [{"id": i, "class_name": "Rival", "name": "Kai", "party": []} for i in (20, 21, 22, 23)],
-        "bosses": {"bosses": [{"id": f"kai-{i}", "trainer": i, "name": "Kai", "kind": "rival",
+        "bosses": {"bosses": [{"id": f"kai-{i}", "trainer": i, "name": "Kai", "class_name": "Rival", "kind": "rival",
                                "variant": {"starter": st, "player_gender": g}}
                               for i, st, g in ((20, "Treecko", "male"), (21, "Mudkip", "male"),
                                                (22, "Mudkip", "female"), (23, "Treecko", "male"))], "segments": []},
@@ -476,51 +476,76 @@ def _rival_rom(tmp_path):
     return L.Extracted(tmp_path)
 
 
-def test_area_info_trainers_name_the_map_and_only_this_runs_rival(tmp_path):
+def test_area_info_trainers_name_the_map_and_list_every_rival_variant(tmp_path):
     ex = _rival_rom(tmp_path)
     out = L.area_info(ex, area="mt-ash")["trainers"]
     # two maps share the name: each key carries the "group.num" travel_to takes; a unique name stays bare
     assert sorted(out) == ["Ash Hut", "Mt. Ash (5.1)", "Mt. Ash (5.2)"]
     # no trainer id: one row per tile, and per script when there is no tile
     assert [r["at"] for r in out["Mt. Ash (5.2)"]] == [[], [], [[4, 1]], [[6, 1]]]
-    assert len(out["Mt. Ash (5.1)"]) == 4 and all(r["variant_unknown"] for r in out["Mt. Ash (5.1)"])  # no starter
+    tags = lambda led: [(r["at"], r["for_starter"], r["player_gender"]) for r in   # noqa: E731
+                        L.area_info(ex, led, area="mt-ash")["trainers"]["Mt. Ash (5.1)"]]
+    every = [([[2, 1]], "Treecko", "male"), ([[2, 1]], "Mudkip", "male"), ([[2, 1]], "Mudkip", "female"),
+             ([[9, 1]], "Treecko", "male")]
+    assert tags(None) == every
     led = RunLedger()
-    led.starter = 2
-    mine = L.area_info(ex, led, area="mt-ash")["trainers"]["Mt. Ash (5.1)"]
-    assert [r["at"] for r in mine] == [[[2, 1]], [[2, 1]], [[9, 1]]]       # the Treecko row on (2,1) is dropped
-    assert [r["player_gender"] for r in mine[:2]] == ["male", "female"]
-    assert not any("variant_unknown" in r for r in mine[:2])
-    assert mine[2]["variant_unknown"] is True       # its only row is another starter's: kept, never guessed away
+    led.starter = 2         # the run's starter changes nothing: no row dropped, none marked yours or not
+    assert tags(led) == every
+    rows = L.area_info(ex, led, area="mt-ash")["trainers"]["Mt. Ash (5.1)"]
+    assert not any(k in r for r in rows for k in ("variant", "variant_unknown"))
 
 
-def test_the_players_gender_drops_the_other_genders_rival_row_on_the_same_tile(tmp_path):
+def test_the_players_gender_does_not_filter_rival_rows_on_the_same_tile(tmp_path):
     from pipeline.state.reader import GameState
     ex = _rival_rom(tmp_path)
     st = lambda g: GameState(frame=0, mode="overworld", map_group=5, map_num=1, x=0, y=0, player_gender=g)  # noqa: E731
     at = lambda led, g: [(r["at"], r["player_gender"]) for r in   # noqa: E731
                          L.area_info(ex, led, st(g), area="mt-ash")["trainers"]["Mt. Ash (5.1)"]]
     # (2,1): Treecko/male 20, Mudkip/male 21, Mudkip/female 22; (9,1): Treecko/male 23, alone on its tile
-    assert at(None, None) == [([[2, 1]], "male"), ([[2, 1]], "male"), ([[2, 1]], "female"), ([[9, 1]], "male")]
-    assert at(None, "female") == [([[2, 1]], "female"), ([[9, 1]], "male")]   # the male row alone on (9,1) stays
-    assert at(None, "male") == [([[2, 1]], "male"), ([[2, 1]], "male"), ([[9, 1]], "male")]
+    every = [([[2, 1]], "male"), ([[2, 1]], "male"), ([[2, 1]], "female"), ([[9, 1]], "male")]
     led = RunLedger()
     led.starter = 2
-    assert at(led, "female") == [([[2, 1]], "female"), ([[9, 1]], "male")]
-    assert at(led, "male") == [([[2, 1]], "male"), ([[9, 1]], "male")]
-    assert at(led, None) == [([[2, 1]], "male"), ([[2, 1]], "female"), ([[9, 1]], "male")]   # unread: both stay
-    # boss_info: the other gender's fights are left out too, never all of them
-    b = L.boss_info(ex, led, st("female"), name_or_id="Kai")
-    assert b["id"] == "kai-22" and b["variants_left_out"] == 3
-    b = L.boss_info(ex, None, st("female"), name_or_id="Kai")
-    assert b["id"] == "kai-22" and b["variants_left_out"] == 3
-    assert len(L.boss_info(ex, led, st(None), name_or_id="Kai")["did_you_mean"]) == 2      # unread: both genders
-    # a same-name boss with no gender tag (a dummy) never stands in for this gender's fight
+    for l in (None, led):
+        for g in (None, "male", "female"):
+            assert at(l, g) == every, (l, g)
+    # boss_info: every fight of the name is listed whatever the gender or starter, with its tags
+    for l in (None, led):
+        for g in (None, "male", "female"):
+            b = L.boss_info(ex, l, st(g), name_or_id="Kai")
+            assert len(b["did_you_mean"]) == 4 and b["team_note"] == L.TEAM_NOTE and "variants_left_out" not in b
+            assert [(m["id"], m["for_starter"], m["player_gender"]) for m in b["matches"]] == [
+                ("kai-20", "Treecko", "male"), ("kai-21", "Mudkip", "male"), ("kai-22", "Mudkip", "female"),
+                ("kai-23", "Treecko", "male")]
+            assert all(m["name"] == "Kai" and m["class"] == "Rival" and m["team"] == [] for m in b["matches"])
+    # a same-name boss with no tags (a dummy) lists plain, carrying no tag keys
     import json
     data = json.loads((tmp_path / "bosses.json").read_text())
     data["bosses"] = [b for b in data["bosses"] if b["id"] != "kai-22"] + [{"id": "kai-dummy", "trainer": 99, "name": "Kai"}]
     (tmp_path / "bosses.json").write_text(json.dumps(data))
     b = L.boss_info(L.Extracted(tmp_path), None, st("female"), name_or_id="Kai")
-    assert len(b["did_you_mean"]) == 4 and "variants_left_out" not in b
+    dummy = next(m for m in b["matches"] if m["id"] == "kai-dummy")
+    assert len(b["did_you_mean"]) == 4 and "for_starter" not in dummy and "player_gender" not in dummy
+
+
+def test_team_note_is_in_every_boss_view_and_no_variant_key_survives(tmp_path):
+    ex = _rival_rom(tmp_path)
+    one = L.boss_info(ex, name_or_id="kai-21")
+    assert one["team_note"] == L.TEAM_NOTE and "party list" in L.TEAM_NOTE and "not the order" in L.TEAM_NOTE
+    assert (one["for_starter"], one["player_gender"]) == ("Mudkip", "male")
+    many = L.boss_info(ex, name_or_id="Kai")
+    assert many["team_note"] == L.TEAM_NOTE and all("team_note" not in m for m in many["matches"])
+
+    def keys(o):
+        return set(o) | set().union(*map(keys, o.values())) if isinstance(o, dict) else \
+            set().union(set(), *map(keys, o)) if isinstance(o, list) else set()
+    for out in (one, many, L.area_info(ex, area="mt-ash")):
+        assert not keys(out) & {"variant", "variant_unknown", "variants_left_out"}
+
+
+def test_team_note_in_next_boss_view_of_the_real_rom(ex):
+    out = L.next_boss(ex)
+    assert out["boss"]["team_note"] == L.TEAM_NOTE
+    assert not {"variant", "variants_left_out"} & set(out["boss"])
 
 
 @pytest.fixture(autouse=True)
