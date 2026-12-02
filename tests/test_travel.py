@@ -2048,12 +2048,12 @@ def _doorway_sim(movement_type=8, rows=None):
 
 
 def test_a_still_trainer_on_the_only_way_is_no_path_naming_it_and_where_to_talk_from():
-    sim = _doorway_sim(rows=[{"id": 3, "at": [2, 2], "kind": "trainer", "trainer": "May"}])
+    sim = _doorway_sim(rows=[{"id": 3, "at": [2, 2], "kind": "trainer", "trainer": "May", "beaten": False}])
     r = sim.travel_to([0, 0])
     assert (r["status"], r["reason"]) == ("failed", "no_path")
     assert r["blocked_by"] == [{"local_id": 3, "name": "May", "kind": "trainer", "at": [2, 2], "talk_from": [2, 1],
-                                "facing": "down"}]
-    assert ("the way is blocked by May at (2, 2): talk to them (interact facing down from (2, 1)) or they may move "
+                                "facing": "down", "beaten": False}]
+    assert ("the way is blocked by May at (2, 2) (trainer, not beaten: talking starts a battle): talk to them (interact facing down from (2, 1)) or they may move "
             "after a story event") in r["hint"]
     assert sim.walks == [] and sim.interacts == [] and sim.buttons == []      # nothing pressed
 

@@ -943,7 +943,7 @@ class TravelMixin:
 
     def _still_blockers(self, nav, s, world, tiles, here) -> list[dict]:
         """The objects that never move (walls for the planner) standing on the live way to the first of `tiles` the live
-        grid reaches only without them: [{local_id, name, kind, at, talk_from, facing}], [] when none. Presses nothing."""
+        grid reaches only without them: [{local_id, name, kind, at, talk_from, facing, beaten (trainers)}], [] when none. Presses nothing."""
         from pipeline.exec.executor import _path_positions
         if not tiles:
             return []
@@ -963,7 +963,8 @@ class TravelMixin:
                     row = rows.get(lid, {})
                     out.append({"local_id": lid, "name": row.get("trainer") or f"object local id {lid}"
                                 + (f" ({row['kind']})" if row.get("kind") else ""), "kind": row.get("kind"),
-                                "at": list(t), "talk_from": list(pos[i]), "facing": d})
+                                "at": list(t), "talk_from": list(pos[i]), "facing": d,
+                                **({"beaten": row["beaten"]} if "beaten" in row else {})})
             if out:
                 return out
         return []
@@ -1197,8 +1198,13 @@ class TravelMixin:
                     if by := self._still_blockers(nav, s, world, tried, here):
                         more["blocked_by"] = by
                         why += "; " + "; ".join(
-                            f"the way is blocked by {b['name']} at {tuple(b['at'])}: talk to them (interact facing "
-                            f"{b['facing']} from {tuple(b['talk_from'])}) or they may move after a story event"
+                            f"the way is blocked by {b['name']} at {tuple(b['at'])}"
+                            + ("" if b.get("beaten") is None and b["kind"] != "trainer" else
+                               " (trainer, beaten)" if b.get("beaten") else
+                               " (trainer, not beaten: talking starts a battle)" if b.get("beaten") is False else
+                               " (trainer, beaten unknown: talking may start a battle)")
+                            + f": talk to them (interact facing {b['facing']} from {tuple(b['talk_from'])}) "
+                            "or they may move after a story event"
                             for b in by)
                     return res("failed", "no_path", hint=why + seen_live + no_warp, **({"closed": plan["closed"]} | more))
             else:
