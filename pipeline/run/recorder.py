@@ -1150,6 +1150,10 @@ class Recorder:
         # in the same turn is not told apart
         whom = ev.get("personality") if foe else ((ev.get("attacker") or {}).get("personality"))
         inc = rows_of.get(whom) if foe and whom is not None else None
+        if inc and "theirs" not in inc and isinstance(wh := inc.get("worst_hit"), dict):   # a turn result's row
+            # shortcut: a turn result keeps only the worst foe move per bench row, so a lesser hit has no prediction;
+            # log the preview's full switch_ins if the comic needs every incoming hit predicted
+            inc = {"theirs": {wh["foe"]: [wh]} if "foe" in wh else [wh]}
         rows = (inc.get("theirs") if inc else pv.get("theirs") if on_field(whom) else None) if foe \
             else pv.get("mine") if side == "you" and (whom is None or whom not in rows_of) else None
         dbl = isinstance(rows, dict)        # a double battle: the attacking seat's rows, then the numbers on the target
