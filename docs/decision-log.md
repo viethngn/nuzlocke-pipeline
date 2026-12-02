@@ -3195,3 +3195,18 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   one is dropped; the check before A is then the only guard. Revisit on any wrong move forgotten.
 - **Refs:** pipeline/battle/learn.py, pipeline/exec/menus.py `move_cursor`, pipeline/exec/items.py,
   tests/test_actor_learn.py, tests/test_field_learn_move.py
+
+### D-277 · 2026-12-02 · general: a shop clerk behind a story gate is not a mart until the gate opens
+- **By:** claude
+- **Scope:** general
+- **Context:** odyssey-01 item 422: `sell` walked to Rustboro 11.1's clerk, whose script reaches `pokemart` only once
+  flag 272 is set (otherwise "come back later"), and failed no_clerk_menu.
+- **Decision:** the scanner gives each shop event `when` (the checks every script path to its `pokemart` passes, shaped
+  like the world graph's `var_when`); a mart place carries it, merged over the clerk's variants, unless one variant is
+  free. buy/sell skip clerks whose `when` reads False (unreadable checks never shut one), `sell` routes to the nearest
+  open mart, and results name `closed_marts` with what opens them.
+- **Why:** tools report state truthfully and must not walk to a shop that cannot open.
+- **Cost if wrong / revisit when:** a plain `travel_to("mart")` still resolves among all marts (Nav has no state).
+  Gates on variables cleared at map load read unknown and never shut. The repo's seaglass extracted data was
+  regenerated for places/script_events; emerald-us needs a re-extract.
+- **Refs:** pipeline/rom/extract/scan.py, pipeline/rom/extract/places.py, pipeline/exec/mart.py `_open_clerks`

@@ -145,6 +145,13 @@ def find_places(rom, profile, maps, events: list[dict]) -> dict:
             f"then calls special {ev['special']} (heal) and counts game stat {ev['gamestat']}")
     seen = set()
     skipped = 0
+    # a clerk's `when`: the paths of all its shop variants; none when any variant is free (or not read)
+    when: dict = {}
+    for e in events:
+        if e.get("type") == "shop" and e.get("source") == "object":
+            k = (e["map"], e["object_id"])
+            old = when.get(k, [])
+            when[k] = None if old is None or "when" not in e else old + [p for p in e["when"] if p not in old]
     for e in events:
         if e.get("type") != "shop" or e.get("source") != "object":
             continue
@@ -156,7 +163,8 @@ def find_places(rom, profile, maps, events: list[dict]) -> dict:
             skipped += 1
             continue
         places.append({"kind": "mart", "map": e["map"], "town": names[e["map"]],
-                       "object": {"x": e["x"], "y": e["y"], "local_id": e["object_id"]}})
+                       "object": {"x": e["x"], "y": e["y"], "local_id": e["object_id"]},
+                       **({"when": when[k]} if when[k] else {})})
     info["marts skipped (shop object on an outdoor map)"] = skipped
     from pipeline.world.graph import event_scripts       # graph imports this package
 
@@ -187,7 +195,8 @@ def step_places(ctx) -> None:
                                 "evidence": res["info"]["evidence"] + [
                                     "PCs: map tiles whose metatile behaviour is MB_PC (0x83) on the Center maps",
                                     "marts: objects whose script reaches pokemart (script_events shop) on a "
-                                    "map with no connections"]})
+                                    "map with no connections; `when`: the flag / variable / item checks every path "
+                                    "to its pokemart passes (a shop open only after a story step)"]})
     if res["info"]["maps skipped (unreadable header)"]:
         ctx.report.note("places: maps skipped, their header could not be read: "
                         + "; ".join(res["info"]["maps skipped (unreadable header)"]))
