@@ -53,7 +53,7 @@ FISH_NEED = (CORE + MAP + DIALOGUE + MENUS + ["symbol:gStringVar4", "symbol:gBag
                                               "symbol:sb2.encryptionKey", "symbol:gTextPrinters"])
 SURF_NEED = ["symbol:gPlayerAvatar", "layout:PlayerAvatar"]    # the surfing flag (water method; fish's ashore check)
 RUN_OPT = ["symbol:gPlayerAvatar", "layout:AutoRun"]   # the landing wait, the auto-run byte (run_state)
-NO_STEP = {"symbol:gTextPrinters", "mechanics:engine"}          # no discover step fills these: the doctor names them only
+NO_STEP = {"symbol:gTextPrinters", "mechanics:engine", "mode:fly_map"}          # no discover step fills these: the doctor names them only
 PC_TOOLS_NEED =(CORE + MAP + DIALOGUE + PC_NEED + ["symbol:gPokemonStoragePtr", "layout:Storage", "extracted:species",
                                                     "extracted:world_graph", "extracted:places"])
 
@@ -71,6 +71,9 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
                                    "extracted:script_events", "symbol:sb1.flags", "mechanics:badge_flags",
                                    "layout:Bag"]),
     "party_order": (CORE + DIALOGUE + MENUS, CORE_OPT),
+    # the Fly map has no discover step: its callback2 is checked when mode:fly_map is recorded by hand (live test)
+    "fly": (CORE + MAP + DIALOGUE + MENUS + ["extracted:fly", "symbol:sb1.flags"],
+            CORE_OPT + ["symbol:gStringVar4", "mode:fly_map"]),
     "take_item": (CORE + DIALOGUE + MENUS + ["symbol:gStringVar4"], CORE_OPT + ["extracted:items"]),
     "give_item": (CORE + DIALOGUE + MENUS + ["symbol:gStringVar4", "symbol:gBagPosition", "symbol:gBagPosition.pocket",
                                              "mode:field_bag", "layout:Bag", "extracted:items", "symbol:gSaveBlock2Ptr",
@@ -153,6 +156,8 @@ LIVE_UNVERIFIED = {
                  "YES/NO read and mGBA's savegamePath (the run's own battery file) are not live-checked",
     "choose_party": "unit-tested only against expansion 1.9.3's choose-half party menu (CONFIRM in the cursor ring, "
                     "ENTER / NO ENTRY); refused on a real run until the live partner check (plan Task 20)",
+    "fly": "unit-tested only: the Fly map is known by what A on Fly opened and its cursor moves blind (one square a "
+           "2-frame press, assumed); tests/live/test_fly_live.py checks both on a test run (D-297)",
 }
 
 # live-verified for part of their job: still `live_verified: true`, with the note on what is not
