@@ -37,6 +37,7 @@ from pipeline.battle.preview import (battle_preview, compact_turn, evolution_pac
                                      trainer_items, wild_run)
 from pipeline.battle.screen import STABLE_FRAMES, Screen, flat, prompt_kind, read_screen, stable_overworld
 from pipeline.battle.seats import PARTNER_BATTLES_SUPPORTED, POSITIONS, seat, you_battlers
+from pipeline.state.reader import BATTLE_FLAG, battle_menu_open, team_order
 from pipeline.battle.state import NATURES, TURN_COUNTER, read_battle, read_turn_counter
 from pipeline.battle.switch import SwitchMixin
 from pipeline.battle.texts import FAINTED, FALLBACK, KEYS, LOST, MOVE_REFUSALS, PLAYER_FLED, WON, load_texts
@@ -319,14 +320,22 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                              why + "; nothing was pressed")
         return None
 
-    def _party(self) -> list[Mon | None]:
+    def _party(self, menu_order: bool = False) -> list[Mon | None]:
+        """gPlayerParty in team order: the order every slot number a tool takes or reports means. `menu_order`: as the
+        game holds it now, which the open party menu's rows follow (battle order in a battle: for the cursor only)."""
         cnt, party = require(self.profile, "gPlayerPartyCount"), require(self.profile, "gPlayerParty")
-        n, raw = self.client.read_many([(cnt.addr, 1), (party.addr, 6 * PARTY_MON_SIZE)])
+        gmain, flag = require(self.profile, "gMain"), self.profile.symbols.get(BATTLE_FLAG)
+        reads = [(cnt.addr, 1), (party.addr, 6 * PARTY_MON_SIZE), (gmain.addr, 8)] + ([(flag.addr, 1)] if flag else [])
+        res = self.client.read_many(reads)
+        n, raw = res[0], res[1]
         out = []
         for i in range(min(n[0], 6)):
             m = decode_party_mon(raw[i * PARTY_MON_SIZE:(i + 1) * PARTY_MON_SIZE], self.profile.layout)
             out.append(m if isinstance(m, Mon) else None)
-        return out
+        if menu_order:
+            return out
+        return team_order(out, battle_menu_open(self.profile, struct.unpack_from("<I", res[2], 4)[0],
+                                                res[3][0] if flag else None))
 
     def _mon_named(self, name: str | None) -> Mon | None:
         if not name:
@@ -889,9 +898,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
 
     def _check_switch(self, slot, active: tuple | int | None):
         """(reason, hint) when party slot `slot` cannot be switched to: out of range, empty, fainted or on the field.
-        On the field is by `active`, the field Pokemon's (personality, species) or its personality alone (orders.
-        switch_refusal): gPlayerParty keeps field order at the action menu (after a switch the active one can be any
-        slot) and is put in battle order, active first, only while the party menu is open."""
+        The slot is team order (`_party`). On the field is by `active`, the field Pokemon's (personality, species) or
+        its personality alone (orders.switch_refusal): after a switch the active one can be any slot."""
         if not isinstance(slot, int) or isinstance(slot, bool) or not 0 <= slot <= 5:
             return "illegal_action", f"party slot {slot!r} is not 0-5"
         active = active if isinstance(active, tuple) else (active, None)
@@ -909,7 +917,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         return None
 
     def _party_list(self) -> list[dict]:
-        """The party as the open menu lists it (gPlayerParty now): the slots `switch` takes."""
+        """The party in team order (`_party`), whatever order the open menu shows: the slots `switch` takes."""
         out = []
         for i, m in enumerate(self._party()):
             if m is None:

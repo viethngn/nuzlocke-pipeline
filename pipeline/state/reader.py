@@ -202,6 +202,36 @@ def menu_window_ok(win: bytes) -> bool:
     return win[0] != 0xFF and win[3] < 20
 
 
+_team: list[tuple] = []   # (personality, species) in team order: the party as last read outside the in-battle party menu
+
+
+def battle_menu_open(p: Profile, callback2: int, flag: int | None) -> bool:
+    """The party menu is open in a battle: its callback2, with gMain.inBattle's bit (`flag`; None: not discovered)."""
+    sym = _optional(p, BATTLE_FLAG)
+    return (flag is not None and sym is not None and p.mode_signatures.get("party_menu") == callback2
+            and bool(flag & (sym.mask if sym.mask is not None else 0xFF)))
+
+
+def team_order(mons: list, menu_open: bool) -> list:
+    """The party in team order (as outside a battle). While the party menu is open in a battle the game holds
+    gPlayerParty in battle order (UpdatePartyToBattleOrder: the active one first; field order again when it closes):
+    it is put back by personality against the last read outside that menu. Not matched (no such read, an unreadable
+    slot, other Pokemon): as read."""
+    keys = [(getattr(m, "personality", None), getattr(m, "species", None)) for m in mons]
+    if not menu_open:
+        _team[:] = keys
+        return mons
+    if any(k[0] is None for k in keys) or sorted(k[0] for k in keys) != sorted(k[0] for k in _team):
+        return mons
+    left, out = list(range(len(mons))), []
+    for pers, sp in _team:     # the species tells apart two that share a personality (Ninjask and Shedinja)
+        i = next((i for i in left if keys[i] == (pers, sp)), None)
+        i = next(i for i in left if keys[i][0] == pers) if i is None else i
+        left.remove(i)
+        out.append(mons[i])
+    return out
+
+
 def read_state(c: EmuClient, p: Profile) -> GameState:
     sb1_ptr = require(p, "gSaveBlock1Ptr")
     party_cnt = require(p, "gPlayerPartyCount")
@@ -371,7 +401,11 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
         # A at a \p page (the "……" one too), or once the message has printed (PrintMessage then waits for A or B)
         call_waits = drawn and (printer_state(prn) == "paging" or (reads_msg and not prn[PRINTER_ACTIVE]))
 
-    mons = _decode_slots(party_raw, count, p.layout)
+    raw_mons = _decode_slots(party_raw, count, p.layout)
+    mons = team_order(raw_mons, battle_menu_open(p, callback2, res[-1][0] if inbattle_sym else None))
+    if mons is not raw_mons:
+        for i, m in enumerate(mons):
+            m.slot = i      # its team slot (all are Mons: team_order matched each by personality)
     enemy_mons = None
     if mode == "battle" and enemy_raw is not None:
         enemy_mons = _decode_slots(enemy_raw, 6, p.layout)

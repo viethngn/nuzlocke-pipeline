@@ -189,7 +189,7 @@ class ItemMixin:
             return fail("the party menu did not open after USE; nothing further was pressed (the bag may still be open)")
         # shortcut: fixed settle as for a switch (no input-ready signal discovered); upgrade if one is found
         self._wait(call, SETTLE_FRAMES)
-        party = self._party()                     # battle order now (UpdatePartyToBattleOrder)
+        party = self._party(menu_order=True)                     # battle order now (UpdatePartyToBattleOrder)
         idx = next((i for i, m in enumerate(party) if m is not None and m.personality == pers), None)
         if idx is None:
             return fail("the target is not in the party menu; nothing was chosen (the party menu is still open)")
