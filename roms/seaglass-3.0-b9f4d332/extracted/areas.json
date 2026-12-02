@@ -4810,7 +4810,8 @@
      "script": "0x082C9325",
      "species": 150,
      "species_name": "Mewtwo",
-     "level": 80
+     "level": 80,
+     "flag": 621
     }
    ],
    "items": [
@@ -12547,7 +12548,8 @@
      "script": "0x082D322A",
      "species": 100,
      "species_name": "Voltorb",
-     "level": 25
+     "level": 25,
+     "flag": 974
     },
     {
      "type": "static_mon",
@@ -12560,7 +12562,8 @@
      "script": "0x082D327C",
      "species": 100,
      "species_name": "Voltorb",
-     "level": 25
+     "level": 25,
+     "flag": 975
     },
     {
      "type": "static_mon",
@@ -12573,7 +12576,8 @@
      "script": "0x082D32CE",
      "species": 100,
      "species_name": "Voltorb",
-     "level": 25
+     "level": 25,
+     "flag": 976
     }
    ],
    "items": [
@@ -15448,7 +15452,8 @@
      "script": "0x0830E6EE",
      "species": 352,
      "species_name": "Kecleon",
-     "level": 30
+     "level": 30,
+     "flag": 989
     },
     {
      "type": "static_mon",
@@ -15461,7 +15466,8 @@
      "script": "0x0828E0EA",
      "species": 251,
      "species_name": "Celebi",
-     "level": 40
+     "level": 40,
+     "flag": 621
     }
    ],
    "items": [
@@ -20751,7 +20757,8 @@
      "script": "0x082CEAF4",
      "species": 146,
      "species_name": "Moltres",
-     "level": 50
+     "level": 50,
+     "flag": 621
     },
     {
      "type": "static_mon",
@@ -20764,7 +20771,8 @@
      "script": "0x082CEAF4",
      "species": 145,
      "species_name": "Zapdos",
-     "level": 50
+     "level": 50,
+     "flag": 621
     },
     {
      "type": "static_mon",
@@ -20777,7 +20785,8 @@
      "script": "0x082CEAF4",
      "species": 144,
      "species_name": "Articuno",
-     "level": 50
+     "level": 50,
+     "flag": 621
     }
    ],
    "items": [
@@ -21978,7 +21987,8 @@
      "script": "0x082D5136",
      "species": 245,
      "species_name": "Suicune",
-     "level": 50
+     "level": 50,
+     "flag": 621
     },
     {
      "type": "static_mon",
@@ -21991,7 +22001,8 @@
      "script": "0x082D5136",
      "species": 244,
      "species_name": "Entei",
-     "level": 50
+     "level": 50,
+     "flag": 621
     },
     {
      "type": "static_mon",
@@ -22004,7 +22015,8 @@
      "script": "0x082D5136",
      "species": 243,
      "species_name": "Raikou",
-     "level": 50
+     "level": 50,
+     "flag": 621
     }
    ],
    "items": [
@@ -22251,7 +22263,8 @@
      "script": "0x082CF45C",
      "species": 101,
      "species_name": "Electrode",
-     "level": 30
+     "level": 30,
+     "flag": 977
     },
     {
      "type": "static_mon",
@@ -22264,7 +22277,8 @@
      "script": "0x082CF4AE",
      "species": 101,
      "species_name": "Electrode",
-     "level": 30
+     "level": 30,
+     "flag": 978
     }
    ],
    "items": [
@@ -31780,7 +31794,8 @@
      "script": "0x0828E568",
      "species": 352,
      "species_name": "Kecleon",
-     "level": 30
+     "level": 30,
+     "flag": 972
     },
     {
      "type": "static_mon",
@@ -31793,7 +31808,8 @@
      "script": "0x0830E6AD",
      "species": 352,
      "species_name": "Kecleon",
-     "level": 30
+     "level": 30,
+     "flag": 982
     }
    ],
    "items": [
@@ -32380,7 +32396,8 @@
      "script": "0x082D55C9",
      "species": 384,
      "species_name": "Rayquaza",
-     "level": 70
+     "level": 70,
+     "flag": 80
     }
    ],
    "items": [],
@@ -40834,7 +40851,8 @@
      "script": "0x082D49E2",
      "species": 378,
      "species_name": "Regice",
-     "level": 40
+     "level": 40,
+     "flag": 936
     }
    ],
    "items": [],
@@ -40876,7 +40894,8 @@
      "script": "0x082C8C76",
      "species": 377,
      "species_name": "Regirock",
-     "level": 40
+     "level": 40,
+     "flag": 935
     }
    ],
    "items": [],
@@ -40918,7 +40937,8 @@
      "script": "0x082D4AE9",
      "species": 379,
      "species_name": "Registeel",
-     "level": 40
+     "level": 40,
+     "flag": 937
     }
    ],
    "items": [],
@@ -41030,7 +41050,8 @@
      "script": "0x08304227",
      "species": 386,
      "species_name": "Deoxys",
-     "level": 70
+     "level": 70,
+     "flag": 764
     }
    ],
    "items": [],
@@ -41090,7 +41111,8 @@
      "script": "0x08304096",
      "species": 151,
      "species_name": "Mew",
-     "level": 30
+     "level": 30,
+     "flag": 718
     }
    ],
    "items": [],
@@ -41348,7 +41370,8 @@
      "script": "0x08305552",
      "species": 249,
      "species_name": "Lugia",
-     "level": 50
+     "level": 50,
+     "flag": 800
     }
    ],
    "items": [

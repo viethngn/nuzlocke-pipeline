@@ -288,7 +288,7 @@
 - marts skipped (shop object on an outdoor map): 6
 - evidence: nurse scripts: 18 object scripts call 0x0830DC85 at their start (18 object events); that script starts field effect 25 and awaits it, then calls special 0 (heal) and counts game stat 15
 - evidence: PCs: map tiles whose metatile behaviour is MB_PC (0x83) on the Center maps
-- evidence: marts: objects whose script reaches pokemart (script_events shop) on a map with no connections
+- evidence: marts: objects whose script reaches pokemart (script_events shop) on a map with no connections; `when`: the flag / variable / item checks every path to its pokemart passes (a shop open only after a story step)
 
 ### reach
 - areas: 99
@@ -470,7 +470,7 @@
 - addr: 0x084C9A44
 - start: 12
 - count: 701
-- strings: 49
+- strings: 51
 - other: 42
 - evidence: the only run of >= 500 string-or-NULL words read as `sub #12; lsl #2; ldr [table]` (at 0x08086FA0, 0x08088138)
 
