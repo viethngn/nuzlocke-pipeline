@@ -3351,3 +3351,12 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** none expected; grind ignores the return value.
 - **Refs:** pipeline/run/recorder.py `part`, pipeline/exec/grind.py `_part`, pipeline/exec/travel.py `_run_wild`,
   tests/test_wild_run_recorded.py
+
+### D-287 · 2026-12-02 · general: player guidance — level the team to the cap before bosses; plan the Elite Four on all five sheets
+- **By:** user
+- **Scope:** general
+- **Decision:** Two standing play practices go to the player through the lessons board and every stretch brief, with no code change: (1) before any boss fight, bring every team member up to the level cap on used areas; (2) before entering the Elite Four, build the team and the bag against all five team sheets (four members and the Champion), since there is no team change or shopping once inside.
+- **Why:** Game knowledge and good practice. Odyssey-01 s13 lost two under-levelled members at Winona; the Elite Four runs as one gauntlet.
+- **Alternatives:** encoding either in tool logic (rejected: tools carry no play logic, D-style rule "tools ROM-independent, no play logic").
+- **Cost if wrong / revisit when:** if players keep skipping them, move them into the default guide text.
+- **Refs:** roms/<rom-id>/player-lessons.md (git-ignored), stretch briefs from s14 on.
