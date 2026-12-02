@@ -81,6 +81,7 @@ base `pokeemerald-expansion`, layout `expansion`, verified: False
 - title: 0x08204311
 - main_menu: 0x08160551
 - pokenav: 0x081CE291
+- fly_map: 0x081E1845 (live test run-live-checks-4, 2026-12-03: the Fly map's callback2 on all 8 flights; 0x081E15E1 is its init during the fade-in, D-299)
 
 ## Battle signatures (gBattlerControllerFuncs[0])
 

@@ -26,14 +26,12 @@ FIELD_MOVE_NAMES = {"cut", "flash", "rocksmash", "strength", "surf", "fly", "div
 FLY_MAP_TYPES = {1: "town", 2: "city", 3: "route", 6: "ocean route"}
 MAP_TYPE_NAMES = {0: "none", 4: "underground", 5: "underwater", 7: "unknown", 8: "indoor", 9: "secret base"}
 GRID_W = 28           # region_map.h MAP_WIDTH: more presses than this reach the left edge from anywhere
-# shortcut: a cursor move is 4 frames on a held key (region_map.c cursorMovementFrameCounter), so a 2-frame hold should
-# move one square; not measured live on any ROM yet. If arrivals miss by a square, measure it on a test run and adjust.
+# a 2-frame hold moves one square (region_map.c cursorMovementFrameCounter is 4): measured live on Seaglass (D-299)
 CURSOR_HOLD, CURSOR_RELEASE = 2, 10
 OPEN_POLLS, STABLE_POLLS, FADE_FRAMES = 20, 4, 60
 ARRIVE_POLLS, ARRIVE_FRAMES, STAYED_POLLS = 30, 30, 4    # after A: wait for the map change; the Fly map still up
                                                         # after STAYED_POLLS reads means A flew nowhere
-UNVERIFIED = ("not live-verified yet: the Fly map is known by what A on Fly opened (no profile signature) and the cursor "
-              "is moved blind (no RAM read): one square per press is assumed")
+UNVERIFIED = "the Fly map is known only by what A on Fly opened (no profile mode_signatures.fly_map)"
 
 
 def _plain(name) -> str:
@@ -135,12 +133,13 @@ class FlyMixin:
             mine = [n for n in names if _plain(n) in FIELD_MOVE_NAMES]
             if len(named) == 1:
                 idx = named[0]
-            elif None not in names and len(fields) == len(mine):    # field-move entries follow the move slots' order
+            elif None not in names and len(fields) >= len(mine):    # known moves' entries first, in slot order (D-299)
                 idx = fields[[_plain(n) for n in mine].index("fly")]
             else:
                 raise MenuError("entry_not_found", f"{mon.nickname}'s menu {texts} does not show which entry is Fly "
                                 f"(its field moves {mine}); nothing chosen")
             d.move_cursor("gPartySubmenuCursor", idx, f"{mon.nickname}'s menu -> Fly")
+            prompt = d.message()
             d.tap("A", 30)
             try:
                 cb2 = self._fly_map_open(d)
@@ -148,22 +147,23 @@ class FlyMixin:
                 return res("interrupted", e.reason, self._state(), e.hint + ". The screen Fly opened (the Fly map?) "
                            "is still open: close it by hand (B)", **({"menu": e.facts} if e.facts else {}))
             if cb2 is None:
-                msg = d.message()
-                raise MenuError("fly_refused", f"Fly did not open the Fly map; the game says {msg!r}" if msg else
-                                f"Fly did not open the Fly map (screen {d.screen()})", d.screen())
+                msg = d.message()            # the refusal may be drawn without gStringVar4: never quote the old prompt
+                raise MenuError("fly_refused", f"Fly did not open the Fly map; the game says {msg!r}" if msg and
+                                msg != prompt else f"the game refused Fly (text unread; screen {d.screen()})", d.screen())
             for i in range(0, len(path), MAX_STEPS):
                 chunk = path[i:i + MAX_STEPS]
                 self.client.press([KeyPress(k, CURSOR_HOLD, CURSOR_RELEASE) for k in chunk])
                 d.presses += len(chunk)
             d.tap("A", 30)
             st = self._fly_arrival(prev, cb2)
-            fly_map = {"cb2": hex(cb2), "square": sq, "unverified": UNVERIFIED}
+            fly_map = {"cb2": hex(cb2), "square": sq} | ({} if self.profile.mode_signatures.get("fly_map") else
+                                                         {"unverified": UNVERIFIED})
             here = f"{st.map_group}.{st.map_num}"
             if here == dest["map"]:
                 return res("done", "flew", st, destination=dest["name"], user=mon.nickname, fly_map=fly_map)
             if (st.map_group, st.map_num) != prev:
                 return res("failed", "wrong_destination", st, f"landed on map {here}, expected {dest['map']} "
-                           f"({dest['name']}): the Fly map cursor missed (cursor steps are unverified)",
+                           f"({dest['name']}): the Fly map cursor missed (it is not read back)",
                            destination=dest["name"], fly_map=fly_map)
             if self._cb2() != cb2:        # the Fly map closed yet no map change: the field may be locked, press nothing
                 return res("failed", "not_flown", st, f"the Fly map closed but the player is still on map {here} "
