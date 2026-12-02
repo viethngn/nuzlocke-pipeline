@@ -67,7 +67,7 @@ GROUPS: dict[str, dict[str, str]] = {
 
 HABITS: list[str] = [
     "Start or resume a stretch with `recap`, then `get_state` and `look`: trust the screen, not a note.",
-    "Before you stop, leave notes with narrate(kind=\"note\", topic=...) (`narrate`); `recap` reads them back. A lesson true for every run of this ROM gets rom=True: `area_info` and `boss_info` read it back as notes (\"(test run)\" when a test run wrote it).",
+    "Before you stop, leave notes with narrate(kind=\"note\", topic=...) (`narrate`); `recap` reads them back. A lesson true for every run of this ROM gets rom=True: `area_info` and `boss_info` read it back as notes.",
     "When stuck (a puzzle, a rules doubt, a wall no tool gets past), call `ask_user` (a battle ruling as kind=\"rules\"), stop pressing buttons and ask in chat. Every answer, from the user or the controller, MUST be recorded with `user_answer`: an answer left in chat stays open in `recap` for the next player.",
     "Before a boss, boss_info(name, vs_party=True) (`boss_info`): matchup is each boss Pokémon's best hit on each living member and back (worst case over its unknown nature and abilities; singles numbers), exp what its team could give each member; its items are the bag items it may use (in battle, `battle_preview` trainer_items: what is left). In a double battle every Pokémon of yours sent out gains exp (exp_over_cap).",
     "Look first: `team` and `bag`, `area_info` before an encounter, `species_info` before a catch or evolution, `item_info` for an unknown item.",
@@ -75,13 +75,14 @@ HABITS: list[str] = [
     "Before a switch read switch_ins in `battle_preview`: hp after entry hazards and the foe's moves against each bench Pokémon; a warning means it faints on entry, one hit can KO it or a damage is unknown.",
     "In battle an item is a `battle_turn` order and spends the turn (`use_item` is field only).",
     "Use `travel_to` across maps, `walk_to` inside one. `step` moves exactly one tile per count. With `press_buttons`, the first tap in a new direction only turns.",
-    "Running (`set_running`): as far as known it changes no encounter or trainer sight; walks stay exact.",
+    "Running (`set_running`): no known change to encounters or trainer sight.",
     "Walks go around unbeaten trainers' sight. A trainer_ahead stop: check `team`, then another way or fight_trainers=True; double: true is a double battle (battle_turn orders). A two_trainers stop: one double battle against both, crossed with fight_trainers=True only when no other way exists.",
     "A long detour stops (detour: true, detour_steps): take the short way (fight_trainers=True) or the long one (detour_limit=None) on `walk_to`, `travel_to` or `heal_at_center`.",
     "`find_encounter` without purpose takes an unused area's encounter; purpose=\"grind\" and `grind` battle only on used areas.",
     "`grind` fights with your lead and the move you name, never past the cap, and hands the battle back on any danger, on a KO past the cap, on a shiny or on no PP: then you switch, run or fight with `battle_turn`.",
     "`heal_at_center` heals and saves the game (town= picks the Center); its hint lists each status, what the ability does with it and the cure. `save_game` saves at other moments: a safety copy, not an undo (no tool loads it).",
-    "Name Pokémon by nickname in every slot argument (`battle_turn`, `use_item`, `party_order`, `pc_deposit`...); every index counts from 0, as `team` and `pc` show; resolved names who a slot went to.",
+    "Name Pokémon by nickname in every slot argument (`battle_turn`, `use_item`, `pc_deposit`...); every index counts from 0, as `team` and `pc` show; resolved names who a slot went to.",
+    "Used areas: `travel_to` on_wild=\"run\" flees wild battles; `use_repel` avoids them.",
     "`buy` goes to a Mart whose clerk sells the item (town= picks one); the clerk's list is the truth. `find_item` says where an item is.",
     "Pass `reason` on act tools for real decisions; `narrate` story moments: plans, reactions, deaths, wins.",
     "A watchdog block means many calls changed nothing (its recent list says which): change approach. Never use `press_buttons` when a goal tool exists.",
@@ -523,7 +524,12 @@ TOPICS: dict[str, dict] = {
                          "(look before moving); failed/fell: it dropped to the floor below. Underwater the floor and the seaweed are walked as one "
                          "floor; seaweed is water for encounter_at_risk. Strength puzzles are not supported yet. It stops early"
                          " on a battle (also when called while one is open or starting), dialogue or an unexpected "
-                         "prompt: call it again with the same target to resume from where you stand. failed/loop: a "
+                         "prompt: call it again with the same target to resume from where you stand. on_wild=\"run\" "
+                         "(default \"stop\"; also on heal_at_center, buy and sell): a wild battle the rules judge no "
+                         "area's one chance (area_used, dupe, not_counted) is run from (intro paged, RUN) and the trip "
+                         "goes on; `wild_runs` lists each {species, level, area, verdict}. It never runs from a counted "
+                         "encounter, a shiny (or an unread one), a trainer or a double battle, or past a failed RUN: "
+                         "then it stops on the battle as today, `wild_not_run` saying why. failed/loop: a "
                          "leg ended where an earlier leg began (the same tile on the same graph node); `loop` has the"
                          " legs from that one on. interrupted/wrong_warp (with `from_tile`, no `resume`: calling "
                          "again can take the same warp) and failed/blocked (its `blocked`, `moved` and `blocked_by`, no `resume`; "

@@ -15,7 +15,8 @@ import re
 from pipeline.exec.dialogue import INTERACT_REFUSALS
 from pipeline.exec.navigator import _DIRS, OPP, plan_path, still_objects
 from pipeline.exec.result import goal_result
-from pipeline.exec.travel import PLACE_RE, STALE_HINT, _norm, door_stop_hint, match_towns, said_for, trip_stop
+from pipeline.exec.travel import PLACE_RE, STALE_HINT, _norm, door_stop_hint, match_towns, said_for, trip_stop, \
+    wild_kw
 from pipeline.rom import profile as profile_io
 from pipeline.exec.status import StatusMixin, status_name, status_word
 from pipeline.world import behaviors as B
@@ -419,7 +420,7 @@ class FieldMixin(StatusMixin):
 
     # -- heal_at_center
     def heal_at_center(self, fight_trainers: bool = False, confirm: bool = False,
-                       detour_limit: float | None = 1.5, town: str | None = None) -> dict:
+                       detour_limit: float | None = 1.5, town: str | None = None, on_wild: str = "stop") -> dict:
         goal = {"type": "heal_at_center", **({"town": town} if town else {})}
         s = self._state()
         before = party_hp(s)
@@ -427,6 +428,7 @@ class FieldMixin(StatusMixin):
         center: dict = {}
         listing: list = []
         items = self._heal_items_line(s)
+        wild_runs: list = []        # travel_to's runs from wild battles (on_wild="run")
 
         def res(status, reason, st=None, hint=None, **extra):
             st = st or s
@@ -442,6 +444,8 @@ class FieldMixin(StatusMixin):
                 out["healed"] = False
             if center:
                 out["center"] = center
+            if wild_runs:
+                out["wild_runs"] = wild_runs
             if listing:
                 out["centers"] = listing
                 out["steps_note"] = STEPS_NOTE
@@ -541,8 +545,10 @@ class FieldMixin(StatusMixin):
                         f"{lead} {seen}. Nothing was pressed: heal here with use_item, pick another of `centers` with "
                         "town=, or call heal_at_center(fight_trainers=True) to go anyway"))
                 target = [int(v) for v in pick["map"].split(".")]
-            t = self.travel_to(target, fight_trainers=fight_trainers, confirm=confirm, detour_limit=detour_limit)
+            t = self.travel_to(target, fight_trainers=fight_trainers, confirm=confirm, detour_limit=detour_limit,
+                               **wild_kw(on_wild))
             steps += t.get("steps", 0)
+            wild_runs += t.get("wild_runs") or []
             if t["status"] != "done":
                 if t.get("repeated_stop"):      # a scripted stop: calling again would stop here again
                     return res(t["status"], t["reason"], self._state(), t.get("hint"), legs=t.get("legs"),
