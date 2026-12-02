@@ -1735,3 +1735,24 @@ searched the Shipyard, the Museum and the Harbor (stood on 9.9 (8,12)): no Stern
      count. `travel_to("9.2")` entered the Battle Tent with no warning; `help("walking")` is ~10k tokens.
 484. `[correction]` Item 469 is not a mapping fault: Mt. Pyre's floors 24.15-24.20 are a dead-end tower and the
      summit (24.21 → 24.22) is reached only from 1F's back door (24.15 (3,6)), so walking down was the only way.
+
+## Run odyssey-01, stretch 19 (Sonnet player, about 250 tool calls), 2026-12-02
+q002 answered → Slateport → Route 110 → cable car → Jagged Pass (the Magma Emblem opens the hideout) → Magma Hideout
+needs Strength: Fly to Rustboro, HM04 from Rusturf Tunnel (Hiker Mike beaten), Strength on Proteus → back to the
+hideout, boulders pushed by hand → Torkoal **Atlas** Lv28 caught (boxed) → five grunts, a grunt double, **Tabitha**,
+**Maxie** beaten. **Death: Lotos** (Lombre Lv42) to a crit U-turn from Maxie's Gliscor at exactly its HP (the preview's
+crit max was above it). Calypso forced in, finished Ursaring and reached **Lv43, over the cap** (not yet benched).
+Saved in Maxie's room, NOT healed, Lotos not yet buried. ~12 `narrate` lines.
+
+485. `[bug]` **`bury` (and travel_to) say no_path out of the Magma Hideout** ("closed by strength at 24.86 (5,21),
+     (5,23)") after the player pushed those boulders: the planner treats a Strength boulder as a fixed closed gate and
+     does not read where the boulder now is. A pushed boulder's live position should open the way (D-?? strength
+     puzzles "not supported yet").
+486. `[rough]` `travel_to("24.90")` / `area_info("24.90")` do not resolve; 24.86 and 24.91 do. The entrance map id the
+     player tried came from my brief, not a tool; check whether 24.90 is a real map.
+487. `[rough]` `get_state(detail="grid")` origin shifts between calls, so column offsets are easy to misread; a
+     `step` that says "blocked" may have pushed a boulder.
+488. `[world]` Seaglass: the Magma Hideout (24.86 onward) needs Strength; HM04 is in Rusturf Tunnel (Rock Smash the
+     first rock). Maxie's Gliscor U-turns for ~50% and returns. Magma Hideout wilds give 250-800 exp each.
+489. `[play]` Lotos died attacking with a foe crit max at or above its HP: the preview showed it. Calypso at the cap
+     was the only answer to Ursaring, so a capped Pokémon entered a boss fight and went over.
