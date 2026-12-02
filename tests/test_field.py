@@ -555,12 +555,13 @@ def test_heal_goes_to_the_named_town():
     sim._nav = lambda: NS(places=HOENN)
     r = sim.heal_at_center(fight_trainers=True, town="Lavaridge Town")
     assert r["reason"] == "healed" and sim.travels == [[0, 5]] and r["center"]["town"] == "Lavaridge Town"
-    assert len(r["centers"]) == 2
+    assert "centers" not in r
     sim = two_center_sim(HOENN_ROUTES)
     sim._nav = lambda: NS(places=HOENN)
     r = sim.heal_at_center(town="Lavaridge Town Pokémon Center")
     assert r["reason"] == "trainer_ahead" and sim.travels == [] and "Bug Catcher Rick" in r["hint"]
-    assert len(r["centers"]) == 2
+    assert r["center"]["town"] == "Lavaridge Town" and [c["town"] for c in r["centers"]] == ["Lavaridge Town", "Fallarbor Town"]
+    assert "steps_note" in r
 
 
 def test_heal_unknown_town_is_a_bad_target_and_presses_nothing():
@@ -719,7 +720,7 @@ def test_heal_named_town_beyond_the_listed_routes_is_routed_on_its_own():
     sim._nav = lambda: NS(places=places)
     r = sim.heal_at_center(town="Town 7")
     assert sim.route_calls == [[f"0.{i}" for i in range(1, 8)], ["0.7"]]
-    assert len(r["centers"]) == 6 and r["reason"] == "healed" and sim.travels == [[0, 7]]
+    assert "centers" not in r and r["center"]["town"] == "Town 7" and r["reason"] == "healed" and sim.travels == [[0, 7]]
 
 
 def test_heal_named_town_without_a_route_travels_to_its_center():
@@ -737,12 +738,40 @@ def test_heal_detour_stop_on_the_walk_to_the_nurse_resumes():
 
 
 def test_heal_trainer_stop_carries_the_trainers_bag():
-    """Task 20 review: the stop before the walk keeps the whole trainer (team, bag), in `center` and in `centers`."""
+    """Task 20 review: the stop before the walk keeps the whole trainer (team, bag), in `center` (and in `centers`, D-291)."""
     ed = {**RICK, "items": ["Hyper Potion"]}
     r = two_center_sim([{"map": "0.5", "steps": 12, "trainers_on_path": [ed]}]).heal_at_center()
     assert r["reason"] == "trainer_ahead"
     assert r["center"]["trainers_on_path"][0]["items"] == ["Hyper Potion"]
-    assert r["centers"][0]["trainers_on_path"][0]["items"] == ["Hyper Potion"]
+    assert r["centers"] and "steps_note" in r
+
+
+def test_heal_lists_centers_on_choose_center_and_no_path_with_the_steps_note():
+    """D-291: only a pick the player must make carries `centers`, and `steps_note` travels with it."""
+    r = two_center_sim(HOENN_ROUTES).heal_at_center()
+    assert r["reason"] == "choose_center" and len(r["centers"]) == 2 and "scripted blocks" in r["steps_note"]
+    sim = two_center_sim([{"map": "0.5", "steps": 12, "trainers_on_path": []}])
+    sim.travel_to = lambda t, **kw: {"status": "failed", "reason": "no_path", "steps": 0, "legs": []}
+    r = sim.heal_at_center()
+    assert (r["status"], r["reason"]) == ("failed", "no_path")
+    assert [c["steps"] for c in r["centers"]] == [12] and "scripted blocks" in r["steps_note"]
+
+
+def test_heal_other_results_carry_center_only_no_centers_and_no_steps_note():
+    """D-291: done, a wild-battle stop and a dialogue stop have `center`, never `centers` / `steps_note`; trainer_ahead lists them."""
+    routes = [{"map": "0.5", "steps": 12, "trainers_on_path": []}, {"map": "0.6", "steps": 30, "trainers_on_path": []}]
+    results = [two_center_sim(routes).heal_at_center()]                              # done
+    sim = two_center_sim(routes)
+    sim.travel_to = lambda t, **kw: {"status": "interrupted", "reason": "battle", "steps": 4, "legs": []}
+    results.append(sim.heal_at_center())                                             # wild battle
+    sim = two_center_sim(routes)
+    sim.travel_to = lambda t, **kw: {"status": "interrupted", "reason": "dialogue", "steps": 1, "legs": []}
+    results.append(sim.heal_at_center())                                             # dialogue
+    assert [r["reason"] for r in results] == ["healed", "battle", "dialogue"]
+    for r in results:
+        assert "centers" not in r and "steps_note" not in r and r["center"]["town"] == "Town"
+    r = two_center_sim([{"map": "0.5", "steps": 12, "trainers_on_path": [RICK]}]).heal_at_center()
+    assert r["reason"] == "trainer_ahead" and r["center"]["town"] == "Town" and r["centers"] and "steps_note" in r
 
 
 def test_heal_passes_interacts_refusals_and_a_move_through_with_their_own_hint():
