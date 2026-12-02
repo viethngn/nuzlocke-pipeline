@@ -253,10 +253,44 @@ def test_a_foe_immune_to_the_move_hands_back():
 
 
 def test_pp_is_read_live_before_every_press_and_never_reaches_struggle():
-    g = Sim([mon(1, level=9, exp=729, pp=(40, 35, 1))])
+    g = Sim([mon(1, level=9, exp=729, pp=(40, 0, 1))])              # Ember's last PP; Scratch is empty too, Growl is a status move
     g.pp_used = 1                                                   # the battle spends the last PP on the first hit
     r = g.grind(move=2, target_level=12, cap=15)
     assert (r["status"], r["reason"]) == ("interrupted", "no_pp") and g.names().count("move") == 1 and g.enemy is not None and "yours" in r["hint"]
+    assert "Ember and its other damaging moves have no PP left" in r["hint"] and "move_fallback" not in r
+
+
+def test_mid_battle_pp_running_out_switches_to_the_next_damaging_move_and_names_it():
+    g = Sim([mon(1, level=9, exp=729, pp=(40, 35, 1))])
+    g.pp_used = 1                                                   # Ember's last PP goes on the first hit
+    r = g.grind(move="Ember", target_level=12, cap=15, max_battles=1)
+    assert (r["status"], r["reason"], r["battles"]) == ("done", "max_battles", 1)
+    assert [a["move"] for a in g.actions() if "move" in a] == [2, 1]          # Ember, then Scratch (Growl in slot 0 is a status move)
+    assert r["move_fallback"] == "Ember ran out of PP: grind used Scratch instead"
+
+
+def test_no_fallback_note_while_the_chosen_move_has_pp():
+    r = Sim([mon(1, level=9, exp=729)]).grind(move=2, target_level=12, cap=15, max_battles=1)
+    assert r["reason"] == "max_battles" and "move_fallback" not in r
+
+
+def test_fallback_is_the_first_other_damaging_slot_with_readable_pp():
+    g = Sim([mon(1)])
+    lead = NS(moves=[45, 10, 52, 10])                    # Growl (status), Scratch, Ember, Scratch again
+    pp = lambda table: (lambda i: table[i])                         # noqa: E731
+    assert g._fallback(lead, 2, pp([40, 0, 0, 5])) == 3             # slot 1 has no PP: next damaging slot
+    assert g._fallback(lead, 2, pp([40, 5, 0, 5])) == 1             # slot order, not damage: slot 0 is a status move
+    assert g._fallback(lead, 1, pp([40, 0, 9, 5])) == 2
+    assert g._fallback(lead, 2, pp([40, None, 0, 0])) is None      # unreadable PP counts as none
+    assert g._fallback(lead, 2, pp([40, 0, 0, None])) is None
+    assert g._fallback(NS(moves=[45, 52, 0, 0]), 1, pp([9, 9, 9, 9])) is None      # an empty slot is no move
+
+
+def test_between_battles_a_chosen_move_without_pp_is_not_a_stop_when_another_damaging_move_has_some():
+    r = (g := Sim([mon(1, level=9, exp=729, pp=(40, 35, 0))])).grind(move=2, target_level=12, cap=15, max_battles=1)
+    assert (r["status"], r["reason"], r["battles"]) == ("done", "max_battles", 1)
+    assert [a["move"] for a in g.actions() if "move" in a] == [1, 1]          # Scratch both turns, never Struggle
+    assert r["move_fallback"] == "Ember ran out of PP: grind used Scratch instead"
 
 
 def test_an_endless_step_budget_stops_after_three():
@@ -281,9 +315,38 @@ def test_bad_move_presses_nothing():
     assert g.grind(move=2, max_battles=0)["reason"] == "bad_max_battles" and g.calls == []
 
 
-def test_no_pp_in_the_chosen_move_stops_before_walking():
-    r = (g := Sim([mon(1, pp=(40, 35, 0), nick="Bowline")])).grind(move=2, cap=15)
-    assert (r["status"], r["reason"]) == ("interrupted", "no_pp") and "Bowline's Ember" in r["hint"] and g.calls == []
+def test_no_pp_in_any_damaging_move_stops_before_walking():
+    r = (g := Sim([mon(1, pp=(40, 0, 0), nick="Bowline")])).grind(move=2, cap=15)     # Growl (status) still has PP
+    assert (r["status"], r["reason"]) == ("interrupted", "no_pp") and g.calls == []
+    assert "Bowline's Ember and its other damaging moves have no PP left" in r["hint"]
+
+
+def test_unreadable_pp_in_the_other_damaging_move_counts_as_none_between_battles():
+    g = Sim([mon(1, pp=(40, None, 0))])
+    r = g.grind(move=2, cap=15)
+    assert (r["status"], r["reason"]) == ("interrupted", "no_pp") and g.calls == []
+
+
+def test_danger_is_judged_on_the_fallback_move_not_the_empty_one():
+    own_recoil = {"self_damage_pct": 100}                           # 100% of the lead's max HP: a certain KO of itself
+    g = Sim([mon(1, pp=(40, 35, 0))])
+    g.mine_extra = {"Scratch": own_recoil}                          # the move grind will use
+    assert g.grind(move=2, cap=15)["reason"] == "danger" and "move" not in g.names()
+    g = Sim([mon(1, pp=(40, 35, 0))])
+    g.mine_extra = {"Ember": own_recoil}                            # the empty move is never pressed: no danger from it
+    assert g.grind(move=2, cap=15, max_battles=1)["reason"] == "max_battles"
+
+
+def test_no_effect_and_blocked_checks_use_the_fallback_move():
+    for extra, reason, word in (({"no_effect": "type immunity: Normal does not affect Ghost"}, "no_effect", "Scratch has no effect"),
+                                ({"blocked": "Disabled"}, "move_blocked", "Scratch cannot be used")):
+        g = Sim([mon(1, pp=(40, 35, 0))])
+        g.mine_extra = {"Scratch": extra}
+        r = g.grind(move=2, cap=15)
+        assert r["reason"] == reason and word in r["hint"] and "move" not in g.names()
+    g = Sim([mon(1, pp=(40, 35, 0))])
+    g.mine_extra = {"Ember": {"no_effect": "type immunity"}}        # the empty move's immunity does not matter
+    assert g.grind(move=2, cap=15, max_battles=1)["reason"] == "max_battles"
 
 
 def test_a_won_battle_that_ends_on_a_learn_prompt_counts():   # item 251
