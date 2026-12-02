@@ -3637,3 +3637,21 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** every surviving hit is listed, so a long fight's lines grow; filter to low HP
   only if lines get noisy. Hits our side takes from something other than a foe move (poison, recoil) are not shown.
 - **Refs:** .claude/skills/story-beats/scripts/record.py, tests/test_story_record.py, tests/fixtures/story/roms/fixture-rom-a/runs/try-2/events.jsonl, .claude/skills/story-beats/SKILL.md, D-304
+
+### D-306 · 2026-12-03 · general: battle lines name mons by nickname; status hits skipped (refines D-305)
+- **By:** claude (task 4 review fix round 3; ruling from the coordinator)
+- **Scope:** general
+- **Decision:**
+  - The fixture now names our mon by nickname in battle data, as real runs do: try-2 e000004's foe hit targets
+    "Moss", and e000005's ko attacker is "Moss". The turn line reads `used Vine Lash; Moss left at 3 HP`.
+  - A "left at N HP" note appears only for a hit with a truthy `damage`. Status moves (no damage, `hp_after` equal
+    to `hp_before`) add nothing.
+  - `--about` now also matches the attacker and target names in a turn's `data.hits`, so `--about Moss` finds the
+    close call. Because battle data uses nicknames, `--about <species>` no longer finds battle lines for a named
+    mon, only outcome lines. The test now expects that.
+- **Why:** real hits name a mon by nickname once it has one. In real runs, status moves turned every turn line into
+  "X left at 19 HP" noise.
+- **Cost if wrong / revisit when:** follow a mon by its nickname. If species search over battles is wanted, resolve
+  it through the personality history.
+- **Refs:** .claude/skills/story-beats/scripts/record.py, tests/test_story_record.py,
+  tests/fixtures/story/roms/fixture-rom-a/runs/try-2/events.jsonl, D-305

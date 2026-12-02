@@ -2,8 +2,8 @@
 {"id": "e000001", "type": "catch", "map_name": "Route 1", "data": {"species": 3, "personality": 22, "nickname": "Flint", "level": 4}}
 {"id": "e000002", "type": "level_up", "map_name": "Route 1", "data": {"mon": "Moss", "level": 6, "personality": 21}}
 {"id": "e000003", "type": "dialogue", "map_name": "Route 1", "data": {"lines": ["Back again?", "The road remembers you."]}}
-{"id": "e000004", "type": "turn", "map_name": "Route 1", "data": {"tool": "battle_turn", "action": {"move": 1}, "preview": {"mine": [{"move": "Tackle"}, {"move": "Vine Lash"}]}, "hits": [{"turn": 1, "side": "foe", "attacker": "Wild Gustling", "move": "Gust", "target": "Sproutling", "damage": 11, "hp_before": 14, "hp_after": 3}]}}
-{"id": "e000005", "type": "ko", "map_name": "Route 1", "data": {"hit": {"attacker": "Sproutling", "move": "Vine Lash", "target": "Gustling", "damage": 9, "hp_before": 9, "hp_after": 0}}}
+{"id": "e000004", "type": "turn", "map_name": "Route 1", "data": {"tool": "battle_turn", "action": {"move": 1}, "preview": {"mine": [{"move": "Tackle"}, {"move": "Vine Lash"}]}, "hits": [{"turn": 1, "side": "foe", "attacker": "Wild Gustling", "move": "Gust", "target": "Moss", "damage": 11, "hp_before": 14, "hp_after": 3}]}}
+{"id": "e000005", "type": "ko", "map_name": "Route 1", "data": {"hit": {"attacker": "Moss", "move": "Vine Lash", "target": "Gustling", "damage": 9, "hp_before": 9, "hp_after": 0}}}
 {"id": "e000006", "type": "evolution", "map_name": "Route 1", "data": {"from": "Sproutling", "to": null, "to_species": null, "personality": 21}}
 {"id": "e000007", "type": "level_up", "map_name": "Route 1", "data": {"mon": "Moss", "level": 7, "personality": null}}
 {"id": "e000008", "type": "party_change", "map_name": "Route 1", "data": {"added": [{"personality": 21, "species": 2, "nickname": "Moss", "level": 7}], "removed": []}}
