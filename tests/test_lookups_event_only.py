@@ -84,3 +84,22 @@ def test_ticket_areas_say_which_ticket_and_where_with_their_segment(ex_ticket):
                            "(which ticket: unknown; one of Eon Ticket, Old Sea Map)")
     ball, = L.find_item(ex_ticket, name="Potion")["item_balls"]
     assert ball["segment"] == 6 and ball["note"] == note
+
+
+def test_area_info_statics_report_their_hide_flag_like_gifts(tmp_path):
+    from types import SimpleNamespace as NS
+    st = {"species": 150, "species_name": "Mewtwo", "level": 70, "map": "24.10", "flag": 0x2B}
+    plain = {"species": 1, "species_name": "Mew", "level": 30, "map": "24.10"}
+    area = {"id": "cave", "name": "Cave", "maps": ["24.10"], "first_segment": 0, "first_segment_reach": 0,
+            "segment_basis": "reach", "by_map": {}, "encounters": {}, "statics": [st, plain]}
+    (tmp_path / "areas.json").write_text(json.dumps({"areas": [area]}))
+    (tmp_path / "species.json").write_text(json.dumps({"1": {"name": "Mew", "family": 1, "evolutions": []}}))
+    (tmp_path / "items.json").write_text("{}")
+    ex = L.Extracted(tmp_path)
+    mewtwo, mew = L.area_info(ex, area="cave")["statics"]                  # no state: no `shown`
+    assert mewtwo["flag"] == 0x2B and "hide flag" in mewtwo["note"] and "shown" not in mewtwo
+    assert mew == {"species": 1, "species_name": "Mew", "level": 30, "map": "24.10"}   # no flag: unchanged
+    for set_flag in (True, False):
+        state = NS(map_group=0, map_num=0, flags=bytes(256), flag=lambda n, s=set_flag: s and n == 0x2B)
+        mewtwo, mew = L.area_info(ex, state=state, area="cave")["statics"]
+        assert mewtwo["shown"] is (not set_flag) and "shown" not in mew
