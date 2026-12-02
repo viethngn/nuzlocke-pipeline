@@ -256,6 +256,24 @@ def test_scan_static_mon_setwildbattle():
     assert [(e["species"], e["level"]) for e in ev] == [(150, 70)]
 
 
+def test_scan_static_mon_setwildbattle_carries_the_object_hide_flag():
+    b = B()
+    b.put(0x300, b"\xb6" + struct.pack("<HBHHBH", 150, 70, 0, 0, 0, 0) + b"\x02")
+    b.events(objs=[obj(1, 2, 2, 0x300, flag=0x2B)])
+    ev = of(ctx_for(b, [mi(events=EV)]), "static_mon")
+    assert [(e["species"], e["flag"]) for e in ev] == [(150, 0x2B)]
+    b.events(objs=[obj(1, 2, 2, 0x300)])                                 # flag 0: always shown, no key
+    assert "flag" not in of(ctx_for(b, [mi(events=EV)]), "static_mon")[0]
+
+
+def test_scan_static_mon_via_special_carries_the_object_hide_flag():
+    b = B()
+    b.put(0x300, static_script(150, 70) + b"\x02")
+    b.events(objs=[obj(1, 2, 2, 0x300, flag=0x2B)])
+    ev = of(ctx_for(b, [mi(events=EV)], static_special=0x1E1), "static_mon")
+    assert [(e["species"], e["flag"]) for e in ev] == [(150, 0x2B)]
+
+
 def test_scan_map_without_events():
     b = B()
     ctx = ctx_for(b, [mi(), mi(num=1, events=EV)])

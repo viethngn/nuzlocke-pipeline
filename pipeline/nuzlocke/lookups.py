@@ -498,15 +498,18 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
     by_map.sort(key=lambda e: not e.get("current"))
     out["by_map"] = by_map
     flags = state is not None and bool(getattr(state, "flags", b""))
-    out["gifts"] = []
-    for g in a.get("gifts") or []:
-        row = {k: g[k] for k in ("species", "species_name", "level", "map", "choice", "starter", "flag") if k in g}
-        if "flag" in g:     # an object's hide flag: set = the gift is not there (not yet shown, or already taken)
+    def hide_note(g: dict, row: dict) -> dict:
+        if "flag" in g:     # an object's hide flag: set = the Pokemon is not there (not yet shown, or already taken)
+            row["flag"] = g["flag"]
             row["note"] = "given by a map object that is there only while its hide flag is clear (the story shows it)"
             if flags:
                 row["shown"] = not state.flag(g["flag"])
-        out["gifts"].append(row)
-    out["statics"] = [{k: g.get(k) for k in ("species", "species_name", "level", "map")} for g in a.get("statics") or []]
+        return row
+
+    out["gifts"] = [hide_note(g, {k: g[k] for k in ("species", "species_name", "level", "map", "choice", "starter")
+                                  if k in g}) for g in a.get("gifts") or []]
+    out["statics"] = [hide_note(g, {k: g.get(k) for k in ("species", "species_name", "level", "map")})
+                      for g in a.get("statics") or []]
     out["trainers"] = _area_trainers(ex, a, state, mn, _run_starter(ex, ledger))
     run = getattr(active_run(), "run_id", None)
     _put_notes(out, [_wiki_text(ln, run) for i in ex.ids_of(aid) for ln in wiki_lines(ex, i)])
