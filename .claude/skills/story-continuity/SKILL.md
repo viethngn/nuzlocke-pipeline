@@ -61,14 +61,16 @@ write to is `<story folder>/issues.md`, and only to append.
    fact: Tallow is a Cindrake at `run-b:e000812`, evolved at `run-b:e000790`. Evidence: `--state-at
    run-b:e000812` gives `"species": "Cindrake"`.
 
-   An `inferred` or `unknown` value is reported as such, never as a contradiction. Say "the log infers Cindrake
-   here from a later snapshot" or "the log cannot say which form Tallow is in", and let the author judge.
+   `inferred` lists only the fields no event up to the id has recorded yet; once a later snapshot records a value, it
+   is a plain log fact. An `inferred` or `unknown` value is reported as such, never as a contradiction. Say "the log
+   infers Cindrake here from a later snapshot" or "the log cannot say which form Tallow is in", and let the author
+   judge.
 
-   What the log does record still counts. An evolution event before the cited id is a fact even when the new
-   species is inferred or unknown: a page showing the old form after it is a contradiction. Read the log line
-   (`record.py <runs...> --about <name>`) to find the event, then report the old form as the contradiction and
-   the new form as inferred or unknown. The same holds for a level: a page level below a recorded level is
-   wrong, even if the current level is inferred.
+   What the log does record still counts. Between an evolution and the next snapshot of that mon, the new species is
+   inferred or unknown, but the evolution event itself is a fact: a page showing the old form after it is a
+   contradiction. Read the log line (`record.py <runs...> --about <name>`) to find the event, then report the old
+   form as the contradiction and the new form as inferred or unknown. The same holds for a level: a page level below
+   a recorded level is wrong, even if the current level is inferred.
 
    Lines with no fact the log holds (feelings, weather, invented scenes) are not findings. Say which pages had no
    contradictions.

@@ -233,8 +233,10 @@ def _walk(run_events, upto, names):
             sp = x.get("to_species") if t == "evolution" else x.get("species")
             if sp is not None or (t == "evolution" and x.get("to")):
                 m["species"] = _sp(sp, names) if sp is not None else x["to"]
+                m["inferred"] = [f for f in m["inferred"] if f != "species"]  # recorded now, no longer inferred
             if x.get("level") is not None:
                 m["level"] = x["level"]
+                m["inferred"] = [f for f in m["inferred"] if f != "level"]
             nick = x.get("name") if t == "nickname" else x.get("nickname")
             if nick:
                 m["name"] = nick

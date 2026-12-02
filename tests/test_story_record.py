@@ -94,10 +94,18 @@ def test_cli_prints_lines(capsys):
 
 def test_state_tracks_rename_level_and_evolution_inference():
     evs = record.load_runs([TRY1, TRY2]); names = record.species_names(TRY2)
-    s = record.state_at(evs, "try-2:e000009", names)
+    s = record.state_at(evs, "try-2:e000007", names)   # after the evolution and level_up, before the snapshot
     moss = next(m for m in s["mons"] if m["key"] == 21)
     assert moss["species"] == "Sprouthorn" and "species" in moss["inferred"]
     assert moss["level"] == 7 and "level" in moss["inferred"]
+    assert s["badges"] == 0 and s["deaths"] == 0
+
+
+def test_a_later_snapshot_clears_the_inferred_flag():
+    evs = record.load_runs([TRY1, TRY2]); names = record.species_names(TRY2)
+    s = record.state_at(evs, "try-2:e000009", names)   # the party_change at e000008 records species and level
+    moss = next(m for m in s["mons"] if m["key"] == 21)
+    assert moss["species"] == "Sprouthorn" and moss["level"] == 7 and moss["inferred"] == []
     assert s["badges"] == 1 and s["deaths"] == 0
 
 
