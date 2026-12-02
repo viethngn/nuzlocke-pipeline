@@ -119,7 +119,8 @@ def test_a_map_script_table_entry_keeps_its_var_and_value():
     assert (r["source"], r["needs"]["var"]) == ("map_script", [0x408E, 1])
 
 
-def test_an_unknown_opcode_is_reported_at_its_address():
+def test_an_unknown_opcode_is_reported_at_its_address(monkeypatch):
+    monkeypatch.setattr("pipeline.rom.extract.flags.write_json", lambda *a: None)
     b = build()
     b.put(0x3600, b"\xe5")
     b.events(coords=[coord(1, 1, 0x40BF, 0, 0x3600)])
