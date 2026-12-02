@@ -1,0 +1,184 @@
+"""fly: the extracted Fly destinations, and the tool against a simulated party menu + Fly map."""
+import json
+import struct
+from pathlib import Path
+from types import SimpleNamespace as NS
+
+import pytest
+
+from pipeline.exec.fly import GRID_W, _cursor_path
+from pipeline.rom.extract.fly import find_heal_table, find_visited_flags
+from pipeline.state.reader import GameState
+from tests.test_menus import CB_OVER, CB_PARTY, GMAIN, IW, Game, make_exec
+
+CB_FLY = 0x0811F001
+TOWNS = [  # name, map, square (the vanilla Emerald layout for the first three towns)
+    ("Littleroot Town", "0.9", [4, 11]), ("Oldale Town", "0.10", [4, 9]), ("Rustboro City", "0.3", [0, 5])]
+FLY = {"destinations": [{"name": n, "mapsec": i, "map": m, "heal_location": i + 1, "visited_flag": 0x86F + i,
+                         "square": sq, "size": [1, 1]} for i, (n, m, sq) in enumerate(TOWNS)]}
+
+
+# -- extraction ----------------------------------------------------------------------------------
+def test_heal_table_is_the_one_run_of_entries_whose_map_has_mapsec_i():
+    maps = [{"group": 0, "num": 9 + i, "mapsec": i} for i in range(10)] + [{"group": 0, "num": 30, "mapsec": 10}]
+    table = b"".join(bytes((0, 9 + i, i + 1)) for i in range(10)) + bytes((0, 30, 0))
+    data = b"\x00\x09\x07" + b"\xaa" * 50 + table + b"\xff" * 20
+    got = find_heal_table(data, maps)
+    assert got["count"] == 11 and got["addr"] == 0x08000000 + 53 and got["entries"][10] == (0, 30, 0)
+    assert "not_found" in find_heal_table(data + table, maps)        # found twice: not taken
+
+
+def test_visited_flags_need_one_base_set_only_on_each_towns_map():
+    towns = ["0.9", "0.10", "0.11"]
+    setters = {str(0x86F + i): [{"map": k, "source": "map_script"}] for i, k in enumerate(towns)}
+    setters["5"] = [{"map": "0.9", "source": "map_script"}]          # another flag of town 0: no run after it
+    assert find_visited_flags(towns, setters) == 0x86F
+    setters[str(0x870)].append({"map": "0.2", "source": "object"})   # also set elsewhere: not a visited flag
+    assert find_visited_flags(towns, setters) is None
+
+
+def test_seaglass_fly_data_is_the_vanilla_layout():
+    p = Path(__file__).resolve().parents[1] / "roms" / "seaglass-3.0-b9f4d332" / "extracted" / "fly.json"
+    if not p.exists():
+        pytest.skip("fly.json absent")
+    d = {x["name"]: x for x in json.loads(p.read_text())["destinations"]}
+    assert len(d) == 16 and d["Littleroot Town"]["square"] == [4, 11] and d["Littleroot Town"]["visited_flag"] == 0x86F
+    assert d["Ever Grande City"]["visited_flag"] == 0x87E and d["Rustboro City"]["map"] == "0.3"
+    assert d["Mossdeep City"]["square"] == [24, 5] and d["Mossdeep City"]["size"] == [2, 1]
+
+
+def test_cursor_path_goes_to_the_corner_then_to_the_square():
+    path = _cursor_path(4, 11)
+    assert path[:GRID_W] == [("Up", "Left")] * GRID_W and len(path) == GRID_W + 11
+    assert path.count(("Right", "Down")) == 4 and path.count(("Down",)) == 7
+
+
+# -- the tool --------------------------------------------------------------------------------------
+class FlyGame(Game):
+    """Game plus a Fly user whose submenu has two field-move entries (Cut, Fly) and a Fly map with a blind cursor."""
+
+    def __init__(self, refuse=None, step=1, **kw):
+        super().__init__(held=(0, 0), **kw)
+        self.map, self.cx, self.cy, self.refuse, self.step = (0, 20), 9, 7, refuse, step
+        self.keys = []
+
+    def sync(self):
+        super().sync()
+        if self.screen == "flymap":
+            struct.pack_into("<I", self.iw, GMAIN - IW + 4, CB_FLY)
+
+    def press(self, seq):
+        if self.screen != "flymap":
+            return super().press(seq)
+        for s in seq:
+            self.keys.append(tuple(s.keys))
+            for k in s.keys:
+                dx, dy = {"Left": (-1, 0), "Right": (1, 0), "Up": (0, -1), "Down": (0, 1)}.get(k, (0, 0))
+                self.cx = max(0, min(27, self.cx + dx * self.step))
+                self.cy = max(0, min(14, self.cy + dy * self.step))
+                if k == "A":
+                    hit = next((m for _, m, sq in TOWNS if sq == [self.cx, self.cy]), None)
+                    if hit:
+                        self.map, self.screen = tuple(map(int, hit.split("."))), "over"
+                elif k == "B":
+                    self.screen = "party"
+        self.sync()
+        return 0
+
+    def on_party(self, k):
+        super().on_party(k)
+        if self.screen == "sub" and self.pcur == 1:
+            self.sub_ids = [0, 7, 12, 1, 3, 6]          # SUMMARY, Cut (7 + 0), Fly (7 + 5), SWITCH, ITEM, CANCEL
+
+    def on_sub(self, k):
+        if k == "A" and self.sub_ids[self.cur] >= 7:
+            if self.sub_ids[self.cur] != 12:
+                self.bad.append(f"field move {self.sub_ids[self.cur]}")
+            elif self.refuse:
+                self.screen, self.msg = "party", self.refuse
+            else:
+                self.screen = "flymap"
+            return
+        super().on_sub(k)
+
+
+def fly_exec(g, visited=(0, 1, 2), map_type=3, badges=(1, 2, 3, 4, 5, 6)):
+    flags = bytearray(0x120)
+    for i in visited:
+        f = 0x86F + i
+        flags[f // 8] |= 1 << (f % 8)
+    names = [["Tackle"], ["Cut", "Tackle", "Fly"]]
+
+    def state(c, p):
+        mons = [NS(personality=m["p"], held_item=0, nickname=f"M{i}", species=1, level=30, hp=20, max_hp=20, status=0,
+                   is_egg=False, moves=[1, 2, 3][:len(names[i])], names=names[i]) for i, m in enumerate(g.party)]
+        return GameState(frame=0, mode="overworld" if g.screen == "over" else "unknown", map_group=g.map[0],
+                         map_num=g.map[1], x=0, y=0, party=mons, flags=bytes(flags), badges=list(badges))
+    ex = make_exec(g)
+    ex._read = state
+    ex._fly_cache = FLY
+    ex._fly_move_names = lambda m: m.names
+    ex.world_cache = NS(get=lambda *a: NS(map=NS(map_type=map_type)))
+    return ex
+
+
+def test_fly_picks_the_fly_entry_moves_the_cursor_blind_and_checks_the_arrival():
+    g = FlyGame()
+    r = fly_exec(g).fly("rustboro")
+    assert r["status"] == "done" and r["reason"] == "flew" and r["destination"] == "Rustboro City", r
+    assert g.map == (0, 3) and g.screen == "over" and g.bad == [] and r["user"] == "M1"
+    assert r["fly_map"]["cb2"] == hex(CB_FLY) and "unverified" in r["fly_map"]
+    assert g.keys[-1] == ("A",) and g.keys[:GRID_W] == [("Up", "Left")] * GRID_W
+
+
+def test_fly_refusals_press_nothing():
+    cases = [(dict(), "atlantis", "bad_target"), (dict(visited=(0, 1)), "Rustboro City", "not_visited"),
+             (dict(map_type=8), "Oldale", "fly_not_allowed_here"), (dict(), "oldale town", None)]
+    for kw, dest, why in cases:
+        g = FlyGame()
+        if why is None:                                   # already on Oldale's map
+            g.map, why = (0, 10), "already_there"
+        r = fly_exec(g, **kw).fly(dest)
+        assert r["status"] == "failed" and r["reason"] == why and g.log == [] and g.keys == [], (dest, r)
+    r = fly_exec(FlyGame(), visited=(0, 1)).fly("x")
+    assert r["flyable"] == ["Littleroot Town", "Oldale Town"]
+
+
+def test_fly_with_no_user_presses_nothing():
+    g = FlyGame()
+    ex = fly_exec(g)
+    ex._fly_move_names = lambda m: ["Tackle"]
+    r = ex.fly("Rustboro City")
+    assert r["reason"] == "no_fly_user" and g.log == []
+
+
+def test_the_games_refusal_in_the_party_menu_is_reported_and_the_menus_closed():
+    g = FlyGame(refuse="Can't use that here.")
+    r = fly_exec(g).fly("Rustboro City")
+    assert r["status"] == "failed" and r["reason"] == "fly_refused" and "use that here" in r["hint"].lower()
+    assert g.screen == "over" and g.keys == []
+
+
+def test_a_missed_cursor_is_not_called_a_flight_and_the_fly_map_is_closed():
+    g = FlyGame(step=2)                                     # two squares a press: the cursor misses Rustboro (0, 5)
+    r = fly_exec(g).fly("Rustboro City")
+    assert r["status"] == "failed" and r["reason"] == "not_flown", r      # (0, 10) after Down x5: no town there
+    assert g.map == (0, 20) and g.screen == "over" and "closed it with B" in r["hint"]
+
+
+def test_fly_is_a_play_tool_so_a_lost_run_refuses_it():
+    from pipeline.nuzlocke.engine import PLAY_TOOLS
+    assert "fly" in PLAY_TOOLS
+
+
+def test_cb_constants_differ():
+    assert len({CB_FLY, CB_OVER, CB_PARTY}) == 3
+
+
+def test_a_fly_arrival_is_logged_as_a_map_enter(tmp_path):
+    """odyssey-01 stretch 19: a Fly by hand (press_buttons) had no map_enter; the fly tool's call spans the landing."""
+    from tests.test_run_recorder import events, make, st
+    rec, d = make(tmp_path, [st(), st(map_=(0, 16))])
+    rec.around("fly", {"destination": "Route 101"}, lambda: {"status": "done", "reason": "flew"})
+    (me,) = [e for e in events(d) if e["type"] == "map_enter"]
+    assert me["data"]["from"] == [0, 9] and me["data"]["to"] == [0, 16]
