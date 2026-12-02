@@ -1,0 +1,249 @@
+{
+ "destinations": [
+  {
+   "name": "Littleroot Town",
+   "mapsec": 0,
+   "map": "0.9",
+   "heal_location": 1,
+   "visited_flag": 2159,
+   "square": [
+    4,
+    11
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Oldale Town",
+   "mapsec": 1,
+   "map": "0.10",
+   "heal_location": 14,
+   "visited_flag": 2160,
+   "square": [
+    4,
+    9
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Dewford Town",
+   "mapsec": 2,
+   "map": "0.11",
+   "heal_location": 15,
+   "visited_flag": 2161,
+   "square": [
+    2,
+    14
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Lavaridge Town",
+   "mapsec": 3,
+   "map": "0.12",
+   "heal_location": 16,
+   "visited_flag": 2162,
+   "square": [
+    5,
+    3
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Fallarbor Town",
+   "mapsec": 4,
+   "map": "0.13",
+   "heal_location": 17,
+   "visited_flag": 2163,
+   "square": [
+    3,
+    0
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Verdanturf Town",
+   "mapsec": 5,
+   "map": "0.14",
+   "heal_location": 18,
+   "visited_flag": 2164,
+   "square": [
+    4,
+    6
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Pacifidlog Town",
+   "mapsec": 6,
+   "map": "0.15",
+   "heal_location": 19,
+   "visited_flag": 2165,
+   "square": [
+    17,
+    10
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Petalburg City",
+   "mapsec": 7,
+   "map": "0.0",
+   "heal_location": 3,
+   "visited_flag": 2166,
+   "square": [
+    1,
+    9
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Slateport City",
+   "mapsec": 8,
+   "map": "0.1",
+   "heal_location": 4,
+   "visited_flag": 2167,
+   "square": [
+    8,
+    10
+   ],
+   "size": [
+    1,
+    2
+   ]
+  },
+  {
+   "name": "Mauville City",
+   "mapsec": 9,
+   "map": "0.2",
+   "heal_location": 5,
+   "visited_flag": 2168,
+   "square": [
+    8,
+    6
+   ],
+   "size": [
+    2,
+    1
+   ]
+  },
+  {
+   "name": "Rustboro City",
+   "mapsec": 10,
+   "map": "0.3",
+   "heal_location": 6,
+   "visited_flag": 2169,
+   "square": [
+    0,
+    5
+   ],
+   "size": [
+    1,
+    2
+   ]
+  },
+  {
+   "name": "Fortree City",
+   "mapsec": 11,
+   "map": "0.4",
+   "heal_location": 7,
+   "visited_flag": 2170,
+   "square": [
+    12,
+    0
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Lilycove City",
+   "mapsec": 12,
+   "map": "0.5",
+   "heal_location": 8,
+   "visited_flag": 2171,
+   "square": [
+    18,
+    3
+   ],
+   "size": [
+    2,
+    1
+   ]
+  },
+  {
+   "name": "Mossdeep City",
+   "mapsec": 13,
+   "map": "0.6",
+   "heal_location": 9,
+   "visited_flag": 2172,
+   "square": [
+    24,
+    5
+   ],
+   "size": [
+    2,
+    1
+   ]
+  },
+  {
+   "name": "Sootopolis City",
+   "mapsec": 14,
+   "map": "0.7",
+   "heal_location": 10,
+   "visited_flag": 2173,
+   "square": [
+    21,
+    7
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Ever Grande City",
+   "mapsec": 15,
+   "map": "0.8",
+   "heal_location": 11,
+   "visited_flag": 2174,
+   "square": [
+    27,
+    8
+   ],
+   "size": [
+    1,
+    2
+   ]
+  }
+ ],
+ "evidence": [
+  "sMapHealLocations at 0x08955848: 50 u8[3] {group, num, heal location} entries, entry i's map has mapsec i (maps.json); the 16 with a heal location are the towns",
+  "visited flags 0x86f..0x87e: flag 0x86f + i is set only on town i's map (flag_setters.json, map script or coord event)",
+  "square/size: gRegionMapEntries at 0x08954EDC {x, y, width, height}, from the Fly map grid's top-left square (expansion 1.9.3 region_map.c GetMapSecIdAt)"
+ ]
+}

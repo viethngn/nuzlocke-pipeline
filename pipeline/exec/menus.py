@@ -35,6 +35,8 @@ SETTLE_FRAMES = 90
 BRIDGE_ERRORS = (BridgeError, BridgeTimeout, OSError)
 EWRAM_LO, EWRAM_HI = 0x02000000, 0x02040000
 PARTY_INTERNAL = "sPartyMenuInternal"     # static pointer to the heap struct whose actions[] lists the slot submenu
+# expansion 1.9.3 party_menu.c sFieldMoves (move ids, FIELD_MOVES_COUNT last): field-move entry k is MENU_FIELD_MOVES + k
+FIELD_MOVES = struct.pack("<15H", 15, 148, 249, 70, 57, 19, 291, 127, 100, 91, 290, 208, 135, 230, 14)
 
 
 class MenuError(Exception):
@@ -104,6 +106,7 @@ class MenuDriver:
         self._rom_data = None
         self._use_bases = None
         self._table_lens: dict[int, int] = {}
+        self._field_names: list[str] | None = None
         self._ctx_at: tuple | None = None  # (EWRAM address of the bag's context-menu fields, ROM action table base)
 
     # -- profile ---------------------------------------------------------------------------
@@ -172,10 +175,26 @@ class MenuDriver:
         ids = self.c.read(self._actions_addr(kind), n)
         # expansion draws a field move's label (id MENU_FIELD_MOVES + move) from the move name, past the table's end
         end = self.table_len(fm[tbl]) if kind == "party_submenu" else 256
-        texts = ["<field move>" if i >= end else self.text_at(fm[tbl], i) for i in ids]
+        texts = [self._field_move(i - end) if i >= end else self.text_at(fm[tbl], i) for i in ids]
         if None in texts:
             raise MenuError("menu_desync", f"{kind} menu action ids {list(ids)} do not index the ROM table")
         return texts
+
+    def _field_move(self, k: int) -> str:
+        # the move sFieldMoves[k] names when the ROM holds that table once, unchanged (found by content); else unnamed
+        if self._field_names is None:
+            self._field_names = []
+            if self._rom_data is None:
+                self._rom_data = self.rom.bytes_at(ROM_BASE, len(self.rom))
+            at = self._rom_data.find(FIELD_MOVES)
+            if at >= 0 and at % 2 == 0 and self._rom_data.find(FIELD_MOVES, at + 1) < 0:
+                from pipeline.rom.tables import RomTables
+                t = RomTables(self.rom, self.p)
+                try:
+                    self._field_names = [t.move(m).name for m in struct.unpack_from("<14H", FIELD_MOVES)]
+                except Exception:  # noqa: BLE001 - no move table in the profile: the entries stay unnamed
+                    pass
+        return self._field_names[k] if k < len(self._field_names) else "<field move>"
 
     def _actions_addr(self, kind: str) -> int:
         return self._addr("sStartMenuActions") if kind == "start" else party_actions_addr(self.c, self.p)
