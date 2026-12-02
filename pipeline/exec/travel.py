@@ -960,6 +960,8 @@ class TravelMixin:
                     where = ", ".join(f"leg {n} (map " + ", ".join(x for x in (maps.get(n), names.get(maps.get(n))) if x)
                                       + ")" for n in grass["needed_legs"])
                     hint = f"no way around the tall grass on {where}: walked through it (a wild battle may start)"
+            if hint is None and grass.get("note"):      # an unused area's encounter the trip crossed: never silent
+                hint = grass["note"]
             out = goal_result(status, goal, reason, total["steps"], st, hint)
             out["legs"] = legs
             out["grass"] = grass
