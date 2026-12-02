@@ -12,7 +12,7 @@ read files only. They never call `nuz` tools and hold no story-specific content.
 **Tech Stack:** Python 3 standard library only (run with `uv run python`), pytest, Claude Code project skills in
 `.claude/skills/`.
 
-**Spec:** `docs/superpowers/specs/2026-12-02-story-writing-skills-design.md` (D-296). Read it before any task.
+**Spec:** `docs/superpowers/specs/2026-12-02-story-writing-skills-design.md` (D-300). Read it before any task.
 
 ## Global Constraints
 - No story-specific content in any skill file: no real teller, cast, run id, place from a real story, or example
