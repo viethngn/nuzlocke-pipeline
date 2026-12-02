@@ -110,7 +110,10 @@ def _text(ev, names):
         if isinstance(move, int):
             mine = (d.get("preview") or {}).get("mine") or []
             move = mine[move].get("move") if move < len(mine) else f"move {move}"
-        return f"used {move}" if move is not None else ", ".join(act) or "turn"
+        used = f"used {move}" if move is not None else ", ".join(act) or "turn"
+        close = [f"{h.get('target')} left at {h['hp_after']} HP" for h in d.get("hits") or []
+                 if h.get("side") == "foe" and isinstance(h.get("hp_after"), int) and h["hp_after"] > 0]
+        return "; ".join([used, *close])
     if t == "ko":
         h = d.get("hit") or {}
         return f"{h.get('attacker')} {h.get('move')} KO'd {h.get('target')} ({h.get('hp_before')}->{h.get('hp_after')})"
