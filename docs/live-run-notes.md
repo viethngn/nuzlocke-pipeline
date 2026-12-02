@@ -1635,3 +1635,25 @@ About 17 `narrate` lines.
 457. `[world]` Fortree Gym is gated by an invisible Kecleon: Devon Scope from Steven on Route 120 (bridge, 13,16).
      `travel_to` the gym said no_path until the scope was in the bag (correct, but `next_boss`/brief gave no hint).
 458. `[text]` Wild Parasect here is Bug/Ghost (Seaglass change); Kecleon changes type to the move that hit it.
+
+## Run odyssey-01, stretch 14 (Sonnet player, about 232 tool calls), 2026-12-02
+Rebuilt to six: Antinous (Doduo → **Dodrio** Lv31, taught Fly) and Phemius out of the PC, later Proteus → Route 119
+grind → Route 120: Bird Keeper Colin (**death: Eurycleia**, Girafarig Lv30, sacrificed to Xatu's boosted Stored Power so
+Lotos could come in free), Bug Maniac Jeffrey → Route 121: Bug Maniac Cale, Chansey **Mentor** caught (boxed), Beauty
+Jessica, Hex Maniac Tammy. **Stopped short of Lilycove**: a Cut tree on Route 121 (HM01 never picked up in Rustboro) and
+`travel_to` had hopped a one-way ledge, so the player reports no way back on foot. Saved on Route 120 (0.35, 12,80),
+not healed. 6 `narrate` lines.
+
+459. `[bug]` **`travel_to("route-121")` hopped a one-way ledge on Route 120 (34,60) into a pocket whose only exit
+     ahead is a Cut tree** (0.36 (31,5)); afterwards `travel_to`/`heal_at_center` to Fortree or any Center say
+     no_path. A route that crosses a one-way ledge should check the goal (or a way back) is reachable past it, or
+     stop and say the ledge is one-way. (Unverified whether Surf south via Route 122 is a way out.)
+460. `[gap]` **No tool flies.** Fly works only through `press_buttons` (Start > POKéMON > the Fly user > Fly, then a
+     map cursor); the player could not tell which cursor stop was Fortree (a blank label did nothing). `travel_to`
+     does not use Fly either.
+461. `[rough]` `travel_to`/`walk_to` with fight_trainers stopped at trainer_ahead; the player had to `step` up to the
+     trainer and `advance_dialog`.
+462. `[rough]` `battle_turn` state summaries still ~5-8k tokens per turn (455); `grind` stops "danger" almost every
+     Route 119 battle (456). Together they cost this stretch its narration.
+463. `[world]` Route 121's way to Lilycove is behind a Cut tree at 0.36 (31,5) in Seaglass; HM01 is in Rustboro,
+     Cutter's House (7,5). `bury` needs a Center (walked ~140 steps back to Fortree).
