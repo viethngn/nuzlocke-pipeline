@@ -172,3 +172,15 @@ def test_story_draft_keeps_takes_out_of_episodes():
     text = (SKILLS / "story-draft/SKILL.md").read_text()
     assert "<story folder>/takes/<episode>.md" in text
     assert not re.search(r"episodes/[^`\s]*takes", text)
+
+
+def test_story_review_names_its_lanes_and_rules():
+    text = (SKILLS / "story-review/SKILL.md").read_text()
+    assert "story-craft.md" in text and "metrics.py" in text and "episodes/<episode>.md" in text
+    for lane in ["editor", "first-time reader", "voice", "machine signals"]:
+        assert re.search(lane, text, re.I), lane
+    assert "reader" in text and "invented.md" in text and "voice_samples" in text
+    assert re.search(r"quote the line", text, re.I) and re.search(r"what the reader loses", text, re.I)
+    assert re.search(r"suggest what to try", text, re.I)
+    assert re.search(r"never (as )?pass.?/.?fail", text, re.I)
+    assert re.search(r"never revise", text, re.I) and re.search(r"two rounds", text, re.I)
