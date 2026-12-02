@@ -12,7 +12,7 @@ CRAFT = SKILLS / "story-craft.md"
 RESOURCES = SKILLS / "story-beats/resources"
 
 CRAFT_HEADINGS = [
-    "## The log is a skeleton", "## A teller with wants", "## Nuzlocke as a source of story",
+    "## The log is a skeleton", "## A teller with wants", "## Nuzlocke as a source of story", "## Range",
     "## Failure modes", "## Machine signals", "## Review questions", "## Formats", "## Citations",
 ]
 # Genre words a brief may capitalise mid-sentence; the skills are allowed to use them.
@@ -209,3 +209,19 @@ def test_seeded_error_draft_shows_the_wrong_form_on_a_cited_page():
     page = next(p for p in draft.split("## Page ") if "[try-2:e000009]" in p)
     assert "Sproutling" in page and "Sprouthorn" not in draft
     assert not re.search(r"seeded|error|<!--", draft, re.I)
+
+
+def test_every_story_skill_asks_for_the_story_folder():
+    for f in sorted(SKILLS.glob("story-*/SKILL.md")):
+        assert re.search(r"Never guess one\s+under\s+`docs/stories`", f.read_text()), f
+
+
+def test_unnamed_species_never_reach_a_page():
+    for skill in ["story-beats", "story-draft", "story-continuity"]:
+        text = (SKILLS / skill / "SKILL.md").read_text()
+        assert re.search(r"`#N`.{0,80}does not name", text, re.S), skill
+
+
+def test_continuity_never_borrows_state_from_another_page():
+    text = (SKILLS / "story-continuity/SKILL.md").read_text()
+    assert re.search(r"own page or\s+scene, above or below", text) and "previous page's last citation" not in text

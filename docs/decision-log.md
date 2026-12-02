@@ -3794,3 +3794,35 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** if drafts start forcing a "risk" into every episode as a set piece, cut that
   line back to a mention under Failure modes.
 - **Refs:** .claude/skills/story-craft.md, tests/test_story_skills.py
+
+### D-314 · 2026-12-03 · general: story skills fix wave after the final review (supersedes part of D-310)
+- **By:** claude (final-review fix wave, findings I1, I2, I3, I4, I5b-f, M2-M11, M13, M14)
+- **Scope:** general
+- **Decision:**
+  - **Continuity state (supersedes D-310's "nearest citation at or above it on its page"):** a line takes the state
+    at the nearest citation in its own page or scene, above or below it; never one borrowed from the page before,
+    since pages do not run in log order. A page with no citation is checked only against what holds for the whole
+    span: who is dead at `span.from`, who is alive at `span.until`. With no span, the run's first and last printed
+    ids, or ask the author.
+  - **Levels (goes beyond D-310):** a `--state-at` level is the lowest the mon can be there. A higher page level is
+    not a finding; a lower one is. In `story-continuity` and `story-draft`.
+  - **`#N` species:** beats, draft and continuity say a `#N` species is one the ROM's data does not name; neither
+    it nor an invented name goes on a page. It goes under "What the log can't tell" or is reported as unknown.
+  - **No span:** beats reads the whole log and names the material file from the first and last printed ids; shape
+    takes the only file in `material/`, or asks which when several fit.
+  - **Register:** draft reads "The log is a skeleton", "Nuzlocke as a source of story" and "Range"; the breathe and
+    hurt places must read differently; with empty `voice_samples` it asks for a few lines or a three-line voice
+    sketch first; the reread names the flattest page and the most used sentence build. Beats drops "an evolution, a
+    badge" from good candidates. Draft does not run metrics.py.
+  - **Smaller rulings:** every skill asks for the story folder and never guesses one under `docs/stories`; each run
+    path is its own argument (zsh does not split a variable); shape's example questions only show the kind, and the
+    death question is gone; editing an agreed shape resets it to `proposed`; review findings suggest what to try
+    except in the reader lane; continuity says when `invented.md` is missing, creates `issues.md` only to append an
+    entry, and gives a log line id for recorded events and the `--state-at` field for state; beats writes the
+    author's answers under each question and shape reads them, and confirmed inventions go to `invented.md`;
+    "previous episode" means the one before this one, ask if unclear.
+  - The beats example file name no longer uses a fixture run id (`try-2`).
+- **Why:** final whole-branch review of the story skills (I1 to I5, M1 to M14).
+- **Cost if wrong / revisit when:** a page set at two moments with one citation will be checked at that citation
+  for both; if that misfires, ask drafts to cite per scene. Deferred on purpose: M15 to M22.
+- **Refs:** .claude/skills/story-{beats,shape,draft,review,continuity}/SKILL.md, tests/test_story_skills.py

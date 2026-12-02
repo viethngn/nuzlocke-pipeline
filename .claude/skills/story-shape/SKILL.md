@@ -14,28 +14,32 @@ log. You read files only. Never call `nuz` tools, and never edit the brief.
 
 ## Steps
 
-1. **Check the inputs.** The author names the story folder and the episode (`ep-04`, or a title). Read
-   `<story folder>/brief.md`: its front matter must have `runs`, `teller` and `format`. Find the material for this
-   episode's span in `<story folder>/material/`. If the brief is missing a field, or there is no material for the
-   span, stop and ask the author. Offer `story-beats` for missing material; do not read the log raw instead.
+1. **Check the inputs.** The author names the story folder and the episode (`ep-04`, or a title); if they have not
+   named the folder, ask. Never guess one under `docs/stories`. Read `<story folder>/brief.md`: its front matter
+   must have `runs`, `teller` and `format`. Find the material for this episode's span in `<story folder>/material/`:
+   the file named after the span, or with no span, the only file there. When several could fit, ask the author
+   which. If the brief is missing a field, or there is no material, stop and ask the author. Offer `story-beats`
+   for missing material; do not read the log raw instead.
 
 2. **Read the craft.** In [`../story-craft.md`](../story-craft.md), read "The log is a skeleton", "A teller with
-   wants", "Nuzlocke as a source of story" and "Failure modes".
+   wants", "Nuzlocke as a source of story", "Range" and "Failure modes".
 
 3. **Start from the teller.** Before the material, read in this order:
    - the brief's premise: what the teller wants, what they hide, why this run matters to them;
-   - the previous episode's ending: the last page or scene of the latest file in `<story folder>/episodes/`. With no
-     earlier episode, the premise is where the teller stands;
+   - the previous episode's ending: the last page or scene of the episode before this one in
+     `<story folder>/episodes/`; ask the author if it is unclear which that is. With no earlier episode, the premise
+     is where the teller stands;
    - open setups: anything in `invented.md`, or in an earlier shape's `## Setups`, planted and not yet paid off.
 
-   Only then read the material. Read it asking what in this span would press on that teller, not what happened
-   first.
+   Only then read the material, with the author's answers written under its questions. Read it asking what in
+   this span would press on that teller, not what happened first.
 
 4. **Ask the author 2–3 open questions, and nothing else yet.** Questions about the teller and the episode, that
-   only the author can answer and that have no menu of answers. For example: "What does this episode cost the
-   teller?", "Who do they blame for the death, and do they say so?", "Is there anything from the last episode they
-   are still avoiding?" Not yes/no, not "A or B?", and no proposal tucked inside a question. Wait for the answers.
-   If an answer settles something the brief left open, ask whether it belongs in `invented.md`.
+   only the author can answer and that have no menu of answers. These only show the kind of question: "What does
+   this episode cost the teller?", "Is there anything from the last episode they are still avoiding?" Write your
+   own, for this teller and this span. Not yes/no, not "A or B?", and no proposal tucked inside a question. Wait
+   for the answers. If an answer settles something the brief left open, ask whether it belongs in `invented.md`;
+   on a yes, it goes there in step 6.
 
 5. **Propose the shape.** Write it to `<story folder>/shapes/<episode>.md` with front matter `status: proposed`,
    and show it to the author. The sections, in this order:
@@ -51,6 +55,7 @@ log. You read files only. Never call `nuz` tools, and never edit the brief.
    - `## Setups`: setups it pays off (from `invented.md` or an earlier shape) and setups it plants.
 
    The author approves, cuts or reshapes. Revise the file until they say it is agreed, then set `status: agreed`.
+   Any later edit to an agreed shape sets it back to `status: proposed` until the author agrees again.
    Never write the draft until the author agrees the shape. Agreement is the author's word in this conversation,
    not your reading of their silence.
 
