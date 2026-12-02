@@ -443,7 +443,7 @@ class Scanner:
                 sp, lv, it = c.args[0], c.args[1], c.args[2]
                 f = {"item": it, "item_name": self._name("item", it)} if it else {}
                 self._emit(m, origin, "static_mon", (c.addr,), species=sp,
-                           species_name=self._name("species", sp), level=lv, **f)
+                           species_name=self._name("species", sp), level=lv, **f, **self._hide(origin))
             elif n == "special" and self.static_special is not None and c.args[0] == self.static_special:
                 self._special_mon(m, origin, prev, c, mapid)
             elif n == "setflag" and c.args[0] == self.pokemon_get and self.starter:
@@ -476,6 +476,11 @@ class Scanner:
             return
         self.unresolved.append((mapid, addr, reason))
 
+    @staticmethod
+    def _hide(origin: dict) -> dict:
+        """The object's hide flag: its gift or static Pokemon is there only while the flag is clear."""
+        return {"flag": origin["flag"]} if origin["source"] == "object" and origin.get("flag") else {}
+
     def _createmon(self, m, origin, prev, c: Cmd, mapid: str, forb: dict) -> None:
         d = c.addr + 5
         side = self.rom.u8(d)
@@ -489,8 +494,7 @@ class Scanner:
         if flags & 1:
             item = self.rom.u16(d + 10)
             f = {"item": item, "item_name": self._name("item", item)}
-        if origin["source"] == "object" and origin.get("flag"):
-            f["flag"] = origin["flag"]      # the object's hide flag: the gift is there only while it is clear
+        f |= self._hide(origin)
         kind = "gift_mon" if side == 0 else "static_mon"
         choice = {"choice": True} if len(sps) * len(lvs) > 1 else {}
         for sp in sps:
@@ -515,7 +519,7 @@ class Scanner:
                 for it in its:
                     f = {"item": it, "item_name": self._name("item", it)} if it else {}
                     self._emit(m, origin, "static_mon", (c.addr, sp, lv, it), species=sp,
-                               species_name=self._name("species", sp), level=lv, **f, **choice)
+                               species_name=self._name("species", sp), level=lv, **f, **choice, **self._hide(origin))
 
     def _is_code_dispatcher(self, res) -> bool:
         """A script that opens a text-entry screen and dispatches on what was typed: a
