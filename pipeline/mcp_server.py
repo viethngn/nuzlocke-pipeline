@@ -510,7 +510,7 @@ def press_buttons(seq: list[dict]) -> dict:
 @mcp.tool()
 def walk_to(x: int, y: int, avoid_grass: bool = True, fight_trainers: bool = False, confirm: bool = False,
             reason: str | None = None, detour_limit: float | None = 1.5) -> dict:
-    """[act] Walk to tile (x, y) of this map, re-planning around obstacles; a warp or door tile, or an off-map tile next to a connection, changes maps. It avoids tall grass when it can (`avoid_grass`) and unbeaten trainers' sight lines. Stops early: interrupted/battle, trainer_ahead (the only way is in a trainer's sight; `fight_trainers=True` takes the short way and fights (a two-trainer tile last) but seeks none: walk_to a tile a trainer sees to fight it), encounter_at_risk (an unused area's encounter at risk; `confirm=True` goes ahead), dialogue, script_lock, egg_hatching, wrong_warp, map_changed, overshot, fainted; failed/unreachable or failed/blocked. `detour_limit` (default 1.5; None: any detour): when the way around trainers is over that x the short way it stops first (trainer_ahead, `detour: true`). `reason` is logged. Details: help("walking")"""
+    """[act] Walk to tile (x, y) of this map, re-planning around obstacles; a warp or door tile, or an off-map tile next to a connection, changes maps. It avoids tall grass when it can (`avoid_grass`) and unbeaten trainers' sight lines. Stops early: interrupted/battle, trainer_ahead (the only way is in a trainer's sight; `fight_trainers=True` takes the short way and fights (a two-trainer tile last) but seeks none: walk_to a tile a trainer sees to fight it), encounter_at_risk (an unused area's encounter at risk; `confirm=True` goes ahead), dialogue, script_lock, egg_hatching, wrong_warp, map_changed, overshot, fainted; failed/unreachable or failed/blocked. `reason` is logged. Details: help("walking")"""
     args = {"x": x, "y": y, "avoid_grass": avoid_grass, "fight_trainers": fight_trainers, "confirm": confirm,
             "reason": reason, "detour_limit": detour_limit}
     return _play("walk_to", args, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].walk_to(
@@ -559,11 +559,18 @@ def fish(rod: str = "rod", reason: str | None = None, confirm: bool = False) -> 
 @mcp.tool()
 def heal_at_center(fight_trainers: bool = False, confirm: bool = False, town: str | None = None,
                    reason: str | None = None, detour_limit: float | None = 1.5, on_wild: str = "stop") -> dict:
-    """[act] Heal the team at a Pokémon Center, then save the game (`saved`). `town` picks the Center (a town, "<town> Pokémon Center" or its map "g.n"); without it, the one whose way crosses the fewest unbeaten trainers' sight, then the nearest; when that pick is not the nearest it stops (interrupted/choose_center, nothing pressed). `center` says which and why; `centers` only on choose_center/trainer_ahead/no_path. Walks with travel_to's stops, `fight_trainers`, `confirm`, `detour_limit` and `on_wild`. Refused (rule_blocked) with a dead Pokémon in the party: bury it. `reason` is logged. Details: help("walking")"""
+    """[act] Heal the team at a Pokémon Center, then save (`saved`). `town` picks the Center (a town, "<town> Pokémon Center" or its map "g.n"); without it, the one whose way crosses the fewest unbeaten trainers' sight, then the nearest; when that pick is not the nearest it stops (interrupted/choose_center, nothing pressed). Walks with travel_to's stops, `fight_trainers`, `confirm`, `detour_limit` and `on_wild`. Refused (rule_blocked) with a dead Pokémon in the party: bury it. `reason` is logged. Details: help("walking")"""
     args = {"fight_trainers": fight_trainers, "confirm": confirm, "town": town, "reason": reason,
             "detour_limit": detour_limit, "on_wild": on_wild}
     return _play("heal_at_center", args, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].heal_at_center(
         fight_trainers=fight_trainers, confirm=confirm, town=town, detour_limit=detour_limit, **wild_kw(on_wild)))))
+
+
+@mcp.tool()
+def fly(destination: str, reason: str | None = None) -> dict:
+    """[act] Fly to a visited town. done/flew only on landing there; refused, nothing pressed, off the overworld, indoors, with no Fly user or badge, or for an unvisited town (`flyable` lists the visited). `reason` is logged. Details: help("walking")"""
+    return _play("fly", {"destination": destination, "reason": reason},
+                 lambda: _guard(lambda: _get_ctx()[2].fly(destination)))
 
 
 @mcp.tool()

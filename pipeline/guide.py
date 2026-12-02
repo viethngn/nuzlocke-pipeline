@@ -27,9 +27,10 @@ GROUPS: dict[str, dict[str, str]] = {
         "walk_to": "walk to a map tile, re-planning around obstacles",
         "step": "move exactly N tiles one way (a turn is not a step), with walk_to's stops",
         "travel_to": "go to a place or map tile across maps: warps, routes, Surf/Cut/Dive gates",
-        "find_encounter": "pace on grass, cave or surfed water, or keep casting a rod, until a wild battle starts",
+        "find_encounter": "pace on grass, cave or surfed water, or keep casting a rod, until a wild battle",
         "fish": "cast a rod once at the water next to you (not live-verified yet)",
-        "heal_at_center": "go to a Pokemon Center and heal the whole team (then saves the game)",
+        "heal_at_center": "heal the team at a Pokemon Center, then save",
+        "fly": "fly to a visited town",
         "save_game": "save the game in-game (start menu SAVE) into this run's own save file",
         "party_order": "swap two party slots (the lead is slot 0)",
         "give_item": "give a bag item to a party Pokemon to hold",
@@ -304,7 +305,8 @@ TOPICS: dict[str, dict] = {
             "travel_to": "a place on another map",
             "find_encounter": "pace or cast until a wild battle",
             "fish": "one cast",
-            "heal_at_center": "a Pokemon Center heal"},
+            "heal_at_center": "a Pokemon Center heal",
+            "fly": "a visited town, by Fly"},
         "details": {
             "get_state": "`map_name` is the map's own name (indoors \"<town>: Gym\", \"<town>: building (door at x,y)\")."
                          " With the start menu open, mode is `menu` and `menu` is `start` (every tool result's state says so"
@@ -663,6 +665,19 @@ TOPICS: dict[str, dict] = {
                     "is used: grind with find_encounter(method=\"rod\", purpose=\"grind\"). encounter_at_risk as "
                     "find_encounter. Refused (rule_blocked, nothing pressed) while the lead is dead by the rules "
                     "(bury it first) or an unusable gift (D-177).",
+            "fly": "`destination` is a town name (a start of it is enough when only one town fits). It presses Start > "
+                   "POKéMON > the first party member with HP left that knows Fly > its Fly entry, then moves the Fly map "
+                   "cursor onto the town and presses A. Refused with nothing pressed: failed/not_in_overworld, "
+                   "not_extracted (no fly data: the ROM needs `nuz extract`), flags_unread, bad_target (no or several towns"
+                   " match: `candidates`, `flyable`), not_visited (`flyable` lists the towns Fly reaches now), "
+                   "already_there, fly_not_allowed_here (the game allows Fly only in towns, cities and on routes: go "
+                   "outside), no_fly_user, badge_missing (only when the profile read Fly's badge from this ROM; "
+                   "otherwise the game answers). failed/fly_refused: the game said no in the party menu (its text in the"
+                   " hint); the menus are closed with B. done/flew: you are on the town's map (`destination`, `user`). "
+                   "failed/wrong_destination: you landed elsewhere (the map is in the state); failed/not_flown: A on the"
+                   " Fly map flew nowhere and it was closed with B (the hint says if it could not be). `fly_map` holds "
+                   "what was seen (its screen id, the town's square) and `unverified`: the cursor is moved without "
+                   "reading it back, so check where you landed. The arrival is logged as a map_enter like a walk's.",
             "heal_at_center": "Without `town` the pick is the Center whose way crosses the fewest unbeaten trainers' "
                               "sight (none when any way is safe; a way across a tile two trainers see at once ranks "
                               "last), then the fewest steps; when that pick is not the nearest Center, nothing is "
