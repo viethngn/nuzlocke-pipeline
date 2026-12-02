@@ -3368,3 +3368,30 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** So the player never plans on the first sheet only. Checked on Seaglass 3.0's extraction: Sidney, Phoebe, Glacia, Drake and Wallace each have one sheet; gym leaders have four extra rematch sheets each and rivals several by starter. `boss_info` by name returns the segment's sheet in full and the others only as `other_ids`; with no segment sheet it returns all as `matches`.
 - **Cost if wrong / revisit when:** if a player misses an `other_ids` sheet, make `boss_info` inline every sheet.
 - **Refs:** pipeline/nuzlocke/lookups.py `boss_info`; roms/seaglass-3.0-b9f4d332/extracted/bosses.json; D-287.
+
+### D-289 · 2026-12-02 · Boss lookups give every team sheet of the upcoming fight, and only that fight's
+- **By:** user
+- **Scope:** general
+- **Decision:** A fight is the boss entries with the same normalised name, the same non-null `segment` and the same
+  `maps` (as a sorted tuple; name and segment alone when `maps` is empty). An entry with no segment (a rematch,
+  unplaced) is never an upcoming fight. `boss_info(name)` returns the name's upcoming fight: the earliest in
+  `ex.segments` order, and within a segment in bosses.json entry order (the extractor's order, which follows trainer
+  ids: Seaglass May's Route 103 fight, trainers 529/532/535, comes before her Rustboro fight, 600/768/769). A fight
+  is skipped when it is behind the run's current segment (`segment_index`) or beaten: in a segment the first k
+  fights count as beaten, k = the won `trainer_battles` entries naming the boss at that segment's badge count. No
+  run: the earliest. One sheet stays flat as before; several come as `{name, segment, sheets: [each _boss_view in
+  full], note}` and the note says the variant is the player's call (no pick by the run's starter or gender, as
+  D-287/D-288 keep). The name's other entries are `other_ids: [{id, segment}]` (was a bare id list). All fights
+  behind the run: `{name, note, other_ids}`. A name whose entries have no segment at all keeps the old {error,
+  did_you_mean, matches}. `boss_info(id)` is unchanged. `next_boss` gives every sheet of the segment boss's fight
+  (same key); `vs_party=True` adds `matchup`/`exp` to each sheet. recap's `next_boss.id` becomes the id list for a
+  multi-sheet fight.
+- **Why:** a name used to return either one sheet or an error listing every fight, so the player had to guess the id
+  of the current fight and could miss a variant of it. The maps are part of the key because one segment can hold two
+  separate fights of one name (Seaglass May: Route 103 and Rustboro, both badge-1).
+- **Cost if wrong / revisit when:** the entry order within a segment is the extractor's, not proven story order; a
+  hack whose same-segment fights are listed out of story order would show the later one first. Two fights at the
+  same maps in one segment would merge. Order by a story/flag field if extraction ever gives one.
+- **Refs:** pipeline/nuzlocke/lookups.py (`_fight_key`, `_fight_view`, `_upcoming_fight`, `next_boss`),
+  pipeline/mcp_server.py, pipeline/guide.py, pipeline/run/recap.py, tests/test_lookups.py, tests/test_mcp_tools.py;
+  D-287, D-288.

@@ -18,7 +18,7 @@ from pipeline.exec.navigator import beaten_unknown
 from pipeline.names import norm_words
 from pipeline.nuzlocke.families import families as build_families
 from pipeline.nuzlocke.ledger import RUN_OVER, UNUSABLE_GIFT
-from pipeline.nuzlocke.rules import Rules, badge_count
+from pipeline.nuzlocke.rules import Rules, _beat, badge_count
 from pipeline.nuzlocke.rules import level_cap as _level_cap
 from pipeline.nuzlocke.rules import segment_index
 from pipeline.rom.extract.story import METHOD_HM, METHOD_ROD, old_slug, slug
@@ -737,7 +737,53 @@ def _boss_view(ex, b, cap_only=False) -> dict:
     return out
 
 
+def _fight_key(b) -> tuple:
+    """A fight (D-289): same normalised name, same segment and same maps (empty maps: name and segment alone)."""
+    return _norm(b["name"]), b.get("segment"), tuple(sorted(b.get("maps") or []))
+
+
+def _fight_view(ex, sheets, rest=()) -> dict:
+    """One fight (D-289): a single sheet flat as boss_info always gave it, several in `sheets`; `rest` (the name's
+    other entries) as compact `other_ids`. Which variant applies is the player's call: no pick by the run's starter."""
+    other = {"other_ids": [{"id": b["id"], "segment": b.get("segment")} for b in rest]} if rest else {}
+    if len(sheets) == 1:
+        return {**_boss_view(ex, sheets[0]), **other}
+    return {"name": sheets[0]["name"], "segment": sheets[0].get("segment"),
+            "sheets": [_boss_view(ex, b) for b in sheets],
+            "note": "several team sheets for this one fight (variants, e.g. by the player's starter): which one "
+                    "you face is the player's call", **other}
+
+
+def _upcoming_fight(ex, ledger, state, hits) -> dict:
+    """A name's upcoming fight (D-289): the earliest (segment order, then bosses.json order within a segment) neither
+    behind the run's current segment nor beaten. In a segment the first k fights are beaten, k = the won battles
+    naming the boss at that segment's badge count."""
+    segs = ex.segments
+    order = {s.get("id"): i for i, s in enumerate(segs)}
+    nb = sum(1 for s in segs if s.get("kind", "badge") == "badge")
+    badges = badge_count(state, ledger)
+    battles = getattr(ledger, "trainer_battles", None)
+    cur = segment_index(segs, badges, ex.bosses, battles) if badges is not None else 0
+    cur = min(badges, nb) if cur is None else cur
+    won = [(n, t) for n, t, o, *_ in battles or [] if o == "won" and t]
+    fights: dict = {}
+    for b in hits:          # bosses.json order: the order the story reaches a segment's fights
+        if b.get("segment"):
+            fights.setdefault(_fight_key(b), []).append(b)
+    seen: dict = {}         # segment index -> its fights counted so far
+    for key in sorted(fights, key=lambda k: order.get(k[1], len(segs))):     # stable: keeps the json order
+        i = order.get(key[1], len(segs))
+        beaten = sum(1 for n, t in won if n == min(i, nb) and any(_beat(b, t) for b in fights[key]))
+        seen[i] = seen.get(i, 0) + 1
+        if i >= cur and seen[i] > beaten:
+            return _fight_view(ex, fights[key], [b for b in hits if b not in fights[key]])
+    return {"name": hits[0]["name"], "note": f"every fight of {hits[0]['name']} is behind the run (beaten or an "
+                                             "earlier segment): open one by id",
+            "other_ids": [{"id": b["id"], "segment": b.get("segment")} for b in hits]}
+
+
 def boss_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, name_or_id=None) -> dict:
+    """A boss by exact id (that one sheet) or by name: every sheet of the name's upcoming fight (D-289)."""
     bosses = ex.bosses
     by_id = {b["id"]: b for b in bosses}
     name_or_id = name_or_id if name_or_id in by_id else ex.old_ids.get(name_or_id, name_or_id)
@@ -746,11 +792,10 @@ def boss_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
     q = _norm(name_or_id)
     hits = [b for b in bosses if _norm(b["name"]) == q or _norm(b["id"]) == q]
     # every fight of that name stays (no starter or gender picks one): which one applies is the player's call
+    if any(b.get("segment") for b in hits):
+        return _upcoming_fight(ex, ledger, state, hits)
     if len(hits) == 1:
         return _boss_view(ex, hits[0])
-    main = [b for b in hits if b.get("segment")]
-    if len(hits) > 1 and len(main) == 1:
-        return {**_boss_view(ex, main[0]), "other_ids": [b["id"] for b in hits if b is not main[0]]}
     if len(hits) > 1:
         mn = _map_names(ex)
         return {"error": f"{name_or_id!r} matches several bosses; pass an id",
@@ -802,7 +847,7 @@ def next_boss(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
         out["assumed_badges"] = 0
     if boss is None:
         return {**out, "error": f"segment {seg.get('id')} has no boss", "did_you_mean": []}
-    out["boss"] = _boss_view(ex, boss)
+    out["boss"] = _fight_view(ex, [b for b in ex.bosses if b is boss or _fight_key(b) == _fight_key(boss)])
     return out
 
 
