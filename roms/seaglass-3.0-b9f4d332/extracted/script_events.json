@@ -93,6 +93,92 @@
     "item": 446,
     "item_name": "Toxic Orb"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 612,
+     "set": false
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": true
+    },
+    {
+     "flag": 2158,
+     "set": true
+    },
+    {
+     "flag": 2175,
+     "set": true
+    }
+   ],
+   [
+    {
+     "flag": 612,
+     "set": true
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": true
+    },
+    {
+     "flag": 2158,
+     "set": true
+    },
+    {
+     "flag": 2175,
+     "set": true
+    }
+   ]
   ]
  },
  {
@@ -157,6 +243,92 @@
     "item": 446,
     "item_name": "Toxic Orb"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 612,
+     "set": false
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": true
+    },
+    {
+     "flag": 2158,
+     "set": true
+    },
+    {
+     "flag": 2175,
+     "set": false
+    }
+   ],
+   [
+    {
+     "flag": 612,
+     "set": true
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": true
+    },
+    {
+     "flag": 2158,
+     "set": true
+    },
+    {
+     "flag": 2175,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -217,6 +389,84 @@
     "item": 446,
     "item_name": "Toxic Orb"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 612,
+     "set": false
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": true
+    },
+    {
+     "flag": 2158,
+     "set": false
+    }
+   ],
+   [
+    {
+     "flag": 612,
+     "set": true
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": true
+    },
+    {
+     "flag": 2158,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -265,6 +515,76 @@
     "item": 445,
     "item_name": "Flame Orb"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 612,
+     "set": false
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": false
+    }
+   ],
+   [
+    {
+     "flag": 612,
+     "set": true
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -301,6 +621,68 @@
     "item": 71,
     "item_name": "PP Up"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 612,
+     "set": false
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": false
+    }
+   ],
+   [
+    {
+     "flag": 612,
+     "set": true
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -333,6 +715,60 @@
     "item": 71,
     "item_name": "PP Up"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 612,
+     "set": false
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": false
+    }
+   ],
+   [
+    {
+     "flag": 612,
+     "set": true
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -361,6 +797,52 @@
     "item": 152,
     "item_name": "Heart Scale"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 612,
+     "set": false
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": false
+    }
+   ],
+   [
+    {
+     "flag": 612,
+     "set": true
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -385,6 +867,44 @@
     "item": 496,
     "item_name": "Rocky Helmet"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 612,
+     "set": false
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": false
+    }
+   ],
+   [
+    {
+     "flag": 612,
+     "set": true
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -405,6 +925,36 @@
     "item": 104,
     "item_name": "Exp. Candy S"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 612,
+     "set": false
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": false
+    }
+   ],
+   [
+    {
+     "flag": 612,
+     "set": true
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -421,6 +971,28 @@
     "item": 103,
     "item_name": "Exp. Candy XS"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 612,
+     "set": false
+    },
+    {
+     "flag": 2151,
+     "set": false
+    }
+   ],
+   [
+    {
+     "flag": 612,
+     "set": true
+    },
+    {
+     "flag": 2151,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -505,6 +1077,92 @@
     "item": 472,
     "item_name": "Leftovers"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 612,
+     "set": false
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": true
+    },
+    {
+     "flag": 2158,
+     "set": true
+    },
+    {
+     "flag": 2175,
+     "set": true
+    }
+   ],
+   [
+    {
+     "flag": 612,
+     "set": true
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": true
+    },
+    {
+     "flag": 2158,
+     "set": true
+    },
+    {
+     "flag": 2175,
+     "set": true
+    }
+   ]
   ]
  },
  {
@@ -585,6 +1243,92 @@
     "item": 444,
     "item_name": "Choice Scarf"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 612,
+     "set": false
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": true
+    },
+    {
+     "flag": 2158,
+     "set": true
+    },
+    {
+     "flag": 2175,
+     "set": false
+    }
+   ],
+   [
+    {
+     "flag": 612,
+     "set": true
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": true
+    },
+    {
+     "flag": 2158,
+     "set": true
+    },
+    {
+     "flag": 2175,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -657,6 +1401,84 @@
     "item": 444,
     "item_name": "Choice Scarf"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 612,
+     "set": false
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": true
+    },
+    {
+     "flag": 2158,
+     "set": false
+    }
+   ],
+   [
+    {
+     "flag": 612,
+     "set": true
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": true
+    },
+    {
+     "flag": 2158,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -725,6 +1547,76 @@
     "item": 80,
     "item_name": "Ability Patch"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 612,
+     "set": false
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": false
+    }
+   ],
+   [
+    {
+     "flag": 612,
+     "set": true
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -777,6 +1669,68 @@
     "item": 80,
     "item_name": "Ability Patch"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 612,
+     "set": false
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": false
+    }
+   ],
+   [
+    {
+     "flag": 612,
+     "set": true
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -821,6 +1775,60 @@
     "item": 80,
     "item_name": "Ability Patch"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 612,
+     "set": false
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": false
+    }
+   ],
+   [
+    {
+     "flag": 612,
+     "set": true
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -861,6 +1869,52 @@
     "item": 79,
     "item_name": "Ability Capsule"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 612,
+     "set": false
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": false
+    }
+   ],
+   [
+    {
+     "flag": 612,
+     "set": true
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -897,6 +1951,44 @@
     "item": 78,
     "item_name": "Swift Feather"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 612,
+     "set": false
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": false
+    }
+   ],
+   [
+    {
+     "flag": 612,
+     "set": true
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -925,6 +2017,36 @@
     "item": 77,
     "item_name": "Clever Feather"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 612,
+     "set": false
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": false
+    }
+   ],
+   [
+    {
+     "flag": 612,
+     "set": true
+    },
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -945,6 +2067,28 @@
     "item": 76,
     "item_name": "Genius Feather"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 612,
+     "set": false
+    },
+    {
+     "flag": 2151,
+     "set": false
+    }
+   ],
+   [
+    {
+     "flag": 612,
+     "set": true
+    },
+    {
+     "flag": 2151,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -10568,6 +11712,14 @@
     "item": 47,
     "item_name": "Awakening"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 116,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -10600,6 +11752,14 @@
     "item": 47,
     "item_name": "Awakening"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 116,
+     "set": true
+    }
+   ]
   ]
  },
  {
@@ -10972,6 +12132,38 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": true
+    }
+   ]
   ]
  },
  {
@@ -11302,6 +12494,38 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -11578,6 +12802,34 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -11806,6 +13058,30 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -11950,6 +13226,26 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -12034,6 +13330,22 @@
     "tm_move": 317,
     "tm_move_name": "Rock Tomb"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -12088,6 +13400,18 @@
     "tm_move": 201,
     "tm_move_name": "Sandstorm"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -12124,6 +13448,14 @@
     "tm_move": 240,
     "tm_move_name": "Rain Dance"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -12954,6 +14286,38 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": true
+    }
+   ]
   ]
  },
  {
@@ -13284,6 +14648,38 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -13560,6 +14956,34 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -13788,6 +15212,30 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -13932,6 +15380,26 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -14016,6 +15484,22 @@
     "tm_move": 317,
     "tm_move_name": "Rock Tomb"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -14070,6 +15554,18 @@
     "tm_move": 201,
     "tm_move_name": "Sandstorm"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -14106,6 +15602,14 @@
     "tm_move": 240,
     "tm_move_name": "Rain Dance"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -14552,6 +16056,38 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": true
+    }
+   ]
   ]
  },
  {
@@ -14882,6 +16418,38 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -15158,6 +16726,34 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -15386,6 +16982,30 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -15530,6 +17150,26 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -15614,6 +17254,22 @@
     "tm_move": 317,
     "tm_move_name": "Rock Tomb"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -15668,6 +17324,18 @@
     "tm_move": 201,
     "tm_move_name": "Sandstorm"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -15704,6 +17372,14 @@
     "tm_move": 240,
     "tm_move_name": "Rain Dance"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -16178,6 +17854,38 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": true
+    }
+   ]
   ]
  },
  {
@@ -16508,6 +18216,38 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -16784,6 +18524,34 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -17012,6 +18780,30 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -17156,6 +18948,26 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -17240,6 +19052,22 @@
     "tm_move": 317,
     "tm_move_name": "Rock Tomb"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -17294,6 +19122,18 @@
     "tm_move": 201,
     "tm_move_name": "Sandstorm"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -17330,6 +19170,14 @@
     "tm_move": 240,
     "tm_move_name": "Rain Dance"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -17662,6 +19510,14 @@
     "item": 199,
     "item_name": "Orange Mail"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 296,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -17726,6 +19582,14 @@
     "item": 199,
     "item_name": "Orange Mail"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 296,
+     "set": true
+    }
+   ]
   ]
  },
  {
@@ -18098,6 +19962,38 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": true
+    }
+   ]
   ]
  },
  {
@@ -18428,6 +20324,38 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -18704,6 +20632,34 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -18932,6 +20888,30 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -19076,6 +21056,26 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -19160,6 +21160,22 @@
     "tm_move": 317,
     "tm_move_name": "Rock Tomb"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -19214,6 +21230,18 @@
     "tm_move": 201,
     "tm_move_name": "Sandstorm"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -19250,6 +21278,14 @@
     "tm_move": 240,
     "tm_move_name": "Rain Dance"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -19861,6 +21897,38 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": true
+    }
+   ]
   ]
  },
  {
@@ -20191,6 +22259,38 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -20467,6 +22567,34 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -20695,6 +22823,30 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -20839,6 +22991,26 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -20923,6 +23095,22 @@
     "tm_move": 317,
     "tm_move_name": "Rock Tomb"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -20977,6 +23165,18 @@
     "tm_move": 201,
     "tm_move_name": "Sandstorm"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -21013,6 +23213,14 @@
     "tm_move": 240,
     "tm_move_name": "Rain Dance"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -21669,6 +23877,38 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": true
+    }
+   ]
   ]
  },
  {
@@ -21999,6 +24239,38 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -22275,6 +24547,34 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -22503,6 +24803,30 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -22647,6 +24971,26 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -22731,6 +25075,22 @@
     "tm_move": 317,
     "tm_move_name": "Rock Tomb"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -22785,6 +25145,18 @@
     "tm_move": 201,
     "tm_move_name": "Sandstorm"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -22821,6 +25193,14 @@
     "tm_move": 240,
     "tm_move_name": "Rain Dance"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -22931,6 +25311,14 @@
     "item": 374,
     "item_name": "Fairium Z"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 272,
+     "set": true
+    }
+   ]
   ]
  },
  {
@@ -23132,6 +25520,14 @@
     "item": 122,
     "item_name": "X Defense"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 287,
+     "set": true
+    }
+   ]
   ]
  },
  {
@@ -23184,6 +25580,14 @@
     "item": 122,
     "item_name": "X Defense"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 287,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -23556,6 +25960,38 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": true
+    }
+   ]
   ]
  },
  {
@@ -23886,6 +26322,38 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -24162,6 +26630,34 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -24390,6 +26886,30 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -24534,6 +27054,26 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -24618,6 +27158,22 @@
     "tm_move": 317,
     "tm_move_name": "Rock Tomb"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -24672,6 +27228,18 @@
     "tm_move": 201,
     "tm_move_name": "Sandstorm"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -24708,6 +27276,14 @@
     "tm_move": 240,
     "tm_move_name": "Rain Dance"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -25316,6 +27892,38 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": true
+    }
+   ]
   ]
  },
  {
@@ -25646,6 +28254,38 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -25922,6 +28562,34 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -26150,6 +28818,30 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -26294,6 +28986,26 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -26378,6 +29090,22 @@
     "tm_move": 317,
     "tm_move_name": "Rock Tomb"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -26432,6 +29160,18 @@
     "tm_move": 201,
     "tm_move_name": "Sandstorm"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -26468,6 +29208,14 @@
     "tm_move": 240,
     "tm_move_name": "Rain Dance"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -27497,6 +30245,38 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": true
+    }
+   ]
   ]
  },
  {
@@ -27827,6 +30607,38 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -28103,6 +30915,34 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -28331,6 +31171,30 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -28475,6 +31339,26 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -28559,6 +31443,22 @@
     "tm_move": 317,
     "tm_move_name": "Rock Tomb"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -28613,6 +31513,18 @@
     "tm_move": 201,
     "tm_move_name": "Sandstorm"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -28649,6 +31561,14 @@
     "tm_move": 240,
     "tm_move_name": "Rain Dance"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -29441,6 +32361,38 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": true
+    }
+   ]
   ]
  },
  {
@@ -29771,6 +32723,38 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": true
+    },
+    {
+     "flag": 2157,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -30047,6 +33031,34 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": true
+    },
+    {
+     "flag": 2156,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -30275,6 +33287,30 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": true
+    },
+    {
+     "flag": 2155,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -30419,6 +33455,26 @@
     "tm_move": 369,
     "tm_move_name": "U-turn"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": true
+    },
+    {
+     "flag": 2154,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -30503,6 +33559,22 @@
     "tm_move": 317,
     "tm_move_name": "Rock Tomb"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": true
+    },
+    {
+     "flag": 2153,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -30557,6 +33629,18 @@
     "tm_move": 201,
     "tm_move_name": "Sandstorm"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": true
+    },
+    {
+     "flag": 2152,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -30593,6 +33677,14 @@
     "tm_move": 240,
     "tm_move_name": "Rain Dance"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2151,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -30990,6 +34082,20 @@
     "item": 101,
     "item_name": "Serious Mint"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 613,
+     "set": false
+    }
+   ],
+   [
+    {
+     "flag": 613,
+     "set": true
+    }
+   ]
   ]
  },
  {
@@ -35097,6 +38203,14 @@
     "item": 126,
     "item_name": "X Accuracy"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2148,
+     "set": false
+    }
+   ]
   ]
  },
  {
@@ -35157,6 +38271,14 @@
     "item": 126,
     "item_name": "X Accuracy"
    }
+  ],
+  "when": [
+   [
+    {
+     "flag": 2148,
+     "set": true
+    }
+   ]
   ]
  },
  {

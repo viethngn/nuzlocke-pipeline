@@ -483,3 +483,43 @@ def test_seaglass_scan():
     johto = [e for e in ev if e["type"] == "gift_mon" and e["species_name"] in ("Cyndaquil", "Totodile", "Chikorita")
              and not e.get("forbidden")]
     assert len(johto) == 3 and all(e.get("flag") for e in johto)      # hidden lab balls (post-game in 1.9.3)
+
+
+def _shop_script(b, at, gated):
+    """pokemart at 0x400 reached from object script ``at``: after `checkflag 0x110; goto_if eq` (gated) or directly."""
+    ops = S.load_cmds()
+    op = {v["name"]: k for k, v in ops.items()}
+    b.put(0x500, struct.pack("<3HH", 4, 5, 6, 0))
+    b.put(0x400, bytes([op["pokemart"]]) + struct.pack("<I", a(0x500)) + b"\x02")
+    if gated:
+        b.put(at, bytes([op["checkflag"]]) + struct.pack("<H", 0x110) + bytes([op["goto_if"], 1])
+              + struct.pack("<I", a(0x400)) + b"\x02")     # flag clear: ends with no shop
+    else:
+        b.put(at, bytes([op["goto"]]) + struct.pack("<I", a(0x400)))
+
+
+def test_scan_shop_behind_a_flag_check_carries_when():
+    b = B()
+    _shop_script(b, 0x300, gated=True)
+    b.events(objs=[obj(2, 4, 4, 0x300)])
+    (e,) = of(ctx_for(b, [mi(events=EV)]), "shop")
+    assert e["when"] == [[{"flag": 0x110, "set": True}]] and e["source"] == "object"
+
+
+def test_scan_shop_every_path_reaches_has_no_when():
+    b = B()
+    _shop_script(b, 0x300, gated=False)
+    b.events(objs=[obj(2, 4, 4, 0x300)])
+    (e,) = of(ctx_for(b, [mi(events=EV)]), "shop")
+    assert "when" not in e
+
+
+def test_scan_shop_with_an_unchecked_path_has_no_when():
+    b = B()
+    op = {v["name"]: k for k, v in S.load_cmds().items()}
+    _shop_script(b, 0x300, gated=True)
+    # no flag check before either jump: both paths reach the pokemart unconditioned
+    b.put(0x300, bytes([op["goto_if"], 1]) + struct.pack("<I", a(0x400)) + bytes([op["goto"]]) + struct.pack("<I", a(0x400)))
+    b.events(objs=[obj(2, 4, 4, 0x300)])
+    (e,) = of(ctx_for(b, [mi(events=EV)]), "shop")
+    assert "when" not in e                                            # a free path is never turned into a gate
