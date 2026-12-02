@@ -3179,3 +3179,19 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** if the user wants a stop before every unused area whatever the party, that is a
   rule change for a new entry.
 - **Refs:** pipeline/exec/travel.py `_leg_note`, tests/test_travel.py
+
+### D-276 · 2026-12-02 · general: forget-cursor candidates that stop tracking are dropped, not fatal
+- **By:** claude
+- **Scope:** general
+- **Context:** odyssey-01 items 413 and 420: `learn_move(forget=3)` failed menu_desync "forget cursor is -1". Calibration
+  kept an extra byte that follows the forget cursor on rows 0-2 only, so at row 3 the candidates disagreed.
+- **Decision:** after each cursor press the battle path (`learn.py` `read(want)`) and the field/TM path
+  (`MenuDriver.move_cursor` with a candidate list) keep only the bytes that show the wanted row; if none does, all are
+  kept and the press is retried or fails as before. The check before A (every kept byte reads the chosen slot) stays.
+  This relaxes the "a copy that parts during navigation stops" guard from the note-369 review.
+- **Why:** a byte that stops tracking is noise, not evidence the real cursor is wrong; refusing cost a manual fix each
+  time.
+- **Cost if wrong / revisit when:** if the stray byte shows the wanted row while the real one missed a press, the real
+  one is dropped; the check before A is then the only guard. Revisit on any wrong move forgotten.
+- **Refs:** pipeline/battle/learn.py, pipeline/exec/menus.py `move_cursor`, pipeline/exec/items.py,
+  tests/test_actor_learn.py, tests/test_field_learn_move.py
