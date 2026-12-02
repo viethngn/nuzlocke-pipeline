@@ -161,3 +161,9 @@ def test_graveyard_species_default_names_are_not_reuse():
            ev("b", 1, "death", species=3, personality=2, nickname="Pebblet", cause={"opponent": 4})]
     g = record.graveyard(evs, record.species_names(TRY1))
     assert g[0]["reused"] is False and g[0]["cause"] == "Gustling"
+
+
+def test_seeded_error_depends_on_moss_being_sprouthorn_at_the_badge():
+    evs = record.load_runs([TRY1, TRY2])
+    s = record.state_at(evs, "try-2:e000009", record.species_names(TRY2))
+    assert next(m for m in s["mons"] if m["name"] == "Moss")["species"] == "Sprouthorn"

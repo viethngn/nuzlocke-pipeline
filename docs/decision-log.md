@@ -3713,3 +3713,28 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   only, not by pressure scenarios with subagents.
 - **Refs:** .claude/skills/story-review/SKILL.md, .claude/skills/story-review/scripts/metrics.py,
   tests/test_story_metrics.py, tests/test_story_skills.py
+
+### D-310 · 2026-12-03 · general: story-continuity skill and the seeded error
+- **By:** claude (rulings from the plan's controller)
+- **Scope:** general
+- **Decision:**
+  - `story-continuity` checks a draft, `invented.md`, the brief and any sibling files the author names against
+    `record.py --state-at` for every cited id: names, species, alive or dead, badges, deaths. Each line takes the
+    state at the nearest citation at or above it on its page. It reports (page, quoted line, claim, log fact with
+    qid, evidence) and never fixes. It appends only to `issues.md`: log self-contradictions with both ids (the later
+    entry counts, nothing blocks) and stale brief facts (the log beats the brief; the brief is never edited).
+  - An `inferred` or `unknown` value is reported as such, never as a contradiction. But a recorded evolution event
+    is a fact even when its new species is inferred: a page showing the old form after it is a contradiction.
+    Found in the dry run: Moss's species at `try-2:e000009` is inferred, so the bare rule would have hidden the
+    seeded error.
+  - Seeded-error fixture `tests/fixtures/story/seeded-error-draft.md` (panel-4, Moss drawn as a Sproutling on the
+    page cited `[try-2:e000009]`).
+  - The `## Formats` example in `story-craft.md` no longer uses fixture names (Moss, Flint, Route 2, try-2); it uses
+    made-up ones, so a dry run on the fixtures cannot copy it (carried from Task 6's review).
+  - The skill's examples are made up and share nothing with the fixtures.
+- **Why:** spec story-continuity; calls 3, 4 and 8.
+- **Cost if wrong / revisit when:** the dry run was done by the implementer following the skill, not by a fresh
+  subagent, so it shows the skill can reach the seeded error, not that a new reader will. Rerun it with a fresh
+  agent. The other examples in `story-craft.md` still use fixture names (by design, its line 7 says so).
+- **Refs:** .claude/skills/story-continuity/SKILL.md, .claude/skills/story-craft.md,
+  tests/fixtures/story/seeded-error-draft.md, tests/test_story_skills.py, tests/test_story_record.py
