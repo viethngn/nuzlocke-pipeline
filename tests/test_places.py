@@ -166,3 +166,51 @@ def test_sign_text_is_the_first_message_first_line():
         assert sign_text(rom, at, load_cmds()) == want, second      # branches that start differently name nothing
     rom, at = _sign_rom(bytes([0x02]), "X")                                           # no text at all
     assert sign_text(rom, at, load_cmds()) is None
+
+
+# -- a mart place's `when`: the clerk's shop variants merged (find_places over faked maps) ------------------------------
+def _marts(monkeypatch, shops):
+    """find_places over interior maps 0.1..0.3 with no objects; ``shops``: shop events as (map, object_id, when|None)."""
+    from types import SimpleNamespace as NS
+
+    from pipeline.rom.extract import places as P
+
+    maps = [NS(group=0, num=n, header_addr=0, mapsec_name=f"Map{n}") for n in (1, 2, 3)]
+    monkeypatch.setattr("pipeline.world.mapdata.decode_map_header", lambda rom, raw: NS(objects=[], connections=[]))
+    monkeypatch.setattr("pipeline.world.graph.event_scripts", lambda *a: [])
+    rom = NS(bytes_at=lambda *a: b"")
+    events = [{"type": "shop", "source": "object", "map": m, "object_id": o, "x": 1, "y": 1,
+               **({"when": w} if w is not None else {})} for m, o, w in shops]
+    res = P.find_places(rom, NS(rom_tables={}), maps, events)
+    return {(p["map"], p["object"]["local_id"]): p for p in res["places"] if p["kind"] == "mart"}
+
+
+A, B_ = [[{"flag": 272, "set": True}]], [[{"flag": 273, "set": True}]]
+
+
+def test_a_mart_whose_every_shop_variant_is_gated_carries_the_merged_paths(monkeypatch):
+    m = _marts(monkeypatch, [("0.1", 1, A), ("0.1", 1, B_), ("0.1", 1, A), ("0.2", 1, A)])
+    assert m[("0.1", 1)]["when"] == A + B_                           # both variants' paths, none twice
+    assert m[("0.2", 1)]["when"] == A
+
+
+def test_a_mart_with_one_free_shop_variant_has_no_when(monkeypatch):
+    for order in ([A, None], [None, A]):                             # a free variant before or after a gated one
+        m = _marts(monkeypatch, [("0.1", 1, w) for w in order] + [("0.3", 2, None)])
+        assert "when" not in m[("0.1", 1)] and "when" not in m[("0.3", 2)]
+
+
+def test_each_clerk_of_a_map_gets_its_own_when(monkeypatch):
+    m = _marts(monkeypatch, [("0.1", 1, A), ("0.1", 2, None)])
+    assert m[("0.1", 1)]["when"] == A and "when" not in m[("0.1", 2)]
+
+
+def test_seaglass_rustboro_z_crystal_clerk_is_gated_by_flag_272():
+    import json
+    from pathlib import Path
+
+    f = Path(__file__).resolve().parent.parent / "roms" / "seaglass-3.0-b9f4d332" / "extracted" / "places.json"
+    if not f.exists():
+        pytest.skip("seaglass places.json not extracted")
+    marts = [p for p in json.loads(f.read_text())["places"] if p["kind"] == "mart" and p["map"] == "11.1"]
+    assert [p["when"] for p in marts] == [[[{"flag": 272, "set": True}]]]
