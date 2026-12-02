@@ -3461,3 +3461,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** Live run odyssey-01 stretch 19 (run notes item 485): bury/travel_to said no_path out of the Magma Hideout after the player had pushed the boulders; the old text "strength puzzles not supported yet" misled. Tracking pushed boulders was rejected: a wrongly pushed boulder can block the way anyway, and puzzle solving is play logic that stays with the player.
 - **Cost if wrong / revisit when:** if players keep stalling at boulder maps, revisit tracking boulder positions from RAM.
 - **Refs:** pipeline/exec/travel.py CLOSED_ALWAYS; tests/test_travel.py; docs/live-run-notes.md item 485.
+
+### D-296 · 2026-12-02 · general: GitHub main changes only through pull requests
+- **By:** user
+- **Scope:** general
+- **Decision:** Changes reach `main` on GitHub only through a pull request: no direct `git push origin main`, even though the account can bypass branch protection. The working branch is pushed and a PR opened (on request; the PR is never merged by Claude). The local main checkout is still fast-forwarded so the nuz server runs merged code.
+- **Why:** A direct push of 2ad09a62 bypassed the repo's "Changes must be made through a pull request" rule.
+- **Cost if wrong / revisit when:** local main can drift from origin main until the PR merges; if a PR is squash-merged, reset local main to origin main afterwards.
+- **Refs:** push of main c467f325..2ad09a62.
