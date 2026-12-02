@@ -175,3 +175,40 @@ def test_seeded_error_depends_on_moss_being_sprouthorn_at_the_badge():
     evs = record.load_runs([TRY1, TRY2])
     s = record.state_at(evs, "try-2:e000009", record.species_names(TRY2))
     assert next(m for m in s["mons"] if m["name"] == "Moss")["species"] == "Sprouthorn"
+
+
+def test_cli_notes_a_missing_species_file_once_on_stderr(capsys):
+    assert record.main([str(SOLO), "--kinds", "outcome"]) == 0
+    out, err = capsys.readouterr()
+    assert out and "note:" not in out
+    assert err.count("note:") == 1 and "species.json" in err
+    assert record.main([str(TRY1), "--kinds", "outcome"]) == 0
+    assert capsys.readouterr().err == ""
+
+
+def _ev(i, t, **d):
+    return {"run": "r", "qid": f"e{i}", "id": f"e{i}", "type": t, "data": d}
+
+
+def test_two_evolutions_in_a_row_leave_the_first_unknown():
+    evs = [_ev(0, "gift", species=1, personality=9, nickname="Quill"),
+           _ev(1, "evolution", personality=9),
+           _ev(2, "evolution", personality=9),
+           _ev(3, "party_change", added=[{"personality": 9, "species": 2, "nickname": "Quill"}])]
+    names = record.species_names(TRY1)
+    first = record.state_at(evs, "e1", names)["mons"][0]
+    assert first["species"] == "unknown" and "species" in first["inferred"]
+    second = record.state_at(evs, "e2", names)["mons"][0]
+    assert second["species"] == "Sprouthorn" and "species" in second["inferred"]
+
+
+def test_a_species_less_evolution_after_a_snapshot_is_inferred_again():
+    evs = [_ev(0, "gift", species=3, personality=9, nickname="Quill"),
+           _ev(1, "evolution", personality=9),
+           _ev(2, "party_change", added=[{"personality": 9, "species": 1, "nickname": "Quill"}]),
+           _ev(3, "evolution", personality=9),
+           _ev(4, "party_change", added=[{"personality": 9, "species": 2, "nickname": "Quill"}])]
+    names = record.species_names(TRY1)
+    assert record.state_at(evs, "e2", names)["mons"][0]["inferred"] == []
+    again = record.state_at(evs, "e3", names)["mons"][0]
+    assert again["species"] == "Sprouthorn" and again["inferred"] == ["species"]

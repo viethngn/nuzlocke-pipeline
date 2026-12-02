@@ -3759,3 +3759,22 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   later snapshot takes the snapshot (last write wins), same as before.
 - **Refs:** .claude/skills/story-beats/scripts/record.py, .claude/skills/story-continuity/SKILL.md,
   tests/fixtures/story/seeded-error-draft.md, tests/test_story_record.py, tests/test_story_skills.py
+
+### D-312 · 2026-12-03 · general: record.py notes a missing species file; back-to-back evolutions stay unknown
+- **By:** claude (final-review fix wave, findings I3 and M12)
+- **Scope:** general
+- **Decision:**
+  - When a run's `extracted/species.json` is missing, `record.py` prints one `note:` line per missing file on
+    stderr and goes on: exit 0, stdout unchanged, species print as `#N`.
+  - A species-less evolution looks ahead for the mon's next snapshot, but stops at that mon's next evolution. Two
+    evolutions in a row give the first one `unknown`; before, it took the final form from the later snapshot, which
+    is a guess.
+  - A recorded species followed by a species-less evolution is inferred again (already true; now tested).
+  - `fixture-rom-b` deliberately has no `species.json`, though the spec said the second ROM would have its own. It
+    is the fixture that tests the `#N` path, and the skills now say a `#N` species never goes on a page.
+- **Why:** final review I3 (nothing said what `#N` means or that names were missing) and M12 (the look-ahead
+  skipped past a second evolution).
+- **Cost if wrong / revisit when:** a hack that logs every evolution species-less and evolves twice between
+  snapshots will show `unknown` more often; that is the honest answer. Add a species.json to fixture-rom-b only with
+  a second fixture ROM that keeps the `#N` path covered.
+- **Refs:** .claude/skills/story-beats/scripts/record.py, tests/test_story_record.py

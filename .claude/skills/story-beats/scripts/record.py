@@ -53,8 +53,12 @@ def _species_file(path):
     return {int(k): (v["name"] if isinstance(v, dict) else v) for k, v in raw.items()}
 
 
+def species_path(run_dir):
+    return Path(run_dir).parent.parent / "extracted" / "species.json"
+
+
 def species_names(run_dir):
-    return dict(_species_file(str(Path(run_dir).parent.parent / "extracted" / "species.json")))
+    return dict(_species_file(str(species_path(run_dir))))
 
 
 def resolve(ref, events):
@@ -219,9 +223,15 @@ def _walk(run_events, upto, names):
             continue
         if t == "evolution" and d.get("personality") in mons and d.get("to_species") is None and not d.get("to"):
             m, p = mons[d["personality"]], d["personality"]
-            later = (x for e in run_events[i + 1:] if e.get("type") != "evolution" for x in _entries(e)
-                     if x.get("personality") == p and x.get("species") is not None)
-            m["species"] = _sp(next(later, {}).get("species", "unknown"), names)
+            found = "unknown"
+            for e in run_events[i + 1:]:
+                if e.get("type") == "evolution" and (e.get("data") or {}).get("personality") == p:
+                    break  # it evolved again first: the next snapshot may be either form
+                x = next((x for x in _entries(e) if x.get("personality") == p and x.get("species") is not None), None)
+                if x:
+                    found = x["species"]
+                    break
+            m["species"] = _sp(found, names)
             m["inferred"].append("species")
             continue
         for x in _entries(ev):
@@ -292,6 +302,9 @@ def main(argv):
     try:
         events = load_runs(a.run_dirs)
         names = species_names(a.run_dirs[0])
+        for path in dict.fromkeys(map(species_path, a.run_dirs)):
+            if not path.is_file():
+                print(f"note: no {path}; species show as #id", file=sys.stderr)
         if a.state_at:
             print(json.dumps(state_at(events, a.state_at, names), indent=1))
         elif a.graveyard:
