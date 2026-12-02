@@ -3585,3 +3585,25 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** a real name that is also a common word the skills use in lower case is not
   checked; switch to an explicit cast list in the brief if that matters.
 - **Refs:** tests/test_story_skills.py, .claude/skills/story-craft.md, D-301
+
+### D-303 · 2026-12-03 · general: story-beats skill writes material in five fixed sections
+- **By:** claude (task 4; rulings from the coordinator)
+- **Scope:** general
+- **Decision:**
+  - `.claude/skills/story-beats/SKILL.md` first checks the brief's `runs`, `teller` and `format` and that each run
+    folder has an `events.jsonl`; anything missing, or a brief id `record.py` rejects, stops the skill to ask the
+    author.
+  - It always passes every run in the brief to `record.py`, oldest first, so ids are qualified the same way in all
+    calls. With several runs it also reads `--graveyard`, `--kinds run_end,whiteout` and `--state-at <span.from>`.
+  - Material goes to `<story folder>/material/<span-name>.md` with `## Candidate beats`, `## Scene openings`,
+    `## What the player felt`, `## Earlier tries` (only with more than one run) and `## What the log can't tell`.
+    No plan, no coverage list; narration only as paraphrased fact and feeling ("no narration" in one line if
+    none); NPC dialogue, being the game's own text, may be quoted.
+  - The step-5 dry run was done by the implementer, following the skill as written, because subagents were not
+    allowed in this task; an independent dry run happens in task 8. It added the run-end read and the
+    no-narration line.
+- **Why:** the spec's story-beats section and intent: material, not a plan; two required inputs; output that
+  never reads as machine-made.
+- **Cost if wrong / revisit when:** the implementer's own dry run can't show what a fresh reader of the skill
+  misses; revisit after task 8's independent run.
+- **Refs:** .claude/skills/story-beats/SKILL.md, tests/test_story_skills.py, docs/superpowers/specs/2026-12-02-story-writing-skills-design.md
