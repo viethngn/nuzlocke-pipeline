@@ -3368,3 +3368,12 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** So the player never plans on the first sheet only. Checked on Seaglass 3.0's extraction: Sidney, Phoebe, Glacia, Drake and Wallace each have one sheet; gym leaders have four extra rematch sheets each and rivals several by starter. `boss_info` by name returns the segment's sheet in full and the others only as `other_ids`; with no segment sheet it returns all as `matches`.
 - **Cost if wrong / revisit when:** if a player misses an `other_ids` sheet, make `boss_info` inline every sheet.
 - **Refs:** pipeline/nuzlocke/lookups.py `boss_info`; roms/seaglass-3.0-b9f4d332/extracted/bosses.json; D-287.
+
+### D-292 · 2026-12-02 · general: grind never falls back to another move at 0 PP; it stops so the player heals (supersedes D-283's fallback, refines D-175)
+- **By:** user
+- **Scope:** general
+- **Decision:** `grind` (D-175) fights only with the chosen move. D-283's out-of-PP fallback (the next damaging slot with PP, `move_fallback`) is removed. Before the first battle, or between battles, the chosen move at 0 PP stops with interrupted/no_pp, nothing pressed, hint: heal at a Pokémon Center, or restore PP with an item the bag holds (named only from the bag, by items.json `effect.pp`), then call grind again. Inside a battle the open battle goes back to the player with interrupted/no_pp as before: never another move, never Struggle.
+- **Why:** user ruling: "When moves are out of PP during grind, it causes higher faint possibility. It's better to get healed first then continue to grind."
+- **Alternatives:** keep the slot-order fallback (rejected by the user).
+- **Cost if wrong / revisit when:** more grind calls when a move runs dry; revisit if the player keeps passing another move by hand anyway.
+- **Refs:** pipeline/exec/grind.py `_pp_hint`, `_grind`, `_grind_battle`; pipeline/mcp_server.py `grind`; pipeline/guide.py help("grind"); D-175, D-283.
