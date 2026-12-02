@@ -248,6 +248,18 @@ def test_boss_info_vs_party_takes_our_living_members_only(monkeypatch):
     assert out["matchup"] == [{"foe": "x"}] and out["exp"] == {"members": []}
 
 
+def test_boss_info_vs_party_on_a_multi_sheet_fight_gives_each_sheet_its_matchup(monkeypatch):
+    from types import SimpleNamespace as NS
+    _vs_party_env(monkeypatch, NS(party=[NS(personality=11, species=1, hp=10, level=20)]), None)
+    reads = []
+    monkeypatch.setattr(mcp_server, "read_state", lambda c, p: reads.append(1) or NS(party=[]))
+    sheet = {"id": "x", "team": [{"species_id": 7, "level": 30}]}
+    monkeypatch.setattr(mcp_server, "_lookup", lambda fn, **kw: {"name": "X", "sheets": [dict(sheet), dict(sheet)]})
+    out = mcp_server.boss_info("X", vs_party=True)
+    assert "matchup" not in out and all(s["matchup"] == [{"foe": "x"}] for s in out["sheets"])
+    assert reads == [1]                             # the emulator is read once for every sheet
+
+
 def test_boss_info_vs_party_without_a_run_skips_a_bad_slot_and_says_why_no_exp(monkeypatch):
     from types import SimpleNamespace as NS
     alive = NS(personality=11, species=1, hp=10, level=20)

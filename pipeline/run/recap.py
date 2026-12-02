@@ -127,7 +127,7 @@ def recap(run_dir: Path, ex: lookups.Extracted, ledger: RunLedger, narrations: i
                       "graveyard": (pc.get("graveyard") or {}).get("count")},
         "badges": nb.get("badges"),
         "level_cap": nb.get("cap"),
-        "next_boss": boss and {"id": boss["id"], "name": boss["name"]},
+        "next_boss": boss and {"id": boss.get("id") or [s["id"] for s in boss["sheets"]], "name": boss["name"]},
         "dead": [_death(ex, e, faints) for e in evs if e["type"] == "death"],
         "areas_used": [_area(ex, k) for k in ledger.areas_used],
         "families_caught": len(ledger.families_caught),

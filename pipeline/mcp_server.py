@@ -1011,14 +1011,16 @@ def species_info(name: str) -> dict:
 
 @mcp.tool()
 def boss_info(name_or_id: str, vs_party: bool = False) -> dict:
-    """[look] A boss trainer by name or id: its team sheet (party list, not send-out order; levels, moves, held items, IVs, ability or `ability_one_of`), the bag `items`, the segment, the level cap, `at` (where it stands) and `notes` (ROM wiki lines). An ambiguous name returns {error, did_you_mean, matches}. `vs_party=True` adds `matchup` (each boss Pokémon against each living party member: best hits both ways, who is faster; numbers only) and `exp` (the team's exp per member vs the cap); needs the emulator. Read-only. Details: help("bosses")"""
+    """[look] A boss trainer by name or id: its team sheet (party list, not send-out order; levels, moves, held items, IVs, ability or `ability_one_of`), the bag `items`, the segment, the level cap, `at` (where it stands) and `notes` (ROM wiki lines). A name gives every sheet of its upcoming fight (`sheets` if several); other fights: `other_ids`. `vs_party=True` adds per sheet `matchup` (each boss Pokémon vs each living member: best hits both ways, who is faster) and `exp` (the team's exp per member vs the cap); needs the emulator. Read-only. Details: help("bosses")"""
     out = _lookup("boss_info", name_or_id=name_or_id)
-    return {**out, **_vs_party(out)} if vs_party and "team" in out else out
+    if vs_party and "sheets" in out:
+        return {**out, "sheets": [{**s, **m} for s, m in zip(out["sheets"], _vs_party(*out["sheets"]))]}
+    return {**out, **_vs_party(out)[0]} if vs_party and "team" in out else out
 
 
-def _vs_party(view: dict) -> dict:
+def _vs_party(*views: dict) -> list[dict]:
     """boss_info's `matchup` (boss_matchup over the living party, the battle actor's tables and calc) and `exp`
-    (RulesEngine.boss_exp; without a run there is no cap, so none)."""
+    (RulesEngine.boss_exp; without a run there is no cap, so none), one per view; the emulator is read once."""
     from types import SimpleNamespace
 
     from pipeline.battle import matchup
@@ -1029,28 +1031,32 @@ def _vs_party(view: dict) -> dict:
         c, p, exe = _get_ctx()
         st = read_state(c, p)
     except (ProfileError, BridgeError, BridgeTimeout, OSError) as e:
-        return {"matchup": {"error": f"no emulator: {e or type(e).__name__}"}}
-    try:
-        eng = _recorder().engine
-        # our own (no partner's) readable members, dead by the rules (the run ledger) left out
-        party = [m for m in (eng._ours(st) if eng else _mons(st)) if not (eng and eng._is_dead(m))]
-        out = {"matchup": matchup.boss_matchup(view, party, exe.battle.tables, exe.battle.calc, rules_for(p))}
-        if eng is None:
-            out["exp"] = {"error": "no active run: no level cap"}
-        else:
-            ex = _lookup_env()[0]
-            b = next((b for b in ex.bosses if b["id"] == view.get("id")), {})
-            tr = next((t for t in ex._load("trainers") or [] if t.get("id") == b.get("trainer")), {})
-            foes = [SimpleNamespace(species=t.get("species_id"), level=t.get("level")) for t in view["team"]]
-            out["exp"] = eng.boss_exp(st, foes, bool(tr.get("double")))
-        return out
-    except Exception as e:  # noqa: BLE001 - the plain view is still useful
-        return {"matchup": {"error": f"{type(e).__name__}: {e}"}}
+        return [{"matchup": {"error": f"no emulator: {e or type(e).__name__}"}} for _ in views]
+
+    def one(view):
+        try:
+            eng = _recorder().engine
+            # our own (no partner's) readable members, dead by the rules (the run ledger) left out
+            party = [m for m in (eng._ours(st) if eng else _mons(st)) if not (eng and eng._is_dead(m))]
+            out = {"matchup": matchup.boss_matchup(view, party, exe.battle.tables, exe.battle.calc, rules_for(p))}
+            if eng is None:
+                out["exp"] = {"error": "no active run: no level cap"}
+            else:
+                ex = _lookup_env()[0]
+                b = next((b for b in ex.bosses if b["id"] == view.get("id")), {})
+                tr = next((t for t in ex._load("trainers") or [] if t.get("id") == b.get("trainer")), {})
+                foes = [SimpleNamespace(species=t.get("species_id"), level=t.get("level")) for t in view["team"]]
+                out["exp"] = eng.boss_exp(st, foes, bool(tr.get("double")))
+            return out
+        except Exception as e:  # noqa: BLE001 - the plain view is still useful
+            return {"matchup": {"error": f"{type(e).__name__}: {e}"}}
+
+    return [one(v) for v in views]
 
 
 @mcp.tool()
 def next_boss() -> dict:
-    """[look] The next boss for the run's badge count: the boss_info view of it and the level cap. Without a run it assumes 0 badges and says so. Read-only. Details: help("bosses")"""
+    """[look] The next boss for the run's badge count: the boss_info view of its fight and the level cap. Without a run it assumes 0 badges and says so. Read-only. Details: help("bosses")"""
     return _lookup("next_boss")
 
 
