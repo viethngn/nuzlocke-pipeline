@@ -134,3 +134,35 @@ def test_story_beats_names_its_script_outputs_and_stop():
     for h in BEATS_HEADINGS:
         assert h in text, h
     assert re.search(r"stop and ask the author", text, re.I)
+
+
+SHAPE_HEADINGS = ["## What changes in the teller", "## Log beats it needs", "## Invented scenes",
+                  "## Where it breathes, where it hurts", "## What stays unsaid", "## Setups"]
+
+
+def test_story_shape_names_its_output_and_rules():
+    text = (SKILLS / "story-shape/SKILL.md").read_text()
+    assert "story-craft.md" in text and "shapes/<episode>.md" in text
+    for h in SHAPE_HEADINGS:
+        assert h in text, h
+    assert "invented.md" in text and "issues.md" in text
+    assert re.search(r"start from the teller", text, re.I)
+    assert re.search(r"previous episode", text, re.I) and re.search(r"open setups", text, re.I)
+    assert re.search(r"2.3 open questions", text)
+    assert re.search(r"never write the draft until the author (agrees|has agreed) the shape", text, re.I)
+
+
+def test_story_draft_names_its_output_and_rules():
+    text = (SKILLS / "story-draft/SKILL.md").read_text()
+    assert "story-craft.md" in text and "episodes/<episode>.md" in text
+    assert "## Formats" in text and "## Citations" in text
+    assert re.search(r"refuse.{0,80}without an agreed shape", text, re.I | re.S)
+    assert re.search(r"voice_samples.{0,80}for voice only, never (for )?facts", text, re.I | re.S)
+    assert re.search(r"alternate takes?.{0,120}one named variable", text, re.I | re.S)
+    assert re.search(r"stop at the shape's end", text, re.I)
+    assert re.search(r"never cite invented", text, re.I)
+
+
+def test_story_draft_does_not_draft_from_review_questions():
+    text = (SKILLS / "story-draft/SKILL.md").read_text()
+    assert re.search(r"review questions.{0,80}never", text, re.I | re.S)
