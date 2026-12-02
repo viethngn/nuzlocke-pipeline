@@ -1448,6 +1448,10 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         allow = call.evo_mode == "allow"
         if self._evo is not None and scr.cb2 == self._evo["cb2"] and self._evo_end(scr):
             self._evo["ended"] = True               # the decided scene is over: a later "is evolving" is not its own
+        if self._evo is not None and "is evolving" in flat(scr.all_text) and self._evolving_name(scr) is None \
+                and None in self._party():
+            self._wait(call, IDLE_STEP)             # a slot read mid-rewrite (the evolution writes it): unread, not another's
+            return None
         if self._other_evolving(scr):
             return self._evolution_stop(call, scr)  # a second evolution after one battle: its own decision
         if scr.mode == "evolution" or "is evolving" in flat(scr.all_text):

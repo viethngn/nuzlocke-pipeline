@@ -3134,3 +3134,17 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** `area_info` shows the flag only after a re-extract of the ROM's `extracted/`
   (not done during the live run).
 - **Refs:** pipeline/exec/executor.py `room_objects`, pipeline/rom/extract/scan.py `_hide`, pipeline/nuzlocke/lookups.py
+
+### D-273 · 2026-12-02 · general: an unreadable party slot during an allowed evolution is the same scene
+- **By:** claude
+- **Scope:** general
+- **Context:** odyssey-01 item 419: after an allowed in-battle evolution, `learn_move` answered the learn question but
+  returned unknown_screen. Mid-evolution the slot is rewritten and reads None (bad checksum), so "<nick> is evolving"
+  could not be named, `_other_evolving` took it for another Pokemon, and a second `_evolution_stop` dropped the
+  scene's decision.
+- **Decision:** with `_evo` set and "is evolving" on screen, an unresolved name while a party slot reads None waits and
+  re-reads (bounded by the drive loop's frame limit) instead of stopping as another evolution. `get_state` adds an
+  `evolution_scene` line while the battle actor owns the scene (mode stays "unknown").
+- **Why:** the decision must survive to `learn_move`; the player must see what the screen is.
+- **Cost if wrong / revisit when:** a slot that never reads again waits until the call's frame limit.
+- **Refs:** pipeline/battle/actor.py `_on_other`, pipeline/mcp_server.py `_add_evo_scene`, tests/test_actor_learn.py
