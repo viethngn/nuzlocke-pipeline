@@ -3270,3 +3270,25 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** one call per run; no new decision is made for the player.
 - **Cost if wrong / revisit when:** paging fires on any battle text, not only the intro (as advance would).
 - **Refs:** pipeline/battle/actor.py `battle_turn`, tests/test_actor.py
+
+### D-282 · 2026-12-02 · general: battle slot numbers are team order; unknown order refuses numbers
+- **By:** claude
+- **Scope:** general
+- **Context:** odyssey-01 item 418 (cost Circe): with the in-battle party menu open the game holds gPlayerParty in
+  battle order (active first). Switch at the menu, `_check_switch`, choose_switch's `party`, the engine's
+  `_switch_slot` and name resolution read that order, while items used team order: `switch 4` sent Circe and
+  `target 4` healed Calypso. Every menu open/close also logged a spurious party_change.
+- **Decision:**
+  - No new RAM symbol: the reader caches team order (personality + species) from any party read with the menu
+    closed, and with the menu open maps the party back to it (`team_order`; species breaks Ninjask/Shedinja ties).
+    `read_state` and the actor's `_party()` return team order; cursor moves use `_party(menu_order=True)`.
+  - The actor reads the party at the start of every call (`_begin`), so the cache is set before a faint opens the
+    menu.
+  - When the menu is open and the party cannot be mapped, `GameState.party_order` is "menu", choose_switch rows carry
+    `order: "menu"`, and a numeric switch or item target (singles or doubles) is refused `slot_order_unknown`;
+    nicknames still work. Never a silent fallback.
+- **Why:** one slot number must mean one Pokemon everywhere; a wrong one is irreversible in a Nuzlocke.
+- **Cost if wrong / revisit when:** after a server restart with the menu already open, numbers are refused until the
+  menu closes once. Partner battles (partner in slots 3-5) are not checked.
+- **Refs:** pipeline/state/reader.py `team_order`, pipeline/battle/actor.py `_begin`/`_party`, pipeline/mcp_server.py
+  `_battle_names`, tests/test_team_order.py

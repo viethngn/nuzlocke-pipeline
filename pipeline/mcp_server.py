@@ -244,6 +244,15 @@ def _party_mons():
         return None
 
 
+def _party_order():
+    """read_state's party_order: "menu" when the open in-battle party menu's order could not be put in team order."""
+    try:
+        c, p, _ = _get_ctx()
+        return read_state(c, p).party_order
+    except Exception:  # noqa: BLE001 - unread: the tools' own checks
+        return None
+
+
 def _box_mons(box):
     """The 30 slots of PC box `box` (the tools' own number, from 1, or a name), index i = box slot i; None when unread."""
     from pipeline.state.storage import box_index
@@ -351,6 +360,10 @@ def _battle_names(action):
             refs.append((d, "switch", f"{pos}switch to "))
         if "item" in d and "target" in d:
             refs.append((d, "target", f"{pos}{d['item']} on "))
+    if any(isinstance(d[k], int) and not isinstance(d[k], bool) for d, k, _ in refs) and _party_order() == "menu":
+        return action, [], {"status": "failed", "reason": "slot_order_unknown",
+                            "hint": "the party menu is open and the team order could not be read back, so a slot "
+                                    "number is ambiguous: pass the nickname instead; nothing was pressed"}
     vals, notes, bad = _by_name([(k, d[k], 0, pre) for d, k, pre in refs], _party_mons)
     if bad:
         return action, [], bad
