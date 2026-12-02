@@ -577,12 +577,20 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         except Exception:  # noqa: BLE001 - an unreadable run log or state: no note, catching is never blocked by it
             return None
 
+    def _compact_turn(self, out: dict) -> dict:
+        """compact_turn, keeping the full switch_ins rows as `turn_switch_ins` (compact list, full list): the recorder
+        logs every foe move's prediction from them, the result carries the compact rows."""
+        full = out.get("switch_ins")
+        out = compact_turn(out)
+        self.turn_switch_ins = (out.get("switch_ins"), full)
+        return out
+
     def _turn_summary(self, st, scr: Screen) -> dict:
         if st is not None and self.calc is not None:
             try:
                 out = self._preview_of(st)
                 out["phase"] = scr.phase
-                return compact_turn(out)
+                return self._compact_turn(out)
             except Exception as e:  # noqa: BLE001 - a calc failure must not hide the decision point
                 out = self._basic(st, scr)
                 out["preview_error"] = f"{type(e).__name__}: {e}"

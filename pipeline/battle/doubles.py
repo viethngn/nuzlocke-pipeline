@@ -11,7 +11,6 @@ from dataclasses import replace
 from pipeline.battle.catch import NO_EFFECT
 from pipeline.battle.field_screen import CHOOSING, FieldScreen, read_field_screen
 from pipeline.battle.orders import Order, _check_slot, acting_battlers, check_orders, parse_orders, switch_refusal
-from pipeline.battle.preview import compact_turn
 from pipeline.battle.preview_doubles import doubles_preview
 from pipeline.battle.screen import flat, prompt_kind
 from pipeline.battle.seats import (BATTLER, PARTNER_SLOTS, POSITIONS, can_back_out, move_target, screen_for,
@@ -725,7 +724,7 @@ class DoublesMixin:
         summary = {"phase": fscr.phase, "format": fscr.format, "battlers": fs.rows() if fs is not None else []}
         if fs is not None and self.calc is not None:
             try:
-                summary = compact_turn(self._doubles_preview_of(fs, fscr))
+                summary = self._compact_turn(self._doubles_preview_of(fs, fscr))
             except Exception as e:  # noqa: BLE001 - a calc failure must not hide the decision point
                 summary["preview_error"] = f"{type(e).__name__}: {e}"
         return self._res(call, "done", "turn", summary, self._log(call), format=fscr.format)
