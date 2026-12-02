@@ -254,8 +254,12 @@ class LearnMixin:
         if addrs is None:
             return stop(f"the forget screen's cursor could not be found: {why}")
 
-        def read() -> int:
-            vals = {self.client.read(a, 1)[0] for a in addrs}
+        def read(want: int | None = None) -> int:
+            nonlocal addrs
+            got = {a: self.client.read(a, 1)[0] for a in addrs}
+            if want is not None:     # a candidate byte that stopped tracking the cursor is dropped, unless none reads want
+                addrs = [a for a in addrs if got[a] == want] or addrs
+            vals = {got[a] for a in addrs}
             return vals.pop() if len(vals) == 1 else -1   # -1: the candidate bytes disagree, so none is trusted
 
         cur = read()
@@ -269,7 +273,7 @@ class LearnMixin:
                 self._tap(call, key, 4, 8)
                 pressed.append(key)
                 self._wait(call, 24)
-                now = read()
+                now = read(want)
                 if now != cur:
                     break
             if now != want:
