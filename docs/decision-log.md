@@ -3607,3 +3607,19 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** the implementer's own dry run can't show what a fresh reader of the skill
   misses; revisit after task 8's independent run.
 - **Refs:** .claude/skills/story-beats/SKILL.md, tests/test_story_skills.py, docs/superpowers/specs/2026-12-02-story-writing-skills-design.md
+
+### D-304 · 2026-12-03 · general: record.py lines name the place; story-beats example made up from scratch (fixes D-303)
+- **By:** claude (task 4 review fix round 1; ruling from the coordinator)
+- **Scope:** general
+- **Decision:**
+  - Every `record.py` story line carries the event's `map_name` when it has one, as `<id> · <type> @ <place> ·
+    <text>` (`try-2:e000011 · death @ Route 2 · ...`); with no `map_name` the `@ <place>` part is left out.
+  - `story-beats/SKILL.md` drops "weather" from scene openings (it is no pipeline event, and the fixture uses it as
+    an unknown type) and says the place comes from the line, or is not named.
+  - The skill's example is now made up from scratch, sharing no name, species or id with the fixtures, so task 8's
+    dry run on `brief-example.md` can't pass by copying it.
+- **Why:** review found scene openings promised places the tool never printed, and the old example asserted
+  routes and "the same way" deaths that `record.py` didn't show (one Flint died to a trainer's Gustling, one to a
+  wild one).
+- **Cost if wrong / revisit when:** lines get longer; if the place makes them hard to scan, move it to the end.
+- **Refs:** .claude/skills/story-beats/scripts/record.py, .claude/skills/story-beats/SKILL.md, tests/test_story_record.py, D-303

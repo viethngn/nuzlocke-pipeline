@@ -69,6 +69,13 @@ def test_about_matches_species_name_and_kinds_take_types():
     assert [e["id"] for e in record.select(evs, kinds=["level_up", "scene"])] == ["e000002", "e000003", "e000007"]
 
 
+def test_line_names_the_place():
+    evs = record.load_runs([TRY1, TRY2]); names = record.species_names(TRY2)
+    death = record.line(evs[-1], names)
+    assert death.startswith("try-2:e000011 · death @ Route 2 · ")
+    assert " @ " not in record.line({"qid": "e1", "type": "badge", "data": {"badge": 1}}, names)
+
+
 def test_cli_prints_lines(capsys):
     assert record.main([str(TRY1), "--kinds", "outcome"]) == 0
     assert "death" in capsys.readouterr().out
