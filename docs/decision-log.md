@@ -3406,3 +3406,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** The player followed a walkthrough's Slateport step, found no scene, and the extracted data named var 0x40A0 as the need but no setter (the extractor records flag setters, not var setters).
 - **Cost if wrong / revisit when:** if the harbor scene still does not fire after Maxie, read the var live. Extracting var setters is a separate fix (run notes 482).
 - **Refs:** docs/live-run-notes.md items 481-482; roms/seaglass-3.0-b9f4d332/extracted/triggers.json 9.9, bosses.json maxie-601.
+
+### D-294 · 2026-12-02 · general: battle_turn / learn_move previews stay as they are
+- **By:** user ("Leave it. Don't change")
+- **Scope:** general
+- **Decision:** No trimming of the per-turn `state_summary` returned by `battle_turn` and in-battle `learn_move`. A read-only study of 953 singles and 62 doubles turns from odyssey-01 measured about 4 KB (~1.2k tokens) per singles turn and ~9.5 KB (~2.7k tokens) per doubles turn; ~85% is decision data (`mine`, `theirs`, `switch_ins`). Pure-redundancy cuts would save only ~13% (singles) / ~16% (doubles).
+- **Why:** The cost is moderate, not severe, and any change to what the player decides from risks a death; the saving does not justify it.
+- **Cost if wrong / revisit when:** if long boss fights (Norman 37 turns ≈ 51k tokens) start exhausting the player's context, revisit with the study's no-risk list (doubles `vs` rows repeating the move name, fixed doubles `notes`, empty/null fields).
+- **Refs:** run notes 455, 462, 472; study scripts were kept in the session scratchpad only.
