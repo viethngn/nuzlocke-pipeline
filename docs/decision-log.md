@@ -3240,3 +3240,21 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** a graph edge's sample tile is not the only way over a ledge.
 - **Cost if wrong / revisit when:** a ledge leg may take a different hop than before.
 - **Refs:** pipeline/exec/travel.py `_do_edge`, `_cross`; tests/test_travel.py
+
+### D-280 · 2026-12-02 · general: compact JSON results, a slim switch-in block per turn, a lean get_state detail
+- **By:** claude
+- **Scope:** general
+- **Context:** odyssey-01 items 421, 428, 432: battle_preview ~8k tokens a turn, a 3-5k token `switch_ins` block in
+  every turn result, doubles 12-14k a turn, `get_state(detail=True)` ~10k; the Sonnet player cut narration for it.
+- **Decision:**
+  - Every tool registers through the SDK's public `tool(structured_output=False)` behind `_compact_tool`, and a dict
+    result goes out as compact JSON text (no indent; the SDK indented by 2).
+  - battle_turn's `switch_ins` rows keep slot, name, hp, entry, warning and `worst_hit` (a KO first, then the highest
+    max %); battle_preview keeps the full rows. The event log still gets the full rows (`turn_switch_ins`, the
+    recorder's `_full_summary`), so no prediction is lost.
+  - `get_state(detail=True)` leaves out keys at their default; HP, moves, PP, stats, IVs, level, exp, nature and
+    ability always stay.
+- **Why:** measured offline: turn summary -60%, its switch_ins -77%, battle_preview -43%, get_state detail -62%.
+- **Cost if wrong / revisit when:** a guard test fails if an SDK change breaks the wrapper or a tool stops registering.
+- **Refs:** pipeline/mcp_server.py `_compact_tool`, `_lean`; pipeline/battle/preview.py `compact_switch_ins`;
+  pipeline/run/recorder.py `_full_summary`

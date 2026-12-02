@@ -1774,6 +1774,10 @@ def _six_member_preview(monkeypatch):
                           bench=bench)
 
 
+def _hit_pct(r):
+    return max(r.get("could_be_up_to") or 0, r.get("maxPct") or 0)
+
+
 def test_turn_summary_switch_ins_are_compact(monkeypatch):
     import json
     from pipeline.battle.preview import compact_turn
@@ -1784,30 +1788,83 @@ def test_turn_summary_switch_ins_are_compact(monkeypatch):
     summary = compact_turn({**full, "switch_ins": list(rows)})
     sizes = (len(json.dumps(rows)), len(json.dumps(small)), len(json.dumps(full)), len(json.dumps(summary)))
     print("switch_ins full/compact, preview full/turn summary:", *sizes)
-    # shortcut: the plan's 35% / 60% cannot hold when every foe move has a secondary effect (`effects` on us stays,
-    # with the prediction and danger keys); measured 60.3% and 74.1% on this fixture, asserted rounded up
     assert sizes[1] <= 0.65 * sizes[0] and sizes[3] <= 0.75 * sizes[2]
     assert summary["switch_ins_full"] == "battle_preview" and full["switch_ins"] is rows   # the preview is unchanged
     for f, c in zip(rows, small):
         assert {k: f[k] for k in ("slot", "name", "hp", "warning") if k in f} == \
-            {k: v for k, v in c.items() if k != "theirs"}
-        for fr, cr in zip(f["theirs"], c["theirs"]):
-            assert cr == compact_row(fr)                                       # same numbers, never fewer
-            assert cr["effects"] == fr["effects"] and "expected_pct" not in cr
+            {k: v for k, v in c.items() if k != "worst_hit"}
+        fr = next(r for r in f["theirs"] if r["move"] == c["worst_hit"]["move"])
+        assert c["worst_hit"] == compact_row(fr)                               # same numbers, never fewer
+        assert all(_hit_pct(r) <= _hit_pct(fr) for r in f["theirs"] if bool(r.get("ko")) == bool(fr.get("ko")))
+        assert fr.get("ko") or not any(r.get("ko") for r in f["theirs"])
+        assert c["worst_hit"]["effects"] == fr["effects"] and "expected_pct" not in c["worst_hit"]
+
+
+def test_worst_hit_is_a_ko_before_a_higher_max_pct():
+    c = compact_switch_ins([{"slot": 1, "theirs": [
+        {"move": "Big", "maxPct": 90, "critMaxPct": 130},
+        {"move": "Kill", "maxPct": 60, "ko": True},
+        {"move": "Small", "maxPct": 10}]}])[0]
+    assert c["worst_hit"] == {"move": "Kill", "maxPct": 60, "ko": True} and "theirs" not in c
+    # no KO: the highest maxPct or could_be_up_to (an unknown's ceiling counts)
+    c = compact_switch_ins([{"slot": 1, "theirs": [{"move": "A", "maxPct": 50},
+                                                   {"move": "B", "maxPct": 20, "could_be_up_to": 70}]}])[0]
+    assert c["worst_hit"]["move"] == "B"
+    # nothing hits: no worst_hit
+    assert "worst_hit" not in compact_switch_ins([{"slot": 1, "theirs": [{"move": "Growl", "maxPct": 0}]}])[0]
+
+
+def _actor_turn(full):
+    """The turn result the actor hands out, and the holder of its (compact, full) switch_ins pair."""
+    from pipeline.battle.actor import BattleActor
+    holder = NS()
+    return BattleActor._compact_turn(holder, {**full, "switch_ins": list(full["switch_ins"])}), holder
 
 
 def test_compact_rows_keep_the_prediction(monkeypatch, tmp_path):
+    """The turn result holds only the worst hit; the recorder takes the actor's full rows, so a lesser move's hit
+    (Crunch on M3) still gets its whole prediction."""
     from tests.test_run_recorder import make, st as rec_state
     full = _six_member_preview(monkeypatch)
-    small = {**full, "switch_ins": compact_switch_ins(full["switch_ins"])}
+    summary, holder = _actor_turn(full)
+    m3 = next(r for r in summary["switch_ins"] if r.get("name") == "M3")
+    assert m3["worst_hit"]["move"] != "Crunch"                                     # a non-worst move
     rec, _ = make(tmp_path, [rec_state()])
     hit = {"move": "Crunch", "side": "foe", "target": "M3", "source": "move"}       # M3 switched in and was hit
     party = [NS(personality=10 + i) for i in range(6)]
     ev = {"type": "faint", "hit": hit, "personality": 13}
     rec._preview = full
     whole = rec._shot_data({}, ev, party)["prediction"]
-    rec._preview = small
-    assert whole["maxPct"] and rec._shot_data({}, ev, party)["prediction"] == compact_row(whole)
+    rec.switch_ins_reader = lambda: holder.turn_switch_ins
+    rec._preview = rec._full_summary({"state_summary": summary})
+    assert "switch_ins_full" not in rec._preview
+    assert whole["maxPct"] and rec._shot_data({}, ev, party)["prediction"] == whole
+
+
+def test_recorder_logs_the_full_switch_ins_in_preview_after(monkeypatch, tmp_path):
+    from tests.test_run_recorder import events, make, mon as rec_mon, st as rec_state
+    full = _six_member_preview(monkeypatch)
+    summary, holder = _actor_turn(full)
+    rec, d = make(tmp_path, [rec_state(), rec_state("battle", enemy=[rec_mon(9)])] + [rec_state("battle")] * 4)
+    rec._screen = lambda c, p: NS(is_trainer=False, mode="battle")
+    rec.switch_ins_reader = lambda: holder.turn_switch_ins
+    rec.around("walk_to", {}, lambda: {"status": "interrupted", "reason": "battle"})
+    rec.around("battle_turn", {}, lambda: {"status": "done", "reason": "turn", "state_summary": summary})
+    after = [e for e in events(d) if e["type"] == "turn"][-1]["data"]["preview_after"]
+    assert after["switch_ins"] == full["switch_ins"] and "switch_ins_full" not in after
+    assert summary["switch_ins"][0].get("worst_hit") and "theirs" not in summary["switch_ins"][0]   # result unchanged
+
+
+def test_recorder_never_takes_switch_ins_of_an_older_turn(monkeypatch):
+    from pipeline.run.recorder import Recorder
+    full = _six_member_preview(monkeypatch)
+    old, holder = _actor_turn(full)                     # the actor's last turn
+    now = {**old, "switch_ins": list(old["switch_ins"])}   # same rows, another turn's list
+    rec = NS(switch_ins_reader=lambda: holder.turn_switch_ins)
+    assert Recorder._full_summary(rec, {"state_summary": now}) is now
+    assert Recorder._full_summary(rec, {"state_summary": old})["switch_ins"] == full["switch_ins"]
+    for reader in (None, lambda: None, lambda: 1 / 0):     # no actor, no turn yet, a failing read
+        assert Recorder._full_summary(NS(switch_ins_reader=reader), {"state_summary": old}) is old
 
 
 def test_compact_keeps_error_rows_entry_and_doubles_rows_per_foe():
@@ -1820,38 +1877,38 @@ def test_compact_keeps_error_rows_entry_and_doubles_rows_per_foe():
                                     "could_be_up_to": 65}],
                       "foe_right": {"error": "boom"}}}
     a, b, c = compact_switch_ins([err, entry, dbl])
-    assert a is err and b == entry
-    assert c["theirs"] == {"foe_left": [{"move": "Surf", "maxPct": 50, "could_be_up_to": 65, "bound": True,
-                                         "ability_unmodelled": "A", "weather_uncertain": "x", "why": "w"}],
-                           "foe_right": {"error": "boom"}}
+    assert a is err and b == {k: v for k, v in entry.items() if k != "theirs"}
+    assert c == {"slot": 4, "name": "GULL", "hp": "20/40", "warning": "w",
+                 "worst_hit": {"foe": "foe_left", "move": "Surf", "maxPct": 50, "could_be_up_to": 65, "bound": True,
+                               "ability_unmodelled": "A", "weather_uncertain": "x", "why": "w"}}
+
+
+def _worst(*theirs):
+    return compact_switch_ins([{"slot": 1, "theirs": list(theirs)}])[0]["worst_hit"]
 
 
 def test_compact_row_keeps_effects_on_us_and_self_raises_not_self_drops():
-    a, b, c = compact_switch_ins([{"slot": 1, "theirs": [
-        {"move": "Scald", "maxPct": 20, "effects": ["30% burn"]},
-        {"move": "Overheat", "maxPct": 30, "effects": ["100% self Sp. Atk -2"]},
-        {"move": "Flame Charge", "maxPct": 10, "effects": ["100% self Speed +1"]}]}])[0]["theirs"]
-    assert a["effects"] == ["30% burn"] and "effects" not in b and c["effects"] == ["100% self Speed +1"]
+    assert _worst({"move": "Scald", "maxPct": 20, "effects": ["30% burn"]})["effects"] == ["30% burn"]
+    assert "effects" not in _worst({"move": "Overheat", "maxPct": 30, "effects": ["100% self Sp. Atk -2"]})
+    assert _worst({"move": "Flame Charge", "maxPct": 10, "effects": ["100% self Speed +1"]})["effects"] == \
+        ["100% self Speed +1"]
     contrary = ["100% self Sp. Atk -2 (Contrary: raises it)"]
-    assert compact_switch_ins([{"slot": 1, "theirs": [{"move": "Overheat", "maxPct": 30, "effects": contrary}]}])[0][
-        "theirs"][0]["effects"] == contrary
+    assert _worst({"move": "Overheat", "maxPct": 30, "effects": contrary})["effects"] == contrary
 
 
 def test_compact_row_keeps_the_fallback_mark():
-    c = compact_switch_ins([{"slot": 1, "theirs": [{"move": "Odd", "maxPct": 20, "fallback": True}]}])
-    assert c[0]["theirs"][0]["fallback"] is True
+    assert _worst({"move": "Odd", "maxPct": 20, "fallback": True})["fallback"] is True
 
 
 def test_compact_row_keeps_a_high_crit_chance_only():
-    hi, lo = compact_switch_ins([{"slot": 1, "theirs": [{"move": "A", "maxPct": 20, "crit_chance": 0.5},
-                                                        {"move": "B", "maxPct": 20, "crit_chance": 0.042}]}])[0]["theirs"]
-    assert hi["crit_chance"] == 0.5 and "crit_chance" not in lo
+    assert _worst({"move": "A", "maxPct": 20, "crit_chance": 0.5})["crit_chance"] == 0.5
+    assert "crit_chance" not in _worst({"move": "B", "maxPct": 20, "crit_chance": 0.042})
 
 
 def test_compact_switch_ins_drop_facts_and_min_pct():
     c = compact_switch_ins([{"slot": 1, "name": "GULL", "facts": {"types": ["Water"]},
                              "theirs": [{"move": "A", "minPct": 17, "maxPct": 20}]}])[0]
-    assert "facts" not in c and c["theirs"] == [{"move": "A", "maxPct": 20}]
+    assert c == {"slot": 1, "name": "GULL", "worst_hit": {"move": "A", "maxPct": 20}}
 
 
 # -- review fixes: kills_on_rolls safety branches and the countered bound ---------------------------------------
@@ -1958,10 +2015,8 @@ def test_no_rolls_key_on_our_row_into_an_unmodelled_foe_ability():
 
 
 def test_compact_row_keeps_an_unnamed_self_effect_and_the_rolls():
-    c = compact_switch_ins([{"slot": 1, "theirs": [
-        {"move": "Odd", "maxPct": 20, "kills_on_rolls": "3 of 16", "effects": ["100% self effect 123"]}]}])
-    assert c[0]["theirs"][0]["effects"] == ["100% self effect 123"]
-    assert c[0]["theirs"][0]["kills_on_rolls"] == "3 of 16"
+    w = _worst({"move": "Odd", "maxPct": 20, "kills_on_rolls": "3 of 16", "effects": ["100% self effect 123"]})
+    assert w["effects"] == ["100% self effect 123"] and w["kills_on_rolls"] == "3 of 16"
 
 
 def test_match_trainers_by_species_and_level_per_slot():
