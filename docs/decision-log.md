@@ -3479,3 +3479,15 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   script can't read.
 - **Refs:** docs/superpowers/specs/2026-12-02-story-writing-skills-design.md,
   docs/superpowers/specs/2026-12-02-story-writing-skills-options.md
+
+### D-297 · 2026-12-02 · general: record.py `--about` and event keys
+- **By:** claude (task 1 of the story-writing plan)
+- **Scope:** general
+- **Decision:** `load_runs` adds `run`, `qid` and `run_dir` to each event (`run_dir` lets `select` look up species
+  names per ROM without a names argument). `--about` matches any name a mon (run + personality) has had, and species
+  names only where the event itself names that species: asking for a species does not pull in every later event of a
+  mon that once was that species. Only string fields count as names (`map_enter.from/to` are coordinate lists).
+- **Why:** `select` has no names parameter in the plan's interface; the real log's `map_enter` crashed a naive match.
+- **Cost if wrong / revisit when:** if writers want "everything about the mon that started as X", follow personality
+  for species too.
+- **Refs:** .claude/skills/story-beats/scripts/record.py, tests/test_story_record.py

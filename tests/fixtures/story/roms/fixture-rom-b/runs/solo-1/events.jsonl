@@ -1,0 +1,3 @@
+{"id": "e000000", "type": "gift", "segment": 0, "map_name": "Ash Village", "data": {"species": 7, "personality": 31, "nickname": "Ember", "level": 5}}
+{"id": "e000001", "type": "catch", "segment": 0, "map_name": "Route 9", "data": {"species": 8, "personality": 32, "nickname": "Cinder", "level": 3}}
+{"id": "e000002", "type": "badge", "segment": 0, "map_name": "Ash Village", "data": {"badge": 1}}
