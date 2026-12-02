@@ -740,8 +740,8 @@ def test_no_reachable_seller_among_several_presses_nothing_and_says_where_it_is_
     ex, went = shop_exec(g, {"1.2", "3.3"})
     ex._routes = lambda keys, s, limit=4: []
     r = ex.buy("Potion", 1)
-    assert (r["status"], r["reason"], went, g.log) == ("failed", "not_sold_here", [], [])
-    assert "can be reached" in r["hint"] and [x["map"] for x in r["sold_at"]] == ["1.2", "3.3"]
+    assert (r["status"], r["reason"], went, g.log) == ("failed", "no_path", [], [])
+    assert "no walking path" in r["hint"] and [x["map"] for x in r["sold_at"]] == ["1.2", "3.3"]
 
 
 def test_a_done_buy_says_which_shop_it_went_to():
@@ -851,3 +851,11 @@ def test_buy_passes_travels_stop_through_whole():
         assert r["reason"] == stop["reason"] and r.get("resume") == resume and g.log == [], r
         assert key is None or r[key] == stop[key]
         assert "travel_to again with the same target" not in r["hint"]
+
+
+def test_unreachable_sellers_say_a_boat_or_closed_gate_is_needed():
+    g = MartGame(money=1000)
+    ex, _ = shop_exec(g, {"1.2", "3.3"})
+    ex._routes = lambda keys, s, limit=4: []
+    h = ex.buy("Potion", 1)["hint"]
+    assert "2 marts sell this item" in h and "boat" in h and "closed gate" in h and "nothing was pressed" in h
