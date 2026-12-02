@@ -787,30 +787,50 @@ def test_boss_info_name_gives_every_sheet_of_the_upcoming_fight(tmp_path):
     assert all(s["team"] for s in out["sheets"]) and "player's call" in out["note"] and "team" not in out
     assert out["other_ids"] == [{"id": f"kai-{i}", "segment": s} for i, s in
                                 ((14, "badge-1"), (15, "badge-1"), (12, "badge-3"), (13, "badge-3"))]
+    one = NS(badges=1)                              # no run log: the fights behind the badge count are skipped
+    assert [s["id"] for s in L.boss_info(ex, None, one, Rules(), name_or_id="Kai")["sheets"]] == ["kai-12", "kai-13"]
     led = RunLedger()
-    led.badges = 1                                                # behind the run: the next fight
-    assert [s["id"] for s in L.boss_info(ex, led, None, Rules(), name_or_id="Kai")["sheets"]] == ["kai-12", "kai-13"]
-    led = RunLedger()
+    led.badges = 1                                  # a run log: wins alone decide (none yet: the first fight)
+    assert L.boss_info(ex, led, None, Rules(), name_or_id="Kai")["sheets"][0]["id"] == "kai-10"
     led.trainer_battles = [(0, "RIVAL KAI", "won", None)]         # the first badge-1 fight beaten: the second one
     assert [s["id"] for s in L.boss_info(ex, led, None, Rules(), name_or_id="Kai")["sheets"]] == ["kai-14", "kai-15"]
     led.trainer_battles *= 2                                      # both badge-1 fights beaten: badge-3
     assert L.boss_info(ex, led, None, Rules(), name_or_id="Kai")["segment"] == "badge-3"
     led.trainer_battles = [(0, "RIVAL KAI", "lost", None)]        # lost: still upcoming
     assert L.boss_info(ex, led, None, Rules(), name_or_id="Kai")["segment"] == "badge-1"
-    led = RunLedger()
-    led.badges = 2                                                # badge-1 behind, badge-3 beaten: none upcoming
-    led.trainer_battles = [(2, "RIVAL KAI", "won", None)]
+    led.trainer_battles = [(0, "RIVAL KAI", "won", None), (3, "RIVAL KAI", "won", None), (3, "RIVAL KAI", "won", None)]
     gone = L.boss_info(ex, led, None, Rules(), name_or_id="Kai")
     assert "sheets" not in gone and "team" not in gone and len(gone["other_ids"]) == 6 and "behind" in gone["note"]
 
 
 def test_boss_info_id_in_another_spelling_is_that_sheet_even_behind_the_run(ex):
-    led = ledger(ex, badges=5)                     # Roxanne's and May's badge-1 fights are behind the run
+    led = ledger(ex, badges=5)
+    led.trainer_battles = [(0, "LEADER ROXANNE", "won", None)]
     assert "behind" in L.boss_info(ex, led, None, Rules(), name_or_id="Roxanne")["note"]
     for q, want in (("ROXANNE-265", "roxanne-265"), ("Roxanne-265", "roxanne-265"), ("MAY-529", "may-529"),
                     ("may 529", "may-529")):
         out = L.boss_info(ex, led, None, Rules(), name_or_id=q)
         assert out["id"] == want and out["team"] and "other_ids" not in out, q
+        out = L.boss_info(ex, None, NS(badges=5), Rules(), name_or_id=q)      # no run log, badge-1 behind
+        assert out["id"] == want and out["team"] and "other_ids" not in out, q
+
+
+def test_boss_info_rival_follows_the_runs_wins_not_its_extracted_segment(ex):
+    """odyssey-01's May wins came at 0, 1, 2 and 5 badges; her extracted segments are badge-1 (twice), 3, 5 and 7."""
+    led = ledger(ex)
+    steps = [(0, ["Route 103"]), (1, ["Rustboro City", "Route 104"]), (2, ["Route 110"]), (5, ["Route 119"]),
+             (5, ["Lilycove City"])]
+    for won, (badges, maps) in enumerate(steps):
+        led.badges = badges                         # this badge count, before this fight
+        out = L.boss_info(ex, led, None, Rules(), name_or_id="May")
+        assert {tuple(s["maps"]) for s in out["sheets"]} == {tuple(maps)}, (won, badges)
+        led.trainer_battles.append((badges, "PKMN TRAINER MAY", "won", None))
+    led.trainer_battles += [(3, "Magma Admin Tabitha", "won", 322), (3, "Magma Leader Maxie", "won", 262),
+                            (5, "Aqua Admin Shelly", "won", 272), (5, "Leader Winona", "won", 22)]
+    led.badges = 6
+    got = {n: L.boss_info(ex, led, None, Rules(), name_or_id=n) for n in ("Winona", "Shelly", "Maxie", "Tabitha")}
+    assert "behind" in got["Winona"]["note"]
+    assert (got["Shelly"]["id"], got["Maxie"]["id"], got["Tabitha"]["id"]) == ("shelly-33", "maxie-601", "tabitha-732")
 
 
 def test_boss_info_gym_name_flat_with_rematch_ids_and_id_lookup_unchanged(tmp_path):
