@@ -198,10 +198,14 @@ def test_story_continuity_names_its_rules():
     assert re.search(r"log beats the brief", text, re.I) and re.search(r"never edit the brief", text, re.I)
     assert "inferred" in text and "unknown" in text
     assert re.search(r"never (as )?a contradiction", text, re.I)
-    assert re.search(r"old form after it is a contradiction", text, re.I)
+    assert re.search(r"old form after it is a\s+contradiction", text, re.I)
 
 
 def test_seeded_error_draft_shows_the_wrong_form_on_a_cited_page():
+    """The draft carries one seeded error for story-continuity dry runs: page 2 draws Moss as a Sproutling at the
+    badge (try-2:e000009), after he evolved (try-2:e000006). Every other cited fact matches the log. The draft itself
+    says nothing about it, so a dry run cannot read the answer off the page. Brief: brief-example.md."""
     draft = (ROOT / "tests/fixtures/story/seeded-error-draft.md").read_text()
     page = next(p for p in draft.split("## Page ") if "[try-2:e000009]" in p)
     assert "Sproutling" in page and "Sprouthorn" not in draft
+    assert not re.search(r"seeded|error|<!--", draft, re.I)

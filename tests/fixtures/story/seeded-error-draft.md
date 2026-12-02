@@ -1,6 +1,3 @@
-<!-- Made up, for the story-continuity test. Page 2 carries one seeded error: Moss is drawn in his first form after
-he evolved. Every other cited fact matches the log. Brief: .claude/skills/story-beats/resources/brief-example.md -->
-
 ## Page 1
 
 1. Route 1, the long grass bent flat. Moss stands over the fallen Gustling, breathing hard.

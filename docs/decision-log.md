@@ -3738,3 +3738,24 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   agent. The other examples in `story-craft.md` still use fixture names (by design, its line 7 says so).
 - **Refs:** .claude/skills/story-continuity/SKILL.md, .claude/skills/story-craft.md,
   tests/fixtures/story/seeded-error-draft.md, tests/test_story_skills.py, tests/test_story_record.py
+
+### D-311 · 2026-12-03 · general: inferred clears once the log records the value (supersedes part of D-310)
+- **By:** claude (controller ruling after Task 7 review)
+- **Scope:** general
+- **Decision:**
+  - `record.py --state-at`: a field leaves `inferred` as soon as an event in the walk records it directly (a
+    snapshot giving species or level). At `try-2:e000009` Moss is Sprouthorn, level 7, `inferred: []`, because the
+    party_change at `try-2:e000008` records both. Between the evolution and that snapshot (`try-2:e000006`,
+    `try-2:e000007`) the flags stay.
+  - Supersedes the part of D-310 that said the seeded error depends on the recorded-evolution rule. The seeded
+    error is now a plain contradiction. The rule stays in `story-continuity`, scoped precisely: between an
+    evolution and the mon's next snapshot, the new species is inferred or unknown, but the old form after the
+    evolution event is still a contradiction.
+  - The seeded-error draft no longer says where its error is; the explanation moved to the test's docstring, and
+    the test asserts the draft has no comment and never names the error.
+- **Why:** a stale `inferred` flag made the skill treat recorded facts as soft, so it would under-flag
+  contradictions for any mon ever inferred. A draft that names its own error makes a fresh-agent dry run worthless.
+- **Cost if wrong / revisit when:** `level` inferred from a personality-less `level_up` and then contradicted by a
+  later snapshot takes the snapshot (last write wins), same as before.
+- **Refs:** .claude/skills/story-beats/scripts/record.py, .claude/skills/story-continuity/SKILL.md,
+  tests/fixtures/story/seeded-error-draft.md, tests/test_story_record.py, tests/test_story_skills.py
