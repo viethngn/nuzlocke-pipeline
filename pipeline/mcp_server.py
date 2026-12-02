@@ -9,28 +9,14 @@ import os
 import tempfile
 from pathlib import Path
 
+import functools
+
 import pydantic_core
 
 try:
     from mcp.server.fastmcp import FastMCP, Image
-    from mcp.server.fastmcp.utilities import func_metadata as _fm
 except ImportError:  # mcp 2.x renamed FastMCP to MCPServer
     from mcp.server.mcpserver import Image, MCPServer as FastMCP
-    from mcp.server.mcpserver.utilities import func_metadata as _fm
-
-
-def _compact(convert):
-    """The SDK renders a dict result as indent=2 JSON (about 1.67x the characters): same data, compact text."""
-    def wrapped(result):
-        if isinstance(result, dict):
-            result = pydantic_core.to_json(result, fallback=str).decode()
-        return convert(result)
-    return wrapped
-
-
-# shortcut: patches the SDK's private result renderer; if an mcp upgrade renames it, results go back to indented
-if hasattr(_fm, "_convert_to_content"):
-    _fm._convert_to_content = _compact(_fm._convert_to_content)
 
 from pipeline.guide import help_info, instructions
 from pipeline.emu.client import BridgeError, BridgeTimeout, EmuClient, KeyPress
@@ -45,6 +31,23 @@ from pipeline.world.behaviors import encounter_kind
 from pipeline.world.world import nearest_tiles, exits
 
 mcp = FastMCP("nuz", instructions=instructions())
+_register = mcp.tool
+
+
+def _compact_tool():
+    """mcp.tool, a dict result sent as compact JSON text (the SDK indents a dict: about 1.7x the characters). The
+    module-level function stays the plain one, returning its dict."""
+    def deco(fn):
+        @functools.wraps(fn)
+        def compact(*args, **kwargs):
+            out = fn(*args, **kwargs)
+            return pydantic_core.to_json(out, fallback=str).decode() if isinstance(out, dict) else out
+        _register(structured_output=False)(compact)
+        return fn
+    return deco
+
+
+mcp.tool = _compact_tool
 _ctx: dict = {}
 
 
@@ -155,6 +158,7 @@ def _recorder():
             engine.exp_share_reader = lambda: _get_ctx()[2].exp_share()
         rec = Recorder(c, p, _LazyTables(), run, saves=SavePolicy(c, run.dir) if run else None, engine=engine,
                        reader=lambda c, p: mark_start_menu(read_state(c, p), _get_ctx()[2]))
+        rec.switch_ins_reader = lambda: getattr(_get_ctx()[2].battle, "turn_switch_ins", None)
         _ctx["recorder"], _ctx["recorder_key"] = rec, key
     return rec
 
