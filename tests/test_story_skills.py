@@ -1,0 +1,94 @@
+"""The story skills stay general: no story leaks in, and the shared files keep the shape the skills cite."""
+import json
+import re
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).parent.parent
+SKILLS = ROOT / ".claude/skills"
+CRAFT = SKILLS / "story-craft.md"
+RESOURCES = SKILLS / "story-beats/resources"
+
+CRAFT_HEADINGS = [
+    "## The log is a skeleton", "## A teller with wants", "## Nuzlocke as a source of story",
+    "## Failure modes", "## Machine signals", "## Review questions", "## Formats", "## Citations",
+]
+# Genre words a brief may capitalise mid-sentence; the skills are allowed to use them.
+GENRE = {"Pokémon", "Pokemon", "Nuzlocke", "Gym", "Elite", "Four", "Champion", "Center", "Centre", "Mart",
+         "Ball", "Poké", "Rival", "Route", "Professor", "Prof"}
+
+
+def proper_nouns(text):
+    """Capitalised words not at a sentence start, minus words the same text also uses in lower case."""
+    found = set()
+    for line in text.splitlines():
+        line = re.sub(r"^\s*(?:[#>*-]+|\d+\.)?\s*", "", line)
+        for m in re.finditer(r"\b[A-Z][\w'’-]*[a-z][\w'’-]*", line):
+            before = line[:m.start()].rstrip()
+            if not before or before[-1] in ".!?\"“‘(":
+                continue
+            found.add(re.sub(r"['’]s$", "", m.group()))
+    return {w for w in found if w not in GENRE and not re.search(rf"\b{re.escape(w.lower())}\b", text)}
+
+
+def real_names():
+    names = set()
+    for f in [*ROOT.glob("docs/stories/*/brief.md"), *ROOT.glob("docs/stories/*/invented.md")]:
+        names |= proper_nouns(f.read_text())
+    for run in ROOT.glob("roms/*/runs/*"):
+        if run.is_dir():
+            names.add(run.name)
+        meta = run / "run.json"
+        if meta.is_file() and json.loads(meta.read_text()).get("story"):
+            names.add(json.loads(meta.read_text())["story"])
+    return names
+
+
+def skill_text():
+    files = [f for f in SKILLS.rglob("*") if f.is_file() and "__pycache__" not in f.parts]
+    return "\n".join(f.read_text(errors="ignore") for f in files)
+
+
+def front_matter(path):
+    text = path.read_text()
+    assert text.startswith("---\n"), f"{path} has no front matter"
+    return yaml.safe_load(text.split("---\n", 2)[1])
+
+
+def test_proper_nouns_finds_names_mid_sentence_only():
+    text = "The teller is Quillon. Later, Quillon meets Brasswick at the Gym.\nRun away, the run says."
+    assert proper_nouns(text) == {"Quillon", "Brasswick"}
+
+
+def test_no_story_content_in_skills():
+    text = skill_text()
+    assert not sorted(n for n in real_names() if re.search(rf"(?<![\w-]){re.escape(n)}(?![\w-])", text))
+
+
+def test_craft_file_has_the_sections_skills_cite():
+    headings = [l for l in CRAFT.read_text().splitlines() if l.startswith("## ")]
+    for h in CRAFT_HEADINGS:
+        assert any(l == h or l.startswith(h + " ") or l.startswith(h + ",") for l in headings), h
+
+
+def test_craft_formats_state_the_draft_shape():
+    formats = CRAFT.read_text().split("\n## Formats", 1)[1].split("\n## Citations", 1)[0]
+    assert "## Page N" in formats and "## <scene title>" in formats and "1." in formats and "4." in formats
+
+
+def test_craft_file_has_no_em_dashes():
+    assert "—" not in CRAFT.read_text()
+
+
+def test_brief_template_has_required_fields():
+    fm = front_matter(RESOURCES / "brief-template.md")
+    assert {"runs", "teller", "format"} <= set(fm)
+
+
+def test_brief_example_is_made_up():
+    fm = front_matter(RESOURCES / "brief-example.md")
+    assert fm["runs"] == ["tests/fixtures/story/roms/fixture-rom-a/runs/try-1",
+                          "tests/fixtures/story/roms/fixture-rom-a/runs/try-2"]
+    assert all((ROOT / r / "events.jsonl").is_file() for r in fm["runs"])
+    assert fm["teller"] and fm["format"] in {"panel-4", "prose"}
