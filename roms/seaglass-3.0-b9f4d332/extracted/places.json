@@ -18,7 +18,21 @@
     "x": 1,
     "y": 3,
     "local_id": 1
-   }
+   },
+   "when": [
+    [
+     {
+      "flag": 116,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 116,
+      "set": true
+     }
+    ]
+   ]
   },
   {
    "kind": "mart",
@@ -28,7 +42,165 @@
     "x": 1,
     "y": 2,
     "local_id": 4
-   }
+   },
+   "when": [
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": true
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": false
+     }
+    ]
+   ]
   },
   {
    "kind": "mart",
@@ -58,7 +230,165 @@
     "x": 1,
     "y": 2,
     "local_id": 4
-   }
+   },
+   "when": [
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": true
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": false
+     }
+    ]
+   ]
   },
   {
    "kind": "mart",
@@ -78,7 +408,165 @@
     "x": 1,
     "y": 2,
     "local_id": 6
-   }
+   },
+   "when": [
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": true
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": false
+     }
+    ]
+   ]
   },
   {
    "kind": "mart",
@@ -98,7 +586,165 @@
     "x": 1,
     "y": 2,
     "local_id": 5
-   }
+   },
+   "when": [
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": true
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": false
+     }
+    ]
+   ]
   },
   {
    "kind": "mart",
@@ -108,7 +754,21 @@
     "x": 1,
     "y": 3,
     "local_id": 1
-   }
+   },
+   "when": [
+    [
+     {
+      "flag": 296,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 296,
+      "set": true
+     }
+    ]
+   ]
   },
   {
    "kind": "mart",
@@ -118,7 +778,165 @@
     "x": 1,
     "y": 2,
     "local_id": 5
-   }
+   },
+   "when": [
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": true
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": false
+     }
+    ]
+   ]
   },
   {
    "kind": "mart",
@@ -138,7 +956,165 @@
     "x": 1,
     "y": 2,
     "local_id": 4
-   }
+   },
+   "when": [
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": true
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": false
+     }
+    ]
+   ]
   },
   {
    "kind": "mart",
@@ -158,7 +1134,165 @@
     "x": 1,
     "y": 2,
     "local_id": 4
-   }
+   },
+   "when": [
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": true
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": false
+     }
+    ]
+   ]
   },
   {
    "kind": "mart",
@@ -168,7 +1302,15 @@
     "x": 1,
     "y": 4,
     "local_id": 7
-   }
+   },
+   "when": [
+    [
+     {
+      "flag": 272,
+      "set": true
+     }
+    ]
+   ]
   },
   {
    "kind": "mart",
@@ -178,7 +1320,21 @@
     "x": 1,
     "y": 3,
     "local_id": 1
-   }
+   },
+   "when": [
+    [
+     {
+      "flag": 287,
+      "set": true
+     }
+    ],
+    [
+     {
+      "flag": 287,
+      "set": false
+     }
+    ]
+   ]
   },
   {
    "kind": "mart",
@@ -188,7 +1344,165 @@
     "x": 1,
     "y": 2,
     "local_id": 5
-   }
+   },
+   "when": [
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": true
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": false
+     }
+    ]
+   ]
   },
   {
    "kind": "mart",
@@ -208,7 +1522,165 @@
     "x": 1,
     "y": 2,
     "local_id": 5
-   }
+   },
+   "when": [
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": true
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": false
+     }
+    ]
+   ]
   },
   {
    "kind": "mart",
@@ -288,7 +1760,165 @@
     "x": 1,
     "y": 2,
     "local_id": 5
-   }
+   },
+   "when": [
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": true
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": false
+     }
+    ]
+   ]
   },
   {
    "kind": "mart",
@@ -308,7 +1938,165 @@
     "x": 1,
     "y": 2,
     "local_id": 4
-   }
+   },
+   "when": [
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": true
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2151,
+      "set": false
+     }
+    ]
+   ]
   },
   {
    "kind": "mart",
@@ -328,7 +2116,21 @@
     "x": 0,
     "y": 4,
     "local_id": 4
-   }
+   },
+   "when": [
+    [
+     {
+      "flag": 613,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 613,
+      "set": true
+     }
+    ]
+   ]
   },
   {
    "kind": "mart",
@@ -358,7 +2160,21 @@
     "x": 14,
     "y": 9,
     "local_id": 3
-   }
+   },
+   "when": [
+    [
+     {
+      "flag": 2148,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2148,
+      "set": true
+     }
+    ]
+   ]
   },
   {
    "kind": "pc",

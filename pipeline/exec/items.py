@@ -750,7 +750,7 @@ class ItemsMixin:
                 return res("failed", "menu_desync", f"the forget screen's cursor could not be found ({why}); pressed "
                            "Down, Down, Up, Up there (then maybe Up, Up, Down, Down), no A on a move. By hand: press_buttons "
                            "Up/Down one row at a time (`look` after each) to the move, A, then advance_dialog")
-            d.move_cursor(addrs[0], forget, "forget screen cursor")
+            d.move_cursor(addrs, forget, "forget screen cursor")   # drops candidates that stop tracking
             if len(addrs) > 1 and any(d.c.read(a, 1)[0] != forget for a in addrs):   # all candidates agree before A
                 self._tm_pending = None
                 return res("failed", "menu_desync", "the forget cursor's candidate bytes disagree; no A on a move. By "

@@ -3179,3 +3179,64 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** if the user wants a stop before every unused area whatever the party, that is a
   rule change for a new entry.
 - **Refs:** pipeline/exec/travel.py `_leg_note`, tests/test_travel.py
+
+### D-276 · 2026-12-02 · general: forget-cursor candidates that stop tracking are dropped, not fatal
+- **By:** claude
+- **Scope:** general
+- **Context:** odyssey-01 items 413 and 420: `learn_move(forget=3)` failed menu_desync "forget cursor is -1". Calibration
+  kept an extra byte that follows the forget cursor on rows 0-2 only, so at row 3 the candidates disagreed.
+- **Decision:** after each cursor press the battle path (`learn.py` `read(want)`) and the field/TM path
+  (`MenuDriver.move_cursor` with a candidate list) keep only the bytes that show the wanted row; if none does, all are
+  kept and the press is retried or fails as before. The check before A (every kept byte reads the chosen slot) stays.
+  This relaxes the "a copy that parts during navigation stops" guard from the note-369 review.
+- **Why:** a byte that stops tracking is noise, not evidence the real cursor is wrong; refusing cost a manual fix each
+  time.
+- **Cost if wrong / revisit when:** if the stray byte shows the wanted row while the real one missed a press, the real
+  one is dropped; the check before A is then the only guard. Revisit on any wrong move forgotten.
+- **Refs:** pipeline/battle/learn.py, pipeline/exec/menus.py `move_cursor`, pipeline/exec/items.py,
+  tests/test_actor_learn.py, tests/test_field_learn_move.py
+
+### D-277 · 2026-12-02 · general: a shop clerk behind a story gate is not a mart until the gate opens
+- **By:** claude
+- **Scope:** general
+- **Context:** odyssey-01 item 422: `sell` walked to Rustboro 11.1's clerk, whose script reaches `pokemart` only once
+  flag 272 is set (otherwise "come back later"), and failed no_clerk_menu.
+- **Decision:** the scanner gives each shop event `when` (the checks every script path to its `pokemart` passes, shaped
+  like the world graph's `var_when`); a mart place carries it, merged over the clerk's variants, unless one variant is
+  free. buy/sell skip clerks whose `when` reads False (unreadable checks never shut one), `sell` routes to the nearest
+  open mart, and results name `closed_marts` with what opens them.
+- **Why:** tools report state truthfully and must not walk to a shop that cannot open.
+- **Cost if wrong / revisit when:** a plain `travel_to("mart")` still resolves among all marts (Nav has no state).
+  Gates on variables cleared at map load read unknown and never shut. The repo's seaglass extracted data was
+  regenerated for places/script_events; emerald-us needs a re-extract.
+- **Refs:** pipeline/rom/extract/scan.py, pipeline/rom/extract/places.py, pipeline/exec/mart.py `_open_clerks`
+
+### D-278 · 2026-12-02 · general: trainer data lists every team sheet; a team list is not send-out order
+- **By:** user (the ruling: list all possible team sheets every time and let the player decide; report the team sheet
+  only, no AI-order knowledge in tools), claude (the change)
+- **Scope:** general
+- **Context:** odyssey-01 items 411 and 433. The Route 103 rival object was labelled "Brendan" for a male player (the
+  first trainer_battle row of a branching script). `boss_info("Wattson")` listed his party in party order, read as
+  send-out order; the game's AI picks replacements. Supersedes the rival filtering in D-147 (`variants_left_out`).
+- **Decision:**
+  - `room_objects` labels an object whose script can fight several trainers with all of them joined by " / "; `beaten`
+    is true once any is beaten.
+  - `boss_info`, `next_boss` and `area_info` list every rival variant, none filtered; each sheet carries the raw ROM
+    tags `for_starter` and `player_gender` only. No comparison with the run's starter or gender.
+  - Every boss view carries `team_note`: the list is the trainer's party (team sheet), not the order it sends them out,
+    and in doubles the first two are not necessarily the leads.
+- **Why:** tools hold no game logic; the player decides which sheet applies and how the AI will play.
+- **Cost if wrong / revisit when:** rival results are larger (route-110 trainers ~104 chars each).
+- **Refs:** pipeline/exec/executor.py `room_objects`, pipeline/nuzlocke/lookups.py `_variant_tags`, `TEAM_NOTE`
+
+### D-279 · 2026-12-02 · general: a ledge leg hops from any open tile of the ledge
+- **By:** claude
+- **Scope:** general
+- **Context:** odyssey-01 item 443: a beaten Hiker in a 1-tile corridor blocked the way to the ledge edge's recorded
+  `at` tile; travel_to failed "object in the way" though another hop of the same ledge was open.
+- **Decision:** `_do_edge` no longer walks to the ledge's `at` first; it goes straight to `_cross`, whose walk_to picks
+  any hop (a bumped object's tile is blocked and replanned). `_cross` skips a far-side tile an object stands on.
+  "object in the way" (naming the object and tile) stays for when no route exists.
+- **Why:** a graph edge's sample tile is not the only way over a ledge.
+- **Cost if wrong / revisit when:** a ledge leg may take a different hop than before.
+- **Refs:** pipeline/exec/travel.py `_do_edge`, `_cross`; tests/test_travel.py

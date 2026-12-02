@@ -955,7 +955,7 @@ def species_info(name: str) -> dict:
 
 @mcp.tool()
 def boss_info(name_or_id: str, vs_party: bool = False) -> dict:
-    """[look] A boss trainer by name or id: team (levels, moves, held items, IVs, ability or `ability_one_of`), the bag `items` it may use, the segment, the level cap, `at` (where it stands) and `notes` (ROM wiki lines that name it). An ambiguous name returns {error, did_you_mean, matches}. `vs_party=True` adds `matchup` (each boss Pokémon against each living party member: best hits both ways, who is faster; numbers only) and `exp` (what the team could give each member against the cap); it needs the emulator. Read-only. Details: help("bosses")"""
+    """[look] A boss trainer by name or id: its team sheet (party list, not send-out order; levels, moves, held items, IVs, ability or `ability_one_of`), the bag `items`, the segment, the level cap, `at` (where it stands) and `notes` (ROM wiki lines). An ambiguous name returns {error, did_you_mean, matches}. `vs_party=True` adds `matchup` (each boss Pokémon against each living party member: best hits both ways, who is faster; numbers only) and `exp` (the team's exp per member vs the cap); needs the emulator. Read-only. Details: help("bosses")"""
     out = _lookup("boss_info", name_or_id=name_or_id)
     return {**out, **_vs_party(out)} if vs_party and "team" in out else out
 
