@@ -3292,3 +3292,19 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   menu closes once. Partner battles (partner in slots 3-5) are not checked.
 - **Refs:** pipeline/state/reader.py `team_order`, pipeline/battle/actor.py `_begin`/`_party`, pipeline/mcp_server.py
   `_battle_names`, tests/test_team_order.py
+
+### D-283 · 2026-12-02 · general: grind results drop per-KO noise; an empty move falls back to the next damaging one
+- **By:** claude
+- **Scope:** general
+- **Context:** odyssey-01 items 415 and 424: each grind result listed 30+ event ids and every KO (several KB); grind
+  stopped when its chosen move ran out of PP, and the player swapped moves by hand.
+- **Decision:**
+  - The grind view also drops `ko` events and won `battle_end`s (the `battles` field covers them), adds a `kos` count,
+    and keeps only the last event id (the goal_end). Faints, deaths, level-ups, learns, evolutions, rule notes,
+    non-win battle ends and the stop's preview stay.
+  - When the chosen move has no PP, grind uses the first other slot whose move is damaging and has PP (unreadable PP
+    counts as none), applies every check to that move, and says so in `move_fallback`; `no_pp` only when every
+    damaging move is empty.
+- **Why:** smaller results; the fallback is a mechanical rule (slot order), not a battle choice.
+- **Cost if wrong / revisit when:** if the next damaging slot is a poor choice, the player passes another `move`.
+- **Refs:** pipeline/mcp_server.py `_without_hits`, pipeline/exec/grind.py `_fallback`

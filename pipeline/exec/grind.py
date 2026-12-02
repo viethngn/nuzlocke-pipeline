@@ -1,5 +1,5 @@
 """grind: wild battles on a used area with the game's lead (the first party member that is not an Egg) and the one
-move the player chose, up to a target level (never above the level cap). It decides nothing for the player (D-175):
+move the player chose (out of PP: its next damaging move with PP, by slot), up to a target level (never above the level cap). It decides nothing for the player (D-175):
 no reordering, switching, running, healing, items, and the Exp. Share is only read. Any danger (a foe hit or crit that
 can KO the lead, an unknown damage, a KO over the cap, a blocked move, a trainer) hands the open battle back."""
 from __future__ import annotations
@@ -220,6 +220,16 @@ class GrindMixin(StatusMixin):
     def _move_category(self, move_id: int) -> int:
         return self.battle.tables.move(move_id).category       # 2: Status
 
+    def _damaging(self, move_id: int) -> bool:
+        try:
+            return self._move_category(move_id) != 2
+        except Exception:  # noqa: BLE001 - category unread: the preview still guards each turn
+            return True
+
+    def _fallback(self, lead, slot: int, pp) -> int | None:
+        """The first other slot whose move is damaging and has PP (``pp(i)``: slot i's PP, None when unread)."""
+        return next((i for i, mid in enumerate(lead.moves) if i != slot and mid and self._damaging(mid) and pp(i)), None)
+
     def _status_hint(self, m, name: str) -> str:
         return f"{m.nickname} is {self._status_facts(m, name)}: {self._status_cure(name)}, then call grind again"
 
@@ -275,7 +285,7 @@ class GrindMixin(StatusMixin):
         return (cap is not None and top > cap), top, who
 
     def grind(self, move: int | str, target_level: int | None = None, cap: int | None = None, max_battles: int = 20, check=None) -> dict:
-        """``move``: the lead's move slot (0-3) or its name, the only move used. ``check(tool, args) -> refusal | None``
+        """``move``: the lead's move slot (0-3) or its name; while it has no PP, the first other damaging move with PP. ``check(tool, args) -> refusal | None``
         asks the rules engine (grind_party and grind_battles, before every battle). A bridge error returns the server's
         error result plus the events of the battles already played (a faint among them is never lost)."""
         events: list = []
@@ -300,12 +310,7 @@ class GrindMixin(StatusMixin):
         except Exception:  # noqa: BLE001 - category unread: the preview's row still guards each turn
             status_move = False
         if not mid or status_move:
-            def damaging(m):
-                try:
-                    return self._move_category(m) != 2
-                except Exception:  # noqa: BLE001 - category unread: listed, the preview still guards each turn
-                    return True
-            known = ", ".join(f"{i}: {self._move_name(m)}" for i, m in enumerate(lead0.moves) if m and damaging(m))
+            known = ", ".join(f"{i}: {self._move_name(m)}" for i, m in enumerate(lead0.moves) if m and self._damaging(m))
             return goal_result("failed", goal, "bad_move", 0, s, f"move is one of {lead0.nickname}'s damaging moves, by slot (from 0) or name ({known})"
                                if known else f"{lead0.nickname} knows no damaging move: grind needs one")
         if not isinstance(max_battles, int) or not 1 <= max_battles <= 100:
@@ -318,7 +323,7 @@ class GrindMixin(StatusMixin):
             share = None
         share = share if isinstance(share, dict) else {}
         share_off = share.get("kind") == "none" or share.get("on") is False
-        n, budget = {"battles": 0, "turns": 0, "steps": 0, "events": events}, 0   # events: every call's new_events, in order
+        n, budget = {"battles": 0, "turns": 0, "steps": 0, "events": events, "fallback": []}, 0   # events: every call's new_events, in order
 
         def finish(status, reason, hint=None, **extra):
             st = self._state()
@@ -334,6 +339,8 @@ class GrindMixin(StatusMixin):
             out = goal_result(status, goal, reason, n["steps"], st, hint)
             out.update(battles=n["battles"], turns=n["turns"], target=target, cap=cap, lead=info, new_events=n["events"],
                        exp_share={x: share.get(x) for x in ("have", "on", "kind")} if share else "unknown")
+            if n["fallback"]:
+                out["move_fallback"] = f"{name} ran out of PP: grind used {', '.join(n['fallback'])} instead"
             out["grind_event"] = {"type": "grind_session", "battles": n["battles"], "target": target, "cap": cap, "lead": lead0.nickname,
                                   "levels_before": [lead0.level], "levels_after": [m1.level], "stopped": f"{status}/{reason}"}
             return out | extra
@@ -363,8 +370,9 @@ class GrindMixin(StatusMixin):
                 b = status_name(m) if m.hp > 0 else None
                 if b and (key(m) == k or status0.get(key(m)) != b):
                     return finish("interrupted", "status", self._status_hint(m, b))
-            if not lead.pp[slot]:
-                return finish("interrupted", "no_pp", f"{lead.nickname}'s {name} has no PP left: heal_at_center or an Ether, then call grind again")
+            if not lead.pp[slot] and self._fallback(lead, slot, lambda i: lead.pp[i]) is None:
+                return finish("interrupted", "no_pp", f"{lead.nickname}'s {name} and its other damaging moves have no PP left: "
+                              "heal_at_center or an Ether, then call grind again")
             r = self.find_encounter("land", purpose="grind")
             n["steps"] += r.get("steps", 0)
             n["events"] += r.get("new_events") or []
@@ -441,8 +449,16 @@ class GrindMixin(StatusMixin):
             # shortcut: a foe slower than us that stored nothing could still take this turn's hit and unleash it; read gBideDmg if that bites.
             seen_pv = {**pv, "theirs": [x for x in pv["theirs"] if str(x.get("move") or "").casefold() != "bide"]} \
                 if isinstance(pv, dict) and isinstance(pv.get("theirs"), list) else pv
-            if one_shot(seen_pv, now, name):
-                return ("interrupted", "danger", danger_hint(seen_pv, now, name) + YOURS, back)
+            rows = {x.get("move"): x for x in pv.get("mine") or [] if isinstance(x, dict)} if isinstance(pv, dict) else {}
+            use, name_ = slot, name     # the chosen move; at live PP 0, the next damaging move with PP
+            if (rows.get(name) or {}).get("pp") == 0:
+                alt = self._fallback(lead, slot, lambda i: (rows.get(self._move_name(lead.moves[i])) or {}).get("pp"))
+                if alt is not None:
+                    use, name_ = alt, self._move_name(lead.moves[alt])
+                    if name_ not in n["fallback"]:
+                        n["fallback"].append(name_)
+            if one_shot(seen_pv, now, name_):
+                return ("interrupted", "danger", danger_hint(seen_pv, now, name_) + YOURS, back)
             stat = str(((pv.get("status") if isinstance(pv, dict) else None) or {}).get("you") or "").split(" ")[0].lower()
             b = stat if stat in BAD_STATUS else status_name(lead)
             if b:
@@ -470,13 +486,13 @@ class GrindMixin(StatusMixin):
                     return ("interrupted", "cap_unknown", "cannot project the level cap (exp_yield/growth_rate missing)" + YOURS, back)
                 if over:
                     return ("interrupted", "cap_limit", f"a KO would take {who} to Lv. {top}, over the cap {cap}" + YOURS, back)
-            row = next((x for x in pv.get("mine") or [] if isinstance(x, dict) and x.get("move") == name), {}) if isinstance(pv, dict) else {}
+            row = rows.get(name_) or {}
             if row.get("pp") == 0 or not row:   # gBattleMons' live PP (the party copy is stale mid-battle): never Struggle
-                return ("interrupted", "no_pp", (f"{lead.nickname}'s {name} has no PP left" if row else
-                        f"the preview has no row for {lead.nickname}'s {name}: its PP is unread") + YOURS, back)
+                return ("interrupted", "no_pp", (f"{lead.nickname}'s {name_} and its other damaging moves have no PP left" if row else
+                        f"the preview has no row for {lead.nickname}'s {name_}: its PP is unread") + YOURS, back)
             if "no_effect" in row:
-                return ("interrupted", "no_effect", f"{name} has no effect on this foe ({row['no_effect']})" + YOURS, back)
+                return ("interrupted", "no_effect", f"{name_} has no effect on this foe ({row['no_effect']})" + YOURS, back)
             if "blocked" in row or "fails" in row:
-                return ("interrupted", "move_blocked", f"{lead.nickname}'s {name} cannot be used now ({row.get('blocked') or row.get('fails')})" + YOURS, back)
-            act, seen = {"move": slot}, pv
+                return ("interrupted", "move_blocked", f"{lead.nickname}'s {name_} cannot be used now ({row.get('blocked') or row.get('fails')})" + YOURS, back)
+            act, seen = {"move": use}, pv
             r = self.battle_turn(act)
