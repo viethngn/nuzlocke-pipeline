@@ -193,10 +193,13 @@ def test_double_turn_result_carries_compact_switch_ins():
     assert (r["status"], r["reason"]) == ("done", "turn") and f.presses == [], r
     s = r["state_summary"]
     assert s["switch_ins_full"] == "battle_preview" and [x["slot"] for x in s["switch_ins"]] == [2]
-    for pos, rows in s["switch_ins"][0]["theirs"].items():
-        assert rows and all("hit" not in x and "expected_pct" not in x for x in rows)
-        assert [x["maxPct"] for x in rows] == [x["maxPct"] for x in full[0]["theirs"][pos]]
-    assert any("hit" in x for rows in full[0]["theirs"].values() for x in rows)
+    w = s["switch_ins"][0]["worst_hit"]
+    assert "theirs" not in s["switch_ins"][0] and "hit" not in w and "expected_pct" not in w
+    rows = [x for rs in full[0]["theirs"].values() if isinstance(rs, list) for x in rs]
+    assert w["maxPct"] == max(x["maxPct"] for x in rows if bool(x.get("ko")) == bool(w.get("ko")))
+    assert any(x["move"] == w["move"] and x["maxPct"] == w["maxPct"] for x in full[0]["theirs"][w["foe"]])
+    assert any("hit" in x for x in rows)
+    assert a.turn_switch_ins[0] is s["switch_ins"] and a.turn_switch_ins[1][0]["theirs"] == full[0]["theirs"]
 
 
 def test_preview_double_says_the_trainers_items_and_unknown_when_unmatched():     # task 30 fault 3

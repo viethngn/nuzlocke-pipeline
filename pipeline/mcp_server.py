@@ -9,6 +9,10 @@ import os
 import tempfile
 from pathlib import Path
 
+import functools
+
+import pydantic_core
+
 try:
     from mcp.server.fastmcp import FastMCP, Image
 except ImportError:  # mcp 2.x renamed FastMCP to MCPServer
@@ -27,6 +31,23 @@ from pipeline.world.behaviors import encounter_kind
 from pipeline.world.world import nearest_tiles, exits
 
 mcp = FastMCP("nuz", instructions=instructions())
+_register = mcp.tool
+
+
+def _compact_tool():
+    """mcp.tool, a dict result sent as compact JSON text (the SDK indents a dict: about 1.7x the characters). The
+    module-level function stays the plain one, returning its dict."""
+    def deco(fn):
+        @functools.wraps(fn)
+        def compact(*args, **kwargs):
+            out = fn(*args, **kwargs)
+            return pydantic_core.to_json(out, fallback=str).decode() if isinstance(out, dict) else out
+        _register(structured_output=False)(compact)
+        return fn
+    return deco
+
+
+mcp.tool = _compact_tool
 _ctx: dict = {}
 
 
@@ -137,6 +158,7 @@ def _recorder():
             engine.exp_share_reader = lambda: _get_ctx()[2].exp_share()
         rec = Recorder(c, p, _LazyTables(), run, saves=SavePolicy(c, run.dir) if run else None, engine=engine,
                        reader=lambda c, p: mark_start_menu(read_state(c, p), _get_ctx()[2]))
+        rec.switch_ins_reader = lambda: getattr(_get_ctx()[2].battle, "turn_switch_ins", None)
         _ctx["recorder"], _ctx["recorder_key"] = rec, key
     return rec
 
@@ -378,8 +400,13 @@ def get_state(detail: bool | str = False) -> dict:
                 out["grid"] = ex.room_grid(st) if st.mode in ("overworld", "dialogue") else \
                     {"error": f"no room grid in mode {st.mode}"}
             return _run_over(out, st)
-        out = _map_place(p, st, dataclasses.asdict(st))
-        del out["flags"]   # raw SaveBlock1 bytes: not JSON, and no use to the player (badges are decoded already)
+        out = _map_place(p, st, _lean(dataclasses.asdict(st), _STATE_DEFAULTS))
+        out.pop("flags", None)   # raw SaveBlock1 bytes: not JSON, and no use to the player (badges are decoded already)
+        if not st.prompt_open:
+            out.pop("cursor", None)   # a menu cursor only means something with a prompt open
+        for side in ("party", "enemy_party"):
+            if out.get(side):
+                out[side] = [_lean(m, _MON_DEFAULTS) if "personality" in m else m for m in out[side]]
         for k in ("map_group", "map_num", "x", "y"):   # the plain call's `map` and `pos`: one shape for both
             del out[k]
         out.update(map=[st.map_group, st.map_num], pos=[st.x, st.y])
@@ -401,6 +428,18 @@ def get_state(detail: bool | str = False) -> dict:
         return _run_over(start_menu_view(out), st)
 
     return _guard(run)
+
+
+# get_state(detail=True) leaves out a key at its default: None (unread or not in play), no text, no prompt, no item
+_STATE_DEFAULTS = {"enemy_party": None, "last_elevation": None, "facing": None, "text": "", "prompt_open": False,
+                   "badges": None, "money": None, "flags": b"", "battle_format": None, "player_id": None,
+                   "player_gender": None, "box_sig": None, "screen": None, "call_waits": False}
+_MON_DEFAULTS = {"held_item": 0, "is_egg": False, "shiny": False, "status": 0, "pp_bonuses": [0, 0, 0, 0],
+                 "evs": dict.fromkeys(("hp", "atk", "def", "spe", "spa", "spd"), 0), "friendship": None}
+
+
+def _lean(d: dict, defaults: dict) -> dict:
+    return {k: v for k, v in d.items() if k not in defaults or v != defaults[k]}
 
 
 def _map_place(p, st, out: dict) -> dict:

@@ -202,6 +202,7 @@ class Recorder:
         self.log = log
         self._visited: set | None = None
         self._preview = None
+        self.switch_ins_reader = None          # () -> (compact rows, full rows) of the last turn result (the actor's)
         self._battle_data: dict | None = None  # data of that battle_start (kind, trainer)
         self._open_battle: str | None = None   # id of the battle_start with no battle_end yet
         # (personality, to_species) of every evolution logged: the party-diff net never logs one twice (None: unnamed)
@@ -995,7 +996,7 @@ class Recorder:
                        | ({"actives": out["actives"]} if out.get("actives") else {})
                        | ({"retried": True} if out.get("retried") else {})
                        | ({"lines": out["lines"]} if out.get("lines") else {})
-                       | ({"preview_after": out["state_summary"]} if out.get("reason") == "turn"
+                       | ({"preview_after": self._full_summary(out)} if out.get("reason") == "turn"
                           and isinstance(out.get("state_summary"), dict) else {}), after, ids=ids)
         if tool == "catch" and isinstance(args.get("ball"), str):
             logged.append(args["ball"].casefold())   # the ball's throw is the catch's own record
@@ -1078,7 +1079,7 @@ class Recorder:
             if foe is not None and all(known) and not any(foe in f for f in known):
                 self._ensure_battle(tool, out, before, after, ids)
         if tool in BATTLE_TOOLS and out.get("reason") == "turn" and isinstance(out.get("state_summary"), dict):
-            self._preview = out["state_summary"]
+            self._preview = self._full_summary(out)
         if getattr(after, "mode", None) in ("overworld", "dialogue"):
             self._ended_foes = set()       # out of battle: a later battle with those foes is a new one
         # beside a partner the game rearranges the party itself: not a change of ours (plan's call)
@@ -1121,6 +1122,18 @@ class Recorder:
         if self.engine is None and bb is not None and ab is not None:
             for n in sorted(set(ab) - set(bb)):
                 self._emit("badge", {"badge": n}, after, shot=True, milestone="badge", ids=ids)
+
+    def _full_summary(self, out: dict) -> dict:
+        """A turn result's state_summary with the full switch_ins rows the actor kept (every foe move's prediction):
+        only when its compact rows are the very list the actor made for it, else the summary as it is."""
+        s = out["state_summary"]
+        try:
+            pair = self.switch_ins_reader() if self.switch_ins_reader else None
+        except Exception:  # noqa: BLE001 - no actor: the compact rows
+            pair = None
+        if pair and pair[1] is not None and s.get("switch_ins") is pair[0]:
+            s = {k: v for k, v in s.items() if k != "switch_ins_full"} | {"switch_ins": pair[1]}
+        return s
 
     def _shot_data(self, args, ev, party=None) -> dict:
         """Data of a ko/faint event: the actor's record plus the battle, the preview row for the move and the
