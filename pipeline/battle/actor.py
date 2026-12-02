@@ -37,7 +37,7 @@ from pipeline.battle.preview import (battle_preview, compact_turn, evolution_pac
                                      trainer_items, wild_run)
 from pipeline.battle.screen import STABLE_FRAMES, Screen, flat, prompt_kind, read_screen, stable_overworld
 from pipeline.battle.seats import PARTNER_BATTLES_SUPPORTED, POSITIONS, seat, you_battlers
-from pipeline.state.reader import BATTLE_FLAG, battle_menu_open, team_order
+from pipeline.state.reader import BATTLE_FLAG, battle_menu_open, battle_flag_on, team_order
 from pipeline.battle.state import NATURES, TURN_COUNTER, read_battle, read_turn_counter
 from pipeline.battle.switch import SwitchMixin
 from pipeline.battle.texts import FAINTED, FALLBACK, KEYS, LOST, MOVE_REFUSALS, PLAYER_FLED, WON, load_texts
@@ -335,8 +335,9 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             out.append(m if isinstance(m, Mon) else None)
         if menu_order:
             return out
-        team = team_order(out, battle_menu_open(self.profile, struct.unpack_from("<I", res[2], 4)[0],
-                                                res[3][0] if flag else None))
+        bflag = res[3][0] if flag else None
+        team = team_order(out, battle_menu_open(self.profile, struct.unpack_from("<I", res[2], 4)[0], bflag),
+                          battle_flag_on(self.profile, bflag))
         self._party_order = "team" if team is not None else "menu"   # menu: the team order is unknown (_party_list)
         return out if team is None else team
 
