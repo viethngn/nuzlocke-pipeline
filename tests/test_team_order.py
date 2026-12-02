@@ -5,6 +5,7 @@ from types import SimpleNamespace as NS
 import pytest
 
 import pipeline.state.reader as reader
+from pipeline import mcp_server
 from pipeline.battle.actor import BattleActor
 from pipeline.rom.profile import Symbol
 from pipeline.state.reader import BATTLE_FLAG, read_state, team_order
@@ -145,15 +146,19 @@ def switch_nodes(t):
             "act2": act(None, on={"A": None}), "bad": {"cb2": "party", "text": "", "on": {}}, "over": OVER}
 
 
-def test_switch_4_at_the_battle_order_menu_sends_calypso_and_choose_switch_lists_team_order():
+@pytest.mark.parametrize("prior_read", [True, False], ids=["read_before", "no_read_before"])
+def test_switch_4_at_the_battle_order_menu_sends_calypso_and_choose_switch_lists_team_order(prior_read):
     t = team()
     f = FakeBattle(switch_nodes(t), "act", party=t, player=bmon(hp=20, personality=PERS[0], name="Odysseus"),
                    vals={"act": 0})
     a = flagged(f)
-    a._party()                     # live, the recorder's read_state before the call reads the party outside the menu
+    if prior_read:
+        a._party()                 # live, the recorder's read_state before the call reads the party outside the menu
+    assert prior_read or reader._team == []      # no_read_before: only the call's own read can set the team order
     r1 = a.battle_turn({"move": 0})
     assert r1["reason"] == "choose_switch", r1
     assert [(x["slot"], x["nickname"]) for x in r1["party"]] == list(enumerate(NAMES))      # team order
+    assert all("order" not in x for x in r1["party"])
     f.vals["pcur"] = 0
     n = len(f.keys())
     r2 = a.battle_turn({"switch": 4})
@@ -189,3 +194,75 @@ def test_item_target_4_heals_calypso_the_same_pokemon_switch_4_sends():
     r = a.battle_turn({"item": "Potion", "target": 4})
     assert (r["status"], r["reason"]) == ("done", "turn"), r
     assert r["item_event"]["personality"] == CALYPSO and t[4]["hp"] == 20 and "bad" not in f.visited
+
+
+# -- the team order unknown: never a silent guess (empty cache with the menu open) -------------------------------------
+def test_read_state_party_order_is_team_normally_and_menu_when_it_cannot_be_put_back():
+    t, p = team(), flag_profile()
+    menu = fake(count=6, party=party_bytes(battle_order(t)))
+    st = read_state(menu, p)                                                         # no read outside the menu yet
+    assert (st.screen, st.party_order) == ("party_menu", "menu")
+    assert [x.nickname for x in st.party] == [d["nickname"] for d in battle_order(t)]   # the menu's order, as read
+    assert read_state(fake(cb2=BATTLE, count=6, party=party_bytes(t)), p).party_order == "team"   # menu closed
+    assert read_state(fake(count=6, party=party_bytes(battle_order(t))), p).party_order == "team"  # mapped back
+
+
+@pytest.fixture
+def menu_open(monkeypatch):
+    """The in-battle party menu open on battle order with nothing cached: the actor at that menu, the MCP reading the
+    same battle-order party through the real read_state."""
+    t = team()
+    f = FakeBattle(switch_nodes(t), "pm", party=battle_order(t), player=bmon(hp=0, personality=PERS[0], name="Odysseus"),
+                   vals={"act": 0, "pcur": 0})
+    a = flagged(f)
+    client, prof = fake(count=6, party=party_bytes(battle_order(t))), flag_profile()
+    monkeypatch.setattr(mcp_server, "_play", lambda tool, args, fn: fn())
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (client, prof, NS(battle_turn=a.battle_turn)))
+    return f, a
+
+
+def test_choose_switch_rows_say_order_menu_when_the_team_order_is_unknown(menu_open):
+    f, a = menu_open
+    rows = a._party_list()
+    assert [(x["slot"], x["nickname"]) for x in rows] == [(i, d["nickname"]) for i, d in enumerate(battle_order(team()))]
+    assert all(x["order"] == "menu" for x in rows)
+
+
+@pytest.mark.parametrize("action", [{"switch": 4}, {"item": "Potion", "target": 4}], ids=["switch", "item_target"])
+def test_a_slot_number_is_refused_when_the_team_order_is_unknown(menu_open, action):
+    f, _ = menu_open
+    r = mcp_server.battle_turn(action)
+    assert (r["status"], r["reason"]) == ("failed", "slot_order_unknown"), r
+    assert "nickname" in r["hint"] and f.presses == []
+
+
+def test_by_nickname_the_switch_still_sends_the_named_pokemon_when_the_team_order_is_unknown(menu_open):
+    f, _ = menu_open
+    r = mcp_server.battle_turn({"switch": "calypso"})
+    assert (r["status"], r["reason"]) == ("done", "turn"), r
+    assert r["switched_in"]["personality"] == CALYPSO and "go_ca" in f.visited and "go_wrong" not in f.visited
+    assert f.keys()[:6] == ["Down"] * 5 + ["A"]               # Calypso's on-screen row (5)
+
+
+@pytest.mark.parametrize("order", [{"pos": "right", "switch": 4}, {"pos": "left", "item": "Potion", "target": 4}],
+                         ids=["switch", "item_target"])
+def test_doubles_slot_numbers_are_refused_when_the_team_order_is_unknown(menu_open, monkeypatch, order):
+    f, _ = menu_open
+    seen = []
+    c, p, _ = mcp_server._get_ctx()
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (c, p, NS(battle_turn=lambda act: seen.append(act) or {})))
+    r = mcp_server.battle_turn({"orders": [{"pos": "left", "move": 1, "target": "foe_right"}, order]})
+    assert (r["status"], r["reason"]) == ("failed", "slot_order_unknown") and seen == [], r
+    mcp_server.battle_turn({"orders": [{"pos": "left", "move": 1, "target": "foe_right"}]})   # no slot: goes on
+    assert seen == [{"orders": [{"pos": "left", "move": 1, "target": "foe_right"}]}]
+
+
+def test_a_slot_number_goes_through_when_the_team_order_is_known(menu_open, monkeypatch):
+    seen = []
+    c, p, _ = mcp_server._get_ctx()
+    read_state(fake(cb2=BATTLE, count=6, party=party_bytes(team())), p)            # a read outside the menu
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (c, p, NS(battle_turn=lambda act: seen.append(act) or {})))
+    assert mcp_server._party_order() == "team"
+    mcp_server.battle_turn({"switch": 4})
+    mcp_server.battle_turn({"orders": [{"pos": "right", "switch": 4}]})
+    assert seen == [{"switch": 4}, {"orders": [{"pos": "right", "switch": 4}]}]
