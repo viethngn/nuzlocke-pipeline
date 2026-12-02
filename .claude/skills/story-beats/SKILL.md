@@ -28,7 +28,8 @@ You read files only. Never call `nuz` tools, and never edit the brief.
    ```
 
    Leave out `--from`/`--until` when the brief has no `span`. With more than one run, ids read `<run-id>:eNNNNNN`;
-   with one, `eNNNNNN`. Cite them exactly as printed.
+   with one, `eNNNNNN`. Cite them exactly as printed. Each line reads `<id> · <type> @ <place> · <what happened>`;
+   the place is missing when the log has none, and then the material does not name one.
    - A long span: read `--kinds outcome,drama` first, then `--kinds scene,mood`. Use `--about <name>` to follow one
      mon.
    - An outcome line with `?` in it (an evolution with no target, say): run `--state-at <that id>` and read the mon
@@ -48,7 +49,7 @@ You read files only. Never call `nuz` tools, and never edit the brief.
      catch that took several balls, a reused name, an evolution, a badge. Several events can make one beat; a
      routine fight makes none.
    - `## Scene openings`: moments a scene could be built on: a line an NPC said (the game's text may be quoted),
-     the first visit to a map, weather. One line each, with its id.
+     the first visit to a map, the place where something happened. One line each, with its id.
    - `## What the player felt`: the player's narration as fact and feeling, in your own words. "Before the
      rematch the player was afraid of losing a second starter [id]." Never copy the player's words, quoted or not.
      If the span has no narration, say so in one line.
@@ -70,11 +71,10 @@ You read files only. Never call `nuz` tools, and never edit the brief.
 
 ## Example
 
-Made up, from the skills' own fixture (`resources/brief-example.md`):
+Made up; the names and ids belong to no run or fixture:
 
 ```markdown
 ## Candidate beats
-- Flint dies to a wild Gustling on Route 2, at Lv8, the same name and species that died to a Gustling on Route 1
-  in the first try [try-2:e000011] [try-1:e000006]. For a teller jealous of the first Flint, the second one dying
-  the same way may sting in a way he can't admit.
+- Wren, the Cindrel caught on the first route, dies to a trainer's Gloomrat at Lv12 in Ashfield Gym, three turns
+  after surviving on 3 HP [run-b:e004210] [run-b:e004207]. The teller swore Wren would never fight that gym.
 ```

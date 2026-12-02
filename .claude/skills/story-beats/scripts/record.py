@@ -134,7 +134,8 @@ def _text(ev, names):
 
 
 def line(ev, names):
-    return " · ".join((ev["qid"], ev.get("type", "?"), " ".join(_text(ev, names).split())))
+    kind = ev.get("type", "?") + (f" @ {' '.join(str(ev['map_name']).split())}" if ev.get("map_name") else "")
+    return " · ".join((ev["qid"], kind, " ".join(_text(ev, names).split())))
 
 
 def _names_in(ev, names):
