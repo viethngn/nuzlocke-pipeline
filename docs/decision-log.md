@@ -3111,3 +3111,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** if Sonnet's play or narration falls short, compare its stretch notes with
   tides-05's before changing the guide.
 - **Refs:** main checkout `roms/seaglass-3.0-b9f4d332/runs/odyssey-01/`
+
+### D-271 · 2026-12-02 · general: catch odds never round to a certainty or to zero
+- **Context:** odyssey-01 item 439: a Great Ball on a damaged Swablu showed 100% (true chance ~0.99994).
+- **Decision:** `catch_options` reports exact 0 and exact 1 unchanged and clamps every other chance to 0.001-0.999
+  after rounding to 3 places.
+- **Why:** tools report state truthfully; a rounded 100% reads as a sure catch, a rounded 0% as a hopeless one.
+- **Cost if wrong / revisit when:** none expected; revisit if the player wants more digits near the ends.
+- **Refs:** pipeline/battle/catching.py `catch_options`, tests/test_catching.py
