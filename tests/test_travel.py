@@ -1850,3 +1850,83 @@ def test_a_flag_gate_hint_names_the_tile_a_script_moves_the_object_to():
     assert why.endswith("from the gate tile (4,106), facing down"), why      # faced from the moved tile, not the template
     plain = GateView(setters=SETTERS).check(edge("9.0:0", "9.0:1", "gate", "flag_clear:882", at=(5, 5)))[1]
     assert "moves to" not in plain
+
+
+def _ledge_sim():
+    """Map 0.0: a north land (y 0..2) and a south land (y 3..4) with a ledge between; the graph records only the
+    ledge's first top tile, at=(3, 2). Player at (0, 0)."""
+    g = Graph(nodes=[node("0.0", 0), node("0.0", 1)],
+              edges=[edge("0.0:0", "0.0:1", "gate", "ledge", at=(3, 2))])
+    labels = {"0.0": {**{(x, y): 0 for x in range(6) for y in range(3)}, **{(x, y): 1 for x in range(3, 6) for y in (3, 4)}}}
+    sim = Sim(pos=(0, 0))
+    sim._travel_nav = Nav(g)
+    sim._regions = lambda key: (labels[key], lambda i: f"{key}:{i}")
+    return sim
+
+
+def test_a_ledge_leg_whose_recorded_tile_is_behind_an_object_is_crossed_by_another_hop():
+    """note 443 (Jagged Pass): a beaten Hiker in a 1-tile corridor to the edge's `at` tile; another hop was open."""
+    from pipeline.exec.executor import _why_unreachable
+    from pipeline.state.reader import MAP_OFFSET
+    w = flat_world(8, 3)
+    for x in range(8):
+        for y in (0, 2):
+            w.grid[(y + MAP_OFFSET) * w.grid_width + x] = 1 << 10
+    sim = _ledge_sim()
+    sim.on_walk = lambda sim, x, y: ({"status": "failed", "reason": "unreachable", "steps": 0, "hint": _why_unreachable(
+        w, (x, y), False, False, start=(0, 1), start_elev=0, objects=[Obj(9, 3, 1, 0, 0, False)])}
+        if (x, y) == (3, 2) else None)
+    r = sim.travel_to([0, 0, 4, 4])
+    assert r["status"] == "done" and r["reason"] == "reached"
+    assert (3, 2, False) not in sim.walks                     # the edge's own `at` tile is no longer walked first
+    assert sim.walks[0][:2] == (3, 3) and sim.walks[-1][:2] == (4, 4)
+    assert r["legs"][0]["gate"] == "ledge" and r["legs"][0]["result"] == "done/reached"
+
+
+def test_a_far_side_tile_an_object_stands_on_is_skipped_for_the_next():
+    sim = _ledge_sim()
+    sim.on_walk = lambda sim, x, y: ({"status": "failed", "reason": "occupied", "steps": 0, "occupied": {"local_id": 9, "at": [x, y]},
+                                      "hint": f"object local id 9 stands on ({x},{y})"} if (x, y) == (3, 3) else None)
+    e = sim._travel_nav.graph.edges[0]
+    r = sim._do_edge(sim._travel_nav, e, sim._state(), sim.world, True, {"needed_legs": []}, {"leg": 1})
+    assert r["status"] == "done" and sim.walks[:2] == [(3, 3, False), (4, 3, False)]
+
+
+def test_a_ledge_leg_with_every_hop_blocked_says_object_in_the_way_naming_the_object_and_tile():
+    from pipeline.exec.executor import _why_unreachable
+    from pipeline.state.reader import MAP_OFFSET
+    w = flat_world(8, 3)
+    for x in range(8):
+        for y in (0, 2):
+            w.grid[(y + MAP_OFFSET) * w.grid_width + x] = 1 << 10
+    why = _why_unreachable(w, (6, 1), False, False, start=(0, 1), start_elev=0, objects=[Obj(9, 3, 1, 0, 0, False)])
+    assert why == "object local id 9 at (3,1) is in the way"
+    sim = _ledge_sim()
+    sim.on_walk = lambda sim, x, y: {"status": "failed", "reason": "unreachable", "steps": 0, "hint": why}
+    r = sim.travel_to([0, 0, 4, 4])
+    assert r["status"] == "failed" and r["reason"] == "unreachable"
+    assert "object local id 9 at (3,1) is in the way" in r["hint"]
+    assert len(sim.walks) > 1                                 # every near far-side tile was tried before giving up
+
+
+def test_a_ledge_leg_with_nothing_in_the_way_still_crosses():
+    sim = _ledge_sim()
+    r = sim.travel_to([0, 0, 4, 4])
+    assert r["status"] == "done" and sim.walks == [(3, 3, False), (4, 4, False)]
+
+
+def test_a_ledge_leg_walk_keeps_avoid_grass_fight_trainers_and_detour_limit():
+    sim = _ledge_sim()
+    seen = []
+
+    def walk(x, y, *, avoid_grass=True, max_steps=200, swim=False, fight_trainers=False, confirm=True, detour_limit=1.5):
+        seen.append((avoid_grass, fight_trainers, detour_limit))
+        sim.s.x, sim.s.y = x, y
+        return {"status": "done", "reason": "reached", "steps": 1}
+    sim.walk_to = walk
+    sim.travel_to([0, 0, 4, 4], avoid_grass=False, fight_trainers=True, detour_limit=None)
+    assert seen and set(seen) == {(False, True, None)}
+    seen.clear()
+    sim.s.x, sim.s.y = 0, 0
+    sim.travel_to([0, 0, 4, 4])
+    assert seen and set(seen) == {(True, False, 1.5)}
