@@ -111,7 +111,7 @@ class SwitchMixin:
 
     def _cursor_is(self, pers: int, idx: int) -> bool:
         """From RAM, right now: the party menu cursor is on `idx` and gPlayerParty[idx] has personality `pers`."""
-        party = self._party()
+        party = self._party(menu_order=True)
         return self._pm_view().cursor == idx and idx < len(party) and party[idx] is not None \
             and party[idx].personality == pers
 
@@ -127,7 +127,7 @@ class SwitchMixin:
         screen = self._screen()
         # shortcut: fixed settle, no input-ready signal discovered; upgrade if one is found
         self._wait(call, SETTLE_FRAMES)             # callback2 flips before the menu takes input (a first key is lost)
-        party = self._party()                       # read after the menu opened: it lists the active Pokémon first
+        party = self._party(menu_order=True)                       # read after the menu opened: it lists the active Pokémon first
         idx = next((i for i, m in enumerate(party) if m is not None and m.personality == pers), None)
         if idx is None:
             return self._res(call, "failed", "illegal_action", self._basic(None, screen),

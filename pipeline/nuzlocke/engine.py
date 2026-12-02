@@ -300,7 +300,7 @@ class RulesEngine:
         if isinstance(action, dict) and "item" in action:
             return self._battle_item_check(action, state) or self._partner_slot(action.get("target"), state)
         if isinstance(action, dict) and "switch" in action:
-            # the slot indexes gPlayerParty as read now (the menu's battle order), as the actor's own pick does
+            # the slot is team order: read_state puts the in-battle party menu's battle order back, as the actor does
             return (self._switch_slot(action["switch"], state)
                     or self._partner_slot(action["switch"], state))
         if tool == "choose_party":
