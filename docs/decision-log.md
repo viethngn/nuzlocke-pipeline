@@ -3383,7 +3383,8 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   full], note}` and the note says the variant is the player's call (no pick by the run's starter or gender, as
   D-287/D-288 keep). The name's other entries are `other_ids: [{id, segment}]` (was a bare id list). All fights
   behind the run: `{name, note, other_ids}`. A name whose entries have no segment at all keeps the old {error,
-  did_you_mean, matches}. `boss_info(id)` is unchanged. `next_boss` gives every sheet of the segment boss's fight
+  did_you_mean, matches}. `boss_info(id)` is unchanged, and a query that normalises to one boss's id ("MAY-529",
+  "may 529") counts as that id. `next_boss` gives every sheet of the segment boss's fight
   (same key); `vs_party=True` adds `matchup`/`exp` to each sheet. recap's `next_boss.id` becomes the id list for a
   multi-sheet fight.
 - **Why:** a name used to return either one sheet or an error listing every fight, so the player had to guess the id

@@ -790,6 +790,9 @@ def boss_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
     if name_or_id in by_id:
         return _boss_view(ex, by_id[name_or_id])
     q = _norm(name_or_id)
+    same_id = [b for b in bosses if _norm(b["id"]) == q]     # "MAY-529", "may 529": an id in another spelling
+    if len(same_id) == 1:
+        return _boss_view(ex, same_id[0])
     hits = [b for b in bosses if _norm(b["name"]) == q or _norm(b["id"]) == q]
     # every fight of that name stays (no starter or gender picks one): which one applies is the player's call
     if any(b.get("segment") for b in hits):
