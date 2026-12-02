@@ -438,7 +438,7 @@ def test_learn_move_none_refused_while_the_forget_screen_is_open():
 
 
 # -- tides-04 stretch 4 (notes item 98): the forget screen is the summary screen's heap struct, it fades in -------------
-LEARNED = [dict(PARTY4[0], moves=m) for m in ((52, 45, 10, 22), (33, 52, 10, 22), (33, 45, 52, 22))]
+LEARNED = [dict(PARTY4[0], moves=m) for m in ((52, 45, 10, 22), (33, 52, 10, 22), (33, 45, 52, 22), (33, 45, 10, 52))]
 
 
 def live_like(slot=None):
@@ -878,9 +878,39 @@ def _no_forget_a(f, n0, r, keys):
 @pytest.mark.parametrize("fn", [lambda k, row: row if k == 1 else row - 1,      # lags a row behind the Down
                                 lambda k, row: row if k == 1 else row + 1],     # jumps a row past it
                          ids=["lag", "jump"])
-def test_a_copy_that_parts_during_navigation_stops_before_a(fn):
+def test_a_copy_that_parts_during_navigation_is_dropped_and_the_slot_forgotten(fn):
+    """The real byte reads the wanted row after the Down: the copy that does not is dropped, the slot is forgotten."""
     f, a, n0 = live_like(2)
     copy_reads(f, fn)
+    r = a.learn_move(2, "x")
+    assert r["status"] == "done" and f.vals["forget"] == 2 and _learned(r)[0]["forgot"] == "Scratch", r
+    assert [k for _, k in f.presses[n0:]][:8] == ["A", *CAL, "Down", "Down", "A"]
+
+
+def test_live_a_copy_that_sticks_at_row_2_is_dropped_and_slot_3_forgotten():
+    """Live: a calibrated copy tracked the forget cursor on rows 0-2 only; learn_move(forget=3) failed menu_desync
+    "forget cursor is -1, expected 3 after Down". The copy is dropped at row 3 and Vine Whip (slot 3) is forgotten."""
+    f, a, n0 = live_like(3)
+    copy_reads(f, lambda k, row: min(row, 2))
+    r = a.learn_move(3, "x")
+    assert r["status"] == "done" and f.vals["forget"] == 3 and _learned(r)[0]["forgot"] == "Vine Whip", r
+    assert [k for _, k in f.presses[n0:]][:9] == ["A", *CAL, "Down", "Down", "Down", "A"]
+
+
+def test_no_candidate_on_the_wanted_row_still_stops_before_a():
+    """After the Down neither byte reads row 1 (the copy jumps to 2, the real one lags at 0): all are kept, they
+    disagree, so menu_desync with no A on a move."""
+    from tests.helpers.fake_battle import SUMBLK
+    f, a, n0 = live_like(2)
+    copy_reads(f, lambda k, row: row if k == 1 else row + 1)
+    read, k = f.read, [0]
+
+    def rd(addr, n):
+        if addr != SUMBLK:
+            return read(addr, n)
+        k[0] += 1
+        return bytes([f.vals["forget"] - (k[0] > 1)])
+    f.read = rd
     r = a.learn_move(2, "x")
     _no_forget_a(f, n0, r, ["A", *CAL, "Down"])
     assert "the forget cursor is -1, expected 1 after Down" in r["hint"]
