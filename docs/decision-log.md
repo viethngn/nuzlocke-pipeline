@@ -3368,3 +3368,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** So the player never plans on the first sheet only. Checked on Seaglass 3.0's extraction: Sidney, Phoebe, Glacia, Drake and Wallace each have one sheet; gym leaders have four extra rematch sheets each and rivals several by starter. `boss_info` by name returns the segment's sheet in full and the others only as `other_ids`; with no segment sheet it returns all as `matches`.
 - **Cost if wrong / revisit when:** if a player misses an `other_ids` sheet, make `boss_info` inline every sheet.
 - **Refs:** pipeline/nuzlocke/lookups.py `boss_info`; roms/seaglass-3.0-b9f4d332/extracted/bosses.json; D-287.
+
+### D-291 · 2026-12-02 · general: heal_at_center lists `centers` only when the player must pick a Center
+- **By:** user
+- **Scope:** general
+- **Decision:** `heal_at_center` attaches `centers` (and `steps_note`) only on the stops where the player has to choose a Center: interrupted/choose_center (the pick is not the nearest) and failed/no_path. Every other result (done, a wild battle, trainer_ahead, encounter_at_risk, dialogue, ...) keeps `center` only (which one and why). The trainer_ahead hint and `center.why` no longer point at `centers`. `buy`/`sell` already attach their list (`sold_at`) only on not_sold_here and no_path, so they are unchanged.
+- **Why:** The full list was about 4k tokens on every result in live play, including a stop for a wild battle on the way, where it is no use.
+- **Cost if wrong / revisit when:** on trainer_ahead the player no longer sees the other Centers; if it needs to pick another there, add `centers` to that stop.
+- **Refs:** pipeline/exec/field.py `CENTERS_STOPS`, pipeline/mcp_server.py, pipeline/guide.py
