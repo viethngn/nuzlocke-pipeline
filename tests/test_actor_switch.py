@@ -164,10 +164,10 @@ def test_the_slot_must_still_hold_the_chosen_pokemon_when_the_cursor_gets_there(
     f, a = mk(pm_nodes(), "pm", known=KNOWN, party_menu=True, party=PARTY4, player=bmon(hp=0, personality=HOT))
     real, calls = a._party, []
 
-    def shifting():
+    def shifting(**kw):
         calls.append(1)
-        p = real()
-        return p if len(calls) <= 3 else [p[0], p[2], p[1]]          # swapped after the plan was made
+        p = real(**kw)
+        return p if len(calls) <= 4 else [p[0], p[2], p[1]]          # swapped after the plan was made
     a._party = shifting
     r = a.battle_turn({"switch": 2})
     assert r["status"] == "failed" and r["reason"] == "menu_desync", r
