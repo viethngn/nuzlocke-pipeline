@@ -3228,3 +3228,15 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** tools hold no game logic; the player decides which sheet applies and how the AI will play.
 - **Cost if wrong / revisit when:** rival results are larger (route-110 trainers ~104 chars each).
 - **Refs:** pipeline/exec/executor.py `room_objects`, pipeline/nuzlocke/lookups.py `_variant_tags`, `TEAM_NOTE`
+
+### D-279 · 2026-12-02 · general: a ledge leg hops from any open tile of the ledge
+- **By:** claude
+- **Scope:** general
+- **Context:** odyssey-01 item 443: a beaten Hiker in a 1-tile corridor blocked the way to the ledge edge's recorded
+  `at` tile; travel_to failed "object in the way" though another hop of the same ledge was open.
+- **Decision:** `_do_edge` no longer walks to the ledge's `at` first; it goes straight to `_cross`, whose walk_to picks
+  any hop (a bumped object's tile is blocked and replanned). `_cross` skips a far-side tile an object stands on.
+  "object in the way" (naming the object and tile) stays for when no route exists.
+- **Why:** a graph edge's sample tile is not the only way over a ledge.
+- **Cost if wrong / revisit when:** a ledge leg may take a different hop than before.
+- **Refs:** pipeline/exec/travel.py `_do_edge`, `_cross`; tests/test_travel.py
