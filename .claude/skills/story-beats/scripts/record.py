@@ -112,7 +112,7 @@ def _text(ev, names):
             move = mine[move].get("move") if move < len(mine) else f"move {move}"
         used = f"used {move}" if move is not None else ", ".join(act) or "turn"
         close = [f"{h.get('target')} left at {h['hp_after']} HP" for h in d.get("hits") or []
-                 if h.get("side") == "foe" and isinstance(h.get("hp_after"), int) and h["hp_after"] > 0]
+                 if h.get("side") == "foe" and h.get("damage") and isinstance(h.get("hp_after"), int) and h["hp_after"] > 0]
         return "; ".join([used, *close])
     if t == "ko":
         h = d.get("hit") or {}
@@ -148,6 +148,7 @@ def _names_in(ev, names):
     hit = d.get("hit") or {}
     out = [d.get("from"), d.get("to"), (cause.get("attacker") or {}).get("species"),
            hit.get("attacker"), hit.get("target")]
+    out += [h.get(k) for h in d.get("hits") or [] for k in ("attacker", "target")]
     for m in mons:
         out += [m.get("nickname"), m.get("name"), m.get("mon")]
         if m.get("species") is not None:

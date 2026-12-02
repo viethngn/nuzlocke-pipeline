@@ -65,7 +65,9 @@ def test_from_until_and_about():
 
 def test_about_matches_species_name_and_kinds_take_types():
     evs = record.load_runs([TRY2])
-    assert [e["id"] for e in record.select(evs, about="sproutling")] == ["e000000", "e000005", "e000006"]
+    # real battle lines name our mon by nickname, so a species search finds only outcome lines
+    assert [e["id"] for e in record.select(evs, about="sproutling")] == ["e000000", "e000006"]
+    assert [e["id"] for e in record.select(evs, about="moss")] == ["e000000", "e000004", "e000005", "e000006"]
     assert [e["id"] for e in record.select(evs, kinds=["level_up", "scene"])] == ["e000002", "e000003", "e000007"]
 
 
@@ -78,8 +80,10 @@ def test_line_names_the_place():
 
 def test_turn_line_shows_our_mon_left_on_low_hp():
     evs = record.load_runs([TRY2]); names = record.species_names(TRY2)
-    assert record.line(evs[4], names).endswith("used Vine Lash; Sproutling left at 3 HP")
-    hits = [{"side": "you", "target": "Gustling", "hp_after": 2}, {"side": "foe", "target": "Moss", "hp_after": 0}]
+    assert record.line(evs[4], names).endswith("used Vine Lash; Moss left at 3 HP")
+    hits = [{"side": "you", "target": "Gustling", "damage": 5, "hp_after": 2},
+            {"side": "foe", "target": "Moss", "damage": 9, "hp_after": 0},
+            {"side": "foe", "move": "Growl", "target": "Moss", "damage": None, "hp_before": 19, "hp_after": 19}]
     assert "left at" not in record.line({"qid": "e1", "type": "turn", "data": {"hits": hits}}, names)
 
 
