@@ -259,20 +259,28 @@ class MenuDriver:
         raise MenuError("menu_desync", f"{what}: pressed {key} {2 if retry else 1}x and the expected state never showed; "
                         f"{seen}", f["screen"], f)
 
-    def move_cursor(self, sym: str | int, target: int, what: str) -> None:
-        """Down/Up until the u8 at ``sym`` (a symbol or an address) is ``target``; every press must change it (retry once)."""
-        addr = self._addr(sym) if isinstance(sym, str) else sym
-        cur = self.c.read(addr, 1)[0]
+    def move_cursor(self, sym: str | int | list[int], target: int, what: str) -> None:
+        """Down/Up until the u8 at ``sym`` (a symbol, an address, or a list of candidate addresses) is ``target``; every
+        press must change it (retry once). With candidates, those that do not read the row a press wanted are dropped
+        from the list after it (a byte that stopped tracking the cursor), unless none reads it."""
+        addrs = sym if isinstance(sym, list) else [self._addr(sym) if isinstance(sym, str) else sym]
+        cur = self.c.read(addrs[0], 1)[0]
         for _ in range(16):
             if cur == target:
                 return
             key = "Down" if cur < target else "Up"
             before = cur
+            want = cur + 1 if key == "Down" else cur - 1
+
+            def read() -> int:
+                got = [(a, self.c.read(a, 1)[0]) for a in addrs]
+                addrs[:] = [a for a, v in got if v == want] or addrs
+                return dict(got)[addrs[0]]
             self.tap(key, 20)
-            cur = self.c.read(addr, 1)[0]
+            cur = read()
             if cur == before:
                 self.tap(key, 20)                         # a dropped press: once more
-                cur = self.c.read(addr, 1)[0]
+                cur = read()
                 if cur == before:
                     raise MenuError("menu_desync", f"{what}: cursor stuck at {cur} on {key}", self.screen())
         raise MenuError("menu_desync", f"{what}: cursor never reached {target} (at {cur})", self.screen())
