@@ -3372,7 +3372,7 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 ### D-291 · 2026-12-02 · general: heal_at_center lists `centers` only when the player must pick a Center
 - **By:** user
 - **Scope:** general
-- **Decision:** `heal_at_center` attaches `centers` (and `steps_note`) only on the stops where the player has to choose a Center: interrupted/choose_center (the pick is not the nearest) and failed/no_path. Every other result (done, a wild battle, trainer_ahead, encounter_at_risk, dialogue, ...) keeps `center` only (which one and why). The trainer_ahead hint and `center.why` no longer point at `centers`. `buy`/`sell` already attach their list (`sold_at`) only on not_sold_here and no_path, so they are unchanged.
+- **Decision:** `heal_at_center` attaches `centers` (and `steps_note`) only on the stops where the player has to choose a Center: interrupted/choose_center (the pick is not the nearest), interrupted/trainer_ahead (the hint offers another Center with `town=`) and failed/no_path. Every other result (done, a wild battle, encounter_at_risk, dialogue, ...) keeps `center` only (which one and why). The `center.why` no longer points at `centers`. `buy`/`sell` already attach their list (`sold_at`) only on not_sold_here and no_path, so they are unchanged.
 - **Why:** The full list was about 4k tokens on every result in live play, including a stop for a wild battle on the way, where it is no use.
-- **Cost if wrong / revisit when:** on trainer_ahead the player no longer sees the other Centers; if it needs to pick another there, add `centers` to that stop.
+- **Cost if wrong / revisit when:** trainer_ahead pays the list (about 4k tokens) even when the player just fights through; drop it from `CENTERS_STOPS` if players never pick another Center there.
 - **Refs:** pipeline/exec/field.py `CENTERS_STOPS`, pipeline/mcp_server.py, pipeline/guide.py
