@@ -3148,3 +3148,20 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the decision must survive to `learn_move`; the player must see what the screen is.
 - **Cost if wrong / revisit when:** a slot that never reads again waits until the call's frame limit.
 - **Refs:** pipeline/battle/actor.py `_on_other`, pipeline/mcp_server.py `_add_evo_scene`, tests/test_actor_learn.py
+
+### D-274 · 2026-12-02 · general: flag hints follow scripted object moves; unreachable sellers are no_path
+- **By:** claude
+- **Scope:** general
+- **Context:** odyssey-01 items 414 and 427. Petalburg's blocker hint said "talk to object 1 at 8.1 (4,2)", but a map
+  script moves that object (`setobjectxyperm`) to (4,107). In Dewford, `buy("Super Potion")` said not_sold_here when
+  the sellers exist but no walking path reaches them (an island reached by boat).
+- **Decision:**
+  - flag_setters records `moved_to` for object rows from `setobjectxyperm` (any script) and `setobjectxy` (map scripts
+    only; object/coord-script moves are mid-cutscene and ignored; variable arguments skipped). Hints name the moved
+    tile, and the gate-facing check tries it.
+  - Several sellers with no walking path: `buy` returns failed/no_path with `sold_at`, and the hint says a boat or
+    other scripted ride, or a closed gate, is needed first.
+- **Why:** hints must point where the player can act; "not sold" was false.
+- **Cost if wrong / revisit when:** live hints change only after `nuz extract --only flag_setters` (not run during the
+  live run). A single unreachable seller still returns travel_to's own no_path without `sold_at`.
+- **Refs:** pipeline/rom/extract/flags.py, pipeline/exec/travel.py `_moved_text`, pipeline/exec/mart.py `_reach_clerk`
