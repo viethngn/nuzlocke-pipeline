@@ -1574,3 +1574,24 @@ cap 31** → Go-Goggles from May. No deaths, no catches. 7 `narrate` lines (the 
 443. `[world]` A beaten Hiker Eric in a 1-tile corridor made `travel_to` fail "object in the way"; a hand `step` down
      the ledge passed. May's Go-Goggles scene triggers only after the Heat Badge, near the gym door; it interrupted
      `heal_at_center` (dialogue).
+
+## Run odyssey-01, stretch 11 (Sonnet player, about 285 tool calls), 2026-12-02
+Mauville (Poke Balls) → Route 111 desert (Trapinch Charybdis) → Jagged Pass (Drowzee Phemius; Nausicaa poisoned to
+10 HP, Argos tanked) → Route 115/116 trainers (Nob, Marlene, Collector Hector) → Petalburg Gym (Randall, Alexia, Berke;
+Mary, George, Parker and Jody skipped by the "Gym Leader's Room" door) → **Norman beaten: badge 5, cap 33** (Argos on
+Slaking's loaf turns, Calypso woke from Yawn to finish Politoed). TM42 Facade and HM03 Surf. No deaths. Stopped healed
+and saved in Petalburg's Center. 10 `narrate` lines (the player spent its calls on the long Slaking and Politoed fights).
+Played on the tools from main (c467f325): the fix batch D-271..D-286 was not live yet.
+
+444. `[world]` Jagged Pass: `travel_to`/`heal_at_center` stopped "blocked" at (14,24)->(15,24); five hand `step` right
+     crossed the ledge. Likely the ledge family of 443 (D-279 not live yet): recheck after the merge.
+445. `[world]` `find_encounter(land)` on Route 111 said no_reachable_encounter_tiles, while `travel_to [0,26,30,101]`
+     through the Rock Smash gate walked into the desert grass. On Jagged Pass it found the grass only after
+     `walk_to(11,12, confirm=True, avoid_grass=False)`.
+446. `[check]` `battle_preview` showed 200-1000% damage against Diglett and Trapinch, and "guaranteed OHKO" at 49-59%
+     against a foe at 32% HP. The second is right (it is of max HP); check whether the first is overkill against
+     current HP or a misread.
+447. `[rough]` Petalburg Gym's doors open only with `press_buttons` [Up, A, A, A] from the tile below; `walk_to` and
+     `interact` did not. Its Cooltrainers fight only on `interact`. `advance_dialog` stopped at its 77-press budget in
+     the post-badge scene and needed a second call.
+448. `[text]` Slaking's Truant phase read "unknown" in the preview the turn after Norman's Hyper Potion.
