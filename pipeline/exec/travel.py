@@ -376,7 +376,7 @@ class GateView:
         if objs:
             one = len(objs) == 1
             who = (f"the object{'' if one else 's'} at " + _first3(
-                [f"{o['map']} ({o['at'][0]},{o['at'][1]}) (local id {o['local_id']})" for o in objs])
+                [f"{o['map']} ({o['at'][0]},{o['at'][1]}) (local id {o['local_id']}){_moved_text(o)}" for o in objs])
                 + f" block{'s' if one else ''} this way until flag {n} is set")
         else:
             who = f"story flag {n} not set yet (an NPC or object still blocks the way)"
@@ -396,16 +396,24 @@ def _first3(parts: list[str], sep: str = ", ") -> str:
     return sep.join(parts[:3]) + (f" and {len(parts) - 3} more" if len(parts) > 3 else "")
 
 
+def _moved_text(r: dict) -> str:
+    """Where a script of its map moves an object row (`moved_to`), after its template tile `at`; "" when none does."""
+    to = r.get("moved_to")
+    return (", which a script of its map moves to " + " or ".join(f"({x},{y})" for x, y in to)
+            + " (it stands there once that script has run, usually before you can reach it)") if to else ""
+
+
 def _setter_text(r: dict, item=lambda i: f"item {i}", edge: dict | None = None) -> str:
     """One setter of flag_setters.json in words: where, and what its script checks first (`item`: id -> name). An object
     next to the gate tile of `edge` (the tile the gate is crossed from) is talked to from there."""
     xy = f"({r['at'][0]},{r['at'][1]})" if r.get("at") else ""
     src = r["source"]
     if src == "object":
-        s = f"talking to object {r['local_id']} at {r['map']} {xy}"
+        s = f"talking to object {r['local_id']} at {r['map']} {xy}{_moved_text(r)}"
         if edge and r.get("at") and r["map"] == edge.get("map"):
+            spots = {tuple(t) for t in [r["at"], *r.get("moved_to", [])]}
             d = next((d for d, (dx, dy) in DELTA.items()
-                      if (edge["at"][0] + dx, edge["at"][1] + dy) == tuple(r["at"])), None)
+                      if (edge["at"][0] + dx, edge["at"][1] + dy) in spots), None)
             if d:
                 s += f" from the gate tile ({edge['at'][0]},{edge['at'][1]}), facing {d}"
     elif src == "coord":

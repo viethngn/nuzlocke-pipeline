@@ -740,8 +740,8 @@ def test_no_reachable_seller_among_several_presses_nothing_and_says_where_it_is_
     ex, went = shop_exec(g, {"1.2", "3.3"})
     ex._routes = lambda keys, s, limit=4: []
     r = ex.buy("Potion", 1)
-    assert (r["status"], r["reason"], went, g.log) == ("failed", "not_sold_here", [], [])
-    assert "can be reached" in r["hint"] and [x["map"] for x in r["sold_at"]] == ["1.2", "3.3"]
+    assert (r["status"], r["reason"], went, g.log) == ("failed", "no_path", [], [])
+    assert "no walking path" in r["hint"] and [x["map"] for x in r["sold_at"]] == ["1.2", "3.3"]
 
 
 def test_a_done_buy_says_which_shop_it_went_to():
