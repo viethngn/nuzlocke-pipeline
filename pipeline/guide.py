@@ -173,13 +173,19 @@ TOPICS: dict[str, dict] = {
                              "boss stands (empty, with `at_unknown: true`, when the data has none). Also `maps`, "
                              "`segment`, `cap`, `kind`, `class`. `notes`: the ROM wiki lines of the boss's areas that"
                              " name it (its name as written or in capitals, or its id in a note's topic), as "
-                             "area_info's `notes` (`notes_left_out`). A name shared by several fights returns {error,"
-                             " did_you_mean: [every id], matches: [{id, name, class, segment, kind, maps, team: "
-                             "[\"Species LvN\"], for_starter?, player_gender?}]} (none cut, no variant left out: a "
-                             "rival's fights for every starter and both player genders are all listed): pick the one "
-                             "you face; when only one of them has a segment it is returned with `other_ids`. A rival "
-                             "fight (view or match) carries the ROM's tags as data: `for_starter`, the player's starter "
-                             "species the fight is for, and `player_gender`, each when the data gives it. "
+                             "area_info's `notes` (`notes_left_out`). An id gives that one sheet. A name gives its "
+                             "upcoming fight: the entries of that name with the same segment and the same maps, the "
+                             "earliest (segment order, then the ROM's order within a segment) not behind the run's "
+                             "segment and not beaten (no run: the earliest). One sheet comes flat as above; several "
+                             "(variants: every starter and both player genders, none left out) come as {name, "
+                             "segment, sheets: [each in full], note}: which one you face is your call. The name's "
+                             "other entries (other fights, rematches with no segment) are `other_ids`: [{id, "
+                             "segment}], open one by id. Every fight behind the run: {name, note, other_ids}. A name "
+                             "whose entries have no segment at all returns {error, did_you_mean: [every id], matches: "
+                             "[{id, name, class, segment, kind, maps, team: [\"Species LvN\"], for_starter?, "
+                             "player_gender?}]}. A rival fight (view or match) carries the ROM's tags as data: "
+                             "`for_starter`, the player's starter species the fight is for, and `player_gender`, each "
+                             "when the data gives it. "
                              "vs_party=True adds `matchup`: per boss Pokemon {foe, level, item, ability or "
                              "ability_one_of, nature, field?, vs: [{name, foe_best, my_best, faster, warnings?}]}, "
                              "one entry per living party member of yours (the dead, a partner's and unreadable slots "
@@ -219,7 +225,8 @@ TOPICS: dict[str, dict] = {
                              "`did_you_mean` with ids like \"<name>-<trainer id>\".",
                 "next_boss": "Without readable badges it returns {error} with `unknown`; past the last badge, when "
                              "the log cannot tell which league boss is next, {error, did_you_mean}; `assumed_badges: "
-                             "0` without a run."}},
+                             "0` without a run. `boss` is the segment boss's fight as boss_info gives it by name: "
+                             "flat for one sheet, `sheets` for several."}},
     "rules": {"question": "What do the Nuzlocke rules allow?",
               "tools": {"area_info": "whether the area's encounter is used and what counts as a dupe",
                         "catch": "refuses throws the rules block (see its `rules` block)",

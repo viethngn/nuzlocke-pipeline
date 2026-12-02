@@ -1011,8 +1011,10 @@ def species_info(name: str) -> dict:
 
 @mcp.tool()
 def boss_info(name_or_id: str, vs_party: bool = False) -> dict:
-    """[look] A boss trainer by name or id: its team sheet (party list, not send-out order; levels, moves, held items, IVs, ability or `ability_one_of`), the bag `items`, the segment, the level cap, `at` (where it stands) and `notes` (ROM wiki lines). An ambiguous name returns {error, did_you_mean, matches}. `vs_party=True` adds `matchup` (each boss Pokémon against each living party member: best hits both ways, who is faster; numbers only) and `exp` (the team's exp per member vs the cap); needs the emulator. Read-only. Details: help("bosses")"""
+    """[look] A boss trainer by name or id: its team sheet (party list, not send-out order; levels, moves, held items, IVs, ability or `ability_one_of`), the bag `items`, the segment, the level cap, `at` (where it stands) and `notes` (ROM wiki lines). A name gives every sheet of its upcoming fight (`sheets` if several); other fights: `other_ids`. `vs_party=True` adds per sheet `matchup` (each boss Pokémon vs each living member: best hits both ways, who is faster) and `exp` (the team's exp per member vs the cap); needs the emulator. Read-only. Details: help("bosses")"""
     out = _lookup("boss_info", name_or_id=name_or_id)
+    if vs_party and "sheets" in out:
+        return {**out, "sheets": [{**s, **_vs_party(s)} for s in out["sheets"]]}
     return {**out, **_vs_party(out)} if vs_party and "team" in out else out
 
 
@@ -1050,7 +1052,7 @@ def _vs_party(view: dict) -> dict:
 
 @mcp.tool()
 def next_boss() -> dict:
-    """[look] The next boss for the run's badge count: the boss_info view of it and the level cap. Without a run it assumes 0 badges and says so. Read-only. Details: help("bosses")"""
+    """[look] The next boss for the run's badge count: the boss_info view of its fight and the level cap. Without a run it assumes 0 badges and says so. Read-only. Details: help("bosses")"""
     return _lookup("next_boss")
 
 
