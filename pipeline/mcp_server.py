@@ -346,6 +346,20 @@ def _add_battle_block(ex, out: dict) -> None:
         out["battle"] = block
 
 
+def _add_evo_scene(ex, st, out: dict) -> None:
+    """An evolution scene the battle actor owns reads as mode "unknown": say so, naming its open learn question."""
+    b = getattr(ex, "_battle", None)     # _battle, not .battle: never builds the actor here
+    try:
+        if st.mode == "battle" or b is None or b._evo is None or not b.in_evolution_scene():
+            return
+    except Exception:  # noqa: BLE001 - unread: the plain state stands
+        return
+    pend = b._pending_learn or {}
+    out["evolution_scene"] = (f"{pend.get('mon')} learning {pend['move']}: answer with learn_move(forget=slot or None)"
+                              if pend.get("evo") and pend.get("move") else
+                              'an evolution scene after the battle: battle_turn({"evolution": "allow"|"cancel"})')
+
+
 @mcp.tool()
 def get_state(detail: bool | str = False) -> dict:
     """[look] Current game state: mode, map, position, party; `map_name` (the map's own name) and `town`. In a battle it adds `battle`; after a lost run `run_over`. `detail`: False, True (adds `objects`: every object of the map with its kind, `exits`, the nearest `tall_grass` and `water`; outside the overworld and dialogue `objects_unavailable`) or "grid" (adds `grid`: a text picture of the room). Read-only. Details: help("walking")"""
@@ -359,6 +373,7 @@ def get_state(detail: bool | str = False) -> dict:
             out = _map_place(p, st, st.summary())
             if st.mode == "battle":
                 _add_battle_block(ex, out)
+            _add_evo_scene(ex, st, out)
             if detail == "grid":
                 out["grid"] = ex.room_grid(st) if st.mode in ("overworld", "dialogue") else \
                     {"error": f"no room grid in mode {st.mode}"}
@@ -370,6 +385,7 @@ def get_state(detail: bool | str = False) -> dict:
         out.update(map=[st.map_group, st.map_num], pos=[st.x, st.y])
         if st.mode == "battle":
             _add_battle_block(ex, out)
+        _add_evo_scene(ex, st, out)
         if st.mode in ("overworld", "dialogue"):
             world = ex.world_cache.get(c, p, ex.rom, st)
             out["exits"] = exits(world)
