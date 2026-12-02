@@ -680,7 +680,7 @@ def _level_cap_now():
 
 @mcp.tool()
 def grind(move: int | str, target_level: int | None = None, max_battles: int = 20, reason: str | None = None) -> dict:
-    """[act] Fight wild battles on a used area's land tiles (grass, cave floor) with your lead (the first party member that is not an Egg) and the one damaging move you name (`move`: its slot counted from 0 or its name), up to `target_level` (default and maximum: the level cap; 100 with caps off), at most `max_battles`. It never reorders, switches, runs, heals, uses items or sets the Exp. Share. Ends done/target_reached or max_battles; stops between battles on a fainted member, a status, no PP or a find_encounter stop. Inside a battle it hands the open battle back with the `preview` that caused it, nothing more pressed (interrupted/danger, cap_limit, trapped, move_locked and more): play it with battle_turn. Returns `battles`, `turns`, `target`, `cap`, `lead` and `exp_share`, and records a `grind_session` event. `reason` is logged. Details: help("grind")"""
+    """[act] Fight wild battles on a used area's land tiles with your lead (the first non-Egg) and the damaging move you name (`move`: its slot counted from 0 or its name; at 0 PP the next damaging move with PP: `move_fallback`), up to `target_level` (default and maximum: the level cap), at most `max_battles`. It never reorders, switches, runs, heals, uses items or sets the Exp. Share. Ends done/target_reached or max_battles; stops between battles on a fainted member, a status, no damaging move with PP or a find_encounter stop. Inside a battle it hands the open battle back with the `preview` that stopped it (interrupted/danger, cap_limit, trapped and more): play it with battle_turn. Returns `battles`, `turns`, `kos`, `target`, `cap`, `lead` and `exp_share`, and records a `grind_session` event. `reason` is logged. Details: help("grind")"""
     args = {"move": move, "target_level": target_level, "max_battles": max_battles, "reason": reason}
     def run():
         cap = _level_cap_now()
@@ -703,15 +703,22 @@ def grind(move: int | str, target_level: int | None = None, max_battles: int = 2
 
 
 def _without_hits(out):
-    """grind's result as the player sees it: the recorder has logged every event, so the per-hit `hits` events
-    (about 40 KB over 20 battles) are left out here and counted; every other event stays."""
-    evs = out.get("new_events") if isinstance(out, dict) else None
+    """grind's result as the player sees it (note 415): the recorder has logged every event, so the per-hit `hits`
+    events, the KOs and the won `battle_end`s (`battles` counts those) are left out here and counted (`hits_left_out`,
+    `kos`), and `event_ids` keeps only the last one (the call's goal_end); every other event stays."""
+    if not isinstance(out, dict):
+        return out
+    if isinstance(out.get("event_ids"), list) and len(out["event_ids"]) > 1:
+        out = {**out, "event_ids": out["event_ids"][-1:]}
+    evs = out.get("new_events")
     if not isinstance(evs, list):
         return out
-    kept = [e for e in evs if not (isinstance(e, dict) and e.get("type") == "hits")]
+    t = lambda e: e.get("type") if isinstance(e, dict) else None    # noqa: E731
+    kept = [e for e in evs if t(e) not in ("hits", "ko") and not (t(e) == "battle_end" and e.get("outcome") == "won")]
     if len(kept) == len(evs):
         return out
-    return {**out, "new_events": kept, "hits_left_out": len(evs) - len(kept)}
+    hits, kos = sum(t(e) == "hits" for e in evs), sum(t(e) == "ko" for e in evs)
+    return {**out, "new_events": kept} | ({"hits_left_out": hits} if hits else {}) | ({"kos": kos} if kos else {})
 
 
 @mcp.tool()
