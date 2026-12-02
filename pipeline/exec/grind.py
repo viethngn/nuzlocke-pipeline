@@ -227,13 +227,13 @@ class GrindMixin(StatusMixin):
         except Exception:  # noqa: BLE001 - category unread: the preview still guards each turn
             return True
 
-    def _pp_hint(self, nick: str, name) -> str:
+    def _pp_hint(self, nick: str, name, slot: int) -> str:
         """The no_pp stop between battles: heal, or a PP item named only from the bag (items.json effect.pp)."""
         try:
             have = [v["name"] for v in (self._item_table() or {}).values() if (v.get("effect") or {}).get("pp") and self._bag_qty(v) > 0]
         except Exception:  # noqa: BLE001 - an unread bag: the Center still works
             have = []
-        item = f" or use_item {' / '.join(have)} (in the bag) on {name}" if have else ""
+        item = " or " + " / ".join(f'use_item("{h}", slot="{nick}", move={slot})' for h in have) if have else ""
         return f"{nick}'s {name} has no PP left: heal at a Pokémon Center{item}, then call grind again"
 
     def _status_hint(self, m, name: str) -> str:
@@ -377,7 +377,7 @@ class GrindMixin(StatusMixin):
                 if b and (key(m) == k or status0.get(key(m)) != b):
                     return finish("interrupted", "status", self._status_hint(m, b))
             if not lead.pp[slot]:     # never another move: an empty move means heal first (user ruling, D-292)
-                return finish("interrupted", "no_pp", self._pp_hint(lead.nickname, name))
+                return finish("interrupted", "no_pp", self._pp_hint(lead.nickname, name, slot))
             r = self.find_encounter("land", purpose="grind")
             n["steps"] += r.get("steps", 0)
             n["events"] += r.get("new_events") or []
