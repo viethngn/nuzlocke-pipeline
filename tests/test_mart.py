@@ -859,3 +859,33 @@ def test_unreachable_sellers_say_a_boat_or_closed_gate_is_needed():
     ex._routes = lambda keys, s, limit=4: []
     h = ex.buy("Potion", 1)["hint"]
     assert "2 marts sell this item" in h and "boat" in h and "closed gate" in h and "nothing was pressed" in h
+
+
+def test_buy_and_sell_pass_on_wild_to_travel_and_list_its_wild_runs():
+    """notes 428, 437: on_wild reaches travel_to only when not the default; its runs and its why-not come back."""
+    run = {"species": "Poochyena", "level": 4, "area": "Route 101", "verdict": "dupe"}
+
+    def walked(stop=None):
+        g = MartGame(money=1000)
+        ex, _ = shop_exec(g, {"1.2"})
+
+        def travel(target, **kw):
+            ex.travel_kw.append(kw)
+            if stop:
+                return stop
+            g.map = (1, 2)
+            return {"status": "done", "reason": "arrived", "steps": 9, "wild_runs": [run]}
+        ex.travel_to = travel
+        return ex
+    for call in (lambda ex, **kw: ex.buy("Potion", 1, **kw), lambda ex, **kw: ex.sell("Potion", 1, **kw)):
+        ex = walked()
+        r = call(ex, on_wild="run")
+        assert r["status"] == "done" and ex.travel_kw == [{"confirm": False, "on_wild": "run"}]
+        assert r["wild_runs"] == [run]
+        ex = walked()
+        call(ex)
+        assert ex.travel_kw == [{"confirm": False}]
+        ex = walked({"status": "interrupted", "reason": "battle", "steps": 3, "hint": "h",
+                     "wild_not_run": "not run: not a single battle"})
+        r = call(ex, on_wild="run")
+        assert r["reason"] == "battle" and r["wild_not_run"] == "not run: not a single battle"

@@ -1850,3 +1850,104 @@ def test_a_flag_gate_hint_names_the_tile_a_script_moves_the_object_to():
     assert why.endswith("from the gate tile (4,106), facing down"), why      # faced from the moved tile, not the template
     plain = GateView(setters=SETTERS).check(edge("9.0:0", "9.0:1", "gate", "flag_clear:882", at=(5, 5)))[1]
     assert "moves to" not in plain
+
+
+# -- on_wild="run" (notes 428, 437): run from a wild battle the rules judge no area's one chance
+def wild_sim(verdict="area_used", shiny=False, fmt="single", run_reason="ran", walks_into_battle=1):
+    """A Sim whose first walk meets a wild battle; `_part` is the recorder, judging it `verdict` (None: unjudged)."""
+    sim = Sim()
+    sim.parts, sim.turns = [], []
+    met = {"n": 0}
+
+    def on_walk(sim, x, y):
+        if met["n"] < walks_into_battle:
+            met["n"] += 1
+            sim.s.x, sim.s.y = met["n"], 0           # met a step or two along the way
+            sim.s.mode, sim.s.battle_format = "battle", fmt
+            sim.s.enemy_party = [NS(species=261, level=4, shiny=shiny, nickname="", hp=15, max_hp=15, status=0)]
+            return {"status": "interrupted", "reason": "battle", "steps": 1}
+        return warp_to(sim, "0.1", (1, 1)) if (x, y) == (3, 3) else None
+
+    def part(tool, args, r, preview=None):
+        sim.parts.append(tool)
+        return {"verdict": verdict} if tool == "travel_to" and verdict else {}
+
+    def battle_turn(act):
+        sim.turns.append(act)
+        if act.get("run"):
+            if run_reason != "ran":
+                return {"status": "failed", "reason": run_reason, "hint": "Can't escape!"}
+            sim.s.mode, sim.s.enemy_party, sim.s.battle_format = "overworld", None, None
+        return {"status": "done", "reason": "ran" if act.get("run") else "turn"}
+    sim.on_walk, sim._part, sim.battle_turn = on_walk, part, battle_turn
+    sim._species = lambda: {"261": {"name": "Poochyena"}}
+    return sim
+
+
+@pytest.mark.parametrize("verdict", ["area_used", "dupe", "not_counted"])
+def test_on_wild_run_runs_from_a_wild_battle_that_uses_no_area_and_the_trip_completes(verdict):
+    sim = wild_sim(verdict)
+    r = sim.travel_to([0, 1], on_wild="run")
+    assert (r["status"], r["reason"]) == ("done", "reached")
+    assert sim.turns == [{"advance": True}, {"run": True}]
+    assert r["wild_runs"] == [{"species": "Poochyena", "level": 4, "area": "Oldale Town", "verdict": verdict}]
+    assert "wild_not_run" not in r and sim.walks[-1] == (3, 3, False)
+
+
+def test_on_wild_run_lists_every_battle_run_from():
+    sim = wild_sim(walks_into_battle=2)
+    r = sim.travel_to([0, 1], on_wild="run")
+    assert r["status"] == "done" and len(r["wild_runs"]) == 2 and len(sim.turns) == 4
+
+
+@pytest.mark.parametrize("verdict,why", [
+    ("new_encounter", "judged this battle new_encounter"),        # a counted encounter: the area's one chance
+    (None, "unjudged"),                                         # no wild encounter read, e.g. a trainer battle
+])
+def test_on_wild_run_stops_on_a_counted_or_unjudged_battle(verdict, why):
+    sim = wild_sim(verdict)
+    r = sim.travel_to([0, 1], on_wild="run")
+    assert (r["status"], r["reason"]) == ("interrupted", "battle") and why in r["wild_not_run"]
+    assert sim.turns == [] and "wild_runs" not in r and sim.s.mode == "battle"
+
+
+@pytest.mark.parametrize("shiny", [True, None])
+def test_on_wild_run_never_runs_from_a_shiny_or_an_unread_shiny_flag(shiny):
+    sim = wild_sim(shiny=shiny)
+    r = sim.travel_to([0, 1], on_wild="run")
+    assert r["reason"] == "battle" and "shiny" in r["wild_not_run"] and sim.turns == []
+
+
+def test_on_wild_run_never_runs_from_a_double():
+    sim = wild_sim(fmt="double")
+    r = sim.travel_to([0, 1], on_wild="run")
+    assert r["reason"] == "battle" and "not a single battle" in r["wild_not_run"] and sim.turns == []
+
+
+def test_on_wild_run_without_a_recorder_stops():
+    sim = wild_sim()
+    sim._part = lambda tool, args, r, preview=None: None       # no recorder: nothing judged
+    r = sim.travel_to([0, 1], on_wild="run")
+    assert r["reason"] == "battle" and "unjudged" in r["wild_not_run"] and sim.turns == []
+
+
+def test_on_wild_run_a_failed_run_stops_with_why_and_leaves_the_battle_open():
+    sim = wild_sim(run_reason="cant_escape")
+    r = sim.travel_to([0, 1], on_wild="run")
+    assert (r["status"], r["reason"]) == ("interrupted", "battle") and "wild_runs" not in r
+    assert "running failed" in r["wild_not_run"] and "cant_escape" in r["wild_not_run"]
+    assert "Can't escape" in r["wild_not_run"] and sim.s.mode == "battle"
+
+
+def test_on_wild_default_stop_does_not_judge_or_run():
+    sim = wild_sim()
+    r = sim.travel_to([0, 1])
+    assert (r["status"], r["reason"]) == ("interrupted", "battle") and "again" in r["resume"]
+    assert sim.parts == [] and sim.turns == [] and "wild_not_run" not in r and "wild_runs" not in r
+
+
+def test_a_bad_on_wild_fails_before_anything_is_pressed():
+    sim = wild_sim()
+    r = sim.travel_to([0, 1], on_wild="fight")
+    assert (r["status"], r["reason"]) == ("failed", "bad_on_wild") and "nothing was pressed" in r["hint"]
+    assert sim.walks == [] and sim.turns == [] and sim.parts == []

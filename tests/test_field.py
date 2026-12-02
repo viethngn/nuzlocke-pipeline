@@ -979,3 +979,26 @@ def test_pacing_never_picks_a_battle_trigger_tile_even_as_the_last_grass():
     sim._watchers = lambda s, w: [{"tiles": {(3, 3), (4, 3)}, "at": [4, 3], "trainer": "Pkmn Trainer May",
                                    "trigger": {"at": [4, 3], "battle": "trainer"}}]
     assert sim.find_encounter("land")["status"] == "failed" and sim.walks == []      # no grass left to pace on
+
+
+def test_heal_passes_on_wild_to_travel_and_lists_its_wild_runs():
+    """notes 428, 437: on_wild reaches travel_to only when not the default; its runs and its why-not come back."""
+    run = {"species": "Poochyena", "level": 4, "area": "Route 101", "verdict": "area_used"}
+    sim, kws = center_sim(), []
+
+    def travel(target, **kw):
+        kws.append(kw)
+        sim.s.map_group, sim.s.map_num, sim.s.x, sim.s.y = 0, 5, 3, 5
+        return {"status": "done", "reason": "reached", "steps": 7, "legs": [], "wild_runs": [run]}
+    sim.travel_to = travel
+    r = sim.heal_at_center(on_wild="run")
+    assert r["reason"] == "healed" and kws[-1]["on_wild"] == "run" and r["wild_runs"] == [run]
+    sim = center_sim()
+    sim.travel_to = travel
+    r = sim.heal_at_center()
+    assert "on_wild" not in kws[-1] and r["reason"] == "healed"
+    sim = center_sim()
+    sim.travel_to = lambda t, **kw: {"status": "interrupted", "reason": "battle", "steps": 4, "legs": [],
+                                     "wild_not_run": "not run: the foe may be shiny (shiny clause: always catchable)"}
+    r = sim.heal_at_center(on_wild="run")
+    assert r["reason"] == "battle" and "shiny" in r["wild_not_run"] and sim.interacts == []
