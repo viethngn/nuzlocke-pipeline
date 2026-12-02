@@ -1009,3 +1009,14 @@ def test_buy_and_sell_pass_on_wild_to_travel_and_list_its_wild_runs():
                      "wild_not_run": "not run: not a single battle"})
         r = call(ex, on_wild="run")
         assert r["reason"] == "battle" and r["wild_not_run"] == "not run: not a single battle"
+
+
+def test_buy_with_a_town_passes_on_the_still_object_that_blocks_the_way():
+    """D-290: Lilycove's rival stands in the Department Store's only way: buy names her as travel_to does."""
+    g = MartGame(money=1000)
+    ex, went = shop_exec(g, {"3.3"})
+    by = [{"local_id": 3, "name": "May", "kind": "trainer", "at": [27, 7], "talk_from": [27, 8], "facing": "up"}]
+    ex.travel_to = lambda target, **kw: went.append(target) and None or {
+        "status": "failed", "reason": "no_path", "hint": "the way is blocked by May at (27, 7)", "blocked_by": by}
+    r = ex.buy("Potion", 1, town="Mauville City")
+    assert went == ["3.3"] and r["reason"] == "no_path" and r["blocked_by"] == by and g.log == []
