@@ -3530,3 +3530,17 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   counts match, no "unknown" species after the type filter).
 - **Cost if wrong / revisit when:** a new own-mon event type with a personality must join `MON_TYPES`.
 - **Refs:** .claude/skills/story-beats/scripts/record.py, tests/test_story_record.py
+
+### D-300 · 2026-12-03 · general: graveyard `reused` counts only chosen nicknames; one `_killer` helper (refines D-299)
+- **By:** claude (task 2 review follow-up from the coordinator)
+- **Scope:** general
+- **Decision:** a death's name counts as reused only if it is not a species-default name. A default name is any
+  species name in the ROM's species list, compared case-insensitively. That covers a gift logged as "Pebblet", and
+  it also covers that mon after it evolves, when the name no longer matches its current species. One test covers both
+  sides of the rule: the dead mon's name and the other mon's name. `graveyard.cause` and the death line now share
+  `_killer(cause, names)` instead of splitting the formatted line on " died to ".
+- **Why:** default names are not choices, so matching them made "reused" noisy. Splitting the formatted line broke
+  on any nickname containing the separator.
+- **Cost if wrong / revisit when:** a nickname chosen to equal some species name is no longer flagged. Track each
+  mon's species history if that matters.
+- **Refs:** .claude/skills/story-beats/scripts/record.py, tests/test_story_record.py, D-299

@@ -133,3 +133,13 @@ def test_cli_bad_json_line_is_an_error(tmp_path, capsys):
 def test_death_line_falls_back_to_cause_opponent():
     ev = {"qid": "e1", "type": "death", "data": {"nickname": "Flint", "cause": {"opponent": 4}}}
     assert "Gustling" in record.line(ev, record.species_names(TRY1))
+
+
+def test_graveyard_species_default_names_are_not_reuse():
+    def ev(run, i, t, **d):
+        return {"run": run, "qid": f"{run}:e{i}", "id": f"e{i}", "type": t, "data": d}
+    evs = [ev("a", 0, "gift", species=3, personality=1, nickname="Pebblet"),
+           ev("b", 0, "gift", species=3, personality=2, nickname="Pebblet"),
+           ev("b", 1, "death", species=3, personality=2, nickname="Pebblet", cause={"opponent": 4})]
+    g = record.graveyard(evs, record.species_names(TRY1))
+    assert g[0]["reused"] is False and g[0]["cause"] == "Gustling"

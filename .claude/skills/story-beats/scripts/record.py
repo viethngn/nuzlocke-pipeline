@@ -81,6 +81,14 @@ def _mon(d, names):
     return f"{who} Lv{d['level']}" if d.get("level") is not None else who
 
 
+def _killer(cause, names):
+    """Who killed a mon: attacker species, else its species_id, else cause.opponent (older logs); '?' if none."""
+    att = cause.get("attacker") or {}
+    killer = _sp(next((x for x in (att.get("species"), att.get("species_id"), cause.get("opponent"))
+                       if x is not None), None), names)
+    return killer + (f" of {cause['trainer']}" if cause.get("trainer") else "")
+
+
 def _text(ev, names):
     t, d = ev.get("type"), ev.get("data") or {}
     if t in ("gift", "catch"):
@@ -91,12 +99,7 @@ def _text(ev, names):
         to = d.get("to") or (_sp(d["to_species"], names) if d.get("to_species") is not None else "?")
         return f"{d.get('from') or '?'} evolved into {to}"
     if t == "death":
-        cause = d.get("cause") or {}
-        att = cause.get("attacker") or {}
-        killer = _sp(next((x for x in (att.get("species"), att.get("species_id"), cause.get("opponent"))
-                           if x is not None), None), names)
-        by = f" of {cause['trainer']}" if cause.get("trainer") else ""
-        return f"{_mon(d, names)} died to {killer}{by}"
+        return f"{_mon(d, names)} died to {_killer(d.get('cause') or {}, names)}"
     if t == "badge":
         return f"won badge {d.get('badge')}"
     if t in ("whiteout", "run_end"):
@@ -253,6 +256,7 @@ def graveyard(events, names):
     for r in runs:
         run_events = [e for e in events if e["run"] == r]
         mons.update(((r, k), m) for k, m in _walk(run_events, len(run_events) - 1, names)[0].items())
+    defaults = {v.lower() for v in names.values()}
     out = []
     for ev in events:
         if ev.get("type") != "death":
@@ -260,10 +264,11 @@ def graveyard(events, names):
         d = ev.get("data") or {}
         me = (ev["run"], d.get("personality"))
         name = d.get("nickname") or (mons.get(me) or {}).get("name") or "?"
-        reused = any(name in m["names"] for k, m in mons.items() if k != me)
+        # a species-default name (e.g. a gift logged under its species) is not a chosen name, so not reuse
+        reused = name.lower() not in defaults and any(name in m["names"] for k, m in mons.items() if k != me)
         out.append({"qid": ev["qid"], "run": ev["run"], "name": name,
                     "species": _sp(d.get("species"), names), "level": d.get("level"),
-                    "cause": _text(ev, names).split(" died to ", 1)[-1], "reused": reused})
+                    "cause": _killer(d.get("cause") or {}, names), "reused": reused})
     return out
 
 
