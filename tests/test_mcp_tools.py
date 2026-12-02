@@ -320,6 +320,60 @@ def test_get_state_result_serialises(monkeypatch, mode, detail):
     assert ("objects" in out) == (detail and mode == "overworld")
     assert ("objects_unavailable" in out) == (detail and mode != "overworld")
 
+def test_a_tool_result_is_compact_json_text_with_no_structured_content():
+    res = asyncio.run(mcp_server.mcp.call_tool("get_state", {"detail": "bad"}))
+    assert not res.is_error and res.structured_content is None and len(res.content) == 1
+    text = res.content[0].text
+    assert json.loads(text) == mcp_server.get_state("bad") and text == json.dumps(json.loads(text), separators=(",", ":"))
+    assert "\n" not in text and isinstance(mcp_server.get_state("bad"), dict)   # the module function returns a dict
+
+
+def test_every_tool_registers_through_the_compact_wrapper():
+    """Guard against an SDK change: every @mcp.tool() function is a tool, with no output schema (no structured
+    output), and the registered function wraps the module's own."""
+    import inspect
+    tools = mcp_server.mcp.list_tools()
+    if asyncio.iscoroutine(tools):
+        tools = asyncio.run(tools)
+    src = inspect.getsource(mcp_server)
+    decorated = {line.split("def ")[1].split("(")[0] for line in
+                 src.split("@mcp.tool()\n")[1:] for line in [line.splitlines()[0]]}
+    assert len(decorated) == src.count("@mcp.tool()") >= 50
+    assert {t.name for t in tools} == decorated
+    assert all(t.output_schema is None for t in tools)
+    assert all(callable(getattr(mcp_server, n)) for n in decorated)
+
+
+def test_get_state_detail_leaves_out_defaults_and_keeps_the_numbers(monkeypatch):
+    from types import SimpleNamespace as NS
+
+    from pipeline.state.pokemon import Mon
+    from pipeline.state.reader import GameState
+    zero = dict.fromkeys(("hp", "atk", "def", "spe", "spa", "spd"), 0)
+    m = Mon(personality=7, ot_id=1, nickname="KNOT", species=4, held_item=0, exp=0, moves=[1, 0, 0, 0],
+            pp=[0, 0, 0, 0], evs=dict(zero), ivs=dict(zero), ability_slot=0, is_egg=False, level=5, hp=0, max_hp=20,
+            stats=dict(zero), status=0, shiny=False, nature=0, friendship=70)
+    st = GameState(frame=1, mode="unknown", map_group=0, map_num=1, x=2, y=3, party=[m], money=0, badges=[])
+    monkeypatch.setattr(mcp_server, "read_state", lambda c, p: st)
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, None, NS(world_cache=NS(get=lambda *a: None),
+                                                                        rom=None)))
+    out = mcp_server.get_state(True)
+    for k in ("enemy_party", "last_elevation", "facing", "text", "prompt_open", "cursor", "flags", "battle_format",
+              "player_id", "player_gender", "box_sig", "screen", "call_waits"):
+        assert k not in out, k
+    assert out["money"] == 0 and out["badges"] == [] and out["map"] == [0, 1] and out["pos"] == [2, 3]
+    mon = out["party"][0]
+    for k in ("held_item", "is_egg", "shiny", "status", "pp_bonuses", "evs"):
+        assert k not in mon, k
+    # always kept, even at 0: HP, moves, PP, stats, IVs, level, exp, nature, ability
+    for k in ("hp", "max_hp", "moves", "pp", "stats", "ivs", "level", "exp", "nature", "ability_slot", "friendship"):
+        assert k in mon, k
+    st.prompt_open, st.cursor, m.held_item, m.status = True, 0, 13, 8      # off their defaults: shown
+    out = mcp_server.get_state(True)
+    assert out["prompt_open"] is True and out["cursor"] == 0
+    assert out["party"][0]["held_item"] == 13 and out["party"][0]["status"] == 8
+
+
 PNG = b"\x89PNG\r\n\x1a\nfake"
 
 
