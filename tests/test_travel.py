@@ -1777,3 +1777,16 @@ def test_source_for_builds_a_map_from_the_layout_the_graph_stored_so_region_ids_
     base.rom, base.profile, base._map_infos, base._travel_nav = rom, profile, maps, Nav(Graph(nodes=g.nodes, edges=g.edges))
     label, nid = base._regions("0.0")
     assert base._source_for("0.0").md.map_layout_id == 1 and nid(label[(3, 0)]) != door["from"]
+
+
+def test_a_flag_gate_hint_names_the_tile_a_script_moves_the_object_to():
+    moved = {"map": "9.0", "local_id": 1, "at": [5, 5], "moved_to": [[4, 107]]}
+    row = dict(SETTERS["setters"]["882"][0], moved_to=[[4, 107]])
+    s = {"hide_flag_of": {"882": [moved]}, "setters": {"882": [row]}}
+    e = edge("9.0:0", "9.0:1", "gate", "flag_clear:882", at=(4, 106))
+    ok, why = GateView(setters=s).check(e)
+    assert not ok and why.count("which a script of its map moves to (4,107)") == 2, why
+    assert "talking to object 1 at 9.0 (5,5), which a script of its map moves to (4,107)" in why
+    assert why.endswith("from the gate tile (4,106), facing down"), why      # faced from the moved tile, not the template
+    plain = GateView(setters=SETTERS).check(edge("9.0:0", "9.0:1", "gate", "flag_clear:882", at=(5, 5)))[1]
+    assert "moves to" not in plain

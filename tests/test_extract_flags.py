@@ -134,3 +134,45 @@ def test_a_clearflag_is_a_clearer_not_a_setter():
     assert (r["map"], r["source"], r["at"], r["how"]) == ("9.0", "coord", [14, 18], "clearflag")
     assert r["needs"] == {"items": [], "flags": [], "var": [0x40BF, 0]}
     assert all(r["how"] != "clearflag" for rows in d["setters"].values() for r in rows)
+
+
+def setobjectxy(op, who, x, y):       # setobjectxy (0x57) / setobjectxyperm (0x63): local id, x, y
+    return bytes([op]) + struct.pack("<HHH", who, x, y)
+
+
+def moved_rows():
+    b = B()
+    b.put(END, b"\x02")
+    last = 0x800F           # VAR_LAST_TALKED
+    b.put(0x3100, setflag(10) + setobjectxy(0x63, last, 4, 9) + setobjectxy(0x63, 1, 3, 3) + b"\x02")   # 2 tiles
+    b.put(0x3200, setflag(11) + setobjectxy(0x57, 2, 6, 6) + b"\x02")           # setobjectxy in an object script
+    b.put(0x3300, setflag(12) + setobjectxy(0x63, 3, 0x4001, 5) + b"\x02")     # the x comes from a variable
+    b.put(0x3400, setobjectxy(0x57, 4, 7, 8) + b"\x02")                           # setobjectxy in a map script
+    b.put(0x3500, setflag(13) + b"\x02")
+    tbl = 0x2100
+    b.put(0x2000, b"\x02" + struct.pack("<I", a(tbl)) + b"\x00")
+    b.put(tbl, struct.pack("<HHI", 0x408E, 1, a(0x3400)) + bytes(8))
+    b.events(objs=[obj(1, 5, 5, 0x3100), obj(2, 6, 6, 0x3200), obj(3, 7, 7, 0x3300), obj(4, 8, 8, 0x3500)])
+    ctx = ctx_for(b, [mi(group=9, num=0, events=0x1000, scripts=0x2000)])
+    return flag_setters(ctx.rom, ctx.profile, ctx.data["maps"])[0]["setters"]
+
+
+def test_setobjectxyperm_adds_moved_to_to_the_object_row_resolving_the_last_talked_object():
+    (r,) = moved_rows()["10"]
+    # 0x800F is the caller (object 1): both moves land on it, sorted
+    assert (r["local_id"], r["at"], r["moved_to"]) == (1, [5, 5], [[3, 3], [4, 9]])
+
+
+def test_setobjectxy_in_an_object_script_is_not_a_move():
+    (r,) = moved_rows()["11"]
+    assert "moved_to" not in r
+
+
+def test_a_move_given_through_a_variable_is_skipped():
+    (r,) = moved_rows()["12"]
+    assert "moved_to" not in r
+
+
+def test_setobjectxy_in_a_map_script_moves_the_object_of_its_map():
+    (r,) = moved_rows()["13"]
+    assert (r["local_id"], r["at"], r["moved_to"]) == (4, [8, 8], [[7, 8]])
