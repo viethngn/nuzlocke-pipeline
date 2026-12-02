@@ -3495,3 +3495,379 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** learnset or HM-in-bag checks in fly (ruled out by the user: player knowledge); waiting for gStringVar4 to change (the refusal never goes through it).
 - **Cost if wrong / revisit when:** a hack that reorders sFieldMoves but keeps the same ids would not be found (fallback applies). If the init callback ever holds 60 frames, the fly_map check reports menu_desync; widen STABLE_POLLS then.
 - **Refs:** pipeline/exec/menus.py (FIELD_MOVES, _field_move), pipeline/exec/fly.py, pipeline/guide.py; roms/seaglass-3.0-b9f4d332/profile.json, profile_report.md; tests/test_fly.py.
+
+### D-300 · 2026-12-02 · general: Nuzlocke story-writing skills, our own small set, brief + run log as inputs
+- **By:** user (chose Option B, set the scope, approved design v3)
+- **Scope:** general
+- **Decision:** build five skills in `.claude/skills/story-*` (beats, shape, draft, review, continuity) plus a
+  shared `story-craft.md`, as a general Nuzlocke storyteller. They know the genre and the pipeline's event-log
+  format, and nothing about any one story: the teller, cast, tone, format and reader come from an author's
+  `brief.md`, and the facts from one or more run logs (several tries per story, citations `<run-id>:eNNNNNN` when
+  more than one). The log is true and the rest is invented; the bar is writing that never reads as machine-made.
+- **Why:** turning a run into a story by hand-filtering ~10k events was slow and drifted from the facts; the user
+  wants reusable craft for any run, not a tool tied to one story.
+- **Alternatives:** install haowjy/creative-writing-skills and add run-log skills (prose-first, author-as-only-truth,
+  14 skills and 17 agents mostly overridden); a per-story mapping file for the log (dropped: the format is the
+  pipeline's own).
+- **Cost if wrong / revisit when:** if pages still read as machine-made, or a second kind of log appears that the
+  script can't read.
+- **Refs:** docs/superpowers/specs/2026-12-02-story-writing-skills-design.md,
+  docs/superpowers/specs/2026-12-02-story-writing-skills-options.md
+
+### D-301 · 2026-12-02 · general: record.py `--about` and event keys
+- **By:** claude (task 1 of the story-writing plan)
+- **Scope:** general
+- **Decision:** `load_runs` adds `run`, `qid` and `run_dir` to each event (`run_dir` lets `select` look up species
+  names per ROM without a names argument). `--about` matches any name a mon (run + personality) has had, and species
+  names only where the event itself names that species: asking for a species does not pull in every later event of a
+  mon that once was that species. Only string fields count as names (`map_enter.from/to` are coordinate lists).
+- **Why:** `select` has no names parameter in the plan's interface; the real log's `map_enter` crashed a naive match.
+- **Cost if wrong / revisit when:** if writers want "everything about the mon that started as X", follow personality
+  for species too.
+- **Refs:** .claude/skills/story-beats/scripts/record.py, tests/test_story_record.py
+
+### D-302 · 2026-12-02 · general: record.py `--about` with a species name can follow a mon (corrects D-301)
+- **By:** claude (task 2 of the story-writing plan, from task 1's review)
+- **Scope:** general
+- **Decision:** D-301 says asking `--about` for a species does not pull in a mon's later events. That is not always
+  true: a mon's first nickname is often its species name (a gift or catch logged before it is renamed), and that
+  name lands in the mon's name history, so `--about pebblet` follows that mon through every later event, under any
+  later name. A species name that was never a nickname still matches only events that name the species. Behaviour
+  unchanged; this entry only describes it accurately.
+- **Why:** the name history is keyed by run + personality and holds every nickname, including a default one.
+- **Cost if wrong / revisit when:** if writers get unwanted events when asking for a species, drop nicknames that
+  equal the species name from the history.
+- **Refs:** .claude/skills/story-beats/scripts/record.py (`select`), D-301
+
+### D-303 · 2026-12-02 · general: record.py `--state-at` / `--graveyard` rulings and CLI errors
+- **By:** claude (task 2 of the story-writing plan)
+- **Scope:** general
+- **Decision:**
+  - Mons are replayed only from own-mon event types (gift, catch, nickname, evolution, level_up, party_change,
+    death). `ko`, `encounter`, `item_used` and others also carry `data.personality`, often a foe's; counting them
+    made hundreds of nameless "mons" on a real run.
+  - A mon with no nickname is named by its species. A null-personality `level_up` matches the living mon whose
+    current name (or species, when unnamed) equals `data.mon`.
+  - `inferred` accumulates: a later direct value (e.g. a party_change level) overwrites the value but keeps the
+    flag, so a reader knows the log once had a gap there.
+  - An evolution whose personality is also null cannot be attached to a mon and is skipped; the species is fixed by
+    the next party_change/death that names it.
+  - `badges` counts `badge` events; `deaths` counts `death` events, both up to the ref in the ref's run.
+  - `reused`: the death's name is in the name history of any other mon in the listed runs (same run included).
+  - `--graveyard` uses the first run dir's species names (one story = one ROM).
+  - The death line's killer falls back from `cause.attacker.species` to `cause.attacker.species_id`, then
+    `cause.opponent` (older logs record only that), looked up in the names; with none of them it shows `?`.
+  - CLI errors (missing `events.jsonl`, a bad JSON line, an unknown `--kinds` value, a bad id) print `error: ...` to
+    stderr and exit 2. A `--kinds` value is known if it is a group, a grouped type, or a type in the loaded log.
+    A broken pipe (piped into `head`) exits 0 quietly.
+- **Why:** the brief's inference rules plus what the real logs hold (seaglass tides-01..05, odyssey-01: death
+  counts match, no "unknown" species after the type filter).
+- **Cost if wrong / revisit when:** a new own-mon event type with a personality must join `MON_TYPES`.
+- **Refs:** .claude/skills/story-beats/scripts/record.py, tests/test_story_record.py
+
+### D-304 · 2026-12-03 · general: graveyard `reused` counts only chosen nicknames; one `_killer` helper (refines D-303)
+- **By:** claude (task 2 review follow-up from the coordinator)
+- **Scope:** general
+- **Decision:** a death's name counts as reused only if it is not a species-default name. A default name is any
+  species name in the ROM's species list, compared case-insensitively. That covers a gift logged as "Pebblet", and
+  it also covers that mon after it evolves, when the name no longer matches its current species. One test covers both
+  sides of the rule: the dead mon's name and the other mon's name. `graveyard.cause` and the death line now share
+  `_killer(cause, names)` instead of splitting the formatted line on " died to ".
+- **Why:** default names are not choices, so matching them made "reused" noisy. Splitting the formatted line broke
+  on any nickname containing the separator.
+- **Cost if wrong / revisit when:** a nickname chosen to equal some species name is no longer flagged. Track each
+  mon's species history if that matters.
+- **Refs:** .claude/skills/story-beats/scripts/record.py, tests/test_story_record.py, D-303
+
+### D-305 · 2026-12-03 · general: story craft file, brief template and the leak test
+- **By:** claude (task 3 of the story-writing skills plan; rulings from the coordinator noted)
+- **Scope:** general
+- **Decision:**
+  - `.claude/skills/story-craft.md` is editor's guidance in plain prose with made-up weak/stronger examples, about
+    180 lines, with the headings the skills cite. Its upstream material (the ten failure modes, the machine
+    signals, the reader reward channels) is adapted from haowjy/creative-writing-skills at commit 7dbbe3c, credited
+    in `.claude/skills/NOTICE` (Apache-2.0). A test keeps em dashes out of it.
+  - `## Formats` fixes the draft layout `metrics.py` parses: `## Page N` with panels `1.` to `4.` for panel-4,
+    `## <scene title>` with paragraphs for prose.
+  - `brief-example.md` lists both fixture runs (try-1, try-2), oldest first, with Moss as teller (coordinator
+    ruling), so a dry run sees the first Flint as an earlier try.
+  - The leak test scans every file under `.claude/skills/` (not only `story-*`) for: proper nouns from
+    `docs/stories/*/brief.md` and `invented.md`, every run id under `roms/*/runs/`, and every `run.json` `"story"`.
+    A proper noun is a capitalised word not at a line or sentence start (after `.!?`, an opening quote or a
+    bracket), minus words the same file also uses in lower case and a small set of genre words (Pokémon, Gym,
+    Route...). It does not scan `tests/fixtures`, and passes with no stories.
+- **Why:** the user's top bar is stories that never read as machine-made, so the shared file must read like an
+  editor, not a template; the leak test keeps any one story's names out of the general skills.
+- **Cost if wrong / revisit when:** a real name that is also a common word used in lower case in its own brief slips
+  through; a genre word missing from the allowlist makes the test fail on a harmless skill line (add it there).
+- **Refs:** .claude/skills/story-craft.md, .claude/skills/NOTICE, .claude/skills/story-beats/resources/,
+  docs/stories/README.md, tests/test_story_skills.py
+
+### D-306 · 2026-12-03 · general: leak test catches cast-list names and the teller; craft examples vary register (refines D-305)
+- **By:** claude (task 3 review fix round 1 from the coordinator)
+- **Scope:** general
+- **Decision:**
+  - The leak test's proper nouns now include the first word of a heading, bullet, numbered or bold line (cast lists
+    in `invented.md` use these) and words after quotes or brackets; only a plain paragraph's first word and words
+    after `.!?` count as sentence starts. Each brief's front-matter `teller` is added as a name unless it is "none".
+  - To keep that wider net quiet, a candidate is dropped if its own file or the skill text uses it in lower case:
+    a word the skills use as ordinary vocabulary is not a leaked name.
+  - `story-craft.md` says its examples show a move, not a register (the brief and `voice_samples` set the
+    register), and adds two loud/comic stronger examples next to the quiet ones.
+- **Why:** review found `## Name`, `- Name: trait` and a quoted YAML teller all slipped through D-305's heuristic;
+  and every stronger example was the same deadpan prop beat, which would teach one house style.
+- **Cost if wrong / revisit when:** a real name that is also a common word the skills use in lower case is not
+  checked; switch to an explicit cast list in the brief if that matters.
+- **Refs:** tests/test_story_skills.py, .claude/skills/story-craft.md, D-305
+
+### D-307 · 2026-12-03 · general: story-beats skill writes material in five fixed sections
+- **By:** claude (task 4; rulings from the coordinator)
+- **Scope:** general
+- **Decision:**
+  - `.claude/skills/story-beats/SKILL.md` first checks the brief's `runs`, `teller` and `format` and that each run
+    folder has an `events.jsonl`; anything missing, or a brief id `record.py` rejects, stops the skill to ask the
+    author.
+  - It always passes every run in the brief to `record.py`, oldest first, so ids are qualified the same way in all
+    calls. With several runs it also reads `--graveyard`, `--kinds run_end,whiteout` and `--state-at <span.from>`.
+  - Material goes to `<story folder>/material/<span-name>.md` with `## Candidate beats`, `## Scene openings`,
+    `## What the player felt`, `## Earlier tries` (only with more than one run) and `## What the log can't tell`.
+    No plan, no coverage list; narration only as paraphrased fact and feeling ("no narration" in one line if
+    none); NPC dialogue, being the game's own text, may be quoted.
+  - The step-5 dry run was done by the implementer, following the skill as written, because subagents were not
+    allowed in this task; an independent dry run happens in task 8. It added the run-end read and the
+    no-narration line.
+- **Why:** the spec's story-beats section and intent: material, not a plan; two required inputs; output that
+  never reads as machine-made.
+- **Cost if wrong / revisit when:** the implementer's own dry run can't show what a fresh reader of the skill
+  misses; revisit after task 8's independent run.
+- **Refs:** .claude/skills/story-beats/SKILL.md, tests/test_story_skills.py, docs/superpowers/specs/2026-12-02-story-writing-skills-design.md
+
+### D-308 · 2026-12-03 · general: record.py lines name the place; story-beats example made up from scratch (fixes D-307)
+- **By:** claude (task 4 review fix round 1; ruling from the coordinator)
+- **Scope:** general
+- **Decision:**
+  - Every `record.py` story line carries the event's `map_name` when it has one, as `<id> · <type> @ <place> ·
+    <text>` (`try-2:e000011 · death @ Route 2 · ...`); with no `map_name` the `@ <place>` part is left out.
+  - `story-beats/SKILL.md` drops "weather" from scene openings (it is no pipeline event, and the fixture uses it as
+    an unknown type) and says the place comes from the line, or is not named.
+  - The skill's example is now made up from scratch, sharing no name, species or id with the fixtures, so task 8's
+    dry run on `brief-example.md` can't pass by copying it.
+- **Why:** review found scene openings promised places the tool never printed, and the old example asserted
+  routes and "the same way" deaths that `record.py` didn't show (one Flint died to a trainer's Gustling, one to a
+  wild one).
+- **Cost if wrong / revisit when:** lines get longer; if the place makes them hard to scan, move it to the end.
+- **Refs:** .claude/skills/story-beats/scripts/record.py, .claude/skills/story-beats/SKILL.md, tests/test_story_record.py, D-307
+
+### D-309 · 2026-12-03 · general: record.py turn lines show our mon left on low HP (refines D-308)
+- **By:** claude (task 4 review fix round 2; ruling from the coordinator)
+- **Scope:** general
+- **Decision:** a `turn` line adds `<target> left at <hp_after> HP` for each hit in `data.hits` with
+  `side: "foe"` that our mon survives (`hp_after` > 0), after `used <move>`, joined with `; `. The fixture's try-2
+  turn (e000004) now carries a foe hit leaving the Sproutling at 3 HP. The story-beats example cites a turn id for
+  its 3 HP clause, and the candidate list points at the "left at N HP" line.
+- **Why:** close calls on low HP are a core beat in the spec, and before this the tool could not show a mon's own
+  HP after a hit it survived (ko lines show only the KO'd foe, `--state-at` has no HP). Real turn events carry
+  `data.hits` (checked read-only in a real run's events.jsonl).
+- **Cost if wrong / revisit when:** every surviving hit is listed, so a long fight's lines grow; filter to low HP
+  only if lines get noisy. Hits our side takes from something other than a foe move (poison, recoil) are not shown.
+- **Refs:** .claude/skills/story-beats/scripts/record.py, tests/test_story_record.py, tests/fixtures/story/roms/fixture-rom-a/runs/try-2/events.jsonl, .claude/skills/story-beats/SKILL.md, D-308
+
+### D-310 · 2026-12-03 · general: battle lines name mons by nickname; status hits skipped (refines D-309)
+- **By:** claude (task 4 review fix round 3; ruling from the coordinator)
+- **Scope:** general
+- **Decision:**
+  - The fixture now names our mon by nickname in battle data, as real runs do: try-2 e000004's foe hit targets
+    "Moss", and e000005's ko attacker is "Moss". The turn line reads `used Vine Lash; Moss left at 3 HP`.
+  - A "left at N HP" note appears only for a hit with a truthy `damage`. Status moves (no damage, `hp_after` equal
+    to `hp_before`) add nothing.
+  - `--about` now also matches the attacker and target names in a turn's `data.hits`, so `--about Moss` finds the
+    close call. Because battle data uses nicknames, `--about <species>` no longer finds battle lines for a named
+    mon, only outcome lines. The test now expects that.
+- **Why:** real hits name a mon by nickname once it has one. In real runs, status moves turned every turn line into
+  "X left at 19 HP" noise.
+- **Cost if wrong / revisit when:** follow a mon by its nickname. If species search over battles is wanted, resolve
+  it through the personality history.
+- **Refs:** .claude/skills/story-beats/scripts/record.py, tests/test_story_record.py,
+  tests/fixtures/story/roms/fixture-rom-a/runs/try-2/events.jsonl, D-309
+
+### D-311 · 2026-12-03 · general: story-shape and story-draft skills
+- **By:** claude (task 5 of the story-writing skills plan)
+- **Scope:** general
+- **Decision:**
+  - `story-shape` starts from the teller (premise, the previous episode's ending, open setups in `invented.md` and
+    earlier shapes' `## Setups`), then asks the author 2–3 open questions before proposing. It writes
+    `<story folder>/shapes/<episode>.md` with front matter `status: proposed`, and sets `status: agreed` only on the
+    author's word. Without material for the span it stops and offers `story-beats` rather than reading the log raw.
+  - Agreement is recorded in that front matter. `story-draft` refuses unless the shape says `status: agreed`; if the
+    author says they agreed in chat, it asks them to confirm and sets the field.
+  - `story-draft` runs `record.py --state-at` on each id under `## Log beats it needs` before writing, so outcomes on
+    the page match the log. Alternate takes go to `<story folder>/episodes/<episode>-takes.md`, headed
+    `## Page N, take B: <variable>`, one variable each, only on the pivotal pages the shape names.
+  - Inventions the draft leans on are listed for the author and reach `invented.md` only once confirmed, as in
+    `story-shape`.
+- **Why:** the spec makes the shape the step that protects the writing and says nothing is drafted until it is
+  agreed; a field in the file makes that checkable by the next skill instead of a memory of the chat.
+- **Cost if wrong / revisit when:** an author who edits a shape by hand must also set the status. If takes in a
+  separate file get lost, move them under the episode.
+- **Refs:** .claude/skills/story-shape/SKILL.md, .claude/skills/story-draft/SKILL.md, tests/test_story_skills.py
+
+### D-312 · 2026-12-03 · general: alternate takes live in takes/, not episodes/ (supersedes part of D-311)
+- **By:** claude (task 5 review fix round 1; ruling from the coordinator)
+- **Scope:** general
+- **Decision:** `story-draft` writes alternate takes to `<story folder>/takes/<episode>.md`, never into `episodes/`.
+  `episodes/` holds only episode files. `docs/stories/README.md` now lists `material/`, `shapes/`, `episodes/` and
+  `takes/`.
+- **Why:** review found `ep-03-takes.md` sorts after `ep-03.md` and is usually newer, so `story-shape` ("the latest
+  file in episodes/") and `story-draft` ("the previous episode's last page") would open the next episode from a
+  take the author never picked, and later smell metrics would count takes as episodes.
+- **Cost if wrong / revisit when:** one more folder per story. Revisit if takes need to sit beside the page they vary.
+- **Refs:** .claude/skills/story-draft/SKILL.md, docs/stories/README.md, tests/test_story_skills.py, D-311
+
+### D-313 · 2026-12-03 · general: story-review skill and smell metrics
+- **By:** claude (task 6; rulings from the coordinator)
+- **Scope:** general
+- **Decision:**
+  - `story-review/scripts/metrics.py` reads a draft in the craft file's layout and prints `pages`,
+    `digits_per_page`, `cited_share`, `log_order_share` and `top_template_share`, rounded to 3 places. Text before
+    the first `## ` heading (a title) and front matter are not pages; a draft with no `## ` heading is one page.
+    Units are numbered panels when a page has them, otherwise paragraphs.
+  - `digits_per_page` counts numbers (runs of digits), not digit characters, outside citations and panel markers:
+    "12 HP" is one number in the reader's eye.
+  - Log order: bare ids are run 0; qualified ids follow `--runs`, then any run id not in it, sorted. A pair counts
+    only when it strictly rises, so the same id cited twice is not "in order".
+  - "Has quoted speech" means a straight or curly double quote in the unit. Unquoted bubble labels are not seen.
+  - `story-review` runs four lanes (editor, the brief's `reader` as a first-time reader, voice, machine signals),
+    writes every finding as quote, loss, suggestion, prints the metrics as numbers with no target, never revises,
+    and hands what is open to the author after two rounds.
+  - Test text is made up and shares no names with the story fixtures (the brief's sketch used a fixture name).
+- **Why:** the spec asks for numbers for the author, not pass/fail; a target would turn them into a template to
+  write toward, which is itself a machine signal.
+- **Cost if wrong / revisit when:** a brief whose conventions write speech without quotes gets no speech signal in
+  `top_template_share`; teach it the conventions' labels if that matters. The skill was checked by structure test
+  only, not by pressure scenarios with subagents.
+- **Refs:** .claude/skills/story-review/SKILL.md, .claude/skills/story-review/scripts/metrics.py,
+  tests/test_story_metrics.py, tests/test_story_skills.py
+
+### D-314 · 2026-12-03 · general: story-continuity skill and the seeded error
+- **By:** claude (rulings from the plan's controller)
+- **Scope:** general
+- **Decision:**
+  - `story-continuity` checks a draft, `invented.md`, the brief and any sibling files the author names against
+    `record.py --state-at` for every cited id: names, species, alive or dead, badges, deaths. Each line takes the
+    state at the nearest citation at or above it on its page. It reports (page, quoted line, claim, log fact with
+    qid, evidence) and never fixes. It appends only to `issues.md`: log self-contradictions with both ids (the later
+    entry counts, nothing blocks) and stale brief facts (the log beats the brief; the brief is never edited).
+  - An `inferred` or `unknown` value is reported as such, never as a contradiction. But a recorded evolution event
+    is a fact even when its new species is inferred: a page showing the old form after it is a contradiction.
+    Found in the dry run: Moss's species at `try-2:e000009` is inferred, so the bare rule would have hidden the
+    seeded error.
+  - Seeded-error fixture `tests/fixtures/story/seeded-error-draft.md` (panel-4, Moss drawn as a Sproutling on the
+    page cited `[try-2:e000009]`).
+  - The `## Formats` example in `story-craft.md` no longer uses fixture names (Moss, Flint, Route 2, try-2); it uses
+    made-up ones, so a dry run on the fixtures cannot copy it (carried from Task 6's review).
+  - The skill's examples are made up and share nothing with the fixtures.
+- **Why:** spec story-continuity; calls 3, 4 and 8.
+- **Cost if wrong / revisit when:** the dry run was done by the implementer following the skill, not by a fresh
+  subagent, so it shows the skill can reach the seeded error, not that a new reader will. Rerun it with a fresh
+  agent. The other examples in `story-craft.md` still use fixture names (by design, its line 7 says so).
+- **Refs:** .claude/skills/story-continuity/SKILL.md, .claude/skills/story-craft.md,
+  tests/fixtures/story/seeded-error-draft.md, tests/test_story_skills.py, tests/test_story_record.py
+
+### D-315 · 2026-12-03 · general: inferred clears once the log records the value (supersedes part of D-314)
+- **By:** claude (controller ruling after Task 7 review)
+- **Scope:** general
+- **Decision:**
+  - `record.py --state-at`: a field leaves `inferred` as soon as an event in the walk records it directly (a
+    snapshot giving species or level). At `try-2:e000009` Moss is Sprouthorn, level 7, `inferred: []`, because the
+    party_change at `try-2:e000008` records both. Between the evolution and that snapshot (`try-2:e000006`,
+    `try-2:e000007`) the flags stay.
+  - Supersedes the part of D-314 that said the seeded error depends on the recorded-evolution rule. The seeded
+    error is now a plain contradiction. The rule stays in `story-continuity`, scoped precisely: between an
+    evolution and the mon's next snapshot, the new species is inferred or unknown, but the old form after the
+    evolution event is still a contradiction.
+  - The seeded-error draft no longer says where its error is; the explanation moved to the test's docstring, and
+    the test asserts the draft has no comment and never names the error.
+- **Why:** a stale `inferred` flag made the skill treat recorded facts as soft, so it would under-flag
+  contradictions for any mon ever inferred. A draft that names its own error makes a fresh-agent dry run worthless.
+- **Cost if wrong / revisit when:** `level` inferred from a personality-less `level_up` and then contradicted by a
+  later snapshot takes the snapshot (last write wins), same as before.
+- **Refs:** .claude/skills/story-beats/scripts/record.py, .claude/skills/story-continuity/SKILL.md,
+  tests/fixtures/story/seeded-error-draft.md, tests/test_story_record.py, tests/test_story_skills.py
+
+### D-316 · 2026-12-03 · general: record.py notes a missing species file; back-to-back evolutions stay unknown
+- **By:** claude (final-review fix wave, findings I3 and M12)
+- **Scope:** general
+- **Decision:**
+  - When a run's `extracted/species.json` is missing, `record.py` prints one `note:` line per missing file on
+    stderr and goes on: exit 0, stdout unchanged, species print as `#N`.
+  - A species-less evolution looks ahead for the mon's next snapshot, but stops at that mon's next evolution. Two
+    evolutions in a row give the first one `unknown`; before, it took the final form from the later snapshot, which
+    is a guess.
+  - A recorded species followed by a species-less evolution is inferred again (already true; now tested).
+  - `fixture-rom-b` deliberately has no `species.json`, though the spec said the second ROM would have its own. It
+    is the fixture that tests the `#N` path, and the skills now say a `#N` species never goes on a page.
+- **Why:** final review I3 (nothing said what `#N` means or that names were missing) and M12 (the look-ahead
+  skipped past a second evolution).
+- **Cost if wrong / revisit when:** a hack that logs every evolution species-less and evolves twice between
+  snapshots will show `unknown` more often; that is the honest answer. Add a species.json to fixture-rom-b only with
+  a second fixture ROM that keeps the `#N` path covered.
+- **Refs:** .claude/skills/story-beats/scripts/record.py, tests/test_story_record.py
+
+### D-317 · 2026-12-03 · general: story-craft gets a Range section; citations follow the shape's log beats
+- **By:** claude (final-review fix wave, findings I2, I5a and M1)
+- **Scope:** general
+- **Decision:**
+  - New `## Range` in `story-craft.md`, between "Nuzlocke as a source of story" and "Failure modes": the place that
+    hurts and the place that breathes are told at different distances and speeds, one moment plays out in real time
+    while the rest compresses, each episode takes one risk the brief allows, and one image does the work instead of
+    a simile habit. Short guidance, not a checklist. `story-shape`, `story-draft` and `story-review` read it.
+  - Citations: cite the ids the shape lists under `## Log beats it needs`; cite a battle turn or an NPC line only
+    when the page quotes it or turns on it. A citation goes at the end of the panel or paragraph, not "a line".
+- **Why:** the end-to-end draft read "competent but too even", and cited 10 of 17 paragraphs because "cite only log
+  beats" read as "cite every log fact".
+- **Cost if wrong / revisit when:** if drafts start forcing a "risk" into every episode as a set piece, cut that
+  line back to a mention under Failure modes.
+- **Refs:** .claude/skills/story-craft.md, tests/test_story_skills.py
+
+### D-318 · 2026-12-03 · general: story skills fix wave after the final review (supersedes part of D-314)
+- **By:** claude (final-review fix wave, findings I1, I2, I3, I4, I5b-f, M2-M11, M13, M14)
+- **Scope:** general
+- **Decision:**
+  - **Continuity state (supersedes D-314's "nearest citation at or above it on its page"):** a line takes the state
+    at the nearest citation in its own page or scene, above or below it; never one borrowed from the page before,
+    since pages do not run in log order. A page with no citation is checked only against what holds for the whole
+    span: who is dead at `span.from`, who is alive at `span.until`. With no span, the run's first and last printed
+    ids, or ask the author.
+  - **Levels (goes beyond D-314):** a `--state-at` level is the lowest the mon can be there. A higher page level is
+    not a finding; a lower one is. In `story-continuity` and `story-draft`.
+  - **`#N` species:** beats, draft and continuity say a `#N` species is one the ROM's data does not name; neither
+    it nor an invented name goes on a page. It goes under "What the log can't tell" or is reported as unknown.
+  - **No span:** beats reads the whole log and names the material file from the first and last printed ids; shape
+    takes the only file in `material/`, or asks which when several fit.
+  - **Register:** draft reads "The log is a skeleton", "Nuzlocke as a source of story" and "Range"; the breathe and
+    hurt places must read differently; with empty `voice_samples` it asks for a few lines or a three-line voice
+    sketch first; the reread names the flattest page and the most used sentence build. Beats drops "an evolution, a
+    badge" from good candidates. Draft does not run metrics.py.
+  - **Smaller rulings:** every skill asks for the story folder and never guesses one under `docs/stories`; each run
+    path is its own argument (zsh does not split a variable); shape's example questions only show the kind, and the
+    death question is gone; editing an agreed shape resets it to `proposed`; review findings suggest what to try
+    except in the reader lane; continuity says when `invented.md` is missing, creates `issues.md` only to append an
+    entry, and gives a log line id for recorded events and the `--state-at` field for state; beats writes the
+    author's answers under each question and shape reads them, and confirmed inventions go to `invented.md`;
+    "previous episode" means the one before this one, ask if unclear.
+  - The beats example file name no longer uses a fixture run id (`try-2`).
+- **Why:** final whole-branch review of the story skills (I1 to I5, M1 to M14).
+- **Cost if wrong / revisit when:** a page set at two moments with one citation will be checked at that citation
+  for both; if that misfires, ask drafts to cite per scene. Deferred on purpose: M15 to M22.
+- **Refs:** .claude/skills/story-{beats,shape,draft,review,continuity}/SKILL.md, tests/test_story_skills.py
+
+### D-319 · 2026-12-03 · general: story-craft Range leaves the direction of hurt and breathe open (refines D-317)
+- **By:** claude (re-review of the final fix wave; user approved the fix)
+- **Scope:** general
+- **Decision:** `## Range` no longer says where it hurts the telling gets close, slow and short. It says the hurt and
+  breathe places must differ and that how is a choice that changes between episodes (close and slow, far off in
+  one plain sentence, one long run-on). "Play one moment in real time" and "one risk per episode" become "often"
+  and "most episodes", not quotas. story-draft points at Range instead of listing the levers.
+- **Why:** a fixed direction gave every peak the same clipped register, itself a machine signal.
+- **Cost if wrong / revisit when:** if drafts lose contrast again, tighten with examples, not a rule.
+- **Refs:** .claude/skills/story-craft.md, .claude/skills/story-draft/SKILL.md
