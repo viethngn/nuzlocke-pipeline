@@ -1,3 +1,23 @@
 {"id": "e000000", "type": "gift", "segment": 0, "map_name": "Ash Village", "data": {"species": 7, "personality": 31, "nickname": "Ember", "level": 5}}
 {"id": "e000001", "type": "catch", "segment": 0, "map_name": "Route 9", "data": {"species": 8, "personality": 32, "nickname": "Cinder", "level": 3}}
 {"id": "e000002", "type": "badge", "segment": 0, "map_name": "Ash Village", "data": {"badge": 1}}
+{"id": "e000003", "type": "narration", "segment": 0, "map_name": "Ash Village", "data": {"text": "one badge, two mons. not a team yet, more like a dare."}}
+{"id": "e000004", "type": "map_enter", "segment": 0, "map_name": "Route 10", "data": {"from": [1, 0], "to": [1, 1], "first_visit": true, "name": "Route 10"}}
+{"id": "e000005", "type": "catch", "segment": 0, "map_name": "Route 10", "data": {"species": 15, "personality": 33, "level": 6}}
+{"id": "e000006", "type": "nickname", "segment": 0, "map_name": "Route 10", "data": {"personality": 33, "name": "Tinder", "species": 15}}
+{"id": "e000007", "type": "narration", "segment": 0, "map_name": "Route 10", "data": {"text": "Tinder is slow. keeping her at the back until she levels."}}
+{"id": "e000008", "type": "map_enter", "segment": 0, "map_name": "Slag Cave", "data": {"from": [1, 1], "to": [1, 2], "first_visit": true, "name": "Slag Cave"}}
+{"id": "e000009", "type": "turn", "segment": 0, "map_name": "Slag Cave", "data": {"tool": "battle_turn", "action": {"move": 0}, "preview": {"mine": [{"move": "Scorch"}, {"move": "Growl"}]}, "hits": [{"turn": 1, "side": "foe", "attacker": "Wild Slagbat", "move": "Rock Toss", "target": "Cinder", "damage": 11, "hp_before": 13, "hp_after": 2}]}}
+{"id": "e000010", "type": "ko", "segment": 0, "map_name": "Slag Cave", "data": {"hit": {"attacker": "Cinder", "move": "Scorch", "target": "Slagbat", "damage": 8, "hp_before": 8, "hp_after": 0}}}
+{"id": "e000011", "type": "narration", "segment": 0, "map_name": "Slag Cave", "data": {"text": "2 HP. walking all the way back to heal, not risking the rest of the cave."}}
+{"id": "e000012", "type": "map_enter", "segment": 0, "map_name": "Kilnmouth", "data": {"from": [1, 2], "to": [2, 0], "first_visit": true, "name": "Kilnmouth"}}
+{"id": "e000013", "type": "dialogue", "segment": 0, "map_name": "Kilnmouth", "data": {"lines": ["The old kiln on the hill went cold years ago.", "Nobody here has the heart to light it."]}}
+{"id": "e000014", "type": "dialogue", "segment": 0, "map_name": "Kilnmouth Gym", "data": {"lines": ["You came through the cave?", "Then you've been burned once already."]}}
+{"id": "e000015", "type": "narration", "segment": 0, "map_name": "Kilnmouth Gym", "data": {"text": "leading with Tinder, she's the only one at full HP."}}
+{"id": "e000016", "type": "turn", "segment": 0, "map_name": "Kilnmouth Gym", "data": {"tool": "battle_turn", "action": {"move": 0}, "preview": {"mine": [{"move": "Spark Up"}, {"move": "Tail Flick"}]}, "hits": [{"turn": 1, "side": "foe", "attacker": "Quenchling", "move": "Douse", "target": "Tinder", "damage": 14, "hp_before": 21, "hp_after": 7}]}}
+{"id": "e000017", "type": "death", "segment": 0, "map_name": "Kilnmouth Gym", "data": {"personality": 33, "species": 15, "nickname": "Tinder", "level": 9, "cause": {"battle": "trainer", "trainer": "Leader Oriel", "attacker": {"species_id": 22, "species": "Quenchling"}}}}
+{"id": "e000018", "type": "turn", "segment": 0, "map_name": "Kilnmouth Gym", "data": {"tool": "battle_turn", "action": {"move": 1}, "preview": {"mine": [{"move": "Ember Kick"}, {"move": "Flare Rush"}]}, "hits": [{"turn": 1, "side": "foe", "attacker": "Quenchling", "move": "Douse", "target": "Ember", "damage": 19, "hp_before": 23, "hp_after": 4}]}}
+{"id": "e000019", "type": "ko", "segment": 0, "map_name": "Kilnmouth Gym", "data": {"hit": {"attacker": "Ember", "move": "Flare Rush", "target": "Quenchling", "damage": 12, "hp_before": 12, "hp_after": 0}}}
+{"id": "e000020", "type": "badge", "segment": 0, "map_name": "Kilnmouth Gym", "data": {"badge": 2}}
+{"id": "e000021", "type": "narration", "segment": 0, "map_name": "Kilnmouth Gym", "data": {"text": "badge 2. Tinder lasted four days. I led with her."}}
+{"id": "e000022", "type": "run_end", "segment": 0, "map_name": "Kilnmouth", "data": {"status": "stopped", "why": "session ended after the second badge"}}
