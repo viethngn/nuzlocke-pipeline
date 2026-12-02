@@ -50,8 +50,8 @@ You read files only. Never call `nuz` tools, and never edit the brief.
    "## Formats" says for the brief's `format` (`## Page N` with panels `1.` to `4.`, or `## <scene title>` and
    paragraphs). Who speaks where comes from `conventions`.
    - Order follows the shape's feeling, not the ids.
-   - The places the shape says breathe and hurt must read differently: in sentence length, in how close the
-     telling stands, in what is shown and what is only said.
+   - The places the shape says breathe and hurt must read differently. How is your choice ("## Range"); don't
+     reach for the way the previous episode did it.
    - Invented scenes from the shape are written as openly made up: they carry no citation.
    - Cite as "## Citations" says: the ids listed under the shape's `## Log beats it needs`, where the page uses
      them. Cite an NPC line or a battle turn only when the page quotes it or turns on it. Never cite invented lines:
