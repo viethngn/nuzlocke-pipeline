@@ -13,7 +13,7 @@ from tests.helpers import fake_battle as fb
 from tests.helpers.fake_battle import FakeBattle, act, bmon, move_menu, text
 from tests.helpers.mon_builder import build_party_mon
 from tests.test_actor import OVER, tables
-from tests.test_battle_flag import BATTLE, fake, flag_profile
+from tests.test_battle_flag import BATTLE, OVER as FIELD, fake, flag_profile
 from tests.test_run_recorder import events, make
 
 
@@ -71,6 +71,70 @@ def test_ninjask_and_shedinja_sharing_a_personality_are_told_apart_by_species():
     team_order([ninjask, other, shedinja], False)
     assert team_order([shedinja, other, ninjask], True) == [ninjask, other, shedinja]
     assert team_order([ninjask, shedinja, other], True) == [ninjask, other, shedinja]
+
+
+# -- D-282: what enters the cache, and what a battle read may replace -------------------------------------------------------
+def pers(mons):
+    return [x.personality for x in mons]
+
+
+def test_an_unreadable_slot_never_enters_the_cache_and_a_later_menu_read_is_unknown_without_raising():
+    a, b = m(1), m(2)
+    assert team_order([a, None], False) == [a, None]          # returned as read, not cached
+    assert reader._team == []
+    assert team_order([b, a], True) is None                    # was a TypeError sorting None against ints
+
+
+def test_read_state_reports_party_order_menu_after_an_unreadable_read_outside_the_menu():
+    t, p = team(), flag_profile()
+    reader.team_order([m(PERS[0]), None], False)               # an unreadable party outside the menu
+    st = read_state(fake(count=6, party=party_bytes(battle_order(t))), p)
+    assert (st.screen, st.party_order) == ("party_menu", "menu")
+
+
+def test_in_battle_a_closed_menu_read_in_battle_order_keeps_the_cached_team_order():
+    t = [m(1), m(2), m(3)]
+    team_order(t, False, battle=True)                          # empty cache: filled
+    assert reader._team == [(1, 1), (2, 1), (3, 1)]
+    team_order([t[2], t[0], t[1]], False, battle=True)         # the menu-opening frames: closed but already battle order
+    assert reader._team == [(1, 1), (2, 1), (3, 1)]
+    assert pers(team_order([t[1], t[2], t[0]], True, battle=True)) == [1, 2, 3]    # the open menu still maps back
+
+
+def test_read_state_in_battle_keeps_the_team_order_across_a_closed_read_in_battle_order():
+    t, p = team(), flag_profile()
+    read_state(fake(cb2=BATTLE, count=6, party=party_bytes(t)), p)
+    read_state(fake(cb2=BATTLE, count=6, party=party_bytes(battle_order(t))), p)     # menu frames, menu not yet open
+    st = read_state(fake(count=6, party=party_bytes(battle_order(t))), p)
+    assert st.party_order == "team"
+    assert [x.personality for x in st.party] == PERS
+
+
+def test_in_battle_a_new_set_of_pokemon_replaces_the_cache():
+    a, b, c = m(1), m(2), m(3)
+    team_order([a, b], False, battle=True)
+    team_order([a, b, c], False, battle=True)                  # a catch
+    assert reader._team == [(1, 1), (2, 1), (3, 1)]
+    assert pers(team_order([c, a, b], True, battle=True)) == [1, 2, 3]
+    team_order([a, c], False, battle=True)                     # a faint buried / released: still another set
+    assert reader._team == [(1, 1), (3, 1)]
+
+
+def test_outside_a_battle_a_reorder_replaces_the_cache():
+    a, b = m(1), m(2)
+    team_order([a, b], False)
+    team_order([b, a], False)                                  # party_order tool
+    assert reader._team == [(2, 1), (1, 1)]
+    team_order([a, b], False, battle=False)
+    assert reader._team == [(1, 1), (2, 1)]
+
+
+def test_read_state_outside_a_battle_follows_a_reorder():
+    t, p = team(), flag_profile()
+    read_state(fake(cb2=FIELD, flag=0, count=6, party=party_bytes(t)), p)
+    reordered = [t[1], t[0]] + t[2:]
+    read_state(fake(cb2=FIELD, flag=0, count=6, party=party_bytes(reordered)), p)
+    assert reader._team == [(d["personality"], d["species"]) for d in reordered]
 
 
 # -- read_state ----------------------------------------------------------------------------------------------------------
