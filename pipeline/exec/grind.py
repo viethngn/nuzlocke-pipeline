@@ -241,13 +241,15 @@ class GrindMixin(StatusMixin):
         return hits[0] if len(hits) == 1 else None
 
     @staticmethod
-    def _part(tool, args, r, preview=None) -> None:
+    def _part(tool, args, r, preview=None) -> dict | None:
         """Hand one inner call to the run's recorder now, logged as that tool's own call would be (``preview``: the one
-        the move was chosen on): each battle is in the log when it ends, never only when grind returns."""
+        the move was chosen on): each battle is in the log when it ends, never only when grind returns. Returns the
+        rules block (None without a recorder)."""
         from pipeline.run.recorder import PART
 
         if (part := PART.get()) is not None:
-            part(tool, args, r, preview)
+            return part(tool, args, r, preview)
+        return None
 
     def _is_trainer(self) -> bool:
         try:
