@@ -310,7 +310,9 @@ def test_the_no_pp_hint_names_pp_items_only_from_the_bag():
     h = hint({})
     assert h == "Argo's Ember has no PP left: heal at a Pokémon Center, then call grind again"
     h = hint({"Ether": 2, "Leppa Berry": 1, "Max Ether": 0})
-    assert "Ether / Leppa Berry (in the bag) on Ember" in h and "Max Ether" not in h and "Pokémon Center" in h
+    assert h == ("Argo's Ember has no PP left: heal at a Pokémon Center or use_item(\"Ether\", slot=\"Argo\", move=2) / "
+                 "use_item(\"Leppa Berry\", slot=\"Argo\", move=2), then call grind again")      # move= is Ember's 0-based slot
+    assert "Max Ether" not in h
     assert "Ether" not in hint({"Antidote": 3})                     # a non-PP item is never named
     def boom():
         raise RuntimeError("bag unread")
