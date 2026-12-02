@@ -1002,3 +1002,13 @@ def test_heal_passes_on_wild_to_travel_and_lists_its_wild_runs():
                                      "wild_not_run": "not run: the foe may be shiny (shiny clause: always catchable)"}
     r = sim.heal_at_center(on_wild="run")
     assert r["reason"] == "battle" and "shiny" in r["wild_not_run"] and sim.interacts == []
+
+
+def test_heal_passes_on_the_still_object_that_blocks_the_way():
+    """D-290: travel's no_path blocked_by reaches heal_at_center's result."""
+    sim = two_center_sim([{"map": "0.5", "steps": 12, "trainers_on_path": []}])
+    by = [{"local_id": 3, "name": "May", "kind": "trainer", "at": [27, 7], "talk_from": [27, 8], "facing": "up"}]
+    sim.travel_to = lambda t, **kw: {"status": "failed", "reason": "no_path", "steps": 0,
+                                     "hint": "the way is blocked by May at (27, 7)", "blocked_by": by}
+    r = sim.heal_at_center()
+    assert r["reason"] == "no_path" and r["blocked_by"] == by
