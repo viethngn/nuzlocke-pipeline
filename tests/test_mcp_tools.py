@@ -79,23 +79,36 @@ def test_nickname_result_counts_the_box_from_0_and_the_recorder_sees_the_game_nu
     assert recorded[0]["nickname_event"]["box"] == 2           # what the recorder logged from: unchanged
 
 
-def test_grind_view_leaves_out_hits_after_the_recorder_read_them(monkeypatch):
+def test_grind_view_leaves_out_hits_kos_and_won_battle_ends_after_the_recorder_read_them(monkeypatch):
     from types import SimpleNamespace as NS
     events = [{"type": "battle_start"}, {"type": "hits", "hits": [{"damage": 5}] * 3}, {"type": "ko"},
               {"type": "level_up", "slot": 1}, {"type": "hits", "hits": []}, {"type": "faint"}, {"type": "death"},
-              {"type": "rule_note", "note": "over_cap"}, {"type": "battle_end", "outcome": "won"}]
-    ex = NS(grind=lambda *a, **k: {"status": "interrupted", "reason": "danger", "new_events": [dict(e) for e in events]})
+              {"type": "learn"}, {"type": "evolution"}, {"type": "rule_note", "note": "over_cap"},
+              {"type": "battle_end", "outcome": "won"}, {"type": "ko"}, {"type": "battle_end", "outcome": "lost"},
+              {"type": "battle_end", "outcome": "fled"}]
+    ex = NS(grind=lambda *a, **k: {"status": "interrupted", "reason": "danger", "new_events": [dict(e) for e in events],
+                                   "event_ids": [4, 5, 6], "preview": {"mine": []}})
     seen = []
     monkeypatch.setattr(mcp_server, "_level_cap_now", lambda: 20)
     monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, None, ex))
     monkeypatch.setattr(mcp_server, "_play", lambda tool, args, fn: seen.append(fn()) or seen[-1])
     out = mcp_server.grind(move=0)
     assert [e["type"] for e in seen[0]["new_events"]].count("hits") == 2          # the recorder got them all
-    assert [e["type"] for e in out["new_events"]] == ["battle_start", "ko", "level_up", "faint", "death", "rule_note",
-                                                       "battle_end"]
-    assert out["hits_left_out"] == 2 and out["reason"] == "danger" and out["new_events"][2]["slot"] == 0
-    ex.grind = lambda *a, **k: {"status": "done", "reason": "max_battles", "new_events": [{"type": "ko"}]}
-    assert "hits_left_out" not in mcp_server.grind(move=0)
+    assert [e["type"] for e in seen[0]["new_events"]].count("ko") == 2
+    assert [(e["type"], e.get("outcome")) for e in out["new_events"]] == [
+        ("battle_start", None), ("level_up", None), ("faint", None), ("death", None), ("learn", None), ("evolution", None),
+        ("rule_note", None), ("battle_end", "lost"), ("battle_end", "fled")]
+    assert out["hits_left_out"] == 2 and out["kos"] == 2 and out["reason"] == "danger" and out["new_events"][1]["slot"] == 0
+    assert out["preview"] == {"mine": []} and out["event_ids"] == [6] and seen[0]["event_ids"] == [4, 5, 6]
+
+
+def test_grind_view_counts_only_what_it_left_out():
+    out = mcp_server._without_hits({"new_events": [{"type": "ko"}, {"type": "level_up"}], "event_ids": [7]})
+    assert out["kos"] == 1 and "hits_left_out" not in out and out["event_ids"] == [7]
+    out = mcp_server._without_hits({"new_events": [{"type": "hits"}, {"type": "battle_end", "outcome": "won"}]})
+    assert out["hits_left_out"] == 1 and "kos" not in out and out["new_events"] == []
+    same = {"status": "done", "new_events": [{"type": "faint"}, {"type": "battle_end", "outcome": "lost"}]}
+    assert mcp_server._without_hits(same) == same                   # nothing to leave out: no counts
 
 
 def _passthrough(monkeypatch, **methods):
