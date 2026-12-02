@@ -20,7 +20,8 @@ from itertools import count
 
 from pipeline.emu.client import MAX_HOLD, KeyPress
 from pipeline.exec.navigator import (_DIRS, COSTLY_TRIGGERS, DELTA, _cond, double_walls, fires, live_triggers,
-                                     map_var, plan_path, ride_frames, ride_lines, trigger_costs, trigger_view)
+                                     map_var, plan_path, ride_frames, ride_lines, still_objects, trigger_costs,
+                                     trigger_view)
 from pipeline.exec.result import GRASS_HINT, goal_result
 from pipeline.names import norm_words
 from pipeline.rom.field_moves import field_move_badges, field_move_rule
@@ -93,9 +94,9 @@ def said_for(text: str, tool: str) -> str:
 
 
 def trip_stop(t: dict, tool: str) -> dict:
-    """What a tool that walks with travel_to passes on from travel's stop `t`: its ride, door, trigger and arrival, and
+    """What a tool that walks with travel_to passes on from travel's stop `t`: its ride, door, trigger, arrival and blocked_by, and
     travel's own resume said for `tool`; no resume where travel gives none (calling again would stop the same way)."""
-    out = {k: t[k] for k in ("ride", "door", "trigger", "arrival", "wild_not_run") if t.get(k)}
+    out = {k: t[k] for k in ("ride", "door", "trigger", "arrival", "wild_not_run", "blocked_by") if t.get(k)}
     if t.get("resume"):
         out["resume"] = said_for(t["resume"], tool)
     return out
@@ -940,6 +941,34 @@ class TravelMixin:
                 best = (len(path) + plan["cost"], e)
         return (best[1] if best else None), tried[:4], shut
 
+    def _still_blockers(self, nav, s, world, tiles, here) -> list[dict]:
+        """The objects that never move (walls for the planner) standing on the live way to the first of `tiles` the live
+        grid reaches only without them: [{local_id, name, kind, at, talk_from, facing, beaten (trainers)}], [] when none. Presses nothing."""
+        from pipeline.exec.executor import _path_positions
+        if not tiles:
+            return []
+        still = still_objects(world, s.objects)
+        moving = [o for o in s.objects if (o.x, o.y) not in still]
+        swim = here is not None and nav.nodes[here]["kind"] == "water"
+        for at in tiles:
+            path = plan_path(world, (s.x, s.y), s.elevation, tuple(at), moving, swim=swim,
+                             blocked_edges=self._closed_cells(nav, s, world))
+            if path is None:
+                continue
+            rows = {r["id"]: r for r in self.room_objects(s)} if hasattr(self, "room_objects") else {}  # Executor's
+            pos = _path_positions(world, (s.x, s.y), path)
+            out = []
+            for i, (t, d) in enumerate(zip(pos[1:], path)):
+                if (lid := still.get(t)) is not None:
+                    row = rows.get(lid, {})
+                    out.append({"local_id": lid, "name": row.get("trainer") or f"object local id {lid}"
+                                + (f" ({row['kind']})" if row.get("kind") else ""), "kind": row.get("kind"),
+                                "at": list(t), "talk_from": list(pos[i]), "facing": d,
+                                **({"beaten": row["beaten"]} if "beaten" in row else {})})
+            if out:
+                return out
+        return []
+
     # -- the tool
     def _run_wild(self, r: dict) -> dict | str:
         """on_wild="run": run from the wild battle the walk `r` met when the rules judge it no area's one chance
@@ -1166,6 +1195,17 @@ class TravelMixin:
                     if shut is None and not plan["closed"] and (closed := self._warp_closed(nav, here, tried, gates)):
                         why, plan["closed"] = "closed by: " + "; ".join(
                             f"{c['gate']} at {c['map']} {tuple(c['at'])} ({c['why']})" for c in closed), closed
+                    if by := self._still_blockers(nav, s, world, tried, here):
+                        more["blocked_by"] = by
+                        why += "; " + "; ".join(
+                            f"the way is blocked by {b['name']} at {tuple(b['at'])}"
+                            + ("" if b.get("beaten") is None and b["kind"] != "trainer" else
+                               " (trainer, beaten)" if b.get("beaten") else
+                               " (trainer, not beaten: talking starts a battle)" if b.get("beaten") is False else
+                               " (trainer, beaten unknown: talking may start a battle)")
+                            + f": talk to them (interact facing {b['facing']} from {tuple(b['talk_from'])}) "
+                            "or they may move after a story event"
+                            for b in by)
                     return res("failed", "no_path", hint=why + seen_live + no_warp, **({"closed": plan["closed"]} | more))
             else:
                 # the door's own consent: `confirm` is only the encounter's. Every plan is checked: a live-grid leg

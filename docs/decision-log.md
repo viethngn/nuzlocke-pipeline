@@ -3399,6 +3399,28 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   pipeline/mcp_server.py, pipeline/guide.py, pipeline/run/recap.py, tests/test_lookups.py, tests/test_mcp_tools.py;
   D-287, D-288.
 
+### D-290 · 2026-12-02 · general: travel_to's no_path names a still object standing on the only way (`blocked_by`)
+- **By:** claude (task from the user's live-run session)
+- **Scope:** general
+- **Context:** odyssey-01 (Seaglass), Lilycove City: `buy("Antidote", town="Lilycove City")` gave failed/no_path while
+  rival May stood on (27,7), the only way to the Department Store door (she is talked to from (27,8) facing up). Objects
+  that never move are walls for the planner (round-4 ruling accepted in D-197), so the tool said nothing about her.
+- **Decision:** on travel_to's live-grid no_path (the open warps the live grid cannot reach, `tried_warps`), re-plan to
+  each such warp, nearest first, with the still objects lifted (moving objects and the closed story-gate cells kept). If
+  that finds a way, every still object on it goes into `blocked_by` [{local_id, name, kind, at, talk_from, facing}]
+  (`beaten` is copied from room_objects for trainers; an unbeaten or unknown trainer's hint says talking may start a
+  battle; name: the trainer name from room_objects, else "object local id N (kind)"; `talk_from`: the tile before it on that
+  way; `facing`: the step into it) and the hint says "the way is blocked by <who> at (x,y): talk to them (interact
+  facing <dir> from (x,y)) or they may move after a story event". `trip_stop` passes `blocked_by` on, so buy, sell,
+  heal_at_center and the PC tools carry it. Nothing new is walked, talked to or pressed; the player decides.
+- **Why:** tools report state truthfully; a silent no_path left the player with no lead.
+- **Alternatives:** walking up and talking automatically (rejected: play logic belongs to the player); lifting every
+  object (rejected: a moving NPC is no wall, only a cost).
+- **Cost if wrong / revisit when:** a goal on the player's own map reports walk_to's unreachable hint (which already
+  names objects), not `blocked_by`; extend if a live case shows a no_path that is not on the live-grid branch.
+- **Refs:** pipeline/exec/travel.py `_still_blockers`, `trip_stop`; pipeline/guide.py (walking); pipeline/mcp_server.py
+  travel_to docstring.
+
 ### D-293 · 2026-12-02 · rom:seaglass-3.0: the Magma Hideout comes before the Slateport harbor scene
 - **By:** overseer (ROM finding, answering the player's q002)
 - **Scope:** rom:seaglass-3.0-b9f4d332
