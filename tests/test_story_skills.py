@@ -114,3 +114,23 @@ def test_brief_example_is_made_up():
                           "tests/fixtures/story/roms/fixture-rom-a/runs/try-2"]
     assert all((ROOT / r / "events.jsonl").is_file() for r in fm["runs"])
     assert fm["teller"] and fm["format"] in {"panel-4", "prose"}
+
+
+BEATS_HEADINGS = ["## Candidate beats", "## Scene openings", "## What the player felt", "## Earlier tries",
+                  "## What the log can't tell"]
+
+
+def test_story_skills_have_front_matter():
+    skills = sorted(SKILLS.glob("story-*/SKILL.md"))
+    assert skills
+    for f in skills:
+        fm = front_matter(f)
+        assert fm.get("name") == f.parent.name and fm.get("description"), f
+
+
+def test_story_beats_names_its_script_outputs_and_stop():
+    text = (SKILLS / "story-beats/SKILL.md").read_text()
+    assert "record.py" in text and "story-craft.md" in text
+    for h in BEATS_HEADINGS:
+        assert h in text, h
+    assert re.search(r"stop and ask the author", text, re.I)
