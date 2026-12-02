@@ -12,13 +12,15 @@ You read files only. Never call `nuz` tools, and never edit the draft, the brief
 
 ## Steps
 
-1. **Read what the draft answers to.**
+1. **Read what the draft answers to.** The author names the story folder and the episode; if they have not named
+   the folder, ask. Never guess one under `docs/stories`.
    - The draft: `<story folder>/episodes/<episode>.md`. Takes in `takes/` are reviewed only when the author names
      one.
    - The brief: `reader`, `conventions`, `pov`, `taste`, `voice_samples`, and the premise.
-   - `<story folder>/invented.md`, the canon the author confirmed, and the shape in `shapes/<episode>.md`.
-   - In [`../story-craft.md`](../story-craft.md): "Failure modes", "Machine signals", "Review questions" and
-     "## Formats".
+   - `<story folder>/invented.md`, the canon the author confirmed, and the shape in
+     `<story folder>/shapes/<episode>.md`.
+   - In [`../story-craft.md`](../story-craft.md): "Range", "Failure modes", "Machine signals", "Review questions"
+     and "## Formats".
 
 2. **Run the metrics.**
 
@@ -54,7 +56,8 @@ You read files only. Never call `nuz` tools, and never edit the draft, the brief
 
 4. **Write each finding the same way.** Quote the line, say what the reader loses, and suggest what to try. A
    finding with no quote is an impression; leave it out or find the line. The suggestion is a direction ("try
-   letting the panel hold on the empty ball"), never a rewritten line.
+   letting the panel hold on the empty ball"), never a rewritten line. The first-time reader lane is the
+   exception: its findings quote the line and say what the reader felt there, with no suggestion.
 
 5. **Hand it back.** Give the author the metrics, then the findings by lane, most costly first. Say which pages read
    well and why, so a revision doesn't sand them down. Stop there: the author picks what to apply.

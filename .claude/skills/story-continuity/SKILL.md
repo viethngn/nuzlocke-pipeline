@@ -10,13 +10,15 @@ or dead, badges and deaths. Voice, pace and craft belong to `story-review`.
 
 Report only; never fix. Not a word of the draft, not `invented.md`, not the brief, not "just the species name". The
 author decides; `story-draft` revises on request. You read files only. Never call `nuz` tools. The one file you
-write to is `<story folder>/issues.md`, and only to append.
+write to is `<story folder>/issues.md`, and only to append, and only when there is something to append.
 
 ## Steps
 
-1. **Read what you check.**
+1. **Read what you check.** The author names the story folder and the episode; if they have not named the
+   folder, ask. Never guess one under `docs/stories`.
    - The draft: `<story folder>/episodes/<episode>.md`, or the take in `takes/` the author names.
-   - `<story folder>/invented.md` and `<story folder>/brief.md` (front matter and premise).
+   - `<story folder>/invented.md` and `<story folder>/brief.md` (front matter and premise). If `invented.md` is
+     missing, say so in the hand-back and check without it.
    - Any sibling files the author names (another episode, a shape, notes). Check only the files named; ask if
      unsure which.
    - In [`../story-craft.md`](../story-craft.md): "## Citations" and "## Formats".
@@ -24,7 +26,8 @@ write to is `<story folder>/issues.md`, and only to append.
 2. **List the citations.** Every `[eNNNNNN]` or `[<run-id>:eNNNNNN]`, with its page and line. When the brief lists
    more than one run, a bare id is itself a finding (the page cannot say which try it is set in).
 
-3. **Get the state at each cited id.** Pass the brief's `runs` in the brief's order:
+3. **Get the state at each cited id.** Pass the brief's `runs` in the brief's order, each path written out as its
+   own argument (a list held in one shell variable is not split into words in zsh):
 
    ```bash
    uv run python .claude/skills/story-beats/scripts/record.py <run> [<run> ...] --state-at <id>
@@ -33,16 +36,23 @@ write to is `<story folder>/issues.md`, and only to append.
    It prints JSON: `badges`, `deaths`, and each mon's `name`, `names` (every name it has had), `species`, `level`,
    `alive` and `inferred`. The state covers only that id's run, up to and including the id. An error means the id
    is not in the log: report the citation as broken. For earlier tries, `--graveyard` lists every death in every
-   run, and `--state-at` on an id in that run gives that try's state.
+   run, and `--state-at` on an id in that run gives that try's state. A species shown as `#N` is one this ROM's
+   data does not name: it never belongs on a page, and neither does a name made up for it. A page that uses either
+   is a finding; the species itself is reported as unknown.
 
-4. **Compare.** Each line of the draft is checked against the state at the nearest citation at or above it on the
-   same page. Lines before a page's first citation take the state at the previous page's last citation (or the
-   brief's `span.from`). A page set in one try is checked against that try; memories of an earlier try are checked
-   against that try's state and `--graveyard`. Check:
+4. **Compare.** Each line of the draft is checked against the state at the nearest citation in its own page or
+   scene, above or below it. Pages do not run in log order, so never borrow a citation from the page before. A page
+   or scene with no citation is checked only against what holds for the whole span: who is already dead at
+   `span.from`, and who is still alive at `span.until`. With no span in the brief, use the first and last ids
+   `record.py` prints for the run, or ask the author which moment the scene is set at. A page set in one try is
+   checked against that try; memories of an earlier try are checked against that try's state and `--graveyard`.
+   Check:
    - **names:** a mon called by a name it does not have yet, or no longer has;
    - **species:** a mon drawn or named in a form it is not in at that id;
    - **alive:** a dead mon who acts, or a living one mourned;
-   - **badges** and **deaths:** counts and who has died so far.
+   - **badges** and **deaths:** counts and who has died so far;
+   - **level:** the state's level is the lowest the mon can be there. A page level above it is not a finding; one
+     below it is.
 
    Check `invented.md`, the brief and the named sibling files the same way, against the state at the id they
    describe, or at the span's end when they say what is true now.
@@ -55,7 +65,7 @@ write to is `<story folder>/issues.md`, and only to append.
    | Line | the line, quoted exactly |
    | Claim | what the line says is true |
    | Log fact | what the log says, with its qid |
-   | Evidence | the `--state-at` field (or log line) that shows it |
+   | Evidence | for a recorded event (a death, an evolution, a nickname), its log line id; for the state at an id, the `--state-at` field |
 
    Example (made up): Page 5, panel 2, "Tallow curls up, still a little Cindrel." Claim: Tallow is a Cindrel. Log
    fact: Tallow is a Cindrake at `run-b:e000812`, evolved at `run-b:e000790`. Evidence: `--state-at
@@ -75,7 +85,8 @@ write to is `<story folder>/issues.md`, and only to append.
    Lines with no fact the log holds (feelings, weather, invented scenes) are not findings. Say which pages had no
    contradictions.
 
-6. **Append to `issues.md`** (create it if missing), one entry each, with the ids:
+6. **Append to `issues.md`**, one entry each, with the ids, creating the file only when there is an entry to
+   write:
    - **The log contradicts itself** (a mon dies as a species it never evolved into, a name used before the
      nickname event): log both ids. The later entry counts; check the draft against it. Never block the check on
      it.
