@@ -3511,3 +3511,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** Odyssey-01 s21: training to the cap before the Mossdeep gym, then its trainers' exp, put Antinous and Phemius over the cap and benched them before Tate & Liza.
 - **Cost if wrong / revisit when:** if players keep over-levelling, move the habit into the default guide text.
 - **Refs:** D-287; docs/live-run-notes.md item 500.
+
+### D-302 · 2026-12-03 · general: exp_over_cap stays a safe upper bound; an object in the way stays the player's call
+- **By:** user
+- **Scope:** general
+- **Decision:** (1) `exp_over_cap` / the cap-exp warning is not a fault: it is meant as a conservative upper bound (about 2x the real gain on Seaglass), since not every ROM has a soft cap and exp management should err on the safe side. Run notes 474 is closed as intended behaviour. (2) `heal_at_center` / `travel_to` stopping because an object stands in the only way is not a fault either: a tool cannot fix it, and the stop hands the decision back to the player (D-290's `blocked_by` names the object).
+- **Why:** User review of the "known tool bugs" list in the stretch briefs, 2026-12-03.
+- **Cost if wrong / revisit when:** if players bench or under-level because the warning overstates, revisit with a tighter estimate.
+- **Refs:** docs/live-run-notes.md 474; D-290.
