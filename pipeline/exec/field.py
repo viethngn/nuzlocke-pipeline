@@ -32,6 +32,7 @@ TILE_CANDIDATES = 12
 PACE_STEPS = 20
 HELD_WAIT = 300                              # frames waited once (nothing pressed) for a wanderer on a front tile to leave
 CENTERS_LISTED = 6                           # the Centers heal_at_center lists for the player to pick from
+CENTERS_STOPS = ("choose_center", "trainer_ahead", "no_path")   # the stops that list `centers`; every other result has `center` only
 STEPS_NOTE = ("steps are walked on the map graph: it does not know scripted blocks (a road closed by the story, "
               "weather that needs an item)")
 HEAL_EFFECTS = {"heal_hp", "heal_percent", "heal_full"}     # items.json effects that restore HP
@@ -446,7 +447,7 @@ class FieldMixin(StatusMixin):
                 out["center"] = center
             if wild_runs:
                 out["wild_runs"] = wild_runs
-            if listing:
+            if listing and reason in CENTERS_STOPS:     # only a pick the player must make carries the list
                 out["centers"] = listing
                 out["steps_note"] = STEPS_NOTE
             out.update(extra)
@@ -529,7 +530,7 @@ class FieldMixin(StatusMixin):
                 else:
                     why = "the nearest in steps; no unbeaten trainer sees the way"
                 if not town:
-                    why += "; heal_at_center(town=...) goes to another Center of `centers`"
+                    why += "; heal_at_center(town=...) goes to another Center"
                 center.update(town=centers[pick["map"]].get("town"), map=pick["map"], steps=pick["steps"],
                               trainers_on_path=pick["trainers_on_path"], why=why)
                 if not town and near["steps"] < pick["steps"]:     # a far default is offered, never walked unasked
@@ -542,7 +543,7 @@ class FieldMixin(StatusMixin):
                             "every way to a Pokémon Center crosses an unbeaten trainer's sight; the best, "
                             f"{center['town']} ({pick['steps']} steps), passes")
                     return res("interrupted", "trainer_ahead", hint=(
-                        f"{lead} {seen}. Nothing was pressed: heal here with use_item, pick another of `centers` with "
+                        f"{lead} {seen}. Nothing was pressed: heal here with use_item, pick another Center with "
                         "town=, or call heal_at_center(fight_trainers=True) to go anyway"))
                 target = [int(v) for v in pick["map"].split(".")]
             t = self.travel_to(target, fight_trainers=fight_trainers, confirm=confirm, detour_limit=detour_limit,
