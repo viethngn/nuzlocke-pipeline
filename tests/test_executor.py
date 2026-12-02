@@ -1331,6 +1331,43 @@ def test_room_objects_beaten_unknown_without_flags():
     assert rows[1]["taken"] is None
 
 
+def _branching_room(tids, flags_len=400, set_flags=()):
+    """Object 1's script does not start with trainerbattle (it branches on the starter): its events name `tids`."""
+    from pipeline.world.rom_image import RomImage
+    sim, ex = _room()
+    ex.rom = RomImage.from_bytes(bytes(64))
+    ex._trainers = {i: {"id": i, "class_name": "Pkmn Trainer", "name": n, "party": []}
+                    for i, n in ((10, "Brendan"), (11, "May"), (12, "Brendan"), (318, "Zed"))}
+    ex._script_events = [{"type": "trainer_battle", "map": "0.0", "object_id": 1, "source": "object", "trainer": t}
+                         for t in tids]
+    flags = bytearray(flags_len)
+    for n in set_flags:
+        flags[(0x500 + n) // 8] |= 1 << ((0x500 + n) % 8)
+    sim.s.flags = bytes(flags)
+    return ex.room_objects(sim.read(None, None))[0]
+
+
+def test_room_objects_branching_script_names_every_trainer_it_can_fight():
+    row = _branching_room([10, 11])
+    assert row["kind"] == "trainer" and row["trainer"] == "Pkmn Trainer Brendan / Pkmn Trainer May"
+    assert row["beaten"] is False and "beaten_unknown" not in row
+    # the same trainer twice (two events) and the same name for two ids list once
+    assert _branching_room([10, 10, 12])["trainer"] == "Pkmn Trainer Brendan"
+    assert _branching_room([10])["trainer"] == "Pkmn Trainer Brendan"
+
+
+def test_room_objects_branching_script_beaten_rules():
+    assert _branching_room([10, 11], set_flags=[11])["beaten"] is True       # any one beaten
+    assert _branching_room([10, 11], set_flags=[10, 11])["beaten"] is True
+    # flags read to 164 bytes: trainer 10's flag is readable, trainer 318's lies past them (unknown)
+    row = _branching_room([10, 318], flags_len=164)
+    assert row["beaten"] is None and row["beaten_unknown"] and row["trainer"] == "Pkmn Trainer Brendan / Pkmn Trainer Zed"
+    row = _branching_room([10, 318], flags_len=164, set_flags=[10])
+    assert row["beaten"] is True and "beaten_unknown" not in row           # one beaten wins over one unreadable
+    row = _branching_room([10, 11], flags_len=0)                           # nothing read: unknown, never false
+    assert row["beaten"] is None and row["beaten_unknown"] == "no flags"
+
+
 def test_room_objects_without_events_data_is_unknown_not_npc():
     sim, ex = _room(bytes(400))
     ex._script_events = []
