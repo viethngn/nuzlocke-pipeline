@@ -1559,3 +1559,18 @@ Tabitha and Maxie still ahead. 22 `narrate` lines.
      overstated). The Meteor Falls scene did not open the cable car by itself; it was running anyway.
 440. `[world]` Mt. Chimney: `travel_to("Jagged Pass")` is blocked by flag 926 until Maxie's scene (object at 24.12
      (13,6)); `travel_to([24,12,13,7])` routes to the grunts and Maxie.
+
+## Run odyssey-01, stretch 10 (Sonnet player, about 190 tool calls), 2026-12-02
+Potions on the mountain → **Tabitha and Maxie beaten** (Calypso swept Maxie) → Jagged Pass (Eric, Autumn, Ethan) →
+Lavaridge (Super Potions, Burn Heals, Charcoal) → gym trainers (Jace + Eli double, Gerald) → **Flannery beaten: badge 4,
+cap 31** → Go-Goggles from May. No deaths, no catches. 7 `narrate` lines (the player blamed the result sizes).
+
+441. `[bug]` **`exp_over_cap` overstates exp about 2x at the soft cap.** Gerald's battle: it said Calypso could gain
+     549 exp from the KO (past the cap); she gained 275 and stayed Lv29. Seaglass halves exp at the cap (lessons
+     board); the preview counts full exp.
+442. `[bug]` **`travel_to` crossed Jagged Pass's unused grass with only a note, no encounter_at_risk stop** (no wild
+     battle came, so the area is still unused). Same family as 416 (Petalburg Woods). The rules say a walk across an
+     unused area's encounter tiles stops once first.
+443. `[world]` A beaten Hiker Eric in a 1-tile corridor made `travel_to` fail "object in the way"; a hand `step` down
+     the ledge passed. May's Go-Goggles scene triggers only after the Heat Badge, near the gym door; it interrupted
+     `heal_at_center` (dialogue).
