@@ -30,6 +30,8 @@ def with_trip(out: dict, trip: dict, now) -> dict:
         out["steps"] = out.get("steps", 0) + trip["steps"]
         out["moved"] = {"from": trip["from"], "steps": trip["steps"],
                         "to": {"map": f"{now.map_group}.{now.map_num}", "at": [now.x, now.y]}}
+    if trip.get("wild_runs"):
+        out["wild_runs"] = trip["wild_runs"]
     return out
 
 ALLOWED_ENTRIES = ("STORE", "WITHDRAW", "MOVE", "PLACE")   # the only Pokémon-menu entries A is ever pressed on

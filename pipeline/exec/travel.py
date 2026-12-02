@@ -66,6 +66,7 @@ BUILDINGS_LISTED = 10
 TRY_DOORS = ". Call again with try_doors=True to walk there and try the door"
 STALE_HINT = "the world data was extracted before the current walk rules: re-extract it (nuz extract)"
 SIDE_OFF = {"north": (0, -1), "south": (0, 1), "west": (-1, 0), "east": (1, 0)}
+WILD_RUN_VERDICTS = ("area_used", "dupe", "not_counted")   # the rules' verdicts that are no area's one chance
 
 
 _norm = norm_words      # field.py and mart.py import it by this name
@@ -94,10 +95,15 @@ def said_for(text: str, tool: str) -> str:
 def trip_stop(t: dict, tool: str) -> dict:
     """What a tool that walks with travel_to passes on from travel's stop `t`: its ride, door, trigger and arrival, and
     travel's own resume said for `tool`; no resume where travel gives none (calling again would stop the same way)."""
-    out = {k: t[k] for k in ("ride", "door", "trigger", "arrival") if t.get(k)}
+    out = {k: t[k] for k in ("ride", "door", "trigger", "arrival", "wild_not_run") if t.get(k)}
     if t.get("resume"):
         out["resume"] = said_for(t["resume"], tool)
     return out
+
+
+def wild_kw(on_wild: str) -> dict:
+    """`on_wild` as a keyword for travel_to only when not the default: callers that take no on_wild keep working."""
+    return {} if on_wild == "stop" else {"on_wild": on_wild}
 
 
 def is_ride(edge: dict) -> bool:
@@ -935,10 +941,34 @@ class TravelMixin:
         return (best[1] if best else None), tried[:4], shut
 
     # -- the tool
+    def _run_wild(self, r: dict) -> dict | str:
+        """on_wild="run": run from the wild battle the walk `r` met when the rules judge it no area's one chance
+        (WILD_RUN_VERDICTS), never a shiny (or an unread one) or a double. The `wild_runs` entry, else why not."""
+        verdict = (self._part("travel_to", {}, r) or {}).get("verdict")    # the recorder judges the encounter now
+        st = self._state()
+        foe = (getattr(st, "enemy_party", None) or [None])[0]
+        if verdict not in WILD_RUN_VERDICTS:
+            return f"not run: the rules judged this battle {verdict or 'unjudged (no wild encounter read)'}"
+        if foe is None or getattr(foe, "shiny", None) is not False:
+            return "not run: the foe may be shiny (shiny clause: always catchable)"
+        if getattr(st, "battle_format", None) != "single":
+            return "not run: not a single battle"
+        for act, want in (({"advance": True}, "turn"), ({"run": True}, "ran")):   # page the intro, then RUN
+            out = self.battle_turn(act)
+            self._part("battle_turn", {"action": act}, out)
+            if (out["status"], out["reason"]) != ("done", want):
+                return (f"running failed: battle_turn({act}) gave {out['status']}/{out['reason']}"
+                        + (f" ({out['hint']})" if out.get("hint") else ""))
+        key = f"{st.map_group}.{st.map_num}"
+        return {"species": (self._species().get(str(foe.species)) or {}).get("name") or foe.species,
+                "level": foe.level, "area": self._nav().map_names.get(key) or key, "verdict": verdict}
+
     def travel_to(self, target, avoid_grass: bool = True, max_legs: int = 50, fight_trainers: bool = False,
-                  confirm: bool = False, detour_limit: float | None = 1.5, try_doors: bool = False) -> dict:
+                  confirm: bool = False, detour_limit: float | None = 1.5, try_doors: bool = False,
+                  on_wild: str = "stop") -> dict:
         goal = {"type": "travel_to", "target": target, "avoid_grass": avoid_grass}
         legs: list[dict] = []
+        wild_runs: list[dict] = []
         total = {"steps": 0}
         grass = {"avoided": bool(avoid_grass), "needed_legs": []}
         trainers: dict = {}
@@ -980,9 +1010,13 @@ class TravelMixin:
                 out["map_name"] = self._nav().map_names.get(key)
                 if getattr(self._nav(), "towns", {}).get(key):      # an indoor map's own name, and its town
                     out["town"] = self._nav().towns[key]
+            if wild_runs:
+                out["wild_runs"] = wild_runs
             out.update(surf, **extra)
             return out
 
+        if on_wild not in ("stop", "run"):
+            return res("failed", "bad_on_wild", hint='on_wild is "stop" or "run"; nothing was pressed')
         if s.mode != "overworld":
             return res(*self._not_walkable(s))
         if self._graph_stale():
@@ -1013,9 +1047,23 @@ class TravelMixin:
 
         again = "call travel_to again with the same target" + (" and try_doors=True" if try_doors else "")
 
+        def wild(r) -> dict | None:
+            """None when on_wild="run" ran from the open battle (the trip goes on), else what the stop adds."""
+            if on_wild != "run" or self._state().mode != "battle":
+                return {}
+            got = self._run_wild(r)
+            if isinstance(got, str):
+                return {"wild_not_run": got}
+            wild_runs.append(got)
+            return None
+
         def stop(r, **extra) -> dict | None:
             """A walk's stop as the trip's result, with how to continue; None for a map change (plan on from there)."""
             trig = {"trigger": r["trigger"]} if r.get("trigger") else {}
+            if r["reason"] == "battle":
+                if (w := wild(r)) is None:      # ran from it: plan on from here
+                    return None
+                extra = {**extra, **w}
             if r["reason"] in ("prompt_door", "door_locked", "no_door_front", "door_ahead"):     # calling again would ask again
                 return res(r["status"], r["reason"], self._state(), r.get("hint"), **extra,
                            **({"door": r["door"]} if r.get("door") else {}),
@@ -1190,7 +1238,9 @@ class TravelMixin:
                 return out
             s = self._state()
             if s.mode == "battle":
-                return res("interrupted", "battle", s)
+                if (w := wild(r)) is not None:
+                    return res("interrupted", "battle", s, **w)
+                s = self._state()
             if s.mode != "overworld":
                 why = self._stop_reason(s)
                 hint, repeated = self._stop_hint(s, why, edge["at"])

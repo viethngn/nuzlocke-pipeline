@@ -3308,3 +3308,18 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** smaller results; the fallback is a mechanical rule (slot order), not a battle choice.
 - **Cost if wrong / revisit when:** if the next damaging slot is a poor choice, the player passes another `move`.
 - **Refs:** pipeline/mcp_server.py `_without_hits`, pipeline/exec/grind.py `_fallback`
+
+### D-284 · 2026-12-02 · general: opt-in on_wild="run" flees wild battles on used areas during a trip
+- **By:** claude
+- **Scope:** general
+- **Context:** odyssey-01 items 428 and 437: wild battles on used areas stopped travel_to/heal_at_center about 48 times
+  in one run, each costing 2-3 calls.
+- **Decision:** travel_to, heal_at_center, buy and sell take `on_wild` ("stop" default, today's behaviour; "run").
+  With "run", a wild battle met on the way is run from only when the rules engine's verdict is `area_used`, `dupe` or
+  `not_counted`, the foe's shiny flag reads False, and the battle is single; the trip then goes on and lists
+  `wild_runs`. Anything else (a counted encounter, no verdict, a possible shiny, a double, a failed run) stops as
+  before with `wild_not_run` saying why. The guide also points at `use_repel` for used areas.
+- **Why:** fewer calls without ever spending an area's encounter or a shiny; the player opts in.
+- **Cost if wrong / revisit when:** trainer battles stop only because they get no wild verdict; a failed run leaves the
+  battle open (reported). PC tools do not take `on_wild` yet.
+- **Refs:** pipeline/exec/travel.py `_run_wild`, `wild_kw`; pipeline/exec/field.py, mart.py
