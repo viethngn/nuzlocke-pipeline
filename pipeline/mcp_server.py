@@ -20,6 +20,7 @@ from pipeline.paths import rom_dir
 from pipeline.rom.profile import ProfileError, load_profile
 from pipeline.exec.executor import Executor
 from pipeline.exec.menus import mark_start_menu
+from pipeline.exec.travel import wild_kw
 from pipeline.launch.launch import find_rom
 from pipeline.state.reader import check_rom, read_state, start_menu_view
 from pipeline.world.rom_image import RomImage
@@ -467,13 +468,14 @@ def walk_to(x: int, y: int, avoid_grass: bool = True, fight_trainers: bool = Fal
 
 @mcp.tool()
 def travel_to(target: str | list[int], avoid_grass: bool = True, fight_trainers: bool = False, confirm: bool = False,
-              reason: str | None = None, detour_limit: float | None = 1.5, try_doors: bool = False) -> dict:
-    """[act] Travel across maps to `target`: a place name or area id, "group.num", [group, num], [group, num, x, y], "pokemon_center" / "mart" (the nearest) or "<town> Pokemon Center" / "<town> Mart", or a building as map_name gives it. Plans over the ROM world graph with the gates you can open now; walks each leg as walk_to (the same stops, `avoid_grass`, `fight_trainers`, `confirm` (only the encounter's consent), `detour_limit`). try_doors=True: walk to a door whose lock can not be read and try it (else the trip stops before it). Call again with the same target to resume. Returns {status, reason, legs, grass, trainers, ...}; no_path names the closed gates (`closed`). `reason` is logged. Details: help("walking")"""
+              reason: str | None = None, detour_limit: float | None = 1.5, try_doors: bool = False,
+              on_wild: str = "stop") -> dict:
+    """[act] Travel across maps to `target`: a place name or area id, "group.num", [group, num], [group, num, x, y], "pokemon_center" / "mart" (the nearest) or "<town> Pokemon Center" / "<town> Mart", or a building as map_name gives it. Plans with the gates you can open now; walks each leg as walk_to (the same stops, `avoid_grass`, `fight_trainers`, `confirm` (only the encounter's consent), `detour_limit`). try_doors=True: try a door whose lock is unread (else the trip stops before it). on_wild="run": runs from wild battles that use no area (`wild_runs`). Call again with the same target to resume. Returns {status, reason, legs, grass, trainers, ...}; no_path names the closed gates (`closed`). `reason` is logged. Details: help("walking")"""
     args = {"target": target, "avoid_grass": avoid_grass, "fight_trainers": fight_trainers, "confirm": confirm,
-            "reason": reason, "detour_limit": detour_limit, "try_doors": try_doors}
+            "reason": reason, "detour_limit": detour_limit, "try_doors": try_doors, "on_wild": on_wild}
     return _play("travel_to", args, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].travel_to(
         target, avoid_grass=avoid_grass, fight_trainers=fight_trainers, confirm=confirm, detour_limit=detour_limit,
-        try_doors=try_doors))))
+        try_doors=try_doors, **wild_kw(on_wild)))))
 
 
 @mcp.tool()
@@ -504,12 +506,12 @@ def fish(rod: str = "rod", reason: str | None = None, confirm: bool = False) -> 
 
 @mcp.tool()
 def heal_at_center(fight_trainers: bool = False, confirm: bool = False, town: str | None = None,
-                   reason: str | None = None, detour_limit: float | None = 1.5) -> dict:
-    """[act] Heal the whole team at a Pokémon Center's nurse, then save the game (`saved`). `town` picks the Center (a town, "<town> Pokémon Center" or its map "g.n"); without it, the one whose way crosses the fewest unbeaten trainers' sight, then the nearest; when that pick is not the nearest Center it stops (interrupted/choose_center, nothing pressed). `center` says which and why; `centers` lists the reachable ones. Walks with travel_to's stops, `fight_trainers`, `confirm` and `detour_limit`. Refused (rule_blocked) while a dead Pokémon is in the party: bury it first. `reason` is logged. Details: help("walking")"""
+                   reason: str | None = None, detour_limit: float | None = 1.5, on_wild: str = "stop") -> dict:
+    """[act] Heal the team at a Pokémon Center, then save the game (`saved`). `town` picks the Center (a town, "<town> Pokémon Center" or its map "g.n"); without it, the one whose way crosses the fewest unbeaten trainers' sight, then the nearest; when that pick is not the nearest it stops (interrupted/choose_center, nothing pressed). `center` says which and why; `centers` lists the reachable ones. Walks with travel_to's stops, `fight_trainers`, `confirm`, `detour_limit` and `on_wild`. Refused (rule_blocked) with a dead Pokémon in the party: bury it. `reason` is logged. Details: help("walking")"""
     args = {"fight_trainers": fight_trainers, "confirm": confirm, "town": town, "reason": reason,
-            "detour_limit": detour_limit}
+            "detour_limit": detour_limit, "on_wild": on_wild}
     return _play("heal_at_center", args, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].heal_at_center(
-        fight_trainers=fight_trainers, confirm=confirm, town=town, detour_limit=detour_limit))))
+        fight_trainers=fight_trainers, confirm=confirm, town=town, detour_limit=detour_limit, **wild_kw(on_wild)))))
 
 
 @mcp.tool()
@@ -715,17 +717,19 @@ def _without_hits(out):
 
 
 @mcp.tool()
-def buy(item: str, qty: int = 1, town: str | None = None, confirm: bool = False, reason: str | None = None) -> dict:
-    """[act] Buy `qty` (1-99) of `item` at a Pokémon Mart: in a Mart it buys there; else it travels to the nearest Mart whose clerk sells the item, or to the one in `town` (a town, "<town> mart" or its map "g.n"). done/bought with `money`, `qty_in_bag` and `shop`; a `bought` event. failed/not_sold_here or no_path (not on foot) lists `sold_at`. The walk has travel_to's stops (`confirm=True` past encounter_at_risk); no fight_trainers or detour_limit. Refused with nothing pressed for an unknown, banned or unaffordable item or a bad quantity. `reason` is logged. Details: help("field")"""
-    args = {"item": item, "qty": qty, "town": town, "confirm": confirm, "reason": reason}
-    return _play("buy", args, lambda: _guard(lambda: _get_ctx()[2].buy(item, qty, town=town, confirm=confirm)))
+def buy(item: str, qty: int = 1, town: str | None = None, confirm: bool = False, reason: str | None = None,
+        on_wild: str = "stop") -> dict:
+    """[act] Buy `qty` (1-99) of `item` at a Pokémon Mart: in a Mart it buys there; else it travels to the nearest Mart that sells it, or to the one in `town` (a town, "<town> mart" or its map "g.n"). done/bought with `money`, `qty_in_bag` and `shop`; a `bought` event. failed/not_sold_here or no_path (not on foot) lists `sold_at`. The walk has travel_to's stops (`confirm=True` past encounter_at_risk) and `on_wild`; no fight_trainers or detour_limit. Refused with nothing pressed for an unknown, banned or unaffordable item or a bad quantity. `reason` is logged. Details: help("field")"""
+    args = {"item": item, "qty": qty, "town": town, "confirm": confirm, "reason": reason, "on_wild": on_wild}
+    return _play("buy", args, lambda: _guard(lambda: _get_ctx()[2].buy(item, qty, town=town, confirm=confirm,
+                                                                      **wild_kw(on_wild))))
 
 
 @mcp.tool()
-def sell(item: str, qty: int = 1, confirm: bool = False, reason: str | None = None) -> dict:
-    """[act] Sell `qty` of `item` from the bag to a Mart clerk (it travels to the nearest Mart when you are not in one). YES only when the offer equals quantity x the item's sell price. done/sold with the money and bag read back; a `sold` event. Refused with nothing pressed for key items, HMs, items without a price, or more than the bag holds. The walk has travel_to's stops (`confirm=True` past encounter_at_risk). `reason` is logged. Details: help("field")"""
-    args = {"item": item, "qty": qty, "confirm": confirm, "reason": reason}
-    return _play("sell", args, lambda: _guard(lambda: _get_ctx()[2].sell(item, qty, confirm=confirm)))
+def sell(item: str, qty: int = 1, confirm: bool = False, reason: str | None = None, on_wild: str = "stop") -> dict:
+    """[act] Sell `qty` of `item` from the bag to a Mart clerk (outside a Mart it travels to the nearest). YES only when the offer is qty x the sell price. done/sold with the money and bag read back; a `sold` event. Refused with nothing pressed for key items, HMs, items without a price, or more than the bag holds. The walk has travel_to's stops (`confirm=True` past encounter_at_risk) and `on_wild`. `reason` is logged. Details: help("field")"""
+    args = {"item": item, "qty": qty, "confirm": confirm, "reason": reason, "on_wild": on_wild}
+    return _play("sell", args, lambda: _guard(lambda: _get_ctx()[2].sell(item, qty, confirm=confirm, **wild_kw(on_wild))))
 
 
 @mcp.tool()

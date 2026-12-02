@@ -27,7 +27,8 @@ from pipeline.exec.field import held_hint
 from pipeline.exec.menus import MenuDriver, MenuError, not_ours_hint
 from pipeline.exec.pc import with_trip
 from pipeline.exec.result import goal_result
-from pipeline.exec.travel import PLACE_RE, STALE_HINT, _norm, door_stop_hint, match_towns, said_for, trip_stop
+from pipeline.exec.travel import PLACE_RE, STALE_HINT, _norm, door_stop_hint, match_towns, said_for, trip_stop, \
+    wild_kw
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.discover.mart import money, parse_buy_prompt, parse_sell_prompt
 
@@ -228,7 +229,7 @@ class MartMixin:
                 for k in self._nearest_first(s, sellers)[:SOLD_AT_LISTED]]
 
     def _reach_clerk(self, goal: dict, s, res, iid: int | None, town: str | None = None, confirm: bool = False,
-                     shop: dict | None = None, trip: dict | None = None):
+                     shop: dict | None = None, trip: dict | None = None, on_wild: str = "stop"):
         """Stand in front of a clerk (one that can sell ``iid`` when given) and open the clerk menu. None when open.
         Outside a mart, buy (``iid``) goes to the nearest mart whose clerk sells it, or to one in ``town``; sell to the
         nearest mart. ``confirm`` goes to travel_to (its encounter_at_risk stop); ``shop`` gets {map, town, steps}."""
@@ -280,11 +281,12 @@ class MartMixin:
         if target is not None and getattr(self, "_graph_stale", bool)():
             return res("failed", "world_graph_stale", hint=STALE_HINT)
         if target is not None:
-            t = self.travel_to(target, confirm=confirm)
+            t = self.travel_to(target, confirm=confirm, **wild_kw(on_wild))
             steps = trip["steps"] = t.get("steps", 0)
+            trip["wild_runs"] = t.get("wild_runs")
             if t["status"] != "done":
                 now = self._state()
-                kw = {k: t[k] for k in ("trainers", "grass", "blocked", "repeated_stop") if t.get(k)}
+                kw = {k: t[k] for k in ("trainers", "grass", "blocked", "repeated_stop", "wild_not_run") if t.get(k)}
                 if steps:       # the walk stopped part-way: the player is no longer where the call began
                     kw["moved"] = {"from": {"map": key, "at": [s.x, s.y]}, "steps": steps,
                                    "to": {"map": f"{now.map_group}.{now.map_num}", "at": [now.x, now.y]}}
@@ -354,11 +356,11 @@ class MartMixin:
         return None
 
     def _mart_run(self, goal: dict, s, body, iid: int | None, town: str | None = None, confirm: bool = False,
-                  shop: dict | None = None, **extra) -> dict:
+                  shop: dict | None = None, on_wild: str = "stop", **extra) -> dict:
         trip: dict = {}
         out = self._goal_run(self.mart_driver, goal, s, body,
                              reach=lambda res: self._reach_clerk(goal, s, res, iid, town, confirm=confirm, shop=shop,
-                                                                 trip=trip),
+                                                                 trip=trip, on_wild=on_wild),
                              failed=("not_sold_here", "quantity_unavailable"), opens="shops open", noun="the shop", **extra)
         return with_trip(out, trip, self._state()) if trip.get("steps") else out
 
@@ -367,7 +369,7 @@ class MartMixin:
         return isinstance(qty, int) and not isinstance(qty, bool) and 1 <= qty <= MAX_QTY
 
     # -- buy ------------------------------------------------------------------------------------------------
-    def buy(self, item: str, qty: int = 1, town: str | None = None, confirm: bool = False) -> dict:
+    def buy(self, item: str, qty: int = 1, town: str | None = None, confirm: bool = False, on_wild: str = "stop") -> dict:
         goal = {"type": "buy", "item": item, "qty": qty, **({"town": town} if town else {})}
         s = self._state()
         rec, near = self._find_item(item)
@@ -437,7 +439,7 @@ class MartMixin:
                        money={"before": money0, "after": now})
 
         shop: dict = {}
-        r = self._mart_run(goal, s, body, iid, town, confirm=confirm, shop=shop, item=name)
+        r = self._mart_run(goal, s, body, iid, town, confirm=confirm, shop=shop, item=name, on_wild=on_wild)
         if r["status"] == "done":
             r["shop"] = shop
         if r["reason"] == "not_sold_here":
@@ -447,7 +449,7 @@ class MartMixin:
         return r
 
     # -- sell -----------------------------------------------------------------------------------------------
-    def sell(self, item: str, qty: int = 1, confirm: bool = False) -> dict:
+    def sell(self, item: str, qty: int = 1, confirm: bool = False, on_wild: str = "stop") -> dict:
         goal = {"type": "sell", "item": item, "qty": qty}
         s = self._state()
         rec, near = self._find_item(item)
@@ -503,4 +505,4 @@ class MartMixin:
             return res("done", "sold", self._state(), mart_event=ev, qty_in_bag={"before": have0, "after": have},
                        money={"before": money0, "after": now})
 
-        return self._mart_run(goal, s, body, None, confirm=confirm, item=name)
+        return self._mart_run(goal, s, body, None, confirm=confirm, item=name, on_wild=on_wild)
