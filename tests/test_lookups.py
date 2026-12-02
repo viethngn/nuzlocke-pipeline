@@ -804,6 +804,15 @@ def test_boss_info_name_gives_every_sheet_of_the_upcoming_fight(tmp_path):
     assert "sheets" not in gone and "team" not in gone and len(gone["other_ids"]) == 6 and "behind" in gone["note"]
 
 
+def test_boss_info_id_in_another_spelling_is_that_sheet_even_behind_the_run(ex):
+    led = ledger(ex, badges=5)                     # Roxanne's and May's badge-1 fights are behind the run
+    assert "behind" in L.boss_info(ex, led, None, Rules(), name_or_id="Roxanne")["note"]
+    for q, want in (("ROXANNE-265", "roxanne-265"), ("Roxanne-265", "roxanne-265"), ("MAY-529", "may-529"),
+                    ("may 529", "may-529")):
+        out = L.boss_info(ex, led, None, Rules(), name_or_id=q)
+        assert out["id"] == want and out["team"] and "other_ids" not in out, q
+
+
 def test_boss_info_gym_name_flat_with_rematch_ids_and_id_lookup_unchanged(tmp_path):
     ex = _fights_rom(tmp_path)
     out = L.boss_info(ex, name_or_id="Gym")
