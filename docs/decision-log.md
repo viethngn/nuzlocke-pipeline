@@ -3507,7 +3507,7 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 ### D-301 · 2026-12-03 · general: train to the level cap last, right before the leader; keep a buffer into gyms (refines D-287)
 - **By:** user
 - **Scope:** general
-- **Decision:** D-287's "bring every member to the cap before a boss" is timed: first clear (or avoid) every other trainer in the gym, then train to the cap right before the leader. Going into a gym, the team keeps a level buffer under the cap, since gym trainers' exp fills it. Player guidance only (lessons board and stretch briefs), no code change.
+- **Decision:** D-287's "bring every member to the cap before a boss" is timed: first clear (or avoid) every other trainer in the gym, then train to the cap right before the leader. Going into a gym, the team keeps a level buffer under the cap, since gym trainers' exp fills it. Swapping the lead does not protect a Pokémon at the cap: with Exp. Share on every party member gains exp, so a Pokémon at the cap leaves the party (PC deposit) before more exp battles, or Exp. Share goes off and it stays out of battle, and it rejoins for the boss. Player guidance only (lessons board and stretch briefs), no code change.
 - **Why:** Odyssey-01 s21: training to the cap before the Mossdeep gym, then its trainers' exp, put Antinous and Phemius over the cap and benched them before Tate & Liza.
 - **Cost if wrong / revisit when:** if players keep over-levelling, move the habit into the default guide text.
 - **Refs:** D-287; docs/live-run-notes.md item 500.
