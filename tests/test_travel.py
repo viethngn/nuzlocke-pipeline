@@ -1969,7 +1969,7 @@ def test_on_wild_run_runs_from_a_wild_battle_that_uses_no_area_and_the_trip_comp
     sim = wild_sim(verdict)
     r = sim.travel_to([0, 1], on_wild="run")
     assert (r["status"], r["reason"]) == ("done", "reached")
-    assert sim.turns == [{"advance": True}, {"run": True}]
+    assert sim.turns == [{"run": True}]
     assert r["wild_runs"] == [{"species": "Poochyena", "level": 4, "area": "Oldale Town", "verdict": verdict}]
     assert "wild_not_run" not in r and sim.walks[-1] == (3, 3, False)
 
@@ -1977,7 +1977,7 @@ def test_on_wild_run_runs_from_a_wild_battle_that_uses_no_area_and_the_trip_comp
 def test_on_wild_run_lists_every_battle_run_from():
     sim = wild_sim(walks_into_battle=2)
     r = sim.travel_to([0, 1], on_wild="run")
-    assert r["status"] == "done" and len(r["wild_runs"]) == 2 and len(sim.turns) == 4
+    assert r["status"] == "done" and len(r["wild_runs"]) == 2 and len(sim.turns) == 2
 
 
 @pytest.mark.parametrize("verdict,why", [

@@ -953,12 +953,12 @@ class TravelMixin:
             return "not run: the foe may be shiny (shiny clause: always catchable)"
         if getattr(st, "battle_format", None) != "single":
             return "not run: not a single battle"
-        for act, want in (({"advance": True}, "turn"), ({"run": True}, "ran")):   # page the intro, then RUN
-            out = self.battle_turn(act)
-            self._part("battle_turn", {"action": act}, out)
-            if (out["status"], out["reason"]) != ("done", want):
-                return (f"running failed: battle_turn({act}) gave {out['status']}/{out['reason']}"
-                        + (f" ({out['hint']})" if out.get("hint") else ""))
+        act = {"run": True}     # run pages the intro text itself (D-281)
+        out = self.battle_turn(act)
+        self._part("battle_turn", {"action": act}, out)
+        if (out["status"], out["reason"]) != ("done", "ran"):
+            return (f"running failed: battle_turn({act}) gave {out['status']}/{out['reason']}"
+                    + (f" ({out['hint']})" if out.get("hint") else ""))
         key = f"{st.map_group}.{st.map_num}"
         return {"species": (self._species().get(str(foe.species)) or {}).get("name") or foe.species,
                 "level": foe.level, "area": self._nav().map_names.get(key) or key, "verdict": verdict}
