@@ -755,28 +755,28 @@ def _fight_view(ex, sheets, rest=()) -> dict:
 
 
 def _upcoming_fight(ex, ledger, state, hits) -> dict:
-    """A name's upcoming fight (D-289): the earliest (segment order, then bosses.json order within a segment) neither
-    behind the run's current segment nor beaten. In a segment the first k fights are beaten, k = the won battles
-    naming the boss at that segment's badge count."""
+    """A name's upcoming fight (D-289), the name's fights in segment order, then bosses.json order within a segment
+    (the order the story reaches them). With a run's battle log: the (k+1)-th, k = the won battles naming the boss
+    at any badge count (a rival's extracted segment need not match the badge count it is fought at). No log: the
+    earliest not behind the current segment."""
     segs = ex.segments
     order = {s.get("id"): i for i, s in enumerate(segs)}
-    nb = sum(1 for s in segs if s.get("kind", "badge") == "badge")
-    badges = badge_count(state, ledger)
-    battles = getattr(ledger, "trainer_battles", None)
-    cur = segment_index(segs, badges, ex.bosses, battles) if badges is not None else 0
-    cur = min(badges, nb) if cur is None else cur
-    won = [(n, t) for n, t, o, *_ in battles or [] if o == "won" and t]
     fights: dict = {}
-    for b in hits:          # bosses.json order: the order the story reaches a segment's fights
+    for b in hits:
         if b.get("segment"):
             fights.setdefault(_fight_key(b), []).append(b)
-    seen: dict = {}         # segment index -> its fights counted so far
-    for key in sorted(fights, key=lambda k: order.get(k[1], len(segs))):     # stable: keeps the json order
-        i = order.get(key[1], len(segs))
-        beaten = sum(1 for n, t in won if n == min(i, nb) and any(_beat(b, t) for b in fights[key]))
-        seen[i] = seen.get(i, 0) + 1
-        if i >= cur and seen[i] > beaten:
-            return _fight_view(ex, fights[key], [b for b in hits if b not in fights[key]])
+    keys = sorted(fights, key=lambda k: order.get(k[1], len(segs)))      # stable: keeps the json order
+    battles = getattr(ledger, "trainer_battles", None)
+    if battles is not None:
+        k = sum(1 for _, t, o, *_ in battles if o == "won" and t and any(_beat(b, t) for b in hits))
+        keys = keys[k:]
+    else:
+        badges = badge_count(state, ledger)
+        cur = segment_index(segs, badges, ex.bosses) if badges is not None else 0
+        cur = min(badges, len(segs)) if cur is None else cur
+        keys = [key for key in keys if order.get(key[1], len(segs)) >= cur]
+    if keys:
+        return _fight_view(ex, fights[keys[0]], [b for b in hits if b not in fights[keys[0]]])
     return {"name": hits[0]["name"], "note": f"every fight of {hits[0]['name']} is behind the run (beaten or an "
                                              "earlier segment): open one by id",
             "other_ids": [{"id": b["id"], "segment": b.get("segment")} for b in hits]}

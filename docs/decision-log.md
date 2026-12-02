@@ -3376,10 +3376,12 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   `maps` (as a sorted tuple; name and segment alone when `maps` is empty). An entry with no segment (a rematch,
   unplaced) is never an upcoming fight. `boss_info(name)` returns the name's upcoming fight: the earliest in
   `ex.segments` order, and within a segment in bosses.json entry order (the extractor's order, which follows trainer
-  ids: Seaglass May's Route 103 fight, trainers 529/532/535, comes before her Rustboro fight, 600/768/769). A fight
-  is skipped when it is behind the run's current segment (`segment_index`) or beaten: in a segment the first k
-  fights count as beaten, k = the won `trainer_battles` entries naming the boss at that segment's badge count. No
-  run: the earliest. One sheet stays flat as before; several come as `{name, segment, sheets: [each _boss_view in
+  ids: Seaglass May's Route 103 fight, trainers 529/532/535, comes before her Rustboro fight, 600/768/769). With a
+  run's battle log (the ledger's `trainer_battles`) wins alone decide: k = the won battles naming the boss at any
+  badge count, and the upcoming fight is the (k+1)-th in that order. Without a log, the earliest fight not behind
+  the current segment (`segment_index` of the read badge count); no badges either: the earliest. The badge count is
+  not used with a log because a rival's extracted segment need not match the badge count it is fought at
+  (odyssey-01: May won at 0, 1, 2 and 5 badges against segments badge-1, badge-1, badge-3, badge-5). One sheet stays flat as before; several come as `{name, segment, sheets: [each _boss_view in
   full], note}` and the note says the variant is the player's call (no pick by the run's starter or gender, as
   D-287/D-288 keep). The name's other entries are `other_ids: [{id, segment}]` (was a bare id list). All fights
   behind the run: `{name, note, other_ids}`. A name whose entries have no segment at all keeps the old {error,
