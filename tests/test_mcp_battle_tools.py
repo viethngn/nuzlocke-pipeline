@@ -160,3 +160,24 @@ def test_battle_turn_examples_come_first():
     assert '{"move": 0}' in head
     assert '{"orders": [{"pos": "left", "move": 1, "target": "foe_right"}, {"pos": "right", "switch": 4}]}' in head
     assert '{"pos": "left", "item": "Potion", "target": 2}' in head
+
+
+# -- note 419: get_state names an evolution scene the battle actor owns
+@pytest.mark.parametrize("detail", [False, True])
+@pytest.mark.parametrize("evo, scene, pend, want", [
+    (None, True, None, None),
+    ({"cb2": 1}, False, None, None),
+    ({"cb2": 1}, True, None, 'battle_turn({"evolution": "allow"|"cancel"})'),
+    ({"cb2": 1}, True, {"evo": True, "mon": "HOTWINGS", "move": "Ember"}, "HOTWINGS learning Ember"),
+])
+def test_get_state_names_the_actors_evolution_scene(monkeypatch, detail, evo, scene, pend, want):
+    from pipeline.state.reader import GameState
+    b = NS(_evo=evo, _pending_learn=pend, in_evolution_scene=lambda: scene)
+    monkeypatch.setattr(mcp_server, "read_state", lambda c, p: GameState(frame=1, mode="unknown", map_group=0, map_num=1, x=2, y=2))
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, None, NS(_battle=b)))
+    out = mcp_server.get_state(detail)
+    assert out["mode"] == "unknown"
+    if want is None:
+        assert "evolution_scene" not in out, out
+    else:
+        assert want in out["evolution_scene"], out
