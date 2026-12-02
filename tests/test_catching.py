@@ -158,6 +158,21 @@ def test_catch_options_rows():
     assert rows[0]["chance"] < rows[1]["chance"] < 1.0
 
 
+def _chance_for(monkeypatch, p, ball="Poké Ball"):
+    monkeypatch.setattr("pipeline.battle.catching.catch_chance", lambda *a, **k: p)
+    return catch_options([(ball, 1)], catch_rate=45, max_hp=100, hp=50, status="none", ctx=ctx(), gen=9)[0]["chance"]
+
+
+@pytest.mark.parametrize("p, shown", [(0.99994, 0.999), (0.00004, 0.001), (0.123456, 0.123), (0.0, 0.0), (1.0, 1.0)])
+def test_catch_options_chance_clamp(monkeypatch, p, shown):
+    assert _chance_for(monkeypatch, p) == shown
+
+
+def test_catch_options_master_ball_is_exactly_one():
+    rows = catch_options([("Master Ball", 1)], catch_rate=3, max_hp=100, hp=100, status="none", ctx=ctx(), gen=9)
+    assert rows[0]["chance"] == 1.0
+
+
 def test_preview_catch_block_wild_only():
     from types import SimpleNamespace as NS
 
