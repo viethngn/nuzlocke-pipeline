@@ -540,7 +540,7 @@ TOPICS: dict[str, dict] = {
                          "legs whose own walk had to cross tall grass; a leg that stopped early counts when the walk it"
                          " planned crossed grass), and the hint names those legs and maps. Each "
                          "leg avoids unbeaten trainers' sight and stops as walk_to does (trainer_ahead with `double`,"
-                         " `two_trainers`, `detour`; encounter_at_risk unless confirm=True; else `grass.note` names each leg that crossed an unused area's encounter tiles); `trainers` sums the legs"
+                         " `two_trainers`, `detour`; encounter_at_risk unless confirm=True; else `grass.note`, and the hint when there is no other, names each leg that crossed an unused area's encounter tiles); `trainers` sums the legs"
                          " and `trainers.detour_steps` sums their detours. `avoid_grass` keeps each leg out of tall grass "
                          "when it can. interrupted/leg_budget: 50 legs in one call (call again to continue); "
                          "failed/not_on_graph: your tile is in no walkable region of the world graph; "
