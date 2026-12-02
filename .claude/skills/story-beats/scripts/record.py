@@ -2,9 +2,12 @@
 """Read Nuzlocke run logs (events.jsonl) into short story lines.
 
 record.py RUN_DIR [RUN_DIR ...] [--from ID] [--until ID] [--kinds a,b] [--about X]
+record.py RUN_DIR [RUN_DIR ...] --state-at ID     (the team at that event, as JSON)
+record.py RUN_DIR [RUN_DIR ...] --graveyard       (one line per death)
 """
 import argparse
 import json
+import os
 import sys
 from functools import lru_cache
 from pathlib import Path
@@ -21,9 +24,12 @@ def load_runs(run_dirs):
     events = []
     for run_dir in map(Path, run_dirs):
         with open(run_dir / "events.jsonl", encoding="utf-8") as f:
-            for raw in f:
+            for n, raw in enumerate(f, 1):
                 if raw.strip():
-                    ev = json.loads(raw)
+                    try:
+                        ev = json.loads(raw)
+                    except json.JSONDecodeError as e:
+                        raise ValueError(f"{run_dir / 'events.jsonl'} line {n}: bad JSON ({e.msg})") from None
                     ev["run"] = run_dir.name
                     ev["run_dir"] = str(run_dir)
                     ev["qid"] = f"{run_dir.name}:{ev['id']}" if len(run_dirs) > 1 else ev["id"]
@@ -86,7 +92,9 @@ def _text(ev, names):
         return f"{d.get('from') or '?'} evolved into {to}"
     if t == "death":
         cause = d.get("cause") or {}
-        killer = _sp((cause.get("attacker") or {}).get("species"), names)
+        att = cause.get("attacker") or {}
+        killer = _sp(next((x for x in (att.get("species"), att.get("species_id"), cause.get("opponent"))
+                           if x is not None), None), names)
         by = f" of {cause['trainer']}" if cause.get("trainer") else ""
         return f"{_mon(d, names)} died to {killer}{by}"
     if t == "badge":
@@ -153,6 +161,10 @@ def select(events, start=None, until=None, kinds=None, about=None):
     picked = events[lo:hi + 1]
     if kinds:
         kinds = set(kinds)
+        bad = kinds - set(GROUPS) - {t for ts in GROUPS.values() for t in ts} - {e.get("type") for e in events}
+        if bad:
+            raise ValueError(f"unknown kind(s) {', '.join(sorted(bad))}; use a group ({', '.join(GROUPS)}) "
+                             "or an event type in the log")
         picked = [e for e in picked if e.get("type") in kinds or group_of(e) in kinds]
     else:
         picked = [e for e in picked if group_of(e)]
@@ -173,6 +185,88 @@ def select(events, start=None, until=None, kinds=None, about=None):
     return picked
 
 
+# event types whose personality is one of the player's own mons (ko, encounter... also name foes)
+MON_TYPES = frozenset({"gift", "catch", "nickname", "evolution", "level_up", "party_change", "death"})
+
+
+def _entries(ev):
+    if ev.get("type") not in MON_TYPES:
+        return []
+    d = ev.get("data") or {}
+    return [d] + list(d.get("added") or []) + list(d.get("removed") or [])
+
+
+def _walk(run_events, upto, names):
+    """Replay one run's events[0..upto] into mons keyed by personality, inferring the gaps the log leaves."""
+    mons, badges, deaths = {}, 0, 0
+    for i, ev in enumerate(run_events[:upto + 1]):
+        t, d = ev.get("type"), ev.get("data") or {}
+        badges += t == "badge"
+        deaths += t == "death"
+        if t == "level_up" and d.get("personality") is None:
+            m = next((m for m in mons.values() if m["alive"] and (m["name"] or m["species"]) == d.get("mon")), None)
+            if m and d.get("level") is not None:
+                m["level"] = d["level"]
+                m["inferred"].append("level")
+            continue
+        if t == "evolution" and d.get("personality") in mons and d.get("to_species") is None and not d.get("to"):
+            m, p = mons[d["personality"]], d["personality"]
+            later = (x for e in run_events[i + 1:] if e.get("type") != "evolution" for x in _entries(e)
+                     if x.get("personality") == p and x.get("species") is not None)
+            m["species"] = _sp(next(later, {}).get("species", "unknown"), names)
+            m["inferred"].append("species")
+            continue
+        for x in _entries(ev):
+            p = x.get("personality")
+            if p is None:
+                continue
+            m = mons.setdefault(p, {"key": p, "name": None, "names": [], "species": "unknown", "level": None,
+                                    "alive": True, "inferred": [], "first": ev["qid"]})
+            sp = x.get("to_species") if t == "evolution" else x.get("species")
+            if sp is not None or (t == "evolution" and x.get("to")):
+                m["species"] = _sp(sp, names) if sp is not None else x["to"]
+            if x.get("level") is not None:
+                m["level"] = x["level"]
+            nick = x.get("name") if t == "nickname" else x.get("nickname")
+            if nick:
+                m["name"] = nick
+                if nick not in m["names"]:
+                    m["names"].append(nick)
+            if t == "death":
+                m["alive"] = False
+    for m in mons.values():
+        m["name"] = m["name"] or m["species"]
+        m["inferred"] = sorted(set(m["inferred"]))
+    return mons, badges, deaths
+
+
+def state_at(events, ref, names):
+    ev = events[resolve(ref, events)]
+    run_events = [e for e in events if e["run"] == ev["run"]]
+    mons, badges, deaths = _walk(run_events, run_events.index(ev), names)
+    return {"run": ev["run"], "at": ev["qid"], "badges": badges, "deaths": deaths, "mons": list(mons.values())}
+
+
+def graveyard(events, names):
+    runs = list(dict.fromkeys(e["run"] for e in events))
+    mons = {}  # (run, personality) -> mon, as of the end of each run
+    for r in runs:
+        run_events = [e for e in events if e["run"] == r]
+        mons.update(((r, k), m) for k, m in _walk(run_events, len(run_events) - 1, names)[0].items())
+    out = []
+    for ev in events:
+        if ev.get("type") != "death":
+            continue
+        d = ev.get("data") or {}
+        me = (ev["run"], d.get("personality"))
+        name = d.get("nickname") or (mons.get(me) or {}).get("name") or "?"
+        reused = any(name in m["names"] for k, m in mons.items() if k != me)
+        out.append({"qid": ev["qid"], "run": ev["run"], "name": name,
+                    "species": _sp(d.get("species"), names), "level": d.get("level"),
+                    "cause": _text(ev, names).split(" died to ", 1)[-1], "reused": reused})
+    return out
+
+
 def main(argv):
     ap = argparse.ArgumentParser(prog="record.py", description=__doc__.splitlines()[0])
     ap.add_argument("run_dirs", nargs="+", type=Path)
@@ -180,17 +274,33 @@ def main(argv):
     ap.add_argument("--until")
     ap.add_argument("--kinds", type=lambda s: [k.strip() for k in s.split(",") if k.strip()])
     ap.add_argument("--about")
+    ap.add_argument("--state-at", metavar="ID")
+    ap.add_argument("--graveyard", action="store_true")
     a = ap.parse_args(argv)
-    events = load_runs(a.run_dirs)
     try:
-        picked = select(events, a.start, a.until, a.kinds, a.about)
-    except ValueError as e:
+        events = load_runs(a.run_dirs)
+        names = species_names(a.run_dirs[0])
+        if a.state_at:
+            print(json.dumps(state_at(events, a.state_at, names), indent=1))
+        elif a.graveyard:
+            for g in graveyard(events, names):
+                lv = f" Lv{g['level']}" if g["level"] is not None else ""
+                again = " · name reused" if g["reused"] else ""
+                print(f"{g['qid']} · {g['name']} ({g['species']}){lv} · {g['cause']}{again}")
+        else:
+            for ev in select(events, a.start, a.until, a.kinds, a.about):
+                print(line(ev, species_names(ev["run_dir"])))
+    except BrokenPipeError:
+        raise
+    except (ValueError, OSError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
-    for ev in picked:
-        print(line(ev, species_names(ev["run_dir"])))
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except BrokenPipeError:  # piped into head: stop quietly
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        sys.exit(0)
