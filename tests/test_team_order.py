@@ -59,10 +59,10 @@ def test_team_order_puts_a_battle_order_read_back_and_keeps_the_cache_while_the_
     ([m(1), m(2)], [m(2), m(3)]),                             # other Pokemon
     ([m(1), m(2)], [m(2), m(1), m(3)]),                       # one more
 ])
-def test_team_order_falls_back_to_the_party_as_read(cache, read):
+def test_team_order_is_unknown_when_the_menu_party_cannot_be_mapped(cache, read):
     if cache:
         team_order(cache, False)
-    assert team_order(read, True) is read
+    assert team_order(read, True) is None           # ambiguous: never a silent guess
 
 
 def test_ninjask_and_shedinja_sharing_a_personality_are_told_apart_by_species():

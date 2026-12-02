@@ -222,6 +222,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._call = Call(goal=goal, turn_ctr=ctr)
         self._sync_turns(self._call)             # turns played between calls (press_buttons) end here
         self.naming_open = False
+        self._party()           # refreshes the team order while the party menu is closed (team_order), for a menu later
         return self._call
 
     def _sync_turns(self, call: Call) -> bool:
@@ -334,8 +335,10 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             out.append(m if isinstance(m, Mon) else None)
         if menu_order:
             return out
-        return team_order(out, battle_menu_open(self.profile, struct.unpack_from("<I", res[2], 4)[0],
+        team = team_order(out, battle_menu_open(self.profile, struct.unpack_from("<I", res[2], 4)[0],
                                                 res[3][0] if flag else None))
+        self._party_order = "team" if team is not None else "menu"   # menu: the team order is unknown (_party_list)
+        return out if team is None else team
 
     def _mon_named(self, name: str | None) -> Mon | None:
         if not name:
@@ -917,16 +920,19 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         return None
 
     def _party_list(self) -> list[dict]:
-        """The party in team order (`_party`), whatever order the open menu shows: the slots `switch` takes."""
+        """The party in team order (`_party`), whatever order the open menu shows: the slots `switch` takes. When the
+        team order is unknown each row says `order: menu` (the slot is the menu's; the MCP refuses a number then)."""
         out = []
-        for i, m in enumerate(self._party()):
+        party = self._party()
+        menu = {"order": "menu"} if getattr(self, "_party_order", "team") == "menu" else {}
+        for i, m in enumerate(party):
             if m is None:
                 continue
             try:
                 sp = self.tables.species(m.species).name
             except Exception:  # noqa: BLE001
                 sp = None
-            out.append({"slot": i, "nickname": m.nickname, "species": sp, "hp": f"{m.hp}/{m.max_hp}"})
+            out.append({"slot": i, "nickname": m.nickname, "species": sp, "hp": f"{m.hp}/{m.max_hp}", **menu})
         return out
 
     def _switch_at_menu(self, call: Call, slot, scr: Screen) -> dict:
