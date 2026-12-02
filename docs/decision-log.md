@@ -3655,3 +3655,24 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   it through the personality history.
 - **Refs:** .claude/skills/story-beats/scripts/record.py, tests/test_story_record.py,
   tests/fixtures/story/roms/fixture-rom-a/runs/try-2/events.jsonl, D-305
+
+### D-307 · 2026-12-03 · general: story-shape and story-draft skills
+- **By:** claude (task 5 of the story-writing skills plan)
+- **Scope:** general
+- **Decision:**
+  - `story-shape` starts from the teller (premise, the previous episode's ending, open setups in `invented.md` and
+    earlier shapes' `## Setups`), then asks the author 2–3 open questions before proposing. It writes
+    `<story folder>/shapes/<episode>.md` with front matter `status: proposed`, and sets `status: agreed` only on the
+    author's word. Without material for the span it stops and offers `story-beats` rather than reading the log raw.
+  - Agreement is recorded in that front matter. `story-draft` refuses unless the shape says `status: agreed`; if the
+    author says they agreed in chat, it asks them to confirm and sets the field.
+  - `story-draft` runs `record.py --state-at` on each id under `## Log beats it needs` before writing, so outcomes on
+    the page match the log. Alternate takes go to `<story folder>/episodes/<episode>-takes.md`, headed
+    `## Page N, take B: <variable>`, one variable each, only on the pivotal pages the shape names.
+  - Inventions the draft leans on are listed for the author and reach `invented.md` only once confirmed, as in
+    `story-shape`.
+- **Why:** the spec makes the shape the step that protects the writing and says nothing is drafted until it is
+  agreed; a field in the file makes that checkable by the next skill instead of a memory of the chat.
+- **Cost if wrong / revisit when:** an author who edits a shape by hand must also set the status. If takes in a
+  separate file get lost, move them under the episode.
+- **Refs:** .claude/skills/story-shape/SKILL.md, .claude/skills/story-draft/SKILL.md, tests/test_story_skills.py
