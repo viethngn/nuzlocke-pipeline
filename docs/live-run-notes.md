@@ -1846,3 +1846,18 @@ No deaths. Healed and saved in the Mossdeep Center (14.3). Tate & Liza not fough
 510. `[rough]` Route 126 trainer Dean fought from one tile off his `area_info` position.
 511. `[world]` Mossdeep gym trainers are Lv36 here; Route 126 swimmers (Brenda needs Dive) are the best exp before
      Tate & Liza; Route 124 surf wilds are Lv7-26, not worth grinding.
+
+## Run odyssey-01, stretch 25 (Sonnet player, about 240 tool calls), 2026-12-03
+
+Levelled on Routes 125 and 127 trainers (Ernest, Nolen, Kim & Iris, Sharon, Presley, Auron, Tanya, Aidan & Athena,
+Jonah, Henry, Roger). Caught Laertes (Dewgong, Route 125) and Ithaca (Chinchou, Mossdeep water). Zeus reached the cap
+and went to the PC. **Atlas (Torkoal Lv38) died** to Roger's Poliwrath: asleep then confused at 75/114, a crit Bubble
+Beam plus a confusion hit. Stopped at Mossdeep Gym (14.0) (8,9) on `ask_user` q003 (the maze). 22 `narrate` lines.
+
+512. `[puzzle]` q003: Mossdeep gym, beaten trainers at (9,9), (7,9) and (11,5) block the arrow-tile room north of
+     (8,12); pads (13,32), (11,35), (21,10), (11,3) unreached. Waiting on the user.
+513. `[bug]` `get_state` grid prints the gym's arrow tiles as plain floor (s24 saw them as walls) and beaten trainers as
+     non-wall letters; only `walk_to`'s "object in the way" hint explains the block.
+514. `[gap]` Doubles: Lightning Rod redirects an Electric move aimed at the other foe; the preview flags no_effect on the
+     rodder but does not warn that a move aimed elsewhere is redirected.
+515. `[rough]` `heal_at_center` / `bury` from a sea route stop on a wild encounter mid-trip and need a re-call.
