@@ -3688,3 +3688,28 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   take the author never picked, and later smell metrics would count takes as episodes.
 - **Cost if wrong / revisit when:** one more folder per story. Revisit if takes need to sit beside the page they vary.
 - **Refs:** .claude/skills/story-draft/SKILL.md, docs/stories/README.md, tests/test_story_skills.py, D-307
+
+### D-309 · 2026-12-03 · general: story-review skill and smell metrics
+- **By:** claude (task 6; rulings from the coordinator)
+- **Scope:** general
+- **Decision:**
+  - `story-review/scripts/metrics.py` reads a draft in the craft file's layout and prints `pages`,
+    `digits_per_page`, `cited_share`, `log_order_share` and `top_template_share`, rounded to 3 places. Text before
+    the first `## ` heading (a title) and front matter are not pages; a draft with no `## ` heading is one page.
+    Units are numbered panels when a page has them, otherwise paragraphs.
+  - `digits_per_page` counts numbers (runs of digits), not digit characters, outside citations and panel markers:
+    "12 HP" is one number in the reader's eye.
+  - Log order: bare ids are run 0; qualified ids follow `--runs`, then any run id not in it, sorted. A pair counts
+    only when it strictly rises, so the same id cited twice is not "in order".
+  - "Has quoted speech" means a straight or curly double quote in the unit. Unquoted bubble labels are not seen.
+  - `story-review` runs four lanes (editor, the brief's `reader` as a first-time reader, voice, machine signals),
+    writes every finding as quote, loss, suggestion, prints the metrics as numbers with no target, never revises,
+    and hands what is open to the author after two rounds.
+  - Test text is made up and shares no names with the story fixtures (the brief's sketch used a fixture name).
+- **Why:** the spec asks for numbers for the author, not pass/fail; a target would turn them into a template to
+  write toward, which is itself a machine signal.
+- **Cost if wrong / revisit when:** a brief whose conventions write speech without quotes gets no speech signal in
+  `top_template_share`; teach it the conventions' labels if that matters. The skill was checked by structure test
+  only, not by pressure scenarios with subagents.
+- **Refs:** .claude/skills/story-review/SKILL.md, .claude/skills/story-review/scripts/metrics.py,
+  tests/test_story_metrics.py, tests/test_story_skills.py
