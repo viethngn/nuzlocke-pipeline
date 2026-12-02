@@ -3676,3 +3676,15 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** an author who edits a shape by hand must also set the status. If takes in a
   separate file get lost, move them under the episode.
 - **Refs:** .claude/skills/story-shape/SKILL.md, .claude/skills/story-draft/SKILL.md, tests/test_story_skills.py
+
+### D-308 · 2026-12-03 · general: alternate takes live in takes/, not episodes/ (supersedes part of D-307)
+- **By:** claude (task 5 review fix round 1; ruling from the coordinator)
+- **Scope:** general
+- **Decision:** `story-draft` writes alternate takes to `<story folder>/takes/<episode>.md`, never into `episodes/`.
+  `episodes/` holds only episode files. `docs/stories/README.md` now lists `material/`, `shapes/`, `episodes/` and
+  `takes/`.
+- **Why:** review found `ep-03-takes.md` sorts after `ep-03.md` and is usually newer, so `story-shape` ("the latest
+  file in episodes/") and `story-draft` ("the previous episode's last page") would open the next episode from a
+  take the author never picked, and later smell metrics would count takes as episodes.
+- **Cost if wrong / revisit when:** one more folder per story. Revisit if takes need to sit beside the page they vary.
+- **Refs:** .claude/skills/story-draft/SKILL.md, docs/stories/README.md, tests/test_story_skills.py, D-307
