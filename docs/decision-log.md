@@ -3461,3 +3461,21 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** Live run odyssey-01 stretch 19 (run notes item 485): bury/travel_to said no_path out of the Magma Hideout after the player had pushed the boulders; the old text "strength puzzles not supported yet" misled. Tracking pushed boulders was rejected: a wrongly pushed boulder can block the way anyway, and puzzle solving is play logic that stays with the player.
 - **Cost if wrong / revisit when:** if players keep stalling at boulder maps, revisit tracking boulder positions from RAM.
 - **Refs:** pipeline/exec/travel.py CLOSED_ALWAYS; tests/test_travel.py; docs/live-run-notes.md item 485.
+
+### D-296 · 2026-12-02 · general: Nuzlocke story-writing skills, our own small set, brief + run log as inputs
+- **By:** user (chose Option B, set the scope, approved design v3)
+- **Scope:** general
+- **Decision:** build five skills in `.claude/skills/story-*` (beats, shape, draft, review, continuity) plus a
+  shared `story-craft.md`, as a general Nuzlocke storyteller. They know the genre and the pipeline's event-log
+  format, and nothing about any one story: the teller, cast, tone, format and reader come from an author's
+  `brief.md`, and the facts from one or more run logs (several tries per story, citations `<run-id>:eNNNNNN` when
+  more than one). The log is true and the rest is invented; the bar is writing that never reads as machine-made.
+- **Why:** turning a run into a story by hand-filtering ~10k events was slow and drifted from the facts; the user
+  wants reusable craft for any run, not a tool tied to one story.
+- **Alternatives:** install haowjy/creative-writing-skills and add run-log skills (prose-first, author-as-only-truth,
+  14 skills and 17 agents mostly overridden); a per-story mapping file for the log (dropped: the format is the
+  pipeline's own).
+- **Cost if wrong / revisit when:** if pages still read as machine-made, or a second kind of log appears that the
+  script can't read.
+- **Refs:** docs/superpowers/specs/2026-12-02-story-writing-skills-design.md,
+  docs/superpowers/specs/2026-12-02-story-writing-skills-options.md
