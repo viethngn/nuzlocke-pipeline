@@ -3323,3 +3323,18 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** trainer battles stop only because they get no wild verdict; a failed run leaves the
   battle open (reported). PC tools do not take `on_wild` yet.
 - **Refs:** pipeline/exec/travel.py `_run_wild`, `wild_kw`; pipeline/exec/field.py, mart.py
+
+### D-285 · 2026-12-02 · general: the team-order cache takes only readable parties and no mid-battle reorder
+- **By:** claude
+- **Scope:** general
+- **Context:** review of D-282. A party read with an unreadable slot (mid-evolution, D-273) was cached and made the
+  next open-menu read raise TypeError. And while the in-battle party menu opens, the party is already in battle order
+  before the menu reads as open, so a read in those frames could cache battle order as team order.
+- **Decision:** `team_order` caches only a fully readable party. While the in-battle flag is set, a closed-menu read
+  never replaces a non-empty cache with a different order of the same Pokemon; it replaces it when the set of Pokemon
+  changes or the cache is empty. Outside battle it always replaces (D-282).
+- **Why:** team order cannot change mid-battle except inside the party menu; an unmapped party is reported as "menu"
+  order (numbers refused), never a crash or a silent wrong slot.
+- **Cost if wrong / revisit when:** an empty cache at battle start whose first read lands in the menu-opening frames
+  can still cache battle order (needs a RAM symbol to rule out).
+- **Refs:** pipeline/state/reader.py `team_order`, `battle_flag_on`; tests/test_team_order.py
