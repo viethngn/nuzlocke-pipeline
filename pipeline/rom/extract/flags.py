@@ -190,6 +190,7 @@ def flag_setters(rom, profile, maps) -> tuple[dict, Counter]:
 
 def step_flag_setters(ctx) -> None:
     data, bad = flag_setters(ctx.rom, ctx.profile, ctx.data["maps"])
+    ctx.data["flag_setters"] = data         # the fly step reads it
     write_json(ctx.rom_id, "flag_setters", data)
     hidden = data["hide_flag_of"]
     ctx.report.table("flag_setters", {

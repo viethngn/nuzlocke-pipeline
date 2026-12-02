@@ -6,6 +6,7 @@ from pipeline.exec import hatch
 from pipeline.exec.dialogue import DialogueMixin, close_message
 from pipeline.exec.field import FieldMixin
 from pipeline.exec.fishing import FishingMixin
+from pipeline.exec.fly import FlyMixin
 from pipeline.exec.grind import GrindMixin
 from pipeline.exec.items import ItemsMixin
 from pipeline.exec.navigator import (DELTA, _FACINGS, RANGED_TYPES, beaten_unknown, _offmap_ok, double_walls, ledge_landing, plan_path,
@@ -161,7 +162,7 @@ TWO_IN_A_ROW = (". If one of them faces away as you step (a trainer that turns s
                 "switch in battle can)")
 
 class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin, PcMixin, NamingMixin, MartMixin, GrindMixin,
-               SaveMixin):
+               SaveMixin, FlyMixin):
     _last_stop = None   # (reason, map, tile) of the last walk interrupted by dialogue or a script lock
     def __init__(self, client: EmuClient, profile: Profile, rom: RomImage, reader=None, battle=None):
         self.client = client

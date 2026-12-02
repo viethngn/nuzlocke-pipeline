@@ -20,7 +20,7 @@ PLAY_TOOLS = ("walk_to", "step", "travel_to", "interact", "advance_dialog", "pre
               "battle_turn", "catch", "learn_move", "answer_prompt", "find_encounter", "heal_at_center",
               "party_order", "give_item", "take_item", "use_item", "use_repel", "set_exp_share", "set_running", "save_game", "fish",
               "pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench", "nickname", "buy", "sell", "grind",
-              "choose_party")
+              "choose_party", "fly")
 PC_TOOLS = ("pc_deposit", "pc_withdraw", "pc_move", "bury", "bench", "unbench")
 # goals that walk the player (to a tile, a Center, a Mart, a PC): a wild battle they meet was met by a step
 WALK_TOOLS = ("walk_to", "step", "travel_to", "heal_at_center", "buy", "sell", *PC_TOOLS)

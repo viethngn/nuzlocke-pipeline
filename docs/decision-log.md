@@ -3462,7 +3462,41 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** if players keep stalling at boulder maps, revisit tracking boulder positions from RAM.
 - **Refs:** pipeline/exec/travel.py CLOSED_ALWAYS; tests/test_travel.py; docs/live-run-notes.md item 485.
 
-### D-296 · 2026-12-02 · general: Nuzlocke story-writing skills, our own small set, brief + run log as inputs
+### D-296 · 2026-12-02 · general: GitHub main changes only through pull requests
+- **By:** user
+- **Scope:** general
+- **Decision:** Changes reach `main` on GitHub only through a pull request: no direct `git push origin main`, even though the account can bypass branch protection. The working branch is pushed and a PR opened (on request; the PR is never merged by Claude). The local main checkout is still fast-forwarded so the nuz server runs merged code.
+- **Why:** A direct push of 2ad09a62 bypassed the repo's "Changes must be made through a pull request" rule.
+- **Cost if wrong / revisit when:** local main can drift from origin main until the PR merges; if a PR is squash-merged, reset local main to origin main afterwards.
+- **Refs:** push of main c467f325..2ad09a62.
+
+### D-297 · 2026-12-03 · general: a `fly` tool, driven blind and judged by the arrival
+- **By:** claude (task from the controller, live run notes 460, 466, 483)
+- **Scope:** general; rom:seaglass-3.0-b9f4d332 (fly.json values)
+- **Decision:** New `[act]` tool `fly(destination, reason)` (pipeline/exec/fly.py, FlyMixin). The player names a town; the tool refuses with nothing pressed when it is off the overworld, the town is unknown or not visited (`flyable` lists the visited ones), the player is on its map already, the map type does not allow Fly (expansion 1.9.3 overworld.c Overworld_MapTypeAllowsTeleportAndFly: town, city, route, ocean route), no party member with HP left knows Fly, or the Fly badge is missing (only when profile mechanics.field_moves read that badge from this ROM; Seaglass's is the base reference's, so the game answers). Then Start > POKéMON > the first such member > its Fly entry (by text, or for expansion's move-named field-move entries the k-th one in the Pokémon's move-slot order, sFieldMoves names) > the Fly map. The cursor is pushed into the grid's top-left corner (Up+Left x28: region_map.c stops it at the edges), then moved Right/Down to the town's first square (gRegionMapEntries x, y) at 2-frame presses, then A. done/flew only when the player is on the town's map; otherwise failed/wrong_destination or failed/not_flown (the Fly map closed with B, then the menus). The arrival is logged by the recorder's usual before/after map_enter (the call spans the landing, unlike a press_buttons Fly). New extract step `fly` (deps maps, flag_setters) writes extracted/fly.json: sMapHealLocations found by content (the one run of u8[3] {group, num, heal} entries whose map has mapsec i; towns = heal location != 0), the visited flags (the one base F with F + i set only on town i's map), each town's square and size.
+- **Why:** No tool flew; by hand it took 12-29 press_buttons calls, blank labels hid unvisited stops, a long press moved two squares, and the Fly arrival in Rustboro had no map_enter.
+- **Alternatives:** read the cursor from RAM (sRegionMap is a heap block with no profile symbol: not invented); start from the player's own square (InitMapBasedOnPlayerLocation scales inside a route: more to get wrong than the corner); travel_to choosing Fly (out of scope).
+- **Cost if wrong / revisit when:** unverified live: one square per 2-frame press, the Fly map identified only by what A on Fly opened (no `mode_signatures.fly_map`; the tool honours it when present), no yes/no after A in this ROM, the Fly entry order in Seaglass's party submenu, the arrival wait (900 frames). A miss lands elsewhere and says so (wrong_destination). Run `tests/live/test_fly_live.py` on a test run and record the printed `fly_map.cb2` as `mode_signatures.fly_map`. Read-only check of the Seaglass ROM: sMapHealLocations at 0x08955848 (50 entries, 16 towns = vanilla), visited flags 0x86F..0x87E, and the section layout (0x08954294) agrees with gRegionMapEntries for all 16 towns.
+- **Refs:** pipeline/exec/fly.py, pipeline/rom/extract/fly.py, pipeline/mcp_server.py `fly`, pipeline/guide.py (walking details), pipeline/rom/doctor.py, pipeline/nuzlocke/engine.py PLAY_TOOLS; tests/test_fly.py, tests/live/test_fly_live.py; roms/seaglass-3.0-b9f4d332/extracted/fly.json.
+
+### D-298 · 2026-12-03 · general: fly review fixes (no cached miss, no blind B, truthful screen)
+- **By:** claude (review of feat/fly-tool, via the controller)
+- **Scope:** general
+- **Decision:** (1) A missing extracted/fly.json is not cached: the next call reads it again, so `nuz extract` works without a server restart. (2) After A on the Fly map, when the Fly map has closed but the map did not change, nothing more is pressed (the field may be locked or a text open): failed/not_flown says so with the frames waited. B is pressed only while the Fly map's own callback2 is still up. (3) When the screen A on Fly opened does not match the profile's `mode_signatures.fly_map`, the result (interrupted/menu_desync) names that screen as left open and presses nothing on it, instead of the runner's "could not close the party menu" text. Amends D-297.
+- **Why:** Review findings: a stale cache, a B press on an unknown field state reported as "closed it with B", and a hint naming the wrong screen.
+- **Cost if wrong / revisit when:** a not_flown with the Fly map closed leaves the player to check get_state by hand.
+- **Refs:** pipeline/exec/fly.py; tests/test_fly.py.
+
+### D-299 · 2026-12-03 · general: fly live-test fixes (field moves named from the ROM, no stale refusal text)
+- **By:** claude (task from the controller after live test run-live-checks-4; the user ruled that "HM moves usable without learning them" is player knowledge, not tool code)
+- **Scope:** general; rom:seaglass-3.0-b9f4d332 (mode_signatures.fly_map)
+- **Decision:** (1) The party submenu's field-move entries are named from the ROM: entry id MENU_FIELD_MOVES + k (MENU_FIELD_MOVES = the item table's length, as before) names sFieldMoves[k], the table found by content (expansion 1.9.3's 14 move ids then FIELD_MOVES_COUNT, exactly once, 2-aligned), its move names from the profile's move table. No new RAM address. When the table is not found (a hack that changed it) the entries stay `<field move>` and fly falls back to the known moves' entries coming first in move-slot order: Fly's rank among the mon's known field moves, valid when the field entries are at least as many as its known field moves (entry_not_found when fewer). (2) fly_refused quotes the message only when it differs from the one read before A on Fly; otherwise "the game refused Fly (text unread)": Seaglass draws its refusal ("can't be used until a new BADGE") without gStringVar4, so the buffer still held "Do what with this PKMN?". (3) Seaglass `mode_signatures.fly_map` = 0x081E1845. (4) `fly_map.unverified` now only when the profile has no fly_map id; the cursor step (one square per 2-frame press) and no yes/no after A are verified. Amends D-297, D-298.
+- **Why:** run-live-checks-4: 8/8 flights landed; cb2 0x081E1845 on every flight (init 0x081E15E1 during the fade-in); with HM01 in the bag a Fly user's submenu showed Fly then Cut (Seaglass lists bag HMs the mon has not learned), which read as two `<field move>` entries and failed entry_not_found; the refusal hint quoted the old prompt. Read-only check of the Seaglass ROM: sFieldMoves at 0x0869EEAC, unique, names Cut..Sweet Scent; the submenu table length is 33.
+- **Alternatives:** learnset or HM-in-bag checks in fly (ruled out by the user: player knowledge); waiting for gStringVar4 to change (the refusal never goes through it).
+- **Cost if wrong / revisit when:** a hack that reorders sFieldMoves but keeps the same ids would not be found (fallback applies). If the init callback ever holds 60 frames, the fly_map check reports menu_desync; widen STABLE_POLLS then.
+- **Refs:** pipeline/exec/menus.py (FIELD_MOVES, _field_move), pipeline/exec/fly.py, pipeline/guide.py; roms/seaglass-3.0-b9f4d332/profile.json, profile_report.md; tests/test_fly.py.
+
+### D-300 · 2026-12-02 · general: Nuzlocke story-writing skills, our own small set, brief + run log as inputs
 - **By:** user (chose Option B, set the scope, approved design v3)
 - **Scope:** general
 - **Decision:** build five skills in `.claude/skills/story-*` (beats, shape, draft, review, continuity) plus a
@@ -3480,7 +3514,7 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Refs:** docs/superpowers/specs/2026-12-02-story-writing-skills-design.md,
   docs/superpowers/specs/2026-12-02-story-writing-skills-options.md
 
-### D-297 · 2026-12-02 · general: record.py `--about` and event keys
+### D-301 · 2026-12-02 · general: record.py `--about` and event keys
 - **By:** claude (task 1 of the story-writing plan)
 - **Scope:** general
 - **Decision:** `load_runs` adds `run`, `qid` and `run_dir` to each event (`run_dir` lets `select` look up species
@@ -3492,10 +3526,10 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   for species too.
 - **Refs:** .claude/skills/story-beats/scripts/record.py, tests/test_story_record.py
 
-### D-298 · 2026-12-02 · general: record.py `--about` with a species name can follow a mon (corrects D-297)
+### D-302 · 2026-12-02 · general: record.py `--about` with a species name can follow a mon (corrects D-301)
 - **By:** claude (task 2 of the story-writing plan, from task 1's review)
 - **Scope:** general
-- **Decision:** D-297 says asking `--about` for a species does not pull in a mon's later events. That is not always
+- **Decision:** D-301 says asking `--about` for a species does not pull in a mon's later events. That is not always
   true: a mon's first nickname is often its species name (a gift or catch logged before it is renamed), and that
   name lands in the mon's name history, so `--about pebblet` follows that mon through every later event, under any
   later name. A species name that was never a nickname still matches only events that name the species. Behaviour
@@ -3503,9 +3537,9 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the name history is keyed by run + personality and holds every nickname, including a default one.
 - **Cost if wrong / revisit when:** if writers get unwanted events when asking for a species, drop nicknames that
   equal the species name from the history.
-- **Refs:** .claude/skills/story-beats/scripts/record.py (`select`), D-297
+- **Refs:** .claude/skills/story-beats/scripts/record.py (`select`), D-301
 
-### D-299 · 2026-12-02 · general: record.py `--state-at` / `--graveyard` rulings and CLI errors
+### D-303 · 2026-12-02 · general: record.py `--state-at` / `--graveyard` rulings and CLI errors
 - **By:** claude (task 2 of the story-writing plan)
 - **Scope:** general
 - **Decision:**
@@ -3531,7 +3565,7 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** a new own-mon event type with a personality must join `MON_TYPES`.
 - **Refs:** .claude/skills/story-beats/scripts/record.py, tests/test_story_record.py
 
-### D-300 · 2026-12-03 · general: graveyard `reused` counts only chosen nicknames; one `_killer` helper (refines D-299)
+### D-304 · 2026-12-03 · general: graveyard `reused` counts only chosen nicknames; one `_killer` helper (refines D-303)
 - **By:** claude (task 2 review follow-up from the coordinator)
 - **Scope:** general
 - **Decision:** a death's name counts as reused only if it is not a species-default name. A default name is any
@@ -3543,9 +3577,9 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   on any nickname containing the separator.
 - **Cost if wrong / revisit when:** a nickname chosen to equal some species name is no longer flagged. Track each
   mon's species history if that matters.
-- **Refs:** .claude/skills/story-beats/scripts/record.py, tests/test_story_record.py, D-299
+- **Refs:** .claude/skills/story-beats/scripts/record.py, tests/test_story_record.py, D-303
 
-### D-301 · 2026-12-03 · general: story craft file, brief template and the leak test
+### D-305 · 2026-12-03 · general: story craft file, brief template and the leak test
 - **By:** claude (task 3 of the story-writing skills plan; rulings from the coordinator noted)
 - **Scope:** general
 - **Decision:**
@@ -3569,7 +3603,7 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Refs:** .claude/skills/story-craft.md, .claude/skills/NOTICE, .claude/skills/story-beats/resources/,
   docs/stories/README.md, tests/test_story_skills.py
 
-### D-302 · 2026-12-03 · general: leak test catches cast-list names and the teller; craft examples vary register (refines D-301)
+### D-306 · 2026-12-03 · general: leak test catches cast-list names and the teller; craft examples vary register (refines D-305)
 - **By:** claude (task 3 review fix round 1 from the coordinator)
 - **Scope:** general
 - **Decision:**
@@ -3580,13 +3614,13 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
     a word the skills use as ordinary vocabulary is not a leaked name.
   - `story-craft.md` says its examples show a move, not a register (the brief and `voice_samples` set the
     register), and adds two loud/comic stronger examples next to the quiet ones.
-- **Why:** review found `## Name`, `- Name: trait` and a quoted YAML teller all slipped through D-301's heuristic;
+- **Why:** review found `## Name`, `- Name: trait` and a quoted YAML teller all slipped through D-305's heuristic;
   and every stronger example was the same deadpan prop beat, which would teach one house style.
 - **Cost if wrong / revisit when:** a real name that is also a common word the skills use in lower case is not
   checked; switch to an explicit cast list in the brief if that matters.
-- **Refs:** tests/test_story_skills.py, .claude/skills/story-craft.md, D-301
+- **Refs:** tests/test_story_skills.py, .claude/skills/story-craft.md, D-305
 
-### D-303 · 2026-12-03 · general: story-beats skill writes material in five fixed sections
+### D-307 · 2026-12-03 · general: story-beats skill writes material in five fixed sections
 - **By:** claude (task 4; rulings from the coordinator)
 - **Scope:** general
 - **Decision:**
@@ -3608,7 +3642,7 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   misses; revisit after task 8's independent run.
 - **Refs:** .claude/skills/story-beats/SKILL.md, tests/test_story_skills.py, docs/superpowers/specs/2026-12-02-story-writing-skills-design.md
 
-### D-304 · 2026-12-03 · general: record.py lines name the place; story-beats example made up from scratch (fixes D-303)
+### D-308 · 2026-12-03 · general: record.py lines name the place; story-beats example made up from scratch (fixes D-307)
 - **By:** claude (task 4 review fix round 1; ruling from the coordinator)
 - **Scope:** general
 - **Decision:**
@@ -3622,9 +3656,9 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   routes and "the same way" deaths that `record.py` didn't show (one Flint died to a trainer's Gustling, one to a
   wild one).
 - **Cost if wrong / revisit when:** lines get longer; if the place makes them hard to scan, move it to the end.
-- **Refs:** .claude/skills/story-beats/scripts/record.py, .claude/skills/story-beats/SKILL.md, tests/test_story_record.py, D-303
+- **Refs:** .claude/skills/story-beats/scripts/record.py, .claude/skills/story-beats/SKILL.md, tests/test_story_record.py, D-307
 
-### D-305 · 2026-12-03 · general: record.py turn lines show our mon left on low HP (refines D-304)
+### D-309 · 2026-12-03 · general: record.py turn lines show our mon left on low HP (refines D-308)
 - **By:** claude (task 4 review fix round 2; ruling from the coordinator)
 - **Scope:** general
 - **Decision:** a `turn` line adds `<target> left at <hp_after> HP` for each hit in `data.hits` with
@@ -3636,9 +3670,9 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   `data.hits` (checked read-only in a real run's events.jsonl).
 - **Cost if wrong / revisit when:** every surviving hit is listed, so a long fight's lines grow; filter to low HP
   only if lines get noisy. Hits our side takes from something other than a foe move (poison, recoil) are not shown.
-- **Refs:** .claude/skills/story-beats/scripts/record.py, tests/test_story_record.py, tests/fixtures/story/roms/fixture-rom-a/runs/try-2/events.jsonl, .claude/skills/story-beats/SKILL.md, D-304
+- **Refs:** .claude/skills/story-beats/scripts/record.py, tests/test_story_record.py, tests/fixtures/story/roms/fixture-rom-a/runs/try-2/events.jsonl, .claude/skills/story-beats/SKILL.md, D-308
 
-### D-306 · 2026-12-03 · general: battle lines name mons by nickname; status hits skipped (refines D-305)
+### D-310 · 2026-12-03 · general: battle lines name mons by nickname; status hits skipped (refines D-309)
 - **By:** claude (task 4 review fix round 3; ruling from the coordinator)
 - **Scope:** general
 - **Decision:**
@@ -3654,9 +3688,9 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** follow a mon by its nickname. If species search over battles is wanted, resolve
   it through the personality history.
 - **Refs:** .claude/skills/story-beats/scripts/record.py, tests/test_story_record.py,
-  tests/fixtures/story/roms/fixture-rom-a/runs/try-2/events.jsonl, D-305
+  tests/fixtures/story/roms/fixture-rom-a/runs/try-2/events.jsonl, D-309
 
-### D-307 · 2026-12-03 · general: story-shape and story-draft skills
+### D-311 · 2026-12-03 · general: story-shape and story-draft skills
 - **By:** claude (task 5 of the story-writing skills plan)
 - **Scope:** general
 - **Decision:**
@@ -3677,7 +3711,7 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   separate file get lost, move them under the episode.
 - **Refs:** .claude/skills/story-shape/SKILL.md, .claude/skills/story-draft/SKILL.md, tests/test_story_skills.py
 
-### D-308 · 2026-12-03 · general: alternate takes live in takes/, not episodes/ (supersedes part of D-307)
+### D-312 · 2026-12-03 · general: alternate takes live in takes/, not episodes/ (supersedes part of D-311)
 - **By:** claude (task 5 review fix round 1; ruling from the coordinator)
 - **Scope:** general
 - **Decision:** `story-draft` writes alternate takes to `<story folder>/takes/<episode>.md`, never into `episodes/`.
@@ -3687,9 +3721,9 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   file in episodes/") and `story-draft` ("the previous episode's last page") would open the next episode from a
   take the author never picked, and later smell metrics would count takes as episodes.
 - **Cost if wrong / revisit when:** one more folder per story. Revisit if takes need to sit beside the page they vary.
-- **Refs:** .claude/skills/story-draft/SKILL.md, docs/stories/README.md, tests/test_story_skills.py, D-307
+- **Refs:** .claude/skills/story-draft/SKILL.md, docs/stories/README.md, tests/test_story_skills.py, D-311
 
-### D-309 · 2026-12-03 · general: story-review skill and smell metrics
+### D-313 · 2026-12-03 · general: story-review skill and smell metrics
 - **By:** claude (task 6; rulings from the coordinator)
 - **Scope:** general
 - **Decision:**
@@ -3714,7 +3748,7 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Refs:** .claude/skills/story-review/SKILL.md, .claude/skills/story-review/scripts/metrics.py,
   tests/test_story_metrics.py, tests/test_story_skills.py
 
-### D-310 · 2026-12-03 · general: story-continuity skill and the seeded error
+### D-314 · 2026-12-03 · general: story-continuity skill and the seeded error
 - **By:** claude (rulings from the plan's controller)
 - **Scope:** general
 - **Decision:**
@@ -3739,7 +3773,7 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Refs:** .claude/skills/story-continuity/SKILL.md, .claude/skills/story-craft.md,
   tests/fixtures/story/seeded-error-draft.md, tests/test_story_skills.py, tests/test_story_record.py
 
-### D-311 · 2026-12-03 · general: inferred clears once the log records the value (supersedes part of D-310)
+### D-315 · 2026-12-03 · general: inferred clears once the log records the value (supersedes part of D-314)
 - **By:** claude (controller ruling after Task 7 review)
 - **Scope:** general
 - **Decision:**
@@ -3747,7 +3781,7 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
     snapshot giving species or level). At `try-2:e000009` Moss is Sprouthorn, level 7, `inferred: []`, because the
     party_change at `try-2:e000008` records both. Between the evolution and that snapshot (`try-2:e000006`,
     `try-2:e000007`) the flags stay.
-  - Supersedes the part of D-310 that said the seeded error depends on the recorded-evolution rule. The seeded
+  - Supersedes the part of D-314 that said the seeded error depends on the recorded-evolution rule. The seeded
     error is now a plain contradiction. The rule stays in `story-continuity`, scoped precisely: between an
     evolution and the mon's next snapshot, the new species is inferred or unknown, but the old form after the
     evolution event is still a contradiction.
@@ -3760,7 +3794,7 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Refs:** .claude/skills/story-beats/scripts/record.py, .claude/skills/story-continuity/SKILL.md,
   tests/fixtures/story/seeded-error-draft.md, tests/test_story_record.py, tests/test_story_skills.py
 
-### D-312 · 2026-12-03 · general: record.py notes a missing species file; back-to-back evolutions stay unknown
+### D-316 · 2026-12-03 · general: record.py notes a missing species file; back-to-back evolutions stay unknown
 - **By:** claude (final-review fix wave, findings I3 and M12)
 - **Scope:** general
 - **Decision:**
@@ -3779,7 +3813,7 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   a second fixture ROM that keeps the `#N` path covered.
 - **Refs:** .claude/skills/story-beats/scripts/record.py, tests/test_story_record.py
 
-### D-313 · 2026-12-03 · general: story-craft gets a Range section; citations follow the shape's log beats
+### D-317 · 2026-12-03 · general: story-craft gets a Range section; citations follow the shape's log beats
 - **By:** claude (final-review fix wave, findings I2, I5a and M1)
 - **Scope:** general
 - **Decision:**
@@ -3795,16 +3829,16 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   line back to a mention under Failure modes.
 - **Refs:** .claude/skills/story-craft.md, tests/test_story_skills.py
 
-### D-314 · 2026-12-03 · general: story skills fix wave after the final review (supersedes part of D-310)
+### D-318 · 2026-12-03 · general: story skills fix wave after the final review (supersedes part of D-314)
 - **By:** claude (final-review fix wave, findings I1, I2, I3, I4, I5b-f, M2-M11, M13, M14)
 - **Scope:** general
 - **Decision:**
-  - **Continuity state (supersedes D-310's "nearest citation at or above it on its page"):** a line takes the state
+  - **Continuity state (supersedes D-314's "nearest citation at or above it on its page"):** a line takes the state
     at the nearest citation in its own page or scene, above or below it; never one borrowed from the page before,
     since pages do not run in log order. A page with no citation is checked only against what holds for the whole
     span: who is dead at `span.from`, who is alive at `span.until`. With no span, the run's first and last printed
     ids, or ask the author.
-  - **Levels (goes beyond D-310):** a `--state-at` level is the lowest the mon can be there. A higher page level is
+  - **Levels (goes beyond D-314):** a `--state-at` level is the lowest the mon can be there. A higher page level is
     not a finding; a lower one is. In `story-continuity` and `story-draft`.
   - **`#N` species:** beats, draft and continuity say a `#N` species is one the ROM's data does not name; neither
     it nor an invented name goes on a page. It goes under "What the log can't tell" or is reported as unknown.
@@ -3827,7 +3861,7 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   for both; if that misfires, ask drafts to cite per scene. Deferred on purpose: M15 to M22.
 - **Refs:** .claude/skills/story-{beats,shape,draft,review,continuity}/SKILL.md, tests/test_story_skills.py
 
-### D-315 · 2026-12-03 · general: story-craft Range leaves the direction of hurt and breathe open (refines D-313)
+### D-319 · 2026-12-03 · general: story-craft Range leaves the direction of hurt and breathe open (refines D-317)
 - **By:** claude (re-review of the final fix wave; user approved the fix)
 - **Scope:** general
 - **Decision:** `## Range` no longer says where it hurts the telling gets close, slow and short. It says the hurt and
