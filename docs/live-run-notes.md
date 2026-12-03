@@ -2045,3 +2045,15 @@ lines. No in-game save this stretch.
      minigame, D-330; old file kept as rules.yaml.pre-d330), so it no longer matches run.json's `rules_hash`. Remove
      the key once HM07 is won. The live server picks up the code after main was pulled into the main checkout
      (PR #4) and nuz was reconnected.
+
+### Stretch 32 end (odyssey-01-6): HM07 and Ever Grande
+
+558. `[play]` With exempt_maps live (the user reconnected nuz after PR #4 merged), the player caught one Tentacool
+     in the Scuba Safari with a Master Ball: Nereus (e019854, `exempt`, straight to BOX1, never used). It won HM07
+     and Charcoal, then travelled to Ever Grande City. Calypso (Azumarill) can learn Waterfall, so she was the HM user.
+     On the way it beat Triathlete Isaiah and the Swimmer double Carlee & Harrison. It stopped healed and saved at the
+     Ever Grande Pokémon Center (16.12). No deaths. 20 `narrate` lines this stretch, and the log agrees.
+559. `[rules]` exempt_maps removed from odyssey-01-6's rules.yaml after the catch (the pre-D-330 file restored), so
+     the rules hash matches run.json again.
+560. `[play]` Balls: 0 Poké Balls, 1 Master Ball. No Mart was reachable on the route. Restock before Victory Road's
+     unused areas.
