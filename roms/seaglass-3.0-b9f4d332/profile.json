@@ -1590,8 +1590,10 @@
         "Fly": "base reference, not read from this ROM",
         "Dive": "base reference, not read from this ROM",
         "Waterfall": "base reference, not read from this ROM",
-        "rule": "hm_in_bag: every obstacle script (3) makes the check checkitem; taken for every field move (the Surf, Waterfall and Dive checks in game code are not read)"
-      }
+        "rule": "hm_in_bag: every obstacle script (3) makes the check checkitem; taken for every field move (the Surf, Waterfall and Dive checks in game code are not read)",
+        "unlearned_hm_use": "user ruling D-328/D-340: a party member that can learn the HM's move uses it unlearned with the HM in the bag; not yet confirmed by `nuz discover <rom> --only hm_unlearned`"
+      },
+      "unlearned_hm_use": true
     },
     "battle_prompts": {
       "opcodes": {
