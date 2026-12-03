@@ -2013,3 +2013,6 @@ lines. No in-game save this stretch.
 549. `[play]` Sootopolis gym: the basement (15.1, warp at (11,22)) holds the trainers. Its way back up is a muddy
      slope at (8,21) that needs the Mach Bike, so the player came back through the warp. The ice platforms on 15.0
      come first (puzzle 1 unsolved at the stop).
+550. `[ruling]` User, on 547: a Pokémon need not learn Fly, but the party must hold one that CAN learn it (HM02-
+     compatible). So the s31 refusal was right (none of the four could learn it). The tool's knows-Fly check is
+     still too strict for a compatible, untaught Pokémon (D-307, fix open).
