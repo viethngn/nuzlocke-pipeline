@@ -2016,3 +2016,21 @@ lines. No in-game save this stretch.
 550. `[ruling]` User, on 547: a Pokémon need not learn Fly, but the party must hold one that CAN learn it (HM02-
      compatible). So the s31 refusal was right (none of the four could learn it). The tool's knows-Fly check is
      still too strict for a compatible, untaught Pokémon (D-307, fix open).
+
+### Stretch 32 (odyssey-01-6): the Rain Badge
+
+551. `[play]` Juan beaten (badge e019477, cap 49), no deaths. Lotos beat Andrea and Connie in the gym basement. The
+     player solved the three ice platforms (puzzle 1 from (8,19): L, U, R, R, U, L, U, U). Against Juan: Phemius's
+     Knock Off took Starmie, Penelope's Giga Drain took Whiscash, Calypso's Play Rough and Body Slam took Kingdra,
+     Zeus's Electro Ball took Octillery, and Calypso took Sealeo. Rewards: Rain Badge and TM13. 16 `narrate` lines;
+     the log agrees.
+552. `[brief]` The overseer's brief said "walk every tile exactly once" and put the player mid-platform. In fact the
+     tiles you arrive on already count as walked, so stepping back onto one dropped the player to the basement.
+     Also, `heal_at_center` from the gym floor walks back over the solved ice and falls through.
+553. `[play]` Pacifidlog's one encounter is spent. A `travel_to` surf leg inside the town (unused water,
+     `on_wild="run"`) met a wild Corsola 14, and the rules counted it. It used Recover, the player was down to 3
+     Poké Balls and 1 Premier, none caught it, and it was killed. The rules and tool worked as designed. The brief
+     did not warn that Pacifidlog's water was unused, and the bag had too few balls.
+554. `[puzzle]` q009, the HM07 giver, was answered by the overseer from the walkthrough (part 28): the Scuba Safari
+     sailor in the north-east corner, the NPC at (24,13). Any score counts the first time. The player was told to
+     score from the bushes without catching and to `ask_user` if the game requires a catch.
