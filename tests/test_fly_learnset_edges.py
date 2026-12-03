@@ -28,13 +28,12 @@ def test_a_knower_flies_even_when_the_profile_says_hms_need_learning():
     assert ex.fly("Rustboro City")["reason"] == "flew"
 
 
-@pytest.mark.xfail(reason="minor: a candidate with an unreadable move name may already know Fly; the refusal still says to teach it", strict=True)
 def test_an_unread_move_does_not_make_the_refusal_claim_what_was_not_read():
     """M1's one move has an id but no readable name: it might be Fly. fly_not_learned must not assert it is untaught."""
     g, ex = untaught(SUB_NO_FLY, fact=False, bag=(339,))
     ex._fly_move_names = lambda m: [None] if m.nickname == "M1" else ["Tackle"]
     r = ex.fly("Rustboro City")
-    assert r["reason"] != "fly_not_learned", r
+    assert r["reason"] == "entry_not_found" and "a move unread" in r["hint"], r
 
 
 def test_case_and_punctuation_of_fly_do_not_matter(monkeypatch):

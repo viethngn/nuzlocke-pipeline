@@ -137,10 +137,11 @@ class FlyMixin:
         hm = [r for r in self._item_table().values() if _plain(r.get("tm_move_name")) == "fly"]
         teach = f"teach it {hm[0]['name'] if hm else 'Fly'} (`use_item`)"
         unlearned = fm.get("unlearned_hm_use")       # discovery step hm_unlearned; absent: the menu decides
-        if not knows and unlearned is False:
+        untaught = not knows and None not in names     # an unread move might be Fly: no claim either way (D-320)
+        if untaught and unlearned is False:
             return no("fly_not_learned", f"{mon.nickname} can learn Fly but this game lets a Pokémon use an HM move only "
                       f"once learned (profile mechanics.field_moves.unlearned_hm_use): {teach}")
-        if not knows and unlearned and hm:
+        if untaught and unlearned and hm:
             bag = self._read_bag()
             rows = [bag.get(r.get("pocket")) for r in hm]
             if all(isinstance(x, list) for x in rows) and not any(
@@ -159,14 +160,14 @@ class FlyMixin:
             mine = [n for n in names if _plain(n) in FIELD_MOVE_NAMES]
             if len(named) == 1:
                 idx = named[0]
-            elif not knows and not fields:
+            elif untaught and not fields:
                 raise MenuError("fly_not_learned", f"{mon.nickname} can learn Fly but this game lists it only once "
                                 f"learned (its menu {texts}): {teach}; nothing flown")
             elif knows and None not in names and len(fields) >= len(mine):    # known moves' entries first (D-299)
                 idx = fields[[_plain(n) for n in mine].index("fly")]
             else:
                 raise MenuError("entry_not_found", f"{mon.nickname}'s menu {texts} does not show which entry is Fly "
-                                f"(its field moves {mine}); nothing chosen")
+                                f"(its field moves {mine}{', a move unread' if None in names else ''}); nothing chosen")
             d.move_cursor("gPartySubmenuCursor", idx, f"{mon.nickname}'s menu -> Fly")
             prompt = d.message()
             d.tap("A", 30)
