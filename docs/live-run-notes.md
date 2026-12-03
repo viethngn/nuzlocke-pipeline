@@ -1861,3 +1861,10 @@ Beam plus a confusion hit. Stopped at Mossdeep Gym (14.0) (8,9) on `ask_user` q0
 514. `[gap]` Doubles: Lightning Rod redirects an Electric move aimed at the other foe; the preview flags no_effect on the
      rodder but does not warn that a move aimed elsewhere is redirected.
 515. `[rough]` `heal_at_center` / `bury` from a sea route stop on a wild encounter mid-trip and need a re-call.
+516. `[puzzle-answer]` q003 (user pointed to mrwalkthroughs part 23): the Mossdeep gym is a switch puzzle. Coloured
+     floor switches (green, yellow, purple, blue, red) change the statues and open paths; the trainers in gaps must be
+     battled. Green switch at the south end of the purple-switch room: press twice (opens the path between two pads).
+     North-west room: blue switch near the entrance x3, then the red switch in the corner x3 (opens the north-east
+     path); beat Hannah and Sylvia there; the north-east pad leads to the green-switch room; pads past the statues reach
+     Tate & Liza. The player had never pressed a switch. After the stop the user played by hand; the run was
+     recovered to goal-e016390 (Mossdeep Center, healed) with a `recovery` event.
