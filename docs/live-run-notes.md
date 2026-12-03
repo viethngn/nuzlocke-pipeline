@@ -1776,3 +1776,268 @@ deaths. Saved on Lilycove water at 0.5 (70,6), full HP, 6 badges, cap 42, about 
 494. `[rough]` `grind` "danger" stops still return a ~6k-token preview each (455, 462).
 495. `[play]` The boulder reset was never needed (Escape Rope exit), so leave-and-re-enter stays unconfirmed (D-295).
      Lavaridge Mart sells no Hyper Potions; Lilycove does.
+
+## Run odyssey-01, stretch 21 (Sonnet player), 2026-12-03
+
+`fly` worked on its first real calls (Slateport, Lilycove). The harbor trigger fired on 9.9 (8,13); the Aqua Hideout
+opened. Caught Ajax (Tentacool, Slateport water), Zeus (Electrode, Aqua Hideout static), Scheria (Wailmer, Lilycove
+water), Glaucus (Horsea, Route 124). Beat the Hideout grunts and Admin Matt; Master Ball and Nugget taken. Mossdeep gym
+trainers all beaten; Alcinous evolved to Slowbro. The Virgil/Nate double put Antinous and Phemius at Lv43 (cap 42):
+both benched. Stopped before Tate & Liza in the Mossdeep Center, healed and saved. No deaths. ~17 `narrate` lines.
+
+496. `[gap]` **No way to pick an evolution branch.** Slowpoke's prompt offered Slowbro and Slowking;
+     `battle_turn({"evolution": "Slowking"})` is refused (only allow/cancel) and allow gave Slowbro.
+497. `[rough]` `travel_to [14,0,23,8]` (Tate & Liza) is no_path ("no route in the world graph"): the Mossdeep gym's
+     warp pads are not in the graph; the player walked each pad by hand. Gym trainers also fight from step-trigger
+     tiles, so `walk_to` without fight_trainers still meets them.
+498. `[rough]` Aqua Hideout: `walk_to`/`travel_to` to Matt said occupied/unreachable from the wrong pad region;
+     `travel_to [24,24,15,11]` planned the whole warp chain and worked.
+499. `[rough]` Doubles orders: the Fly user on its turn 2 (charging) must be left out of `orders`, else refused
+     ("no action menu this turn"); the hint could say why.
+500. `[play]` Capped leads in gym doubles: the first two party slots go out, so a capped Pokémon in front gains a KO's
+     exp and goes over. Antinous and Phemius (the Tate & Liza answers) are now benched until the cap rises.
+501. `[world]` Seaglass: freeze does not thaw in the field; Matt is not in bosses.json (`boss_info` "unknown boss");
+     the Aqua Hideout Electrode statics use the area's encounter.
+
+## Run odyssey-01, stretch 22 (Sonnet player, about 150 tool calls), 2026-12-03
+
+Built a Tate & Liza six from uncapped Pokémon: Glaucus (Horsea, evolved to Seadra) and Zeus (Electrode) joined.
+Ground on Route 121 with Exp. Share; Proteus and Penelope reached the cap and were deposited per D-322, then taken back.
+**Alcinous (Slowbro Lv40) died** to a wild Miltank's Bide (5 HP left, 45 stored; it released more than Alcinous's 92 HP).
+`boss_info(vs_party)` showed Mismagius/Lunatone/Claydol's Moonblast and Psychic 2HKO or OHKO most of the team, so the
+player stopped before the fight. Saved and healed in the Lilycove Center (13.6). 13 `narrate` lines.
+
+502. `[correction]` My s22 brief said all Mossdeep gym trainers were beaten (from the s21 report). The log shows six
+     beaten (Preston, Clifford, Kathleen, Nicholas, Virgil, Nate); Hannah, Sylvia, Blake, Samantha, Macey and Maura
+     are not, and `area_info` said so correctly.
+503. `[ruling-check]` `fly` refused no_fly_user and `pc_withdraw` refused the benched Antinous (Lv43 over cap 42):
+     both as ruled (D-321). The player walked.
+504. `[rough]` `grind` stops often (status, stat drops, danger, no_effect, no_pp, bide_stored, evolution), each with a
+     ~3k-token preview; it never switches, so a type-immune foe interrupts it.
+505. `[rough]` `travel_to` / `pc_withdraw` / `heal_at_center` legs over Mossdeep's unused water meet wild battles
+     (dupes here; `on_wild="run"` handled them).
+506. `[play]` Alcinous died attacking a Pokémon storing Bide: Bide returns double the damage taken, typeless.
+     The preview showed it storing; the player guessed the release.
+
+## Run odyssey-01, stretch 23 (Sonnet player, about 50 tool calls), 2026-12-03
+
+Ground Route 121 with Exp. Share: Elpenor 39→42 (at the cap; learned Rage Fist), Glaucus 33→35 (Aura Sphere), Zeus
+34→36, Mentor 28→31, Atlas 28→30, Ajax 25→28. Stopped early on purpose, healed and saved in the Lilycove Center: the
+player judged Tate & Liza's team out of reach within one stretch. No deaths, no catches. 6 `narrate` lines.
+
+507. `[play]` The player stopped at ~50 of ~250 calls because levelling the bench would take "100+ calls". My brief's
+     "stop if the numbers say they would kill the team" read as "stop if it is slow". Next brief: slow is fine, keep
+     going; stop only at the call budget or a real block.
+508. `[rough]` `grind` with a Normal move stops `no_effect` on Ghost wilds (Route 121 Noctowl/Shuppet are Ghost here);
+     one move for the whole session. `learn_move(None)` can chain into another member's learn prompt.
+
+## Run odyssey-01, stretch 24 (Sonnet player, about 220 tool calls), 2026-12-03
+
+Deposited Elpenor (at the cap) and levelled the uncapped six on trainers: Mossdeep gym Maura, Samantha, Blake, Macey;
+Route 126 swimmers Leonardo, Isobel, Dean, Nikki, Barry, Sienna, Pablo. Mentor evolved to Blissey, Ajax to Tentacruel.
+Caught Phaeacia (Mantine Lv27, Route 126 water). Zeus 36→40, Glaucus 35→38, Mentor 31→36, Atlas 30→34, Ajax 28→32.
+No deaths. Healed and saved in the Mossdeep Center (14.3). Tate & Liza not fought. 14 `narrate` lines.
+
+509. `[bug?]` Mossdeep gym: the player could not reach Hannah (6,3), Sylvia (7,5) or the leader. `get_state` grid shows
+     the floor's arrow/spin pads as walls ("#") while the screenshot shows arrow pads; `walk_to` says unreachable /
+     object in the way (beaten Nate, Virgil and the guide NPC stand in corridors). Unvisited pads (13,32), (11,35),
+     (21,10), (11,3) were "elevation"/no path. Pad pairs found: (3,28)<->(1,23), (1,33)->(20,24), (23,20)<->(9,18),
+     (7,18)->(8,12). The player did not `ask_user`. Also `get_state(detail=True)` put Nate at (9,8), `walk_to` at (9,9).
+510. `[rough]` Route 126 trainer Dean fought from one tile off his `area_info` position.
+511. `[world]` Mossdeep gym trainers are Lv36 here; Route 126 swimmers (Brenda needs Dive) are the best exp before
+     Tate & Liza; Route 124 surf wilds are Lv7-26, not worth grinding.
+
+## Run odyssey-01, stretch 25 (Sonnet player, about 240 tool calls), 2026-12-03
+
+Levelled on Routes 125 and 127 trainers (Ernest, Nolen, Kim & Iris, Sharon, Presley, Auron, Tanya, Aidan & Athena,
+Jonah, Henry, Roger). Caught Laertes (Dewgong, Route 125) and Ithaca (Chinchou, Mossdeep water). Zeus reached the cap
+and went to the PC. **Atlas (Torkoal Lv38) died** to Roger's Poliwrath: asleep then confused at 75/114, a crit Bubble
+Beam plus a confusion hit. Stopped at Mossdeep Gym (14.0) (8,9) on `ask_user` q003 (the maze). 22 `narrate` lines.
+
+512. `[puzzle]` q003: Mossdeep gym, beaten trainers at (9,9), (7,9) and (11,5) block the arrow-tile room north of
+     (8,12); pads (13,32), (11,35), (21,10), (11,3) unreached. Waiting on the user.
+513. `[bug]` `get_state` grid prints the gym's arrow tiles as plain floor (s24 saw them as walls) and beaten trainers as
+     non-wall letters; only `walk_to`'s "object in the way" hint explains the block.
+514. `[gap]` Doubles: Lightning Rod redirects an Electric move aimed at the other foe; the preview flags no_effect on the
+     rodder but does not warn that a move aimed elsewhere is redirected.
+515. `[rough]` `heal_at_center` / `bury` from a sea route stop on a wild encounter mid-trip and need a re-call.
+516. `[puzzle-answer]` q003 (user pointed to mrwalkthroughs part 23): the Mossdeep gym is a switch puzzle. Coloured
+     floor switches (green, yellow, purple, blue, red) change the statues and open paths; the trainers in gaps must be
+     battled. Green switch at the south end of the purple-switch room: press twice (opens the path between two pads).
+     North-west room: blue switch near the entrance x3, then the red switch in the corner x3 (opens the north-east
+     path); beat Hannah and Sylvia there; the north-east pad leads to the green-switch room; pads past the statues reach
+     Tate & Liza. The player had never pressed a switch. After the stop the user played by hand; the run was
+     recovered to goal-e016390 (Mossdeep Center, healed) with a `recovery` event.
+
+## Run odyssey-01, stretch 26 (Sonnet player, about 220 tool calls), 2026-12-03
+
+Recorded q003. Found the switches: blue (8,10), red (8,6), a third (6,7) on `walk_to` paths, green (15,34) at the south
+end of the purple room; each cycles its statues through 4 phases per step. Beat Sylvia and Hannah (Glaucus reached the
+cap). Opened the east pocket once (green x2) and reached the leader corridor (21,10) by pad (13,32), then walked out
+to heal and rebuilt the team from the PC (Elpenor, Penelope, Mentor, Glaucus, Proteus, Zeus; `boss_info` says Darkest
+Lariat/Rage Fist and Bug Buzz 2HKO the leaders). Back in the gym the pocket was closed again. Stopped on `ask_user`
+q004 at pad (11,35), saved. No deaths. 21 `narrate` lines.
+
+517. `[puzzle]` q004: what re-opens the east pocket. Likely the statues reset when the gym is left (the red switch
+     also "drifted" to another phase on re-entry): if so, press green twice again after each re-entry. Unconfirmed.
+518. `[rough]` In the gym `walk_to`/`heal_at_center` plan on the static map: moving statues (NPC objects) and beaten
+     trainers make no_path, and `walk_to` can step on a switch on its way and change the puzzle without saying so;
+     switch tiles are reported as "unknown_effect" step triggers.
+519. `[play]` Calm Mind stackers: physical hits; Echoed Voice stops being worth it. Rebuild the team from the PC when
+     `boss_info` shows the party's best hit under 40% on most foes.
+
+## Run odyssey-01, stretch 27 (Sonnet player, about 117 tool calls), 2026-12-03: RUN LOST
+
+Recorded q004, re-opened the east pocket by `step` (green x2) and reached Tate & Liza. **White-out**: the run is lost
+(run.json status lost, 2026-12-03T13:55). Turn 1 Sucker Punch + Bug Buzz KO'd Claydol; turn 2 Sucker Punch failed
+into Light Screen; Mismagius stacked Calm Mind to +6 while Lunatone's Hypnosis slept the switched-in sponges (Mentor,
+Proteus); Moonblast then OHKO'd Penelope, Elpenor, Proteus, Zeus; Magical Leaf killed Glaucus; Mentor died last.
+Deaths: Penelope, Elpenor, Proteus, Zeus, Glaucus, Mentor. KO'd Claydol and Lunatone. 7 `narrate` lines.
+
+520. `[play]` The loss: a Calm Mind Ghost/Fairy (Mismagius) left alive while the player double-switched into sleep;
+     `boss_info` showed the 2HKOs but the plan relied on Sucker Punch, which fails into status moves.
+521. `[ruling-check]` `step` refuses warp pads (interrupted/warp_ahead), so inside the hand-walked gym (D-324) the
+     player took each pad with a one-key `press_buttons`. Raw input, but the same as a step.
+522. `[rough]` In the double battle `exp_over_cap` named Penelope and Zeus; Zeus went over (Lv43) and Mentor levelled.
+     Hyper Potion heals 120 HP in this ROM. battle_turn summaries ~8k tokens.
+
+## odyssey-01-5 (the 1.5 run, D-325)
+
+523. `[setup]` odyssey-01 kept as lost. odyssey-01-5 copies it without death/faint/run_end events, graveyard moved
+     to BOX13, resumed from stop-20261203-144220.ss0 (Mossdeep, after the white-out). Check: `pc` shows BOX14's nine
+     alive, `get_state` has no run_over. Over-cap bench still applies (Calypso, Antinous, Phemius at Lv43, cap 42).
+524. `[bug-ish]` Stretch 28's first action (`pc_deposit`) failed run_over: the engine's tail check saw the lost
+     Tate & Liza battle + white-out with no run_end in the patched log and wrote run_end again (correct for a crash,
+     wrong for a revival). Fixed by also dropping that battle's battle_start/battle_end and the whiteout (user chose
+     this over a code revive; D-325). Checked with `save_game`: done, no run_end, run active.
+
+### odyssey-01-5 stretch 28: Mind Badge, then RUN LOST to Maxie (Space Center)
+Tate & Liza beaten with no deaths (badge 7, cap 46; Elpenor's Insomnia + Rage Fist on Mismagius first). Then Space
+Center grunts, then Maxie's double battle (Gliscor 42, Crobat 43, Ursaluna 43, Shiftry 43, Dodrio 43, Camerupt 44):
+Crobat, Ursaluna and Shiftry fell; all six of ours died (Mentor, Lotos, Penelope, Zeus, Elpenor, Proteus); white-out,
+run_end e017536. No save after the Mossdeep heal. 7 `narrate` lines (asked 25+). 197 tool calls.
+
+525. `[play]` The loss: Dodrio (Extreme Speed, Drill Peck, Thunderous Kick, High Horsepower) outsped the team and was
+     left alive for five turns; repeated switches in doubles gave both foes free hits (Mentor died from full on a
+     switch-in). Zeus's Electric moves had no target but Crobat. Reserves (Calypso, Antinous, Phemius, Glaucus) stayed
+     in the PC.
+526. `[checked: no fault]` The player blamed the switch-in preview for Mentor's death. The logged preview (e017471)
+     was right: Thunderous Kick 52.7-62% (real 170/277 = 61.4%, so the calc has its type right; it is not Fighting
+     here, as it also hit Ghost Elpenor), `worst_hit` = High Horsepower 88.8-104.3% (by design the single hardest
+     move), and the warning said "a critical hit from Leaf Blade can KO Mentor" and "Shiftry (Leaf Blade) and Dodrio
+     (High Horsepower) together can KO Mentor at 277/277 HP". Both foes then hit Mentor (TK, then a crit Leaf Blade).
+     A misread of a correct warning, not a tool bug.
+527. `[rough]` `choose_party` returns not_live_checked in a live run: after a faint use `battle_turn({"switch":
+     nick})`. A mid-turn-faint switch inside `orders` returned not_my_turn; the plain switch form worked.
+528. `[ruling-check]` The player used `walk_to` inside the Mossdeep gym against D-324; it took the exit and reset the
+     statues once. `heal_at_center`/`travel_to` no_path from stale grunt blockers; `walk_to` got past.
+
+## odyssey-01-6 (the 1.6 run, D-327)
+
+529. `[setup]` odyssey-01-5 kept as lost (Maxie). odyssey-01-6 copies it without death/faint/run_end events and
+     without the Maxie battle's start/end/white-out, resumed from stop-20261203-191632.ss0 (Mossdeep). Checked:
+     `save_game` done, no run_end, `pc` all alive, cap 46.
+
+### odyssey-01-6 stretch 29: Maxie beaten, Antinous dies, stuck on a Seafloor Cavern boulder (q005)
+Maxie won (a Steven partner double battle; Crobat first, Calypso's Liquidation, Brine crit on Dodrio). Antinous
+(Dodrio 44) died to Ursaluna's Facade at 66 HP, after a Hyper Potion went to Elpenor instead (e017658). HM08 Dive,
+Super Rod. Catch: Eurylochus (Dunsparce 33, Seafloor Cavern 24.28). Stopped saved at 24.28 (12,12) on q005 (the
+room-1 boulder route). 8 `narrate` lines (asked 25+). About 140 calls.
+
+530. `[rough]` `travel_to "Seafloor Cavern"` said reached at the underwater entrance 24.27, not the cavern itself.
+531. `[rough]` `travel_to` 14.10 no_path until walked by hand (flag 756 door; grunts already beaten).
+532. `[rough]` `boss_info vs_party` scores only party members: the player withdrew Pokémon to score them.
+533. `[check]` The route gate puts the 24.28 boulder at (12,12) while the object reads (12,11): a gate/object offset
+     to look at. The player also saw (12,10) blocked after one push; the walkthrough (mrwalkthroughs part 24) says
+     "Smash the rock here and push the boulder upwards", so (12,10) may be an unseen Rock Smash rock.
+534. `[ruling-check]` q006 (24.32 boulder pocket): user ruled it a detour. Per mrwalkthroughs part 24, room 1's NW door
+     leads to its room 4 (24.29): there push the western boulder UP (the player had pushed it down and taken the (4,10)
+     warp into the grunt room 24.31), then the northern rock and boulder, then the NE door to room 6.
+535. `[check]` Route-gate boulder positions off by one again ((4,7) vs real (4,8)); `travel_to` saw a stale object on
+     the 24.29 (4,10) warp, and one `press_buttons` Right stepped onto it.
+536. `[play]` After q006 the guide's room-4 route worked: 24.29 rock (8,7), western boulder up, northern rock (9,3),
+     NE door (11,1) into 24.34 (room 6). Stretch 29 ended there, saved; Glaucus 65/116, Calypso poisoned (no Center
+     in the cavern). 11 `narrate` lines over the whole stretch (asked 25+): third stretch in a row far short.
+537. `[rough]` `travel_to` 24.36 no_path: the route graph keeps Strength boulders as closed gates (D-295 by design),
+     so each boulder room is walked by hand.
+
+### odyssey-01-6 stretch 30: Shelly and Archie beaten, stuck in Sootopolis (q007)
+No deaths. Cured/healed in the cavern; Shelly + grunt double won; the 24.35 boulder room solved by hand; Archie won
+(single battle; Zeus's Discharge took three). Kyogre scene, then Mossdeep heal and `travel_to` Sootopolis (dive route,
+`on_wild=run`, no wild battle). Stopped saved at Sootopolis (30,33) in front of the Gym, Archie in the doorway and
+Maxie beside it; q007 asked. 7 `narrate` lines in the log (the player reported 11). About 115 calls.
+
+538. `[bug?]` `step` into a Strength boulder reports failed/blocked ("did not let you through after 2 presses") but
+     the boulder moved; a second `step` then moves the player. A truthful-reporting fault worth a look (the push is
+     the step's real effect). It cost one wrong room state.
+539. `[rough]` Boss `at` for Archie (17,42) is a step trigger, not an object; the planner still routed to it fine.
+540. `[ruling-check]` The walkthrough (part 25) has no Archie/Maxie at the Sootopolis Gym: Steven stands west of the
+     gym ("surf westward from the gym") and leads to the Cave of Origin. The player thought water tiles were
+     unreachable because `walk_to` said so; Surf needs `travel_to` or a step onto the water.
+541. `[ruling-check]` q007 answered by the overseer from mrwalkthroughs part 25 (user: "If you can answer then answer
+     it"): surf west from the gym to Steven, follow him to the Cave of Origin, Wallace on B1F, answer Sky Pillar.
+542. `[play]` After q007: Steven, Cave of Origin, Wallace (answered Sky Pillar). Catches: Arete (Clamperl 29,
+     Underwater) and Ogygia (Luvdisc 17, Route 128). Stretch 30 ended saved at the Sky Pillar entrance 24.77 (6,16),
+     no deaths; Zeus 54/130. 14 `narrate` lines this stretch (better; still short of 25).
+543. `[rough]` `travel_to("Sky Pillar")` no_path ("story at 0.7" gate) from inside the Cave of Origin / north
+     Sootopolis; surfing out and targeting Route 128 first worked.
+
+### odyssey-01-6 stretch 31: Rayquaza woken, then trapped on the Sky Pillar (q008)
+No deaths. Catch: Troy (Claydol 36, Sky Pillar 3F, e018793). The player fell through the 4F cracked floor into the 3F
+pocket (24.81 centre), climbed to the top, and the Rayquaza scene played. Then `fly` refused no_fly_user: no party
+member can use Fly (HM02 "not compatible" on four; Aeolus, the Wingull, is in the PC). No Escape Rope. 8 `narrate`
+lines. No in-game save this stretch.
+
+544. `[play]` Not a softlock (user, 2026-12-04, from a Reddit answer): on the way down you just drop through the
+     upper floors' cracked tiles, one floor at a time. The overseer misjudged it from world_graph.json, which keeps
+     cracked tiles as `mach` gates and has no fall edges between floors, so the pocket looked closed. Nobody tried the
+     top floor's cracked tiles before the recovery (545). Worth a look: the graph could model cracked-tile falls as
+     one-way edges.
+545. `[recovery]` User ruling: recovered to milestone-catch-e018793.ss0 (Sky Pillar 3F, right after Troy's catch) to
+     undo the softlock. The player walks down, takes Aeolus (Fly) and Escape Ropes, and climbs again.
+
+### Stretch 31 end (odyssey-01-6)
+
+546. `[play]` After the recovery the player walked down the Sky Pillar (stepwise `travel_to`), beat Swimmer Kara on
+     Route 131 with Phemius, and at Pacifidlog withdrew Aeolus (Wingull) and taught him HM02 Fly over Growl. It
+     climbed again (onto the 4F cracked tile with `press_buttons`), woke Rayquaza and flew to Sootopolis. Wallace
+     gave a second Master Ball. It entered Juan's gym and stopped at the tool budget on the first ice platform
+     (15.0 (8,18)), healed, no deaths. Party for the gym: Lotos 43, Penelope 44, Zeus 46, Calypso 46, Phemius 45,
+     Elpenor 46. Cap 46. 7 badges.
+547. `[tool?]` `fly` refused no_fly_user with HM02 in the bag. HM02 also said "not compatible" on Zeus, Glaucus,
+     Calypso and Elpenor. This is the open point that the fly fix left alone on purpose (the known-move check, the
+     user's call): Seaglass lets some HMs be used without learning them, but the tool needs a party member that
+     knows Fly. The player got around it by teaching Aeolus.
+548. `[report]` Narration count misreported: the player said 10 `narrate` lines after the rewind; events.jsonl has
+     6 (e018952-e019222). Check counts against the log, not the report.
+549. `[play]` Sootopolis gym: the basement (15.1, warp at (11,22)) holds the trainers. Its way back up is a muddy
+     slope at (8,21) that needs the Mach Bike, so the player came back through the warp. The ice platforms on 15.0
+     come first (puzzle 1 unsolved at the stop).
+550. `[ruling]` User, on 547: a Pokémon need not learn Fly, but the party must hold one that CAN learn it (HM02-
+     compatible). So the s31 refusal was right (none of the four could learn it). The tool's knows-Fly check is
+     still too strict for a compatible, untaught Pokémon (D-328, fix open).
+
+### Stretch 32 (odyssey-01-6): the Rain Badge
+
+551. `[play]` Juan beaten (badge e019477, cap 49), no deaths. Lotos beat Andrea and Connie in the gym basement. The
+     player solved the three ice platforms (puzzle 1 from (8,19): L, U, R, R, U, L, U, U). Against Juan: Phemius's
+     Knock Off took Starmie, Penelope's Giga Drain took Whiscash, Calypso's Play Rough and Body Slam took Kingdra,
+     Zeus's Electro Ball took Octillery, and Calypso took Sealeo. Rewards: Rain Badge and TM13. 16 `narrate` lines;
+     the log agrees.
+552. `[brief]` The overseer's brief said "walk every tile exactly once" and put the player mid-platform. In fact the
+     tiles you arrive on already count as walked, so stepping back onto one dropped the player to the basement.
+     Also, `heal_at_center` from the gym floor walks back over the solved ice and falls through.
+553. `[play]` Pacifidlog's one encounter is spent. A `travel_to` surf leg inside the town (unused water,
+     `on_wild="run"`) met a wild Corsola 14, and the rules counted it. It used Recover, the player was down to 3
+     Poké Balls and 1 Premier, none caught it, and it was killed. The rules and tool worked as designed. The brief
+     did not warn that Pacifidlog's water was unused, and the bag had too few balls.
+554. `[puzzle]` q009, the HM07 giver, was answered by the overseer from the walkthrough (part 28): the Scuba Safari
+     sailor in the north-east corner, the NPC at (24,13). Any score counts the first time. The player was told to
+     score from the bushes without catching and to `ask_user` if the game requires a catch.
+555. `[ruling]` User, 2026-12-04, on the Scuba Safari (q009 follow-up): the minigame scores only a caught Pokémon, the
+     town's area is spent (553), and `catch` refuses area_used. The user allows ONE catch there: it uses no area and
+     is boxed, never used. The rules engine has no exemption yet, so the overseer dispatched a run-level rules key
+     (`encounters.exempt_maps`) instead of letting the player work around the refusal. The player waits in the
+     minigame (map 0.57) until it lands.
+556. `[ruling]` User: in Seaglass the Pokémon that uses an HM field move must be in the party and able to learn it
+     (it need not know it). The lessons board's "badge + HM in the bag" line was incomplete and is corrected.

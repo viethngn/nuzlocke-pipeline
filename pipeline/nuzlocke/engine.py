@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from pipeline.battle.seats import PARTNER_SLOTS
 from pipeline.nuzlocke.candies import candies, exp_ceiling
 from pipeline.nuzlocke.families import families as build_families, shedinja_species
-from pipeline.nuzlocke.ledger import RUN_OVER, UNUSABLE_GIFT, RunLedger, mon_key
+from pipeline.nuzlocke.ledger import EXEMPT_CATCH, RUN_OVER, UNUSABLE_GIFT, RunLedger, mon_key
 from pipeline.nuzlocke.rules import Rules, badge_count, level_cap
 from pipeline.run import context
 from pipeline.run.events import EventLog
@@ -34,7 +34,7 @@ UNCHECKED = {"heal_at_center": "a dead Pokémon in the party would be revived by
              "grind_party": "a dead Pokémon in the party (dead by the rules whatever its HP reads)",
              "grind_battles": "area encounter already used (grind battles only on used areas)"}
 BATTLE_TOOLS = ("battle_turn", "catch", "learn_move", "answer_prompt")
-CATCHABLE = ("counts", "shiny", "no_area")
+CATCHABLE = ("counts", "shiny", "no_area", "exempt")
 # battle layer outcome (pipeline/battle/actor.py _outcome) -> encounter_end outcome
 OUTCOMES = {"caught": "caught", "foe_fled": "fled", "won": "fainted", "ran": "ran", "lost": "lost", "unknown": "unknown"}
 
@@ -408,6 +408,12 @@ class RulesEngine:
                 return self._grind_unused(map_, self._method(tool, args))
             key = self.area_key(map_, self._method(tool, args))
             name = (self.areas.get(self.area_of(map_)) or {}).get("name") or key
+            if exempt := self._exempt_map(map_):    # D-330: no area at stake, used or not; only the balls matter
+                if args.get("walk") or args.get("confirm") or not self._no_balls():
+                    return None
+                return (f"encounter_at_risk: this map is exempt ({exempt}, rules.yaml exempt_maps): a battle here uses "
+                        "no area, but there are no Poké Balls in the bag, so nothing can be caught. Nothing was pressed: "
+                        "get Poké Balls first, or call again with confirm=True to go ahead")
             if key is not None and self._slot_used(map_, self._method(tool, args)):
                 grind = ("Use find_encounter(method=\"rod\", purpose=\"grind\")" if tool == "fish"
                          else "Pass purpose=\"grind\"")
@@ -447,6 +453,9 @@ class RulesEngine:
         """rule_blocked for a gift that came after its area's encounter was used (D-177): it is never fielded.
         `slot`: its party slot (from 0), named so that two of one name are told apart."""
         led = self.ledger
+        if led.key(m) in led.exempt:
+            return (f"rule_blocked: exempt_catch: {self._name(m)} was caught on an exempt map (rules.yaml exempt_maps): "
+                    "it used no area and is never used; it stays boxed for good (D-330)")
         if not self.rules.static_and_gift_count or led.key(m) not in led.unusable:    # off: no gift uses an area
             return None
         key = (led.party_mons.get(led.key(m)) or {}).get("area_key") or ""
@@ -615,11 +624,7 @@ class RulesEngine:
     def _encounter_risk(self, state) -> list[str]:
         """Why taking an unused area's one encounter now is risky: a warning the player can confirm past, never a refusal."""
         led, why = self.ledger, []
-        try:
-            balls = self.bag_reader().get("Poké Balls") if self.bag_reader is not None else None
-        except Exception:  # noqa: BLE001 - unread bag: no ball warning
-            balls = None
-        if balls == []:
+        if self._no_balls():
             if self.rules.count_from == "first_balls" and not led.balls_received:
                 return []          # never owned a ball: this encounter does not count, nothing is at stake
             why.append("no Poké Balls in the bag")
@@ -636,6 +641,17 @@ class RulesEngine:
         if party_whole(state) and len(living) == 1 and self._spare_living(state):
             why.append("only one living Pokémon in the party")
         return why
+
+    def _no_balls(self) -> bool:
+        """The Balls pocket reads empty (an unread bag is not empty: no warning)."""
+        try:
+            return (self.bag_reader().get("Poké Balls") if self.bag_reader is not None else None) == []
+        except Exception:  # noqa: BLE001 - unread bag: no ball warning
+            return False
+
+    def _exempt_map(self, map_) -> str | None:
+        """The rules' exempt_maps reason for this map (D-330), else None."""
+        return self.rules.exempt_maps.get(f"{map_[0]}.{map_[1]}") if map_ else None
 
     @staticmethod
     def _lead(state):
@@ -660,7 +676,7 @@ class RulesEngine:
                 if why.startswith("encounter_at_risk") else None
         map_ = [state.map_group, state.map_num]
         key = self.area_key(map_, method)
-        if not self.rules.first_per_area or key is None or (
+        if not self.rules.first_per_area or key is None or self._exempt_map(map_) or (
                 self.rules.count_from == "first_balls" and self._balls_received(lambda *a, **k: None, state) is False):
             return None
         name = (self.areas.get(self.area_of(map_)) or {}).get("name") or key
@@ -863,6 +879,7 @@ class RulesEngine:
                 if passing:
                     warnings.append(passing["note"])
         warnings += gift_warnings
+        warnings += [EXEMPT_CATCH.format(self._name(m)) for m in party if led.key(m) in led.exempt]
         if not led.battle_open and (why := self._fielded(after)):
             warnings.append(why)
         warnings += [f"{self._name(m)} is dead but shows {m.hp} HP (healed after it fell): it stays dead; bury it"
@@ -1357,12 +1374,13 @@ class RulesEngine:
         key = self.area_key(map_, method)
         used = self._slot_used(map_, method)
         balls = self._balls_received(put, after) if self.rules.count_from == "first_balls" else True
-        verdict, why, uses = self._verdict(area, used, fam, e.shiny, method, balls)
+        exempt = self._exempt_map(map_)
+        verdict, why, uses = self._verdict(area, used, fam, e.shiny, method, balls, exempt)
         data = {"area_id": area, "area_name": (self.areas.get(area) or {}).get("name"), "area_key": key,
                 "method": method, "species": e.species, "species_name": self.species.get(e.species, {}).get("name"),
                 "family": fam, "level": e.level, "shiny": None if e.shiny is None else bool(e.shiny),
                 "personality": e.personality, "verdict": verdict, "why": why, "uses_area": uses,
-                "battle_start": led.open_start}
+                "battle_start": led.open_start, **({"exempt": exempt} if verdict == "exempt" else {})}
         if e.shiny is None:
             data["unknown"] = ["shiny"]
         if (method_read or method) in ("land", "water") and self._battle_surf_unconfirmed:
@@ -1390,12 +1408,14 @@ class RulesEngine:
             put("balls_received", {"balls": [{"name": b.get("name"), "qty": b.get("qty")} for b in balls]}, state=state)
         return bool(balls)
 
-    def _verdict(self, area, used, fam, shiny, method, balls=True) -> tuple[str, str, bool]:
+    def _verdict(self, area, used, fam, shiny, method, balls=True, exempt=None) -> tuple[str, str, bool]:
         r, led = self.rules, self.ledger
         if shiny and r.shiny_clause:
             return "shiny", "shiny clause: always catchable, does not use the area", False
         if balls is False:
             return "not_counted", "no Poké Balls received yet: the encounter does not count and the area stays unused", False
+        if exempt:
+            return "exempt", f"{exempt} (rules.yaml exempt_maps): uses no area; the catch is benched for good", False
         if area is None:
             if used:
                 return "area_used", "this map has no area in areas.json and its encounter is already used", False
@@ -1440,7 +1460,8 @@ class RulesEngine:
                          and pers is not None and (e.get("data") or {}).get("personality") == pers), None) \
                 or self._party_nickname(after, pers, oe["species"])
             put("catch", {"encounter": oe["id"], "species": oe["species"], "family": oe["family"],
-                          "personality": pers, "nickname": name, "level": oe["level"], "in_party": in_party},
+                          "personality": pers, "nickname": name, "level": oe["level"], "in_party": in_party,
+                          **({"exempt": oe["exempt"]} if oe.get("exempt") else {})},
                 state=after, shot=True, milestone="catch")
             if name is None and pers is not None and self.rules.nicknames_required:
                 put("rule_note", {"note": "nickname_missing", "personality": pers, "species": oe["species"],

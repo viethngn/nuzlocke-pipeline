@@ -540,7 +540,7 @@ TOPICS: dict[str, dict] = {
                          " on a battle (also when called while one is open or starting), dialogue or an unexpected "
                          "prompt: call it again with the same target to resume from where you stand. on_wild=\"run\" "
                          "(default \"stop\"; also on heal_at_center, buy and sell): a wild battle the rules judge no "
-                         "area's one chance (area_used, dupe, not_counted) is run from (intro paged, RUN) and the trip "
+                         "area's one chance (area_used, dupe, not_counted, exempt) is run from (intro paged, RUN) and the trip "
                          "goes on; `wild_runs` lists each {species, level, area, verdict}. It never runs from a counted "
                          "encounter, a shiny (or an unread one), a trainer or a double battle, or past a failed RUN: "
                          "then it stops on the battle as today, `wild_not_run` saying why. failed/loop: a "
@@ -666,12 +666,13 @@ TOPICS: dict[str, dict] = {
                     "find_encounter. Refused (rule_blocked, nothing pressed) while the lead is dead by the rules "
                     "(bury it first) or an unusable gift (D-177).",
             "fly": "`destination` is a town name (a start of it is enough when only one town fits). It presses Start > "
-                   "POKéMON > the first party member with HP left that knows Fly > its Fly entry, then moves the Fly map "
+                   "POKéMON > the first party member with HP left that knows Fly (else one that can learn it) > its Fly entry, then moves the Fly map "
                    "cursor onto the town and presses A. Refused with nothing pressed: failed/not_in_overworld, "
                    "not_extracted (no fly data: the ROM needs `nuz extract`), flags_unread, bad_target (no or several towns"
                    " match: `candidates`, `flyable`), not_visited (`flyable` lists the towns Fly reaches now), "
                    "already_there, fly_not_allowed_here (the game allows Fly only in towns, cities and on routes: go "
-                   "outside), no_fly_user, badge_missing (only when the profile read Fly's badge from this ROM; "
+                   "outside), no_fly_user, fly_not_learned (this game needs Fly taught; also after the menus when its menu "
+                   "lacks Fly), hm_not_in_bag, badge_missing (only when the profile read Fly's badge from this ROM; "
                    "otherwise the game answers). failed/fly_refused: the game said no in the party menu (its text in the"
                    " hint); the menus are closed with B. done/flew: you are on the town's map (`destination`, `user`). "
                    "failed/wrong_destination: you landed elsewhere (the map is in the state); failed/not_flown: A on the"
@@ -1452,6 +1453,9 @@ def rules_briefing(data: dict | None = None, label: str | None = None) -> list[s
                            else "Static and gift Pokemon are free: they do not use the area."))
     else:
         out.append("- No one-per-area limit: any wild Pokemon may be caught.")
+    if r.exempt_maps:
+        out.append(f"- Exempt maps ({', '.join(f'{k}: {v}' for k, v in r.exempt_maps.items())}): a catch there uses "
+                   "no area and is no dupe, but it is boxed for good and never used.")
     if r.shiny_clause:
         out.append("- Shiny clause: a shiny can always be caught and does not use the area.")
     if r.nicknames_required or r.nicknames_unique:

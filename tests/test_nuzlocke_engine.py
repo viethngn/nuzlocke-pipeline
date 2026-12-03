@@ -2759,3 +2759,235 @@ def test_a_forced_switch_that_did_not_bring_the_gift_in_does_not_end_the_run(env
     assert eng.check("battle_turn", {"action": {"switch": 1}}, fainted) is None
     eng.after("battle_turn", {"action": {"switch": 1}}, {"status": "interrupted"}, fainted, fainted, [], s)
     assert not s.of("run_end")
+
+
+# D-330: rules.yaml encounters.exempt_maps
+EXEMPT = {"encounters": {"exempt_maps": {"1.1": "Scuba Safari"}}}
+
+
+def test_an_exempt_map_catch_uses_no_area_is_no_dupe_and_stays_boxed(env):
+    eng, s = make_engine(env, **EXEMPT), Sink()
+    _own(eng)
+    wild(eng, s, map_=(0, 17), party=FULL)
+    end(eng, s, "won", map_=(0, 17), party=FULL)        # route-102's encounter is spent
+    assert "route-102" in eng.ledger.areas_used
+    wild(eng, s, species=10, map_=(1, 1), pers=900, party=FULL)      # 1.1 is in route-102 and exempt
+    enc = s.of("encounter")[-1][1]
+    assert enc["verdict"] == "exempt" and enc["uses_area"] is False and enc["exempt"] == "Scuba Safari"
+    assert "uses no area" in enc["why"]
+    assert eng.check("catch", {}, st("battle", party=FULL)) is None    # allowed though the area is used
+    r = end(eng, s, "caught", map_=(1, 1), party=FULL, after_party=FULL[:5] + [mon(900, 10, nick="Argo")])
+    assert s.of("catch")[-1][1]["exempt"] == "Scuba Safari"
+    led = eng.ledger
+    assert 900 in led.exempt and 10 not in led.families_caught and list(led.areas_used) == ["route-102"]
+    assert any("exempt catch" in w and "pc_deposit" in w for w in r["warnings"])    # in the party: deposit it
+    # a re-fold of the log keeps the mark
+    refold = RunLedger.from_events({"id": f"x{i}", "type": t, "data": d} for i, (t, d, *_) in enumerate(s.calls))
+    assert 900 in refold.exempt and 10 not in refold.families_caught
+    # benched for good: neither withdrawn nor unbenched
+    eng.pc_reader = lambda: _pc(mon(900, 10, nick="Argo"))
+    for tool in ("pc_withdraw", "unbench"):
+        assert eng.check(tool, {"box": 1, "box_slot": 1}, st(party=FULL[:5])).startswith("rule_blocked: exempt_catch")
+    # its family is no dupe in a fresh area
+    wild(eng, s, species=10, map_=(0, 16), pers=901, party=FULL)
+    assert s.of("encounter")[-1][1]["verdict"] == "counts"
+
+
+def test_a_non_exempt_map_and_rules_without_the_key_are_unchanged(env):
+    for rules in (EXEMPT, {}):
+        eng, s = make_engine(env, **rules), Sink()
+        assert eng.rules.exempt_maps == ({"1.1": "Scuba Safari"} if rules else {})
+        wild(eng, s, species=10, map_=(0, 17))
+        assert s.of("encounter")[-1][1]["verdict"] == "counts"
+        end(eng, s, "caught", map_=(0, 17))
+        wild(eng, s, species=30, map_=(0, 17), pers=501)
+        assert s.of("encounter")[-1][1]["verdict"] == "area_used"
+
+
+def test_exempt_maps_ids_must_be_quoted_strings(env):
+    with pytest.raises(ValueError, match="quoted"):
+        make_engine(env, encounters={"exempt_maps": {0.57: "Scuba Safari"}})
+
+
+# D-330 independent tester additions: the real run's flow (Pacifidlog spent, exempt map "0.57", Master Ball only)
+def _pacifidlog(env, extra_maps=("0.57",)):
+    ext, _ = env
+    (ext / "areas.json").write_text(json.dumps({"areas": [
+        {"id": "pacifidlog", "name": "Pacifidlog Town", "maps": ["0.56", *extra_maps]},
+        {"id": "route-102", "name": "Route 102", "maps": ["0.17"]}]}))
+
+
+MASTER = {**NO_BALLS, "Poké Balls": [{"id": 1, "name": "Master Ball", "qty": 1}]}
+PARTY5 = [mon(i, 1) for i in range(1, 6)]
+
+
+@pytest.mark.parametrize("in_area", [True, False])
+@pytest.mark.parametrize("gifts_count", [True, False])
+def test_the_real_runs_flow_end_to_end(env, in_area, gifts_count):
+    _pacifidlog(env, ("0.57",) if in_area else ())
+    eng, s = make_engine(env, encounters={"exempt_maps": {"0.57": "Scuba Safari"}, "static_and_gift_count": gifts_count}), Sink()
+    eng.bag_reader = lambda: MASTER
+    _own(eng, PARTY5)
+    wild(eng, s, map_=(0, 56), party=PARTY5)
+    end(eng, s, "won", map_=(0, 56), party=PARTY5)                    # Pacifidlog's encounter is spent
+    led = eng.ledger
+    areas, fams = dict(led.areas_used), set(led.families_caught)
+    assert "pacifidlog" in areas
+    r = wild(eng, s, species=10, map_=(0, 57), pers=900, party=PARTY5, tool="interact")
+    assert r["verdict"] == "exempt" and "note" not in r              # no "one encounter" note
+    assert eng.check("catch", {"ball": "Master Ball"}, st("battle", (0, 57), PARTY5, [mon(900, 10)])) is None
+    pty = PARTY5 + [mon(900, 10, nick="Argo")]
+    r = end(eng, s, "caught", map_=(0, 57), party=PARTY5, after_party=pty)
+    assert [w for w in r["warnings"] if "exempt catch" in w and "pc_deposit" in w]
+    assert not s.of("gift") and not s.of("death") and not s.of("run_end")
+    assert not [c for c in s.of("rule_note") if c[1]["note"] != "nickname_missing"]
+    assert dict(led.areas_used) == areas and led.families_caught == fams and not led.dead and not led.run_over
+    assert 900 in led.exempt
+    eng.after("nickname", {"name": "Argo"}, {}, st(party=pty), st(party=pty),
+              [{"id": "e60", "type": "nickname", "data": {"personality": 900, "species": 10, "name": "Argo"}}], s)
+    assert eng.check("nickname", {"name": "argo"}, st(party=pty)).startswith("rule_blocked")
+    # in the party: it cannot lead, switch in, be chosen; deposit is allowed
+    p6 = st(party=pty, map_=(0, 57))
+    assert "exempt_catch" in eng.check("party_order", {"slot_a": 1, "slot_b": 6}, p6)
+    assert "exempt_catch" in eng.check("choose_party", {"slots": [6]}, p6)
+    assert eng.check("battle_turn", {"action": {"switch": 5}}, st("battle", party=pty, enemy=[mon(5, 10)])).startswith("rule_blocked")
+    eng.pc_reader = lambda: _pc()
+    assert eng.check("pc_deposit", {"slot": 6, "box": 1}, p6) is None
+    eng.after("pc_deposit", {"slot": 6, "box": 1}, {}, p6, st(party=PARTY5, map_=(0, 57)),
+              [{"id": "e61", "type": "pc_deposit", "data": {"personality": 900, "species": 10, "box": 1, "why": "manual"}}], s)
+    assert not s.of("gift") and not s.of("death") and not s.of("run_end")
+    assert 900 in led.boxed and dict(led.areas_used) == areas and not led.dead and led.families_caught == fams
+    eng.pc_reader = lambda: _pc(mon(900, 10, nick="Argo"))
+    for tool in ("pc_withdraw", "unbench"):
+        assert eng.check(tool, {"box": 1, "box_slot": 1}, st(party=PARTY5)).startswith("rule_blocked: exempt_catch")
+    # a re-fold of the file's events keeps everything
+    refold = RunLedger.from_events({"id": f"x{i}", "type": t, "data": d} for i, (t, d, *_) in enumerate(s.calls))
+    assert refold.exempt == {900} and 10 not in refold.families_caught and refold.areas_used.keys() == areas.keys()
+
+
+def test_running_from_an_exempt_encounter_spends_nothing_and_a_faint_there_is_a_death(env):
+    _pacifidlog(env)
+    eng, s = make_engine(env, encounters={"exempt_maps": {"0.57": "Scuba Safari"}}), Sink()
+    _own(eng, PARTY5)
+    r = wild(eng, s, species=10, map_=(0, 57), pers=900, party=PARTY5)      # Pacifidlog UNUSED
+    assert r["verdict"] == "exempt"
+    r = end(eng, s, "ran", map_=(0, 57), party=PARTY5)
+    assert s.of("encounter_end")[-1][1]["outcome"] == "ran" and "note" not in r and not eng.ledger.areas_used
+    wild(eng, s, species=30, map_=(0, 56), pers=901, party=PARTY5)
+    assert s.of("encounter")[-1][1]["verdict"] == "counts"           # Pacifidlog is still its one chance
+    end(eng, s, "won", map_=(0, 56), party=PARTY5)
+    wild(eng, s, species=10, map_=(0, 57), pers=902, party=PARTY5)
+    hurt = [mon(1, 1, hp=0), *PARTY5[1:]]
+    eng.after("battle_turn", {}, {}, st("battle", (0, 57), PARTY5, [mon(902, 10)]), st("battle", (0, 57), hurt, [mon(902, 10)]),
+              [{"id": "e70", "type": "faint", "data": {"personality": 1}}], s)
+    eng.after("battle_turn", {}, {}, st("battle", (0, 57), hurt, [mon(902, 10)]), st("battle", (0, 57), hurt, [mon(902, 10)]), [], s)
+    assert [c[1]["personality"] for c in s.of("death")] == [1] and not s.of("run_end")
+
+
+@pytest.mark.parametrize("key,ids,expect", [("0.57", ["0.57"], True), ("0.5", ["0.57"], False), ("0.57", ["0.5"], False),
+                                            ("10.1", ["10.1"], True), ("1.10", ["1.10"], True), ("1.1", ["1.10"], False)])
+def test_map_id_matching_is_exact(env, key, ids, expect):
+    eng, s = make_engine(env, encounters={"exempt_maps": {k: "x" for k in ids}}), Sink()
+    g, n = (int(x) for x in key.split("."))
+    wild(eng, s, map_=(g, n))
+    assert (s.of("encounter")[-1][1]["verdict"] == "exempt") is expect
+
+
+def test_shiny_on_an_exempt_map_is_a_normal_shiny_catch(env):
+    eng, s = make_engine(env, **EXEMPT), Sink()
+    _own(eng)
+    wild(eng, s, species=10, map_=(1, 1), pers=900, shiny=True, party=FULL[:5])
+    enc = s.of("encounter")[-1][1]
+    assert enc["verdict"] == "shiny" and "exempt" not in enc
+    end(eng, s, "caught", map_=(1, 1), party=FULL[:5], after_party=FULL[:5] + [mon(900, 10, nick="Glint")])
+    assert 900 not in eng.ledger.exempt and 900 not in eng.ledger.unusable
+
+
+def test_an_unread_personality_exempt_catch_is_still_exempt_after_the_party_shows_it(env):
+    eng, s = make_engine(env, **EXEMPT), Sink()
+    _own(eng, FULL[:5])
+    enemy = [NS(personality=None, species=10, level=3, hp=10, max_hp=10, nickname="", shiny=False, is_egg=False)]
+    ev = {"id": "e9", "type": "battle_start", "data": {"kind": "wild", "opponent": [], "party": []}}
+    eng.after("walk_to", {}, {}, st(party=FULL[:5], map_=(1, 1)), st("battle", (1, 1), FULL[:5], enemy), [ev], s)
+    assert s.of("encounter")[-1][1]["verdict"] == "exempt"
+    end(eng, s, "caught", map_=(1, 1), party=FULL[:5], after_party=FULL[:5] + [mon(900, 10, level=3, nick="Argo")])
+    pty = FULL[:5] + [mon(900, 10, level=3, nick="Argo")]
+    eng.after("walk_to", {}, {}, st(party=pty), st(party=pty), [], s)      # the next call finds who it was
+    assert [c[1]["note"] for c in s.of("rule_note")] == ["catch_seen_in_party"]
+    assert 900 in eng.ledger.exempt and 10 not in eng.ledger.families_caught and not s.of("gift")
+    refold = RunLedger.from_events({"id": f"x{i}", "type": t, "data": d} for i, (t, d, *_) in enumerate(s.calls))
+    assert 900 in refold.exempt and 10 not in refold.families_caught
+
+
+def test_an_exempt_mon_that_evolves_or_levels_stays_exempt(env):
+    eng, s = make_engine(env, **EXEMPT), Sink()
+    _own(eng, FULL[:5])
+    wild(eng, s, species=1, map_=(1, 1), pers=900, party=FULL[:5])
+    end(eng, s, "caught", map_=(1, 1), party=FULL[:5], after_party=FULL[:5] + [mon(900, 1, nick="Argo")])
+    grown = FULL[:5] + [mon(900, 2, level=16, nick="Argo")]
+    eng.after("walk_to", {}, {}, st(party=FULL[:5] + [mon(900, 1, nick="Argo")]), st(party=grown), [], s)
+    assert eng._unusable(mon(900, 2, level=16)).startswith("rule_blocked: exempt_catch") and not s.of("gift")
+
+
+def test_odd_exempt_ids_fail_loud_and_null_or_blank_load(env):
+    for bad in ({"0.57": "a", "x": "b"}, ["0.57"], {"057": "a"}):
+        with pytest.raises(ValueError):
+            make_engine(env, encounters={"exempt_maps": bad})
+    assert make_engine(env, encounters={"exempt_maps": None}).rules.exempt_maps == {}
+    assert make_engine(env, encounters={"exempt_maps": {"0.57": ""}}).rules.exempt_maps == {"0.57": "exempt map"}
+
+
+
+
+def _exempt_here(env, *, used):
+    _pacifidlog(env)
+    eng, s = make_engine(env, encounters={"exempt_maps": {"0.57": "Scuba Safari"}}), Sink()
+    eng.bag_reader = lambda: NO_BALLS | {"Poké Balls": []}      # no balls: find_encounter would warn encounter_at_risk
+    _own(eng, PARTY5)
+    if used:
+        wild(eng, s, map_=(0, 56), party=PARTY5)
+        end(eng, s, "won", map_=(0, 56), party=PARTY5)
+    return eng, st(map_=(0, 57), party=PARTY5)
+
+
+def test_walk_note_on_an_exempt_map_does_not_call_it_the_areas_one_chance(env):
+    eng, here = _exempt_here(env, used=False)
+    eng.bag_reader = lambda: MASTER
+    note = eng.walk_encounter(here)
+    assert note is None or "one chance" not in note, note
+
+
+def test_find_encounter_on_an_exempt_map_does_not_warn_about_the_areas_one_encounter(env):
+    eng, here = _exempt_here(env, used=False)
+    msg = eng.check("find_encounter", {"method": "land"}, here)
+    assert msg is None or "one encounter" not in msg, msg
+
+
+def test_find_encounter_on_an_exempt_map_of_a_used_area_is_not_called_uncatchable(env):
+    eng, here = _exempt_here(env, used=True)
+    msg = eng.check("find_encounter", {"method": "land"}, here)
+    assert msg is None or "cannot be caught" not in msg, msg
+
+
+def test_unusable_warnings_name_an_exempt_catch_whatever_the_gift_rule(env):
+    from pipeline.nuzlocke.lookups import unusable_warnings
+    for gifts in (True, False):
+        eng = make_engine(env, encounters={"static_and_gift_count": gifts})
+        eng.ledger.apply({"id": "e1", "type": "catch", "data": {"personality": 900, "species": 10, "exempt": "x"}})
+        w = unusable_warnings(eng, eng.ledger, st(party=PARTY5 + [mon(900, 10, nick="Argo")]), eng.rules)
+        assert len(w) == 1 and "exempt catch" in w[0] and w[0].startswith("Argo")
+
+
+def test_exempt_maps_ids_with_leading_zeros_are_refused(env):
+    for bad in ("0.057", "00.57", "01.1"):
+        with pytest.raises(ValueError, match="leading zeros"):
+            make_engine(env, encounters={"exempt_maps": {bad: "x"}})
+    ok = {"0.0": "x", "10.57": "y"}
+    assert make_engine(env, encounters={"exempt_maps": ok}).rules.exempt_maps == ok
+
+
+def test_find_encounter_on_an_exempt_map_without_balls_says_nothing_can_be_caught(env):
+    eng, here = _exempt_here(env, used=True)
+    msg = eng.check("find_encounter", {"method": "land"}, here)
+    assert msg.startswith("encounter_at_risk: this map is exempt (Scuba Safari") and "nothing can be caught" in msg
+    assert eng.check("find_encounter", {"method": "land", "confirm": True}, here) is None

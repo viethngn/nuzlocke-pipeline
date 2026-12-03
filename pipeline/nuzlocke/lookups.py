@@ -17,7 +17,7 @@ from pipeline.battle.state import decode_status
 from pipeline.exec.navigator import beaten_unknown
 from pipeline.names import norm_words
 from pipeline.nuzlocke.families import families as build_families
-from pipeline.nuzlocke.ledger import RUN_OVER, UNUSABLE_GIFT
+from pipeline.nuzlocke.ledger import EXEMPT_CATCH, RUN_OVER, UNUSABLE_GIFT
 from pipeline.nuzlocke.rules import Rules, _beat, badge_count
 from pipeline.nuzlocke.rules import level_cap as _level_cap
 from pipeline.nuzlocke.rules import segment_index
@@ -1179,11 +1179,15 @@ def team(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, tab
 def unusable_warnings(names, ledger, state, rules: Rules | None) -> list[str]:
     """One line per unusable gift (D-177) in the party: box it, or a forced send-out ends the run (D-206).
     `names`: anything with a `species` table (Extracted, the rules engine). With the rules' static_and_gift_count off
-    no gift is unusable (as the engine's `_unusable`)."""
-    if not getattr(ledger, "unusable", None) or (rules is not None and not rules.static_and_gift_count):
+    no gift is unusable (as the engine's `_unusable`); an exempt catch (D-330) is, whatever that rule."""
+    if not getattr(ledger, "unusable", None):
         return []
-    return [UNUSABLE_GIFT.format(m.nickname or (names.species.get(m.species) or {}).get("name") or m.species)
-            for m in getattr(state, "party", None) or [] if hasattr(m, "personality") and ledger.key(m) in ledger.unusable]
+    gifts = rules is None or rules.static_and_gift_count
+    exempt = getattr(ledger, "exempt", set())
+    return [(EXEMPT_CATCH if ledger.key(m) in exempt else UNUSABLE_GIFT).format(
+                m.nickname or (names.species.get(m.species) or {}).get("name") or m.species)
+            for m in getattr(state, "party", None) or [] if hasattr(m, "personality") and ledger.key(m) in ledger.unusable
+            and (gifts or ledger.key(m) in exempt)]
 
 
 def graveyard_index(rules: Rules | None, names: list[str]) -> int | None:
