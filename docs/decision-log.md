@@ -3544,3 +3544,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** The user wants the revival told inside the Odyssey theme, not as a reset.
 - **Cost if wrong / revisit when:** if a story bible (story.yaml) is added, move the frame there.
 - **Refs:** runs/odyssey-01-5/run.json; D-304.
+
+### D-306 · 2026-12-03 · rom:seaglass: odyssey-01-6, a "1.6 run" after the Maxie loss, made the D-304 way
+- **By:** user (claude did the setup)
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** odyssey-01-5 stays as it ended (lost to Maxie at the Space Center, 7 badges), as the archive. `odyssey-01-6` is a copy that resumes from the state saved right after that white-out (stop-20261203-191632.ss0, Mossdeep City, the party healed by the game). The copy's events.jsonl drops all `death`, `faint` and `run_end` events, plus the lost Maxie battle's `battle_start`/`battle_end` and the `whiteout` (16 events). run.json is active with `continues: odyssey-01-5`. The graveyard stays BOX13 (nothing was buried). Every other rule stays. Checked with `save_game` (done, no run_end, run active) and `pc` (all alive, cap 46, nobody over). Story frame: after Calypso, Poseidon's storm wrecks the raft (the Maxie wipe) and Odysseus washes ashore on Scheria, the Phaeacians' island, with the crew restored. Narration only.
+- **Why:** The user asked to continue the same way as 1.5 after the Maxie loss.
+- **Cost if wrong / revisit when:** each revival repeats a hand log patch; if more follow, the code-level revive offered under D-304 would be cheaper and keep the history whole.
+- **Refs:** runs/odyssey-01-5 (archive), runs/odyssey-01-6; D-304, D-305; docs/live-run-notes.md 529.
