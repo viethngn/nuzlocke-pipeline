@@ -3519,3 +3519,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** User review of the "known tool bugs" list in the stretch briefs, 2026-12-03.
 - **Cost if wrong / revisit when:** if players bench or under-level because the warning overstates, revisit with a tighter estimate.
 - **Refs:** docs/live-run-notes.md 474; D-290.
+
+### D-303 · 2026-12-03 · rom:seaglass: Mossdeep gym is walked by hand; statues reset when the gym is left
+- **By:** user
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** Inside the Mossdeep gym the player moves with `step` (and `look`/`screenshot`), not `walk_to`/`travel_to`/`heal_at_center`: the switch-driven statues are too complex for the travel tools. Leaving the gym resets the statues, so after each re-entry the switches (green x2 for the east pocket, blue/red for the north-west) are set again. No tool change.
+- **Why:** q004 (stretch 26): the east pocket closed again after the player left to heal; `walk_to` plans on the static map and stepped on switches unseen (run notes 517, 518).
+- **Cost if wrong / revisit when:** if another ROM's gyms need the same, consider making the travel tools aware of moving statue objects.
+- **Refs:** docs/live-run-notes.md 512-519; q003, q004.
