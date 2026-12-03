@@ -1931,3 +1931,9 @@ run_end e017536. No save after the Mossdeep heal. 7 `narrate` lines (asked 25+).
      nick})`. A mid-turn-faint switch inside `orders` returned not_my_turn; the plain switch form worked.
 528. `[ruling-check]` The player used `walk_to` inside the Mossdeep gym against D-303; it took the exit and reset the
      statues once. `heal_at_center`/`travel_to` no_path from stale grunt blockers; `walk_to` got past.
+
+## odyssey-01-6 (the 1.6 run, D-306)
+
+529. `[setup]` odyssey-01-5 kept as lost (Maxie). odyssey-01-6 copies it without death/faint/run_end events and
+     without the Maxie battle's start/end/white-out, resumed from stop-20261203-191632.ss0 (Mossdeep). Checked:
+     `save_game` done, no run_end, `pc` all alive, cap 46.
