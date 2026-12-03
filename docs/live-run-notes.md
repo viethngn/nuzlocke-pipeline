@@ -2072,3 +2072,13 @@ lines. No in-game save this stretch.
 563. `[puzzle]` The overseer answered q010 from the guide and world_graph's edges. Surf the upper lake, come down the
      western waterfall ((7,10) to (7,14)) into the lower west pool, then take the island ladder at (19,12) (or land
      at (13,18) and walk under the bridge to (5,26)) up to B1F south-west.
+564. `[play]` After q010 the player reached B1F south-west and beat the Cooltrainer double Mitchell & Halle and then
+     Michelle. It got stuck at the B1F block (20-21, 25-26), believing it was soft-locked. No deaths; 7 `narrate`
+     lines since 561 in the log.
+565. `[puzzle]` The overseer answered q011 from the ROM map data (24.44). The block holds two Rock Smash rocks
+     (script 0x832dd7d: (20,25) and (21,26)) and two boulders (0x832dfc9: (21,25) and (20,26)). The player had taken
+     the rock at (21,26) for a boulder. The way on: smash (21,26), then push the boulder (now at (22,25)) north up
+     x=22 to (22,20), then go to the ladder at (20,21).
+566. `[tool?]` The `grid` draws rocks and boulders as the same unlabelled 'O', so the player could only tell them
+     apart by `interact`. The obstacle scripts are already known to world_graph (obstacle_script_map), so the grid
+     could label them (rock / boulder / tree).
