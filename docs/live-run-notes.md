@@ -1992,3 +1992,5 @@ lines. No in-game save this stretch.
      link only to each other; the only drops left are the top floor's cracked tiles, landing unknown. The pillar is
      one-way without Fly, Dig, Teleport or an Escape Rope. Lesson: bring a Fly user (or an Escape Rope) before the
      Sky Pillar.
+545. `[recovery]` User ruling: recovered to milestone-catch-e018793.ss0 (Sky Pillar 3F, right after Troy's catch) to
+     undo the softlock. The player walks down, takes Aeolus (Fly) and Escape Ropes, and climbs again.
