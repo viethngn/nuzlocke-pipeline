@@ -3993,3 +3993,12 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** lifting at the last badge (would allow over-cap entry, against the ruling); lifting only after Sidney's end (the ruling says from the start of the battle).
 - **Cost if wrong / revisit when:** a hack with a PC inside the league, a post-game segment where the cap should apply again, or a Victory Road trainer sharing an Elite Four member's lead species with its name unread (lifts early).
 - **Refs:** pipeline/nuzlocke/rules.py (cap_lifted, LIFTED, level_cap), ledger.py (trainer_begun), engine.py (cap, cap_unread), lookups.py (_put_cap, lifted, next_boss), run/state.py, mcp_server.py (grind), guide.py; tests/test_league_cap_consumers.py; D-338.
+
+### D-340 · 2026-12-04 · rom:seaglass: profile fact `unlearned_hm_use: true` set from the user's ruling
+- **By:** user (the ruling, D-328); claude (recording it)
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** `mechanics.field_moves.unlearned_hm_use` is set to true in Seaglass's profile.json, with an evidence line naming the ruling and saying the `hm_unlearned` discovery step has not confirmed it yet. With it, travel's gate check uses D-337's "hm_can_learn" rule (the HM in the bag and a party member that knows or can learn the move) instead of "hm_in_bag" alone, and `fly` takes the true path (D-320).
+- **Why:** the user ruled that in Seaglass an HM works unlearned but a Pokémon that can learn it must be in the party ("hm_in_bag" alone would plan a Surf or Waterfall leg with nobody able to use it). The discovery step presses buttons and runs only on a test run, and a real run is playing.
+- **Alternatives:** wait for `nuz discover seaglass-3.0-b9f4d332 --only hm_unlearned` on a test run (kept as the check: its result overwrites this).
+- **Cost if wrong / revisit when:** if the game in fact lists an HM move only once learned, travel would plan field moves the menu does not offer; the discovery run settles it.
+- **Refs:** roms/seaglass-3.0-b9f4d332/profile.json; D-320, D-328, D-337.
