@@ -73,6 +73,12 @@ class RunLedger:
             led.apply(e)
         return led
 
+    @property
+    def trainer_begun(self) -> list:
+        """trainer_battles plus the open trainer battle (outcome None): the battles that have begun (D-339)."""
+        now = self.battle_open and self.battle_kind == "trainer"
+        return self.trainer_battles + ([(self.badges, self._trainer, None, self._lead)] if now else [])
+
     def key(self, m) -> int | None:
         """mon_key of a party/box mon or of an event's data (old events with no species fold to the personality)."""
         if isinstance(m, dict):

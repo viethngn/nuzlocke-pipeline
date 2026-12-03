@@ -21,6 +21,7 @@ level_cap:
   source: next_gym_leader_highest   # then Elite Four or Champion
   over_cap: bench               # box them; grinding allowed only up to the cap
   grinding: up_to_cap
+  league: per_boss              # "champion": from the last badge on, one cap (the Champion's highest) for the whole league run
 cheats_and_codes: forbidden
 nicknames:
   required: true                # every caught or gifted Pokémon gets a nickname; never answer No at the prompt

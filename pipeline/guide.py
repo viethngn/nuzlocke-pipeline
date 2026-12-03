@@ -1468,8 +1468,11 @@ def rules_briefing(data: dict | None = None, label: str | None = None) -> list[s
     cap = d.get("level_cap") or {}
     if r.level_cap_enabled:
         src = cap.get("source")
-        src = ("the next gym leader's highest level, then the Elite Four's and the Champion's"
-               if src == "next_gym_leader_highest" else str(src))
+        lift = ", checked once before the first Elite Four battle, then lifted for the rest of the league"
+        league = ("the Champion's highest for the whole league, from the last badge" + lift if r.league_cap == "champion"
+                  else "the Elite Four's and the Champion's")
+        src = (f"the next gym leader's highest level, then {league}" if src == "next_gym_leader_highest"
+               else str(src) + ("; league cap: the Champion's highest" + lift if r.league_cap == "champion" else ""))
         out.append(f"- Level cap: {src} (`next_boss` shows it)."
                    + (" A Pokemon over the cap is benched (`bench`; `unbench` when the cap rises)." if r.over_cap == "bench"
                       else f" Over the cap: {r.over_cap}.")
