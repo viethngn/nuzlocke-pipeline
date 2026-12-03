@@ -739,6 +739,15 @@ def _level_cap_now():
         return None
 
 
+def _level_cap_unread(eng) -> bool:
+    """Caps on but the cap cannot be told now (a lifted league cap is no cap, D-339)."""
+    try:
+        c, p, _ = _get_ctx()
+        return eng.cap_unread(eng._badges(read_state(c, p)))
+    except Exception:  # noqa: BLE001
+        return eng.rules.level_cap_enabled
+
+
 @mcp.tool()
 def grind(move: int | str, target_level: int | None = None, max_battles: int = 20, reason: str | None = None) -> dict:
     """[act] Fight wild battles on a used area's land tiles with your lead (the first non-Egg) and the damaging move you name (`move`: its slot counted from 0 or its name), up to `target_level` (default and maximum: the level cap), at most `max_battles`. It never reorders, switches, runs, heals, uses items or sets the Exp. Share. Ends done/target_reached or max_battles; stops between battles on a fainted member, a status, the chosen move at 0 PP (heal first) or a find_encounter stop. Inside a battle it hands the open battle back with the `preview` that stopped it (interrupted/danger, cap_limit, trapped and more): play it with battle_turn. Returns `battles`, `turns`, `kos`, `target`, `cap`, `lead` and `exp_share`, and records a `grind_session` event. `reason` is logged. Details: help("grind")"""
@@ -746,7 +755,7 @@ def grind(move: int | str, target_level: int | None = None, max_battles: int = 2
     def run():
         cap = _level_cap_now()
         eng = getattr(_ctx.get("recorder"), "engine", None)
-        if cap is None and eng is not None and eng.rules.level_cap_enabled:
+        if cap is None and eng is not None and _level_cap_unread(eng):
             return {"status": "failed", "reason": "cap_unknown", "goal": {"type": "grind"},
                     "hint": "the rules have level caps on but the current cap could not be read; nothing pressed"}
 

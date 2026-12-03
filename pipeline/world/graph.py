@@ -31,7 +31,8 @@ it comes from the per-ROM file `roms/<rom-id>/extra_edges.json` (extra_edges), a
 A bg event whose script warps after a prompt (a door that asks "go through?") is a `script_warp` with gate "prompt_door"
 from the region beside its tile, `needs` = the checks passed before the prompt (prompt_warps); a template warp on its
 tile is dropped. Field-move gate edges (cut, rock_smash, strength) carry `obstacle` [x, y], the object's own cell, and
-`at` is the tile it is faced from (_obstacle_cell).
+`at` is the tile it is faced from (_obstacle_cell). A `waterfall` edge from above to below carries `down`
+(no Waterfall needed: it carries a surfer down).
 """
 from __future__ import annotations
 
@@ -59,9 +60,10 @@ _DELTA = {b: (dx, dy) for dx, dy, b in _DIRS.values()}
 OBJ_ELEVATION, EV_ELEVATION, CO_VAR, CO_VALUE = 8, 4, 6, 8   # object template; coord / bg event
 # The version of the rules that split a map into regions (node ids). Bump it when such a rule changes: a stored graph
 # with an older number has node ids the live regions no longer match (travel refuses it, world_graph_stale).
-REGION_RULES = 7         # 5: muddy slopes and Acro Bike tiles are no region floor (one-way `slope` edges)
+REGION_RULES = 8         # 5: muddy slopes and Acro Bike tiles are no region floor (one-way `slope` edges)
                          # 6: an underwater map is one floor kind (land and water tiles are one region)
                          # 7: a cracked floor's hole is no region floor (it drops you; falls are not edges)
+                         # 8: land regions per level: a 15 tile keeps the elevation one came with (a bridge, D-337)
 SIDE_STEP = {"north": (0, -1), "south": (0, 1), "west": (-1, 0), "east": (1, 0)}
 
 
@@ -218,6 +220,33 @@ def _gate_cells(src: MapSource, obstacles: dict[int, str], balls: set[int],
     return cells, solid - set(cells)
 
 
+class Labels(dict):
+    """{(x, y): region}; `levels` {(x, y): {carried elevation: region}} for each elevation-15 land tile: the game keeps
+    the elevation one came with there (enter_elevation), so a bridge tile may sit in two regions (the value: the lowest)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.levels: dict[tuple[int, int], dict[int, int]] = {}
+
+
+# the helpers take any {(x, y): region} (a plain dict has no levels)
+def regions_of(label: dict, t) -> set[int]:
+    lv = getattr(label, "levels", {}).get(t)
+    return set(lv.values()) if lv else {label[t]} if t in label else set()
+
+
+def region_at(label: dict, t, elev) -> int | None:
+    """The region of a player on t at elevation `elev` (a tile not on two levels: its one region)."""
+    return getattr(label, "levels", {}).get(t, {}).get(elev, label.get(t))
+
+
+def label_states(label: dict):
+    """(tile, carried elevation or None, region) for every state."""
+    levels = getattr(label, "levels", {})
+    for t, i in label.items():
+        yield from ((t, e, j) for e, j in levels[t].items()) if t in levels else ((t, None, i),)
+
+
 class _Regions:
     """The regions of one map: label per tile (-1 = none), and a record per region."""
 
@@ -249,7 +278,7 @@ class _Regions:
                 elif B.jump_dir(mb) is None and mb not in (B.MB_MUDDY_SLOPE, B.MB_CRACKED_FLOOR_HOLE) \
                         and mb not in B.ACRO_BIKE_ONLY:
                     self.kind[(x, y)] = "land"      # never on an Acro Bike tile or a hole, nor staying on a slope
-        self.label: dict[tuple[int, int], int] = {}
+        self.label = Labels()
         self.regions: list[dict] = []
         self._flood()
         self._attach_warp_tiles()
@@ -268,50 +297,73 @@ class _Regions:
                   or (self.kind.get(n) == "land" and self.world.tile(*n)[2] == 3))     # pushed ashore: CanStopSurfing
         return not pushed or B.directionally_blocked(self.beh(*t), self.beh(*n), cd)
 
-    def _linked(self, a: tuple[int, int], b: tuple[int, int], d: str, dx: int, dy: int) -> bool:
-        """Can the player step a -> b and back (same kind)? A one-way current step is not a link: it becomes a
-        `current` gate edge between the two regions."""
-        if self.kind[a] == "land":
-            _, _, elev = self.world.tile(*a)
-            cur = 0 if elev in (0, 15) else elev
-            if self.under:          # enter_elevation's elevation rule, without its "no water" (a walker's rule)
-                eb = self.world.tile(*b)[2]
-                if not (cur == 0 or eb in (0, 15) or eb == cur):
-                    return False
-            elif enter_elevation(self.world, b[0], b[1], cur) is None:
-                return False
-        elif not (self.step_ok(a, d) and self.step_ok(b, _OPP[d])):
-            return False
-        return not B.directionally_blocked(self.beh(*a), self.beh(*b), d)
-
     def _flood(self) -> None:
-        parent: dict[tuple[int, int], tuple[int, int]] = {t: t for t in self.kind}
+        # union-find over states (tile, elevation carried there: enter_elevation; -1 on water). A 15 tile keeps the
+        # elevation one came with, so a bridge tile sits in the region of each level that reaches it.
+        el = lambda t: self.world.tile(*t)[2]       # noqa: E731
+        parent: dict = {}
 
-        def find(t):
-            while parent[t] != t:
-                parent[t] = parent[parent[t]]
-                t = parent[t]
-            return t
+        def find(s):
+            while parent[s] != s:
+                parent[s] = parent[parent[s]]
+                s = parent[s]
+            return s
 
-        for (x, y), k in self.kind.items():
-            for name in ("right", "down"):
-                dx, dy, bname = _DIRS[name]
-                b = (x + dx, y + dy)
-                if self.kind.get(b) == k and self._linked((x, y), b, bname, dx, dy):
-                    ra, rb = find((x, y)), find(b)
+        def visit(todo):
+            for st in todo:
+                parent.setdefault(st, st)
+            while todo:
+                st = todo.pop()
+                t, e = st
+                for dx, dy, bname in _DIRS.values():
+                    b = (t[0] + dx, t[1] + dy)
+                    if self.kind.get(b) != self.kind[t] or B.directionally_blocked(self.beh(*t), self.beh(*b), bname):
+                        continue
+                    if e == -1:     # water: a one-way current step is no link (it becomes a `current` gate edge)
+                        if not (self.step_ok(t, bname) and self.step_ok(b, _OPP[bname])):
+                            continue
+                        nb = (b, -1)
+                    else:
+                        ne = enter_elevation(self.world, b[0], b[1], e)
+                        if ne is None:
+                            continue
+                        nb = (b, ne)
+                    if nb not in parent:
+                        parent[nb] = nb
+                        todo.append(nb)
+                    ra, rb = find(st), find(nb)
                     if ra != rb:
                         parent[rb] = ra
-        ids: dict[tuple[int, int], int] = {}
+
+        visit([(t, -1 if k == "water" else el(t)) for t, k in self.kind.items() if k == "water" or el(t) != 15])
+        reached = {t for t, _e in parent}
+        visit([(t, 0) for t, k in self.kind.items() if k == "land" and t not in reached])    # only 15 tiles there
+        by_tile: dict = defaultdict(list)
+        for t, e in parent:
+            by_tile[t].append(e)
+        ids: dict = {}
         for y in range(self.h):
             for x in range(self.w):
-                if (x, y) not in self.kind:
+                t = (x, y)
+                if t not in by_tile:
                     continue
-                root = find((x, y))
-                if root not in ids:
-                    ids[root] = len(self.regions)
-                    self.regions.append({"kind": self.kind[(x, y)], "tiles": 0, "sample": [x, y]})
-                self.label[(x, y)] = ids[root]
-                self.regions[ids[root]]["tiles"] += 1
+                lv = {}
+                for e in sorted(by_tile[t]):
+                    root = find((t, e))
+                    if root not in ids:
+                        ids[root] = len(self.regions)
+                        self.regions.append({"kind": self.kind[t], "tiles": 0, "sample": [x, y]})
+                    lv[e] = ids[root]
+                self.label[t] = min(lv.values())
+                if self.kind[t] == "land" and el(t) == 15:
+                    self.label.levels[t] = lv
+                for i in set(lv.values()):
+                    self.regions[i]["tiles"] += 1
+
+    def states(self, t) -> list[tuple[int, int]]:
+        """(elevation carried on tile t, region) per state of t."""
+        lv = self.label.levels.get(t)
+        return sorted(lv.items()) if lv else [(self.world.tile(*t)[2], self.label[t])] if t in self.label else []
 
     def _attach_warp_tiles(self) -> None:
         """A warp tile with its collision bit set is a leaf of the first adjacent region (or its own
@@ -354,7 +406,7 @@ def _dismount_over_bridge(r: "_Regions", start: tuple[int, int], li: int, ends: 
         x, y = todo.pop()
         for dx, dy, _ in _DIRS.values():
             t = (x + dx, y + dy)
-            if t in seen or r.label.get(t) != li:
+            if t in seen or li not in regions_of(r.label, t):
                 continue
             elev = r.world.tile(*t)[2]
             if elev in ends:
@@ -397,7 +449,8 @@ def _obstacle_cell(r: "_Regions", cluster, gate: str, la: int, lb: int, at):
         for dx, dy, bname in _DIRS.values():
             n = (t[0] + dx, t[1] + dy)
             if n in r.label and n not in r.gates and not B.directionally_blocked(r.beh(*n), r.beh(*t), _OPP[bname]):
-                near.setdefault(r.label[n], n)
+                for li in sorted(regions_of(r.label, n)):
+                    near.setdefault(li, n)
         if la in near:
             d = abs(t[0] - at[0]) + abs(t[1] - at[1])
             cands.append(((lb not in near, d, t[0] != at[0] and t[1] != at[1], t[1], t[0]), t, near[la]))
@@ -555,13 +608,14 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
                           (dw - 1 if c.direction == "west" else 0, y - c.offset))
                          for y in range(s.md.height)]
             for a, b in sorted(cells, key=lambda ab: (ab[0][1], ab[0][0])):
-                la, lb = r.label.get(a), dr.label.get(b)
-                if la is None or lb is None or r.regions[la]["kind"] != dr.regions[lb]["kind"]:
-                    continue
-                if r.kind.get(a) == "water" and not r.step_ok(a, c.direction):
-                    continue                     # a current there pushes the surfer back
-                edges.add(nid(la), dr.node_id(lb), "connection", None, a, s.key)
-                n_edges += 1
+                for e, la in r.states(a):       # the elevation carries over to the next map
+                    lb = region_at(dr.label, b, e)
+                    if lb is None or r.regions[la]["kind"] != dr.regions[lb]["kind"]:
+                        continue
+                    if r.kind.get(a) == "water" and not r.step_ok(a, c.direction):
+                        continue                     # a current there pushes the surfer back
+                    edges.add(nid(la), dr.node_id(lb), "connection", None, a, s.key)
+                    n_edges += 1
             if not n_edges:
                 notes["connections with no walkable edge tile pair"] += 1
 
@@ -580,7 +634,7 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
         # player elevation 3 with a mismatch: elevation-3 land, or 15 that keeps it (IsPlayerFacingSurfableFishableWater,
         # CanStopSurfing). A 0 tile sets the elevation to 0, which never mismatches: no Surf from it, but a surfer
         # moves onto it (still surfing), e.g. an underwater warp hole.
-        for (x, y), li in sorted(r.label.items(), key=lambda kv: (kv[0][1], kv[0][0])):
+        for (x, y), _e, li in sorted(label_states(r.label), key=lambda kv: (kv[0][1], kv[0][0], kv[2])):
             elev = r.world.tile(x, y)[2]
             if r.regions[li]["kind"] != "land" or elev not in (0, 3, 15):
                 continue
@@ -603,18 +657,19 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
                     continue
                 for dx, dy, bname in _DIRS.values():
                     a = (x - dx, y - dy)
-                    la = r.label.get(a)
-                    if la is None or r.regions[la]["kind"] != "land" or B.jump_dir(r.beh(x, y)) != bname:
+                    if B.jump_dir(r.beh(x, y)) != bname:
                         continue
-                    _, _, elev = r.world.tile(*a)
-                    land = ledge_landing(r.world, x, y, dx, dy, bname, 0 if elev in (0, 15) else elev)
-                    if land is None:
-                        continue
-                    lb = r.label.get((land[0], land[1]))
-                    if lb is None or lb == la:
-                        notes["ledge hops inside one region"] += 1
-                        continue
-                    edges.add(nid(la), nid(lb), "gate", "ledge", a, s.key)
+                    for e, la in r.states(a):
+                        if r.regions[la]["kind"] != "land":
+                            continue
+                        land = ledge_landing(r.world, x, y, dx, dy, bname, e)
+                        if land is None:
+                            continue
+                        lb = region_at(r.label, (land[0], land[1]), land[2])
+                        if lb is None or lb == la:
+                            notes["ledge hops inside one region"] += 1
+                            continue
+                        edges.add(nid(la), nid(lb), "gate", "ledge", a, s.key)
 
         # muddy slopes: stepped onto from any side but its foot, one slides a walker south to the first other tile (one
         # way, a `slope` edge; up only on the Mach Bike at full speed: its `mach` gate).
@@ -660,18 +715,18 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
             others = sorted({r.gates[t] for t in cluster} - {gate})
             ring: list[tuple[int, tuple[int, int]]] = []
             entry: dict[int, set] = {}      # region -> the cluster cells a step from it enters
+            sides: dict[int, set] = {}      # region -> the sides of the cluster it touches
             for t in cluster:
                 if r.world.tile(*t)[1] != 0:
                     continue
                 for dx, dy, bname in _DIRS.values():
                     n = (t[0] + dx, t[1] + dy)
-                    ln = r.label.get(n)
-                    if ln is None or n in r.gates:
+                    if n in r.gates or B.directionally_blocked(r.beh(*n), r.beh(*t), _OPP[bname]):
                         continue
-                    if B.directionally_blocked(r.beh(*n), r.beh(*t), _OPP[bname]):
-                        continue
-                    ring.append((ln, n))
-                    entry.setdefault(ln, set()).add(t)
+                    for ln in sorted(regions_of(r.label, n)):     # shortcut: a 15 tile's every level; check its elevation
+                        ring.append((ln, n))                # if a ROM puts a gate cell beside a bridge
+                        entry.setdefault(ln, set()).add(t)
+                        sides.setdefault(ln, set()).add(bname)
             for la, a in ring:
                 for lb, _b in ring:
                     if la != lb:
@@ -679,6 +734,8 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
                         e, new = edges.add(nid(la), nid(lb), "gate", gate, ob[1] if ob else a, s.key)
                         if new and ob:
                             e["obstacle"] = list(ob[0])
+                        if gate == "waterfall" and "north" in sides[la] and "south" in sides[lb]:
+                            e["down"] = True        # surfed onto from above, it carries you down: no Waterfall needed
                         # the way also crosses each other gate of the cluster that no way inside it goes round
                         also = [o for o in others if new and _cuts(r, cluster, entry[la], entry[lb], o)]
                         if also:

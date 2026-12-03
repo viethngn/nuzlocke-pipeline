@@ -223,6 +223,15 @@ def test_surfer_onto_an_elevation_0_tile_takes_elevation_0():
     assert plan_path(make_world(cells, beh), (0, 0), 1, (5, 0), [], swim=True) == ["right"] * 5
 
 
+def test_a_surfer_goes_down_a_waterfall_but_never_up_it():
+    """A waterfall pushes a surfer south (ForcedMovement_PushedSouthByCurrent); up needs the Waterfall field move."""
+    beh = {(0, y): B.MB_OCEAN_WATER for y in range(H)} | {(0, 2): B.MB_WATERFALL}
+    cells = {(0, y): (0, 1) for y in range(H)} | {(x, y): (1, 0) for x in range(1, W) for y in range(H)}
+    w = make_world(cells, beh)
+    assert plan_path(w, (0, 0), 1, (0, 4), [], swim=True) == ["down"] * 4
+    assert plan_path(w, (0, 4), 1, (0, 0), [], swim=True) is None
+
+
 def test_route_120_bridge_west_end_on_the_rom():
     """The real stair: Route 120's bridge (15,15), elevation 4, walks west over the elevation-0 tile (7,15) to (6,15)."""
     import pytest
