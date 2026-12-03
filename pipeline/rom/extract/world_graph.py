@@ -26,6 +26,10 @@ def step_world_graph(ctx) -> None:
     notes = dict(g.notes)
     scripts = notes.pop("obstacle scripts", [])
     fm = find_field_moves(scripts)
+    old = ctx.profile.mechanics.get("field_moves") or {}
+    if "unlearned_hm_use" in old:       # found by `discover --only hm_unlearned`, not by the scripts: kept
+        fm["unlearned_hm_use"] = old["unlearned_hm_use"]
+        fm["evidence"]["unlearned_hm_use"] = (old.get("evidence") or {}).get("unlearned_hm_use")
     ctx.profile.mechanics["field_moves"] = fm
     save_profile(ctx.profile)
     ctx.report.table("world_graph", {
