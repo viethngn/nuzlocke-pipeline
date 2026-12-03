@@ -2112,3 +2112,7 @@ lines. No in-game save this stretch.
      `pipeline.mcp_server` processes from other sessions are still alive; likely cause not proven.
 574. `[run]` Stretch 34 dispatched: from the title screen, unbench Zeus, pick the six, train toward 58 on used areas,
      stock Full Restores/Full Heals and PP restores, heal and save in the lobby, stop before Sidney.
+575. `[ops]` User: stop the old nuz servers. Four `pipeline.mcp_server` processes from older sessions (started Dec 3
+     11:11, 11:43, 19:22 and Dec 4 01:39) were stopped; the live one (started at the reconnect, 05:33) is the only
+     server left and holds the only bridge connection. The other sessions lose their nuz tools (they must not call them
+     during a live run anyway).
