@@ -1,0 +1,19 @@
+Third-party material in the story skills
+========================================
+
+Parts of .claude/skills/story-craft.md (and the story-* skills that build on it) are adapted from
+creative-writing-skills by haowjy, https://github.com/haowjy/creative-writing-skills
+(read at commit 7dbbe3ca5f84ab3224cfbd826d7ae3fb9653436f), licensed under the Apache License, Version 2.0.
+You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+
+Adapted, not copied verbatim:
+- the ten LLM failure modes and their fixes, from skills/writing-principles/resources/failure-modes.md;
+- the machine signals (AI writing antipatterns), from skills/writing-principles/resources/antipatterns.md;
+- the reader reward channels and the em dash punctuation tell, from skills/writing-principles/SKILL.md.
+
+Changes: rewritten in our own words for Nuzlocke stories drawn from a run log, with made-up Nuzlocke examples,
+merged with genre-specific signals, and cut down to one shared file.
+
+Unless required by applicable law or agreed to in writing, software distributed under the License is
+distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and limitations under the License.

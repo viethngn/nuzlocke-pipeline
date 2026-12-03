@@ -1,0 +1,8 @@
+{"id": "e000000", "type": "narration", "segment": 0, "map_name": "Dune Town", "data": {"text": "The tide is out and the town is quiet."}}
+{"id": "e000001", "type": "gift", "segment": 0, "map_name": "Dune Town", "data": {"species": 3, "personality": 11, "nickname": "Pebblet", "level": 5}}
+{"id": "e000002", "type": "nickname", "segment": 0, "map_name": "Dune Town", "data": {"personality": 11, "name": "Flint", "species": 3}}
+{"id": "e000003", "type": "map_enter", "segment": 0, "map_name": "Route 1", "data": {"from": [0, 1], "to": [0, 2], "first_visit": true, "name": "Route 1"}}
+{"id": "e000004", "type": "map_enter", "segment": 0, "map_name": "Dune Town", "data": {"from": [0, 2], "to": [0, 1], "first_visit": false, "name": "Dune Town"}}
+{"id": "e000005", "type": "goal_start", "segment": 0, "map_name": "Dune Town", "data": {"goal": "beat the rival"}}
+{"id": "e000006", "type": "death", "segment": 0, "map_name": "Route 1", "data": {"personality": 11, "species": 3, "nickname": "Flint", "level": 6, "cause": {"battle": "trainer", "trainer": "Rival Ash", "attacker": {"species_id": 4, "species": "Gustling"}}}}
+{"id": "e000007", "type": "run_end", "segment": 0, "map_name": "Route 1", "data": {"status": "lost", "why": "Flint fell and nobody was left."}}
