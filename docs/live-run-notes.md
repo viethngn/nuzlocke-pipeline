@@ -1868,3 +1868,20 @@ Beam plus a confusion hit. Stopped at Mossdeep Gym (14.0) (8,9) on `ask_user` q0
      path); beat Hannah and Sylvia there; the north-east pad leads to the green-switch room; pads past the statues reach
      Tate & Liza. The player had never pressed a switch. After the stop the user played by hand; the run was
      recovered to goal-e016390 (Mossdeep Center, healed) with a `recovery` event.
+
+## Run odyssey-01, stretch 26 (Sonnet player, about 220 tool calls), 2026-12-03
+
+Recorded q003. Found the switches: blue (8,10), red (8,6), a third (6,7) on `walk_to` paths, green (15,34) at the south
+end of the purple room; each cycles its statues through 4 phases per step. Beat Sylvia and Hannah (Glaucus reached the
+cap). Opened the east pocket once (green x2) and reached the leader corridor (21,10) by pad (13,32), then walked out
+to heal and rebuilt the team from the PC (Elpenor, Penelope, Mentor, Glaucus, Proteus, Zeus; `boss_info` says Darkest
+Lariat/Rage Fist and Bug Buzz 2HKO the leaders). Back in the gym the pocket was closed again. Stopped on `ask_user`
+q004 at pad (11,35), saved. No deaths. 21 `narrate` lines.
+
+517. `[puzzle]` q004: what re-opens the east pocket. Likely the statues reset when the gym is left (the red switch
+     also "drifted" to another phase on re-entry): if so, press green twice again after each re-entry. Unconfirmed.
+518. `[rough]` In the gym `walk_to`/`heal_at_center` plan on the static map: moving statues (NPC objects) and beaten
+     trainers make no_path, and `walk_to` can step on a switch on its way and change the puzzle without saying so;
+     switch tiles are reported as "unknown_effect" step triggers.
+519. `[play]` Calm Mind stackers: physical hits; Echoed Voice stops being worth it. Rebuild the team from the PC when
+     `boss_info` shows the party's best hit under 40% on most foes.
