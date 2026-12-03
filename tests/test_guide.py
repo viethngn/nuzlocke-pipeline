@@ -171,7 +171,7 @@ def test_briefing_default_rules_lines():
                  "Shiny clause", "gets a nickname", "share a name", "No naming theme", "Level cap", "`bench`",
                  "Rare Candy", "Battle style Set", "No cheats", "rule_blocked", "judgement"):
         assert want in t, want
-    assert "Banned" not in t and "Repels" not in t and "No items in battle" not in t
+    assert "Banned" not in t and "Repels" not in t and "No items in battle" not in t and "Exempt maps" not in t
     assert len(guide.rules_briefing(None, "test")) <= 40
 
 
@@ -189,6 +189,8 @@ def test_briefing_follows_the_options():
     assert "No items in battle" in t and "does not end the run" in t and "box 13" in t
     assert "Static and gift Pokemon are free" in t
     assert "one chance" not in _text({"encounters": {"first_per_area": False}})
+    assert "Exempt maps (0.57: Scuba Safari): a catch there uses no area" in _text(
+        {"encounters": {"exempt_maps": {"0.57": "Scuba Safari"}}})
 
 
 def test_briefing_without_a_run_uses_the_defaults(monkeypatch):

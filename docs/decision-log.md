@@ -3871,3 +3871,95 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** a fixed direction gave every peak the same clipped register, itself a machine signal.
 - **Cost if wrong / revisit when:** if drafts lose contrast again, tighten with examples, not a rule.
 - **Refs:** .claude/skills/story-craft.md, .claude/skills/story-draft/SKILL.md
+
+### D-320 · 2026-12-04 · general: `fly` picks its user from the learnsets; discovery records whether HMs work unlearned
+- **By:** user (design), claude (implementation)
+- **Scope:** general
+- **Decision:** Supersedes D-328's "until then a Fly user must know Fly". (1) `fly`'s candidates are healthy, non-egg party members that know Fly or can learn it (Fly among the species' `tm` moves in extracted/learnsets.json, matched by name); knowers first, then the rest in party order; only the first candidate is tried. None: no_fly_user, nothing pressed. Without learnsets.json only knowers count, and the hint says so. (2) The first candidate's party submenu is read. Fly listed: fly as before. An untaught candidate whose menu has no Fly and no unnamed `<field move>` entry: failed/fly_not_learned, menus closed with B, nothing flown. The D-299 fallback for unnamed entries applies to knowers only; an untaught candidate with unnamed entries is entry_not_found. (3) New profile fact `mechanics.field_moves.unlearned_hm_use` (true/false; absent = unknown) with an evidence line, set by the new discovery step `hm_unlearned` (`nuz discover <rom> --only hm_unlearned`, a pressing step, test runs only): from the overworld, with an item teaching a field move in the bag and a party member that can learn that move but does not know it, it opens that member's submenu, reads it and backs out with B. `world_graph` extraction keeps the fact when it rewrites field_moves. `fly` uses it for an untaught candidate: false → fly_not_learned up front; true → hm_not_in_bag up front when no item teaching Fly (items.json `tm_move_name`) is in the bag; absent → the menu check decides. A candidate with an unread move name (it might be Fly) gets none of the "not learned" refusals: the menu decides, and a menu without Fly is entry_not_found with "a move unread" in the hint.
+- **Why:** D-328: in Seaglass a Fly-compatible Pokémon flies without learning Fly; base Emerald needs the move learned. The data (learnsets) picks who could fly and the game's own menu or the discovered fact says whether it may; nothing is hard-coded per ROM.
+- **Alternatives:** trying the next candidate when the first one's menu lacks Fly (rejected: more presses through menus for an unlikely case; the hint names who and what to teach).
+- **Cost if wrong / revisit when:** `hm_unlearned` is untested live: run it on a Seaglass test run (expect true) and on vanilla Emerald (expect false). A game listing Fly only with the HM in the bag but with `unlearned_hm_use` unknown is answered by the menu check (fly_not_learned names the HM).
+- **Refs:** pipeline/exec/fly.py, pipeline/rom/discover/hm_unlearned.py, pipeline/rom/discover/core.py, runner.py, pipeline/rom/extract/world_graph.py, pipeline/guide.py; tests/test_fly.py, tests/test_discover_gate.py; D-297, D-299, D-328.
+
+### D-321 · 2026-12-03 · general: HM users may be borrowed from the bench or the graveyard (soft rule)
+- **By:** user
+- **Scope:** general
+- **Decision:** When no party Pokémon can use a needed HM field move, the player may take a benched (over-cap) Pokémon into the party only to use the HM, then bench it again at once; if no living Pokémon can, a dead one may be taken out only for that use and put back in the graveyard box. It is a soft rule and game knowledge for the player (lessons board, briefs), not code. `fly` keeps refusing with no_fly_user when no party member knows Fly.
+- **Why:** Stretch 21 benched Antinous (the run's only Fly user) over the cap; Seaglass HM moves otherwise need a party member that can use them.
+- **Cost if wrong / revisit when:** the rules engine still refuses `pc_withdraw` of a Pokémon over the cap ("stays in the box until the cap rises") and anything in the graveyard box or dead ("not withdrawn"), and the user ruled to keep those refusals: when they block, the player relies on future encounters for an HM user. The aim is that the player plans Pokémon usage and levels (keep an uncapped HM user in reach) so it never gets there.
+- **Refs:** docs/live-run-notes.md items 496-501; pipeline/nuzlocke/engine.py PC rules (pc_withdraw/unbench).
+
+### D-322 · 2026-12-03 · general: train to the level cap last, right before the leader; keep a buffer into gyms (refines D-287)
+- **By:** user
+- **Scope:** general
+- **Decision:** D-287's "bring every member to the cap before a boss" is timed: first clear (or avoid) every other trainer in the gym, then train to the cap right before the leader. Going into a gym, the team keeps a level buffer under the cap, since gym trainers' exp fills it. Swapping the lead does not protect a Pokémon at the cap: with Exp. Share on every party member gains exp, so a Pokémon at the cap leaves the party (PC deposit) before more exp battles, or Exp. Share goes off and it stays out of battle, and it rejoins for the boss. Player guidance only (lessons board and stretch briefs), no code change.
+- **Why:** Odyssey-01 s21: training to the cap before the Mossdeep gym, then its trainers' exp, put Antinous and Phemius over the cap and benched them before Tate & Liza.
+- **Cost if wrong / revisit when:** if players keep over-levelling, move the habit into the default guide text.
+- **Refs:** D-287; docs/live-run-notes.md item 500.
+
+### D-323 · 2026-12-03 · general: exp_over_cap stays a safe upper bound; an object in the way stays the player's call
+- **By:** user
+- **Scope:** general
+- **Decision:** (1) `exp_over_cap` / the cap-exp warning is not a fault: it is meant as a conservative upper bound (about 2x the real gain on Seaglass), since not every ROM has a soft cap and exp management should err on the safe side. Run notes 474 is closed as intended behaviour. (2) `heal_at_center` / `travel_to` stopping because an object stands in the only way is not a fault either: a tool cannot fix it, and the stop hands the decision back to the player (D-290's `blocked_by` names the object).
+- **Why:** User review of the "known tool bugs" list in the stretch briefs, 2026-12-03.
+- **Cost if wrong / revisit when:** if players bench or under-level because the warning overstates, revisit with a tighter estimate.
+- **Refs:** docs/live-run-notes.md 474; D-290.
+
+### D-324 · 2026-12-03 · rom:seaglass: Mossdeep gym is walked by hand; statues reset when the gym is left
+- **By:** user
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** Inside the Mossdeep gym the player moves with `step` (and `look`/`screenshot`), not `walk_to`/`travel_to`/`heal_at_center`: the switch-driven statues are too complex for the travel tools. Leaving the gym resets the statues, so after each re-entry the switches (green x2 for the east pocket, blue/red for the north-west) are set again. No tool change.
+- **Why:** q004 (stretch 26): the east pocket closed again after the player left to heal; `walk_to` plans on the static map and stepped on switches unseen (run notes 517, 518).
+- **Cost if wrong / revisit when:** if another ROM's gyms need the same, consider making the travel tools aware of moving statue objects.
+- **Refs:** docs/live-run-notes.md 512-519; q003, q004.
+
+### D-325 · 2026-12-03 · rom:seaglass: odyssey-01-5, a "1.5 run" that resumes the lost run with every Pokémon alive
+- **By:** user (claude did the setup)
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** odyssey-01 stays as it ended (status lost), as the archive. A new run `odyssey-01-5` (story odyssey) is a copy of it that resumes from the state saved right after the Tate & Liza white-out (Mossdeep City, party healed by the game). In the copy: (1) events.jsonl drops its 15 `death`, 15 `faint` and 1 `run_end` events, so the ledger sees every Pokémon alive and the run active, and also the lost Tate & Liza battle's `battle_start`/`battle_end` and the `whiteout` (otherwise the engine's tail check, which judges a log that ends in an unjudged lost battle, ends the run again on the first action: it did, once, in stretch 28); (2) rules.yaml moves `pc.graveyard_box` from `last` (BOX14, which holds the nine earlier dead) to `BOX13` (empty), so they can be withdrawn; (3) run.json is active again, with `continues: odyssey-01`. Every other rule stays, including the level cap: Calypso, Antinous and Phemius (Lv43, cap 42) stay benched until the cap rises. Deaths from here on count as normal. Data only: no code change, no cheats (the game had already healed everyone; the boxed dead read full HP).
+- **Why:** The user wants to see the agent play the end game after it reached the 7th gym with Sonnet; they asked to keep the run log and give back every teammate, the dead included.
+- **Alternatives:** a code-level revive (a `nuz recover --revive` event that clears deaths, run_over and the tail, keeping the full history): offered after the tail check fired; the user chose the log patch.
+- **Cost if wrong / revisit when:** odyssey-01-5's events are not a faithful history of deaths before e017011. Use odyssey-01 for that. If 1.5 runs become common, add a proper revive mechanism.
+- **Refs:** roms/seaglass-3.0-b9f4d332/runs/odyssey-01 (archive), runs/odyssey-01-5 (its recovery event names the state); docs/live-run-notes.md 523.
+
+### D-326 · 2026-12-03 · rom:seaglass: story frame of the 1.5 run: Odysseus wakes after seven years on Calypso's island
+- **By:** user
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** The story line of odyssey-01-5 (D-325) is Odysseus waking after seven years on Calypso's island (Ogygia). The Mossdeep defeat is the long exile, and the fallen crew return to his side. The player narrates in that frame from the resume on. The motifs are the return, the lost years, the crew regathered, Calypso (the benched Azumarill) left behind, and Ithaca as the goal. It is recorded as `story_frame` in the run's run.json for the comic writer. Narration only: no rule or code change.
+- **Why:** The user wants the revival told inside the Odyssey theme, not as a reset.
+- **Cost if wrong / revisit when:** if a story bible (story.yaml) is added, move the frame there.
+- **Refs:** runs/odyssey-01-5/run.json; D-325.
+
+### D-327 · 2026-12-03 · rom:seaglass: odyssey-01-6, a "1.6 run" after the Maxie loss, made the D-325 way
+- **By:** user (claude did the setup)
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** odyssey-01-5 stays as it ended (lost to Maxie at the Space Center, 7 badges), as the archive. `odyssey-01-6` is a copy that resumes from the state saved right after that white-out (stop-20261203-191632.ss0, Mossdeep City, the party healed by the game). The copy's events.jsonl drops all `death`, `faint` and `run_end` events, plus the lost Maxie battle's `battle_start`/`battle_end` and the `whiteout` (16 events). run.json is active with `continues: odyssey-01-5`. The graveyard stays BOX13 (nothing was buried). Every other rule stays. Checked with `save_game` (done, no run_end, run active) and `pc` (all alive, cap 46, nobody over). Story frame: after Calypso, Poseidon's storm wrecks the raft (the Maxie wipe) and Odysseus washes ashore on Scheria, the Phaeacians' island, with the crew restored. Narration only.
+- **Why:** The user asked to continue the same way as 1.5 after the Maxie loss.
+- **Cost if wrong / revisit when:** each revival repeats a hand log patch; if more follow, the code-level revive offered under D-325 would be cheaper and keep the history whole.
+- **Refs:** runs/odyssey-01-5 (archive), runs/odyssey-01-6; D-325, D-326; docs/live-run-notes.md 529.
+
+### D-328 · 2026-12-04 · rom:seaglass: Fly needs a party Pokémon that CAN learn Fly, not one that knows it
+- **By:** user
+- **Scope:** rom:seaglass-3.0-b9f4d332 (the `fly` tool's check is general)
+- **Decision:** In Seaglass a Pokémon does not need to learn Fly to use it, but the party must hold a Pokémon that can learn Fly (HM02-compatible), with HM02 in the bag. `fly`'s no_fly_user check (D-297/D-299: a healthy party member that KNOWS Fly) is too strict here: it refuses a party whose Fly user is compatible but has not learned it. The s31 refusal itself was right (the four tried were not compatible). The tool fix is open: it must read what the game shows (the party submenu's Fly entry, or the ROM's own compatibility data), with no hack-specific code. Until then a Fly user must know Fly (Aeolus does).
+- **Why:** The user stated the mechanic after the overseer called the knows-Fly check an open point (notes 547).
+- **Cost if wrong / revisit when:** with the check unchanged, a Fly-compatible but untaught Pokémon is refused and a move slot is spent on Fly; fix it when the tool is next touched.
+- **Refs:** pipeline/exec/fly.py (no_fly_user); D-297, D-299; docs/live-run-notes.md 547, 550.
+
+### D-329 · 2026-12-04 · general: live-run entries renumbered D-321 to D-328 on merging main
+- **By:** claude (the user asked to push main)
+- **Scope:** general (bookkeeping)
+- **Decision:** The live-run branch had numbered its entries D-300 to D-307 while main took D-300 to D-319 for the story skills. On merging main they became D-321 to D-328 in the same order (D-300 → D-321 … D-307 → D-328); none had been pushed. D-320 (the fly learnset user) kept its number. References in docs/live-run-notes.md were updated; commit messages before the merge still say the old numbers.
+- **Why:** Two branches picked the next free number at the same time.
+- **Cost if wrong / revisit when:** an old commit message cites D-30x for a live-run decision: read it as D-32x (+21).
+- **Refs:** D-320 to D-328.
+
+### D-330 · 2026-12-04 · general: rules key `encounters.exempt_maps`: a catch there uses no area and is never used
+- **By:** user (the ruling); claude (the design)
+- **Scope:** general (first use: rom:seaglass, Pacifidlog "Scuba Safari", maps 0.57 and 0.61)
+- **Decision:** Ruling: Seaglass's Scuba Safari minigame needs a caught Pokémon to score and its prize (HM07 Waterfall) is needed to finish; Pacifidlog's encounter is already spent. The user allows one catch there that uses no area, is no catch for the dupes clause, and is boxed and never used. Design, ROM-independent: (1) `encounters.exempt_maps` in rules.yaml maps quoted "group.num" map ids to a reason (default `{}`; an unquoted id, a YAML float, or a non-mapping is a load error). (2) The encounter verdict on an exempt map is `exempt` ("<reason> (rules.yaml exempt_maps): uses no area; the catch is benched for good"), checked after shiny and not_counted and before everything else (area used, dupes, first_per_area): uses_area false, catchable (CATCHABLE), and travel's on_wild="run" may run from it. A shiny keeps the shiny verdict there (a normal, usable catch under the shiny clause). (3) The catch event carries `exempt: <reason>`; the ledger fold keeps the family out of families_caught and puts the mon in `exempt` and `unusable`, so the D-177 never-fielded machinery covers it (switch, lead, choose_party, D-209/D-206 checks). `_unusable` answers it first, whatever static_and_gift_count, with `rule_blocked: exempt_catch: …`, so pc_withdraw and unbench refuse it. While it is in the party every result's `warnings` (and get_state/team) say to deposit it with pc_deposit. It is still nicknamed and its name counts for uniqueness. (4) help("rules") lists the exempt maps in one line when any are set.
+- **Tester fixes:** map ids with a leading zero ("0.057", "00.57") are a load error. On an exempt map, `find_encounter`/`fish` skip the area checks (no "already used", no "one encounter"); with an empty Balls pocket they stop with encounter_at_risk "nothing can be caught" (confirm=True goes ahead; walks are not stopped), and `walk_encounter` gives no one-chance note.
+- **Why:** The minigame's prize is mandatory and its catch gains the run nothing; boxing it for good keeps the Nuzlocke honest. Reusing D-177 keeps one never-fielded path.
+- **Alternatives:** a one-off manual override per catch (not re-foldable); enforcing "one catch" in the tool (not built: the overseer removes the key from the run's rules.yaml once the HM is won).
+- **Cost if wrong / revisit when:** a second catch on an exempt map is also allowed and boxed (harmless to the run, but more than the ruling's one); an exempt map with its area still unused gives exempt catches, never the area's real one.
+- **Refs:** pipeline/nuzlocke/rules.py, engine.py (_verdict, _unusable, catch event, warnings), ledger.py (exempt, EXEMPT_CATCH), lookups.py (unusable_warnings), pipeline/exec/travel.py, pipeline/guide.py, pipeline/rom/templates/rules.yaml; tests/test_nuzlocke_engine.py, tests/test_guide.py; D-177, D-206, D-209.
