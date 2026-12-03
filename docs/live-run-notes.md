@@ -1981,3 +1981,14 @@ Maxie beside it; q007 asked. 7 `narrate` lines in the log (the player reported 1
      no deaths; Zeus 54/130. 14 `narrate` lines this stretch (better; still short of 25).
 543. `[rough]` `travel_to("Sky Pillar")` no_path ("story at 0.7" gate) from inside the Cave of Origin / north
      Sootopolis; surfing out and targeting Route 128 first worked.
+
+### odyssey-01-6 stretch 31: Rayquaza woken, then trapped on the Sky Pillar (q008)
+No deaths. Catch: Troy (Claydol 36, Sky Pillar 3F, e018793). The player fell through the 4F cracked floor into the 3F
+pocket (24.81 centre), climbed to the top, and the Rayquaza scene played. Then `fly` refused no_fly_user: no party
+member can use Fly (HM02 "not compatible" on four; Aeolus, the Wingull, is in the PC). No Escape Rope. 8 `narrate`
+lines. No in-game save this stretch.
+
+544. `[play]` Trapped: per world_graph.json the pocket (24.81:1), 4F-west (24.82:0), 5F (24.84) and the top (24.85)
+     link only to each other; the only drops left are the top floor's cracked tiles, landing unknown. The pillar is
+     one-way without Fly, Dig, Teleport or an Escape Rope. Lesson: bring a Fly user (or an Escape Rope) before the
+     Sky Pillar.
