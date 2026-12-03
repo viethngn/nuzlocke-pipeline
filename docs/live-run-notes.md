@@ -2034,3 +2034,10 @@ lines. No in-game save this stretch.
 554. `[puzzle]` q009, the HM07 giver, was answered by the overseer from the walkthrough (part 28): the Scuba Safari
      sailor in the north-east corner, the NPC at (24,13). Any score counts the first time. The player was told to
      score from the bushes without catching and to `ask_user` if the game requires a catch.
+555. `[ruling]` User, 2026-12-04, on the Scuba Safari (q009 follow-up): the minigame scores only a caught Pokémon, the
+     town's area is spent (553), and `catch` refuses area_used. The user allows ONE catch there: it uses no area and
+     is boxed, never used. The rules engine has no exemption yet, so the overseer dispatched a run-level rules key
+     (`encounters.exempt_maps`) instead of letting the player work around the refusal. The player waits in the
+     minigame (map 0.57) until it lands.
+556. `[ruling]` User: in Seaglass the Pokémon that uses an HM field move must be in the party and able to learn it
+     (it need not know it). The lessons board's "badge + HM in the bag" line was incomplete and is corrected.
