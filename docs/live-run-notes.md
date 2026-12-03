@@ -2091,3 +2091,7 @@ lines. No in-game save this stretch.
      names it "Ever Grande City: Mart". `heal_at_center` walked in, then failed nurse_not_found because the live
      object list held nothing at (3,2) (field.py ~564). Two faults: the place name, and the nurse check trusting a live
      object read that missed the nurse. `bench` also refused with "unreachable".
+569. `[play]` In the League lobby the player healed by `interact` with the nurse across the counter from (3,4)
+     (`heal_at_center` still says nurse_not_found there) and benched Zeus (Lv50) at the lobby PC (6,1). Then it saved
+     at (6,2). The party is Penelope 49, Calypso 48, Phemius 49, Elpenor 47 and Lotos 45 (still a Lombre; the earlier
+     "Ludicolo" was a misread). `next_boss`: Sidney, cap 49, segment elite-four-1, so the cap runs per Elite Four member.
