@@ -102,7 +102,8 @@ class FlyGame(Game):
         super().on_sub(k)
 
 
-def fly_exec(g, visited=(0, 1, 2), map_type=3, badges=(1, 2, 3, 4, 5, 6), known=("Cut", "Tackle", "Fly")):
+def fly_exec(g, visited=(0, 1, 2), map_type=3, badges=(1, 2, 3, 4, 5, 6), known=("Cut", "Tackle", "Fly"),
+             learnsets=None):
     flags = bytearray(0x120)
     for i in visited:
         f = 0x86F + i
@@ -110,7 +111,7 @@ def fly_exec(g, visited=(0, 1, 2), map_type=3, badges=(1, 2, 3, 4, 5, 6), known=
     names = [["Tackle"], list(known)]
 
     def state(c, p):
-        mons = [NS(personality=m["p"], held_item=0, nickname=f"M{i}", species=1, level=30, hp=20, max_hp=20, status=0,
+        mons = [NS(personality=m["p"], held_item=0, nickname=f"M{i}", species=i + 1, level=30, hp=20, max_hp=20, status=0,
                    is_egg=False, moves=[1, 2, 3][:len(names[i])], names=names[i]) for i, m in enumerate(g.party)]
         return GameState(frame=0, mode="overworld" if g.screen == "over" else "unknown", map_group=g.map[0],
                          map_num=g.map[1], x=0, y=0, party=mons, flags=bytes(flags), badges=list(badges))
@@ -118,6 +119,7 @@ def fly_exec(g, visited=(0, 1, 2), map_type=3, badges=(1, 2, 3, 4, 5, 6), known=
     ex._read = state
     ex._fly_cache = FLY
     ex._fly_move_names = lambda m: m.names
+    ex._fly_learnsets = lambda: learnsets or {}
     ex.world_cache = NS(get=lambda *a: NS(map=NS(map_type=map_type)))
     return ex
 
@@ -262,3 +264,97 @@ def test_a_refusal_drawn_outside_gstringvar4_does_not_quote_the_old_prompt():
     g.msg = "Do what with this PKMN?"
     r = fly_exec(g).fly("Rustboro City")
     assert r["reason"] == "fly_refused" and "text unread" in r["hint"] and "do what" not in r["hint"].lower(), r
+
+
+# -- who can fly: learnsets, the menu, the profile's unlearned_hm_use (D-320) -------------------------------------------
+LS = {"2": {"teachable": [19, 15], "teachable_names": ["Fly", "Cut"], "tm": [19, 15]}}     # M1's species
+HM02 = {339: {"id": 339, "name": "HM02", "pocket": "TMs & HMs", "tm_move_name": "Fly"}}
+
+
+def named_rom(ex, monkeypatch):
+    """Field-move entries named from the ROM's sFieldMoves (Cut = 7 + 0, Fly = 7 + 5)."""
+    from pipeline.exec.menus import FIELD_MOVES
+    from pipeline.rom import tables
+    from pipeline.world.rom_image import ROM_BASE, RomImage
+    from tests.test_menus import make_rom
+    monkeypatch.setattr(tables, "RomTables", lambda rom, p: NS(move=lambda m: NS(name={15: "Cut", 19: "Fly"}.get(m, "X"))))
+    data = bytearray(make_rom().bytes_at(ROM_BASE, 0x4000))
+    data[0x3800:0x3800 + len(FIELD_MOVES)] = FIELD_MOVES
+    ex.rom = RomImage.from_bytes(bytes(data))
+
+
+def untaught(sub, fact=None, bag=(), learnsets=LS):
+    g = FlyGame(sub=sub)
+    ex = fly_exec(g, known=("Tackle",), learnsets=learnsets)
+    ex._items_cache = {**ex._items_cache, **HM02}
+    ex._read_bag = lambda: {"TMs & HMs": [{"id": i, "name": "HM02", "qty": 1} for i in bag]}
+    if fact is not None:
+        ex.profile.mechanics = {**(ex.profile.mechanics or {}), "field_moves": {
+            "rule": None, "badges": {}, "evidence": {}, "unlearned_hm_use": fact}}
+    return g, ex
+
+
+def test_a_compatible_untaught_user_flies_when_its_menu_lists_fly(monkeypatch):
+    g, ex = untaught((0, 12, 1, 3, 6))
+    named_rom(ex, monkeypatch)
+    r = ex.fly("Rustboro City")
+    assert r["reason"] == "flew" and r["user"] == "M1" and g.bad == [], r
+
+
+def test_fly_not_listed_for_an_untaught_user_refuses_and_closes_the_menus():
+    g, ex = untaught((0, 1, 3, 6))
+    r = ex.fly("Rustboro City")
+    assert r["status"] == "failed" and r["reason"] == "fly_not_learned" and "HM02" in r["hint"], r
+    assert g.screen == "over" and g.keys == []
+
+
+def test_knowers_come_before_compatible_ones():
+    r = fly_exec(FlyGame(), learnsets={"1": LS["2"]}).fly("Rustboro City")   # M0 can learn Fly, M1 knows it
+    assert r["reason"] == "flew" and r["user"] == "M1", r
+
+
+def test_nobody_compatible_presses_nothing():
+    g, ex = untaught((0, 12, 1, 3, 6), learnsets={"2": {"teachable": [15], "teachable_names": ["Cut"], "tm": [15]}})
+    r = ex.fly("Rustboro City")
+    assert r["reason"] == "no_fly_user" and "can learn" in r["hint"] and g.log == [], r
+
+
+def test_without_learnsets_only_knowers_count():
+    g, ex = untaught((0, 12, 1, 3, 6), learnsets={})
+    r = ex.fly("Rustboro City")
+    assert r["reason"] == "no_fly_user" and "learnsets.json is missing" in r["hint"] and g.log == [], r
+
+
+def test_profile_says_hms_need_learning_refuses_up_front():
+    g, ex = untaught((0, 12, 1, 3, 6), fact=False, bag=(339,))
+    r = ex.fly("Rustboro City")
+    assert r["reason"] == "fly_not_learned" and g.log == [], r
+
+
+def test_profile_says_unlearned_use_needs_the_hm_in_the_bag(monkeypatch):
+    g, ex = untaught((0, 12, 1, 3, 6), fact=True)
+    r = ex.fly("Rustboro City")
+    assert r["reason"] == "hm_not_in_bag" and "HM02" in r["hint"] and g.log == [], r
+    g, ex = untaught((0, 12, 1, 3, 6), fact=True, bag=(339,))
+    named_rom(ex, monkeypatch)
+    assert ex.fly("Rustboro City")["reason"] == "flew"
+
+
+@pytest.mark.parametrize("sub, listed", [((0, 12, 1, 3, 6), True), ((0, 1, 3, 6), False)])
+def test_discovery_records_whether_an_unlearned_hm_move_is_listed(monkeypatch, sub, listed):
+    from pipeline.rom.discover import hm_unlearned
+    from pipeline.rom.discover.core import Found
+    from tests.test_menus import make_profile
+    g = FlyGame(sub=sub)
+    party = [NS(personality=1, nickname="M0", species=1, moves=[1], is_egg=False),
+             NS(personality=2, nickname="M1", species=2, moves=[1], is_egg=False)]
+    monkeypatch.setattr(hm_unlearned, "read_state", lambda c, p: NS(mode="overworld", party=party))
+    monkeypatch.setattr(hm_unlearned, "read_bag", lambda c, p, i: {"TMs & HMs": [{"id": 339, "qty": 1}]})
+    ex = NS()
+    named_rom(ex, monkeypatch)
+    out = Found()
+    items = {"339": {**HM02[339], "tm_move": 19}}
+    assert hm_unlearned.step_hm_unlearned(g, out, make_profile(), ex.rom, items, {"2": {"tm": [19]}}) is True
+    fm = out.mechanics["field_moves"]
+    assert fm["unlearned_hm_use"] is listed and "M1" in fm["evidence"]["unlearned_hm_use"] and fm["badges"]
+    assert g.screen == "over" and g.bad == []
