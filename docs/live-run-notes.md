@@ -2103,3 +2103,6 @@ lines. No in-game save this stretch.
      battle (every party member at or below 58 on Seaglass). From the start of that battle to the end of the
      Champion fight the cap is lifted: a Pokémon that levels past 58 between fights stays valid, since the series
      allows no PC to bench it. Added to the `level_cap.league: champion` work (D-338).
+572. `[run]` PR #5 merged (D-337..D-340) and pulled into the main checkout. odyssey-01-6/rules.yaml gets
+     `level_cap.league: champion`; its sha256 goes from c7b1aa0c… (run.json's rules_hash) to 81ce382b…. Nothing checks
+     the hash; the change is the user's ruling (notes 570-571).
