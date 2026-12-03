@@ -1906,3 +1906,7 @@ Deaths: Penelope, Elpenor, Proteus, Zeus, Glaucus, Mentor. KO'd Claydol and Luna
 523. `[setup]` odyssey-01 kept as lost. odyssey-01-5 copies it without death/faint/run_end events, graveyard moved
      to BOX13, resumed from stop-20261203-144220.ss0 (Mossdeep, after the white-out). Check: `pc` shows BOX14's nine
      alive, `get_state` has no run_over. Over-cap bench still applies (Calypso, Antinous, Phemius at Lv43, cap 42).
+524. `[bug-ish]` Stretch 28's first action (`pc_deposit`) failed run_over: the engine's tail check saw the lost
+     Tate & Liza battle + white-out with no run_end in the patched log and wrote run_end again (correct for a crash,
+     wrong for a revival). Fixed by also dropping that battle's battle_start/battle_end and the whiteout (user chose
+     this over a code revive; D-304). Checked with `save_game`: done, no run_end, run active.
