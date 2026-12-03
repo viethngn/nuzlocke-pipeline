@@ -1974,3 +1974,5 @@ Maxie beside it; q007 asked. 7 `narrate` lines in the log (the player reported 1
 540. `[ruling-check]` The walkthrough (part 25) has no Archie/Maxie at the Sootopolis Gym: Steven stands west of the
      gym ("surf westward from the gym") and leads to the Cave of Origin. The player thought water tiles were
      unreachable because `walk_to` said so; Surf needs `travel_to` or a step onto the water.
+541. `[ruling-check]` q007 answered by the overseer from mrwalkthroughs part 25 (user: "If you can answer then answer
+     it"): surf west from the gym to Steven, follow him to the Cave of Origin, Wallace on B1F, answer Sky Pillar.
