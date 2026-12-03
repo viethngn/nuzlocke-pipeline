@@ -2759,3 +2759,51 @@ def test_a_forced_switch_that_did_not_bring_the_gift_in_does_not_end_the_run(env
     assert eng.check("battle_turn", {"action": {"switch": 1}}, fainted) is None
     eng.after("battle_turn", {"action": {"switch": 1}}, {"status": "interrupted"}, fainted, fainted, [], s)
     assert not s.of("run_end")
+
+
+# D-330: rules.yaml encounters.exempt_maps
+EXEMPT = {"encounters": {"exempt_maps": {"1.1": "Scuba Safari"}}}
+
+
+def test_an_exempt_map_catch_uses_no_area_is_no_dupe_and_stays_boxed(env):
+    eng, s = make_engine(env, **EXEMPT), Sink()
+    _own(eng)
+    wild(eng, s, map_=(0, 17), party=FULL)
+    end(eng, s, "won", map_=(0, 17), party=FULL)        # route-102's encounter is spent
+    assert "route-102" in eng.ledger.areas_used
+    wild(eng, s, species=10, map_=(1, 1), pers=900, party=FULL)      # 1.1 is in route-102 and exempt
+    enc = s.of("encounter")[-1][1]
+    assert enc["verdict"] == "exempt" and enc["uses_area"] is False and enc["exempt"] == "Scuba Safari"
+    assert "uses no area" in enc["why"]
+    assert eng.check("catch", {}, st("battle", party=FULL)) is None    # allowed though the area is used
+    r = end(eng, s, "caught", map_=(1, 1), party=FULL, after_party=FULL[:5] + [mon(900, 10, nick="Argo")])
+    assert s.of("catch")[-1][1]["exempt"] == "Scuba Safari"
+    led = eng.ledger
+    assert 900 in led.exempt and 10 not in led.families_caught and list(led.areas_used) == ["route-102"]
+    assert any("exempt catch" in w and "pc_deposit" in w for w in r["warnings"])    # in the party: deposit it
+    # a re-fold of the log keeps the mark
+    refold = RunLedger.from_events({"id": f"x{i}", "type": t, "data": d} for i, (t, d, *_) in enumerate(s.calls))
+    assert 900 in refold.exempt and 10 not in refold.families_caught
+    # benched for good: neither withdrawn nor unbenched
+    eng.pc_reader = lambda: _pc(mon(900, 10, nick="Argo"))
+    for tool in ("pc_withdraw", "unbench"):
+        assert eng.check(tool, {"box": 1, "box_slot": 1}, st(party=FULL[:5])).startswith("rule_blocked: exempt_catch")
+    # its family is no dupe in a fresh area
+    wild(eng, s, species=10, map_=(0, 16), pers=901, party=FULL)
+    assert s.of("encounter")[-1][1]["verdict"] == "counts"
+
+
+def test_a_non_exempt_map_and_rules_without_the_key_are_unchanged(env):
+    for rules in (EXEMPT, {}):
+        eng, s = make_engine(env, **rules), Sink()
+        assert eng.rules.exempt_maps == ({"1.1": "Scuba Safari"} if rules else {})
+        wild(eng, s, species=10, map_=(0, 17))
+        assert s.of("encounter")[-1][1]["verdict"] == "counts"
+        end(eng, s, "caught", map_=(0, 17))
+        wild(eng, s, species=30, map_=(0, 17), pers=501)
+        assert s.of("encounter")[-1][1]["verdict"] == "area_used"
+
+
+def test_exempt_maps_ids_must_be_quoted_strings(env):
+    with pytest.raises(ValueError, match="quoted"):
+        make_engine(env, encounters={"exempt_maps": {0.57: "Scuba Safari"}})
