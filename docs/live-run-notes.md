@@ -2057,3 +2057,18 @@ lines. No in-game save this stretch.
      the rules hash matches run.json again.
 560. `[play]` Balls: 0 Poké Balls, 1 Master Ball. No Mart was reachable on the route. Restock before Victory Road's
      unused areas.
+
+### Stretch 33 (odyssey-01-6): Victory Road
+
+561. `[play]` The Ever Grande Mart sells no balls, so the player flew Aeolus to Lilycove and back: 20 Ultra Balls,
+     12 Hyper Potions, 5 Full Heals. Victory Road's one encounter (its three floors share one area) was a Kirlia 38,
+     caught as Achilles (e020094, BOX1). It beat Wally (rematch; Phemius did most of it), then Hope, Samuel, Julie
+     and Caroline. It stopped on B2F's bridge (24.45 (14,20)), unable to reach the lower level. No deaths;
+     10 `narrate` lines, and the log agrees.
+562. `[tool?]` world_graph lumps B2F's bridge (elevation 4) and the floor under it into one land region (24.45:1),
+     so `travel_to`/`walk_to` report the lower level unreachable from the bridge with no route via the lake.
+     `travel_to` gives bad_target for a waterfall tile and cannot plan a waterfall descent. Rock Smash rocks respawn
+     on re-entering a map, but travel still called a smashed rock "in the way" before that.
+563. `[puzzle]` The overseer answered q010 from the guide and world_graph's edges. Surf the upper lake, come down the
+     western waterfall ((7,10) to (7,14)) into the lower west pool, then take the island ladder at (19,12) (or land
+     at (13,18) and walk under the bridge to (5,26)) up to B1F south-west.
