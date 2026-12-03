@@ -1910,3 +1910,21 @@ Deaths: Penelope, Elpenor, Proteus, Zeus, Glaucus, Mentor. KO'd Claydol and Luna
      Tate & Liza battle + white-out with no run_end in the patched log and wrote run_end again (correct for a crash,
      wrong for a revival). Fixed by also dropping that battle's battle_start/battle_end and the whiteout (user chose
      this over a code revive; D-304). Checked with `save_game`: done, no run_end, run active.
+
+### odyssey-01-5 stretch 28: Mind Badge, then RUN LOST to Maxie (Space Center)
+Tate & Liza beaten with no deaths (badge 7, cap 46; Elpenor's Insomnia + Rage Fist on Mismagius first). Then Space
+Center grunts, then Maxie's double battle (Gliscor 42, Crobat 43, Ursaluna 43, Shiftry 43, Dodrio 43, Camerupt 44):
+Crobat, Ursaluna and Shiftry fell; all six of ours died (Mentor, Lotos, Penelope, Zeus, Elpenor, Proteus); white-out,
+run_end e017536. No save after the Mossdeep heal. 7 `narrate` lines (asked 25+). 197 tool calls.
+
+525. `[play]` The loss: Dodrio (Extreme Speed, Drill Peck, Thunderous Kick, High Horsepower) outsped the team and was
+     left alive for five turns; repeated switches in doubles gave both foes free hits (Mentor died from full on a
+     switch-in). Zeus's Electric moves had no target but Crobat. Reserves (Calypso, Antinous, Phemius, Glaucus) stayed
+     in the PC.
+526. `[bug?]` Mentor's switch-in preview `worst_hit` listed High Horsepower/Close Combat but not Thunderous Kick,
+     which then did 170/277. Thunderous Kick also hit Ghost Elpenor for 40, so its type or an ability in this ROM is
+     not what the player assumed. To check whether the preview's worst-hit ranking skips a move. Not fixed.
+527. `[rough]` `choose_party` returns not_live_checked in a live run: after a faint use `battle_turn({"switch":
+     nick})`. A mid-turn-faint switch inside `orders` returned not_my_turn; the plain switch form worked.
+528. `[ruling-check]` The player used `walk_to` inside the Mossdeep gym against D-303; it took the exit and reset the
+     statues once. `heal_at_center`/`travel_to` no_path from stale grunt blockers; `walk_to` got past.
