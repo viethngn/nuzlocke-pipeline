@@ -28,7 +28,8 @@ from pipeline.rom.field_moves import field_move_badges, field_move_rule
 from pipeline.state.reader import MAP_OFFSET, Obj
 from pipeline.world import behaviors as B
 from pipeline.world.world import warp_landing, warps
-from pipeline.world.graph import DYNAMIC_MAP, REGION_RULES, WARP_ID_NONE, Graph, MapSource, map_regions
+from pipeline.world.graph import (DYNAMIC_MAP, REGION_RULES, WARP_ID_NONE, Graph, MapSource, label_states, map_regions,
+                                  region_at, regions_of)
 from pipeline.world.mapdata import MAP_TYPE_UNDERWATER
 from pipeline.world.reach import MACH_BIKE
 
@@ -203,7 +204,7 @@ class GateView:
     True/False when the HM is known to be in the bag / not, None when the TM/HM pocket can not be read.
     A field move needs `hm_badges[move]` and, by `rule` (field_move_rule): "hm_in_bag" the HM in the bag,
     "party_knows" a party member that knows it (`party_knows`: move -> True/False, None when the party is unread),
-    None (no single rule read) both."""
+    None (no single rule read) both, "hm_can_learn" the HM and a party member that knows or can learn it (`party_can`)."""
     badges: set[int] | None = None
     hm: dict[str, bool | None] = field(default_factory=dict)
     flag: object = lambda n: False
@@ -217,6 +218,7 @@ class GateView:
     hm_badges: dict[str, int] = field(default_factory=lambda: field_move_badges(None))
     rule: str | None = "hm_in_bag"
     party_knows: dict[str, bool | None] = field(default_factory=dict)
+    party_can: dict[str, bool | None] = field(default_factory=dict)
     trainer_beaten: object = lambda tid: None        # GameState.trainer_beaten: None when not readable
     trainer_name: object = lambda tid: f"trainer {tid}"  # id -> "Cooltrainer Mary (trainer 89) at (4,94) of map 8.1"
     live_warps: tuple | None = None                  # (map key, {(x, y)}): the player's map's warps a step takes now
@@ -309,8 +311,8 @@ class GateView:
             return (True, None) if i in self.key_items else (
                 False, f"a step trigger past {tuple(edge['at'])} of map {edge['map']} turns you back unless you carry "
                        f"{self.item_names.get(i, f'item {i}')}")
-        if g in ("ledge", "slope", "current"):
-            return True, None
+        if g in ("ledge", "slope", "current") or (g == "waterfall" and edge.get("down")):
+            return True, None       # a waterfall carries a surfer down by itself
         move = GATE_MOVE.get(g)
         if move is None:
             return False, f"unknown gate {g}"
@@ -327,7 +329,14 @@ class GateView:
                 return False, f"{move}: the TM/HM pocket is unverified or not discovered, so the HM is unknown (not guessing)"
             if not have:
                 return False, f"{move} needs its HM in the bag (not there)"
-        if self.rule != "hm_in_bag":
+        if self.rule == "hm_can_learn":
+            can = self.party_can.get(move)
+            if can is None:
+                return False, (f"{move}: the party or extracted/learnsets.json is unread, so whether a member can learn "
+                               "it is unknown (not guessing)")
+            if not can:
+                return False, f"{move} needs a party member that can learn it (none in the party can)"
+        elif self.rule != "hm_in_bag":
             knows = self.party_knows.get(move)
             if knows is None:
                 return False, f"{move}: the party is unread, so whether a member knows it is unknown (not guessing)"
@@ -675,10 +684,11 @@ class Nav:
 
 # -- executor side ------------------------------------------------------------------------------
 
-def _region_at(label: dict, here: tuple[int, int]) -> int | None:
-    """The region of `here`, or of the nearest labelled tile within 2 (a warp tile or a doormat the flood fill left out)."""
+def _region_at(label, here: tuple[int, int], elev: int | None = None) -> int | None:
+    """The region of `here` (on a bridge tile, the one of the player's elevation `elev`), or of the nearest labelled
+    tile within 2 (a warp tile or a doormat the flood fill left out)."""
     if here in label:
-        return label[here]
+        return region_at(label, here, elev)
     for r in (1, 2):
         for dx in range(-r, r + 1):
             for dy in range(-r, r + 1):
@@ -759,6 +769,7 @@ class TravelMixin:
         badges = set(state.badges) if state.badges is not None else None
         hm: dict[str, bool | None] = {}
         knows: dict[str, bool | None] = {}
+        can: dict[str, bool | None] = {}
         hm_badges = field_move_badges(self.profile)
         items = self._item_table()
         try:
@@ -775,11 +786,16 @@ class TravelMixin:
             pocket, unverified, keys, unread = None, True, None, set()
         known = isinstance(pocket, list) and not unverified
         have = {r["id"] for r in pocket} if known else set()
+        rule = field_move_rule(self.profile)
+        ls = getattr(self, "_fly_learnsets", dict)() if rule == "hm_can_learn" and state.party else {}   # FlyMixin's
         for it in items.values():
             mv = it.get("tm_move_name")
             if mv in hm_badges and str(it.get("name", "")).lower().startswith("hm"):
                 hm[mv] = (it["id"] in have) if known else None
                 knows[mv] = any(not m.is_egg and it.get("tm_move") in m.moves for m in state.party) if state.party else None
+                if knows[mv] is not None:       # knows it, or its species' learnset has the move as a TM/HM (D-320)
+                    can[mv] = knows[mv] or (any(not m.is_egg and it.get("tm_move") in (ls.get(str(m.species)) or {})
+                                                .get("tm", ()) for m in state.party) if ls else None)
         read = len(state.flags or b"")      # an unread flag is None (falsy, as before; a var_when check needs it read)
         try:        # the player's map as it is now: a warp event no step takes yet (a door a script places later) is shut
             world = self.world_cache.get(self.client, self.profile, self.rom, state)
@@ -788,7 +804,8 @@ class TravelMixin:
             live = None
         return GateView(badges, hm, lambda n: state.flag(n) if read > n // 8 else None, self._nav().flag_setters, keys,
                         {it["id"]: it["name"] for it in items.values() if "id" in it and it.get("name")}, unread,
-                        var=map_var(state), hm_badges=hm_badges, rule=field_move_rule(self.profile), party_knows=knows,
+                        var=map_var(state), hm_badges=hm_badges, rule=rule, party_knows=knows,
+                        party_can=can,
                         trainer_beaten=state.trainer_beaten, trainer_name=self._trainer_where, live_warps=live)
 
     def _trainer_where(self, tid: int) -> str:
@@ -861,7 +878,7 @@ class TravelMixin:
         live grid joins the player to it (a live region that joins two nodes, a sealed pocket or an unread room is not
         placed)."""
         label, node_id = self._regions(f"{state.map_group}.{state.map_num}")
-        i = _region_at(label, (state.x, state.y))
+        i = _region_at(label, (state.x, state.y), state.elevation)
         if i is None or (state.x, state.y) in label:
             return None if i is None else node_id(i)
         live = self._live_nodes(state, world)
@@ -879,9 +896,10 @@ class TravelMixin:
                                   nav.graph.notes.get("objects moved by scripts"), nav.graph.notes.get("step trigger gates"))
         except Exception:  # noqa: BLE001 - no live grid to read: the live view adds nothing
             return None
-        mine = _region_at(live, (s.x, s.y))
+        mine = _region_at(live, (s.x, s.y), s.elevation)
         label, node_id = self._regions(key)
-        return {node_id(label[t]) for t, i in live.items() if i == mine and t in label} if mine is not None else set()
+        return {node_id(region_at(label, t, e)) for t, e, i in label_states(live) if i == mine and t in label} \
+            if mine is not None else set()
 
     def _flagged_blockers(self, blocked_by, gates) -> list[dict]:
         """[{gate, at, why}] for each bumped object whose template a story flag hides (gate flag_clear:<n>): what is in
@@ -1065,10 +1083,13 @@ class TravelMixin:
             (key,) = tgt["maps"]
             label, node_id = self._regions(key)
             if tile not in label:
-                err = f"tile {tile} on map {key} is not walkable"
+                near = min(label, key=lambda t: (abs(t[0] - tile[0]) + abs(t[1] - tile[1]), t[1], t[0]), default=None)
+                err = f"tile {tile} on map {key} is not walkable" + (
+                    f" (a waterfall, an obstacle or a wall); the nearest tile one can stand or surf on is {near}"
+                    if near else "")
                 return res("failed", "bad_target", hint=f"{err}; nothing was pressed: name a tile one can stand on",
-                           error=err)
-            goal_nodes = {node_id(label[tile])}
+                           error=err, **({"nearest": list(near)} if near else {}))
+            goal_nodes = {node_id(i) for i in regions_of(label, tile)}     # a bridge tile: either level is a goal
         gates = self._gate_view(s)
 
         def reached(st) -> bool:
@@ -1329,7 +1350,7 @@ class TravelMixin:
         if at != (0, 0):      # shortcut: (0, 0) is how the graph stores a map script's ride (no tile); a real one is lost
             label, node_id = self._regions(key)
             near = [(at[0] + dx, at[1] + dy) for dx, dy in DELTA.values()]
-            near = [t for t in near if t in label and node_id(label[t]) == edge["from"]]
+            near = [t for t in near if edge["from"] in map(node_id, regions_of(label, t))]
             if near:
                 stand = min(near, key=lambda t: abs(t[0] - s.x) + abs(t[1] - s.y))
                 ride.update(stand=list(stand), face=next(d for d, v in DELTA.items()
@@ -1363,8 +1384,8 @@ class TravelMixin:
             tiles = [tuple(e["at"])]
             if e["gate"] == "prompt_door":      # walked to a tile in front of the door, never onto it (_prompt_door)
                 label, node_id = self._regions(e["map"])
-                tiles = [t for dx, dy in DELTA.values() if (t := (e["at"][0] - dx, e["at"][1] - dy)) in label
-                         and node_id(label[t]) == e["from"]]
+                tiles = [t for dx, dy in DELTA.values() if e["from"] in map(node_id, regions_of(
+                         label, (t := (e["at"][0] - dx, e["at"][1] - dy))))]
             return any(t == (s.x, s.y) or plan_path(world, (s.x, s.y), s.elevation, t, s.objects,
                                                     swim=nav.nodes[e["from"]]["kind"] == "water") is not None
                        for t in tiles)
@@ -1517,6 +1538,9 @@ class TravelMixin:
             if d is None:
                 return {"status": "failed", "reason": "no_obstacle_found", "steps": steps,
                         "hint": f"nothing to use {gate} on next to {at}"}
+            if gate == "waterfall" and d != "up":
+                # only a surfer facing north is offered Waterfall; any other way onto it, it carries him down
+                return self._cross(nav, edge, s, world, avoid_grass, grass, leg, steps, fight, confirm, detour)
             if d != "present-gone":
                 r = self._field_move(GATE_MOVE[gate], d)
                 r["steps"] = r.get("steps", 0) + steps
@@ -1542,7 +1566,7 @@ class TravelMixin:
         opens = f" (it opens {' and '.join(leg['needs'])})" if leg.get("needs") else ""
 
         def mine(t):
-            return t in label and node_id(label[t]) == edge["from"]
+            return edge["from"] in map(node_id, regions_of(label, t))
 
         fronts = sorted(((d, (at[0] - dx, at[1] - dy)) for d, (dx, dy) in DELTA.items() if mine((at[0] - dx, at[1] - dy))),
                         key=lambda df: abs(df[1][0] - s.x) + abs(df[1][1] - s.y))
@@ -1649,8 +1673,7 @@ class TravelMixin:
         for d, (dx, dy) in DELTA.items():
             t = (at[0] + dx, at[1] + dy)
             if gate == "surf":
-                li = label.get(t)
-                if li is not None and node_id(li) == to_id:
+                if to_id in map(node_id, regions_of(label, t)):
                     return d
             elif gate == "waterfall":
                 if world.in_bounds(*t) and B.MB_WATERFALL == world.behavior(*t):
@@ -1711,8 +1734,8 @@ class TravelMixin:
         if self._bike_state() is None:
             return {"status": "failed", "reason": "bike_state_unverified", "steps": 0, "hint": BIKE_UNVERIFIED}
         label, node_id = self._regions(edge["map"])
-        frm = {t for t, li in label.items() if node_id(li) == edge["from"]}
-        to = {t for t, li in label.items() if node_id(li) == edge["to"]}
+        frm = {t for t, _e, li in label_states(label) if node_id(li) == edge["from"]}
+        to = {t for t, _e, li in label_states(label) if node_id(li) == edge["to"]}
         lines = sorted(self._ride_lines(s, world, frm, to), key=lambda ln: (abs(ln["start"][0] - s.x)
                                                                              + abs(ln["start"][1] - s.y)))
         last = {"status": "failed", "reason": "no_ride_line", "steps": 0,
@@ -1799,7 +1822,7 @@ class TravelMixin:
         label, node_id = self._regions(key)
         at = tuple(edge["at"])
         swim = nav.nodes[edge["from"]]["kind"] == "water"     # the player stands on the from side: surfing there
-        cands = sorted((t for t, li in label.items() if node_id(li) == to_id),
+        cands = sorted({t for t, _e, li in label_states(label) if node_id(li) == to_id},
                        key=lambda t: (abs(t[0] - at[0]) + abs(t[1] - at[1]), t[1], t[0]))[:CROSS_CANDIDATES]
         last = {"status": "failed", "reason": "unreachable", "steps": steps}
         for t in cands:

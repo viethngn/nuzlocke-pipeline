@@ -32,7 +32,9 @@ def field_move_badges(profile) -> dict[str, int]:
 
 
 def field_move_rule(profile) -> str | None:
-    return field_moves(profile).get("rule")
+    # "hm_can_learn": the HM in the bag and a party member that can learn the move (D-320's unlearned_hm_use, D-337)
+    fm = field_moves(profile)
+    return "hm_can_learn" if fm.get("unlearned_hm_use") is True else fm.get("rule")
 
 
 def find_field_moves(scripts: list[dict]) -> dict:
