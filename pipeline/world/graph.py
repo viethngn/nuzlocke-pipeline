@@ -60,7 +60,7 @@ _DELTA = {b: (dx, dy) for dx, dy, b in _DIRS.values()}
 OBJ_ELEVATION, EV_ELEVATION, CO_VAR, CO_VALUE = 8, 4, 6, 8   # object template; coord / bg event
 # The version of the rules that split a map into regions (node ids). Bump it when such a rule changes: a stored graph
 # with an older number has node ids the live regions no longer match (travel refuses it, world_graph_stale).
-REGION_RULES = 7         # 5: muddy slopes and Acro Bike tiles are no region floor (one-way `slope` edges)
+REGION_RULES = 8         # 5: muddy slopes and Acro Bike tiles are no region floor (one-way `slope` edges)
                          # 6: an underwater map is one floor kind (land and water tiles are one region)
                          # 7: a cracked floor's hole is no region floor (it drops you; falls are not edges)
                          # 8: land regions per level: a 15 tile keeps the elevation one came with (a bridge, D-337)
