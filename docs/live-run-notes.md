@@ -2095,3 +2095,7 @@ lines. No in-game save this stretch.
      (`heal_at_center` still says nurse_not_found there) and benched Zeus (Lv50) at the lobby PC (6,1). Then it saved
      at (6,2). The party is Penelope 49, Calypso 48, Phemius 49, Elpenor 47 and Lotos 45 (still a Lombre; the earlier
      "Ludicolo" was a misread). `next_boss`: Sidney, cap 49, segment elite-four-1, so the cap runs per Elite Four member.
+570. `[ruling]` User, 2026-12-04: one level cap for the whole Elite Four + Champion run, the Champion's highest level
+     (58 on Seaglass: Wallace's Milotic), because the series allows no return to a PC. The engine had the cap per
+     member (49 for Sidney). A rules key `level_cap.league: champion` is being built (D-338); the run's rules.yaml
+     gets it once that is live. Also: stock up on healing and PP-restoring items before entering.
