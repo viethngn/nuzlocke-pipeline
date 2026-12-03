@@ -1988,9 +1988,10 @@ pocket (24.81 centre), climbed to the top, and the Rayquaza scene played. Then `
 member can use Fly (HM02 "not compatible" on four; Aeolus, the Wingull, is in the PC). No Escape Rope. 8 `narrate`
 lines. No in-game save this stretch.
 
-544. `[play]` Trapped: per world_graph.json the pocket (24.81:1), 4F-west (24.82:0), 5F (24.84) and the top (24.85)
-     link only to each other; the only drops left are the top floor's cracked tiles, landing unknown. The pillar is
-     one-way without Fly, Dig, Teleport or an Escape Rope. Lesson: bring a Fly user (or an Escape Rope) before the
-     Sky Pillar.
+544. `[play]` Not a softlock (user, 2026-12-04, from a Reddit answer): on the way down you just drop through the
+     upper floors' cracked tiles, one floor at a time. The overseer misjudged it from world_graph.json, which keeps
+     cracked tiles as `mach` gates and has no fall edges between floors, so the pocket looked closed. Nobody tried the
+     top floor's cracked tiles before the recovery (545). Worth a look: the graph could model cracked-tile falls as
+     one-way edges.
 545. `[recovery]` User ruling: recovered to milestone-catch-e018793.ss0 (Sky Pillar 3F, right after Troy's catch) to
      undo the softlock. The player walks down, takes Aeolus (Fly) and Escape Ropes, and climbs again.
