@@ -540,7 +540,7 @@ TOPICS: dict[str, dict] = {
                          " on a battle (also when called while one is open or starting), dialogue or an unexpected "
                          "prompt: call it again with the same target to resume from where you stand. on_wild=\"run\" "
                          "(default \"stop\"; also on heal_at_center, buy and sell): a wild battle the rules judge no "
-                         "area's one chance (area_used, dupe, not_counted) is run from (intro paged, RUN) and the trip "
+                         "area's one chance (area_used, dupe, not_counted, exempt) is run from (intro paged, RUN) and the trip "
                          "goes on; `wild_runs` lists each {species, level, area, verdict}. It never runs from a counted "
                          "encounter, a shiny (or an unread one), a trainer or a double battle, or past a failed RUN: "
                          "then it stops on the battle as today, `wild_not_run` saying why. failed/loop: a "
