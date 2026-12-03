@@ -1921,9 +1921,12 @@ run_end e017536. No save after the Mossdeep heal. 7 `narrate` lines (asked 25+).
      left alive for five turns; repeated switches in doubles gave both foes free hits (Mentor died from full on a
      switch-in). Zeus's Electric moves had no target but Crobat. Reserves (Calypso, Antinous, Phemius, Glaucus) stayed
      in the PC.
-526. `[bug?]` Mentor's switch-in preview `worst_hit` listed High Horsepower/Close Combat but not Thunderous Kick,
-     which then did 170/277. Thunderous Kick also hit Ghost Elpenor for 40, so its type or an ability in this ROM is
-     not what the player assumed. To check whether the preview's worst-hit ranking skips a move. Not fixed.
+526. `[checked: no fault]` The player blamed the switch-in preview for Mentor's death. The logged preview (e017471)
+     was right: Thunderous Kick 52.7-62% (real 170/277 = 61.4%, so the calc has its type right; it is not Fighting
+     here, as it also hit Ghost Elpenor), `worst_hit` = High Horsepower 88.8-104.3% (by design the single hardest
+     move), and the warning said "a critical hit from Leaf Blade can KO Mentor" and "Shiftry (Leaf Blade) and Dodrio
+     (High Horsepower) together can KO Mentor at 277/277 HP". Both foes then hit Mentor (TK, then a crit Leaf Blade).
+     A misread of a correct warning, not a tool bug.
 527. `[rough]` `choose_party` returns not_live_checked in a live run: after a faint use `battle_turn({"switch":
      nick})`. A mid-turn-faint switch inside `orders` returned not_my_turn; the plain switch form worked.
 528. `[ruling-check]` The player used `walk_to` inside the Mossdeep gym against D-303; it took the exit and reset the
