@@ -160,7 +160,6 @@ def _with_post_game():
     return d
 
 
-@pytest.mark.xfail(strict=True, reason="level_cap takes segments[-1] as the Champion; a later segment lifts the cap")
 def test_the_league_cap_is_the_segment_of_kind_champion_not_the_last():
     segs = _with_post_game()["segments"]
     assert level_cap(segs, CHAMP, 8, None, None) == 58
@@ -195,3 +194,75 @@ def test_rules_text_is_truthful_for_both_values():
     assert "custom" in other and "Champion's highest" in other
     off = " ".join(rules_briefing({"level_cap": {"enabled": False, "league": "champion"}}))
     assert "whole league" not in off and "Champion's highest" not in off
+
+
+# 6: the cap is lifted from the first Elite Four battle on (D-339) ----------------------------------------------------
+def sidney(eng, end=None, trainer="ELITE FOUR SIDNEY", lead=None):
+    opp = [{"species": lead, "level": 46}] if lead else []
+    eng.ledger.apply({"id": "s1", "type": "battle_start",
+                      "data": {"kind": "trainer", "opponent": opp, **({"trainer": trainer} if trainer else {})}})
+    if end:
+        eng.ledger.apply({"id": "s2", "type": "battle_end", "data": {"outcome": end}})
+    return eng
+
+
+def test_the_cap_is_enforced_before_the_first_elite_four_battle(env):
+    eng = sidney(champ_engine(env), "won", trainer="COOLTRAINER ALBERT")      # a Victory Road trainer changes nothing
+    assert eng.cap(8) == 58 and not eng.cap_unread(8)
+    assert eng.check("bench", {"slot": 2}, st(party=[mon(100, level=5), lvmon(level=59)], badges=8)) is None
+    assert "level cap 58" in eng.check("use_item", {"item": "Rare Candy", "slot": 1}, st(party=[lvmon(level=58)], badges=8))
+
+
+@pytest.mark.parametrize("end", [None, "won"])         # from the battle's start (open), and after it
+def test_the_cap_is_lifted_once_the_league_has_begun(env, end):
+    eng = sidney(champ_engine(env, storage=pc_storage(box1=[lvmon(501, 59, "Tall")])), end)
+    big = st(party=[lvmon(100, 5, "Small"), lvmon(301, 59, "Big")], badges=8)
+    assert eng.cap(8) is None and not eng.cap_unread(8)
+    assert "lifted for the rest of the league" in eng.check("bench", {"slot": 2}, big)    # a Lv 59 is not over any cap
+    assert eng.check("unbench", {"box": 1, "box_slot": 1}, big) is None
+    assert eng.check("use_item", {"item": "Rare Candy", "slot": 2}, big) is None        # no cap_unknown either
+    ex = L.Extracted(env[0])
+    t = L.team(ex, eng.ledger, NS(**{**vars(big), "money": 0}), eng.rules)
+    assert t["level_cap"] is None and "unknown" not in t and "lifted" in t["level_cap_lifted"]
+    assert all("over_cap" not in p.get("standing", {}) for p in t["party"])
+    nb = L.next_boss(ex, eng.ledger, big, eng.rules)
+    assert nb["cap"] is None and "lifted" in nb["cap_lifted"] and "cap" not in nb.get("unknown", [])
+    snap = snapshot_from(NS(**{**vars(big), "party": [], "money": 0}), NS(), None, {"bosses": _bosses()}, None, None,
+                         rules=eng.rules, ledger=eng.ledger)
+    assert snap["level_cap"] is None and "lifted" in snap["level_cap_lifted"]
+
+
+def test_an_unnamed_battle_lifts_the_cap_only_by_a_league_lead(env):
+    assert sidney(champ_engine(env), trainer=None, lead=262).cap(8) is None             # Sidney's lead
+    assert sidney(champ_engine(env), trainer=None, lead=999).cap(8) == 58               # anyone else's
+    assert sidney(champ_engine(env), trainer=None).cap(8) == 58                         # unread: still enforced
+
+
+def test_per_boss_is_never_lifted(env):
+    assert sidney(champ_engine(env, "per_boss")).cap(8) == 49
+    assert sidney(champ_engine(env, "per_boss"), "won").cap(8) == 51
+
+
+def test_a_refold_keeps_the_lift(tmp_path):
+    from pipeline.nuzlocke.engine import RulesEngine
+    from pipeline.nuzlocke.rules import load_rules
+    ext, run = tmp_path / "ext", tmp_path / "run"
+    ext.mkdir()
+    run.mkdir()
+    shutil.copy(FIX, ext / "bosses.json")
+    (run / "rules.yaml").write_text("level_cap:\n  league: champion\n")
+    evs = [{"id": "e1", "type": "badge", "data": {"badge": 8}},
+           {"id": "e2", "type": "battle_start", "data": {"kind": "trainer", "opponent": []}},
+           {"id": "e3", "type": "battle_info", "data": {"battle_start": "e2", "trainer": "ELITE FOUR SIDNEY"}},
+           {"id": "e4", "type": "battle_end", "data": {"outcome": "won"}}]
+    (run / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in evs))
+    eng = RulesEngine(run, load_rules(run), ext)
+    assert eng.cap(8) is None and not eng.cap_unread(8)
+    (run / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in evs[:2]))   # started, name unread
+    assert RulesEngine(run, load_rules(run), ext).cap(8) == 58
+
+
+def test_rules_text_says_the_cap_is_lifted():
+    champ = " ".join(rules_briefing({"level_cap": {"source": "next_gym_leader_highest", "league": "champion"}}))
+    assert "lifted for the rest of the league" in champ
+    assert "lifted" not in " ".join(rules_briefing({"level_cap": {"source": "next_gym_leader_highest"}}))
