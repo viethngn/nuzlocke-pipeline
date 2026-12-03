@@ -1976,3 +1976,8 @@ Maxie beside it; q007 asked. 7 `narrate` lines in the log (the player reported 1
      unreachable because `walk_to` said so; Surf needs `travel_to` or a step onto the water.
 541. `[ruling-check]` q007 answered by the overseer from mrwalkthroughs part 25 (user: "If you can answer then answer
      it"): surf west from the gym to Steven, follow him to the Cave of Origin, Wallace on B1F, answer Sky Pillar.
+542. `[play]` After q007: Steven, Cave of Origin, Wallace (answered Sky Pillar). Catches: Arete (Clamperl 29,
+     Underwater) and Ogygia (Luvdisc 17, Route 128). Stretch 30 ended saved at the Sky Pillar entrance 24.77 (6,16),
+     no deaths; Zeus 54/130. 14 `narrate` lines this stretch (better; still short of 25).
+543. `[rough]` `travel_to("Sky Pillar")` no_path ("story at 0.7" gate) from inside the Cave of Origin / north
+     Sootopolis; surfing out and targeting Route 128 first worked.
