@@ -2041,3 +2041,7 @@ lines. No in-game save this stretch.
      minigame (map 0.57) until it lands.
 556. `[ruling]` User: in Seaglass the Pokémon that uses an HM field move must be in the party and able to learn it
      (it need not know it). The lessons board's "badge + HM in the bag" line was incomplete and is corrected.
+557. `[rules]` odyssey-01-6's rules.yaml gained `encounters.exempt_maps` for "0.57" and "0.61" (the Scuba Safari
+     minigame, D-330; old file kept as rules.yaml.pre-d330), so it no longer matches run.json's `rules_hash`. Remove
+     the key once HM07 is won. The live server picks up the code after main was pulled into the main checkout
+     (PR #4) and nuz was reconnected.
