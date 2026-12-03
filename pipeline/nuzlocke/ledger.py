@@ -10,6 +10,8 @@ UNUSABLE_GIFT = ("{} is an unusable gift (D-177): box it now with pc_deposit; wh
                  "out: a white-out under the run's white-out rule (D-206). In a wild battle answer no at \"Use next "
                  "POKeMON?\" and flee")
 
+EXEMPT_CATCH = UNUSABLE_GIFT.replace("an unusable gift (D-177)", "an exempt catch (rules.yaml exempt_maps, D-330)")
+
 
 def mon_key(personality, species, shed=frozenset()) -> int | None:
     """The id of an owned Pokémon. CreateShedinja (evolution_scene.c) makes Shedinja as a CopyMon of the evolving
@@ -37,6 +39,7 @@ class RunLedger:
         self.nicknames: set[str] = set()
         self.unnamed: dict[int, int | None] = {}     # mon_key -> species: a nickname_missing note no nickname cleared yet
         self.unusable: set[int] = set()              # mon_keys of gifts that came after their area was used (D-177)
+        self.exempt: set[int] = set()                # mon_keys caught on an exempt map (D-330): also in `unusable`
         self.fielded: set[int] = set()               # unusable gifts a battle sent out at its start (D-209): box them
         self.catch_unread: dict | None = None        # the latest catch's data and id while its personality is unread
         self.temporary: set[int] = set()             # mon_keys of a party a script lent (temporary_party): never ours
@@ -131,6 +134,8 @@ class RunLedger:
         elif t == "catch":
             self.balls_received = self.balls_received or ev.get("id")     # a catch proves a ball was owned
             self._owned(d, "catch", self._enc_area.get(d.get("encounter")))
+            if d.get("exempt") and d.get("personality") is not None:
+                self._exempt(self.key(d))
             if d.get("in_party") is False:
                 self.boxed.add(self.key(d))
             self.catch_unread = {**d, "id": ev.get("id")} if d.get("personality") is None else None
@@ -156,6 +161,8 @@ class RunLedger:
                 self.boxed.add(self.key(d))
             self._owned({**c, "personality": d.get("personality"), "nickname": d.get("name")}, "catch",
                         self._enc_area.get(c.get("encounter")))
+            if c.get("exempt") and self.key(d) is not None:
+                self._exempt(self.key(d))
         elif t == "rule_note" and d.get("note") == "unusable_fielded" and self.key(d) is not None:
             self.fielded.add(self.key(d))
         elif t == "rule_note" and d.get("note") == "temporary_party":
@@ -194,11 +201,16 @@ class RunLedger:
         elif t == "run_end":
             self.run_over = True
 
+    def _exempt(self, k: int) -> None:
+        """D-330: a catch on an exempt map is kept, named and never fielded, as an unusable gift (D-177)."""
+        self.exempt.add(k)
+        self.unusable.add(k)
+
     def _owned(self, d: dict, via: str | None = None, area_key: str | None = None) -> None:
         fam = d.get("family")
         if fam is None and d.get("species") is not None:
             fam = self.families.get(d["species"])
-        if fam is not None:
+        if fam is not None and not d.get("exempt"):      # an exempt catch (D-330) is no dupe for later encounters
             self.families_caught.add(fam)
         if d.get("personality") is not None:
             k = self.key(d)

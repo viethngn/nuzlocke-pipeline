@@ -67,7 +67,7 @@ BUILDINGS_LISTED = 10
 TRY_DOORS = ". Call again with try_doors=True to walk there and try the door"
 STALE_HINT = "the world data was extracted before the current walk rules: re-extract it (nuz extract)"
 SIDE_OFF = {"north": (0, -1), "south": (0, 1), "west": (-1, 0), "east": (1, 0)}
-WILD_RUN_VERDICTS = ("area_used", "dupe", "not_counted")   # the rules' verdicts that are no area's one chance
+WILD_RUN_VERDICTS = ("area_used", "dupe", "not_counted", "exempt")   # the rules' verdicts that are no area's one chance
 
 
 _norm = norm_words      # field.py and mart.py import it by this name

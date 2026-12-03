@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
@@ -37,6 +37,7 @@ class Rules:
     battle_items: bool = True           # battle.items_allowed: False refuses battle_turn({"item": ...})
     graveyard_box: object = "last"      # "last", a 1-based box number or a box name
     watchdog_goals: int = 25            # goals without progress before the result carries a watchdog block
+    exempt_maps: dict = field(default_factory=dict, hash=False)   # "group.num" -> reason: a catch there uses no area (D-330)
 
     @property
     def shedinja_separate(self) -> bool:
@@ -65,7 +66,19 @@ class Rules:
             battle_items=bool((d.get("battle") or {}).get("items_allowed", True)),
             graveyard_box=(d.get("pc") or {}).get("graveyard_box", "last") or "last",
             watchdog_goals=int((d.get("watchdog") or {}).get("goals_without_progress", 25)),
+            exempt_maps=_exempt_maps(enc.get("exempt_maps")),
         )
+
+
+def _exempt_maps(raw) -> dict:
+    """encounters.exempt_maps: {"group.num": reason}. An unquoted id is a YAML float ("0.10" reads 0.1), so only
+    strings are taken."""
+    if not isinstance(raw or {}, dict):
+        raise ValueError("rules.yaml encounters.exempt_maps must be a mapping of \"group.num\" map ids to a reason")
+    for k in raw or {}:
+        if not (isinstance(k, str) and re.fullmatch(r"\d+\.\d+", k)):
+            raise ValueError(f"rules.yaml encounters.exempt_maps: map id {k!r} must be a quoted \"group.num\" string")
+    return {k: str(v or "").strip() or "exempt map" for k, v in (raw or {}).items()}
 
 
 def load_rules(run_dir) -> Rules:

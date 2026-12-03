@@ -1453,6 +1453,9 @@ def rules_briefing(data: dict | None = None, label: str | None = None) -> list[s
                            else "Static and gift Pokemon are free: they do not use the area."))
     else:
         out.append("- No one-per-area limit: any wild Pokemon may be caught.")
+    if r.exempt_maps:
+        out.append(f"- Exempt maps ({', '.join(f'{k}: {v}' for k, v in r.exempt_maps.items())}): a catch there uses "
+                   "no area and is no dupe, but it is boxed for good and never used.")
     if r.shiny_clause:
         out.append("- Shiny clause: a shiny can always be caught and does not use the area.")
     if r.nicknames_required or r.nicknames_unique:
