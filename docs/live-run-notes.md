@@ -1937,3 +1937,16 @@ run_end e017536. No save after the Mossdeep heal. 7 `narrate` lines (asked 25+).
 529. `[setup]` odyssey-01-5 kept as lost (Maxie). odyssey-01-6 copies it without death/faint/run_end events and
      without the Maxie battle's start/end/white-out, resumed from stop-20261203-191632.ss0 (Mossdeep). Checked:
      `save_game` done, no run_end, `pc` all alive, cap 46.
+
+### odyssey-01-6 stretch 29: Maxie beaten, Antinous dies, stuck on a Seafloor Cavern boulder (q005)
+Maxie won (a Steven partner double battle; Crobat first, Calypso's Liquidation, Brine crit on Dodrio). Antinous
+(Dodrio 44) died to Ursaluna's Facade at 66 HP, after a Hyper Potion went to Elpenor instead (e017658). HM08 Dive,
+Super Rod. Catch: Eurylochus (Dunsparce 33, Seafloor Cavern 24.28). Stopped saved at 24.28 (12,12) on q005 (the
+room-1 boulder route). 8 `narrate` lines (asked 25+). About 140 calls.
+
+530. `[rough]` `travel_to "Seafloor Cavern"` said reached at the underwater entrance 24.27, not the cavern itself.
+531. `[rough]` `travel_to` 14.10 no_path until walked by hand (flag 756 door; grunts already beaten).
+532. `[rough]` `boss_info vs_party` scores only party members: the player withdrew Pokémon to score them.
+533. `[check]` The route gate puts the 24.28 boulder at (12,12) while the object reads (12,11): a gate/object offset
+     to look at. The player also saw (12,10) blocked after one push; the walkthrough (mrwalkthroughs part 24) says
+     "Smash the rock here and push the boulder upwards", so (12,10) may be an unseen Rock Smash rock.
