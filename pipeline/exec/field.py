@@ -20,6 +20,7 @@ from pipeline.exec.travel import PLACE_RE, STALE_HINT, _norm, door_stop_hint, ma
 from pipeline.rom import profile as profile_io
 from pipeline.exec.status import StatusMixin, status_name, status_word
 from pipeline.world import behaviors as B
+from pipeline.world.graph import label_states, region_at, regions_of
 from pipeline.world.mapdata import MAP_TYPE_UNDERWATER
 from pipeline.world.world import warps as world_warps
 
@@ -307,7 +308,7 @@ class FieldMixin(StatusMixin):
             return None
         key = f"{s.map_group}.{s.map_num}"
         label, node_id = self._regions(key)
-        start = label.get((s.x, s.y))
+        start = region_at(label, (s.x, s.y), s.elevation)
         if start is None:
             return None
         out = getattr(self._nav(), "out", {})
@@ -324,7 +325,7 @@ class FieldMixin(StatusMixin):
                 return keys[0] is not None and bool(keys[0].holds(int(g.split(":")[1])))
             return g.startswith(("flag_clear:", "item_ball:")) and (not s.flags or s.flag(int(g.split(":")[1])))
 
-        ids = {node_id(i): i for i in set(label.values())}
+        ids = {node_id(i): i for _t, _e, i in label_states(label)}
         seen, todo = {start}, [start]
         while todo:
             for e in out.get(node_id(todo.pop()), ()):
@@ -355,9 +356,9 @@ class FieldMixin(StatusMixin):
         foot = self._foot_regions(s)
         if foot is not None:
             label, seen, ids, out, walkable = foot
-            cands = [t for t in cands if label.get(t) in seen]
+            cands = [t for t in cands if regions_of(label, t) & seen]
             if not cands:          # name the closed gates on the way to the nearest tile's region (static view)
-                start = label.get((s.x, s.y))
+                start = region_at(label, (s.x, s.y), s.elevation)
                 back, cost, todo = {start: None}, {start: 0}, deque([start])
                 node = {i: n for n, i in ids.items()}
                 while todo:                # 0-1 BFS over this map's gate edges: the fewest closed gates on the way
