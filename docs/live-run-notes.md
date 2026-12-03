@@ -2106,3 +2106,9 @@ lines. No in-game save this stretch.
 572. `[run]` PR #5 merged (D-337..D-340) and pulled into the main checkout. odyssey-01-6/rules.yaml gets
      `level_cap.league: champion`; its sha256 goes from c7b1aa0c… (run.json's rules_hash) to 81ce382b…. Nothing checks
      the hash; the change is the user's ruling (notes 570-571).
+573. `[bug]` After the nuz reconnect the bridge closed every new connection (Errno 54), as in note 363: mGBA listened on
+     8888 with dead CLOSED/CLOSE_WAIT sockets from old clients. `stop.sh` could not save a state; restarted with
+     `./start.sh seaglass-3.0-b9f4d332 odyssey-01-6` from the battery save (lobby, saved 04:54). Several stale
+     `pipeline.mcp_server` processes from other sessions are still alive; likely cause not proven.
+574. `[run]` Stretch 34 dispatched: from the title screen, unbench Zeus, pick the six, train toward 58 on used areas,
+     stock Full Restores/Full Heals and PP restores, heal and save in the lobby, stop before Sidney.
