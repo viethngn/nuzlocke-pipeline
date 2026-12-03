@@ -3552,3 +3552,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** The user asked to continue the same way as 1.5 after the Maxie loss.
 - **Cost if wrong / revisit when:** each revival repeats a hand log patch; if more follow, the code-level revive offered under D-304 would be cheaper and keep the history whole.
 - **Refs:** runs/odyssey-01-5 (archive), runs/odyssey-01-6; D-304, D-305; docs/live-run-notes.md 529.
+
+### D-307 · 2026-12-04 · rom:seaglass: Fly needs a party Pokémon that CAN learn Fly, not one that knows it
+- **By:** user
+- **Scope:** rom:seaglass-3.0-b9f4d332 (the `fly` tool's check is general)
+- **Decision:** In Seaglass a Pokémon does not need to learn Fly to use it, but the party must hold a Pokémon that can learn Fly (HM02-compatible), with HM02 in the bag. `fly`'s no_fly_user check (D-297/D-299: a healthy party member that KNOWS Fly) is too strict here: it refuses a party whose Fly user is compatible but has not learned it. The s31 refusal itself was right (the four tried were not compatible). The tool fix is open: it must read what the game shows (the party submenu's Fly entry, or the ROM's own compatibility data), with no hack-specific code. Until then a Fly user must know Fly (Aeolus does).
+- **Why:** The user stated the mechanic after the overseer called the knows-Fly check an open point (notes 547).
+- **Cost if wrong / revisit when:** with the check unchanged, a Fly-compatible but untaught Pokémon is refused and a move slot is spent on Fly; fix it when the tool is next touched.
+- **Refs:** pipeline/exec/fly.py (no_fly_user); D-297, D-299; docs/live-run-notes.md 547, 550.
