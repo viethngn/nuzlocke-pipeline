@@ -2937,7 +2937,6 @@ def test_odd_exempt_ids_fail_loud_and_null_or_blank_load(env):
     assert make_engine(env, encounters={"exempt_maps": {"0.57": ""}}).rules.exempt_maps == {"0.57": "exempt map"}
 
 
-_BUG = pytest.mark.xfail(strict=True, reason="tester finding: the area-one-chance wording ignores exempt maps (D-330)")
 
 
 def _exempt_here(env, *, used):
@@ -2951,7 +2950,6 @@ def _exempt_here(env, *, used):
     return eng, st(map_=(0, 57), party=PARTY5)
 
 
-@_BUG
 def test_walk_note_on_an_exempt_map_does_not_call_it_the_areas_one_chance(env):
     eng, here = _exempt_here(env, used=False)
     eng.bag_reader = lambda: MASTER
@@ -2959,14 +2957,12 @@ def test_walk_note_on_an_exempt_map_does_not_call_it_the_areas_one_chance(env):
     assert note is None or "one chance" not in note, note
 
 
-@_BUG
 def test_find_encounter_on_an_exempt_map_does_not_warn_about_the_areas_one_encounter(env):
     eng, here = _exempt_here(env, used=False)
     msg = eng.check("find_encounter", {"method": "land"}, here)
     assert msg is None or "one encounter" not in msg, msg
 
 
-@_BUG
 def test_find_encounter_on_an_exempt_map_of_a_used_area_is_not_called_uncatchable(env):
     eng, here = _exempt_here(env, used=True)
     msg = eng.check("find_encounter", {"method": "land"}, here)
@@ -2980,3 +2976,18 @@ def test_unusable_warnings_name_an_exempt_catch_whatever_the_gift_rule(env):
         eng.ledger.apply({"id": "e1", "type": "catch", "data": {"personality": 900, "species": 10, "exempt": "x"}})
         w = unusable_warnings(eng, eng.ledger, st(party=PARTY5 + [mon(900, 10, nick="Argo")]), eng.rules)
         assert len(w) == 1 and "exempt catch" in w[0] and w[0].startswith("Argo")
+
+
+def test_exempt_maps_ids_with_leading_zeros_are_refused(env):
+    for bad in ("0.057", "00.57", "01.1"):
+        with pytest.raises(ValueError, match="leading zeros"):
+            make_engine(env, encounters={"exempt_maps": {bad: "x"}})
+    ok = {"0.0": "x", "10.57": "y"}
+    assert make_engine(env, encounters={"exempt_maps": ok}).rules.exempt_maps == ok
+
+
+def test_find_encounter_on_an_exempt_map_without_balls_says_nothing_can_be_caught(env):
+    eng, here = _exempt_here(env, used=True)
+    msg = eng.check("find_encounter", {"method": "land"}, here)
+    assert msg.startswith("encounter_at_risk: this map is exempt (Scuba Safari") and "nothing can be caught" in msg
+    assert eng.check("find_encounter", {"method": "land", "confirm": True}, here) is None

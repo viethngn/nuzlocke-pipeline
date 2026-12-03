@@ -76,8 +76,9 @@ def _exempt_maps(raw) -> dict:
     if not isinstance(raw or {}, dict):
         raise ValueError("rules.yaml encounters.exempt_maps must be a mapping of \"group.num\" map ids to a reason")
     for k in raw or {}:
-        if not (isinstance(k, str) and re.fullmatch(r"\d+\.\d+", k)):
-            raise ValueError(f"rules.yaml encounters.exempt_maps: map id {k!r} must be a quoted \"group.num\" string")
+        if not (isinstance(k, str) and re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)", k)):
+            raise ValueError(f"rules.yaml encounters.exempt_maps: map id {k!r} must be a quoted \"group.num\" "
+                             "string with no leading zeros")
     return {k: str(v or "").strip() or "exempt map" for k, v in (raw or {}).items()}
 
 

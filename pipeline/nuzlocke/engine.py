@@ -408,6 +408,12 @@ class RulesEngine:
                 return self._grind_unused(map_, self._method(tool, args))
             key = self.area_key(map_, self._method(tool, args))
             name = (self.areas.get(self.area_of(map_)) or {}).get("name") or key
+            if exempt := self._exempt_map(map_):    # D-330: no area at stake, used or not; only the balls matter
+                if args.get("walk") or args.get("confirm") or not self._no_balls():
+                    return None
+                return (f"encounter_at_risk: this map is exempt ({exempt}, rules.yaml exempt_maps): a battle here uses "
+                        "no area, but there are no Poké Balls in the bag, so nothing can be caught. Nothing was pressed: "
+                        "get Poké Balls first, or call again with confirm=True to go ahead")
             if key is not None and self._slot_used(map_, self._method(tool, args)):
                 grind = ("Use find_encounter(method=\"rod\", purpose=\"grind\")" if tool == "fish"
                          else "Pass purpose=\"grind\"")
@@ -618,11 +624,7 @@ class RulesEngine:
     def _encounter_risk(self, state) -> list[str]:
         """Why taking an unused area's one encounter now is risky: a warning the player can confirm past, never a refusal."""
         led, why = self.ledger, []
-        try:
-            balls = self.bag_reader().get("Poké Balls") if self.bag_reader is not None else None
-        except Exception:  # noqa: BLE001 - unread bag: no ball warning
-            balls = None
-        if balls == []:
+        if self._no_balls():
             if self.rules.count_from == "first_balls" and not led.balls_received:
                 return []          # never owned a ball: this encounter does not count, nothing is at stake
             why.append("no Poké Balls in the bag")
@@ -639,6 +641,17 @@ class RulesEngine:
         if party_whole(state) and len(living) == 1 and self._spare_living(state):
             why.append("only one living Pokémon in the party")
         return why
+
+    def _no_balls(self) -> bool:
+        """The Balls pocket reads empty (an unread bag is not empty: no warning)."""
+        try:
+            return (self.bag_reader().get("Poké Balls") if self.bag_reader is not None else None) == []
+        except Exception:  # noqa: BLE001 - unread bag: no ball warning
+            return False
+
+    def _exempt_map(self, map_) -> str | None:
+        """The rules' exempt_maps reason for this map (D-330), else None."""
+        return self.rules.exempt_maps.get(f"{map_[0]}.{map_[1]}") if map_ else None
 
     @staticmethod
     def _lead(state):
@@ -663,7 +676,7 @@ class RulesEngine:
                 if why.startswith("encounter_at_risk") else None
         map_ = [state.map_group, state.map_num]
         key = self.area_key(map_, method)
-        if not self.rules.first_per_area or key is None or (
+        if not self.rules.first_per_area or key is None or self._exempt_map(map_) or (
                 self.rules.count_from == "first_balls" and self._balls_received(lambda *a, **k: None, state) is False):
             return None
         name = (self.areas.get(self.area_of(map_)) or {}).get("name") or key
@@ -1361,7 +1374,7 @@ class RulesEngine:
         key = self.area_key(map_, method)
         used = self._slot_used(map_, method)
         balls = self._balls_received(put, after) if self.rules.count_from == "first_balls" else True
-        exempt = self.rules.exempt_maps.get(f"{map_[0]}.{map_[1]}") if map_ else None
+        exempt = self._exempt_map(map_)
         verdict, why, uses = self._verdict(area, used, fam, e.shiny, method, balls, exempt)
         data = {"area_id": area, "area_name": (self.areas.get(area) or {}).get("name"), "area_key": key,
                 "method": method, "species": e.species, "species_name": self.species.get(e.species, {}).get("name"),
