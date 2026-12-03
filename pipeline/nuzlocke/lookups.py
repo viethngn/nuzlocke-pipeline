@@ -839,7 +839,8 @@ def next_boss(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
     battles = getattr(ledger, "trainer_battles", None)
     i = segment_index(segs, n, ex.bosses, battles)
     if i is None:       # past the last badge without proof of which league boss was beaten
-        return {"badges": n, "segment": None, "cap": None, "unknown": ["segment", "cap"],
+        cap = _level_cap(segs, rules, n, ex.bosses, battles)    # known with level_cap.league "champion"
+        return {"badges": n, "segment": None, "cap": cap, "unknown": ["segment"] + (["cap"] if cap is None else []),
                 "error": "past the last badge the run's log cannot tell which league boss is next; use boss_info "
                          "by name", "did_you_mean": [s.get("boss") for s in segs[n:] if s.get("boss")]}
     seg = segs[i]

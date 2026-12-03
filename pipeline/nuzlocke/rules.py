@@ -30,6 +30,7 @@ class Rules:
     level_cap_enabled: bool = True
     over_cap: str = "bench"
     grinding: str = "up_to_cap"
+    league_cap: str = "per_boss"        # level_cap.league "champion": past the last badge, the Champion's cap (D-338)
     nicknames_required: bool = True
     nicknames_unique: bool = True
     repel_manipulation: str = "allowed"   # "forbidden" refuses use_repel
@@ -59,6 +60,7 @@ class Rules:
             level_cap_enabled=bool(cap.get("enabled", True)),
             over_cap=cap.get("over_cap", "bench"),
             grinding=cap.get("grinding", "up_to_cap"),
+            league_cap=_league_cap(cap.get("league", "per_boss")),
             nicknames_required=bool(nick.get("required", True)),
             nicknames_unique=bool(nick.get("unique", True)),
             repel_manipulation=str(enc.get("repel_manipulation", "allowed")),
@@ -80,6 +82,12 @@ def _exempt_maps(raw) -> dict:
             raise ValueError(f"rules.yaml encounters.exempt_maps: map id {k!r} must be a quoted \"group.num\" "
                              "string with no leading zeros")
     return {k: str(v or "").strip() or "exempt map" for k, v in (raw or {}).items()}
+
+
+def _league_cap(v) -> str:
+    if v not in ("per_boss", "champion"):
+        raise ValueError(f'rules.yaml level_cap.league must be "per_boss" or "champion", not {v!r}')
+    return v
 
 
 def load_rules(run_dir) -> Rules:
@@ -153,5 +161,8 @@ def level_cap(segments: list, rules: "Rules | None", badges: int | None, bosses=
     count). None = no cap, or unknown when the segment cannot be told (see segment_index; never segment 0 by default)."""
     if rules is not None and not rules.level_cap_enabled:
         return None
+    nb = sum(1 for s in segments or [] if s.get("kind", "badge") == "badge")
+    if rules is not None and rules.league_cap == "champion" and badges is not None and nb <= badges and nb < len(segments):
+        return segments[-1].get("cap")   # one cap for the whole league run: no way back to a PC (D-338)
     i = segment_index(segments, badges, bosses, battles)
     return None if i is None else segments[i].get("cap")
