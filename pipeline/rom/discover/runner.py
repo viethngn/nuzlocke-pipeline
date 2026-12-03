@@ -20,6 +20,7 @@ from pipeline.rom.discover.doubles import step_battle_doubles
 from pipeline.rom.discover.egg_hatch import step_egg_hatch
 from pipeline.rom.discover.field_menus import step_field_menus
 from pipeline.rom.discover.flags import step_flags
+from pipeline.rom.discover.hm_unlearned import step_hm_unlearned
 from pipeline.rom.discover.learn_move import step_learn_move
 from pipeline.rom.discover.load_map import step_load_map
 from pipeline.rom.discover.mart import step_mart
@@ -194,6 +195,13 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
                 return True
         return ("pending", out.pending["autoRun"])      # it ran (or could not start) and found nothing: say why
 
+    def s_hm_unlearned():       # test run: opens one party submenu, reads it, B out (never chooses an entry)
+        if only is None:
+            return False
+        from pipeline.nuzlocke.lookups import Extracted
+        ls = Extracted(rom_dir(profile.rom_id) / "extracted").learnsets if profile is not None else None
+        return step_hm_unlearned(c, out, profile, RomImage(rom_path) if rom_path is not None else None, items, ls)
+
     def s_trainer():
         step_trainer(c, ask, out)
 
@@ -221,7 +229,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
             ("flags", s_flags), ("pc_storage", s_pc_storage), ("naming_screen", s_naming_screen), ("mart", s_mart),
             ("battle_text_wait", s_battle_text_wait), ("egg_hatch", s_egg_hatch), ("run_state", s_run_state),
             ("load_map", s_load_map), ("title", s_title), ("pokenav", s_pokenav), ("battle_turn", s_battle_turn),
-            ("battle_flag", s_battle_flag)]
+            ("battle_flag", s_battle_flag), ("hm_unlearned", s_hm_unlearned)]
     plan = [(n, f) for n, f in plan if n in want]
     current = [""]
     if progress is not None:

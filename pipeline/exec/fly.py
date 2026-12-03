@@ -2,7 +2,7 @@
 
 The player picks the town; this only presses the way there and says what happened. Before any press it refuses what the
 game would refuse: a town not in extracted/fly.json or not visited yet (its FLAG_VISITED flag), a map whose type does not
-allow Fly, no healthy party member that knows Fly, the Fly badge missing (when the profile read it from this ROM).
+allow Fly, no healthy party member that knows or can learn Fly (learnsets.json), the Fly badge missing (when the profile read it from this ROM).
 Then: Start > POKéMON > the Fly user > its Fly entry > the Fly map. The map's cursor is driven blind: there is no RAM
 read of it in the profile, so it is first pushed into the grid's top-left corner (the cursor stops at the edges,
 expansion 1.9.3 region_map.c ProcessRegionMapInput_Full), then moved square by square to the town's first square
@@ -71,6 +71,11 @@ class FlyMixin:
                     out.append(None)
         return out
 
+    def _fly_learnsets(self) -> dict:
+        from pipeline import paths
+        from pipeline.nuzlocke.lookups import Extracted
+        return Extracted(paths.rom_dir(self.profile.rom_id) / "extracted").learnsets
+
     def fly(self, destination: str) -> dict:
         goal = {"type": "fly", "destination": destination}
         s = self._state()
@@ -107,19 +112,40 @@ class FlyMixin:
         if mt is not None and mt not in FLY_MAP_TYPES:
             return no("fly_not_allowed_here", f"this map's type is {MAP_TYPE_NAMES.get(mt, mt)}: the game allows Fly "
                       "only in towns, cities and on routes (\"Can't use that here\"). Go outside first")
-        users = []
+        ls = self._fly_learnsets()
+        users = []                  # (slot, mon, move names, knows Fly): knowers, then those that can learn it (D-320)
         for i, m in enumerate(s.party):
-            names = self._fly_move_names(m) if hasattr(m, "personality") else []
-            if not getattr(m, "is_egg", False) and (getattr(m, "hp", 0) or 0) > 0 and "fly" in map(_plain, names):
-                users.append((i, m, names))
+            if not hasattr(m, "personality") or getattr(m, "is_egg", False) or (getattr(m, "hp", 0) or 0) <= 0:
+                continue
+            names = self._fly_move_names(m)
+            rec = ls.get(str(getattr(m, "species", ""))) or {}
+            tm = {_plain(n) for mid, n in zip(rec.get("teachable", []), rec.get("teachable_names", []))
+                  if mid in rec.get("tm", [])}
+            knows = "fly" in map(_plain, names)
+            if knows or "fly" in tm:
+                users.append((i, m, names, knows))
+        users.sort(key=lambda u: not u[3])
         if not users:
-            return no("no_fly_user", "no party Pokémon with HP left knows Fly")
+            return no("no_fly_user", "no party Pokémon with HP left knows or can learn Fly" + (
+                "" if ls else " (extracted/learnsets.json is missing: only Pokémon that know Fly were counted)"))
         fm = field_moves(self.profile)
         badge = fm["badges"].get("Fly")
         read_here = fm.get("basis") is None and BASE_BASIS not in (fm.get("evidence") or {}).get("Fly", BASE_BASIS)
         if read_here and badge and s.badges is not None and badge not in s.badges:
             return no("badge_missing", f"Fly needs badge {badge} (profile mechanics.field_moves, read from this ROM)")
-        slot, mon, names = users[0]
+        slot, mon, names, knows = users[0]
+        hm = [r for r in self._item_table().values() if _plain(r.get("tm_move_name")) == "fly"]
+        teach = f"teach it {hm[0]['name'] if hm else 'Fly'} (`use_item`)"
+        unlearned = fm.get("unlearned_hm_use")       # discovery step hm_unlearned; absent: the menu decides
+        if not knows and unlearned is False:
+            return no("fly_not_learned", f"{mon.nickname} can learn Fly but this game lets a Pokémon use an HM move only "
+                      f"once learned (profile mechanics.field_moves.unlearned_hm_use): {teach}")
+        if not knows and unlearned and hm:
+            bag = self._read_bag()
+            rows = [bag.get(r.get("pocket")) for r in hm]
+            if all(isinstance(x, list) for x in rows) and not any(
+                    e["id"] == r["id"] and e["qty"] > 0 for r, x in zip(hm, rows) for e in x):
+                return no("hm_not_in_bag", f"{mon.nickname} can use Fly unlearned only with {hm[0]['name']} in the bag")
         sq = dest["square"]
         path = _cursor_path(sq[0], sq[1])
         prev = (s.map_group, s.map_num)
@@ -133,7 +159,10 @@ class FlyMixin:
             mine = [n for n in names if _plain(n) in FIELD_MOVE_NAMES]
             if len(named) == 1:
                 idx = named[0]
-            elif None not in names and len(fields) >= len(mine):    # known moves' entries first, in slot order (D-299)
+            elif not knows and not fields:
+                raise MenuError("fly_not_learned", f"{mon.nickname} can learn Fly but this game lists it only once "
+                                f"learned (its menu {texts}): {teach}; nothing flown")
+            elif knows and None not in names and len(fields) >= len(mine):    # known moves' entries first (D-299)
                 idx = fields[[_plain(n) for n in mine].index("fly")]
             else:
                 raise MenuError("entry_not_found", f"{mon.nickname}'s menu {texts} does not show which entry is Fly "
@@ -174,7 +203,7 @@ class FlyMixin:
                        f"town you can fly to, or the game asked something): {closed}", destination=dest["name"],
                        fly_map=fly_map)
 
-        return self._goal_run(self.menus, goal, s, body, failed=("fly_refused",), noun="the party menu")
+        return self._goal_run(self.menus, goal, s, body, failed=("fly_refused", "fly_not_learned"), noun="the party menu")
 
     def _fly_map_open(self, d: MenuDriver) -> int | None:
         """callback2 of the screen A on Fly opened, once it holds still (STABLE_POLLS reads) and has faded in; None

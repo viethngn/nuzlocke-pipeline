@@ -52,7 +52,7 @@ def session(tmp_path, monkeypatch, real_active_run):
 
 def test_the_pressing_steps_are_named():
     assert PRESSING_STEPS == {"position", "dialogue", "field_menus", "battle_ram", "battle_bag", "battle_doubles",
-                              "learn_move", "pc_storage", "naming_screen", "mart", "run_state"}
+                              "learn_move", "pc_storage", "naming_screen", "mart", "run_state", "hm_unlearned"}
 
 
 @pytest.mark.parametrize("step", sorted(PRESSING_STEPS) + [None])     # None: a full run (walks the player)
