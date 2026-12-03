@@ -156,28 +156,42 @@ def badge_count(state, ledger=None) -> int | None:
     return n if ledger is None else min(n, ledger.badges)
 
 
-def _past_badges(segments, rules, badges) -> int | None:
-    """level_cap.league "champion" past the last badge: the number of badge segments, else None."""
+def _league_badges(segments, rules) -> int | None:
+    """level_cap.league "champion" with league segments: the number of badge segments, else None."""
     nb = sum(1 for s in segments or [] if s.get("kind", "badge") == "badge")
     on = rules is not None and rules.level_cap_enabled and rules.league_cap == "champion"
-    return nb if on and badges is not None and nb <= badges and nb < len(segments) else None
+    return nb if on and nb < len(segments) else None
+
+
+def _past_badges(segments, rules, badges) -> int | None:
+    """level_cap.league "champion" past the last badge: the number of badge segments, else None."""
+    nb = _league_badges(segments, rules)
+    return nb if nb is not None and badges is not None and nb <= badges else None
 
 
 LIFTED = "lifted for the rest of the league (checked once, before the first Elite Four battle)"
 
 
+def _league_battle(boss: dict, text: str | None, lead: int | None) -> bool:
+    """The battle is this league boss: its text names it, or its lead is the boss's lead with no text or a text that
+    names the boss's class but misreads the name ("ELITE FOUR SIONEY")."""
+    if text and _beat(boss, text):
+        return True
+    cls = boss.get("class_name") or ""
+    by_lead = lead is not None and (boss.get("team") or [{}])[0].get("species") == lead
+    return by_lead and (not text or bool(cls) and _beat({"name": cls}, text))
+
+
 def cap_lifted(segments: list, rules: "Rules | None", badges: int | None, bosses=None, begun=None) -> bool:
     """level_cap.league "champion": the cap is checked once, before the first Elite Four battle, and lifted from that
     battle's start to the run's end (D-339). `begun`: the ledger's trainer_begun (trainer_battles plus the open one);
-    a battle counts by its trainer text, or with none read by its lead species, matching an elite_four/champion boss."""
-    nb = _past_badges(segments, rules, badges)
+    each carries its own badge count, so an unread `badges` (unused) never undoes the lift."""
+    nb = _league_badges(segments, rules)
     if nb is None or not begun:
         return False
     ids = {s.get("boss") for s in segments if s.get("kind") in ("elite_four", "champion")}
     league = [b for b in bosses or [] if b.get("id") in ids]
-    return any(b[0] >= nb and any(_beat(boss, b[1]) if b[1] else
-                                  b[3] is not None and (boss.get("team") or [{}])[0].get("species") == b[3]
-                                  for boss in league) for b in begun)
+    return any(b[0] >= nb and any(_league_battle(boss, b[1], b[3]) for boss in league) for b in begun)
 
 
 def level_cap(segments: list, rules: "Rules | None", badges: int | None, bosses=None, battles=None,
@@ -187,9 +201,9 @@ def level_cap(segments: list, rules: "Rules | None", badges: int | None, bosses=
     segment 0 by default)."""
     if rules is not None and not rules.level_cap_enabled:
         return None
+    if cap_lifted(segments, rules, badges, bosses, begun):
+        return None
     if _past_badges(segments, rules, badges) is not None:   # one cap for the whole league run (D-338, D-339)
-        if cap_lifted(segments, rules, badges, bosses, begun):
-            return None
         return next((s for s in segments if s.get("kind") == "champion"), segments[-1]).get("cap")
     i = segment_index(segments, badges, bosses, battles)
     return None if i is None else segments[i].get("cap")

@@ -92,8 +92,6 @@ def test_a_lost_league_battle_keeps_the_lift():
 
 
 @real
-@pytest.mark.xfail(strict=True, reason="a misread Elite Four name with the right lead does not lift: text wins, "
-                                       "the lead fallback is only for no text (rules.py cap_lifted)")
 def test_misread_elite_four_name_with_the_right_lead_lifts():
     segs, bosses, _ = _real()
     assert _lifted(_led(("ELITE FOUR SIONEY", 262, None)), segs, bosses)
@@ -159,8 +157,6 @@ def test_species_info_reports_lifted_not_unknown(env):
     assert out.get("level_cap") is None and "level_cap" not in out.get("unknown", []) and "level_cap_lifted" in out
 
 
-@pytest.mark.xfail(strict=True, reason="lifted by the ledger, but a failed badge read (badges None) makes "
-                                       "cap_lifted False (rules.py _past_badges) so Rare Candy is refused cap_unknown")
 def test_lifted_survives_an_unread_badge_read(env):
     eng = sidney(champ_engine(env))
     s = st(party=[lvmon(level=60)], badges=8)

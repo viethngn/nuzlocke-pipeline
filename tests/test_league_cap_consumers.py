@@ -236,6 +236,21 @@ def test_an_unnamed_battle_lifts_the_cap_only_by_a_league_lead(env):
     assert sidney(champ_engine(env), trainer=None, lead=262).cap(8) is None             # Sidney's lead
     assert sidney(champ_engine(env), trainer=None, lead=999).cap(8) == 58               # anyone else's
     assert sidney(champ_engine(env), trainer=None).cap(8) == 58                         # unread: still enforced
+    assert sidney(champ_engine(env), trainer="ELITE FOUR SIONEY", lead=262).cap(8) is None   # misread name, class read
+    assert sidney(champ_engine(env), trainer="COOLTRAINER ALBERT", lead=262).cap(8) == 58  # another trainer named
+
+
+def test_the_lift_holds_with_an_unread_badge_count(env):
+    eng = sidney(champ_engine(env, storage=pc_storage(box1=[lvmon(501, 59, "Tall")])))
+    s = NS(**{**vars(st(party=[lvmon(100, 5, "Small"), lvmon(301, 60, "Big")], badges=8)), "badges": None, "money": 0})
+    assert eng.cap(eng._badges(s)) is None and not eng.cap_unread(eng._badges(s))
+    assert eng.check("use_item", {"item": "Rare Candy", "slot": 2}, s) is None
+    assert eng.check("unbench", {"box": 1, "box_slot": 1}, s) is None
+    ex = L.Extracted(env[0])
+    t = L.team(ex, eng.ledger, s, eng.rules)
+    assert "unknown" not in t and "level_cap_lifted" in t
+    nb = L.next_boss(ex, eng.ledger, s, eng.rules)
+    assert "cap_lifted" in nb and "cap" not in nb["unknown"]
 
 
 def test_per_boss_is_never_lifted(env):

@@ -836,6 +836,9 @@ def boss_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
 def next_boss(ex: Extracted, ledger=None, state=None, rules: Rules | None = None) -> dict:
     badges = badge_count(state, ledger)
     if badges is None and state is not None:      # read, but the badges cannot be: no guess at the boss
+        if lifted(ex, rules, None, ledger):
+            return {"badges": None, "segment": None, "cap": None, "cap_lifted": LIFTED, "unknown": ["badges", "segment"],
+                    "error": "the badges cannot be read, so the next boss is unknown; use boss_info by name"}
         return {"badges": None, "segment": None, "cap": None, "unknown": ["badges", "segment", "cap"],
                 "error": "the badges cannot be read, so the next boss is unknown; use boss_info by name"}
     assumed = badges is None
