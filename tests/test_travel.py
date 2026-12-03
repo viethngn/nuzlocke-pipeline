@@ -269,7 +269,8 @@ def test_a_bad_target_says_why_in_its_hint():
     sim = Sim(pos=(1, 1), key="0.1")
     r = sim.travel_to([0, 1, 5, 5])
     assert (r["status"], r["reason"]) == ("failed", "bad_target") and sim.walks == []
-    assert r["hint"].startswith("tile (5, 5) on map 0.1 is not walkable; nothing was pressed") and r["error"]
+    assert r["hint"].startswith("tile (5, 5) on map 0.1 is not walkable") and r["error"]
+    assert "nearest tile one can stand or surf on is (2, 2); nothing was pressed" in r["hint"] and r["nearest"] == [2, 2]
     r = sim.travel_to("Oldale Twon")
     assert r["hint"].startswith("unknown place") and "(see `did_you_mean`)" in r["hint"] and r["did_you_mean"]
 
@@ -2100,3 +2101,67 @@ def test_a_moving_npc_on_the_way_is_not_a_still_blocker():
     r = sim.travel_to([0, 0])
     assert r["status"] == "done" and not r.get("blocked_by")
     assert sim._still_blockers(sim._travel_nav, sim.s, sim.world, [[2, 4]], None) == []
+
+
+# -- D-337: a waterfall down needs no Waterfall; the "can learn" HM rule
+def _falls_sim(pos, hm):
+    """Map 0.0: the pool above (0.0:0, (2, 0)), a waterfall (2, 1)-(2, 3), the pool below (0.0:1, (2, 4)-(2, 5))."""
+    from pipeline.world import behaviors as B
+    falls = {(2, 1), (2, 2), (2, 3)}
+    g = Graph(nodes=[node("0.0", 0, "water"), node("0.0", 1, "water")],
+              edges=[{**edge("0.0:0", "0.0:1", "gate", "waterfall", at=(2, 0)), "down": True},
+                     edge("0.0:1", "0.0:0", "gate", "waterfall", at=(2, 4))])
+    sim = Sim(pos=pos, badges=(5, 8), hm=hm)
+    sim._travel_nav = Nav(g)
+    sim._regions = lambda key: ({(2, 0): 0, (2, 4): 1, (2, 5): 1}, lambda i: f"{key}:{i}")
+    sim.world = NS(map=NS(objects=[], warps=[], connections=[], map_type=0), width=8, height=8,
+                   in_bounds=lambda x, y: 0 <= x < 8 and 0 <= y < 8,
+                   behavior=lambda x, y: B.MB_WATERFALL if (x, y) in falls else B.MB_OCEAN_WATER)
+    return sim
+
+
+def test_down_a_waterfall_is_surfed_with_no_field_move_and_no_hm():
+    sim = _falls_sim((2, 0), {"Surf": True, "Waterfall": False})
+    r = sim.travel_to([0, 0, 2, 5])
+    assert r["status"] == "done" and sim.interacts == [] and sim.chooses == []
+    assert sim.walks == [(2, 4, True), (2, 5, True)]
+
+
+def test_up_a_waterfall_faces_it_and_uses_the_field_move():
+    sim = _falls_sim((2, 4), {"Surf": True, "Waterfall": True})
+    sim.dialog = ("It's a large waterfall. Would you like to use WATERFALL?", True)
+    sim.after_choose = lambda: setattr(sim.s, "y", 0)
+    r = sim.travel_to([0, 0, 2, 0])
+    assert r["status"] == "done" and sim.interacts == ["up"] and sim.chooses == [0]
+    assert not _falls_sim((2, 4), {"Surf": True, "Waterfall": False}).travel_to([0, 0, 2, 0])["status"] == "done"
+
+
+def test_the_can_learn_rule_needs_the_hm_and_a_member_that_can_learn_it():
+    from pipeline.rom.field_moves import field_move_rule
+    e = edge("0.0:0", "0.0:1", "gate", "waterfall", at=(2, 4))
+    view = lambda can, hm=True: GateView(badges={8}, hm={"Waterfall": hm}, rule="hm_can_learn",  # noqa: E731
+                                         party_can={"Waterfall": can})
+    assert view(True).check(e) == (True, None)
+    assert "none in the party can" in view(False).check(e)[1]
+    assert "unknown" in view(None).check(e)[1]
+    assert "needs its HM in the bag" in view(True, hm=False).check(e)[1]
+    fm = {"rule": "hm_in_bag", "badges": {"Waterfall": 8}}
+    assert [field_move_rule(NS(mechanics={"field_moves": {**fm, **x}})) for x in
+            ({}, {"unlearned_hm_use": False}, {"unlearned_hm_use": True})] == ["hm_in_bag", "hm_in_bag", "hm_can_learn"]
+
+
+def test_the_gate_view_reads_who_can_learn_the_hm_from_the_learnsets(monkeypatch):
+    import pipeline.state.bag as bag
+    sim = _falls_sim((2, 4), {})
+    sim.profile = NS(mechanics={"field_moves": {"rule": "hm_in_bag", "badges": {"Waterfall": 8},
+                                                "unlearned_hm_use": True}})
+    sim._item_table = lambda: {300: {"id": 300, "name": "HM07", "pocket": "TM/HM", "tm_move_name": "Waterfall",
+                                     "tm_move": 127}}
+    monkeypatch.setattr(bag, "read_bag", lambda c, p, i: {"TM/HM": [{"id": 300}]})
+    monkeypatch.setattr(bag, "pocket_flags", lambda p: {})
+    st = sim._state()
+    st.party = [NS(is_egg=False, moves=[33], species=55)]
+    for ls, can in (({"55": {"tm": [127]}}, True), ({"55": {"tm": [15]}}, False), ({}, None)):
+        sim._fly_learnsets = lambda ls=ls: ls
+        g = TravelMixin._gate_view(sim, st)
+        assert (g.rule, g.party_can["Waterfall"], g.hm["Waterfall"]) == ("hm_can_learn", can, True)
