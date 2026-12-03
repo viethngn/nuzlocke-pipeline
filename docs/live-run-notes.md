@@ -1955,3 +1955,8 @@ room-1 boulder route). 8 `narrate` lines (asked 25+). About 140 calls.
      warp into the grunt room 24.31), then the northern rock and boulder, then the NE door to room 6.
 535. `[check]` Route-gate boulder positions off by one again ((4,7) vs real (4,8)); `travel_to` saw a stale object on
      the 24.29 (4,10) warp, and one `press_buttons` Right stepped onto it.
+536. `[play]` After q006 the guide's room-4 route worked: 24.29 rock (8,7), western boulder up, northern rock (9,3),
+     NE door (11,1) into 24.34 (room 6). Stretch 29 ended there, saved; Glaucus 65/116, Calypso poisoned (no Center
+     in the cavern). 11 `narrate` lines over the whole stretch (asked 25+): third stretch in a row far short.
+537. `[rough]` `travel_to` 24.36 no_path: the route graph keeps Strength boulders as closed gates (D-295 by design),
+     so each boulder room is walked by hand.
