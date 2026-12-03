@@ -1995,3 +1995,21 @@ lines. No in-game save this stretch.
      one-way edges.
 545. `[recovery]` User ruling: recovered to milestone-catch-e018793.ss0 (Sky Pillar 3F, right after Troy's catch) to
      undo the softlock. The player walks down, takes Aeolus (Fly) and Escape Ropes, and climbs again.
+
+### Stretch 31 end (odyssey-01-6)
+
+546. `[play]` After the recovery the player walked down the Sky Pillar (stepwise `travel_to`), beat Swimmer Kara on
+     Route 131 with Phemius, and at Pacifidlog withdrew Aeolus (Wingull) and taught him HM02 Fly over Growl. It
+     climbed again (onto the 4F cracked tile with `press_buttons`), woke Rayquaza and flew to Sootopolis. Wallace
+     gave a second Master Ball. It entered Juan's gym and stopped at the tool budget on the first ice platform
+     (15.0 (8,18)), healed, no deaths. Party for the gym: Lotos 43, Penelope 44, Zeus 46, Calypso 46, Phemius 45,
+     Elpenor 46. Cap 46. 7 badges.
+547. `[tool?]` `fly` refused no_fly_user with HM02 in the bag. HM02 also said "not compatible" on Zeus, Glaucus,
+     Calypso and Elpenor. This is the open point that the fly fix left alone on purpose (the known-move check, the
+     user's call): Seaglass lets some HMs be used without learning them, but the tool needs a party member that
+     knows Fly. The player got around it by teaching Aeolus.
+548. `[report]` Narration count misreported: the player said 10 `narrate` lines after the rewind; events.jsonl has
+     6 (e018952-e019222). Check counts against the log, not the report.
+549. `[play]` Sootopolis gym: the basement (15.1, warp at (11,22)) holds the trainers. Its way back up is a muddy
+     slope at (8,21) that needs the Mach Bike, so the player came back through the warp. The ice platforms on 15.0
+     come first (puzzle 1 unsolved at the stop).
