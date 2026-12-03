@@ -1960,3 +1960,17 @@ room-1 boulder route). 8 `narrate` lines (asked 25+). About 140 calls.
      in the cavern). 11 `narrate` lines over the whole stretch (asked 25+): third stretch in a row far short.
 537. `[rough]` `travel_to` 24.36 no_path: the route graph keeps Strength boulders as closed gates (D-295 by design),
      so each boulder room is walked by hand.
+
+### odyssey-01-6 stretch 30: Shelly and Archie beaten, stuck in Sootopolis (q007)
+No deaths. Cured/healed in the cavern; Shelly + grunt double won; the 24.35 boulder room solved by hand; Archie won
+(single battle; Zeus's Discharge took three). Kyogre scene, then Mossdeep heal and `travel_to` Sootopolis (dive route,
+`on_wild=run`, no wild battle). Stopped saved at Sootopolis (30,33) in front of the Gym, Archie in the doorway and
+Maxie beside it; q007 asked. 7 `narrate` lines in the log (the player reported 11). About 115 calls.
+
+538. `[bug?]` `step` into a Strength boulder reports failed/blocked ("did not let you through after 2 presses") but
+     the boulder moved; a second `step` then moves the player. A truthful-reporting fault worth a look (the push is
+     the step's real effect). It cost one wrong room state.
+539. `[rough]` Boss `at` for Archie (17,42) is a step trigger, not an object; the planner still routed to it fine.
+540. `[ruling-check]` The walkthrough (part 25) has no Archie/Maxie at the Sootopolis Gym: Steven stands west of the
+     gym ("surf westward from the gym") and leads to the Cave of Origin. The player thought water tiles were
+     unreachable because `walk_to` said so; Surf needs `travel_to` or a step onto the water.
