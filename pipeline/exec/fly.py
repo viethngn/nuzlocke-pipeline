@@ -44,6 +44,9 @@ def _cursor_path(x: int, y: int) -> list[tuple[str, ...]]:
     return [("Up", "Left")] * GRID_W + [("Right", "Down")] * d + [("Right",)] * (x - d) + [("Down",)] * (y - d)
 
 
+_LEARNSETS: dict = {}     # {(learnsets.json path, mtime): its records}: the last file read
+
+
 class FlyMixin:
     """Expects Executor's client, profile, rom, world_cache, _state(), menus, _goal_run, _await."""
 
@@ -74,7 +77,13 @@ class FlyMixin:
     def _fly_learnsets(self) -> dict:
         from pipeline import paths
         from pipeline.nuzlocke.lookups import Extracted
-        return Extracted(paths.rom_dir(self.profile.rom_id) / "extracted").learnsets
+        d = paths.rom_dir(self.profile.rom_id) / "extracted"
+        f = d / "learnsets.json"
+        key = (str(f), f.stat().st_mtime_ns if f.exists() else None)    # read once per file version (travel's legs)
+        if key not in _LEARNSETS:
+            _LEARNSETS.clear()
+            _LEARNSETS[key] = Extracted(d).learnsets
+        return _LEARNSETS[key]
 
     def fly(self, destination: str) -> dict:
         goal = {"type": "fly", "destination": destination}

@@ -368,7 +368,9 @@ class FieldMixin(StatusMixin):
                         if e["kind"] == "gate" and j is not None and c < cost.get(j, c + 1):
                             back[j], cost[j] = (i, e), c
                             todo.append(j) if c > cost[i] else todo.appendleft(j)
-                gates, i = [], label.get(nearest)
+                # a bridge tile's level reached through the fewest closed gates
+                gates, i = [], min(regions_of(label, nearest), key=lambda j: (cost.get(j, float("inf")), j),
+                                    default=None)
                 while back.get(i):
                     i, e = back[i]
                     if not walkable(e):
