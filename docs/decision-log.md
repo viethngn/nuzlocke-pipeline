@@ -3536,3 +3536,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** a code-level "revive" event or flag: rejected as unneeded for a one-off; the copy shows the change plainly.
 - **Cost if wrong / revisit when:** odyssey-01-5's events are not a faithful history of deaths before e017011. Use odyssey-01 for that. If 1.5 runs become common, add a proper revive mechanism.
 - **Refs:** roms/seaglass-3.0-b9f4d332/runs/odyssey-01 (archive), runs/odyssey-01-5 (its recovery event names the state); docs/live-run-notes.md 523.
+
+### D-305 · 2026-12-03 · rom:seaglass: story frame of the 1.5 run: Odysseus wakes after seven years on Calypso's island
+- **By:** user
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** The story line of odyssey-01-5 (D-304) is Odysseus waking after seven years on Calypso's island (Ogygia). The Mossdeep defeat is the long exile, and the fallen crew return to his side. The player narrates in that frame from the resume on. The motifs are the return, the lost years, the crew regathered, Calypso (the benched Azumarill) left behind, and Ithaca as the goal. It is recorded as `story_frame` in the run's run.json for the comic writer. Narration only: no rule or code change.
+- **Why:** The user wants the revival told inside the Odyssey theme, not as a reset.
+- **Cost if wrong / revisit when:** if a story bible (story.yaml) is added, move the frame there.
+- **Refs:** runs/odyssey-01-5/run.json; D-304.
