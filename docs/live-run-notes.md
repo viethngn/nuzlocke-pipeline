@@ -1885,3 +1885,18 @@ q004 at pad (11,35), saved. No deaths. 21 `narrate` lines.
      switch tiles are reported as "unknown_effect" step triggers.
 519. `[play]` Calm Mind stackers: physical hits; Echoed Voice stops being worth it. Rebuild the team from the PC when
      `boss_info` shows the party's best hit under 40% on most foes.
+
+## Run odyssey-01, stretch 27 (Sonnet player, about 117 tool calls), 2026-12-03: RUN LOST
+
+Recorded q004, re-opened the east pocket by `step` (green x2) and reached Tate & Liza. **White-out**: the run is lost
+(run.json status lost, 2026-12-03T13:55). Turn 1 Sucker Punch + Bug Buzz KO'd Claydol; turn 2 Sucker Punch failed
+into Light Screen; Mismagius stacked Calm Mind to +6 while Lunatone's Hypnosis slept the switched-in sponges (Mentor,
+Proteus); Moonblast then OHKO'd Penelope, Elpenor, Proteus, Zeus; Magical Leaf killed Glaucus; Mentor died last.
+Deaths: Penelope, Elpenor, Proteus, Zeus, Glaucus, Mentor. KO'd Claydol and Lunatone. 7 `narrate` lines.
+
+520. `[play]` The loss: a Calm Mind Ghost/Fairy (Mismagius) left alive while the player double-switched into sleep;
+     `boss_info` showed the 2HKOs but the plan relied on Sucker Punch, which fails into status moves.
+521. `[ruling-check]` `step` refuses warp pads (interrupted/warp_ahead), so inside the hand-walked gym (D-303) the
+     player took each pad with a one-key `press_buttons`. Raw input, but the same as a step.
+522. `[rough]` In the double battle `exp_over_cap` named Penelope and Zeus; Zeus went over (Lv43) and Mentor levelled.
+     Hyper Potion heals 120 HP in this ROM. battle_turn summaries ~8k tokens.
