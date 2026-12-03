@@ -1950,3 +1950,8 @@ room-1 boulder route). 8 `narrate` lines (asked 25+). About 140 calls.
 533. `[check]` The route gate puts the 24.28 boulder at (12,12) while the object reads (12,11): a gate/object offset
      to look at. The player also saw (12,10) blocked after one push; the walkthrough (mrwalkthroughs part 24) says
      "Smash the rock here and push the boulder upwards", so (12,10) may be an unseen Rock Smash rock.
+534. `[ruling-check]` q006 (24.32 boulder pocket): user ruled it a detour. Per mrwalkthroughs part 24, room 1's NW door
+     leads to its room 4 (24.29): there push the western boulder UP (the player had pushed it down and taken the (4,10)
+     warp into the grunt room 24.31), then the northern rock and boulder, then the NE door to room 6.
+535. `[check]` Route-gate boulder positions off by one again ((4,7) vs real (4,8)); `travel_to` saw a stale object on
+     the 24.29 (4,10) warp, and one `press_buttons` Right stepped onto it.
