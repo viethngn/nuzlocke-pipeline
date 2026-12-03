@@ -111,3 +111,52 @@ def test_a_league_boss_named_after_the_start_moves_the_segment(ex):
     assert level_cap(segs, Rules(), 8, bosses, led.trainer_battles) == 51
     # a name built from the trainer data ("<class> <name>") is matched the same way
     assert level_cap(segs, Rules(), 8, bosses, led_with(("Elite Four Sidney", "won")).trainer_battles) == 51
+
+
+CHAMP = Rules(league_cap="champion")
+
+
+def test_league_cap_champion_is_one_cap_from_the_last_badge(ex):
+    """D-338: level_cap.league "champion": past the last badge, the Champion's cap whatever the league battles."""
+    segs, bosses = ex.segments, ex.bosses
+    cap = lambda led: level_cap(segs, CHAMP, 8, bosses, led.trainer_battles)  # noqa: E731
+    assert level_cap(segs, CHAMP, 7, bosses, None) == 46                    # before the last badge: the gym cap
+    assert level_cap(segs, CHAMP, 8, bosses, None) == 58                    # no run evidence needed
+    for battles in [(), (("ELITE FOUR SIDNEY", "won"),), ((None, "won"),), (("ELITE FOUR SIDNEY", "unknown"),),
+                    (("ELITE FOUR SIDNEY", "won"), ("ELITE FOUR PHOEBE", "lost"))]:
+        assert cap(led_with(*battles)) == 58
+    assert level_cap(segs, Rules(league_cap="champion", level_cap_enabled=False), 8, bosses, None) is None
+
+
+def test_league_cap_champion_agrees_across_engine_lookups_and_next_boss(ex, tmp_path):
+    led = led_with()
+    out = L.next_boss(ex, led, NS(badges=list(range(1, 9))), CHAMP)
+    assert out["boss"]["name"] == "Sidney" and out["cap"] == 58
+    unsure = L.next_boss(ex, led_with((None, "won")), NS(badges=list(range(1, 9))), CHAMP)
+    assert unsure["segment"] is None and unsure["cap"] == 58 and unsure["unknown"] == ["segment"]
+    assert L.level_cap(ex, CHAMP, 8, led) == 58
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / "rules.yaml").write_text("level_cap:\n  league: champion\n")
+    (run / "events.jsonl").write_text(json.dumps({"id": "e1", "type": "badge", "data": {"badge": 8}}) + "\n")
+    assert RulesEngine(run, load_rules(run), ex.dir).cap(8) == 58
+
+
+def test_league_cap_champion_clears_an_over_cap_mark(ex):
+    mon = NS(personality=7, species=1, level=50, hp=20, max_hp=20, nickname="Gale", shiny=False, is_egg=False,
+             status=0, nature=0, ability_slot=0, held_item=0, moves=[], pp=[], pp_bonuses=[], exp=0,
+             stats=None, ivs=None, evs=None)
+    state = NS(badges=list(range(1, 9)), party=[mon])
+    assert L.team(ex, led_with(), state, Rules())["party"][0]["standing"]["over_cap"] is True     # Sidney's 49
+    st = L.team(ex, led_with(), state, CHAMP)["party"][0]["standing"]
+    assert st["over_cap"] is False and st["level_cap"] == 58
+
+
+def test_league_cap_rejects_other_values():
+    from pipeline.guide import rules_briefing
+    assert any("Champion's highest for the whole league" in s
+               for s in rules_briefing({"level_cap": {"league": "champion"}}))
+    assert not any("whole league" in s for s in rules_briefing({}))
+    assert Rules.from_dict({}).league_cap == "per_boss"
+    with pytest.raises(ValueError, match="level_cap.league"):
+        Rules.from_dict({"level_cap": {"league": "elite_four"}})
