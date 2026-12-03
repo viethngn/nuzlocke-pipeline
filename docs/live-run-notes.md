@@ -1900,3 +1900,9 @@ Deaths: Penelope, Elpenor, Proteus, Zeus, Glaucus, Mentor. KO'd Claydol and Luna
      player took each pad with a one-key `press_buttons`. Raw input, but the same as a step.
 522. `[rough]` In the double battle `exp_over_cap` named Penelope and Zeus; Zeus went over (Lv43) and Mentor levelled.
      Hyper Potion heals 120 HP in this ROM. battle_turn summaries ~8k tokens.
+
+## odyssey-01-5 (the 1.5 run, D-304)
+
+523. `[setup]` odyssey-01 kept as lost. odyssey-01-5 copies it without death/faint/run_end events, graveyard moved
+     to BOX13, resumed from stop-20261203-144220.ss0 (Mossdeep, after the white-out). Check: `pc` shows BOX14's nine
+     alive, `get_state` has no run_over. Over-cap bench still applies (Calypso, Antinous, Phemius at Lv43, cap 42).

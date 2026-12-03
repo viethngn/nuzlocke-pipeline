@@ -3527,3 +3527,12 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** q004 (stretch 26): the east pocket closed again after the player left to heal; `walk_to` plans on the static map and stepped on switches unseen (run notes 517, 518).
 - **Cost if wrong / revisit when:** if another ROM's gyms need the same, consider making the travel tools aware of moving statue objects.
 - **Refs:** docs/live-run-notes.md 512-519; q003, q004.
+
+### D-304 · 2026-12-03 · rom:seaglass: odyssey-01-5, a "1.5 run" that resumes the lost run with every Pokémon alive
+- **By:** user (claude did the setup)
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** odyssey-01 stays as it ended (status lost), as the archive. A new run `odyssey-01-5` (story odyssey) is a copy of it that resumes from the state saved right after the Tate & Liza white-out (Mossdeep City, party healed by the game). In the copy: (1) events.jsonl drops its 15 `death`, 15 `faint` and 1 `run_end` events, so the ledger sees every Pokémon alive and the run active; (2) rules.yaml moves `pc.graveyard_box` from `last` (BOX14, which holds the nine earlier dead) to `BOX13` (empty), so they can be withdrawn; (3) run.json is active again, with `continues: odyssey-01`. Every other rule stays, including the level cap: Calypso, Antinous and Phemius (Lv43, cap 42) stay benched until the cap rises. Deaths from here on count as normal. Data only: no code change, no cheats (the game had already healed everyone; the boxed dead read full HP).
+- **Why:** The user wants to see the agent play the end game after it reached the 7th gym with Sonnet; they asked to keep the run log and give back every teammate, the dead included.
+- **Alternatives:** a code-level "revive" event or flag: rejected as unneeded for a one-off; the copy shows the change plainly.
+- **Cost if wrong / revisit when:** odyssey-01-5's events are not a faithful history of deaths before e017011. Use odyssey-01 for that. If 1.5 runs become common, add a proper revive mechanism.
+- **Refs:** roms/seaglass-3.0-b9f4d332/runs/odyssey-01 (archive), runs/odyssey-01-5 (its recovery event names the state); docs/live-run-notes.md 523.
