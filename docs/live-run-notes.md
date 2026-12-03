@@ -2099,3 +2099,7 @@ lines. No in-game save this stretch.
      (58 on Seaglass: Wallace's Milotic), because the series allows no return to a PC. The engine had the cap per
      member (49 for Sidney). A rules key `level_cap.league: champion` is being built (D-338); the run's rules.yaml
      gets it once that is live. Also: stock up on healing and PP-restoring items before entering.
+571. `[ruling]` User, 2026-12-04: under the one league cap, the cap is checked once, before the first Elite Four
+     battle (every party member at or below 58 on Seaglass). From the start of that battle to the end of the
+     Champion fight the cap is lifted: a Pokémon that levels past 58 between fights stays valid, since the series
+     allows no PC to bench it. Added to the `level_cap.league: champion` work (D-338).
