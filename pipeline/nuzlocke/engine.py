@@ -11,7 +11,7 @@ from pipeline.battle.seats import PARTNER_SLOTS
 from pipeline.nuzlocke.candies import candies, exp_ceiling
 from pipeline.nuzlocke.families import families as build_families, shedinja_species
 from pipeline.nuzlocke.ledger import EXEMPT_CATCH, RUN_OVER, UNUSABLE_GIFT, RunLedger, mon_key
-from pipeline.nuzlocke.rules import Rules, badge_count, level_cap
+from pipeline.nuzlocke.rules import Rules, badge_count, cap_lifted, level_cap
 from pipeline.run import context
 from pipeline.run.events import EventLog
 from pipeline.state.storage import box_index
@@ -162,7 +162,13 @@ class RulesEngine:
         return badge_count(state, self.ledger)
 
     def cap(self, badges: int | None) -> int | None:
-        return level_cap(self.segments, self.rules, badges, self.bosses, self.ledger.trainer_battles)
+        return level_cap(self.segments, self.rules, badges, self.bosses, self.ledger.trainer_battles,
+                         self.ledger.trainer_begun)
+
+    def cap_unread(self, badges: int | None) -> bool:
+        """Caps are on but the cap cannot be told: not the league's lifted cap (D-339)."""
+        return self.rules.level_cap_enabled and self.cap(badges) is None and not cap_lifted(
+            self.segments, self.rules, badges, self.bosses, self.ledger.trainer_begun)
 
     def _ours(self, state) -> list:
         """`_mons(state)` without the partner's Pokémon: in a partner battle, a Pokémon in `PARTNER_SLOTS` the run does
@@ -331,7 +337,7 @@ class RulesEngine:
                 if (item.lower() == "rare candy" or candy) and not args.get("allow_over_cap"):
                     a = f"an {item}" if candy else "a Rare Candy"
                     cap = self.cap(self._badges(state))
-                    if cap is None and self.rules.level_cap_enabled:
+                    if self.cap_unread(self._badges(state)):
                         return (f"cap_unknown: the rules have level caps on but the current cap could not be read, so {a} "
                                 "is not used; pass allow_over_cap=True to use it anyway (logged as a rule_note)")
                     if cap is not None and candy and exp is None:
@@ -887,7 +893,7 @@ class RulesEngine:
         if over and had_battle_end:
             put("rule_note", {"note": "over_cap", "over_cap": over, "cap": cap}, state=after)
         candy = self._exp_candy(args.get("item"))
-        unknown_cap = cap is None and rules.level_cap_enabled and (str(args.get("item", "")).lower() == "rare candy"
+        unknown_cap = self.cap_unread(self._badges(after)) and (str(args.get("item", "")).lower() == "rare candy"
                                                                    or bool(candy))
         unknown_exp = cap is not None and rules.level_cap_enabled and bool(candy) and candy[1] is None
         if tool == "use_item" and args.get("allow_over_cap") and (over or unknown_cap or unknown_exp) \
@@ -1178,7 +1184,9 @@ class RulesEngine:
                     if not args.get("force"):
                         return (f"rule_blocked: bench is for a Pokémon over the level cap: {self._name(m)} is Lv. {m.level}"
                                 + (f", the cap is {cap}" if cap is not None else ", and the cap could not be read"
-                                   if self.rules.level_cap_enabled else ", and this run has no level cap")
+                                   if self.cap_unread(self._badges(state)) else ", and the level cap is lifted for the "
+                                   "rest of the league" if self.rules.level_cap_enabled else
+                                   ", and this run has no level cap")
                                 + "; pass force=True with a reason to bench it anyway (logged as a rule_note)")
                     if not str(args.get("reason") or "").strip():
                         return "rule_blocked: bench with force=True needs a reason (it is logged as a rule_note)"
@@ -1198,7 +1206,7 @@ class RulesEngine:
             cap = self.cap(self._badges(state))
             stays = "stays benched" if tool == "unbench" else "stays in the box"
             # an unread cap blocks unbench only: a failed badge read must not block withdrawing an ordinary Pokémon
-            if tool == "unbench" and cap is None and self.rules.level_cap_enabled:
+            if tool == "unbench" and self.cap_unread(self._badges(state)):
                 return ("cap_unknown: the rules have level caps on but the current cap could not be read: "
                         f"{self._name(m)} stays benched")
             if cap is not None and m.level is None:
