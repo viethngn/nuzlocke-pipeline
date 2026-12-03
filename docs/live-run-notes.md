@@ -2041,3 +2041,65 @@ lines. No in-game save this stretch.
      minigame (map 0.57) until it lands.
 556. `[ruling]` User: in Seaglass the Pokémon that uses an HM field move must be in the party and able to learn it
      (it need not know it). The lessons board's "badge + HM in the bag" line was incomplete and is corrected.
+557. `[rules]` odyssey-01-6's rules.yaml gained `encounters.exempt_maps` for "0.57" and "0.61" (the Scuba Safari
+     minigame, D-330; old file kept as rules.yaml.pre-d330), so it no longer matches run.json's `rules_hash`. Remove
+     the key once HM07 is won. The live server picks up the code after main was pulled into the main checkout
+     (PR #4) and nuz was reconnected.
+
+### Stretch 32 end (odyssey-01-6): HM07 and Ever Grande
+
+558. `[play]` With exempt_maps live (the user reconnected nuz after PR #4 merged), the player caught one Tentacool
+     in the Scuba Safari with a Master Ball: Nereus (e019854, `exempt`, straight to BOX1, never used). It won HM07
+     and Charcoal, then travelled to Ever Grande City. Calypso (Azumarill) can learn Waterfall, so she was the HM user.
+     On the way it beat Triathlete Isaiah and the Swimmer double Carlee & Harrison. It stopped healed and saved at the
+     Ever Grande Pokémon Center (16.12). No deaths. 20 `narrate` lines this stretch, and the log agrees.
+559. `[rules]` exempt_maps removed from odyssey-01-6's rules.yaml after the catch (the pre-D-330 file restored), so
+     the rules hash matches run.json again.
+560. `[play]` Balls: 0 Poké Balls, 1 Master Ball. No Mart was reachable on the route. Restock before Victory Road's
+     unused areas.
+
+### Stretch 33 (odyssey-01-6): Victory Road
+
+561. `[play]` The Ever Grande Mart sells no balls, so the player flew Aeolus to Lilycove and back: 20 Ultra Balls,
+     12 Hyper Potions, 5 Full Heals. Victory Road's one encounter (its three floors share one area) was a Kirlia 38,
+     caught as Achilles (e020094, BOX1). It beat Wally (rematch; Phemius did most of it), then Hope, Samuel, Julie
+     and Caroline. It stopped on B2F's bridge (24.45 (14,20)), unable to reach the lower level. No deaths;
+     10 `narrate` lines, and the log agrees.
+562. `[tool?]` world_graph lumps B2F's bridge (elevation 4) and the floor under it into one land region (24.45:1),
+     so `travel_to`/`walk_to` report the lower level unreachable from the bridge with no route via the lake.
+     `travel_to` gives bad_target for a waterfall tile and cannot plan a waterfall descent. Rock Smash rocks respawn
+     on re-entering a map, but travel still called a smashed rock "in the way" before that.
+563. `[puzzle]` The overseer answered q010 from the guide and world_graph's edges. Surf the upper lake, come down the
+     western waterfall ((7,10) to (7,14)) into the lower west pool, then take the island ladder at (19,12) (or land
+     at (13,18) and walk under the bridge to (5,26)) up to B1F south-west.
+564. `[play]` After q010 the player reached B1F south-west and beat the Cooltrainer double Mitchell & Halle and then
+     Michelle. It got stuck at the B1F block (20-21, 25-26), believing it was soft-locked. No deaths; 7 `narrate`
+     lines since 561 in the log.
+565. `[puzzle]` The overseer answered q011 from the ROM map data (24.44). The block holds two Rock Smash rocks
+     (script 0x832dd7d: (20,25) and (21,26)) and two boulders (0x832dfc9: (21,25) and (20,26)). The player had taken
+     the rock at (21,26) for a boulder. The way on: smash (21,26), then push the boulder (now at (22,25)) north up
+     x=22 to (22,20), then go to the ladder at (20,21).
+566. `[tool?]` The `grid` draws rocks and boulders as the same unlabelled 'O', so the player could only tell them
+     apart by `interact`. The obstacle scripts are already known to world_graph (obstacle_script_map), so the grid
+     could label them (rock / boulder / tree).
+567. `[play]` Victory Road cleared: the boulder and rock per q011, Cooltrainer Edgar, and the double Katelynn &
+     Quincy (Skill Swap, Attract, Calm Mind). Phemius learned Psychic over Psybeam. No deaths. It reached the League
+     lobby (16.10) at about 70 calls. Zeus is Lv50, over the cap of 49. The log has 3 `narrate` lines in this part
+     (the player said 5).
+568. `[tool]` Map 16.10 is the Pokémon League lobby. The ROM has a nurse (gfx 58, the 16.12 nurse's sprite) at (3,2),
+     a clerk at (16,2), two guards at the Elite Four door (warp (9,1) -> 16.9) and a PC tile at (6,1). Our place data
+     names it "Ever Grande City: Mart". `heal_at_center` walked in, then failed nurse_not_found because the live
+     object list held nothing at (3,2) (field.py ~564). Two faults: the place name, and the nurse check trusting a live
+     object read that missed the nurse. `bench` also refused with "unreachable".
+569. `[play]` In the League lobby the player healed by `interact` with the nurse across the counter from (3,4)
+     (`heal_at_center` still says nurse_not_found there) and benched Zeus (Lv50) at the lobby PC (6,1). Then it saved
+     at (6,2). The party is Penelope 49, Calypso 48, Phemius 49, Elpenor 47 and Lotos 45 (still a Lombre; the earlier
+     "Ludicolo" was a misread). `next_boss`: Sidney, cap 49, segment elite-four-1, so the cap runs per Elite Four member.
+570. `[ruling]` User, 2026-12-04: one level cap for the whole Elite Four + Champion run, the Champion's highest level
+     (58 on Seaglass: Wallace's Milotic), because the series allows no return to a PC. The engine had the cap per
+     member (49 for Sidney). A rules key `level_cap.league: champion` is being built (D-338); the run's rules.yaml
+     gets it once that is live. Also: stock up on healing and PP-restoring items before entering.
+571. `[ruling]` User, 2026-12-04: under the one league cap, the cap is checked once, before the first Elite Four
+     battle (every party member at or below 58 on Seaglass). From the start of that battle to the end of the
+     Champion fight the cap is lifted: a Pokémon that levels past 58 between fights stays valid, since the series
+     allows no PC to bench it. Added to the `level_cap.league: champion` work (D-338).

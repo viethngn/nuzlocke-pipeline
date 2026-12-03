@@ -1153,3 +1153,48 @@ def test_the_doubled_arrow_skip_leaves_regions_and_node_ids_alone():
     assert g.nodes == h.nodes
     assert g.edges == h.edges
     assert g.notes.get(DOUBLED) == 2
+
+
+# -- regions per level (D-337) --------------------------------------------------------------
+
+def test_a_bridge_over_a_floor_is_two_regions_and_its_tile_sits_in_both():
+    """A 15 tile keeps the elevation one came with: the bridge (4) and the floor under it (3) are two regions."""
+    from pipeline.world.graph import map_regions, region_at, regions_of
+    m = make_map("0.0", ["#^#", ".=.", "#^#"])         # "^" elevation 4, "=" 15, "." 3
+    label, _ = map_regions(m)
+    bridge, floor = label[(1, 0)], label[(0, 1)]
+    assert bridge != floor and label[(1, 2)] == bridge and label[(2, 1)] == floor
+    assert regions_of(label, (1, 1)) == {bridge, floor}
+    assert (region_at(label, (1, 1), 4), region_at(label, (1, 1), 3)) == (bridge, floor)
+    assert len(build_graph_from_sources([m]).nodes) == 2
+
+
+def test_a_plain_bridge_joins_its_banks_and_a_0_tile_resets_the_elevation():
+    from pipeline.world.graph import map_regions
+    assert len(set(map_regions(make_map("0.0", ["^===^"]))[0].values())) == 1    # one level end to end
+    label, _ = map_regions(make_map("0.0", [".=^"]))      # 3 to 15 to 4: no way across (was one region)
+    assert label[(0, 0)] != label[(2, 0)]
+    assert len(set(map_regions(make_map("0.0", ["^=o=."]))[0].values())) == 1   # the 0 tile resets: 4 meets 3
+
+
+@needs_rom
+def test_victory_road_b2f_bridge_and_the_floor_under_it_are_apart_and_the_lake_joins_them(rom_graph):
+    """odyssey-01-6: from the bridge (14,20) to (5,26) under it the way is the west shore, Surf, down the waterfall
+    (no Waterfall needed), the lower pool and ashore under the bridge."""
+    from pipeline.exec.travel import GateView, Nav
+    from pipeline.world.graph import map_regions, map_source, region_at
+    rom, _p, maps, g = rom_graph
+    m = next(m for m in maps if (m.group, m.num) == (24, 45))
+    obstacles = {int(s["script"], 16): s["gate"] for s in g.notes["obstacle scripts"]}
+    label, node_id = map_regions(map_source(rom, m), obstacles, set(), g.notes["objects moved by scripts"],
+                                 g.notes["step trigger gates"])
+    on_bridge, under = node_id(region_at(label, (14, 20), 4)), node_id(label[(5, 26)])
+    assert on_bridge != under and node_id(label[(13, 24)]) == under
+    assert node_id(region_at(label, (14, 20), 3)) == under          # the same tile, walked from below
+    gates = GateView(badges=set(range(1, 9)), hm={"Surf": True, "Waterfall": False})
+    plan = Nav(g).plan(on_bridge, {under}, gates)
+    assert [e["gate"] for e in plan["edges"]] == ["surf", "waterfall", None]
+    assert plan["edges"][1]["down"] and plan["edges"][1]["to"] == node_id(label[(13, 17)])
+    up = next(e for e in g.edges if e["gate"] == "waterfall" and e["from"] == plan["edges"][1]["to"]
+              and e["to"] == plan["edges"][1]["from"])
+    assert "down" not in up and not gates.check(up)[0]               # climbing back needs the HM

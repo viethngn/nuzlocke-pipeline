@@ -7,7 +7,7 @@ import os
 import tempfile
 from pathlib import Path
 
-from pipeline.nuzlocke.rules import badge_count, level_cap
+from pipeline.nuzlocke.rules import LIFTED, badge_count, cap_lifted, level_cap
 
 
 def write_state(dir, snapshot: dict) -> None:
@@ -56,8 +56,9 @@ def snapshot_from(state, profile, tables, extracted, goal, last_event_id, nuzloc
     money = getattr(state, "money", None)
     bosses = extracted.get("bosses") or {}
     # the ledger's trainer_battles move the cap through the league past the last badge
-    cap = level_cap(bosses.get("segments") or [], rules, badges, bosses.get("bosses"),
-                    getattr(ledger, "trainer_battles", None))
+    seg_args = (bosses.get("segments") or [], rules, badges, bosses.get("bosses"))
+    begun = getattr(ledger, "trainer_begun", None)
+    cap = level_cap(*seg_args, getattr(ledger, "trainer_battles", None), begun)
     key = f"{state.map_group}.{state.map_num}"
     area = next((a for a in (extracted.get("areas") or {}).get("areas") or []
                  if key in a.get("maps", [])), None)
@@ -76,6 +77,8 @@ def snapshot_from(state, profile, tables, extracted, goal, last_event_id, nuzloc
         "level_cap": cap,
         "last_event_id": last_event_id,
     }
+    if cap_lifted(*seg_args, begun):
+        snap["level_cap_lifted"] = LIFTED
     if nuzlocke is not None:
         snap["nuzlocke"] = nuzlocke
     for k, v in (extra or {}).items():
