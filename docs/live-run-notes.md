@@ -2082,3 +2082,12 @@ lines. No in-game save this stretch.
 566. `[tool?]` The `grid` draws rocks and boulders as the same unlabelled 'O', so the player could only tell them
      apart by `interact`. The obstacle scripts are already known to world_graph (obstacle_script_map), so the grid
      could label them (rock / boulder / tree).
+567. `[play]` Victory Road cleared: the boulder and rock per q011, Cooltrainer Edgar, and the double Katelynn &
+     Quincy (Skill Swap, Attract, Calm Mind). Phemius learned Psychic over Psybeam. No deaths. It reached the League
+     lobby (16.10) at about 70 calls. Zeus is Lv50, over the cap of 49. The log has 3 `narrate` lines in this part
+     (the player said 5).
+568. `[tool]` Map 16.10 is the Pokémon League lobby. The ROM has a nurse (gfx 58, the 16.12 nurse's sprite) at (3,2),
+     a clerk at (16,2), two guards at the Elite Four door (warp (9,1) -> 16.9) and a PC tile at (6,1). Our place data
+     names it "Ever Grande City: Mart". `heal_at_center` walked in, then failed nurse_not_found because the live
+     object list held nothing at (3,2) (field.py ~564). Two faults: the place name, and the nurse check trusting a live
+     object read that missed the nurse. `bench` also refused with "unreachable".
