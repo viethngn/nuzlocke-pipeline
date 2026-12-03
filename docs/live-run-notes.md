@@ -2116,3 +2116,12 @@ lines. No in-game save this stretch.
      11:11, 11:43, 19:22 and Dec 4 01:39) were stopped; the live one (started at the reconnect, 05:33) is the only
      server left and holds the only bridge connection. The other sessions lose their nuz tools (they must not call them
      during a live run anyway).
+576. `[run]` Stretch 34 (Sonnet, ~235 calls): League lobby 16.10 (6,2), healed and saved, did not enter (9,1). Party
+     Penelope Beautifly 57, Phemius Hypno 57 (Psychic, Nasty Plot), Calypso Azumarill 58, Lotos Lombre 54 (Slack Off),
+     Elpenor Banette 58 (Phantom Force, Bitter Blade), Zeus Electrode 58 (unbenched; parked in BOX1 while capped,
+     then withdrawn). Bag: 16 Full Restore, 8 Full Heal, 6 Hyper Potion, 8 Potion, no PP restores (none sold). ¥1,576.
+     No deaths, no catches. Trained on Victory Road 1F with Exp. Share on (17 grind sessions, 26 level-ups).
+577. `[gap]` Narration: the log has 5 `narration` events this stretch; the player reported ~15. Same gap as s32/s33.
+578. `[faults]` From the player: `heal_at_center` still misreads the lobby nurse (walk to (3,4) + interact works);
+     `interact` on a Victory Road item ball (32,3) and on Wally (31,9) gave no_dialogue; `walk_to` (28,6) unreachable
+     for a hidden Elixir at (28,5). Not checked by the overseer.
