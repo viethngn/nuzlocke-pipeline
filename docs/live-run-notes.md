@@ -2139,3 +2139,5 @@ lines. No in-game save this stretch.
      NPC (`interact`/`choose`/`press_buttons`; the recorder notes no tool logs a relearned move). Runs as stretch 36,
      after s35. Seen in the docs: a "Pokémon Box Link" (PC from anywhere, Slateport Center scientist) exists; the run
      has not taken it.
+581. `[world]` User, 2026-12-04: Seaglass's Pokémon Box Link does not open the PC during the Elite Four, so the league
+     cap ruling (checked once, then lifted; D-339) stands as is.
