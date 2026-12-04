@@ -1119,7 +1119,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             return arrived()
         lid = still_objects(world, s.objects).get(goal)
         if lid is not None:
-            pick = self._pickup_hint(f"{s.map_group}.{s.map_num}", goal, (s.x, s.y, s.elevation))
+            pick = self._pickup_hint(f"{s.map_group}.{s.map_num}", goal, (s.x, s.y, s.elevation),
+                                     s.flag if s.flags else None)
             out = res("failed", "occupied", s, f"object local id {lid} stands on ({x},{y})" + (f"; {pick[0]}" if pick else ""))
             out["occupied"] = {"local_id": lid, "at": [x, y]}
             return out
@@ -1167,7 +1168,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                                        objects=s.objects, bumps=[(*b[:4], b[5]) for b in bumps] if bumped else (),
                                        blocked_edges=frozenset(blocked), gates=gates)
                 if not steps:
-                    pick = self._pickup_hint(f"{s.map_group}.{s.map_num}", goal, (s.x, s.y, s.elevation))
+                    pick = self._pickup_hint(f"{s.map_group}.{s.map_num}", goal, (s.x, s.y, s.elevation),
+                                             s.flag if s.flags else None)
                     return res("failed", "unreachable", s, f"{why}; {pick[0]}" if pick else why)
                 # the player has moved: "unreachable" would hide that the way closed on the walk (a bump, an object)
                 if not bumped:

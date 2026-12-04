@@ -742,16 +742,18 @@ class TravelMixin:
         except Exception:  # noqa: BLE001 - no world data: no obstacle known
             return {}
 
-    def _what_is_on(self, key: str, t, w) -> tuple[str, int, bool] | None:
-        """(words, elevation, is an item) for an item ball or hidden item (script events) or an object (ROM template) on
-        tile `t` of map `key` (World `w`), else None."""
+    def _what_is_on(self, key: str, t, w, flag=None) -> tuple[str, int, bool | None] | None:
+        """(words, elevation, is an item: None when `flag` says it is taken) for an item ball or hidden item (script
+        events) or an object (ROM template) on tile `t` of map `key` (World `w`), else None."""
         ev = next((e for e in self._events() if e.get("map") == key and (e.get("x"), e.get("y")) == tuple(t)
                    and e.get("type") in ("item_ball", "hidden_item")), None)
         o = next((o for o in w.map.objects if (o.x, o.y) == tuple(t)), None)
         elev = o.elevation if o else w.tile(*t)[2]
         if ev:
-            return (f"the {ev.get('item_name')} item ball" if ev["type"] == "item_ball"
-                    else f"a hidden {ev.get('item_name')}"), elev, True
+            words = f"the {ev.get('item_name')} item ball" if ev["type"] == "item_ball" else f"the hidden {ev.get('item_name')}"
+            if flag and ev.get("flag") is not None and flag(ev["flag"]):
+                return f"{words} once here is already taken", elev, None
+            return words, elev, True
         if o is None:
             return None
         gate = self._obstacle_scripts().get(o.script)
@@ -759,18 +761,21 @@ class TravelMixin:
         return (f"a {OBSTACLE_KIND[gate]} ({move}, object local id {o.local_id})" if gate in OBSTACLE_KIND
                 else f"object local id {o.local_id}"), elev, False
 
-    def _pickup_hint(self, key: str, tile, at=None) -> tuple[str, tuple | None] | None:
+    def _pickup_hint(self, key: str, tile, at=None, flag=None) -> tuple[str, tuple | None] | None:
         """(words, (tile to stand on, facing) or None) for what stands on `tile` (or an item next to it): the
         orthogonal tiles one stands on at its level (water only for a thing on water), the player's region first.
-        `at`: (x, y, elevation) of a player on this map. None when nothing is there or no ROM map data."""
+        `at`: (x, y, elevation) of a player on this map; `flag`: the state's flag test (a taken item is not there).
+        None when nothing is there or no ROM map data."""
         try:
             label, w = self._regions(key)[0], self._map_world(key)
         except Exception:  # noqa: BLE001 - no ROM map data: the refusal says only what it said before
             return None
-        what, t = self._what_is_on(key, tile, w), tuple(tile)
+        what, t = self._what_is_on(key, tile, w, flag), tuple(tile)
+        if what is not None and what[2] is None:
+            return what[0], None
         if what is None:
             near = [(n, got) for dx, dy in DELTA.values() if w.on_map(*(n := (t[0] + dx, t[1] + dy)))
-                    and (got := self._what_is_on(key, n, w)) and got[2]]
+                    and (got := self._what_is_on(key, n, w, flag)) and got[2]]
             if not near:
                 return None
             t, what = near[0]
@@ -782,6 +787,8 @@ class TravelMixin:
                        and (elev in (0, 15) or w.tile(t[0] - dx, t[1] - dy)[2] in (0, 15, elev)))
         if at:
             faces.sort(key=lambda f: (mine not in regions_of(label, f[0]), abs(f[0][0] - at[0]) + abs(f[0][1] - at[1])))
+        # a plain tile before one with a one-way edge (MB_IMPASSABLE_*), when both are there
+        faces.sort(key=lambda f: any(w.behavior(*f[0]) in b for b in B._BLOCKED.values()))
         where = f"{words} is on {t}" if t == tuple(tile) else f"next to it, {words} is on {t}"
         if not faces:
             return f"{where}; no tile next to it to stand on at its level", None
@@ -1148,7 +1155,7 @@ class TravelMixin:
             label, node_id = self._regions(key)
             if tile not in label:
                 here = (s.x, s.y, s.elevation) if f"{s.map_group}.{s.map_num}" == key else None
-                pick = self._pickup_hint(key, tile, here)
+                pick = self._pickup_hint(key, tile, here, s.flag if s.flags else None)
                 near = min(label, key=lambda t: (abs(t[0] - tile[0]) + abs(t[1] - tile[1]), t[1], t[0]), default=None)
                 err = f"tile {tile} on map {key} is not walkable" + (
                     f": {pick[0]}" if pick else
