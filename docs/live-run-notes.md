@@ -2208,3 +2208,5 @@ lines. No in-game save this stretch.
      Black Glasses behind Cut, no Petalburg mart found, no PP restores reachable or sold. Checked against state.json:
      six at 58, full HP, in the lobby. Bosses: Elite Four caps 49/51/53/55, Champion 58. Player confidence: Sidney high,
      Glacia and Wallace medium-high, Phoebe and Drake medium; the main risk is PP (no restores).
+595. `[ruling]` User, 2026-12-04: in the League the player may change the lead between fights to suit the next
+     opponent. Sent to the s40 player mid-stretch and added to the lessons board.
