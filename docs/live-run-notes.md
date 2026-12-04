@@ -2187,3 +2187,10 @@ lines. No in-game save this stretch.
      set moves, then report per-fight confidence from the lobby. Likely more than one stretch.
 590. `[ruling]` User, 2026-12-04: during training, heal at a Pokémon Center (fly back) instead of spending healing
      items; items are for the League. Sent to the s37 player mid-stretch and added to the lessons board.
+591. `[run]` Stretch 37 (odyssey-01-6) stopped on its call budget, healed and saved in the lobby (16.10) at (3,4),
+     ¥2,245 unchanged. Party checked against state.json: Eumaeus (Mamoswine) 43, Glaucus (Seadra) 55, Achilles
+     (Gardevoir) 48, Lotos, Zeus, Elpenor 58. Proteus (58) is deposited in BOX1. Not done: the trainees to 58, the
+     Dragon Scale, held items, the relearner. Confidence reported LOW for all five fights. Findings: with Exp. Share on,
+     a capped member in the party still takes exp from a KO, so deposit it; `heal_at_center` said nurse_not_found
+     in the lobby (old code, before D-342 was live); `grind` stops on a poisoned or sleeping lead. Main pulled to
+     f9c67e0b (PR #6) after the stretch; nuz needs a reconnect.
