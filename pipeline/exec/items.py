@@ -21,6 +21,7 @@ from pipeline.rom.profile import ProfileError
 LEARN_WORDS = ("delete a move", "make room for", "trying to learn", "stop learning", "wants to learn", "should a move be deleted",
                "already knows four", "should be forgotten", "stop trying")
 SWAP_WORDS = ("swap", "switch the two", "already holding", "would you like", "make it hold")
+ASK_WORDS = ("should a move be deleted", "make room for")   # the TM/level-up question; a tutor's or relearner's
 LEARN_TEXTS = ("poof", "forgot", "learned", "1, 2")  # post-forget lines: "1, 2 and... Poof!", "forgot X", "learned Y"
 SCENE_LEARN_WORDS = ("trying to learn", "delete a move", "make room", "stop learning", "can't learn more")
 FINISH_POLLS = 40
@@ -90,8 +91,16 @@ class ItemsMixin:
 
         try:
             d.check()
-            if self._state().mode != "overworld":
-                return res("failed", "not_in_overworld", hint=f"{opens} from the overworld only; nothing pressed")
+            st = self._state()
+            if st.mode != "overworld":
+                # a shop the player left open by hand is closed with B (odyssey-01-6, 06:56); else say what is open
+                shut = getattr(self, "_close_shop", lambda s: None)(st)
+                if shut and self._state().mode == "overworld":
+                    extra = {**extra, "closed_shop": True}
+                else:
+                    st, what = self._not_walkable(self._state())[2:]
+                    what = what if shut is None else f"a shop screen did not close with B, now {what.replace('; nothing pressed', '')}"
+                    return res("failed", "not_in_overworld", st, f"{opens} from the overworld only; {what}")
             # a new goal from the overworld: no learn question or evolution scene is open, so a use_item's
             # allow_evolution and a battle's evolution scene are stale (cleared only here: a refused call keeps them)
             self._learn_allow_evo, self._tm_pending = True, None
@@ -587,8 +596,8 @@ class ItemsMixin:
                 d.c.advance(30)
 
     def field_learn_move(self, forget: int | None) -> dict:
-        """The field's learn-a-move question (a TM or Rare Candy on a Pokémon that knows four moves): "Should a move be deleted
-        and replaced with X?" is open (use_item hands it over). ``forget`` 0-3 answers YES, goes through "Which move should be
+        """The field's learn-a-move question (a TM, Rare Candy, tutor or relearner on a Pokémon that knows four moves): "Should
+        a move be deleted and replaced with X?" or "...make room for X?" is open, or "Which move should be forgotten?". ``forget`` 0-3 answers YES, goes through "Which move should be
         forgotten?" to the forget screen, puts the cursor (the summary screen's byte, calibrated with Down, Down, Up, Up and read back
         after every press) on that move and presses A; ``None`` answers No and then YES to "Stop trying to teach X?". Presses nothing when
         that question is not open."""
@@ -658,20 +667,28 @@ class ItemsMixin:
 
         try:
             on_forget = d._snap().cb2 == sig
-            q = d.message()
+            q, yn, sc = d.message(), not on_forget and d.yes_no(), d.screen()
+            asks = any(w in q for w in ASK_WORDS)
+            # its "\p" waits for an A before the forget screen opens: the player may stop there (odyssey-01-6 e023411)
+            which = not on_forget and not yn and sc in ("party_menu", "other") and "which move should be forgotten" in q
             # a TM counts only for the question naming its move (or the forget screen that question opened): a TM the
             # player finished by hand must not turn a later move tutor's learn into a tm_taught
-            if tm and not (tm.get("seen") if on_forget else
+            if tm and not (tm.get("seen") if on_forget or which else
                            tm.get("move") and f"replaced with {flat(tm['move'])}?" in flat(q or "")):
                 tm = self._tm_pending = None
             elif tm:
                 tm["seen"] = True
             # the party menu's question is ONE gStringVar4 with two page breaks (expansion strings.c
             # gText_PkmnNeedsToReplaceMove): use_item hands over on page 1, the YES/NO opens after two more pages
-            paging = not on_forget and not d.yes_no() and d.screen() == "party_menu" and "should a move be deleted" in q
-            if not on_forget and not paging and not (d.yes_no() and "should a move be deleted" in q):
+            # the move relearner's (its own screen, "other") pages the same way
+            paging = not on_forget and not which and not yn and sc in ("party_menu", "other") and asks
+            if not on_forget and not which and not paging and not (yn and asks):
                 self._tm_pending = None             # its question is not open: the TM's learn is over
                 return res("failed", "not_my_turn", "the field's 'Should a move be deleted...?' question is not open; nothing pressed")
+            if forget is None and not on_forget and sc != "party_menu":
+                self._tm_pending = None
+                return res("failed", "not_supported", "this screen's No (a move relearner's) is not handled: answer it by "
+                           "hand with press_buttons B, `look` after each; nothing pressed")
             hm = self._hm_forget_check(d, forget)
             if hm:
                 return res("failed", "forget_refused", hm)
@@ -680,7 +697,7 @@ class ItemsMixin:
                     # shortcut: a fixed wait for the page to finish printing (an A while it prints only speeds it up),
                     # sized for slow text; read gTextPrinters if a ROM's pages turn out longer
                     d.c.advance(PAGE_FRAMES)
-                    if d.yes_no() or d.message() != q or d.screen() != "party_menu":
+                    if d.yes_no() or d.message() != q or d.screen() != sc:
                         break
                     d.tap("A", 30)                                      # a page turn of that same question
                 if not d.wait(d.yes_no, 12) or d.message() != q:
@@ -713,9 +730,10 @@ class ItemsMixin:
                 return finish("skipped", f"{name} did not learn {skip['move'] or 'the move'}",
                               lambda: {"learned": False, "new_events": [skip]})
             if not on_forget:
-                if d.sel_cursor() != 0:
-                    raise MenuError("menu_desync", "the YES/NO cursor is not on YES")
-                d.tap("A", 90)                                          # YES -> "Which move should be forgotten?"
+                if not which:
+                    if d.sel_cursor() != 0:
+                        raise MenuError("menu_desync", "the YES/NO cursor is not on YES")
+                    d.tap("A", 90)                                      # YES -> "Which move should be forgotten?"
                 d.tap("A", 90)
                 if not d.wait(lambda: d._snap().cb2 == sig, 12):
                     raise MenuError("menu_desync", "the forget-move screen did not open")
@@ -760,7 +778,7 @@ class ItemsMixin:
                 raise MenuError("menu_desync", "the forget cursor is not on the chosen move")
             d.tap("A", 90)
             for _ in range(30):
-                if d.screen() in ("party_menu", "overworld", "field_bag", "bag"):
+                if d.screen() in ("party_menu", "overworld", "field_bag", "bag", "dialogue"):   # dialogue: a relearner's script
                     break
                 msg = d.message()
                 if "forgotten" in msg and d._snap().cb2 == sig:      # still on the forget screen: an HM move
@@ -770,6 +788,8 @@ class ItemsMixin:
                                f"move slot {forget} is an HM move and can't be forgotten; the forget screen is still open. "
                                "Call learn_move again with another slot, or learn_move(None) to keep the old moves "
                                "(it backs out with B and closes the menus). Do not press A by hand.", **learned())
+                if "forgotten" in msg and d.wait(lambda: "forgotten" not in d.message(), 12):
+                    continue                    # a relearner's fade back from the forget screen still shows it
                 if "is evolving" in msg:                               # the learn started an evolution: finish() plays it
                     break
                 # the stale "Which move should be forgotten?" (e.g. an HM refused) contains "forgot" but must not earn an A

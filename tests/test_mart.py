@@ -88,6 +88,10 @@ class MartGame:
     def qty_window(self):
         self.sub, self.qty, self.msg = "qty", 1, "×001"
 
+    def sell_window(self):
+        """SELL's quantity window ends on the money box, then each Up on the offer (item_menu.c PrintItemSoldAmount)."""
+        self.sub, self.qty, self.msg = "qty", 1, f"  ¥{self.money}"
+
     def yes_no(self):
         self.sub, self.cur = "prompt", 0
 
@@ -224,13 +228,13 @@ class MartGame:
                 iid, have = rows[self.pos]
                 self.qty = 1
                 if have > 1:
-                    self.say(f"{ITEMS[iid]['name']}?\nHow many would you like to sell?", self.qty_window)
+                    self.say(f"{ITEMS[iid]['name']}?\nHow many would you like to sell?", self.sell_window)
                 else:
                     self.say(f"I can pay ¥{ITEMS[iid]['price'] // 4 + self.surcharge}.\nWould that be okay?", self.yes_no)
         elif self.sub == "qty":
             if k == "Up":
                 self.qty = self.qty + 1 if self.qty < rows[self.pos][1] else 1
-                self.msg = f"×{self.qty:03d}"
+                self.msg = f"  ¥{ITEMS[rows[self.pos][0]]['price'] // 4 * self.qty}"
             elif k == "B":
                 self.sub = "browse"
             elif k == "A":
@@ -316,12 +320,46 @@ def test_nobody_there_closes_nothing():
     assert r["reason"] == "no_clerk_menu" and r["closed"] is False and g.log == []
 
 
+def test_an_a_that_chose_buy_as_the_clerk_menu_opened_is_backed_out_to_the_menu():
+    g = MartGame(money=1000)                         # a stall's greeting waits for A; instant text: that A chose BUY
+    r = real_reach_exec(g, "list", "Welcome to my little stall!").sell("Poké Ball", 2)
+    assert r["status"] == "done" and r["reason"] == "sold" and g.log[0] == ("B", "list", "browse")
+    clean(g)
+
+
 def test_a_shop_screen_the_reach_landed_on_is_closed_with_b():
-    g = MartGame(money=1000)
+    class NoMenuAfterB(MartGame):
+        def on_list(self, k):
+            self.screen = "over" if k == "B" else self.screen
+    g = NoMenuAfterB(money=1000)
     r = real_reach_exec(g, "list", "").buy("Potion", 1)
     assert r["reason"] == "no_clerk_menu" and r["closed"] is True
     assert {k for k, *_ in g.log} == {"B"}
     clean(g)
+
+
+def left_open_exec(g, facing):
+    """The clerk menu left open by hand (a sale done with press_buttons), the player facing ``facing``."""
+    ex = make_exec(g)
+    ex._nav = lambda: NS(places=[{"map": "8.6", "kind": "mart", "object": {"x": 1, "y": 3, "local_id": 1}}])
+    g.state = lambda: dataclasses.replace(MartGame.state(g), facing=facing, text=g.msg if g.screen != "over" else "")
+    g.screen, g.cur, g.msg = "clerk", 0, "Is there anything else I can do for you?"
+    g.sync()
+    return ex
+
+
+def test_a_clerk_menu_left_open_in_front_of_the_clerk_is_closed_with_b_first():
+    g = MartGame(money=1000)
+    r = left_open_exec(g, "up").sell("Poké Ball", 2)     # the clerk two tiles up, across the counter
+    assert r["status"] == "done" and r["closed_shop"] is True and g.log[0] == ("B", "clerk", "browse")
+    clean(g)
+
+
+def test_a_menu_not_in_front_of_a_clerk_is_left_alone_and_named():
+    g = MartGame(money=1000)
+    r = left_open_exec(g, "down").sell("Poké Ball", 2)
+    assert r["status"] == "failed" and r["reason"] == "not_in_overworld" and g.log == []
+    assert "anything else" in r["hint"] and "choose" in r["hint"]
 
 
 def test_a_battle_from_the_interact_passes_through():

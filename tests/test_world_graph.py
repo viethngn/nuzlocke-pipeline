@@ -323,7 +323,10 @@ def test_seaglass_field_moves_equal_the_gen3_table_and_need_the_hm_in_the_bag(ro
     assert fm["badges"] == {"Cut": 1, "Flash": 2, "Rock Smash": 3, "Strength": 4, "Surf": 5, "Fly": 6, "Dive": 7,
                             "Waterfall": 8}
     assert fm["rule"] == "hm_in_bag" and {s["check"] for s in g.notes["obstacle scripts"]} == {"checkitem"}
-    assert field_moves(profile) == fm           # the profile holds what the ROM gives
+    held = field_moves(profile)                 # the profile holds what the ROM gives, plus D-340's ruled fact
+    assert held["unlearned_hm_use"] is True and held["evidence"]["unlearned_hm_use"]
+    assert {**held, "evidence": {k: v for k, v in held["evidence"].items() if k != "unlearned_hm_use"}} \
+        == {**fm, "unlearned_hm_use": True}
 
 
 @needs_rom

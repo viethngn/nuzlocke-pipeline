@@ -27,8 +27,9 @@ from pipeline.names import norm_words
 from pipeline.rom.field_moves import field_move_badges, field_move_rule
 from pipeline.state.reader import MAP_OFFSET, Obj
 from pipeline.world import behaviors as B
+from pipeline.world.grid import OBSTACLE_KIND
 from pipeline.world.world import warp_landing, warps
-from pipeline.world.graph import (DYNAMIC_MAP, REGION_RULES, WARP_ID_NONE, Graph, MapSource, label_states, map_regions,
+from pipeline.world.graph import (GATE_BY_MOVE, DYNAMIC_MAP, REGION_RULES, WARP_ID_NONE, Graph, MapSource, label_states, map_regions,
                                   region_at, regions_of)
 from pipeline.world.mapdata import MAP_TYPE_UNDERWATER
 from pipeline.world.reach import MACH_BIKE
@@ -724,6 +725,76 @@ class TravelMixin:
             self._travel_nav = Nav.load(paths.rom_dir(self.profile.rom_id) / "extracted")
         return self._travel_nav
 
+    def _events(self) -> list[dict]:
+        """extracted/script_events.json, loaded once ([] when missing)."""
+        if getattr(self, "_script_events", None) is None:
+            from pipeline import paths
+            try:
+                ev = json.loads((paths.rom_dir(self.profile.rom_id) / "extracted" / "script_events.json").read_text())
+            except (OSError, ValueError):
+                ev = []
+            self._script_events = ev if isinstance(ev, list) else ev.get("events", [])
+        return self._script_events
+
+    def _obstacle_scripts(self) -> dict[int, str]:
+        try:
+            return self._nav().obstacles
+        except Exception:  # noqa: BLE001 - no world data: no obstacle known
+            return {}
+
+    def _what_is_on(self, key: str, t, w, flag=None) -> tuple[str, int, bool | None] | None:
+        """(words, elevation, is an item: None when `flag` says it is taken) for an item ball or hidden item (script
+        events) or an object (ROM template) on tile `t` of map `key` (World `w`), else None."""
+        ev = next((e for e in self._events() if e.get("map") == key and (e.get("x"), e.get("y")) == tuple(t)
+                   and e.get("type") in ("item_ball", "hidden_item")), None)
+        o = next((o for o in w.map.objects if (o.x, o.y) == tuple(t)), None)
+        elev = o.elevation if o else w.tile(*t)[2]
+        if ev:
+            words = f"the {ev.get('item_name')} item ball" if ev["type"] == "item_ball" else f"the hidden {ev.get('item_name')}"
+            if flag and ev.get("flag") is not None and flag(ev["flag"]):
+                return f"{words} once here is already taken", elev, None
+            return words, elev, True
+        if o is None:
+            return None
+        gate = self._obstacle_scripts().get(o.script)
+        move = {g: m for m, g in GATE_BY_MOVE.items()}.get(gate)
+        return (f"a {OBSTACLE_KIND[gate]} ({move}, object local id {o.local_id})" if gate in OBSTACLE_KIND
+                else f"object local id {o.local_id}"), elev, False
+
+    def _pickup_hint(self, key: str, tile, at=None, flag=None) -> tuple[str, tuple | None] | None:
+        """(words, (tile to stand on, facing) or None) for what stands on `tile` (or an item next to it): the
+        orthogonal tiles one stands on at its level (water only for a thing on water), the player's region first.
+        `at`: (x, y, elevation) of a player on this map; `flag`: the state's flag test (a taken item is not there).
+        None when nothing is there or no ROM map data."""
+        try:
+            label, w = self._regions(key)[0], self._map_world(key)
+        except Exception:  # noqa: BLE001 - no ROM map data: the refusal says only what it said before
+            return None
+        what, t = self._what_is_on(key, tile, w, flag), tuple(tile)
+        if what is not None and what[2] is None:
+            return what[0], None
+        if what is None:
+            near = [(n, got) for dx, dy in DELTA.values() if w.on_map(*(n := (t[0] + dx, t[1] + dy)))
+                    and (got := self._what_is_on(key, n, w, flag)) and got[2]]
+            if not near:
+                return None
+            t, what = near[0]
+        words, elev, _ = what
+        mine = _region_at(label, at[:2], at[2]) if at else None
+        faces = sorted(((t[0] - dx, t[1] - dy), d) for d, (dx, dy) in DELTA.items()
+                       if (t[0] - dx, t[1] - dy) in label
+                       and (not B.is_water(w.behavior(t[0] - dx, t[1] - dy)) or B.is_water(w.behavior(*t)))
+                       and (elev in (0, 15) or w.tile(t[0] - dx, t[1] - dy)[2] in (0, 15, elev)))
+        if at:
+            faces.sort(key=lambda f: (mine not in regions_of(label, f[0]), abs(f[0][0] - at[0]) + abs(f[0][1] - at[1])))
+        # a plain tile before one with a one-way edge (MB_IMPASSABLE_*), when both are there
+        faces.sort(key=lambda f: any(w.behavior(*f[0]) in b for b in B._BLOCKED.values()))
+        where = f"{words} is on {t}" if t == tuple(tile) else f"next to it, {words} is on {t}"
+        if not faces:
+            return f"{where}; no tile next to it to stand on at its level", None
+        more = "".join(f" (or {n}, interact('{d}'))" for n, d in faces[1:])
+        return f"{where}: stand on {faces[0][0]} and interact('{faces[0][1]}'){more}", faces[0]
+
     def _graph_stale(self) -> bool:
         """The stored world graph was built with older region rules: its node ids do not match the live regions."""
         return getattr(self._nav(), "stale", False)
@@ -1083,12 +1154,18 @@ class TravelMixin:
             (key,) = tgt["maps"]
             label, node_id = self._regions(key)
             if tile not in label:
+                here = (s.x, s.y, s.elevation) if f"{s.map_group}.{s.map_num}" == key else None
+                pick = self._pickup_hint(key, tile, here, s.flag if s.flags else None)
                 near = min(label, key=lambda t: (abs(t[0] - tile[0]) + abs(t[1] - tile[1]), t[1], t[0]), default=None)
                 err = f"tile {tile} on map {key} is not walkable" + (
+                    f": {pick[0]}" if pick else
                     f" (a waterfall, an obstacle or a wall); the nearest tile one can stand or surf on is {near}"
                     if near else "")
+                if pick and pick[1]:
+                    near = pick[1][0]
                 return res("failed", "bad_target", hint=f"{err}; nothing was pressed: name a tile one can stand on",
-                           error=err, **({"nearest": list(near)} if near else {}))
+                           error=err, **({"nearest": list(near)} if near else {}),
+                           **({"face": pick[1][1]} if pick and pick[1] else {}))
             goal_nodes = {node_id(i) for i in regions_of(label, tile)}     # a bridge tile: either level is a goal
         gates = self._gate_view(s)
 

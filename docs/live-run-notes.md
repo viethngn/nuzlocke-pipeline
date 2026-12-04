@@ -2103,3 +2103,87 @@ lines. No in-game save this stretch.
      battle (every party member at or below 58 on Seaglass). From the start of that battle to the end of the
      Champion fight the cap is lifted: a Pokémon that levels past 58 between fights stays valid, since the series
      allows no PC to bench it. Added to the `level_cap.league: champion` work (D-338).
+572. `[run]` PR #5 merged (D-337..D-340) and pulled into the main checkout. odyssey-01-6/rules.yaml gets
+     `level_cap.league: champion`; its sha256 goes from c7b1aa0c… (run.json's rules_hash) to 81ce382b…. Nothing checks
+     the hash; the change is the user's ruling (notes 570-571).
+573. `[bug]` After the nuz reconnect the bridge closed every new connection (Errno 54), as in note 363: mGBA listened on
+     8888 with dead CLOSED/CLOSE_WAIT sockets from old clients. `stop.sh` could not save a state; restarted with
+     `./start.sh seaglass-3.0-b9f4d332 odyssey-01-6` from the battery save (lobby, saved 04:54). Several stale
+     `pipeline.mcp_server` processes from other sessions are still alive; likely cause not proven.
+574. `[run]` Stretch 34 dispatched: from the title screen, unbench Zeus, pick the six, train toward 58 on used areas,
+     stock Full Restores/Full Heals and PP restores, heal and save in the lobby, stop before Sidney.
+575. `[ops]` User: stop the old nuz servers. Four `pipeline.mcp_server` processes from older sessions (started Dec 3
+     11:11, 11:43, 19:22 and Dec 4 01:39) were stopped; the live one (started at the reconnect, 05:33) is the only
+     server left and holds the only bridge connection. The other sessions lose their nuz tools (they must not call them
+     during a live run anyway).
+576. `[run]` Stretch 34 (Sonnet, ~235 calls): League lobby 16.10 (6,2), healed and saved, did not enter (9,1). Party
+     Penelope Beautifly 57, Phemius Hypno 57 (Psychic, Nasty Plot), Calypso Azumarill 58, Lotos Lombre 54 (Slack Off),
+     Elpenor Banette 58 (Phantom Force, Bitter Blade), Zeus Electrode 58 (unbenched; parked in BOX1 while capped,
+     then withdrawn). Bag: 16 Full Restore, 8 Full Heal, 6 Hyper Potion, 8 Potion, no PP restores (none sold). ¥1,576.
+     No deaths, no catches. Trained on Victory Road 1F with Exp. Share on (17 grind sessions, 26 level-ups).
+577. `[gap]` Narration: the log has 5 `narration` events this stretch; the player reported ~15. Same gap as s32/s33.
+578. `[faults]` From the player: `heal_at_center` still misreads the lobby nurse (walk to (3,4) + interact works);
+     `interact` on a Victory Road item ball (32,3) and on Wally (31,9) gave no_dialogue; `walk_to` (28,6) unreachable
+     for a hidden Elixir at (28,5). Not checked by the overseer.
+579. `[ruling]` User, 2026-12-04: train Lotos (54) to the cap before the League ("better be safe"). The bag has no PP
+     restores and no shop sells them; `find_item` lists 15 uncollected Ethers/Elixirs/Max Ethers/Max Elixirs in the
+     overworld (Victory Road Max Elixir (40,26) and hidden Elixir (28,5), Route 119, 123, 113, 110, 111, Mt. Pyre,
+     Petalburg...). Stretch 35 dispatched: train Lotos to 58 with an uncapped partner, collect PP restores, stop in
+     the lobby before Sidney.
+580. `[ruling]` User, 2026-12-04: before the League, evolve Lotos (Lombre needs a Water Stone: Slateport (11,51) or
+     Sootopolis (42,4) shop ¥3,000, Abandoned Ship ball (31,11), Route 124 Hunter's House gift) and teach the moves the
+     five team sheets call for: TMs AND the Move Relearner. Selling unneeded items for money is fine (¥1,576 now).
+     Relearner: not in Seaglass's docs; the walkthrough names a "Move Tutor's house" in NW Fallarbor (base Emerald's
+     relearner, a Heart Scale per move). Heart Scales: none in the bag; Petalburg shop (10,9) ¥4,000; hidden on Routes
+     109 (x3), 128 (x3), 104, 105, 106, 115, 118, Lilycove (36,31) (Itemfinder). No relearner tool: it is a menu
+     NPC (`interact`/`choose`/`press_buttons`; the recorder notes no tool logs a relearned move). Runs as stretch 36,
+     after s35. Seen in the docs: a "Pokémon Box Link" (PC from anywhere, Slateport Center scientist) exists; the run
+     has not taken it.
+581. `[world]` User, 2026-12-04: Seaglass's Pokémon Box Link does not open the PC during the Elite Four, so the league
+     cap ruling (checked once, then lifted; D-339) stands as is.
+582. `[run]` Stretch 35 (Sonnet, ~197 calls): Lotos 54 -> 58 on Victory Road with Proteus/Glaucus as partners (Glaucus
+     learned Dragon Pulse over Water Pulse). PP restores taken: Elixirs on Routes 119 (24,42), 111 (19,118), 110 (6,38),
+     Max Ether Route 113 (53,7); bag now 3 Elixir, 1 Max Ether, 15 Full Restore, 6 Full Heal, 1 Hyper Potion. Not
+     taken: Victory Road Max Elixir (40,26) (unreachable on foot, B1F route not tried), Route 119 hidden Max Ether
+     (20,29) (the follower Pokémon stood on its only approach). Lobby (3,4), healed and saved, ¥2,440. No deaths,
+     no catches; 10 narration events (verified from the log).
+583. `[gap]` From the player: an item ball is an object, so `walk_to`/`travel_to` onto it says not walkable (go to a
+     neighbour and `interact`); the follower Pokémon can block the one tile that faces a hidden item; `grind` hands
+     back on a Salt Cure tick that would kill. Not checked by the overseer.
+584. `[run]` Stretch 36 (Sonnet, ~122 calls): sold 14 Ultra Balls (¥200 each) and 1 Premier (¥5); Water Stone bought in
+     Sootopolis (¥3,000); TM13 Ice Beam on Lotos (over Slack Off), Lotos -> Ludicolo 58. Heart Scale from Lilycove's
+     hidden (36,31) (from (36,30) facing down, no Itemfinder). Fallarbor Move Tutor (map 5.7, ~(4,4), one Heart Scale
+     per move) taught Calypso Superpower over Bubble Beam. The five sheets have one variant each. Lobby (3,4), healed
+     and saved, ¥2,245. No deaths. About 7 narration events in the log (the player said 9).
+585. `[bug]` Shop and tutor tool faults (from the player, not checked by the overseer): `sell` walked to the lobby
+     counter (16,4) and failed menu_desync twice; `buy("Water Stone", town="Sootopolis City")` stopped no_clerk_menu at
+     the stall; `use_item`/`sell` say not_in_overworld while a shop's "anything else?" text is open (press B);
+     `learn_move` said not_my_turn on the Move Tutor's "which move to forget" screen. Worked round with press_buttons.
+586. `[run]` E4 recheck (user: recheck with every Pokémon, go only if confident): the player kept the six, confidence
+     MEDIUM (five fights on thin PP: Malignant Chain, Sucker Punch, Superpower and Self-Destruct at 5 PP; Moxie and
+     Dragon Dance setters; crits). The check was shallow: 2 tool calls, no `species_info` on boxed Pokémon, and some
+     type slips in its notes (Absol's Aerial Ace "weak" for Hypno/Banette; Azumarill "resists Water"). Not entered.
+     Overseer finds: NO party member holds an item; Leftovers in the Petalburg shop (11,9) ¥5,000; Sitrus and Lum
+     Berries free from Lilycove (50,7) and the Route 123 Berry Master; PP items left: Sootopolis gifts (2 Elixirs),
+     Route 123 Elixir, Mt. Pyre hidden Max Ether, Petalburg/Route 116/Woods/109 Ethers, Victory Road hidden Elixir.
+587. `[plan]` User: judge the box by each Pokémon's final form at 58, not its current level. Overseer's read of
+     species.json/learnsets.json (31 IVs, 0 EVs, neutral): the six are weak on paper (base totals: Calypso 420,
+     Penelope 440, Elpenor 465, Phemius 488, Zeus 490, Lotos 500). Best box options: Glaucus -> Kingdra 540 (Lv48,
+     Dragon Scale free on Route 118 (69,7) or ¥4,000 Sootopolis; ~85k exp), Achilles -> Gardevoir 518 (Lv38 Kirlia,
+     evolves at its next level; Gallade with a Dawn Stone; ~175k exp), Eumaeus -> Mamoswine 555 (Lv9; Piloswine at
+     28 then Ancient Power via level 37 or the relearner; ~243k exp), Odysseus -> Swampert 535, Scylla -> Tangrowth
+     535, Charybdis -> Flygon 525, Eurylochus -> Dudunsparce 525 (knows Hyper Drill: evolves at its next level).
+588. `[plan]` User: held items count too. Nobody in the party holds anything. Sources (extracted data; taken flags
+     unchecked): Petalburg shop sells Leftovers ¥5,000, Choice Band/Specs/Scarf ¥5,000 each, Rocky Helmet ¥9,800,
+     Heart Scale ¥4,000. Gifts: Sitrus and Lum Berries (Lilycove, Route 123 Berry Master), Shell Bell and Focus Band
+     (Shoal Cave buildings), Quick Claw (Rustboro Trainer's School), Magnet (Route 110 building), Miracle Seed (Petalburg
+     Woods), Soft Sand (Route 109), White Herb (Route 104), Mental Herb (Fortree building); Never-Melt Ice ball (Shoal
+     Cave 24.83 (12,21)); Black Glasses hidden Route 116 (70,13). Already owned: Mystic Water (held by Leucothea),
+     a Heart Scale (held by Ogygia), 2 Charcoal. Not obtainable: Life Orb, Focus Sash, Assault Vest, Expert Belt.
+     Money ¥2,245: selling unused TMs funds the shop items.
+589. `[ruling]` User, 2026-12-04: build the League six as Lotos, Zeus, Elpenor + Glaucus -> Kingdra, Achilles ->
+     Gardevoir, Eumaeus -> Mamoswine (Calypso, Penelope, Phemius become spares), with held items. Stretch 37
+     dispatched: train the three to 58 with Proteus as the uncapped killer, evolve them, collect and equip held items,
+     set moves, then report per-fight confidence from the lobby. Likely more than one stretch.
+590. `[ruling]` User, 2026-12-04: during training, heal at a Pokémon Center (fly back) instead of spending healing
+     items; items are for the League. Sent to the s37 player mid-stretch and added to the lessons board.
