@@ -777,6 +777,18 @@ def test_move_refuses_before_pressing():
 
 
 # -- bury / bench / unbench ----------------------------------------------------------------------------
+def test_bury_with_no_route_to_a_pc_says_the_death_is_recorded_and_to_bury_at_the_next_pc():
+    g = PcGame([pm(100), pm(101, dead=True, name="Elpenor")])
+    ex = real_reach_exec(g, "pcmenu")
+    _away_from_the_center(g, ex, lambda kw: {"status": "failed", "reason": "no_path", "steps": 0,
+                                             "hint": "no route in the world graph, even with every gate open"})
+    r = ex.bury(2)
+    assert (r["status"], r["reason"], r["goal"]["type"]) == ("failed", "no_pc_reachable", "bury")
+    assert r["hint"].startswith("Elpenor's death is recorded; no Pokémon Center PC can be reached from here")
+    assert "must not be sent out" in r["hint"] and "bury again at the next PC" in r["hint"]
+    assert r["hint"].endswith("nothing was pressed") and g.log == [] and len(g.party) == 2
+
+
 def test_bury_goes_to_the_last_box_and_names_the_graveyard():
     g = PcGame([pm(100), pm(101, dead=True)])
     r = make_exec(g).bury(2)
