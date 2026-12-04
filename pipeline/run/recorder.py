@@ -146,13 +146,13 @@ def _said(tool, out) -> list[str]:
     """The game's own lines in a call's text or hint, for its `dialogue` event: the tool's own messages never are
     (the naming keyboard's, the hatch and unknown-screen advice, the battle hint, a walk's stop hint around what it
     quotes from the screen)."""
-    from pipeline.exec.dialogue import HATCH_PROMPT_HINT, UNKNOWN_SCREEN_HINT
+    from pipeline.exec.dialogue import HATCH_PROMPT_HINT, PARTY_SCREEN_HINT, UNKNOWN_SCREEN_HINT
     from pipeline.exec.hatch import HAND_STEPS
     # the naming keyboard's hint is the tool's alone: only the pages it read (`text`)
     raw = out.get("text") or ("" if out.get("reason") == "naming_keyboard" else out.get("hint")) or ""
     if tool in WALK_TOOLS and (m := WALK_SAID.search(raw)):
         raw = m.group(1)
-    own = (HATCH_PROMPT_HINT, UNKNOWN_SCREEN_HINT, HAND_STEPS, "the hatch scene did not reach its nickname question",
+    own = (HATCH_PROMPT_HINT, UNKNOWN_SCREEN_HINT, PARTY_SCREEN_HINT, HAND_STEPS, "the hatch scene did not reach its nickname question",
            "this looks like an Egg hatching")
     return [ln for ln in _lines(raw) if not ln.startswith((BATTLE_HINT_PREFIX, "entered map"))
             and not any(o in ln for o in own)]
@@ -421,7 +421,7 @@ class Recorder:
 
     def _moves_read(self, state, ids) -> None:
         """`moves_read` {personality, species, moves} for each party member of the cast whose moves (party RAM) differ
-        from the cast's: a move tutor or the move relearner (no tool logs those), a learn whose learner went unnamed,
+        from the cast's: a move tutor or the move relearner finished by hand, a learn whose learner went unnamed,
         a test cheat. The cast then holds what the Pokémon knows."""
         party = [m for m in getattr(state, "party", None) or []
                  if hasattr(m, "moves") and hasattr(m, "personality") and not getattr(m, "is_egg", False)]
