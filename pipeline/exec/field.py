@@ -564,8 +564,11 @@ class FieldMixin(StatusMixin):
                 return res("failed", "not_in_center", s, hint=f"travel ended on map {key}, not in a Pokémon Center")
         nurse = centers[key]["object"]
         world = self.world_cache.get(self.client, self.profile, self.rom, s)
-        if s.objects and not any((o.x, o.y) == (nurse["x"], nurse["y"]) for o in s.objects):
-            return res("failed", "nurse_not_found", s, hint=f"no object at the nurse tile {(nurse['x'], nurse['y'])}")
+        # matched by local id: a nurse far from the camera (a big lobby) is not spawned yet, so not live (D-342)
+        live = next((o for o in s.objects if o.local_id == nurse.get("local_id") and not o.is_follower), None)
+        if live is not None and (live.x, live.y) != (nurse["x"], nurse["y"]):
+            return res("failed", "nurse_not_found", s, hint=f"the nurse's object (local id {live.local_id}) is at "
+                       f"{(live.x, live.y)}, not at her tile {(nurse['x'], nurse['y'])} in places.json")
         spot, s, held = self._front_spot(world, s, nurse)
         if s.mode != "overworld":
             return res(*self._not_walkable(s))

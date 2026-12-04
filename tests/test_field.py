@@ -369,7 +369,15 @@ def test_heal_nurse_must_be_where_the_extract_says():
     sim = center_sim(key=CENTER, pos=(3, 4))
     sim.s.objects = [Obj(1, 5, 2, 0, 0, False)]
     r = sim.heal_at_center()
-    assert r["reason"] == "nurse_not_found" and sim.interacts == []
+    assert r["reason"] == "nurse_not_found" and "(5, 2)" in r["hint"] and sim.interacts == []
+
+
+def test_heal_a_nurse_off_the_camera_is_walked_to():
+    # odyssey-01-6, League lobby 16.10: the nurse not spawned yet (far from the camera), only a clerk live
+    sim = center_sim(key=CENTER, pos=(7, 5))
+    sim.s.objects = [Obj(2, 6, 1, 0, 0, False)]
+    r = sim.heal_at_center()
+    assert r["reason"] == "healed" and sim.walks == [(3, 4, True, False)] and sim.interacts == ["up"]
 
 
 def test_heal_without_counter_stands_next_to_the_nurse():

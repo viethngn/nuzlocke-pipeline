@@ -97,9 +97,13 @@ def derive(maps: list[dict], graph: dict | None = None, places: list[dict] | Non
         if b.get("kind") in BOSS_KINDS:
             for k in b.get("maps") or []:
                 kind.setdefault(k, (BOSS_KINDS[b["kind"]].format(name=b.get("name")), f"boss trainer {b.get('id')}"))
+    has = defaultdict(set)
     for p in places or []:
         if p.get("kind") in PLACE_KINDS:
-            kind.setdefault(p["map"], (PLACE_KINDS[p["kind"]], f"{p['kind']} script on the map (places.json)"))
+            has[p["map"]].add(p["kind"])
+    for k, ks in has.items():          # a nurse and a clerk on one map (a League lobby) name both
+        ks = [x for x in PLACE_KINDS if x in ks]
+        kind.setdefault(k, (" and ".join(PLACE_KINDS[x] for x in ks), f"{' and '.join(ks)} script on the map (places.json)"))
     new: dict[str, dict] = {}
     for k in town:
         if k in street:

@@ -704,7 +704,7 @@ TOPICS: dict[str, dict] = {
                               "`status`. done/healed records a `heal` event with every member's HP before and after; "
                               "done/healed_unverified: some party slots could not be read, so no heal event is "
                               "written (check `team`); failed/not_healed: the dialogue ended but the hint's Pokemon "
-                              "are still hurt; failed/nurse_not_found: no one at the nurse's tile; failed/no_access_to_nurse: no "
+                              "are still hurt; failed/nurse_not_found: the nurse stands off her tile; failed/no_access_to_nurse: no "
                               "reachable tile in front of her; an `interact` refusal at the nurse (door_ahead, "
                               "facing_unknown, tiles_unread) or interrupted/moved comes back as itself with its hint; "
                               "failed/no_heal_prompt: talking to her opened no choice "

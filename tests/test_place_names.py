@@ -53,6 +53,13 @@ def test_indoor_maps_get_derived_names_streets_and_caves_keep_theirs():
     assert not n["24.8"]["derived"]
 
 
+def test_a_map_with_a_nurse_and_a_clerk_names_both():
+    # odyssey-01-6: the League lobby (a nurse and a clerk) read "Ever Grande City: Mart"
+    n = derive(MAPS, GRAPH, PLACES + [{"kind": "mart", "map": "11.5", "town": "Rustboro City"}], BOSSES)
+    assert n["11.5"]["name"] == "Rustboro City: Pokémon Center and Mart"
+    assert n["11.7"]["name"] == "Rustboro City: Mart"
+
+
 def test_no_graph_means_todays_section_names():
     assert {k: v["name"] for k, v in derive(MAPS).items()}["11.3"] == "Rustboro City"
 
