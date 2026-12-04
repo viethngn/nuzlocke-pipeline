@@ -2201,3 +2201,10 @@ lines. No in-game save this stretch.
      at Sootopolis (¥245 left); Glaucus -> Kingdra. Victory Road with Mamoswine as killer and Center heals only: Glaucus
      58, Eumaeus 58 (Glacial Lance learned), both deposited; Achilles (Gardevoir) 55, alone in the party at the lobby,
      saved. Checked with `pc`. No faints. Nobody in the six holds an item yet; relearner and League moves not done.
+594. `[run]` Stretch 39 (odyssey-01-6): Achilles 55 -> 58 alone on Victory Road (Center heals). Calm Mind (TM04) and
+     Moonblast (Fallarbor relearner, Ogygia's Heart Scale) on Gardevoir; HM03 Surf on Kingdra over Brine. Sold spare
+     TMs, Charcoal, balls and Potions; bought one Full Restore (12 now); ¥2,325. Only held item: Leppa Berry on
+     Achilles. Blocked: Mystic Water (Leucothea is a never-fielded gift, D-177, so the PC refuses her), Miracle Seed and
+     Black Glasses behind Cut, no Petalburg mart found, no PP restores reachable or sold. Checked against state.json:
+     six at 58, full HP, in the lobby. Bosses: Elite Four caps 49/51/53/55, Champion 58. Player confidence: Sidney high,
+     Glacia and Wallace medium-high, Phoebe and Drake medium; the main risk is PP (no restores).
