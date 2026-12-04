@@ -2210,3 +2210,5 @@ lines. No in-game save this stretch.
      Glacia and Wallace medium-high, Phoebe and Drake medium; the main risk is PP (no restores).
 595. `[ruling]` User, 2026-12-04: in the League the player may change the lead between fights to suit the next
      opponent. Sent to the s40 player mid-stretch and added to the lessons board.
+596. `[ruling]` User, 2026-12-04: in the League, heal the whole party to full after each fight. Sent to the s40
+     player mid-stretch and added to the lessons board.
