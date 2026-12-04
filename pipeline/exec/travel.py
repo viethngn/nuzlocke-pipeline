@@ -608,7 +608,8 @@ class Nav:
             return None
         kind = "pokemon_center" if m.group("center") else "mart"
         town = (m.groupdict().get("town") or "").strip()
-        of_kind = [p for p in self.places if p["kind"] == kind and p["map"] in self.by_map]
+        # a stall's street map is no place to arrive at: travel to a mart means a building (buy walks to a stall)
+        of_kind = [p for p in self.places if p["kind"] == kind and p["map"] in self.by_map and not p.get("outdoor")]
         word = "Pokémon Center" if kind == "pokemon_center" else "Mart"
         if not of_kind:
             return {"error": f"no {word} in the world graph (extracted/places.json is missing or has none)"}
@@ -618,7 +619,7 @@ class Nav:
                 return {"error": f"{town!r} matches several towns: pass one of `candidates`", "candidates": hits}
             of_kind = [p for p in of_kind if hits and p["town"] == hits[0]]
             if not of_kind:
-                towns = sorted({p["town"] for p in self.places if p["kind"] == kind})
+                towns = sorted({p["town"] for p in self.places if p["kind"] == kind and not p.get("outdoor")})
                 return {"error": f"no {word} in {town!r}", "did_you_mean": difflib.get_close_matches(
                     town, [_norm(t) for t in towns], n=5, cutoff=0.5), "towns": towns}
         maps = {p["map"] for p in of_kind}
@@ -1284,7 +1285,7 @@ class TravelMixin:
                     if not any(nav.nodes[e["to"]]["map"] != key for n in nav.by_map.get(key, ()) for e in nav.out.get(n, ())):
                         # e.g. the moving truck: its exits are warps whose destination a script sets
                         tiles = ", ".join(str((w.x, w.y)) for w in world.map.warps[:4])
-                        return res("failed", "no_path", closed=plan["closed"],
+                        return res("failed", "no_path", closed=plan["closed"], no_exit=True,
                                    hint=f"map {key} has no exit in the world graph (scripted or dynamic exits): call "
                                         "get_state(detail=True) for its exits and walk_to one"
                                         + (f", e.g. its warp tiles {tiles}" if tiles else "")

@@ -2187,3 +2187,35 @@ lines. No in-game save this stretch.
      set moves, then report per-fight confidence from the lobby. Likely more than one stretch.
 590. `[ruling]` User, 2026-12-04: during training, heal at a Pokémon Center (fly back) instead of spending healing
      items; items are for the League. Sent to the s37 player mid-stretch and added to the lessons board.
+591. `[run]` Stretch 37 (odyssey-01-6) stopped on its call budget, healed and saved in the lobby (16.10) at (3,4),
+     ¥2,245 unchanged. Party checked against state.json: Eumaeus (Mamoswine) 43, Glaucus (Seadra) 55, Achilles
+     (Gardevoir) 48, Lotos, Zeus, Elpenor 58. Proteus (58) is deposited in BOX1. Not done: the trainees to 58, the
+     Dragon Scale, held items, the relearner. Confidence reported LOW for all five fights. Findings: with Exp. Share on,
+     a capped member in the party still takes exp from a KO, so deposit it; `heal_at_center` said nurse_not_found
+     in the lobby (old code, before D-342 was live); `grind` stops on a poisoned or sleeping lead. Main pulled to
+     f9c67e0b (PR #6) after the stretch; nuz needs a reconnect.
+592. `[ruling]` User, 2026-12-04: "learning TMs" in the move prep means TMs and HMs alike: pick HM battle moves too
+     where they fit. Added to the lessons board for the prep stretch (s38 trains only, not disturbed).
+593. `[run]` Stretch 38 (odyssey-01-6): paused once for the user to turn battle animations off, then resumed. Dragon
+     Scale: the Route 118 ball is behind Cut (no party member can learn it), so two TMs were sold and the Scale bought
+     at Sootopolis (¥245 left); Glaucus -> Kingdra. Victory Road with Mamoswine as killer and Center heals only: Glaucus
+     58, Eumaeus 58 (Glacial Lance learned), both deposited; Achilles (Gardevoir) 55, alone in the party at the lobby,
+     saved. Checked with `pc`. No faints. Nobody in the six holds an item yet; relearner and League moves not done.
+594. `[run]` Stretch 39 (odyssey-01-6): Achilles 55 -> 58 alone on Victory Road (Center heals). Calm Mind (TM04) and
+     Moonblast (Fallarbor relearner, Ogygia's Heart Scale) on Gardevoir; HM03 Surf on Kingdra over Brine. Sold spare
+     TMs, Charcoal, balls and Potions; bought one Full Restore (12 now); ¥2,325. Only held item: Leppa Berry on
+     Achilles. Blocked: Mystic Water (Leucothea is a never-fielded gift, D-177, so the PC refuses her), Miracle Seed and
+     Black Glasses behind Cut, no Petalburg mart found, no PP restores reachable or sold. Checked against state.json:
+     six at 58, full HP, in the lobby. Bosses: Elite Four caps 49/51/53/55, Champion 58. Player confidence: Sidney high,
+     Glacia and Wallace medium-high, Phoebe and Drake medium; the main risk is PP (no restores).
+595. `[ruling]` User, 2026-12-04: in the League the player may change the lead between fights to suit the next
+     opponent. Sent to the s40 player mid-stretch and added to the lessons board.
+596. `[ruling]` User, 2026-12-04: in the League, heal the whole party to full after each fight. Sent to the s40
+     player mid-stretch and added to the lessons board.
+597. `[run]` Stretch 40 (odyssey-01-6): THE RUN IS WON. Sidney, Phoebe, Glacia, Drake and Champion Wallace beaten
+     (five `battle_end` won, 15:00-15:27 UTC); Hall of Fame and credits; the game rests on the title screen. One death:
+     Elpenor (Banette 58) to a crit Blizzard from Glacia's Glaceon after a Bitter Blade gamble; the ledger lists him
+     dead (with Antinous), `run_over` false. `bury` failed no_path inside the League (no PC reachable): the death is
+     recorded, only the boxing is missing. 5 Full Restores used, ¥34,725. Tool gaps seen: `bury` with no PC, the League
+     door guards block `travel_to` (walk to (9,3), `interact` up), no tool for Hall of Fame/credits (press_buttons).
+     The player claimed 22 narration lines; the log holds 12 for the stretch.

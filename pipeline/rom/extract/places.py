@@ -1,12 +1,12 @@
-"""Extract step `places`: Pokémon Center and Mart interiors, found by anchored scripts -> places.json.
+"""Extract step `places`: Pokémon Centers and Marts, found by anchored scripts -> places.json.
 
 Pokémon Center: the nurse object. Its script is a stub that calls one shared heal script near its start;
 the anchor is the call target used by the most object events whose walk shows the heal sequence (a heal
 field effect started and awaited with the same argument, a `incrementgamestat`, and a `special` after the
 animation: HealPlayerParty). PC: the Center's PC is not an object: it is the map tile whose metatile behaviour is
 MB_PC (0x83), the tile the game's field-interaction code turns into the shared PC script; every Center map (a map
-with a nurse) is scanned for them. Mart: an object whose script walks to `pokemart` (script_events `shop`) on a
-map with no connections (an interior, not a street vendor). Signs: every bg event script with text (kind 0-4), its
+with a nurse) is scanned for them. Mart: an object whose script walks to `pokemart` (script_events `shop`); one on a map with
+connections (a street stall) is marked `outdoor`. Signs: every bg event script with text (kind 0-4), its
 first message's first line, kept as `signs` for the place names (pipeline/world/place_names.py names a building
 from the sign by its door).
 """
@@ -144,7 +144,7 @@ def find_places(rom, profile, maps, events: list[dict]) -> dict:
             f"({n} object events); that script starts field effect {ev['field_effect']} and awaits it, "
             f"then calls special {ev['special']} (heal) and counts game stat {ev['gamestat']}")
     seen = set()
-    skipped = 0
+    outdoor = 0
     # a clerk's `when`: the paths of all its shop variants; none when any variant is free (or not read)
     when: dict = {}
     for e in events:
@@ -159,13 +159,15 @@ def find_places(rom, profile, maps, events: list[dict]) -> dict:
         if k in seen:
             continue
         seen.add(k)
-        if not interior.get(e["map"]):
-            skipped += 1
+        if e["map"] not in interior:        # its header could not be read
             continue
+        # a stall on a street map (a market, a merchant behind a counter) is a mart too (D-346)
+        out = not interior[e["map"]]
+        outdoor += out
         places.append({"kind": "mart", "map": e["map"], "town": names[e["map"]],
                        "object": {"x": e["x"], "y": e["y"], "local_id": e["object_id"]},
-                       **({"when": when[k]} if when[k] else {})})
-    info["marts skipped (shop object on an outdoor map)"] = skipped
+                       **({"when": when[k]} if when[k] else {}), **({"outdoor": True} if out else {})})
+    info["marts on an outdoor map (stalls, `outdoor`)"] = outdoor
     from pipeline.world.graph import event_scripts       # graph imports this package
 
     signs = []
@@ -194,8 +196,8 @@ def step_places(ctx) -> None:
                                 **{k: v for k, v in res["info"].items() if k != "evidence"},
                                 "evidence": res["info"]["evidence"] + [
                                     "PCs: map tiles whose metatile behaviour is MB_PC (0x83) on the Center maps",
-                                    "marts: objects whose script reaches pokemart (script_events shop) on a "
-                                    "map with no connections; `when`: the flag / variable / item checks every path "
+                                    "marts: objects whose script reaches pokemart (script_events shop); "
+                                    "`outdoor`: on a map with connections; `when`: the flag / variable / item checks every path "
                                     "to its pokemart passes (a shop open only after a story step)"]})
     if res["info"]["maps skipped (unreadable header)"]:
         ctx.report.note("places: maps skipped, their header could not be read: "
