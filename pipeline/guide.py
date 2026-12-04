@@ -1404,29 +1404,29 @@ TOPICS: dict[str, dict] = {
                   "team": [
                    "Judge every candidate, boxed ones too, by its final evolution at the next cap (base stats, typing, learnset), not its current level: levels can be trained. Plan each evolution early (stone, trade item, level, a move it must know).",
                    "Build against every sheet of the next boss (every id `boss_info` lists) while areas to catch answers are still open: two answers to each big threat, a status-immune tank, physical and special attackers both (stat-up stackers and Counter/Mirror Coat punish one kind).",
-                   "Moves come from level-up, TMs, HMs and the move relearner: pick STAB, coverage for the sheet, and PP for the whole fight. A wild catch knows only its last four level-up moves: read them before planning.",
+                   "Moves come from level-up, TMs, HMs and the move relearner: pick STAB, coverage for the sheet, and PP for the whole fight. A wild catch may know only its last four level-up moves: read them before planning.",
                    "Held items count: check what each member holds before a boss, and what is free or for sale.",
                    "HM users: keep a Pokemon that can use each HM you need in reach and under the cap; an HM move may need the Move Deleter to remove."],
                   "levels and exp": [
                    "Train to the cap LAST: clear the other trainers first (their exp counts), keep a buffer under the cap going into a gym, then top up right before the leader.",
-                   "With the Exp. Share on, every party member gains exp from a KO, the one at the cap included: deposit capped Pokemon before training; moving them off the lead is not enough. In doubles the first two slots go out: put uncapped Pokemon there.",
+                   "When the Exp. Share feeds the whole party (`exp_share` tells), every party member gains exp from a KO, the one at the cap included: deposit capped Pokemon before training; moving them off the lead is not enough. In doubles the first two slots go out: put uncapped Pokemon there.",
                    "`exp_over_cap` is an upper bound: check the real exp to the next level in `team`.",
-                   "Trainer fights give far more exp than wild ones. A one-shot lead with the Exp. Share on levels the bench; low-level trainees sit in the back, never lead.",
+                   "Trainer fights give more exp than wild ones (a bonus and higher levels). A one-shot lead with the Exp. Share on levels the bench; low-level trainees sit in the back, never lead.",
                    "While training, heal at a Pokemon Center (it also restores PP), not with healing items: those are for bosses. Don't grind with a statused lead or one a likely wild foe can KO from its HP."],
                   "encounters": [
-                   "Before an area's one encounter: lead healthy, 8-15 balls, a plan to weaken without a KO (sleep is 75% and can last one turn). Roar/Whirlwind or a flee ends the chance; running from a wild battle does not keep an unused area."],
+                   "Before an area's one encounter: lead healthy, 8-15 balls, a plan to weaken without a KO (sleep moves can miss and sleep can last one turn). Roar/Whirlwind or a flee ends the chance; running from a wild battle does not keep an unused area."],
                   "boss fights": [
                    "`boss_info(name, vs_party=True)` before the fight, then read the first preview's `field` block (terrain or weather can stop a plan).",
-                   "Plan for the crit every turn: if a foe move's crit max reaches a Pokemon's HP, switch or heal first. Crits ignore screens and your stat drops. Trust the preview's KO % over your own sums.",
+                   "Plan for the crit every turn: if a foe move's crit max reaches a Pokemon's HP, switch or heal first. Crits ignore screens, the attacker's stat drops and the defender's boosts. Trust the preview's KO % over your own sums.",
                    "A gamble with a life on it is not worth a few percent when a safer line exists (a 4% crit killed a Pokemon in the League).",
                    "The AI picks the move that KOs: never leave a low-HP Pokemon in front of it. Items act first in the turn.",
                    "Kill setup sweepers (Dragon Dance, Calm Mind, Bulk Up) before they boost twice; bring Haze/Roar, priority or a sure super-effective hit. Double-switch to drain a nuke's PP.",
                    "Before a switch, check the switch-in against every foe move and read the whole warning; in doubles a switch gives both foes a free hit.",
-                   "Never take a statused key attacker into a boss; carry cures. Asleep or confused at 75% HP is one crit from death.",
-                   "Mechanics that cost lives: Bide (don't hit it unless your HP is well over twice what it stored), Counter/Mirror Coat (alternate physical and special), Truant (heal or set up on its active turn), Pursuit (switching out is not free), Fake Out (turn-1 flinch), Sucker Punch fails into status moves, Lightning Rod pulls Electric moves, Wide Guard blocks spread moves, Surf hits your partner.",
+                   "Never take a statused key attacker into a boss; carry cures. Asleep or confused, even at 75% HP, a crit plus a self-hit can kill.",
+                   "Mechanics that cost lives (where the game has them): Bide (don't hit it unless your HP is well over twice what it stored), Counter/Mirror Coat (alternate physical and special), Truant (heal or set up on its active turn), Pursuit (switching out is not free), Fake Out (turn-1 flinch), Sucker Punch fails into status moves, Lightning Rod pulls Electric moves, Wide Guard blocks spread moves, Surf hits your partner.",
                    "Stock enough healing for the boss (8+ good potions for a four-Pokemon leader)."],
                   "gauntlets (Elite Four and Champion)": [
-                   "No PC, shop or Center inside: build the six and the bag against every sheet of all members before the first door, with PP restores.",
+                   "Usually no PC, shop or Center inside: build the six and the bag against every sheet of all members before the first door, with PP restores.",
                    "Between fights heal everyone to full and cure status, put the best lead for the next opponent first (`party_order`), and save."],
                   "habits": [
                    "Name Pokemon by nickname; every slot and move index counts from 0: read the move list before typing a number.",
