@@ -2,6 +2,1169 @@
  "places": [
   {
    "kind": "mart",
+   "map": "0.0",
+   "town": "Petalburg City",
+   "object": {
+    "x": 10,
+    "y": 9,
+    "local_id": 10
+   },
+   "when": [
+    [
+     {
+      "flag": 612,
+      "set": false
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": true
+     },
+     {
+      "flag": 2158,
+      "set": true
+     },
+     {
+      "flag": 2175,
+      "set": true
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": true
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": true
+     },
+     {
+      "flag": 2158,
+      "set": true
+     },
+     {
+      "flag": 2175,
+      "set": true
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": false
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": true
+     },
+     {
+      "flag": 2158,
+      "set": true
+     },
+     {
+      "flag": 2175,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": true
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": true
+     },
+     {
+      "flag": 2158,
+      "set": true
+     },
+     {
+      "flag": 2175,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": false
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": true
+     },
+     {
+      "flag": 2158,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": true
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": true
+     },
+     {
+      "flag": 2158,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": false
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": true
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": false
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": true
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": false
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": true
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": false
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": true
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": false
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": true
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": false
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": true
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": false
+     },
+     {
+      "flag": 2151,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": true
+     },
+     {
+      "flag": 2151,
+      "set": false
+     }
+    ]
+   ],
+   "outdoor": true
+  },
+  {
+   "kind": "mart",
+   "map": "0.0",
+   "town": "Petalburg City",
+   "object": {
+    "x": 11,
+    "y": 9,
+    "local_id": 11
+   },
+   "when": [
+    [
+     {
+      "flag": 612,
+      "set": false
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": true
+     },
+     {
+      "flag": 2158,
+      "set": true
+     },
+     {
+      "flag": 2175,
+      "set": true
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": true
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": true
+     },
+     {
+      "flag": 2158,
+      "set": true
+     },
+     {
+      "flag": 2175,
+      "set": true
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": false
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": true
+     },
+     {
+      "flag": 2158,
+      "set": true
+     },
+     {
+      "flag": 2175,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": true
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": true
+     },
+     {
+      "flag": 2158,
+      "set": true
+     },
+     {
+      "flag": 2175,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": false
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": true
+     },
+     {
+      "flag": 2158,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": true
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": true
+     },
+     {
+      "flag": 2158,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": false
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": true
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": true
+     },
+     {
+      "flag": 2157,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": false
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": true
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": true
+     },
+     {
+      "flag": 2156,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": false
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": true
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": true
+     },
+     {
+      "flag": 2155,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": false
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": true
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": true
+     },
+     {
+      "flag": 2154,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": false
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": true
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": true
+     },
+     {
+      "flag": 2153,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": false
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": true
+     },
+     {
+      "flag": 2151,
+      "set": true
+     },
+     {
+      "flag": 2152,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": false
+     },
+     {
+      "flag": 2151,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 612,
+      "set": true
+     },
+     {
+      "flag": 2151,
+      "set": false
+     }
+    ]
+   ],
+   "outdoor": true
+  },
+  {
+   "kind": "mart",
+   "map": "0.1",
+   "town": "Slateport City",
+   "object": {
+    "x": 11,
+    "y": 47,
+    "local_id": 24
+   },
+   "outdoor": true
+  },
+  {
+   "kind": "mart",
+   "map": "0.1",
+   "town": "Slateport City",
+   "object": {
+    "x": 5,
+    "y": 47,
+    "local_id": 25
+   },
+   "outdoor": true
+  },
+  {
+   "kind": "mart",
+   "map": "0.1",
+   "town": "Slateport City",
+   "object": {
+    "x": 11,
+    "y": 51,
+    "local_id": 36
+   },
+   "outdoor": true
+  },
+  {
+   "kind": "mart",
    "map": "0.7",
    "town": "Sootopolis City",
    "object": {
@@ -9,6 +1172,17 @@
     "y": 4,
     "local_id": 19
    }
+  },
+  {
+   "kind": "mart",
+   "map": "0.15",
+   "town": "Pacifidlog Town",
+   "object": {
+    "x": 4,
+    "y": 13,
+    "local_id": 4
+   },
+   "outdoor": true
   },
   {
    "kind": "mart",
