@@ -2166,3 +2166,10 @@ lines. No in-game save this stretch.
      Overseer finds: NO party member holds an item; Leftovers in the Petalburg shop (11,9) ¥5,000; Sitrus and Lum
      Berries free from Lilycove (50,7) and the Route 123 Berry Master; PP items left: Sootopolis gifts (2 Elixirs),
      Route 123 Elixir, Mt. Pyre hidden Max Ether, Petalburg/Route 116/Woods/109 Ethers, Victory Road hidden Elixir.
+587. `[plan]` User: judge the box by each Pokémon's final form at 58, not its current level. Overseer's read of
+     species.json/learnsets.json (31 IVs, 0 EVs, neutral): the six are weak on paper (base totals: Calypso 420,
+     Penelope 440, Elpenor 465, Phemius 488, Zeus 490, Lotos 500). Best box options: Glaucus -> Kingdra 540 (Lv48,
+     Dragon Scale free on Route 118 (69,7) or ¥4,000 Sootopolis; ~85k exp), Achilles -> Gardevoir 518 (Lv38 Kirlia,
+     evolves at its next level; Gallade with a Dawn Stone; ~175k exp), Eumaeus -> Mamoswine 555 (Lv9; Piloswine at
+     28 then Ancient Power via level 37 or the relearner; ~243k exp), Odysseus -> Swampert 535, Scylla -> Tangrowth
+     535, Charybdis -> Flygon 525, Eurylochus -> Dudunsparce 525 (knows Hyper Drill: evolves at its next level).
