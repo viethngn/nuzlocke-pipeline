@@ -69,6 +69,14 @@ def test_place_targets(target, maps):
     assert r["maps"] == maps and r["tile"] is None
 
 
+def test_a_street_stall_is_no_mart_to_travel_to():
+    stall = {"kind": "mart", "map": "0.0", "town": "Oldale Town", "object": {"x": 5, "y": 5, "local_id": 3},
+             "outdoor": True}
+    nav = Nav(GRAPH, map_names=NAMES, areas=AREAS, places=PLACES + [stall])
+    assert nav.resolve("mart")["maps"] == {"0.4"}
+    assert nav._resolve_place("oldale town mart")["towns"] == ["Cave", "Nowhere"]
+
+
 def test_unknown_town_lists_the_towns():
     r = nav_with_places().resolve("Dewford Town Pokémon Center")
     assert "error" in r and r["towns"] == ["Cave", "Oldale Town"]
