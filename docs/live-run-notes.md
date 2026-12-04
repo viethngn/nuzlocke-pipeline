@@ -2130,3 +2130,12 @@ lines. No in-game save this stretch.
      overworld (Victory Road Max Elixir (40,26) and hidden Elixir (28,5), Route 119, 123, 113, 110, 111, Mt. Pyre,
      Petalburg...). Stretch 35 dispatched: train Lotos to 58 with an uncapped partner, collect PP restores, stop in
      the lobby before Sidney.
+580. `[ruling]` User, 2026-12-04: before the League, evolve Lotos (Lombre needs a Water Stone: Slateport (11,51) or
+     Sootopolis (42,4) shop ¥3,000, Abandoned Ship ball (31,11), Route 124 Hunter's House gift) and teach the moves the
+     five team sheets call for: TMs AND the Move Relearner. Selling unneeded items for money is fine (¥1,576 now).
+     Relearner: not in Seaglass's docs; the walkthrough names a "Move Tutor's house" in NW Fallarbor (base Emerald's
+     relearner, a Heart Scale per move). Heart Scales: none in the bag; Petalburg shop (10,9) ¥4,000; hidden on Routes
+     109 (x3), 128 (x3), 104, 105, 106, 115, 118, Lilycove (36,31) (Itemfinder). No relearner tool: it is a menu
+     NPC (`interact`/`choose`/`press_buttons`; the recorder notes no tool logs a relearned move). Runs as stretch 36,
+     after s35. Seen in the docs: a "Pokémon Box Link" (PC from anywhere, Slateport Center scientist) exists; the run
+     has not taken it.
