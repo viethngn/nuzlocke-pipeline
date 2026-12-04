@@ -1217,7 +1217,10 @@ TOPICS: dict[str, dict] = {
                     "another refusal (last_pokemon) the hint names only the held item. A buried Pokemon keeps its "
                     "held item in the graveyard box, where no tool reaches it; give_item to the fallen is refused. An"
                     " unknown name (unknown_name) or an index past the party (bad_slot) is refused with the party by "
-                    "index in the hint, nothing pressed; `resolved` names who the slot went to.",
+                    "index in the hint, nothing pressed; `resolved` names who the slot went to. No route to any PC (the League "
+                    "rooms lead only on): failed/no_pc_reachable; the death is already recorded: keep it in the party, "
+                    "never send it out, bury it at the next PC. A way still open (someone to talk to, scripted exits)"
+                    " stays no_path with travel's hint.",
             "bench": "Same presses as pc_deposit. Refused (rule_blocked) unless the Pokemon is above the current cap;"
                      " force=True with a `reason` lifts that (logged as a rule_note); never a dead Pokemon (bury) or "
                      "the last living one. An unknown name (unknown_name) or an index past the party (bad_slot) is "
@@ -1234,7 +1237,10 @@ TOPICS: dict[str, dict] = {
                    "front of a clerk, BUY, the item in the clerk's live list, the quantity, then YES only when the "
                    "shop's prompt names the item and shows exactly quantity x the item's price; a prompt that differs"
                    " is backed out (interrupted/price_mismatch, nothing spent). A clerk may have several shop "
-                   "variants and lists grow with badges: the live list is the truth. done/bought with `money`, "
+                   "variants and lists grow with badges: the live list is the truth; a variant whose story flags or "
+                   "badges read unset does not count, and not_sold_here's `closed_marts` [{map, town, opens}] names "
+                   "the shut ones that list it (in `town` when given). A street stall is a Mart too (its clerk is talked to "
+                   "across the counter). done/bought with `money`, "
                    "`qty_in_bag` {before, after}, `shop` {map, town, steps} and a `bought` event. Refused before "
                    "pressing: unknown_item, bad_quantity, not_enough_money, rule_blocked (a banned item), "
                    "not_sold_here (no Mart, or none in `town`, sells it in any shop variant; no clerk of this Mart "

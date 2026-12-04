@@ -30,7 +30,7 @@ from pipeline.battle.field import FieldTracker, normalize, weather_from_ram
 from pipeline.battle.hits import SPLIT, HitTracker
 from pipeline.battle.hits_doubles import FieldHitTracker, snap_row
 from pipeline.battle.learn import LearnMixin, learn_discovered
-from pipeline.battle.orders import LOCKED, fielded, switch_refusal
+from pipeline.battle.orders import LOCKED, _check_slot, fielded, switch_refusal
 from pipeline.battle.power_rules import CALLS_A_MOVE
 from pipeline.battle.mechanics import _n, rules_for
 from pipeline.battle.preview import (battle_preview, compact_turn, evolution_packet, move_learn_packet,
@@ -932,12 +932,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         if slot == 0 and active[0] is None:
             return "illegal_action", "the active Pokémon cannot be read: slot 0 may be the one on the field"
         party = self._party()
-        if slot >= len(party) or party[slot] is None:
-            return "illegal_action", f"party slot {slot} is empty"
-        if getattr(party[slot], "is_egg", False):
-            return "illegal_action", f"party slot {slot} is an Egg: an Egg never battles"
-        if party[slot].hp <= 0:
-            return "illegal_action", f"{party[slot].nickname} has fainted"
+        if why := _check_slot(slot, party, self._dead(party), set(), ""):   # one dead by the rules: rule_blocked
+            return why if isinstance(why, tuple) else ("illegal_action", why.lstrip())
         if active[0] is not None and (why := switch_refusal(party, slot, [active])):
             return "illegal_action", why
         return None

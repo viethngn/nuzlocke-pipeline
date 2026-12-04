@@ -166,7 +166,7 @@ def test_seaglass_travel_targets_still_resolve(target, maps):
 def test_seaglass_every_center_and_mart_map_is_in_the_nav_and_every_town_phrase_resolves():
     nav = Nav.load(EXT)
     for p in nav.places:
-        if p["kind"] in ("pokemon_center", "mart") and p["map"] in nav.by_map:
+        if p["kind"] in ("pokemon_center", "mart") and p["map"] in nav.by_map and not p.get("outdoor"):  # D-346
             word = "Pokemon Center" if p["kind"] == "pokemon_center" else "Mart"
             r = nav.resolve(f"{p['town']} {word}")
             assert "error" not in r and p["map"] in r["maps"], (p, r)
