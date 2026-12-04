@@ -129,3 +129,21 @@ def test_walk_to_an_item_ball_says_where_to_pick_it_up():
     r = ex.walk_to(3, 0)
     assert r["reason"] == "occupied" and sim.presses == []
     assert "the Elixir item ball is on (3, 0): stand on (2, 0) and interact('right')" in r["hint"], r["hint"]
+
+
+def test_a_taken_ball_is_said_taken_and_a_wall_next_to_it_names_nothing():
+    sim = _Ball(["#####", "##.##", "##.##", "....."], [_o(1, 2, 1, BALL)], (0, 3))
+    sim._script_events[0]["flag"] = 11
+    taken = lambda f: f == 11      # noqa: E731
+    assert sim._pickup_hint("0.1", (2, 1), None, taken) == ("the Elixir item ball once here is already taken", None)
+    assert sim._pickup_hint("0.1", (3, 1), None, taken) is None
+    assert sim._pickup_hint("0.1", (3, 1), None, lambda f: False)[1] == ((2, 2), "up")
+
+
+def test_a_plain_stand_tile_comes_before_one_with_a_one_way_edge():
+    from pipeline.world import behaviors as B
+    sim = _Ball(["##.##", "##.##", "##.##"], [_o(1, 2, 1, BALL)], (0, 0))
+    sim.src.grid[2] = B.MB_IMPASSABLE_NORTH | (3 << 12)          # (2,0): by tile order it would come first
+    assert sim._pickup_hint("0.1", (2, 1))[1] == ((2, 2), "up")
+    sim.src.grid[5 * 2 + 2] = B.MB_IMPASSABLE_NORTH | (3 << 12)   # both one-way: still named
+    assert sim._pickup_hint("0.1", (2, 1))[1] == ((2, 0), "down")

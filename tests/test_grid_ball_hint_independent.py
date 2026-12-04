@@ -147,10 +147,10 @@ def test_a_plain_wall_keeps_the_old_refusal_and_every_obstacle_names_its_kind(ro
 
 
 @needs_rom
-@pytest.mark.xfail(strict=True, reason="BUG: a taken ball is still named as lying on the tile (the hint ignores its flag)")
 def test_a_taken_ball_is_not_named_as_still_there(rom):
     s = _Real(rom, "0.25", (0, 67))
     flags = bytearray(1000)
     flags[1141 // 8] |= 1 << (1141 % 8)           # the Route 110 Elixir's flag
     s.s.flags = bytes(flags)
-    assert "item ball is on" not in s.travel_to([0, 25, 6, 38])["hint"]
+    h = s.travel_to([0, 25, 6, 38])["hint"]
+    assert "item ball is on" not in h and "the Elixir item ball once here is already taken" in h
