@@ -27,6 +27,9 @@ MAX_UNKNOWN_POLLS_AFTER_TEXT = 60
 # mode unknown: a full-screen scene with its own callback2 (title, intro, wall clock, starter bag), not a field dialogue
 UNKNOWN_SCREEN_HINT = ("the screen is not a field dialogue this tool knows (mode unknown): call `look` to see it; "
                        "at the start of a new game see help(\"new_game\")")
+# a script's "choose a Pokémon" (a move tutor's or relearner's, a trade's) opens the party screen: mode unknown, but named
+PARTY_SCREEN_HINT = ("the party screen is open (a script asks for a Pokémon): pick with press_buttons Up/Down, `look` "
+                     "after each, then A")
 HATCH_PROMPT_HINT = ("an Egg hatched and the game asks to nickname it (YES/NO): answer_prompt(\"yes\") opens the naming "
                      "keyboard, then nickname(name); the run's rules require a nickname")
 INTERACT_REFUSALS = ("door_ahead", "facing_unknown", "tiles_unread")   # interact's refusals: nothing was pressed
@@ -168,8 +171,8 @@ class DialogueMixin:
                                                           "that just hatched): " + hatch.HAND_STEPS]))
                 unknown += 1
                 if unknown > (MAX_UNKNOWN_POLLS_AFTER_TEXT if lines else MAX_UNKNOWN_POLLS):
-                    return goal_result("interrupted", goal, "script_lock", steps + presses, s,
-                                       "\n".join(lines + [UNKNOWN_SCREEN_HINT]))
+                    return goal_result("interrupted", goal, "script_lock", steps + presses, s, "\n".join(
+                        lines + [PARTY_SCREEN_HINT if s.screen == "party_menu" else UNKNOWN_SCREEN_HINT]))
                 self.client.advance(CHUNK)
 
     def hatch_answer(self, answer: str, s: GameState) -> dict:
