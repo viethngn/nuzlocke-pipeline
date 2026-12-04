@@ -60,3 +60,10 @@ def test_dead_member_sharing_the_personality_but_not_the_species_does_not_block_
     r = a.battle_turn({"move": 0})
     assert r["status"] == "done" and r["reason"] == "turn", r
     assert f.presses
+
+
+def test_switching_in_a_revived_member_dead_by_the_rules_is_refused():
+    f, a = _actor(dead_slot=2)                       # BENCHED: dead in the ledger, HP > 0 after a scripted heal
+    r = a.battle_turn({"switch": 2})
+    assert (r["status"], r["reason"]) == ("failed", "rule_blocked"), r
+    assert "dead by the rules" in r["hint"] and f.presses == []
