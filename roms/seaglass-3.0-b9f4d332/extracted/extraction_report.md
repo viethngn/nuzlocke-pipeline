@@ -280,15 +280,15 @@
 ### places
 - pokemon centers: 18
 - center PCs: 18
-- marts: 36
+- marts: 42
 - signs with text: 309
 - centers in: ['Battle Frontier 26.53', 'Dewford Town 3.1', 'Ever Grande City 16.10', 'Ever Grande City 16.12', 'Fallarbor Town 5.4', 'Fortree City 12.2', 'Lavaridge Town 4.5', 'Lilycove City 13.6', 'Mauville City 10.5', 'Mossdeep City 14.3', 'Oldale Town 2.2', 'Pacifidlog Town 7.0', 'Petalburg City 8.4', 'Rustboro City 11.5', 'Slateport City 9.11', 'Sootopolis City 15.2', 'Trainer Hill 26.60', 'Verdanturf Town 6.4']
 - nurse call: 0x0830DC85
 - maps skipped (unreadable header): []
-- marts skipped (shop object on an outdoor map): 6
+- marts on an outdoor map (stalls, `outdoor`): 6
 - evidence: nurse scripts: 18 object scripts call 0x0830DC85 at their start (18 object events); that script starts field effect 25 and awaits it, then calls special 0 (heal) and counts game stat 15
 - evidence: PCs: map tiles whose metatile behaviour is MB_PC (0x83) on the Center maps
-- evidence: marts: objects whose script reaches pokemart (script_events shop) on a map with no connections; `when`: the flag / variable / item checks every path to its pokemart passes (a shop open only after a story step)
+- evidence: marts: objects whose script reaches pokemart (script_events shop); `outdoor`: on a map with connections; `when`: the flag / variable / item checks every path to its pokemart passes (a shop open only after a story step)
 
 ### reach
 - areas: 99
