@@ -364,6 +364,14 @@ def test_advance_script_lock_on_unknown_screen_points_to_look():
     assert "`look`" in r["hint"] and "new_game" in r["hint"]
 
 
+def test_a_script_that_opens_the_party_screen_says_so():
+    """odyssey-01-6 e023379: the relearner's "Which POKéMON needs tutoring?" opens the party screen (mode unknown)."""
+    sim = Sim([])
+    sim.read = lambda c, p: GameState(frame=0, mode="unknown", map_group=0, map_num=0, x=0, y=0, screen="party_menu")
+    r = ex(sim).advance_dialog()
+    assert r["reason"] == "script_lock" and sim.presses == [] and "party screen" in r["hint"], r
+
+
 def test_advance_into_a_trainer_battle_says_battle_not_unknown_scene():
     """tides-03 e000427: the trainer's text, then the battle intro reads `unknown` for longer than a plain scene poll."""
     for unknown_polls, reason in ((15, "battle"), (10_000, "script_lock")):

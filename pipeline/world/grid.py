@@ -9,6 +9,11 @@ LEGEND = ('@ you, # wall, . floor, " grass, sand (cave etc. unmarked), ~ water, 
           '? special (current, ice, slide, hole, one-way), ! floor in unbeaten sight (else: sight_unmarked), blank off '
           'map. Caps: seen now; lower: ROM spot, may be gone. T trainer, B beaten, I item, O other, U unknown. Heights '
           'not drawn: bridges/raised floors may not connect')
+# an obstacle object's kind from its field-move gate (the world graph's obstacle scripts), its mark, and the legend
+# entry room_grid adds only for a mark drawn (the plain worst case is at the size bound already)
+OBSTACLE_KIND = {"rock_smash": "rock", "strength": "boulder", "cut": "tree"}
+OBSTACLE_LEGEND = {"R": "R rock (Rock Smash)", "S": "S boulder (Strength)", "C": "C tree (Cut)"}
+_MARK = {"item": "I", "unknown": "U", "rock": "R", "boulder": "S", "tree": "C"}
 # room_grid adds this in a rotating-gate room only (the plain worst case is at the size bound already)
 GATE_LEGEND = ". Rotating gate arm (positions read now): = on the tile's top edge, | on its left edge, + both"
 SIGHT_LIST_MAX = 3      # shortcut: room_grid lists the nearest 3 and counts the rest, to stay small; raise it if players miss tiles
@@ -52,7 +57,7 @@ def text_grid(world: World, at: tuple[int, int], objects: list[dict], sight: set
         if o["kind"] == "trainer":
             c = "B" if o.get("beaten") is True else "T"                       # unknown counts as unbeaten
         else:
-            c = {"item": "I", "unknown": "U"}.get(o["kind"], "O")
+            c = _MARK.get(o["kind"], "O")
         r, at_o = (bool(o["live"]), o["kind"] == "trainer"), tuple(o["at"])
         if at_o not in rank or r > rank[at_o]:                                 # live first, then a trainer
             marks[at_o], rank[at_o] = c if o["live"] else c.lower(), r

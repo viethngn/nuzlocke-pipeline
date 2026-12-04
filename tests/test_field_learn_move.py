@@ -540,3 +540,82 @@ def test_a_tm_forget_refuses_when_the_kept_bytes_part_before_a(monkeypatch):
     ex, r, keys, at_a = _ewram_forget(monkeypatch, lambda row: row, 2, part, tm=True)
     assert (r["status"], r["reason"]) == ("failed", "menu_desync") and "candidate bytes disagree" in r["hint"], r
     assert keys == ["Down", "Down", "Up", "Up", "Down", "Down"] and at_a == [] and ex._tm_pending is None
+
+
+RQ = "m0 is trying to learn y. but m0 can't learn more than four moves. delete an older move to make room for y?"
+
+
+class RelearnDrv(PagedDrv):
+    """The move relearner (odyssey-01-6 e023409..e023427): its own screen ("other") pages the question RQ to a YES/NO;
+    YES -> "Which move should be forgotten?" waits for an A -> the forget screen (cb2 1) -> A: the move is written, the
+    fade back still shows "which move..." for FADE frames, the Poof pages, then the tutor's field line (dialogue)."""
+    FADE = 30
+
+    def __init__(self, ex, st="question"):
+        super().__init__(ex, msg=RQ)
+        self.st = st
+        if st == "which":
+            self.msg = "which move should be forgotten?"
+
+    def _adv(self, n):
+        self.t += n
+        if self.st == "fade" and self.t >= self.FADE:
+            self.st, self.texts = "texts", ["1, 2 and... poof!", "m0 forgot x. and... m0 learned y!"]
+
+    def wait(self, pred, polls=8):
+        for _ in range(polls):
+            if pred():
+                return True
+            self._adv(15)
+        return False
+
+    def screen(self):
+        return {"field": "dialogue", "done": "overworld"}.get(self.st, "other")
+
+    def message(self):
+        return {"texts": (self.texts or [""])[0], "field": "come back with a heart scale."}.get(self.st, self.msg)
+
+    def tap(self, k, n):
+        self.presses += 1
+        self.log.append(k)
+        if self.st == "question" and not self._yes_no_open():
+            assert k == "A"
+            self.page, self.t, self.turns = ((self.page + 1, 0, self.turns + 1) if self.t >= self.PRINT
+                                             else (self.page, self.PRINT, self.turns))
+            return
+        self.t += n
+        if self.st == "question":
+            assert k == "A"
+            self.st, self.msg = "which", "which move should be forgotten?"
+        elif self.st == "which":
+            assert k == "A"
+            self.st = "forget"
+        elif self.st == "forget":
+            assert k == "A"
+            self.ex.party[0].moves = [1, 2, 3, 9]       # written on the return from the forget screen
+            self.st, self.t = "fade", 0
+        elif self.st == "texts":
+            self.texts.pop(0)
+            if not self.texts:
+                self.st = "field"
+        elif self.st == "field":
+            self.st = "done"
+
+
+@pytest.mark.parametrize("st", ["question", "which"])
+def test_relearner_forget_is_learn_moves_turn_and_logs_the_move(st):
+    """At the relearner's question (paged on its own screen) or at its "Which move should be forgotten?" (where the
+    live call stopped with not_my_turn), learn_move(3) forgets slot 3 and logs move_learned."""
+    ex = Ex([])
+    ex._menus_cache = d = RelearnDrv(ex, st)
+    r = ex.field_learn_move(3)
+    assert r["status"] == "done" and r["reason"] == "replaced" and d.st == "done", r
+    ev = r["new_events"][0]
+    assert ev["type"] == "move_learned" and ev["move"] == 9 and ev["forgot"] == 4 and ev["slot"] == 1, ev
+
+
+def test_relearner_no_is_refused_with_nothing_pressed():
+    ex = Ex([])
+    ex._menus_cache = d = RelearnDrv(ex)
+    r = ex.field_learn_move(None)
+    assert r["status"] == "failed" and r["reason"] == "not_supported" and d.log == []
