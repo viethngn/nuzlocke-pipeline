@@ -4056,3 +4056,12 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** routing travel_to("<town> mart") to the stall's stand tile (one target per call; buy already does it); naming every shut mart (noise unrelated to the town asked).
 - **Cost if wrong / revisit when:** a hack whose stall clerk is talked to from a tile the counter rule does not give (refused no_access_to_clerk); a non-shop script that reaches `pokemart` on a route would now be a mart. The world data must be regenerated: `nuz extract <rom> --only places`.
 - **Refs:** pipeline/rom/extract/places.py (find_places), pipeline/exec/mart.py (_shut_now, _clerks, _shut_for, _reach_clerk), pipeline/exec/travel.py (_resolve_place), pipeline/guide.py; roms/seaglass-3.0-b9f4d332/extracted/places.json; tests/test_mart.py, tests/test_places.py, tests/test_outdoor_marts_rom.py, tests/test_outdoor_marts_independent.py (an independent tester's checks; its two strict xfails, a street counted as inside a Mart and no-town `closed_marts` naming marts that never sell the item, are fixed), tests/test_league_lobby.py.
+
+### D-347 · 2026-12-05 · general: the play lessons that carry between ROMs live in help("strategy"); the per-ROM lessons board keeps only ROM facts
+- **By:** user asked to distill the Seaglass runs' general learnings into the playing habits; claude wrote it
+- **Scope:** general
+- **Decision:** A `strategy` help topic (`practices`: team, levels and exp, encounters, boss fights, gauntlets, habits) holds the general play lessons of runs odyssey-01, -01-5, -01-6 and tides-03..05, with no hack-specific names. One HABITS line points to it. The per-ROM `player-lessons.md` keeps only ROM facts.
+- **Why:** every player on every ROM and run gets the lessons through `instructions()`; a git-ignored per-ROM board does not carry to a new ROM.
+- **Alternatives:** more HABITS lines (the instructions cap is 12,000 characters).
+- **Cost if wrong / revisit when:** a lesson that turns out hack-specific: move it to that ROM's `guide_notes`.
+- **Refs:** pipeline/guide.py (TOPICS["strategy"], HABITS), tests/test_guide.py.
