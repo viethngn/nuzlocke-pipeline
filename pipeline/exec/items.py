@@ -90,8 +90,16 @@ class ItemsMixin:
 
         try:
             d.check()
-            if self._state().mode != "overworld":
-                return res("failed", "not_in_overworld", hint=f"{opens} from the overworld only; nothing pressed")
+            st = self._state()
+            if st.mode != "overworld":
+                # a shop the player left open by hand is closed with B (odyssey-01-6, 06:56); else say what is open
+                shut = getattr(self, "_close_shop", lambda s: None)(st)
+                if shut and self._state().mode == "overworld":
+                    extra = {**extra, "closed_shop": True}
+                else:
+                    st, what = self._not_walkable(self._state())[2:]
+                    what = what if shut is None else f"a shop screen did not close with B, now {what.replace('; nothing pressed', '')}"
+                    return res("failed", "not_in_overworld", st, f"{opens} from the overworld only; {what}")
             # a new goal from the overworld: no learn question or evolution scene is open, so a use_item's
             # allow_evolution and a battle's evolution scene are stale (cleared only here: a refused call keeps them)
             self._learn_allow_evo, self._tm_pending = True, None
