@@ -2173,3 +2173,11 @@ lines. No in-game save this stretch.
      evolves at its next level; Gallade with a Dawn Stone; ~175k exp), Eumaeus -> Mamoswine 555 (Lv9; Piloswine at
      28 then Ancient Power via level 37 or the relearner; ~243k exp), Odysseus -> Swampert 535, Scylla -> Tangrowth
      535, Charybdis -> Flygon 525, Eurylochus -> Dudunsparce 525 (knows Hyper Drill: evolves at its next level).
+588. `[plan]` User: held items count too. Nobody in the party holds anything. Sources (extracted data; taken flags
+     unchecked): Petalburg shop sells Leftovers ¥5,000, Choice Band/Specs/Scarf ¥5,000 each, Rocky Helmet ¥9,800,
+     Heart Scale ¥4,000. Gifts: Sitrus and Lum Berries (Lilycove, Route 123 Berry Master), Shell Bell and Focus Band
+     (Shoal Cave buildings), Quick Claw (Rustboro Trainer's School), Magnet (Route 110 building), Miracle Seed (Petalburg
+     Woods), Soft Sand (Route 109), White Herb (Route 104), Mental Herb (Fortree building); Never-Melt Ice ball (Shoal
+     Cave 24.83 (12,21)); Black Glasses hidden Route 116 (70,13). Already owned: Mystic Water (held by Leucothea),
+     a Heart Scale (held by Ogygia), 2 Charcoal. Not obtainable: Life Orb, Focus Sash, Assault Vest, Expert Belt.
+     Money ¥2,245: selling unused TMs funds the shop items.
