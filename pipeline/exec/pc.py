@@ -398,7 +398,8 @@ class PcMixin:
             trip["steps"] = steps
             if t["status"] != "done":
                 now = self._state()
-                kw = {k: t[k] for k in ("trainers", "grass", "blocked", "repeated_stop") if t.get(k)}
+                kw = {k: t[k] for k in ("trainers", "grass", "blocked", "repeated_stop", "closed", "tried_warps", "live_nodes",
+                                               "blocked_by", "no_exit") if t.get(k)}
                 if steps:       # the walk stopped part-way: the player is no longer where the call began
                     kw["moved"] = {"from": {"map": key, "at": [s.x, s.y]}, "steps": steps,
                                    "to": {"map": f"{now.map_group}.{now.map_num}", "at": [now.x, now.y]}}
@@ -651,10 +652,14 @@ class PcMixin:
         out = self.pc_deposit(slot, g + 1, why="bury", confirm=confirm)
         out["goal"] = goal
         if out.get("reason") == "no_path":     # the walk to a Center found no route (the League rooms lead only on)
-            out["reason"] = "no_pc_reachable"
-            out["hint"] = (f"{mon.nickname}'s death is recorded; no Pokémon Center PC can be reached from here; it stays "
-                           "in the party and must not be sent out; call bury again at the next PC"
-                           + ("" if out.get("steps") else "; nothing was pressed"))
+            # someone to talk to, or a map with scripted exits: a PC may still be reached, so travel's hint stays
+            open_way = out.get("blocked_by") or out.get("no_exit")
+            out["reason"] = "no_path" if open_way else "no_pc_reachable"
+            out["hint"] = (f"{mon.nickname}'s death is recorded; "
+                           + ("" if open_way else "no Pokémon Center PC can be reached from here; ")
+                           + "it stays in the party and must not be sent out; call bury again at the next PC"
+                           + ("" if out.get("steps") else "; nothing was pressed")
+                           + (f". The way to a PC: {out.get('hint')}" if open_way else ""))
         if item:
             out["held_item"] = item
             note = (f"{mon.nickname} held {item}: the item went to the graveyard box with it" if out.get("status") == "done"

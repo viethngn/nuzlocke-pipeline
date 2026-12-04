@@ -1284,7 +1284,7 @@ class TravelMixin:
                     if not any(nav.nodes[e["to"]]["map"] != key for n in nav.by_map.get(key, ()) for e in nav.out.get(n, ())):
                         # e.g. the moving truck: its exits are warps whose destination a script sets
                         tiles = ", ".join(str((w.x, w.y)) for w in world.map.warps[:4])
-                        return res("failed", "no_path", closed=plan["closed"],
+                        return res("failed", "no_path", closed=plan["closed"], no_exit=True,
                                    hint=f"map {key} has no exit in the world graph (scripted or dynamic exits): call "
                                         "get_state(detail=True) for its exits and walk_to one"
                                         + (f", e.g. its warp tiles {tiles}" if tiles else "")
