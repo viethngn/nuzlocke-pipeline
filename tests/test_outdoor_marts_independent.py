@@ -179,10 +179,6 @@ def test_an_item_sold_nowhere_ever_in_a_town_names_no_shut_mart_and_no_flag(nav)
     assert b.travels == [] and b.walks == []
 
 
-@pytest.mark.xfail(strict=True, reason="D-346 bug: with no town, not_sold_here's closed_marts keeps every shut clerk "
-                   "(Rustboro 11.1, flag 272) and the hint says the item is not sold 'that is open now (`closed_marts`: "
-                   "shut until a story step)', though no variant of 11.1 lists the item: a gate is invented for an item "
-                   "sold nowhere ever (and for Leftovers, sold only at Petalburg's stall)")
 @pytest.mark.parametrize("iid", [MAX_REVIVE, LEFTOVERS])
 def test_no_town_names_only_shut_marts_that_list_the_item(nav, iid):
     b = _Buyer(nav, _state("2.0"), steps={"8.6": 10})
@@ -241,9 +237,6 @@ def test_slateport_tm10_is_sold_at_the_stall_and_the_mart_and_the_nearer_is_take
 
 
 # -- regression: a street with a stall is not "in a Mart" for an item the stall does not sell --------------------------
-@pytest.mark.xfail(strict=True, reason="D-346 bug: _reach_clerk counts the player's street map as 'in a Mart' once a "
-                   "stall stands on it (key in open_marts), so buy without a town skips the seller search and refuses "
-                   "not_sold_here ('no clerk in this mart') instead of walking to the town's indoor Mart next door")
 @pytest.mark.parametrize("street,mart", [("0.0", "8.6"), ("0.1", "9.13")])
 def test_buy_on_a_street_with_a_stall_still_walks_to_the_indoor_mart_that_sells_it(nav, street, mart):
     b = _Buyer(nav, _state(street), steps={mart: 8, street: 0})

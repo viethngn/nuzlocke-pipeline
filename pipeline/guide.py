@@ -1236,7 +1236,7 @@ TOPICS: dict[str, dict] = {
                    " is backed out (interrupted/price_mismatch, nothing spent). A clerk may have several shop "
                    "variants and lists grow with badges: the live list is the truth; a variant whose story flags or "
                    "badges read unset does not count, and not_sold_here's `closed_marts` [{map, town, opens}] names "
-                   "the shut ones (in `town` when given). A street stall is a Mart too (its clerk is talked to "
+                   "the shut ones that list it (in `town` when given). A street stall is a Mart too (its clerk is talked to "
                    "across the counter). done/bought with `money`, "
                    "`qty_in_bag` {before, after}, `shop` {map, town, steps} and a `bought` event. Refused before "
                    "pressing: unknown_item, bad_quantity, not_enough_money, rule_blocked (a banned item), "
