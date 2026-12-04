@@ -340,3 +340,47 @@ def test_land_encounter_tiles_the_gift_lead_and_the_ride_stop_of_the_walking_too
     for tool in ("heal_at_center", "buy", "pc_deposit", "pc_withdraw", "pc_move"):
         details = next(t["details"][tool] for t in guide.TOPICS.values() if tool in t.get("details", {}))
         assert "A ride, step_trigger or warp_ahead stop comes back as travel_to gives it" in details, tool
+
+
+def test_strategy_topic_has_every_section_and_no_hack_names():
+    out = guide.help_info("strategy")
+    assert out["topic"] == "strategy" and out["practices"]
+    assert all(lines and all(lines) for lines in out["practices"].values())
+    text = str(out).lower()
+    assert not any(w in text for w in ("seaglass", "sootopolis", "victory road", "mossdeep", "steven"))
+    assert "strategy" in guide.instructions().split("Call help(topic)")[1]
+
+
+def _strategy_text():
+    return " ".join(x for lines in guide.TOPICS["strategy"]["practices"].values() for x in lines)
+
+
+def test_strategy_backticked_names_are_a_tool_a_parameter_or_a_returned_field():
+    import pathlib
+    reg = _registered()
+    params = {p for t in reg.values() for p in t.input_schema.get("properties", {})}
+    src = "".join(p.read_text() for p in pathlib.Path(guide.__file__).parent.rglob("*.py") if p.name != "guide.py")
+    names = set(re.findall(r"`([^`]+)`", _strategy_text())) | set(guide.TOPICS["strategy"]["tools"])
+    assert {"boss_info", "exp_over_cap", "field", "party_order", "team"} <= names
+    for n in names:
+        base = n.split("(")[0]
+        assert base in reg or base in params or f'"{base}"' in src or f"'{base}'" in src, n
+
+
+def test_strategy_is_served_by_mcp_help_and_listed_in_instructions():
+    assert set(guide.TOPICS["strategy"]["tools"]) <= set(_registered())
+    out = mcp_server.help("strategy")
+    assert out["topic"] == "strategy" and out["practices"] == guide.TOPICS["strategy"]["practices"]
+    assert "strategy" in mcp_server.mcp.instructions.split("Call help(topic)")[1]
+    assert any('help("strategy")' in h for h in guide.HABITS)
+
+
+def test_strategy_does_not_restate_a_cap_rule_the_briefing_contradicts():
+    briefing = " ".join(guide.rules_briefing())
+    assert "exp_over_cap" in briefing and "exp_over_cap" in _strategy_text()
+    assert "Exp. Share" in _strategy_text()
+
+
+def test_removed_running_habit_leaves_set_running_in_the_field_details():
+    assert not any("set_running" in h for h in guide.HABITS)
+    assert "set_running" in str(guide.TOPICS["field"])
