@@ -1217,7 +1217,9 @@ TOPICS: dict[str, dict] = {
                     "another refusal (last_pokemon) the hint names only the held item. A buried Pokemon keeps its "
                     "held item in the graveyard box, where no tool reaches it; give_item to the fallen is refused. An"
                     " unknown name (unknown_name) or an index past the party (bad_slot) is refused with the party by "
-                    "index in the hint, nothing pressed; `resolved` names who the slot went to.",
+                    "index in the hint, nothing pressed; `resolved` names who the slot went to. No route to any PC (the League "
+                    "rooms lead only on): failed/no_pc_reachable; the death is already recorded: keep it in the party, "
+                    "never send it out, bury it at the next PC.",
             "bench": "Same presses as pc_deposit. Refused (rule_blocked) unless the Pokemon is above the current cap;"
                      " force=True with a `reason` lifts that (logged as a rule_note); never a dead Pokemon (bury) or "
                      "the last living one. An unknown name (unknown_name) or an index past the party (bad_slot) is "

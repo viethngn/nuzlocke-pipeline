@@ -650,6 +650,11 @@ class PcMixin:
             return out
         out = self.pc_deposit(slot, g + 1, why="bury", confirm=confirm)
         out["goal"] = goal
+        if out.get("reason") == "no_path":     # the walk to a Center found no route (the League rooms lead only on)
+            out["reason"] = "no_pc_reachable"
+            out["hint"] = (f"{mon.nickname}'s death is recorded; no Pokémon Center PC can be reached from here; it stays "
+                           "in the party and must not be sent out; call bury again at the next PC"
+                           + ("" if out.get("steps") else "; nothing was pressed"))
         if item:
             out["held_item"] = item
             note = (f"{mon.nickname} held {item}: the item went to the graveyard box with it" if out.get("status") == "done"
