@@ -1,8 +1,6 @@
 """D-345, checked independently: bury when the walk to a Center finds no route (failed/no_pc_reachable)."""
 from dataclasses import replace
 
-import pytest
-
 from tests.test_pc import PcGame, _away_from_the_center, pm, real_reach_exec
 
 NO_PATH = {"status": "failed", "reason": "no_path", "steps": 0, "hint": "no route in the world graph, even with every gate open"}
@@ -80,8 +78,6 @@ def test_no_path_is_renamed_for_bury_only():
     assert ex.bench(2)["reason"] == "no_path"
 
 
-@pytest.mark.xfail(strict=True, reason="D-345 says the route detail stays in `closed`, `tried_warps`, `live_nodes`, but "
-                                       "_reach_pc passes on none of them, so bury's result drops it with the hint")
 def test_the_route_detail_dropped_from_the_hint_stays_in_the_result():
     g, ex = _elpenor()
     _away_from_the_center(g, ex, lambda kw: dict(NO_PATH, closed=[{"gate": "story", "map": "16.2"}],
@@ -92,8 +88,6 @@ def test_the_route_detail_dropped_from_the_hint_stays_in_the_result():
         [{"gate": "story", "map": "16.2"}], [[5, 1]], ["16.2#0"])
 
 
-@pytest.mark.xfail(strict=True, reason="travel's no_path also covers a way blocked by a person the player can talk to "
-                                       "(blocked_by): bury then says no PC can be reached, which is not true")
 def test_a_way_blocked_by_someone_to_talk_to_does_not_claim_no_pc_can_be_reached():
     g, ex = _elpenor()
     by = [{"name": "Hiker", "at": [7, 6], "kind": "npc", "facing": "up", "talk_from": [7, 7]}]

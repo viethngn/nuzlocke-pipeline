@@ -789,6 +789,18 @@ def test_bury_with_no_route_to_a_pc_says_the_death_is_recorded_and_to_bury_at_th
     assert r["hint"].endswith("nothing was pressed") and g.log == [] and len(g.party) == 2
 
 
+@pytest.mark.parametrize("extra", [{"no_exit": True}, {"blocked_by": [{"name": "Hiker", "at": [7, 6]}]}])
+def test_bury_with_a_way_still_open_keeps_no_path_and_the_travel_hint(extra):
+    g = PcGame([pm(100), pm(101, dead=True, name="Elpenor")])
+    ex = real_reach_exec(g, "pcmenu")
+    _away_from_the_center(g, ex, lambda kw: {"status": "failed", "reason": "no_path", "steps": 0,
+                                             "hint": "walk_to an exit or talk to them", **extra})
+    r = ex.bury(2)
+    assert (r["reason"], r[next(iter(extra))]) == ("no_path", next(iter(extra.values())))
+    assert r["hint"].startswith("Elpenor's death is recorded; it stays in the party and must not be sent out")
+    assert "can be reached" not in r["hint"] and "The way to a PC: walk_to an exit or talk to them" in r["hint"]
+
+
 def test_bury_goes_to_the_last_box_and_names_the_graveyard():
     g = PcGame([pm(100), pm(101, dead=True)])
     r = make_exec(g).bury(2)

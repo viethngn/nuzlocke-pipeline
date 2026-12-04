@@ -22,8 +22,8 @@ def test_each_refusal_names_what_is_wrong():
     egg = dict(PARTY4[2], nickname="EGG", is_egg=True)
     f, a = _actor(party=[*PARTY4, egg])
     assert a._check_switch(1, ON_FIELD) == ("illegal_action", "SIDEKICK has fainted")         # 0 HP, not in the ledger
-    assert a._check_switch(3, ON_FIELD) == ("illegal_action", "switch: party slot 3 is an Egg")
-    assert a._check_switch(4, ON_FIELD) == ("illegal_action", "switch: party slot 4 is empty")
+    assert a._check_switch(3, ON_FIELD) == ("illegal_action", "party slot 3 is an Egg")
+    assert a._check_switch(4, ON_FIELD) == ("illegal_action", "party slot 4 is empty")
     assert a._check_switch(0, ON_FIELD) == ("illegal_action", "HOTWINGS is already on the field")
     for bad in (6, -1, True, "2"):
         assert a._check_switch(bad, ON_FIELD) == ("illegal_action", f"party slot {bad!r} is not 0-5")

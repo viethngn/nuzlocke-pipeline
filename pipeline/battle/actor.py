@@ -932,8 +932,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         if slot == 0 and active[0] is None:
             return "illegal_action", "the active Pokémon cannot be read: slot 0 may be the one on the field"
         party = self._party()
-        if why := _check_slot(slot, party, self._dead(party), set(), "switch:"):   # one dead by the rules: rule_blocked
-            return why if isinstance(why, tuple) else ("illegal_action", why)
+        if why := _check_slot(slot, party, self._dead(party), set(), ""):   # one dead by the rules: rule_blocked
+            return why if isinstance(why, tuple) else ("illegal_action", why.lstrip())
         if active[0] is not None and (why := switch_refusal(party, slot, [active])):
             return "illegal_action", why
         return None
