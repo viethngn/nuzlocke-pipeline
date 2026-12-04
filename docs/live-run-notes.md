@@ -2196,3 +2196,8 @@ lines. No in-game save this stretch.
      f9c67e0b (PR #6) after the stretch; nuz needs a reconnect.
 592. `[ruling]` User, 2026-12-04: "learning TMs" in the move prep means TMs and HMs alike: pick HM battle moves too
      where they fit. Added to the lessons board for the prep stretch (s38 trains only, not disturbed).
+593. `[run]` Stretch 38 (odyssey-01-6): paused once for the user to turn battle animations off, then resumed. Dragon
+     Scale: the Route 118 ball is behind Cut (no party member can learn it), so two TMs were sold and the Scale bought
+     at Sootopolis (¥245 left); Glaucus -> Kingdra. Victory Road with Mamoswine as killer and Center heals only: Glaucus
+     58, Eumaeus 58 (Glacial Lance learned), both deposited; Achilles (Gardevoir) 55, alone in the party at the lobby,
+     saved. Checked with `pc`. No faints. Nobody in the six holds an item yet; relearner and League moves not done.
