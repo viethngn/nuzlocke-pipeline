@@ -2185,3 +2185,5 @@ lines. No in-game save this stretch.
      Gardevoir, Eumaeus -> Mamoswine (Calypso, Penelope, Phemius become spares), with held items. Stretch 37
      dispatched: train the three to 58 with Proteus as the uncapped killer, evolve them, collect and equip held items,
      set moves, then report per-fight confidence from the lobby. Likely more than one stretch.
+590. `[ruling]` User, 2026-12-04: during training, heal at a Pokémon Center (fly back) instead of spending healing
+     items; items are for the League. Sent to the s37 player mid-stretch and added to the lessons board.
