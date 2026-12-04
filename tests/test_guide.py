@@ -340,3 +340,12 @@ def test_land_encounter_tiles_the_gift_lead_and_the_ride_stop_of_the_walking_too
     for tool in ("heal_at_center", "buy", "pc_deposit", "pc_withdraw", "pc_move"):
         details = next(t["details"][tool] for t in guide.TOPICS.values() if tool in t.get("details", {}))
         assert "A ride, step_trigger or warp_ahead stop comes back as travel_to gives it" in details, tool
+
+
+def test_strategy_topic_has_every_section_and_no_hack_names():
+    out = guide.help_info("strategy")
+    assert out["topic"] == "strategy" and out["practices"]
+    assert all(lines and all(lines) for lines in out["practices"].values())
+    text = str(out).lower()
+    assert not any(w in text for w in ("seaglass", "sootopolis", "victory road", "mossdeep", "steven"))
+    assert "strategy" in guide.instructions().split("Call help(topic)")[1]
