@@ -2125,3 +2125,8 @@ lines. No in-game save this stretch.
 578. `[faults]` From the player: `heal_at_center` still misreads the lobby nurse (walk to (3,4) + interact works);
      `interact` on a Victory Road item ball (32,3) and on Wally (31,9) gave no_dialogue; `walk_to` (28,6) unreachable
      for a hidden Elixir at (28,5). Not checked by the overseer.
+579. `[ruling]` User, 2026-12-04: train Lotos (54) to the cap before the League ("better be safe"). The bag has no PP
+     restores and no shop sells them; `find_item` lists 15 uncollected Ethers/Elixirs/Max Ethers/Max Elixirs in the
+     overworld (Victory Road Max Elixir (40,26) and hidden Elixir (28,5), Route 119, 123, 113, 110, 111, Mt. Pyre,
+     Petalburg...). Stretch 35 dispatched: train Lotos to 58 with an uncapped partner, collect PP restores, stop in
+     the lobby before Sidney.
