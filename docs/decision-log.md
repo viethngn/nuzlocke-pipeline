@@ -4002,3 +4002,12 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** wait for `nuz discover seaglass-3.0-b9f4d332 --only hm_unlearned` on a test run (kept as the check: its result overwrites this).
 - **Cost if wrong / revisit when:** if the game in fact lists an HM move only once learned, travel would plan field moves the menu does not offer; the discovery run settles it.
 - **Refs:** roms/seaglass-3.0-b9f4d332/profile.json; D-320, D-328, D-337.
+
+### D-342 · 2026-12-04 · League lobby: heal_at_center finds an off-camera nurse; a map with a nurse and a clerk names both
+- **By:** claude (fix round during odyssey-01-6)
+- **Scope:** general (first seen: rom:seaglass-3.0-b9f4d332, map 16.10)
+- **Decision:** (1) `heal_at_center` matches the nurse by her local id, not by an object on her tile. Not live (the game has not spawned her: too far from the camera, as D-224's `spawned: false`) means walk to her template tile as usual; `nurse_not_found` only when her object is live somewhere else (the hint says where). (2) `place_names.derive` joins every places.json kind on a map in PLACE_KINDS order: a map with a nurse and a clerk is "<town>: Pokémon Center and Mart" (before, the places sort put the mart first and it won alone). (3) Fault 3, `bench` failed/unreachable on Victory Road 1F at (31,15): a misread, already fixed by D-337. The rules-7 graph made 24.43's upper and lower floors one 644-tile region, so travel planned the south door (15,40), which walk_to rightly refused; the rules-8 graph puts (31,15) at elevation 3 in 24.43:0 with the north exit (39,5). The refusal text is unchanged.
+- **Why:** odyssey-01-6, 2026-12-03T20:49:42: in the League lobby (16.10) the player entered at (9,11) with the nurse at (3,2) nine rows away, so only the clerk was live and the tile check failed; walking to (3,4) and talking healed at once. The same map read "Ever Grande City: Mart".
+- **Alternatives:** a camera spawn-window check (more code, needs the window per ROM); naming the lobby "Pokémon League" (no source says so).
+- **Cost if wrong / revisit when:** a Center whose nurse is hidden by a flag is walked to and fails as no_heal_prompt instead of nurse_not_found.
+- **Refs:** pipeline/exec/field.py (heal_at_center), pipeline/world/place_names.py (derive), pipeline/guide.py; tests/test_field.py, tests/test_place_names.py; D-224, D-337.
