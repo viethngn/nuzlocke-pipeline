@@ -70,18 +70,18 @@ HABITS: list[str] = [
     "Start or resume a stretch with `recap`, then `get_state` and `look`: trust the screen, not a note.",
     "Before you stop, leave notes with narrate(kind=\"note\", topic=...) (`narrate`); `recap` reads them back. A lesson true for every run of this ROM gets rom=True: `area_info` and `boss_info` read it back as notes.",
     "When stuck (a puzzle, a rules doubt, a wall no tool gets past), call `ask_user` (a battle ruling as kind=\"rules\"), stop pressing buttons and ask in chat. Every answer, from the user or the controller, MUST be recorded with `user_answer`: an answer left in chat stays open in `recap` for the next player.",
-    "Before a boss, boss_info(name, vs_party=True) (`boss_info`): matchup is each boss Pokémon's best hit on each living member and back (worst case over its unknown nature and abilities; singles numbers), exp what its team could give each member; its items are the bag items it may use (in battle, `battle_preview` trainer_items: what is left). In a double battle every Pokémon of yours sent out gains exp (exp_over_cap).",
+    "Before a boss, boss_info(name, vs_party=True) (`boss_info`): matchup is each boss Pokémon's best hit on each living member and back (worst case over its unknown nature and abilities; singles numbers), exp what its team could give each member; its items are the bag items it may use (`battle_preview` trainer_items: what is left). In doubles every Pokémon of yours sent out gains exp.",
     "Look first: `team` and `bag`, `area_info` before an encounter, `species_info` before a catch or evolution, `item_info` for an unknown item.",
     "Call `battle_preview` before each turn: goes_first is the worst case for you over the other side's usable moves; unknown damage is never safe; could_be_up_to is a bound; in a wild battle run is the chance to flee or what blocks it. Turn results carry compact switch-in rows; `battle_preview` has the full ones.",
     "Before a switch read switch_ins in `battle_preview`: hp after entry hazards and the foe's moves against each bench Pokémon; a warning means it faints on entry, one hit can KO it or a damage is unknown.",
+    "Before a team, training, an encounter or a boss: help(\"strategy\") (`help`).",
     "In battle an item is a `battle_turn` order and spends the turn (`use_item` is field only).",
     "Use `travel_to` across maps, `walk_to` inside one. `step` moves exactly one tile per count. With `press_buttons`, the first tap in a new direction only turns.",
-    "Running (`set_running`): no known change to encounters or trainer sight.",
     "Walks go around unbeaten trainers' sight. A trainer_ahead stop: check `team`, then another way or fight_trainers=True; double: true is a double battle (battle_turn orders). A two_trainers stop: one double battle against both, crossed with fight_trainers=True only when no other way exists.",
     "A long detour stops (detour: true, detour_steps): take the short way (fight_trainers=True) or the long one (detour_limit=None) on `walk_to`, `travel_to` or `heal_at_center`.",
     "`find_encounter` without purpose takes an unused area's encounter; purpose=\"grind\" and `grind` battle only on used areas.",
     "`grind` fights with your lead and the move you name, never past the cap, and hands the battle back on any danger, on a KO past the cap, on a shiny or on no PP: then you switch, run or fight with `battle_turn`.",
-    "`heal_at_center` heals and saves the game (town= picks the Center); its hint lists each status, what the ability does with it and the cure. `save_game` saves at other moments: a safety copy, not an undo (no tool loads it).",
+    "`heal_at_center` heals and saves (town= picks the Center); its hint lists each status, what the ability does with it and the cure. `save_game` saves at other moments: a safety copy, not an undo (no tool loads it).",
     "Name Pokémon by nickname in every slot argument (`battle_turn`, `use_item`, `pc_deposit`...); every index counts from 0, as `team` and `pc` show; resolved names who a slot went to.",
     "Used areas: `travel_to` on_wild=\"run\" flees wild battles; `use_repel` avoids them.",
     "`buy` goes to a Mart whose clerk sells the item (town= picks one); the clerk's list is the truth. `find_item` says where an item is.",
@@ -1396,6 +1396,42 @@ TOPICS: dict[str, dict] = {
                            "names the error).",
             "ask_user": "failed/record_error: the question could not be logged (the hint names the error); "
                         "a failed notification still returns waiting_for_user with `notify_error`."}},
+    "strategy": {"question": "How do I build a team, level it and win boss fights without losing anyone?",
+                 "tools": {"boss_info": "a boss's sheet, vs_party", "species_info": "final forms, learnsets", "team": "stats, moves, exp, held items",
+                           "bag": "healing and PP restores", "battle_preview": "damage, field, switch-ins", "pc": "deposit capped Pokemon",
+                           "party_order": "the best lead for the next opponent"},
+                 "practices": {
+                  "team": [
+                   "Judge every candidate, boxed ones too, by its final evolution at the next cap (base stats, typing, learnset), not its current level: levels can be trained. Plan each evolution early (stone, trade item, level, a move it must know).",
+                   "Build against every sheet of the next boss (every id `boss_info` lists) while areas to catch answers are still open: two answers to each big threat, a status-immune tank, physical and special attackers both (stat-up stackers and Counter/Mirror Coat punish one kind).",
+                   "Moves come from level-up, TMs, HMs and the move relearner: pick STAB, coverage for the sheet, and PP for the whole fight. A wild catch knows only its last four level-up moves: read them before planning.",
+                   "Held items count: check what each member holds before a boss, and what is free or for sale.",
+                   "HM users: keep a Pokemon that can use each HM you need in reach and under the cap; an HM move may need the Move Deleter to remove."],
+                  "levels and exp": [
+                   "Train to the cap LAST: clear the other trainers first (their exp counts), keep a buffer under the cap going into a gym, then top up right before the leader.",
+                   "With the Exp. Share on, every party member gains exp from a KO, the one at the cap included: deposit capped Pokemon before training; moving them off the lead is not enough. In doubles the first two slots go out: put uncapped Pokemon there.",
+                   "`exp_over_cap` is an upper bound: check the real exp to the next level in `team`.",
+                   "Trainer fights give far more exp than wild ones. A one-shot lead with the Exp. Share on levels the bench; low-level trainees sit in the back, never lead.",
+                   "While training, heal at a Pokemon Center (it also restores PP), not with healing items: those are for bosses. Don't grind with a statused lead or one a likely wild foe can KO from its HP."],
+                  "encounters": [
+                   "Before an area's one encounter: lead healthy, 8-15 balls, a plan to weaken without a KO (sleep is 75% and can last one turn). Roar/Whirlwind or a flee ends the chance; running from a wild battle does not keep an unused area."],
+                  "boss fights": [
+                   "`boss_info(name, vs_party=True)` before the fight, then read the first preview's `field` block (terrain or weather can stop a plan).",
+                   "Plan for the crit every turn: if a foe move's crit max reaches a Pokemon's HP, switch or heal first. Crits ignore screens and your stat drops. Trust the preview's KO % over your own sums.",
+                   "A gamble with a life on it is not worth a few percent when a safer line exists (a 4% crit killed a Pokemon in the League).",
+                   "The AI picks the move that KOs: never leave a low-HP Pokemon in front of it. Items act first in the turn.",
+                   "Kill setup sweepers (Dragon Dance, Calm Mind, Bulk Up) before they boost twice; bring Haze/Roar, priority or a sure super-effective hit. Double-switch to drain a nuke's PP.",
+                   "Before a switch, check the switch-in against every foe move and read the whole warning; in doubles a switch gives both foes a free hit.",
+                   "Never take a statused key attacker into a boss; carry cures. Asleep or confused at 75% HP is one crit from death.",
+                   "Mechanics that cost lives: Bide (don't hit it unless your HP is well over twice what it stored), Counter/Mirror Coat (alternate physical and special), Truant (heal or set up on its active turn), Pursuit (switching out is not free), Fake Out (turn-1 flinch), Sucker Punch fails into status moves, Lightning Rod pulls Electric moves, Wide Guard blocks spread moves, Surf hits your partner.",
+                   "Stock enough healing for the boss (8+ good potions for a four-Pokemon leader)."],
+                  "gauntlets (Elite Four and Champion)": [
+                   "No PC, shop or Center inside: build the six and the bag against every sheet of all members before the first door, with PP restores.",
+                   "Between fights heal everyone to full and cure status, put the best lead for the next opponent first (`party_order`), and save."],
+                  "habits": [
+                   "Name Pokemon by nickname; every slot and move index counts from 0: read the move list before typing a number.",
+                   "Before an item errand, `walk_to` the tile: \"unreachable\" means a gate (Cut, water, a ledge); skip it.",
+                   "Narrate as you go, not at the end."]}},
 }
 
 
