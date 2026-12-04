@@ -2159,3 +2159,10 @@ lines. No in-game save this stretch.
      counter (16,4) and failed menu_desync twice; `buy("Water Stone", town="Sootopolis City")` stopped no_clerk_menu at
      the stall; `use_item`/`sell` say not_in_overworld while a shop's "anything else?" text is open (press B);
      `learn_move` said not_my_turn on the Move Tutor's "which move to forget" screen. Worked round with press_buttons.
+586. `[run]` E4 recheck (user: recheck with every Pokémon, go only if confident): the player kept the six, confidence
+     MEDIUM (five fights on thin PP: Malignant Chain, Sucker Punch, Superpower and Self-Destruct at 5 PP; Moxie and
+     Dragon Dance setters; crits). The check was shallow: 2 tool calls, no `species_info` on boxed Pokémon, and some
+     type slips in its notes (Absol's Aerial Ace "weak" for Hypno/Banette; Azumarill "resists Water"). Not entered.
+     Overseer finds: NO party member holds an item; Leftovers in the Petalburg shop (11,9) ¥5,000; Sitrus and Lum
+     Berries free from Lilycove (50,7) and the Route 123 Berry Master; PP items left: Sootopolis gifts (2 Elixirs),
+     Route 123 Elixir, Mt. Pyre hidden Max Ether, Petalburg/Route 116/Woods/109 Ethers, Victory Road hidden Elixir.
