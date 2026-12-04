@@ -920,6 +920,7 @@ def gated_exec(g, sells, flags=flags_with(), when=GATE, here=None):
                                  for p in SHOPS + ([{"map": here, "kind": "mart", "town": "Here"}] if here else [])],
                          map_names={k: f"Map {k}" for k in STEPS})
     ex._clerks = lambda key, iid, s=None: [{"local_id": LOCAL[key]}] if key in sells else []
+    ex._shops = lambda: [{"map": k, "object_id": LOCAL[k], "items": [{"item": 28}]} for k in sorted(sells)]
     base = g.state
     ex._state = lambda: dataclasses.replace(base(), flags=flags)
     return ex, went
@@ -990,6 +991,15 @@ def test_sell_walks_to_the_nearest_open_mart_not_the_nearest_of_all():
     ex, went = gated_exec(MartGame(money=1000), set(), flags=flags_with(272))
     ex.sell("Potion", 1)
     assert went == ["mart"]                                          # nothing shut: travel_to picks the nearest itself
+
+
+def test_sell_routes_to_a_mart_building_not_a_street_stall_as_travel_to_mart_does():
+    ex, went = gated_exec(MartGame(money=1000), set())
+    places = ex._nav().places
+    next(p for p in places if p["map"] == "1.2")["outdoor"] = True
+    ex._nav = lambda: NS(places=places, map_names={})
+    ex.sell("Potion", 1)
+    assert went == ["2.2"]                                           # 1.1 shut, 1.2 a stall
 
 
 def test_sell_inside_a_shut_mart_walks_to_an_open_one():
@@ -1099,4 +1109,4 @@ def test_a_town_with_no_shut_mart_names_none():
     r = ex.buy("Potion", 1, town="Mauville City")
     assert r["reason"] == "not_sold_here" and "closed_marts" not in r and "story step" not in r["hint"]
     r = ex.buy("Potion", 1)                                          # no town: every shut seller
-    assert r["reason"] == "not_sold_here" and [c["map"] for c in r["closed_marts"]] == ["2.2", "1.1"]
+    assert r["reason"] == "not_sold_here" and [c["map"] for c in r["closed_marts"]] == ["1.1", "2.2"]

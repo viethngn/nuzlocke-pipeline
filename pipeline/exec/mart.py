@@ -237,19 +237,21 @@ class MartMixin:
         return [o for o in clerks if (key, o["local_id"]) not in shut] if shut else clerks
 
     def _shut_for(self, iid: int, s, shut: dict, maps: set) -> list[dict]:
-        """closed_marts for ``iid`` on ``maps``: the shut clerks there, then each clerk whose shop variants that list
-        ``iid`` all read shut now (a badge count or story flag not reached)."""
-        out = [c for c in self._closed_marts(shut) if c["map"] in maps]
-        towns = {p["map"]: p.get("town") for p in self._nav().places if p["kind"] == "mart"}
+        """closed_marts for ``iid`` on ``maps``: each clerk there with a shop variant listing ``iid`` that is shut now,
+        the clerk itself or every such variant (a badge count or story flag not reached)."""
+        clerks = {(p["map"], (p.get("object") or {}).get("local_id")): p for p in self._nav().places if p["kind"] == "mart"}
         variants: dict = {}
         for e in self._shops():
             k = (e.get("map"), e.get("object_id"))
-            if k[0] in maps and k not in shut and any(x["item"] == iid for x in e.get("items", [])):
+            if k[0] in maps and k in clerks and any(x["item"] == iid for x in e.get("items", [])):
                 variants.setdefault(k, []).append(e)
-        for (m, _), es in sorted(variants.items()):
-            if m in towns and all(_shut_now(e, s) for e in es):
-                out.append({"map": m, "town": towns[m], "opens": _when_text([p for e in es for p in e["when"]],
-                                                                            lambda i: f"item {i}")})
+        out = []
+        for k, es in sorted(variants.items()):
+            if k in shut:
+                out += self._closed_marts({k: shut[k]})
+            elif all(_shut_now(e, s) for e in es):
+                out.append({"map": k[0], "town": clerks[k].get("town"),
+                            "opens": _when_text([p for e in es for p in e["when"]], lambda i: f"item {i}")})
         return out
 
     @staticmethod
@@ -288,6 +290,7 @@ class MartMixin:
         if not marts:
             return res("failed", "no_places", hint="extracted/places.json has no mart (run nuz extract --only places)")
         key = f"{s.map_group}.{s.map_num}"
+        streets = {p["map"] for p in nav.places if p["kind"] == "mart" and p.get("outdoor")}
         shut = self._shut(s)        # a clerk whose shop opens only after a story step is no Mart to go to yet
         open_marts = {p["map"] for p in nav.places if p["kind"] == "mart" and (p["map"], p["object"]["local_id"]) not in shut} \
             if shut else marts
@@ -296,13 +299,15 @@ class MartMixin:
         if iid is None and shut and target:     # sell: travel_to("mart") would pick the nearest of all, shut ones too
             if getattr(self, "_graph_stale", bool)():
                 return res("failed", "world_graph_stale", hint=STALE_HINT)
-            near = self._routes(sorted(open_marts), s, limit=SOLD_AT_LISTED)
+            # buildings only, as travel_to("mart") picks (a stall's street is no place to arrive at)
+            near = self._routes(sorted(open_marts - streets), s, limit=SOLD_AT_LISTED)
             if not near:
                 return res("failed", "no_places", hint="no Mart whose shop is open now can be reached from here (no plan over "
                            "the world graph); some marts are shut until a story step (`closed_marts`); nothing was pressed",
                            **closed)
             target = min(near, key=lambda r: r["steps"])["map"]
-        if iid is not None and (key not in open_marts or town):
+        # a street with a stall is not "in a Mart": the search runs (it keeps this street when its stall sells it)
+        if iid is not None and (key not in open_marts or key in streets or town):
             sellers = self._sellers(iid, s)
             if town:                            # a town, "<town> mart" or the mart's map "g.n"
                 want = _norm(town)

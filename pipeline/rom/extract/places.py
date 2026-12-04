@@ -1,12 +1,12 @@
-"""Extract step `places`: Pokémon Center and Mart interiors, found by anchored scripts -> places.json.
+"""Extract step `places`: Pokémon Centers and Marts, found by anchored scripts -> places.json.
 
 Pokémon Center: the nurse object. Its script is a stub that calls one shared heal script near its start;
 the anchor is the call target used by the most object events whose walk shows the heal sequence (a heal
 field effect started and awaited with the same argument, a `incrementgamestat`, and a `special` after the
 animation: HealPlayerParty). PC: the Center's PC is not an object: it is the map tile whose metatile behaviour is
 MB_PC (0x83), the tile the game's field-interaction code turns into the shared PC script; every Center map (a map
-with a nurse) is scanned for them. Mart: an object whose script walks to `pokemart` (script_events `shop`) on a
-map with no connections (an interior, not a street vendor). Signs: every bg event script with text (kind 0-4), its
+with a nurse) is scanned for them. Mart: an object whose script walks to `pokemart` (script_events `shop`); one on a map with
+connections (a street stall) is marked `outdoor`. Signs: every bg event script with text (kind 0-4), its
 first message's first line, kept as `signs` for the place names (pipeline/world/place_names.py names a building
 from the sign by its door).
 """
