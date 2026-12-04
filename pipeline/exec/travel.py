@@ -608,7 +608,8 @@ class Nav:
             return None
         kind = "pokemon_center" if m.group("center") else "mart"
         town = (m.groupdict().get("town") or "").strip()
-        of_kind = [p for p in self.places if p["kind"] == kind and p["map"] in self.by_map]
+        # a stall's street map is no place to arrive at: travel to a mart means a building (buy walks to a stall)
+        of_kind = [p for p in self.places if p["kind"] == kind and p["map"] in self.by_map and not p.get("outdoor")]
         word = "Pokémon Center" if kind == "pokemon_center" else "Mart"
         if not of_kind:
             return {"error": f"no {word} in the world graph (extracted/places.json is missing or has none)"}
@@ -618,7 +619,7 @@ class Nav:
                 return {"error": f"{town!r} matches several towns: pass one of `candidates`", "candidates": hits}
             of_kind = [p for p in of_kind if hits and p["town"] == hits[0]]
             if not of_kind:
-                towns = sorted({p["town"] for p in self.places if p["kind"] == kind})
+                towns = sorted({p["town"] for p in self.places if p["kind"] == kind and not p.get("outdoor")})
                 return {"error": f"no {word} in {town!r}", "did_you_mean": difflib.get_close_matches(
                     town, [_norm(t) for t in towns], n=5, cutoff=0.5), "towns": towns}
         maps = {p["map"] for p in of_kind}

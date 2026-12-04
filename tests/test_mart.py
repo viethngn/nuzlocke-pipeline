@@ -282,7 +282,7 @@ def real_reach_exec(g, opens, greeting, reason="choice_prompt", sub="browse", st
     ex = make_exec(g)
     del ex._reach_clerk
     ex._nav = lambda: NS(places=[{"map": "8.6", "kind": "mart"}])
-    ex._clerks = lambda key, iid: [NS()]
+    ex._clerks = lambda key, iid, s=None: [NS()]
     ex.world_cache = NS(get=lambda *a: None)
     ex._nurse_spot = lambda world, s, o, held=None: ((1, 5), "up")
 
@@ -595,7 +595,9 @@ def test_the_walk_to_the_clerk_never_stops_for_a_detour():
     seen = []
     ex.walk_to = lambda x, y, **kw: seen.append(kw) or {"status": "interrupted", "reason": "trainer_ahead", "hint": "h"}
     r = ex.buy("Potion", 1)
-    assert r["reason"] == "trainer_ahead" and seen == [{"confirm": True, "detour_limit": None}]
+    ex.buy("Potion", 1, confirm=True)       # a street stall's walk can cross grass: the caller's consent goes through
+    assert r["reason"] == "trainer_ahead" and seen == [{"confirm": False, "detour_limit": None},
+                                                       {"confirm": True, "detour_limit": None}]
 
 
 
@@ -604,7 +606,7 @@ def test_a_clerk_whose_only_front_tile_is_held_by_an_object_that_never_moves_ref
     g = MartGame(money=1000)
     ex = real_reach_exec(g, "clerk", "")
     del ex._nurse_spot
-    ex._clerks = lambda key, iid: [{"local_id": 1, "x": 1, "y": 1}]
+    ex._clerks = lambda key, iid, s=None: [{"local_id": 1, "x": 1, "y": 1}]
     w, h = 6, 8
     gw = w + 15
     grid = [0] * (gw * (h + 14))
@@ -632,7 +634,7 @@ def stacked_clerks_exec(g, front_obj=None, boxed=False):
     ``front_obj``: a wanderer (local 4) staying on (3,1); ``boxed``: the player at (5,5) walled in, (3,1) free."""
     ex = real_reach_exec(g, "clerk", "")
     del ex._nurse_spot
-    ex._clerks = lambda key, iid: [{"local_id": 1, "x": 1, "y": 1}]
+    ex._clerks = lambda key, iid, s=None: [{"local_id": 1, "x": 1, "y": 1}]
     w, h = 8, 8
     gw = w + 15
     attrs = b"".join(i.to_bytes(2, "little") for i in range(512))       # metatile id = behaviour
@@ -681,7 +683,7 @@ def shop_exec(g, sells, here=None):
     ex = real_reach_exec(g, "clerk", "")
     ex._nav = lambda: NS(places=SHOPS + ([{"map": here, "kind": "mart", "town": "Here"}] if here else []),
                          map_names={k: f"Map {k}" for k in STEPS})
-    ex._clerks = lambda key, iid: [NS()] if key in sells else []
+    ex._clerks = lambda key, iid, s=None: [NS()] if key in sells else []
     ex._routes = lambda keys, s, limit=4: [{"map": k, "steps": STEPS[k], "trainers_on_path": []} for k in keys
                                                 if k in STEPS][:limit]
     went, ex.travel_kw = [], []
@@ -917,7 +919,7 @@ def gated_exec(g, sells, flags=flags_with(), when=GATE, here=None):
     ex._nav = lambda: NS(places=[dict(p, object={"local_id": LOCAL[p["map"]]}, **({"when": when} if p["map"] in ("1.1", here) else {}))
                                  for p in SHOPS + ([{"map": here, "kind": "mart", "town": "Here"}] if here else [])],
                          map_names={k: f"Map {k}" for k in STEPS})
-    ex._clerks = lambda key, iid: [{"local_id": LOCAL[key]}] if key in sells else []
+    ex._clerks = lambda key, iid, s=None: [{"local_id": LOCAL[key]}] if key in sells else []
     base = g.state
     ex._state = lambda: dataclasses.replace(base(), flags=flags)
     return ex, went
@@ -1058,3 +1060,43 @@ def test_buy_with_a_town_passes_on_the_still_object_that_blocks_the_way():
         "status": "failed", "reason": "no_path", "hint": "the way is blocked by May at (27, 7)", "blocked_by": by}
     r = ex.buy("Potion", 1, town="Mauville City")
     assert went == ["3.3"] and r["reason"] == "no_path" and r["blocked_by"] == by and g.log == []
+
+
+# -- D-346: a shop variant shut now does not sell; not_sold_here names only the shut marts of the asked town ----------
+LATER = [[{"flag": 300, "set": True}]]
+
+
+def variant_exec(flags=flags_with()):
+    """Lavaridge 1.1's clerk lists Potion only in a variant open once flag 300 is set (its other variant is open);
+    Fallarbor 2.2's clerk sells it but is shut (GATE). The real _clerks reads these shop events."""
+    g = MartGame(money=1000)
+    ex, went = shop_exec(g, set())
+    del ex._clerks
+    places = [dict(p, object={"local_id": LOCAL[p["map"]]}, **({"when": GATE} if p["map"] == "2.2" else {}))
+              for p in SHOPS]
+    ex._nav = lambda: NS(places=places, map_names={})
+    ex._shops = lambda: [{"map": "1.1", "object_id": 1, "items": [{"item": 28}], "when": LATER},
+                         {"map": "1.1", "object_id": 1, "items": [{"item": 13}], "when": [[{"flag": 300, "set": False}]]},
+                         {"map": "2.2", "object_id": 3, "items": [{"item": 28}]}]
+    base = g.state
+    ex._state = lambda: dataclasses.replace(base(), flags=flags)
+    return ex, went, g
+
+
+def test_a_shop_variant_shut_now_is_not_a_seller_and_is_named_with_what_opens_it():
+    ex, went, g = variant_exec()
+    r = ex.buy("Potion", 1, town="Lavaridge Town")
+    assert (r["status"], r["reason"], went, g.log) == ("failed", "not_sold_here", [], [])
+    (c,) = r["closed_marts"]                                         # Fallarbor's shut 2.2 is not in the asked town
+    assert (c["map"], c["town"]) == ("1.1", "Lavaridge Town") and "300" in c["opens"] and "closed_marts" in r["hint"]
+    ex, went, _ = variant_exec(flags=flags_with(300))
+    ex.buy("Potion", 1, town="Lavaridge Town")
+    assert went == ["1.1"]
+
+
+def test_a_town_with_no_shut_mart_names_none():
+    ex, went, _ = variant_exec()
+    r = ex.buy("Potion", 1, town="Mauville City")
+    assert r["reason"] == "not_sold_here" and "closed_marts" not in r and "story step" not in r["hint"]
+    r = ex.buy("Potion", 1)                                          # no town: every shut seller
+    assert r["reason"] == "not_sold_here" and [c["map"] for c in r["closed_marts"]] == ["2.2", "1.1"]
