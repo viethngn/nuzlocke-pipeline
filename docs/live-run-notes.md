@@ -2141,3 +2141,12 @@ lines. No in-game save this stretch.
      has not taken it.
 581. `[world]` User, 2026-12-04: Seaglass's Pokémon Box Link does not open the PC during the Elite Four, so the league
      cap ruling (checked once, then lifted; D-339) stands as is.
+582. `[run]` Stretch 35 (Sonnet, ~197 calls): Lotos 54 -> 58 on Victory Road with Proteus/Glaucus as partners (Glaucus
+     learned Dragon Pulse over Water Pulse). PP restores taken: Elixirs on Routes 119 (24,42), 111 (19,118), 110 (6,38),
+     Max Ether Route 113 (53,7); bag now 3 Elixir, 1 Max Ether, 15 Full Restore, 6 Full Heal, 1 Hyper Potion. Not
+     taken: Victory Road Max Elixir (40,26) (unreachable on foot, B1F route not tried), Route 119 hidden Max Ether
+     (20,29) (the follower Pokémon stood on its only approach). Lobby (3,4), healed and saved, ¥2,440. No deaths,
+     no catches; 10 narration events (verified from the log).
+583. `[gap]` From the player: an item ball is an object, so `walk_to`/`travel_to` onto it says not walkable (go to a
+     neighbour and `interact`); the follower Pokémon can block the one tile that faces a hidden item; `grind` hands
+     back on a Salt Cure tick that would kill. Not checked by the overseer.
