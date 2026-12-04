@@ -2219,3 +2219,7 @@ lines. No in-game save this stretch.
      recorded, only the boxing is missing. 5 Full Restores used, ¥34,725. Tool gaps seen: `bury` with no PC, the League
      door guards block `travel_to` (walk to (9,3), `interact` up), no tool for Hall of Fame/credits (press_buttons).
      The player claimed 22 narration lines; the log holds 12 for the stretch.
+598. `[plan]` User, 2026-12-05: distil the general lessons of odyssey-01, -01-5 and -01-6 (and the tides runs) into
+     the habits so they carry to new ROMs and runs. Done as help("strategy") (D-347) plus one HABITS line; the
+     Seaglass lessons board's General play section now points there and keeps only ROM facts. A checker made the
+     lines ROM-independent (Exp. Share scope, crits, sleep, gauntlet "usually", moves "where the game has them").
