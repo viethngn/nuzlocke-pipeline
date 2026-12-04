@@ -24,7 +24,7 @@ from pipeline.world import behaviors as B
 from pipeline.world.graph import DYNAMIC_MAP, WARP_ID_NONE
 from pipeline.world.gates import GATE_STATES, GateRoom, GateSearchLimit, solid
 from pipeline.world.mapdata import MAP_TYPE_UNDERWATER
-from pipeline.world.grid import GATE_LEGEND, LEGEND, SIGHT_LIST_MAX, sight_unmarked, text_grid
+from pipeline.world.grid import GATE_LEGEND, LEGEND, OBSTACLE_KIND, OBSTACLE_LEGEND, SIGHT_LIST_MAX, sight_unmarked, text_grid
 from pipeline.world.rom_image import RomImage
 from pipeline.world.world import World, WorldCache, warp_landing, warps
 
@@ -686,20 +686,12 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         then live objects no template names. Kind from the template's trainer type and extracted/script_events.json
         (trainer, static, gift, item; else npc; unknown when the events data is missing), never from graphics.
         Followers are left out."""
-        if getattr(self, "_script_events", None) is None:
-            import json
-
-            from pipeline import paths
-            try:
-                ev = json.loads((paths.rom_dir(self.profile.rom_id) / "extracted" / "script_events.json").read_text())
-            except (OSError, ValueError):
-                ev = []
-            self._script_events = ev if isinstance(ev, list) else ev.get("events", [])
         key = f"{s.map_group}.{s.map_num}"
         events: dict[int, dict] = {}
         battles: dict[int, list] = {}      # object id -> every trainer id its script can fight, in event order
         rank = ("trainer_battle", "static_mon", "gift_mon", "gift_item", "item_ball")   # an object's main event first
-        for e in self._script_events:
+        obstacles = self._obstacle_scripts()
+        for e in self._events():
             if e.get("source") == "object" and e.get("map") == key and e.get("type") in rank:
                 if e["type"] == "trainer_battle" and e.get("trainer") not in battles.setdefault(e["object_id"], []):
                     battles[e["object_id"]].append(e.get("trainer"))
@@ -740,6 +732,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 row |= {"kind": "gift_item", "item": e.get("item_name"), "taken": taken}   # "gift" is a gift Pokemon only
             elif e.get("type") == "item_ball":
                 row |= {"kind": "item", "item": e.get("item_name"), "taken": taken}
+            elif t.script in obstacles:
+                row["kind"] = OBSTACLE_KIND[obstacles[t.script]]
             else:
                 row["kind"] = "npc" if self._script_events else "unknown"     # no events data: never a guessed npc
             out.append(row)
@@ -755,7 +749,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         gr = self._gate_room(s)
         arms = gr[0].arm_tiles(gr[1]) if isinstance(gr, tuple) else {}
         rows = text_grid(world, (s.x, s.y), self.room_objects(s), sight, arms=arms)
-        out = {"origin": origin, "rows": rows, "legend": LEGEND + (GATE_LEGEND if arms else "")}
+        drawn = set("".join(rows).upper())
+        out = {"origin": origin, "rows": rows, "legend": LEGEND + (GATE_LEGEND if arms else "") + "".join(
+            f", {v}" for k, v in OBSTACLE_LEGEND.items() if k in drawn)}
         if isinstance(gr, str):
             out["gates_unread"] = gr.replace(": nothing pressed", ": no gate arm is drawn")
         if seen := sight_unmarked(rows, origin, sight):          # sight over grass, a ledge or water carries no `!`
@@ -1123,7 +1119,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             return arrived()
         lid = still_objects(world, s.objects).get(goal)
         if lid is not None:
-            out = res("failed", "occupied", s, f"object local id {lid} stands on ({x},{y})")
+            pick = self._pickup_hint(f"{s.map_group}.{s.map_num}", goal, (s.x, s.y, s.elevation))
+            out = res("failed", "occupied", s, f"object local id {lid} stands on ({x},{y})" + (f"; {pick[0]}" if pick else ""))
             out["occupied"] = {"local_id": lid, "at": [x, y]}
             return out
         gr = self._gate_room(s)
@@ -1170,7 +1167,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                                        objects=s.objects, bumps=[(*b[:4], b[5]) for b in bumps] if bumped else (),
                                        blocked_edges=frozenset(blocked), gates=gates)
                 if not steps:
-                    return res("failed", "unreachable", s, why)
+                    pick = self._pickup_hint(f"{s.map_group}.{s.map_num}", goal, (s.x, s.y, s.elevation))
+                    return res("failed", "unreachable", s, f"{why}; {pick[0]}" if pick else why)
                 # the player has moved: "unreachable" would hide that the way closed on the walk (a bump, an object)
                 if not bumped:
                     why = f"no step was refused; the way closed after the walk started: {why}"
