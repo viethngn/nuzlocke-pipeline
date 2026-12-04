@@ -2194,3 +2194,5 @@ lines. No in-game save this stretch.
      a capped member in the party still takes exp from a KO, so deposit it; `heal_at_center` said nurse_not_found
      in the lobby (old code, before D-342 was live); `grind` stops on a poisoned or sleeping lead. Main pulled to
      f9c67e0b (PR #6) after the stretch; nuz needs a reconnect.
+592. `[ruling]` User, 2026-12-04: "learning TMs" in the move prep means TMs and HMs alike: pick HM battle moves too
+     where they fit. Added to the lessons board for the prep stretch (s38 trains only, not disturbed).
