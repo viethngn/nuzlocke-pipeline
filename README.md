@@ -253,7 +253,7 @@ read keeps its previous value and never adds an error to a tool result.
 
 **The guide.** The server's `instructions` list every tool by group (look, act, speak) with the habits (check `team` and
 `bag` before decisions, `area_info` before an encounter, `boss_info` before a boss); `help()` returns the same as JSON and
-`help("items")`, `help("team")`, `help("pc")`, `help("encounters")`, `help("bosses")`, `help("rules")` say which tool
+`help("items")`, `help("team")`, `help("pc")`, `help("encounters")`, `help("bosses")`, `help("rules")`, `help("strategy")` (the general play lessons) say which tool
 answers what. `tests/test_guide.py` fails if a tool is missing from the guide.
 
 **The default briefing.** The playing agent's standard Nuzlocke instructions come from the pipeline: the server
