@@ -2150,3 +2150,12 @@ lines. No in-game save this stretch.
 583. `[gap]` From the player: an item ball is an object, so `walk_to`/`travel_to` onto it says not walkable (go to a
      neighbour and `interact`); the follower Pokémon can block the one tile that faces a hidden item; `grind` hands
      back on a Salt Cure tick that would kill. Not checked by the overseer.
+584. `[run]` Stretch 36 (Sonnet, ~122 calls): sold 14 Ultra Balls (¥200 each) and 1 Premier (¥5); Water Stone bought in
+     Sootopolis (¥3,000); TM13 Ice Beam on Lotos (over Slack Off), Lotos -> Ludicolo 58. Heart Scale from Lilycove's
+     hidden (36,31) (from (36,30) facing down, no Itemfinder). Fallarbor Move Tutor (map 5.7, ~(4,4), one Heart Scale
+     per move) taught Calypso Superpower over Bubble Beam. The five sheets have one variant each. Lobby (3,4), healed
+     and saved, ¥2,245. No deaths. About 7 narration events in the log (the player said 9).
+585. `[bug]` Shop and tutor tool faults (from the player, not checked by the overseer): `sell` walked to the lobby
+     counter (16,4) and failed menu_desync twice; `buy("Water Stone", town="Sootopolis City")` stopped no_clerk_menu at
+     the stall; `use_item`/`sell` say not_in_overworld while a shop's "anything else?" text is open (press B);
+     `learn_move` said not_my_turn on the Move Tutor's "which move to forget" screen. Worked round with press_buttons.
