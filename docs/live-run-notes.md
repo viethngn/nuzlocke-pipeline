@@ -2181,3 +2181,7 @@ lines. No in-game save this stretch.
      Cave 24.83 (12,21)); Black Glasses hidden Route 116 (70,13). Already owned: Mystic Water (held by Leucothea),
      a Heart Scale (held by Ogygia), 2 Charcoal. Not obtainable: Life Orb, Focus Sash, Assault Vest, Expert Belt.
      Money ¥2,245: selling unused TMs funds the shop items.
+589. `[ruling]` User, 2026-12-04: build the League six as Lotos, Zeus, Elpenor + Glaucus -> Kingdra, Achilles ->
+     Gardevoir, Eumaeus -> Mamoswine (Calypso, Penelope, Phemius become spares), with held items. Stretch 37
+     dispatched: train the three to 58 with Proteus as the uncapped killer, evolve them, collect and equip held items,
+     set moves, then report per-fight confidence from the lobby. Likely more than one stretch.
