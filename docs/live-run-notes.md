@@ -2212,3 +2212,10 @@ lines. No in-game save this stretch.
      opponent. Sent to the s40 player mid-stretch and added to the lessons board.
 596. `[ruling]` User, 2026-12-04: in the League, heal the whole party to full after each fight. Sent to the s40
      player mid-stretch and added to the lessons board.
+597. `[run]` Stretch 40 (odyssey-01-6): THE RUN IS WON. Sidney, Phoebe, Glacia, Drake and Champion Wallace beaten
+     (five `battle_end` won, 15:00-15:27 UTC); Hall of Fame and credits; the game rests on the title screen. One death:
+     Elpenor (Banette 58) to a crit Blizzard from Glacia's Glaceon after a Bitter Blade gamble; the ledger lists him
+     dead (with Antinous), `run_over` false. `bury` failed no_path inside the League (no PC reachable): the death is
+     recorded, only the boxing is missing. 5 Full Restores used, ¥34,725. Tool gaps seen: `bury` with no PC, the League
+     door guards block `travel_to` (walk to (9,3), `interact` up), no tool for Hall of Fame/credits (press_buttons).
+     The player claimed 22 narration lines; the log holds 12 for the stretch.
