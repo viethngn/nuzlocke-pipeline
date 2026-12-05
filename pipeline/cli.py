@@ -79,7 +79,7 @@ def cmd_new_run(args: argparse.Namespace) -> int:
     return 0
 
 
-def _find_run(run_id: str, rom: str | None = None) -> Path:
+def _find_run(run_id: str, rom: str | None = None, *, command: str = "check-log") -> Path:
     from pipeline import paths
 
     found = sorted(paths.ROMS.glob(f"{rom or '*'}/runs/{run_id}/events.jsonl"))
@@ -88,7 +88,7 @@ def _find_run(run_id: str, rom: str | None = None) -> Path:
     if len(found) > 1:  # run ids are per ROM: never guess which one the operator meant
         roms = ", ".join(p.parents[2].name for p in found)
         raise SystemExit(f"error: run {run_id!r} exists for several ROMs ({roms}); "
-                         f"name one: nuz check-log <rom_id> {run_id}")
+                         f"name one: nuz {command} <rom_id> {run_id}")
     return found[0].parent
 
 
@@ -107,9 +107,27 @@ def cmd_check_log(args: argparse.Namespace) -> int:
     return 1 if gaps else 0
 
 
+def cmd_run_report(args: argparse.Namespace) -> int:
+    import json
+
+    from pipeline.run.report import format_report, run_report
+
+    report = run_report(_find_run(args.run_id, args.rom_id, command="run-report"))
+    print(json.dumps(report, indent=1, ensure_ascii=False) if args.json else format_report(report))
+    return 0
+
+
 def cmd_dev(args: argparse.Namespace) -> int:
+    from pipeline.run.control import operation_lock
+
+    with operation_lock():
+        return _cmd_dev(args)
+
+
+def _cmd_dev(args: argparse.Namespace) -> int:
     from pipeline import dev
     from pipeline.emu.client import EmuClient
+    from pipeline.launch import launch
     from pipeline.rom.profile import load_profile
 
     if not rom_dir(args.rom_id).is_dir():     # a forgotten rom id shifts the arguments: say that, not "wrong run"
@@ -121,7 +139,9 @@ def cmd_dev(args: argparse.Namespace) -> int:
         return 1
     try:
         run = dev.require_test_run(args.rom_id)
-        c, prof = EmuClient(), load_profile(args.rom_id)
+        port = launch._read_session().get("port")
+        c = EmuClient(port=port) if port is not None else EmuClient()
+        prof = load_profile(args.rom_id)
         try:
             if args.dev_cmd == "give-item":
                 out = dev.give_item(c, prof, dev.load_items(args.rom_id), args.item, args.qty)
@@ -171,28 +191,101 @@ def cmd_dev(args: argparse.Namespace) -> int:
 
 
 def cmd_recover(args: argparse.Namespace) -> int:
-    from pipeline.emu.client import EmuClient
-    from pipeline.run.context import active_run, run_dir
+    from pipeline.emu.client import BridgeError, BridgeTimeout, EmuClient
+    from pipeline.launch import launch
+    from pipeline.run import control
+    from pipeline.run.context import active_run
     from pipeline.run.saves import recover
 
-    # the emulator plays the session's run: loading another run's state would corrupt both logs
-    active = active_run()
-    if active is None or (active.rom_id, active.run_id) != (args.rom_id, args.run_id):
-        playing = f"{active.rom_id}/{active.run_id}" if active else "no run (.nuz/session.json)"
-        print(f"recover: the emulator is playing {playing}, not {args.rom_id}/{args.run_id}; "
-              f"nothing loaded (restart with ./start.sh {args.rom_id} {args.run_id} --recover --reason ...)",
-              file=sys.stderr)
-        return 2
-    client = EmuClient()
     try:
-        path = recover(client, run_dir(args.rom_id, args.run_id), args.reason, state=args.state)
-    except (ValueError, FileNotFoundError, RuntimeError) as e:
+        with control.operation_lock():
+            active = active_run()
+            if active is None or (active.rom_id, active.run_id) != (args.rom_id, args.run_id):
+                playing = f"{active.rom_id}/{active.run_id}" if active else "no run (.nuz/session.json)"
+                raise ValueError(f"the emulator is playing {playing}; start {args.rom_id}/{args.run_id} "
+                                 "with ./start.sh ROM_ID RUN_ID --recover --reason TEXT")
+            port = launch._read_session().get("port")
+            client = EmuClient(port=port) if port is not None else EmuClient()
+            try:
+                path = recover(client, active.dir, args.reason, state=args.state,
+                               before_load=control.mark_recovery)
+            finally:
+                client.close()
+    except (ValueError, RuntimeError, OSError, BridgeError, BridgeTimeout) as e:
         print(f"recover: {e}", file=sys.stderr)
         return 2
-    finally:
-        client.close()
     print(f"loaded {path}")
     return 0
+
+
+def cmd_capture(args: argparse.Namespace) -> int:
+    from pipeline.run.context import active_run
+    from pipeline.run.control import operation_lock
+    from pipeline.run.replay import arm_capture
+
+    try:
+        with operation_lock():
+            active = active_run()
+            if active is None or (active.rom_id, active.run_id) != (args.rom_id, args.run_id):
+                raise ValueError(f"start the target run {args.rom_id}/{args.run_id} before arming a capture")
+            trace = arm_capture(active, args.label, tool=args.tool)
+    except (OSError, ValueError) as e:
+        print(f"capture: {e}", file=sys.stderr)
+        return 2
+    print(f"armed capture for {args.tool or 'the next goal'} at {trace}")
+    return 0
+
+
+def cmd_replay(args: argparse.Namespace) -> int:
+    from pipeline.emu.client import BridgeError, BridgeTimeout
+    from pipeline.run.replay import play_trace
+
+    try:
+        result = play_trace(args.rom_id, Path(args.trace))
+    except (OSError, ValueError, BridgeError, BridgeTimeout) as e:
+        print(f"replay: {e}", file=sys.stderr)
+        return 2
+    print(f"replayed {result['label']!r} in an isolated emulator ({result['commands']} inputs, "
+          f"{result['frames']} frames)")
+    return 0
+
+
+def cmd_operator(args: argparse.Namespace) -> int:
+    import json
+    import os
+
+    from pipeline import mcp_server
+    from pipeline.emu.client import BridgeError, BridgeTimeout
+    from pipeline.rom.profile import ProfileError
+    from pipeline.run import control
+
+    try:
+        with control.operation_lock():
+            session = control.session_text()
+            meta = control.session_metadata(session)
+            os.environ["NUZ_ROM_ID"] = meta["rom_id"]
+            if args.operator_cmd == "status":
+                result = {"paused": control.operator_state(session).get("paused", False)}
+            elif args.operator_cmd == "press":
+                if not args.reason.strip():
+                    raise ValueError("give a reason for operator input")
+                seq = json.loads(args.sequence)
+                if not isinstance(seq, list) or not seq or any(
+                    not isinstance(step, dict) or not isinstance(step.get("keys"), list)
+                    or any(not isinstance(key, str) for key in step["keys"])
+                    or any(type(step.get(field, 6)) is not int for field in ("hold", "release"))
+                    for step in seq
+                ):
+                    raise ValueError('expected a JSON sequence such as [{"keys":["Up"],"hold":6,"release":6}]')
+                result = mcp_server._press_buttons(seq, operator=True, reason=args.reason.strip())
+            else:
+                result = control.set_paused(args.operator_cmd == "pause", args.reason,
+                                            refresh=mcp_server.operator_snapshot)
+    except (ValueError, ProfileError, BridgeError, BridgeTimeout, OSError) as e:
+        print(f"operator: {e}", file=sys.stderr)
+        return 2
+    print(json.dumps(result, ensure_ascii=False, default=str))
+    return 1 if result.get("status") == "failed" or "error" in result else 0
 
 
 def _merge_table(old: dict | None, new: dict) -> dict:
@@ -326,18 +419,47 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--adopt", action="store_true", help="add run.json to an existing run folder")
     p.set_defaults(func=cmd_new_run)
 
-    p = sub.add_parser("recover", help="operator only: load a save state of a run (logged, needs --reason)")
+    p = sub.add_parser("recover", help="operator only: resume from a verified run checkpoint")
     p.add_argument("rom_id")
     p.add_argument("run_id")
-    p.add_argument("--state", default=None, help="state file: a path (relative to the current directory), or a name in the run's saves/ (default: the newest in saves/)")
+    p.add_argument("--state", default=None, help="checkpoint in the run's saves/ (default: latest verified, compatible event)")
     p.add_argument("--reason", required=True, help="why; written to the run's recovery event")
     p.set_defaults(func=cmd_recover)
+
+    p = sub.add_parser("capture", help="capture one labeled goal in the active run")
+    p.add_argument("rom_id")
+    p.add_argument("run_id")
+    p.add_argument("label")
+    p.add_argument("--tool", help="wait for a goal with this tool name")
+    p.set_defaults(func=cmd_capture)
+
+    p = sub.add_parser("replay", help="replay a captured goal in a disposable mGBA session")
+    p.add_argument("rom_id")
+    p.add_argument("trace", help="path to the capture's trace.json")
+    p.set_defaults(func=cmd_replay)
 
     p = sub.add_parser("check-log", help="is the run's event log complete for the comic writer? (exit 1 on gaps)")
     p.add_argument("rom_id", nargs="?", default=None, help="needed only when several ROMs have this run id")
     p.add_argument("run_id")
     p.add_argument("--json", action="store_true", help="machine-readable output")
     p.set_defaults(func=cmd_check_log)
+
+    p = sub.add_parser("run-report", help="summarize goal calls, repeated failures and milestones (read-only)")
+    p.add_argument("rom_id", nargs="?", default=None, help="needed only when several ROMs have this run id")
+    p.add_argument("run_id")
+    p.add_argument("--json", action="store_true", help="machine-readable output")
+    p.set_defaults(func=cmd_run_report)
+
+    p = sub.add_parser("operator", help="pause agent input, act manually, and resume the active run")
+    operator = p.add_subparsers(dest="operator_cmd", required=True)
+    operator.add_parser("status", help="show who can issue input")
+    pause = operator.add_parser("pause", help="wait for the current goal and pause agent input")
+    resume = operator.add_parser("resume", help="read the current screen and return input to the agent")
+    press = operator.add_parser("press", help="send a recorded button sequence while the agent is paused")
+    press.add_argument("sequence", help='JSON list of button steps such as [{"keys":["Up"]}]')
+    for command in (pause, resume, press):
+        command.add_argument("--reason", required=True, help="reason recorded in the active run")
+    p.set_defaults(func=cmd_operator)
 
     p = sub.add_parser("dev", help="test-run cheats (only in an active `pipeline-tests` run): give-item, remove-item, set-money, heal-party, set-party-mon, add-party-mon, set-flag, set-var, set-badges, warp; never inside a battle")
     dsub = p.add_subparsers(dest="dev_cmd", required=True)

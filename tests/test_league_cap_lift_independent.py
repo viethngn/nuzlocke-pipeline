@@ -1,5 +1,5 @@
 """Independent checks of D-339 (level_cap.league "champion": checked once, lifted from the first Elite Four battle)
-against the real Seaglass extracted data and every cap consumer. Strict xfails mark gaps found."""
+against the real Seaglass extracted data and every cap consumer."""
 import json
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -29,7 +29,8 @@ def _led(*battles):
     led.badges = 8
     for i, (text, lead, out) in enumerate(battles):
         led.apply({"id": f"s{i}", "type": "battle_start", "data": {
-            "kind": "trainer", "opponent": [{"species": lead}] if lead else [], **({"trainer": text} if text else {})}})
+            "kind": "trainer", "opponent": [{"species": lead}] if lead else [], "party": [{"species": 1, "level": 58}],
+            **({"trainer": text} if text else {})}})
         if out:
             led.apply({"id": f"x{i}", "type": "battle_end", "data": {"outcome": out}})
     return led
@@ -69,15 +70,13 @@ def test_named_non_league_battles_never_lift_and_text_never_cross_matches():
 @real
 @pytest.mark.parametrize("lead,who", [(321, "Sailor Hudson, Route 134"), (87, "Swimmer Kara, Route 131"),
                                       (262, "Aqua/Magma grunt, Seafloor Cavern/Magma Hideout")])
-def test_unnamed_non_league_battle_with_a_league_lead_lifts_early(lead, who):
-    """Risk, by design of the lead fallback: after badge 8, a skipped earlier trainer whose party did not match the ROM
-    data and whose intro was unread lifts the cap. Documented here as the current behaviour."""
+def test_unnamed_non_league_battle_with_a_league_lead_keeps_the_cap(lead, who):
     segs, bosses, _ = _real()
-    assert _lifted(_led((None, lead, "won")), segs, bosses), who
+    assert not _lifted(_led((None, lead, "won")), segs, bosses), who
 
 
 @real
-@pytest.mark.parametrize("text", ["ELITE FOUR SIDNEY", "Elite Four Sidney", "SIDNEY and PHOEBE ELITE FOUR"])
+@pytest.mark.parametrize("text", ["ELITE FOUR SIDNEY", "Elite Four Sidney"])
 def test_real_elite_four_start_lifts_open_and_after(text):
     segs, bosses, _ = _real()
     assert _lifted(_led((text, None, None)), segs, bosses)           # open: from the start
@@ -92,16 +91,18 @@ def test_a_lost_league_battle_keeps_the_lift():
 
 
 @real
-def test_misread_elite_four_name_with_the_right_lead_lifts():
+@pytest.mark.parametrize("text", ["ELITE FOUR SIONEY", "SIDNEY and PHOEBE ELITE FOUR", "ELITE FOUR PHOEBE"])
+def test_misread_or_other_elite_four_names_cannot_confirm_first_admission(text):
     segs, bosses, _ = _real()
-    assert _lifted(_led(("ELITE FOUR SIONEY", 262, None)), segs, bosses)
+    assert not _lifted(_led((text, 262, None)), segs, bosses)
 
 
 @real
 def test_refold_from_events_matches_the_live_ledger():
     segs, bosses, _ = _real()
     evs = [{"id": "b", "type": "badge", "data": {"badge": 8}},
-           {"id": "s", "type": "battle_start", "data": {"kind": "trainer", "opponent": [{"species": 262}]}},
+           {"id": "s", "type": "battle_start", "data": {"kind": "trainer", "opponent": [{"species": 262}],
+                                                       "party": [{"species": 1, "level": 58}]}},
            {"id": "i", "type": "battle_info", "data": {"trainer": "ELITE FOUR SIDNEY"}}]
     live = RunLedger()
     for e in evs:
@@ -109,23 +110,23 @@ def test_refold_from_events_matches_the_live_ledger():
     refold = RunLedger.from_events(evs)
     assert live.trainer_begun == refold.trainer_begun
     assert _lifted(refold, segs, bosses) and _lifted(live, segs, bosses)
-    # an unnamed start whose later intro names a non-league trainer: lifted at first by the lead, then not
+    # A shared lead does not lift the cap while the intro is unread or after it names another trainer.
     evs2 = evs[:2] + [{"id": "i", "type": "battle_info", "data": {"trainer": "TEAM AQUA GRUNT"}}]
-    assert _lifted(RunLedger.from_events(evs[:2]), segs, bosses)
+    assert not _lifted(RunLedger.from_events(evs[:2]), segs, bosses)
     assert not _lifted(RunLedger.from_events(evs2), segs, bosses)
 
 
 # 3: consumers while lifted ---------------------------------------------------------------------------------------------
-def test_the_call_that_starts_sidney_reports_no_over_cap(env):
-    """battle_start is applied before the cap is taken (engine.after), so the starting call is already lifted."""
+def test_the_call_that_starts_sidney_keeps_cap_when_entry_is_over(env):
+    """An invalid admission still has a cap when evaluated from the battle_start party snapshot."""
     eng, sink = champ_engine(env), Sink()
     party = [lvmon(100, 59, "Big")]
     ev = {"id": "e9", "type": "battle_start",
-          "data": {"kind": "trainer", "trainer": "ELITE FOUR SIDNEY", "opponent": [{"species": 262}], "party": []}}
+          "data": {"kind": "trainer", "trainer": "ELITE FOUR SIDNEY", "opponent": [{"species": 262}],
+                   "party": [{"species": 1, "level": 59}]}}
     res = eng.after("interact", {}, {}, st(party=party, badges=8),
                     st("battle", party=party, enemy=[mon(9, 262, 46)], badges=8), [ev], sink)
-    assert res["cap"] is None and res["over_cap"] == [] and not sink.of("rule_note")
-    assert not any("cap" in w for w in res["warnings"])
+    assert res["cap"] == 58 and res["over_cap"] == ["Big"]
 
 
 def test_preview_exp_and_catch_notes_are_dropped_while_lifted(env):

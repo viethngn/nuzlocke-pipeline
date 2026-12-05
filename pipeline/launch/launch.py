@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import hashlib
 import json
 import os
 import socket
@@ -119,6 +120,13 @@ def check_run(rom_id: str, run_id: str) -> None:
 
 
 def start(rom_id: str, run_id: str | None, recover: bool, reason: str | None = None) -> None:
+    from pipeline.run.control import operation_lock
+
+    with operation_lock():
+        _start(rom_id, run_id, recover, reason)
+
+
+def _start(rom_id: str, run_id: str | None, recover: bool, reason: str | None) -> None:
     port = bridge_port()
     if port_in_use(port):
         raise SystemExit(f"port {port} in use: another mGBA/bridge is running (run ./stop.sh)")
@@ -131,6 +139,11 @@ def start(rom_id: str, run_id: str | None, recover: bool, reason: str | None = N
 
     SESSION.parent.mkdir(parents=True, exist_ok=True)
     mgba = mgba_binary()
+    executable = shutil.which(mgba)
+    emulator_sha256 = None
+    if executable:
+        with open(executable, "rb") as binary:
+            emulator_sha256 = hashlib.file_digest(binary, "sha256").hexdigest()
     auto = supports_script_flag(mgba)
     battery = run_battery(rom, rom_id, run_id) if run_id else None
     # mGBA's savegamePath option: the battery save is read from and written to the run's own saves/ folder
@@ -147,28 +160,35 @@ def start(rom_id: str, run_id: str | None, recover: bool, reason: str | None = N
 
     try:
         info = wait_for_bridge(20.0 if auto else 300.0)
-    except BaseException:       # no session.json yet, so stop.sh could not find this mGBA: kill it here
+        if recover:
+            from pipeline.run.context import run_dir
+            from pipeline.run.saves import recover as do_recover
+
+            client = EmuClient()
+            try:
+                restored = do_recover(client, run_dir(rom_id, run_id), reason)
+            except (ValueError, RuntimeError, OSError, BridgeError, BridgeTimeout) as e:
+                raise SystemExit(f"recover: {e}") from e
+            finally:
+                client.close()
+
+        tmp = SESSION.with_suffix(".tmp")
+        tmp.write_text(json.dumps({
+            "rom_id": rom_id,
+            "run_id": run_id,
+            "pid": proc.pid,
+            "port": port,
+            "started_at": datetime.now().isoformat(timespec="seconds"),
+            **({"battery_save": str(battery)} if battery else {}),
+            **({"emulator_sha256": emulator_sha256} if emulator_sha256 else {}),
+        }))
+        os.replace(tmp, SESSION)
+    except BaseException:  # A failed start never advertises the new emulator to the player.
         proc.terminate()
         raise
-    tmp = SESSION.with_suffix(".tmp")
-    tmp.write_text(json.dumps({
-        "rom_id": rom_id,
-        "run_id": run_id,
-        "pid": proc.pid,          # stop kills this mGBA only, never another one on the machine
-        "started_at": datetime.now().isoformat(timespec="seconds"),
-        **({"battery_save": str(battery)} if battery else {}),
-    }))
-    os.replace(tmp, SESSION)
     print(f"bridge up: {info['title']} {info['code']} frame={info['frame']}")
     if recover:
-        from pipeline.run.context import run_dir
-        from pipeline.run.saves import recover as do_recover
-
-        client = EmuClient()
-        try:
-            print(f"recovered from {do_recover(client, run_dir(rom_id, run_id), reason)}")
-        finally:
-            client.close()
+        print(f"recovered from {restored}")
 
 
 def _read_session() -> dict:
@@ -197,23 +217,24 @@ def _kill_mgba(pid) -> None:
 
 
 def stop() -> None:
-    session = _read_session()
-    rom_id, run_id = session.get("rom_id"), session.get("run_id")
-    if rom_id and run_id:
-        client = EmuClient(timeout=3.0)
-        try:
-            client.ping()
-            saves = rom_dir(rom_id) / "runs" / run_id / "saves"
-            saves.mkdir(parents=True, exist_ok=True)
-            path = saves / f"stop-{datetime.now():%Y%m%d-%H%M%S}.ss0"
-            client.save_state(str(path))
-            print(f"saved {path}")
-        except (OSError, BridgeTimeout, BridgeError) as e:
-            print(f"skipping save: {e}")
-        finally:
-            client.close()
-    _kill_mgba(session.get("pid"))
-    SESSION.unlink(missing_ok=True)
+    from pipeline.run.control import operation_lock
+    from pipeline.run.saves import save_stop_checkpoint
+
+    with operation_lock():
+        session = _read_session()
+        rom_id, run_id = session.get("rom_id"), session.get("run_id")
+        if rom_id and run_id:
+            client = EmuClient(port=session.get("port"), timeout=3.0)
+            try:
+                client.ping()
+                path = save_stop_checkpoint(client, rom_dir(rom_id) / "runs" / run_id)
+                print(f"saved {path}")
+            except (ValueError, RuntimeError, OSError, BridgeTimeout, BridgeError) as e:
+                print(f"skipping save: {e}")
+            finally:
+                client.close()
+        _kill_mgba(session.get("pid"))
+        SESSION.unlink(missing_ok=True)
 
 
 def main(argv: list[str] | None = None) -> None:

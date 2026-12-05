@@ -12,7 +12,7 @@ from pipeline.exec.executor import Executor
 from pipeline.rom.discover.battle_flag import flag_candidates, step_battle_flag
 from pipeline.rom.discover.core import EXTRA_STEPS, PRESSING_STEPS, Found
 from pipeline.rom.profile import Profile, Symbol, from_dict, to_dict
-from pipeline.state.reader import BATTLE_FLAG, read_state
+from pipeline.state.reader import BATTLE_FLAG, GameState, read_state
 from tests.test_discover_gate import session  # noqa: F401  (fixture)
 from tests.test_reader import Fake, make_profile
 
@@ -266,7 +266,8 @@ def _party_screen(monkeypatch, vartext=""):
     ex = Executor(f, a.profile, None, reader=f.reader, battle=a)
     field = []
     monkeypatch.setattr(ex, "field_learn_move", lambda forget: field.append(forget) or {"reason": "field"})
-    monkeypatch.setattr(mcp_server, "read_state", lambda c, p: NS(mode="battle", screen="party_menu"))
+    monkeypatch.setattr(mcp_server, "read_state", lambda c, p: GameState(
+        frame=1, mode="battle", screen="party_menu", map_group=0, map_num=0, x=0, y=0))
     mcp_server._ctx.clear()
     mcp_server._ctx.update(client=f, profile=a.profile, executor=ex)
     return f, field
