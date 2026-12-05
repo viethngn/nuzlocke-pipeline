@@ -219,3 +219,20 @@ def test_deferred_batch_never_retries(make):
     with pytest.raises((ConnectionResetError, BridgeError)):
         c.batch([("ping", {}), ("advance", {"frames": 1})])
     assert len(fb.requests) == 1
+
+
+def test_two_threads_on_one_client_each_get_their_own_reply(make):
+    def echo(r):
+        time.sleep(0.001)
+        return ok(r, [r["args"]["ranges"][0][0].to_bytes(4, "big").hex()])
+
+    fb, c = make(echo, timeout=1.0)
+
+    def worker(addr):
+        return [c.read(addr, 4) for _ in range(100)]
+
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(2) as pool:
+        a, b = pool.submit(worker, 1), pool.submit(worker, 2)
+        assert a.result(timeout=30) == [(1).to_bytes(4, "big")] * 100
+        assert b.result(timeout=30) == [(2).to_bytes(4, "big")] * 100

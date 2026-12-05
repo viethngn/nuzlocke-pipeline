@@ -256,6 +256,20 @@ def test_league_entry_is_noted_never_refused(env, kw, note):
     assert not [c for c in sink2.of("rule_note") if c[1].get("note") == "league_entry"]
 
 
+def test_league_entry_names_the_league_battle_not_an_early_lead_match(env):
+    eng = champ_engine(env, badges=7)
+    early = {"id": "early", "type": "battle_start", "data": {"kind": "trainer", "opponent": [{"species": 262, "level": 30}]}}
+    eng.ledger.apply(early)                                         # pre-last-badge, lead matches an Elite Four boss
+    eng.ledger.apply({"id": "early_end", "type": "battle_end", "data": {"outcome": "won"}})
+    eng.ledger.apply({"id": "b8", "type": "badge", "data": {"badge": 8}})
+    party = [lvmon(level=60)]
+    room, battle = st(map_=(16, 0), party=party, badges=8), st("battle", map_=(16, 0), party=party, badges=8)
+    sink = Sink()
+    eng.after("interact", {}, {}, room, battle, [first_fight(party)], sink)
+    (note,) = [c[1] for c in sink.of("rule_note") if c[1].get("note") == "league_entry"]
+    assert note["battle_start"] == "start" and note["over_cap"] == ["slot 1 (Lv. 60)"]
+
+
 def test_elite_four_any_order_then_champion_wins_once_and_post_game_goes_on(env):
     eng = champ_engine(env)
     log, emit = logged(env)

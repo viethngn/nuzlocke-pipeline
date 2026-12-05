@@ -11,8 +11,8 @@ from pipeline.battle.seats import PARTNER_SLOTS
 from pipeline.nuzlocke.candies import candies, exp_ceiling
 from pipeline.nuzlocke.families import families as build_families, shedinja_species
 from pipeline.nuzlocke.ledger import EXEMPT_CATCH, UNUSABLE_GIFT, RunLedger, mon_key
-from pipeline.nuzlocke.rules import (Rules, _champion_cap, badge_count, cap_lifted, league_bosses, league_entry,
-                                     league_match, league_victory, level_cap)
+from pipeline.nuzlocke.rules import (Rules, _champion_cap, _league_badges, badge_count, cap_lifted, league_bosses,
+                                     league_entry, league_match, league_victory, level_cap)
 from pipeline.run import context
 from pipeline.run.events import EventLog
 from pipeline.state.storage import box_index
@@ -484,7 +484,9 @@ class RulesEngine:
         """The call that lifted the league cap: a rule_note when its first League battle's entry was over the cap, its
         party unread, or its trainer matched only by D-339's lead evidence. Logged, never a refusal."""
         league, cap = league_bosses(self.segments, self.bosses), _champion_cap(self.segments)
-        battle = next(b for b in self.ledger.trainer_begun if any(league_match(x, b) for x in league))
+        nb = _league_badges(self.segments, self.rules)    # as cap_lifted: a League boss match past the badges only
+        battle = next(b for b in self.ledger.trainer_begun
+                      if b["badges"] >= nb and any(league_match(x, b) for x in league))
         party = battle.get("party") or []
         levels = [m.get("level") if isinstance(m, dict) else None for m in party]
         unknown = [k for k, bad in (("party", not party or battle.get("late") or battle.get("party_unreadable")
