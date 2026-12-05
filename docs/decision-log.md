@@ -4084,3 +4084,16 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Decision:** Build the report and route view from run events. Record only observed navigation tiles and transitions, with bounded history. Capture one selected goal on demand with bounded bridge timing evidence and an anchor. Verify replay against the matching ROM and mGBA in a temporary session.
 - **Why:** Operators need to see where a goal stops, how often it repeats, and whether the recorded inputs reproduce the behavior in isolation.
 - **Refs:** `pipeline/run/{report,route,replay}.py`, `tests/test_{run_visibility,goal_replay}.py`.
+
+### D-351 · 2026-12-06 · Remove goal capture and replay (supersedes that part of D-350)
+
+- **Decision:** Drop `nuz capture`, `nuz replay` and the bridge trace code before merge; `bridge.lua` is back to its earlier state. The run report and route view of D-350 stay.
+- **Why:** User choice. About 750 lines on the path all live play uses, replaying button presses only; no bug yet needs it.
+- **Cost if wrong / revisit when:** a failure that the save state and event log cannot reproduce.
+- **Refs:** PR 9.
+
+### D-352 · 2026-12-06 · Story replay treats a canceled evolution as not happened
+
+- **Decision:** `story-beats` skips `evolution` events with `decision: "cancel"` when working out species, and words the beat as a stopped evolution.
+- **Why:** Cancel events carry `to_species`, so a canceled Torchic read as Combusken.
+- **Refs:** `.claude/skills/story-beats/scripts/record.py`, `tests/test_story_record.py`.
