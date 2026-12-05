@@ -212,3 +212,22 @@ def test_a_species_less_evolution_after_a_snapshot_is_inferred_again():
     assert record.state_at(evs, "e2", names)["mons"][0]["inferred"] == []
     again = record.state_at(evs, "e3", names)["mons"][0]
     assert again["species"] == "Sprouthorn" and again["inferred"] == ["species"]
+
+
+def test_canceled_evolution_keeps_the_old_species():
+    names = record.species_names(TRY1)
+    base = [_ev(0, "gift", species=1, personality=9, nickname="Quill", level=5),
+            _ev(1, "level_up", personality=9, level=6)]
+    # recorded branch: a cancel still carries to_species, but the mon kept its form, level and name
+    cancel = base + [_ev(2, "evolution", personality=9, decision="cancel", to_species=2, evolved=False)]
+    m = record.state_at(cancel, "e2", names)["mons"][0]
+    assert m["species"] == names.get(1, "#1") and m["level"] == 6 and m["name"] == "Quill" and m["inferred"] == []
+    assert "stopped evolving into" in record.line(cancel[2], names)
+    # inference branch: a later cancel is not "evolved again", so the earlier bare evolution still finds the snapshot
+    infer = base + [_ev(2, "evolution", personality=9), _ev(3, "evolution", personality=9, decision="cancel", to_species=3),
+                    _ev(4, "party_change", added=[{"personality": 9, "species": 2, "nickname": "Quill"}])]
+    assert record.state_at(infer, "e3", names)["mons"][0]["species"] == names.get(2, "#2")
+    # an accepted evolution still changes it
+    allow = base + [_ev(2, "evolution", personality=9, decision="allow", to_species=2)]
+    m = record.state_at(allow, "e2", names)["mons"][0]
+    assert m["species"] == names.get(2, "#2") and m["level"] == 6 and m["name"] == "Quill"

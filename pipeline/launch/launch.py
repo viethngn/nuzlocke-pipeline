@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import difflib
-import hashlib
 import json
 import os
 import socket
@@ -139,11 +138,6 @@ def _start(rom_id: str, run_id: str | None, recover: bool, reason: str | None) -
 
     SESSION.parent.mkdir(parents=True, exist_ok=True)
     mgba = mgba_binary()
-    executable = shutil.which(mgba)
-    emulator_sha256 = None
-    if executable:
-        with open(executable, "rb") as binary:
-            emulator_sha256 = hashlib.file_digest(binary, "sha256").hexdigest()
     auto = supports_script_flag(mgba)
     battery = run_battery(rom, rom_id, run_id) if run_id else None
     # mGBA's savegamePath option: the battery save is read from and written to the run's own saves/ folder
@@ -180,7 +174,6 @@ def _start(rom_id: str, run_id: str | None, recover: bool, reason: str | None) -
             "port": port,
             "started_at": datetime.now().isoformat(timespec="seconds"),
             **({"battery_save": str(battery)} if battery else {}),
-            **({"emulator_sha256": emulator_sha256} if emulator_sha256 else {}),
         }))
         os.replace(tmp, SESSION)
     except BaseException:  # A failed start never advertises the new emulator to the player.

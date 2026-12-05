@@ -210,23 +210,6 @@ Pause lets the active goal finish and blocks further MCP play goals. Use
 Resume takes a fresh state reading and keeps the run paused if the screen is
 unrecognized. Read-only MCP tools remain available.
 
-### Capture and replay a goal
-
-```sh
-uv run nuz capture <rom-id> <run-id> "Investigate the route stop" --tool travel_to
-uv run nuz replay <rom-id> <path-to-trace.json>
-```
-
-Capture arms the next recorded goal, optionally filtered by `--tool`, and prints
-the path where the local trace will be written. It records a starting save state
-and bounded bridge input and timing evidence. A failed verification or capture
-limit leaves a diagnostic trace and the original play result available. Replay
-uses a temporary mGBA session and checks the ROM, emulator build and recorded
-checkpoints. It requires a script-capable mGBA and the exact GBA ROM and mGBA
-binary used for capture. A divergence stops replay at the first mismatch.
-Capture after the game has initialized. Captures during boot can diverge.
-Keep the trace and its neighboring `start.ss0` together.
-
 ## Run log for the writer agent
 
 A writer agent that cuts chapters and writes the story reads only these files of `roms/<rom-id>/runs/<run-id>/` (the pipeline does no chapter work; `chapter` stays `null`):

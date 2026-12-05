@@ -270,12 +270,7 @@ def _play(tool: str, args: dict, fn, *, operator: bool = False):
             rec = _recorder()
             token = _goal_recorder.set(rec)
             try:
-                active_run = getattr(rec, "run", None)
-                if active_run is None:
-                    return rec.around(tool, args, fn)
-                from pipeline.run.replay import capture_goal
-
-                return capture_goal(rec.client, active_run, tool, lambda: rec.around(tool, args, fn))
+                return rec.around(tool, args, fn)
             finally:
                 _goal_recorder.reset(token)
     return _guard(run)

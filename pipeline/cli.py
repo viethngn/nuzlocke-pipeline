@@ -218,38 +218,6 @@ def cmd_recover(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_capture(args: argparse.Namespace) -> int:
-    from pipeline.run.context import active_run
-    from pipeline.run.control import operation_lock
-    from pipeline.run.replay import arm_capture
-
-    try:
-        with operation_lock():
-            active = active_run()
-            if active is None or (active.rom_id, active.run_id) != (args.rom_id, args.run_id):
-                raise ValueError(f"start the target run {args.rom_id}/{args.run_id} before arming a capture")
-            trace = arm_capture(active, args.label, tool=args.tool)
-    except (OSError, ValueError) as e:
-        print(f"capture: {e}", file=sys.stderr)
-        return 2
-    print(f"armed capture for {args.tool or 'the next goal'} at {trace}")
-    return 0
-
-
-def cmd_replay(args: argparse.Namespace) -> int:
-    from pipeline.emu.client import BridgeError, BridgeTimeout
-    from pipeline.run.replay import play_trace
-
-    try:
-        result = play_trace(args.rom_id, Path(args.trace))
-    except (OSError, ValueError, BridgeError, BridgeTimeout) as e:
-        print(f"replay: {e}", file=sys.stderr)
-        return 2
-    print(f"replayed {result['label']!r} in an isolated emulator ({result['commands']} inputs, "
-          f"{result['frames']} frames)")
-    return 0
-
-
 def cmd_operator(args: argparse.Namespace) -> int:
     import json
     import os
@@ -425,18 +393,6 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--state", default=None, help="checkpoint in the run's saves/ (default: latest verified, compatible event)")
     p.add_argument("--reason", required=True, help="why; written to the run's recovery event")
     p.set_defaults(func=cmd_recover)
-
-    p = sub.add_parser("capture", help="capture one labeled goal in the active run")
-    p.add_argument("rom_id")
-    p.add_argument("run_id")
-    p.add_argument("label")
-    p.add_argument("--tool", help="wait for a goal with this tool name")
-    p.set_defaults(func=cmd_capture)
-
-    p = sub.add_parser("replay", help="replay a captured goal in a disposable mGBA session")
-    p.add_argument("rom_id")
-    p.add_argument("trace", help="path to the capture's trace.json")
-    p.set_defaults(func=cmd_replay)
 
     p = sub.add_parser("check-log", help="is the run's event log complete for the comic writer? (exit 1 on gaps)")
     p.add_argument("rom_id", nargs="?", default=None, help="needed only when several ROMs have this run id")
