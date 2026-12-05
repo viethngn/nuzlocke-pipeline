@@ -4123,3 +4123,9 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Decision:** The calc uses `rules_for(profile)["gen"]`; unknown stays Gen 9. Vanilla Emerald records `gen: 3`. Names the generation lacks go through the preview's fallbacks, and a missing item is flagged `item_unmodelled`.
 - **Why:** Generic pipeline: Gen 9 numbers are wrong on older-mechanics ROMs. Seaglass records gen 9, so its numbers do not change.
 - **Refs:** `pipeline/calc/`, `pipeline/battle/{preview,matchup}.py`, `tests/test_{calc,preview}.py`.
+
+### D-357 · 2026-12-06 · The shared emulator and calc connections are locked per request
+
+- **Decision:** `EmuClient` and `CalcService` serialise their own requests; `battle_preview` also takes the operation lock; the League entry note only names a battle begun with the last badge.
+- **Why:** MCP tools run in threads, so a lock-free look beside a play tool caused timeouts. An early trainer with a boss's lead could be named in the note.
+- **Refs:** `pipeline/emu/client.py`, `pipeline/calc/service.py`, `pipeline/mcp_server.py`, `pipeline/nuzlocke/engine.py`.

@@ -287,3 +287,20 @@ def test_context_is_rebuilt_once_when_the_session_changes(tmp_path, monkeypatch)
     assert len(built) == 2 and len({id(r[2]) for r in results}) == 1      # one rebuild for the new session
     assert results[0][2] is not first[2] and results[0][0].port == 8889
     assert clients[0].closed and "recorder" not in mcp._ctx
+
+
+def test_battle_preview_waits_for_the_operation_lock(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    from pipeline.run.control import operation_lock
+
+    _session(tmp_path, monkeypatch)
+    ran = Event()
+    monkeypatch.setattr(mcp, "_get_ctx", lambda: (None, None, NS(battle_preview=lambda: ran.set() or {"ok": 1})))
+    monkeypatch.setattr(mcp, "_recorder", lambda: NS(saw_preview=lambda out: None))
+    with ThreadPoolExecutor() as pool:
+        with operation_lock():
+            pending = pool.submit(_call, "battle_preview", {})
+            assert not ran.wait(0.5)                # a play goal holds the lock: preview waits
+        assert pending.result(timeout=5) == {"ok": 1}

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import select
 import subprocess
+import threading
 from pathlib import Path
 
 CALC_DIR = Path(__file__).resolve().parent
@@ -27,8 +28,13 @@ class CalcService:
         self._type_chart = type_chart or None
         self._gen = gen
         self._names: dict | None = None
+        self._lock = threading.RLock()  # MCP tools run in worker threads; one request per process at a time
 
     def _ensure(self) -> subprocess.Popen:
+        with self._lock:
+            return self._ensure_locked()
+
+    def _ensure_locked(self) -> subprocess.Popen:
         if self._proc is None or self._proc.poll() is not None:
             self._proc = subprocess.Popen(
                 self._cmd,
@@ -59,6 +65,10 @@ class CalcService:
         return self._names
 
     def _roundtrip(self, req: dict) -> dict:
+        with self._lock:
+            return self._roundtrip_locked(req)
+
+    def _roundtrip_locked(self, req: dict) -> dict:
         proc = self._ensure()
         try:
             proc.stdin.write(json.dumps(req) + "\n")
@@ -90,6 +100,10 @@ class CalcService:
         return resp
 
     def close(self) -> None:
+        with self._lock:
+            self._close_locked()
+
+    def _close_locked(self) -> None:
         proc, self._proc = self._proc, None
         if proc is None:
             return

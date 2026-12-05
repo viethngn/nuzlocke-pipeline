@@ -203,7 +203,8 @@ Pause lets the active goal finish and blocks further MCP play goals. Use
 `operator press` to record manual input through the same rules and recorder.
 Resume takes a fresh state reading and keeps the run paused if the screen is
 unrecognized; `--force` resumes anyway and logs `forced`. Read-only MCP tools
-remain available and never wait for the lock.
+remain available and never wait for the lock, except `screenshot` and
+`battle_preview`.
 
 ## Run log for the writer agent
 

@@ -44,9 +44,10 @@ def _compact_tool():
     def deco(fn):
         @functools.wraps(fn)
         def compact(*args, **kwargs):
-            # read-only tools never wait on the machine-wide lock (a stale session can hold it while start.sh waits)
+            # read-only tools never wait on the machine-wide lock (a stale session can hold it while start.sh waits);
+            # screenshot logs an event, battle_preview drives the battle actor shared with play tools
             if control.session_text() is None or (
-                    (fn.__doc__ or "").startswith("[look]") and fn.__name__ != "screenshot"):  # screenshot logs an event
+                    (fn.__doc__ or "").startswith("[look]") and fn.__name__ not in ("screenshot", "battle_preview")):
                 out = fn(*args, **kwargs)
             else:
                 with control.operation_lock():
@@ -169,6 +170,11 @@ def _recorder():
     """Reuse rules throughout a goal. Between goals, a changed rules file rebuilds the engine."""
     if (rec := _goal_recorder.get()) is not None:
         return rec
+    with _ctx_lock:  # [look] tools in other worker threads build it too
+        return _build_recorder()
+
+
+def _build_recorder():
     from pipeline.run.context import active_run
     from pipeline.run.recorder import Recorder
 
