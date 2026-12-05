@@ -25,6 +25,7 @@ from pipeline.exec.navigator import (_DIRS, COSTLY_TRIGGERS, DELTA, _cond, doubl
 from pipeline.exec.result import GRASS_HINT, goal_result
 from pipeline.names import norm_words
 from pipeline.rom.field_moves import field_move_badges, field_move_rule
+from pipeline.run.route import observe_route, plan_route
 from pipeline.state.reader import MAP_OFFSET, Obj
 from pipeline.world import behaviors as B
 from pipeline.world.grid import OBSTACLE_KIND
@@ -1105,9 +1106,11 @@ class TravelMixin:
             _leg_note(grass, n, r)
 
         s = self._state()
+        observe_route(s)
 
         def res(status, reason, st=None, hint=None, **extra):
             st = st or s
+            observe_route(st)
             # one grass block for the whole trip, and the grass hint names the legs that needed it
             grass["avoided"] = bool(avoid_grass) and not grass["needed_legs"]
             if avoid_grass and grass["needed_legs"]:
@@ -1227,6 +1230,7 @@ class TravelMixin:
 
         starts: dict[tuple[str, tuple[int, int]], int] = {}  # (node, tile) at each leg start -> legs before it
         for _ in range(max_legs + 1):
+            observe_route(s)
             gates = self._gate_view(s)      # flags, bag and the variables as this map's scripts left them
             here = self._locate(s, world)
             live = None
@@ -1358,6 +1362,7 @@ class TravelMixin:
             if edge["gate"] == "prompt_door" and edge.get("needs"):
                 leg["needs"] = [gates.need_text(n) for n in edge["needs"]]
             legs.append(leg)
+            plan_route(s, tuple(edge["at"]))
             r = self._do_edge(nav, edge, s, world, avoid_grass, grass, leg, fight_trainers, confirm, detour_limit)
             seen(r, leg["leg"])
             total["steps"] += r.get("steps", 0)

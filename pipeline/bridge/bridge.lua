@@ -29,7 +29,9 @@ local json = require("json")
 local HOST = "127.0.0.1"
 -- Port is configurable via NUZ_BRIDGE_PORT; mGBA's Lua may not expose `os`.
 local env_port = (os and os.getenv) and tonumber(os.getenv("NUZ_BRIDGE_PORT")) or nil
-local PORT = env_port and math.tointeger(env_port) or 8888
+local isolation = NUZ_BRIDGE_ISOLATION
+local PORT = (isolation and isolation.port) or (env_port and math.tointeger(env_port)) or 8888
+local replay_base
 
 local KEY_BIT = {
     A = 0, B = 1, Select = 2, Start = 3,
@@ -57,6 +59,53 @@ local function to_hex(raw)
     return (raw:gsub(".", function(c) return string.format("%02x", c:byte()) end))
 end
 
+local function trace_evidence()
+    if emu:platform() ~= C.PLATFORM.GBA then error("trace evidence requires a GBA game") end
+    local hash = 2166136261
+    for _, block in ipairs({emu.memory.wram:readRange(0, 0x40000), emu.memory.iwram:readRange(0, 0x8000)}) do
+        for i = 1, #block do
+            hash = ((hash ~ block:byte(i)) * 16777619) & 0xffffffff
+        end
+    end
+    return {frame = emu:currentFrame(), ram = string.format("%08x", hash), keys = emu:getKeys()}
+end
+
+local function verify_evidence(expected, actual, phase, relative)
+    local frame = actual.frame - (relative and replay_base or 0)
+    if expected.frame ~= frame or expected.ram ~= actual.ram or expected.keys ~= actual.keys then
+        error(string.format("replay divergence %s: expected frame %s RAM %s keys %s, got frame %d RAM %s keys %d",
+            phase, tostring(expected.frame), tostring(expected.ram), tostring(expected.keys),
+            frame, actual.ram, actual.keys))
+    end
+end
+
+local function start_timing(args)
+    if args.expect and (not isolation or replay_base == nil) then error("unverified replay session") end
+    if not args.trace and not args.expect then return nil end
+    if args.expect then
+        local before = trace_evidence()
+        verify_evidence(args.expect.before, before, "before input", true)
+        return before
+    end
+    local ok, before = pcall(trace_evidence)
+    if ok then return before end
+end
+
+local function finish_timing(args, before)
+    local result = {frame = emu:currentFrame()}
+    if before then
+        if args.expect then
+            local after = trace_evidence()
+            verify_evidence(args.expect.after, after, "after input", true)
+            result.trace = {before = before, after = after}
+        else
+            local ok, after = pcall(trace_evidence)
+            if ok then result.trace = {before = before, after = after} end
+        end
+    end
+    return result
+end
+
 local function from_hex(h)
     if type(h) ~= "string" or #h % 2 ~= 0 or h:find("[^0-9a-fA-F]") then
         error("hex must be an even-length hex string")
@@ -71,6 +120,42 @@ local SYNC = {}
 
 function SYNC.ping()
     return { frame = emu:currentFrame(), title = emu:getGameTitle(), code = emu:getGameCode() }
+end
+
+function SYNC.trace_identity()
+    return { protocol = 1, rom_crc32 = to_hex(emu:checksum(C.CHECKSUM.CRC32)), isolated = isolation ~= nil }
+end
+
+local function save_trace_anchor(a)
+    if isolation or a.rom_crc32 ~= SYNC.trace_identity().rom_crc32 then error("capture ROM mismatch") end
+    if emu:getKeys() ~= 0 then error("release all keys before recording the anchor") end
+    if type(a.path) ~= "string" or not emu:saveStateFile(a.path, C.SAVESTATE.ALL) then
+        error("could not save capture anchor")
+    end
+    return trace_evidence()
+end
+
+function SYNC.trace_probe(a)
+    if a.rom_crc32 and a.rom_crc32 ~= SYNC.trace_identity().rom_crc32 then error("capture ROM changed") end
+    return trace_evidence()
+end
+
+local function restore_trace_anchor(a)
+    if not isolation then error("replay requires an isolated bridge") end
+    if type(a.path) ~= "string" or not emu:loadStateFile(a.path, C.SAVESTATE.ALL) then
+        error("could not load replay anchor")
+    end
+    emu:setKeys(0)
+    local state = trace_evidence()
+    replay_base = state.frame
+    verify_evidence({frame = 0, ram = a.state.ram, keys = a.state.keys}, state, "at anchor", true)
+    return true
+end
+
+function SYNC.trace_check(a)
+    if not isolation or replay_base == nil then error("unverified replay session") end
+    verify_evidence(a.state, trace_evidence(), "at goal end", true)
+    return true
 end
 
 function SYNC.read_ranges(a)
@@ -115,6 +200,15 @@ end
 -- ---------------------------------------------------------------------------
 local DEFERRED = {}
 
+-- Save and restore on the same frame callback phase.
+function DEFERRED.trace_anchor(a)
+    return false, nil, {tick = function() return true, save_trace_anchor(a) end}
+end
+
+function DEFERRED.trace_restore(a)
+    return false, nil, {tick = function() return true, restore_trace_anchor(a) end}
+end
+
 function DEFERRED.press(a)
     local steps = {}
     for _, s in ipairs(a.seq or {}) do
@@ -141,11 +235,12 @@ function DEFERRED.press(a)
         end
         return false
     end
-    if settle() then return true, { frame = emu:currentFrame() } end
+    local before = start_timing(a)
+    if settle() then return true, finish_timing(a, before) end
     return false, nil, {
         tick = function()
             left = left - 1
-            if settle() then return true, { frame = emu:currentFrame() } end
+            if settle() then return true, finish_timing(a, before) end
             return false
         end,
         cancel = function() emu:setKeys(0) end,
@@ -154,14 +249,15 @@ end
 
 function DEFERRED.advance(a)
     local n = int(a.frames, "frames")
-    if n <= 0 then return true, { frame = emu:currentFrame() } end
+    local before = start_timing(a)
+    if n <= 0 then return true, finish_timing(a, before) end
     local target = emu:currentFrame() + n
     local count = 0
     return false, nil, {
         tick = function()
             count = count + 1
             local f = emu:currentFrame()
-            if count >= n and f >= target then return true, { frame = f } end
+            if count >= n and f >= target then return true, finish_timing(a, before) end
             return false
         end,
     }
@@ -174,6 +270,7 @@ local clients = {}      -- id -> {sock=, buf=}
 local next_client = 0
 local queue = {}        -- pending jobs, arrival order
 local current           -- job being run (waiting on a deferred op)
+local at_frame_boundary = false
 
 local drop_client  -- forward declaration (used by flush)
 
@@ -221,6 +318,11 @@ local function run_job(job)
         local c = job.cmds[job.index]
         local args = type(c.args) == "table" and c.args or {}
         local cmd = c.cmd
+        -- Traced inputs and observations use the same frame phase in capture
+        -- and replay, whether queued by a socket or continued from a batch.
+        if not at_frame_boundary and (args.trace or args.expect or cmd == "trace_probe" or cmd == "trace_check") then
+            return false
+        end
         if SYNC[cmd] then
             local ok, res = pcall(SYNC[cmd], args)
             if not ok then finish(job, false, tostring(res), job.index - 1); return true end
@@ -284,6 +386,10 @@ local function handle_line(client, line)
         send(client, { ok = false, error = "invalid json" })
         return
     end
+    if isolation and req.replay_token ~= isolation.token then
+        send(client, { id = req.id, ok = false, error = "private bridge token required" })
+        return
+    end
     local job = { client = client, id = req.id, index = 1, results = {} }
     if type(req.batch) == "table" then
         job.is_batch = true
@@ -318,7 +424,7 @@ local function on_received(client)
     end
 end
 
-callbacks:add("frame", function()
+local function tick_frame()
     for _, cl in pairs(clients) do
         if #cl.out > 0 then flush(cl) end
     end
@@ -335,8 +441,14 @@ callbacks:add("frame", function()
         else
             return
         end
-        pump()
     end
+    pump()
+end
+
+callbacks:add("frame", function()
+    at_frame_boundary = true
+    tick_frame()
+    at_frame_boundary = false
 end)
 
 -- ---------------------------------------------------------------------------

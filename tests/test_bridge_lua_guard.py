@@ -19,6 +19,6 @@ def test_pump_clears_current_only_when_it_is_still_the_finished_job():
 
 
 def test_frame_error_branch_clears_current_only_when_it_is_still_that_job():
-    body = SRC[SRC.index('callbacks:add("frame"'):]
+    body = _body("local function tick_frame()")
     err = body[body.index("if not ok then"):body.index("elseif done then")]
     assert "if current == job then current = nil end" in err and "\n            current = nil" not in err

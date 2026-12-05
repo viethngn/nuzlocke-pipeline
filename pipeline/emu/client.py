@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import os
 import socket
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -21,7 +23,8 @@ class _ClosedBeforeResponse(BridgeError):
     """Peer closed the socket before sending a response line."""
 
 
-SYNC_CMDS = frozenset({"ping", "read_ranges", "screenshot", "save_state"})
+SYNC_CMDS = frozenset({"ping", "read_ranges", "screenshot", "save_state", "trace_identity", "trace_probe"})
+_ACTIVE_TRACE = ContextVar("active_bridge_trace", default=None)
 SOFT_RESET = frozenset({"A", "B", "Start", "Select"})      # held together, the game soft-resets (unsaved progress lost)
 MAX_HOLD = 120              # frames a key is held or released in one step (2 s); more wedges the bridge's queue
 MAX_STEPS = 50
@@ -60,10 +63,12 @@ def check_press(seq: list[KeyPress]) -> list[KeyPress]:
 
 
 class EmuClient:
-    def __init__(self, host: str = "127.0.0.1", port: int | None = None, timeout: float = 10.0):
+    def __init__(self, host: str = "127.0.0.1", port: int | None = None, timeout: float = 10.0,
+                 *, replay_token: str | None = None):
         self.host = host
         self.port = port if port is not None else int(os.environ.get("NUZ_BRIDGE_PORT", 8888))
         self.timeout = timeout
+        self._replay_token = replay_token
         self._sock: socket.socket | None = None
         self._buf = b""
         self._next_id = 0
@@ -111,7 +116,32 @@ class EmuClient:
         line, self._buf = self._buf.split(b"\n", 1)
         return line
 
+    @contextmanager
+    def trace_commands(self, capture):
+        """Observe this client's state-changing commands in the current goal only."""
+        token = _ACTIVE_TRACE.set((self, capture))
+        try:
+            yield
+        finally:
+            _ACTIVE_TRACE.reset(token)
+
     def _request(self, payload: dict, frames: int = 0) -> dict:
+        trace = _ACTIVE_TRACE.get()
+        capture = trace[1] if trace and trace[0] is self else None
+        prepared = capture.prepare(payload) if capture else None
+        if prepared:
+            payload, observed = prepared
+        try:
+            result = self._send(payload, frames)
+        except Exception:
+            if prepared:
+                capture.problem = "emulator did not confirm all captured commands"
+            raise
+        if prepared:
+            capture.record(observed, result["result"], "batch" in payload)
+        return result
+
+    def _send(self, payload: dict, frames: int) -> dict:
         if not self._is_sync(payload):
             return self._request_once(payload, frames)
         try:
@@ -132,7 +162,10 @@ class EmuClient:
         effective = self.timeout + frames / 60 * 2
         sock.settimeout(effective)
         try:
-            sock.sendall((json.dumps({"id": rid, **payload}) + "\n").encode())
+            envelope = {"id": rid, **payload}
+            if self._replay_token:
+                envelope["replay_token"] = self._replay_token
+            sock.sendall((json.dumps(envelope) + "\n").encode())
             while True:
                 resp = json.loads(self._readline(sock))
                 if resp.get("id") == rid:
