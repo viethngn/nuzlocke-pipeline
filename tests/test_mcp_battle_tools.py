@@ -6,6 +6,7 @@ import pytest
 from pipeline import mcp_server
 from pipeline.battle.actor import BattleActor
 from pipeline.exec.executor import Executor
+from pipeline.state.reader import GameState
 from tests.helpers.fake_battle import FakeBattle, FakeTables, act, make_profile, text
 
 OVER = {"cb2": "over"}
@@ -102,7 +103,8 @@ def _routing(monkeypatch, mode, field_calls):
     f, a = mk(_evo_learn_nodes(), party=PARTY4, known=KNOWN + ("evo",), yes_no=True, forget_cursor=True)
     ex = Executor(f, a.profile, None, reader=f.reader, battle=a)
     monkeypatch.setattr(ex, "field_learn_move", lambda forget: field_calls.append(forget) or {"reason": "field"})
-    monkeypatch.setattr(mcp_server, "read_state", lambda c, p: NS(mode=mode))
+    monkeypatch.setattr(mcp_server, "read_state", lambda c, p: GameState(
+        frame=1, mode=mode, map_group=0, map_num=0, x=0, y=0))
     mcp_server._ctx.update(client=f, profile=a.profile, executor=ex)
     return f, a
 

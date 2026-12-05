@@ -200,7 +200,8 @@ def test_rules_text_is_truthful_for_both_values():
 def sidney(eng, end=None, trainer="ELITE FOUR SIDNEY", lead=None):
     opp = [{"species": lead, "level": 46}] if lead else []
     eng.ledger.apply({"id": "s1", "type": "battle_start",
-                      "data": {"kind": "trainer", "opponent": opp, **({"trainer": trainer} if trainer else {})}})
+                      "data": {"kind": "trainer", "opponent": opp, "party": [{"species": 1, "level": 58}],
+                               **({"trainer": trainer} if trainer else {})}})
     if end:
         eng.ledger.apply({"id": "s2", "type": "battle_end", "data": {"outcome": end}})
     return eng
@@ -232,11 +233,11 @@ def test_the_cap_is_lifted_once_the_league_has_begun(env, end):
     assert snap["level_cap"] is None and "lifted" in snap["level_cap_lifted"]
 
 
-def test_an_unnamed_battle_lifts_the_cap_only_by_a_league_lead(env):
-    assert sidney(champ_engine(env), trainer=None, lead=262).cap(8) is None             # Sidney's lead
+def test_a_shared_lead_does_not_confirm_league_admission(env):
+    assert sidney(champ_engine(env), trainer=None, lead=262).cap(8) == 58               # Sidney's lead
     assert sidney(champ_engine(env), trainer=None, lead=999).cap(8) == 58               # anyone else's
     assert sidney(champ_engine(env), trainer=None).cap(8) == 58                         # unread: still enforced
-    assert sidney(champ_engine(env), trainer="ELITE FOUR SIONEY", lead=262).cap(8) is None   # misread name, class read
+    assert sidney(champ_engine(env), trainer="ELITE FOUR SIONEY", lead=262).cap(8) == 58   # misread name, class read
     assert sidney(champ_engine(env), trainer="COOLTRAINER ALBERT", lead=262).cap(8) == 58  # another trainer named
 
 
@@ -267,7 +268,8 @@ def test_a_refold_keeps_the_lift(tmp_path):
     shutil.copy(FIX, ext / "bosses.json")
     (run / "rules.yaml").write_text("level_cap:\n  league: champion\n")
     evs = [{"id": "e1", "type": "badge", "data": {"badge": 8}},
-           {"id": "e2", "type": "battle_start", "data": {"kind": "trainer", "opponent": []}},
+           {"id": "e2", "type": "battle_start", "data": {"kind": "trainer", "opponent": [],
+                                                        "party": [{"species": 1, "level": 58}]}},
            {"id": "e3", "type": "battle_info", "data": {"battle_start": "e2", "trainer": "ELITE FOUR SIDNEY"}},
            {"id": "e4", "type": "battle_end", "data": {"outcome": "won"}}]
     (run / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in evs))

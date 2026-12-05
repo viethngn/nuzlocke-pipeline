@@ -87,13 +87,19 @@ class EventLog:
         return 0, trunc, False
 
     def _events(self) -> list[dict]:
+        return list(self.iter_events())
+
+    def iter_events(self):
         """Every valid event. Read as bytes and decoded per line: a torn multi-byte write at the tail must not make
         the log unreadable (the next append repairs it)."""
         try:
-            raw = self.path.read_bytes()
+            f = self.path.open("rb")
         except FileNotFoundError:
-            return []
-        return [ev for ev in map(_parse, raw.split(b"\n")) if ev is not None]
+            return
+        with f:
+            for line in f:
+                if (event := _parse(line)) is not None:
+                    yield event
 
     def _back(self, stop) -> list[dict]:
         """Valid events from the end of the file backwards in growing chunks, until `stop(events_so_far)` says
@@ -135,11 +141,18 @@ class EventLog:
     def append(self, type, data, *, source="tracker", frame=None, map=None, map_name=None,
                xy=None, segment=None, shot=None, save=None, note=None, stream_safe=True, shot_error=None,
                unknown=None, prepare=None, town=None) -> str:
-        """`prepare(eid) -> {shot, shot_error, save}` runs under the lock once the id is fixed (files named by id)."""
+        """`prepare(eid) -> {shot, shot_error, save, save_sha256}` runs under the lock once the id is fixed (files named by id)."""
+        save_sha256 = None
         if segment is None and "segment" not in (unknown or []):
             unknown = [*(unknown or []), "segment"]   # badges unread: null plus unknown, never a made-up 0 (D-133)
         with self._locked():
             last, trunc, need_nl = self._tail_state()
+            eid = f"e{last + 1:06d}"
+            if prepare is not None:
+                got = prepare(eid)
+                shot, shot_error = got.get("shot", shot), got.get("shot_error", shot_error)
+                save = got.get("save", save)
+                save_sha256 = got.get("save_sha256")
             if trunc is not None or need_nl:
                 with open(self.path, "r+b") as f:
                     if trunc is not None:
@@ -149,11 +162,6 @@ class EventLog:
                         f.write(b"\n")
                     f.flush()
                     os.fsync(f.fileno())
-            eid = f"e{last + 1:06d}"
-            if prepare is not None:
-                got = prepare(eid)
-                shot, shot_error = got.get("shot", shot), got.get("shot_error", shot_error)
-                save = got.get("save", save)
             ev = {
                 "id": eid,
                 "t": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z",
@@ -161,7 +169,7 @@ class EventLog:
                 "map": map, "map_name": map_name, "xy": xy, "data": data,
                 "source": source, "stream_safe": stream_safe,
             }
-            for k, v in (("town", town), ("shot", shot), ("save", save), ("note", note), ("unknown", unknown)):
+            for k, v in (("town", town), ("shot", shot), ("save", save), ("save_sha256", save_sha256), ("note", note), ("unknown", unknown)):
                 if v is not None:
                     ev[k] = v
             if shot_error is not None:  # the shot was asked for and failed: an explicit null, not a missing key

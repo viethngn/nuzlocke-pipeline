@@ -282,6 +282,9 @@ def test_get_state_grid_and_object_rows(monkeypatch):
     monkeypatch.setattr(mcp_server, "nearest_tiles", lambda *a: [])
     out = _wire("get_state", {"detail": "grid"})
     assert out["grid"]["rows"] == ["@"] and "objects" not in out
+    route = _wire("get_state", {"detail": "route"})["route"]
+    assert route["grid"]["rows"] == ["@"]
+    assert route["current"]["pos"] == [2, 3]
     assert _wire("get_state", {"detail": True})["objects"] == [{"id": 1, "kind": "npc"}]
     assert "error" in mcp_server.get_state("map")
 

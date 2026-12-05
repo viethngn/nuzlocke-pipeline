@@ -4065,3 +4065,22 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** more HABITS lines (the instructions cap is 12,000 characters).
 - **Cost if wrong / revisit when:** a lesson that turns out hack-specific: move it to that ROM's `guide_notes`.
 - **Refs:** pipeline/guide.py (TOPICS["strategy"], HABITS), tests/test_guide.py.
+
+### D-348 · 2026-12-05 · Verify League admission and record a completed run
+
+- **Scope:** ROMs with extracted League bosses and progression segments.
+- **Decision:** For Champion-cap rules, check the ready party before input in the first Elite Four room. Lift the cap only on a recorded admission with the first trainer and eligible party verified. Record a single win after the ordered League sequence is confirmed. Verified earlier logs can reconcile an active run's metadata.
+- **Why:** A lead Pokémon's level alone did not prove eligibility. League completion could leave the run active and still name the Champion as its next boss.
+- **Refs:** `pipeline/nuzlocke/{engine,ledger,lookups,rules}.py`, `tests/test_league_admission_and_finish.py`.
+
+### D-349 · 2026-12-05 · Keep recovery and operator handoff aligned with the active run
+
+- **Decision:** Serialize goals, handoff and recovery through the session lock. Certify goal-start and clean-stop checkpoints against their event IDs and file digests. Recover only when the checkpoint preserves the recorded game progress. Rules are read once per goal and context resets on a session change, handoff or recovery.
+- **Why:** Loading an older state can leave the emulator behind the rules ledger. Cached rules and battle context also need to follow file edits and session changes.
+- **Refs:** `pipeline/run/{control,saves}.py`, `pipeline/mcp_server.py`, `tests/test_{mcp_session_switch,operator_control,run_saves}.py`.
+
+### D-350 · 2026-12-05 · Diagnose runs with recorded outcomes, route observations and opt-in replay
+
+- **Decision:** Build the report and route view from run events. Record only observed navigation tiles and transitions, with bounded history. Capture one selected goal on demand with bounded bridge timing evidence and an anchor. Verify replay against the matching ROM and mGBA in a temporary session.
+- **Why:** Operators need to see where a goal stops, how often it repeats, and whether the recorded inputs reproduce the behavior in isolation.
+- **Refs:** `pipeline/run/{report,route,replay}.py`, `tests/test_{run_visibility,goal_replay}.py`.

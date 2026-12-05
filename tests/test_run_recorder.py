@@ -201,6 +201,18 @@ def test_press_buttons_manual_input(tmp_path):
     assert mi["data"]["seq"] == [{"keys": ["A"]}] and mi["data"]["frame"] == 5
 
 
+def test_operator_input_is_attributed_and_marks_open_battle_history_incomplete(tmp_path):
+    from pipeline.run.recorder import open_battle_log
+
+    rec, d = make(tmp_path, [st(), st()])
+    args = {"seq": [{"keys": ["A"]}], "operator": True, "reason": "clear dialogue"}
+    rec.around("press_buttons", args, lambda: {"frame": 5, "state": {}})
+    manual = next(e for e in events(d) if e["type"] == "manual_input")
+    assert manual["source"] == "user" and manual["data"]["reason"] == "clear dialogue"
+    battle = [{"type": "battle_start", "data": {"kind": "trainer"}}, manual]
+    assert open_battle_log(battle)["complete"] is False
+
+
 def test_narrate(tmp_path):
     rec, d = make(tmp_path, [st()])
     out = rec.narrate("Here we go", "tense")
@@ -216,6 +228,19 @@ def test_record_error_never_raises(tmp_path):
     rec.profile = None
     out = rec.around("walk_to", {}, lambda: {"status": "done"})
     assert out["status"] == "done"
+
+
+def test_goal_does_not_press_if_the_goal_start_cannot_be_recorded(tmp_path, monkeypatch):
+    rec, _ = make(tmp_path, [st()])
+    pressed = []
+
+    def fail(*_args, **_kwargs):
+        raise OSError("log unavailable")
+
+    monkeypatch.setattr(EventLog, "append", fail)
+    out = rec.around("walk_to", {}, lambda: pressed.append(True))
+    assert out["reason"] == "record_error" and "log unavailable" in out["record_error"]
+    assert not pressed
 
 
 def test_save_hook_value_on_event(tmp_path):
