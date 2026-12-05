@@ -8,6 +8,7 @@ import dataclasses
 import os
 
 import tempfile
+import threading
 from pathlib import Path
 
 import functools
@@ -43,7 +44,9 @@ def _compact_tool():
     def deco(fn):
         @functools.wraps(fn)
         def compact(*args, **kwargs):
-            if control.session_text() is None:
+            # read-only tools never wait on the machine-wide lock (a stale session can hold it while start.sh waits)
+            if control.session_text() is None or (
+                    (fn.__doc__ or "").startswith("[look]") and fn.__name__ != "screenshot"):  # screenshot logs an event
                 out = fn(*args, **kwargs)
             else:
                 with control.operation_lock():
@@ -70,7 +73,16 @@ def _profile_stamp(rom_id: str | None):
             control.operator_state(session).get("revision"))
 
 
+_ctx_lock = threading.RLock()
+
+
 def _get_ctx():
+    # tools run in worker threads and read-only ones skip operation_lock: serialize the refresh in-process
+    with _ctx_lock:
+        return _load_ctx()
+
+
+def _load_ctx():
     """Revalidate every new emulator session. Defer only a profile edit during an open battle."""
     rom_id = os.environ.get("NUZ_ROM_ID")
     stamp = _profile_stamp(rom_id)

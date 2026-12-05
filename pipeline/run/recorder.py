@@ -90,17 +90,14 @@ def open_battle_log(events) -> dict | None:
             grind = d.get("tool") == "grind"
         elif t == "goal_end" and d.get("tool") == "grind":
             grind = False
-        if t == "battle_start" or (t == "recovery" and turn is not None and not d.get("checkpoint_event")):
-            # A legacy recovery could rewind to the start of the battle (D-250).
+        if t == "battle_start" or (t == "recovery" and turn is not None):
+            # a `nuz recover` load starts the open battle afresh, as BattleActor._check_new_battle does (D-250)
             turn, committed, steps, complete, prev = 1, False, [], True, None
             pending = None
         elif t == "battle_end":
             turn = None
         elif turn is None:
             continue
-        elif t == "recovery":
-            # A verified checkpoint preserves the preceding battle history.
-            pending, logged, grind = None, False, False
         elif t == "manual_input" and (d.get("frame") is not None or d.get("operator")):
             complete = False
         elif t == "goal_start":
@@ -321,10 +318,6 @@ class Recorder:
                     got["save"] = self.saves.milestone(eid, milestone)
                 except Exception:  # noqa: BLE001
                     got["save"] = None
-            if got.get("save"):
-                from pipeline.run.saves import checkpoint_fields
-
-                got.update(checkpoint_fields(log.path.parent, got["save"]))
             return got
 
         eid = log.append(type, data, source=source, prepare=prepare,
@@ -696,17 +689,13 @@ class Recorder:
         ids: list[str] = []
         err = None
         before = self._read()
+        gid = None
         logged = _from0(tool, args)    # the log's copy; the engine and the tool keep their own numbers
         try:
             gid = self._emit("goal_start", {"tool": tool, "args": logged}, before, ids=ids, kind="goal_start")
-        except Exception as e:  # noqa: BLE001 - a missing goal boundary would make recovery unsafe
-            self._stale = True
-            return {"status": "failed", "reason": "record_error", "record_error": f"{type(e).__name__}: {e}",
-                    "hint": "the run log could not record the goal start. No input was sent."}
-        if before is not None and not self._seeded_start:
-            self._visited.add((before.map_group, before.map_num))
-        self._seeded_start = True
-        try:
+            if before is not None and not self._seeded_start:
+                self._visited.add((before.map_group, before.map_num))
+            self._seeded_start = True
             if args.get("reason"):
                 self._decision(tool, logged, before, ids)
         except Exception as e:  # noqa: BLE001

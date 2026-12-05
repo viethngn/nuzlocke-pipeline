@@ -549,7 +549,7 @@ def test_battle_preview_first_after_restart_gets_the_rules_hooks(monkeypatch, tm
     monkeypatch.setattr("pipeline.battle.actor.BattleActor", Actor)
     monkeypatch.setattr("pipeline.rom.tables.RomTables", lambda rom, p: None)
     monkeypatch.setattr("pipeline.calc.service.CalcService", lambda **kw: None)
-    monkeypatch.setattr("pipeline.battle.preview.type_chart_patch", lambda t: None)
+    monkeypatch.setattr("pipeline.battle.preview.type_chart_patch", lambda t, gen=9: None)
 
     class Ex(Executor):
         def battle_preview(self):

@@ -230,19 +230,6 @@ def test_record_error_never_raises(tmp_path):
     assert out["status"] == "done"
 
 
-def test_goal_does_not_press_if_the_goal_start_cannot_be_recorded(tmp_path, monkeypatch):
-    rec, _ = make(tmp_path, [st()])
-    pressed = []
-
-    def fail(*_args, **_kwargs):
-        raise OSError("log unavailable")
-
-    monkeypatch.setattr(EventLog, "append", fail)
-    out = rec.around("walk_to", {}, lambda: pressed.append(True))
-    assert out["reason"] == "record_error" and "log unavailable" in out["record_error"]
-    assert not pressed
-
-
 def test_save_hook_value_on_event(tmp_path):
     rec, d = make(tmp_path, [st(), st()])
     rec.saves = NS(checkpoint=lambda t, eid, kind=None: f"goal-{eid}.ss0")

@@ -16,8 +16,8 @@ answers: `bridge up: <title> <code> frame=<n>`. It refuses to start if the bridg
 `start.sh` opens the ROM and prints the steps to load `bridge.lua` by hand
 (Tools > Scripting... > File > Load script...), then waits up to 5 minutes.
 
-`stop.sh` saves a verified checkpoint under the active run's `saves/` when the bridge
-answers and the run log has reached a safe boundary. It then closes mGBA.
+`stop.sh` saves a state to `roms/<rom-id>/runs/<run-id>/saves/` (if a run is active and the
+bridge answers), then closes mGBA.
 
 ## Damage calculator setup
 
@@ -175,21 +175,15 @@ While a run is active, every play tool of the MCP server is recorded (`reason` i
 - `saves/`: save states. `goal-<event id>.ss0` before each goal (only the newest 5 are kept), `battle-<id>.ss0` at a trainer battle, `milestone-<kind>-<id>.ss0` (never rolled), `stop-*` from `./stop.sh`.
 - `shots/`: screenshots at the first visit to a map and at battle start and end. They are local only and not committed; neither are `saves/`.
 
-The operator can recover a run while the MCP server is running. Recovery waits for
-any in-flight goal to finish and checks the checkpoint against the run log before
-loading it.
+Recovery is for the operator only. No MCP tool loads a state. It works while the MCP server is running; it waits for
+any in-flight goal to finish:
 
 ```
-uv run nuz recover <rom-id> <run-id> --reason "why" [--state saves/<file>]
-./start.sh <rom-id> <run-id> --recover --reason "why"
+uv run nuz recover <rom-id> <run-id> --reason "why" [--state saves/<file>]   # default: newest state in saves/
+./start.sh <rom-id> <run-id> --recover --reason "why"                       # same, once the bridge is up
 ```
 
-A verified stop or goal-start checkpoint is recoverable when loading it would
-preserve all recorded game progress. Altered files, older unverified saves and
-checkpoints with later game progress are refused before loading. A successful
-recovery appends a `recovery` event with the operator's reason and checkpoint ID.
-A crash just after a completed goal can leave no safe checkpoint for that
-position. Use a clean stop to checkpoint completed progress before exiting.
+It loads the state and appends a `recovery` event (source `user`).
 
 ### Run report and operator handoff
 
@@ -208,7 +202,8 @@ uv run nuz operator resume --reason "Ready to continue"
 Pause lets the active goal finish and blocks further MCP play goals. Use
 `operator press` to record manual input through the same rules and recorder.
 Resume takes a fresh state reading and keeps the run paused if the screen is
-unrecognized. Read-only MCP tools remain available.
+unrecognized; `--force` resumes anyway and logs `forced`. Read-only MCP tools
+remain available and never wait for the lock.
 
 ## Run log for the writer agent
 
@@ -241,8 +236,8 @@ The skills hold no story of their own: narrator, cast, tone and format come from
 With an active run the recorder hands every play tool to the rules engine (`pipeline/nuzlocke/`), which reads `rules.yaml` of the run and writes its own events (source `rules`) into the same `events.jsonl`. Valid edits take effect at the next goal boundary. Unreadable rules stop play until corrected.
 - `encounter` on a wild or static battle start: `{area_id, area_name, area_key, method, species, family, level, shiny, verdict, why, uses_area}`. Verdicts: `counts` (the area's first encounter), `area_used` (the area's encounter is already used), `dupe` (family already caught, dupes clause on), `shiny` (shiny clause: catchable, does not use the area when it is used), `no_area` (the map is in no area; counts as `counts`), `not_counted` (`encounters.count_from: first_balls`, the default: met before the run first owned a Poké Ball, so the area stays unused and the dupes clause does not apply; `count_from: start` counts from the first battle). The first time the Poké Balls pocket is read non-empty at an encounter the engine logs `balls_received` (a `catch` proves it too); from then on encounters count even with an empty pocket. A pocket that cannot be read judges the encounter as counting, with `unknown: ["balls"]`.
 - `encounter_end` `{encounter, outcome: caught|fled|fainted|ran|lost|unknown}` (from the `battle_end` outcome: `foe_fled` is `fled`, `won` is `fainted`; `unknown` when the battle's end could not be read), `catch`, `gift` (`counts` false for the starter or an area already used), `death`, `whiteout`, `badge`, `run_end`, and `rule_note` (`over_cap`, `dead_pokemon_used`, `party_unreadable`, `bench_forced`, `nickname_missing`, `set_status_failed`, `illegal_catch`), which is logged and never blocks.
-- Refusals press nothing and return `failed` with reason `rule_blocked` (for example, an illegal catch or an over-cap party at League entry) or `run_over` (a finished run). The refusal still writes `goal_start`/`goal_end`.
-- With `level_cap.league: champion`, the Champion's cap applies at League entry. The first Elite Four battle must be verified before that cap lifts. An ordered, verified Elite Four and Champion clear marks the run won and completes `next_boss()`. Both checks use the ROM's extracted boss and progression data.
+- Refusals press nothing and return `failed` with reason `rule_blocked` (for example, an illegal catch) or `run_over` (a lost run; a won run keeps playing). The refusal still writes `goal_start`/`goal_end`.
+- With `level_cap.league: champion`, the Champion's cap is never refused at League entry (Elite Four doors lock behind the party): in any Elite Four room's overworld before the first League battle, a play result warns `LEAGUE ENTRY OVER THE CAP` naming who is over it; from the first League battle's start the cap is lifted (an entry over the cap, with an unread party or matched only by the lead is a `league_entry` rule_note). The Champion beaten after every Elite Four member, in any order, writes `run_end` `won` once (`unknown: ["trainer"]` when matched only by the lead), sets run.json to won and completes `next_boss()`; play goes on for the post-game, where a loss is a `post_game_loss` rule_note. Both use the ROM's extracted boss and progression data; without it nothing changes.
 - Every play result gets a `rules` block: `{over_cap, cap, warnings}` and, when the call started an encounter, its `verdict`. `state.json` has a `nuzlocke` block: `{areas_used, families_caught, dead, open_encounter, run_over, over_cap}`.
 - The wild battle preview has `catch`: `[{ball, count, chance, note?}]` for the balls in the bag, plus `catch_assumes`. The chance is the game's own catch calculation (pokeemerald-expansion 1.9.3 `Cmd_handleballthrow`: integer odds, then four shake checks, about odds/255; no level term) with the ball's multiplier for the ROM's mechanics generation. The turn comes from the battle's conditions tracker (the first turn when it is not tracked); fishing and surfing from the open encounter's method; the Repeat Ball counts only when the run caught this exact species; Fast, Moon, Love and Dream Balls read the battle and the tables. A ball whose bonus needs a fact that is not read (time of day and cave for Dusk, weight for Heavy, Ultra Beast for Beast, an unknown encounter method for Lure and Dive) shows its base chance with `note: "bonus not counted: ..."`. Critical capture is not modelled, so a throw can be slightly better than shown.
 
