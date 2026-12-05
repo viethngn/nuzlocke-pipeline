@@ -73,6 +73,15 @@ def test_a_league_lead_without_a_name_lifts_the_cap_unverified(env):
     assert eng.cap(8) is None
 
 
+@pytest.mark.parametrize("trainer_id,trainer,lifts", [
+    (25, None, False), (25, "ELITE FOUR SIDNEY", True), (None, None, True),
+])
+def test_a_known_other_trainer_id_blocks_the_lead_fallback(env, trainer_id, trainer, lifts):
+    eng = champ_engine(env)
+    eng.ledger.apply(first_fight([lvmon(level=58)], trainer_id=trainer_id, trainer=trainer))
+    assert (eng.cap(8) is None) == lifts
+
+
 def test_exact_first_boss_identity_with_a_legal_entry_allows_in_league_growth(env):
     eng = champ_engine(env)
     at_entry = [lvmon(level=58)]

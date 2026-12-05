@@ -4129,3 +4129,10 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Decision:** `EmuClient` and `CalcService` serialise their own requests; `battle_preview` also takes the operation lock; the League entry note only names a battle begun with the last badge.
 - **Why:** MCP tools run in threads, so a lock-free look beside a play tool caused timeouts. An early trainer with a boss's lead could be named in the note.
 - **Refs:** `pipeline/emu/client.py`, `pipeline/calc/service.py`, `pipeline/mcp_server.py`, `pipeline/nuzlocke/engine.py`.
+
+### D-358 · 2026-12-06 · A known other trainer ID rules out the League lead fallback
+
+- **Decision:** When the battle's trainer ID and the boss's are both known and differ, a matching lead species no longer counts as that boss. A name match still counts. Live check of PR 9 at 7cdf4c9b passed in a second mGBA on test runs.
+- **Why:** User choice: an unread name should not let a known other trainer lift the cap early.
+- **Cost if wrong / revisit when:** a variant row with its own ID and an unread name no longer lifts the cap.
+- **Refs:** `pipeline/nuzlocke/rules.py` (`league_match`), `tests/test_league_admission_and_finish.py`.

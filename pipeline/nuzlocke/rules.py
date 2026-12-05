@@ -184,13 +184,16 @@ def league_bosses(segments: list, bosses, kinds=("elite_four", "champion")) -> l
 def league_match(boss: dict, battle: dict) -> str | None:
     """"verified": the ROM trainer id is the boss's, or the trainer text names it (a variant or rematch row shares
     the name; a two-trainer text names both). "unverified": D-339's weaker evidence, the boss's lead with no text or
-    with a text naming only its class ("ELITE FOUR SIONEY"). None: not this boss (a text naming another trainer)."""
-    if battle.get("trainer_id") is not None and battle["trainer_id"] == boss.get("trainer"):
+    with a text naming only its class ("ELITE FOUR SIONEY"), and never when the battle's trainer id is known and is
+    not the boss's. None: not this boss (a text naming another trainer)."""
+    tid, bid = battle.get("trainer_id"), boss.get("trainer")
+    if tid is not None and tid == bid:
         return "verified"
     text, lead, cls = battle.get("trainer"), battle.get("lead"), boss.get("class_name") or ""
     if text and _beat(boss, text):
         return "verified"
-    by_lead = lead is not None and (boss.get("team") or [{}])[0].get("species") == lead
+    other_id = tid is not None and bid is not None and tid != bid
+    by_lead = not other_id and lead is not None and (boss.get("team") or [{}])[0].get("species") == lead
     return "unverified" if by_lead and (not text or bool(cls) and _beat({"name": cls}, text)) else None
 
 
