@@ -81,15 +81,3 @@ def test_open_battle_log_keeps_only_the_turns_after_a_recovery():
     from pipeline.run.recorder import open_battle_log
     ob = open_battle_log([TRAINER, RECOVERY, _turn("Foe used Growl!", 1)])
     assert ob == {"turn": 2, "steps": [{"lines": ["Foe used Growl!"], "ended": True}], "complete": True}
-
-
-def test_verified_recovery_preserves_logged_turns_and_clears_the_unfinished_call():
-    from pipeline.run.recorder import open_battle_log
-
-    start = {"type": "goal_start", "data": {"tool": "battle_turn"}}
-    recover = {"type": "recovery", "data": {"checkpoint_event": "e000005"}}
-    played = [TRAINER, _turn("Foe used Tackle!", 1), start, recover, start, _turn("Foe used Growl!", 2),
-              {"type": "goal_end", "data": {"tool": "battle_turn", "status": "done"}}]
-    restored = open_battle_log(played)
-    assert restored["turn"] == 3
-    assert restored["complete"] is True

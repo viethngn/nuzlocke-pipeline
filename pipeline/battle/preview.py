@@ -266,7 +266,11 @@ def to_calc_pokemon(mon, tables, *, ivs=None, evs=None, nature=None, known_speci
         else:
             spec["ability_unmodelled"] = mon.ability
     if mon.item:
-        spec["item"] = calc_name("items", mon.item, known_items) or mon.item
+        # an item the calc's generation lacks (Life Orb on Gen 3) would be ignored: flagged on the rows instead
+        if cit := calc_name("items", mon.item, known_items):
+            spec["item"] = cit
+        else:
+            spec["item_unmodelled"] = mon.item
     st = (mon.status or {}).get("name")
     if st in _CALC_STATUS:
         spec["status"] = st
@@ -462,9 +466,12 @@ def to_calc_move(move: dict, known_moves=None, *, mon=None, foe: bool = False) -
     return spec
 
 
-def type_chart_patch(tables) -> dict:
+def type_chart_patch(tables, gen: int = 9) -> dict:
     """{Attacker: {Defender: mult}} cells where the ROM chart differs from Gen 9 (empty for
-    Seaglass); pass to CalcService(type_chart=...)."""
+    Seaglass); pass to CalcService(type_chart=...). Another calc generation (`gen`) gets the whole ROM chart: its own
+    chart differs from Gen 9 and lacks newer types."""
+    if gen != 9:
+        return tables.type_chart()
     patch: dict[str, dict] = {}
     for c in tables.type_chart_diff_vs_gen9():
         patch.setdefault(c["attacker"], {})[c["defender"]] = c["rom"]
@@ -835,8 +842,12 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         ("in the field shown", "in another state the field may be in")
     chart = tables.type_chart()
     foe_evs, foe_note = infer_evs(foe, tables)
-    specs = {"you": to_calc_pokemon(me, tables, ivs=player_ivs, evs=player_evs),
-             "foe": to_calc_pokemon(foe, tables, evs=foe_evs)}
+    # the names the calc's generation knows (CalcService.names); a fake or Gen 9 calc: the bundled Gen 9 list
+    known = getattr(calc, "names", None)
+    known = known if isinstance(known, dict) else {}
+    kn = {f"known_{k}": known.get(k) for k in ("species", "abilities", "items")}
+    specs = {"you": to_calc_pokemon(me, tables, ivs=player_ivs, evs=player_evs, **kn),
+             "foe": to_calc_pokemon(foe, tables, evs=foe_evs, **kn)}
     notes = [n for n in (foe_note, stats_note("you", me, specs["you"], tables)) if n]
     mons = {"you": me, "foe": foe}
     other = {"you": "foe", "foe": "you"}
@@ -872,7 +883,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         elif raw["pp"] == 0:
             row["no_pp"] = True      # its numbers stay: the foe PP read may be stale (a Leppa Berry, a misread)
         cm = None if norm_move(mv)["category"] == "status" else \
-            to_calc_move(mv, mon=mons[side], foe=side == "foe")
+            to_calc_move(mv, known.get("moves"), mon=mons[side], foe=side == "foe")
         if cm and "note" in cm:
             row["note"] = cm.pop("note")
         rng = cm.pop("power_range", None) if cm else None
@@ -939,6 +950,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                            errored=True)
             if "fallback" in cm or "fallback" in sp[side] or "fallback" in sp[other[side]]:
                 row["fallback"] = True
+            if items := [s["item_unmodelled"] for s in (sp[side], sp[other[side]]) if s.get("item_unmodelled")]:
+                row["item_unmodelled"] = items      # the damage leaves out these held items' effects
         if side == "you" and cm is not None and fields_ok and mv.get("effect_name") not in CALLS_A_MOVE:
             self_damage(row, recoil, mv, mons[side], mons[other[side]], rules)
             row["_recoil"] = recoil     # for the order loop, should the hit be doubled
@@ -1337,7 +1350,7 @@ PREDICTION_KEYS = ("move", "maxPct", "critMaxPct", "ko", "could_be_up_to", "crit
                    "damage", "grows_to", "x2_if_you_move_first", "fullPct", "fullPct_x2_if_you_move_first",
                    "goes_first", "no_effect", "blocked", "fails")
 # what a compact row also keeps: a danger or an unknown (never shows less danger than the full row)
-DANGER_KEYS = ("ability_unmodelled", "kills_on_rolls", "weather_uncertain", "why", "error", "status", "works",
+DANGER_KEYS = ("ability_unmodelled", "item_unmodelled", "kills_on_rolls", "weather_uncertain", "why", "error", "status", "works",
                "fallback")
 _COMPACT_ROW = ("slot", "name", "hp", "entry", "warning")
 _SELF_EFFECT = re.compile(r"\S+ self ")       # "100% self Sp. Atk -2": an effect on the foe itself

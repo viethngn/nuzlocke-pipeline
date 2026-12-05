@@ -187,12 +187,14 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         """The BattleActor, built on first use (ROM tables, and the calc service when it starts)."""
         if self._battle is None:
             from pipeline.battle.actor import BattleActor
+            from pipeline.battle.mechanics import rules_for
             from pipeline.battle.preview import type_chart_patch
             from pipeline.calc.service import CalcService
             from pipeline.rom.tables import RomTables
             tables = RomTables(self.rom, self.profile)
             try:
-                calc = CalcService(type_chart=type_chart_patch(tables))
+                gen = rules_for(self.profile)["gen"]     # the same generation as the battle rules (Gen 9 when unknown)
+                calc = CalcService(type_chart=type_chart_patch(tables, gen), gen=gen)
             except Exception:  # noqa: BLE001 - previews degrade to a plain summary without the calc
                 calc = None
             self._battle = BattleActor(self.client, self.profile, tables, calc, reader=self._read,

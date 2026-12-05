@@ -72,6 +72,8 @@ def main() -> None:
         rom_id=ROM_ID, sha1=info.sha1, base="pokeemerald", layout="vanilla",
         symbols=symbols, mode_signatures={}, fingerprint=make_fingerprint(rom),
         hack_features={}, verified=True,
+        mechanics={"gen": 3, "overrides": {}, "evidence": [
+            "vanilla pokeemerald (pret decomp): Gen 3 battle engine, type-based physical/special split, 2x critical hits"]},
     )
     _write(p, PROFILES_DIR / "BPEE_vanilla.json")
     _write(p, REPO / "roms" / ROM_ID / "profile.json")

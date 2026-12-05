@@ -86,7 +86,7 @@ class RunLedger:
     def run_over_message(self) -> str | None:
         if not self.run_over:
             return None
-        if self.run_status in ("won", "abandoned"):
+        if self.run_status == "abandoned":
             return f"the run has ended ({self.run_status}); no further play"
         return RUN_OVER
 
@@ -114,7 +114,8 @@ class RunLedger:
             if self.battle_kind == "trainer":
                 evidence = {k: d[k] for k in ("trainer", "trainer_id", "trainers", "party", "party_unreadable", "late")
                             if k in d}
-                self.trainer_begun.append({**evidence, "badges": self.badges, "battle_start": self.open_start})
+                self.trainer_begun.append({**evidence, "badges": self.badges, "battle_start": self.open_start,
+                                           "lead": self._lead})
         elif t == "rule_note" and d.get("note") == "catch_unread_closed" and self.catch_unread is not None \
                 and self.catch_unread.get("id") == d.get("catch"):
             self.catch_unread = None
@@ -222,10 +223,11 @@ class RunLedger:
             self.faint_data.pop(self.key(d), None)
         elif t == "badge":
             self.badges = max(self.badges, int(d.get("badge") or 0))
-        elif t == "run_end" and not self.run_over:
-            self.run_over = True
+        elif t == "run_end" and not self.run_over and self.run_status != "won":
+            # a win settles the run but locks nothing: post-game play goes on (a later loss is only noted)
             self.run_status = d.get("status") or "lost"
             self.run_ended = d.get("ended") or ev.get("t")
+            self.run_over = self.run_status != "won"
 
     def _exempt(self, k: int) -> None:
         """D-330: a catch on an exempt map is kept, named and never fielded, as an unusable gift (D-177)."""

@@ -78,7 +78,7 @@ def _write_marker(session: str, paused: bool, old: dict) -> None:
 
 
 def mark_recovery() -> None:
-    """Invalidate the MCP recorder and actor after an in-session checkpoint load."""
+    """Invalidate the MCP recorder and actor around an in-session state load."""
     with operation_lock():
         session = session_text()
         session_metadata(session)
@@ -86,7 +86,7 @@ def mark_recovery() -> None:
         _write_marker(session, old.get("paused", False), old)
 
 
-def set_paused(paused: bool, reason: str, refresh=None) -> dict:
+def set_paused(paused: bool, reason: str, refresh=None, force: bool = False) -> dict:
     if not reason.strip():
         raise ControlError("give a reason for the operator handoff")
     with operation_lock():
@@ -100,12 +100,13 @@ def set_paused(paused: bool, reason: str, refresh=None) -> dict:
         snapshot = None
         if not paused:
             snapshot = refresh() if refresh else None
-            if not snapshot or (snapshot.get("mode") not in ("overworld", "dialogue", "battle", "menu")
-                                and snapshot.get("screen") not in ("pokenav", "party_menu")):
-                raise ControlError("screen is unrecognized; agent input is still paused")
+            if not force and (not snapshot or (snapshot.get("mode") not in ("overworld", "dialogue", "battle", "menu")
+                                               and snapshot.get("screen") not in ("pokenav", "party_menu"))):
+                raise ControlError("screen is unrecognized; agent input is still paused (--force to resume anyway)")
         if paused:
             _write_marker(session, paused, old)
-        data = {"reason": reason.strip(), **({"state": snapshot} if snapshot is not None else {})}
+        data = {"reason": reason.strip(), **({"state": snapshot} if snapshot is not None else {}),
+                **({"forced": True} if force else {})}
         log = EventLog(run.dir / "events.jsonl")
         eid = log.append("operator_pause" if paused else "operator_resume", data,
                          source="user", stream_safe=False)

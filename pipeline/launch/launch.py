@@ -211,7 +211,6 @@ def _kill_mgba(pid) -> None:
 
 def stop() -> None:
     from pipeline.run.control import operation_lock
-    from pipeline.run.saves import save_stop_checkpoint
 
     with operation_lock():
         session = _read_session()
@@ -220,9 +219,12 @@ def stop() -> None:
             client = EmuClient(port=session.get("port"), timeout=3.0)
             try:
                 client.ping()
-                path = save_stop_checkpoint(client, rom_dir(rom_id) / "runs" / run_id)
+                saves = rom_dir(rom_id) / "runs" / run_id / "saves"
+                saves.mkdir(parents=True, exist_ok=True)
+                path = saves / f"stop-{datetime.now():%Y%m%d-%H%M%S}.ss0"
+                client.save_state(str(path))
                 print(f"saved {path}")
-            except (ValueError, RuntimeError, OSError, BridgeTimeout, BridgeError) as e:
+            except (OSError, BridgeTimeout, BridgeError) as e:
                 print(f"skipping save: {e}")
             finally:
                 client.close()

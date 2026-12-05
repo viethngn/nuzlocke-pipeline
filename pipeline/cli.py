@@ -207,8 +207,8 @@ def cmd_recover(args: argparse.Namespace) -> int:
             port = launch._read_session().get("port")
             client = EmuClient(port=port) if port is not None else EmuClient()
             try:
-                path = recover(client, active.dir, args.reason, state=args.state,
-                               before_load=control.mark_recovery)
+                control.mark_recovery()   # the MCP server rebuilds its context after the load
+                path = recover(client, active.dir, args.reason, state=args.state)
             finally:
                 client.close()
     except (ValueError, RuntimeError, OSError, BridgeError, BridgeTimeout) as e:
@@ -248,7 +248,8 @@ def cmd_operator(args: argparse.Namespace) -> int:
                 result = mcp_server._press_buttons(seq, operator=True, reason=args.reason.strip())
             else:
                 result = control.set_paused(args.operator_cmd == "pause", args.reason,
-                                            refresh=mcp_server.operator_snapshot)
+                                            refresh=mcp_server.operator_snapshot,
+                                            force=getattr(args, "force", False))
     except (ValueError, ProfileError, BridgeError, BridgeTimeout, OSError) as e:
         print(f"operator: {e}", file=sys.stderr)
         return 2
@@ -387,10 +388,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--adopt", action="store_true", help="add run.json to an existing run folder")
     p.set_defaults(func=cmd_new_run)
 
-    p = sub.add_parser("recover", help="operator only: resume from a verified run checkpoint")
+    p = sub.add_parser("recover", help="operator only: load a save state of a run (logged, needs --reason)")
     p.add_argument("rom_id")
     p.add_argument("run_id")
-    p.add_argument("--state", default=None, help="checkpoint in the run's saves/ (default: latest verified, compatible event)")
+    p.add_argument("--state", default=None, help="state file: a path (relative to the current directory), or a name in the run's saves/ (default: the newest in saves/)")
     p.add_argument("--reason", required=True, help="why; written to the run's recovery event")
     p.set_defaults(func=cmd_recover)
 
@@ -411,6 +412,8 @@ def build_parser() -> argparse.ArgumentParser:
     operator.add_parser("status", help="show who can issue input")
     pause = operator.add_parser("pause", help="wait for the current goal and pause agent input")
     resume = operator.add_parser("resume", help="read the current screen and return input to the agent")
+    resume.add_argument("--force", action="store_true",
+                        help="resume even when the screen reads as unknown (logged as forced)")
     press = operator.add_parser("press", help="send a recorded button sequence while the agent is paused")
     press.add_argument("sequence", help='JSON list of button steps such as [{"keys":["Up"]}]')
     for command in (pause, resume, press):

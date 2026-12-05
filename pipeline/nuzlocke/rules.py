@@ -176,73 +176,60 @@ def _champion_cap(segments: list) -> int | None:
     return next((s for s in segments if s.get("kind") == "champion"), segments[-1]).get("cap")
 
 
-def league_entry(segments: list, rules: Rules | None, bosses) -> tuple[dict, int | None, int] | None:
-    """The first Elite Four fight, its entry cap, and its required badge count."""
+def league_bosses(segments: list, bosses, kinds=("elite_four", "champion")) -> list[dict]:
+    ids = {s.get("boss") for s in segments or [] if s.get("kind") in kinds}
+    return [b for b in bosses or [] if b.get("id") in ids]
+
+
+def league_match(boss: dict, battle: dict) -> str | None:
+    """"verified": the ROM trainer id is the boss's, or the trainer text names it (a variant or rematch row shares
+    the name; a two-trainer text names both). "unverified": D-339's weaker evidence, the boss's lead with no text or
+    with a text naming only its class ("ELITE FOUR SIONEY"). None: not this boss (a text naming another trainer)."""
+    if battle.get("trainer_id") is not None and battle["trainer_id"] == boss.get("trainer"):
+        return "verified"
+    text, lead, cls = battle.get("trainer"), battle.get("lead"), boss.get("class_name") or ""
+    if text and _beat(boss, text):
+        return "verified"
+    by_lead = lead is not None and (boss.get("team") or [{}])[0].get("species") == lead
+    return "unverified" if by_lead and (not text or bool(cls) and _beat({"name": cls}, text)) else None
+
+
+def league_entry(segments: list, rules: Rules | None, bosses) -> tuple[list[dict], int | None, int] | None:
+    """(the Elite Four bosses, the Champion's cap, the badge count) under level_cap.league "champion", else None."""
     nb = _league_badges(segments, rules)
-    if nb is None:
-        return None
-    first = next((s.get("boss") for s in segments if s.get("kind") == "elite_four"), None)
-    if first is not None and (boss := next((b for b in bosses or [] if b.get("id") == first), None)) is not None:
-        return boss, _champion_cap(segments), nb
-    return None
-
-
-def confirmed_trainer(boss: dict, battle: dict) -> bool:
-    """Require a ROM trainer id or the full intro name. A shared lead species provides no identity."""
-    if len(battle.get("trainers") or []) > 1:
-        return False
-    if battle.get("trainer_id") is not None:
-        return battle["trainer_id"] == boss.get("trainer")
-    trainer = battle.get("trainer")
-    if not trainer or not boss.get("name"):
-        return False
-    name = " ".join(part for part in (boss.get("class_name"), boss["name"]) if part)
-    return re.findall(r"\w+", trainer.casefold()) == re.findall(r"\w+", name.casefold())
-
-
-def entry_levels(battle: dict) -> list[int] | None:
-    """The full readable party snapshot before the call that started the battle."""
-    party = battle.get("party")
-    if not party or battle.get("late") or battle.get("party_unreadable"):
-        return None
-    levels = [m.get("level") if isinstance(m, dict) else None for m in party]
-    if all(type(level) is int and level > 0 for level in levels):
-        return levels
-    return None
+    four = league_bosses(segments, bosses, ("elite_four",))
+    return (four, _champion_cap(segments), nb) if nb is not None and four else None
 
 
 def cap_lifted(segments: list, rules: Rules | None, badges: int | None, bosses=None, begun=None) -> bool:
-    """After verified first Elite Four admission the cap stays lifted, even when badges cannot be read (D-339)."""
-    if not begun or (entry := league_entry(segments, rules, bosses)) is None:
+    """level_cap.league "champion": lifted from the start of the first League battle (any Elite Four room, in any
+    order) to the run's end, on verified or D-339 evidence alike (D-339). `begun`: the ledger's trainer_begun; each
+    carries its own badge count, so an unread `badges` (unused) never undoes the lift."""
+    nb = _league_badges(segments, rules)
+    if nb is None or not begun:
         return False
-    boss, cap, nb = entry
-    if cap is None:
-        return False
-    return any(battle["badges"] >= nb and confirmed_trainer(boss, battle)
-               and (levels := entry_levels(battle)) is not None and max(levels) <= cap for battle in begun)
+    league = league_bosses(segments, bosses)
+    return any(b["badges"] >= nb and any(league_match(boss, b) for boss in league) for b in begun)
 
 
-def league_victory(segments: list, bosses, begun) -> tuple[dict, dict] | None:
-    """Return the confirmed Champion win after the configured Elite Four in order, restarting on a loss."""
-    kinds = {"elite_four", "champion"}
-    league = [s for s in segments if s.get("kind") in kinds]
-    if not league or league[-1].get("kind") != "champion" or not begun:
+def league_victory(segments: list, bosses, begun) -> tuple[dict, dict, bool] | None:
+    """(Champion, its won battle, verified) once a Champion is beaten after every Elite Four boss, in any order since
+    the last lost battle past the badges; verified is False when any of them matched only by D-339's lead evidence."""
+    four, champs = league_bosses(segments, bosses, ("elite_four",)), league_bosses(segments, bosses, ("champion",))
+    if not champs or len(four) != sum(1 for s in segments if s.get("kind") == "elite_four"):
         return None
-    by = {b.get("id"): b for b in bosses or []}
-    fights = [by.get(s.get("boss")) for s in league]
-    if any(b is None for b in fights):
-        return None
-    badges = sum(1 for s in segments if s.get("kind", "badge") == "badge")
-    i = 0
-    for battle in begun:
-        if battle["badges"] < badges:
+    nb = sum(1 for s in segments if s.get("kind", "badge") == "badge")
+    beaten: dict = {}
+    for battle in begun or []:
+        if battle["badges"] < nb:
             continue
         if battle.get("outcome") == "lost":
-            i = 0
-        elif battle.get("outcome") == "won" and confirmed_trainer(fights[i], battle):
-            i += 1
-            if i == len(fights):
-                return fights[-1], battle
+            beaten = {}
+        elif battle.get("outcome") == "won":
+            beaten |= {b["id"]: m for b in four if (m := league_match(b, battle))}
+            champ = next(((c, m) for c in champs if (m := league_match(c, battle))), None)
+            if champ and all(b["id"] in beaten for b in four):
+                return champ[0], battle, champ[1] == "verified" and "unverified" not in beaten.values()
     return None
 
 

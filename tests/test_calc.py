@@ -303,3 +303,86 @@ def test_a_one_hit_move_returns_its_16_rolls_a_multi_hit_move_none(svc):
     machop, zig = {"species": "Machop", "level": 20, "nature": "Hardy"}, {"species": "Zigzagoon", "level": 20}
     assert "rolls" not in svc.calc(machop, zig, {"name": "Double Kick"})
     assert "rolls" not in svc.calc(machop, zig, {"name": "Bullet Seed"})
+
+
+# -- the ROM's mechanics generation (CalcService(gen=...)); numbers hand-checked against the Gen 3 / Gen 5+ formulas --
+
+IV31 = {k: 31 for k in ("hp", "atk", "def", "spa", "spd", "spe")}
+ZIG50 = {"species": "Zigzagoon", "level": 50, "nature": "Hardy", "ivs": IV31}   # Atk 50, SpA 50
+MACHOP50 = {"species": "Machop", "level": 50, "nature": "Hardy", "ivs": IV31}   # HP 145, Def 70, SpD 55
+
+
+@pytest.fixture(scope="module")
+def gen3():
+    s = CalcService(gen=3)
+    yield s
+    s.close()
+
+
+def test_gen3_category_follows_the_type_and_a_crit_doubles(gen3):
+    # Tackle (35 BP, physical): floor(22*35*50/70/50)+2 = 13, STAB 19, rolls 85-100% -> 16-19
+    t = gen3.calc(ZIG50, MACHOP50, {"name": "Tackle"})
+    assert (t["min"], t["max"]) == (16, 19) and "Atk" in t["desc"]
+    # Gen 3 crit x2 before STAB: 26 * 1.5 = 39 -> 33-39
+    c = gen3.calc(ZIG50, MACHOP50, {"name": "Tackle", "isCrit": True})
+    assert (c["min"], c["max"]) == (33, 39)
+    # Bite is Dark, so special in Gen 3 even when the ROM says Physical: 50 SpA vs 55 SpD, 60 BP -> 26, x0.5 -> 11-13
+    # (physical would be 50 Atk vs 70 Def -> max 10)
+    for move in ({"name": "Bite"}, {"name": "Bite", "overrides": {"type": "Dark", "category": "Physical"}}):
+        b = gen3.calc(ZIG50, MACHOP50, move)
+        assert (b["min"], b["max"]) == (11, 13) and "SpA" in b["desc"], move
+
+
+def test_gen9_is_unchanged_and_the_default_without_gen():
+    from pipeline.battle.mechanics import rules_for
+    assert rules_for({})["gen"] == 9 and rules_for({})["assumed"] is True       # a profile without mechanics.gen
+    plain, nine = CalcService(), CalcService(gen=9)
+    try:
+        assert plain.names is None and "lifeorb" in nine.names["items"]
+        for move in ({"name": "Tackle"}, {"name": "Bite"}, {"name": "Tackle", "isCrit": True}):
+            a, b = plain.calc(ZIG50, MACHOP50, move), nine.calc(ZIG50, MACHOP50, move)
+            assert a["damage"] == b["damage"], move
+        bite = plain.calc(ZIG50, MACHOP50, {"name": "Bite"})
+        assert "Atk" in bite["desc"]                     # Gen 4+: Bite is physical
+        crit = plain.calc(ZIG50, MACHOP50, {"name": "Tackle", "isCrit": True})["max"]
+        assert crit / plain.calc(ZIG50, MACHOP50, {"name": "Tackle"})["max"] == pytest.approx(1.5, abs=0.06)
+    finally:
+        plain.close()
+        nine.close()
+
+
+def test_gen3_names_leave_out_what_the_generation_lacks(gen3):
+    """The preview maps through these names: a newer species/move falls back to Mew/Tackle with `fallback`."""
+    n = gen3.names
+    assert "zigzagoon" in n["species"] and "garchomp" not in n["species"]
+    assert "bite" in n["moves"] and "flareblitz" not in n["moves"]
+    assert "intimidate" in n["abilities"] and "technician" not in n["abilities"]
+    assert "leftovers" in n["items"] and "lifeorb" not in n["items"]
+
+
+def test_gen3_a_name_unknown_to_the_generation_errors_not_nan(gen3):
+    """Sent raw (the preview never does for species and moves), a newer species or move is a CalcError, not NaN."""
+    with pytest.raises(CalcError):
+        gen3.calc({"species": "Garchomp", "level": 50}, MACHOP50, {"name": "Tackle"})
+    with pytest.raises(CalcError):
+        gen3.calc(ZIG50, MACHOP50, {"name": "Flare Blitz"})
+    with pytest.raises(CalcError, match="Fairy"):        # no ROM chart sent: the type is unknown, said so
+        gen3.calc(ZIG50, MACHOP50, {"name": "Tackle", "overrides": {"type": "Fairy"}})
+
+
+def test_gen3_a_rom_type_the_generation_lacks_comes_from_the_rom_chart():
+    s = CalcService(gen=3, type_chart={"Normal": {"Fairy": 1}, "Fairy": {"Fighting": 2, "Normal": 1}})
+    try:
+        r = s.calc(ZIG50, MACHOP50, {"name": "Tackle", "overrides": {"type": "Fairy", "category": "Special"}})
+        # special (the ROM's category kept), no STAB, x2: floor(22*35*50/55/50)+2 = 16 -> 32 -> 27-32
+        assert (r["min"], r["max"]) == (27, 32) and "SpA" in r["desc"]
+    finally:
+        s.close()
+
+
+def test_gen3_an_item_the_generation_lacks_is_silently_ignored(gen3):
+    """Life Orb / Muscle Band do not exist in Gen 3: the calc drops them without a word (16-19, as with no item).
+    The preview sends an unknown item raw (`calc_name(...) or mon.item`) and flags nothing: see test_preview."""
+    for item in ("Life Orb", "Muscle Band"):
+        r = gen3.calc({**ZIG50, "item": item}, MACHOP50, {"name": "Tackle"})
+        assert (r["min"], r["max"]) == (16, 19), item

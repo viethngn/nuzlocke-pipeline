@@ -4097,3 +4097,29 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Decision:** `story-beats` skips `evolution` events with `decision: "cancel"` when working out species, and words the beat as a stopped evolution.
 - **Why:** Cancel events carry `to_species`, so a canceled Torchic read as Combusken.
 - **Refs:** `.claude/skills/story-beats/scripts/record.py`, `tests/test_story_record.py`.
+
+### D-353 · 2026-12-06 · Recovery and stop work as before (supersedes the checkpoint certification in D-349)
+
+- **Decision:** No checkpoint digests and no "would rewind the ledger" refusal. `recover` loads the named or newest state; `stop` always saves before closing mGBA. The operation lock, operator control and context reset of D-349 stay.
+- **Why:** User choice: D-230 stands. The certification also rejected goal saves once their goal ended and every older save, and `stop` could close mGBA without saving.
+- **Refs:** `pipeline/run/saves.py`, `pipeline/launch/launch.py`.
+
+### D-354 · 2026-12-06 · League entry warns, a win does not lock, order is not assumed (supersedes D-348)
+
+- **Decision:** An over-cap party in an Elite Four room before the first League battle gets a warning, and a `league_entry` rule_note when the battle starts; nothing is refused. The cap lifts on any League boss battle, matched by trainer id, trainer name or D-339's lead evidence. Champion beaten after every Elite Four boss, in any order, records `run_end won` once; play tools keep working, and a later loss is a `post_game_loss` note.
+- **Why:** User choices: warn only, because Emerald-style room doors lock behind the party; keep playing after a win. A fixed order and trainer ids only do not hold across ROMs.
+- **Alternatives:** refuse in the room (strands); refuse at the doorway (needs warp data per ROM).
+- **Cost if wrong / revisit when:** the player ignores the warning; or a nameless trainer sharing a boss's lead lifts the cap after the last badge.
+- **Refs:** `pipeline/nuzlocke/{rules,engine,ledger}.py`, `tests/test_league_admission_and_finish.py`.
+
+### D-355 · 2026-12-06 · Read-only tools skip the operation lock; operator resume can be forced
+
+- **Decision:** `[look]` tools (except `screenshot`, which logs an event) do not take the machine-wide lock. `nuz operator resume --force` skips the screen check; a reason is still required and logged.
+- **Why:** A look could wait minutes behind `start.sh`; a ROM whose screen reads `unknown` could never resume.
+- **Refs:** `pipeline/mcp_server.py`, `pipeline/run/control.py`, `tests/test_operator_control.py`.
+
+### D-356 · 2026-12-06 · Damage calc follows the ROM's mechanics generation (supersedes D-230 #4)
+
+- **Decision:** The calc uses `rules_for(profile)["gen"]`; unknown stays Gen 9. Vanilla Emerald records `gen: 3`. Names the generation lacks go through the preview's fallbacks, and a missing item is flagged `item_unmodelled`.
+- **Why:** Generic pipeline: Gen 9 numbers are wrong on older-mechanics ROMs. Seaglass records gen 9, so its numbers do not change.
+- **Refs:** `pipeline/calc/`, `pipeline/battle/{preview,matchup}.py`, `tests/test_{calc,preview}.py`.
