@@ -272,8 +272,8 @@ def _display(name: str) -> str:
     return name if any("a" <= c <= "z" for c in name) else name.title()
 
 
-def _load_effect_names() -> dict[int, str]:
-    eff = json.loads(EFFECTS_JSON.read_text())["effects"]
+def _load_effect_names(layout: str | None = None) -> dict[int, str]:
+    eff = json.loads(engine_data("move_effects", layout).read_text())["effects"]
     return {v: k for k, v in eff.items()}
 
 
@@ -344,10 +344,17 @@ class RomTables:
         if not fl >> 1 & 1:
             flags.add("ignores_protect")
         effect = r.u8(a + M["effect"])
-        # shortcut: effect_name/description/secondary are not decoded on vanilla; add with the vanilla effect table (Task 7)
+        if self._effects is None:
+            self._effects = _load_effect_names("vanilla")
+        # gMoveDescriptionPointers skips MOVE_NONE: move id n is entry n - 1 (pret src/data/text/move_descriptions.h)
+        desc = ""
+        if 1 <= id_ and "move_descriptions" in self.profile.rom_tables:
+            d, _ = self._check("move_descriptions", id_ - 1)
+            desc = self._described(r.u32(d))
+        # secondary stays []: Gen 3 keeps the side effect in the EFFECT_* id and secondaryEffectChance
         return Move(id_, self._v_name("move_names", id_, M["name_len"]), typ, cat, power,
-                    r.u8(a + M["accuracy"]), r.u8(a + M["pp"]), effect, f"EFFECT_{effect}", prio,
-                    r.u8(a + M["target"]), flags=flags)
+                    r.u8(a + M["accuracy"]), r.u8(a + M["pp"]), effect, self._effects.get(effect, f"EFFECT_{effect}"),
+                    prio, r.u8(a + M["target"]), flags=flags, description=desc)
 
     def _v_item(self, id_: int) -> Item:
         I, r = self._L["item"], self.rom
@@ -605,7 +612,7 @@ def tables_json(rom: RomImage, profile: Profile) -> dict:
                           "priority": m.priority, "effect_name": m.effect_name,
                           "description": m.description})
     out["moves"] = moves
-    tms = {} if t.vanilla else tm_moves(rom, t)   # shortcut: vanilla TM moves live in sTMHMMoves, not read yet
+    tms = tm_moves(rom, t)
     items = []
     for i in range(1, t._t("items")[2]):
         it = t.item(i)
@@ -677,11 +684,15 @@ VANILLA_TABLES = {
     "move_names": ("gMoveNames", 355), "abilities": ("gAbilityNames", 78), "items": ("gItems", 377),
     "learnsets": ("gLevelUpLearnsets", 412), "evolutions": ("gEvolutionTable", 412),
     "type_chart": ("gTypeEffectiveness", 0),
+    "tmhm_learnsets": ("gTMHMLearnsets", 412), "tutor_learnsets": ("sTutorLearnsets", 412),
+    "tutor_moves": ("gTutorMoves", 30), "tmhm_moves": ("sTMHMMoves", 58),
+    "move_descriptions": ("gMoveDescriptionPointers", 354),
 }
 # level-up lists as (level << 9) | move: Bulbasaur L1 TACKLE, L4 GROWL, L7 LEECH SEED; Ivysaur all three at L1.
 # Both anchors are needed: species 0 points at Bulbasaur's list too.
 _BULBASAUR_LEARNSET = bytes.fromhex("21022d08490e")
 _IVYSAUR_LEARNSET = bytes.fromhex("21022d024902")
+_POUND_DESC = encode_text("Pounds the foe with\nforelegs or tail.")    # pret src/data/text/move_descriptions.h:4
 
 
 def _vanilla_anchors(L: dict) -> dict[str, tuple[int, list[tuple[int, bytes]]]]:
@@ -701,6 +712,14 @@ def _vanilla_anchors(L: dict) -> dict[str, tuple[int, list[tuple[int, bytes]]]]:
                                                       (2, bytes.fromhex("040020000300"))]),
         # (NORMAL, ROCK, x0.5), (NORMAL, STEEL, x0.5), (FIRE, FIRE, x0.5), (FIRE, WATER, x0.5)
         "type_chart": (L["type_chart"]["entry_size"], [(0, bytes.fromhex("000505000805" "0a0a050a0b05"))]),
+        # u32[2] TM/HM bits in FOREACH_TMHM order and u32 tutor bits (bit n = gTutorMoves[n]) of Bulbasaur and Treecko,
+        # from pret src/data/pokemon/tmhm_learnsets.h and tutor_learnsets.h (all species decoded equal on Emerald)
+        "tmhm_learnsets": (8, [(1, bytes.fromhex("20073584081ee400")), (277, bytes.fromhex("21077dccc01ee400"))]),
+        "tutor_learnsets": (4, [(1, bytes.fromhex("9a40b425")), (277, bytes.fromhex("ffc0b42b"))]),
+        # MEGA_PUNCH, SWORDS_DANCE, MEGA_KICK, BODY_SLAM (tutor_learnsets.h:1); FOCUS_PUNCH, DRAGON_CLAW, WATER_PULSE,
+        # CALM_MIND (FOREACH_TMHM, include/constants/tms_hms.h)
+        "tutor_moves": (2, [(0, struct.pack("<4H", 5, 14, 25, 34))]),
+        "tmhm_moves": (2, [(0, struct.pack("<4H", 264, 337, 352, 347))]),
     }
 
 
@@ -718,12 +737,18 @@ def _discover_vanilla(rom: RomImage, layout: LayoutSpec, symbols: dict[str, int]
         return 0 <= o <= len(data) - 8 and at(struct.unpack_from("<I", data, o)[0], _BULBASAUR_LEARNSET) \
             and at(struct.unpack_from("<I", data, o + 4)[0], _IVYSAUR_LEARNSET)
 
+    def descriptions_ok(addr: int) -> bool:
+        o = addr - ROM_BASE
+        return 0 <= o <= len(data) - 4 and at(struct.unpack_from("<I", data, o)[0], _POUND_DESC)
+
     anchors = _vanilla_anchors(layout.structs)
-    strides = {n: st for n, (st, _) in anchors.items()} | {"learnsets": 4}
+    strides = {n: st for n, (st, _) in anchors.items()} | {"learnsets": 4, "move_descriptions": 4}
 
     def ok(name: str, addr: int) -> bool:
         if name == "learnsets":
             return learnsets_ok(addr)
+        if name == "move_descriptions":
+            return descriptions_ok(addr)
         st, an = anchors[name]
         return all(at(addr + i * st, b) for i, b in an)
 
@@ -733,6 +758,12 @@ def _discover_vanilla(rom: RomImage, layout: LayoutSpec, symbols: dict[str, int]
                 for q in _occurrences(data, struct.pack("<I", ROM_BASE + p)):
                     if q % 4 == 0 and learnsets_ok(ROM_BASE + q - 4):
                         return ROM_BASE + q - 4, "entries 1, 2 point at Bulbasaur's and Ivysaur's level-up lists"
+            return None
+        if name == "move_descriptions":
+            for p in _occurrences(data, _POUND_DESC):
+                for q in _occurrences(data, struct.pack("<I", ROM_BASE + p)):
+                    if q % 4 == 0:
+                        return ROM_BASE + q, "entry 0 points at POUND's description"
             return None
         st, an = anchors[name]
         i0, b0 = an[0]

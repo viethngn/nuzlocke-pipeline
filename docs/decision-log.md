@@ -4203,3 +4203,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** D-361. Known-value checks stop a wrong symbol reading as plausible data.
 - **Cost if wrong / revisit when:** counts are fixed at Emerald's (shortcut comments): FireRed and Ruby/Sapphire need their own. Move effect names, descriptions and TM moves are not read yet (Task 5). Other callers of the expansion `TYPE_NAMES` need the vanilla names (Task 9). `named` counts are 0 on vanilla (cosmetic).
 - **Refs:** pipeline/rom/tables.py, pipeline/cli.py, tests/test_tables_vanilla.py.
+
+### D-366 · 2026-12-06 · Vanilla extract part 1: species, items, learnsets, evolutions; vanilla engine data files by layout
+- **By:** claude
+- **Scope:** milestone M6, rom:emerald-us-f3ae0881 / general for pokeemerald
+- **Decision:** `run_extract` no longer refuses a vanilla profile (other layouts still refused). On vanilla, species, items and learnsets are read through the layout spec and `RomTables`; the EVO_*, HOLD_EFFECT_* and EFFECT_* names come from pret-generated `pipeline/rom/data/pokeemerald_{evolution_methods,hold_effects,move_effects}.json`, picked by layout (`engine_data(name, layout)`). `RomTables` also finds gTMHMLearnsets, sTutorLearnsets, gTutorMoves, sTMHMMoves and gMoveDescriptionPointers. Tutor bits decoded against pret (order recorded in the facts file). On vanilla a missing expansion-only finder table is reported but does not stop steps that do not need it.
+- **Why:** D-361; Task 5 of the M6 vanilla plan.
+- **Cost if wrong / revisit when:** item `effect` is `{}` (gItemEffectTable unread); secondary id and egg groups are not written; species 252-276 are pret's unused placeholders and appear as "?"; the "Exp. Candy exp table known" check fails on vanilla (no Exp. Candy in Gen 3) and must be skipped, not failed.
+- **Refs:** pipeline/rom/extract/{__init__,species,items,learnsets}.py, pipeline/rom/tables.py, tests/test_extract_vanilla_basic.py.
