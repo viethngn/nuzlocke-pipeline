@@ -22,6 +22,8 @@ from pipeline.rom.profile import Profile
 from pipeline.world.rom_image import ROM_BASE, RomImage
 
 EFFECTS_JSON = engine_data("move_effects")
+# expansion MOVE_EFFECT_* ids by name: the vocabulary of `Move.secondary` and pipeline.battle.mechanics
+_MOVE_EFFECT_IDS: dict[str, int] = json.loads(engine_data("move_effect_ids").read_text())["ids"]
 
 # Expansion type ids -> @smogon/calc type names.
 TYPE_NAMES = {
@@ -36,7 +38,42 @@ VANILLA_TYPE_NAMES = {i - 1: n for i, n in TYPE_NAMES.items() if 1 <= i <= 18}
 VANILLA_TYPE_MYSTERY = 9    # Gen 3 split: IS_TYPE_PHYSICAL(t) is t < TYPE_MYSTERY (pret include/battle.h:466)
 # BattleMove.flags bits (vanilla_pokeemerald_facts.md, include/constants/pokemon.h:211-216); bit 1 is PROTECT_AFFECTED
 VANILLA_MOVE_FLAGS = {"contact": 0, "magic_coat": 2, "snatch": 3, "mirror_move": 4, "kings_rock": 5}
+# Gen 3 keeps a damaging move's side effect in its EFFECT_* id: the MOVE_EFFECT_* its battle script sets (pret
+# data/battle_scripts_1.s, setmoveeffect / sMULTIHIT_EFFECT; Sky Attack, Stomp and Twister flinch, Bounce paralyses),
+# by expansion name so `Move.secondary` reads as on expansion. True = MOVE_EFFECT_AFFECTS_USER. Only moves with a
+# secondaryEffectChance get it (Fly and Dig share Bounce's effect with chance 0).
+VANILLA_SECONDARY = {
+    "EFFECT_POISON_HIT": ("POISON", False), "EFFECT_POISON_TAIL": ("POISON", False),
+    "EFFECT_TWINEEDLE": ("POISON", False), "EFFECT_POISON_FANG": ("TOXIC", False),
+    "EFFECT_BURN_HIT": ("BURN", False), "EFFECT_BLAZE_KICK": ("BURN", False), "EFFECT_THAW_HIT": ("BURN", False),
+    "EFFECT_FREEZE_HIT": ("FREEZE", False), "EFFECT_PARALYZE_HIT": ("PARALYSIS", False),
+    "EFFECT_THUNDER": ("PARALYSIS", False), "EFFECT_SEMI_INVULNERABLE": ("PARALYSIS", False),
+    "EFFECT_FLINCH_HIT": ("FLINCH", False), "EFFECT_FLINCH_MINIMIZE_HIT": ("FLINCH", False),
+    "EFFECT_TWISTER": ("FLINCH", False), "EFFECT_SNORE": ("FLINCH", False), "EFFECT_SKY_ATTACK": ("FLINCH", False),
+    "EFFECT_CONFUSE_HIT": ("CONFUSION", False), "EFFECT_TRI_ATTACK": ("TRI_ATTACK", False),
+    "EFFECT_TRAP": ("WRAP", False), "EFFECT_ATTACK_DOWN_HIT": ("ATK_MINUS_1", False),
+    "EFFECT_DEFENSE_DOWN_HIT": ("DEF_MINUS_1", False), "EFFECT_SPEED_DOWN_HIT": ("SPD_MINUS_1", False),
+    "EFFECT_SPECIAL_ATTACK_DOWN_HIT": ("SP_ATK_MINUS_1", False),
+    "EFFECT_SPECIAL_DEFENSE_DOWN_HIT": ("SP_DEF_MINUS_1", False), "EFFECT_ACCURACY_DOWN_HIT": ("ACC_MINUS_1", False),
+    "EFFECT_ATTACK_UP_HIT": ("ATK_PLUS_1", True), "EFFECT_DEFENSE_UP_HIT": ("DEF_PLUS_1", True),
+    "EFFECT_ALL_STATS_UP_HIT": ("ALL_STATS_UP", True), "EFFECT_OVERHEAT": ("SP_ATK_MINUS_2", True),
+    "EFFECT_RAMPAGE": ("THRASH", True), "EFFECT_UPROAR": ("UPROAR", True), "EFFECT_PAY_DAY": ("PAYDAY", False),
+    "EFFECT_THIEF": ("STEAL_ITEM", False), "EFFECT_KNOCK_OFF": ("KNOCK_OFF", False),
+    "EFFECT_SECRET_POWER": ("SECRET_POWER", False),
+}
 CATEGORIES = {0: "Physical", 1: "Special", 2: "Status"}
+
+
+def type_name(tables, t, default: str | None = "???") -> str | None:
+    """Type id `t`'s name by the ROM's own type ids (`RomTables.type_names`; a stand-in without them: TYPE_NAMES)."""
+    return getattr(tables, "type_names", TYPE_NAMES).get(t, default)
+
+
+def type_list(tables, ids) -> list[str]:
+    """The named types among `ids` (in order, repeats kept), by the ROM's own type ids (`RomTables.type_names`; a
+    stand-in table without them: TYPE_NAMES), leaving out ??? (expansion 10, vanilla 9) and unnamed ids."""
+    names = getattr(tables, "type_names", TYPE_NAMES)
+    return [names[t] for t in ids if names.get(t, "???") != "???"]
 
 SPECIES_NAME_OFF = 0x2C      # SpeciesInfo.speciesName
 SPECIES_NAME_LEN = 13
@@ -244,6 +281,7 @@ class Move:
     flags: set = field(default_factory=set)
     secondary: list = field(default_factory=list)
     description: str = ""
+    type_name: str = ""          # set where the type id is not expansion's (vanilla): mechanics.norm_move reads it
 
 
 @dataclass
@@ -351,10 +389,14 @@ class RomTables:
         if 1 <= id_ and "move_descriptions" in self.profile.rom_tables:
             d, _ = self._check("move_descriptions", id_ - 1)
             desc = self._described(r.u32(d))
-        # secondary stays []: Gen 3 keeps the side effect in the EFFECT_* id and secondaryEffectChance
+        effect_name = self._effects.get(effect, f"EFFECT_{effect}")
+        chance, sec = r.u8(a + M["secondary_chance"]), VANILLA_SECONDARY.get(effect_name)
+        secondary = [{"effect": _MOVE_EFFECT_IDS[f"MOVE_EFFECT_{sec[0]}"], "chance": chance, "self": sec[1]}] \
+            if sec and chance else []
         return Move(id_, self._v_name("move_names", id_, M["name_len"]), typ, cat, power,
-                    r.u8(a + M["accuracy"]), r.u8(a + M["pp"]), effect, self._effects.get(effect, f"EFFECT_{effect}"),
-                    prio, r.u8(a + M["target"]), flags=flags, description=desc)
+                    r.u8(a + M["accuracy"]), r.u8(a + M["pp"]), effect, effect_name,
+                    prio, r.u8(a + M["target"]), flags=flags, secondary=secondary, description=desc,
+                    type_name=VANILLA_TYPE_NAMES.get(typ, "???"))
 
     def _v_item(self, id_: int) -> Item:
         I, r = self._L["item"], self.rom

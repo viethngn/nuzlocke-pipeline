@@ -32,7 +32,7 @@ from pipeline.battle.state import BOOST_KEYS, NATURES, BattleMon, _gender, decod
 from pipeline.calc.service import CalcError
 from pipeline.rom.evo_methods import EVO_METHODS
 from pipeline.rom.hold_effects import hold_effect_name
-from pipeline.rom.tables import CATEGORIES, TYPE_NAMES, TablesError
+from pipeline.rom.tables import CATEGORIES, TYPE_NAMES, TablesError, type_list, type_name
 from pipeline.state.storage import calc_stats as storage_calc_stats
 
 NAMES_JSON = Path(__file__).resolve().parent.parent / "calc" / "calc_names.json"
@@ -243,7 +243,7 @@ def to_calc_pokemon(mon, tables, *, ivs=None, evs=None, nature=None, known_speci
     """PokemonSpec for calc.mjs from a BattleMon. Overrides carry the ROM base stats and the
     current battle types (D-052); the species-table types are only a fallback."""
     sp = tables.species(mon.species_id)
-    types = list(mon.types) or [TYPE_NAMES[t] for t in sp.types if t in TYPE_NAMES and t != 10]
+    types = list(mon.types) or type_list(tables, sp.types)
     cname = calc_name("species", sp.name, known_species)
     spec = {
         "species": cname or "Mew", "level": mon.level,
@@ -1291,13 +1291,13 @@ def _incoming(m, tables) -> BattleMon:
     for mid, pp in zip(m.moves, m.pp):
         if mid:
             mv = tables.move(mid)
-            moves.append({"id": mid, "name": mv.name, "pp": pp, "type": TYPE_NAMES.get(mv.type, "???"),
+            moves.append({"id": mid, "name": mv.name, "pp": pp, "type": type_name(tables, mv.type),
                           "category": CATEGORIES.get(mv.category, "Status"), "power": mv.power,
                           "accuracy": mv.accuracy})
     return BattleMon(
         species_id=m.species, name=sp.name, level=m.level, hp=m.hp, max_hp=m.max_hp,
         status=decode_status(getattr(m, "status", 0) or 0),
-        types=[TYPE_NAMES[t] for t in dict.fromkeys(sp.types) if t in TYPE_NAMES and t != 10],
+        types=type_list(tables, dict.fromkeys(sp.types)),
         ability=tables.ability(ab).name if ab else "", stats=dict(m.stats),
         boosts={k: 0 for k in BOOST_KEYS}, moves=moves, item=tables.item(m.held_item).name if m.held_item else None,
         gender=_gender(m.personality, sp.gender_ratio), nature=NATURES[m.nature], ivs=dict(m.ivs),
@@ -1462,6 +1462,17 @@ def unknown_damage_line(theirs: list[dict], name: str) -> str | None:
 # -- move-learn and evolution packets --------------------------------------------------------------
 
 DEFENDING_TYPES = [n for i, n in TYPE_NAMES.items() if i not in (10, 20)]
+
+
+def defending_types(tables) -> list[str]:
+    """The ROM's types a foe can have (its type names but ??? and Stellar): DEFENDING_TYPES on expansion, the 17 Gen 3
+    types on vanilla."""
+    return [n for n in getattr(tables, "type_names", TYPE_NAMES).values() if n not in ("???", "Stellar")]
+
+
+def _type_of(m) -> str:
+    """A tables.Move's type name (a vanilla Move carries its own: its ids are not TYPE_NAMES')."""
+    return getattr(m, "type_name", "") or TYPE_NAMES.get(m.type, "???")
 _SETUP_RE = re.compile(r"^EFFECT_(ATTACK|DEFENSE|SPEED|SPECIAL_ATTACK|SPECIAL_DEFENSE|ACCURACY|EVASION)_UP(_\d)?$")
 _SETUP_NAMES = {"EFFECT_BELLY_DRUM", "EFFECT_BULK_UP", "EFFECT_CALM_MIND", "EFFECT_DRAGON_DANCE",
                 "EFFECT_QUIVER_DANCE", "EFFECT_COIL", "EFFECT_GROWTH", "EFFECT_SHELL_SMASH",
@@ -1480,7 +1491,7 @@ def _view(mon, tables):
     sp = tables.species(mon.species)
     return SimpleNamespace(
         species_id=mon.species, level=mon.level,
-        types=[TYPE_NAMES[t] for t in sp.types if t in TYPE_NAMES and t != 10],
+        types=type_list(tables, sp.types),
         stats=dict(mon.stats),
         moves=[(m, p) for m, p in zip(mon.moves, mon.pp) if m])
 
@@ -1496,7 +1507,7 @@ def _sec_text(sec: list) -> list[str]:
 
 def _move_summary(m, view, pp_cur=None) -> dict:
     cat = CATEGORIES.get(m.category, "Status")
-    tname = TYPE_NAMES.get(m.type, "???")
+    tname = _type_of(m)
     return {"id": m.id, "name": m.name, "type": tname, "category": cat, "power": m.power,
             "accuracy": m.accuracy, "pp": f"{m.pp if pp_cur is None else pp_cur}/{m.pp}",
             "priority": m.priority, "effect": m.effect_name, "secondary": _sec_text(m.secondary),
@@ -1505,15 +1516,15 @@ def _move_summary(m, view, pp_cur=None) -> dict:
             "uses_stat": {"Physical": "atk", "Special": "spa"}.get(cat)}
 
 
-def coverage(moves: list, chart: dict) -> dict:
-    """Best damaging move per defending type -> buckets of type names (ROM chart)."""
+def coverage(moves: list, chart: dict, types: list = DEFENDING_TYPES) -> dict:
+    """Best damaging move per defending type (`types`: defending_types(tables)) -> buckets of type names (ROM chart)."""
     dmg = [m for m in moves if m.category != 2 and m.power > 0]
     out = {"super_effective": [], "neutral": [], "resisted": [], "immune": []}
     if not dmg:
         out["note"] = "no damaging moves"
         return out
-    for d in DEFENDING_TYPES:
-        best = max(chart.get(TYPE_NAMES.get(m.type, "???"), {}).get(d, 1.0) for m in dmg)
+    for d in types:
+        best = max(chart.get(_type_of(m), {}).get(d, 1.0) for m in dmg)
         bucket = "immune" if best == 0 else "resisted" if best < 1 else \
             "super_effective" if best > 1 else "neutral"
         out[bucket].append(d)
@@ -1564,15 +1575,16 @@ def move_learn_packet(mon, new_move_id: int, tables, rules: dict | None = None, 
     cur = [(tables.move(i), pp) for i, pp in v.moves]
     new = tables.move(new_move_id)
     cur_moves = [m for m, _ in cur]
-    base_cov = coverage(cur_moves, chart)
+    defending = defending_types(tables)
+    base_cov = coverage(cur_moves, chart, defending)
 
     options = []
     for label, kept in [(f"forget slot {i}", cur_moves[:i] + [new] + cur_moves[i + 1:])
                         for i in range(len(cur_moves))] + [("skip", cur_moves)]:
-        cov = coverage(kept, chart)
+        cov = coverage(kept, chart, defending)
         gains, loses = [], []
         if "note" not in cov and "note" not in base_cov:
-            for t in DEFENDING_TYPES:
+            for t in defending:
                 b0, b1 = _bucket_of(base_cov, t), _bucket_of(cov, t)
                 if _RANK[b1] > _RANK[b0]:
                     gains.append(f"{t}: {b0}→{b1}")
@@ -1632,8 +1644,7 @@ def evolution_packet(mon, from_species: int, to_species: int, tables) -> dict:
         "base_stats": {"before": a.base, "after": b.base,
                        "delta": {k: b.base[k] - a.base[k] for k in a.base},
                        "bst": [sum(a.base.values()), sum(b.base.values())]},
-        "types": {"before": [TYPE_NAMES[t] for t in a.types if t in TYPE_NAMES and t != 10],
-                  "after": [TYPE_NAMES[t] for t in b.types if t in TYPE_NAMES and t != 10]},
+        "types": {"before": type_list(tables, a.types), "after": type_list(tables, b.types)},
         "abilities": {"before": [tables.ability(i).name for i in a.abilities if i],
                       "after": [tables.ability(i).name for i in b.abilities if i]},
         "moves": {

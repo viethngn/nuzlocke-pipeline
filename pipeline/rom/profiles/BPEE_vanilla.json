@@ -20,6 +20,12 @@
     ],
     "badge_flags": [2151, 2152, 2153, 2154, 2155, 2156, 2157, 2158],
     "weather_bits": {"0": "rain", "1": "rain", "2": "rain", "3": "sand", "4": "sand", "5": "sun", "6": "sun", "7": "hail"},
+    "move_targets": {
+      "kind": "vanilla",
+      "evidence": [
+        "vanilla engine seed, not read from any ROM: pret/pokeemerald include/battle.h:46-53 MOVE_TARGET_SELECTED 0, DEPENDS 1<<0, USER_OR_SELECTED 1<<1, RANDOM 1<<2, BOTH 1<<3, USER 1<<4, FOES_AND_ALLY 1<<5, OPPONENTS_FIELD 1<<6 (the values seats.MOVE_TARGET reads); `nuz extract --only battle_facts` checks them on anchor moves"
+      ]
+    },
     "run": {
       "kind": "hold_b",
       "key": "B",

@@ -220,7 +220,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
     def s_conditions():
         if only is None:
             return False
-        step_conditions(c, ask, out, queue_files)
+        step_conditions(c, ask, out, queue_files, profile)
 
     def s_flags():
         if only is None:

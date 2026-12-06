@@ -203,7 +203,7 @@ def norm_move(m) -> dict:
     g = (lambda k, d=None: m.get(k, d)) if isinstance(m, dict) else (lambda k, d=None: getattr(m, k, d))
     t, c = g("type"), g("category")
     if isinstance(t, int):
-        t = TYPE_NAMES.get(t, "???")
+        t = g("type_name") or TYPE_NAMES.get(t, "???")      # a vanilla Move names its own type (ids differ)
     if isinstance(c, int):
         c = CATEGORY_NAMES.get(c, "status")
     return {"name": g("name", "") or "", "type": t or "", "category": (c or "status").lower(),

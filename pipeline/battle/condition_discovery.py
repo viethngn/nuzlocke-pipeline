@@ -42,6 +42,10 @@ SIDE_PRIORS = {"spikes": 1 << 4}
 # STATUS_FIELD_* bits of gFieldStatuses (one u32); same header, lines 255-266.
 FIELD_PRIORS = {"magic_room": 1 << 0, "wonder_room": 1 << 2, "mud_sport": 1 << 3, "water_sport": 1 << 4,
                 "gravity": 1 << 5, "ion_deluge": 1 << 10, "fairy_lock": 1 << 11}
+# vanilla pret pokeemerald include/constants/battle.h: STATUS3_* at lines 158-177 (Mud Sport and Water Sport are per
+# battler, 1 << 16 and 1 << 17; the Gen 4+ statuses do not exist), SIDE_STATUS_SPIKES 1 << 4 (line 213), no gFieldStatuses
+VANILLA_STATUS3_PRIORS = {"leech_seed": 1 << 2, "minimize": 1 << 8, "charge": 1 << 9, "ingrain": 1 << 10,
+                          "imprison": 1 << 13, "mud_sport": 1 << 16, "water_sport": 1 << 17}
 PENDING_TIMERS = ("gDisableStructs", "gSideTimers", "gFieldTimers")
 
 
@@ -109,7 +113,7 @@ def _u16s(p: dict) -> tuple[tuple, tuple]:
     return struct.unpack_from(f"<{n}H", before), struct.unpack_from(f"<{n}H", after)
 
 
-def _weather(pairs: list[dict], pending: dict) -> dict:
+def _weather(pairs: list[dict], pending: dict, bits: dict = WEATHER_BITS) -> dict:
     """gBattleWeather from weather start lines: the one aligned u16 that went from no weather (or another weather)
     to exactly one bit of the announced weather in every weather pair, and stayed unchanged in every other queued
     pair (at least one: a lone 0 -> 1 flip is too common to trust)."""
@@ -117,10 +121,10 @@ def _weather(pairs: list[dict], pending: dict) -> dict:
     if not mine:
         pending["gBattleWeather"] = "no queued pair for it yet (play a battle where a move or ability starts weather)"
         return {}
-    any_w = sum(1 << b for b in WEATHER_BITS)
+    any_w = sum(1 << b for b in bits)
     common: set | None = None
     for p in mine:
-        want = sum(1 << b for b, n in WEATHER_BITS.items() if f"weather_{n}" == p["item"])
+        want = sum(1 << b for b, n in bits.items() if f"weather_{n}" == p["item"])
         b, a = _u16s(p)
         found = {p["base"] + 2 * i for i in range(len(a))
                  if a[i] & want and a[i] & (a[i] - 1) == 0 and a[i] & ~want == 0
@@ -141,19 +145,23 @@ def _weather(pairs: list[dict], pending: dict) -> dict:
     if common and len(common) == 1 and calm.get(addr := next(iter(common))):
         return {"gBattleWeather": {"addr": addr, "size": 2, "evidence": [
             f"{len(mine)} queued pair(s): {sorted({p['item'] for p in mine})} set exactly one of its B_WEATHER_* "
-            f"bits in this u16 (expansion layout, mechanics.WEATHER_BITS); unchanged in {calm[addr]} other pair(s)"]}}
+            f"bits in this u16 (mechanics.WEATHER_BITS; vanilla: the profile's weather_bits); unchanged in {calm[addr]} other pair(s)"]}}
     pending["gBattleWeather"] = (f"{len(common or ())} candidates from {len(mine)} weather pair(s)"
                                  + ("" if len(common or ()) != 1 else "; no other queued pair shows it unchanged yet"))
     return {}
 
 
-def resolve_pairs(pairs: list[dict]) -> dict:
+def resolve_pairs(pairs: list[dict], profile=None) -> dict:
     """Symbols that the queued pairs pin down: {"gStatuses3": {"addr", "size", "evidence"}, ...,
-    "pending": {symbol: why}}. Ambiguous or unsupported items stay in `pending`."""
+    "pending": {symbol: why}}. Ambiguous or unsupported items stay in `pending`. A vanilla-layout `profile` takes
+    pret's bits, and its mechanics.weather_bits (pret's, seeded by `nuz tables`) for the weather."""
     out: dict = {"pending": {}}
-    groups = (("gStatuses3", STATUS3_PRIORS, (4,), "battler", 16),
-              ("gSideStatuses", SIDE_PRIORS, (2, 4), "side", None),
-              ("gFieldStatuses", FIELD_PRIORS, (4,), "single", 4))
+    vanilla = getattr(profile, "layout", None) == "vanilla"
+    wb = vanilla and (getattr(profile, "mechanics", None) or {}).get("weather_bits")
+    groups = (("gStatuses3", VANILLA_STATUS3_PRIORS if vanilla else STATUS3_PRIORS, (4,), "battler", 16),
+              ("gSideStatuses", SIDE_PRIORS, (2, 4), "side", None))
+    if not vanilla:
+        groups += (("gFieldStatuses", FIELD_PRIORS, (4,), "single", 4),)
     for sym, priors, sizes, per, total in groups:
         mine = [p for p in pairs if p["item"] in priors]
         if not mine:
@@ -168,13 +176,13 @@ def resolve_pairs(pairs: list[dict]) -> dict:
         else:
             out["pending"][sym] = (f"{len(cands)} candidates from {len(mine)} pair(s)"
                                    + (f": {', '.join(f'0x{a:08X}/{s}' for a, s in sorted(cands)[:4])}" if cands else ""))
-    out.update(_weather(pairs, out["pending"]))
+    out.update(_weather(pairs, out["pending"], {int(b): n for b, n in wb.items()} if wb else WEATHER_BITS))
     for sym in PENDING_TIMERS:
         out["pending"][sym] = "timers/counters: a text line does not pin their value; needs value pairs"
     return out
 
 
-def step_conditions(c, ask, out, files: list[Path] | None = None) -> bool:
+def step_conditions(c, ask, out, files: list[Path] | None = None, profile=None) -> bool:
     """`nuz discover <rom> --only conditions`: resolve the queued pairs into symbols (clear cases only)."""
     pairs: list[dict] = []
     for f in files or []:
@@ -182,7 +190,7 @@ def step_conditions(c, ask, out, files: list[Path] | None = None) -> bool:
     if not pairs:
         out.pending["conditions"] = "no discovery_queue.jsonl pairs yet (play battles first; the actor queues them)"
         return False
-    res = resolve_pairs(pairs)
+    res = resolve_pairs(pairs, profile)
     ok = False
     for sym, info in res.items():
         if sym == "pending":
