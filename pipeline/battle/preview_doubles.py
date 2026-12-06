@@ -15,8 +15,8 @@ from __future__ import annotations
 from pipeline.battle.mechanics import effective_speed, move_priority, rules_for
 from pipeline.battle.preview import (_field_summary, _kills, ability_rows, battle_preview, facts, field_source,
                                      item_notes, mechanics_field, switch_ins, switch_warning, upper_pct)
-from pipeline.battle.seats import (MOVE_TARGET, PARTNER_SLOTS, POSITIONS, hits, move_target, reachable, screen_for,
-                                   seat, target_name, you_battlers)
+from pipeline.battle.seats import (MOVE_TARGET, MOVE_TARGET_KINDS, PARTNER_SLOTS, POSITIONS, hits, move_target,
+                                   reachable, screen_for, seat, target_name, you_battlers)
 
 _SPREAD = MOVE_TARGET["both"] | MOVE_TARGET["foes_and_ally"]
 # shortcut: a battler underground or in the air (Dig, Fly) is read from side-level battle text, which a double battle
@@ -227,7 +227,7 @@ def doubles_preview(fs, tables, calc, *, screens: set[str], bench: list | None =
     if any(o.get("tie") for o in order):
         out["notes"].append(TIE_NOTE)
     mt = (getattr(getattr(tables, "profile", None), "mechanics", None) or {}).get("move_targets") or {}
-    if mt.get("kind") != "expansion":
+    if mt.get("kind") not in MOVE_TARGET_KINDS:
         out["notes"].append("MOVE_TARGET bits are not checked on this ROM (`--only battle_facts`): screens and "
                             "targets assume expansion 1.9.3")
     if fs.format == "partner":

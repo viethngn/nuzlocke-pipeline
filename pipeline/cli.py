@@ -274,7 +274,7 @@ def _merge_table(old: dict | None, new: dict) -> dict:
 
 # pret constants a vanilla profile needs before any live step (BPEE_vanilla.json, with evidence); a value already
 # recorded (e.g. badge_flags from `discover --only flags`) is kept
-VANILLA_SEED = ("gen", "badge_flags", "flag_bases", "weather_bits", "run")
+VANILLA_SEED = ("gen", "badge_flags", "flag_bases", "weather_bits", "run", "move_targets")
 
 
 def _seed_vanilla_mechanics(prof) -> None:

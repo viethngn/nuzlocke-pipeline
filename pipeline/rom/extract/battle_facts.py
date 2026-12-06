@@ -1,7 +1,7 @@
 """`--only battle_facts`: battle constants checked statically against the ROM (no emulator)."""
 from __future__ import annotations
 
-from pipeline.battle.seats import MOVE_TARGET
+from pipeline.battle.seats import MOVE_TARGET, MOVE_TARGET_KINDS
 from pipeline.nuzlocke.candies import candies
 from pipeline.rom.extract.output import AnchorCheckFailed
 from pipeline.state.storage import exp_for_level
@@ -16,8 +16,8 @@ ANCHORS = {
     "Haze": _T["all_battlers"],
 }
 # pret pokeemerald src/data/battle_moves.h (Gen 3: no Acupressure; Helping Hand and Haze are MOVE_TARGET_USER). Its
-# seven MOVE_TARGET bits (include/battle.h:46-53) have the values seats.MOVE_TARGET gives them, so a match is kind
-# "expansion" too: the bits read as seats.MOVE_TARGET reads them.
+# seven MOVE_TARGET bits (include/battle.h:46-53) have the values seats.MOVE_TARGET gives them (vanilla has no ALLY or
+# ALL_BATTLERS), so a match is kind "vanilla": the bits read as seats.MOVE_TARGET reads them.
 ANCHORS_VANILLA = {
     "Tackle": _T["selected"], "Counter": _T["depends"], "Outrage": _T["random"], "Rock Slide": _T["both"],
     "Swords Dance": _T["user"], "Earthquake": _T["foes_and_ally"], "Spikes": _T["opponents_field"],
@@ -31,8 +31,8 @@ def _vanilla(tables) -> bool:
 
 
 def find_move_target_bits(tables) -> dict:
-    """``profile.mechanics["move_targets"]``: kind expansion when at least MIN_ANCHORS anchor moves are found and each
-    one's target field equals seats.MOVE_TARGET, else unknown."""
+    """``profile.mechanics["move_targets"]``: kind expansion (vanilla on a vanilla layout) when at least MIN_ANCHORS
+    anchor moves are found and each one's target field equals seats.MOVE_TARGET, else unknown."""
     checked, evidence, bad = {}, [], []
     for name, want in (ANCHORS_VANILLA if _vanilla(tables) else ANCHORS).items():
         mid = tables.move_id(name)
@@ -48,7 +48,7 @@ def find_move_target_bits(tables) -> dict:
         evidence.append(f"mismatch: {', '.join(bad)}")
     if len(checked) < MIN_ANCHORS:
         evidence.append(f"only {len(checked)} anchor moves found, need {MIN_ANCHORS}")
-    kind = "expansion" if len(checked) >= MIN_ANCHORS and not bad else "unknown"
+    kind = ("vanilla" if _vanilla(tables) else "expansion") if len(checked) >= MIN_ANCHORS and not bad else "unknown"
     return {"kind": kind, "checked": checked, "evidence": evidence}
 
 
@@ -180,12 +180,12 @@ def step_battle_facts(ctx) -> None:
     ctx.profile.mechanics["move_targets"] = mt = find_move_target_bits(ctx.tables)
     ctx.profile.mechanics["move_fields"] = mf = find_move_fields(ctx.tables)
     ctx.report.check(f"MOVE_TARGET bits match {'pokeemerald' if _vanilla(ctx.tables) else 'expansion 1.9.3'} (anchor moves)",
-                     mt["kind"] == "expansion",
+                     mt["kind"] in MOVE_TARGET_KINDS,
                      "; ".join(mt["evidence"]))
     ctx.report.check("MoveInfo power/type/category/pp/priority offsets (anchor moves)", mf["kind"] == "verified",
                      "; ".join(mf["evidence"]))
     save_profile(ctx.profile)       # the unknown marks are kept: the preview then refuses ROM move data
-    if mt["kind"] != "expansion" or mf["kind"] != "verified":
+    if mt["kind"] not in MOVE_TARGET_KINDS or mf["kind"] != "verified":
         msg = "battle_facts: an anchor check on the ROM's move table failed (see the checks above)"
         ctx.report.note(msg)
         raise AnchorCheckFailed(msg)

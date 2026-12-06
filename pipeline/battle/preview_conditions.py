@@ -12,7 +12,7 @@ from __future__ import annotations
 from pipeline.battle.condition_rules import ground_changes
 from pipeline.battle.mechanics import MINIMIZE_MOVES, _n, norm_move
 from pipeline.calc.service import CalcError
-from pipeline.rom.tables import TYPE_NAMES
+from pipeline.rom.tables import type_name
 
 _SIDE_VOLATILES = {"charge": "charge", "foresight": "foresight", "power_trick": "power_trick",
                    "salt_cure": "salt_cure", "nightmare": "nightmare", "leech_seed": "seeded"}
@@ -35,7 +35,7 @@ def _mem(cond, mon) -> dict | None:
 def _move_type(tables, name: str) -> str | None:
     try:
         mid = tables.move_id(name)
-        return TYPE_NAMES.get(tables.move(mid).type) if mid else None
+        return type_name(tables, tables.move(mid).type, None) if mid else None
     except Exception:  # noqa: BLE001 - an unknown move counts as no type
         return None
 
