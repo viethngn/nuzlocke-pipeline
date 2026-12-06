@@ -21,6 +21,7 @@ from pipeline.rom.discover.core import (
     snapshot,
 )
 from pipeline.rom.discover.dialogue import _pick
+from pipeline.rom.symbols import pret_tiebreak
 from pipeline.rom.layout import load_layout
 from pipeline.rom.tables import TYPE_NAMES
 from pipeline.state.pokemon import PARTY_MON_SIZE, Mon, decode_party_mon
@@ -383,6 +384,9 @@ def step_battle_ram(c: EmuClient, ask: Ask, layout: str, tables, out: Found) -> 
     mystery = next(i for i, n in getattr(tables, "type_names", TYPE_NAMES).items() if n == "???")
     mons = find_battle_mons(snap, lead, tuple(sp.types), tuple(sp.abilities), enemy=enemy,
                             ability_width=width, mystery=mystery)
+    pret = pret_tiebreak(out.sha1, "gBattleMons", [m.addr for m in mons])
+    if pret is not None:
+        mons = [m for m in mons if m.addr == pret[0]]
     if len(mons) != 1:
         out.pending["gBattleMons"] = (f"anchor species {lead.species}, level {lead.level}, hp "
                                       f"{lead.hp}, nickname {lead.nickname!r}; "
@@ -404,6 +408,8 @@ def step_battle_ram(c: EmuClient, ask: Ask, layout: str, tables, out: Found) -> 
               + (", ".join(k for k, e in m.evidence.items() if e.startswith("inferred")) or "none")]
         if m.missing:
             ev.append(f"not placed: {', '.join(m.missing)}")
+        if pret is not None:
+            ev.append(pret[1])
         out.add("gBattleMons", m.addr, 4 * m.stride, *ev)
 
     # gDisplayedStringBattle -------------------------------------------------------------

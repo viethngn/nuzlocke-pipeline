@@ -84,7 +84,9 @@ def ex_run(tmp_path_factory):
     from pipeline.rom.tables import RomTables
     from pipeline.world.rom_image import RomImage
 
-    real_profile = (rom_dir(EMERALD) / "profile.json").read_bytes()
+    def real_state():     # real onboarding output may already exist: the run must leave it exactly as it was
+        return sorted((str(f), f.stat().st_mtime_ns) for f in (rom_dir(EMERALD) / "extracted").rglob("*"))
+    real_profile, real_extracted = (rom_dir(EMERALD) / "profile.json").read_bytes(), real_state()
     tmp = tmp_path_factory.mktemp("emerald")
     (tmp / "rom").mkdir()
     (tmp / "rom" / ROM_FILES[0].name).symlink_to(ROM_FILES[0].resolve())
@@ -136,7 +138,7 @@ def ex_run(tmp_path_factory):
     finally:
         mp.undo()
         assert (rom_dir(EMERALD) / "profile.json").read_bytes() == real_profile
-        assert not (rom_dir(EMERALD) / "extracted").exists()      # nothing leaked into the real rom dir
+        assert real_state() == real_extracted                     # nothing leaked into the real rom dir
 
 
 def of(w, kind, **kw):
@@ -402,9 +404,7 @@ def test_battle_script_table_and_ram_equal_symbols_and_pret(ex_run):
 
 # (8) the report: only the known checks fail -------------------------------------------------------------
 
-KNOWN_FAILS = {   # check name prefix -> why it fails on vanilla now
-    "sb1.vars from the variable functions' literal pools": "Task 8 (needs gSaveBlock1Ptr and sb1.flags from discovery)",
-}
+KNOWN_FAILS: dict[str, str] = {}   # check name prefix -> why it fails on vanilla now (none since Task 8)
 
 
 def _check(w, prefix):
@@ -436,6 +436,5 @@ def test_world_graph_obstacle_scripts_found(ex_run):
     assert _check(ex_run, "world graph obstacle scripts found") and _check(ex_run, "field-move rule read")
 
 
-@pytest.mark.xfail(strict=True, reason="Task 8: " + KNOWN_FAILS["sb1.vars from the variable functions' literal pools"])
 def test_sb1_vars_found(ex_run):
     assert _check(ex_run, "sb1.vars from the variable functions' literal pools")

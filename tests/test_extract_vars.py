@@ -65,3 +65,25 @@ def test_seaglass():
     from pipeline.rom.profile import load_profile
     got = find_vars_symbol(RomImage(ROM), load_profile(ROM.parent.parent.name))
     assert got["addr"] == "0x000014EC", got
+
+
+VANILLA = next(iter((Path(__file__).resolve().parent.parent / "roms").glob("emerald-us-*/rom/*.gba")), None)
+
+
+@pytest.mark.skipif(VANILLA is None, reason="vanilla Emerald ROM not present")
+def test_vanilla_folded_constant():
+    # vanilla GetVarPointer folds the offset: base + 2 * id + K, K = 0xFFFF939C
+    p = Profile("t", "", "emerald", "vanilla", symbols={"gSaveBlock1Ptr": Symbol(0x03005D8C, 4, ["x"]),
+                                                       "sb1.flags": Symbol(0x1270, 300, ["x"])})
+    got = find_vars_symbol(RomImage(VANILLA), p)
+    assert got["addr"] == "0x0000139C" and got["size"] == 2 * VARS_COUNT, got
+    assert any("0xFFFF939C" in e for e in got["evidence"])
+
+
+@pytest.mark.skipif(ROM is None, reason="Seaglass ROM not present")
+def test_seaglass_matches_its_profile():
+    import json
+    from pipeline.rom.profile import load_profile
+    got = find_vars_symbol(RomImage(ROM), load_profile(ROM.parent.parent.name))
+    want = json.loads((ROM.parent.parent / "profile.json").read_text())["symbols"]["sb1.vars"]
+    assert got == want

@@ -29,6 +29,7 @@ from pipeline.rom.discover.core import (
     EWRAM, IDLE_FRAMES, ROM_RANGE, Found, Snapshot, snapshot,
 )
 from pipeline.rom.discover.map import OBJ_SIZE, OBJ_SLOTS
+from pipeline.rom.symbols import pret_tiebreak
 from pipeline.world.rom_image import ROM_BASE, RomImage
 
 PRODUCES = ("mode:start_menu", "mode:party_menu", "mode:party_submenu", "mode:field_bag",
@@ -311,6 +312,9 @@ def _entries(c: EmuClient, out: Found, rom: bytes, required: tuple[str, ...], n:
              sym: str, what: str, **kw) -> tuple[list[str], int] | None:
     ew = snapshot(c, (EWRAM,))[EWRAM[0]]
     cands = find_action_lists(ew, rom, n, required, **kw)
+    pret = pret_tiebreak(out.sha1, sym, [a for a, _, _ in cands])
+    if pret is not None:
+        cands = [x for x in cands if x[0] == pret[0]]
     if len(cands) != 1:
         out.pending[sym] = (f"{what}: {n} distinct action ids indexing a ROM {{text, func}} table whose texts include "
                             f"{list(required)}; {len(cands)} candidate(s) " + _cands([a for a, _, _ in cands]))
@@ -319,7 +323,7 @@ def _entries(c: EmuClient, out: Found, rom: bytes, required: tuple[str, ...], n:
     out.pending.pop(sym, None)
     out.add(sym, addr, n,
             f"{what}: {n} (sMenu entry count) distinct u8 action ids at 0x{addr:08X}, each indexing the ROM table of "
-            f"{{text, func}} entries at 0x{base:08X}; texts {texts}; 1 candidate")
+            f"{{text, func}} entries at 0x{base:08X}; texts {texts}; 1 candidate", *([pret[1]] if pret else []))
     return texts, base
 
 

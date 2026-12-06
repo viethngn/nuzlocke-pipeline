@@ -14,10 +14,13 @@ EMERALD_PROFILE = paths.REPO / "roms" / "emerald-us-f3ae0881" / "profile.json"
 
 @pytest.fixture
 def emerald():
-    """A copy of the real Emerald profile (never saved)."""
+    """A copy of the real Emerald profile (never saved), cut to the party symbols: onboarding has since filled in
+    the rest (gBattleMons, sMenu...), which these tests expect apply_symbols to add."""
     if not EMERALD_PROFILE.exists():
         pytest.skip("Emerald profile absent")
-    return from_dict(json.loads(EMERALD_PROFILE.read_text()))
+    p = from_dict(json.loads(EMERALD_PROFILE.read_text()))
+    p.symbols = {n: s for n, s in p.symbols.items() if n in ("gPlayerParty", "gPlayerPartyCount")}
+    return p
 
 
 def test_parse_sym_reads_name_and_address():

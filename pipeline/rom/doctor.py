@@ -185,6 +185,12 @@ LIVE_PARTIAL = {
 }
 
 M = "in the overworld (anytime)"
+FLAGS_WHEN = ("in the overworld, only after you hand-write roms/<rom-id>/flag_signature.json: JSON with \"set\" (flag numbers "
+              "known to be 1 in this save), \"clear\" (known to be 0) and \"badge_flags\" (the badge flag numbers); without "
+              "it the step does nothing; see another ROM's roms/*/flag_signature.json; money also needs sb2.encryptionKey, "
+              "which `battle_bag` finds")
+BALLS = ("in a wild battle at the action menu with Poké Balls in the bag (on a new game: only once the player has been "
+         "given Poké Balls, so the step cannot run earlier; `nuz dev give-item` needs sb2.encryptionKey, which only this step finds)")
 # requirement (exact key or "symbol:prefix*" style via ORDER below) -> (discover step, game moment)
 PRODUCERS: dict[str, tuple[str, str]] = {
     "symbol:sb1.pos": ("position", "overworld: you walk a few steps when asked"),
@@ -200,15 +206,16 @@ PRODUCERS: dict[str, tuple[str, str]] = {
     "symbol:gStringVar4": ("dialogue", "talk to an NPC when asked"), "symbol:sMenu": ("dialogue", "talk to an NPC when asked"),
     "symbol:gWindows": ("dialogue", "talk to an NPC when asked"),
     "symbol:sLockFieldControls": ("dialogue", "talk to an NPC when asked"),
-    "symbol:sb1.flags": ("flags", M), "symbol:sb1.money": ("flags", M), "mechanics:badge_flags": ("flags", M),
+    "symbol:sb1.flags": ("flags", FLAGS_WHEN), "symbol:sb1.money": ("flags", FLAGS_WHEN),
+    "mechanics:badge_flags": ("flags", FLAGS_WHEN),
     "symbol:gBattleTypeFlags": ("trainer", "a wild battle, then a trainer battle"),
-    "symbol:sb1.bagPokeBalls": ("battle_bag", "in a wild battle at the action menu with Poké Balls in the bag"),
-    "symbol:sb2.encryptionKey": ("battle_bag", "in a wild battle at the action menu with Poké Balls in the bag"),
-    "symbol:gBagPosition.pocket": ("battle_bag", "in a wild battle at the action menu with Poké Balls"),
-    "symbol:gBagPosition": ("battle_bag", "in a wild battle at the action menu with Poké Balls"),
-    "mode:bag": ("battle_bag", "in a wild battle at the action menu with Poké Balls"),
-    "layout:Bag": ("bag", "anytime after battle_bag and `nuz extract` (pure RAM read; put an item in each pocket to verify its name)"),
-    "symbol:gBagPockets": ("bag", "anytime after battle_bag and `nuz extract`"),
+    "symbol:sb1.bagPokeBalls": ("battle_bag", BALLS),
+    "symbol:sb2.encryptionKey": ("battle_bag", BALLS),
+    "symbol:gBagPosition.pocket": ("battle_bag", BALLS),
+    "symbol:gBagPosition": ("battle_bag", BALLS),
+    "mode:bag": ("battle_bag", BALLS),
+    "layout:Bag": ("bag", "anytime after battle_bag (so after the player has Poké Balls) and `nuz extract` (pure RAM read; put an item in each pocket to verify its name)"),
+    "symbol:gBagPockets": ("bag", "anytime after battle_bag (so after the player has Poké Balls) and `nuz extract`"),
     "symbol:gPokemonStoragePtr": ("storage", M), "layout:Storage": ("storage", M),
     "mode:move_forget": ("learn_move", "at a learn-move prompt (\"Delete a move?\")"),
     "symbol:gMoveForgetCursor": ("learn_move", "at a learn-move prompt (\"Delete a move?\")"),
@@ -231,7 +238,7 @@ for _k in NAMING_NEED:
     PRODUCERS[_k] = ("naming_screen", "with the naming keyboard open (answer yes to a \"give a nickname?\" prompt); the step moves the cursor, "
                                      "presses SELECT, types one character per page and deletes it; it never confirms")
 for _k in ("mode:mart_list", "symbol:sMartInfo.itemList", "layout:Mart"):
-    PRODUCERS[_k] = ("mart", "in front of a Mart clerk, facing them, with an item in the bag; the step first checks in RAM that you "
+    PRODUCERS[_k] = ("mart", "in front of a Mart clerk, facing them, with an item in the bag (on a new game: after the player has Poké Balls); the step first checks in RAM that you "
                              "face the clerk (places.json), then presses A only on them, on text-verified entries and the first "
                              "item, never on a YES (nothing is bought or sold)")
 for _k in ("symbol:gMultiUsePlayerCursor", "battle_sig:target_picker", "battle_sig:party_select"):
