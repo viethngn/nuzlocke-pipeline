@@ -215,7 +215,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
     def s_learn_move():
         if only is None:
             return False
-        step_learn_move(c, ask, out)
+        step_learn_move(c, ask, out, profile)
 
     def s_conditions():
         if only is None:
@@ -302,6 +302,7 @@ def discover(rom_id: str, layout: str | None = None, ask: Ask = input,
         raise ProfileError(f"no profile with a layout for {rom_id}: run `nuz onboard <rom>` first "
                            "(discovery never assumes a layout)")
     out = out if out is not None else Found()
+    out.sha1 = info.sha1
     pos = None
     if only is not None:
         out.symbols = dict(existing.symbols)

@@ -147,6 +147,89 @@ def test_a_verified_yes_no_is_kept_on_conflict():
     assert c.presses == [] and out.battle_signatures["yes_no"] == 0x0805F001 and "conflict" in out.pending["yes_no"]
 
 
+INSTR, COMM, LEARNST, ROMOP = EW + 0x5000, EW + 0x5010, EW + 0x5020, 0x08100000
+
+
+class ScriptSim(PromptSim):
+    """PromptSim plus the battle script's prompt state: the opcode at gBattlescriptCurrInstr and its state byte."""
+
+    def __init__(self, opcode=0x5A, state=1, close_on_up=False, **kw):
+        self.opcode, self.state, self.close_on_up = opcode, state, close_on_up
+        super().__init__(**kw)
+
+    def _sync(self):
+        super()._sync()
+        struct.pack_into("<I", self.ew, INSTR - EW, ROMOP)
+        self.ew[LEARNST - EW] = self.state if self.opcode == 0x5A else 0
+        self.ew[COMM - EW] = self.state if self.opcode != 0x5A else 0
+
+    def press(self, seq):
+        if self.close_on_up and seq[0].keys[0] == "Up":
+            self.state = 0
+        return super().press(seq)
+
+    def read_many(self, rs):
+        return [bytes([self.opcode]) * n if a == ROMOP else super(ScriptSim, self).read_many([(a, n)])[0] for a, n in rs]
+
+
+def script_profile(prompts=True):
+    from pipeline.rom.profile import Profile
+    s = {"gBattlescriptCurrInstr": Symbol(INSTR, 4, ["t"]), "gBattleCommunication": Symbol(COMM, 2, ["t"]),
+         "gBattleScripting.learnMoveState": Symbol(LEARNST, 1, ["t"])}
+    mech = {"battle_prompts": {"opcodes": {"yesnoboxlearnmove": 0x5A, "trygivecaughtmonnick": 0xF3},
+                               "text_opcodes": {}, "evidence": ["t"],
+                               "state": {"yesnoboxlearnmove": "gBattleScripting.learnMoveState",
+                                         "trygivecaughtmonnick": "gBattleCommunication+0"}}} if prompts else {}
+    return Profile(rom_id="t", sha1="", base="x", layout="vanilla", symbols=s, mechanics=mech)
+
+
+def test_script_box_open_records_yes_no_and_goes_on():
+    c, out = ScriptSim(), found()
+    assert not step_learn_move(c, lambda q: "", out, script_profile())          # first sight: records, presses nothing
+    assert c.presses == [] and out.battle_signatures["yes_no"] == YESNO
+    assert step_learn_move(c, lambda q: "", out, script_profile()), out.pending
+    assert c.presses[:2] == [("Up", "prompt"), ("A", "prompt")] and out.mode_signatures["move_forget"] == CB_FORGET
+
+
+def test_script_box_open_nickname_prompt_records_yes_no():
+    c, out = ScriptSim(opcode=0xF3, text="Give a nickname to the\ncaptured Lotad?"), found()
+    assert step_learn_move(c, lambda q: "", out, script_profile())              # nickname prompt: records, stays unanswered
+    assert c.presses == [] and out.battle_signatures["yes_no"] == YESNO
+
+
+def test_idle_controller_without_a_script_box_presses_and_records_nothing():
+    for state in (0, 2):                                                        # the plain text page / box not yet up
+        c, out = ScriptSim(state=state), found()
+        assert not step_learn_move(c, lambda q: "", out, script_profile())
+        assert c.presses == [] and "yes_no" not in out.battle_signatures
+        assert "no learn_move box open" in out.pending["learn_move"]
+    c, out = ScriptSim(opcode=0xF3), found()                                    # another box up: still not this one
+    out.battle_signatures["yes_no"] = YESNO
+    assert not step_learn_move(c, lambda q: "", out, script_profile())
+    assert c.presses == [] and "no learn_move box open" in out.pending["learn_move"]
+    c, out = ScriptSim(), known()                                               # a recorded yes_no changes nothing
+    c.state = 0
+    c._sync()
+    assert not step_learn_move(c, lambda q: "", out, script_profile())
+    assert c.presses == [] and "no learn_move box open" in out.pending["learn_move"]
+
+
+def test_script_box_closed_by_up_stops_after_the_up():
+    c, out = ScriptSim(close_on_up=True), known()
+    assert not step_learn_move(c, lambda q: "", out, script_profile())
+    assert c.presses == [("Up", "prompt")]                                      # no A
+    assert "left after Up" in out.pending["learn_move"] and "move_forget" not in out.mode_signatures
+
+
+def test_profile_without_battle_prompts_keeps_the_old_behaviour():
+    for prof in (script_profile(prompts=False), None):
+        c, out = ScriptSim(state=0), found()                                    # script says "no box": unread, ignored
+        assert not step_learn_move(c, lambda q: "", out, prof)
+        assert c.presses == [] and out.battle_signatures["yes_no"] == YESNO
+        assert step_learn_move(c, lambda q: "", out, prof), out.pending
+        assert c.presses[:2] == [("Up", "prompt"), ("A", "prompt")]
+
+
 SMENU, WINDOWS, VAR4 = EW + 0x2000, EW + 0x3000, EW + 0x4000
 CB_PARTY = 0x08003001
 

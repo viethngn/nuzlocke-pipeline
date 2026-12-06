@@ -17,7 +17,8 @@ What it finds, each from what the screen did (D-068 style: press, one byte +1, r
   and end with CANCEL), n from ``sMenu``. Menu text is read from it, never indexed by position.
 - ``sChooseBoxMenu.curBox``: the "Deposit in which BOX?" chooser's box index, which follows Right/Left.
 - the ROM tables: the PC menu's name list (SOMEONE'S PC / LANETTE'S PC ... LOG OFF) and the storage main menu's
-  {text, description} table (MOVE POKéMON, DEPOSIT POKéMON, WITHDRAW POKéMON, MOVE ITEMS, SEE YA!).
+  {text, description} table (the same five entries; the order differs: expansion MOVE, DEPOSIT, WITHDRAW; vanilla
+  WITHDRAW, DEPOSIT, MOVE; found by which order the ROM table has).
 The two heap addresses are verified again by the tools on every use (the entry list must decode to menu words).
 """
 from __future__ import annotations
@@ -36,7 +37,9 @@ WINDOW_BYTES = 12
 UI_WAIT = 70
 STABLE_WAIT = 90
 CYCLES = 3
-MAIN_MENU = ("MOVE POKéMON", "DEPOSIT POKéMON", "WITHDRAW POKéMON", "MOVE ITEMS", "SEE YA!")
+MAIN_MENUS = (("MOVE POKéMON", "DEPOSIT POKéMON", "WITHDRAW POKéMON", "MOVE ITEMS", "SEE YA!"),     # expansion
+              ("WITHDRAW POKéMON", "DEPOSIT POKéMON", "MOVE POKéMON", "MOVE ITEMS", "SEE YA!"))     # vanilla pokeemerald
+MAIN_MENU = MAIN_MENUS[0]       # the length; the order is whichever ROM table is found (lay["main_menu"])
 MENU_ENTRY = 8                  # {const u8 *text; u8 id; ...}
 MAX_MENU = 8
 MAX_TEXT = 40
@@ -365,16 +368,17 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, notes: dict) -> bool:
     if not (d.prompt_open() and d.menu()["n"] == len(MAIN_MENU)):
         out.pending["pc_storage"] = f"the storage main menu did not open (text {d.text()!r}); nothing more pressed"
         return False
-    bases = find_text_table(data, MAIN_MENU, 8)
-    if len(bases) != 1:
-        out.pending["pc_storage"] = f"{len(bases)} ROM tables list {MAIN_MENU}; need exactly one"
+    found = [(b, order) for order in MAIN_MENUS for b in find_text_table(data, order, 8)]
+    if len(found) != 1:
+        out.pending["pc_storage"] = f"{len(found)} ROM tables list the storage main menu ({MAIN_MENUS}); need exactly one"
         return False
-    lay["main_menu_table"], lay["main_menu"] = bases[0], list(MAIN_MENU)
-    notes["main_menu"] = (f"5 entries open; the ROM {{text, description}} table at 0x{bases[0]:08X} lists {list(MAIN_MENU)} "
+    base, menu = found[0][0], list(found[0][1])
+    lay["main_menu_table"], lay["main_menu"] = base, menu
+    notes["main_menu"] = (f"5 entries open; the ROM {{text, description}} table at 0x{base:08X} lists {menu} "
                           "in menu order (entry i of the menu = entry i of the table)")
     # 3. WITHDRAW POKéMON: the box screen, its cursor, the displayed box -------------------------------------
     box_cb2 = d.cb2()
-    if not _select(d, list(MAIN_MENU), "WITHDRAW POKéMON", "WITHDRAW POKéMON"):
+    if not _select(d, menu, "WITHDRAW POKéMON", "WITHDRAW POKéMON"):
         out.pending["pc_storage"] = "could not put the main-menu cursor on WITHDRAW POKéMON"
         return False
     if not d.wait(lambda: d.cb2() != box_cb2 and d.cb2() != d.over, polls=30, frames=15):
@@ -427,7 +431,7 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, notes: dict) -> bool:
     if not (d.cb2() == d.over and d.prompt_open() and d.menu()["n"] == len(MAIN_MENU)):
         out.pending["pc_storage"] = "B did not return to the storage main menu from the box screen"
         return False
-    if not _select(d, list(MAIN_MENU), "DEPOSIT POKéMON", "DEPOSIT POKéMON"):
+    if not _select(d, menu, "DEPOSIT POKéMON", "DEPOSIT POKéMON"):
         out.pending["pc_storage"] = "could not put the main-menu cursor on DEPOSIT POKéMON"
         return False
     if not d.wait(lambda: d.cb2() == sig, polls=30, frames=15):

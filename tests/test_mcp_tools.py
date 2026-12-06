@@ -7,9 +7,11 @@ from pipeline import mcp_server
 
 
 @pytest.fixture(autouse=True)
-def _clean(monkeypatch):
+def _clean(monkeypatch, tmp_path):
+    from pipeline.launch import launch
     mcp_server._ctx.clear()
     monkeypatch.delenv("NUZ_ROM_ID", raising=False)
+    monkeypatch.setattr(launch, "SESSION", tmp_path / "no-session" / "session.json")   # not the live run's session
     yield
     mcp_server._ctx.clear()
 

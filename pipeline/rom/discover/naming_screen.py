@@ -355,13 +355,13 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, pages: dict, lay: dic
     for s in sorted({s for s in graph}):
         if (s[1], s[2]) != (0, 0) or s[0] in values.values():
             continue
-        cur_state = d.state()
-        route = bfs(graph, cur_state, s)
-        if route is None:
-            continue
-        for k in route:
-            d.tap(k, 50)
-        if d.state() != s:                   # a dropped press can leave the cursor on a button (OK): no A there
+        for _ in range(4):                   # a dropped press (a page switch eats input while it animates) is re-planned
+            route = bfs(graph, d.state(), s)
+            if not route:                    # None: off the explored graph; []: already there
+                break
+            for k in route:
+                d.tap(k, 80 if k == "Select" else 50)
+        if d.state() != s:                   # still elsewhere, maybe on a button (OK): no A there
             continue
         before = d.c.read(p0 + lay["buffer_off"], 1)[0]
         d.tap("A", 60)

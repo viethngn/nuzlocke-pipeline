@@ -123,6 +123,7 @@ class Found:
     battle_signatures: dict[str, int] = field(default_factory=dict)
     mechanics: dict = field(default_factory=dict)           # e.g. badge_flags, from the flags step
     skipped: dict[str, str] = field(default_factory=dict)   # step -> why it does not apply to this ROM
+    sha1: str = ""                                           # the ROM's; pret symbols break ties when known (D-361)
 
     def add(self, name: str, addr: int, size: int, *evidence: str) -> None:
         self.symbols[name] = Symbol(addr, size, list(evidence))

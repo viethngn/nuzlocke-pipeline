@@ -1,9 +1,13 @@
 """pc_storage discovery helpers: ROM text tables, the open Pokémon menu's entry list, cursor bytes (all pure)."""
 import struct
+from types import SimpleNamespace
+
+import pytest
 
 from pipeline.rom.charmap import encode_text
+from pipeline.rom.discover import pc_storage
 from pipeline.rom.discover.pc_storage import (
-    find_menu_arrays, find_pc_names, find_text_table, rom_text, stable_follow, step_pc_storage,
+    MAIN_MENUS, _drive, find_menu_arrays, find_pc_names, find_text_table, rom_text, stable_follow, step_pc_storage,
 )
 from pipeline.rom.discover.core import Found
 from pipeline.world.rom_image import ROM_BASE
@@ -37,6 +41,57 @@ def test_main_menu_table_is_found_by_its_entry_texts_in_order():
     data, _ = rom()
     assert find_text_table(data, tuple(TEXTS[:5]), 8) == [ROM_BASE + 0x100]
     assert find_text_table(data, ("DEPOSIT POKéMON", "MOVE POKéMON"), 8) == []        # wrong order: not a table
+
+
+def _two_orders(tables):
+    """A ROM image with the main-menu table(s) in the given orders (indices into MAIN_MENUS), plus the PC name list."""
+    data, ptr = rom()
+    data = bytearray(data)
+    for k, o in enumerate(tables):
+        for i, t in enumerate(MAIN_MENUS[o]):
+            struct.pack_into("<II", data, 0x400 + 0x100 * k + 8 * i, ptr[t], ptr["CANCEL"])
+    struct.pack_into("<II", data, 0x100, 0, 0)           # blank the default table rom() lays down
+    return bytes(data)
+
+
+def test_vanilla_order_is_found_and_the_expansion_order_is_not():
+    data = _two_orders([1])
+    assert find_text_table(data, MAIN_MENUS[1], 8) == [ROM_BASE + 0x400]
+    assert find_text_table(data, MAIN_MENUS[0], 8) == []
+
+
+class _Drv:
+    """The emulator-facing driver, stubbed to reach the main-menu table check: a PC menu of 3, then (second A) the main menu of 5."""
+    def __init__(self):
+        self.taps, self.c = 0, SimpleNamespace(advance=lambda f: None)
+    def tap(self, key, wait=0): self.taps += 1
+    def lock(self): return 1
+    def cb2(self): return 0
+    def prompt_open(self): return True
+    def menu(self): return {"n": 3 if self.taps < 2 else 5, "cursor": 0}
+    def text(self): return "RED'S PC"
+
+
+def _run(monkeypatch, data):
+    seen = []
+    monkeypatch.setattr(pc_storage, "_select", lambda d, menu, *a: seen.append(menu) or False)
+    out = Found()
+    return out, _drive(None, out, _Drv(), data, {}), seen
+
+
+@pytest.mark.parametrize("tables", [[0, 1], []])
+def test_drive_stops_unless_exactly_one_main_menu_order_matches(monkeypatch, tables):
+    out, ok, seen = _run(monkeypatch, _two_orders(tables))
+    assert ok is False and seen == []
+    assert "need exactly one" in out.pending["pc_storage"] and f"{len(tables)} ROM tables" in out.pending["pc_storage"]
+
+
+@pytest.mark.parametrize("which", [0, 1])
+def test_drive_stores_the_order_found_and_selects_by_text_from_it(monkeypatch, which):
+    out, ok, seen = _run(monkeypatch, _two_orders([which]))
+    assert seen == [list(MAIN_MENUS[which])]             # _select got the order found, not a fixed one
+    assert out.layouts["PCStorage"]["main_menu"] == list(MAIN_MENUS[which])
+    assert out.layouts["PCStorage"]["main_menu_table"] == ROM_BASE + 0x400
 
 
 def test_pc_name_list_ends_at_log_off_and_starts_with_the_storage_pc():
@@ -148,3 +203,27 @@ def test_pc_storage_and_mart_press_nothing_unless_facing_the_pc_or_clerk():
     assert step_mart(c, out, rom_img, {"1": {}}, PLACES) is False
     assert c.presses == [] and "pressed nothing" in out.pending["mart"]
     assert step_pc_storage(c, out, rom_img, None) is False and c.presses == []
+
+
+# -- the real ROMs (skipped when absent) ---------------------------------------------------------------------
+def _real(rom_id):
+    from pipeline.paths import rom_dir
+    files = sorted((rom_dir(rom_id) / "rom").glob("*.gba"))
+    if not files:
+        pytest.skip(f"{rom_id} ROM not present")
+    return files[0].read_bytes()
+
+
+def test_vanilla_emerald_rom_has_exactly_the_vanilla_order_at_sMainMenuTexts():
+    data = _real("emerald-us-f3ae0881")
+    assert find_text_table(data, MAIN_MENUS[1], 8) == [0x085716C0]       # pret sMainMenuTexts (the vanilla .sym)
+    assert find_text_table(data, MAIN_MENUS[0], 8) == []
+
+
+def test_seaglass_rom_has_exactly_the_expansion_order_at_the_profiled_table():
+    import json
+    from pipeline.paths import rom_dir
+    data = _real("seaglass-3.0-b9f4d332")
+    stored = json.loads((rom_dir("seaglass-3.0-b9f4d332") / "profile.json").read_text())["layouts"]["PCStorage"]["main_menu_table"]
+    assert find_text_table(data, MAIN_MENUS[0], 8) == [stored]
+    assert find_text_table(data, MAIN_MENUS[1], 8) == []

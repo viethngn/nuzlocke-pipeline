@@ -6,6 +6,7 @@ They seed a profile's symbols at onboarding; discovery still decides for every R
 from __future__ import annotations
 
 import hashlib
+from functools import lru_cache
 from pathlib import Path
 
 from pipeline.rom.profile import Profile, Symbol
@@ -44,6 +45,41 @@ def sym_file_for(sha1: str) -> Path | None:
     return path if path.exists() else None
 
 
+# profile name -> vanilla pret name, where the tools' name differs from pret's
+PRET_ALIASES = {"gTextPrinters": "sTextPrinters", "sStartMenuActions": "sCurrentStartMenuActions"}
+
+
+@lru_cache(maxsize=4)
+def _all_addrs(path: Path) -> dict[str, frozenset[int]]:
+    """name -> every address pret gives it (a local name can repeat across files)."""
+    out: dict[str, set[int]] = {}
+    for line in path.read_text().splitlines():
+        parts = line.split()
+        if len(parts) == 4 and parts[1] in ("l", "g"):
+            try:
+                out.setdefault(parts[3], set()).add(int(parts[0], 16))
+            except ValueError:
+                pass
+    return {k: frozenset(v) for k, v in out.items()}
+
+
+def pret_addrs(sha1: str, name: str) -> tuple[str, frozenset[int]]:
+    """(pret name, its addresses) for the profile symbol ``name`` on the ROM ``sha1``; no addresses when no .sym is known."""
+    pret = PRET_ALIASES.get(name, name)
+    path = sym_file_for(sha1) if sha1 else None
+    return pret, (_all_addrs(path).get(pret, frozenset()) if path else frozenset())
+
+
+def pret_tiebreak(sha1: str, name: str, cands) -> tuple[int, str] | None:
+    """Tie-break only: (address, evidence) when ``cands`` holds several addresses and exactly one is pret's for ``name``."""
+    cands = list(cands)
+    if len(cands) < 2:
+        return None
+    pret, addrs = pret_addrs(sha1, name)
+    hit = [a for a in cands if a in addrs]
+    return (hit[0], f"pret symbols {sha1.lower()}: {pret}") if len(hit) == 1 else None
+
+
 def rom_symbols(rom) -> tuple[str, dict[str, int]]:
     """(SHA-1, pret symbol name -> address) of a RomImage; no symbols when no .sym file is known for its SHA-1."""
     sha1 = hashlib.sha1(rom.bytes_at(0x08000000, len(rom))).hexdigest()
@@ -63,19 +99,20 @@ def apply_symbols(profile: Profile, syms: dict[str, int], sizes: dict[str, int] 
     """Fill the symbols the profile uses or the tools need from pret `syms`; return the names filled.
 
     An existing symbol is never overwritten: a matching one gains the pret evidence, a differing one is kept and
-    reported as "kept <name>: ..." in the returned list. Names in `repeated` (a local symbol defined in several
+    reported as "kept <name>: ..." in the returned list. PRET_ALIASES maps a tools' name to pret's. Names in `repeated` (a local symbol defined in several
     files) are skipped and reported, since pret alone cannot say which one the tools mean.
     """
     evidence = f"pret symbols {profile.sha1.lower()}"
     out: list[str] = []
-    for name in sorted((set(profile.symbols) | _needed_names()) & set(syms)):
-        addr = syms[name]
-        if name in repeated:
+    for name in sorted(n for n in set(profile.symbols) | _needed_names() if PRET_ALIASES.get(n, n) in syms):
+        pret = PRET_ALIASES.get(name, name)
+        addr = syms[pret]
+        if pret in repeated:
             out.append(f"skipped {name}: several pret addresses, discovery decides")
             continue
         have = profile.symbols.get(name)
         if have is None:
-            profile.symbols[name] = Symbol(addr=addr, size=(sizes or {}).get(name, 0), evidence=[evidence])
+            profile.symbols[name] = Symbol(addr=addr, size=(sizes or {}).get(pret, 0), evidence=[evidence])
         elif have.addr != addr:
             out.append(f"kept {name}: profile 0x{have.addr:08X} != pret 0x{addr:08X}")
             continue
