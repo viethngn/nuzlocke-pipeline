@@ -9,6 +9,7 @@ than the expansion 1.9.3 header, whose offset comments are wrong), never copied 
 from __future__ import annotations
 
 import struct
+from types import SimpleNamespace
 from dataclasses import dataclass, field
 
 from pipeline.battle.screen import is_prompt, stable_overworld
@@ -20,6 +21,8 @@ from pipeline.rom.discover.core import (
     snapshot,
 )
 from pipeline.rom.discover.dialogue import _pick
+from pipeline.rom.layout import load_layout
+from pipeline.rom.tables import TYPE_NAMES
 from pipeline.state.pokemon import PARTY_MON_SIZE, Mon, decode_party_mon
 
 WINDOW = 0x80            # bytes after the species anchor that a BattlePokemon field may sit in
@@ -54,8 +57,10 @@ def _u16_at(win: bytes, v: int) -> list[int]:
     return _occ(win, struct.pack("<H", v), 2)
 
 
-def _resolve_fields(win: bytes, lead: Mon, types: tuple, abilities: tuple) -> BattleMonMatch | None:
-    """Find every BattlePokemon field of ``lead`` inside ``win`` (starting at the species)."""
+def _resolve_fields(win: bytes, lead: Mon, types: tuple, abilities: tuple, ability_width: int = 2,
+                    mystery: int = 10) -> BattleMonMatch | None:
+    """Find every BattlePokemon field of ``lead`` inside ``win`` (starting at the species). ``ability_width``: bytes
+    of the ability field (expansion u16, vanilla u8); ``mystery``: the ??? type id a third type slot may hold."""
     offs: dict[str, int] = {"species": 0}
     ev: dict[str, str] = {"species": f"found by value: u16 {lead.species} (anchor)"}
     taken: set[int] = {0, 1}
@@ -136,18 +141,20 @@ def _resolve_fields(win: bytes, lead: Mon, types: tuple, abilities: tuple) -> Ba
         missing.append("statStages")
 
     tcand = [o for o in _occ(win, bytes(types[:2])) if free(o, 3)]
-    tcand = [o for o in tcand if win[o + 2] in (0, 10)] or tcand
+    tcand = [o for o in tcand if win[o + 2] in (0, mystery)] or tcand
     if tcand:
         claim("types", tcand[0], 3, f"found by value: u8 {types[0]},{types[1]} then third byte "
               f"0x{win[tcand[0] + 2]:02X} ({len(tcand)} candidate(s))")
     else:
         missing.append("types")
     want = {a for a in abilities if a}
-    acand = [o for a in want for o in _u16_at(win, a) if free(o, 2)]
+    acand = [o for a in want for o in (_u16_at(win, a) if ability_width == 2 else _occ(win, bytes([a])))
+             if free(o, ability_width)]
     if acand:
         ref = offs.get("types", offs["pp"] if "pp" in offs else 0)
         o = min(acand, key=lambda x: (abs(x - ref), x))
-        claim("ability", o, 2, f"found by value: u16 {struct.unpack_from('<H', win, o)[0]} is one "
+        claim("ability", o, ability_width, f"found by value: u{8 * ability_width} "
+              f"{int.from_bytes(win[o:o + ability_width], 'little')} is one "
               f"of the species' abilities {sorted(want)} ({len(acand)} candidate(s), nearest types)")
     else:
         missing.append("ability")
@@ -193,7 +200,8 @@ def _infer(win: bytes, offs: dict, ev: dict, taken: set, name: str, o: int, n: i
 
 def find_battle_mons(snap: Snapshot, lead: Mon, types: tuple, abilities: tuple, *,
                      enemy: Mon | None = None, window: int = WINDOW,
-                     max_stride: int = MAX_STRIDE) -> list[BattleMonMatch]:
+                     max_stride: int = MAX_STRIDE, ability_width: int = 2,
+                     mystery: int = 10) -> list[BattleMonMatch]:
     """Locate ``gBattleMons`` and its field offsets by the player's lead mon.
 
     Anchor: a 4-aligned u16 == lead species. Every other field is then found by value inside
@@ -207,7 +215,7 @@ def find_battle_mons(snap: Snapshot, lead: Mon, types: tuple, abilities: tuple, 
         i = data.find(pat)
         while i != -1:
             if i % 4 == 0:
-                m = _resolve_fields(data[i:i + window], lead, types, abilities)
+                m = _resolve_fields(data[i:i + window], lead, types, abilities, ability_width, mystery)
                 if m is not None:
                     m.addr = base + i
                     if enemy is None:
@@ -370,7 +378,11 @@ def step_battle_ram(c: EmuClient, ask: Ask, layout: str, tables, out: Found) -> 
     ok = True
 
     # gBattleMons ------------------------------------------------------------------------
-    mons = find_battle_mons(snap, lead, tuple(sp.types), tuple(sp.abilities), enemy=enemy)
+    # ability width and the ??? type id from the ROM's own layout and type names (vanilla: u8 ability, Mystery 9)
+    width = load_layout(SimpleNamespace(layout=layout)).structs["species"].get("abilities_width", 2)
+    mystery = next(i for i, n in getattr(tables, "type_names", TYPE_NAMES).items() if n == "???")
+    mons = find_battle_mons(snap, lead, tuple(sp.types), tuple(sp.abilities), enemy=enemy,
+                            ability_width=width, mystery=mystery)
     if len(mons) != 1:
         out.pending["gBattleMons"] = (f"anchor species {lead.species}, level {lead.level}, hp "
                                       f"{lead.hp}, nickname {lead.nickname!r}; "

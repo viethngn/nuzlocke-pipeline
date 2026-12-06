@@ -40,6 +40,7 @@ def cmd_discover(args: argparse.Namespace) -> int:
                 return 1
     found = Found()
     from pipeline.dev import DevError
+    from pipeline.rom.profile import ProfileError
     try:
         prof = discover(args.rom_id, layout=args.layout, ask=lambda q: input(q + " > "),
                         only=only, out=found)
@@ -47,10 +48,15 @@ def cmd_discover(args: argparse.Namespace) -> int:
         steps = sorted((only or set(ALL_STEPS)) & PRESSING_STEPS)
         print(f"refused: {', '.join(steps)} presses keys: never on a real run ({e})", file=sys.stderr)
         return 1
+    except ProfileError as e:
+        print(f"refused: {e}", file=sys.stderr)
+        return 1
     left = [n for n in PENDING_M2 + ["gPlayerAvatar"] if n not in prof.symbols]
     print(f"wrote profile with {len(prof.symbols)} symbols; deferred: {', '.join(left) or 'none'}")
     for name, why in found.pending.items():
         print(f"pending {name}: {why}")
+    for name, why in found.skipped.items():
+        print(f"skipped {name}: {why}")
     return 0
 
 
@@ -266,6 +272,21 @@ def _merge_table(old: dict | None, new: dict) -> dict:
     return merged
 
 
+# pret constants a vanilla profile needs before any live step (BPEE_vanilla.json, with evidence); a value already
+# recorded (e.g. badge_flags from `discover --only flags`) is kept
+VANILLA_SEED = ("gen", "badge_flags", "flag_bases", "weather_bits", "run")
+
+
+def _seed_vanilla_mechanics(prof) -> None:
+    from pipeline.rom.profile import load_reference
+
+    ref = load_reference("BPEE_vanilla").mechanics
+    for k in VANILLA_SEED:
+        prof.mechanics.setdefault(k, ref[k])
+    ev = prof.mechanics.setdefault("evidence", [])
+    ev += [e for e in ref["evidence"] if e not in ev]
+
+
 def cmd_tables(args: argparse.Namespace) -> int:
     from pipeline.rom.profile import load_profile, save_profile
     from pipeline.rom.tables import RomTables, discover_tables
@@ -290,6 +311,7 @@ def cmd_tables(args: argparse.Namespace) -> int:
         sym = sym_file_for(prof.sha1)
         found = discover_tables(rom, load_layout(prof), parse_sym(sym.read_text()) if sym else None)
         prof.mechanics.setdefault("engine", "pokeemerald")
+        _seed_vanilla_mechanics(prof)
     else:
         found = discover_tables(rom)
     missing = [n for n in ("species", "moves", "abilities", "items", "type_chart") if n not in found]

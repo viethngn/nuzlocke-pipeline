@@ -299,8 +299,11 @@ def diagnose(rom_id: str, tools: list[str] | None = None) -> dict:
         ok = _has(profile, key, rom_id)
         r = {"need": key, "present": ok}
         if not ok:
+            run_kind = ((profile.mechanics or {}).get("run") or {}).get("kind")
             if key == "mechanics:engine":
                 r["why"] = engine_mismatch(profile)
+            elif key == "layout:AutoRun" and run_kind in ("hold_b", "none"):
+                r["why"] = f"not applicable: mechanics.run.kind is {run_kind!r} (no auto-run toggle)"
             elif key.startswith("extracted:"):
                 from pipeline.rom.extract import step_writing
                 step = step_writing(key.split(":", 1)[1])

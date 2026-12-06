@@ -49,7 +49,7 @@ FACING_KEY = {1: "Down", 2: "Up", 3: "Left", 4: "Right"}
 PLAYER_FLAG = 1 << 16
 FLAG_ON_FOOT, FLAG_CONTROLLABLE = 0x01, 0x20
 FLAGS_NOT_WALKING = 0x1E        # mach/acro bike, surfing, underwater: all clear while walking
-SURF_BIT_PRIOR = 0x08           # PLAYER_AVATAR_FLAG_SURFING in expansion: a prior until seen surfing
+SURF_BIT_PRIOR = 0x08           # PLAYER_AVATAR_FLAG_SURFING (expansion; pret pokeemerald global.fieldmap.h:291 too): a prior until seen surfing
 AVATAR_SIZE = 8
 
 

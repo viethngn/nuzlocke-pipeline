@@ -14,8 +14,19 @@
     "gen": 3,
     "overrides": {},
     "evidence": [
-      "vanilla pokeemerald (pret decomp): Gen 3 battle engine, type-based physical/special split, 2x critical hits"
+      "vanilla pokeemerald (pret decomp): Gen 3 battle engine, type-based physical/special split, 2x critical hits",
+      "badge_flags: vanilla engine seed, not read from any ROM: pret/pokeemerald include/constants/flags.h:1359-1366 FLAG_BADGE01_GET..FLAG_BADGE08_GET = SYSTEM_FLAGS (0x860) + 0x7..0xE = 0x867..0x86E",
+      "weather_bits: vanilla engine seed, not read from any ROM: pret/pokeemerald include/constants/battle.h:232-243 B_WEATHER_RAIN_* bits 0-2, SANDSTORM_* 3-4, SUN_* 5-6, HAIL_TEMPORARY 7"
     ],
+    "badge_flags": [2151, 2152, 2153, 2154, 2155, 2156, 2157, 2158],
+    "weather_bits": {"0": "rain", "1": "rain", "2": "rain", "3": "sand", "4": "sand", "5": "sun", "6": "sun", "7": "hail"},
+    "run": {
+      "kind": "hold_b",
+      "key": "B",
+      "evidence": [
+        "vanilla engine seed, not read from any ROM: pret/pokeemerald src/field_player_avatar.c:658 runs while B is held and FLAG_SYS_B_DASH (0x8C0, the Running Shoes) is set; there is no auto-run toggle"
+      ]
+    },
     "flag_bases": {
       "trainer_flags_start": 1280,
       "system_flags": 2144,
