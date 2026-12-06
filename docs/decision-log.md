@@ -4136,3 +4136,18 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** User choice: an unread name should not let a known other trainer lift the cap early.
 - **Cost if wrong / revisit when:** a variant row with its own ID and an unread name no longer lifts the cap.
 - **Refs:** `pipeline/nuzlocke/rules.py` (`league_match`), `tests/test_league_admission_and_finish.py`.
+
+## M6 Generality (2026-12-06)
+
+### D-359 · 2026-12-06 · M6 scope: any vanilla ROM onboards fully; latest expansion; CFRU the same; decision log and handover kept current
+- **By:** user
+- **Scope:** milestone M6, general
+- **Decision:**
+  - Any vanilla base ROM (Ruby, Sapphire, Emerald, FireRed, LeafGreen) must onboard fully to ready to play: extraction, tables and play tools, not only the profile. Today `nuz extract` refuses non-expansion layouts (`pipeline/rom/extract/__init__.py`, D-074).
+  - Expansion support covers the latest pokeemerald-expansion release (1.16.3 by the 2026-12-06 web search; to be confirmed against the repo), not only the 1.9.3 Seaglass pins (D-015).
+  - CFRU (FireRed with Dynamic Pokemon Expansion) gets the same standard: onboard fully, latest version.
+  - The user supplies the ROMs, from `~/Documents/Games/GBA`; ROMs are never committed. Docs come from the web, not from memory.
+  - Decision log and handover stay current through all of this work, as in the earlier development.
+- **Why:** The pipeline was meant to be generic; only the expansion layout was ever built (D-074 deferred the rest to M6).
+- **Cost if wrong / revisit when:** the "latest" versions move; re-check at the start of each ROM's onboarding.
+- **Refs:** docs/superpowers/specs/2026-11-14-nuzlocke-pipeline-design.md §5.6, §8.
