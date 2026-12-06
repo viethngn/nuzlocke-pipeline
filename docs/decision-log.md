@@ -4195,3 +4195,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** D-361: symbols for a known ROM, discovery wherever they are missing or in doubt.
 - **Cost if wrong / revisit when:** local symbols with one definition (sLockFieldControls, sPartyMenuInternal) are trusted; confirm them in the live check (Task 11).
 - **Refs:** pipeline/rom/symbols.py, tests/test_symbols.py.
+
+### D-365 · 2026-12-06 · Vanilla RomTables: symbols first, value-checked, anchor finders as fallback; type ids kept as stored
+- **By:** claude
+- **Scope:** milestone M6, rom:emerald-us-f3ae0881 / general for pokeemerald
+- **Decision:** `discover_tables(rom, layout, symbols)` looks each vanilla table up by its pret symbol, checks it on known values (BULBASAUR/IVYSAUR, POUND/KARATE CHOP, MASTER BALL, evolutions, learnset pointers, the chart's first triples), and falls back to anchor finders on a missing symbol or a failed check, recording both in `evidence`. `RomTables` reads vanilla species (gSpeciesInfo, 28 bytes, names in gSpeciesNames), moves (gBattleMoves, 12 bytes, category by type, power 0 shown as Status), abilities, items (44 bytes), learnsets, evolutions and the chart; ids 412+ are out of range. Type ids stay as stored (Normal = 0); `RomTables.type_names` gives the vanilla names. `nuz tables` records `mechanics.engine = "pokeemerald"` for a vanilla profile.
+- **Why:** D-361. Known-value checks stop a wrong symbol reading as plausible data.
+- **Cost if wrong / revisit when:** counts are fixed at Emerald's (shortcut comments): FireRed and Ruby/Sapphire need their own. Move effect names, descriptions and TM moves are not read yet (Task 5). Other callers of the expansion `TYPE_NAMES` need the vanilla names (Task 9). `named` counts are 0 on vanilla (cosmetic).
+- **Refs:** pipeline/rom/tables.py, pipeline/cli.py, tests/test_tables_vanilla.py.
