@@ -128,7 +128,38 @@ def test_vanilla_move_effects(ext):   # pret battle_moves.h:679 MOVE_EMBER, :692
     assert ext.tables.move(53).name == "FLAMETHROWER" and ext.tables.move(53).effect_name == "EFFECT_BURN_HIT"
 
 
+def test_species_drop_placeholders(ext):   # pret species.h:257-281 SPECIES_OLD_UNOWN_B..: ids 252-276 are unused slots named "?"
+    assert not [v for v in ext.species.values() if v["name"].strip("?") == ""]
+    assert len(ext.species) == 386 and not any(str(i) in ext.species for i in range(252, 277))
+    assert "251" in ext.species and "277" in ext.species     # Celebi, Treecko: the ids around the gap stay
+
+
 def test_extract_checks_pass(ext):
-    # Exp. Candy does not exist in Gen 3, yet step_items still records that check (known false failure on vanilla)
-    bad = [c for c in ext.report.checks if not c[1] and not c[0].startswith("Exp. Candy")]
-    assert not bad, bad
+    # Gen 3 has no Exp. Candy: the step must not record its check on vanilla (no failure to skip around)
+    assert not [c for c in ext.report.checks if not c[1]], [c for c in ext.report.checks if not c[1]]
+    assert not [c for c in ext.report.checks if c[0].startswith("Exp. Candy")]
+
+
+def test_exp_candy_check_still_recorded_on_expansion(tmp_path, monkeypatch):
+    """A Seaglass-shaped (non-vanilla) ctx: step_items still records the Exp. Candy check (stubbed finders, no ROM)."""
+    from types import SimpleNamespace
+
+    import pipeline.rom.extract.battle_facts as bf
+    import pipeline.rom.extract.items as it
+    import pipeline.rom.extract.output as out
+    import pipeline.rom.profile as pm
+    from pipeline.rom.extract.output import Report
+
+    monkeypatch.setattr(it, "find_item_fields", lambda rom, t: ({"price": -0x14}, ["stub"], []))
+    monkeypatch.setattr(it, "find_exp_share", lambda rom, t: {"kind": "key", "flag": 1, "evidence": []})
+    monkeypatch.setattr(it, "find_field_poison", lambda rom: {"kind": "hp1", "evidence": []})
+    monkeypatch.setattr(it, "decode_items", lambda ctx, fields, sources: {})
+    monkeypatch.setattr(bf, "record_exp_candy", lambda mech, rom, items: {"values": [], "evidence": ["none"]})
+    monkeypatch.setattr(out, "write_json", lambda *a: None)
+    monkeypatch.setattr(pm, "save_profile", lambda p: None)
+    ctx = SimpleNamespace(rom=None, rom_id="x", report=Report(), data={"areas": [], "script_events": []},
+                          profile=SimpleNamespace(rom_tables={"items": {}}, mechanics={}),
+                          tables=SimpleNamespace(vanilla=False, _cache={}))
+    it.step_items(ctx)
+    assert [c[:2] for c in ctx.report.checks if c[0].startswith("Exp. Candy")] == \
+        [("Exp. Candy exp table known (ROM, or a measured one kept)", False)]

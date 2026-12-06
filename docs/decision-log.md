@@ -4211,3 +4211,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** D-361; Task 5 of the M6 vanilla plan.
 - **Cost if wrong / revisit when:** item `effect` is `{}` (gItemEffectTable unread); secondary id and egg groups are not written; species 252-276 are pret's unused placeholders and appear as "?"; the "Exp. Candy exp table known" check fails on vanilla (no Exp. Candy in Gen 3) and must be skipped, not failed.
 - **Refs:** pipeline/rom/extract/{__init__,species,items,learnsets}.py, pipeline/rom/tables.py, tests/test_extract_vanilla_basic.py.
+
+### D-367 · 2026-12-06 · Vanilla extract part 2: trainers, encounters, trades; placeholder species dropped; no Exp. Candy check on vanilla
+- **By:** claude
+- **Scope:** milestone M6, rom:emerald-us-f3ae0881 / general for pokeemerald
+- **Decision:** On a vanilla profile `trainers`, `encounters` and `trades` read gTrainers (40-byte struct, four party-mon variants, 855 trainers), gTrainerClassNames (66), gWildMonHeaders (124 headers; slot rates are code constants, per the facts file) and sIngameTrades (4 x 60) by pret symbol with a value check, and by anchor search otherwise; both routes are recorded in `evidence`. Same json keys as Seaglass; nature and ability are null (vanilla derives them from the personality). Species ids 252-276 (pret's "?" placeholders) are not written (386 species). The "Exp. Candy exp table known" check is not recorded on vanilla (Gen 3 has no Exp. Candy).
+- **Why:** D-361; Task 6 and the Task 5 follow-ups. All 855 trainers and 124 headers were cross-checked against pret source.
+- **Cost if wrong / revisit when:** trainer, class-name and header counts are fixed at Emerald's (shortcut comments): FireRed and Ruby/Sapphire need their own. Altering Cave's 9 headers are kept as `variants`. Rival and Steven decode to the class "Pkmn Trainer" (pret's own name for TRAINER_CLASS_RIVAL). A vanilla boss's nature and ability stay unknown to the calc (it already takes the worst case).
+- **Refs:** pipeline/rom/extract/{trainers,encounters,trades,species,items}.py, tests/test_extract_vanilla_world.py.

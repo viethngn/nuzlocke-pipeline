@@ -98,6 +98,17 @@ def _finders() -> dict[str, Callable]:
             "static_mon_special": find_static_mon_special, "tile_attributes": find_tile_attributes}
 
 
+def _vanilla_finders(profile) -> dict[str, Callable]:
+    """The pokeemerald trainer finders (pret symbols, value-checked) in place of the expansion ones."""
+    from functools import partial
+
+    from pipeline.rom.extract.trainers import find_trainer_class_names_vanilla, find_trainers_vanilla
+    from pipeline.rom.layout import load_layout
+    layout = load_layout(profile)
+    return {"trainers": partial(find_trainers_vanilla, layout=layout),
+            "trainer_class_names": partial(find_trainer_class_names_vanilla, layout=layout)}
+
+
 def step_writing(output: str) -> str | None:
     """The step that writes extracted/<output>.json (for `--only`)."""
     return output if output in STEPS else next((n for n, s in STEPS.items() if output in s.writes), None)
@@ -146,7 +157,8 @@ def run_extract(rom_id: str, only: list[str] | None) -> int:
     rom = RomImage(roms[0])
     report = Report()
     missing = []
-    for name, finder in _finders().items():
+    finders = _finders() | (_vanilla_finders(profile) if profile.layout == "vanilla" else {})
+    for name, finder in finders.items():
         if name not in profile.rom_tables:
             found = finder(rom, trainers=profile.rom_tables.get("trainers")) \
                 if name == "trainer_class_names" else finder(rom)
