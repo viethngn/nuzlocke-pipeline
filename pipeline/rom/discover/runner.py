@@ -152,7 +152,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
     def s_battle_text_wait():   # presses nothing: reads a text page, then an open yes/no box
         if only is None:
             return False
-        return step_battle_text_wait(c, ask, out, RomImage(rom_path) if rom_path is not None else None)
+        return step_battle_text_wait(c, ask, out, RomImage(rom_path) if rom_path is not None else None, profile)
 
     def s_egg_hatch():          # presses nothing: reads the hatch scene at its nickname question
         if only is None:

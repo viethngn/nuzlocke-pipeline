@@ -7,8 +7,10 @@ pages an unknown "?" line, only after it has seen both, live:
   1. a plain battle text page waiting for A (a trainer's "... would like to battle!" or defeat line, before any A):
      exactly one of the first printers is window 0's (windowId byte 0), active and in a wait state;
   2. a real battle yes/no box open: callback2 battle, the controller == ``battle_signatures.yes_no``, a known prompt
-     text, and a printer of another window whose last string was the box's own "Yes/No" (ROM): that same window-0
-     printer is NOT waiting.
+     text, and the box itself: with `mechanics.battle_prompts` in the profile the battle script's box state (yesnobox,
+     trygivecaughtmonnick, ... at state 1, as learn_move reads it; D-373), else a printer of another window whose last
+     string was the box's own "Yes/No" (ROM; on vanilla that print has finished and no printer is active): that same
+     window-0 printer is NOT waiting.
 The recorded ``gTextPrinters`` address (the fishing check) may be sTempTextPrinter, which sits right before
 sTextPrinters on expansion (its windowId follows every print): the step finds window 0's printer by its bytes and
 never assumes an index.
@@ -23,6 +25,7 @@ from pipeline.battle.screen import (PRINTER_ACTIVE, PRINTER_SIZE, PRINTER_STATE,
 from pipeline.emu.client import EmuClient
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.discover.core import Ask, Found
+from pipeline.rom.discover.learn_move import _script_box
 from pipeline.world.rom_image import RomImage
 
 CANDIDATES = 3           # printer entries looked at from the recorded gTextPrinters address
@@ -49,7 +52,7 @@ def _last_string(rom: RomImage, cur: int) -> str | None:
     return flat(decode_text(rom.bytes_at(start, end - start + 1)))
 
 
-def step_battle_text_wait(c: EmuClient, ask: Ask, out: Found, rom: RomImage | None) -> bool:
+def step_battle_text_wait(c: EmuClient, ask: Ask, out: Found, rom: RomImage | None, profile=None) -> bool:
     gm, ctrl, text, prn = (out.symbols.get(n) for n in
                            ("gMain", "gBattlerControllerFuncs", "gDisplayedStringBattle", "gTextPrinters"))
     bat, yes_no = out.mode_signatures.get("battle"), out.battle_signatures.get("yes_no")
@@ -78,12 +81,18 @@ def step_battle_text_wait(c: EmuClient, ask: Ask, out: Found, rom: RomImage | No
     ask("Now open a real battle yes/no box and leave it unanswered ('Use next POKéMON?', 'Give a nickname to the "
         "captured X?' or 'Delete a move to make room for X?'), with YES/NO showing; then press Enter")
     cb, fn, shown, ps = screen()
-    box = [p for p in ps if p[PRINTER_WINDOW] != 0
-           and _last_string(rom, struct.unpack_from("<I", p)[0]) == "yes no"]
+    kind = _script_box(c, profile)      # "unread" without battle_prompts: the printer text proves the box instead
+    if kind == "unread":
+        box = [p for p in ps if p[PRINTER_WINDOW] != 0
+               and _last_string(rom, struct.unpack_from("<I", p)[0]) == "yes no"]
+        proof = f"'Yes/No' printed to window {box[0][PRINTER_WINDOW]}" if box else None
+    else:
+        proof = f"battle script {kind} box open" if kind else None
     known = any(pat in shown for pat, _ in PROMPT_KINDS)
-    if cb != bat or fn != yes_no or not known or not box:
+    if cb != bat or fn != yes_no or not known or proof is None:
         out.pending[TEXT_WAIT] = (f"yes/no box not proven open: callback2 0x{cb:08X}, controller 0x{fn:08X}, text "
-                                  f"{shown[:50]!r}, printers {[_desc(p) for p in ps]}; nothing written")
+                                  f"{shown[:50]!r}, battle script box {kind!r}, printers {[_desc(p) for p in ps]}; "
+                                  "nothing written")
         return False
     if ps[k][PRINTER_WINDOW] != 0 or printer_paging(ps[k]):
         out.pending[TEXT_WAIT] = (f"at the open yes/no box ({shown[:50]!r}) printer +0x{k * PRINTER_SIZE:X} reads "
@@ -92,6 +101,6 @@ def step_battle_text_wait(c: EmuClient, ask: Ask, out: Found, rom: RomImage | No
     out.pending.pop(TEXT_WAIT, None)
     out.mechanics[TEXT_WAIT] = {
         "kind": "verified", "printer": f"0x{prn.addr + k * PRINTER_SIZE:08X}",
-        "evidence": [page, f"yes/no box {shown[:60]!r} (controller yes_no, 'Yes/No' printed to window "
-                           f"{box[0][PRINTER_WINDOW]}): printer +0x{k * PRINTER_SIZE:X} {_desc(ps[k])}"]}
+        "evidence": [page, f"yes/no box {shown[:60]!r} (controller yes_no, {proof}): "
+                           f"printer +0x{k * PRINTER_SIZE:X} {_desc(ps[k])}"]}
     return True

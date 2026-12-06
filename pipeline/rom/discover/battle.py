@@ -698,6 +698,9 @@ def step_trainer(c: EmuClient, ask: Ask, out: Found) -> bool:
         near = [a for a in cands if EWRAM[0] <= a < bm.addr and bm.addr - a <= 0x1000]
         if len(near) == 1:
             pick = near
+    pret = pret_tiebreak(out.sha1, "gBattleTypeFlags", cands) if len(pick) != 1 else None
+    if pret is not None:
+        pick = [pret[0]]
     if len(pick) != 1:
         out.pending["gBattleTypeFlags"] = ("u32 with bit 3 set in the trainer battle and the same "
                                            "value minus bit 3 in the wild battle; " + _cands(cands))
@@ -707,9 +710,10 @@ def step_trainer(c: EmuClient, ask: Ask, out: Found) -> bool:
     v = struct.unpack("<I", _read(trainer, addr, 4))[0]
     w = struct.unpack("<I", _read(wild, addr, 4))[0]
     others = [a for a in cands if a != addr]
-    note = (f"; {len(cands)} candidate(s), nearest below gBattleMons chosen over "
+    how = "pret symbol" if pret is not None else "nearest below gBattleMons"
+    note = (f"; {len(cands)} candidate(s), {how} chosen over "
             + ", ".join(f"0x{a:08X}" for a in others)) if others else "; 1 candidate"
     out.add("gBattleTypeFlags", addr, 4,
             f"u32 0x{w:X} in a wild battle, 0x{v:X} (bit 3, BATTLE_TYPE_TRAINER, set) in a "
-            "trainer battle" + note)
+            "trainer battle" + note, *([pret[1]] if pret is not None else []))
     return True
