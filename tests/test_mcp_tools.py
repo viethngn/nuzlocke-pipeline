@@ -282,6 +282,9 @@ def test_get_state_grid_and_object_rows(monkeypatch):
     monkeypatch.setattr(mcp_server, "nearest_tiles", lambda *a: [])
     out = _wire("get_state", {"detail": "grid"})
     assert out["grid"]["rows"] == ["@"] and "objects" not in out
+    route = _wire("get_state", {"detail": "route"})["route"]
+    assert route["grid"]["rows"] == ["@"]
+    assert route["current"]["pos"] == [2, 3]
     assert _wire("get_state", {"detail": True})["objects"] == [{"id": 1, "kind": "npc"}]
     assert "error" in mcp_server.get_state("map")
 
@@ -546,7 +549,7 @@ def test_battle_preview_first_after_restart_gets_the_rules_hooks(monkeypatch, tm
     monkeypatch.setattr("pipeline.battle.actor.BattleActor", Actor)
     monkeypatch.setattr("pipeline.rom.tables.RomTables", lambda rom, p: None)
     monkeypatch.setattr("pipeline.calc.service.CalcService", lambda **kw: None)
-    monkeypatch.setattr("pipeline.battle.preview.type_chart_patch", lambda t: None)
+    monkeypatch.setattr("pipeline.battle.preview.type_chart_patch", lambda t, gen=9: None)
 
     class Ex(Executor):
         def battle_preview(self):

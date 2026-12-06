@@ -3,7 +3,22 @@ import readline from 'node:readline';
 import { calculate, Generations, Pokemon, Move, Field, toID } from '@smogon/calc';
 import mechUtil from '@smogon/calc/dist/mechanics/util.js';
 
-const gen = Generations.get(9);
+// The ROM's mechanics generation (init.gen, profile.mechanics.gen); Gen 9 until told. A type the generation lacks
+// (Fairy before Gen 6) is added by the ROM's full chart in the same init (extraTypes).
+let gen, nativeType;
+const extraTypes = {};
+function useGen(num) {
+  gen = Generations.get(num);
+  nativeType = gen.types.get.bind(gen.types);
+  gen.types.get = (id) => nativeType(id) || extraTypes[id];
+}
+useGen(9);
+
+function checkTypes(types) {
+  for (const t of types) {
+    if (t && !gen.types.get(toID(t))) throw new Error(`type ${t} is unknown to the Gen ${gen.num} calc and the ROM chart`);
+  }
+}
 
 // The game writes these switch-in raises into statStages (battle_util.c; Wind Rider also when Tailwind starts),
 // and we send the RAM stages as `boosts`, so calculate() must not add them again. Its callers read these through
@@ -39,6 +54,7 @@ function buildPokemon(spec) {
   if (Object.keys(ov).length) opts.overrides = ov;
   const mon = new Pokemon(gen, spec.species, opts);
   if (Array.isArray(o.types) && o.types.length) pinTypes(mon, o.types.slice(0, 2));
+  checkTypes(mon.types);
   return mon;
 }
 
@@ -47,6 +63,9 @@ function buildMove(spec, attacker, hits) {
   const ov = {};
   // target: the doubles preview pins spread (x0.75 in Doubles) from the ROM's target bits, not the calc's data
   for (const k of ['basePower', 'type', 'category', 'target']) if (o[k] !== undefined) ov[k] = o[k];
+  // Gen 1-3: a damaging move's category is its type's (the calc's own rule); a type the generation lacks keeps the ROM's
+  if (gen.num < 4 && ov.category && ov.category !== 'Status' && ov.type && nativeType(toID(ov.type))) delete ov.category;
+  if (ov.type) checkTypes([ov.type]);
   const opts = Object.keys(ov).length ? { overrides: ov } : {};
   if (spec.isCrit) opts.isCrit = true;
   const a = attacker || {};
@@ -68,8 +87,10 @@ function hitRange(spec, attacker) {
   return [lo, hi];
 }
 
-// The game's odds of each rolled hit count (expansion 1.9.3): 2-5 at 35/35/15/15%, Loaded Dice 4-5 at half each.
+// The game's odds of each rolled hit count (expansion 1.9.3): 2-5 at 35/35/15/15%, Loaded Dice 4-5 at half each;
+// Gen 1-4: 3/8, 3/8, 1/8, 1/8.
 const HIT_ODDS = { 2: 0.35, 3: 0.35, 4: 0.15, 5: 0.15 };
+const OLD_HIT_ODDS = { 2: 0.375, 3: 0.375, 4: 0.125, 5: 0.125 };
 
 // The OHKO chance of a rolled hit count, each count's chance weighted by its odds; text "OHKO on 4 or 5 hits (30%)".
 // Unchanged when every count is a sure OHKO. The row's numbers stay at the most hits (the safe side).
@@ -87,7 +108,7 @@ function weightedOHKO(ko, req, attacker, defender, field, hits) {
     } catch (_) {}
     if (typeof c !== 'number') return ko;  // the library could not put a number on it: keep its text
     if (c > 0) on.push(n);
-    chance += c * (loaded ? 0.5 : HIT_ODDS[n]);
+    chance += c * (loaded ? 0.5 : (gen.num < 5 ? OLD_HIT_ODDS : HIT_ODDS)[n]);
   }
   if (chance >= 0.9999) return ko;
   const list = on.length > 1 ? `${on.slice(0, -1).join(', ')} or ${on[on.length - 1]}` : `${on[0]}`;
@@ -158,13 +179,22 @@ function buildField(f) {
   return new Field(o);
 }
 
-// {"init": {"typeChart": {Attacker: {Defender: mult}}}} patches cells of the Gen 9 chart (ROM differences).
+// {"init": {"gen": n, "typeChart": {Attacker: {Defender: mult}}}}: the calc's generation, then chart cells to patch
+// (the ROM differences from Gen 9; for another generation the ROM's whole chart). With a gen, answers the names that
+// generation knows ({kind: {id: name}}): a name it lacks is sent as a stand-in or flagged, as for Gen 9.
 function applyInit(init) {
+  if (init.gen !== undefined) useGen(init.gen);
   for (const [atk, row] of Object.entries(init.typeChart || {})) {
-    const t = gen.types.get(atk.toLowerCase());
-    if (!t) throw new Error(`unknown type ${atk}`);
+    const id = toID(atk);
+    const t = gen.types.get(id) || (extraTypes[id] = { kind: 'Type', id, name: atk, effectiveness: {} });
     for (const [def, mult] of Object.entries(row)) t.effectiveness[def] = mult;
   }
+  if (init.gen === undefined) return undefined;
+  const names = {};
+  for (const k of ['species', 'moves', 'abilities', 'items']) {
+    names[k] = Object.fromEntries([...gen[k]].map((x) => [x.id, x.name]));
+  }
+  return names;
 }
 
 // Why a 0-damage move does nothing: a type immunity (the calc's own chart), else the defender's ability when the
@@ -196,8 +226,8 @@ function handle(line) {
   const id = req && req.id !== undefined ? req.id : null;
   if (req && req.init) {
     try {
-      applyInit(req.init);
-      return { id, ok: true, init: true };
+      const names = applyInit(req.init);
+      return { id, ok: true, init: true, ...(names ? { names } : {}) };
     } catch (e) {
       return { id, ok: false, error: String((e && e.message) || e) };
     }

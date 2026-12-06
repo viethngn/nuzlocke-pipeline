@@ -46,6 +46,8 @@ class RunLedger:
         self.boxed: set[int] = set()                 # mon_keys the log put in a PC box (deposited, caught or given there)
         self._enc_area: dict[str, str | None] = {}   # encounter event id -> its area key
         self.run_over = False
+        self.run_status: str | None = None
+        self.run_ended: str | None = None
         self.balls_received: str | None = None       # event id that first showed the run owns Poké Balls
         self.badges = 0
         self.starter: int | None = None              # species id of the `why: starter` gift
@@ -62,6 +64,7 @@ class RunLedger:
         # (badges, trainer text or None, outcome, lead species or None) of each trainer battle's end: the evidence
         # past the last badge
         self.trainer_battles: list[tuple[int, str | None, str | None, int | None]] = []
+        self.trainer_begun: list[dict] = []          # the logged trainer identity and pre-entry party for each start
         self._battle_faints: list[dict] = []         # faint events of the latest battle
         # the latest battle_end and the judgement it may still lack: {end, encounter, faints, whiteout}
         self.tail: dict | None = None
@@ -74,10 +77,18 @@ class RunLedger:
         return led
 
     @property
-    def trainer_begun(self) -> list:
-        """trainer_battles plus the open trainer battle (outcome None): the battles that have begun (D-339)."""
-        now = self.battle_open and self.battle_kind == "trainer"
-        return self.trainer_battles + ([(self.badges, self._trainer, None, self._lead)] if now else [])
+    def open_trainer(self) -> dict | None:
+        if self.battle_open and self.battle_kind == "trainer" and self.trainer_begun:
+            return self.trainer_begun[-1]
+        return None
+
+    @property
+    def run_over_message(self) -> str | None:
+        if not self.run_over:
+            return None
+        if self.run_status == "abandoned":
+            return f"the run has ended ({self.run_status}); no further play"
+        return RUN_OVER
 
     def key(self, m) -> int | None:
         """mon_key of a party/box mon or of an event's data (old events with no species fold to the personality)."""
@@ -100,14 +111,22 @@ class RunLedger:
             opp = d.get("opponent") or []
             self._lead = opp[0].get("species") if opp and isinstance(opp[0], dict) else None
             self._battle_faints, self.tail = [], None
+            if self.battle_kind == "trainer":
+                evidence = {k: d[k] for k in ("trainer", "trainer_id", "trainers", "party", "party_unreadable", "late")
+                            if k in d}
+                self.trainer_begun.append({**evidence, "badges": self.badges, "battle_start": self.open_start,
+                                           "lead": self._lead})
         elif t == "rule_note" and d.get("note") == "catch_unread_closed" and self.catch_unread is not None \
                 and self.catch_unread.get("id") == d.get("catch"):
             self.catch_unread = None
-        elif t == "battle_info" and self.battle_open and d.get("trainer"):    # the intro text read after the start
+        elif t == "battle_info" and self.battle_open and d.get("trainer") and d.get("battle_start") in (None, self.open_start):
             self._trainer = d["trainer"]
             self.last_battle["trainer"] = d["trainer"]
+            if (battle := self.open_trainer) is not None:
+                battle.update({k: d[k] for k in ("trainer", "trainer_id", "trainers") if k in d})
         elif t == "battle_end":
-            if self.battle_kind == "trainer":
+            if (battle := self.open_trainer) is not None:
+                battle.update(outcome=d.get("outcome"), battle_end=ev.get("id"))
                 self.trainer_battles.append((self.badges, self._trainer, d.get("outcome"), self._lead))
             self.tail = {"end": ev, "encounter": self.open_encounter, "faints": list(self._battle_faints),
                          "whiteout": False}
@@ -204,8 +223,11 @@ class RunLedger:
             self.faint_data.pop(self.key(d), None)
         elif t == "badge":
             self.badges = max(self.badges, int(d.get("badge") or 0))
-        elif t == "run_end":
-            self.run_over = True
+        elif t == "run_end" and not self.run_over and self.run_status != "won":
+            # a win settles the run but locks nothing: post-game play goes on (a later loss is only noted)
+            self.run_status = d.get("status") or "lost"
+            self.run_ended = d.get("ended") or ev.get("t")
+            self.run_over = self.run_status != "won"
 
     def _exempt(self, k: int) -> None:
         """D-330: a catch on an exempt map is kept, named and never fielded, as an unusable gift (D-177)."""

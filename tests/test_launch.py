@@ -252,3 +252,29 @@ def test_unknown_rom_refused_before_run_check(run_env, monkeypatch, tmp_path_fac
         launch.start("t", "nope", False)
     assert "unknown rom id 't'" in str(e.value)
     _refused(root, calls, "nope")
+
+
+@pytest.mark.parametrize("last", [{"type": "goal_start", "data": {"tool": "walk_to"}},
+                                  {"type": "goal_end", "data": {"tool": "walk_to", "status": "error"}}])
+def test_stop_saves_a_state_before_killing_even_after_an_unfinished_goal(monkeypatch, tmp_path, last):
+    import json
+    run = tmp_path / "roms" / "x" / "runs" / "run-001"
+    run.mkdir(parents=True)
+    (run / "events.jsonl").write_text(json.dumps({"id": "e000001", **last}) + "\n")
+    monkeypatch.setattr(launch, "rom_dir", lambda rom: tmp_path / "roms" / rom)
+    order = []
+
+    class Client:
+        def __init__(self, **kw): pass
+        def ping(self): pass
+        def save_state(self, path): order.append(("save", path))
+        def close(self): pass
+
+    monkeypatch.setattr(launch, "EmuClient", Client)
+    monkeypatch.setattr(launch, "_kill_mgba", lambda pid: order.append(("kill", pid)))
+    sess = tmp_path / "session.json"
+    sess.write_text('{"pid": 7, "rom_id": "x", "run_id": "run-001"}')
+    monkeypatch.setattr(launch, "SESSION", sess)
+    launch.stop()
+    assert [o[0] for o in order] == ["save", "kill"]
+    assert order[0][1].startswith(str(run / "saves" / "stop-")) and not sess.exists()

@@ -108,14 +108,17 @@ def test_cli_recover_needs_reason():
         build_parser().parse_args(["recover", "rom", "run-001"])
 
 
-def test_cli_recover_refuses_a_run_the_session_is_not_playing(tmp_path, monkeypatch, capsys):
+def test_cli_recover_refuses_a_run_the_session_is_not_playing(tmp_path, monkeypatch, capsys, real_active_run):
+    import json
+
     import pipeline.cli as cli
     import pipeline.emu.client as emu
     import pipeline.run.context as ctx
+    from pipeline.launch import launch
     runs = tmp_path / "roms" / "rom" / "runs"
     monkeypatch.setattr(ctx, "run_dir", lambda rom, run: runs / run)
-    session = []                                     # stands in for .nuz/session.json
-    monkeypatch.setattr(ctx, "active_run", lambda: session[-1] if session else None)
+    session = tmp_path / "session.json"               # stands in for .nuz/session.json
+    monkeypatch.setattr(launch, "SESSION", session)
     for run in ("run-A", "run-B"):
         (runs / run / "saves").mkdir(parents=True)
         (runs / run / "saves" / "stop-x.ss0").write_bytes(b"1")
@@ -124,13 +127,14 @@ def test_cli_recover_refuses_a_run_the_session_is_not_playing(tmp_path, monkeypa
     monkeypatch.setattr(emu, "EmuClient", lambda: c)
     argv = ["recover", "rom", "run-A", "--reason", "x"]
     assert cli.main(argv) != 0                       # no session at all
-    session.append(ctx.RunRef("rom", "run-B", runs / "run-B"))
+    session.write_text('{"rom_id":"rom","run_id":"run-B"}')
     assert cli.main(argv) != 0                     # the emulator plays run B
     assert "run-B" in capsys.readouterr().err
     assert c.loaded == [] and not (runs / "run-A" / "events.jsonl").exists()
-    session.append(ctx.RunRef("rom", "run-A", runs / "run-A"))
+    session.write_text('{"rom_id":"rom","run_id":"run-A"}')
     assert cli.main(argv) == 0
     assert len(c.loaded) == 1 and (runs / "run-A" / "events.jsonl").exists()
+    assert json.loads(session.with_name("operator.json").read_text())["revision"] == 1
 
 
 def _goals(tmp_path):
@@ -167,3 +171,15 @@ def test_milestone_and_trainer_saves_never_pruned(tmp_path):
         p.drop_goal(f"e{i:06d}") if i % 2 else None
     assert all((tmp_path / k).exists() for k in keep)
     assert len(_goals(tmp_path)) <= 6
+
+
+def test_recover_loads_a_legacy_save_after_an_unfinished_goal(tmp_path):
+    d = run_dir(tmp_path)
+    with EventLog(d / "events.jsonl") as log:     # no checkpoint/save_sha256 fields, goal never ended
+        log.append("goal_start", {"tool": "walk_to"})
+    old, new = d / "saves" / "goal-e000001.ss0", d / "saves" / "battle-e000002.ss0"
+    old.write_bytes(b"1"); new.write_bytes(b"2")
+    os.utime(old, (1, 1)); os.utime(new, (2, 2))
+    c = Client()
+    assert S.recover(c, d, "crash") == new and c.loaded == [str(new)]
+    assert EventLog(d / "events.jsonl").since(None)[-1]["data"] == {"reason": "crash", "state": "saves/battle-e000002.ss0"}

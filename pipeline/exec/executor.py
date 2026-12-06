@@ -19,6 +19,7 @@ from pipeline.exec.result import GRASS_HINT, goal_result
 from pipeline.exec.save import SaveMixin
 from pipeline.exec.travel import TravelMixin, _template_objs
 from pipeline.rom.profile import Profile
+from pipeline.run.route import observe_blocker, observe_route, plan_route
 from pipeline.state.reader import GameState, read_state
 from pipeline.world import behaviors as B
 from pipeline.world.graph import DYNAMIC_MAP, WARP_ID_NONE
@@ -186,12 +187,14 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         """The BattleActor, built on first use (ROM tables, and the calc service when it starts)."""
         if self._battle is None:
             from pipeline.battle.actor import BattleActor
+            from pipeline.battle.mechanics import rules_for
             from pipeline.battle.preview import type_chart_patch
             from pipeline.calc.service import CalcService
             from pipeline.rom.tables import RomTables
             tables = RomTables(self.rom, self.profile)
             try:
-                calc = CalcService(type_chart=type_chart_patch(tables))
+                gen = rules_for(self.profile)["gen"]     # the same generation as the battle rules (Gen 9 when unknown)
+                calc = CalcService(type_chart=type_chart_patch(tables, gen), gen=gen)
             except Exception:  # noqa: BLE001 - previews degrade to a plain summary without the calc
                 calc = None
             self._battle = BattleActor(self.client, self.profile, tables, calc, reader=self._read,
@@ -969,6 +972,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                         f"the walk reached {goal}, then a water current carried you on to {(st.x, st.y)}"
                         + ("" if was[:2] == (st.map_group, st.map_num) else f" of map {st.map_group}.{st.map_num}")
                         + ": the goal tile is on the current; look, then pick a calm tile")
+            observe_route(st)
             if grass and grass.get("needed") and hint is None:
                 hint = GRASS_HINT
             out = goal_result(status, goal_d, reason, steps, st, hint)
@@ -988,6 +992,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         s = self._state()
         if s.mode != "overworld":
             return res(*self._not_walkable(s))
+        plan_route(s, goal)
         if (s.x, s.y) != goal and (self._bike_state() or {}).get("mach"):
             # bike.c GetBikeCollisionAt: no-running and long-grass tiles are walls to a bike; the walk plans on foot
             off = self._use_bike(False)
@@ -1074,6 +1079,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                     return res("interrupted", "fainted", s)
             if self._locked(s):                 # a battle intro locks the field before gMain says battle
                 s = self._await_battle(s)
+            observe_route(s)
             if s.mode == "battle":
                 return res("interrupted", "battle", s)
             # after the lock wait: an arrow warp's fade can outlast the press's own wait (Petalburg Gym 8.1)
@@ -1103,6 +1109,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             nonlocal steps
             if goal_arrow is None:
                 return res("done", "reached", s)
+            plan_route(s, goal, ARROW_TO_KEY[goal_arrow], goal)
             if (a := self._arrival_stop(s, world, [goal], goal, fight_trainers)) is not None:
                 out = res("interrupted", a[0], s, a[1])
                 out.update(a[2])
@@ -1183,6 +1190,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 out["moved"] = {"from": list(start), "steps": abs(s.x - start[0]) + abs(s.y - start[1])}
                 return out
             positions = _path_positions(world, (s.x, s.y), path)
+            if path:
+                plan_route(s, goal, path[0], positions[1])
             crossing = self._triggers_crossed(recs, crossed) if recs else []
             on = [w for w in watchers if w["tiles"] & set(positions[1:])]
             short, detour = None, {}        # a replan drops the first plan's detour: its numbers no longer hold
@@ -1358,6 +1367,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                     # what stood there now: an NPC may walk off (or onto) the tile before the walk ends
                     tx, ty = here[0] + DELTA[d][0], here[1] + DELTA[d][1]
                     o = _object_on(s.objects, (tx, ty))
+                    observe_blocker(s, d, (tx, ty), o)
                     bumps.append((*here, d, o and o.local_id, steps, bool(o and o.is_follower)))
                     replans += 1
                     if replans >= MAX_REPLANS:
@@ -1393,6 +1403,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         def res(status, reason, st, hint=None, **kw):
             if presses and st.mode == "overworld":
                 status, reason, hint, st = self._settled(st, status, reason, hint)
+            observe_route(st)
             out = {**goal_result(status, goal_d, reason, steps, st, hint), "presses": presses, **kw}
             if gates_turned:
                 out["gates_turned"] = gates_turned
@@ -1424,6 +1435,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         for _ in range(count):
             world = self.world_cache.get(self.client, self.profile, self.rom, s)
             here, nxt = (s.x, s.y), (s.x + dx, s.y + dy)
+            plan_route(s, goal, d, nxt)
             # every tile this press can carry you to: a ledge's landing, then ice or a current pushing on
             chain = [nxt]
             land = ledge_landing(world, *nxt, dx, dy, KEY_TO_ARROW[d], s.elevation) if world.in_bounds(*nxt) else None
@@ -1527,6 +1539,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             same_map = (s.map_group, s.map_num) == pm
             if same_map and s.mode == "overworld" and (s.x, s.y) in taken:
                 s = self._poll_map_change(pm)
+            observe_route(s)
             moved = abs(s.x - here[0]) + abs(s.y - here[1]) if same_map else 1
             steps += moved
             if room and same_map:

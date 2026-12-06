@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import atexit
+from contextvars import ContextVar
 import dataclasses
 import os
 
 import tempfile
+import threading
 from pathlib import Path
 
 import functools
@@ -25,6 +27,7 @@ from pipeline.rom.profile import ProfileError, load_profile
 from pipeline.exec.executor import Executor
 from pipeline.exec.menus import mark_start_menu
 from pipeline.exec.travel import wild_kw
+from pipeline.run import control
 from pipeline.launch.launch import find_rom
 from pipeline.state.reader import check_rom, read_state, start_menu_view
 from pipeline.world.rom_image import RomImage
@@ -41,7 +44,14 @@ def _compact_tool():
     def deco(fn):
         @functools.wraps(fn)
         def compact(*args, **kwargs):
-            out = fn(*args, **kwargs)
+            # read-only tools never wait on the machine-wide lock (a stale session can hold it while start.sh waits);
+            # screenshot logs an event, battle_preview drives the battle actor shared with play tools
+            if control.session_text() is None or (
+                    (fn.__doc__ or "").startswith("[look]") and fn.__name__ not in ("screenshot", "battle_preview")):
+                out = fn(*args, **kwargs)
+            else:
+                with control.operation_lock():
+                    out = fn(*args, **kwargs)
             return pydantic_core.to_json(out, fallback=str).decode() if isinstance(out, dict) else out
         _register(structured_output=False)(compact)
         return fn
@@ -50,40 +60,62 @@ def _compact_tool():
 
 mcp.tool = _compact_tool
 _ctx: dict = {}
+_goal_recorder = ContextVar("goal_recorder", default=None)
 
 
-def _profile_stamp(rom_id: str):
-    """profile.json's mtime/size plus .nuz/session.json's text: a `nuz discover` rewrite, or a start.sh of another run
-    or a new mGBA (new run_id/pid/started_at), means a context built for the old one."""
-    from pipeline.launch import launch
+def _profile_stamp(rom_id: str | None):
+    """Version of the ROM profile, emulator session, and operator handoff."""
     try:
-        st = (rom_dir(rom_id) / "profile.json").stat()
-    except OSError:
-        return None
-    try:
-        session = launch.SESSION.read_text()
-    except OSError:
-        session = None
-    return st.st_mtime_ns, st.st_size, session
+        st = (rom_dir(rom_id) / "profile.json").stat() if rom_id else None
+    except FileNotFoundError:
+        st = None
+    session = control.session_text()
+    return (st.st_mtime_ns if st else None, st.st_size if st else None, session,
+            control.operator_state(session).get("revision"))
+
+
+_ctx_lock = threading.RLock()
 
 
 def _get_ctx():
-    """Return (client, profile, executor); builds them after check_rom, and again when profile.json changed on disk
-    (`nuz discover` rewrote it) or the session switched run or emulator, except while a battle is open: the battle actor keeps its turn state until it ends."""
+    # tools run in worker threads and read-only ones skip operation_lock: serialize the refresh in-process
+    with _ctx_lock:
+        return _load_ctx()
+
+
+def _load_ctx():
+    """Revalidate every new emulator session. Defer only a profile edit during an open battle."""
     rom_id = os.environ.get("NUZ_ROM_ID")
-    if ("stamp" in _ctx and _ctx["stamp"] != _profile_stamp(rom_id)
-            and getattr(_ctx.get("recorder"), "_open_battle", None) is None):
+    stamp = _profile_stamp(rom_id)
+    old = _ctx.get("stamp")
+    changed_session = old is not None and old[2:] != stamp[2:]
+    changed_profile = old is not None and old[:2] != stamp[:2]
+    if changed_session or (changed_profile and getattr(_ctx.get("recorder"), "_open_battle", None) is None):
         _close_ctx()
-        if _ctx.get("client") is not None:
-            _ctx["client"].close()       # a new mGBA: reconnect lazily (the object stays, the recorder holds it)
-        for k in ("profile", "executor", "stamp", "lookup_tables"):   # everything built from the old profile
+        if changed_session and _ctx.get("client") is not None:
+            _ctx["client"].close()
+        for k in ("profile", "executor", "stamp", "lookup_tables"):
             _ctx.pop(k, None)
+        if changed_session:
+            for k in ("recorder", "recorder_key", "recorder_rules"):
+                _ctx.pop(k, None)
     if "executor" not in _ctx:
         if not rom_id:
             raise ProfileError("NUZ_ROM_ID is not set")
-        stamp = _profile_stamp(rom_id)   # taken before the read: a write during it is caught on the next call
+        port = None
+        if len(stamp) > 2 and stamp[2] is not None:
+            session = control.session_metadata(stamp[2])
+            if session["rom_id"] != rom_id:
+                raise ProfileError(f"the active session uses {session['rom_id']}, but NUZ_ROM_ID is {rom_id}")
+            port = session.get("port")
+            if port is not None and (type(port) is not int or not 1 <= port <= 65535):
+                raise ProfileError("invalid bridge port in session.json")
         profile = load_profile(rom_id)
-        client = _ctx.get("client") or EmuClient()   # the bridge socket does not depend on the profile
+        client = _ctx.get("client")
+        if port is not None and (client is None or client.port != port):
+            client = EmuClient(port=port)
+        elif client is None:
+            client = EmuClient()
         check_rom(client, profile)
         try:
             rom = RomImage(find_rom(rom_id))
@@ -135,32 +167,55 @@ class _LazyTables:
 
 
 def _recorder():
-    """The Recorder of the active run (one per run id), or one with run=None when no run is active."""
+    """Reuse rules throughout a goal. Between goals, a changed rules file rebuilds the engine."""
+    if (rec := _goal_recorder.get()) is not None:
+        return rec
+    with _ctx_lock:  # [look] tools in other worker threads build it too
+        return _build_recorder()
+
+
+def _build_recorder():
     from pipeline.run.context import active_run
     from pipeline.run.recorder import Recorder
 
     run = active_run()
     key = (run.rom_id, run.run_id) if run else None
+    try:
+        rules_text = (run.dir / "rules.yaml").read_text() if run else None
+    except FileNotFoundError:
+        rules_text = None
     rec = _ctx.get("recorder")
-    if rec is None or _ctx.get("recorder_key") != key:
+    old_rules = _ctx.get("recorder_rules")
+    if key is not None and _ctx.get("recorder_key") == key and old_rules is not None and rules_text is None:
+        raise ProfileError(f"rules.yaml disappeared for {run.run_id}; restore it before playing")
+    if rec is None or _ctx.get("recorder_key") != key or old_rules != rules_text:
         c, p, _ = _get_ctx()
         from pipeline.run.saves import SavePolicy
 
         engine = None
         if run:
+            import yaml
+
             from pipeline import paths
             from pipeline.nuzlocke.engine import RulesEngine
-            from pipeline.nuzlocke.rules import load_rules
+            from pipeline.nuzlocke.rules import Rules
 
-            engine = RulesEngine(run.dir, load_rules(run.dir), paths.rom_dir(run.rom_id) / "extracted")
+            try:
+                fields = yaml.safe_load(rules_text or "")
+                if fields is not None and not isinstance(fields, dict):
+                    raise ValueError("expected a YAML mapping")
+                rules = Rules.from_dict(fields or {})
+            except (yaml.YAMLError, ValueError, TypeError, AttributeError) as e:
+                raise ProfileError(f"invalid rules.yaml for {run.run_id}: {e}") from e
+            engine = RulesEngine(run.dir, rules, paths.rom_dir(run.rom_id) / "extracted")
             engine.pc_reader = lambda: _get_ctx()[2]._read_pc()
             engine.bag_reader = lambda: _get_ctx()[2]._read_bag()
-            engine.surf_reader = lambda: _get_ctx()[2]._on_water()   # a walk-started wild battle: land or water
+            engine.surf_reader = lambda: _get_ctx()[2]._on_water()
             engine.exp_share_reader = lambda: _get_ctx()[2].exp_share()
         rec = Recorder(c, p, _LazyTables(), run, saves=SavePolicy(c, run.dir) if run else None, engine=engine,
                        reader=lambda c, p: mark_start_menu(read_state(c, p), _get_ctx()[2]))
         rec.switch_ins_reader = lambda: getattr(_get_ctx()[2].battle, "turn_switch_ins", None)
-        _ctx["recorder"], _ctx["recorder_key"] = rec, key
+        _ctx["recorder"], _ctx["recorder_key"], _ctx["recorder_rules"] = rec, key, rules_text
     return rec
 
 
@@ -220,18 +275,29 @@ def _graveyard_ref():
     return getattr(getattr(eng, "rules", None), "graveyard_box", "last") or "last"
 
 
-def _play(tool: str, args: dict, fn):
-    """Run a play tool through the recorder; the tool's own result is unchanged apart from event_ids."""
+def _play(tool: str, args: dict, fn, *, operator: bool = False):
+    """Serialize goals with operator handoff, keeping one rules revision for each goal."""
     def run():
-        _get_ctx()
-        return _recorder().around(tool, args, fn)
+        with control.operation_lock():
+            paused = control.operator_state(control.session_text()).get("paused", False)
+            if paused != operator:
+                return {"status": "failed", "reason": "operator_paused" if paused else "operator_not_paused",
+                        "hint": ("Operator input is enabled. Run nuz operator resume to return control."
+                                 if paused else "Run nuz operator pause before sending operator input.")}
+            _get_ctx()
+            rec = _recorder()
+            token = _goal_recorder.set(rec)
+            try:
+                return rec.around(tool, args, fn)
+            finally:
+                _goal_recorder.reset(token)
     return _guard(run)
 
 
 def _guard(fn):
     try:
         return fn()
-    except (ProfileError, BridgeError, BridgeTimeout, OSError) as e:
+    except (ProfileError, BridgeError, BridgeTimeout, OSError, control.ControlError) as e:
         return {"error": str(e) or type(e).__name__}
 
 
@@ -398,9 +464,9 @@ def _add_evo_scene(ex, st, out: dict) -> None:
 
 @mcp.tool()
 def get_state(detail: bool | str = False) -> dict:
-    """[look] Current game state: mode, map, position, party; `map_name` (the map's own name) and `town`. In a battle it adds `battle`; after a lost run `run_over`. `detail`: False, True (adds `objects`: every object of the map with its kind, `exits`, the nearest `tall_grass` and `water`; outside the overworld and dialogue `objects_unavailable`) or "grid" (adds `grid`: a text picture of the room). Read-only. Details: help("walking")"""
-    if detail not in (True, False, "grid"):
-        return {"error": 'detail is true, false or "grid"'}
+    """[look] State: mode, map, position, party, map_name and town. Adds battle in combat and run_over after completion. detail: False, True (objects, exits, nearby tall_grass and water in the field), "grid" (room grid), or "route" (grid, observed movement and latest route stop). Read-only. Details: help("walking")"""
+    if detail not in (True, False, "grid", "route"):
+        return {"error": 'detail is true, false, "grid" or "route"'}
 
     def run():
         c, p, ex = _get_ctx()
@@ -410,9 +476,19 @@ def get_state(detail: bool | str = False) -> dict:
             if st.mode == "battle":
                 _add_battle_block(ex, out)
             _add_evo_scene(ex, st, out)
-            if detail == "grid":
-                out["grid"] = ex.room_grid(st) if st.mode in ("overworld", "dialogue") else \
-                    {"error": f"no room grid in mode {st.mode}"}
+            if detail in ("grid", "route"):
+                grid = ex.room_grid(st) if st.mode in ("overworld", "dialogue") else (
+                    {"error": f"no room grid in mode {st.mode}"})
+                if detail == "grid":
+                    out["grid"] = grid
+                else:
+                    from pipeline.run.context import active_run
+                    from pipeline.run.events import EventLog
+                    from pipeline.run.route import route_view
+
+                    ref = active_run()
+                    log = EventLog(ref.dir / "events.jsonl") if ref else None
+                    out["route"] = route_view(log, current=st.summary(), grid=grid)
             return _run_over(out, st)
         out = _map_place(p, st, _lean(dataclasses.asdict(st), _STATE_DEFAULTS))
         out.pop("flags", None)   # raw SaveBlock1 bytes: not JSON, and no use to the player (badges are decoded already)
@@ -471,8 +547,9 @@ def _map_place(p, st, out: dict) -> dict:
 
 
 def _run_over(out: dict, st) -> dict:
-    """A lost run says so in get_state: the play tools refuse with run_over from here on. An unusable gift in the
-    party adds its `warnings` line (D-206)."""
+    """Expose run completion, operator ownership and unusable Pokémon in live state."""
+    if control.operator_state(control.session_text()).get("paused"):
+        out["operator_paused"] = True
     eng = _recorder().engine
     if eng is None:
         return out
@@ -481,7 +558,7 @@ def _run_over(out: dict, st) -> dict:
         out["warnings"] = warnings
     if eng.ledger.run_over:
         from pipeline.nuzlocke.ledger import RUN_OVER
-        out["run_over"] = RUN_OVER
+        out["run_over"] = getattr(eng.ledger, "run_over_message", RUN_OVER)
     return out
 
 
@@ -489,6 +566,15 @@ def _run_over(out: dict, st) -> dict:
 def press_buttons(seq: list[dict]) -> dict:
     """[act] Raw escape hatch: [{"keys": ["A"], "hold": 6, "release": 6}, ...]. Keys: A, B, Select, Start, Right, Left, Up, Down, R, L (any case); hold and release 0..120 frames each, at most 50 steps. A bad step (or A+B+Start+Select, a soft reset) refuses the whole sequence with nothing pressed. Returns frame and state. Recorded as a manual_input event. Details: help("field")"""
 
+    return _press_buttons(seq)
+
+
+def operator_snapshot() -> dict:
+    c, p, ex = _get_ctx()
+    return mark_start_menu(read_state(c, p), ex).summary()
+
+
+def _press_buttons(seq: list[dict], *, operator: bool = False, reason: str | None = None) -> dict:
     def run():
         c, p, ex = _get_ctx()
         steps = [
@@ -504,7 +590,10 @@ def press_buttons(seq: list[dict]) -> dict:
             ex._battle._run_tries, ex._battle._items_unread = None, True
         return {"frame": frame, "state": mark_start_menu(st, ex).summary()}   # as get_state reports it (D-221)
 
-    return _play("press_buttons", {"seq": seq}, lambda: _guard(run))
+    args = {"seq": seq, **({"operator": True, "reason": reason} if operator else {})}
+    if operator:
+        return _play("press_buttons", args, lambda: _guard(run), operator=True)
+    return _play("press_buttons", args, lambda: _guard(run))
 
 
 @mcp.tool()

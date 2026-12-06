@@ -10,6 +10,13 @@
   },
   "mode_signatures": {},
   "hack_features": {},
+  "mechanics": {
+    "gen": 3,
+    "overrides": {},
+    "evidence": [
+      "vanilla pokeemerald (pret decomp): Gen 3 battle engine, type-based physical/special split, 2x critical hits"
+    ]
+  },
   "symbols": {
     "gPlayerParty": {
       "addr": "0x020244EC",

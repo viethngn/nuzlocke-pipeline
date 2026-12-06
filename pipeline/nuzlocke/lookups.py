@@ -18,7 +18,7 @@ from pipeline.exec.navigator import beaten_unknown
 from pipeline.names import norm_words
 from pipeline.nuzlocke.families import families as build_families
 from pipeline.nuzlocke.ledger import EXEMPT_CATCH, RUN_OVER, UNUSABLE_GIFT
-from pipeline.nuzlocke.rules import LIFTED, Rules, _beat, badge_count, cap_lifted
+from pipeline.nuzlocke.rules import LIFTED, Rules, _beat, badge_count, cap_lifted, league_victory
 from pipeline.nuzlocke.rules import level_cap as _level_cap
 from pipeline.nuzlocke.rules import segment_index
 from pipeline.rom.extract.story import METHOD_HM, METHOD_ROD, old_slug, slug
@@ -834,6 +834,10 @@ def boss_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
 
 
 def next_boss(ex: Extracted, ledger=None, state=None, rules: Rules | None = None) -> dict:
+    won = getattr(ledger, "run_status", None) == "won"
+    if won or (not getattr(ledger, "run_over", False) and league_victory(
+            ex.segments, ex.bosses, getattr(ledger, "trainer_begun", None))):
+        return {"status": "won", "completed": True, "badges": badge_count(None, ledger), "segment": None, "cap": None}
     badges = badge_count(state, ledger)
     if badges is None and state is not None:      # read, but the badges cannot be: no guess at the boss
         if lifted(ex, rules, None, ledger):
@@ -1184,7 +1188,7 @@ def team(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, tab
     if warnings := unusable_warnings(ex, ledger, state, rules):
         out["warnings"] = warnings
     if getattr(ledger, "run_over", False):
-        out["run_over"] = RUN_OVER
+        out["run_over"] = getattr(ledger, "run_over_message", None) or RUN_OVER
     _put_cap(out, cap, rules, state, ex, ledger)
     return out
 

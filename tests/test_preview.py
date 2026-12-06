@@ -260,6 +260,25 @@ def test_type_chart_patch_empty_for_gen9():
     assert type_chart_patch(t) == {"Fire": {"Water": 1.0}}
 
 
+def test_type_chart_patch_sends_the_whole_rom_chart_for_another_gen():
+    assert type_chart_patch(T, 3) == T.type_chart() and type_chart_patch(T, 9) == {}
+
+
+def test_a_species_move_ability_unknown_to_the_calc_gen_is_flagged():
+    """The names of an older calc generation (CalcService.names): what it lacks falls back and is flagged."""
+    known = {"species": {}, "moves": {}, "abilities": {}, "items": {}}
+    spec = to_calc_pokemon(bmon(1), T, **{f"known_{k}": known[k] for k in ("species", "abilities", "items")})
+    assert spec["species"] == "Mew" and spec["fallback"] is True
+    assert spec["ability_unmodelled"] == "Blaze" and "ability" not in spec
+    mv = to_calc_move({"name": "Flare Blitz", "type": "Fire", "category": "Physical", "power": 120}, {})
+    assert mv["name"] == "Tackle" and mv["fallback"] is True and mv["overrides"]["basePower"] == 120
+
+
+def test_an_item_unknown_to_the_calc_gen_is_flagged():
+    spec = to_calc_pokemon(bmon(1, item="Life Orb"), T, known_items={"leftovers": "Leftovers"})
+    assert "item" not in spec and spec["item_unmodelled"] == "Life Orb"
+
+
 # -- packets ---------------------------------------------------------------------------------
 
 def _opt(pk, label): return next(o for o in pk["options"] if o["option"] == label)
