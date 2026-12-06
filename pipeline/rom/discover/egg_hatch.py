@@ -27,7 +27,7 @@ def step_egg_hatch(c: EmuClient, ask: Ask, out: Found) -> bool:
     if missing:
         out.pending[SIGNATURE] = f"needs {', '.join(missing)} (run the earlier discovery steps); pressed nothing"
         return False
-    ask("On a test run, hatch an Egg (walk until \"Oh?\", page it) and stop on \"Would you like to nickname the newly "
+    ask("On a test run, hatch an Egg (walk until \"Oh?\" or \"Huh?\", page it) and stop on \"Would you like to nickname the newly "
         "hatched X?\" with YES/NO showing and the cursor on YES; press nothing more in the game, then press Enter")
     s = out.symbols
     cb2 = struct.unpack_from("<I", c.read(s["gMain"].addr, 8), 4)[0]

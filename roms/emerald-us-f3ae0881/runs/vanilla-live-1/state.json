@@ -1,30 +1,30 @@
 {
- "frame": 971338,
+ "frame": 112558,
  "mode": "overworld",
  "map": [
   0,
-  19
+  12
  ],
- "area": "route-104",
- "area_name": "Route 104",
+ "area": "lavaridge-town",
+ "area_name": "Lavaridge Town",
  "pos": [
-  29,
-  57
+  4,
+  11
  ],
  "party": [
   {
    "species": 286,
    "species_name": "POOCHYENA",
    "nickname": "POOCHYENA",
-   "level": 5,
-   "hp": 19,
-   "max_hp": 19,
+   "level": 13,
+   "hp": 33,
+   "max_hp": 33,
    "status": 0,
    "moves": [
     {
      "id": 33,
      "name": "TACKLE",
-     "pp": 35
+     "pp": 33
     },
     {
      "id": 336,
@@ -32,66 +32,14 @@
      "pp": 40
     },
     {
-     "id": 10,
-     "name": "SCRATCH",
-     "pp": 35
+     "id": 28,
+     "name": "SAND-ATTACK",
+     "pp": 15
     },
     {
-     "id": 45,
-     "name": "GROWL",
-     "pp": 40
-    }
-   ]
-  },
-  {
-   "species": 288,
-   "species_name": "ZIGZAGOON",
-   "nickname": "ZIGZAGOON",
-   "level": 2,
-   "hp": 13,
-   "max_hp": 13,
-   "status": 0,
-   "moves": [
-    {
-     "id": 33,
-     "name": "TACKLE",
-     "pp": 35
-    },
-    {
-     "id": 45,
-     "name": "GROWL",
-     "pp": 40
-    }
-   ]
-  },
-  {
-   "species": 183,
-   "species_name": "MARILL",
-   "nickname": "Calypso",
-   "level": 5,
-   "hp": 0,
-   "max_hp": 22,
-   "status": 0,
-   "moves": [
-    {
-     "id": 33,
-     "name": "TACKLE",
-     "pp": 29
-    },
-    {
-     "id": 111,
-     "name": "DEFENSE CURL",
-     "pp": 40
-    },
-    {
-     "id": 55,
-     "name": "WATER GUN",
-     "pp": 25
-    },
-    {
-     "id": 45,
-     "name": "GROWL",
-     "pp": 40
+     "id": 44,
+     "name": "BITE",
+     "pp": 21
     }
    ]
   },
@@ -99,19 +47,19 @@
    "species": 281,
    "species_name": "COMBUSKEN",
    "nickname": "COMBUSKEN",
-   "level": 21,
-   "hp": 56,
-   "max_hp": 58,
+   "level": 17,
+   "hp": 49,
+   "max_hp": 49,
    "status": 0,
    "moves": [
     {
      "id": 10,
      "name": "SCRATCH",
-     "pp": 27
+     "pp": 34
     },
     {
-     "id": 28,
-     "name": "SAND-ATTACK",
+     "id": 19,
+     "name": "FLY",
      "pp": 15
     },
     {
@@ -122,27 +70,81 @@
     {
      "id": 52,
      "name": "EMBER",
-     "pp": 24
+     "pp": 25
+    }
+   ]
+  },
+  {
+   "species": 288,
+   "species_name": "ZIGZAGOON",
+   "nickname": "ZIGZAGOON",
+   "level": 12,
+   "hp": 33,
+   "max_hp": 33,
+   "status": 0,
+   "moves": [
+    {
+     "id": 33,
+     "name": "TACKLE",
+     "pp": 35
+    },
+    {
+     "id": 45,
+     "name": "GROWL",
+     "pp": 40
+    }
+   ]
+  },
+  {
+   "species": 360,
+   "species_name": "WYNAUT",
+   "nickname": "Nausicaa",
+   "level": 5,
+   "hp": 24,
+   "max_hp": 24,
+   "status": 0,
+   "moves": [
+    {
+     "id": 150,
+     "name": "SPLASH",
+     "pp": 40
+    },
+    {
+     "id": 204,
+     "name": "CHARM",
+     "pp": 20
+    },
+    {
+     "id": 227,
+     "name": "ENCORE",
+     "pp": 5
     }
    ]
   }
  ],
- "badges": 0,
- "badge_numbers": [],
- "money": 540,
+ "badges": 6,
+ "badge_numbers": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6
+ ],
+ "money": 424,
  "goal": {
-  "tool": "learn_move",
+  "tool": "nickname",
   "args": {
-   "forget": 1,
-   "reason": "live check of D-376 forgot fallback"
+   "name": "Nausicaa",
+   "reason": null
   },
   "status": "done"
  },
- "level_cap": 15,
- "last_event_id": "e000500",
+ "level_cap": 42,
+ "last_event_id": "e001249",
  "nuzlocke": {
-  "areas_used": 3,
-  "families_caught": 5,
+  "areas_used": 4,
+  "families_caught": 6,
   "dead": [
    "Calypso"
   ],
@@ -154,9 +156,7 @@
    288,
    290
   ],
-  "over_cap": [
-   "COMBUSKEN"
-  ]
+  "over_cap": []
  },
  "bag": {
   "Items": [
@@ -168,20 +168,44 @@
   "Poké Balls": [
    [
     "POKé BALL",
-    7
+    8
    ]
   ],
-  "TM/HM": [],
+  "TM/HM": [
+   [
+    "TM28",
+    1
+   ],
+   [
+    "HM02",
+    1
+   ]
+  ],
   "Berries": [],
-  "Key Items": []
+  "Key Items": [
+   [
+    "MACH BIKE",
+    1
+   ]
+  ]
  },
  "team": [
   {
    "nickname": "POOCHYENA",
    "species": "POOCHYENA",
-   "level": 5,
-   "hp": 19,
-   "max_hp": 19,
+   "level": 13,
+   "hp": 33,
+   "max_hp": 33,
+   "status": null,
+   "dead": false,
+   "unusable": false
+  },
+  {
+   "nickname": "COMBUSKEN",
+   "species": "COMBUSKEN",
+   "level": 17,
+   "hp": 49,
+   "max_hp": 49,
    "status": null,
    "dead": false,
    "unusable": false
@@ -189,39 +213,29 @@
   {
    "nickname": "ZIGZAGOON",
    "species": "ZIGZAGOON",
-   "level": 2,
-   "hp": 13,
-   "max_hp": 13,
+   "level": 12,
+   "hp": 33,
+   "max_hp": 33,
    "status": null,
    "dead": false,
    "unusable": false
   },
   {
-   "nickname": "Calypso",
-   "species": "MARILL",
+   "nickname": "Nausicaa",
+   "species": "WYNAUT",
    "level": 5,
-   "hp": 0,
-   "max_hp": 22,
-   "status": null,
-   "dead": true,
-   "unusable": false
-  },
-  {
-   "nickname": "COMBUSKEN",
-   "species": "COMBUSKEN",
-   "level": 21,
-   "hp": 56,
-   "max_hp": 58,
+   "hp": 24,
+   "max_hp": 24,
    "status": null,
    "dead": false,
    "unusable": false
   }
  ],
  "pc": {
-  "current_box": 1,
+  "current_box": 3,
   "counts": {
-   "BOX1": 0,
-   "BOX2": 1,
+   "BOX1": 1,
+   "BOX2": 0,
    "BOX3": 0,
    "BOX4": 0,
    "BOX5": 0,

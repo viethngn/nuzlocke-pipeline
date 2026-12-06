@@ -421,7 +421,7 @@ TOPICS: dict[str, dict] = {
                        "text on screen, the tile the walk stopped on and the one it was heading for, and says when a "
                        "script moved you off the planned path; `repeated_stop: true` when dialogue stopped a walk on "
                        "the same tile twice in a row (a scripted stop: the same call will stop there again). "
-                       "interrupted/egg_hatching: an Egg is hatching (\"Oh?\"): nothing more is pressed; call "
+                       "interrupted/egg_hatching: an Egg is hatching (\"Oh?\" or \"Huh?\"): nothing more is pressed; call "
                        "advance_dialog, then answer_prompt and nickname. interrupted/fainted; "
                        "interrupted/step_budget. Each press moves at most one tile, running or not; "
                        "interrupted/overshot if a press ever moved further (the tiles crossed were not checked). "
@@ -1291,7 +1291,7 @@ TOPICS: dict[str, dict] = {
                         "the true name.",
             "advance_dialog": "A PokéNav Match Call (get_state `screen: \"match_call\"`): it pages the call to its end, "
                               "pressing A only on a call page that waits for it (at most 60 presses), and returns "
-                              "done/closed with the call's text. An Egg's hatch: it pages \"Oh?\", then waits through the hatch scene pressing nothing "
+                              "done/closed with the call's text. An Egg's hatch: it pages \"Oh?\" (or \"Huh?\"), then waits through the hatch scene pressing nothing "
                               "and stops at interrupted/hatch_nickname_prompt; on a ROM where that scene is not "
                               "discovered yet it stops at interrupted/egg_hatching with the steps to do by hand.",
             "interact": "Turns with one tap only when not facing that way already (facing it, it presses A only), so it "
@@ -1538,7 +1538,7 @@ def rules_briefing(data: dict | None = None, label: str | None = None) -> list[s
         out.append("- No cheats or codes.")
     out.append("- An Egg in the party: hatch it as soon as possible by walking back and forth where no encounter is at "
                "stake (a town or a used area; `team` shows about how many steps are left). Until it hatches it takes a "
-               "party slot and never fights (it is never the lead). When it hatches (\"Oh?\") the walk stops with "
+               "party slot and never fights (it is never the lead). When it hatches (\"Oh?\" or \"Huh?\") the walk stops with "
                "egg_hatching: call `advance_dialog` (it waits to the nickname question), then "
                "`answer_prompt(\"yes\")` and `nickname`.")
     out.append("- The tools refuse what breaks a rule (rule_blocked, not_counted, encounter_at_risk, cap_unknown): a refusal "

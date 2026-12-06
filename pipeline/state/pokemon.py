@@ -23,6 +23,7 @@ EXPANSION_LAYOUT_SOURCE = (
 )
 
 PARTY_MON_SIZE = 100
+FRIENDSHIP_OFF = 9    # growth substruct friendship byte, both layouts (eggCycles while an Egg)
 
 SUBSTRUCT_ORDER = [
     "GAEM", "GAME", "GEAM", "GEMA", "GMAE", "GMEA",
@@ -137,7 +138,7 @@ def decode_party_mon(
     return Mon(
         personality=personality,
         ot_id=ot_id,
-        nickname=decode_text(name),
+        nickname="Egg" if is_egg else decode_text(name),   # pret names an Egg Japanese タマゴ: junk in the western charmap
         species=species,
         held_item=held,
         exp=exp,
@@ -155,5 +156,5 @@ def decode_party_mon(
         shiny=shiny,
         nature=nature,
         pp_bonuses=[(g[8] >> (2 * i)) & 3 for i in range(4)],   # growth substruct ppBonuses
-        friendship=g[9],                                        # growth substruct friendship (both layouts)
+        friendship=g[FRIENDSHIP_OFF],                           # growth substruct friendship (both layouts)
     )

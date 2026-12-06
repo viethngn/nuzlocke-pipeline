@@ -1,6 +1,6 @@
 {
  "run": "vanilla-live-1",
- "updated": "2026-12-06T16:54:01Z",
+ "updated": "2026-12-06T18:28:38Z",
  "members": {
   "1e95dc7e": {
    "nickname": "COMBUSKEN",
@@ -24,11 +24,11 @@
    "level": 21,
    "moves": [
     "SCRATCH",
-    "SAND-ATTACK",
+    "FLY",
     "FOCUS ENERGY",
     "EMBER"
    ],
-   "kos": 8,
+   "kos": 9,
    "unknown": [
     "ball"
    ],
@@ -88,6 +88,11 @@
      "event": "e000490",
      "kind": "ko",
      "line": "KO'd WURMPLE"
+    },
+    {
+     "event": "e000682",
+     "kind": "ko",
+     "line": "KO'd LOTAD"
     }
    ]
   },
@@ -194,14 +199,14 @@
     "event": "e000142"
    },
    "status": "party",
-   "level": 5,
+   "level": 13,
    "moves": [
     "TACKLE",
-    "SCRATCH",
-    "GROWL",
-    "HOWL"
+    "HOWL",
+    "SAND-ATTACK",
+    "BITE"
    ],
-   "kos": 0,
+   "kos": 5,
    "unknown": [
     "ball"
    ],
@@ -221,6 +226,31 @@
      "event": "e000479",
      "kind": "first_battle",
      "line": "First battle: wild fight"
+    },
+    {
+     "event": "e000569",
+     "kind": "ko",
+     "line": "KO'd ZIGZAGOON"
+    },
+    {
+     "event": "e000620",
+     "kind": "ko",
+     "line": "KO'd WURMPLE"
+    },
+    {
+     "event": "e000633",
+     "kind": "ko",
+     "line": "KO'd LOTAD"
+    },
+    {
+     "event": "e000646",
+     "kind": "ko",
+     "line": "KO'd WURMPLE"
+    },
+    {
+     "event": "e000683",
+     "kind": "ko",
+     "line": "KO'd SEEDOT"
     }
    ]
   },
@@ -280,6 +310,54 @@
      "event": "e000457",
      "kind": "death",
      "line": "Died: a wild POOCHYENA's TACKLE"
+    }
+   ]
+  },
+  "bf3f9c00": {
+   "nickname": "Nausicaa",
+   "species": 360,
+   "species_history": [
+    {
+     "species": 360,
+     "event": "e000700"
+    }
+   ],
+   "nature": "Timid",
+   "gender": "F",
+   "shiny": false,
+   "met": {
+    "area": "Lavaridge Town",
+    "level": 5,
+    "ball": null,
+    "event": "e000700"
+   },
+   "status": "party",
+   "level": 5,
+   "moves": [
+    "SPLASH",
+    "CHARM",
+    "ENCORE"
+   ],
+   "kos": 0,
+   "unknown": [
+    "ball"
+   ],
+   "sprites": {
+    "front": null,
+    "back": null,
+    "shiny": null,
+    "icon": null
+   },
+   "moments": [
+    {
+     "event": "e000700",
+     "kind": "gift",
+     "line": "Received �í� at level 5"
+    },
+    {
+     "event": "e001239",
+     "kind": "hatch",
+     "line": "Hatched from its Egg"
     }
    ]
   }

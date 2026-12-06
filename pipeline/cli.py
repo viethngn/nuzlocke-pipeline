@@ -158,7 +158,8 @@ def _cmd_dev(args: argparse.Namespace) -> int:
             elif args.dev_cmd == "set-party-mon":
                 out = dev.set_party_mon(c, prof, dev.load_tables(args.rom_id, prof), args.slot, level=args.level,
                                         exp=args.exp, exp_to_next=args.exp_to_next, hp=args.hp, status=args.status,
-                                        moves=args.move, held_item=args.item, species=dev.load_species(args.rom_id))
+                                        moves=args.move, held_item=args.item, species=dev.load_species(args.rom_id),
+                                        friendship=args.friendship)
             elif args.dev_cmd == "add-party-mon":
                 out = dev.add_party_mon(c, prof, dev.load_tables(args.rom_id, prof), args.from_slot,
                                         personality=args.personality)
@@ -477,6 +478,7 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--status", help="none, slp, psn, brn, frz, par, tox or frb")
     q.add_argument("--move", action="append", help="a move name or id, repeat for up to 4 (replaces all moves, full PP)")
     q.add_argument("--item", help="held item name or id, or none")
+    q.add_argument("--friendship", type=int, help="0..255; for an Egg the egg cycles left (0 hatches soonest)")
     q = dsub.add_parser("add-party-mon", help="outside a battle, copy a party member into the first empty party slot "
                         "(new personality, nickname = species name)")
     q.add_argument("rom_id")

@@ -54,6 +54,12 @@ def test_use_item_is_live_verified_for_medicine_with_a_note():
     assert by["fish"]["live_verified"] is True and "rod" in by["fish"]["live_note"]
 
 
+def test_fly_and_battle_learn_move_are_live_verified():
+    by = {t["tool"]: t for t in doctor.diagnose(ROM)["tools"]}
+    assert by["fly"]["live_verified"] is True
+    assert "unit-tested only" not in by["learn_move"]["live_note"]
+
+
 def test_every_extract_fix_command_names_a_real_step(monkeypatch):
     from pipeline.rom.extract import STEPS, step_writing
     monkeypatch.setattr(doctor, "_has", lambda *a: False)

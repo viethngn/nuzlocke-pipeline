@@ -23,14 +23,14 @@ base `pokeemerald`, layout `vanilla`, verified: False
 | gBattleCommunication | 0x02024332 | | | gBattleScriptingCommandsTable 0x0831BD10: the only table with >= 248 Thumb pointers dispatched as `ldr =X; ldr [X]; ldrb; ldr =table; lsl #2; ldr [rA, rT]` (at 0x0803DE18, 0x0803E068, 0x0803E096, 0x080458BE); X = gBattlescriptCurrInstr 0x02024214; opcodes = the table slots in the engine's command order (data/pokeemerald_battle_script_cmds.json): yesnobox 0x67 -> 0x0804EBC0, yesnoboxlearnmove 0x5A -> 0x0804E038, yesnoboxstoplearningmove 0x5B -> 0x0804E3C8, trygivecaughtmonnick 0xF3 -> 0x08056BEC; endselectionscript 0x44 (the forfeit box: text rule); each prompt handler's pool holds gBattlescriptCurrInstr; gBattleCommunication 0x02024332: the one RAM word both yesnobox and trygivecaughtmonnick read a byte of at +0 (the state), and yesnobox at +1 (the cursor); gBattleScripting 0x02024474, learnMoveState at +0x1F: the one RAM word and offset both yesnoboxlearnmove and yesnoboxstoplearningmove read a byte at; state 1 = the yes/no input in all four (pokeemerald src/battle_script_commands.c Cmd_yesnobox, Cmd_yesnoboxlearnmove, Cmd_yesnoboxstoplearningmove, Cmd_trygivecaughtmonnick); pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7 |
 | gBattleScripting.learnMoveState | 0x02024493 | | | gBattleScriptingCommandsTable 0x0831BD10: the only table with >= 248 Thumb pointers dispatched as `ldr =X; ldr [X]; ldrb; ldr =table; lsl #2; ldr [rA, rT]` (at 0x0803DE18, 0x0803E068, 0x0803E096, 0x080458BE); X = gBattlescriptCurrInstr 0x02024214; opcodes = the table slots in the engine's command order (data/pokeemerald_battle_script_cmds.json): yesnobox 0x67 -> 0x0804EBC0, yesnoboxlearnmove 0x5A -> 0x0804E038, yesnoboxstoplearningmove 0x5B -> 0x0804E3C8, trygivecaughtmonnick 0xF3 -> 0x08056BEC; endselectionscript 0x44 (the forfeit box: text rule); each prompt handler's pool holds gBattlescriptCurrInstr; gBattleCommunication 0x02024332: the one RAM word both yesnobox and trygivecaughtmonnick read a byte of at +0 (the state), and yesnobox at +1 (the cursor); gBattleScripting 0x02024474, learnMoveState at +0x1F: the one RAM word and offset both yesnoboxlearnmove and yesnoboxstoplearningmove read a byte at; state 1 = the yes/no input in all four (pokeemerald src/battle_script_commands.c Cmd_yesnobox, Cmd_yesnoboxlearnmove, Cmd_yesnoboxstoplearningmove, Cmd_trygivecaughtmonnick) |
 | gStringVar4 | 0x02021FC4 | | | EWRAM buffer holds the encoded name then 'booted up the PC' within 40 bytes; 1 candidate(s): 0x02021FC4; vanilla prior 0x02021FC4; pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7 |
-| gPokemonStoragePtr | 0x03005D94 | | | IWRAM 0x03005D94 holds 0x02029818; 14 box names ('BOX1'..'BOX14') decode as game text at +0x8344; pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7 |
+| gPokemonStoragePtr | 0x03005D94 | | | IWRAM 0x03005D94 holds 0x0202985C; 14 box names ('BOX1'..'BOX14') decode as game text at +0x8344; pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7 |
 | sStartMenuActions | 0x02037610 | | | start menu: 7 (sMenu entry count) distinct u8 action ids at 0x02037610, each indexing the ROM table of {text, func} entries at 0x08510540; texts ['POKéDEX', 'POKéMON', 'BAG', '', 'SAVE', 'OPTION', 'EXIT']; 1 candidate; pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7: sCurrentStartMenuActions; pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7 |
 | gStartMenuCursor | 0x0203CD92 | | | start menu: u8 +1 on Down and back on Up (2 cycles), it is sMenu.cursorPos (sMenu 0x0203CD90 + 2); 2 candidate(s) |
 | gPartyMenuCursor | 0x0203CED1 | | | party menu: u8 +1 on Down and back on Up (2 cycles), reads [0, 1, 2, 7, 0] over Down x4 (slots 0..2, CANCEL, wrap); 2 cycling candidate(s), the only one that leaves 0..2 on CANCEL |
 | gPlayerAvatar | 0x02037590 | | | turn in place (pressed Down, facing 4 -> 1, position unchanged): byte +0 reads 0x21 (on foot + controllable, no bike/surf/underwater bit) throughout, byte +2 (runningState) 0 -> 1 -> 0; 1 candidate(s). Player object is slot 0 and its sprite is 0, so spriteId/objectEventId read 0 and do not discriminate; pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7 |
 | gDisplayedStringBattle | 0x02022E2C | | | EWRAM buffer holds the encoded battle text (1 candidate(s): 0x02022E2C); 'What will' prompt starts here; pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7 |
-| gActionSelectionCursor | 0x020244AC | | | u8 0 at the FIGHT menu, +1 after Right, back to 0 after Left (2 cycles); 1 candidate(s): 0x020244AC; pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7 |
-| gMoveSelectionCursor | 0x020244B0 | | | u8 0 in the move menu, +2 after Down, back to 0 after Up (2 cycles); lead has 4 move(s); 1 candidate(s): 0x020244B0; pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7 |
+| gActionSelectionCursor | 0x020244AC | | | u8 0 at the FIGHT menu, +1 after Right, back to 0 after Left (2 cycles); 1 candidate(s): 0x020244AC; pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7; widened to u8[4]: 1.9.3 u8[MAX_BATTLERS_COUNT]; entry 0 discovered earlier; every use is read back |
+| gMoveSelectionCursor | 0x020244B0 | | | u8 0 in the move menu, +2 after Down, back to 0 after Up (2 cycles); lead has 4 move(s); 1 candidate(s): 0x020244B0; pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7; widened to u8[4]: 1.9.3 u8[MAX_BATTLERS_COUNT]; entry 0 discovered earlier; every use is read back |
 | gBattlerControllerFuncs | 0x03005D60 | | | u32 [0] is ROM pointer 0x08057589 in the action menu (also after B from the move menu) and 0x08057BFD in the move menu, constant across 4 / 3 snapshots over 30 frames; [1] is a ROM pointer throughout; constant 0x080597B5 during the RUN text; 1 candidate(s) after narrowing; pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7 |
 | gBagPosition.pocket | 0x0203CE5D | | | battle bag: byte +/-1 on Right/Left and restored; structural: cursorPosition[pocket] == pocket+3+2*pocket (pocket 1); 2 pocket and 14 cursor candidate(s) |
 | gBagPosition.cursor | 0x0203CE62 | | | battle bag: byte +/-1 on Down/Up and restored; structural: cursorPosition[pocket] == pocket+3+2*pocket; 2 pocket and 14 cursor candidate(s) |
@@ -39,7 +39,7 @@ base `pokeemerald`, layout `vanilla`, verified: False
 | sb2.encryptionKey | 0x000000AC | | | u32 at SaveBlock2+0xAC has low 16 bits 0x0704, the key that makes the ball quantity read 5; vanilla offset |
 | sNamingCursor | 0x0202065E | | | u16 x at +0, y at +2: follow Right/Left and Down/Up by 1 (2 cycles), steady when idle; lowest of 2 pair(s) |
 | sNamingScreen | 0x02039F94 | | | pointer to the keyboard's heap block data 0x0200E7FC (aliases ['0x2039f94', '0x203ce54', '0x300090c']; evidence only, the runtime finds the block by its heap header): the name buffer +0x1800 went 0xFF -> character -> 0xFF on A then B; the page byte +0x1E22 cycled over Select; pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7 |
-| gBagPockets | 0x02039DD8 | | | 5 consecutive 8-byte entries (SaveBlock1 pointer, u8 capacity); regions tile SaveBlock1+0x560..0x848; entries for Items (+0x560, found by contents), Poké Balls (+0x650, found by contents); pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7 |
+| gBagPockets | 0x02039DD8 | | | 5 consecutive 8-byte entries (SaveBlock1 pointer, u8 capacity); regions tile SaveBlock1+0x560..0x848; entries for Items (+0x560, found by contents), Key Items (+0x5D8, found by contents), Poké Balls (+0x650, found by contents), TM/HM (+0x690, found by contents), Berries (+0x790, found by contents); pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7 |
 | sb1.flags | 0x00001270 | | | bit signature at SaveBlock1+0x1270: 5 set flag(s) [82, 116, 2144, 2145, 2240] are 1, 9 clear flag(s) [1, 2151, 2152, 2153, 2154, 2155, 2156, 2157, 2158] are 0; the only match in the first 0x3000 bytes; Signature of vanilla-live-1 save after getting the Pokedex (pokeemerald flags.h). |
 | sb1.money | 0x00000490 | | | u32 at SaveBlock1+0x490 XOR SaveBlock2 encryptionKey 0x7B32E6E0 = 500, the trainer card amount; the only match |
 | gMoveForgetCursor | 0x020128C2 | | | forget-move screen: byte +1 on Down and back on Up, 2 cycles; 1 candidate. It sits in the summary screen's heap struct (not a fixed global): evidence only, learn_move calibrates the cursor on the screen every time |
@@ -48,7 +48,7 @@ base `pokeemerald`, layout `vanilla`, verified: False
 | sMenu | 0x0203CD90 | | | byte x/x+1/x on Down/Up with menu struct shape; 1 candidate(s): 0x0203CD92; vanilla prior 0x0203CD90 |
 | gWindows | 0x02020004 | | | entry 1 (sMenu.windowId) bg != 0xFF with menu open, 0xFF after close; all 32 bg values plausible; 1 candidate(s): 0x02020004; vanilla prior 0x02020004; pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7 |
 | gBattleMons | 0x02024084 | | | u16 species 281 + level/hp/maxHP/stats/moves/pp/nickname/personality matched the lead mon at +0x0..; entry 1 at +0x58 holds gEnemyParty[0] (species 288, level 3); layout discovered by value, not from the 1.9.3 header: species@0x0, attack@0x2, stats@0x2, defense@0x4, speed@0x6, spAttack@0x8, spDefense@0xA, moves@0xC, ivs@0x14, statStages@0x18, ability@0x20, types@0x21, pp@0x24, hp@0x28, level@0x2A, maxHP@0x2C, item@0x2E, nickname@0x30, personality@0x48, status1@0x4C, status2@0x50, otId@0x54; inferred (zero at discovery): item, status1, status2; pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7: gBattleMons; pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7 |
-| gMultiUsePlayerCursor | 0x03005D74 | | | pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7 |
+| gMultiUsePlayerCursor | 0x03005D74 | | | u8 battler ids [1, 2, 3] over Right, Right (Right steps forward) in the target picker of TACKLE (controller 0x08057825); 1.9.3 cursor order (0, 2, 3, 1) over the reachable battlers [2, 3, 1], starting on battler 1; 1 candidate(s): 0x03005D74; pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7 |
 | gTextPrinters | 0x020201B0 | | | pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7 |
 | sBoxCursorArea | 0x02039D78 | | | byte before the position: 0 in the box, 2 on the box title (Up from row 1); pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7 |
 | sBoxCursorPosition | 0x02039D79 | | | follows Right/Left by 1 and Down/Up by 6 over 3 cycles, steady when idle: 1 candidate (a cursor in the box); pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7 |
@@ -73,12 +73,16 @@ base `pokeemerald`, layout `vanilla`, verified: False
 - party_submenu: 0x081B01B1
 - field_bag: 0x081AAD5D
 - mart_list: 0x080DFD65
+- load_map: 0x08085FCD
+- egg_hatch: 0x08071A95
 
 ## Battle signatures (gBattlerControllerFuncs[0])
 
 - action_menu: 0x08057589
 - move_menu: 0x08057BFD
 - yes_no: 0x08057505
+- target_picker: 0x08057825
+- party_select: 0x08059829
 
 ## Layout Storage
 
@@ -87,7 +91,7 @@ base `pokeemerald`, layout `vanilla`, verified: False
 - per_box: +0x1E
 - mon_size: +0x50
 - names_off: +0x8344
-- evidence: "IWRAM 0x03005D94 holds 0x02029818; 14 box names ('BOX1'..'BOX14') decode as game text at +0x8344", 'currentBox byte = 0 < 14 boxes', 'names_off 0x8344 = boxes_off 4 + 14 boxes * 30 slots * 80 bytes', 'no boxed Pokemon in this save: slot size 80 follows from the name position (+ the 80-byte BoxPokemon prior), not a checksum'
+- evidence: "IWRAM 0x03005D94 holds 0x0202985C; 14 box names ('BOX1'..'BOX14') decode as game text at +0x8344", 'currentBox byte = 0 < 14 boxes', 'names_off 0x8344 = boxes_off 4 + 14 boxes * 30 slots * 80 bytes', '1 boxed Pokemon decode with a valid checksum at that size, 0 fail'
 
 ## Layout FieldMenus
 
@@ -132,11 +136,11 @@ base `pokeemerald`, layout `vanilla`, verified: False
 ## Layout Bag
 
 - balls_pocket: +0x1
-- pockets.Items: SaveBlock1+0x560, 30 slots (gBagPockets[0] = SaveBlock1+0x560, capacity 30 (exact); 1 non-empty slot(s) from SaveBlock1+0x560, every item in items.json pocket 'Items', quantities 1..999 after XOR with key16 0xE6E0: POTION x1)
-- pockets.Poké Balls: SaveBlock1+0x650, 16 slots (gBagPockets[1] = SaveBlock1+0x650, capacity 16 (exact); 1 non-empty slot(s) from SaveBlock1+0x650, every item in items.json pocket 'Poké Balls', quantities 1..999 after XOR with key16 0xE6E0: POKé BALL x5)
-- pockets.TM/HM: SaveBlock1+0x690, 64 slots (gBagPockets[2] = SaveBlock1+0x690, capacity 64 (exact); no item in this pocket yet; named by enum order (index 2); unverified)
-- pockets.Berries: SaveBlock1+0x790, 46 slots (gBagPockets[3] = SaveBlock1+0x790, capacity 46 (exact); no item in this pocket yet; named by enum order (index 3); unverified)
-- pockets.Key Items: SaveBlock1+0x5D8, 30 slots (gBagPockets[4] = SaveBlock1+0x5D8, capacity 30 (exact); no item in this pocket yet; named by enum order (index 4); unverified)
+- pockets.Items: SaveBlock1+0x560, 30 slots (gBagPockets[0] = SaveBlock1+0x560, capacity 30 (exact); 1 non-empty slot(s) from SaveBlock1+0x560, every item in items.json pocket 'Items', quantities 1..999 after XOR with key16 0x6086: POTION x1)
+- pockets.Poké Balls: SaveBlock1+0x650, 16 slots (gBagPockets[1] = SaveBlock1+0x650, capacity 16 (exact); 1 non-empty slot(s) from SaveBlock1+0x650, every item in items.json pocket 'Poké Balls', quantities 1..999 after XOR with key16 0x6086: POKé BALL x8)
+- pockets.TM/HM: SaveBlock1+0x690, 64 slots (gBagPockets[2] = SaveBlock1+0x690, capacity 64 (exact); 2 non-empty slot(s) from SaveBlock1+0x690, every item in items.json pocket 'TM/HM', quantities 1..999 after XOR with key16 0x6086: TM28 x1, HM02 x1)
+- pockets.Berries: SaveBlock1+0x790, 46 slots (gBagPockets[3] = SaveBlock1+0x790, capacity 46 (exact); 1 non-empty slot(s) from SaveBlock1+0x790, every item in items.json pocket 'Berries', quantities 1..999 after XOR with key16 0x6086: ORAN BERRY x1)
+- pockets.Key Items: SaveBlock1+0x5D8, 30 slots (gBagPockets[4] = SaveBlock1+0x5D8, capacity 30 (exact); 1 non-empty slot(s) from SaveBlock1+0x5D8, every item in items.json pocket 'Key Items', quantities 1..999 after XOR with key16 0x6086: MACH BIKE x1)
 
 ## Layout NamingScreen
 

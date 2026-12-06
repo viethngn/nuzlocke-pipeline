@@ -225,3 +225,9 @@ def test_an_egg_gift_then_its_hatch(env):
     eng.after("advance_dialog", {}, {}, st(party=[starter, hatched]), st(party=[starter, hatched]), [], s)
     assert len(s.of("hatch")) == 1                                                   # once
     assert eng.check("nickname", {"name": "Bowline"}, st(party=[starter, hatched])).startswith("rule_blocked")
+
+
+def test_vanilla_huh_is_a_hatch_only_with_an_egg_due():
+    from pipeline.exec.hatch import looks_like_hatch
+    assert looks_like_hatch("Huh?", [egg(due=True)], [egg(due=True)])            # pret pokeemerald's hatch message
+    assert not looks_like_hatch("Huh?", [egg(due=False)], [egg(due=False)])
