@@ -271,3 +271,180 @@ def test_party_menu_internal_pointer_must_be_unique_and_matching():
     step_field_menus(c, out, make_rom())
     assert "sPartyMenuInternal" not in out.symbols and "2 u32" in out.pending["sPartyMenuInternal"]
     assert "PartyMenuInternal" not in out.layouts
+
+
+# -- pointer tie-break for sPartySubmenuActions, failure path, avatar turn key -------------------
+VANILLA_SHA1 = "f3ae088181bf583e55daf962a92bb46f4f1d07b7"
+VANILLA_PTR_WORD = 0x0203CEC4                           # pret sPartyMenuInternal
+
+
+class Mem:
+    """Just enough client for the EWRAM reads the pointer scan makes."""
+
+    def __init__(self):
+        self.ew = bytearray(0x40000)
+
+    def put(self, addr, fmt, *v):
+        struct.pack_into(fmt, self.ew, addr - EW, *v)
+
+    def read(self, addr, n):
+        return bytes(self.ew[addr - EW:addr - EW + n])
+
+
+def _vanilla_mem():
+    m = Mem()
+    real = 0x0203A5D0
+    m.put(VANILLA_PTR_WORD, "<I", real)
+    return m, real + 15, [0x02021782, 0x0203737A, real + 15]
+
+
+def test_pointer_route_vanilla_uses_only_pret_word_and_picks_the_real_actions():
+    from pipeline.rom.discover.field_menus import _actions_by_pointer
+    m, real, cands = _vanilla_mem()
+    cursor = VANILLA_PTR_WORD + 13
+    m.put(VANILLA_PTR_WORD - 40, "<I", 0x0203737A - 4)                # an unrelated EWRAM pointer landing on a decoy
+    out = Found()
+    out.sha1 = VANILLA_SHA1
+    got = _actions_by_pointer(m, out, cursor, cands)
+    assert got is not None and got[0] == real and "pret symbols" in got[1]
+    out.sha1 = ""                                           # no symbols: both pointers count, two hits -> undecided
+    assert _actions_by_pointer(m, out, cursor, cands) is None
+
+
+def test_pointer_route_without_symbols_needs_exactly_one_landing():
+    from pipeline.rom.discover.field_menus import _actions_by_pointer
+    m, real, cands = _vanilla_mem()
+    cursor = VANILLA_PTR_WORD + 13
+    out = Found()
+    got = _actions_by_pointer(m, out, cursor, cands)
+    assert got is not None and got[0] == real and "pret" not in got[1]
+    m.put(VANILLA_PTR_WORD + 32, "<I", 0x0203737A - 64)               # 64 bytes before: out of the 0..63 window
+    assert _actions_by_pointer(m, out, cursor, cands)[0] == real
+    m.put(VANILLA_PTR_WORD + 32, "<I", 0x0203737A - 63)               # in window: a second candidate is hit
+    assert _actions_by_pointer(m, out, cursor, cands) is None
+
+
+def _with_decoys(c, decoys, extra_ptr=None):
+    orig = c.sync
+
+    def sync():
+        orig()
+        for a in decoys:
+            c.ew[a - EW:a - EW + len(c.sub_ids)] = bytes(c.sub_ids)
+        if extra_ptr:
+            struct.pack_into("<I", c.ew, PARTY_CUR - 21 - EW, extra_ptr)
+    c.sync = sync
+    c.sync()
+    return c
+
+
+def test_submenu_actions_picked_by_pointer_among_decoys_without_symbols():
+    c, out = _with_decoys(Sim(), [0x02021782, 0x0203737A]), found()
+    assert step_field_menus(c, out, make_rom()), out.pending
+    assert out.symbols["sPartySubmenuActions"].addr == SUB_LIST
+    assert out.layouts["PartyMenuInternal"] == {"actions": 15} and c.bad == []
+
+
+def test_submenu_actions_stay_pending_when_a_decoy_pointer_lands_on_a_second_candidate():
+    decoy = EW + 0x2782
+    c, out = _with_decoys(Sim(), [decoy], extra_ptr=decoy - 4), found()
+    step_field_menus(c, out, make_rom())
+    assert "sPartySubmenuActions" not in out.symbols and "3 candidate" in out.pending["sPartySubmenuActions"] \
+        or "2 candidate" in out.pending["sPartySubmenuActions"]
+    assert "submenu" not in c.bad
+
+
+def test_single_candidate_never_consults_the_pointer_route(monkeypatch):
+    from pipeline.rom.discover import field_menus
+    monkeypatch.setattr(field_menus, "_actions_by_pointer", lambda *a: 1 / 0)
+    c, out = Sim(), found()
+    assert step_field_menus(c, out, make_rom()), out.pending
+    assert out.symbols["sPartySubmenuActions"].addr == SUB_LIST
+
+
+class FailSim(Sim):
+    """B from the party menu can leave the start menu too; B from the submenu can need a second press."""
+
+    def __init__(self, *a, party_b_to_over=False, sub_b_ignored=0, **kw):
+        super().__init__(*a, **kw)
+        self.party_b_to_over, self.sub_b_ignored = party_b_to_over, sub_b_ignored
+
+    def press(self, seq):
+        k = seq[0].keys[0]
+        if k == "B" and self.screen == "sub" and self.sub_b_ignored:
+            self.sub_b_ignored -= 1
+            self.log.append((k, self.screen, self.cursor))
+            return 0
+        if k == "B" and self.screen == "party" and self.party_b_to_over:
+            self.log.append((k, self.screen, self.pcur))
+            self.screen = "over"
+            self.sync()
+            return 0
+        return super().press(seq)
+
+
+def test_failed_submenu_step_backs_out_with_b_only_and_still_tries_bag():
+    decoy = EW + 0x2782                                     # ambiguous actions: the step fails with the submenu open
+    c = _with_decoys(FailSim(), [decoy], extra_ptr=decoy - 4)
+    out = found()
+    step_field_menus(c, out, make_rom())
+    assert "sPartySubmenuActions" in out.pending and "field_bag" in out.mode_signatures
+    a = [(s, cur) for k, s, cur in c.log if k == "A"]
+    assert a == [("start", 1), ("party", 0), ("start", 2)] and c.bad == []     # no A in the submenu
+    assert [e for e in c.log if e[0] == "B" and e[1] == "sub"] and pressed(c, "Start", "over") == [("Start", "over", 4)]
+
+
+def test_b_past_the_start_menu_reopens_it_with_one_start_then_bag():
+    decoy = EW + 0x2782
+    c = _with_decoys(FailSim(party_b_to_over=True, sub_b_ignored=1), [decoy], extra_ptr=decoy - 4)
+    out = found()
+    step_field_menus(c, out, make_rom())
+    starts = [e for e in c.log if e[0] == "Start"]
+    assert len(starts) == 2                                 # opening the menu, then once after B went past it
+    assert "field_bag" in out.mode_signatures and c.bad == []
+    first_party_b = next(i for i, e in enumerate(c.log) if e[0] == "B" and e[1] == "party")
+    assert sum(1 for e in c.log[:first_party_b] if e[0] == "B") <= 5 and c.screen == "over"
+
+
+def test_b_loop_is_bounded_and_no_a_when_the_overworld_never_returns():
+    c = FailSim(sub_b_ignored=99)                           # the submenu never closes
+    out = found()
+    step_field_menus(c, out, make_rom())
+    assert sum(1 for e in c.log if e[0] == "B") <= 5 + 1 + 5 + 1       # driver loop + final back_to_overworld
+    assert "field_bag" not in out.mode_signatures and "BAG not tried" in out.pending["field_bag"]
+    assert c.bad == [] and [e for e in c.log if e[0] == "A"][-1][1] == "party"
+
+
+class DirSim(Sim):
+    """The avatar's facing and movementDirection nibbles are set freely."""
+
+    def __init__(self, face, move, **kw):
+        self.move = move
+        super().__init__(**kw)
+        self.facing = face
+        self.sync()
+
+    def sync(self):
+        super().sync()
+        self.ew[OBJS - EW + 24] = (self.move << 4) | self.facing
+
+
+import pytest
+
+
+@pytest.mark.parametrize("face,move,key", [(3, 3, "Down"), (4, 1, "Up"), (1, 1, "Up")])
+def test_avatar_turn_key_differs_from_facing_and_movement_direction(face, move, key):
+    c, out = DirSim(face, move), found()
+    step_field_menus(c, out, make_rom())
+    first = next(k for k, s, _ in c.log if k != "Start")
+    assert first == key and "gPlayerAvatar" in out.symbols
+
+
+def test_avatar_without_a_turn_flash_says_to_retry_in_open_ground():
+    c, out = Sim(), found()
+    orig = c.sync
+    c.sync = lambda: (orig(), c.ew.__setitem__(AVATAR - EW + 2, 0))[-1]      # a wall bump: runningState never reads 1
+    step_field_menus(c, out, make_rom())
+    msg = out.pending["gPlayerAvatar"]
+    assert "0 candidates" in msg or "no candidate" in msg or "retry in open ground" in msg
+    assert "free to turn in place" in msg and "retry in open ground" in msg

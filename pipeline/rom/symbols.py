@@ -46,7 +46,8 @@ def sym_file_for(sha1: str) -> Path | None:
 
 
 # profile name -> vanilla pret name, where the tools' name differs from pret's
-PRET_ALIASES = {"gTextPrinters": "sTextPrinters", "sStartMenuActions": "sCurrentStartMenuActions"}
+PRET_ALIASES = {"gTextPrinters": "sTextPrinters", "sStartMenuActions": "sCurrentStartMenuActions",
+                "sBoxCursorPosition": "sCursorPosition", "sBoxCursorArea": "sCursorArea"}
 
 
 @lru_cache(maxsize=4)

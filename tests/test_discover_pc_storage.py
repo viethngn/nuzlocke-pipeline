@@ -227,3 +227,124 @@ def test_seaglass_rom_has_exactly_the_expansion_order_at_the_profiled_table():
     stored = json.loads((rom_dir("seaglass-3.0-b9f4d332") / "profile.json").read_text())["layouts"]["PCStorage"]["main_menu_table"]
     assert find_text_table(data, MAIN_MENUS[0], 8) == [stored]
     assert find_text_table(data, MAIN_MENUS[1], 8) == []
+
+
+# --- the box screen's heap range comes from the malloc block headers, not a fixed address (D-373) -----------------
+from pipeline.rom.discover.core import EWRAM  # noqa: E402
+from pipeline.rom.discover.naming_screen import heap_headers  # noqa: E402
+
+VANILLA_SHA1 = "f3ae088181bf583e55daf962a92bb46f4f1d07b7"
+
+
+def _heap_image(start: int, sizes: list[int]) -> tuple[bytes, int]:
+    """An EWRAM image holding pret's MemBlock chain {u16 flag, u16 0xA3A3, u32 size, prev, next} + data, from ``start``;
+    returns (image, end of the last block's data)."""
+    ew, at, blocks = bytearray(EWRAM[1]), start, []
+    for s in sizes:
+        blocks.append(at)
+        at += 16 + s
+    for i, h in enumerate(blocks):    # pret: the first block's prev and the last block's next point at the first
+        prev, nxt = blocks[i - 1] if i else blocks[0], blocks[i + 1] if i + 1 < len(blocks) else blocks[0]
+        struct.pack_into("<HHIII", ew, h - EWRAM[0], i % 2, 0xA3A3, sizes[i], prev, nxt)
+    return bytes(ew), at
+
+
+def test_heap_headers_parse_pret_memblock_chain_and_range_is_the_chains_span():
+    ew, end = _heap_image(0x02000000, [0x40, 0x1000, 0x1BF70 - 0x1050 - 0x30 * 3, 0x30])
+    heads = heap_headers(ew)
+    assert sorted(heads) == [0x02000000, 0x02000050, 0x02001060, 0x02001060 + 16 + 0x1BF70 - 0x1050 - 0x90]
+    assert heads[0x02000000] == (0, 0x40) and heads[0x02000050] == (1, 0x1000)
+    assert max(h + 16 + size for h, (_, size) in heads.items()) == end
+
+
+# Position candidates are EWRAM offsets (cycle() output); the box screen's struct copies sit in the heap.
+VANILLA = dict(heap=(0x02000000, [0x100, 0x1BE00 - 0x20]), static=0x02039D79, copy=0x02005000, cur=0x02001234)
+SEAGLASS = dict(heap=(0x0201D810, [0x100, 0x1C000 - 0x120]), static=0x0201A175, copy=0x02020000, cur=0x02022B4C)
+
+
+class _BoxDrv:
+    """Scripted driver for _drive up to the end of step 6: cycle() answers are popped from ``sets`` (Right/Left, Down/Up,
+    then the chooser); area reads are scripted to the box -> title -> box -> party sequence."""
+    over = 0
+
+    def __init__(self, sets, area_addr):
+        self.taps, self.last, self.sets, self.chooser, self.boxes = 0, "", list(sets), False, iter([1, 0])
+        self.reads, self.area_addr = [], area_addr
+        self.areas = iter([b"\0\0", b"\2\0", b"\0", b"\1"])
+        self.c = SimpleNamespace(advance=lambda f: None, read=self.read)
+
+    def read(self, addr, n):
+        self.reads.append(addr)
+        return next(self.areas) if addr == self.area_addr else b"\0"
+    def tap(self, key, wait=0): self.taps, self.last = self.taps + 1, key
+    def lock(self): return 1
+    def cb2(self): return self.over if self.last == "B" else 1
+    def prompt_open(self): return not self.chooser
+    def menu(self): return {"n": 3 if self.taps < 2 else 5, "cursor": 0}
+    def text(self): return "RED'S PC"
+    def wait(self, pred, polls=0, frames=0): return True
+    def cur_box(self): return next(self.boxes)
+    def cycle(self, fwd, back, delta): return self.sets.pop(0)
+
+
+def _box_run(monkeypatch, heap, pos_cands, cur_cands, sha1=VANILLA_SHA1, headers=True, area=None):
+    """_drive through the cursor (3) and the chooser (6) with a synthetic heap; ``area`` is the area byte the scripted
+    reads answer for (the expected position - 1)."""
+    ew = _heap_image(heap[0], heap[1])[0] if headers else bytes(EWRAM[1])
+    off = lambda a: a - EWRAM[0]
+    pos = {off(a) for a in pos_cands}
+    sets = [pos, pos, {off(a) for a in cur_cands}]
+    d = _BoxDrv(sets, area)
+    monkeypatch.setattr(pc_storage, "snapshot", lambda c, regions=None: {EWRAM[0]: ew, 0x03000000: bytes(0x8000)})
+    monkeypatch.setattr(pc_storage, "_select", lambda *a: True)
+    monkeypatch.setattr(pc_storage, "find_menu_arrays", lambda *a: [(0x02030000, ["STORE", "CANCEL"], [0, 1])])
+    monkeypatch.setattr(pc_storage, "_select_menu", lambda dd, *a: setattr(dd, "chooser", True) or True)
+    out = Found()
+    out.sha1 = sha1
+    ok = _drive(d.c, out, d, _two_orders([1]), {})
+    return out, ok, d
+
+
+@pytest.mark.parametrize("case", [VANILLA, SEAGLASS], ids=["vanilla", "seaglass"])
+def test_heap_range_keeps_the_static_position_and_the_heap_curbox(monkeypatch, case):
+    # the static is outside the chain and the heap copy inside it; only the static survives as the single candidate
+    out, ok, d = _box_run(monkeypatch, case["heap"], [case["static"], case["copy"]], [case["cur"]],
+                           area=case["static"] - 1)
+    assert ok is True and not out.pending
+    assert out.symbols["sBoxCursorPosition"].addr == case["static"]
+    assert out.symbols["sBoxCursorArea"].addr == case["static"] - 1
+    assert out.symbols["sChooseBoxMenu.curBox"].addr == case["cur"]
+    assert "pret symbols" not in out.symbols["sBoxCursorPosition"].evidence      # no tie-break needed
+
+
+def test_curbox_outside_the_heap_is_dropped(monkeypatch):
+    out, ok, _ = _box_run(monkeypatch, VANILLA["heap"], [VANILLA["static"]], [0x02039D00],
+                       area=0x02039D78)
+    assert ok is False and "0 heap bytes" in out.pending["sChooseBoxMenu.curBox"]
+
+
+def test_pret_names_the_vanilla_cursor_statics_sCursorPosition_and_sCursorArea():
+    from pipeline.rom.symbols import pret_tiebreak
+    assert pret_tiebreak(VANILLA_SHA1, "sCursorPosition", [0x02039000, 0x02039D79])[0] == 0x02039D79
+    assert pret_tiebreak(VANILLA_SHA1, "sCursorArea", [0x02039000, 0x02039D78])[0] == 0x02039D78
+
+
+def test_two_static_candidates_on_vanilla_take_the_pret_one(monkeypatch):
+    other = 0x02039000
+    out, ok, d = _box_run(monkeypatch, VANILLA["heap"], [other, 0x02039D79], [VANILLA["cur"]],
+                           area=0x02039D78)
+    assert ok is True and out.symbols["sBoxCursorPosition"].addr == 0x02039D79 and out.symbols["sBoxCursorArea"].addr == 0x02039D78
+
+
+def test_two_static_candidates_on_an_unknown_rom_stay_pending(monkeypatch):
+    out, ok, _ = _box_run(monkeypatch, VANILLA["heap"], [0x02039000, 0x02039D79], [VANILLA["cur"]], sha1="0" * 40)
+    assert ok is False and "sBoxCursorPosition" in out.pending
+
+
+def test_no_headers_found_leaves_an_empty_range_so_curbox_is_pending_not_silent(monkeypatch):
+    # position: with no heap every candidate is a static; curBox: nothing is inside an empty range, so it gets an
+    # explicit pending message (it must not vanish silently)
+    out, ok, _ = _box_run(monkeypatch, None, [0x02039D79], [VANILLA["cur"]], headers=False, area=0x02039D78)
+    assert ok is False
+    assert "0 heap bytes" in out.pending["sChooseBoxMenu.curBox"]
+    assert "sChooseBoxMenu.curBox" not in out.symbols
