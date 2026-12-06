@@ -492,7 +492,8 @@ def step_items(ctx) -> None:
     write_json(ctx.rom_id, "items", data)
     from pipeline.rom.extract.battle_facts import record_exp_candy
     ec = record_exp_candy(ctx.profile.mechanics, ctx.rom, data.values())
-    rep.check("Exp. Candy exp table known (ROM, or a measured one kept)", bool(ec["values"]), "; ".join(ec["evidence"]))
+    if not vanilla:     # Gen 3 has no Exp. Candy
+        rep.check("Exp. Candy exp table known (ROM, or a measured one kept)", bool(ec["values"]), "; ".join(ec["evidence"]))
     save_profile(ctx.profile)
 
     if vanilla:

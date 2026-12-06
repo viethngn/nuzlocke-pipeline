@@ -19,18 +19,58 @@ VAR_0x8004 = 4          # gSpecialVars[0x8004 - SPECIAL_VARS_START 0x8000] (1.9.
 MAX_TRADES = 64
 
 
-def _entries(rom, t: int, n_species: int) -> list[dict]:
+# expansion (Seaglass) entry layout under the layout spec's key names
+_EXP_TRADE = {"size": INGAME_TRADE_SIZE, "nickname_len": NICKNAME_BYTES, "species": SPECIES_OFF, "ot_id": OT_ID_OFF,
+              "requested_species": REQUESTED_OFF}
+
+
+def _entries(rom, t: int, n_species: int, L: dict = _EXP_TRADE) -> list[dict]:
     """The valid entries from t on: both species ids in 1..n_species - 1, a terminated nickname, an OT id that is not 0."""
     out = []
-    while len(out) < MAX_TRADES and rom.contains(t, INGAME_TRADE_SIZE):
-        species, requested = rom.u16(t + SPECIES_OFF), rom.u16(t + REQUESTED_OFF)
-        ot_id = rom.u32(t + OT_ID_OFF)
+    while len(out) < MAX_TRADES and rom.contains(t, L["size"]):
+        species, requested = rom.u16(t + L["species"]), rom.u16(t + L["requested_species"])
+        ot_id = rom.u32(t + L["ot_id"])
         if not (0 < species < n_species and 0 < requested < n_species and ot_id
-                and 0xFF in rom.bytes_at(t, NICKNAME_BYTES)):
+                and 0xFF in rom.bytes_at(t, L["nickname_len"])):
             break
         out.append({"index": len(out), "species": species, "ot_id": ot_id, "requested_species": requested})
-        t += INGAME_TRADE_SIZE
+        t += L["size"]
     return out
+
+
+def find_ingame_trades_vanilla(rom, profile) -> dict:
+    """pokeemerald sIngameTrades (struct InGameTrade, src/trade.c:150-164) by its pret symbol, checked on trade 0
+    (DOTS the SEEDOT from KOBE, src/data/trade.h:989-1001); else the first 4-aligned entry carrying that anchor."""
+    from pipeline.rom.charmap import encode_text
+    from pipeline.rom.layout import load_layout
+    from pipeline.rom.symbols import rom_symbols
+    L = load_layout(profile).structs["trade"]
+    n_species = int((profile.rom_tables.get("species") or {}).get("count") or 0)
+    dots, kobe = encode_text("DOTS"), encode_text("KOBE")
+
+    def ok(t: int) -> list:
+        return rom.contains(t, L["size"]) and rom.bytes_at(t + L["nickname"], len(dots)) == dots \
+            and rom.bytes_at(t + L["ot_name"], len(kobe)) == kobe and _entries(rom, t, n_species, L)
+    sha1, syms = rom_symbols(rom)
+    t, ev = syms.get("sIngameTrades"), []
+    if t is not None and ok(t):
+        ev.append(f"pret symbols {sha1}: sIngameTrades; entry 0 nickname DOTS, OT KOBE")
+    else:
+        if t is not None:
+            ev.append(f"pret symbol sIngameTrades 0x{t:08X} failed its anchor check")
+        data, t = rom.bytes_at(0x08000000, len(rom)), None
+        p = data.find(dots)
+        while p >= 0 and t is None:
+            t = 0x08000000 + p if p % 4 == 0 and ok(0x08000000 + p) else None
+            p = data.find(dots, p + 1)
+        if t is None:
+            return {"not_found": "; ".join(ev + ["no 4-aligned trade entry with nickname DOTS and OT KOBE"])}
+        ev.append(f"anchor: the 4-aligned entry with nickname DOTS and OT KOBE at 0x{t:08X}")
+    got = ok(t)
+    return {"addr": f"0x{t:08X}", "trades": got, "evidence": ev + [
+        f"{len(got)} entries; entry layout pokeemerald struct InGameTrade: {L['size']} bytes, nickname "
+        f"{L['nickname_len']} bytes, species +0x{L['species']:X}, OT id +0x{L['ot_id']:X}, requested species "
+        f"+0x{L['requested_species']:X}"]}
 
 
 def find_ingame_trades(rom, profile) -> dict:
@@ -68,8 +108,9 @@ def find_ingame_trades(rom, profile) -> dict:
 def step_trades(ctx) -> None:
     from pipeline.rom.extract.output import write_json
 
-    got = find_ingame_trades(ctx.rom, ctx.profile)
+    vanilla = ctx.profile.layout == "vanilla"
+    got = (find_ingame_trades_vanilla if vanilla else find_ingame_trades)(ctx.rom, ctx.profile)
     ok = "not_found" not in got
-    ctx.report.check("in-game trade table from GetInGameTradeSpeciesInfo's pool", ok,
+    ctx.report.check("in-game trade table " + ("sIngameTrades" if vanilla else "from GetInGameTradeSpeciesInfo's pool"), ok,
                      "; ".join(got["evidence"]) if ok else f"{got['not_found']}; a trade is judged as before (a loan)")
     write_json(ctx.rom_id, "trades", got)

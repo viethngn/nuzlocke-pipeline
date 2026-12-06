@@ -5,6 +5,7 @@ They seed a profile's symbols at onboarding; discovery still decides for every R
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 from pipeline.rom.profile import Profile, Symbol
@@ -41,6 +42,13 @@ def parse_sym(text: str) -> dict[str, int]:
 def sym_file_for(sha1: str) -> Path | None:
     path = SYMBOLS_DIR / f"{sha1.lower()}.sym"
     return path if path.exists() else None
+
+
+def rom_symbols(rom) -> tuple[str, dict[str, int]]:
+    """(SHA-1, pret symbol name -> address) of a RomImage; no symbols when no .sym file is known for its SHA-1."""
+    sha1 = hashlib.sha1(rom.bytes_at(0x08000000, len(rom))).hexdigest()
+    path = sym_file_for(sha1)
+    return sha1, parse_sym(path.read_text()) if path else {}
 
 
 def _needed_names() -> set[str]:
