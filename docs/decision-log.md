@@ -4163,3 +4163,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the user chose the recommended order; a source build gives exact symbols.
 - **Cost if wrong / revisit when:** if the Homebrew GCC cannot build expansion (it normally targets devkitARM or an arm-none-eabi toolchain), install devkitARM with the user's help.
 - **Refs:** D-359.
+
+### D-361 · 2026-12-06 · Vanilla slice answers: symbols for known SHA-1, fallback proven now, full play tool set
+- **By:** user (go to all three recommendations)
+- **Scope:** milestone M6, general
+- **Decision:** For the vanilla slice: (1) a known SHA-1 takes RAM symbols and mode/battle signatures from pret's symbols, and the remaining live discover steps are run by Claude with minimal test cheats on test runs; (2) the no-symbols fallback is built and proven in this slice by a test that hides symbols; (3) "ready to play" means every play tool works on vanilla Emerald, checked live through the nuz MCP tools.
+- **Why:** The user asked for any vanilla ROM to onboard fully, with discovery where anything differs (D-359).
+- **Cost if wrong / revisit when:** if pret symbols disagree with the ROM, the fallback decides and the entry is logged per ROM.
+- **Refs:** docs/superpowers/specs/2026-12-06-m6-vanilla-onboarding-design.md
