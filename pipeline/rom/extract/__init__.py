@@ -84,6 +84,9 @@ STEPS["battle_facts"] = Step(step_battle_facts, deps=[])
 # Finders for tables the steps need: profile key -> (finder, required)
 # tables whose readers have a planned fallback (World.tile_attrs None: the hand list, tiles_basis "hand list")
 OPTIONAL_TABLES = {"tile_attributes"}
+# expansion natives vanilla pokeemerald has no counterpart of: it gives Pokemon with its own `givemon` command and its
+# item balls call `finditem` with the item inline (pret asm/macros/event.inc), so these are not looked for there
+EXPANSION_ONLY_TABLES = {"createmon_native", "object_item_native"}
 
 
 def _finders() -> dict[str, Callable]:
@@ -158,6 +161,8 @@ def run_extract(rom_id: str, only: list[str] | None) -> int:
     report = Report()
     missing = []
     finders = _finders() | (_vanilla_finders(profile) if profile.layout == "vanilla" else {})
+    if profile.layout == "vanilla":
+        finders = {k: f for k, f in finders.items() if k not in EXPANSION_ONLY_TABLES}
     for name, finder in finders.items():
         if name not in profile.rom_tables:
             found = finder(rom, trainers=profile.rom_tables.get("trainers")) \

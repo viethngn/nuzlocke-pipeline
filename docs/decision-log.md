@@ -4219,3 +4219,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** D-361; Task 6 and the Task 5 follow-ups. All 855 trainers and 124 headers were cross-checked against pret source.
 - **Cost if wrong / revisit when:** trainer, class-name and header counts are fixed at Emerald's (shortcut comments): FireRed and Ruby/Sapphire need their own. Altering Cave's 9 headers are kept as `variants`. Rival and Steven decode to the class "Pkmn Trainer" (pret's own name for TRAINER_CLASS_RIVAL). A vanilla boss's nature and ability stay unknown to the calc (it already takes the worst case).
 - **Refs:** pipeline/rom/extract/{trainers,encounters,trades,species,items}.py, tests/test_extract_vanilla_world.py.
+
+### D-368 · 2026-12-06 · Vanilla extract part 3a: script decoding, scan, battle text and script facts by layout
+- **By:** claude
+- **Scope:** milestone M6, rom:emerald-us-f3ae0881 / general for pokeemerald
+- **Decision:** Script command tables, battle string ids and battle script command order are data files by layout (`pipeline/rom/data/pokeemerald_{script_cmds,battle_string_ids,battle_script_cmds}.json`, generated from pret); `cmds_for(profile)` picks the table (vanilla differs at 0x79 givemon, 0xAA, 0xB6 setwildbattle, no 0xE3/0xE4). Scan, story, triggers, places, flags and graph use it. Vanilla `givemon` yields gift_mon events. Expansion-only natives (createmon, item-ball) are not searched on vanilla. A full `run_extract` on vanilla finishes (returns 0); Seaglass output is byte-identical.
+- **Why:** D-361; Task 7a.
+- **Cost if wrong / revisit when:** known failing checks on vanilla are strict xfails naming their owner: HM gate names are upper case (7b), no level-cap table (7b: caps from trainer data), rotating gates not found (7b; Emerald has them in Fortree Gym), `sb1.vars`/`sb1.flags` from discovery (Task 8), obstacle scripts, field-move rule. `giveegg` (Wynaut, Pichu) produces no event and Sudowoodo at the Battle Frontier is not extracted (7b). The battle-text `trainer_intro` rules fall back.
+- **Refs:** pipeline/rom/extract/{script,scan,story,triggers,places,flags,graph,battle_text,battle_script,battle_facts}.py, tests/test_extract_vanilla_scan.py.

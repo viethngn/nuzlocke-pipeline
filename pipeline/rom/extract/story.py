@@ -14,7 +14,7 @@ import unicodedata
 
 from pipeline.names import norm_words
 from pipeline.rom.extract.output import write_json
-from pipeline.rom.extract.script import FLOW_STOP, load_cmds, walk
+from pipeline.rom.extract.script import FLOW_STOP, cmds_for, walk
 from pipeline.rom.field_moves import field_move_badges
 from pipeline.world.rom_image import ROM_BASE, RomImage
 
@@ -250,7 +250,7 @@ def boss_facts(rom: RomImage, profile, maps, events: list[dict], tables) -> dict
     `goto_if ==` reaches its trainerbattle. `families` is each starter's evolution line, in starter table order."""
     from pipeline.world.graph import WARP_CMDS, event_scripts   # graph imports the extract package
 
-    cmds = load_cmds()
+    cmds = cmds_for(profile)
     std = int(str(profile.rom_tables["std_scripts"]["addr"]), 0) if "std_scripts" in profile.rom_tables else None
     walked: dict[str, list] = {}       # map key -> the walks of its scripts
     by_script: dict[int, list] = {}
