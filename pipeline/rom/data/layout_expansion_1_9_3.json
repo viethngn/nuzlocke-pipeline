@@ -1,0 +1,24 @@
+{
+  "name": "pokeemerald-expansion 1.9.3",
+  "note": "Copied from the constants in pipeline/ (tables.py, extract/items.py, extract/trainers.py, extract/trades.py, extract/encounters.py); sizes the code discovers per ROM are Seaglass 3.0's measured strides. Offsets are struct-relative, decimal.",
+  "structs": {
+    "species": {"size": 208, "base_stats": 0, "types": 6, "catch_rate": 8, "gender_ratio": 18,
+                "abilities": 24, "abilities_count": 3, "abilities_width": 2, "name": 44, "name_len": 13},
+    "move": {"size": 56, "name_ptr": 0, "description": 4, "effect": 8, "bitfield1": 10, "bitfield2": 12, "pp": 14,
+             "word1": 20, "word2": 24, "additional_effects": 36},
+    "ability_name": {"size": 28, "name": 0, "name_len": 17},
+    "item": {"size": 84, "price": 0, "secondary_id": 4, "field_use_func": 8, "description": 12, "name": 20,
+             "name_len": 44, "hold_effect": 62, "hold_param": 63, "importance": 64, "pocket": 65, "field_use": 66,
+             "battle_usage": 67, "fling_power": 68},
+    "trainer": {"size": 36, "ai_flags": 0, "party": 4, "items": 8, "trainer_class": 16, "music_gender": 17,
+                "pic": 18, "name": 19, "name_len": 11, "double_battle": 30, "party_size": 32},
+    "party_mon": {"size": 32, "nickname": 0, "evs": 4, "ivs": 8, "moves": 12, "species": 20, "held_item": 22,
+                  "ability": 24, "level": 26, "nature": 29},
+    "evolution": {"size": 8, "method": 0, "param": 2, "target": 4, "end_method": 65535},
+    "learnset": {"size": 4, "move": 0, "level": 2, "end": 65535},
+    "type_chart": {"form": "matrix", "types": 21, "cell_size": 4, "one_x": 4096},
+    "wild_header": {"size": 24, "map_group": 0, "map_num": 1, "land": 4, "water": 8, "rock_smash": 12, "hidden": 16,
+                    "fishing": 20},
+    "trade": {"size": 60, "nickname": 0, "nickname_len": 13, "species": 14, "ot_id": 24, "requested_species": 56}
+  }
+}

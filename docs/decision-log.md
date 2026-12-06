@@ -4179,3 +4179,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** M6 vanilla slice (D-361). Findings that change behaviour: agbcc pads every struct to a multiple of 4 (evolution entry is 8 bytes in the ROM, species info 28, move 12); `gBaseStats` is named `gSpeciesInfo` in current pret and `sInGameTrades` is `sIngameTrades`; species ids run 0..411 (412 is out of range).
 - **Cost if wrong / revisit when:** tutor learnset bits are not decoded yet; a ROM revision other than rev 0 needs its own `.sym`.
 - **Refs:** docs/superpowers/plans/2026-12-06-m6-vanilla-onboarding.md Task 1.
+
+### D-363 · 2026-12-06 · LayoutSpec: struct layouts as data per base; engine check accepts vanilla pokeemerald
+- **By:** claude
+- **Scope:** milestone M6, general
+- **Decision:** `pipeline/rom/layout.py` (`load_layout(profile)`) returns a `LayoutSpec` from `pipeline/rom/data/layout_expansion_1_9_3.json` or `layout_pokeemerald.json`, with the same 11 struct keys. The expansion file holds today's constants and measured Seaglass strides; readers are switched over in later tasks. `engine_mismatch` accepts engine "pokeemerald" for a vanilla-layout profile.
+- **Why:** D-361 approach 1: readers shared, offsets as data. Seaglass output must not change.
+- **Cost if wrong / revisit when:** strides the code discovers per ROM (species 208, ability 28, wild header 24) are Seaglass's measured values, not universal for expansion hacks; revisit at the expansion-latest slice. The Emerald profile still lacks `mechanics.engine`, so doctor says "not recorded" until Task 4/11 sets it.
+- **Refs:** pipeline/rom/layout.py, tests/test_layout.py.
