@@ -28,6 +28,13 @@
         "rule": "vanilla engine seed, not read from any ROM: pret/pokeemerald data/scripts/field_move_scripts.inc (goto_if_unset FLAG_BADGE0x_GET, then checkpartymove)",
         "badges": "vanilla engine seed, not read from any ROM: the Gen 3 table, pret/pokeemerald src/party_menu.c (FLAG_BADGE01_GET + field move) and src/field_control_avatar.c (Surf, Waterfall, Dive)"
       }
+    },
+    "boss_classes": {
+      "team_leader": [13, 53],
+      "team_admin": [11, 49],
+      "evidence": [
+        "vanilla engine seed, not read from any ROM: pret/pokeemerald include/constants/trainers.h TRAINER_CLASS_AQUA_ADMIN 0xb, TRAINER_CLASS_AQUA_LEADER 0xd, TRAINER_CLASS_MAGMA_ADMIN 0x31, TRAINER_CLASS_MAGMA_LEADER 0x35 (the grunt classes TEAM_AQUA 0x3 and TEAM_MAGMA 0x9 are not bosses)"
+      ]
     }
   },
   "symbols": {

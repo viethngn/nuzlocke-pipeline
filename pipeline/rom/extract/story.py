@@ -187,9 +187,9 @@ def _add_requirements(areas: list[dict], events: list[dict], segments: list[dict
         for iid, nm in got:
             if iid is None:
                 continue
-            names.setdefault(nm, (iid, nm))
+            names.setdefault(str(nm).casefold(), (iid, nm))     # case-blind: vanilla names are upper case
             if e.get("tm_move_name"):
-                hm_item.setdefault(e["tm_move_name"], (iid, nm))
+                hm_item.setdefault(e["tm_move_name"].casefold(), (iid, nm))
             if e["map"] in map_seg:
                 item_seg[iid] = min(item_seg.get(iid, 99), map_seg[e["map"]])
     last = segments[-1]["index"] if segments else 0
@@ -204,7 +204,7 @@ def _add_requirements(areas: list[dict], events: list[dict], segments: list[dict
         if method in METHOD_HM:
             move = METHOD_HM[method]
             used_hm = True
-            iid, nm = hm_item.get(move, (None, None))
+            iid, nm = hm_item.get(move.casefold(), (None, None))
             r = {"item": iid, "item_name": nm, "move": move} if iid is not None else \
                 {"item_name": move, "move": move}
             reqs.append(r)
@@ -213,7 +213,7 @@ def _add_requirements(areas: list[dict], events: list[dict], segments: list[dict
             segs.append(min(hm_badges[move], last))   # badge n usable from segment n
         elif method in METHOD_ROD:
             nm = METHOD_ROD[method]
-            iid = names.get(nm, (None, None))[0]
+            iid = names.get(nm.casefold(), (None, None))[0]
             reqs.append({"item": iid, "item_name": nm} if iid is not None else {"item_name": nm})
             need_item = (iid, nm)
         if need_item is not None:
@@ -517,6 +517,11 @@ def step_story(ctx) -> None:
     confirmed = bool(prev.get("confirmed"))
     facts = boss_facts(ctx.rom, prof, ctx.data["maps"], ev, ctx.tables)
     classes = (prof.mechanics or {}).get("boss_classes")
+    if not classes and prof.layout == "vanilla":       # pret's own class ids: the vanilla reference's (an engine seed)
+        from pipeline.rom.profile import load_reference
+        classes = load_reference("BPEE_vanilla").mechanics.get("boss_classes")
+        ctx.report.note("team leaders and admins: boss_classes of the vanilla reference (pret trainers.h class ids, "
+                        "not read from this ROM): " + "; ".join(classes.get("evidence", [])))
     out = build_bosses(ctx.data["trainers"], ev, ctx.report, facts, classes)
     rivals = [b for b in out["bosses"] if b["kind"] == "rival"]
     ctx.report.check("league from scripts", bool(facts["champion"] and facts["elite_four"]),
@@ -540,8 +545,16 @@ def step_story(ctx) -> None:
             "area order is a heuristic (first segment reached: highest trainer level on the area's maps (not gym/boss maps), else highest "
             "land/cave level; then that level, then map-section id); confirm or reorder profile.json -> area_order")
     flags = [e["flag"] for e in sorted((e for e in ev if e["type"] == "badge"), key=lambda e: e["badge"])]
-    table = find_level_cap_table(ctx.rom, flags)
-    if table is None:
+    table = None if prof.layout == "vanilla" else find_level_cap_table(ctx.rom, flags)
+    if prof.layout == "vanilla":       # pokeemerald has no level-cap table: each cap is the boss's highest level
+        lv = {t["id"]: _max_level(t) for t in ctx.data["trainers"]}
+        trainer_of = {b["id"]: b["trainer"] for b in out["bosses"]}
+        diffs = [f"{s['id']}: computed {s['cap']}, trainers.json {lv.get(trainer_of.get(s['boss']))}"
+                 for s in out["segments"] if lv.get(trainer_of.get(s["boss"])) != s["cap"]]
+        ctx.report.check("caps vs ROM trainer data (no level-cap table in vanilla)", bool(out["segments"]) and not diffs,
+                         "; ".join(diffs) or ", ".join(f"{s['id']} {s['cap']}" for s in out["segments"])
+                         + ": each segment's cap equals its boss's highest level in trainers.json")
+    elif table is None:
         ctx.report.check("caps vs ROM", False, "cap table not found")
     else:
         t = dict(table)

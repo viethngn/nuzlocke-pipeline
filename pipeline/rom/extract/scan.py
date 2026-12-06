@@ -31,6 +31,7 @@ BG_HIDDEN_ITEM = 7
 BG_SECRET_BASE = 8
 FLAG_HIDDEN_ITEMS_START = 0x1F4                 # PRIOR: 1.9.3 include/constants/flags.h, not anchored in the ROM
 BADGE01_AFTER_SYSTEM = 0x7                      # FLAG_BADGE01_GET = SYSTEM_FLAGS + 0x7 (1.9.3 flags.h): only without badge_flags
+EGG_HATCH_LEVEL = 5                              # pret include/constants/daycare.h:17: an Egg hatches at level 5
 STARTER_LEVEL = 5                               # PRIOR: CB2_GiveStarter's ScriptGiveMon(species, 5, ...); live: Mudkip Lv5
 # map-script types (1.9.3 constants/map_scripts.h); 2 and 4 are (var u16, value u16, script ptr) tables
 MS_TABLE_TYPES = {2, 4}
@@ -179,6 +180,8 @@ class Scanner:
         ss = rt.get("static_mon_special")
         self.static_special = _addr(ss["addr"]) if ss else None
         self.starter = find_starter_mon(self.rom)
+        self.vanilla = getattr(ctx.profile, "layout", None) == "vanilla"
+        self.static_addrs: set[int] = set()         # setwildbattle commands the map scan reached
         self.badge_of = {f: i + 1 for i, f in enumerate(badge_flags(ctx.profile))}
         self.pokemon_get = flag_bases(ctx.profile)["system_flags"]   # FLAG_SYS_POKEMON_GET: set before ChooseStarter
         self.trainers = {t["id"]: t for t in ctx.data.get("trainers", [])}
@@ -442,7 +445,17 @@ class Scanner:
                 self._createmon(m, origin, prev, c, mapid, forb)
             elif n == "givemon":       # pret pokeemerald's own command (species, level, item); expansion uses createmon
                 self._givemon(m, origin, prev, c, mapid, forb)
+            elif n == "giveegg" and self.vanilla:     # pret ScrCmd_giveegg (src/scrcmd.c): species, VarGet'd
+                sps = self._resolve(prev, c.addr, c.args[0])
+                if sps is None or len(sps) > MAX_CHOICES:
+                    self._unres(mapid, c.addr, f"giveegg species from unresolved var {c.args[0]:#06x}: {self._why}")
+                    continue
+                for sp in sps:      # an Egg hatches at EGG_HATCH_LEVEL 5 (pret include/constants/daycare.h:17)
+                    self._emit(m, origin, "gift_mon", (c.addr, sp), species=sp, species_name=self._name("species", sp),
+                               level=EGG_HATCH_LEVEL, egg=True, **({"choice": True} if len(sps) > 1 else {}),
+                               **self._hide(origin), **forb)
             elif n == "setwildbattle":
+                self.static_addrs.add(c.addr)
                 sp, lv, it = c.args[0], c.args[1], c.args[2]
                 f = {"item": it, "item_name": self._name("item", it)} if it else {}
                 self._emit(m, origin, "static_mon", (c.addr,), species=sp,
@@ -666,6 +679,29 @@ def scan(ctx) -> list[dict]:
     return sc.events
 
 
+def static_missing(rom: RomImage, cmds: dict, reached: set[int], n_species: int) -> list[tuple[int, int, int]]:
+    """(address, species, level) of each vanilla `setwildbattle` (0xB6 species u16, level u8, item u16; pret
+    asm/macros/event.inc) in the ROM that the map scan did not reach and that `setflag` then `dowildbattle` or
+    `special` follow (pret's encounter scripts: setflag FLAG_SYS_CTRL_OBJ_DELETE; data that happens to match does not)."""
+    data = rom.bytes_at(ROM_BASE, len(rom))
+    out = []
+    for m in re.finditer(rb"\xB6(..)([\x01-\x64])(..)", data, re.S):
+        a = ROM_BASE + m.start()
+        sp = int.from_bytes(m[1], "little")
+        if a in reached or not 0 < sp < n_species:
+            continue
+        x, names = a, []
+        for _ in range(3):
+            c = decode_at(rom, x, cmds)
+            if c is None:
+                break
+            names.append(c.name)
+            x += c.length
+        if names[1:2] == ["setflag"] and names[2:3] in (["dowildbattle"], ["special"]):
+            out.append((a, sp, m[2][0]))
+    return out
+
+
 def step_scripts(ctx) -> None:
     from pipeline.rom.extract.output import write_json
 
@@ -725,6 +761,13 @@ def step_scripts(ctx) -> None:
                                       "evidence": ["scripts that open a text-entry screen "
                                                    "(special; waitstate; special) and branch on the "
                                                    "result in >= 8 compare/goto pairs"]})
+    if sc.vanilla:
+        miss = static_missing(ctx.rom, sc.cmds, sc.static_addrs, int(ctx.profile.rom_tables["species"]["count"]))
+        r.note("static_missing: " + ("; ".join(
+            f"{sc._name('species', sp)} Lv{lv} (setwildbattle at 0x{a:08X})" for a, sp, lv in miss)
+            + ": a `setwildbattle` found by its bytes, followed by `setflag` then `dowildbattle` or `special`, "
+            "that no map script reaches (game code runs it, e.g. a field effect): not extracted, its area unknown"
+            if miss else "none (every `setwildbattle; setflag; dowildbattle/special` in the ROM is reached by a map script)"))
     for mapid, err in sc.errors:
         r.check(f"scan map {mapid}", False, err)
     r.check("map scan covered every map", not sc.errors, f"{len(sc.errors)} maps failed")
