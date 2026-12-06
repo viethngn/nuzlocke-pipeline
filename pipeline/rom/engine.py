@@ -61,9 +61,10 @@ def load_engine_data(name: str) -> dict:
 
 
 def engine_mismatch(profile) -> str | None:
-    """None when the profile's engine is ENGINE; else what is wrong, naming both."""
+    """None when the profile's engine is ENGINE, or vanilla pokeemerald on the vanilla layout; else what is wrong,
+    naming both."""
     got = (profile.mechanics or {}).get("engine")
-    if got == ENGINE:
+    if got == ENGINE or (got == "pokeemerald" and getattr(profile, "layout", None) == "vanilla"):
         return None
     if not got:
         return (f"engine not recorded: profile.mechanics.engine is absent; the engine constants in pipeline/ are "
