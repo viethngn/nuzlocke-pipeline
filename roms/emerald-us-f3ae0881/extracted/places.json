@@ -1,0 +1,3588 @@
+{
+ "places": [
+  {
+   "kind": "mart",
+   "map": "0.1",
+   "town": "Slateport City",
+   "object": {
+    "x": 11,
+    "y": 47,
+    "local_id": 24
+   },
+   "outdoor": true
+  },
+  {
+   "kind": "mart",
+   "map": "0.1",
+   "town": "Slateport City",
+   "object": {
+    "x": 5,
+    "y": 47,
+    "local_id": 25
+   },
+   "outdoor": true
+  },
+  {
+   "kind": "mart",
+   "map": "2.4",
+   "town": "Oldale Town",
+   "object": {
+    "x": 1,
+    "y": 3,
+    "local_id": 1
+   },
+   "when": [
+    [
+     {
+      "flag": 116,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 116,
+      "set": true
+     }
+    ]
+   ]
+  },
+  {
+   "kind": "mart",
+   "map": "4.0",
+   "town": "Lavaridge Town",
+   "object": {
+    "x": 3,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "4.4",
+   "town": "Lavaridge Town",
+   "object": {
+    "x": 1,
+    "y": 3,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "5.0",
+   "town": "Fallarbor Town",
+   "object": {
+    "x": 1,
+    "y": 3,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "6.3",
+   "town": "Verdanturf Town",
+   "object": {
+    "x": 1,
+    "y": 3,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "8.6",
+   "town": "Petalburg City",
+   "object": {
+    "x": 1,
+    "y": 3,
+    "local_id": 1
+   },
+   "when": [
+    [
+     {
+      "flag": 296,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 296,
+      "set": true
+     }
+    ]
+   ]
+  },
+  {
+   "kind": "mart",
+   "map": "9.13",
+   "town": "Slateport City",
+   "object": {
+    "x": 1,
+    "y": 3,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "10.7",
+   "town": "Mauville City",
+   "object": {
+    "x": 1,
+    "y": 3,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "11.7",
+   "town": "Rustboro City",
+   "object": {
+    "x": 1,
+    "y": 3,
+    "local_id": 1
+   },
+   "when": [
+    [
+     {
+      "flag": 287,
+      "set": true
+     }
+    ],
+    [
+     {
+      "flag": 287,
+      "set": false
+     }
+    ]
+   ]
+  },
+  {
+   "kind": "mart",
+   "map": "12.4",
+   "town": "Fortree City",
+   "object": {
+    "x": 1,
+    "y": 3,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "13.17",
+   "town": "Lilycove City",
+   "object": {
+    "x": 10,
+    "y": 6,
+    "local_id": 4
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "13.17",
+   "town": "Lilycove City",
+   "object": {
+    "x": 7,
+    "y": 6,
+    "local_id": 5
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "13.18",
+   "town": "Lilycove City",
+   "object": {
+    "x": 8,
+    "y": 2,
+    "local_id": 4
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "13.18",
+   "town": "Lilycove City",
+   "object": {
+    "x": 10,
+    "y": 2,
+    "local_id": 5
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "13.19",
+   "town": "Lilycove City",
+   "object": {
+    "x": 7,
+    "y": 6,
+    "local_id": 4
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "13.19",
+   "town": "Lilycove City",
+   "object": {
+    "x": 9,
+    "y": 6,
+    "local_id": 5
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "14.5",
+   "town": "Mossdeep City",
+   "object": {
+    "x": 1,
+    "y": 3,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "15.4",
+   "town": "Sootopolis City",
+   "object": {
+    "x": 1,
+    "y": 3,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "16.10",
+   "town": "Ever Grande City",
+   "object": {
+    "x": 16,
+    "y": 2,
+    "local_id": 2
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "26.55",
+   "town": "Battle Frontier",
+   "object": {
+    "x": 1,
+    "y": 3,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "mart",
+   "map": "26.60",
+   "town": "Trainer Hill",
+   "object": {
+    "x": 14,
+    "y": 9,
+    "local_id": 3
+   },
+   "when": [
+    [
+     {
+      "flag": 2148,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2148,
+      "set": true
+     }
+    ]
+   ]
+  },
+  {
+   "kind": "pc",
+   "map": "2.2",
+   "town": "Oldale Town",
+   "tile": {
+    "x": 10,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "3.1",
+   "town": "Dewford Town",
+   "tile": {
+    "x": 10,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "4.5",
+   "town": "Lavaridge Town",
+   "tile": {
+    "x": 10,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "5.4",
+   "town": "Fallarbor Town",
+   "tile": {
+    "x": 10,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "6.4",
+   "town": "Verdanturf Town",
+   "tile": {
+    "x": 10,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "7.0",
+   "town": "Pacifidlog Town",
+   "tile": {
+    "x": 10,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "8.4",
+   "town": "Petalburg City",
+   "tile": {
+    "x": 10,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "9.11",
+   "town": "Slateport City",
+   "tile": {
+    "x": 10,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "10.5",
+   "town": "Mauville City",
+   "tile": {
+    "x": 10,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "11.5",
+   "town": "Rustboro City",
+   "tile": {
+    "x": 10,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "12.2",
+   "town": "Fortree City",
+   "tile": {
+    "x": 10,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "13.6",
+   "town": "Lilycove City",
+   "tile": {
+    "x": 10,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "14.3",
+   "town": "Mossdeep City",
+   "tile": {
+    "x": 10,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "15.2",
+   "town": "Sootopolis City",
+   "tile": {
+    "x": 10,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "16.10",
+   "town": "Ever Grande City",
+   "tile": {
+    "x": 6,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "16.12",
+   "town": "Ever Grande City",
+   "tile": {
+    "x": 10,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "26.53",
+   "town": "Battle Frontier",
+   "tile": {
+    "x": 10,
+    "y": 1
+   }
+  },
+  {
+   "kind": "pc",
+   "map": "26.60",
+   "town": "Trainer Hill",
+   "tile": {
+    "x": 0,
+    "y": 10
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "2.2",
+   "town": "Oldale Town",
+   "object": {
+    "x": 7,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "3.1",
+   "town": "Dewford Town",
+   "object": {
+    "x": 7,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "4.5",
+   "town": "Lavaridge Town",
+   "object": {
+    "x": 7,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "5.4",
+   "town": "Fallarbor Town",
+   "object": {
+    "x": 7,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "6.4",
+   "town": "Verdanturf Town",
+   "object": {
+    "x": 7,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "7.0",
+   "town": "Pacifidlog Town",
+   "object": {
+    "x": 7,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "8.4",
+   "town": "Petalburg City",
+   "object": {
+    "x": 7,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "9.11",
+   "town": "Slateport City",
+   "object": {
+    "x": 7,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "10.5",
+   "town": "Mauville City",
+   "object": {
+    "x": 7,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "11.5",
+   "town": "Rustboro City",
+   "object": {
+    "x": 7,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "12.2",
+   "town": "Fortree City",
+   "object": {
+    "x": 7,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "13.6",
+   "town": "Lilycove City",
+   "object": {
+    "x": 7,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "14.3",
+   "town": "Mossdeep City",
+   "object": {
+    "x": 7,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "15.2",
+   "town": "Sootopolis City",
+   "object": {
+    "x": 7,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "16.10",
+   "town": "Ever Grande City",
+   "object": {
+    "x": 3,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "16.12",
+   "town": "Ever Grande City",
+   "object": {
+    "x": 7,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "26.53",
+   "town": "Battle Frontier",
+   "object": {
+    "x": 7,
+    "y": 2,
+    "local_id": 1
+   }
+  },
+  {
+   "kind": "pokemon_center",
+   "map": "26.60",
+   "town": "Trainer Hill",
+   "object": {
+    "x": 4,
+    "y": 9,
+    "local_id": 2
+   }
+  }
+ ],
+ "signs": [
+  {
+   "map": "0.0",
+   "at": [
+    17,
+    10
+   ],
+   "text": "PETALBURG CITY POKéMON GYM"
+  },
+  {
+   "map": "0.0",
+   "at": [
+    26,
+    12
+   ],
+   "text": "“Selected items for your convenience!”"
+  },
+  {
+   "map": "0.0",
+   "at": [
+    21,
+    16
+   ],
+   "text": "“Rejuvenate your tired partners!”"
+  },
+  {
+   "map": "0.0",
+   "at": [
+    17,
+    16
+   ],
+   "text": "PETALBURG CITY"
+  },
+  {
+   "map": "0.0",
+   "at": [
+    22,
+    16
+   ],
+   "text": "“Rejuvenate your tired partners!”"
+  },
+  {
+   "map": "0.0",
+   "at": [
+    27,
+    12
+   ],
+   "text": "“Selected items for your convenience!”"
+  },
+  {
+   "map": "0.0",
+   "at": [
+    8,
+    9
+   ],
+   "text": "WALLY'S HOUSE"
+  },
+  {
+   "map": "0.1",
+   "at": [
+    8,
+    19
+   ],
+   "text": "NAME RATER'S HOUSE"
+  },
+  {
+   "map": "0.1",
+   "at": [
+    20,
+    19
+   ],
+   "text": "“Rejuvenate your tired partners!”"
+  },
+  {
+   "map": "0.1",
+   "at": [
+    21,
+    19
+   ],
+   "text": "“Rejuvenate your tired partners!”"
+  },
+  {
+   "map": "0.1",
+   "at": [
+    14,
+    26
+   ],
+   "text": "“Selected items for your convenience!”"
+  },
+  {
+   "map": "0.1",
+   "at": [
+    24,
+    12
+   ],
+   "text": "SLATEPORT HARBOR"
+  },
+  {
+   "map": "0.1",
+   "at": [
+    15,
+    26
+   ],
+   "text": "“Selected items for your convenience!”"
+  },
+  {
+   "map": "0.1",
+   "at": [
+    14,
+    51
+   ],
+   "text": "SLATEPORT MARKET"
+  },
+  {
+   "map": "0.1",
+   "at": [
+    26,
+    26
+   ],
+   "text": "“The endless sea sustains"
+  },
+  {
+   "map": "0.1",
+   "at": [
+    16,
+    22
+   ],
+   "text": "SLATEPORT CITY"
+  },
+  {
+   "map": "0.1",
+   "at": [
+    8,
+    26
+   ],
+   "text": "POKéMON FAN CLUB"
+  },
+  {
+   "map": "0.1",
+   "at": [
+    7,
+    13
+   ],
+   "text": "BATTLE TENT SLATEPORT SITE"
+  },
+  {
+   "map": "0.1",
+   "at": [
+    23,
+    38
+   ],
+   "text": "STERN'S SHIPYARD"
+  },
+  {
+   "map": "0.2",
+   "at": [
+    23,
+    5
+   ],
+   "text": "“Rejuvenate your tired partners!”"
+  },
+  {
+   "map": "0.2",
+   "at": [
+    11,
+    6
+   ],
+   "text": "MAUVILLE CITY POKéMON GYM"
+  },
+  {
+   "map": "0.2",
+   "at": [
+    24,
+    14
+   ],
+   "text": "“Selected items for your convenience!”"
+  },
+  {
+   "map": "0.2",
+   "at": [
+    25,
+    14
+   ],
+   "text": "“Selected items for your convenience!”"
+  },
+  {
+   "map": "0.2",
+   "at": [
+    24,
+    5
+   ],
+   "text": "“Rejuvenate your tired partners!”"
+  },
+  {
+   "map": "0.2",
+   "at": [
+    19,
+    7
+   ],
+   "text": "MAUVILLE CITY"
+  },
+  {
+   "map": "0.2",
+   "at": [
+    33,
+    6
+   ],
+   "text": "“Ride in gravel and shake up your"
+  },
+  {
+   "map": "0.2",
+   "at": [
+    11,
+    15
+   ],
+   "text": "“The play spot for all!”"
+  },
+  {
+   "map": "0.3",
+   "at": [
+    23,
+    19
+   ],
+   "text": "RUSTBORO CITY POKéMON GYM"
+  },
+  {
+   "map": "0.3",
+   "at": [
+    25,
+    35
+   ],
+   "text": "POKéMON TRAINER'S SCHOOL"
+  },
+  {
+   "map": "0.3",
+   "at": [
+    17,
+    45
+   ],
+   "text": "“Selected items for your convenience!”"
+  },
+  {
+   "map": "0.3",
+   "at": [
+    18,
+    38
+   ],
+   "text": "“Rejuvenate your tired partners!”"
+  },
+  {
+   "map": "0.3",
+   "at": [
+    19,
+    49
+   ],
+   "text": "RUSTBORO CITY"
+  },
+  {
+   "map": "0.3",
+   "at": [
+    18,
+    45
+   ],
+   "text": "“Selected items for your convenience!”"
+  },
+  {
+   "map": "0.3",
+   "at": [
+    17,
+    38
+   ],
+   "text": "“Rejuvenate your tired partners!”"
+  },
+  {
+   "map": "0.3",
+   "at": [
+    17,
+    20
+   ],
+   "text": "DEVON CORPORATION"
+  },
+  {
+   "map": "0.3",
+   "at": [
+    30,
+    8
+   ],
+   "text": "“Timesaving tunnel nearing"
+  },
+  {
+   "map": "0.3",
+   "at": [
+    12,
+    38
+   ],
+   "text": "CUTTER'S HOUSE"
+  },
+  {
+   "map": "0.4",
+   "at": [
+    6,
+    9
+   ],
+   "text": "FORTREE CITY"
+  },
+  {
+   "map": "0.4",
+   "at": [
+    7,
+    6
+   ],
+   "text": "“Rejuvenate your tired partners!”"
+  },
+  {
+   "map": "0.4",
+   "at": [
+    5,
+    14
+   ],
+   "text": "“Selected items for your convenience!”"
+  },
+  {
+   "map": "0.4",
+   "at": [
+    26,
+    10
+   ],
+   "text": "FORTREE CITY POKéMON GYM"
+  },
+  {
+   "map": "0.4",
+   "at": [
+    6,
+    6
+   ],
+   "text": "“Rejuvenate your tired partners!”"
+  },
+  {
+   "map": "0.4",
+   "at": [
+    6,
+    14
+   ],
+   "text": "“Selected items for your convenience!”"
+  },
+  {
+   "map": "0.5",
+   "at": [
+    19,
+    7
+   ],
+   "text": "LILYCOVE MUSEUM"
+  },
+  {
+   "map": "0.5",
+   "at": [
+    25,
+    14
+   ],
+   "text": "“Rejuvenate your tired partners!”"
+  },
+  {
+   "map": "0.5",
+   "at": [
+    29,
+    7
+   ],
+   "text": "LILYCOVE DEPARTMENT STORE"
+  },
+  {
+   "map": "0.5",
+   "at": [
+    26,
+    14
+   ],
+   "text": "“Rejuvenate your tired partners!”"
+  },
+  {
+   "map": "0.5",
+   "at": [
+    6,
+    15
+   ],
+   "text": "LILYCOVE CITY"
+  },
+  {
+   "map": "0.5",
+   "at": [
+    29,
+    24
+   ],
+   "text": "POKéMON CONTEST HALL"
+  },
+  {
+   "map": "0.5",
+   "at": [
+    35,
+    24
+   ],
+   "text": "COVE LILY MOTEL"
+  },
+  {
+   "map": "0.5",
+   "at": [
+    6,
+    30
+   ],
+   "text": "LILYCOVE CITY HARBOR"
+  },
+  {
+   "map": "0.5",
+   "at": [
+    36,
+    14
+   ],
+   "text": "POKéMON TRAINER FAN CLUB"
+  },
+  {
+   "map": "0.5",
+   "at": [
+    34,
+    6
+   ],
+   "text": "MOVE DELETER'S HOUSE"
+  },
+  {
+   "map": "0.6",
+   "at": [
+    25,
+    16
+   ],
+   "text": "MOSSDEEP CITY"
+  },
+  {
+   "map": "0.6",
+   "at": [
+    34,
+    9
+   ],
+   "text": "MOSSDEEP CITY POKéMON GYM"
+  },
+  {
+   "map": "0.6",
+   "at": [
+    29,
+    16
+   ],
+   "text": "“Rejuvenate your tired partners!”"
+  },
+  {
+   "map": "0.6",
+   "at": [
+    38,
+    18
+   ],
+   "text": "“Selected items for your convenience!”"
+  },
+  {
+   "map": "0.6",
+   "at": [
+    66,
+    16
+   ],
+   "text": "MOSSDEEP SPACE CENTER"
+  },
+  {
+   "map": "0.6",
+   "at": [
+    30,
+    16
+   ],
+   "text": "“Rejuvenate your tired partners!”"
+  },
+  {
+   "map": "0.6",
+   "at": [
+    39,
+    18
+   ],
+   "text": "“Selected items for your convenience!”"
+  },
+  {
+   "map": "0.6",
+   "at": [
+    57,
+    21
+   ],
+   "text": "It's a white rock."
+  },
+  {
+   "map": "0.7",
+   "at": [
+    33,
+    34
+   ],
+   "text": "SOOTOPOLIS CITY POKéMON GYM"
+  },
+  {
+   "map": "0.7",
+   "at": [
+    19,
+    29
+   ],
+   "text": "“Selected items for your convenience!”"
+  },
+  {
+   "map": "0.7",
+   "at": [
+    44,
+    31
+   ],
+   "text": "“Rejuvenate your tired partners!”"
+  },
+  {
+   "map": "0.7",
+   "at": [
+    45,
+    31
+   ],
+   "text": "“Rejuvenate your tired partners!”"
+  },
+  {
+   "map": "0.7",
+   "at": [
+    18,
+    29
+   ],
+   "text": "“Selected items for your convenience!”"
+  },
+  {
+   "map": "0.7",
+   "at": [
+    41,
+    37
+   ],
+   "text": "SOOTOPOLIS CITY"
+  },
+  {
+   "map": "0.8",
+   "at": [
+    19,
+    43
+   ],
+   "text": "ENTERING VICTORY ROAD"
+  },
+  {
+   "map": "0.8",
+   "at": [
+    29,
+    48
+   ],
+   "text": "“Rejuvenate your tired partners!”"
+  },
+  {
+   "map": "0.8",
+   "at": [
+    18,
+    52
+   ],
+   "text": "EVER GRANDE CITY"
+  },
+  {
+   "map": "0.8",
+   "at": [
+    23,
+    15
+   ],
+   "text": "ENTERING POKéMON LEAGUE"
+  },
+  {
+   "map": "0.8",
+   "at": [
+    28,
+    48
+   ],
+   "text": "“Rejuvenate your tired partners!”"
+  },
+  {
+   "map": "0.9",
+   "at": [
+    15,
+    13
+   ],
+   "text": "LITTLEROOT TOWN"
+  },
+  {
+   "map": "0.9",
+   "at": [
+    6,
+    17
+   ],
+   "text": "PROF. BIRCH'S POKéMON LAB"
+  },
+  {
+   "map": "0.10",
+   "at": [
+    11,
+    9
+   ],
+   "text": "OLDALE TOWN"
+  },
+  {
+   "map": "0.10",
+   "at": [
+    7,
+    16
+   ],
+   "text": "“Rejuvenate your tired partners!”"
+  },
+  {
+   "map": "0.10",
+   "at": [
+    15,
+    6
+   ],
+   "text": "“Selected items for your convenience!”"
+  },
+  {
+   "map": "0.10",
+   "at": [
+    8,
+    16
+   ],
+   "text": "“Rejuvenate your tired partners!”"
+  },
+  {
+   "map": "0.10",
+   "at": [
+    16,
+    6
+   ],
+   "text": "“Selected items for your convenience!”"
+  },
+  {
+   "map": "0.11",
+   "at": [
+    10,
+    10
+   ],
+   "text": "DEWFORD TOWN"
+  },
+  {
+   "map": "0.11",
+   "at": [
+    11,
+    16
+   ],
+   "text": "DEWFORD TOWN POKéMON GYM"
+  },
+  {
+   "map": "0.11",
+   "at": [
+    4,
+    10
+   ],
+   "text": "“Rejuvenate your tired partners!”"
+  },
+  {
+   "map": "0.11",
+   "at": [
+    3,
+    10
+   ],
+   "text": "“Rejuvenate your tired partners!”"
+  },
+  {
+   "map": "0.11",
+   "at": [
+    2,
+    4
+   ],
+   "text": "DEWFORD HALL"
+  },
+  {
+   "map": "0.12",
+   "at": [
+    14,
+    16
+   ],
+   "text": "POKéMON HERB SHOP"
+  },
+  {
+   "map": "0.12",
+   "at": [
+    7,
+    15
+   ],
+   "text": "LAVARIDGE TOWN POKéMON GYM"
+  },
+  {
+   "map": "0.12",
+   "at": [
+    17,
+    5
+   ],
+   "text": "“Selected items for your convenience!”"
+  },
+  {
+   "map": "0.12",
+   "at": [
+    13,
+    8
+   ],
+   "text": "LAVARIDGE TOWN"
+  },
+  {
+   "map": "0.12",
+   "at": [
+    10,
+    6
+   ],
+   "text": "“Rejuvenate your tired partners!”"
+  },
+  {
+   "map": "0.12",
+   "at": [
+    16,
+    5
+   ],
+   "text": "“Selected items for your convenience!”"
+  },
+  {
+   "map": "0.12",
+   "at": [
+    11,
+    6
+   ],
+   "text": "“Rejuvenate your tired partners!”"
+  },
+  {
+   "map": "0.13",
+   "at": [
+    16,
+    15
+   ],
+   "text": "“Selected items for your convenience!”"
+  },
+  {
+   "map": "0.13",
+   "at": [
+    15,
+    7
+   ],
+   "text": "“Rejuvenate your tired partners!”"
+  },
+  {
+   "map": "0.13",
+   "at": [
+    6,
+    8
+   ],
+   "text": "BATTLE TENT FALLARBOR SITE"
+  },
+  {
+   "map": "0.13",
+   "at": [
+    16,
+    7
+   ],
+   "text": "“Rejuvenate your tired partners!”"
+  },
+  {
+   "map": "0.13",
+   "at": [
+    10,
+    11
+   ],
+   "text": "FALLARBOR TOWN"
+  },
+  {
+   "map": "0.13",
+   "at": [
+    17,
+    15
+   ],
+   "text": "“Selected items for your convenience!”"
+  },
+  {
+   "map": "0.13",
+   "at": [
+    3,
+    7
+   ],
+   "text": "MOVE TUTOR'S HOUSE"
+  },
+  {
+   "map": "0.14",
+   "at": [
+    14,
+    3
+   ],
+   "text": "“Selected items for your convenience!”"
+  },
+  {
+   "map": "0.14",
+   "at": [
+    14,
+    6
+   ],
+   "text": "VERDANTURF TOWN"
+  },
+  {
+   "map": "0.14",
+   "at": [
+    17,
+    3
+   ],
+   "text": "“Rejuvenate your tired partners!”"
+  },
+  {
+   "map": "0.14",
+   "at": [
+    7,
+    14
+   ],
+   "text": "WANDA'S HOUSE"
+  },
+  {
+   "map": "0.14",
+   "at": [
+    13,
+    3
+   ],
+   "text": "“Selected items for your convenience!”"
+  },
+  {
+   "map": "0.14",
+   "at": [
+    18,
+    3
+   ],
+   "text": "“Rejuvenate your tired partners!”"
+  },
+  {
+   "map": "0.14",
+   "at": [
+    1,
+    8
+   ],
+   "text": "BATTLE TENT VERDANTURF SITE"
+  },
+  {
+   "map": "0.14",
+   "at": [
+    7,
+    3
+   ],
+   "text": "RUSTURF TUNNEL"
+  },
+  {
+   "map": "0.15",
+   "at": [
+    9,
+    15
+   ],
+   "text": "“Rejuvenate your tired partners!”"
+  },
+  {
+   "map": "0.15",
+   "at": [
+    7,
+    16
+   ],
+   "text": "PACIFIDLOG TOWN"
+  },
+  {
+   "map": "0.15",
+   "at": [
+    10,
+    15
+   ],
+   "text": "“Rejuvenate your tired partners!”"
+  },
+  {
+   "map": "0.16",
+   "at": [
+    5,
+    9
+   ],
+   "text": "ROUTE 101"
+  },
+  {
+   "map": "0.17",
+   "at": [
+    17,
+    2
+   ],
+   "text": "ROUTE 102"
+  },
+  {
+   "map": "0.17",
+   "at": [
+    40,
+    9
+   ],
+   "text": "ROUTE 102"
+  },
+  {
+   "map": "0.18",
+   "at": [
+    11,
+    9
+   ],
+   "text": "ROUTE 103"
+  },
+  {
+   "map": "0.19",
+   "at": [
+    20,
+    50
+   ],
+   "text": "MR. BRINEY'S COTTAGE"
+  },
+  {
+   "map": "0.19",
+   "at": [
+    27,
+    66
+   ],
+   "text": "ROUTE 1O4"
+  },
+  {
+   "map": "0.19",
+   "at": [
+    23,
+    5
+   ],
+   "text": "ROUTE 1O4"
+  },
+  {
+   "map": "0.19",
+   "at": [
+    7,
+    20
+   ],
+   "text": "PRETTY PETAL FLOWER SHOP"
+  },
+  {
+   "map": "0.19",
+   "at": [
+    17,
+    23
+   ],
+   "text": "TRAINER TIPS"
+  },
+  {
+   "map": "0.21",
+   "at": [
+    59,
+    13
+   ],
+   "text": "TRAINER TIPS"
+  },
+  {
+   "map": "0.24",
+   "at": [
+    15,
+    5
+   ],
+   "text": "SEASHORE HOUSE"
+  },
+  {
+   "map": "0.24",
+   "at": [
+    29,
+    10
+   ],
+   "text": "TRAINER TIPS"
+  },
+  {
+   "map": "0.25",
+   "at": [
+    15,
+    25
+   ],
+   "text": "“TEAM AQUA was here!”"
+  },
+  {
+   "map": "0.25",
+   "at": [
+    9,
+    51
+   ],
+   "text": "SEASIDE PARKING"
+  },
+  {
+   "map": "0.25",
+   "at": [
+    14,
+    88
+   ],
+   "text": "SEASIDE CYCLING ROAD"
+  },
+  {
+   "map": "0.25",
+   "at": [
+    20,
+    94
+   ],
+   "text": "ROUTE 110"
+  },
+  {
+   "map": "0.25",
+   "at": [
+    7,
+    79
+   ],
+   "text": "ROUTE 110"
+  },
+  {
+   "map": "0.25",
+   "at": [
+    3,
+    17
+   ],
+   "text": "ROUTE 110"
+  },
+  {
+   "map": "0.25",
+   "at": [
+    33,
+    39
+   ],
+   "text": "TRAINER TIPS"
+  },
+  {
+   "map": "0.25",
+   "at": [
+    37,
+    70
+   ],
+   "text": "TRAINER TIPS"
+  },
+  {
+   "map": "0.25",
+   "at": [
+    8,
+    67
+   ],
+   "text": "“Three steps � and two steps �"
+  },
+  {
+   "map": "0.25",
+   "at": [
+    32,
+    93
+   ],
+   "text": "THE BEST RECORD TO DATE…"
+  },
+  {
+   "map": "0.25",
+   "at": [
+    13,
+    16
+   ],
+   "text": "SEASIDE CYCLING ROAD"
+  },
+  {
+   "map": "0.26",
+   "at": [
+    16,
+    114
+   ],
+   "text": "“Our family's hearts beat as one!”"
+  },
+  {
+   "map": "0.26",
+   "at": [
+    24,
+    126
+   ],
+   "text": "ROUTE 111"
+  },
+  {
+   "map": "0.26",
+   "at": [
+    7,
+    66
+   ],
+   "text": "ROUTE 111"
+  },
+  {
+   "map": "0.26",
+   "at": [
+    13,
+    6
+   ],
+   "text": "ROUTE 111"
+  },
+  {
+   "map": "0.26",
+   "at": [
+    25,
+    19
+   ],
+   "text": "OLD LADY'S REST STOP"
+  },
+  {
+   "map": "0.26",
+   "at": [
+    7,
+    84
+   ],
+   "text": "TRAINER TIPS"
+  },
+  {
+   "map": "0.26",
+   "at": [
+    24,
+    116
+   ],
+   "text": "� TRAINER HILL ENTRANCE"
+  },
+  {
+   "map": "0.27",
+   "at": [
+    19,
+    44
+   ],
+   "text": "MT. CHIMNEY"
+  },
+  {
+   "map": "0.27",
+   "at": [
+    22,
+    37
+   ],
+   "text": "MT. CHIMNEY CABLE CAR"
+  },
+  {
+   "map": "0.27",
+   "at": [
+    4,
+    49
+   ],
+   "text": "ROUTE 112"
+  },
+  {
+   "map": "0.28",
+   "at": [
+    85,
+    6
+   ],
+   "text": "ROUTE 113"
+  },
+  {
+   "map": "0.28",
+   "at": [
+    12,
+    9
+   ],
+   "text": "ROUTE 113"
+  },
+  {
+   "map": "0.28",
+   "at": [
+    58,
+    4
+   ],
+   "text": "TRAINER TIPS"
+  },
+  {
+   "map": "0.28",
+   "at": [
+    31,
+    5
+   ],
+   "text": "GLASS WORKSHOP"
+  },
+  {
+   "map": "0.29",
+   "at": [
+    7,
+    64
+   ],
+   "text": "METEOR FALLS"
+  },
+  {
+   "map": "0.29",
+   "at": [
+    31,
+    7
+   ],
+   "text": "FOSSIL MANIAC'S HOUSE"
+  },
+  {
+   "map": "0.29",
+   "at": [
+    25,
+    38
+   ],
+   "text": "LANETTE'S HOUSE"
+  },
+  {
+   "map": "0.30",
+   "at": [
+    16,
+    64
+   ],
+   "text": "ROUTE 115"
+  },
+  {
+   "map": "0.30",
+   "at": [
+    25,
+    38
+   ],
+   "text": "METEOR FALLS"
+  },
+  {
+   "map": "0.31",
+   "at": [
+    5,
+    10
+   ],
+   "text": "ROUTE 116"
+  },
+  {
+   "map": "0.31",
+   "at": [
+    48,
+    9
+   ],
+   "text": "RUSTURF TUNNEL"
+  },
+  {
+   "map": "0.31",
+   "at": [
+    40,
+    9
+   ],
+   "text": "TUNNELER'S REST HOUSE"
+  },
+  {
+   "map": "0.31",
+   "at": [
+    16,
+    12
+   ],
+   "text": "TRAINER TIPS"
+  },
+  {
+   "map": "0.31",
+   "at": [
+    29,
+    10
+   ],
+   "text": "TRAINER TIPS"
+  },
+  {
+   "map": "0.32",
+   "at": [
+    16,
+    6
+   ],
+   "text": "ROUTE 117"
+  },
+  {
+   "map": "0.32",
+   "at": [
+    49,
+    12
+   ],
+   "text": "ROUTE 117"
+  },
+  {
+   "map": "0.32",
+   "at": [
+    49,
+    5
+   ],
+   "text": "POKéMON DAY CARE"
+  },
+  {
+   "map": "0.33",
+   "at": [
+    13,
+    6
+   ],
+   "text": "ROUTE 118"
+  },
+  {
+   "map": "0.33",
+   "at": [
+    56,
+    8
+   ],
+   "text": "ROUTE 118"
+  },
+  {
+   "map": "0.34",
+   "at": [
+    9,
+    33
+   ],
+   "text": "WEATHER INSTITUTE"
+  },
+  {
+   "map": "0.34",
+   "at": [
+    27,
+    19
+   ],
+   "text": "ROUTE 119"
+  },
+  {
+   "map": "0.34",
+   "at": [
+    28,
+    9
+   ],
+   "text": "TRAINER TIPS"
+  },
+  {
+   "map": "0.35",
+   "at": [
+    27,
+    3
+   ],
+   "text": "ROUTE 120"
+  },
+  {
+   "map": "0.35",
+   "at": [
+    38,
+    88
+   ],
+   "text": "� ROUTE 121"
+  },
+  {
+   "map": "0.36",
+   "at": [
+    32,
+    14
+   ],
+   "text": "MT. PYRE PIER"
+  },
+  {
+   "map": "0.36",
+   "at": [
+    39,
+    6
+   ],
+   "text": "“Filled with rare POKéMON!”"
+  },
+  {
+   "map": "0.38",
+   "at": [
+    117,
+    10
+   ],
+   "text": "� MT. PYRE"
+  },
+  {
+   "map": "0.38",
+   "at": [
+    10,
+    12
+   ],
+   "text": "� ROUTE 123"
+  },
+  {
+   "map": "0.38",
+   "at": [
+    20,
+    7
+   ],
+   "text": "BERRY MASTER'S HOUSE"
+  },
+  {
+   "map": "0.39",
+   "at": [
+    73,
+    48
+   ],
+   "text": "HUNTER'S HOUSE"
+  },
+  {
+   "map": "1.1",
+   "at": [
+    1,
+    1
+   ],
+   "text": "Player flipped open the notebook."
+  },
+  {
+   "map": "1.1",
+   "at": [
+    3,
+    1
+   ],
+   "text": "It's a Nintendo GameCube."
+  },
+  {
+   "map": "1.3",
+   "at": [
+    5,
+    1
+   ],
+   "text": "It's a Nintendo GameCube."
+  },
+  {
+   "map": "1.3",
+   "at": [
+    7,
+    1
+   ],
+   "text": "Player flipped open the notebook."
+  },
+  {
+   "map": "1.4",
+   "at": [
+    10,
+    7
+   ],
+   "text": "It's a serious-looking machine."
+  },
+  {
+   "map": "1.4",
+   "at": [
+    11,
+    7
+   ],
+   "text": "It's a serious-looking machine."
+  },
+  {
+   "map": "1.4",
+   "at": [
+    7,
+    1
+   ],
+   "text": "It's a book that's too hard to read."
+  },
+  {
+   "map": "1.4",
+   "at": [
+    8,
+    1
+   ],
+   "text": "It's a book that's too hard to read."
+  },
+  {
+   "map": "1.4",
+   "at": [
+    1,
+    1
+   ],
+   "text": "It's crammed with books on POKéMON."
+  },
+  {
+   "map": "1.4",
+   "at": [
+    0,
+    7
+   ],
+   "text": "It's crammed with books on POKéMON."
+  },
+  {
+   "map": "1.4",
+   "at": [
+    1,
+    7
+   ],
+   "text": "It's crammed with books on POKéMON."
+  },
+  {
+   "map": "1.4",
+   "at": [
+    2,
+    7
+   ],
+   "text": "It's crammed with books on POKéMON."
+  },
+  {
+   "map": "1.4",
+   "at": [
+    3,
+    7
+   ],
+   "text": "It's crammed with books on POKéMON."
+  },
+  {
+   "map": "1.4",
+   "at": [
+    4,
+    1
+   ],
+   "text": "It's a PC used for research."
+  },
+  {
+   "map": "1.4",
+   "at": [
+    3,
+    1
+   ],
+   "text": "It's a PC used for research."
+  },
+  {
+   "map": "1.4",
+   "at": [
+    1,
+    10
+   ],
+   "text": "It's a PC used for research."
+  },
+  {
+   "map": "1.4",
+   "at": [
+    1,
+    9
+   ],
+   "text": "It's a PC used for research."
+  },
+  {
+   "map": "1.4",
+   "at": [
+    11,
+    10
+   ],
+   "text": "It's a PC used for research."
+  },
+  {
+   "map": "1.4",
+   "at": [
+    11,
+    9
+   ],
+   "text": "It's a PC used for research."
+  },
+  {
+   "map": "3.3",
+   "at": [
+    4,
+    23
+   ],
+   "text": "DEWFORD TOWN POKéMON GYM"
+  },
+  {
+   "map": "3.3",
+   "at": [
+    7,
+    23
+   ],
+   "text": "DEWFORD TOWN POKéMON GYM"
+  },
+  {
+   "map": "3.3",
+   "at": [
+    4,
+    24
+   ],
+   "text": "DEWFORD TOWN POKéMON GYM"
+  },
+  {
+   "map": "3.3",
+   "at": [
+    7,
+    24
+   ],
+   "text": "DEWFORD TOWN POKéMON GYM"
+  },
+  {
+   "map": "3.4",
+   "at": [
+    0,
+    1
+   ],
+   "text": "IDENTIFYING GOOD"
+  },
+  {
+   "map": "4.1",
+   "at": [
+    10,
+    15
+   ],
+   "text": "LAVARIDGE TOWN POKéMON GYM"
+  },
+  {
+   "map": "4.1",
+   "at": [
+    16,
+    15
+   ],
+   "text": "LAVARIDGE TOWN POKéMON GYM"
+  },
+  {
+   "map": "8.1",
+   "at": [
+    1,
+    110
+   ],
+   "text": "PETALBURG CITY POKéMON GYM"
+  },
+  {
+   "map": "8.1",
+   "at": [
+    7,
+    110
+   ],
+   "text": "PETALBURG CITY POKéMON GYM"
+  },
+  {
+   "map": "9.7",
+   "at": [
+    2,
+    7
+   ],
+   "text": "A blue fluid is spiraling inside"
+  },
+  {
+   "map": "9.7",
+   "at": [
+    2,
+    4
+   ],
+   "text": "A red ball is bobbing up and down"
+  },
+  {
+   "map": "9.7",
+   "at": [
+    9,
+    1
+   ],
+   "text": "It's a sample of soil from the ocean"
+  },
+  {
+   "map": "9.7",
+   "at": [
+    12,
+    1
+   ],
+   "text": "It's a sample of beach sand."
+  },
+  {
+   "map": "9.7",
+   "at": [
+    10,
+    1
+   ],
+   "text": "It's a sample of soil from the ocean"
+  },
+  {
+   "map": "9.7",
+   "at": [
+    13,
+    1
+   ],
+   "text": "It's a sample of beach sand."
+  },
+  {
+   "map": "9.7",
+   "at": [
+    15,
+    4
+   ],
+   "text": "“OCEANIC MINIFACT 1"
+  },
+  {
+   "map": "9.7",
+   "at": [
+    18,
+    4
+   ],
+   "text": "“OCEANIC MINIFACT 2"
+  },
+  {
+   "map": "9.7",
+   "at": [
+    18,
+    7
+   ],
+   "text": "“OCEANIC MINIFACT 3"
+  },
+  {
+   "map": "9.7",
+   "at": [
+    2,
+    1
+   ],
+   "text": "It's a fossil with wavy ridges on it."
+  },
+  {
+   "map": "9.7",
+   "at": [
+    3,
+    1
+   ],
+   "text": "It's a fossil with wavy ridges on it."
+  },
+  {
+   "map": "9.7",
+   "at": [
+    16,
+    1
+   ],
+   "text": "A strange machine is rotating under"
+  },
+  {
+   "map": "9.7",
+   "at": [
+    17,
+    1
+   ],
+   "text": "A strange machine is rotating under"
+  },
+  {
+   "map": "9.8",
+   "at": [
+    18,
+    4
+   ],
+   "text": "“WATER QUALITY SAMPLE 1,” the"
+  },
+  {
+   "map": "9.8",
+   "at": [
+    18,
+    7
+   ],
+   "text": "“WATER QUALITY SAMPLE 2,” the"
+  },
+  {
+   "map": "9.8",
+   "at": [
+    4,
+    3
+   ],
+   "text": "“SUBMERSIBLE POD"
+  },
+  {
+   "map": "9.8",
+   "at": [
+    4,
+    4
+   ],
+   "text": "“SUBMERSIBLE POD"
+  },
+  {
+   "map": "9.8",
+   "at": [
+    3,
+    3
+   ],
+   "text": "“SUBMARINE EXPLORER 1"
+  },
+  {
+   "map": "9.8",
+   "at": [
+    2,
+    3
+   ],
+   "text": "“SUBMARINE EXPLORER 1"
+  },
+  {
+   "map": "9.8",
+   "at": [
+    3,
+    4
+   ],
+   "text": "“SUBMARINE EXPLORER 1"
+  },
+  {
+   "map": "9.8",
+   "at": [
+    3,
+    6
+   ],
+   "text": "“THE FERRY S.S. TIDAL"
+  },
+  {
+   "map": "9.8",
+   "at": [
+    4,
+    6
+   ],
+   "text": "“THE FERRY S.S. TIDAL"
+  },
+  {
+   "map": "9.8",
+   "at": [
+    13,
+    7
+   ],
+   "text": "“S.S. ANNE"
+  },
+  {
+   "map": "9.8",
+   "at": [
+    14,
+    7
+   ],
+   "text": "“S.S. ANNE"
+  },
+  {
+   "map": "9.8",
+   "at": [
+    18,
+    1
+   ],
+   "text": "It's a display on the flow of seawater."
+  },
+  {
+   "map": "9.8",
+   "at": [
+    19,
+    1
+   ],
+   "text": "It's a display on the flow of seawater."
+  },
+  {
+   "map": "9.8",
+   "at": [
+    15,
+    1
+   ],
+   "text": "It's a display on the flow of seawater."
+  },
+  {
+   "map": "9.8",
+   "at": [
+    16,
+    1
+   ],
+   "text": "It's a display on the flow of seawater."
+  },
+  {
+   "map": "9.8",
+   "at": [
+    8,
+    1
+   ],
+   "text": "“MODEL OF HOENN REGION”"
+  },
+  {
+   "map": "9.8",
+   "at": [
+    9,
+    1
+   ],
+   "text": "“MODEL OF HOENN REGION”"
+  },
+  {
+   "map": "9.8",
+   "at": [
+    12,
+    1
+   ],
+   "text": "A rubber ball is expanding and"
+  },
+  {
+   "map": "9.8",
+   "at": [
+    13,
+    1
+   ],
+   "text": "A rubber ball is expanding and"
+  },
+  {
+   "map": "9.8",
+   "at": [
+    3,
+    7
+   ],
+   "text": "“THE FERRY S.S. TIDAL"
+  },
+  {
+   "map": "9.8",
+   "at": [
+    4,
+    7
+   ],
+   "text": "“THE FERRY S.S. TIDAL"
+  },
+  {
+   "map": "10.0",
+   "at": [
+    3,
+    18
+   ],
+   "text": "MAUVILLE CITY POKéMON GYM"
+  },
+  {
+   "map": "10.0",
+   "at": [
+    6,
+    18
+   ],
+   "text": "MAUVILLE CITY POKéMON GYM"
+  },
+  {
+   "map": "10.3",
+   "at": [
+    2,
+    6
+   ],
+   "text": "You can't play if you don't have"
+  },
+  {
+   "map": "10.3",
+   "at": [
+    2,
+    8
+   ],
+   "text": "You can't play if you don't have"
+  },
+  {
+   "map": "10.3",
+   "at": [
+    2,
+    9
+   ],
+   "text": "You can't play if you don't have"
+  },
+  {
+   "map": "10.3",
+   "at": [
+    3,
+    7
+   ],
+   "text": "You can't play if you don't have"
+  },
+  {
+   "map": "10.3",
+   "at": [
+    3,
+    8
+   ],
+   "text": "You can't play if you don't have"
+  },
+  {
+   "map": "10.3",
+   "at": [
+    3,
+    9
+   ],
+   "text": "You can't play if you don't have"
+  },
+  {
+   "map": "10.3",
+   "at": [
+    7,
+    6
+   ],
+   "text": "You can't play if you don't have"
+  },
+  {
+   "map": "10.3",
+   "at": [
+    7,
+    7
+   ],
+   "text": "You can't play if you don't have"
+  },
+  {
+   "map": "10.3",
+   "at": [
+    7,
+    9
+   ],
+   "text": "You can't play if you don't have"
+  },
+  {
+   "map": "10.3",
+   "at": [
+    8,
+    6
+   ],
+   "text": "You can't play if you don't have"
+  },
+  {
+   "map": "10.3",
+   "at": [
+    8,
+    7
+   ],
+   "text": "You can't play if you don't have"
+  },
+  {
+   "map": "10.3",
+   "at": [
+    8,
+    9
+   ],
+   "text": "You can't play if you don't have"
+  },
+  {
+   "map": "10.3",
+   "at": [
+    14,
+    6
+   ],
+   "text": "You can't play if you don't have"
+  },
+  {
+   "map": "10.3",
+   "at": [
+    15,
+    6
+   ],
+   "text": "You can't play if you don't have"
+  },
+  {
+   "map": "10.3",
+   "at": [
+    14,
+    7
+   ],
+   "text": "You can't play if you don't have"
+  },
+  {
+   "map": "10.3",
+   "at": [
+    15,
+    7
+   ],
+   "text": "You can't play if you don't have"
+  },
+  {
+   "map": "10.3",
+   "at": [
+    14,
+    8
+   ],
+   "text": "You can't play if you don't have"
+  },
+  {
+   "map": "10.3",
+   "at": [
+    15,
+    8
+   ],
+   "text": "You can't play if you don't have"
+  },
+  {
+   "map": "10.3",
+   "at": [
+    18,
+    6
+   ],
+   "text": "You can't play if you don't have"
+  },
+  {
+   "map": "10.3",
+   "at": [
+    19,
+    6
+   ],
+   "text": "You can't play if you don't have"
+  },
+  {
+   "map": "10.3",
+   "at": [
+    18,
+    7
+   ],
+   "text": "You can't play if you don't have"
+  },
+  {
+   "map": "10.3",
+   "at": [
+    19,
+    7
+   ],
+   "text": "You can't play if you don't have"
+  },
+  {
+   "map": "10.3",
+   "at": [
+    18,
+    8
+   ],
+   "text": "You can't play if you don't have"
+  },
+  {
+   "map": "10.3",
+   "at": [
+    19,
+    8
+   ],
+   "text": "You can't play if you don't have"
+  },
+  {
+   "map": "11.0",
+   "at": [
+    3,
+    2
+   ],
+   "text": "Prototypes and test products fill"
+  },
+  {
+   "map": "11.0",
+   "at": [
+    8,
+    2
+   ],
+   "text": "Samples of rocks and metal are"
+  },
+  {
+   "map": "11.2",
+   "at": [
+    1,
+    5
+   ],
+   "text": "It's a collection of rare rocks and"
+  },
+  {
+   "map": "11.2",
+   "at": [
+    1,
+    7
+   ],
+   "text": "It's a collection of rare rocks and"
+  },
+  {
+   "map": "11.3",
+   "at": [
+    2,
+    18
+   ],
+   "text": "RUSTBORO CITY POKéMON GYM"
+  },
+  {
+   "map": "11.3",
+   "at": [
+    8,
+    18
+   ],
+   "text": "RUSTBORO CITY POKéMON GYM"
+  },
+  {
+   "map": "11.4",
+   "at": [
+    3,
+    5
+   ],
+   "text": "It's this student's notebook…"
+  },
+  {
+   "map": "12.1",
+   "at": [
+    14,
+    21
+   ],
+   "text": "FORTREE CITY POKéMON GYM"
+  },
+  {
+   "map": "12.1",
+   "at": [
+    17,
+    21
+   ],
+   "text": "FORTREE CITY POKéMON GYM"
+  },
+  {
+   "map": "13.2",
+   "at": [
+    1,
+    1
+   ],
+   "text": "It's an odd landscape with bizarre"
+  },
+  {
+   "map": "13.2",
+   "at": [
+    2,
+    1
+   ],
+   "text": "It's an odd landscape with bizarre"
+  },
+  {
+   "map": "13.2",
+   "at": [
+    5,
+    1
+   ],
+   "text": "It's a delicious-looking painting"
+  },
+  {
+   "map": "13.2",
+   "at": [
+    6,
+    1
+   ],
+   "text": "It's a delicious-looking painting"
+  },
+  {
+   "map": "13.2",
+   "at": [
+    9,
+    1
+   ],
+   "text": "It's a very old painting."
+  },
+  {
+   "map": "13.2",
+   "at": [
+    3,
+    6
+   ],
+   "text": "It's a painting of a beautiful, smiling"
+  },
+  {
+   "map": "13.2",
+   "at": [
+    2,
+    6
+   ],
+   "text": "It's a painting of a beautiful, smiling"
+  },
+  {
+   "map": "13.2",
+   "at": [
+    15,
+    12
+   ],
+   "text": "It's a replica of a famous sculpture."
+  },
+  {
+   "map": "13.2",
+   "at": [
+    11,
+    1
+   ],
+   "text": "It's a very old painting."
+  },
+  {
+   "map": "13.2",
+   "at": [
+    6,
+    6
+   ],
+   "text": "It's a painting of GRASS POKéMON"
+  },
+  {
+   "map": "13.2",
+   "at": [
+    17,
+    9
+   ],
+   "text": "It's a huge stone tablet inscribed"
+  },
+  {
+   "map": "13.2",
+   "at": [
+    19,
+    1
+   ],
+   "text": "It's a painting of a legendary POKéMON"
+  },
+  {
+   "map": "13.2",
+   "at": [
+    20,
+    1
+   ],
+   "text": "It's a painting of a legendary POKéMON"
+  },
+  {
+   "map": "13.2",
+   "at": [
+    18,
+    9
+   ],
+   "text": "It's a huge stone tablet inscribed"
+  },
+  {
+   "map": "13.2",
+   "at": [
+    18,
+    11
+   ],
+   "text": "It's a big POKé BALL carved from"
+  },
+  {
+   "map": "13.2",
+   "at": [
+    16,
+    9
+   ],
+   "text": "It's a huge stone tablet inscribed"
+  },
+  {
+   "map": "13.3",
+   "at": [
+    11,
+    2
+   ],
+   "text": "It's a replica of a famous sculpture."
+  },
+  {
+   "map": "13.3",
+   "at": [
+    15,
+    2
+   ],
+   "text": "It's a replica of a famous sculpture."
+  },
+  {
+   "map": "13.5",
+   "at": [
+    27,
+    16
+   ],
+   "text": "BEAUTY CONTEST STAGE"
+  },
+  {
+   "map": "13.5",
+   "at": [
+    39,
+    28
+   ],
+   "text": "CUTENESS CONTEST STAGE"
+  },
+  {
+   "map": "13.5",
+   "at": [
+    11,
+    28
+   ],
+   "text": "SMARTNESS CONTEST STAGE"
+  },
+  {
+   "map": "13.5",
+   "at": [
+    15,
+    28
+   ],
+   "text": "SMARTNESS CONTEST STAGE"
+  },
+  {
+   "map": "13.5",
+   "at": [
+    23,
+    16
+   ],
+   "text": "BEAUTY CONTEST STAGE"
+  },
+  {
+   "map": "13.5",
+   "at": [
+    35,
+    28
+   ],
+   "text": "CUTENESS CONTEST STAGE"
+  },
+  {
+   "map": "13.16",
+   "at": [
+    0,
+    8
+   ],
+   "text": "1F: SERVICE COUNTER"
+  },
+  {
+   "map": "14.0",
+   "at": [
+    4,
+    34
+   ],
+   "text": "MOSSDEEP CITY POKéMON GYM"
+  },
+  {
+   "map": "14.0",
+   "at": [
+    8,
+    34
+   ],
+   "text": "MOSSDEEP CITY POKéMON GYM"
+  },
+  {
+   "map": "14.7",
+   "at": [
+    0,
+    1
+   ],
+   "text": "It's a collection of rare rocks and"
+  },
+  {
+   "map": "14.7",
+   "at": [
+    1,
+    1
+   ],
+   "text": "It's a collection of rare rocks and"
+  },
+  {
+   "map": "14.7",
+   "at": [
+    10,
+    4
+   ],
+   "text": "It's a collection of rare rocks and"
+  },
+  {
+   "map": "14.7",
+   "at": [
+    10,
+    6
+   ],
+   "text": "It's a collection of rare rocks and"
+  },
+  {
+   "map": "14.11",
+   "at": [
+    3,
+    0
+   ],
+   "text": "The door appears to be locked."
+  },
+  {
+   "map": "15.0",
+   "at": [
+    6,
+    24
+   ],
+   "text": "SOOTOPOLIS CITY POKéMON GYM"
+  },
+  {
+   "map": "15.0",
+   "at": [
+    10,
+    24
+   ],
+   "text": "SOOTOPOLIS CITY POKéMON GYM"
+  },
+  {
+   "map": "15.12",
+   "at": [
+    5,
+    1
+   ],
+   "text": "The biggest SEEDOT in history!"
+  },
+  {
+   "map": "15.12",
+   "at": [
+    2,
+    1
+   ],
+   "text": "The biggest LOTAD in history!"
+  },
+  {
+   "map": "20.0",
+   "at": [
+    5,
+    3
+   ],
+   "text": "Rocks in peculiar shapes fill"
+  },
+  {
+   "map": "20.0",
+   "at": [
+    6,
+    3
+   ],
+   "text": "Rocks in peculiar shapes fill"
+  },
+  {
+   "map": "20.0",
+   "at": [
+    7,
+    2
+   ],
+   "text": "THE COMPOSITION OF STRATA…"
+  },
+  {
+   "map": "20.0",
+   "at": [
+    8,
+    2
+   ],
+   "text": "THE COMPOSITION OF STRATA…"
+  },
+  {
+   "map": "20.2",
+   "at": [
+    8,
+    1
+   ],
+   "text": "There's an e-mail from someone on"
+  },
+  {
+   "map": "20.2",
+   "at": [
+    7,
+    1
+   ],
+   "text": "There's an e-mail from someone on"
+  },
+  {
+   "map": "23.0",
+   "at": [
+    15,
+    1
+   ],
+   "text": "SAFARI ZONE TRAINER TIP!"
+  },
+  {
+   "map": "24.6",
+   "at": [
+    8,
+    20
+   ],
+   "text": "There is a big hole in the wall."
+  },
+  {
+   "map": "24.11",
+   "at": [
+    14,
+    32
+   ],
+   "text": "TRAINER TIPS"
+  },
+  {
+   "map": "24.11",
+   "at": [
+    11,
+    8
+   ],
+   "text": "TRAINER TIPS"
+  },
+  {
+   "map": "24.12",
+   "at": [
+    24,
+    37
+   ],
+   "text": "� JAGGED PATH"
+  },
+  {
+   "map": "24.66",
+   "at": [
+    8,
+    5
+   ],
+   "text": "It's bright and shiny!"
+  },
+  {
+   "map": "24.66",
+   "at": [
+    11,
+    3
+   ],
+   "text": "It's bright and shiny!"
+  },
+  {
+   "map": "24.66",
+   "at": [
+    10,
+    10
+   ],
+   "text": "It's bright and shiny!"
+  },
+  {
+   "map": "24.66",
+   "at": [
+    16,
+    3
+   ],
+   "text": "It's bright and shiny!"
+  },
+  {
+   "map": "24.66",
+   "at": [
+    25,
+    2
+   ],
+   "text": "It's bright and shiny!"
+  },
+  {
+   "map": "24.66",
+   "at": [
+    24,
+    6
+   ],
+   "text": "It's bright and shiny!"
+  },
+  {
+   "map": "24.67",
+   "at": [
+    8,
+    20
+   ],
+   "text": "There is a big hole in the wall."
+  },
+  {
+   "map": "24.68",
+   "at": [
+    8,
+    20
+   ],
+   "text": "There is a big hole in the wall."
+  },
+  {
+   "map": "24.71",
+   "at": [
+    10,
+    2
+   ],
+   "text": "There is a big hole in the wall."
+  },
+  {
+   "map": "24.72",
+   "at": [
+    10,
+    4
+   ],
+   "text": "It sounded as if a door opened"
+  },
+  {
+   "map": "24.72",
+   "at": [
+    9,
+    4
+   ],
+   "text": "It sounded as if a door opened"
+  },
+  {
+   "map": "24.72",
+   "at": [
+    11,
+    4
+   ],
+   "text": "It sounded as if a door opened"
+  },
+  {
+   "map": "25.40",
+   "at": [
+    1,
+    0
+   ],
+   "text": "The box is printed with a POKéMON logo."
+  },
+  {
+   "map": "25.40",
+   "at": [
+    3,
+    4
+   ],
+   "text": "The box is printed with a POKéMON logo."
+  },
+  {
+   "map": "25.40",
+   "at": [
+    2,
+    3
+   ],
+   "text": "The box is printed with a POKéMON logo."
+  },
+  {
+   "map": "25.40",
+   "at": [
+    0,
+    1
+   ],
+   "text": "The box is printed with a POKéMON logo."
+  },
+  {
+   "map": "25.40",
+   "at": [
+    0,
+    2
+   ],
+   "text": "The box is printed with a POKéMON logo."
+  },
+  {
+   "map": "25.41",
+   "at": [
+    2,
+    1
+   ],
+   "text": "The horizon spreads beyond"
+  },
+  {
+   "map": "25.41",
+   "at": [
+    4,
+    1
+   ],
+   "text": "The horizon spreads beyond"
+  },
+  {
+   "map": "25.41",
+   "at": [
+    6,
+    1
+   ],
+   "text": "The horizon spreads beyond"
+  },
+  {
+   "map": "25.41",
+   "at": [
+    8,
+    1
+   ],
+   "text": "The horizon spreads beyond"
+  },
+  {
+   "map": "25.41",
+   "at": [
+    10,
+    1
+   ],
+   "text": "The horizon spreads beyond"
+  },
+  {
+   "map": "25.41",
+   "at": [
+    12,
+    1
+   ],
+   "text": "The horizon spreads beyond"
+  },
+  {
+   "map": "25.41",
+   "at": [
+    14,
+    1
+   ],
+   "text": "The horizon spreads beyond"
+  },
+  {
+   "map": "25.41",
+   "at": [
+    16,
+    1
+   ],
+   "text": "The horizon spreads beyond"
+  },
+  {
+   "map": "25.41",
+   "at": [
+    5,
+    9
+   ],
+   "text": "Cabin 1"
+  },
+  {
+   "map": "25.41",
+   "at": [
+    8,
+    9
+   ],
+   "text": "Cabin 2"
+  },
+  {
+   "map": "25.41",
+   "at": [
+    11,
+    9
+   ],
+   "text": "Cabin 3"
+  },
+  {
+   "map": "25.41",
+   "at": [
+    14,
+    9
+   ],
+   "text": "Cabin 4"
+  },
+  {
+   "map": "26.2",
+   "at": [
+    32,
+    7
+   ],
+   "text": "“Relieve your tired feet.”"
+  },
+  {
+   "map": "26.4",
+   "at": [
+    15,
+    18
+   ],
+   "text": "This is the BATTLE DOME!"
+  },
+  {
+   "map": "26.4",
+   "at": [
+    45,
+    30
+   ],
+   "text": "This is the BATTLE PIKE!"
+  },
+  {
+   "map": "26.4",
+   "at": [
+    16,
+    43
+   ],
+   "text": "This is the BATTLE FACTORY!"
+  },
+  {
+   "map": "26.4",
+   "at": [
+    52,
+    51
+   ],
+   "text": "“Selected items for your convenience!”"
+  },
+  {
+   "map": "26.4",
+   "at": [
+    53,
+    51
+   ],
+   "text": "“Selected items for your convenience!”"
+  },
+  {
+   "map": "26.9",
+   "at": [
+    16,
+    7
+   ],
+   "text": "“Those whose memories fade seek to"
+  },
+  {
+   "map": "26.14",
+   "at": [
+    13,
+    17
+   ],
+   "text": "This is the BATTLE TOWER!"
+  },
+  {
+   "map": "26.14",
+   "at": [
+    43,
+    56
+   ],
+   "text": "This is the BATTLE PALACE!"
+  },
+  {
+   "map": "26.14",
+   "at": [
+    36,
+    34
+   ],
+   "text": "This is the BATTLE ARENA!"
+  },
+  {
+   "map": "26.14",
+   "at": [
+    62,
+    15
+   ],
+   "text": "This is the BATTLE PYRAMID!"
+  },
+  {
+   "map": "26.14",
+   "at": [
+    7,
+    29
+   ],
+   "text": "BATTLE POINT EXCHANGE SERVICE CORNER"
+  },
+  {
+   "map": "26.14",
+   "at": [
+    32,
+    13
+   ],
+   "text": "BATTLE FRONTIER RANKING HALL"
+  },
+  {
+   "map": "26.14",
+   "at": [
+    4,
+    51
+   ],
+   "text": "“Rejuvenate your tired partners!”"
+  },
+  {
+   "map": "26.14",
+   "at": [
+    5,
+    51
+   ],
+   "text": "“Rejuvenate your tired partners!”"
+  },
+  {
+   "map": "26.18",
+   "at": [
+    7,
+    10
+   ],
+   "text": "They're the results of the last"
+  },
+  {
+   "map": "26.40",
+   "at": [
+    16,
+    8
+   ],
+   "text": "BATTLE DOME, BATTLE PIKE,"
+  },
+  {
+   "map": "26.40",
+   "at": [
+    36,
+    8
+   ],
+   "text": "BATTLE PALACE, BATTLE ARENA,"
+  },
+  {
+   "map": "26.56",
+   "at": [
+    3,
+    32
+   ],
+   "text": "The writing is fading as if it was"
+  },
+  {
+   "map": "32.0",
+   "at": [
+    1,
+    2
+   ],
+   "text": "There's a bed…"
+  },
+  {
+   "map": "32.0",
+   "at": [
+    1,
+    3
+   ],
+   "text": "There's a bed…"
+  },
+  {
+   "map": "32.0",
+   "at": [
+    0,
+    2
+   ],
+   "text": "There's a bed…"
+  },
+  {
+   "map": "32.0",
+   "at": [
+    0,
+    3
+   ],
+   "text": "There's a bed…"
+  },
+  {
+   "map": "33.0",
+   "at": [
+    7,
+    1
+   ],
+   "text": "Wanted itemTrade item"
+  }
+ ]
+}

@@ -1,0 +1,31 @@
+whiteout: run_ends              # or: continue_with_penalty
+encounters:
+  first_per_area: true
+  count_from: first_balls       # a wild encounter uses the area only once the run has had Poké Balls; "start": from the first battle
+  dupes_clause: true
+  shiny_clause: true
+  static_and_gift_count: true   # static/gift Pokémon use up the area's encounter
+  shedinja: standard_encounter  # counts like any other encounter
+  separate_fishing_surf: false  # one encounter per area, whatever the method
+  repel_manipulation: allowed
+  exempt_maps: {}               # quoted "group.num" map id -> reason: a catch there uses no area, is no dupe and stays boxed for good
+banned_items: []                # item names the agent may not use, give or take (e.g. ["Revive"])
+battle:
+  style: set                    # always Set; the game option is set during onboarding
+  items_allowed: true
+pc:
+  graveyard_box: last           # where fallen Pokémon rest: "last" (the final box), a box number (1-based) or a box name
+hidden_info: wiki_fair          # see agent-decisions doc, section 6
+level_cap:
+  enabled: true
+  source: next_gym_leader_highest   # then Elite Four or Champion
+  over_cap: bench               # box them; grinding allowed only up to the cap
+  grinding: up_to_cap
+  league: per_boss              # "champion": from the last badge on, one cap (the Champion's highest) for the whole league run
+cheats_and_codes: forbidden
+nicknames:
+  required: true                # every caught or gifted Pokémon gets a nickname; never answer No at the prompt
+  unique: true                  # no two Pokémon in a run share a nickname (boxed and fainted ones included)
+  theme: null                   # optional naming theme as plain text (a word or a paragraph); null = Claude picks
+watchdog:
+  goals_without_progress: 25    # after this many goals with nothing changed (no battle won, exp, catch, item, heal, save, flag or new map), results carry a watchdog block

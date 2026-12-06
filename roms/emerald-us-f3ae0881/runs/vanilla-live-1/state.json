@@ -1,0 +1,244 @@
+{
+ "frame": 971338,
+ "mode": "overworld",
+ "map": [
+  0,
+  19
+ ],
+ "area": "route-104",
+ "area_name": "Route 104",
+ "pos": [
+  29,
+  57
+ ],
+ "party": [
+  {
+   "species": 286,
+   "species_name": "POOCHYENA",
+   "nickname": "POOCHYENA",
+   "level": 5,
+   "hp": 19,
+   "max_hp": 19,
+   "status": 0,
+   "moves": [
+    {
+     "id": 33,
+     "name": "TACKLE",
+     "pp": 35
+    },
+    {
+     "id": 336,
+     "name": "HOWL",
+     "pp": 40
+    },
+    {
+     "id": 10,
+     "name": "SCRATCH",
+     "pp": 35
+    },
+    {
+     "id": 45,
+     "name": "GROWL",
+     "pp": 40
+    }
+   ]
+  },
+  {
+   "species": 288,
+   "species_name": "ZIGZAGOON",
+   "nickname": "ZIGZAGOON",
+   "level": 2,
+   "hp": 13,
+   "max_hp": 13,
+   "status": 0,
+   "moves": [
+    {
+     "id": 33,
+     "name": "TACKLE",
+     "pp": 35
+    },
+    {
+     "id": 45,
+     "name": "GROWL",
+     "pp": 40
+    }
+   ]
+  },
+  {
+   "species": 183,
+   "species_name": "MARILL",
+   "nickname": "Calypso",
+   "level": 5,
+   "hp": 0,
+   "max_hp": 22,
+   "status": 0,
+   "moves": [
+    {
+     "id": 33,
+     "name": "TACKLE",
+     "pp": 29
+    },
+    {
+     "id": 111,
+     "name": "DEFENSE CURL",
+     "pp": 40
+    },
+    {
+     "id": 55,
+     "name": "WATER GUN",
+     "pp": 25
+    },
+    {
+     "id": 45,
+     "name": "GROWL",
+     "pp": 40
+    }
+   ]
+  },
+  {
+   "species": 281,
+   "species_name": "COMBUSKEN",
+   "nickname": "COMBUSKEN",
+   "level": 21,
+   "hp": 56,
+   "max_hp": 58,
+   "status": 0,
+   "moves": [
+    {
+     "id": 10,
+     "name": "SCRATCH",
+     "pp": 27
+    },
+    {
+     "id": 28,
+     "name": "SAND-ATTACK",
+     "pp": 15
+    },
+    {
+     "id": 116,
+     "name": "FOCUS ENERGY",
+     "pp": 30
+    },
+    {
+     "id": 52,
+     "name": "EMBER",
+     "pp": 24
+    }
+   ]
+  }
+ ],
+ "badges": 0,
+ "badge_numbers": [],
+ "money": 540,
+ "goal": {
+  "tool": "learn_move",
+  "args": {
+   "forget": 1,
+   "reason": "live check of D-376 forgot fallback"
+  },
+  "status": "done"
+ },
+ "level_cap": 15,
+ "last_event_id": "e000500",
+ "nuzlocke": {
+  "areas_used": 3,
+  "families_caught": 5,
+  "dead": [
+   "Calypso"
+  ],
+  "open_encounter": null,
+  "run_over": false,
+  "unnamed": [
+   281,
+   286,
+   288,
+   290
+  ],
+  "over_cap": [
+   "COMBUSKEN"
+  ]
+ },
+ "bag": {
+  "Items": [
+   [
+    "POTION",
+    1
+   ]
+  ],
+  "Poké Balls": [
+   [
+    "POKé BALL",
+    7
+   ]
+  ],
+  "TM/HM": [],
+  "Berries": [],
+  "Key Items": []
+ },
+ "team": [
+  {
+   "nickname": "POOCHYENA",
+   "species": "POOCHYENA",
+   "level": 5,
+   "hp": 19,
+   "max_hp": 19,
+   "status": null,
+   "dead": false,
+   "unusable": false
+  },
+  {
+   "nickname": "ZIGZAGOON",
+   "species": "ZIGZAGOON",
+   "level": 2,
+   "hp": 13,
+   "max_hp": 13,
+   "status": null,
+   "dead": false,
+   "unusable": false
+  },
+  {
+   "nickname": "Calypso",
+   "species": "MARILL",
+   "level": 5,
+   "hp": 0,
+   "max_hp": 22,
+   "status": null,
+   "dead": true,
+   "unusable": false
+  },
+  {
+   "nickname": "COMBUSKEN",
+   "species": "COMBUSKEN",
+   "level": 21,
+   "hp": 56,
+   "max_hp": 58,
+   "status": null,
+   "dead": false,
+   "unusable": false
+  }
+ ],
+ "pc": {
+  "current_box": 1,
+  "counts": {
+   "BOX1": 0,
+   "BOX2": 1,
+   "BOX3": 0,
+   "BOX4": 0,
+   "BOX5": 0,
+   "BOX6": 0,
+   "BOX7": 0,
+   "BOX8": 0,
+   "BOX9": 0,
+   "BOX10": 0,
+   "BOX11": 0,
+   "BOX12": 0,
+   "BOX13": 0,
+   "BOX14": 0
+  },
+  "graveyard": {
+   "box": 14,
+   "name": "BOX14",
+   "count": 0
+  }
+ }
+}

@@ -1,0 +1,33 @@
+{
+ "note": "Signature of vanilla-live-1 save after getting the Pokedex (pokeemerald flags.h).",
+ "set": [
+  82,
+  116,
+  2144,
+  2145,
+  2240
+ ],
+ "set_notes": "0x52 FLAG_RESCUED_BIRCH, 0x74 FLAG_ADVENTURE_STARTED, 0x860 FLAG_SYS_POKEMON_GET, 0x861 FLAG_SYS_POKEDEX_GET, 0x8C0 FLAG_SYS_B_DASH (Emerald gives running shoes at the start)",
+ "clear": [
+  1,
+  2151,
+  2152,
+  2153,
+  2154,
+  2155,
+  2156,
+  2157,
+  2158
+ ],
+ "clear_notes": "badge 1..8 flags (0x867..0x86E), 0x001 unused (separates a stray all-ones region at SaveBlock1+0x2E02)",
+ "badge_flags": [
+  2151,
+  2152,
+  2153,
+  2154,
+  2155,
+  2156,
+  2157,
+  2158
+ ]
+}

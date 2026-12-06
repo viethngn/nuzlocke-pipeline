@@ -4292,3 +4292,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** each is a misread seen live (tools report state truthfully).
 - **Cost if wrong / revisit when:** the `forgot` fallback stays null when several party members have four moves; Fly, egg hatch, doubles, the TM/Berries/Key Items pockets and box slot size are still unverified live on vanilla (no Fly user, no egg, Route 104 doubles past the Wally scene not reached).
 - **Refs:** pipeline/rom/extract/battle_text.py, pipeline/battle/{field,preview,learn}.py, pipeline/rom/discover/mart.py, pipeline/rom/{doctor,symbols}.py, pipeline/nuzlocke/engine.py, pipeline/run/recorder.py, tests/test_vanilla_phrase_null.py, tests/test_{discover_mart,doctor,preview,rules_wiring,actor_learn}.py.
+
+### D-377 · 2026-12-07 · Vanilla Emerald onboarded end to end; its profile, extraction and test run are tracked
+- **By:** claude
+- **Scope:** milestone M6, rom:emerald-us-f3ae0881
+- **Decision:** `roms/emerald-us-f3ae0881` is committed like Seaglass's folder: `profile.json`, `profile_report.md`, `discovery.json`, `flag_signature.json` (hand-written for vanilla: the doctor hint says so), `stories.yaml`, `extracted/` (a full `nuz extract`: 39 PASS, 0 FAIL) and the test run `vanilla-live-1` (events, rules, run.json, run.md, state, cast). The ROM, saves and shots stay git-ignored. The last live round (5) passed with no workaround: mart found `sell_divisor` 2 from the item at the cursor, a clear-weather preview shows no weather, `move_learned.forgot` is set. Doctor 54/54; left: egg_hatch, battle_doubles and 8 unverified items (handover section 7). The four profile values first found by patched runs were removed and found again by the shipped code.
+- **Why:** spec "done when" 1-3: no manual step beyond the documented flag signature, known-value anchors pass, the live check passes.
+- **Cost if wrong / revisit when:** the test run's party is cheated (D-361 allows it on test runs only); a real vanilla run starts a new run id.
+- **Refs:** roms/emerald-us-f3ae0881/, docs/handover.md.

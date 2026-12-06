@@ -1,0 +1,16 @@
+{
+ "rom_id": "emerald-us-f3ae0881",
+ "started": "2026-12-06T16:45:54+00:00",
+ "updated": "2026-12-06T16:46:36+00:00",
+ "steps": [
+  {
+   "name": "mart",
+   "status": "done",
+   "found": [],
+   "evidence": [],
+   "started": "2026-12-06T16:45:54+00:00",
+   "ended": "2026-12-06T16:46:36+00:00"
+  }
+ ],
+ "question": null
+}
