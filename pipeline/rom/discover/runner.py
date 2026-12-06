@@ -253,6 +253,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
     for name, fn in plan:
         current[0] = name
         before = types.SimpleNamespace(symbols=dict(out.symbols))
+        pending_before = dict(out.pending)
         if progress is not None:
             progress.start(name)
         try:
@@ -262,7 +263,10 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
                 progress.failed(name, e)
             raise
         if progress is not None:
-            if ran is False:
+            added = [v for k, v in out.pending.items() if pending_before.get(k) != v]
+            if ran is False and added:    # returned False after recording why: pending with that message, not skipped
+                progress.pending(name, "; ".join(map(str, added)))
+            elif ran is False:
                 progress.skipped(name)
             elif isinstance(ran, tuple) and ran[0] == "skipped":
                 progress.skipped(name, ran[1])
@@ -301,6 +305,8 @@ def discover(rom_id: str, layout: str | None = None, ask: Ask = input,
     if existing is None or not existing.layout:
         raise ProfileError(f"no profile with a layout for {rom_id}: run `nuz onboard <rom>` first "
                            "(discovery never assumes a layout)")
+    from pipeline.rom.symbols import load_and_apply
+    load_and_apply(existing)    # pret symbols the profile lacks (onboarded before an alias existed); None/no-op with no .sym file
     out = out if out is not None else Found()
     out.sha1 = info.sha1
     pos = None

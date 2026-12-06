@@ -28,6 +28,8 @@ import struct
 from pipeline.emu.client import EmuClient, KeyPress
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.discover.core import EWRAM, EWRAM_IWRAM, ROM_RANGE, Found, snapshot
+from pipeline.rom.discover.naming_screen import heap_headers
+from pipeline.rom.symbols import pret_tiebreak
 from pipeline.world.rom_image import ROM_BASE, RomImage
 
 PRODUCES = ("mode:pc_storage", "symbol:sBoxCursorArea", "symbol:sBoxCursorPosition", "symbol:sStorage.menuItems",
@@ -44,7 +46,6 @@ MENU_ENTRY = 8                  # {const u8 *text; u8 id; ...}
 MAX_MENU = 8
 MAX_TEXT = 40
 BACK_PRESSES = 10
-HEAP = 0x02020000               # the box screen's struct lives from here (statics below)
 STEP = {1: (0, 1), 2: (0, -1), 3: (-1, 0), 4: (1, 0)}   # facing (gObjectEvents +0x18 low nibble) -> faced tile
 FACE_NEEDS = ("gSaveBlock1Ptr", "sb1.pos", "sb1.location", "gObjectEvents")
 
@@ -393,7 +394,14 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, notes: dict) -> bool:
     notes["pc_storage"] = f"callback2 0x{sig:08X} after choosing WITHDRAW POKéMON (the box screen: shared by every mode)"
     horiz, vert = d.cycle("Right", "Left", 1), d.cycle("Down", "Up", 6)
     both = sorted(horiz & vert)
-    pos_cands = [_addr(a) for a in both if _addr(a) < HEAP or _addr(a) >= 0x03000000]    # a static, not a heap struct copy
+    # the real malloc heap (its block headers: gHeap sits at EWRAM start on vanilla, elsewhere on an expansion ROM)
+    heads = heap_headers(snapshot(c, EWRAM_IWRAM)[EWRAM[0]])
+    heap = (min(heads), max(h + 16 + size for h, (_, size) in heads.items())) if heads else (0, 0)
+    pos_cands = [_addr(a) for a in both if not heap[0] <= _addr(a) < heap[1]]    # a static, not a heap struct copy
+    tie: tuple[str, ...] = ()
+    if len(pos_cands) != 1:
+        pret = pret_tiebreak(out.sha1, "sBoxCursorPosition", pos_cands)
+        pos_cands, tie = ([pret[0]], (pret[1],)) if pret else (pos_cands, ())
     if len(pos_cands) != 1:
         out.pending["sBoxCursorPosition"] = (f"{len(both)} bytes follow Right/Left by 1 and Down/Up by 6; "
                                              + ", ".join(f"0x{_addr(a):08X}" for a in both[:8]))
@@ -417,7 +425,7 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, notes: dict) -> bool:
         return False
     out.add("sBoxCursorArea", area, 1, f"byte before the position: 0 in the box, {on_title[0]} on the box title (Up from row 1)")
     out.add("sBoxCursorPosition", pos, 1, "follows Right/Left by 1 and Down/Up by 6 over "
-            f"{CYCLES} cycles, steady when idle: 1 candidate (a cursor in the box)")
+            f"{CYCLES} cycles, steady when idle: 1 candidate (a cursor in the box)", *tie)
     lay["areas"] = {"box": 0, "title": on_title[0]}
     lay["cols"] = 6
     notes["cursor"] = (f"0x{area:08X} area, 0x{pos:08X} position: position +1 on Right, +6 on Down; area 0 in the box and "
@@ -469,9 +477,10 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, notes: dict) -> bool:
         out.pending["sChooseBoxMenu.curBox"] = f"STORE did not open the box chooser (menu still open; text {d.text()!r})"
         return False
     cb = d.cycle("Right", "Left", 1)
-    cb = sorted(_addr(a) for a in cb if HEAP <= _addr(a) < 0x02030000)
+    cb = sorted(_addr(a) for a in cb if heap[0] <= _addr(a) < heap[1])
     if len(cb) != 1:
-        out.pending["sChooseBoxMenu.curBox"] = (f"{len(cb)} heap bytes follow Right/Left in the box chooser; "
+        out.pending["sChooseBoxMenu.curBox"] = (f"{len(cb)} heap bytes follow Right/Left in the box chooser"
+                                                 + ("" if heads else " (heap not found: no malloc headers)") + "; "
                                                  + ", ".join(f"0x{a:08X}" for a in cb[:8]))
         return False
     out.add("sChooseBoxMenu.curBox", cb[0], 1, f"the box chooser's index: follows Right/Left by 1 over {CYCLES} cycles, "

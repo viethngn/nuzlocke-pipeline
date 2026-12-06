@@ -29,7 +29,7 @@ from pipeline.rom.discover.core import (
     EWRAM, IDLE_FRAMES, ROM_RANGE, Found, Snapshot, snapshot,
 )
 from pipeline.rom.discover.map import OBJ_SIZE, OBJ_SLOTS
-from pipeline.rom.symbols import pret_tiebreak
+from pipeline.rom.symbols import pret_addrs, pret_tiebreak
 from pipeline.world.rom_image import ROM_BASE, RomImage
 
 PRODUCES = ("mode:start_menu", "mode:party_menu", "mode:party_submenu", "mode:field_bag",
@@ -227,7 +227,8 @@ def step_avatar(c: EmuClient, out: Found) -> bool:
         out.pending["gPlayerAvatar"] = "no active player object with a facing direction; pressed nothing"
         return False
     slot, face, _ = me
-    key = next(k for code, k in sorted(FACING_KEY.items()) if code != face)
+    moving = c.read(me[2] + 0x18, 1)[0] >> 4        # movementDirection: a key equal to it walks/bumps, never turns
+    key = next(k for code, k in sorted(FACING_KEY.items()) if code not in (face, moving))
     start_pos = c.read(me[2] + 0x10, 4)
     c.advance(IDLE_FRAMES)
     idle = snapshot(c)
@@ -253,7 +254,10 @@ def step_avatar(c: EmuClient, out: Found) -> bool:
     pick = cands[0] if len(cands) == 1 else (near[0] if len(near) == 1 else None)
     if pick is None:
         out.pending["gPlayerAvatar"] = ("flags byte (on foot + controllable) with runningState +2 going 0 -> 1 -> 0 "
-                                        f"across a turn; {_cands(cands)}")
+                                        f"across a turn; {_cands(cands)}"
+                                        + ("; the player must be free to turn in place (no wall bump: a press that "
+                                           "reads as a step sets runningState 2, not 1); retry in open ground"
+                                           if not cands else ""))
         return False
     flags = c.read(pick, 1)[0]
     out.pending.pop("gPlayerAvatar", None)
@@ -309,12 +313,16 @@ def back_to_overworld(c: EmuClient, out: Found) -> bool:
 
 
 def _entries(c: EmuClient, out: Found, rom: bytes, required: tuple[str, ...], n: int,
-             sym: str, what: str, **kw) -> tuple[list[str], int] | None:
+             sym: str, what: str, resolve=None, **kw) -> tuple[list[str], int] | None:
     ew = snapshot(c, (EWRAM,))[EWRAM[0]]
     cands = find_action_lists(ew, rom, n, required, **kw)
     pret = pret_tiebreak(out.sha1, sym, [a for a, _, _ in cands])
     if pret is not None:
         cands = [x for x in cands if x[0] == pret[0]]
+    elif len(cands) > 1 and resolve is not None:
+        pick = resolve([a for a, _, _ in cands])
+        if pick is not None:
+            cands, pret = [x for x in cands if x[0] == pick[0]], pick
     if len(cands) != 1:
         out.pending[sym] = (f"{what}: {n} distinct action ids indexing a ROM {{text, func}} table whose texts include "
                             f"{list(required)}; {len(cands)} candidate(s) " + _cands([a for a, _, _ in cands]))
@@ -386,18 +394,39 @@ PTR_SCAN = 128                  # bytes either side of gPartyMenuCursor searched
 ACTIONS_MAX = 64                # largest offset of the actions array inside the struct
 
 
+def _internal_ptrs(c: EmuClient, out: Found, cursor: int) -> tuple[list[tuple[int, int]], str]:
+    """``(word address, EWRAM pointer)`` within PTR_SCAN of gPartyMenuCursor; only pret's sPartyMenuInternal word when
+    the ROM has symbols and it is one of them."""
+    lo = (cursor - PTR_SCAN) & ~3
+    raw = c.read(lo, 2 * PTR_SCAN + 4)
+    words = [(lo + i, struct.unpack_from("<I", raw, i)[0]) for i in range(0, len(raw) - 3, 4)]
+    words = [(a, p) for a, p in words if EWRAM[0] <= p < EWRAM[0] + EWRAM[1]]
+    pret, addrs = pret_addrs(out.sha1, "sPartyMenuInternal")
+    named = [w for w in words if w[0] in addrs]
+    if len(named) == 1:
+        return named, f"pret symbols {out.sha1.lower()}: {pret}"
+    return words, ""
+
+
+def _actions_by_pointer(c: EmuClient, out: Found, cursor: int, cands: list[int]) -> tuple[int, str] | None:
+    """Tie-break for sPartySubmenuActions: the candidate that the party menu's heap pointer lands 0..ACTIONS_MAX
+    after (the array is PartyMenuInternal.actions). Exactly one candidate must be hit."""
+    words, why = _internal_ptrs(c, out, cursor)
+    hit = sorted({a for _, p in words for a in cands if 0 <= a - p < ACTIONS_MAX})
+    if len(hit) != 1:
+        return None
+    ptrs = [f"0x{w:08X} -> 0x{p:08X}" for w, p in words if 0 <= hit[0] - p < ACTIONS_MAX]
+    return hit[0], (f"{len(cands)} candidates; the only one an EWRAM pointer near gPartyMenuCursor lands 0..{ACTIONS_MAX} "
+                    f"before (PartyMenuInternal.actions): {', '.join(ptrs)}" + (f" ({why})" if why else ""))
+
+
 def _party_internal(c: EmuClient, out: Found, cursor: int, actions: int) -> bool:
     """sPartyMenuInternal: the EWRAM pointer (near gPartyMenuCursor) to the heap struct whose actions[] array is
     sPartySubmenuActions. Needed because that array moves with the heap (in a battle, and per map: tides-04 item 95,
     a Pokémon Center): the menu driver reads pointer + layouts.PartyMenuInternal.actions every time and never the
     field address, which stays as evidence only. Exactly one candidate must fit."""
-    lo = (cursor - PTR_SCAN) & ~3
-    raw = c.read(lo, 2 * PTR_SCAN + 4)
-    hits = []
-    for i in range(0, len(raw) - 3, 4):
-        ptr = struct.unpack_from("<I", raw, i)[0]
-        if EWRAM[0] <= ptr < EWRAM[0] + EWRAM[1] and 0 <= actions - ptr < ACTIONS_MAX:
-            hits.append((lo + i, ptr))
+    words, why = _internal_ptrs(c, out, cursor)
+    hits = [(a, p) for a, p in words if 0 <= actions - p < ACTIONS_MAX]
     if len(hits) != 1:
         out.pending["sPartyMenuInternal"] = (f"party menu internal pointer: {len(hits)} u32 within {PTR_SCAN} bytes of "
                                              f"gPartyMenuCursor point 0..{ACTIONS_MAX} bytes before sPartySubmenuActions "
@@ -408,7 +437,7 @@ def _party_internal(c: EmuClient, out: Found, cursor: int, actions: int) -> bool
     out.add("sPartyMenuInternal", addr, 4,
             f"EWRAM pointer 0x{ptr:08X} at {addr - cursor:+d} bytes from gPartyMenuCursor; the only one of "
             f"{PTR_SCAN // 2} words that lands 0..{ACTIONS_MAX} before sPartySubmenuActions 0x{actions:08X} "
-            f"(offset {actions - ptr})")
+            f"(offset {actions - ptr})", *([why] if why else []))
     out.layouts["PartyMenuInternal"] = {"actions": actions - ptr}
     out.symbols["sPartySubmenuActions"].evidence.append(
         f"a heap field (PartyMenuInternal.actions, block 0x{ptr:08X} on this map): evidence only, never read; the "
@@ -516,7 +545,8 @@ def _drive_menus(c: EmuClient, out: Found, data: bytes, gm: int, over: int, smen
         _tap(c, "A", 60)                                        # slot 1: opens its action submenu, nothing else
         sm = read_smenu(c, smenu)
         n2 = sm["max"] - sm["min"] + 1
-        got2 = _entries(c, out, data, ("SUMMARY", "SWITCH", "CANCEL"), n2, "sPartySubmenuActions", "party submenu", last="CANCEL")
+        got2 = _entries(c, out, data, ("SUMMARY", "SWITCH", "CANCEL"), n2, "sPartySubmenuActions", "party submenu",
+                        last="CANCEL", resolve=lambda cs: _actions_by_pointer(c, out, pcur, cs))
         if got2 is None:
             ok = False
         else:
@@ -536,7 +566,12 @@ def _drive_menus(c: EmuClient, out: Found, data: bytes, gm: int, over: int, smen
     else:
         out.pending["party_submenu"] = "party cursor not confirmed on slot 1; A not pressed"
         ok = False
-    _tap(c, "B", 90)                                            # party menu -> start menu
+    for _ in range(BACK_PRESSES):                               # submenu (if a step failed with it open) -> party -> start menu
+        _tap(c, "B", 90)
+        if _u32(c, gm) == over:
+            break
+    if _u32(c, gm) == over and _lock(c, out) == 0:
+        _tap(c, "Start", UI_WAIT)                               # B went past the start menu: reopen it
     if _u32(c, gm) != over or _lock(c, out) != 1:
         out.pending["field_bag"] = "B from the party menu did not return to the open start menu; BAG not tried"
         return False
