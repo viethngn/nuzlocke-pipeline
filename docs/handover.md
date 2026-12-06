@@ -9,6 +9,8 @@ current: update it at the end of each play session or fix round.
 ## 1. Where things stand
 - `main` has D-212..D-231 (fix rounds during tides-05). Branch `claude/live-run-commentary-44664c` adds only the
   stretch 9-12 notes. Suite: 3756 passed (`uv run pytest -q -m "not live"`).
+- **M6 Generality (started 2026-12-06, D-359):** scope is any vanilla ROM fully onboarded, the latest
+  pokeemerald-expansion, and CFRU the same. No code yet. Keep the decision log and this file current as it proceeds.
 - ROM: Pokémon Seaglass 3.0, id `seaglass-3.0-b9f4d332` (pokeemerald-expansion 1.9.3, English, Emerald base).
 - Story `tides`: attempts 1-2 abandoned, 3 lost, tides-04 lost at Winona, **tides-05 lost at Winona** (5 badges, 9
   dead: 3 at Norman, then a white-out to a +6 Dragon Dance Altaria; story log complete, `run_end` e009389). Next real
