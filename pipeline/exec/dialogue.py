@@ -116,7 +116,7 @@ class DialogueMixin:
                     page_resets += 1
                 sig = s.box_sig
                 if not s.text and lines and hatch.looks_like_hatch(lines[-1], start.party, s.party):
-                    in_scene += CHUNK               # "Oh?" closed: the fade into the hatch scene, no A on it
+                    in_scene += CHUNK               # "Oh?" / "Huh?" closed: the fade into the hatch scene, no A on it
                     if in_scene > hatch.HATCH_WAIT_FRAMES:
                         return res("interrupted", "egg_hatching", s)
                     self.client.advance(CHUNK)

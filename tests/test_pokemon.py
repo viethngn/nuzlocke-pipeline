@@ -144,3 +144,8 @@ def test_vanilla_nickname_is_ten_characters():
     raw = build_party_mon(layout="vanilla", nickname="Abcdefghij", exp=0x1FE00000)   # bits 21-28 are experience there
     m = decode_party_mon(raw, "vanilla")
     assert m.nickname == "Abcdefghij" and m.exp == 0x1FE00000
+
+
+def test_egg_nickname_reads_egg():
+    raw = build_party_mon(layout="vanilla", nickname="RALTS", is_egg=True)    # pret: Japanese name, junk in our charmap
+    assert decode_party_mon(raw, "vanilla").nickname == "Egg"

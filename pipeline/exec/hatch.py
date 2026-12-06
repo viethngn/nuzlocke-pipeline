@@ -1,6 +1,6 @@
 """An Egg hatching in the field (pokeemerald-expansion 1.9.3: EventScript_EggHatch, egg_hatch.c).
 
-A step on which an Egg at 0 egg cycles is due locks the field with "Oh?" (a field message waiting for A), then fades
+A step on which an Egg at 0 egg cycles is due locks the field with "Oh?" (pret pokeemerald: "Huh?"; a field message waiting for A), then fades
 into the hatch scene, a screen of its own (callback2 CB2_EggHatch: mode unknown, neither the field nor a battle). The
 scene plays the animation and "<X> hatched from the EGG!" by itself, then asks "Would you like to nickname the newly
 hatched X?" with a YES/NO menu (CreateYesNoMenu: ``sMenu``, YES is cursor 0, B answers NO). YES opens the naming
@@ -38,8 +38,9 @@ def hatched(before, after) -> list:
 
 def looks_like_hatch(text: str, before, now) -> bool:
     """A stop that looks like a hatch: a party Egg just hatched (``before`` -> ``now``), or the message is the hatch's
-    "Oh?" while an Egg is due. Any other message (a trainer's, Birch's own "Oh?" with no Egg due) is not one."""
-    return bool(hatched(before, now)) or (flat(text or "") == "oh?" and bool(due_eggs(before) or due_eggs(now)))
+    "Oh?" (pret pokeemerald: "Huh?") while an Egg is due. Any other message (a trainer's, Birch's own "Oh?" with no
+    Egg due) is not one."""
+    return bool(hatched(before, now)) or (flat(text or "") in ("oh?", "huh?") and bool(due_eggs(before) or due_eggs(now)))
 
 
 def scene(client, profile) -> dict | None:

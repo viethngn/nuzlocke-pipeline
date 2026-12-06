@@ -1,4 +1,4 @@
-# Handover: development and live play (written 2026-11-30, updated 2026-12-01 after tides-05, 2026-12-07 for M6 slice 1)
+# Handover: development and live play (written 2026-11-30, updated 2026-12-01 after tides-05, 2026-12-07 for M6 slice 1 and its cheat-driven live check)
 
 Read this first in any fresh session on this repo, whether it builds the pipeline or runs a real Nuzlocke run. It
 collects the method, the rules and the lessons of tides-01 to tides-04 and fix rounds 1 to 6. Sections 2-3 and 5-7
@@ -18,7 +18,8 @@ current: update it at the end of each play session or fix round.
   (`pipeline/rom/data/symbols/<sha1>.sym`, applied at onboard and again at every `nuz discover`), vanilla readers for
   tables/extract/discover/play, and `pret_tiebreak` (a live step with several candidates takes the one pret names).
   `roms/emerald-us-f3ae0881` is onboarded end to end: extraction passes, doctor 54/54 after four live rounds on test
-  run `vanilla-live-1`, and the play tools were checked live (section 7 lists what was not).
+  run `vanilla-live-1`, and the play tools were checked live, including Fly, egg hatch and doubles via test cheats
+  (D-379; section 7 lists what is left).
 - ROM: Pokémon Seaglass 3.0, id `seaglass-3.0-b9f4d332` (pokeemerald-expansion 1.9.3, English, Emerald base).
 - Story `tides`: attempts 1-2 abandoned, 3 lost, tides-04 lost at Winona, **tides-05 lost at Winona** (5 badges, 9
   dead: 3 at Norman, then a white-out to a +6 Dragon Dance Altaria; story log complete, `run_end` e009389). Next real
@@ -130,9 +131,11 @@ current: update it at the end of each play session or fix round.
 - `press_buttons`: the first tap of a new direction only turns the player; check position with `get_state`.
 
 ## 7. Open items (not fixed; the player may meet them)
-- Vanilla Emerald (M6 slice 1), not yet seen live: Fly (no Fly user reached), egg hatch, double battles (the first
-  doubles are past the Petalburg Wally scene), the TM/HM, Berries and Key Items pockets, box slot size,
-  `gMoveForgetCursor`; extraction leaves item `effect` empty, secondary ids and egg groups unwritten, trainer nature
+- Vanilla Emerald (M6 slice 1): Fly, egg hatch, a trainer double battle, the TM/HM, Berries and Key Items pockets,
+  box slot size and the battle's "Delete a move?" path were checked live with test cheats (D-379). Still open: the heap
+  fields `gMoveForgetCursor`, `sStorage.menuItems` and `sChooseBoxMenu.curBox` have no pointer + offset (no step fills
+  them; readers re-verify and refuse); `mode:fly_map` and a title mode are not discovered (the title screen reads mode
+  "unknown"); `nuz dev warp` needs `load_map`, which the doctor does not mention; extraction leaves item `effect` empty, secondary ids and egg groups unwritten, trainer nature
   and ability null, Pichu (Mystery Gift) and the Battle Frontier Sudowoodo unextracted. A killed discover step stays
   "running" in `discovery.json` until re-run. The mart counter check is a shortcut (D-375).
 - From tides-05 (details in live-run-notes): 355-361, 364, 375-378, and the log-and-continue batch 380-400. Most

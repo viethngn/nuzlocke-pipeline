@@ -157,8 +157,6 @@ LIVE_UNVERIFIED = {
                  "YES/NO read and mGBA's savegamePath (the run's own battery file) are not live-checked",
     "choose_party": "unit-tested only against expansion 1.9.3's choose-half party menu (CONFIRM in the cursor ring, "
                     "ENTER / NO ENTRY); refused on a real run until the live partner check (plan Task 20)",
-    "fly": "unit-tested only: the Fly map is known by what A on Fly opened and its cursor moves blind (one square a "
-           "2-frame press, assumed); tests/live/test_fly_live.py checks both on a test run (D-297)",
 }
 
 # live-verified for part of their job: still `live_verified: true`, with the note on what is not
@@ -169,7 +167,7 @@ LIVE_PARTIAL = {
             "with the encounter method 'rod'); the text comes from the text printers (gTextPrinters), recorded by hand; Good/Super Rod untested",
     "use_repel": "verified live (Repel: bag 1 -> 0, repel_used event); the repel step counter in RAM was not located",
     "learn_move": "the field's TM / Rare Candy question verified live (Facade replaced Growl via field_learn_move, forget cursor read back); "
-                  "the battle's 'Delete a move?' path is unit-tested only",
+                  "the battle's 'Delete a move?' path verified live (Bite replaced Growl after a grind)",
     "answer_prompt": "verified live for the nickname question (answer no); use_next and shift prompts are unit-tested only",
     "grind": "the cut grind of D-175 (the lead's chosen move, hand-back on danger, cap, blocked move or trainer) is unit-tested "
              "only; the older grind was verified live on Route 102 (7 battles, lead Lv. 10 -> 11)",
