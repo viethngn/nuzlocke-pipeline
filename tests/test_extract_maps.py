@@ -119,12 +119,12 @@ def test_tables_merges_rom_tables(tmp_path, monkeypatch):
     assert "map_groups" in tables and "species" in tables
 
 
-def test_extract_refuses_vanilla_layout(tmp_path, monkeypatch, capsys):
+def test_extract_refuses_an_unsupported_layout(tmp_path, monkeypatch, capsys):
     import pipeline.rom.extract as ex
     import pipeline.rom.profile as pm
     monkeypatch.setattr(pm, "rom_dir", lambda i: tmp_path)
     monkeypatch.setattr(ex, "rom_dir", lambda i: tmp_path)
-    pm.save_profile(Profile("t", "sha", "pokeemerald", "vanilla"))
+    pm.save_profile(Profile("t", "sha", "pokeemerald", "firered"))   # vanilla is supported since M6
     assert ex.run_extract("t", None) == 2
     assert "extraction supports the expansion layout only (M6 adds others)" in capsys.readouterr().err
 

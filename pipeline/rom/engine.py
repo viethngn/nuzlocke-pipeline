@@ -51,13 +51,16 @@ ENGINE_FACTS: dict[str, str] = {
 }
 
 
-def engine_data(name: str) -> Path:
-    """The data file `name` of ENGINE, e.g. "move_effects" -> data/expansion_1_9_3_move_effects.json."""
+def engine_data(name: str, layout: str | None = None) -> Path:
+    """The data file `name` of ENGINE, e.g. "move_effects" -> data/expansion_1_9_3_move_effects.json; layout "vanilla"
+    -> data/pokeemerald_<name>.json (pret pokeemerald constants)."""
+    if layout == "vanilla":
+        return DATA_DIR / f"pokeemerald_{name}.json"
     return DATA_DIR / f"expansion_{ENGINE.rsplit(' ', 1)[1].replace('.', '_')}_{name}.json"
 
 
-def load_engine_data(name: str) -> dict:
-    return json.loads(engine_data(name).read_text())
+def load_engine_data(name: str, layout: str | None = None) -> dict:
+    return json.loads(engine_data(name, layout).read_text())
 
 
 def engine_mismatch(profile) -> str | None:

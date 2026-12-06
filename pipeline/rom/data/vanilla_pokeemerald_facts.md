@@ -286,4 +286,9 @@ Settled from pret (sources under `.scratch/pret/pokeemerald`):
   water 5 slots (60,30,5,4,1); rock smash 5 (same rates); fishing 10 (70,30,60,20,20,40,40,15,4,1; old rod slots
   0-1, good rod 2-4, super rod 5-9). The rates are code constants (`ENCOUNTER_CHANCE_*`); only each area's
   `encounterRate` byte is in the ROM tables.
-- **UNVERIFIED still:** the tutor learnset bits (`sTutorLearnsets`); decode them in Task 5 before use.
+- **Tutor bits (decoded, Task 5):** bit n of `sTutorLearnsets[species]` is `gTutorMoves[n]`, n = `TUTOR_MOVE_*`
+  (`include/constants/party_menu.h:15-44`, MEGA_PUNCH 0 .. FURY_CUTTER 29; `src/party_menu.c:2063-2068`). On the
+  Emerald ROM, `gTutorMoves` (0x0861500C) equals `src/data/pokemon/tutor_learnsets.h:1-33` entry by entry, and every
+  species listed in `sTutorLearnsets` (387 of 412; the rest are 0) decodes to exactly its `TUTOR(...)` set
+  (Bulbasaur 0x25B4409A, Treecko 0x2BB4C0FF). In the same pass all 412 `gTMHMLearnsets` entries decoded equal to
+  `tmhm_learnsets.h` under FOREACH_TMHM order, and `sTMHMMoves` (0x08616040, 58 x u16) equals FOREACH_TMHM's moves.

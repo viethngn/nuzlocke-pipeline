@@ -18,17 +18,30 @@ EXP_YIELD_ANCHORS = {"Bulbasaur": 64, "Magikarp": 40, "Pikachu": 112, "Chansey":
 GROWTH_ANCHORS = {"Bulbasaur": "medium_slow", "Magikarp": "slow", "Pikachu": "medium_fast",
                   "Lotad": "medium_slow", "Wurmple": "medium_fast", "Clefairy": "fast",
                   "Chansey": "fast", "Ralts": "slow", "Goldeen": "medium_fast", "Gengar": "medium_slow"}
+# Vanilla (Gen 3) base experience, u8 at the layout's exp_yield (pret src/data/pokemon/species_info.h .expYield);
+# names as the vanilla tables store them (upper case). Growth anchors are the same species upper-cased.
+VANILLA_EXP_YIELD_ANCHORS = {"BULBASAUR": 64, "MAGIKARP": 20, "PIKACHU": 82, "CHANSEY": 255, "GENGAR": 190,
+                             "RALTS": 70, "TREECKO": 65}
+
+
+def _offsets(t) -> tuple[int, int, bool]:
+    """(growth offset, exp yield offset, exp yield is u16): expansion 1.9.3 constants, or the vanilla layout's."""
+    if getattr(t, "vanilla", False):
+        S = t._L["species"]
+        return S["growth_rate"], S["exp_yield"], False
+    return GROWTH_OFF, EXP_YIELD_OFF, True
 
 
 def growth_rate(ctx, species_id: int) -> str:
     addr, _ = ctx.tables._check("species", species_id)
-    v = ctx.tables.rom.u8(addr + GROWTH_OFF)
+    v = ctx.tables.rom.u8(addr + _offsets(ctx.tables)[0])
     return GROWTH_RATES[v] if v < len(GROWTH_RATES) else f"unknown_{v}"
 
 
 def exp_yield(ctx, species_id: int) -> int:
     addr, _ = ctx.tables._check("species", species_id)
-    return ctx.tables.rom.u16(addr + EXP_YIELD_OFF)
+    _, off, wide = _offsets(ctx.tables)
+    return ctx.tables.rom.u16(addr + off) if wide else ctx.tables.rom.u8(addr + off)
 
 
 def decode_species(ctx) -> dict:
@@ -38,9 +51,10 @@ def decode_species(ctx) -> dict:
     named = {i: s for i, s in named.items() if s.name}
     evos = {i: t.evolutions(i) for i in named}
     fam = families(evos, names={i: s.name for i, s in named.items()})
+    layout = "vanilla" if getattr(t, "vanilla", False) else None
     out: dict = {}
     for i, s in named.items():
-        types = [TYPE_NAMES.get(x, f"type{x}") for x in dict.fromkeys(s.types)]
+        types = [getattr(t, "type_names", TYPE_NAMES).get(x, f"type{x}") for x in dict.fromkeys(s.types)]
         abilities = [t.ability(a).name for a in dict.fromkeys(s.abilities) if a]
         # abilities[2] is the hidden slot (+0x1C): a trainer mon with no set ability never has it.
         # null when it is empty or repeats slot 0/1, so readers may drop `hidden_ability` from `abilities`.
@@ -55,7 +69,7 @@ def decode_species(ctx) -> dict:
             "growth_rate": growth_rate(ctx, i),
             "exp_yield": exp_yield(ctx, i),
             "family": fam[i],
-            "evolutions": [{"method": e["method"], "method_name": method_name(e["method"]),
+            "evolutions": [{"method": e["method"], "method_name": method_name(e["method"], layout),
                             "param": e["param"], "target": e["target"],
                             "target_name": named[e["target"]].name if e["target"] in named else ""}
                            for e in evos[i]],
@@ -72,22 +86,28 @@ def step_species(ctx) -> None:
 
     data = decode_species(ctx)
     ctx.report.check("species.json non-empty", bool(data))
+    vanilla = getattr(getattr(ctx, "tables", None), "vanilla", False)
+    growth_off, exp_off, _ = _offsets(ctx.tables) if vanilla else (GROWTH_OFF, EXP_YIELD_OFF, True)
+    growth_anchors = {n.upper(): g for n, g in GROWTH_ANCHORS.items()} if vanilla else GROWTH_ANCHORS
+    exp_anchors = VANILLA_EXP_YIELD_ANCHORS if vanilla else EXP_YIELD_ANCHORS
+    priors = ("priors (layout_pokeemerald.json, not anchored): types, catch rate, gender, abilities" if vanilla
+              else f"priors (1.9.3 layout, not anchored): {UNANCHORED}")
     by_name = {}
     for v in data.values():
         by_name.setdefault(v["name"], v["growth_rate"])
-    bad_growth = {n: (by_name.get(n), g) for n, g in GROWTH_ANCHORS.items() if by_name.get(n) != g}
-    ctx.report.check(f"growth_rate @+{GROWTH_OFF:#x} matches {len(GROWTH_ANCHORS)} known species", not bad_growth,
+    bad_growth = {n: (by_name.get(n), g) for n, g in growth_anchors.items() if by_name.get(n) != g}
+    ctx.report.check(f"growth_rate @+{growth_off:#x} matches {len(growth_anchors)} known species", not bad_growth,
                      f"{bad_growth}" if bad_growth else "")
     by_exp = {}
     for v in data.values():
         by_exp.setdefault(v["name"], v["exp_yield"])
-    bad = {n: (by_exp.get(n), e) for n, e in EXP_YIELD_ANCHORS.items() if by_exp.get(n) != e}
-    ctx.report.check(f"exp_yield @+{EXP_YIELD_OFF:#x} matches {len(EXP_YIELD_ANCHORS)} known species", not bad,
+    bad = {n: (by_exp.get(n), e) for n, e in exp_anchors.items() if by_exp.get(n) != e}
+    ctx.report.check(f"exp_yield @+{exp_off:#x} matches {len(exp_anchors)} known species", not bad,
                      f"{bad}" if bad else "")
     ctx.report.table("species.json", {"species": len(data), "families": len({v["family"] for v in data.values()}),
-                                      "evidence": [f"growth_rate @+{GROWTH_OFF:#x}, exp_yield @+{EXP_YIELD_OFF:#x}: "
+                                      "evidence": [f"growth_rate @+{growth_off:#x}, exp_yield @+{exp_off:#x}: "
                                                    "checked against the anchor species above",
-                                                   f"priors (1.9.3 layout, not anchored): {UNANCHORED}"]})
+                                                   priors]})
     if not data or bad_growth or bad:
         msg = ("species.json NOT written: an anchor check failed, so the offsets are wrong for this ROM "
                "(the previous species.json, if any, is kept)")

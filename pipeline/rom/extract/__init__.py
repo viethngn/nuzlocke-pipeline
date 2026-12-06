@@ -132,7 +132,7 @@ def plan(only: list[str] | None) -> list[str]:
 
 def run_extract(rom_id: str, only: list[str] | None) -> int:
     profile = load_profile(rom_id)
-    if profile.layout != "expansion":
+    if profile.layout not in ("expansion", "vanilla"):
         print("extraction supports the expansion layout only (M6 adds others)", file=sys.stderr)
         return 2
     bad = [n for n in (only or []) if n not in STEPS]
@@ -172,9 +172,11 @@ def run_extract(rom_id: str, only: list[str] | None) -> int:
         t = profile.rom_tables.get(name)
         if t and "named" in t:
             report.table(name, {"table size": t["count"], "named": t["named"]})
-    if missing:
-        for n, why in missing:
-            report.check(f"table {n} found", False, why)
+    for n, why in missing:
+        report.check(f"table {n} found", False, why)
+    # shortcut: on vanilla the expansion finders miss trainers/scan tables (M6 Tasks 6-7 add vanilla ones); the
+    # species/items/learnsets steps do not need them, so only the steps that read a missing table fail
+    if missing and profile.layout != "vanilla":
         report.write(rom_id)
         print(f"NOT FOUND: {', '.join(n for n, _w in missing)}", file=sys.stderr)
         return 1
