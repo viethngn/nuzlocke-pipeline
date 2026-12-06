@@ -58,3 +58,6 @@ roms/*/player-lessons.md
 
 # Superpowers run logs (local agent scratch, not pipeline data)
 .superpowers/sdd/
+
+# Local scratch (pret clones, self-check scripts), never tracked
+.scratch/
