@@ -4187,3 +4187,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** D-361 approach 1: readers shared, offsets as data. Seaglass output must not change.
 - **Cost if wrong / revisit when:** strides the code discovers per ROM (species 208, ability 28, wild header 24) are Seaglass's measured values, not universal for expansion hacks; revisit at the expansion-latest slice. The Emerald profile still lacks `mechanics.engine`, so doctor says "not recorded" until Task 4/11 sets it.
 - **Refs:** pipeline/rom/layout.py, tests/test_layout.py.
+
+### D-364 · 2026-12-06 · Symbols import: known SHA-1 fills the profile from pret, never overwrites, skips repeated names
+- **By:** claude
+- **Scope:** milestone M6, general
+- **Decision:** `pipeline/rom/symbols.py` (`parse_sym`, `sym_file_for`, `apply_symbols`, `load_and_apply`) fills the profile's own symbols and the doctor's `TOOL_NEEDS` symbols from the tracked pret `.sym` of the ROM's SHA-1, with evidence "pret symbols <sha1>". An existing symbol with another address is kept and reported. A name defined at several addresses (e.g. `sMenu`) is skipped and left to discovery. `onboard` says "no symbols for this ROM: discovery will decide" when none exists.
+- **Why:** D-361: symbols for a known ROM, discovery wherever they are missing or in doubt.
+- **Cost if wrong / revisit when:** local symbols with one definition (sLockFieldControls, sPartyMenuInternal) are trusted; confirm them in the live check (Task 11).
+- **Refs:** pipeline/rom/symbols.py, tests/test_symbols.py.
