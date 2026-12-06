@@ -4151,3 +4151,15 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** The pipeline was meant to be generic; only the expansion layout was ever built (D-074 deferred the rest to M6).
 - **Cost if wrong / revisit when:** the "latest" versions move; re-check at the start of each ROM's onboarding.
 - **Refs:** docs/superpowers/specs/2026-11-14-nuzlocke-pipeline-design.md §5.6, §8.
+
+### D-360 · 2026-12-06 · M6 order: vanilla Emerald, FireRed, Ruby/Sapphire, latest expansion, CFRU; ARM toolchain from Homebrew; missing items sourced by Claude, never ROMs
+- **By:** user (order, toolchain, sourcing); claude (toolchain choice)
+- **Scope:** milestone M6, general
+- **Decision:**
+  - Build order: vanilla Emerald, then FireRed (CFRU hacks sit on it), then Ruby/Sapphire, then the latest pokeemerald-expansion, then CFRU. Each is brainstormed and built as its own slice.
+  - Missing docs, symbols and source (pret repos, expansion, CFRU, DPE) are fetched by Claude from public repos. Game ROMs are never downloaded: LeafGreen is not in the user's folder, so it is checked against pret symbols only.
+  - The user approved installing the ARM toolchain; Homebrew `arm-none-eabi-gcc` 16.2.0 and `arm-none-eabi-binutils` were installed instead of devkitARM (devkitARM needs sudo). Use it to build expansion from source for a ground-truth ROM and `.map`.
+  - Agent routing is on for M6 coding work (overseer plans; sub-agents implement, test and review).
+- **Why:** the user chose the recommended order; a source build gives exact symbols.
+- **Cost if wrong / revisit when:** if the Homebrew GCC cannot build expansion (it normally targets devkitARM or an arm-none-eabi toolchain), install devkitARM with the user's help.
+- **Refs:** D-359.
