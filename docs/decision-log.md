@@ -4276,3 +4276,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the live re-run after D-373: doctor 29 -> 18 missing, but pc_storage dropped the real cursor (0x02039D79 above the old bound), field_menus could not pick the submenu actions (8 candidates) and left the menu open, which blocked field_bag and mart; gTextPrinters never reached the profile.
 - **Cost if wrong / revisit when:** a kill (SIGTERM) still leaves a step "running" in discovery.json until re-run; seeding pret symbols at discover means a symbol pret names is in the profile before its live step confirms it (the step overwrites it when it finds one; D-361 accepts pret's symbols on a known SHA-1).
 - **Refs:** pipeline/rom/discover/{pc_storage,field_menus,naming_screen,runner}.py, pipeline/rom/symbols.py, tests/test_discover_{pc_storage,field_menus,pret_symbols}.py.
+
+### D-375 · 2026-12-07 · Third live round on vanilla Emerald: mart clerk across a counter, script-state yes/no proof for text wait, trainer tie-break
+- **By:** claude
+- **Scope:** milestone M6, general / rom:emerald-us-f3ae0881
+- **Decision:** (1) `faced_place` (mart) also accepts the clerk one tile further along the facing when the faced tile holds no object (pret `GetInteractedObjectEventId`: a counter tile passes the talk on). shortcut: the counter behaviour itself is not read (no World in the step); the play tools' `_nurse_spot` already reads MB_COUNTER. (2) `battle_text_wait` proves the yes/no box from the battle script state (any box at state 1, `_script_box` shared with learn_move) when the profile has `battle_prompts`; profiles without it keep the printer-text proof. On vanilla the YES/NO print has finished, so no printer shows it. The runner now passes the profile to the step. (3) `step_trainer` breaks a gBattleTypeFlags tie with pret (0x02022FEC among 0x02022FEC, 0x02024B2C, 0x0203C7B8, 0x03001594).
+- **Why:** the third live round (after D-374) brought the doctor to 52/54 tools ready; mart, battle_text_wait and trainer were the steps left failing.
+- **Cost if wrong / revisit when:** the mart shortcut would accept a clerk two tiles away across an empty non-counter tile; the check only gates the step before it presses A.
+- **Refs:** pipeline/rom/discover/{pc_storage,text_wait,battle,runner}.py, tests/test_discover_{pc_storage,text_wait,battle}.py.

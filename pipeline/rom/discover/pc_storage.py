@@ -52,7 +52,7 @@ FACE_NEEDS = ("gSaveBlock1Ptr", "sb1.pos", "sb1.location", "gObjectEvents")
 
 def faced_place(c: EmuClient, out: Found, places: list | None, kind: str) -> str | None:
     """None when the player faces a ``kind`` place of extracted/places.json ("pc": an MB_PC tile; "mart": the clerk
-    object, by local id, standing on the faced tile); otherwise why not. Read from RAM before any A."""
+    object, by local id, standing on the faced tile or, over a counter, one tile further); otherwise why not. Read from RAM before any A."""
     from pipeline.state.reader import MAP_OFFSET, OBJ_COUNT, OBJ_SIZE
     miss = [n for n in FACE_NEEDS if n not in out.symbols] + ([] if places else ["extracted/places.json (nuz extract)"])
     if miss:
@@ -82,6 +82,12 @@ def faced_place(c: EmuClient, out: Found, places: list | None, kind: str) -> str
         if kind == "pc" and (p["tile"]["x"], p["tile"]["y"]) == (fx, fy):
             return None
         if kind == "mart" and live.get((fx, fy)) == p["object"]["local_id"]:
+            return None
+        # pret GetInteractedObjectEventId: over a counter tile, A talks to the object one tile further (vanilla Oldale
+        # clerk). shortcut: the faced tile's MB_COUNTER is not read here (no World in discovery), so the 2-tile clerk is
+        # accepted when the faced tile holds no object; read world.behavior(fx, fy) == B.MB_COUNTER if this over-accepts.
+        far = (fx + facing[0], fy + facing[1])
+        if kind == "mart" and (fx, fy) not in live and live.get(far) == p["object"]["local_id"]:
             return None
     return f"the faced tile ({fx}, {fy}) on map {here} is not a {kind} of places.json"
 

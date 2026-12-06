@@ -193,6 +193,43 @@ def test_faced_place_reads_the_tile_and_the_object_in_front():
     assert "places.json" in faced_place(Overworld(), out, None, "pc")
 
 
+def _oldale_mart(objs):
+    """The Overworld fake moved to vanilla Oldale Mart (map 2.4), player (1, 5) facing up; ``objs``: {(x, y): local_id}."""
+    from pipeline.state.reader import OBJ_SIZE
+    c = Overworld(facing=2)
+    struct.pack_into("<HH", c.ew, SB1 - EW + POS, 1, 5)
+    c.ew[SB1 - EW + LOC:SB1 - EW + LOC + 2] = bytes([2, 4])
+    for i, ((x, y), lid) in enumerate(objs.items()):
+        o = OBJS - EW + OBJ_SIZE * (1 + i)
+        c.ew[o:o + OBJ_SIZE] = bytes(OBJ_SIZE)
+        struct.pack_into("<I", c.ew, o, 1)
+        c.ew[o + 0x08] = lid
+        struct.pack_into("<hh", c.ew, o + 0x10, x + 7, y + 7)
+    return c
+
+
+MART_PLACES = [{"kind": "mart", "map": "2.4", "town": "Oldale Town", "object": {"x": 1, "y": 3, "local_id": 1}}]
+
+
+@pytest.mark.parametrize("objs, matched", [
+    ({(1, 3): 1}, True),                  # live Oldale case: counter (1, 4) empty, clerk 2 tiles along the facing
+    ({(1, 4): 1}, True),                  # clerk on the faced tile: the old behaviour
+    ({(1, 4): 5, (1, 3): 1}, False),      # another object on the faced tile blocks the 2-tile reach
+    ({(2, 3): 1}, False),                 # 2 tiles away but diagonal, not along the facing
+    ({(1, 2): 1}, False),                 # 3 tiles away
+])
+def test_faced_place_mart_clerk_one_tile_over_the_counter(objs, matched):
+    from pipeline.rom.discover.pc_storage import faced_place
+    why = faced_place(_oldale_mart(objs), _ow_found(), MART_PLACES, "mart")
+    assert (why is None) if matched else ("not a mart" in why)
+
+
+def test_faced_place_pc_does_not_reach_a_second_tile():
+    from pipeline.rom.discover.pc_storage import faced_place
+    pc = [{"kind": "pc", "map": "2.4", "town": "Oldale Town", "tile": {"x": 1, "y": 3}}]
+    assert "not a pc" in faced_place(_oldale_mart({}), _ow_found(), pc, "pc")
+
+
 def test_pc_storage_and_mart_press_nothing_unless_facing_the_pc_or_clerk():
     from pipeline.rom.discover.mart import step_mart
     from pipeline.world.rom_image import RomImage
