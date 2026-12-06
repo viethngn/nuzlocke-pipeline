@@ -211,9 +211,16 @@ def read_battle_text(rom, layout: str | None = None) -> dict:
     # a fragment's \n stands for any break: a build may break its line with 0xFA or 0xFB
     flat = [s.replace("\\l", "\n").replace("\\p", "\n")
             for s in list(table.values()) + [o["template"] for o in other.values()]]
+    check = {k: any(f in s for s in flat) for k, f in frags.items()}
+    if vanilla:
+        # vanilla CAPS its names ("SAFEGUARD") and the live matcher lowercases; pret's table holds every field message
+        # (weather, screens) a vanilla build prints, so a field phrase it lacks is absent (None), not worded otherwise
+        low = [s.lower() for s in flat]
+        check = {k: ok or any(frags[k].lower() in s for s in low) or (None if k.startswith("field.") else False)
+                 for k, ok in check.items()}
     return {"table": {"addr": f"0x{t:08X}", "start": start, "count": count},
             "strings": strings, "other": other,
-            "phrase_check": {k: any(f in s for s in flat) for k, f in frags.items()},
+            "phrase_check": check,
             "basis": found["basis"], "missing": [n for n in USED if n in ids and n not in strings]}
 
 

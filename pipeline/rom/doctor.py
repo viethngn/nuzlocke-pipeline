@@ -45,7 +45,8 @@ PC_NEED = ["mode:pc_storage", "symbol:sBoxCursorArea", "symbol:sBoxCursorPositio
            "symbol:sChooseBoxMenu.curBox", "layout:PCStorage"]
 MART_NEED = ["mode:mart_list", "mode:bag", "symbol:sMartInfo.itemList", "layout:Mart", "symbol:gBagPosition",
              "symbol:gBagPosition.pocket", "layout:FieldMenus", "layout:Bag", "extracted:items", "extracted:places",
-             "symbol:sb1.money", "symbol:sb2.encryptionKey"]
+             "symbol:sb1.money", "symbol:sb2.encryptionKey", "layout:FieldMenus.field_bag_callback"] + [
+    f"layout:Mart.{k}" for k in ("menu_table", "menu", "sell_bag_callback", "sell_divisor")]   # what MartDriver.check requires
 NAMING_NEED = ["mode:naming_screen", "symbol:sNamingCursor", "layout:NamingScreen"]
 # fish reads the bite text only from gTextPrinters (D-124: recorded by hand, no discover step yet)
 FISH_NEED = (CORE + MAP + DIALOGUE + MENUS + ["symbol:gStringVar4", "symbol:gBagPosition", "symbol:gBagPosition.pocket",
@@ -226,6 +227,7 @@ for _k in ("mode:start_menu", "mode:party_menu", "mode:party_submenu", "mode:fie
            "symbol:sPartySubmenuActions", "symbol:sPartyMenuInternal", "layout:PartyMenuInternal",
            "symbol:gPlayerAvatar", "layout:PlayerAvatar", "layout:FieldMenus"):
     PRODUCERS[_k] = ("field_menus", FIELD)
+PRODUCERS["layout:FieldMenus.field_bag_callback"] = ("field_menus", FIELD)
 for _k in ("symbol:gBattleMons", "layout:BattlePokemon", "symbol:gActionSelectionCursor",
            "symbol:gMoveSelectionCursor", "symbol:gDisplayedStringBattle", "symbol:gBattlerControllerFuncs",
            "battle_sig:action_menu", "battle_sig:move_menu"):
@@ -237,7 +239,7 @@ for _k in PC_NEED:
 for _k in NAMING_NEED:
     PRODUCERS[_k] = ("naming_screen", "with the naming keyboard open (answer yes to a \"give a nickname?\" prompt); the step moves the cursor, "
                                      "presses SELECT, types one character per page and deletes it; it never confirms")
-for _k in ("mode:mart_list", "symbol:sMartInfo.itemList", "layout:Mart"):
+for _k in ("mode:mart_list", "symbol:sMartInfo.itemList", "layout:Mart", *(k for k in MART_NEED if k.startswith("layout:Mart."))):
     PRODUCERS[_k] = ("mart", "in front of a Mart clerk, facing them, with an item in the bag (on a new game: after the player has Poké Balls); the step first checks in RAM that you "
                              "face the clerk (places.json), then presses A only on them, on text-verified entries and the first "
                              "item, never on a YES (nothing is bought or sold)")
@@ -259,8 +261,9 @@ def _has(profile, key: str, rom_id: str) -> bool:
     if kind == "symbol":
         return name in profile.symbols
     if kind == "layout":
+        name, _, sub = name.partition(".")        # layout:Mart.sell_divisor: one key of the layout
         v = profile.layouts.get(name)
-        return bool(v and (name != "Bag" or v.get("pockets")))
+        return bool(v and (name != "Bag" or v.get("pockets")) and (not sub or sub in v))
     if kind == "mode":
         return name in profile.mode_signatures
     if kind == "battle_sig":

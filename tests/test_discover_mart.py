@@ -10,13 +10,14 @@ from pipeline.world.rom_image import ROM_BASE
 
 SIG, BAG, FIELD_CB, SELL_CB = 0x08002002, 0x08003003, 1, 7
 ITEMS = {"17": {"name": "POTION", "price": 200}}
+REAL_FIRST_ROWS = mart._bag_first_rows
 
 
 class Shop:
     """Client and driver in one: a scripted clerk. Messages land ``delay`` frames after the A that causes them."""
 
-    def __init__(self, important=False, one_held=False, delay=0):
-        self.important, self.one_held, self.delay = important, one_held, delay
+    def __init__(self, important=False, one_held=False, delay=0, offer=50):
+        self.important, self.one_held, self.delay, self.offer = important, one_held, delay, offer
         self.presses, self.frame, self.due = [], 0, None
         self.screen, self.state, self.text = "clerk", "list", "May I help you?"
         self.bought = self.sold = False
@@ -66,10 +67,10 @@ class Shop:
             elif self.screen == "buy" and self.state == "qty":
                 self.later("POTION? And you wanted 1? That will be ¥200.", "yesno")
             elif self.screen == "sell" and self.state == "list":
-                self.later("I can pay ¥50. Would that be okay?" if self.one_held
+                self.later(f"I can pay ¥{self.offer}. Would that be okay?" if self.one_held
                            else "POTION? How many would you like to sell?", "yesno" if self.one_held else "qty")
             elif self.screen == "sell" and self.state == "qty":
-                self.later("I can pay ¥50. Would that be okay?", "yesno")
+                self.later(f"I can pay ¥{self.offer}. Would that be okay?", "yesno")
         self.advance(wait)
 
 
@@ -127,3 +128,115 @@ def test_a_late_message_is_waited_for_without_pressing(drive):
     g = Shop(one_held=True, delay=150)
     ok, _ = drive(g)
     assert ok and g.presses.count("A") == 3 and not g.sold
+
+
+# -- the real _bag_first_rows: only the first row of the pocket shown counts --------------------------------------------
+BALL, POTION_300 = {"name": "POKE BALL", "price": 200}, {"name": "POTION", "price": 300}
+BAG_ITEMS = {**ITEMS, "1": BALL, "2": POTION_300, "3": {"name": "RARE CANDY", "price": 400}, "4": {"name": "ANTIDOTE", "price": 200}}
+PK_ADDR, BP_ADDR = 0x02000905, 0x02000900
+
+
+class BagShop(Shop):
+    """Shop + a bag whose shown pocket (gBagPosition.pocket) moves on Right; ``pockets`` = {index: [item ids]}."""
+
+    def __init__(self, pockets, shown, cursor=None, scroll=None, **kw):
+        super().__init__(one_held=True, **kw)
+        self.pockets, self.pocket, self.cursor, self.scroll = pockets, shown, cursor or {}, scroll or {}
+
+    @property
+    def sell_presses(self):
+        return self.presses[self.presses.index("B") + 1:]
+
+    def read(self, addr, n):
+        assert (addr, n) == (BP_ADDR, 0x1C), (hex(addr), n)       # struct BagPosition: pocket +5, cursor[5] +8, scroll[5] +18
+        raw = bytearray(0x1C)
+        raw[5] = self.pocket
+        for k in range(5):
+            raw[8 + 2 * k], raw[18 + 2 * k] = self.cursor.get(k, 0), self.scroll.get(k, 0)
+        return bytes(raw)
+
+    def tap(self, key, wait=0):
+        if key == "Right":
+            self.pocket = (self.pocket + 1) % 5
+        super().tap(key, wait)
+
+
+@pytest.fixture
+def bag_drive(drive, monkeypatch):
+    # the buy side comes first and ends with the clerk-leave B: g.sell_presses is what follows
+    monkeypatch.setattr(mart, "_bag_first_rows", REAL_FIRST_ROWS)
+
+    def run(g, pocket_symbol=True, bp_size=0x1C):
+        import pipeline.state.bag as sbag
+        names = {0: "Items", 1: "Poké Balls", 2: "TM/HM", 3: "Berries", 4: "Key Items"}
+        monkeypatch.setattr(sbag, "read_bag", lambda c, prof, items: {n: [{"id": i} for i in g.pockets.get(k, [])]
+                                                                      for k, n in names.items()})
+        out = Found()
+        out.mode_signatures = {"overworld": 0, "bag": BAG}
+        out.layouts = {"FieldMenus": {"field_bag_callback": FIELD_CB},
+                       "Bag": {"pockets": {n: {"index": k} for k, n in names.items()}}}
+        out.symbols["gStringVar4"] = Symbol(0x02000800, 4, ["t"])
+        out.symbols["gBagPosition"] = Symbol(BP_ADDR, bp_size, ["t"])
+        if pocket_symbol:
+            out.symbols["gBagPosition.pocket"] = Symbol(PK_ADDR, 1, ["t"])
+        return mart._drive(g, out, g, b"", BAG_ITEMS, {}), out
+    return run
+
+
+def test_balls_pocket_shown_gives_one_candidate_and_divisor_2(bag_drive):
+    g = BagShop({0: [], 1: [1], 2: [3]}, shown=1, offer=100)          # ball 200 / 100; other pockets would add 4 (400/100)
+    ok, out = bag_drive(g)
+    assert ok, (out.pending, g.presses)
+    assert out.layouts["Mart"]["sell_divisor"] == 2
+    assert g.sell_presses[0] == "A"
+
+
+def test_empty_shown_pocket_is_skipped_with_one_right_and_no_a_before_it(bag_drive):
+    g = BagShop({0: [], 1: [2]}, shown=0, offer=150)                  # Items empty (row 0 = CLOSE BAG), Balls holds a 300 item
+    ok, out = bag_drive(g)
+    assert ok and out.layouts["Mart"]["sell_divisor"] == 2
+    assert g.sell_presses[:2] == ["Right", "A"] and g.sell_presses.count("Right") == 1
+
+
+def test_every_pocket_empty_is_pending_and_never_presses_a(bag_drive):
+    g = BagShop({}, shown=0)
+    ok, out = bag_drive(g)
+    assert not ok and "hold a sellable item" in out.pending["Mart.sell_divisor"]
+    assert g.sell_presses == ["Right"] * 5      # _drive never presses A; step_mart's finally (_leave) presses B
+
+
+def test_unpriced_first_item_counts_as_empty(bag_drive):
+    g = BagShop({0: [9]}, shown=0)                                    # id 9 not in items.json: no price
+    ok, out = bag_drive(g)
+    assert not ok and "A" not in g.sell_presses
+
+
+def test_pocket_symbol_missing_falls_back_to_gbagposition_plus_5(bag_drive):
+    g = BagShop({1: [1]}, shown=1, offer=100)                         # no gBagPosition.pocket symbol: the pocket byte is gBagPosition+5
+    ok, out = bag_drive(g, pocket_symbol=False)
+    assert ok and out.layouts["Mart"]["sell_divisor"] == 2
+
+
+def test_the_item_under_the_cursor_is_the_one_priced_not_row_0(bag_drive):
+    # Cursor on ANTIDOTE (200, offer 100 -> divisor 2); row 0 = RARE CANDY (400) would give 4.
+    g = BagShop({0: [3, 4]}, shown=0, cursor={0: 1}, offer=100)
+    ok, out = bag_drive(g)
+    assert ok and out.layouts["Mart"]["sell_divisor"] == 2
+
+
+def test_scroll_plus_cursor_is_the_row(bag_drive):
+    g = BagShop({0: [3, 3, 4]}, shown=0, cursor={0: 1}, scroll={0: 1}, offer=100)
+    ok, out = bag_drive(g)
+    assert ok and out.layouts["Mart"]["sell_divisor"] == 2
+
+
+def test_cursor_on_close_bag_is_not_a_row(bag_drive):
+    g = BagShop({0: [3]}, shown=0, cursor={0: 1})
+    ok, out = bag_drive(g)
+    assert not ok and "A" not in g.sell_presses
+
+
+def test_unreadable_cursor_is_pending_and_presses_nothing(bag_drive):
+    g = BagShop({0: [3, 4]}, shown=0, offer=100)
+    ok, out = bag_drive(g, bp_size=8)
+    assert not ok and "too small" in out.pending["Mart.sell_divisor"] and g.sell_presses == []

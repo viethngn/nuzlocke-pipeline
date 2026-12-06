@@ -92,7 +92,8 @@ def _needed_names() -> set[str]:
     from pipeline.rom.doctor import HEAP_FIELDS, TOOL_NEEDS  # lazy: doctor imports the battle modules
 
     names = {k[len("symbol:"):] for req, opt in TOOL_NEEDS.values() for k in req + opt if k.startswith("symbol:")}
-    return names - set(HEAP_FIELDS)    # heap fields have no fixed address
+    # gBattleWeather: no tool requires it (the text is the fallback), but weather_from_ram reads it when the profile has it
+    return names - set(HEAP_FIELDS) | {"gBattleWeather"}    # heap fields have no fixed address
 
 
 def apply_symbols(profile: Profile, syms: dict[str, int], sizes: dict[str, int] | None = None,

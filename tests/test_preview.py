@@ -2060,3 +2060,12 @@ def test_trainer_items_of_two_opponents_match_each_half_of_the_party():     # ta
     assert "unknown" in trainer_items(foe, rows[:1], [], two=True)
     assert "unknown" in trainer_items([NS(species=s, level=lv) for s, lv in a + b], rows, [], two=True)
     assert trainer_items(foe, rows, []) == {"unknown": "no trainer in the ROM's data has this party"}   # read as one
+
+
+def test_trainer_items_unread_bad_checksum_slot_does_not_raise():
+    from pipeline.battle.preview import match_trainers, trainer_items
+    trainers = [{"party": [{"species": 1, "level": 5}], "items": []}]
+    for party in ([{"bad_checksum": True}], [NS(species=1, level=5, slot=0), {"bad_checksum": True}]):
+        assert match_trainers(party, trainers) == []
+        assert trainer_items(party, trainers, []) == {"unknown": "the foe's party is unread"}
+        assert "unread" in trainer_items(party, trainers, [], two=True)["unknown"]
