@@ -4171,3 +4171,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** The user asked for any vanilla ROM to onboard fully, with discovery where anything differs (D-359).
 - **Cost if wrong / revisit when:** if pret symbols disagree with the ROM, the fallback decides and the entry is logged per ROM.
 - **Refs:** docs/superpowers/specs/2026-12-06-m6-vanilla-onboarding-design.md
+
+### D-362 · 2026-12-06 · Vanilla Emerald symbols and struct facts come from pret, checked against the ROM twice
+- **By:** claude
+- **Scope:** rom:emerald-us-f3ae0881, general for pokeemerald (vanilla)
+- **Decision:** The vanilla symbols file (pret `symbols` branch, `pokeemerald.sym`) is tracked at `pipeline/rom/data/symbols/<sha1>.sym`; the verified struct facts are in `pipeline/rom/data/vanilla_pokeemerald_facts.md`. pret source is cloned into git-ignored `.scratch/`.
+- **Why:** M6 vanilla slice (D-361). Findings that change behaviour: agbcc pads every struct to a multiple of 4 (evolution entry is 8 bytes in the ROM, species info 28, move 12); `gBaseStats` is named `gSpeciesInfo` in current pret and `sInGameTrades` is `sIngameTrades`; species ids run 0..411 (412 is out of range).
+- **Cost if wrong / revisit when:** tutor learnset bits are not decoded yet; a ROM revision other than rev 0 needs its own `.sym`.
+- **Refs:** docs/superpowers/plans/2026-12-06-m6-vanilla-onboarding.md Task 1.
