@@ -282,7 +282,16 @@ def cmd_tables(args: argparse.Namespace) -> int:
         from pipeline.rom.tables import tables_json
         print(json.dumps(tables_json(rom, prof), indent=1, ensure_ascii=False))
         return 0
-    found = discover_tables(rom)
+    vanilla = prof.layout == "vanilla"
+    if vanilla:
+        from pipeline.rom.layout import load_layout
+        from pipeline.rom.symbols import parse_sym, sym_file_for
+
+        sym = sym_file_for(prof.sha1)
+        found = discover_tables(rom, load_layout(prof), parse_sym(sym.read_text()) if sym else None)
+        prof.mechanics.setdefault("engine", "pokeemerald")
+    else:
+        found = discover_tables(rom)
     missing = [n for n in ("species", "moves", "abilities", "items", "type_chart") if n not in found]
     # keep what `extract` added to a table (items.fields, teachableLearnset, evidence) that a fresh find lacks
     prof.rom_tables = {**prof.rom_tables, **{n: _merge_table(prof.rom_tables.get(n), t) for n, t in found.items()}}
@@ -290,7 +299,7 @@ def cmd_tables(args: argparse.Namespace) -> int:
     for name, t in found.items():
         named = f" ({t['named']} named)" if "named" in t else ""
         print(f"{name}: addr {t['addr']} stride {t['stride']} count {t['count']}{named}")
-    if "type_chart" in found:
+    if "type_chart" in found and not vanilla:   # the Gen 9 diff reads the expansion 21x21 matrix
         diff = RomTables(rom, prof).type_chart_diff_vs_gen9()
         print(f"type chart differs from Gen 9 in {len(diff)} cell(s)")
         for c in diff:
