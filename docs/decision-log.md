@@ -4065,3 +4065,74 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** more HABITS lines (the instructions cap is 12,000 characters).
 - **Cost if wrong / revisit when:** a lesson that turns out hack-specific: move it to that ROM's `guide_notes`.
 - **Refs:** pipeline/guide.py (TOPICS["strategy"], HABITS), tests/test_guide.py.
+
+### D-348 · 2026-12-05 · Verify League admission and record a completed run
+
+- **Scope:** ROMs with extracted League bosses and progression segments.
+- **Decision:** For Champion-cap rules, check the ready party before input in the first Elite Four room. Lift the cap only on a recorded admission with the first trainer and eligible party verified. Record a single win after the ordered League sequence is confirmed. Verified earlier logs can reconcile an active run's metadata.
+- **Why:** A lead Pokémon's level alone did not prove eligibility. League completion could leave the run active and still name the Champion as its next boss.
+- **Refs:** `pipeline/nuzlocke/{engine,ledger,lookups,rules}.py`, `tests/test_league_admission_and_finish.py`.
+
+### D-349 · 2026-12-05 · Keep recovery and operator handoff aligned with the active run
+
+- **Decision:** Serialize goals, handoff and recovery through the session lock. Certify goal-start and clean-stop checkpoints against their event IDs and file digests. Recover only when the checkpoint preserves the recorded game progress. Rules are read once per goal and context resets on a session change, handoff or recovery.
+- **Why:** Loading an older state can leave the emulator behind the rules ledger. Cached rules and battle context also need to follow file edits and session changes.
+- **Refs:** `pipeline/run/{control,saves}.py`, `pipeline/mcp_server.py`, `tests/test_{mcp_session_switch,operator_control,run_saves}.py`.
+
+### D-350 · 2026-12-05 · Diagnose runs with recorded outcomes, route observations and opt-in replay
+
+- **Decision:** Build the report and route view from run events. Record only observed navigation tiles and transitions, with bounded history. Capture one selected goal on demand with bounded bridge timing evidence and an anchor. Verify replay against the matching ROM and mGBA in a temporary session.
+- **Why:** Operators need to see where a goal stops, how often it repeats, and whether the recorded inputs reproduce the behavior in isolation.
+- **Refs:** `pipeline/run/{report,route,replay}.py`, `tests/test_{run_visibility,goal_replay}.py`.
+
+### D-351 · 2026-12-06 · Remove goal capture and replay (supersedes that part of D-350)
+
+- **Decision:** Drop `nuz capture`, `nuz replay` and the bridge trace code before merge; `bridge.lua` is back to its earlier state. The run report and route view of D-350 stay.
+- **Why:** User choice. About 750 lines on the path all live play uses, replaying button presses only; no bug yet needs it.
+- **Cost if wrong / revisit when:** a failure that the save state and event log cannot reproduce.
+- **Refs:** PR 9.
+
+### D-352 · 2026-12-06 · Story replay treats a canceled evolution as not happened
+
+- **Decision:** `story-beats` skips `evolution` events with `decision: "cancel"` when working out species, and words the beat as a stopped evolution.
+- **Why:** Cancel events carry `to_species`, so a canceled Torchic read as Combusken.
+- **Refs:** `.claude/skills/story-beats/scripts/record.py`, `tests/test_story_record.py`.
+
+### D-353 · 2026-12-06 · Recovery and stop work as before (supersedes the checkpoint certification in D-349)
+
+- **Decision:** No checkpoint digests and no "would rewind the ledger" refusal. `recover` loads the named or newest state; `stop` always saves before closing mGBA. The operation lock, operator control and context reset of D-349 stay.
+- **Why:** User choice: D-230 stands. The certification also rejected goal saves once their goal ended and every older save, and `stop` could close mGBA without saving.
+- **Refs:** `pipeline/run/saves.py`, `pipeline/launch/launch.py`.
+
+### D-354 · 2026-12-06 · League entry warns, a win does not lock, order is not assumed (supersedes D-348)
+
+- **Decision:** An over-cap party in an Elite Four room before the first League battle gets a warning, and a `league_entry` rule_note when the battle starts; nothing is refused. The cap lifts on any League boss battle, matched by trainer id, trainer name or D-339's lead evidence. Champion beaten after every Elite Four boss, in any order, records `run_end won` once; play tools keep working, and a later loss is a `post_game_loss` note.
+- **Why:** User choices: warn only, because Emerald-style room doors lock behind the party; keep playing after a win. A fixed order and trainer ids only do not hold across ROMs.
+- **Alternatives:** refuse in the room (strands); refuse at the doorway (needs warp data per ROM).
+- **Cost if wrong / revisit when:** the player ignores the warning; or a nameless trainer sharing a boss's lead lifts the cap after the last badge.
+- **Refs:** `pipeline/nuzlocke/{rules,engine,ledger}.py`, `tests/test_league_admission_and_finish.py`.
+
+### D-355 · 2026-12-06 · Read-only tools skip the operation lock; operator resume can be forced
+
+- **Decision:** `[look]` tools (except `screenshot`, which logs an event) do not take the machine-wide lock. `nuz operator resume --force` skips the screen check; a reason is still required and logged.
+- **Why:** A look could wait minutes behind `start.sh`; a ROM whose screen reads `unknown` could never resume.
+- **Refs:** `pipeline/mcp_server.py`, `pipeline/run/control.py`, `tests/test_operator_control.py`.
+
+### D-356 · 2026-12-06 · Damage calc follows the ROM's mechanics generation (supersedes D-230 #4)
+
+- **Decision:** The calc uses `rules_for(profile)["gen"]`; unknown stays Gen 9. Vanilla Emerald records `gen: 3`. Names the generation lacks go through the preview's fallbacks, and a missing item is flagged `item_unmodelled`.
+- **Why:** Generic pipeline: Gen 9 numbers are wrong on older-mechanics ROMs. Seaglass records gen 9, so its numbers do not change.
+- **Refs:** `pipeline/calc/`, `pipeline/battle/{preview,matchup}.py`, `tests/test_{calc,preview}.py`.
+
+### D-357 · 2026-12-06 · The shared emulator and calc connections are locked per request
+
+- **Decision:** `EmuClient` and `CalcService` serialise their own requests; `battle_preview` also takes the operation lock; the League entry note only names a battle begun with the last badge.
+- **Why:** MCP tools run in threads, so a lock-free look beside a play tool caused timeouts. An early trainer with a boss's lead could be named in the note.
+- **Refs:** `pipeline/emu/client.py`, `pipeline/calc/service.py`, `pipeline/mcp_server.py`, `pipeline/nuzlocke/engine.py`.
+
+### D-358 · 2026-12-06 · A known other trainer ID rules out the League lead fallback
+
+- **Decision:** When the battle's trainer ID and the boss's are both known and differ, a matching lead species no longer counts as that boss. A name match still counts. Live check of PR 9 at 7cdf4c9b passed in a second mGBA on test runs.
+- **Why:** User choice: an unread name should not let a known other trainer lift the cap early.
+- **Cost if wrong / revisit when:** a variant row with its own ID and an unread name no longer lifts the cap.
+- **Refs:** `pipeline/nuzlocke/rules.py` (`league_match`), `tests/test_league_admission_and_finish.py`.

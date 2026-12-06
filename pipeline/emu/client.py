@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import socket
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -67,15 +68,17 @@ class EmuClient:
         self._sock: socket.socket | None = None
         self._buf = b""
         self._next_id = 0
+        self._lock = threading.RLock()  # MCP tools run in worker threads; one request/close at a time
 
     # -- transport ---------------------------------------------------------
     def close(self) -> None:
-        if self._sock is not None:
-            try:
-                self._sock.close()
-            finally:
-                self._sock = None
-                self._buf = b""
+        with self._lock:
+            if self._sock is not None:
+                try:
+                    self._sock.close()
+                finally:
+                    self._sock = None
+                    self._buf = b""
 
     def _connect(self) -> socket.socket:
         if self._sock is None:
@@ -112,6 +115,10 @@ class EmuClient:
         return line
 
     def _request(self, payload: dict, frames: int = 0) -> dict:
+        with self._lock:
+            return self._request_locked(payload, frames)
+
+    def _request_locked(self, payload: dict, frames: int) -> dict:
         if not self._is_sync(payload):
             return self._request_once(payload, frames)
         try:

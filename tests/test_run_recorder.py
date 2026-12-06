@@ -201,6 +201,18 @@ def test_press_buttons_manual_input(tmp_path):
     assert mi["data"]["seq"] == [{"keys": ["A"]}] and mi["data"]["frame"] == 5
 
 
+def test_operator_input_is_attributed_and_marks_open_battle_history_incomplete(tmp_path):
+    from pipeline.run.recorder import open_battle_log
+
+    rec, d = make(tmp_path, [st(), st()])
+    args = {"seq": [{"keys": ["A"]}], "operator": True, "reason": "clear dialogue"}
+    rec.around("press_buttons", args, lambda: {"frame": 5, "state": {}})
+    manual = next(e for e in events(d) if e["type"] == "manual_input")
+    assert manual["source"] == "user" and manual["data"]["reason"] == "clear dialogue"
+    battle = [{"type": "battle_start", "data": {"kind": "trainer"}}, manual]
+    assert open_battle_log(battle)["complete"] is False
+
+
 def test_narrate(tmp_path):
     rec, d = make(tmp_path, [st()])
     out = rec.narrate("Here we go", "tense")

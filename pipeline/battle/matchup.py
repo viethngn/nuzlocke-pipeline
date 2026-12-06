@@ -18,7 +18,8 @@ _WORST_NATURES = ("Adamant", "Modest", "Jolly", "Impish", "Careful")
 # a foe row's keys kept in foe_best: the unmodelled-ability bound, a growing move's top and `bound` survive as the
 # preview shows them
 _FOE_KEYS = ("move", "maxPct", "critMaxPct", "ko", "kills_on_rolls", "why", "could_be_up_to", "crit_could_be_up_to",
-             "grows_to", "power_assumed", "fallback", "ability_unmodelled", "survives_at_1", "may_survive_at_1")
+             "grows_to", "power_assumed", "fallback", "ability_unmodelled", "item_unmodelled",
+             "survives_at_1", "may_survive_at_1")
 _SURVIVES = {"survives_at_1", "may_survive_at_1"}
 # shortcut: the standard abilities that set weather or terrain on entry, by name (the repo has no such map); a hack's
 # own entry ability is missed: add it here or to the profile when one shows up. Snow Warning sets hail or snow by

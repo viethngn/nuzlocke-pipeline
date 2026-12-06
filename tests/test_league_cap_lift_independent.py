@@ -124,7 +124,9 @@ def test_the_call_that_starts_sidney_reports_no_over_cap(env):
           "data": {"kind": "trainer", "trainer": "ELITE FOUR SIDNEY", "opponent": [{"species": 262}], "party": []}}
     res = eng.after("interact", {}, {}, st(party=party, badges=8),
                     st("battle", party=party, enemy=[mon(9, 262, 46)], badges=8), [ev], sink)
-    assert res["cap"] is None and res["over_cap"] == [] and not sink.of("rule_note")
+    assert res["cap"] is None and res["over_cap"] == []
+    # its entry party was not logged: noted, never refused
+    assert [(n["note"], n["unknown"]) for _, n, *_ in sink.of("rule_note")] == [("league_entry", ["party"])]
     assert not any("cap" in w for w in res["warnings"])
 
 

@@ -101,7 +101,7 @@ def _text(ev, names):
         return f"{_sp(d.get('species'), names)} named {d.get('name')}"
     if t == "evolution":
         to = d.get("to") or (_sp(d["to_species"], names) if d.get("to_species") is not None else "?")
-        return f"{d.get('from') or '?'} evolved into {to}"
+        return f"{d.get('from') or '?'} {'stopped evolving into' if d.get('decision') == 'cancel' else 'evolved into'} {to}"
     if t == "death":
         return f"{_mon(d, names)} died to {_killer(d.get('cause') or {}, names)}"
     if t == "badge":
@@ -215,6 +215,8 @@ def _walk(run_events, upto, names):
         t, d = ev.get("type"), ev.get("data") or {}
         badges += t == "badge"
         deaths += t == "death"
+        if t == "evolution" and d.get("decision") == "cancel":
+            continue  # canceled: the mon kept its form
         if t == "level_up" and d.get("personality") is None:
             m = next((m for m in mons.values() if m["alive"] and (m["name"] or m["species"]) == d.get("mon")), None)
             if m and d.get("level") is not None:
@@ -225,7 +227,8 @@ def _walk(run_events, upto, names):
             m, p = mons[d["personality"]], d["personality"]
             found = "unknown"
             for e in run_events[i + 1:]:
-                if e.get("type") == "evolution" and (e.get("data") or {}).get("personality") == p:
+                if e.get("type") == "evolution" and (e.get("data") or {}).get("personality") == p \
+                        and (e.get("data") or {}).get("decision") != "cancel":
                     break  # it evolved again first: the next snapshot may be either form
                 x = next((x for x in _entries(e) if x.get("personality") == p and x.get("species") is not None), None)
                 if x:

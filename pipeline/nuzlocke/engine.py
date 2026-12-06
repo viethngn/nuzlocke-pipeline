@@ -10,8 +10,9 @@ from types import SimpleNamespace
 from pipeline.battle.seats import PARTNER_SLOTS
 from pipeline.nuzlocke.candies import candies, exp_ceiling
 from pipeline.nuzlocke.families import families as build_families, shedinja_species
-from pipeline.nuzlocke.ledger import EXEMPT_CATCH, RUN_OVER, UNUSABLE_GIFT, RunLedger, mon_key
-from pipeline.nuzlocke.rules import Rules, badge_count, cap_lifted, level_cap
+from pipeline.nuzlocke.ledger import EXEMPT_CATCH, UNUSABLE_GIFT, RunLedger, mon_key
+from pipeline.nuzlocke.rules import (Rules, _champion_cap, _league_badges, badge_count, cap_lifted, league_bosses,
+                                     league_entry, league_match, league_victory, level_cap)
 from pipeline.run import context
 from pipeline.run.events import EventLog
 from pipeline.state.storage import box_index
@@ -121,6 +122,10 @@ class RulesEngine:
         if self._ledger is None:
             events = EventLog(self.run_dir / "events.jsonl")._events()
             self._ledger = RunLedger.from_events(events, self.area_of, self.families, self.shed)
+            if not self._ledger.run_over:
+                status = (_load(self.run_dir / "run.json") or {}).get("status")
+                if status in ("lost", "abandoned"):
+                    self._ledger.run_over, self._ledger.run_status = True, status
             self._new_area_ids(self._ledger)
             self._tail_due = True       # a re-folded log may end in a battle its writer never judged
         return self._ledger
@@ -165,6 +170,9 @@ class RulesEngine:
         return level_cap(self.segments, self.rules, badges, self.bosses, self.ledger.trainer_battles,
                          self.ledger.trainer_begun)
 
+    def _lifted(self) -> bool:
+        return cap_lifted(self.segments, self.rules, None, self.bosses, self.ledger.trainer_begun)
+
     def cap_unread(self, badges: int | None) -> bool:
         """Caps are on but the cap cannot be told: not the league's lifted cap (D-339)."""
         return self.rules.level_cap_enabled and self.cap(badges) is None and not cap_lifted(
@@ -202,13 +210,22 @@ class RulesEngine:
             return
         self._tail_due = False
         tail, rules = led.tail, self.rules
-        if tail is None or led.run_over:
-            return
 
         def put(type_, data, **k) -> str:
             eid = emit(type_, data, state=state, **k)
             led.apply({"id": eid, "type": type_, "data": data})
             return eid
+
+        if led.run_over:
+            return
+        if led.run_status == "won":
+            self._sync_win_status(put, led.run_ended)
+        victory = None if led.run_status == "won" else league_victory(self.segments, self.bosses, led.trainer_begun)
+        if victory and (tail is None or victory[1].get("battle_end") != tail["end"].get("id")):
+            self._finish_league(put, victory)       # a win before the tail: recorded first, then the tail is judged
+            victory = None
+        if tail is None:
+            return
 
         lost = (tail["end"].get("data") or {}).get("outcome") == "lost"
         if lost and tail["whiteout"]:       # the white-out was written, the run_end was not
@@ -226,6 +243,7 @@ class RulesEngine:
             return out
 
         if not (tail["encounter"] or lost or pending()):
+            self._finish_league(put, victory)
             return
         whole = state is not None and party_whole(state) and getattr(state, "mode", None) in ("overworld", "dialogue")
         if lost and rules.whiteout == "run_ends" and not whole:
@@ -286,7 +304,7 @@ class RulesEngine:
         if tool == "battle_turn":        # a switch that passed an earlier check but was never played is not this call's
             self._forced_unusable = None
         if led.run_over:
-            return f"run_over: {RUN_OVER}"
+            return f"run_over: {led.run_over_message}"
         if tool in ("give_item", "use_item", "use_repel", "buy") and str(args.get("item", "")).lower() in self.rules.banned_items:
             return f"rule_blocked: {args.get('item')} is banned by this run's rules (banned_items)"
         if tool == "catch" and str(args.get("ball", "")).lower() in self.rules.banned_items:
@@ -441,6 +459,43 @@ class RulesEngine:
             if oe.get("verdict") not in CATCHABLE:
                 return f"rule_blocked: {oe.get('verdict')}: {oe.get('why')}"
         return None
+
+    def _league_entry_warning(self, state) -> str | None:
+        """level_cap.league "champion" (D-339): in an Elite Four room's overworld before any League battle, a warning
+        naming who is over the Champion's cap. Never a refusal: the room's door may have locked behind the party."""
+        led = self.ledger
+        if getattr(state, "mode", None) != "overworld" or led.battle_open:
+            return None
+        entry = league_entry(self.segments, self.rules, self.bosses)
+        if entry is None or self._lifted():
+            return None
+        four, cap, nb = entry
+        map_id = f"{getattr(state, 'map_group', None)}.{getattr(state, 'map_num', None)}"
+        if cap is None or led.badges < nb or map_id not in {m for b in four for m in b.get("maps") or []}:
+            return None
+        if over := [f"{self._name(m)} (Lv. {m.level})" for m in _mons(state)
+                    if type(getattr(m, "level", None)) is int and m.level > cap]:
+            return (f"LEAGUE ENTRY OVER THE CAP: every party member must be at or below the Champion's level cap {cap} "
+                    f"before the first Elite Four battle. Above it: {', '.join(over)}. Not refused; it will be logged "
+                    "as a league_entry rule_note when the battle starts")
+        return None
+
+    def _note_league_entry(self, put) -> None:
+        """The call that lifted the league cap: a rule_note when its first League battle's entry was over the cap, its
+        party unread, or its trainer matched only by D-339's lead evidence. Logged, never a refusal."""
+        league, cap = league_bosses(self.segments, self.bosses), _champion_cap(self.segments)
+        nb = _league_badges(self.segments, self.rules)    # as cap_lifted: a League boss match past the badges only
+        battle = next(b for b in self.ledger.trainer_begun
+                      if b["badges"] >= nb and any(league_match(x, b) for x in league))
+        party = battle.get("party") or []
+        levels = [m.get("level") if isinstance(m, dict) else None for m in party]
+        unknown = [k for k, bad in (("party", not party or battle.get("late") or battle.get("party_unreadable")
+                                     or any(type(v) is not int for v in levels)),
+                                    ("trainer", all(league_match(x, battle) != "verified" for x in league))) if bad]
+        over = [f"slot {i} (Lv. {v})" for i, v in enumerate(levels, 1) if type(v) is int and cap is not None and v > cap]
+        if over or unknown:
+            put("rule_note", {"note": "league_entry", "battle_start": battle.get("battle_start"), "cap": cap,
+                              "over_cap": over, **({"unknown": unknown} if unknown else {})})
 
     def _exp_candy(self, name) -> tuple | None:
         """(record, exp: None when this ROM's table is unknown) of the Exp. Candy called ``name``, else None."""
@@ -719,6 +774,7 @@ class RulesEngine:
 
         in_battle = lambda s: s is not None and getattr(s, "mode", None) == "battle"  # noqa: E731
         catch_open = led.catch_unread       # an unread catch from an earlier call: this call is its last to be named
+        lifted = self._lifted()
         had_battle_end = False
         late_end = False        # a late battle_end found by a call that began out of battle: that battle ended before it
         for ev in events or []:
@@ -746,6 +802,8 @@ class RulesEngine:
                     res["note"] = (f"{spent.get('area_name') or spent.get('area_key')}'s encounter is now spent "
                                    f"({outcome}): nothing more can be caught there")
             led.apply(ev)
+        if not lifted and self._lifted():
+            self._note_league_entry(put)
         self._judge_late(tool, args, before, after, put)
 
         gift_warnings = []
@@ -829,6 +887,9 @@ class RulesEngine:
         if whole and owned and not led.run_over and all(p in led.dead for p in owned):
             self._end_run(put, "all party Pokémon dead")
 
+        if had_battle_end and not led.run_over and led.run_status != "won":
+            self._finish_league(put, league_victory(self.segments, self.bosses, led.trainer_begun))
+
         # badges
         # from the ledger, not `before`: a badge earned on a call whose badges were unread is caught up on the next read
         nb, na = badge_count(before), badge_count(after)   # the raw reads
@@ -885,6 +946,8 @@ class RulesEngine:
                 if passing:
                     warnings.append(passing["note"])
         warnings += gift_warnings
+        if why := self._league_entry_warning(after):
+            warnings.append(why)
         warnings += [EXEMPT_CATCH.format(self._name(m)) for m in party if led.key(m) in led.exempt]
         if not led.battle_open and (why := self._fielded(after)):
             warnings.append(why)
@@ -1234,10 +1297,35 @@ class RulesEngine:
 
     # -- helpers --------------------------------------------------------------------------------
     def _end_run(self, put, why: str) -> None:
+        if self.ledger.run_status == "won":     # post-game: the win stands and play goes on; the loss is only noted
+            put("rule_note", {"note": "post_game_loss", "why": why})
+            return
         put("run_end", {"status": "lost", "why": why})
         try:
             context.set_status(self.run_dir, "lost", datetime.now().isoformat(timespec="seconds"))
         except Exception as e:  # noqa: BLE001 - run_end is logged; run.json can be fixed, the rest of after() must run
+            put("rule_note", {"note": "set_status_failed", "error": f"{type(e).__name__}: {e}"})
+
+    def _finish_league(self, put, victory: tuple[dict, dict, bool] | None) -> None:
+        """Record the win once (run_end won, run.json won). It locks nothing: post-game play goes on."""
+        if victory is None:
+            return
+        meta = _load(self.run_dir / "run.json") or {}
+        if meta.get("status") in ("lost", "abandoned"):
+            return
+        boss, battle, verified = victory
+        ended = meta.get("ended") or context.now()
+        put("run_end", {"status": "won", "why": "Champion defeated", "boss": boss["id"],
+                        "battle_end": battle.get("battle_end"), "ended": ended,
+                        **({} if verified else {"unknown": ["trainer"]})})
+        self._sync_win_status(put, ended)
+
+    def _sync_win_status(self, put, ended: str | None) -> None:
+        try:
+            meta = context.load_run_json(self.run_dir)
+            if meta.get("status") not in ("lost", "abandoned") and (meta.get("status") != "won" or not meta.get("ended")):
+                context.set_status(self.run_dir, "won", ended or context.now())
+        except Exception as e:  # noqa: BLE001 - run_end is canonical; a later refold can retry the metadata write
             put("rule_note", {"note": "set_status_failed", "error": f"{type(e).__name__}: {e}"})
 
     def _cause(self, faint: dict | None, lost: bool) -> dict:

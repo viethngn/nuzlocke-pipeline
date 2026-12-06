@@ -31,7 +31,8 @@ def env(monkeypatch, tmp_path, real_active_run):
             seen.closed.append(self)
 
     class Client:
-        def __init__(self):
+        def __init__(self, port=None):
+            self.port = port
             self.closes = 0
             seen.clients.append(self)
 
@@ -54,10 +55,10 @@ def env(monkeypatch, tmp_path, real_active_run):
     return seen
 
 
-def _session(_tmp, run_id="run-a", pid=100, started_at="2026-12-01T03:00:00"):
+def _session(_tmp, run_id="run-a", pid=100, started_at="2026-12-01T03:00:00", port=None):
     f = launch.SESSION
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps({"rom_id": "r", "run_id": run_id, "pid": pid, "started_at": started_at}))
+    f.write_text(json.dumps({"rom_id": "r", "run_id": run_id, "pid": pid, "started_at": started_at, "port": port}))
 
 
 def test_run_switch_rebuilds_with_the_new_run_dir(env):
@@ -92,20 +93,31 @@ def test_new_emulator_same_run_rebuilds_and_reconnects(env, monkeypatch):
     assert ex2.run_dir == env.tmp / "r" / "runs" / "run-a"
 
 
-def test_open_battle_defers_rebuild_until_it_closes(env):
+def test_run_switch_revalidates_even_with_a_cached_open_battle(env):
     _session(env.tmp, run_id="run-a")
     c1, _, ex1 = mcp_server._get_ctx()
-    rec = NS(profile={"v": 1}, _open_battle="e000010")
-    mcp_server._ctx["recorder"] = rec
+    mcp_server._ctx.update(recorder=NS(profile={"v": 1}, _open_battle="e000010"),
+                           recorder_key=("r", "run-a"))
 
     _session(env.tmp, run_id="run-b")
-    assert mcp_server._get_ctx()[2] is ex1 and not env.closed and c1.closes == 0
-    assert len(env.checks) == 1
-
-    rec._open_battle = None
     _, _, ex2 = mcp_server._get_ctx()
+
     assert ex2 is not ex1 and env.closed == [ex1] and c1.closes == 1
-    assert ex2.run_dir == env.tmp / "r" / "runs" / "run-b" and mcp_server._ctx["recorder"] is rec
+    assert ex2.run_dir == env.tmp / "r" / "runs" / "run-b"
+    assert len(env.checks) == 2 and "recorder" not in mcp_server._ctx
+
+
+def test_same_rom_session_switch_uses_the_recorded_bridge_port(env, monkeypatch):
+    monkeypatch.setenv("NUZ_BRIDGE_PORT", "8999")
+    _session(env.tmp, run_id="run-a", port=9001)
+    c1, _, ex1 = mcp_server._get_ctx()
+    assert c1.port == 9001
+
+    _session(env.tmp, run_id="run-b", port=9002)
+    c2, _, ex2 = mcp_server._get_ctx()
+    assert c2.port == 9002 and c2 is not c1
+    assert c1.closes == 1 and env.closed == [ex1] and env.checks == [c1, c2]
+    assert ex2.run_dir == env.tmp / "r" / "runs" / "run-b"
 
 
 def test_no_session_file_keeps_a_stable_context(env):

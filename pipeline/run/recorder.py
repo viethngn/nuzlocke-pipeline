@@ -16,6 +16,7 @@ from pipeline.nuzlocke.ledger import mon_key
 from pipeline.nuzlocke.rules import badge_count
 from pipeline.run.cast import CAST_TYPES, fold_cast, write_cast
 from pipeline.run.events import EventLog
+from pipeline.run.route import ROUTE_TOOLS, TRACE, RouteTrace
 from pipeline.run.state import snapshot_from, write_state
 from pipeline.battle.actor import ball_caught
 from pipeline.battle.texts import FALLBACK, LOST, WON, load_texts
@@ -72,8 +73,7 @@ def open_battle_log(events) -> dict | None:
     """The battle open at the end of `events` (a battle_start with no battle_end after it), or None: what the battle
     actor needs to rebuild its trackers after a server restart.
     {"turn": the turn it is on, "steps": [{"lines", "ended"}] one per logged battle call, in order,
-     "complete": False when a battle call that may have shown text did not log it (it failed after pressing with no
-     `lines` logged, raised, or never ended: the server died inside it)}.
+     "complete": False when a battle call may have shown unlogged text, including raw input}.
     `lines` are the pages the actor fed its trackers (a page shown again at the start of the next call, with no action
     menu between, was not fed again: dropped); `ended` is a turn end (`end_turn`).
     A done/turn ends a turn when something was committed since the last one (a move, switch, item, ball or run, or hits
@@ -98,6 +98,8 @@ def open_battle_log(events) -> dict | None:
             turn = None
         elif turn is None:
             continue
+        elif t == "manual_input" and (d.get("frame") is not None or d.get("operator")):
+            complete = False
         elif t == "goal_start":
             if pending is not None:
                 complete = False           # a battle call with no goal_end: the server died inside it
@@ -726,16 +728,22 @@ class Recorder:
             seg["errs"].append(e)
             return rb
         token = PART.set(part)
+        trace = RouteTrace(tool, logged, gid) if tool in ROUTE_TOOLS else None
+        route_token = TRACE.set(trace)
         try:
             out = call()
         except BaseException as e:
             try:
-                self._emit("goal_end", {"tool": tool, "status": "error", "reason": f"{type(e).__name__}: {e}"},
-                           self._read() or before, ids=ids)
+                end = {"tool": tool, "args": logged, "goal_start": gid,
+                       "status": "error", "reason": f"{type(e).__name__}: {e}"}
+                if trace is not None and (route := trace.result(None)):
+                    end["route"] = route
+                self._emit("goal_end", end, self._read() or before, ids=ids)
             except Exception:  # noqa: BLE001
                 pass
             raise
         finally:
+            TRACE.reset(route_token)
             PART.reset(token)
         after = self._read() or before
         rules_block = watchdog = None
@@ -748,9 +756,11 @@ class Recorder:
             status = out.get("status") if isinstance(out, dict) else None
             if isinstance(out, dict) and "error" in out and status is None:
                 status = "error"
-            end = {"tool": tool, "args": logged, "status": status,
+            end = {"tool": tool, "args": logged, "goal_start": gid, "status": status,
                    "reason": out.get("reason") if isinstance(out, dict) else None,
                    "steps": out.get("steps") if isinstance(out, dict) else None}
+            if trace is not None and (route := trace.result(out)):
+                end["route"] = route
             if isinstance(out, dict) and "error" in out:
                 end["error"] = out["error"]
             if isinstance(out, dict) and status not in ("done", None):
@@ -820,7 +830,8 @@ class Recorder:
         status = "interrupted" if reason == "encounter_at_risk" else "failed"     # a warning to confirm past, not a refusal
         out = {"status": status, "reason": reason, "hint": hint}
         try:
-            end = {"tool": tool, "args": args, "status": status, "reason": reason, "steps": None, "hint": hint}
+            end = {"tool": tool, "args": args, "goal_start": gid, "status": status,
+                   "reason": reason, "steps": None, "hint": hint}
             if self._drop_goal_save(gid):
                 end["save_dropped"] = True
             last = self._emit("goal_end", end, before, ids=ids)
@@ -934,7 +945,11 @@ class Recorder:
         if not isinstance(out, dict):
             return
         if tool == "press_buttons":
-            self._emit("manual_input", {"seq": args.get("seq"), "frame": out.get("frame")}, after, ids=ids)
+            operator = args.get("operator") is True
+            manual = {"seq": args.get("seq"), "frame": out.get("frame")}
+            if operator:
+                manual.update(operator=True, reason=args.get("reason"))
+            self._emit("manual_input", manual, after, source="user" if operator else "tracker", ids=ids)
         closed = self._close_unfinished_battle(out, before, after, ids)
         evs = [e for e in out.get("new_events") or [] if isinstance(e, dict)]
         ends = [i for i, e in enumerate(evs) if e.get("type") == "battle_end"]

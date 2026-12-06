@@ -87,13 +87,19 @@ class EventLog:
         return 0, trunc, False
 
     def _events(self) -> list[dict]:
+        return list(self.iter_events())
+
+    def iter_events(self):
         """Every valid event. Read as bytes and decoded per line: a torn multi-byte write at the tail must not make
         the log unreadable (the next append repairs it)."""
         try:
-            raw = self.path.read_bytes()
+            f = self.path.open("rb")
         except FileNotFoundError:
-            return []
-        return [ev for ev in map(_parse, raw.split(b"\n")) if ev is not None]
+            return
+        with f:
+            for line in f:
+                if (event := _parse(line)) is not None:
+                    yield event
 
     def _back(self, stop) -> list[dict]:
         """Valid events from the end of the file backwards in growing chunks, until `stop(events_so_far)` says
