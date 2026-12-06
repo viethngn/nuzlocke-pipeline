@@ -43,7 +43,7 @@ def _thumb_run(rom, t: int, n: int) -> bool:
 
 def _dispatches(rom, data: bytes) -> list[tuple[int, int, int]]:
     """(table, instr-pointer word, address) of every `ldr rA,=X; ldr rA,[rA]; ldrb rA,[rA]; ldr rT,=table;
-    lsl rA,#2; ldr r,[rA,rT]` in the ROM."""
+    lsl rA,#2; ldr r,[rA,rT]` in the ROM (and of pokeemerald's form, below)."""
     out = []
     for a in range(8):
         pair = struct.pack("<2H", 0x6800 | a << 3 | a, 0x7800 | a << 3 | a)   # ldr rA,[rA,#0]; ldrb rA,[rA,#0]
@@ -58,6 +58,18 @@ def _dispatches(rom, data: bytes) -> list[tuple[int, int, int]]:
                     if lit_x + 4 <= len(data) and lit_t + 4 <= len(data):
                         out.append((struct.unpack_from("<I", data, lit_t)[0], struct.unpack_from("<I", data, lit_x)[0],
                                     ROM_BASE + o - 2))
+            # pret pokeemerald's agbcc build: `ldr rT,=table; ldr rA,=X; ldr [rA]; ldrb; lsl #2; add rD,rA,rT;
+            # ldr [rD,#0]` (RunBattleScriptCommands)
+            if o % 2 == 0 and o >= 4 and o + 10 <= len(data):
+                h_t, h_x, _, _, h_lsl, h_add, h_ld = struct.unpack_from("<7H", data, o - 4)
+                t = h_t >> 8 & 7
+                if (h_x >> 11 == 0x09 and h_x >> 8 & 7 == a and h_t >> 11 == 0x09 and t != a
+                        and h_lsl == (0x0080 | a << 3 | a) and h_add >> 9 == 0x0C
+                        and {h_add >> 6 & 7, h_add >> 3 & 7} == {a, t} and h_ld & 0xFFF8 == 0x6800 | (h_add & 7) << 3):
+                    lit_x, lit_t = ((o + 2) & ~3) + (h_x & 0xFF) * 4, ((o) & ~3) + (h_t & 0xFF) * 4
+                    if lit_x + 4 <= len(data) and lit_t + 4 <= len(data):
+                        out.append((struct.unpack_from("<I", data, lit_t)[0], struct.unpack_from("<I", data, lit_x)[0],
+                                    ROM_BASE + o - 4))
             o = data.find(pair, o + 1)
     return out
 
@@ -101,11 +113,12 @@ def _handler_reads(rom, fn: int) -> tuple[set[int], set[tuple[int, int]]]:
     return lits, reads
 
 
-def find_battle_prompt_facts(rom) -> dict | None:
+def find_battle_prompt_facts(rom, layout: str | None = None) -> dict | None:
     """``{"opcodes", "text_opcodes", "state", "symbols": {name: (addr, size)}, "evidence"}`` or None: the table is the
     only one dispatched by a `ldrb [[X]]` read with at least the engine's command count of Thumb pointers, every
-    prompt handler's pool holds X, and the two RAM words are each read the way the engine reads them."""
-    cmds = load_engine_data("battle_script_cmds")["cmds"]
+    prompt handler's pool holds X, and the two RAM words are each read the way the engine reads them. Layout "vanilla":
+    pret pokeemerald's command order (same four handlers and states, src/battle_script_commands.c)."""
+    cmds = load_engine_data("battle_script_cmds", layout)["cmds"]
     op = {name: int(k, 16) for k, name in cmds.items()}
     n = len(cmds)
     data = rom.bytes_at(ROM_BASE, len(rom))
@@ -137,7 +150,8 @@ def find_battle_prompt_facts(rom) -> dict | None:
         "evidence": [
             f"gBattleScriptingCommandsTable 0x{table:08X}: the only table with >= {n} Thumb pointers dispatched as "
             f"`ldr =X; ldr [X]; ldrb; ldr =table; lsl #2; ldr [rA, rT]` (at {where}); X = {CURR} 0x{curr:08X}",
-            "opcodes = the table slots in the engine's command order (data/expansion_1_9_3_battle_script_cmds.json): "
+            f"opcodes = the table slots in the engine's command order (data/"
+            f"{'pokeemerald' if layout == 'vanilla' else 'expansion_1_9_3'}_battle_script_cmds.json): "
             + ", ".join(f"{name} 0x{op[name]:02X} -> 0x{handler[name]:08X}" for name in PROMPTS)
             + f"; {TEXT_RULE[0]} 0x{op[TEXT_RULE[0]]:02X} (the forfeit box: text rule); each prompt handler's pool "
               f"holds {CURR}",
@@ -145,14 +159,15 @@ def find_battle_prompt_facts(rom) -> dict | None:
             f"state), and {COMM[0]} at +1 (the cursor)",
             f"gBattleScripting 0x{scripting:08X}, learnMoveState at +0x{k:X}: the one RAM word and offset both "
             f"{LEARN[0]} and {LEARN[1]} read a byte at",
-            "state 1 = the yes/no input in all four (1.9.3 src/battle_script_commands.c Cmd_yesnobox, "
+            f"state 1 = the yes/no input in all four ({'pokeemerald' if layout == 'vanilla' else '1.9.3'} "
+            "src/battle_script_commands.c Cmd_yesnobox, "
             "Cmd_yesnoboxlearnmove, Cmd_yesnoboxstoplearningmove, Cmd_trygivecaughtmonnick)"]}
 
 
 def step_battle_script(ctx) -> None:
     from pipeline.rom.profile import Symbol, load_profile, save_profile
 
-    got = find_battle_prompt_facts(ctx.rom)
+    got = find_battle_prompt_facts(ctx.rom, getattr(ctx.profile, "layout", None))
     ctx.report.check("battle prompt commands from the battle script's command table", got is not None,
                      "; ".join(got["evidence"]) if got else "no single command table with the four prompt handlers "
                      "read as the engine reads them: nothing written, the battle yes/no stays on the text rule")
@@ -167,9 +182,9 @@ def step_battle_script(ctx) -> None:
 
 
 def generate_cmds(c_source: str) -> dict:
-    """1.9.3 src/battle_script_commands.c's gBattleScriptingCommandsTable (`Cmd_<name>, //0xNN` rows) -> the data
-    file's {"cmds": {"0xNN": name}}."""
-    rows = re.findall(r"^\s+Cmd_(\w+),\s*//(0x[0-9A-Fa-f]+)", c_source.split("gBattleScriptingCommandsTable[]", 1)[1],
+    """1.9.3 src/battle_script_commands.c's gBattleScriptingCommandsTable (`Cmd_<name>, //0xNN` rows; pret pokeemerald's
+    `[B_SCR_OP_<X>] = Cmd_<name>, //0xNN`) -> the data file's {"cmds": {"0xNN": name}}."""
+    rows = re.findall(r"^\s+(?:\[\w+\]\s*=\s*)?Cmd_(\w+),\s*//(0x[0-9A-Fa-f]+)", c_source.split("gBattleScriptingCommandsTable[]", 1)[1],
                       re.M)
     assert [int(o, 16) for _n, o in rows] == list(range(len(rows))), "table rows out of order"
     return {"cmds": {f"0x{int(o, 16):02X}": name for name, o in rows}}
@@ -177,7 +192,10 @@ def generate_cmds(c_source: str) -> dict:
 
 if __name__ == "__main__":
     import json
-    src = ("https://raw.githubusercontent.com/rh-hideout/pokeemerald-expansion/expansion/1.9.3/src/"
+    src = ("pret/pokeemerald acea1ac95db43453ea86dc52b45919f7bbf3ac79 src/battle_script_commands.c "
+           "gBattleScriptingCommandsTable (generated with: python -m pipeline.rom.extract.battle_script "
+           "battle_script_commands.c vanilla > pipeline/rom/data/pokeemerald_battle_script_cmds.json)") \
+        if sys.argv[2:] == ["vanilla"] else ("https://raw.githubusercontent.com/rh-hideout/pokeemerald-expansion/expansion/1.9.3/src/"
            "battle_script_commands.c gBattleScriptingCommandsTable (tag expansion/1.9.3; generated with: python -m "
            "pipeline.rom.extract.battle_script battle_script_commands.c > "
            "pipeline/rom/data/expansion_1_9_3_battle_script_cmds.json)")

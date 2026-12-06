@@ -1,8 +1,10 @@
-"""Event-script (Gen 3 bytecode) decoder and walker, pokeemerald-expansion 1.9.3 opcodes.
+"""Event-script (Gen 3 bytecode) decoder and walker, pokeemerald-expansion 1.9.3 opcodes (vanilla pokeemerald's
+with `load_cmds(cmds_json("vanilla"))`).
 
 The opcode table (`data/expansion_1_9_3_script_cmds.json`) is generated from
 `asm/macros/event.inc` at the pinned tag by `generate_cmds` (run this module with the
-path of a downloaded event.inc to regenerate). The decoder never guesses: an opcode
+path of a downloaded event.inc to regenerate; for pokeemerald add the path of `data/script_cmd_table.inc`,
+whose SCR_OP_* order gives the opcodes, -> `data/pokeemerald_script_cmds.json`). The decoder never guesses: an opcode
 that is not in the table stops that path and is reported as `(addr, op)`.
 
 Byte-level notes (see D-notes in the Task 4 report):
@@ -49,6 +51,22 @@ OVERRIDES: dict[int, tuple[str, object]] = {
     0x5C: ("trainerbattle", "special"),
     0xE3: ("dynmultichoice", "special"),
 }
+
+# pret pokeemerald (acea1ac) event.inc: these macros start with a `.if` warning block or emit an implicit waitstate,
+# so they are sized by hand too (byte layout per macro: setvar/copyvar 2+2, special 2, specialvar 2+2, waitstate 0,
+# move/turnrotatingtileobjects 2 / 0 before the separate waitmovement command). No dynmultichoice (table ends at 0xE2).
+VANILLA_OVERRIDES: dict[int, tuple[str, object]] = {k: v for k, v in OVERRIDES.items() if k != 0xE3} | {
+    0x16: ("setvar", ["var", "half"]),
+    0x19: ("copyvar", ["var", "var"]),
+    0x25: ("special", ["half"]),
+    0x26: ("specialvar", ["var", "half"]),
+    0x27: ("waitstate", []),
+    0xD3: ("moverotatingtileobjects", ["half"]),
+    0xD4: ("turnrotatingtileobjects", []),
+}
+VANILLA_SOURCE = ("pret/pokeemerald acea1ac95db43453ea86dc52b45919f7bbf3ac79 asm/macros/event.inc + "
+                  "data/script_cmd_table.inc (generated with: python -m pipeline.rom.extract.script event.inc "
+                  "script_cmd_table.inc > pipeline/rom/data/pokeemerald_script_cmds.json)")
 
 # trainerbattle: type -> (number of 4-byte pointers, indexes of those that are scripts).
 # From the `trainerbattle` macro in event.inc (the pointer comments say text / event script).
@@ -117,15 +135,24 @@ def _arg_type(width: int, param: str | None) -> str:
     return WIDTH_TYPE[width]
 
 
-def generate_cmds(event_inc: str) -> dict:
-    """Build the opcode table from the text of event.inc. Returns the JSON-ready dict."""
+def generate_cmds(event_inc: str, table_inc: str | None = None) -> dict:
+    """Build the opcode table from the text of event.inc. Returns the JSON-ready dict. With `table_inc` (pokeemerald's
+    script_cmd_table.inc) the macros' `.byte SCR_OP_*` become the table index, and of two macros on one opcode
+    (showplayer = showobjectat) the one named like the table's ScrCmd_ function is kept."""
+    overrides, canon = OVERRIDES, {}
+    if table_inc is not None:
+        entries = re.findall(r"^\s*script_cmd_table_entry\s+(\w+)\s+ScrCmd_(\w+)", table_inc, re.M)
+        canon = {i: fn for i, (_c, fn) in enumerate(entries)}
+        index = {c: i for i, (c, _fn) in enumerate(entries)}
+        event_inc = re.sub(r"\.byte (SCR_OP_\w+)", lambda m: f".byte {index[m.group(1)]:#04x}", event_inc)
+        overrides = VANILLA_OVERRIDES
     macros = _parse_macros(event_inc)
     cmds: dict[int, tuple[str, object]] = {}
     for name, (_params, body) in macros.items():
         if not body or not re.fullmatch(r"\.byte 0x[0-9a-fA-F]+", body[0]):
             continue
         op = int(body[0].split()[1], 16)
-        if op in OVERRIDES:
+        if op in overrides:
             continue
         args: list[str] = []
         ok = True
@@ -146,14 +173,25 @@ def generate_cmds(event_inc: str) -> dict:
         if not ok:
             raise ValueError(f"cannot size macro {name!r}: {body}")
         if op in cmds:
+            if canon and args == cmds[op][1] and canon[op] in (name, cmds[op][0]):
+                cmds[op] = (canon[op], args)   # an alias macro of the same bytes
+                continue
             raise ValueError(f"duplicate opcode {op:#04x}: {cmds[op][0]} / {name}")
         cmds[op] = (name, args)
-    for op, (name, args) in OVERRIDES.items():
+    for op, (name, args) in overrides.items():
         cmds[op] = (name, args)
+    if canon and set(cmds) != set(canon):
+        raise ValueError(f"opcodes without a macro / past the table: {sorted(set(canon) ^ set(cmds))}")
     return {
-        "source": SOURCE_URL + "  (tag expansion/1.9.3; generated with: " + GENERATOR + ")",
+        "source": VANILLA_SOURCE if canon else SOURCE_URL + "  (tag expansion/1.9.3; generated with: " + GENERATOR + ")",
         "cmds": {f"0x{op:02x}": {"name": n, "args": a} for op, (n, a) in sorted(cmds.items())},
     }
+
+
+def cmds_for(profile) -> dict[int, dict]:
+    """The opcode table of the profile layout's engine (layout "vanilla" -> pret pokeemerald's)."""
+    from pipeline.rom.engine import engine_data
+    return load_cmds(engine_data("script_cmds", getattr(profile, "layout", None)))
 
 
 def load_cmds(path: Path = CMDS_JSON) -> dict[int, dict]:
@@ -369,6 +407,6 @@ def find_std_scripts(rom: RomImage, cmds: dict[int, dict] | None = None) -> dict
 
 
 if __name__ == "__main__":
-    out = generate_cmds(Path(sys.argv[1]).read_text())
+    out = generate_cmds(Path(sys.argv[1]).read_text(), Path(sys.argv[2]).read_text() if len(sys.argv) > 2 else None)
     body = ",\n".join(f"  {json.dumps(k)}: {json.dumps(v)}" for k, v in out["cmds"].items())
     print('{\n "source": ' + json.dumps(out["source"]) + ',\n "cmds": {\n' + body + "\n }\n}")

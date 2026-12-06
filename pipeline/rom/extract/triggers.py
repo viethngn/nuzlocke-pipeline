@@ -32,7 +32,7 @@ from collections import Counter
 
 from pipeline.rom.extract.flags import COND_TRUE, VAR_RESULT, _cmp
 from pipeline.rom.extract.output import write_json
-from pipeline.rom.extract.script import TB_TWO_TRAINERS, decode_at, load_cmds, script_ptrs, walk
+from pipeline.rom.extract.script import TB_TWO_TRAINERS, decode_at, cmds_for, script_ptrs, walk
 from pipeline.rom.tables import _addr
 
 WARP_CMDS = {"warp", "warpsilent", "warpdoor", "warpteleport", "warpspinenter", "warpmossdeepgym", "warpwhitefade"}
@@ -279,7 +279,7 @@ def coord_triggers(rom, profile, maps) -> tuple[dict, Counter]:
     """(the triggers.json data, Counter of the reasons walks stopped: unknown opcodes and jumps not followed)."""
     from pipeline.world.graph import event_scripts   # graph imports this package
 
-    cmds = load_cmds()
+    cmds = cmds_for(profile)
     std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
     out: dict[str, list] = {}
     bad: Counter = Counter()

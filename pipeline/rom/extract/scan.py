@@ -12,7 +12,7 @@ from collections import Counter
 
 from pipeline.rom.extract.items import is_tm, tm_moves
 from pipeline.rom.extract.script import (
-    Cmd, FLOW_STOP, createmon_extra_len, decode_at, find_std_scripts, load_cmds, walk,
+    Cmd, FLOW_STOP, cmds_for, createmon_extra_len, decode_at, find_std_scripts, load_cmds, walk,  # noqa: F401
 )
 from pipeline.rom.tables import _addr
 from pipeline.world.rom_image import ROM_BASE, RomError, RomImage
@@ -165,7 +165,7 @@ class Scanner:
     def __init__(self, ctx):
         self.ctx = ctx
         self.rom = ctx.rom
-        self.cmds = load_cmds()
+        self.cmds = cmds_for(ctx.profile)
         rt = ctx.profile.rom_tables
         std = rt.get("std_scripts")
         self.std = _addr(std["addr"]) if std else None
@@ -440,6 +440,8 @@ class Scanner:
                                **self._shop_when(entry, c))
             elif n == "callnative" and c.args[0] == self.createmon:
                 self._createmon(m, origin, prev, c, mapid, forb)
+            elif n == "givemon":       # pret pokeemerald's own command (species, level, item); expansion uses createmon
+                self._givemon(m, origin, prev, c, mapid, forb)
             elif n == "setwildbattle":
                 sp, lv, it = c.args[0], c.args[1], c.args[2]
                 f = {"item": it, "item_name": self._name("item", it)} if it else {}
@@ -514,6 +516,20 @@ class Scanner:
                 self._emit(m, origin, kind, (c.addr, sp, lv), species=sp,
                            species_name=self._name("species", sp), level=lv, **f, **choice,
                            **(forb if kind == "gift_mon" else {}))
+
+    def _givemon(self, m, origin, prev, c: Cmd, mapid: str, forb: dict) -> None:
+        sps, lvs = self._resolve(prev, c.addr, c.args[0]), self._resolve(prev, c.addr, c.args[1])
+        if sps is None or lvs is None or len(sps) * len(lvs) > MAX_CHOICES:
+            bad = c.args[0] if sps is None else c.args[1]
+            self._unres(mapid, c.addr, f"givemon species/level from unresolved var {bad:#06x}: {self._why}")
+            return
+        item = c.args[2]
+        f = ({"item": item, "item_name": self._name("item", item)} if item else {}) | self._hide(origin)
+        choice = {"choice": True} if len(sps) * len(lvs) > 1 else {}
+        for sp in sps:
+            for lv in lvs:
+                self._emit(m, origin, "gift_mon", (c.addr, sp, lv), species=sp, species_name=self._name("species", sp),
+                           level=lv, **f, **choice, **forb)
 
     def _special_mon(self, m, origin, prev, c: Cmd, mapid: str) -> None:
         """`setvar 0x8004 species; setvar 0x8005 level; setvar 0x8006 item; special <static>`:
@@ -672,9 +688,12 @@ def step_scripts(ctx) -> None:
             f"choices emitted where a script sets FLAG_SYS_POKEMON_GET ({sc.pokemon_get:#x}); "
             + st["evidence"][0] if st else "no starter species table: starter choice not listed")
     fb = flag_bases(ctx.profile)
-    r.check("flag bases from the profile", "flag_bases" in (getattr(ctx.profile, "mechanics", None) or {}),
+    own = "flag_bases" in (getattr(ctx.profile, "mechanics", None) or {})
+    vanilla = getattr(ctx.profile, "layout", None) == "vanilla"     # the reference's are pokeemerald's own
+    r.check("flag bases from the profile", own or vanilla,
             f"trainer flags {fb['trainer_flags_start']:#x}, system flags {fb['system_flags']:#x}"
-            + ("" if "flag_bases" in ctx.profile.mechanics else ": the base reference's, not checked on this ROM"))
+            + ("" if own else ": pret pokeemerald include/constants/flags.h:1343-1348 (TRAINER_FLAGS_START, "
+               "SYSTEM_FLAGS), this ROM's engine" if vanilla else ": the base reference's, not checked on this ROM"))
     battles = {(e["map"], e.get("script")) for e in events if e["type"] == "trainer_battle"}
     setters = {f: [e for e in events if e["type"] == "badge" and e["flag"] == f] for f in sc.badge_of}
     bad = [f"{f:#x}: {len(es)} setters" if len(es) != 1 else f"{f:#x}: its script {es[0].get('script')} on map "
