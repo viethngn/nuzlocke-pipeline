@@ -48,7 +48,9 @@ def decode_species(ctx) -> dict:
     t = ctx.tables
     count = int(ctx.profile.rom_tables["species"].get("count", 0))
     named = {i: t.species(i) for i in range(1, count)}
-    named = {i: s for i, s in named.items() if s.name and s.name.strip("?")}  # vanilla placeholder slots are named "?"
+    # vanilla's placeholder slots are named "?"; an expansion species may legitimately be named "?"
+    placeholder = (lambda n: not n.strip("?")) if getattr(t, "vanilla", False) else (lambda n: not n)
+    named = {i: s for i, s in named.items() if not placeholder(s.name)}
     evos = {i: t.evolutions(i) for i in named}
     fam = families(evos, names={i: s.name for i, s in named.items()})
     layout = "vanilla" if getattr(t, "vanilla", False) else None

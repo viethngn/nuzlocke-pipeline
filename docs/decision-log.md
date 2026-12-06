@@ -4300,3 +4300,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** spec "done when" 1-3: no manual step beyond the documented flag signature, known-value anchors pass, the live check passes.
 - **Cost if wrong / revisit when:** the test run's party is cheated (D-361 allows it on test runs only); a real vanilla run starts a new run id.
 - **Refs:** roms/emerald-us-f3ae0881/, docs/handover.md.
+
+### D-378 · 2026-12-07 · Fixes from the M6 slice 1 review
+- **By:** claude
+- **Scope:** milestone M6, general
+- **Decision:** (1) `nuz extract` on a vanilla layout still runs every step when a required table is missing, but it prints `NOT FOUND: ...` and exits 1 (it exited 0). Expansion still stops early. (2) Vanilla `std_scripts` is found with the profile's script command table (`find_std(rom, profile)` uses `cmds_for(profile)`), not the expansion one. (3) `battle_preview` item notes name hold effects and methods with the ROM's own layout ids. (4) The species "?"-name filter applies only to vanilla tables. (5) `static_missing` finds `setwildbattle` with a lookahead, so a false 0xB6 byte just before a real command no longer hides it. The opcode comes from the command table.
+- **Why:** the one review cycle after the slice (ponytail-review) found these. Each fix has a test.
+- **Cost if wrong / revisit when:** a clean extract of both ROMs gives the same JSON as before. Seaglass's `extraction_report.md` is refreshed: it dated from 2026-12-04, before the fly section and the D-328/D-340 unlearned-HM ruling went in. This is not a data change.
+- **Refs:** pipeline/rom/extract/{__init__,scan,species}.py, pipeline/battle/preview.py, tests/test_extract_{script,species,vanilla_basic}.py, tests/test_preview.py, roms/seaglass-3.0-b9f4d332/extracted/extraction_report.md.

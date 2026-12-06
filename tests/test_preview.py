@@ -2069,3 +2069,13 @@ def test_trainer_items_unread_bad_checksum_slot_does_not_raise():
         assert match_trainers(party, trainers) == []
         assert trainer_items(party, trainers, []) == {"unknown": "the foe's party is unread"}
         assert "unread" in trainer_items(party, trainers, [], two=True)["unknown"]
+
+
+def test_item_notes_names_the_hold_effect_in_the_roms_layout(monkeypatch):
+    """Hold effect 28 is vanilla CURE_ATTRACT but expansion MENTAL_HERB: item_notes names it per the tables' layout."""
+    import pipeline.battle.preview as pv
+    monkeypatch.setattr(pv, "_HEAL_BERRIES", {"CURE_ATTRACT": "van {}", "MENTAL_HERB": "exp {}"})
+    f = {"item": "x", "ability": None}
+    for vanilla, want in ((True, "x: van 0"), (False, "x: exp 0")):
+        tables = NS(vanilla=vanilla, item_id=lambda n: 1, item=lambda i: NS(hold_effect=28, hold_param=0))
+        assert pv.item_notes(f, tables) == [want]

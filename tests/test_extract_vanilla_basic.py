@@ -163,3 +163,25 @@ def test_exp_candy_check_still_recorded_on_expansion(tmp_path, monkeypatch):
     it.step_items(ctx)
     assert [c[:2] for c in ctx.report.checks if c[0].startswith("Exp. Candy")] == \
         [("Exp. Candy exp table known (ROM, or a measured one kept)", False)]
+
+
+def test_vanilla_missing_required_table_exits_nonzero(tmp_path, monkeypatch, capsys):
+    """A required table the vanilla finders miss must fail the command (scripts/items/gifts would be incomplete)."""
+    import pipeline.rom.extract as ex
+    import pipeline.rom.extract.output as out
+    import pipeline.rom.profile as pm
+
+    (tmp_path / "rom").mkdir()
+    (tmp_path / "rom" / ROM_FILES[0].name).symlink_to(ROM_FILES[0].resolve())
+    shutil.copy(rom_dir(EMERALD) / "profile.json", tmp_path / "profile.json")
+    for mod in (ex, out, pm):
+        monkeypatch.setattr(mod, "rom_dir", lambda i: tmp_path)
+    profile = pm.load_profile(EMERALD)
+    profile.rom_tables.pop("std_scripts", None)
+    pm.save_profile(profile)
+    real = ex._vanilla_finders
+    monkeypatch.setattr(ex, "_vanilla_finders",
+                        lambda p: {**real(p), "std_scripts": lambda rom: {"not_found": "forced miss"}})
+    monkeypatch.setattr(ex, "STEPS", {})    # only the exit status is under test, not the steps
+    assert ex.run_extract(EMERALD, None) == 1
+    assert "std_scripts" in capsys.readouterr().err

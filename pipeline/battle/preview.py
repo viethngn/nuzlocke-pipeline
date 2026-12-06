@@ -30,7 +30,7 @@ from pipeline.battle.preview_conditions import (_mem, ability_specs, calc_field,
                                                 condition_notes, gendered, ko_text, row_adjust)
 from pipeline.battle.state import BOOST_KEYS, NATURES, BattleMon, _gender, decode_status
 from pipeline.calc.service import CalcError
-from pipeline.rom.evo_methods import EVO_METHODS
+from pipeline.rom.evo_methods import method_name
 from pipeline.rom.hold_effects import hold_effect_name
 from pipeline.rom.tables import CATEGORIES, TYPE_NAMES, TablesError, type_list, type_name
 from pipeline.state.storage import calc_stats as storage_calc_stats
@@ -529,6 +529,11 @@ def facts(mon) -> dict:
     return out
 
 
+def _layout(tables) -> str | None:
+    """The layout key hold_effect_name / method_name take: "vanilla" for a pret pokeemerald ROM, else None."""
+    return "vanilla" if getattr(tables, "vanilla", False) else None
+
+
 def item_notes(f: dict, tables) -> list[str]:
     """One side's `facts`: a line for a held healing berry (from the item's hold effect in the ROM tables) and one for
     an ability in ABILITY_NOTES."""
@@ -538,7 +543,7 @@ def item_notes(f: dict, tables) -> list[str]:
         it = tables.item(iid) if iid is not None else None
     except TablesError:       # no items table: the berry is not known
         it = None
-    if it and (how := _HEAL_BERRIES.get(hold_effect_name(it.hold_effect))):
+    if it and (how := _HEAL_BERRIES.get(hold_effect_name(it.hold_effect, _layout(tables)))):
         ripen = _id(f["ability"]) == "ripen"
         out.append(f"{f['item']}: {how.format(it.hold_param * (2 if ripen else 1))}" + (" (doubled: Ripen)" if ripen
                                                                                          else ""))
@@ -591,7 +596,7 @@ def _moon_stone_line(tables, species_id: int) -> bool | None:
     try:
         stone = tables.item_id("moon stone")
         return None if stone is None else any(
-            EVO_METHODS.get(e["method"]) == "ITEM" and e["param"] == stone for e in tables.evolutions(species_id))
+            method_name(e["method"], _layout(tables)) == "ITEM" and e["param"] == stone for e in tables.evolutions(species_id))
     except Exception:  # noqa: BLE001 - tables without evolutions/items: unknown
         return None
 
@@ -1550,7 +1555,7 @@ def _is_setup(m) -> bool:
 
 
 def _evo_text(e: dict, tables) -> dict:
-    const = f"EVO_{EVO_METHODS.get(e['method'], e['method'])}"
+    const = f"EVO_{method_name(e['method'], _layout(tables))}"
     out = {"to": tables.species(e["target"]).name, "method": const, "param": e["param"]}
     if const.startswith("EVO_LEVEL") or const == "EVO_LEVEL":
         out["level"] = e["param"]

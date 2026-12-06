@@ -105,11 +105,13 @@ def _vanilla_finders(profile) -> dict[str, Callable]:
     """The pokeemerald trainer finders (pret symbols, value-checked) in place of the expansion ones."""
     from functools import partial
 
+    from pipeline.rom.extract.scan import find_std
     from pipeline.rom.extract.trainers import find_trainer_class_names_vanilla, find_trainers_vanilla
     from pipeline.rom.layout import load_layout
     layout = load_layout(profile)
     return {"trainers": partial(find_trainers_vanilla, layout=layout),
-            "trainer_class_names": partial(find_trainer_class_names_vanilla, layout=layout)}
+            "trainer_class_names": partial(find_trainer_class_names_vanilla, layout=layout),
+            "std_scripts": partial(find_std, profile=profile)}
 
 
 def step_writing(output: str) -> str | None:
@@ -191,12 +193,14 @@ def run_extract(rom_id: str, only: list[str] | None) -> int:
             report.table(name, {"table size": t["count"], "named": t["named"]})
     for n, why in missing:
         report.check(f"table {n} found", False, why)
-    # shortcut: on vanilla the expansion finders miss trainers/scan tables (M6 Tasks 6-7 add vanilla ones); the
-    # species/items/learnsets steps do not need them, so only the steps that read a missing table fail
+    # expansion: a missing table stops here. vanilla: the steps still run (species/items/learnsets need none of
+    # them), but a missing required table leaves scripts/items/gifts incomplete, so the exit status is non-zero
     if missing and profile.layout != "vanilla":
         report.write(rom_id)
         print(f"NOT FOUND: {', '.join(n for n, _w in missing)}", file=sys.stderr)
         return 1
+    if missing:
+        print(f"NOT FOUND: {', '.join(n for n, _w in missing)}", file=sys.stderr)
     ctx = ExtractCtx(rom_id, rom, profile, RomTables(rom, profile), report)
     failed = False
     for name in plan(only):
@@ -208,7 +212,7 @@ def run_extract(rom_id: str, only: list[str] | None) -> int:
             print(f"step {name} failed: {e}", file=sys.stderr)
     path = report.write(rom_id)
     print(f"wrote {path}")
-    return 1 if failed else 0
+    return 1 if failed or missing else 0
 from pipeline.rom.extract.world_graph import step_world_graph  # noqa: E402
 STEPS["world_graph"] = Step(step_world_graph, deps=["maps"])
 from pipeline.rom.extract.places import step_places  # noqa: E402

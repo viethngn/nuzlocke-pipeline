@@ -153,8 +153,9 @@ def find_starter_mon(rom: RomImage) -> dict | None:
     return None
 
 
-def find_std(rom: RomImage) -> dict | None:
-    t = find_std_scripts(rom)
+def find_std(rom: RomImage, profile=None) -> dict | None:
+    """profile None (the expansion finder call has none) keeps find_std_scripts' expansion table."""
+    t = find_std_scripts(rom, cmds_for(profile) if profile is not None else None)
     return None if t is None else dict(t, addr=int(t["addr"], 0))
 
 
@@ -685,7 +686,11 @@ def static_missing(rom: RomImage, cmds: dict, reached: set[int], n_species: int)
     `special` follow (pret's encounter scripts: setflag FLAG_SYS_CTRL_OBJ_DELETE; data that happens to match does not)."""
     data = rom.bytes_at(ROM_BASE, len(rom))
     out = []
-    for m in re.finditer(rb"\xB6(..)([\x01-\x64])(..)", data, re.S):
+    op = next((o for o, c in cmds.items() if c["name"] == "setwildbattle"), None)
+    if op is None:
+        return out
+    # lookahead: a false match on an earlier opcode byte must not consume the real command's bytes
+    for m in re.finditer(rb"(?=" + re.escape(bytes([op])) + rb"(..)([\x01-\x64])(..))", data, re.S):
         a = ROM_BASE + m.start()
         sp = int.from_bytes(m[1], "little")
         if a in reached or not 0 < sp < n_species:
