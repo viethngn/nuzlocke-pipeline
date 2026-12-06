@@ -167,6 +167,9 @@ class LearnMixin:
         new_move = mm.group(1).strip() if mm else None
         if forget is None:
             return self._skip(call, scr, new_move, reason)
+        if not pend.get("moves"):                 # the pending learn was lost (a battle reset): rebuild it from the screen
+            self._learn_prompt(call, scr)
+            pend = self._pending_learn or {}
         call.stale.add(prompt)
         return self._forget(call, forget, new_move, reason, pend)
 

@@ -1092,7 +1092,7 @@ class RulesEngine:
         names any (a two-trainer double holds both parties), else of every living one. ``from`` names that foe or those
         two. Read-only; the preview, `catch` and the warnings share it."""
         cap = self.cap(self._badges(state)) if cap is None else cap
-        foes = [f for f in getattr(state, "enemy_party", None) or [] if (getattr(f, "hp", 1) or 0) > 0]
+        foes = [f for f in getattr(state, "enemy_party", None) or [] if not isinstance(f, dict) and (getattr(f, "hp", 1) or 0) > 0]
         if cap is None or getattr(state, "mode", None) != "battle" or not foes:
             return None
         foes = [f for f in foes if f.personality in (battlers or ())] or foes
@@ -1453,7 +1453,8 @@ class RulesEngine:
     def _judge_encounter(self, tool, args, d, before, after, put, res, method=None) -> None:
         led = self.ledger
         src = after if getattr(after, "enemy_party", None) else before
-        enemy = list(getattr(src, "enemy_party", None) or [])
+        # a slot that failed its checksum (the foe's party mid-write as the battle opens) is a dict: no foe read yet
+        enemy = [m for m in getattr(src, "enemy_party", None) or [] if hasattr(m, "species")]
         if d.get("foe_from") == "events":   # a battle that began and ended inside the call: its own foe, shiny unread
             enemy = [SimpleNamespace(shiny=None, **o) for o in d.get("opponent") or [] if isinstance(o, dict)]
         if d.get("kind") != "wild" or not enemy:     # an unread kind is never guessed: _judge_late reads it later
