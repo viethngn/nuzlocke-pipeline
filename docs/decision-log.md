@@ -4251,3 +4251,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** D-361; Task 9. Every constant came from the ENGINE_FACTS inventory.
 - **Cost if wrong / revisit when:** doubles target-cursor behaviour on Gen 3 is unverified beyond the bits; `SETUP_STAGES` overstates Minimize (eva 2 vs Gen 3 eva 1), Stockpile and Charge (Gen 3: no stat change) - tracked as strict xfails; `type_chart_diff_vs_gen9` still assumes the 441-entry expansion chart (only the gen 9 path calls it). The worktree has no `node_modules` for the calc: link the main checkout's before live play.
 - **Refs:** pipeline/battle/{state,mechanics,condition_discovery,seats,preview_doubles,battle_facts}.py, pipeline/rom/tables.py, tests/test_play_vanilla.py.
+
+### D-372 · 2026-12-06 · Gen 3 setup stages; no-symbols fallback proven on vanilla Emerald
+- **By:** claude
+- **Scope:** milestone M6, general / rom:emerald-us-f3ae0881
+- **Decision:** (1) `setup_stages(gen)` in `pipeline/battle/mechanics.py` returns the Gen 3 table for a Gen 3 profile (Minimize eva +1; Stockpile and Charge change no stat; pret `battle_scripts_1.s`, `battle_script_commands.c`) and the same `SETUP_STAGES` for gen 4+; `raised()`, `status_move_check` and preview pass `rules["gen"]`. (2) The spec's fallback is proven by `tests/test_vanilla_fallback.py`: with no symbols file the rom_tables and extracted json (species, items, learnsets, trainers, encounters, trades) equal the with-symbols run (evidence ignored); a wrong symbol (gTrainers +4) is rejected by its value check and replaced; an unknown-SHA copy of the ROM onboards and extracts the same.
+- **Why:** D-361 (any difference is settled by discovery); the three moves were found in the Task 9 review.
+- **Cost if wrong / revisit when:** without symbols the anchor finder returns `sUnusedData` (0x08615B94), a byte-identical copy, for `tmhm_moves` instead of `sTMHMMoves` (0x08616040): the moves read are the same, so nothing differs (strict xfail `test_tmhm_moves_same_address_without_symbols`). A hack of vanilla with different data would not have this twin; revisit if it shows up.
+- **Refs:** pipeline/battle/mechanics.py, pipeline/battle/preview.py, tests/test_play_vanilla.py, tests/test_vanilla_fallback.py.

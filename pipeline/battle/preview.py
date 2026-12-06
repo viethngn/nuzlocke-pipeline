@@ -20,10 +20,10 @@ from types import SimpleNamespace
 from pipeline.battle.condition_rules import (choice_lock, end_of_turn, field_overlay, hazard_entry, move_block, move_lock,
                                              overlay, warnings)
 from pipeline.battle.conditions import SIDES, conditions_from_state
-from pipeline.battle.mechanics import (_MOLD, FIRST_TURN_ONLY, FOE_WORST_RAISE, MOVE_EFFECT_NAMES, SETUP_STAGES, _ab,
+from pipeline.battle.mechanics import (_MOLD, FIRST_TURN_ONLY, FOE_WORST_RAISE, MOVE_EFFECT_NAMES, _ab,
                                        _item, act_chance, crit_chance, effective_speed, first_chance, flinch_chance,
                                        hidden_reach, hit_chance, misses_hidden, move_priority, norm_move,
-                                       priority_blocked, raised, rules_for, run_odds,
+                                       priority_blocked, raised, rules_for, run_odds, setup_stages,
                                        secondary_summary, status_move_check, turn_order)
 from pipeline.battle.power_rules import CALC_SELF_DOUBLES, CALLS_A_MOVE, POWER_RANGE, chain_power, shown_power
 from pipeline.battle.preview_conditions import (_mem, ability_specs, calc_field,  # noqa: F401
@@ -1006,7 +1006,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         curled after Defense Curl, charged after Charge): `best` by its top, the speed order then, and a warning when
         a move can KO or its damage is unknown. Not a guess that it will use it."""
         sp, cfield = side_ctx("foe")
-        b = raised(foe.boosts or {}, eff, foe.ability)
+        b = raised(foe.boosts or {}, eff, foe.ability, rules.get("gen", 9))
         up = replace(foe, boosts=b)
         spu = {**sp, "foe": {**sp["foe"], "boosts": {k: b.get(k, 0) for k in sp["foe"]["boosts"]}}}
         if eff == "EFFECT_CHARGE":      # the calc doubles an Electric move for a charged attacker (isCharge)
@@ -1041,7 +1041,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         return out
 
     for row in rows["foe"]:
-        if (eff := row["_mv"].get("effect_name")) in SETUP_STAGES or eff in FOE_WORST_RAISE:
+        if (eff := row["_mv"].get("effect_name")) in setup_stages(rules.get("gen", 9)) or eff in FOE_WORST_RAISE:
             row["if_used"] = if_used(row["move"], eff)
 
     for side in SIDES:

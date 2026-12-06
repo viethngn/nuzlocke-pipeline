@@ -513,24 +513,74 @@ def test_gen3_category_follows_the_type(gen3):
     assert dmg("Tackle", phys) > 2 * dmg("Tackle", spec) and dmg("Water Gun", spec) > 2 * dmg("Water Gun", phys)
 
 
-# -- SETUP_STAGES: Gen 3 values pret contradicts (known gaps task 9 flagged) ----------------------------------------
+# -- SETUP_STAGES: Gen 3 values pret contradicts, through setup_stages(3) ------------------------------------------
 
-@pytest.mark.xfail(strict=True, reason="SETUP_STAGES is Gen 4+: Gen 3 Minimize is +1 evasion "
-                                       "(battle_scripts_1.s:1479 setstatchanger STAT_EVASION, 1)")
+# pret pokeemerald battle_scripts_1.s / battle_script_commands.c (.scratch/pret/pokeemerald)
+EXPANSION_SETUP = {"EFFECT_MINIMIZE": {"eva": 2}, "EFFECT_STOCKPILE": {"def": 1, "spd": 1}, "EFFECT_CHARGE": {"spd": 1}}
+
+
 def test_minimize_is_plus_one_evasion_in_gen3():
-    assert mechanics.SETUP_STAGES["EFFECT_MINIMIZE"] == {"eva": 1}
+    # battle_scripts_1.s:1479 setstatchanger STAT_EVASION, 1
+    assert mechanics.setup_stages(3)["EFFECT_MINIMIZE"] == {"eva": 1}
 
 
-@pytest.mark.xfail(strict=True, reason="SETUP_STAGES is Gen 4+: Gen 3 Stockpile only counts (battle_script_commands.c "
-                                       "Cmd_stockpile:6850 raises no stat; Spit Up / Swallow read the counter)")
 def test_stockpile_raises_nothing_in_gen3():
-    assert not mechanics.SETUP_STAGES.get("EFFECT_STOCKPILE")
+    # battle_script_commands.c Cmd_stockpile:6850 only counts; Spit Up / Swallow read the counter
+    assert "EFFECT_STOCKPILE" not in mechanics.setup_stages(3)
 
 
-@pytest.mark.xfail(strict=True, reason="SETUP_STAGES is Gen 5+: Gen 3 Charge raises no stat "
-                                       "(battle_scripts_1.s:2297 setcharge: STATUS3_CHARGED_UP only)")
 def test_charge_raises_nothing_in_gen3():
-    assert not mechanics.SETUP_STAGES.get("EFFECT_CHARGE")
+    # battle_scripts_1.s:2297 setcharge: STATUS3_CHARGED_UP only
+    assert "EFFECT_CHARGE" not in mechanics.setup_stages(3)
+
+
+@pytest.mark.parametrize("gen", [4, 9])
+def test_setup_stages_gen4_plus_is_the_table(gen):
+    assert mechanics.setup_stages(gen) is mechanics.SETUP_STAGES
+    assert {e: mechanics.SETUP_STAGES[e] for e in EXPANSION_SETUP} == EXPANSION_SETUP
+
+
+def test_gen3_setup_stages_keep_every_other_effect():
+    g3 = mechanics.setup_stages(3)
+    assert {e: st for e, st in g3.items() if e not in EXPANSION_SETUP} == \
+        {e: st for e, st in mechanics.SETUP_STAGES.items() if e not in EXPANSION_SETUP}
+
+
+def test_import_time_effect_map_is_the_expansion_table():
+    for e, st in EXPANSION_SETUP.items():
+        assert mechanics.EFFECT_MAP[e] == ("raise", st)
+
+
+def test_raised_follows_the_generation():
+    assert mechanics.raised({}, "EFFECT_MINIMIZE", "") == {"eva": 2}
+    assert mechanics.raised({}, "EFFECT_MINIMIZE", "", 9) == {"eva": 2}
+    assert mechanics.raised({}, "EFFECT_MINIMIZE", "", 3) == {"eva": 1}
+
+
+def test_status_move_check_minimize_by_gen():
+    from tests.test_mechanics import KNOWN, mon, mv
+    m = mv("Minimize", category="Status", effect="EFFECT_MINIMIZE")
+    assert "eva +0 -> +2" in mechanics.status_move_check(mon(), mon(), m, KNOWN, mechanics.rules_for({"gen": 9}))["why"]
+    assert "eva +0 -> +1" in mechanics.status_move_check(mon(), mon(), m, KNOWN, mechanics.rules_for({"gen": 3}))["why"]
+    charge = mv("Charge", category="Status", effect="EFFECT_CHARGE")   # no stat to raise in Gen 3: not a raise
+    assert "raises: spd" in mechanics.status_move_check(mon(), mon(), charge, KNOWN, mechanics.rules_for({"gen": 9}))["why"]
+    assert "raises" not in mechanics.status_move_check(mon(), mon(), charge, KNOWN, mechanics.rules_for({"gen": 3}))["why"]
+
+
+def test_foe_minimize_preview_follows_the_profile_gen(monkeypatch):
+    from pipeline.rom.tables import Move
+    from tests import test_preview as tp
+    monkeypatch.setitem(tp.MOVES, 27, Move(27, "Minimize", tp.NORMAL, tp.STAT, 0, 0, 20, effect_name="EFFECT_MINIMIZE"))
+    monkeypatch.setitem(tp.MOVES, 24, Move(24, "Charge", tp.ELEC, tp.STAT, 0, 0, 20, effect_name="EFFECT_CHARGE"))
+
+    def if_used(gen, move):
+        out = tp.battle_preview(tp.state(tp.bmon(1), tp.bmon(3, moves=(27, 24, 1), ability="")), tp.T, tp.FakeCalc(),
+                                rules=mechanics.rules_for({"gen": gen}))
+        return next(r for r in out["theirs"] if r["move"] == move).get("if_used")
+    assert if_used(3, "Minimize")["boosts"] == {"eva": 1}
+    assert if_used(9, "Minimize")["boosts"] == {"eva": 2}
+    assert if_used(9, "Charge")["boosts"] == {"spd": 1}
+    assert if_used(3, "Charge") is None
 
 
 # -- (8) the engine inventory -------------------------------------------------------------------------------------
