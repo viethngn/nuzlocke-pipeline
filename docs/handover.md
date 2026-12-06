@@ -1,4 +1,4 @@
-# Handover: development and live play (written 2026-11-30, updated 2026-12-01 after tides-05)
+# Handover: development and live play (written 2026-11-30, updated 2026-12-01 after tides-05, 2026-12-07 for M6 slice 1)
 
 Read this first in any fresh session on this repo, whether it builds the pipeline or runs a real Nuzlocke run. It
 collects the method, the rules and the lessons of tides-01 to tides-04 and fix rounds 1 to 6. Sections 2-3 and 5-7
@@ -10,7 +10,15 @@ current: update it at the end of each play session or fix round.
 - `main` has D-212..D-231 (fix rounds during tides-05). Branch `claude/live-run-commentary-44664c` adds only the
   stretch 9-12 notes. Suite: 3756 passed (`uv run pytest -q -m "not live"`).
 - **M6 Generality (started 2026-12-06, D-359):** scope is any vanilla ROM fully onboarded, the latest
-  pokeemerald-expansion, and CFRU the same. No code yet. Keep the decision log and this file current as it proceeds.
+  pokeemerald-expansion, and CFRU the same. Order (D-360): vanilla Emerald, FireRed, Ruby/Sapphire, latest expansion,
+  CFRU, each its own slice. **Slice 1, vanilla Emerald (D-361..D-376), branch
+  `claude/vanilla-emerald-extraction-support-0e0e6f`:** spec `docs/superpowers/specs/2026-12-06-m6-vanilla-onboarding-design.md`,
+  plan `docs/superpowers/plans/2026-12-06-m6-vanilla-onboarding.md`. Done: layout descriptions per base
+  (`pipeline/rom/layout.py`, `pipeline/rom/data/layout_*.json`), pret symbols per SHA-1
+  (`pipeline/rom/data/symbols/<sha1>.sym`, applied at onboard and again at every `nuz discover`), vanilla readers for
+  tables/extract/discover/play, and `pret_tiebreak` (a live step with several candidates takes the one pret names).
+  `roms/emerald-us-f3ae0881` is onboarded end to end: extraction passes, doctor 54/54 after four live rounds on test
+  run `vanilla-live-1`, and the play tools were checked live (section 7 lists what was not).
 - ROM: Pokémon Seaglass 3.0, id `seaglass-3.0-b9f4d332` (pokeemerald-expansion 1.9.3, English, Emerald base).
 - Story `tides`: attempts 1-2 abandoned, 3 lost, tides-04 lost at Winona, **tides-05 lost at Winona** (5 badges, 9
   dead: 3 at Norman, then a white-out to a +6 Dragon Dance Altaria; story log complete, `run_end` e009389). Next real
@@ -80,7 +88,8 @@ current: update it at the end of each play session or fix round.
 **Code**
 - Tools stay ROM independent: no hack-specific values in `pipeline/` (maps, flags, trainers, story steps). Per-ROM
   facts live in `roms/<rom-id>/` (profile, extracted data, wiki, `hack_features.yaml`). Checked 2026-11-30: true;
-  the tools do assume the expansion 1.9.3 engine and English game text.
+  the tools assume English game text. Engine facts follow the profile's `layout` ("expansion" = 1.9.3, "vanilla" =
+  pret pokeemerald, D-361..D-376); any other engine is refused, not guessed.
 - Tools inform; they never choose for the player (no lead picking, no route preference, no move choice).
 - Every decision goes in `docs/decision-log.md` (next free **D-213**), in the same commit as the change. Never edit
   old entries; supersede them.
@@ -121,6 +130,11 @@ current: update it at the end of each play session or fix round.
 - `press_buttons`: the first tap of a new direction only turns the player; check position with `get_state`.
 
 ## 7. Open items (not fixed; the player may meet them)
+- Vanilla Emerald (M6 slice 1), not yet seen live: Fly (no Fly user reached), egg hatch, double battles (the first
+  doubles are past the Petalburg Wally scene), the TM/HM, Berries and Key Items pockets, box slot size,
+  `gMoveForgetCursor`; extraction leaves item `effect` empty, secondary ids and egg groups unwritten, trainer nature
+  and ability null, Pichu (Mystery Gift) and the Battle Frontier Sudowoodo unextracted. A killed discover step stays
+  "running" in `discovery.json` until re-run. The mart counter check is a shortcut (D-375).
 - From tides-05 (details in live-run-notes): 355-361, 364, 375-378, and the log-and-continue batch 380-400. Most
   important: 385/386 (an evolution right after a catch has no tool and goes unlogged; the cast drifts), 396
   (`battle_turn` runs every Rollout-locked turn in one call), 380/381 (Petalburg Gym's prompt doors: no tool passes
@@ -175,7 +189,10 @@ current: update it at the end of each play session or fix round.
 - Per ROM (`roms/<rom-id>/`): `profile.json` (+ `profile_report.md` evidence), `extracted/`, `hack_features.yaml`,
   `stories.yaml`, `wiki/`, `docs/`, `runs/<run-id>/` (`rules.yaml`, `run.json`, `events.jsonl`, `state.json`,
   `cast.json`, `saves/` and `shots/` git-ignored).
-- `roms/emerald-us-f3ae0881/`: vanilla Emerald profile, a reference fixture only.
+- `roms/emerald-us-f3ae0881/`: vanilla Emerald, fully onboarded (M6 slice 1); runs can start on it.
+- `pipeline/rom/layout.py` + `pipeline/rom/data/layout_{expansion_1_9_3,pokeemerald}.json`: struct offsets per base.
+  `pipeline/rom/symbols.py`: pret symbols, `PRET_ALIASES`, `pret_tiebreak`. Engine data files per layout:
+  `engine_data(name, layout)` in `pipeline/rom/engine.py`.
 
 ## 11. Commands
 - Tests: `uv run pytest -q` (about 1 minute; live tests are excluded by default). Live tests: `uv run pytest -m live`
@@ -204,6 +221,11 @@ current: update it at the end of each play session or fix round.
   they/them for the user. Plans always go back to the user for review before building.
 - **Code style:** the smallest change that fully works; reuse what exists; a test that fails without each fix;
   `shortcut: <limit>, <when to upgrade>` comments for known limits; cite the 1.9.3 source for game rules.
-- **Where the next work likely is:** the open items in section 7, and whatever tides-05 finds. Vanilla Emerald and
-  other engines are not kept working by round 6's features; a second ROM would need its profile and a check of
-  section 4's "ROM independent" caveats (English text, expansion 1.9.3 layouts).
+- **Where the next work likely is:** the open items in section 7, and whatever tides-05 finds; M6 slice 2 is
+  FireRed (a new base: its layout JSON, symbols file, script and battle data files; read D-359..D-376 first). Every
+  change must keep both layouts working: the vanilla tests (`tests/test_*vanilla*`) and Seaglass's byte-identical
+  extraction are the guards.
+- **Onboarding a vanilla ROM** (what slice 1 found): a new game has no Poké Balls until the first rival battle, so
+  `battle_bag`, `bag` and `mart` run after it; `flags` needs a hand-written `roms/<rom-id>/flag_signature.json`;
+  `naming_screen` takes about 13 minutes and needs a freshly opened keyboard; `field_menus` needs open ground (the
+  player must turn in place). Playing agents run on Sonnet (the user's call).

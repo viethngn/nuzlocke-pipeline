@@ -1,0 +1,33 @@
+{
+ "addr": "0x08338ED0",
+ "trades": [
+  {
+   "index": 0,
+   "species": 298,
+   "ot_id": 38726,
+   "requested_species": 392
+  },
+  {
+   "index": 1,
+   "species": 353,
+   "ot_id": 73996,
+   "requested_species": 386
+  },
+  {
+   "index": 2,
+   "species": 116,
+   "ot_id": 46285,
+   "requested_species": 395
+  },
+  {
+   "index": 3,
+   "species": 52,
+   "ot_id": 91481,
+   "requested_species": 315
+  }
+ ],
+ "evidence": [
+  "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7: sIngameTrades; entry 0 nickname DOTS, OT KOBE",
+  "4 entries; entry layout pokeemerald struct InGameTrade: 60 bytes, nickname 11 bytes, species +0xC, OT id +0x18, requested species +0x38"
+ ]
+}
