@@ -141,6 +141,8 @@ def obstacle_script_map(rom: RomImage, profile, counts: Counter) -> tuple[dict[i
         if len(flags) != 1 or len(moves) != 1 or not any(c.name == "setfieldeffectargument" for c in w.cmds):
             continue
         (flag,), (move,) = flags, moves
+        # the ROM's move names may be upper case (vanilla "CUT"): matched case-blind, kept under our name
+        move = next((m for m in GATE_BY_MOVE if m.casefold() == move.casefold()), move)
         if move not in GATE_BY_MOVE:
             continue
         found[sc] = GATE_BY_MOVE[move]

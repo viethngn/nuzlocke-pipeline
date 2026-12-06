@@ -114,20 +114,23 @@ def compute_reach(graph, events: list[dict], segments: list[dict], seeds: set[st
             adj[e["from"]].append((e["to"], frozenset(need)))
     sources = list(_item_sources(events))
     hm_items: dict[str, set[int]] = defaultdict(set)
+    # the ROM's move names may be upper case (vanilla "CUT"): matched to the gate names case-blind
+    fold = {m.casefold(): m for m in (*GATE_MOVE.values(), *hm_badge)}
     for e in events:
         if e.get("forbidden") or not e.get("tm_move_name"):
             continue
+        mv = fold.get(e["tm_move_name"].casefold(), e["tm_move_name"])
         if e["type"] in ITEM_SOURCES and e.get("item") is not None:
-            hm_items[e["tm_move_name"]].add(e["item"])
+            hm_items[mv].add(e["item"])
         elif e["type"] == "shop":
             for i in e.get("items", []):
                 if i.get("item") is not None and i.get("tm_move_name") == e["tm_move_name"]:
-                    hm_items[e["tm_move_name"]].add(i["item"])
+                    hm_items[mv].add(i["item"])
     gated = {m for lst in adj.values() for _, ms in lst for m in ms} | set(hm_badge)
     for m in gated:
         if m.startswith("item:"):
             hm_items[m].add(int(m.split(":")[1]))      # opens where the item is obtainable, with no badge
-    hm_items[MACH_BIKE] |= {e["item"] for e in events if e.get("item_name") == MACH_BIKE and e.get("item") is not None
+    hm_items[MACH_BIKE] |= {e["item"] for e in events if str(e.get("item_name")).casefold() == MACH_BIKE.casefold() and e.get("item") is not None
                             and not e.get("forbidden")}
 
     r = Reach()
@@ -375,8 +378,8 @@ def apply_reach(areas: list[dict], graph, events: list[dict], segments: list[dic
                 [(i.get("item_name"), i.get("item")) for i in e.get("items", [])]
             for nm, iid in got:
                 if nm and iid is not None:
-                    names.setdefault(nm, iid)
-    rod_item = {m: names.get(nm) for m, nm in (rods or {}).items()}
+                    names.setdefault(nm.casefold(), iid)       # case-blind: vanilla names are upper case
+    rod_item = {m: names.get(nm.casefold()) for m, nm in (rods or {}).items()}
     on_levels, reach_levels, event_only, ticket = [], [], [], []
     ways = _shut_ways(graph, full)
     for a in areas:

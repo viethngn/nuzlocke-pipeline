@@ -2,8 +2,8 @@
 battle text and battle script facts) on a temp copy of the Emerald rom dir after a full `run_extract`.
 
 Expected values are pret/pokeemerald @ acea1ac (.scratch/pret/pokeemerald), file cited per assertion. Never writes into
-roms/emerald-us-f3ae0881 (every rom_dir is patched to the temp dir). Checks that Tasks 7b / 8 will make pass are
-strict xfails at the bottom.
+roms/emerald-us-f3ae0881 (every rom_dir is patched to the temp dir). The one check Task 8 will make pass is a strict
+xfail at the bottom.
 """
 import copy
 import json
@@ -293,14 +293,16 @@ def test_whole_rom_has_one_unknown_opcode(ex_run):
 def test_givemon_gifts_match_pret(ex_run):
     # pret data/maps/*/scripts.inc `givemon`: LittlerootTown_ProfessorBirchsLab:329,370,411 (Cyndaquil, Totodile, Chikorita
     # 5), MossdeepCity_StevensHouse:81 (Beldum 5), Route119_WeatherInstitute_2F:81 (Castform 25 + Mystic Water),
-    # RustboroCity_DevonCorp_2F:142,187 (Lileep 20, Anorith 20)
+    # RustboroCity_DevonCorp_2F:142,187 (Lileep 20, Anorith 20); and the Egg: LavaridgeTown/scripts.inc:234
+    # `giveegg SPECIES_WYNAUT` (an Egg is level 5: include/constants/daycare.h:17 EGG_HATCH_LEVEL)
     gifts = [e for e in ex_run.events if e["type"] == "gift_mon" and not e.get("starter")]
     got = {(e["species_name"], e["level"], e.get("item_name")): e["map_name"] for e in gifts}
-    assert len(gifts) == len(got) == 7
+    assert len(gifts) == len(got) == 8
+    assert [(e["species_name"], e["level"], e["map_name"]) for e in gifts if e.get("egg")] == [("WYNAUT", 5, "Lavaridge Town")]
     assert got == {("CYNDAQUIL", 5, None): "Littleroot Town", ("TOTODILE", 5, None): "Littleroot Town",
                    ("CHIKORITA", 5, None): "Littleroot Town", ("BELDUM", 5, None): "Mossdeep City",
                    ("CASTFORM", 25, "MYSTIC WATER"): "Route 119", ("LILEEP", 20, None): "Rustboro City",
-                   ("ANORITH", 20, None): "Rustboro City"}
+                   ("ANORITH", 20, None): "Rustboro City", ("WYNAUT", 5, None): "Lavaridge Town"}
     assert {e["map"] for e in gifts if e["species_name"] in ("LILEEP", "ANORITH")} == {"11.1"}
 
 
@@ -308,13 +310,28 @@ def test_givemon_gifts_match_pret(ex_run):
 def test_gift_and_static_mons_match_pret_scripts(ex_run):
     text = "\n".join(p.read_text() for p in (PRET / "data").rglob("*.inc"))
     gives = {(s.upper(), int(lv)) for s, lv in re.findall(r"^\s*givemon SPECIES_(\w+), (\d+)", text, re.M)}
+    # `giveegg` (an Egg, level 5 = EGG_HATCH_LEVEL): the map scripts' only one is LavaridgeTown Wynaut; Pichu is the
+    # Mystery Gift script data/scripts/gift_pichu.inc (run from RAM, no map object reaches it)
+    mg_files = set((PRET / "data/scripts").glob("gift_*.inc"))
+    mg = "\n".join(p.read_text() for p in mg_files)
+    maps_text = "\n".join(p.read_text() for p in (PRET / "data").rglob("*.inc") if p not in mg_files)
+    eggs = {(s.upper(), 5) for s in re.findall(r"^\s*giveegg SPECIES_(\w+)", maps_text, re.M)}
+    assert eggs == {("WYNAUT", 5)} and re.findall(r"^\s*giveegg SPECIES_(\w+)", mg, re.M) == ["PICHU"]
     got = {(e["species_name"], e["level"]) for e in ex_run.events if e["type"] == "gift_mon" and not e.get("starter")}
-    assert got == gives
+    assert got == gives | eggs
+    assert not [e for e in ex_run.events if e.get("species_name") == "PICHU"]          # Mystery Gift: no event
     statics = {(s, int(lv)) for s, lv in re.findall(r"^\s*setwildbattle SPECIES_(\w+), (\d+)", text, re.M)}
     got_s = {(e["species_name"], e["level"]) for e in ex_run.events if e["type"] == "static_mon"}
-    # SUDOWOODO (BattleFrontier_OutsideEast_EventScript_WaterSudowoodo) is reached by the Wailmer Pail field effect,
-    # not by an object script; the rest is found
+    # SUDOWOODO (BattleFrontier_OutsideEast_EventScript_WaterSudowoodo, scripts.inc:113-129, setwildbattle at :127) is
+    # reached by the Wailmer Pail field effect, not by an object script; the rest is found
     assert statics - got_s == {("SUDOWOODO", 40)}
+    from pipeline.rom.symbols import parse_sym, sym_file_for
+    start = parse_sym(sym_file_for(ex_run.profile.sha1).read_text())["BattleFrontier_OutsideEast_EventScript_WaterSudowoodo"]
+    assert start == 0x08242CFC and 0 < 0x08242D28 - start < 0x40
+    assert ex_run.rom.bytes_at(0x08242D28, 4) == bytes([0xB6, 185, 0, 40])      # setwildbattle SPECIES_SUDOWOODO (185), 40
+    note = [n for n in ex_run.md.splitlines() if "static_missing" in n]
+    assert len(note) == 1 and "SUDOWOODO Lv40 (setwildbattle at 0x08242D28)" in note[0]
+    assert note[0].count("setwildbattle at") == 1                    # and nothing else is missing
 
 
 # (6) battle text and battle script facts -----------------------------------------------------------
@@ -386,12 +403,7 @@ def test_battle_script_table_and_ram_equal_symbols_and_pret(ex_run):
 # (8) the report: only the known checks fail -------------------------------------------------------------
 
 KNOWN_FAILS = {   # check name prefix -> why it fails on vanilla now
-    "every HM gate has an HM item": "Task 7b / Task 8: no HM item (Cut, Dive, Flash, Fly, Mach Bike, Rock Smash, Strength, Surf, Waterfall) is found in the vanilla scripts",
-    "caps vs ROM": "Task 7b: vanilla has no level-cap table; compare the caps with the trainer data instead",
-    "rotating gate tables and puzzles found by content": "Task 7b / Task 8: rotating_gates found for vanilla's build",
-    "world graph obstacle scripts found": "Task 7b / Task 8 (not in the plan's list; found by this run)",
-    "field-move rule read from the obstacle scripts": "Task 7b / Task 8 (follows the obstacle scripts check)",
-    "sb1.vars from the variable functions' literal pools": "Task 7b / Task 8 (needs gSaveBlock1Ptr and sb1.flags)",
+    "sb1.vars from the variable functions' literal pools": "Task 8 (needs gSaveBlock1Ptr and sb1.flags from discovery)",
 }
 
 
@@ -407,27 +419,23 @@ def test_only_the_known_checks_fail_on_vanilla(ex_run):
     assert _check(ex_run, "each badge flag set by exactly one script") and _check(ex_run, "map scan covered every map")
 
 
-@pytest.mark.xfail(strict=True, reason="Task 7b / Task 8: " + KNOWN_FAILS["every HM gate has an HM item"])
 def test_every_hm_gate_has_an_hm_item(ex_run):
     assert _check(ex_run, "every HM gate has an HM item")
 
 
-@pytest.mark.xfail(strict=True, reason="Task 7b: " + KNOWN_FAILS["caps vs ROM"])
 def test_story_caps_vs_rom(ex_run):
-    assert _check(ex_run, "caps vs ROM")
+    assert _check(ex_run, "caps vs ROM trainer data")
 
 
-@pytest.mark.xfail(strict=True, reason="Task 7b / Task 8: " + KNOWN_FAILS["rotating gate tables and puzzles found by content"])
 def test_rotating_gates_found(ex_run):
     assert _check(ex_run, "rotating gate tables and puzzles found by content")
     assert "not_found" not in ex_run.read("rotating_gates")
 
 
-@pytest.mark.xfail(strict=True, reason="Task 7b / Task 8: world graph obstacle scripts and the field-move rule")
 def test_world_graph_obstacle_scripts_found(ex_run):
     assert _check(ex_run, "world graph obstacle scripts found") and _check(ex_run, "field-move rule read")
 
 
-@pytest.mark.xfail(strict=True, reason="Task 7b / Task 8: sb1.vars needs gSaveBlock1Ptr and sb1.flags in the profile")
+@pytest.mark.xfail(strict=True, reason="Task 8: " + KNOWN_FAILS["sb1.vars from the variable functions' literal pools"])
 def test_sb1_vars_found(ex_run):
     assert _check(ex_run, "sb1.vars from the variable functions' literal pools")
