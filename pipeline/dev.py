@@ -582,3 +582,55 @@ def map_size(rom_id: str, profile, map_group: int, map_num: int) -> tuple[int, i
 
 def load_species(rom_id: str) -> dict:
     return json.loads((paths.rom_dir(rom_id) / "extracted" / "species.json").read_text())
+
+
+CHEAT_ARGS = ("item", "qty", "amount", "slot", "move", "level", "exp", "exp_to_next", "hp", "status", "friendship", "flag",
+              "on", "count", "map_group", "map_num", "x", "y", "from_slot", "personality", "var", "value")
+
+
+def cheat(run, client, profile, what: str, a: dict) -> dict:
+    """Run the `nuz dev` cheat ``what`` (its subcommand name; ``a``: its arguments by the CLI's names) on the test run
+    ``run`` (from require_test_run) and log it. A DevError is a refusal; a write that happened is logged either way."""
+    rom_id = run.rom_id
+    try:
+        try:
+            if what == "give-item":
+                out = give_item(client, profile, load_items(rom_id), a["item"], a.get("qty", 1))
+            elif what == "remove-item":
+                out = remove_item(client, profile, load_items(rom_id), a["item"], a.get("qty"))
+            elif what == "set-money":
+                out = set_money(client, profile, a["amount"])
+            elif what == "set-party-mon":
+                out = set_party_mon(client, profile, load_tables(rom_id, profile), a["slot"], level=a.get("level"),
+                                    exp=a.get("exp"), exp_to_next=a.get("exp_to_next"), hp=a.get("hp"),
+                                    status=a.get("status"), moves=a.get("move"), held_item=a.get("item"),
+                                    species=load_species(rom_id), friendship=a.get("friendship"))
+            elif what == "add-party-mon":
+                out = add_party_mon(client, profile, load_tables(rom_id, profile), a["from_slot"],
+                                    personality=a.get("personality"))
+            elif what == "set-flag":
+                out = set_flag(client, profile, a["flag"], a["on"] in (True, "on"))
+            elif what == "set-var":
+                out = set_var(client, profile, a["var"], a["value"])
+            elif what == "set-badges":
+                out = set_badges(client, profile, a["count"])
+            elif what == "warp":
+                size = map_size(rom_id, profile, a["map_group"], a["map_num"])
+                if size is None:
+                    raise DevError(f"no map {a['map_group']}.{a['map_num']} in the ROM")
+                out = warp(client, profile, a["map_group"], a["map_num"], a["x"], a["y"], size)
+            elif what == "heal-party":
+                out = heal_party(client, profile, dead_personalities(run))
+            else:
+                raise DevError(f"unknown cheat {what!r}")
+        except DevError:
+            raise
+        except Exception as e:      # e.g. a bridge failure after a write: the cheat may have landed, so log it
+            log_cheat(run, what, {**a, "verified": False, "error": f"{type(e).__name__}: {e}", "maybe_written": True})
+            raise
+    except DevError as e:
+        if e.data is not None:      # the write happened: it is still on record
+            log_cheat(run, what, {**e.data, "verified": False, "error": str(e)})
+        raise
+    out["event"] = log_cheat(run, what, out)
+    return out

@@ -149,48 +149,13 @@ def _cmd_dev(args: argparse.Namespace) -> int:
         c = EmuClient(port=port) if port is not None else EmuClient()
         prof = load_profile(args.rom_id)
         try:
-            if args.dev_cmd == "give-item":
-                out = dev.give_item(c, prof, dev.load_items(args.rom_id), args.item, args.qty)
-            elif args.dev_cmd == "remove-item":
-                out = dev.remove_item(c, prof, dev.load_items(args.rom_id), args.item, args.qty)
-            elif args.dev_cmd == "set-money":
-                out = dev.set_money(c, prof, args.amount)
-            elif args.dev_cmd == "set-party-mon":
-                out = dev.set_party_mon(c, prof, dev.load_tables(args.rom_id, prof), args.slot, level=args.level,
-                                        exp=args.exp, exp_to_next=args.exp_to_next, hp=args.hp, status=args.status,
-                                        moves=args.move, held_item=args.item, species=dev.load_species(args.rom_id),
-                                        friendship=args.friendship)
-            elif args.dev_cmd == "add-party-mon":
-                out = dev.add_party_mon(c, prof, dev.load_tables(args.rom_id, prof), args.from_slot,
-                                        personality=args.personality)
-            elif args.dev_cmd == "set-flag":
-                out = dev.set_flag(c, prof, args.flag, args.on == "on")
-            elif args.dev_cmd == "set-var":
-                out = dev.set_var(c, prof, args.var, args.value)
-            elif args.dev_cmd == "set-badges":
-                out = dev.set_badges(c, prof, args.count)
-            elif args.dev_cmd == "warp":
-                size = dev.map_size(args.rom_id, prof, args.map_group, args.map_num)
-                if size is None:
-                    raise dev.DevError(f"no map {args.map_group}.{args.map_num} in the ROM")
-                out = dev.warp(c, prof, args.map_group, args.map_num, args.x, args.y, size)
-            else:
-                out = dev.heal_party(c, prof, dev.dead_personalities(run))
+            out = dev.cheat(run, c, prof, args.dev_cmd, {k: v for k, v in vars(args).items() if k in dev.CHEAT_ARGS})
         except dev.DevError:
             raise
-        except Exception as e:      # e.g. a bridge failure after a write: the cheat may have landed, so log it
-            dev.log_cheat(run, args.dev_cmd, {
-                **{k: v for k, v in vars(args).items() if k in ("item", "qty", "amount", "slot", "move", "level", "exp",
-                                                              "exp_to_next", "hp", "status", "flag", "on", "count",
-                                                              "map_group", "map_num", "x", "y", "from_slot",
-                                                              "personality", "var", "value")},
-                "verified": False, "error": f"{type(e).__name__}: {e}", "maybe_written": True})
+        except Exception as e:      # logged by dev.cheat: the cheat may have landed
             print(f"failed: {type(e).__name__}: {e}")
             return 1
-        out["event"] = dev.log_cheat(run, args.dev_cmd, out)
     except dev.DevError as e:
-        if e.data is not None:      # the write happened: it is still on record
-            dev.log_cheat(run, args.dev_cmd, {**e.data, "verified": False, "error": str(e)})
         print(f"refused: {e}")
         return 1
     print(out)
