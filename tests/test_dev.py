@@ -387,8 +387,22 @@ def test_set_party_mon_rewrites_level_stats_and_checksum_the_reader_accepts(layo
     assert (m.nickname, m.ivs, m.personality) == (old.nickname, old.ivs, old.personality)   # the rest is untouched
     assert r["before"]["level"] == 5 and r["after"] == {"level": 20, "exp": m.exp, "hp": m.hp, "max_hp": m.max_hp,
                                                         "status": "par", "moves": ["Earthquake", "Surf"],
-                                                        "held_item": "Leftovers"}
+                                                        "held_item": "Leftovers", "friendship": old.friendship}
     assert all(PARTY <= a < PARTY + 100 for a, _ in c.writes)
+
+
+@pytest.mark.parametrize("layout", ["expansion", "vanilla"])
+def test_set_party_mon_friendship_writes_the_byte_decode_reads(layout):
+    from dataclasses import replace
+    from pipeline.state.pokemon import decode_party_mon
+    c, p = party_client(layout), party_profile(layout)
+    old = decode_party_mon(c.read(PARTY, 100), layout)
+    r = dev.set_party_mon(c, p, PartyTables(), 0, friendship=1)
+    m = decode_party_mon(c.read(PARTY, 100), layout)                    # a Mon: the checksum holds
+    assert m.friendship == 1 and r["after"]["friendship"] == 1 and old.friendship != 1
+    assert replace(m, friendship=old.friendship) == old                 # nothing else changed
+    with pytest.raises(dev.DevError, match="friendship is 0..255"):
+        dev.set_party_mon(party_client(layout), p, PartyTables(), 0, friendship=256)
 
 
 def test_set_party_mon_exp_to_next_and_hp():

@@ -11,6 +11,7 @@ import zlib
 
 from pipeline.battle.state import NATURES
 from pipeline.rom.charmap import decode_text, encode_text
+from pipeline.rom.symbols import rom_symbols
 from pipeline.rom.tables import _display, _occurrences, _rom_bytes, find_name_table
 from pipeline.world.rom_image import ROM_BASE, RomImage
 
@@ -120,8 +121,12 @@ def find_trainer_class_names(rom: RomImage, tables=None, trainers: dict | None =
                 break
     if len(classes) != 2 or classes["SIDNEY"] == classes["ROXANNE"]:
         return None
+    return _class_table(rom, classes["SIDNEY"], classes["ROXANNE"])
+
+
+def _class_table(rom: RomImage, cs: int, cr: int) -> dict | None:
+    """The inline class-name table holding ELITE FOUR at class id `cs` and LEADER at `cr`."""
     data = _rom_bytes(rom)
-    cs, cr = classes["SIDNEY"], classes["ROXANNE"]
     for es in _occurrences(data, encode_text("ELITE FOUR")):
         for lo in _occurrences(data, encode_text("LEADER")):
             d = lo - es
@@ -148,6 +153,65 @@ def _name_ok_class(b: bytes) -> bool:
     b = b[:CLASS_NAME_LEN]
     end = b.find(0xFF)
     return 0 < end < len(b) and b[0] != 0 and all(x in (0, 0xFF) for x in b[end + 1:])
+
+
+# -- vanilla pokeemerald (M6): 40-byte struct Trainer, party mons of 8 or 16 bytes by partyFlags -----------------
+# ids and counts are vanilla Emerald's (pret include/constants/opponents.h:265,269,864; gTrainerClassNames[][13] in
+# include/data.h:138, .sym size 0x35A = 66 x 13). shortcut: fixed to Emerald; another vanilla-layout ROM needs its own.
+V_SIDNEY, V_ROXANNE, V_TRAINERS_COUNT, V_CLASS_STRIDE, V_CLASS_COUNT = 261, 265, 855, 13, 66
+
+
+def _symbol(rom: RomImage, name: str, ok) -> tuple[int | None, list[str]]:
+    """The pret symbol's address when it passes `ok`, with its evidence; else None and why."""
+    sha1, syms = rom_symbols(rom)
+    addr = syms.get(name)
+    if addr is not None and ok(addr):
+        return addr, [f"pret symbols {sha1}: {name}"]
+    return None, [f"pret symbol {name} 0x{addr:08X} failed its anchor check"] if addr is not None else []
+
+
+def find_trainers_vanilla(rom: RomImage, layout) -> dict | None:
+    """gTrainers by its pret symbol, checked: entry 265 is ROXANNE with 3 mons, 266 BRAWLY; else the same anchors
+    by name (ROXANNE, BRAWLY one entry apart)."""
+    T = layout.structs["trainer"]
+    st = T["size"]
+
+    def ok(a: int) -> bool:
+        e = a + V_ROXANNE * st
+        return rom.contains(e, 2 * st) and rom.bytes_at(e + T["name"], 8) == encode_text("ROXANNE") \
+            and rom.bytes_at(e + st + T["name"], 7) == encode_text("BRAWLY") and rom.u8(e + T["party_size"]) == 3
+    addr, ev = _symbol(rom, "gTrainers", ok)
+    if addr is None:
+        hit = find_name_table(rom, "ROXANNE", "BRAWLY", T["name_len"])
+        if hit is None or hit[1] != st or not ok(hit[0] - T["name"] - V_ROXANNE * st):
+            return None
+        addr = hit[0] - T["name"] - V_ROXANNE * st
+        ev.append(f"ROXANNE@{hit[0]:#010x} BRAWLY@+{st:#x}; table = ROXANNE's entry - {V_ROXANNE} x {st}")
+    return {"addr": addr, "stride": st, "count": V_TRAINERS_COUNT, "evidence": ev + [
+        f"pokeemerald struct Trainer ({st} bytes, layout_pokeemerald.json); party mon 8 or 16 bytes by partyFlags; "
+        f"count {V_TRAINERS_COUNT} = TRAINERS_COUNT"]}
+
+
+def find_trainer_class_names_vanilla(rom: RomImage, layout, trainers: dict | None = None) -> dict | None:
+    """gTrainerClassNames by its pret symbol, checked: SIDNEY's class names ELITE FOUR and ROXANNE's LEADER;
+    else the expansion anchor search on those two."""
+    t = trainers or find_trainers_vanilla(rom, layout)
+    if t is None:
+        return None
+    base, st, off = int(str(t["addr"]), 0), int(t["stride"]), layout.structs["trainer"]["trainer_class"]
+    cs, cr = rom.u8(base + V_SIDNEY * st + off), rom.u8(base + V_ROXANNE * st + off)
+
+    def ok(a: int) -> bool:
+        return rom.bytes_at(a + cs * V_CLASS_STRIDE, 11) == encode_text("ELITE FOUR") \
+            and rom.bytes_at(a + cr * V_CLASS_STRIDE, 7) == encode_text("LEADER")
+    addr, ev = _symbol(rom, "gTrainerClassNames", ok)
+    if addr is not None:
+        return {"addr": addr, "stride": V_CLASS_STRIDE, "count": V_CLASS_COUNT, "evidence": ev + [
+            f"class {cs} (SIDNEY's) = ELITE FOUR, class {cr} (ROXANNE's) = LEADER; inline 13-byte names"]}
+    hit = _class_table(rom, cs, cr)
+    if hit is None or hit["stride"] != V_CLASS_STRIDE:
+        return None
+    return hit | {"count": V_CLASS_COUNT, "evidence": ev + hit["evidence"]}
 
 
 # -- decoding -------------------------------------------------------------------------------
@@ -245,6 +309,39 @@ def _decode_mon(ctx, lk: _Lookup, a: int) -> dict | None:
     return mon
 
 
+def _decode_vanilla_mon(ctx, lk: _Lookup, a: int, flags: int, P: dict) -> dict | None:
+    """pokeemerald TrainerMon*: iv u16, lvl, species; held item when flags & 2; moves[4] when flags & 1. Nature and
+    ability are not stored (the game derives them from a generated personality): left None."""
+    b = ctx.rom.bytes_at(a, P["size"][str(flags)])
+    iv, level, sp = struct.unpack_from("<H", b, P["ivs"])[0], b[P["level"]], struct.unpack_from("<H", b, P["species"])[0]
+    item = struct.unpack_from("<H", b, P["held_item"])[0] if flags & 2 else 0
+    moves = [m for m in struct.unpack_from("<4H", b, P["moves"][str(flags)]) if m] if flags & 1 else []
+    sname = lk.species_name(sp)
+    if sname is None or not 1 <= level <= 100:
+        ctx.report.undecoded("trainer_mon", a, f"species {sp} level {level}: not a valid party mon")
+        return None
+    computed = not moves
+    if computed:
+        moves = default_moves(lk.learnset(sp), level)
+    mon = {"species": sp, "species_name": sname, "level": level, "moves": moves,
+           "move_names": [lk.named("move", m) for m in moves], "computed_moves": computed,
+           "item": item or None, "item_name": lk.named("item", item) if item else None,
+           "ability": None, "ability_name": None, "nature": None}
+    if iv:      # every stat gets iv * 31 / 255 (pret src/battle_main.c:2013 CreateNPCTrainerParty fixedIV)
+        mon["ivs"] = {s: iv * 31 // 255 for s in IV_STATS}
+    for kind, v in (("move", moves), ("item", [item] if item else [])):
+        for x in v:
+            if lk.named(kind, x) is None:
+                ctx.report.undecoded(f"trainer_mon_{kind}", a, f"{kind} id {x} has no name")
+    return mon
+
+
+# expansion (Seaglass) trainer offsets under the layout spec's key names
+_EXP_TRAINER = {"party_size": T_PARTY_SIZE, "party": T_PARTY_PTR, "trainer_class": T_CLASS, "items": T_ITEMS,
+                "name": T_NAME, "name_len": T_NAME_LEN, "music_gender": T_MUSIC_GENDER, "double_battle": T_FLAGS,
+                "ai_flags": T_AI_FLAGS}
+
+
 def decode_trainers(ctx) -> list[dict]:
     rom = ctx.rom
     prof = ctx.profile.rom_tables
@@ -252,32 +349,46 @@ def decode_trainers(ctx) -> list[dict]:
          "count": int(prof["trainers"]["count"])}
     classes = prof.get("trainer_class_names")
     lk = _Lookup(ctx)
+    vanilla = ctx.profile.layout == "vanilla"
+    if vanilla:
+        from pipeline.rom.layout import load_layout
+        L = load_layout(ctx.profile).structs
+        T, P = L["trainer"], L["party_mon"]
+    else:
+        T = _EXP_TRAINER
     out = []
     for i in range(t["count"]):
         a = t["addr"] + i * t["stride"]
         b = rom.bytes_at(a, t["stride"])
-        n = b[T_PARTY_SIZE]
-        ptr = struct.unpack_from("<I", b, T_PARTY_PTR)[0]
-        cls = b[T_CLASS]
+        n = b[T["party_size"]]
+        ptr = struct.unpack_from("<I", b, T["party"])[0]
+        cls = b[T["trainer_class"]]
+        if vanilla:
+            flags = b[T["party_flags"]]
+            msize = P["size"].get(str(flags), 0)
+            decode = lambda q: _decode_vanilla_mon(ctx, lk, q, flags, P)     # noqa: E731
+        else:
+            msize, decode = M_STRIDE, (lambda q: _decode_mon(ctx, lk, q))   # noqa: E731
         cname = None
         if classes and cls < int(classes["count"]):
             ca, cs = int(str(classes["addr"]), 0), int(classes["stride"])
             cname = _display(decode_text(rom.bytes_at(ca + cls * cs, min(cs, CLASS_NAME_LEN))))
-        items = [x for x in struct.unpack_from("<4H", b, T_ITEMS) if x]
+        items = [x for x in struct.unpack_from("<4H", b, T["items"]) if x]
         party: list[dict] = []
-        if n and (ptr % 4 or not rom.contains(ptr, n * M_STRIDE)):
-            ctx.report.undecoded("trainer_party", a + T_PARTY_PTR,
-                                 f"trainer {i}: party pointer {ptr:#010x} (size {n}) is outside the ROM")
+        if n and (not msize or ptr % 4 or not rom.contains(ptr, n * msize)):
+            ctx.report.undecoded("trainer_party", a + T["party"],
+                                 f"trainer {i}: party pointer {ptr:#010x} (size {n}) is outside the ROM" if msize
+                                 else f"trainer {i}: partyFlags {flags} names no party-mon variant")
         else:
             for k in range(n):
-                mon = _decode_mon(ctx, lk, ptr + k * M_STRIDE)
+                mon = decode(ptr + k * msize)
                 if mon:
                     party.append(mon)
-        name = _display(decode_text(b[T_NAME:T_NAME + T_NAME_LEN])).strip()
+        name = _display(decode_text(b[T["name"]:T["name"] + T["name_len"]])).strip()
         tr = {"id": i, "class": cls, "class_name": cname, "name": name,
-              "gender": "female" if b[T_MUSIC_GENDER] & F_TRAINER_FEMALE else "male",
-              "double": bool(b[T_FLAGS] & 1),
-              "ai_flags": struct.unpack_from("<I", b, T_AI_FLAGS)[0],
+              "gender": "female" if b[T["music_gender"]] & F_TRAINER_FEMALE else "male",
+              "double": bool(b[T["double_battle"]] & 1),
+              "ai_flags": struct.unpack_from("<I", b, T["ai_flags"])[0],
               "items": [{"item": x, "item_name": lk.named("item", x)} for x in items],
               "party": party, "party_ptr": f"0x{ptr:08X}" if ptr else None, "maps": []}
         if i and n == 0:

@@ -132,3 +132,20 @@ def test_a_missing_tile_table_is_a_failed_check_and_the_steps_still_run(tmp_path
     monkeypatch.setattr(Report, "check", lambda self, name, ok, why="": checks.append((name, ok, why)))
     assert ex.run_extract("t", None) == 0 and ran == ["items"]
     assert checks == [("table tile_attributes found", False, "2 candidates; its readers use their fallback")]
+
+
+@pytest.mark.parametrize("vanilla, kept", [(True, False), (False, True)])
+def test_a_species_named_question_marks_is_dropped_only_on_the_vanilla_layout(monkeypatch, vanilla, kept):
+    from types import SimpleNamespace as NS
+
+    from pipeline.rom.extract import species as S
+    from pipeline.rom.tables import Species
+
+    stats = {k: 1 for k in ("hp", "atk", "def", "spa", "spd", "spe")}
+    mons = {1: Species(1, "Plain", stats, (0,), (1, 0, 0), 45), 2: Species(2, "?", stats, (0,), (1, 0, 0), 45)}
+    tables = NS(species=lambda i: mons.get(i, Species(i, "", {}, (), (), 0)), evolutions=lambda i: [],
+                ability=lambda a: NS(name="A"), vanilla=vanilla)
+    monkeypatch.setattr(S, "growth_rate", lambda ctx, i: "fast")
+    monkeypatch.setattr(S, "exp_yield", lambda ctx, i: 1)
+    out = S.decode_species(NS(tables=tables, profile=NS(rom_tables={"species": {"count": 3}})))
+    assert ("2" in out) is kept and "1" in out

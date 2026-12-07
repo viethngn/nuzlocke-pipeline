@@ -14,8 +14,25 @@
     "gen": 3,
     "overrides": {},
     "evidence": [
-      "vanilla pokeemerald (pret decomp): Gen 3 battle engine, type-based physical/special split, 2x critical hits"
+      "vanilla pokeemerald (pret decomp): Gen 3 battle engine, type-based physical/special split, 2x critical hits",
+      "badge_flags: vanilla engine seed, not read from any ROM: pret/pokeemerald include/constants/flags.h:1359-1366 FLAG_BADGE01_GET..FLAG_BADGE08_GET = SYSTEM_FLAGS (0x860) + 0x7..0xE = 0x867..0x86E",
+      "weather_bits: vanilla engine seed, not read from any ROM: pret/pokeemerald include/constants/battle.h:232-243 B_WEATHER_RAIN_* bits 0-2, SANDSTORM_* 3-4, SUN_* 5-6, HAIL_TEMPORARY 7"
     ],
+    "badge_flags": [2151, 2152, 2153, 2154, 2155, 2156, 2157, 2158],
+    "weather_bits": {"0": "rain", "1": "rain", "2": "rain", "3": "sand", "4": "sand", "5": "sun", "6": "sun", "7": "hail"},
+    "move_targets": {
+      "kind": "vanilla",
+      "evidence": [
+        "vanilla engine seed, not read from any ROM: pret/pokeemerald include/battle.h:46-53 MOVE_TARGET_SELECTED 0, DEPENDS 1<<0, USER_OR_SELECTED 1<<1, RANDOM 1<<2, BOTH 1<<3, USER 1<<4, FOES_AND_ALLY 1<<5, OPPONENTS_FIELD 1<<6 (the values seats.MOVE_TARGET reads); `nuz extract --only battle_facts` checks them on anchor moves"
+      ]
+    },
+    "run": {
+      "kind": "hold_b",
+      "key": "B",
+      "evidence": [
+        "vanilla engine seed, not read from any ROM: pret/pokeemerald src/field_player_avatar.c:658 runs while B is held and FLAG_SYS_B_DASH (0x8C0, the Running Shoes) is set; there is no auto-run toggle"
+      ]
+    },
     "flag_bases": {
       "trainer_flags_start": 1280,
       "system_flags": 2144,
@@ -28,6 +45,13 @@
         "rule": "vanilla engine seed, not read from any ROM: pret/pokeemerald data/scripts/field_move_scripts.inc (goto_if_unset FLAG_BADGE0x_GET, then checkpartymove)",
         "badges": "vanilla engine seed, not read from any ROM: the Gen 3 table, pret/pokeemerald src/party_menu.c (FLAG_BADGE01_GET + field move) and src/field_control_avatar.c (Surf, Waterfall, Dive)"
       }
+    },
+    "boss_classes": {
+      "team_leader": [13, 53],
+      "team_admin": [11, 49],
+      "evidence": [
+        "vanilla engine seed, not read from any ROM: pret/pokeemerald include/constants/trainers.h TRAINER_CLASS_AQUA_ADMIN 0xb, TRAINER_CLASS_AQUA_LEADER 0xd, TRAINER_CLASS_MAGMA_ADMIN 0x31, TRAINER_CLASS_MAGMA_LEADER 0x35 (the grunt classes TEAM_AQUA 0x3 and TEAM_MAGMA 0x9 are not bosses)"
+      ]
     }
   },
   "symbols": {

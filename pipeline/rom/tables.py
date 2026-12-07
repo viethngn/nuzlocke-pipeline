@@ -9,6 +9,7 @@ the header comments (see MOVE_* constants).
 
 from __future__ import annotations
 
+import hashlib
 import json
 import struct
 from dataclasses import dataclass, field
@@ -16,10 +17,13 @@ from dataclasses import dataclass, field
 from pipeline.rom.charmap import REPLACEMENT, decode_text, encode_text
 from pipeline.rom.engine import engine_data
 from pipeline.rom.evo_methods import EVO_LEVEL, EVO_NONE
+from pipeline.rom.layout import LayoutSpec, load_layout
 from pipeline.rom.profile import Profile
 from pipeline.world.rom_image import ROM_BASE, RomImage
 
 EFFECTS_JSON = engine_data("move_effects")
+# expansion MOVE_EFFECT_* ids by name: the vocabulary of `Move.secondary` and pipeline.battle.mechanics
+_MOVE_EFFECT_IDS: dict[str, int] = json.loads(engine_data("move_effect_ids").read_text())["ids"]
 
 # Expansion type ids -> @smogon/calc type names.
 TYPE_NAMES = {
@@ -29,7 +33,47 @@ TYPE_NAMES = {
     20: "Stellar",
 }
 NUM_TYPES = 21
+# Vanilla (pret pokeemerald) type ids are the expansion ids minus one: Normal 0 .. Mystery 9 .. Dark 17.
+VANILLA_TYPE_NAMES = {i - 1: n for i, n in TYPE_NAMES.items() if 1 <= i <= 18}
+VANILLA_TYPE_MYSTERY = 9    # Gen 3 split: IS_TYPE_PHYSICAL(t) is t < TYPE_MYSTERY (pret include/battle.h:466)
+# BattleMove.flags bits (vanilla_pokeemerald_facts.md, include/constants/pokemon.h:211-216); bit 1 is PROTECT_AFFECTED
+VANILLA_MOVE_FLAGS = {"contact": 0, "magic_coat": 2, "snatch": 3, "mirror_move": 4, "kings_rock": 5}
+# Gen 3 keeps a damaging move's side effect in its EFFECT_* id: the MOVE_EFFECT_* its battle script sets (pret
+# data/battle_scripts_1.s, setmoveeffect / sMULTIHIT_EFFECT; Sky Attack, Stomp and Twister flinch, Bounce paralyses),
+# by expansion name so `Move.secondary` reads as on expansion. True = MOVE_EFFECT_AFFECTS_USER. Only moves with a
+# secondaryEffectChance get it (Fly and Dig share Bounce's effect with chance 0).
+VANILLA_SECONDARY = {
+    "EFFECT_POISON_HIT": ("POISON", False), "EFFECT_POISON_TAIL": ("POISON", False),
+    "EFFECT_TWINEEDLE": ("POISON", False), "EFFECT_POISON_FANG": ("TOXIC", False),
+    "EFFECT_BURN_HIT": ("BURN", False), "EFFECT_BLAZE_KICK": ("BURN", False), "EFFECT_THAW_HIT": ("BURN", False),
+    "EFFECT_FREEZE_HIT": ("FREEZE", False), "EFFECT_PARALYZE_HIT": ("PARALYSIS", False),
+    "EFFECT_THUNDER": ("PARALYSIS", False), "EFFECT_SEMI_INVULNERABLE": ("PARALYSIS", False),
+    "EFFECT_FLINCH_HIT": ("FLINCH", False), "EFFECT_FLINCH_MINIMIZE_HIT": ("FLINCH", False),
+    "EFFECT_TWISTER": ("FLINCH", False), "EFFECT_SNORE": ("FLINCH", False), "EFFECT_SKY_ATTACK": ("FLINCH", False),
+    "EFFECT_CONFUSE_HIT": ("CONFUSION", False), "EFFECT_TRI_ATTACK": ("TRI_ATTACK", False),
+    "EFFECT_TRAP": ("WRAP", False), "EFFECT_ATTACK_DOWN_HIT": ("ATK_MINUS_1", False),
+    "EFFECT_DEFENSE_DOWN_HIT": ("DEF_MINUS_1", False), "EFFECT_SPEED_DOWN_HIT": ("SPD_MINUS_1", False),
+    "EFFECT_SPECIAL_ATTACK_DOWN_HIT": ("SP_ATK_MINUS_1", False),
+    "EFFECT_SPECIAL_DEFENSE_DOWN_HIT": ("SP_DEF_MINUS_1", False), "EFFECT_ACCURACY_DOWN_HIT": ("ACC_MINUS_1", False),
+    "EFFECT_ATTACK_UP_HIT": ("ATK_PLUS_1", True), "EFFECT_DEFENSE_UP_HIT": ("DEF_PLUS_1", True),
+    "EFFECT_ALL_STATS_UP_HIT": ("ALL_STATS_UP", True), "EFFECT_OVERHEAT": ("SP_ATK_MINUS_2", True),
+    "EFFECT_RAMPAGE": ("THRASH", True), "EFFECT_UPROAR": ("UPROAR", True), "EFFECT_PAY_DAY": ("PAYDAY", False),
+    "EFFECT_THIEF": ("STEAL_ITEM", False), "EFFECT_KNOCK_OFF": ("KNOCK_OFF", False),
+    "EFFECT_SECRET_POWER": ("SECRET_POWER", False),
+}
 CATEGORIES = {0: "Physical", 1: "Special", 2: "Status"}
+
+
+def type_name(tables, t, default: str | None = "???") -> str | None:
+    """Type id `t`'s name by the ROM's own type ids (`RomTables.type_names`; a stand-in without them: TYPE_NAMES)."""
+    return getattr(tables, "type_names", TYPE_NAMES).get(t, default)
+
+
+def type_list(tables, ids) -> list[str]:
+    """The named types among `ids` (in order, repeats kept), by the ROM's own type ids (`RomTables.type_names`; a
+    stand-in table without them: TYPE_NAMES), leaving out ??? (expansion 10, vanilla 9) and unnamed ids."""
+    names = getattr(tables, "type_names", TYPE_NAMES)
+    return [names[t] for t in ids if names.get(t, "???") != "???"]
 
 SPECIES_NAME_OFF = 0x2C      # SpeciesInfo.speciesName
 SPECIES_NAME_LEN = 13
@@ -237,6 +281,7 @@ class Move:
     flags: set = field(default_factory=set)
     secondary: list = field(default_factory=list)
     description: str = ""
+    type_name: str = ""          # set where the type id is not expansion's (vanilla): mechanics.norm_move reads it
 
 
 @dataclass
@@ -265,8 +310,8 @@ def _display(name: str) -> str:
     return name if any("a" <= c <= "z" for c in name) else name.title()
 
 
-def _load_effect_names() -> dict[int, str]:
-    eff = json.loads(EFFECTS_JSON.read_text())["effects"]
+def _load_effect_names(layout: str | None = None) -> dict[int, str]:
+    eff = json.loads(engine_data("move_effects", layout).read_text())["effects"]
     return {v: k for k, v in eff.items()}
 
 
@@ -286,6 +331,9 @@ class RomTables:
         self._effects: dict[int, str] | None = None
         self._item_ids: dict[str, int] | None = None
         self._move_ids: dict[str, int] | None = None
+        self.vanilla = getattr(profile, "layout", None) == "vanilla"
+        self._L = load_layout(profile).structs if self.vanilla else None
+        self.type_names = VANILLA_TYPE_NAMES if self.vanilla else TYPE_NAMES
 
     def _t(self, name: str) -> tuple[int, int, int]:
         t = self.profile.rom_tables.get(name)
@@ -307,7 +355,99 @@ class RomTables:
     def _text(self, addr: int, n: int) -> str:
         return _display(decode_text(self.rom.bytes_at(addr, n)))
 
+    # -- vanilla (pret pokeemerald) readers: offsets from layout_pokeemerald.json; names stay as stored (upper case)
+
+    def _v_name(self, table: str, id_: int, n: int) -> str:
+        a, _ = self._check(table, id_)
+        return decode_text(self.rom.bytes_at(a, n))
+
+    def _v_species(self, id_: int) -> Species:
+        S, r = self._L["species"], self.rom
+        a, _ = self._check("species", id_)
+        t, ab = a + S["types"], a + S["abilities"]
+        return Species(id_, self._v_name("species_names", id_, S["name_len"]),
+                       dict(zip(("hp", "atk", "def", "spe", "spa", "spd"), r.bytes_at(a + S["base_stats"], 6))),
+                       (r.u8(t), r.u8(t + 1)), (r.u8(ab), r.u8(ab + 1)),
+                       r.u8(a + S["catch_rate"]), r.u8(a + S["gender_ratio"]))
+
+    def _v_move(self, id_: int) -> Move:
+        M, r = self._L["move"], self.rom
+        a, _ = self._check("moves", id_)
+        typ, power, fl = r.u8(a + M["type"]), r.u8(a + M["power"]), r.u8(a + M["flags"])
+        prio = r.u8(a + M["priority"])
+        prio -= 256 if prio >= 128 else 0
+        # no split field in Gen 3: physical below Mystery, special from it; power 0 is a status move
+        cat = 2 if power == 0 else (0 if typ < VANILLA_TYPE_MYSTERY else 1)
+        flags = {n for n, bit in VANILLA_MOVE_FLAGS.items() if fl >> bit & 1}
+        if not fl >> 1 & 1:
+            flags.add("ignores_protect")
+        effect = r.u8(a + M["effect"])
+        if self._effects is None:
+            self._effects = _load_effect_names("vanilla")
+        # gMoveDescriptionPointers skips MOVE_NONE: move id n is entry n - 1 (pret src/data/text/move_descriptions.h)
+        desc = ""
+        if 1 <= id_ and "move_descriptions" in self.profile.rom_tables:
+            d, _ = self._check("move_descriptions", id_ - 1)
+            desc = self._described(r.u32(d))
+        effect_name = self._effects.get(effect, f"EFFECT_{effect}")
+        chance, sec = r.u8(a + M["secondary_chance"]), VANILLA_SECONDARY.get(effect_name)
+        secondary = [{"effect": _MOVE_EFFECT_IDS[f"MOVE_EFFECT_{sec[0]}"], "chance": chance, "self": sec[1]}] \
+            if sec and chance else []
+        return Move(id_, self._v_name("move_names", id_, M["name_len"]), typ, cat, power,
+                    r.u8(a + M["accuracy"]), r.u8(a + M["pp"]), effect, effect_name,
+                    prio, r.u8(a + M["target"]), flags=flags, secondary=secondary, description=desc,
+                    type_name=VANILLA_TYPE_NAMES.get(typ, "???"))
+
+    def _v_item(self, id_: int) -> Item:
+        I, r = self._L["item"], self.rom
+        a, _ = self._check("items", id_)
+        return Item(id_, decode_text(r.bytes_at(a + I["name"], I["name_len"])),
+                    self._described(r.u32(a + I["description"])), pocket=r.u8(a + I["pocket"]),
+                    price=r.u16(a + I["price"]), hold_effect=r.u8(a + I["hold_effect"]),
+                    hold_param=r.u8(a + I["hold_param"]), battle_usage=r.u8(a + I["battle_usage"]),
+                    field_use=r.u8(a + I["field_use"]), importance=r.u8(a + I["importance"]),
+                    field_use_func=r.u32(a + I["field_use_func"]))
+
+    def _v_learnset(self, species_id: int) -> list[tuple[int, int]]:
+        L, r = self._L["learnset"], self.rom
+        a, _ = self._check("learnsets", species_id)
+        p, out = r.u32(a), []
+        while ROM_BASE <= p < ROM_BASE + len(r) - 1 and len(out) < 128:
+            v = r.u16(p)
+            if v == L["end"]:
+                break
+            out.append((v >> L["level_shift"], v & L["move_mask"]))
+            p += L["size"]
+        return out
+
+    def _v_evolutions(self, species_id: int) -> list[dict]:
+        E, r = self._L["evolution"], self.rom
+        a, _ = self._check("evolutions", species_id)
+        out = []
+        for k in range(E["per_species"]):
+            e = a + k * E["size"]
+            if (method := r.u16(e + E["method"])) != E["end_method"]:
+                out.append({"method": method, "param": r.u16(e + E["param"]), "target": r.u16(e + E["target"])})
+        return out
+
+    def _v_type_chart(self, base: int) -> dict[str, dict[str, float]]:
+        """Triples (attacker, defender, multiplier x10) to the expansion chart's names and shape; unlisted pairs
+        and the types vanilla lacks (Fairy, Stellar) are 1.0. The Foresight marker only splits the list."""
+        T = self._L["type_chart"]
+        chart = {a: {d: 1.0 for d in TYPE_NAMES.values()} for a in TYPE_NAMES.values()}
+        for _ in range(1024):
+            atk, dfn, mult = self.rom.bytes_at(base, 3)
+            base += T["entry_size"]
+            if atk == T["end"]:
+                break
+            if atk != T["foresight"]:
+                chart[VANILLA_TYPE_NAMES[atk]][VANILLA_TYPE_NAMES[dfn]] = mult / T["one_x"]
+        return chart
+
     def species(self, id_: int) -> Species:
+        if self.vanilla:
+            return self._cached(("species", id_), lambda: self._v_species(id_))
+
         def make():
             a, _ = self._check("species", id_)
             r = self.rom
@@ -322,6 +462,9 @@ class RomTables:
         return self._cached(("species", id_), make)
 
     def move(self, id_: int) -> Move:
+        if self.vanilla:
+            return self._cached(("moves", id_), lambda: self._v_move(id_))
+
         def make():
             a, _ = self._check("moves", id_)
             r = self.rom
@@ -374,6 +517,9 @@ class RomTables:
 
     def learnset(self, species_id: int) -> list[tuple[int, int]]:
         """Level-up moves as [(level, move_id)] in ROM order (level 0 = learned on evolving)."""
+        if self.vanilla:
+            return list(self._cached(("learnset", species_id), lambda: self._v_learnset(species_id)))
+
         def make():
             p = self._ptr(species_id, "levelUpLearnset")
             out: list[tuple[int, int]] = []
@@ -387,7 +533,10 @@ class RomTables:
         return list(self._cached(("learnset", species_id), make))
 
     def evolutions(self, species_id: int) -> list[dict]:
-        """[{method, param, target}]; 8-byte entries ended by method 0xFFFF."""
+        """[{method, param, target}]; 8-byte entries ended by method 0xFFFF (vanilla: 5 slots, empty = method 0)."""
+        if self.vanilla:
+            return [dict(e) for e in self._cached(("evolutions", species_id), lambda: self._v_evolutions(species_id))]
+
         def make():
             p = self._ptr(species_id, "evolutions")
             out: list[dict] = []
@@ -404,10 +553,15 @@ class RomTables:
     def ability(self, id_: int) -> Ability:
         def make():
             a, _ = self._check("abilities", id_)
+            if self.vanilla:
+                return Ability(id_, decode_text(self.rom.bytes_at(a, self._L["ability_name"]["name_len"])))
             return Ability(id_, self._text(a, ABILITY_NAME_LEN))
         return self._cached(("abilities", id_), make)
 
     def item(self, id_: int) -> Item:
+        if self.vanilla:
+            return self._cached(("items", id_), lambda: self._v_item(id_))
+
         def make():
             a, _ = self._check("items", id_)
             from pipeline.rom.extract.items import read_item_fields
@@ -431,6 +585,9 @@ class RomTables:
             a0, stride, count = self._t("moves")
             ids: dict[str, int] = {}
             for i in range(1, count):
+                if self.vanilla:
+                    ids.setdefault(self.move(i).name.lower(), i)
+                    continue
                 ptr = self.rom.u32(a0 + i * stride)
                 if ROM_BASE <= ptr < ROM_BASE + len(self.rom) - 24:
                     ids.setdefault(_display(decode_text(self.rom.bytes_at(ptr, 24))).lower(), i)
@@ -444,6 +601,8 @@ class RomTables:
             if not t:
                 raise TablesError("no type_chart in profile; run `nuz tables`")
             base = _addr(t["addr"])
+            if self.vanilla:
+                return self._v_type_chart(base)
             raw = struct.unpack("<441I", self.rom.bytes_at(base, 441 * 4))
             return {TYPE_NAMES[a]: {TYPE_NAMES[d]: raw[a * 21 + d] / 0x1000
                                     for d in TYPE_NAMES} for a in TYPE_NAMES}
@@ -468,7 +627,7 @@ class RomTables:
 
 def tables_json(rom: RomImage, profile: Profile) -> dict:
     """Read-only export of the decoded tables (named ids only) for UIs: `nuz tables <id> --json`."""
-    from pipeline.rom.extract.items import pocket_off, tm_moves
+    from pipeline.rom.extract.items import tm_moves
 
     t = RomTables(rom, profile)
     rt = profile.rom_tables
@@ -479,7 +638,7 @@ def tables_json(rom: RomImage, profile: Profile) -> dict:
 
     out: dict = {"counts": {"species": counts("species"), "items": counts("items")}}
     out["species"] = [
-        {"id": s.id, "name": s.name, "types": [TYPE_NAMES.get(x, str(x)) for x in s.types],
+        {"id": s.id, "name": s.name, "types": [t.type_names.get(x, str(x)) for x in s.types],
          "base": s.base, "abilities": list(s.abilities)}
         for s in (t.species(i) for i in range(1, t._t("species")[2])) if s.name]
     moves = []
@@ -489,20 +648,19 @@ def tables_json(rom: RomImage, profile: Profile) -> dict:
         except (struct.error, IndexError, KeyError):
             continue
         if m.name:
-            moves.append({"id": m.id, "name": m.name, "type": TYPE_NAMES.get(m.type, str(m.type)),
+            moves.append({"id": m.id, "name": m.name, "type": t.type_names.get(m.type, str(m.type)),
                           "category": CATEGORIES.get(m.category, str(m.category)),
                           "power": m.power, "accuracy": m.accuracy, "pp": m.pp,
                           "priority": m.priority, "effect_name": m.effect_name,
                           "description": m.description})
     out["moves"] = moves
     tms = tm_moves(rom, t)
-    addr, stride, _ = t._t("items")
     items = []
     for i in range(1, t._t("items")[2]):
         it = t.item(i)
         if not it.name:
             continue
-        pocket = rom.u8(addr + i * stride + pocket_off(t))
+        pocket = it.pocket   # read at fields["pocket"] or the D-084 offset, as pocket_off does
         mv = tms.get(i)
         items.append({"id": i, "name": it.name, "pocket": POCKET_NAMES.get(pocket, str(pocket)),
                       "tm_move": t.move(mv).name if mv else None, "description": it.description})
@@ -561,8 +719,129 @@ def _find_species_fields(rom: RomImage, found: dict) -> dict | None:
     return {"levelUpLearnset": learn, "evolutions": evo}
 
 
-def discover_tables(rom: RomImage) -> dict:
-    """Find every table by its anchors; returns the `rom_tables` dict for the profile."""
+# Vanilla pokeemerald tables: pret symbol, entry count (vanilla_pokeemerald_facts.md "Vanilla ids and counts").
+# shortcut: counts are vanilla Emerald's; a vanilla-layout hack that adds species/moves/items needs them discovered.
+VANILLA_TABLES = {
+    "species": ("gSpeciesInfo", 412), "species_names": ("gSpeciesNames", 412), "moves": ("gBattleMoves", 355),
+    "move_names": ("gMoveNames", 355), "abilities": ("gAbilityNames", 78), "items": ("gItems", 377),
+    "learnsets": ("gLevelUpLearnsets", 412), "evolutions": ("gEvolutionTable", 412),
+    "type_chart": ("gTypeEffectiveness", 0),
+    "tmhm_learnsets": ("gTMHMLearnsets", 412), "tutor_learnsets": ("sTutorLearnsets", 412),
+    "tutor_moves": ("gTutorMoves", 30), "tmhm_moves": ("sTMHMMoves", 58),
+    "move_descriptions": ("gMoveDescriptionPointers", 354),
+}
+# level-up lists as (level << 9) | move: Bulbasaur L1 TACKLE, L4 GROWL, L7 LEECH SEED; Ivysaur all three at L1.
+# Both anchors are needed: species 0 points at Bulbasaur's list too.
+_BULBASAUR_LEARNSET = bytes.fromhex("21022d08490e")
+_IVYSAUR_LEARNSET = bytes.fromhex("21022d024902")
+_POUND_DESC = encode_text("Pounds the foe with\nforelegs or tail.")    # pret src/data/text/move_descriptions.h:4
+
+
+def _vanilla_anchors(L: dict) -> dict[str, tuple[int, list[tuple[int, bytes]]]]:
+    """table -> (stride, [(entry id, bytes expected at the entry start)]); the first anchor is the one searched."""
+    S, M, I, E = L["species"], L["move"], L["item"], L["evolution"]
+    return {
+        "species_names": (S["name_len"], [(1, encode_text("BULBASAUR")), (2, encode_text("IVYSAUR"))]),
+        "species": (S["size"], [(1, bytes([45, 49, 49, 45, 65, 65])), (2, bytes([60, 62, 63, 60, 80, 80]))]),
+        "move_names": (M["name_len"], [(1, encode_text("POUND")), (2, encode_text("KARATE CHOP"))]),
+        # effect, power, type, accuracy, pp of POUND and KARATE CHOP
+        "moves": (M["size"], [(1, bytes([0, 40, 0, 100, 35])), (2, bytes([43, 50, 1, 100, 25]))]),
+        "abilities": (L["ability_name"]["size"], [(1, encode_text("STENCH")), (2, encode_text("DRIZZLE"))]),
+        "items": (I["size"], [(1, encode_text("MASTER BALL")), (0, encode_text("????????")),
+                              (4, encode_text("POKé BALL"))]),
+        # Bulbasaur: EVO_LEVEL 16 -> IVYSAUR; Ivysaur: EVO_LEVEL 32 -> VENUSAUR
+        "evolutions": (E["size"] * E["per_species"], [(1, bytes.fromhex("040010000200")),
+                                                      (2, bytes.fromhex("040020000300"))]),
+        # (NORMAL, ROCK, x0.5), (NORMAL, STEEL, x0.5), (FIRE, FIRE, x0.5), (FIRE, WATER, x0.5)
+        "type_chart": (L["type_chart"]["entry_size"], [(0, bytes.fromhex("000505000805" "0a0a050a0b05"))]),
+        # u32[2] TM/HM bits in FOREACH_TMHM order and u32 tutor bits (bit n = gTutorMoves[n]) of Bulbasaur and Treecko,
+        # from pret src/data/pokemon/tmhm_learnsets.h and tutor_learnsets.h (all species decoded equal on Emerald)
+        "tmhm_learnsets": (8, [(1, bytes.fromhex("20073584081ee400")), (277, bytes.fromhex("21077dccc01ee400"))]),
+        "tutor_learnsets": (4, [(1, bytes.fromhex("9a40b425")), (277, bytes.fromhex("ffc0b42b"))]),
+        # MEGA_PUNCH, SWORDS_DANCE, MEGA_KICK, BODY_SLAM (tutor_learnsets.h:1); FOCUS_PUNCH, DRAGON_CLAW, WATER_PULSE,
+        # CALM_MIND (FOREACH_TMHM, include/constants/tms_hms.h)
+        "tutor_moves": (2, [(0, struct.pack("<4H", 5, 14, 25, 34))]),
+        "tmhm_moves": (2, [(0, struct.pack("<4H", 264, 337, 352, 347))]),
+    }
+
+
+def _discover_vanilla(rom: RomImage, layout: LayoutSpec, symbols: dict[str, int] | None) -> dict:
+    """pret symbols first, each checked on its anchors; the anchor finder decides when a symbol is missing or wrong."""
+    data = _rom_bytes(rom)
+    sha1 = hashlib.sha1(data).hexdigest()
+
+    def at(addr: int, b: bytes) -> bool:
+        o = addr - ROM_BASE
+        return 0 <= o and data[o:o + len(b)] == b
+
+    def learnsets_ok(addr: int) -> bool:
+        o = addr + 4 - ROM_BASE
+        return 0 <= o <= len(data) - 8 and at(struct.unpack_from("<I", data, o)[0], _BULBASAUR_LEARNSET) \
+            and at(struct.unpack_from("<I", data, o + 4)[0], _IVYSAUR_LEARNSET)
+
+    def descriptions_ok(addr: int) -> bool:
+        o = addr - ROM_BASE
+        return 0 <= o <= len(data) - 4 and at(struct.unpack_from("<I", data, o)[0], _POUND_DESC)
+
+    anchors = _vanilla_anchors(layout.structs)
+    strides = {n: st for n, (st, _) in anchors.items()} | {"learnsets": 4, "move_descriptions": 4}
+
+    def ok(name: str, addr: int) -> bool:
+        if name == "learnsets":
+            return learnsets_ok(addr)
+        if name == "move_descriptions":
+            return descriptions_ok(addr)
+        st, an = anchors[name]
+        return all(at(addr + i * st, b) for i, b in an)
+
+    def find(name: str) -> tuple[int, str] | None:
+        if name == "learnsets":
+            for p in _occurrences(data, _BULBASAUR_LEARNSET):
+                for q in _occurrences(data, struct.pack("<I", ROM_BASE + p)):
+                    if q % 4 == 0 and learnsets_ok(ROM_BASE + q - 4):
+                        return ROM_BASE + q - 4, "entries 1, 2 point at Bulbasaur's and Ivysaur's level-up lists"
+            return None
+        if name == "move_descriptions":
+            for p in _occurrences(data, _POUND_DESC):
+                for q in _occurrences(data, struct.pack("<I", ROM_BASE + p)):
+                    if q % 4 == 0:
+                        return ROM_BASE + q, "entry 0 points at POUND's description"
+            return None
+        st, an = anchors[name]
+        i0, b0 = an[0]
+        for p in _occurrences(data, b0):
+            addr = ROM_BASE + p - i0 * st
+            if ok(name, addr):
+                return addr, f"entry {i0} anchor {b0.hex()} and {len(an) - 1} more at stride {st}"
+        return None
+
+    out: dict[str, dict] = {}
+    for name, (sym, count) in VANILLA_TABLES.items():
+        addr, ev = (symbols or {}).get(sym), []
+        if addr is not None and ok(name, addr):
+            ev.append(f"pret symbols {sha1}: {sym}")
+        else:
+            if addr is not None:
+                ev.append(f"pret symbol {sym} 0x{addr:08X} failed its anchor check")
+            hit = find(name)
+            if hit is None:
+                continue
+            addr = hit[0]
+            ev.append(f"anchor finder _discover_vanilla.find({name!r}): {hit[1]}")
+        if name == "type_chart":
+            o = addr - ROM_BASE
+            while data[o + count * 3] != layout.structs["type_chart"]["end"] and count < 1024:
+                count += 1
+            count += 1                                  # the end triple
+        out[name] = {"addr": f"0x{addr:08X}", "stride": strides[name], "count": count, "evidence": ev}
+    return out
+
+
+def discover_tables(rom: RomImage, layout: LayoutSpec | None = None, symbols: dict[str, int] | None = None) -> dict:
+    """Find every table by its anchors; returns the `rom_tables` dict for the profile.
+    A vanilla (pokeemerald) layout takes pret `symbols` (name -> address) first; None keeps the expansion finders."""
+    if layout is not None and layout.name == "pokeemerald":
+        return _discover_vanilla(rom, layout, symbols)
     out: dict[str, dict] = {}
     data = _rom_bytes(rom)
 

@@ -982,3 +982,13 @@ def test_unread_slot_does_not_hide_a_named_other_evolution():
     r = a.battle_turn({"evolution": "allow"})
     assert r["status"] == "interrupted" and r["reason"] == "evolution" and r["mon"] == "SIDEKICK", r
     assert f.cur == "evo_b" and [k for _, k in f.presses[before:]] == ["A", "A"]
+
+
+def test_learn_move_after_the_pending_learn_was_lost_still_logs_the_forgotten_move():
+    # vanilla Emerald e000385: the actor's pending learn was gone when learn_move came (a battle reset between the
+    # prompt and the answer), so the slot had no name and move_learned said forgot null with move_slot 1.
+    f, a, n0 = live_like(1)
+    a._pending_learn = None
+    r = a.learn_move(1, "Baby-Doll Eyes does Growl's job")
+    assert r["status"] == "done", r
+    assert [(e["forgot"], e["move_slot"]) for e in _learned(r)] == [("Growl", 1)], r

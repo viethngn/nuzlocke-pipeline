@@ -20,7 +20,8 @@ from pipeline.rom.discover.battle import _cands, _is_rom, _tap
 from pipeline.rom.discover.core import Ask, Found, Snapshot, snapshot
 from pipeline.rom.profile import ProfileError
 
-# 1.9.3 battle_controller_player.c sTargetIdentities: the picker cursor's battler order (Right/Down step one way)
+# 1.9.3 battle_controller_player.c sTargetIdentities: the picker cursor's battler order (Right/Down step one way);
+# pret pokeemerald's is the same (src/battle_controller_player.c:184), and its picker starts on the foe's left too
 TARGET_CYCLE = (0, 2, 3, 1)
 STABLE, STEP, LIMIT = 30, 10, 240     # frames: a screen counts once (callback2, controller) holds for STABLE
 FIGHT, POKEMON = 0, 2
@@ -223,6 +224,11 @@ def step_battle_doubles(c: EmuClient, ask: Ask, out: Found, tables) -> bool:
               ("show_targets", lambda: _show(c, out, fs, tables, "show_targets")),
               ("show_field", lambda: _show(c, out, fs, tables, "show_field")),
               ("party_select", lambda: _party(c, out))]
+    if getattr(tables, "vanilla", False):
+        # pret pokeemerald has no B_SHOW_TARGETS screen: A on a spread or field move confirms it (HandleInputChooseMove)
+        stages = [s for s in stages if not s[0].startswith("show_")]
+        out.skipped["battle_doubles.show_targets/show_field"] = (
+            "not applicable on vanilla: no show-targets screen (A on such a move would use it), never pressed")
     ok = True
     for n, (name, run) in enumerate(stages):
         try:

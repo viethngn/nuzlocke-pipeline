@@ -8,6 +8,8 @@ Values with no item in Seaglass are left out; `hold_effect_name` returns "UNKNOW
 """
 from __future__ import annotations
 
+from pipeline.rom.engine import load_engine_data
+
 _ORDERED = (
     "NONE RESTORE_HP CURE_PAR CURE_SLP CURE_PSN CURE_BRN CURE_FRZ RESTORE_PP CURE_CONFUSION CURE_STATUS "
     "CONFUSE_SPICY CONFUSE_DRY CONFUSE_SWEET CONFUSE_BITTER CONFUSE_SOUR ATTACK_UP DEFENSE_UP SPEED_UP "
@@ -40,5 +42,10 @@ HOLD_EFFECTS.update({
 HOLD_EFFECT_IDS: dict[str, int] = {n: v for v, n in HOLD_EFFECTS.items()}
 
 
-def hold_effect_name(value: int) -> str:
-    return HOLD_EFFECTS.get(value, f"UNKNOWN_{value}")
+# vanilla pret pokeemerald include/constants/hold_effects.h (0..66), via data/pokeemerald_hold_effects.json
+VANILLA_HOLD_EFFECTS: dict[int, str] = {v: k.removeprefix("HOLD_EFFECT_")
+                                        for k, v in load_engine_data("hold_effects", "vanilla")["hold_effects"].items()}
+
+
+def hold_effect_name(value: int, layout: str | None = None) -> str:
+    return (VANILLA_HOLD_EFFECTS if layout == "vanilla" else HOLD_EFFECTS).get(value, f"UNKNOWN_{value}")

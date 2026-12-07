@@ -3,7 +3,9 @@
 Runs only through ``nuz discover <rom> --only learn_move``, live, at the first real 4-move learn
 prompt ("Delete a move to make room for X?"). In order:
   1. Reads the controller function while the prompt is up and records it as
-     ``battle_signatures["yes_no"]`` (D-057). Nothing is pressed before that.
+     ``battle_signatures["yes_no"]`` (D-057). Nothing is pressed before that. That controller is the player's idle
+     routine (D-130; vanilla PlayerBufferRunCommand), a "printing finished" gate for the play tools, never proof of a
+     box: where the profile has ``mechanics.battle_prompts`` the battle script must show the box open (state 1).
   Nothing is pressed unless the screen backs the text (both buffers keep stale strings): the battle prompt needs
   callback2 == battle and the yes/no controller; the field one needs the YES/NO box itself open (a two-option sMenu
   whose window is up and 4 tiles high, cursor on YES), not only the question's text: the party menu holds the whole
@@ -36,7 +38,17 @@ def _u32(c: EmuClient, addr: int) -> int:
     return struct.unpack("<I", c.read(addr, 4))[0]
 
 
-def step_learn_move(c: EmuClient, ask: Ask, out: Found) -> bool:
+def _script_box(c: EmuClient, profile) -> str | None:
+    """The battle script's open box kind (screen.SCRIPT_KINDS) or None when none is up; "unread" when the profile lacks
+    `mechanics.battle_prompts` or the script cannot say. The controller recorded as yes_no is the player controller's idle
+    routine on both engines (D-130; vanilla 0x08057505 PlayerBufferRunCommand): it never proves a box, the script does."""
+    from pipeline.battle.screen import script_prompt, script_ranges
+    ranges = script_ranges(profile) if profile is not None else None
+    got = script_prompt(c, profile, c.read_many(ranges)) if ranges else None
+    return "unread" if got is None else got[0]
+
+
+def step_learn_move(c: EmuClient, ask: Ask, out: Found, profile=None) -> bool:
     gm = out.symbols.get("gMain")
     ctrl = out.symbols.get("gBattlerControllerFuncs")
     text = out.symbols.get("gDisplayedStringBattle")
@@ -67,6 +79,12 @@ def step_learn_move(c: EmuClient, ask: Ask, out: Found) -> bool:
         out.pending["learn_move"] = (f"battle text {shown[:50]!r} but callback2 0x{cb:08X} is not the battle's: stale text; "
                                      "pressed nothing")
         return False
+    want = "learn_move" if "delete a move" in shown else "nickname"
+    box = _script_box(c, profile)
+    if box not in ("unread", want):     # the text stays after the box closes; the idle controller proves nothing
+        out.pending["learn_move"] = (f"battle text {shown[:50]!r} but the battle script has no {want} box open "
+                                     f"(reads {box!r}): stale text or the question still printing; pressed nothing")
+        return False
     had = out.battle_signatures.get("yes_no")
     yes_no = _record_yes_no(c, out, ctrl)
     if yes_no is None or "delete a move" not in shown:
@@ -77,7 +95,7 @@ def step_learn_move(c: EmuClient, ask: Ask, out: Found) -> bool:
                                      "pressed nothing. Run --only learn_move again at the prompt to go on")
         return False
     _tap(c, "Up", 40)            # the battle YES/NO cursor is not a discovered symbol: Up puts it on YES and never answers
-    if _u32(c, ctrl.addr) != yes_no or _u32(c, gm.addr + 4) != bat:
+    if _u32(c, ctrl.addr) != yes_no or _u32(c, gm.addr + 4) != bat or _script_box(c, profile) not in ("unread", want):
         out.pending["learn_move"] = "the YES/NO controller left after Up: not the prompt; nothing more pressed"
         return False
     return _forget_screen(c, out, gm, over, bat, field=False)

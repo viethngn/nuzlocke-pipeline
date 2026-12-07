@@ -593,3 +593,46 @@ def test_discovery_keeps_an_agreeing_complete_pages_map_when_a_page_was_not_type
         assert ("NamingScreen.pages" in out.pending) is not ok
         if ok:
             assert out.layouts["NamingScreen"]["pages"] == PAGE_VAL
+
+
+class _SelectDropper(Keyboard):
+    """Drops the first ``n`` Select presses made after the second Start probe, i.e. in the final page-typing loop."""
+
+    def __init__(self, n):
+        super().__init__()
+        self.n, self.armed, self.dropped = n, False, 0
+
+    def key_Start(self):
+        self.armed = True
+        super().key_Start()
+
+    def press(self, seq):
+        if self.armed and seq[0].keys[0] == "Select" and self.dropped < self.n:
+            self.dropped += 1
+            self.log.append(("Select-dropped", self.page, self.x, self.y))
+            return 0
+        return super().press(seq)
+
+
+def test_page_typing_without_a_drop_records_all_three_pages():
+    from pipeline.rom.discover.naming_screen import step_naming_screen
+    kb, out = _SelectDropper(0), _step_found()
+    assert step_naming_screen(kb, out, make_rom()), out.pending
+    assert out.layouts["NamingScreen"]["pages"] == PAGE_VAL and kb.dropped == 0
+
+
+def test_a_dropped_page_switch_on_the_way_to_a_page_is_replanned_not_lost():
+    from pipeline.rom.discover.naming_screen import step_naming_screen
+    kb, out = _SelectDropper(1), _step_found()
+    assert step_naming_screen(kb, out, make_rom()), out.pending
+    assert kb.dropped == 1
+    assert out.layouts["NamingScreen"]["pages"] == PAGE_VAL and "NamingScreen.pages" not in out.pending
+    assert kb.bad == []
+
+
+def test_a_page_whose_switch_is_always_dropped_ends_pending_after_the_retry_limit():
+    from pipeline.rom.discover.naming_screen import step_naming_screen
+    kb, out = _SelectDropper(10 ** 6), _step_found()
+    assert not step_naming_screen(kb, out, make_rom())
+    assert "need lower, upper and symbols" in out.pending["NamingScreen.pages"]
+    assert kb.dropped <= 8 * 4            # at most 4 re-plans per target page (route = up to 2 Selects), then it moves on

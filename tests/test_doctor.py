@@ -54,6 +54,12 @@ def test_use_item_is_live_verified_for_medicine_with_a_note():
     assert by["fish"]["live_verified"] is True and "rod" in by["fish"]["live_note"]
 
 
+def test_fly_and_battle_learn_move_are_live_verified():
+    by = {t["tool"]: t for t in doctor.diagnose(ROM)["tools"]}
+    assert by["fly"]["live_verified"] is True
+    assert "unit-tested only" not in by["learn_move"]["live_note"]
+
+
 def test_every_extract_fix_command_names_a_real_step(monkeypatch):
     from pipeline.rom.extract import STEPS, step_writing
     monkeypatch.setattr(doctor, "_has", lambda *a: False)
@@ -158,3 +164,18 @@ def test_seaglass_records_its_engine():
     from pipeline.rom.engine import ENGINE, engine_mismatch
     from pipeline.rom.profile import load_profile
     assert load_profile(ROM).mechanics["engine"] == ENGINE and engine_mismatch(load_profile(ROM)) is None
+
+
+def test_buy_sell_need_every_mart_layout_key(monkeypatch):
+    from pipeline.rom.profile import load_profile
+    p = load_profile(ROM)
+    p.layouts["Mart"] = {"menu_table": 1, "menu": ["BUY"], "sell_bag_callback": 1}   # no sell_divisor
+    monkeypatch.setattr(doctor, "load_profile", lambda _id: p)
+    by = {t["tool"]: t for t in doctor.diagnose(ROM, ["buy", "sell"])["tools"]}
+    for t in ("buy", "sell"):
+        assert "layout:Mart.sell_divisor" in by[t]["missing"]
+        row = next(r for r in by[t]["requires"] if r["need"] == "layout:Mart.sell_divisor")
+        assert row["fix"]["command"].endswith("--only mart")
+    p.layouts["Mart"]["sell_divisor"] = 4
+    by = {t["tool"]: t for t in doctor.diagnose(ROM, ["buy", "sell"])["tools"]}
+    assert all("layout:Mart.sell_divisor" not in by[t]["missing"] for t in ("buy", "sell"))

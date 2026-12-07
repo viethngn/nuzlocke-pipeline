@@ -236,7 +236,7 @@ def _mon_view(mon, tables) -> dict:
     return {"level": mon.level, "exp": mon.exp, "hp": mon.hp, "max_hp": mon.max_hp,
             "status": decode_status(mon.status)["name"],
             "moves": [tables.move(m).name for m in mon.moves if m],
-            "held_item": tables.item(mon.held_item).name if mon.held_item else None}
+            "held_item": tables.item(mon.held_item).name if mon.held_item else None, "friendship": mon.friendship}
 
 
 def _status1() -> dict:
@@ -248,11 +248,12 @@ def _status1() -> dict:
 
 def set_party_mon(client, profile, tables, slot: int, *, level: int | None = None, exp: int | None = None,
                   exp_to_next: int | None = None, hp: int | None = None, status: str | None = None,
-                  moves: list[str] | None = None, held_item: str | None = None, species: dict | None = None) -> dict:
+                  moves: list[str] | None = None, held_item: str | None = None, species: dict | None = None,
+                  friendship: int | None = None) -> dict:
     """Rewrite party member ``slot`` (0-based) outside a battle: level/exp (the other follows; stats are recomputed from
-    ``species``, extracted/species.json), HP, status, moves (full PP with the member's PP Ups) and held item. The
+    ``species``, extracted/species.json), HP, status, moves (full PP with the member's PP Ups), held item and friendship (an Egg's steps-to-hatch cycles). The
     encrypted substructs are re-encrypted and the checksum rewritten, then the member is decoded back to verify."""
-    from pipeline.state.pokemon import PARTY_MON_SIZE, SUBSTRUCT_ORDER, Mon, decode_party_mon
+    from pipeline.state.pokemon import FRIENDSHIP_OFF, PARTY_MON_SIZE, SUBSTRUCT_ORDER, Mon, decode_party_mon
     from pipeline.state.storage import calc_stats, exp_for_level, level_from_exp
     s = profile.symbols
     if "gPlayerParty" not in s or "gPlayerPartyCount" not in s:
@@ -269,6 +270,8 @@ def set_party_mon(client, profile, tables, slot: int, *, level: int | None = Non
         raise DevError("level is 1..100")
     if moves is not None and not 1 <= len(moves) <= 4:
         raise DevError("give 1..4 moves")
+    if friendship is not None and not 0 <= friendship <= 255:
+        raise DevError("friendship is 0..255")
     exp_mask, item_mask, move_mask, pp_mask = ((0x1FFFFF, 0x3FF, 0x7FF, 0x7F) if profile.layout == "expansion"
                                                else (0xFFFFFFFF, 0xFFFF, 0xFFFF, 0xFF))
     new_moves = [_named("move", m, tables.move_id, tables.move)[1] for m in moves] if moves else None
@@ -310,6 +313,8 @@ def set_party_mon(client, profile, tables, slot: int, *, level: int | None = Non
         put("<I", g + 4, ex, exp_mask)
     if item_id is not None:
         put("<H", g + 2, item_id, item_mask)
+    if friendship is not None:
+        put("<B", g + FRIENDSHIP_OFF, friendship, 0xFF)
     if new_moves:
         for i in range(4):
             mv = new_moves[i] if i < len(new_moves) else None
@@ -345,6 +350,8 @@ def set_party_mon(client, profile, tables, slot: int, *, level: int | None = Non
         want["moves"] = [m.name for m in new_moves]
     if item_id is not None:
         want["held_item"] = tables.item(item_id).name if item_id else None
+    if friendship is not None:
+        want["friendship"] = friendship
     bad = {k: (out["after"][k], v) for k, v in want.items() if out["after"][k] != v}
     if bad:
         raise DevError(f"verification failed (read, wanted): {bad}", out)

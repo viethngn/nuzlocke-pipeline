@@ -69,6 +69,16 @@ def test_wild_encounter_event_and_no_rebuild(tmp_path):
     assert not rebuilt
 
 
+def test_wild_start_with_unread_foe_slot_records_no_error(tmp_path):
+    # live vanilla Emerald: the foe's party read mid-write as the battle opens is a bad-checksum dict, not a Mon
+    half = st("battle", map_=(0, 16), enemy=[{"bad_checksum": True}])
+    rec, d, eng = make(tmp_path, [st(map_=(0, 16))] + [half] * 3 + [st(map_=(0, 16))] * 4)
+    out = rec.around("find_encounter", {"confirm": True},
+                     lambda: {"status": "done", "reason": "battle", "hint": "battle started:"})
+    assert "record_error" not in out, out
+    assert not any(e["type"] == "encounter" for e in events(d))     # judged later, once the foe reads
+
+
 def test_catch_refused_presses_nothing(tmp_path):
     rec, d, eng = make(tmp_path, [st(map_=(0, 16))] + [wild_state()] * 10)
     rec.around("walk_to", {}, lambda: {"status": "interrupted", "reason": "battle", "hint": "battle started:"})

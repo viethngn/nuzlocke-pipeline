@@ -148,7 +148,8 @@ def line_side(t: str) -> str | None:
 class FieldTracker:
     def __init__(self, phrase_check: dict | None = None) -> None:
         # battle_text.json's phrase_check: a phrase whose `rom` fragment is false there may print otherwise on this
-        # ROM, so its weather / terrain change can go unseen. None (no file): every phrase counts as confirmed
+        # ROM, so its weather / terrain change can go unseen; null there (vanilla) = the ROM never prints it.
+        # None (no file): every phrase counts as confirmed
         self.phrase_check = phrase_check or {}
         self.reset()
 

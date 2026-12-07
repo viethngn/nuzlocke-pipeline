@@ -59,6 +59,10 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
     full = only is None
     no_tables = "needs rom_tables in the profile (run `nuz tables`) and a ROM"
 
+    def skip(name: str, why: str):
+        out.skipped[name] = why
+        return ("skipped", why)
+
     def have_sb1() -> bool:
         return "gSaveBlock1Ptr" in out.symbols
 
@@ -148,7 +152,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
     def s_battle_text_wait():   # presses nothing: reads a text page, then an open yes/no box
         if only is None:
             return False
-        return step_battle_text_wait(c, ask, out, RomImage(rom_path) if rom_path is not None else None)
+        return step_battle_text_wait(c, ask, out, RomImage(rom_path) if rom_path is not None else None, profile)
 
     def s_egg_hatch():          # presses nothing: reads the hatch scene at its nickname question
         if only is None:
@@ -183,6 +187,9 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
     def s_run_state():    # never on a real run (discover checks): steps out and back on an open tile, taps R (even times)
         if only is None:
             return False
+        kind = ((profile.mechanics or {}).get("run") or {}).get("kind") if profile is not None else None
+        if kind in ("hold_b", "none"):     # no toggle, so no auto-run byte to find (vanilla: B runs with the shoes)
+            return skip("run_state", f"not applicable: profile mechanics.run.kind is {kind!r}, no auto-run toggle")
         if profile is None:
             out.pending["autoRun"] = "needs the ROM's profile (mechanics.run, dialogue symbols)"
         else:
@@ -208,12 +215,12 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
     def s_learn_move():
         if only is None:
             return False
-        step_learn_move(c, ask, out)
+        step_learn_move(c, ask, out, profile)
 
     def s_conditions():
         if only is None:
             return False
-        step_conditions(c, ask, out, queue_files)
+        step_conditions(c, ask, out, queue_files, profile)
 
     def s_flags():
         if only is None:
@@ -246,6 +253,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
     for name, fn in plan:
         current[0] = name
         before = types.SimpleNamespace(symbols=dict(out.symbols))
+        pending_before = dict(out.pending)
         if progress is not None:
             progress.start(name)
         try:
@@ -255,8 +263,13 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
                 progress.failed(name, e)
             raise
         if progress is not None:
-            if ran is False:
+            added = [v for k, v in out.pending.items() if pending_before.get(k) != v]
+            if ran is False and added:    # returned False after recording why: pending with that message, not skipped
+                progress.pending(name, "; ".join(map(str, added)))
+            elif ran is False:
                 progress.skipped(name)
+            elif isinstance(ran, tuple) and ran[0] == "skipped":
+                progress.skipped(name, ran[1])
             elif isinstance(ran, tuple) and ran[0] == "pending":
                 progress.pending(name, ran[1])
             else:
@@ -288,11 +301,16 @@ def discover(rom_id: str, layout: str | None = None, ask: Ask = input,
         existing = load_profile(rom_id)
     except ProfileError:
         existing = None
+    # never guess the engine: the layout and base come from the profile `nuz onboard` wrote
+    if existing is None or not existing.layout:
+        raise ProfileError(f"no profile with a layout for {rom_id}: run `nuz onboard <rom>` first "
+                           "(discovery never assumes a layout)")
+    from pipeline.rom.symbols import load_and_apply
+    load_and_apply(existing)    # pret symbols the profile lacks (onboarded before an alias existed); None/no-op with no .sym file
     out = out if out is not None else Found()
+    out.sha1 = info.sha1
     pos = None
     if only is not None:
-        if existing is None:
-            raise ProfileError(f"--only needs an existing profile for {rom_id}")
         out.symbols = dict(existing.symbols)
         out.mode_signatures = dict(existing.mode_signatures)
         out.layouts = copy.deepcopy(existing.layouts)  # steps edit nested dicts; the merge needs the old ones intact
@@ -311,11 +329,11 @@ def discover(rom_id: str, layout: str | None = None, ask: Ask = input,
     queue_files = sorted(rom_dir(rom_id).glob("runs/*/discovery_queue.jsonl"))
     sig_path = rom_dir(rom_id) / "flag_signature.json"
     flag_signature = json.loads(sig_path.read_text()) if sig_path.exists() else None
-    layout = layout or (existing.layout if existing else "expansion")
+    layout = layout or existing.layout
 
     def save(found: Found) -> Profile:
         new = Profile(
-            rom_id=rom_id, sha1=info.sha1, base=existing.base if existing else "pokeemerald-expansion",
+            rom_id=rom_id, sha1=info.sha1, base=existing.base,
             layout=layout, symbols=found.symbols, mode_signatures=found.mode_signatures,
             layouts=found.layouts, battle_signatures=found.battle_signatures,
             mechanics=found.mechanics, fingerprint=make_fingerprint(rom_path), verified=False,

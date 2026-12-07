@@ -1,0 +1,16 @@
+{
+ "rom_id": "emerald-us-f3ae0881",
+ "started": "2026-12-06T18:27:46+00:00",
+ "updated": "2026-12-06T18:27:46+00:00",
+ "steps": [
+  {
+   "name": "egg_hatch",
+   "status": "done",
+   "found": [],
+   "evidence": [],
+   "started": "2026-12-06T18:27:46+00:00",
+   "ended": "2026-12-06T18:27:46+00:00"
+  }
+ ],
+ "question": null
+}

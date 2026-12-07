@@ -2060,3 +2060,22 @@ def test_trainer_items_of_two_opponents_match_each_half_of_the_party():     # ta
     assert "unknown" in trainer_items(foe, rows[:1], [], two=True)
     assert "unknown" in trainer_items([NS(species=s, level=lv) for s, lv in a + b], rows, [], two=True)
     assert trainer_items(foe, rows, []) == {"unknown": "no trainer in the ROM's data has this party"}   # read as one
+
+
+def test_trainer_items_unread_bad_checksum_slot_does_not_raise():
+    from pipeline.battle.preview import match_trainers, trainer_items
+    trainers = [{"party": [{"species": 1, "level": 5}], "items": []}]
+    for party in ([{"bad_checksum": True}], [NS(species=1, level=5, slot=0), {"bad_checksum": True}]):
+        assert match_trainers(party, trainers) == []
+        assert trainer_items(party, trainers, []) == {"unknown": "the foe's party is unread"}
+        assert "unread" in trainer_items(party, trainers, [], two=True)["unknown"]
+
+
+def test_item_notes_names_the_hold_effect_in_the_roms_layout(monkeypatch):
+    """Hold effect 28 is vanilla CURE_ATTRACT but expansion MENTAL_HERB: item_notes names it per the tables' layout."""
+    import pipeline.battle.preview as pv
+    monkeypatch.setattr(pv, "_HEAL_BERRIES", {"CURE_ATTRACT": "van {}", "MENTAL_HERB": "exp {}"})
+    f = {"item": "x", "ability": None}
+    for vanilla, want in ((True, "x: van 0"), (False, "x: exp 0")):
+        tables = NS(vanilla=vanilla, item_id=lambda n: 1, item=lambda i: NS(hold_effect=28, hold_param=0))
+        assert pv.item_notes(f, tables) == [want]

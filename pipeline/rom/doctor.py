@@ -45,7 +45,8 @@ PC_NEED = ["mode:pc_storage", "symbol:sBoxCursorArea", "symbol:sBoxCursorPositio
            "symbol:sChooseBoxMenu.curBox", "layout:PCStorage"]
 MART_NEED = ["mode:mart_list", "mode:bag", "symbol:sMartInfo.itemList", "layout:Mart", "symbol:gBagPosition",
              "symbol:gBagPosition.pocket", "layout:FieldMenus", "layout:Bag", "extracted:items", "extracted:places",
-             "symbol:sb1.money", "symbol:sb2.encryptionKey"]
+             "symbol:sb1.money", "symbol:sb2.encryptionKey", "layout:FieldMenus.field_bag_callback"] + [
+    f"layout:Mart.{k}" for k in ("menu_table", "menu", "sell_bag_callback", "sell_divisor")]   # what MartDriver.check requires
 NAMING_NEED = ["mode:naming_screen", "symbol:sNamingCursor", "layout:NamingScreen"]
 # fish reads the bite text only from gTextPrinters (D-124: recorded by hand, no discover step yet)
 FISH_NEED = (CORE + MAP + DIALOGUE + MENUS + ["symbol:gStringVar4", "symbol:gBagPosition", "symbol:gBagPosition.pocket",
@@ -156,8 +157,6 @@ LIVE_UNVERIFIED = {
                  "YES/NO read and mGBA's savegamePath (the run's own battery file) are not live-checked",
     "choose_party": "unit-tested only against expansion 1.9.3's choose-half party menu (CONFIRM in the cursor ring, "
                     "ENTER / NO ENTRY); refused on a real run until the live partner check (plan Task 20)",
-    "fly": "unit-tested only: the Fly map is known by what A on Fly opened and its cursor moves blind (one square a "
-           "2-frame press, assumed); tests/live/test_fly_live.py checks both on a test run (D-297)",
 }
 
 # live-verified for part of their job: still `live_verified: true`, with the note on what is not
@@ -168,7 +167,7 @@ LIVE_PARTIAL = {
             "with the encounter method 'rod'); the text comes from the text printers (gTextPrinters), recorded by hand; Good/Super Rod untested",
     "use_repel": "verified live (Repel: bag 1 -> 0, repel_used event); the repel step counter in RAM was not located",
     "learn_move": "the field's TM / Rare Candy question verified live (Facade replaced Growl via field_learn_move, forget cursor read back); "
-                  "the battle's 'Delete a move?' path is unit-tested only",
+                  "the battle's 'Delete a move?' path verified live (Bite replaced Growl after a grind)",
     "answer_prompt": "verified live for the nickname question (answer no); use_next and shift prompts are unit-tested only",
     "grind": "the cut grind of D-175 (the lead's chosen move, hand-back on danger, cap, blocked move or trainer) is unit-tested "
              "only; the older grind was verified live on Route 102 (7 battles, lead Lv. 10 -> 11)",
@@ -185,6 +184,12 @@ LIVE_PARTIAL = {
 }
 
 M = "in the overworld (anytime)"
+FLAGS_WHEN = ("in the overworld, only after you hand-write roms/<rom-id>/flag_signature.json: JSON with \"set\" (flag numbers "
+              "known to be 1 in this save), \"clear\" (known to be 0) and \"badge_flags\" (the badge flag numbers); without "
+              "it the step does nothing; see another ROM's roms/*/flag_signature.json; money also needs sb2.encryptionKey, "
+              "which `battle_bag` finds")
+BALLS = ("in a wild battle at the action menu with Poké Balls in the bag (on a new game: only once the player has been "
+         "given Poké Balls, so the step cannot run earlier; `nuz dev give-item` needs sb2.encryptionKey, which only this step finds)")
 # requirement (exact key or "symbol:prefix*" style via ORDER below) -> (discover step, game moment)
 PRODUCERS: dict[str, tuple[str, str]] = {
     "symbol:sb1.pos": ("position", "overworld: you walk a few steps when asked"),
@@ -200,15 +205,16 @@ PRODUCERS: dict[str, tuple[str, str]] = {
     "symbol:gStringVar4": ("dialogue", "talk to an NPC when asked"), "symbol:sMenu": ("dialogue", "talk to an NPC when asked"),
     "symbol:gWindows": ("dialogue", "talk to an NPC when asked"),
     "symbol:sLockFieldControls": ("dialogue", "talk to an NPC when asked"),
-    "symbol:sb1.flags": ("flags", M), "symbol:sb1.money": ("flags", M), "mechanics:badge_flags": ("flags", M),
+    "symbol:sb1.flags": ("flags", FLAGS_WHEN), "symbol:sb1.money": ("flags", FLAGS_WHEN),
+    "mechanics:badge_flags": ("flags", FLAGS_WHEN),
     "symbol:gBattleTypeFlags": ("trainer", "a wild battle, then a trainer battle"),
-    "symbol:sb1.bagPokeBalls": ("battle_bag", "in a wild battle at the action menu with Poké Balls in the bag"),
-    "symbol:sb2.encryptionKey": ("battle_bag", "in a wild battle at the action menu with Poké Balls in the bag"),
-    "symbol:gBagPosition.pocket": ("battle_bag", "in a wild battle at the action menu with Poké Balls"),
-    "symbol:gBagPosition": ("battle_bag", "in a wild battle at the action menu with Poké Balls"),
-    "mode:bag": ("battle_bag", "in a wild battle at the action menu with Poké Balls"),
-    "layout:Bag": ("bag", "anytime after battle_bag and `nuz extract` (pure RAM read; put an item in each pocket to verify its name)"),
-    "symbol:gBagPockets": ("bag", "anytime after battle_bag and `nuz extract`"),
+    "symbol:sb1.bagPokeBalls": ("battle_bag", BALLS),
+    "symbol:sb2.encryptionKey": ("battle_bag", BALLS),
+    "symbol:gBagPosition.pocket": ("battle_bag", BALLS),
+    "symbol:gBagPosition": ("battle_bag", BALLS),
+    "mode:bag": ("battle_bag", BALLS),
+    "layout:Bag": ("bag", "anytime after battle_bag (so after the player has Poké Balls) and `nuz extract` (pure RAM read; put an item in each pocket to verify its name)"),
+    "symbol:gBagPockets": ("bag", "anytime after battle_bag (so after the player has Poké Balls) and `nuz extract`"),
     "symbol:gPokemonStoragePtr": ("storage", M), "layout:Storage": ("storage", M),
     "mode:move_forget": ("learn_move", "at a learn-move prompt (\"Delete a move?\")"),
     "symbol:gMoveForgetCursor": ("learn_move", "at a learn-move prompt (\"Delete a move?\")"),
@@ -219,6 +225,7 @@ for _k in ("mode:start_menu", "mode:party_menu", "mode:party_submenu", "mode:fie
            "symbol:sPartySubmenuActions", "symbol:sPartyMenuInternal", "layout:PartyMenuInternal",
            "symbol:gPlayerAvatar", "layout:PlayerAvatar", "layout:FieldMenus"):
     PRODUCERS[_k] = ("field_menus", FIELD)
+PRODUCERS["layout:FieldMenus.field_bag_callback"] = ("field_menus", FIELD)
 for _k in ("symbol:gBattleMons", "layout:BattlePokemon", "symbol:gActionSelectionCursor",
            "symbol:gMoveSelectionCursor", "symbol:gDisplayedStringBattle", "symbol:gBattlerControllerFuncs",
            "battle_sig:action_menu", "battle_sig:move_menu"):
@@ -230,8 +237,8 @@ for _k in PC_NEED:
 for _k in NAMING_NEED:
     PRODUCERS[_k] = ("naming_screen", "with the naming keyboard open (answer yes to a \"give a nickname?\" prompt); the step moves the cursor, "
                                      "presses SELECT, types one character per page and deletes it; it never confirms")
-for _k in ("mode:mart_list", "symbol:sMartInfo.itemList", "layout:Mart"):
-    PRODUCERS[_k] = ("mart", "in front of a Mart clerk, facing them, with an item in the bag; the step first checks in RAM that you "
+for _k in ("mode:mart_list", "symbol:sMartInfo.itemList", "layout:Mart", *(k for k in MART_NEED if k.startswith("layout:Mart."))):
+    PRODUCERS[_k] = ("mart", "in front of a Mart clerk, facing them, with an item in the bag (on a new game: after the player has Poké Balls); the step first checks in RAM that you "
                              "face the clerk (places.json), then presses A only on them, on text-verified entries and the first "
                              "item, never on a YES (nothing is bought or sold)")
 for _k in ("symbol:gMultiUsePlayerCursor", "battle_sig:target_picker", "battle_sig:party_select"):
@@ -252,8 +259,9 @@ def _has(profile, key: str, rom_id: str) -> bool:
     if kind == "symbol":
         return name in profile.symbols
     if kind == "layout":
+        name, _, sub = name.partition(".")        # layout:Mart.sell_divisor: one key of the layout
         v = profile.layouts.get(name)
-        return bool(v and (name != "Bag" or v.get("pockets")))
+        return bool(v and (name != "Bag" or v.get("pockets")) and (not sub or sub in v))
     if kind == "mode":
         return name in profile.mode_signatures
     if kind == "battle_sig":
@@ -299,8 +307,11 @@ def diagnose(rom_id: str, tools: list[str] | None = None) -> dict:
         ok = _has(profile, key, rom_id)
         r = {"need": key, "present": ok}
         if not ok:
+            run_kind = ((profile.mechanics or {}).get("run") or {}).get("kind")
             if key == "mechanics:engine":
                 r["why"] = engine_mismatch(profile)
+            elif key == "layout:AutoRun" and run_kind in ("hold_b", "none"):
+                r["why"] = f"not applicable: mechanics.run.kind is {run_kind!r} (no auto-run toggle)"
             elif key.startswith("extracted:"):
                 from pipeline.rom.extract import step_writing
                 step = step_writing(key.split(":", 1)[1])

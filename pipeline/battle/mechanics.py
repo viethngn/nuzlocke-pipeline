@@ -110,6 +110,17 @@ SETUP_STAGES: dict[str, dict[str, int]] = {
     "EFFECT_GEAR_UP": {"atk": 1, "spa": 1}, "EFFECT_MAGNETIC_FLUX": {"def": 1, "spd": 1},
 }
 EFFECT_MAP.update({e: ("raise", st) for e, st in SETUP_STAGES.items()})
+# Gen 3 differs from the table above (pret battle_scripts_1.s / battle_script_commands.c): Minimize is +1 evasion;
+# Stockpile and Charge change no stat (None).
+SETUP_STAGES_GEN3: dict[str, dict[str, int] | None] = {
+    "EFFECT_MINIMIZE": {"eva": 1}, "EFFECT_STOCKPILE": None, "EFFECT_CHARGE": None}
+
+
+def setup_stages(gen: int = 9) -> dict[str, dict[str, int]]:
+    """SETUP_STAGES as the mechanics generation `gen` plays it."""
+    if gen > 3:
+        return SETUP_STAGES
+    return {e: st for e, st in {**SETUP_STAGES, **SETUP_STAGES_GEN3}.items() if st}
 # A raise with no fixed stage, as a foe's worst case for us: (stages, what is assumed). Not in SETUP_STAGES: our own
 # use of it is not described as these raises.
 FOE_WORST_RAISE = {"EFFECT_ACUPRESSURE": ({"atk": 2, "spa": 2, "spe": 2},
@@ -117,13 +128,13 @@ FOE_WORST_RAISE = {"EFFECT_ACUPRESSURE": ({"atk": 2, "spa": 2, "spe": 2},
                                           "(overstates)")}
 
 
-def raised(boosts: dict, effect: str, ability: str) -> dict:
+def raised(boosts: dict, effect: str, ability: str, gen: int = 9) -> dict:
     """`boosts` after the user's `effect` (SETUP_STAGES or FOE_WORST_RAISE), clamped to +-6: Contrary inverts, Simple
     doubles. Belly Drum sets +6 whatever the ability (the foe's worst case: the game's Contrary handling differs by
     version); a FOE_WORST_RAISE under Contrary lowers one random stat, so no change is its worst case."""
     ab = _n(ability or "")
     k = 1 if effect == "EFFECT_BELLY_DRUM" else -1 if ab == "contrary" else 2 if ab == "simple" else 1
-    stages = SETUP_STAGES.get(effect) or FOE_WORST_RAISE[effect][0]
+    stages = setup_stages(gen).get(effect) or FOE_WORST_RAISE[effect][0]
     if effect in FOE_WORST_RAISE:
         k = max(k, 0)
     out = dict(boosts)
@@ -203,7 +214,7 @@ def norm_move(m) -> dict:
     g = (lambda k, d=None: m.get(k, d)) if isinstance(m, dict) else (lambda k, d=None: getattr(m, k, d))
     t, c = g("type"), g("category")
     if isinstance(t, int):
-        t = TYPE_NAMES.get(t, "???")
+        t = g("type_name") or TYPE_NAMES.get(t, "???")      # a vanilla Move names its own type (ids differ)
     if isinstance(c, int):
         c = CATEGORY_NAMES.get(c, "status")
     return {"name": g("name", "") or "", "type": t or "", "category": (c or "status").lower(),
@@ -713,6 +724,8 @@ def status_move_check(user, target, move, field: dict, rules: dict,
     `why` starts with "probably" when the field (weather/terrain/Safeguard) wasn't read."""
     mv = norm_move(move)
     spec = EFFECT_MAP.get(mv["effect"])
+    if spec and spec[0] == "raise":
+        spec = ("raise", st) if (st := setup_stages(rules.get("gen", 9)).get(mv["effect"])) else None
     ab = _ab(target)
     ignore = _ab(user) in _MOLD
     f = field or {}
@@ -723,7 +736,7 @@ def status_move_check(user, target, move, field: dict, rules: dict,
         if mv["effect"] == "EFFECT_BELLY_DRUM" and user.hp <= user.max_hp // 2:
             return no("needs more than half its max HP")
         now = {s: _boost(user, s) for s in spec[1]}
-        after = raised(now, mv["effect"], getattr(user, "ability", ""))
+        after = raised(now, mv["effect"], getattr(user, "ability", ""), rules.get("gen", 9))
         if after == now:
             return no("no stage can change: " + ", ".join(f"{s} {v:+d}" for s, v in now.items()))
         return {"works": True, "why": "raises: " + ", ".join(f"{s} {now[s]:+d} -> {after[s]:+d}" for s in now

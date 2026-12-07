@@ -9,6 +9,7 @@ from pipeline.rom.charmap import decode_text, encode_text
 from pipeline.rom.discover.core import (
     EWRAM, IDLE_FRAMES, Ask, Found, Snapshot, _read, _vanilla, snapshot,
 )
+from pipeline.rom.symbols import pret_tiebreak
 
 DIALOGUE_SYMBOLS = ("sLockFieldControls", "gStringVar4", "sMenu", "gWindows")
 DIALOGUE_PRIORS = {"sLockFieldControls": 0x03000F2C, "gStringVar4": 0x02021FC4,
@@ -19,6 +20,9 @@ WINDOW_BYTES = 12
 WINDOW_COUNT = 32
 GOOD_BG = {0, 1, 2, 3, 0xFF}
 PICK_NEAR = 0x400
+PRINT_POLL = 10         # frames between checks that the message has finished printing
+PRINT_POLLS = 30        # timeout: 300 frames, the wait that worked live on vanilla Emerald
+B_PRESSES = 8
 
 
 def _prior(name: str) -> int:
@@ -109,6 +113,12 @@ def _record(out: Found, name: str, cands: list[int], size: int, why: str,
             addr_of=lambda a: a) -> int | None:
     prior = _prior(name)
     pick = _pick(cands, prior)
+    pret = None if pick is not None else pret_tiebreak(out.sha1, name, [addr_of(a) for a in cands])
+    if pret is not None:
+        pick = next(a for a in cands if addr_of(a) == pret[0])
+        out.pending.pop(name, None)
+        out.add(name, pret[0], size, why, _fmt_cands(cands), pret[1])
+        return pick
     if pick is None:
         out.pending[name] = (f"{why}; " + (_fmt_cands(cands) if cands else "no candidates")
                              + f"; not unique/near vanilla 0x{prior:08X}")
@@ -116,6 +126,20 @@ def _record(out: Found, name: str, cands: list[int], size: int, why: str,
     out.pending.pop(name, None)
     out.add(name, addr_of(pick), size, why, _fmt_cands(cands), f"vanilla prior 0x{prior:08X}")
     return pick
+
+
+def _wait_printed(c: EmuClient) -> None:
+    """Advance until the message has finished printing: a poll writes no EWRAM byte that earlier polls
+    did not (printing writes new glyph pixels each poll; idle only repeats counters and the arrow blink)."""
+    prev, seen = snapshot(c, (EWRAM,))[EWRAM[0]], set()
+    for i in range(PRINT_POLLS):
+        c.advance(PRINT_POLL)
+        cur = snapshot(c, (EWRAM,))[EWRAM[0]]
+        changed = {k for k in range(len(cur)) if cur[k] != prev[k]} if cur != prev else set()
+        if i >= 2 and changed <= seen:
+            return
+        seen |= changed
+        prev = cur
 
 
 def _player_name(c: EmuClient, ask: Ask, out: Found) -> str:
@@ -158,6 +182,8 @@ def step_dialogue(c: EmuClient, ask: Ask, out: Found) -> bool:
                                    "PC line or player name?); B pressed to back out, nothing selected")
         return False
     out.pending.pop("dialogue", None)
+    _wait_printed(c)            # an A while it still prints only speeds it up and the menu never opens
+    s1 = snapshot(c)
     # The message is up (proof above); this one A closes it and opens the menu. No other A.
     tap("A", 30)
     s2 = snapshot(c)
@@ -166,16 +192,22 @@ def step_dialogue(c: EmuClient, ask: Ask, out: Found) -> bool:
     tap("Up", 10)
     s4 = snapshot(c)
     cursors = [a for a in find_menu_cursor(s2, s3, s4) if menu_struct_ok(s2, a)]
-    s5, locks = s4, []
-    for i in range(6):          # B only: cancels the menu, never selects
+    s5, locks, prev = s4, [], None
+    for _ in range(B_PRESSES):  # B only: cancels the menu, never selects
         tap("B", 30)
         s5 = snapshot(c)
         locks = find_lock_byte([s0, s1, s2, s3, s4, s5])
-        if locks and i >= 1:
+        if locks and locks == prev:     # same set after two presses: a one-off script byte does not end it
             break
+        prev = locks
 
-    ok_lock = _record(out, "sLockFieldControls", locks, 1,
-                      "u8 0 before/after, 1 while the PC message and menu show") is not None
+    lock = _record(out, "sLockFieldControls", locks, 1,
+                   "u8 0 before/after, 1 while the PC message and menu show")
+    ok_lock = lock is not None
+    for _ in range(B_PRESSES):  # leave the overworld unlocked: B until the lock (or every candidate) reads 0
+        if not any(c.read(a, 1)[0] for a in ([lock] if ok_lock else locks or [_prior("sLockFieldControls")])):
+            break
+        tap("B", 30)
     ok_text = _record(out, "gStringVar4", texts, 0x3E8,
                       f"EWRAM buffer holds the encoded name then {PC_PHRASE!r} within "
                       f"{TEXT_GAP} bytes") is not None
