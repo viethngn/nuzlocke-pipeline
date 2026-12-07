@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import re
 
-from pipeline.rom.hold_effects import HOLD_EFFECT_IDS, hold_effect_name
+from pipeline.rom.hold_effects import HOLD_EFFECT_IDS, hold_effect_name, hold_effect_names
 from pipeline.rom.tables import POCKET_NAMES, _addr
 from pipeline.world.rom_image import ROM_BASE
 
@@ -48,6 +48,8 @@ def is_tm(rom, tables, item_id: int) -> bool:
     addr, stride, count = _items(tables)
     if item_id < 0 or (count and item_id >= count):
         return False
+    if getattr(tables, "from_layout", False):       # the pocket as RomTables reads it, TM/HM's number from the layout
+        return tables.item(item_id).pocket == tables._L["item"]["pockets"]["POCKET_TM_HM"]
     return rom.u8(addr + item_id * stride + pocket_off(tables)) == POCKET_TM_HM
 
 
@@ -210,10 +212,10 @@ def find_exp_share(rom, tables) -> dict:
     iid = tables.item_id("Exp. Share")
     if iid is None:
         return {"kind": "none", "evidence": ["no item named Exp. Share in the item table"]}
-    it = tables.item(iid)
-    if it.pocket != _KEY:
+    it, pockets = tables.item(iid), getattr(tables, "pocket_names", POCKET_NAMES)
+    if pockets.get(it.pocket) != POCKET_NAMES[_KEY]:
         return {"kind": "held", "item": iid, "flag": None,
-                "evidence": [f"Exp. Share (item {iid}) is in pocket {POCKET_NAMES.get(it.pocket, it.pocket)}, not "
+                "evidence": [f"Exp. Share (item {iid}) is in pocket {pockets.get(it.pocket, it.pocket)}, not "
                              "Key Items: a held item"]}
     out = {"kind": "party", "item": iid, "flag": None}
     fn = it.field_use_func
@@ -416,12 +418,12 @@ def _vanilla_item_checks(rep, data: dict) -> None:
 # -- items.json --------------------------------------------------------------------------
 
 def item_entry(i: int, name: str, description: str, raw: dict, tm_move: tuple[int, str] | None,
-               sources: list[dict], layout: str | None = None) -> dict:
+               sources: list[dict], layout: str | dict | None = None, pockets: dict | None = None) -> dict:
     he = raw.get("hold_effect")
     ptr = raw.get("field_use_func")
     e = {
         "id": i, "name": name,
-        "pocket": POCKET_NAMES.get(raw.get("pocket", 0), str(raw.get("pocket", 0))),
+        "pocket": (pockets or POCKET_NAMES).get(raw.get("pocket", 0), str(raw.get("pocket", 0))),
         "price": raw.get("price"), "description": description,
         "hold_effect": he, "hold_effect_name": hold_effect_name(he, layout) if he is not None else None,
         "hold_param": raw.get("hold_param"), "battle_usage": raw.get("battle_usage"),
@@ -441,18 +443,21 @@ def decode_items(ctx, fields: dict[str, int], sources: dict[int, list[dict]]) ->
     tms = tm_moves(rom, t)
     out: dict = {}
     gen = int((getattr(ctx.profile, "mechanics", None) or {}).get("gen", 9))
-    vanilla = getattr(t, "vanilla", False)
+    vanilla, layout = getattr(t, "vanilla", False), getattr(t, "from_layout", False)
+    he_names = "vanilla" if vanilla else hold_effect_names(ctx.profile) if layout else None
     for i in range(1, count):
         it = t.item(i)
         if not it.name:
             continue                                     # blank name = unused id
-        if vanilla:                                      # layout offsets, read by RomTables (no fling power in Gen 3)
+        if vanilla or layout:                            # layout offsets, read by RomTables (no fling power in Gen 3)
             raw = {k: getattr(it, k) for k in ("pocket", "price", "hold_effect", "hold_param", "battle_usage",
-                                                "field_use", "importance", "field_use_func")}
+                                                "field_use", "importance", "field_use_func")
+                   + (("fling_power",) if layout else ())}
         else:
             raw = read_item_fields(rom, addr + i * stride, fields)
         tm = (tms[i], t.move(tms[i]).name) if i in tms else None
-        e = item_entry(i, it.name, it.description, raw, tm, sources.get(i, []), "vanilla" if vanilla else None)
+        e = item_entry(i, it.name, it.description, raw, tm, sources.get(i, []), he_names,
+                       getattr(t, "pocket_names", None))
         # vanilla battleUsage is ITEM_B_USE_MEDICINE/OTHER, not EFFECT_ITEM_*: the effect lives in gItemEffectTable,
         # not decoded yet, so effect stays {} rather than a guess from the expansion rules
         e["effect"], e["effect_source"] = ({}, {}) if vanilla else decode_effect(e, gen)
@@ -468,9 +473,10 @@ def step_items(ctx) -> None:
 
     rep = ctx.report
     tab = ctx.profile.rom_tables["items"]
-    vanilla = getattr(ctx.tables, "vanilla", False)
-    if vanilla:     # struct offsets from layout_pokeemerald.json, read by RomTables.item: nothing to find
-        fields, evidence = {}, [f"vanilla struct Item ({ctx.tables._L['item']['size']} bytes) at the layout offsets"]
+    vanilla, layout = getattr(ctx.tables, "vanilla", False), getattr(ctx.tables, "from_layout", False)
+    if vanilla or layout:     # struct offsets from the layout file, read by RomTables.item: nothing to find
+        fields, evidence = {}, [f"{'vanilla struct Item' if vanilla else 'ItemInfo'} ({ctx.tables._L['item']['size']} "
+                                "bytes) at the layout offsets"]
     else:
         fields, evidence, problems = find_item_fields(ctx.rom, ctx.tables)
         for p in problems:
@@ -506,8 +512,13 @@ def step_items(ctx) -> None:
         return
     by_name = {v["name"]: v for v in data.values()}
     pb = by_name.get("Poké Ball", {})
-    rep.check("Poké Ball price 200 in the balls pocket",
-              pb.get("price") == 200 and pb.get("pocket") == POCKET_NAMES[_BALL])
+    if layout:      # the offsets are the layout's; a hack may reprice the Poké Ball
+        rep.check("Poké Ball priced, in the balls pocket, Master Ball free",
+                  bool(pb.get("price")) and pb.get("pocket") == POCKET_NAMES[_BALL]
+                  and by_name.get("Master Ball", {}).get("price") == 0)
+    else:
+        rep.check("Poké Ball price 200 in the balls pocket",
+                  pb.get("price") == 200 and pb.get("pocket") == POCKET_NAMES[_BALL])
     rep.check("Leftovers hold effect LEFTOVERS", by_name.get("Leftovers", {}).get("hold_effect_name") == "LEFTOVERS")
     rep.check("Choice Band hold effect CHOICE_BAND",
               by_name.get("Choice Band", {}).get("hold_effect_name") == "CHOICE_BAND")
@@ -546,7 +557,8 @@ def step_items(ctx) -> None:
         "effect anchors": ", ".join(anchors),
         "items.json entries": len(data),
         "with a source": sum(1 for v in data.values() if v["sources"]),
-        "struct": f"anchored on the name; the struct starts {ITEM_NAME_ANCHOR_TO_STRUCT:#x} before it, "
+        "struct": "ItemInfo at the offsets of the engine's layout file (D-406)" if layout else
+                  f"anchored on the name; the struct starts {ITEM_NAME_ANCHOR_TO_STRUCT:#x} before it, "
                   f"size {STRUCT_SIZE:#x} (D-084)",
         "field offsets (name-relative)": ", ".join(f"{k} {v:+#x}" for k, v in fields.items()),
         "hold effects without a name in hold_effects.py": unknown or "none",

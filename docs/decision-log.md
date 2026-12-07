@@ -4417,3 +4417,18 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** a `MOVE_TARGET_KINDS` kind for 1.15.2 (the brief's wording). This was deferred to Task 9 by ruling, so seats.py and preview_doubles.py are unchanged.
 - **Cost if wrong / revisit when:** `is_tm`, `pocket_off`, `find_item_fields` and pocket names in `extract/items.py` still assume Seaglass's name-anchored items (Task 4). `Move.secondary` effect ids and evolution method ids are in the 1.15.2 id space, and the battle code that maps them comes in later tasks.
 - **Refs:** pipeline/rom/tables.py, pipeline/rom/extract/items.py (`tm_moves`), pipeline/cli.py (`cmd_tables`), tests/test_tables_1_15.py
+
+### D-406 · 2026-12-08 · `nuz extract` part 1 on 1.15.2: species, items, learnsets and evolutions in Seaglass's keys
+- **By:** claude (plan Task 4)
+- **Scope:** milestone M6; rom:pokemon-hns-79ee6df0
+- **Decision:**
+  - `run_extract` lets a `from_layout` profile (1.15.2 on) run every step past a missing required table, as vanilla does (D-378): the table is reported `NOT FOUND` and the exit status is 1. On H&S the tables not found yet are region_map_names, trainers, trainer_class_names and std_scripts (Tasks 5 and 6).
+  - species.json: growth rate and exp yield (u16, hns include/pokemon.h:406) at the layout's offsets. Evolution method names come from the profile's engine data (`evo_methods.method_names`). Each evolution carries `conditions` [{condition: IF_*, args}] only on 1.15.2. Unnamed ids are skipped and forms kept, as on Seaglass.
+  - items.json: on 1.15.2 the item fields come from `RomTables.item` (layout offsets), not from `find_item_fields`, and fling power is read too. Hold-effect names come from the engine data (`hold_effects.hold_effect_names`). `is_tm` and the Exp. Share check use the pocket as RomTables reads it.
+  - Pocket names: `RomTables.pocket_names` = `tables.layout_pocket_names(layout item.pockets)` on 1.15.2. The five shared POCKET_* enums keep Seaglass's names, and any other pocket gets its enum name in title case (H&S: 0 Items, 1 Medicine, 2 Poké Balls, 3 TM/HM, 4 Berries, 5 Key Items). There is no hack list in pipeline/. `tables_json` uses it too.
+  - learnsets.json: the teachable-list finder is unchanged. On 1.15.2 a check confirms that the offset it finds is the layout's (0x9c on H&S).
+  - The Poké Ball item check on 1.15.2 is "priced, in the balls pocket, Master Ball free" instead of "price 200": H&S prices it 100 (hns src/data/items.h).
+- **Why:** H&S stopped at the missing tables, and the 1.9.3 item finder could not read its 44-byte ItemInfo. Values checked on the ROM: Bulbasaur 45/49/49/45/65/65, EVO_LEVEL 16 into Ivysaur; Cyndaquil, Totodile and Chikorita present; 1427 species; Pound 40/100/35 EFFECT_HIT TARGET_SELECTED; Tm01 (582) Focus Punch; Leftovers LEFTOVERS 41/10; Potion in Medicine with heal_hp 20; Wurmple's conditions IF_PID_UPPER_MODULO_10_GT/LT.
+- **Alternatives:** the ROM's own pocket strings (bag menu) were rejected because they would give names other than Seaglass's for the same pockets.
+- **Cost if wrong / revisit when:** battle_facts still fails on H&S: its move-target anchors are 1.9.3 bits (Task 9). `battle/use_item.py` still names pockets with `POCKET_NAMES` (play side, Task 10). A re-extract of Seaglass and vanilla gives the same extracted/ files.
+- **Refs:** pipeline/rom/extract/{__init__,species,items,learnsets}.py, pipeline/rom/{tables,evo_methods,hold_effects}.py, tests/test_extract_1_15_basic.py, roms/pokemon-hns-79ee6df0/profile.json

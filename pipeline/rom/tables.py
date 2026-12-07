@@ -84,6 +84,14 @@ ITEM_NAME_LEN = 44           # ItemInfo.name; pad bytes are zero
 ITEM_DESC_OFF = -0x08        # ItemInfo.description ptr, relative to the NAME anchor (D-084); confirmed on Potion/Poke Ball
 DESC_MAX = 400               # longest description read
 POCKET_NAMES = {1: "Items", 2: "Poké Balls", 3: "TM/HM", 4: "Berries", 5: "Key Items"}
+_POCKET_ENUMS = ("POCKET_ITEMS", "POCKET_POKE_BALLS", "POCKET_TM_HM", "POCKET_BERRIES", "POCKET_KEY_ITEMS")
+
+
+def layout_pocket_names(pockets: dict[str, int]) -> dict[int, str]:
+    """POCKET_* enum (layout item.pockets, patch merged) -> the names above; another pocket gets its enum name in
+    title case (POCKET_MEDICINE -> Medicine)."""
+    named = dict(zip(_POCKET_ENUMS, POCKET_NAMES.values()))
+    return {v: named.get(k, k.removeprefix("POCKET_").replace("_", " ").title()) for k, v in pockets.items()}
 
 # MoveInfo (stride is discovered; 0x38 on Seaglass). Offsets confirmed on Seaglass anchors.
 MOVE_EFFECT_OFF = 0x08       # u16
@@ -367,6 +375,7 @@ class RomTables:
         self.from_layout = from_layout(profile)
         self._L = load_layout(profile).structs if self.vanilla or self.from_layout else None
         self.type_names = VANILLA_TYPE_NAMES if self.vanilla else TYPE_NAMES
+        self.pocket_names = layout_pocket_names(self._L["item"]["pockets"]) if self.from_layout else POCKET_NAMES
 
     def _t(self, name: str) -> tuple[int, int, int]:
         t = self.profile.rom_tables.get(name)
@@ -776,7 +785,7 @@ def tables_json(rom: RomImage, profile: Profile) -> dict:
             continue
         pocket = it.pocket   # read at fields["pocket"] or the D-084 offset, as pocket_off does
         mv = tms.get(i)
-        items.append({"id": i, "name": it.name, "pocket": POCKET_NAMES.get(pocket, str(pocket)),
+        items.append({"id": i, "name": it.name, "pocket": t.pocket_names.get(pocket, str(pocket)),
                       "tm_move": t.move(mv).name if mv else None, "description": it.description})
     out["items"] = items
     out["abilities"] = [{"id": a.id, "name": a.name}

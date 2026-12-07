@@ -1,0 +1,361 @@
+{
+  "rom_id": "pokemon-hns-79ee6df0",
+  "sha1": "79ee6df0869c1773c8c6a5f764afc1f8d833d8bb",
+  "base": "unknown",
+  "layout": "expansion",
+  "verified": false,
+  "fingerprint": {
+    "offset": 1048576,
+    "hex": "0a495cf03df9f0bcbb46b246a946a046f0bc01bc0047c046640c0002f0d0d60864a703024c0200024e0200023e3f000030b5104b1b780006000edb070bd58400"
+  },
+  "mode_signatures": {},
+  "hack_features": {},
+  "rom_tables": {
+    "species": {
+      "addr": "0x087E6544",
+      "stride": 268,
+      "count": 1524,
+      "named": 1427,
+      "evidence": [
+        "BULBASAUR@0x087e667c IVYSAUR@+0x10c; entry = name - 0x2c; id 0 = entry - stride",
+        "table size 1524 (highest id + 1), 1427 named species; blank names are unused ids",
+        "levelUpLearnset @0x98, evolutions @0xa4 (layout): 1427 named species, 0 failing the learnset / evolution structure check; Bulbasaur evolves EVO_LEVEL 1 at 16 into 2: True",
+        "teachableLearnset @0x9c: Torchic pointer to a 0xFFFF-ended move list mostly of TM/HM moves"
+      ],
+      "fields": {
+        "levelUpLearnset": 152,
+        "evolutions": 164,
+        "teachableLearnset": 156
+      }
+    },
+    "moves": {
+      "addr": "0x087B5C68",
+      "stride": 68,
+      "count": 867,
+      "evidence": [
+        "name pointers to POUND/KARATE CHOP/DOUBLE SLAP at 0x087b5cac stride 0x44; id 0 = entry - stride"
+      ]
+    },
+    "abilities": {
+      "addr": "0x08D35734",
+      "stride": 28,
+      "count": 311,
+      "evidence": [
+        "STENCH@0x08d35750 DRIZZLE@+0x1c"
+      ]
+    },
+    "items": {
+      "addr": "0x0878EFC0",
+      "stride": 44,
+      "count": 901,
+      "named": 900,
+      "anchors": {
+        "POK\u00e9 BALL": 1,
+        "GREAT BALL": 2
+      },
+      "evidence": [
+        "name pointers to POK\u00e9 BALL/GREAT BALL/ULTRA BALL at 0x0878f000 stride 0x2c (layout size); entry = slot - 0x14; id 0 '????????'",
+        "table size 901: entries up to the first without a valid name pointer"
+      ]
+    },
+    "type_chart": {
+      "addr": "0x08475D1C",
+      "stride": 84,
+      "count": 21,
+      "evidence": [
+        "21x21 u32 block matching the Gen 9 chart in >=18 rows; Normal->Ghost 0, Fighting->Normal 0x2000"
+      ]
+    },
+    "tm_moves": {
+      "addr": "0x0878EE2C",
+      "stride": 4,
+      "count": 101,
+      "evidence": [
+        "entry 0 {0, 0}, entry 1 TM01 (item 582) -> move 264 (Focus Punch), entry 2 TM02 (item 583); 100 machines (item in the TM/HM pocket 3, valid move)"
+      ]
+    },
+    "map_groups": {
+      "addr": "0x092DF5A4",
+      "groups": [
+        71,
+        5,
+        5,
+        6,
+        5,
+        29,
+        9,
+        10,
+        6,
+        6,
+        6,
+        5,
+        5,
+        7,
+        6,
+        9,
+        7,
+        18,
+        10,
+        7,
+        1,
+        7,
+        35,
+        28,
+        91,
+        5,
+        15,
+        1,
+        6,
+        15,
+        108
+      ],
+      "evidence": [
+        "31 consecutive pointers at 0x092df5a4, each to an array of map-header pointers; 544 headers all with a layout pointer (width/height 1..1024) and an events pointer in ROM or 0"
+      ]
+    },
+    "createmon_native": {
+      "addr": "0x0A20B30D",
+      "count": 43,
+      "evidence": [
+        "callnative 0x0a20b30d followed by inline side=0 slot=6 in 43 places (next most common: 6)"
+      ]
+    },
+    "object_item_native": {
+      "addr": "0x0816799D",
+      "item_bound": 900,
+      "evidence": [
+        "the native bounds the item id at 900 (`item >= bound -> 1`)",
+        "script at 0x08350dc4: callnative 0x0816799d then setorcopyvar 0x8000<-VAR_RESULT, 0x8001<-0x8009, callstd STD_FIND_ITEM; the native loads u16 @0xE and u8 @0xA of the object template (item, quantity nibble)"
+      ]
+    },
+    "static_mon_special": {
+      "addr": "0x000001EB",
+      "evidence": [
+        "special 0x1eb follows `setvar 0x8004 species; setvar 0x8005 level; setvar 0x8006 item` in 35 places with 26 distinct species"
+      ]
+    },
+    "tile_attributes": {
+      "addr": "0x087B3CB4",
+      "count": 244,
+      "encounter": [
+        2,
+        3,
+        5,
+        6,
+        8,
+        11,
+        12,
+        16,
+        17,
+        18,
+        21,
+        34,
+        36,
+        37,
+        42,
+        201,
+        215,
+        216
+      ],
+      "surfable": [
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        25,
+        34,
+        42,
+        44,
+        45,
+        80,
+        81,
+        82,
+        83,
+        108,
+        109,
+        111,
+        241
+      ],
+      "basis": "the one 4-aligned table of bytes 0..7 with MB_NORMAL bits 0-1 clear, tall/long grass bit 0, surfable water bit 1, and a literal-pool word pointing at it (5 words, first at 0x08188370)"
+    }
+  },
+  "layouts": {},
+  "battle_signatures": {},
+  "mechanics": {
+    "engine": "pokeemerald-expansion 1.15.2",
+    "field_moves": {
+      "rule": null,
+      "badges": {
+        "Cut": 1,
+        "Flash": 2,
+        "Rock Smash": 3,
+        "Strength": 4,
+        "Surf": 5,
+        "Fly": 6,
+        "Dive": 7,
+        "Waterfall": 8
+      },
+      "evidence": {
+        "Cut": "base reference, not read from this ROM",
+        "Flash": "base reference, not read from this ROM",
+        "Rock Smash": "base reference, not read from this ROM",
+        "Strength": "base reference, not read from this ROM",
+        "Surf": "base reference, not read from this ROM",
+        "Fly": "base reference, not read from this ROM",
+        "Dive": "base reference, not read from this ROM",
+        "Waterfall": "base reference, not read from this ROM",
+        "rule": "no single rule: the obstacle scripts' checks are none"
+      }
+    },
+    "move_targets": {
+      "kind": "unknown",
+      "checked": {
+        "Tackle": 1,
+        "Counter": 3,
+        "Acupressure": 10,
+        "Outrage": 5,
+        "Rock Slide": 6,
+        "Swords Dance": 7,
+        "Earthquake": 11,
+        "Spikes": 13,
+        "Helping Hand": 8,
+        "Haze": 12
+      },
+      "evidence": [
+        "Tackle (move 33) target 1, expected 0",
+        "Counter (move 68) target 3, expected 1",
+        "Acupressure (move 367) target 10, expected 144",
+        "Outrage (move 200) target 5, expected 4",
+        "Rock Slide (move 157) target 6, expected 8",
+        "Swords Dance (move 14) target 7, expected 16",
+        "Earthquake (move 89) target 11, expected 32",
+        "Spikes (move 191) target 13, expected 64",
+        "Helping Hand (move 270) target 8, expected 128",
+        "Haze (move 114) target 12, expected 272",
+        "mismatch: Tackle, Counter, Acupressure, Outrage, Rock Slide, Swords Dance, Earthquake, Spikes, Helping Hand, Haze"
+      ]
+    },
+    "move_fields": {
+      "kind": "verified",
+      "checked": {
+        "Pound": [
+          40,
+          1,
+          0,
+          35,
+          0
+        ],
+        "Ember": [
+          40,
+          11,
+          1,
+          25,
+          0
+        ],
+        "Thunderbolt": [
+          90,
+          14,
+          1,
+          15,
+          0
+        ],
+        "Quick Attack": [
+          40,
+          1,
+          0,
+          30,
+          1
+        ],
+        "Water Gun": [
+          40,
+          12,
+          1,
+          25,
+          0
+        ],
+        "Surf": [
+          90,
+          12,
+          1,
+          15,
+          0
+        ],
+        "Flamethrower": [
+          90,
+          11,
+          1,
+          15,
+          0
+        ],
+        "Ice Beam": [
+          90,
+          16,
+          1,
+          10,
+          0
+        ],
+        "Earthquake": [
+          100,
+          5,
+          0,
+          10,
+          0
+        ],
+        "Psychic": [
+          90,
+          15,
+          1,
+          10,
+          0
+        ],
+        "Extreme Speed": [
+          80,
+          1,
+          0,
+          5,
+          2
+        ],
+        "Swords Dance": [
+          0,
+          1,
+          2,
+          20,
+          0
+        ]
+      },
+      "evidence": [
+        "12 of 12 anchor moves match (need more than half)"
+      ]
+    },
+    "exp_share": {
+      "kind": "party",
+      "item": 461,
+      "flag": 2408,
+      "evidence": [
+        "Exp. Share (item 461) is a key item; field-use function 0x0816d655 calls 0x080cb098 (IsGen6ExpShareEnabled = FlagGet(0x968) via 0x0811e8d4) and later 0x0811e81c(0x968) (FlagToggle): I_EXP_SHARE_FLAG = 0x968"
+      ]
+    },
+    "field_poison": {
+      "kind": "steps",
+      "evidence": [
+        "EventScript_FieldPoison at 0x083356ed is loaded from 0x08137a9c: the step code is compiled (OW_POISON_DAMAGE < GEN_5)"
+      ]
+    },
+    "exp_candy": {
+      "addr": 142499584,
+      "values": [
+        100,
+        800,
+        3000,
+        10000,
+        30000
+      ],
+      "evidence": [
+        "Exp. Candy field-use function 0x0816E025 stores callback 0x081A34E5, which reads 0x087E5F00 as a table indexed by hold_param - 1 at 0x081A3792, 0x081A37CC: the only such table within 0x600 bytes holding 5 increasing u32 <= 1640000"
+      ]
+    }
+  },
+  "symbols": {}
+}
