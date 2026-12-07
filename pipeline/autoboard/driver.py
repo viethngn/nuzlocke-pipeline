@@ -10,6 +10,7 @@ import contextlib
 import io
 import json
 import sys
+import traceback
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -22,6 +23,7 @@ from pipeline.rom.extract import run_extract
 from pipeline.rom.identify import identify
 from pipeline.rom.layout import LAYOUT_FILES, LayoutSpec
 from pipeline.rom.onboard import onboard, rom_id_for
+from pipeline.rom.profile import ProfileError, load_profile, save_profile
 from pipeline.rom.tables import discover_tables
 from pipeline.run import context
 from pipeline.world.rom_image import RomImage
@@ -52,11 +54,24 @@ def pick_layout(rom: RomImage, measured: dict | None = None) -> tuple[str, str] 
 
 
 def _quiet(fn, *a) -> tuple[int, str]:
-    """fn's exit code and everything it printed."""
+    """fn's exit code and everything it printed; an exception is exit 1 with its traceback."""
     out = io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-        code = fn(*a)
+        try:
+            code = fn(*a)
+        except Exception:  # noqa: BLE001 - the stop note keeps what it printed and why it failed
+            traceback.print_exc()
+            code = 1
     return code, out.getvalue()
+
+
+def _onboard(rom_path: Path, layout: str) -> int:
+    """onboard keeps an existing profile's layout: a skeleton (checked to have no data) takes the pick."""
+    prof = load_profile(onboard(rom_path, layout))
+    if prof.layout != layout:
+        prof.layout = layout
+        save_profile(prof)
+    return 0
 
 
 def phase_static(ctx: Ctx) -> bool:
@@ -70,13 +85,18 @@ def phase_static(ctx: Ctx) -> bool:
         ctx.state.notes.append(f"static: engine not supported: no layout matches (strides found per layout: "
                                f"{measured})")
         return False
+    # checked before onboard: onboard applies pret symbols on a known SHA-1, so afterwards a skeleton has data too
     try:
-        _quiet(onboard, ctx.rom_path, picked[0])
-    except ValueError as e:
-        ctx.state.notes.append(f"static: onboard failed: {e}")
+        prof = load_profile(ctx.rom_id)
+    except ProfileError:
+        prof = None
+    if prof and (prof.rom_tables or prof.symbols) and prof.layout != picked[0]:
+        ctx.state.notes.append(f"static: profile layout {prof.layout} differs from the picked {picked[0]}: remove "
+                               f"roms/{ctx.rom_id}/profile.json or fix the layout")
         return False
     ctx.state.notes.append(f"static: layout {picked[0]} ({picked[1]})")
-    for name, fn, args in (("nuz tables", cmd_tables, (argparse.Namespace(rom_id=ctx.rom_id, json=False),)),
+    for name, fn, args in (("nuz onboard", _onboard, (ctx.rom_path, picked[0])),
+                           ("nuz tables", cmd_tables, (argparse.Namespace(rom_id=ctx.rom_id, json=False),)),
                            ("nuz extract", run_extract, (ctx.rom_id, None))):
         code, out = _quiet(fn, *args)
         if code != 0:
