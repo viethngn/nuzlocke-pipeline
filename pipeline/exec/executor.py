@@ -9,7 +9,7 @@ from pipeline.exec.fishing import FishingMixin
 from pipeline.exec.fly import FlyMixin
 from pipeline.exec.grind import GrindMixin
 from pipeline.exec.items import ItemsMixin
-from pipeline.exec.navigator import (_DIRS, DELTA, _FACINGS, RANGED_TYPES, beaten_unknown, _offmap_ok, double_walls, ledge_landing, plan_path,
+from pipeline.exec.navigator import (_DIRS, DELTA, _FACINGS, RANGED_TYPES, beaten_unknown, _offmap_ok, double_walls, ledge_landing, plan_path, stairs_landing,
                                      armed_values, live_triggers, map_var, sight_tiles, still_objects, trigger_runs, trigger_view)
 from pipeline.exec.mart import MartMixin
 from pipeline.exec.menus import mark_start_menu
@@ -1448,9 +1448,19 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             world = self.world_cache.get(self.client, self.profile, self.rom, s)
             here, nxt = (s.x, s.y), (s.x + dx, s.y + dy)
             plan_route(s, goal, d, nxt)
+            # sideways stairs turn this press diagonal: the landing is the tile it reaches (as _path_positions)
+            stairs = None if self._is_surfing(s) is True else stairs_landing(world, *here, dx, dy, KEY_TO_ARROW[d],
+                                                                             s.elevation)
+            if stairs is False:
+                return res("failed", "blocked", s, f"sideways stairs at {here} turn the press {d} diagonal, onto a tile "
+                           "off the map or a collision tile the tools do not walk onto; nothing pressed for it",
+                           blocked=[*here, d])
+            if stairs:
+                nxt = stairs[:2]
             # every tile this press can carry you to: a ledge's landing, then ice or a current pushing on
             chain = [nxt]
-            land = ledge_landing(world, *nxt, dx, dy, KEY_TO_ARROW[d], s.elevation) if world.in_bounds(*nxt) else None
+            land = ledge_landing(world, *nxt, dx, dy, KEY_TO_ARROW[d], s.elevation) \
+                if world.in_bounds(*nxt) and not stairs else None
             if land:
                 chain.append(land[:2])
             while len(chain) < MAX_STEP_COUNT and world.in_bounds(*chain[-1]):
@@ -1473,7 +1483,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                     "ride (travel_to rides the Mach Bike over cracked floors and up muddy slopes). Nothing was pressed for "
                     "it", blocked=[*here, d])
             # a rotating gate's arm across this move (judged only when normal collision lets the step through)
-            turn = room.move_effect(nxt, d, orient, solid(world)) if room and land is None and world.in_bounds(*nxt) \
+            turn = room.move_effect(nxt, d, orient, solid(world)) if room and land is None and not stairs \
+                and world.in_bounds(*nxt) \
                 and not world.tile(*nxt)[1] else None
             if turn is not None and turn[1] is None:
                 gx, gy, _ = room.gates[turn[0]]
@@ -1510,9 +1521,10 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 return res("interrupted", a[0], s, a[1], **a[2])
             # a surfer's press may land him on the shore: land tiles are judged as "land", water as "water";
             # an unread surf state (None) checks water too: an unknown is never treated as safe
-            # and so does a clear read of a surf bit not yet confirmed on this ROM; underwater, seaweed is water's
+            # and so does a clear read of a surf bit not yet confirmed on this ROM; underwater, seaweed is water's;
+            # a stairs diagonal can land a walker on water, which rolls water encounters (hns src/wild_encounter.c:878)
             for method in (("land", "water") if self._is_surfing(s) is not False or not self._surf_bit_confirmed()
-                           or self._is_underwater(s, world)[0] else ("land",)):
+                           or self._is_underwater(s, world)[0] or stairs else ("land",)):
                 if any(world.in_bounds(*p) and world.encounter_kind(*p) == method for p in chain):
                     why = self._encounter_why(s, confirm, method)
                     if why and why.startswith("encounter_at_risk"):
