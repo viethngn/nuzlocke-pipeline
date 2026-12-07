@@ -15,7 +15,7 @@ from __future__ import annotations
 from collections import Counter
 
 from pipeline.rom.charmap import PLACEHOLDER, decode_text, encode_text
-from pipeline.rom.extract.script import FLOW_STOP, Cmd, decode_at, load_cmds, walk
+from pipeline.rom.extract.script import FLOW_STOP, Cmd, decode_at, cmds_for, walk
 from pipeline.rom.tables import _addr
 from pipeline.world.behaviors import MB_PC
 from pipeline.world.mapdata import read_grid
@@ -100,7 +100,7 @@ def sign_text(rom, script: int, cmds) -> str | None:
 def find_places(rom, profile, maps, events: list[dict]) -> dict:
     from pipeline.world.mapdata import MAP_HEADER_SIZE, decode_map_header
 
-    cmds = load_cmds()
+    cmds = cmds_for(profile)
     std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
     objs: dict[str, list] = {}
     counts: Counter = Counter()

@@ -1,0 +1,10636 @@
+{
+ "1": {
+  "name": "BULBASAUR",
+  "types": [
+   "Grass",
+   "Poison"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 49,
+   "def": 49,
+   "spa": 65,
+   "spd": 65,
+   "spe": 45
+  },
+  "abilities": [
+   "OVERGROW"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 64,
+  "family": 1,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 16,
+    "target": 2,
+    "target_name": "IVYSAUR"
+   }
+  ]
+ },
+ "2": {
+  "name": "IVYSAUR",
+  "types": [
+   "Grass",
+   "Poison"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 62,
+   "def": 63,
+   "spa": 80,
+   "spd": 80,
+   "spe": 60
+  },
+  "abilities": [
+   "OVERGROW"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 141,
+  "family": 1,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 32,
+    "target": 3,
+    "target_name": "VENUSAUR"
+   }
+  ]
+ },
+ "3": {
+  "name": "VENUSAUR",
+  "types": [
+   "Grass",
+   "Poison"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 82,
+   "def": 83,
+   "spa": 100,
+   "spd": 100,
+   "spe": 80
+  },
+  "abilities": [
+   "OVERGROW"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 208,
+  "family": 1,
+  "evolutions": []
+ },
+ "4": {
+  "name": "CHARMANDER",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 39,
+   "atk": 52,
+   "def": 43,
+   "spa": 60,
+   "spd": 50,
+   "spe": 65
+  },
+  "abilities": [
+   "BLAZE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 65,
+  "family": 4,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 16,
+    "target": 5,
+    "target_name": "CHARMELEON"
+   }
+  ]
+ },
+ "5": {
+  "name": "CHARMELEON",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 58,
+   "atk": 64,
+   "def": 58,
+   "spa": 80,
+   "spd": 65,
+   "spe": 80
+  },
+  "abilities": [
+   "BLAZE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 142,
+  "family": 4,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 36,
+    "target": 6,
+    "target_name": "CHARIZARD"
+   }
+  ]
+ },
+ "6": {
+  "name": "CHARIZARD",
+  "types": [
+   "Fire",
+   "Flying"
+  ],
+  "base": {
+   "hp": 78,
+   "atk": 84,
+   "def": 78,
+   "spa": 109,
+   "spd": 85,
+   "spe": 100
+  },
+  "abilities": [
+   "BLAZE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 209,
+  "family": 4,
+  "evolutions": []
+ },
+ "7": {
+  "name": "SQUIRTLE",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 44,
+   "atk": 48,
+   "def": 65,
+   "spa": 50,
+   "spd": 64,
+   "spe": 43
+  },
+  "abilities": [
+   "TORRENT"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 66,
+  "family": 7,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 16,
+    "target": 8,
+    "target_name": "WARTORTLE"
+   }
+  ]
+ },
+ "8": {
+  "name": "WARTORTLE",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 59,
+   "atk": 63,
+   "def": 80,
+   "spa": 65,
+   "spd": 80,
+   "spe": 58
+  },
+  "abilities": [
+   "TORRENT"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 143,
+  "family": 7,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 36,
+    "target": 9,
+    "target_name": "BLASTOISE"
+   }
+  ]
+ },
+ "9": {
+  "name": "BLASTOISE",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 79,
+   "atk": 83,
+   "def": 100,
+   "spa": 85,
+   "spd": 105,
+   "spe": 78
+  },
+  "abilities": [
+   "TORRENT"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 210,
+  "family": 7,
+  "evolutions": []
+ },
+ "10": {
+  "name": "CATERPIE",
+  "types": [
+   "Bug"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 30,
+   "def": 35,
+   "spa": 20,
+   "spd": 20,
+   "spe": 45
+  },
+  "abilities": [
+   "SHIELD DUST"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "medium_fast",
+  "exp_yield": 53,
+  "family": 10,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 7,
+    "target": 11,
+    "target_name": "METAPOD"
+   }
+  ]
+ },
+ "11": {
+  "name": "METAPOD",
+  "types": [
+   "Bug"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 20,
+   "def": 55,
+   "spa": 25,
+   "spd": 25,
+   "spe": 30
+  },
+  "abilities": [
+   "SHED SKIN"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 120,
+  "growth_rate": "medium_fast",
+  "exp_yield": 72,
+  "family": 10,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 10,
+    "target": 12,
+    "target_name": "BUTTERFREE"
+   }
+  ]
+ },
+ "12": {
+  "name": "BUTTERFREE",
+  "types": [
+   "Bug",
+   "Flying"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 45,
+   "def": 50,
+   "spa": 80,
+   "spd": 80,
+   "spe": 70
+  },
+  "abilities": [
+   "COMPOUNDEYES"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 160,
+  "family": 10,
+  "evolutions": []
+ },
+ "13": {
+  "name": "WEEDLE",
+  "types": [
+   "Bug",
+   "Poison"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 35,
+   "def": 30,
+   "spa": 20,
+   "spd": 20,
+   "spe": 50
+  },
+  "abilities": [
+   "SHIELD DUST"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "medium_fast",
+  "exp_yield": 52,
+  "family": 13,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 7,
+    "target": 14,
+    "target_name": "KAKUNA"
+   }
+  ]
+ },
+ "14": {
+  "name": "KAKUNA",
+  "types": [
+   "Bug",
+   "Poison"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 25,
+   "def": 50,
+   "spa": 25,
+   "spd": 25,
+   "spe": 35
+  },
+  "abilities": [
+   "SHED SKIN"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 120,
+  "growth_rate": "medium_fast",
+  "exp_yield": 71,
+  "family": 13,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 10,
+    "target": 15,
+    "target_name": "BEEDRILL"
+   }
+  ]
+ },
+ "15": {
+  "name": "BEEDRILL",
+  "types": [
+   "Bug",
+   "Poison"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 80,
+   "def": 40,
+   "spa": 45,
+   "spd": 80,
+   "spe": 75
+  },
+  "abilities": [
+   "SWARM"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 159,
+  "family": 13,
+  "evolutions": []
+ },
+ "16": {
+  "name": "PIDGEY",
+  "types": [
+   "Normal",
+   "Flying"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 45,
+   "def": 40,
+   "spa": 35,
+   "spd": 35,
+   "spe": 56
+  },
+  "abilities": [
+   "KEEN EYE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "medium_slow",
+  "exp_yield": 55,
+  "family": 16,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 18,
+    "target": 17,
+    "target_name": "PIDGEOTTO"
+   }
+  ]
+ },
+ "17": {
+  "name": "PIDGEOTTO",
+  "types": [
+   "Normal",
+   "Flying"
+  ],
+  "base": {
+   "hp": 63,
+   "atk": 60,
+   "def": 55,
+   "spa": 50,
+   "spd": 50,
+   "spe": 71
+  },
+  "abilities": [
+   "KEEN EYE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 120,
+  "growth_rate": "medium_slow",
+  "exp_yield": 113,
+  "family": 16,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 36,
+    "target": 18,
+    "target_name": "PIDGEOT"
+   }
+  ]
+ },
+ "18": {
+  "name": "PIDGEOT",
+  "types": [
+   "Normal",
+   "Flying"
+  ],
+  "base": {
+   "hp": 83,
+   "atk": 80,
+   "def": 75,
+   "spa": 70,
+   "spd": 70,
+   "spe": 91
+  },
+  "abilities": [
+   "KEEN EYE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 172,
+  "family": 16,
+  "evolutions": []
+ },
+ "19": {
+  "name": "RATTATA",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 30,
+   "atk": 56,
+   "def": 35,
+   "spa": 25,
+   "spd": 35,
+   "spe": 72
+  },
+  "abilities": [
+   "RUN AWAY",
+   "GUTS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "medium_fast",
+  "exp_yield": 57,
+  "family": 19,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 20,
+    "target": 20,
+    "target_name": "RATICATE"
+   }
+  ]
+ },
+ "20": {
+  "name": "RATICATE",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 81,
+   "def": 60,
+   "spa": 50,
+   "spd": 70,
+   "spe": 97
+  },
+  "abilities": [
+   "RUN AWAY",
+   "GUTS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 127,
+  "growth_rate": "medium_fast",
+  "exp_yield": 116,
+  "family": 19,
+  "evolutions": []
+ },
+ "21": {
+  "name": "SPEAROW",
+  "types": [
+   "Normal",
+   "Flying"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 60,
+   "def": 30,
+   "spa": 31,
+   "spd": 31,
+   "spe": 70
+  },
+  "abilities": [
+   "KEEN EYE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "medium_fast",
+  "exp_yield": 58,
+  "family": 21,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 20,
+    "target": 22,
+    "target_name": "FEAROW"
+   }
+  ]
+ },
+ "22": {
+  "name": "FEAROW",
+  "types": [
+   "Normal",
+   "Flying"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 90,
+   "def": 65,
+   "spa": 61,
+   "spd": 61,
+   "spe": 100
+  },
+  "abilities": [
+   "KEEN EYE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 90,
+  "growth_rate": "medium_fast",
+  "exp_yield": 162,
+  "family": 21,
+  "evolutions": []
+ },
+ "23": {
+  "name": "EKANS",
+  "types": [
+   "Poison"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 60,
+   "def": 44,
+   "spa": 40,
+   "spd": 54,
+   "spe": 55
+  },
+  "abilities": [
+   "INTIMIDATE",
+   "SHED SKIN"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "medium_fast",
+  "exp_yield": 62,
+  "family": 23,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 22,
+    "target": 24,
+    "target_name": "ARBOK"
+   }
+  ]
+ },
+ "24": {
+  "name": "ARBOK",
+  "types": [
+   "Poison"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 85,
+   "def": 69,
+   "spa": 65,
+   "spd": 79,
+   "spe": 80
+  },
+  "abilities": [
+   "INTIMIDATE",
+   "SHED SKIN"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 90,
+  "growth_rate": "medium_fast",
+  "exp_yield": 147,
+  "family": 23,
+  "evolutions": []
+ },
+ "25": {
+  "name": "PIKACHU",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 55,
+   "def": 30,
+   "spa": 50,
+   "spd": 40,
+   "spe": 90
+  },
+  "abilities": [
+   "STATIC"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "medium_fast",
+  "exp_yield": 82,
+  "family": 172,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 96,
+    "target": 26,
+    "target_name": "RAICHU"
+   }
+  ]
+ },
+ "26": {
+  "name": "RAICHU",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 90,
+   "def": 55,
+   "spa": 90,
+   "spd": 80,
+   "spe": 100
+  },
+  "abilities": [
+   "STATIC"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 75,
+  "growth_rate": "medium_fast",
+  "exp_yield": 122,
+  "family": 172,
+  "evolutions": []
+ },
+ "27": {
+  "name": "SANDSHREW",
+  "types": [
+   "Ground"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 75,
+   "def": 85,
+   "spa": 20,
+   "spd": 30,
+   "spe": 40
+  },
+  "abilities": [
+   "SAND VEIL"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "medium_fast",
+  "exp_yield": 93,
+  "family": 27,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 22,
+    "target": 28,
+    "target_name": "SANDSLASH"
+   }
+  ]
+ },
+ "28": {
+  "name": "SANDSLASH",
+  "types": [
+   "Ground"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 100,
+   "def": 110,
+   "spa": 45,
+   "spd": 55,
+   "spe": 65
+  },
+  "abilities": [
+   "SAND VEIL"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 90,
+  "growth_rate": "medium_fast",
+  "exp_yield": 163,
+  "family": 27,
+  "evolutions": []
+ },
+ "29": {
+  "name": "NIDORAN♀",
+  "types": [
+   "Poison"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 47,
+   "def": 52,
+   "spa": 40,
+   "spd": 40,
+   "spe": 41
+  },
+  "abilities": [
+   "POISON POINT"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 235,
+  "growth_rate": "medium_slow",
+  "exp_yield": 59,
+  "family": 29,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 16,
+    "target": 30,
+    "target_name": "NIDORINA"
+   }
+  ]
+ },
+ "30": {
+  "name": "NIDORINA",
+  "types": [
+   "Poison"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 62,
+   "def": 67,
+   "spa": 55,
+   "spd": 55,
+   "spe": 56
+  },
+  "abilities": [
+   "POISON POINT"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 120,
+  "growth_rate": "medium_slow",
+  "exp_yield": 117,
+  "family": 29,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 94,
+    "target": 31,
+    "target_name": "NIDOQUEEN"
+   }
+  ]
+ },
+ "31": {
+  "name": "NIDOQUEEN",
+  "types": [
+   "Poison",
+   "Ground"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 82,
+   "def": 87,
+   "spa": 75,
+   "spd": 85,
+   "spe": 76
+  },
+  "abilities": [
+   "POISON POINT"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 194,
+  "family": 29,
+  "evolutions": []
+ },
+ "32": {
+  "name": "NIDORAN♂",
+  "types": [
+   "Poison"
+  ],
+  "base": {
+   "hp": 46,
+   "atk": 57,
+   "def": 40,
+   "spa": 40,
+   "spd": 40,
+   "spe": 50
+  },
+  "abilities": [
+   "POISON POINT"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 235,
+  "growth_rate": "medium_slow",
+  "exp_yield": 60,
+  "family": 32,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 16,
+    "target": 33,
+    "target_name": "NIDORINO"
+   }
+  ]
+ },
+ "33": {
+  "name": "NIDORINO",
+  "types": [
+   "Poison"
+  ],
+  "base": {
+   "hp": 61,
+   "atk": 72,
+   "def": 57,
+   "spa": 55,
+   "spd": 55,
+   "spe": 65
+  },
+  "abilities": [
+   "POISON POINT"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 120,
+  "growth_rate": "medium_slow",
+  "exp_yield": 118,
+  "family": 32,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 94,
+    "target": 34,
+    "target_name": "NIDOKING"
+   }
+  ]
+ },
+ "34": {
+  "name": "NIDOKING",
+  "types": [
+   "Poison",
+   "Ground"
+  ],
+  "base": {
+   "hp": 81,
+   "atk": 92,
+   "def": 77,
+   "spa": 85,
+   "spd": 75,
+   "spe": 85
+  },
+  "abilities": [
+   "POISON POINT"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 195,
+  "family": 32,
+  "evolutions": []
+ },
+ "35": {
+  "name": "CLEFAIRY",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 45,
+   "def": 48,
+   "spa": 60,
+   "spd": 65,
+   "spe": 35
+  },
+  "abilities": [
+   "CUTE CHARM"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 150,
+  "growth_rate": "fast",
+  "exp_yield": 68,
+  "family": 173,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 94,
+    "target": 36,
+    "target_name": "CLEFABLE"
+   }
+  ]
+ },
+ "36": {
+  "name": "CLEFABLE",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 95,
+   "atk": 70,
+   "def": 73,
+   "spa": 85,
+   "spd": 90,
+   "spe": 60
+  },
+  "abilities": [
+   "CUTE CHARM"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 25,
+  "growth_rate": "fast",
+  "exp_yield": 129,
+  "family": 173,
+  "evolutions": []
+ },
+ "37": {
+  "name": "VULPIX",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 38,
+   "atk": 41,
+   "def": 40,
+   "spa": 50,
+   "spd": 65,
+   "spe": 65
+  },
+  "abilities": [
+   "FLASH FIRE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "medium_fast",
+  "exp_yield": 63,
+  "family": 37,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 95,
+    "target": 38,
+    "target_name": "NINETALES"
+   }
+  ]
+ },
+ "38": {
+  "name": "NINETALES",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 73,
+   "atk": 76,
+   "def": 75,
+   "spa": 81,
+   "spd": 100,
+   "spe": 100
+  },
+  "abilities": [
+   "FLASH FIRE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 75,
+  "growth_rate": "medium_fast",
+  "exp_yield": 178,
+  "family": 37,
+  "evolutions": []
+ },
+ "39": {
+  "name": "JIGGLYPUFF",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 115,
+   "atk": 45,
+   "def": 20,
+   "spa": 45,
+   "spd": 25,
+   "spe": 20
+  },
+  "abilities": [
+   "CUTE CHARM"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 170,
+  "growth_rate": "fast",
+  "exp_yield": 76,
+  "family": 174,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 94,
+    "target": 40,
+    "target_name": "WIGGLYTUFF"
+   }
+  ]
+ },
+ "40": {
+  "name": "WIGGLYTUFF",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 140,
+   "atk": 70,
+   "def": 45,
+   "spa": 75,
+   "spd": 50,
+   "spe": 45
+  },
+  "abilities": [
+   "CUTE CHARM"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 50,
+  "growth_rate": "fast",
+  "exp_yield": 109,
+  "family": 174,
+  "evolutions": []
+ },
+ "41": {
+  "name": "ZUBAT",
+  "types": [
+   "Poison",
+   "Flying"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 45,
+   "def": 35,
+   "spa": 30,
+   "spd": 40,
+   "spe": 55
+  },
+  "abilities": [
+   "INNER FOCUS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "medium_fast",
+  "exp_yield": 54,
+  "family": 41,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 22,
+    "target": 42,
+    "target_name": "GOLBAT"
+   }
+  ]
+ },
+ "42": {
+  "name": "GOLBAT",
+  "types": [
+   "Poison",
+   "Flying"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 80,
+   "def": 70,
+   "spa": 65,
+   "spd": 75,
+   "spe": 90
+  },
+  "abilities": [
+   "INNER FOCUS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 90,
+  "growth_rate": "medium_fast",
+  "exp_yield": 171,
+  "family": 41,
+  "evolutions": [
+   {
+    "method": 1,
+    "method_name": "FRIENDSHIP",
+    "param": 0,
+    "target": 169,
+    "target_name": "CROBAT"
+   }
+  ]
+ },
+ "43": {
+  "name": "ODDISH",
+  "types": [
+   "Grass",
+   "Poison"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 50,
+   "def": 55,
+   "spa": 75,
+   "spd": 65,
+   "spe": 30
+  },
+  "abilities": [
+   "CHLOROPHYLL"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "medium_slow",
+  "exp_yield": 78,
+  "family": 43,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 21,
+    "target": 44,
+    "target_name": "GLOOM"
+   }
+  ]
+ },
+ "44": {
+  "name": "GLOOM",
+  "types": [
+   "Grass",
+   "Poison"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 65,
+   "def": 70,
+   "spa": 85,
+   "spd": 75,
+   "spe": 40
+  },
+  "abilities": [
+   "CHLOROPHYLL"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 120,
+  "growth_rate": "medium_slow",
+  "exp_yield": 132,
+  "family": 43,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 98,
+    "target": 45,
+    "target_name": "VILEPLUME"
+   },
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 93,
+    "target": 182,
+    "target_name": "BELLOSSOM"
+   }
+  ]
+ },
+ "45": {
+  "name": "VILEPLUME",
+  "types": [
+   "Grass",
+   "Poison"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 80,
+   "def": 85,
+   "spa": 100,
+   "spd": 90,
+   "spe": 50
+  },
+  "abilities": [
+   "CHLOROPHYLL"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 184,
+  "family": 43,
+  "evolutions": []
+ },
+ "46": {
+  "name": "PARAS",
+  "types": [
+   "Bug",
+   "Grass"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 70,
+   "def": 55,
+   "spa": 45,
+   "spd": 55,
+   "spe": 25
+  },
+  "abilities": [
+   "EFFECT SPORE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "medium_fast",
+  "exp_yield": 70,
+  "family": 46,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 24,
+    "target": 47,
+    "target_name": "PARASECT"
+   }
+  ]
+ },
+ "47": {
+  "name": "PARASECT",
+  "types": [
+   "Bug",
+   "Grass"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 95,
+   "def": 80,
+   "spa": 60,
+   "spd": 80,
+   "spe": 30
+  },
+  "abilities": [
+   "EFFECT SPORE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 75,
+  "growth_rate": "medium_fast",
+  "exp_yield": 128,
+  "family": 46,
+  "evolutions": []
+ },
+ "48": {
+  "name": "VENONAT",
+  "types": [
+   "Bug",
+   "Poison"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 55,
+   "def": 50,
+   "spa": 40,
+   "spd": 55,
+   "spe": 45
+  },
+  "abilities": [
+   "COMPOUNDEYES"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "medium_fast",
+  "exp_yield": 75,
+  "family": 48,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 31,
+    "target": 49,
+    "target_name": "VENOMOTH"
+   }
+  ]
+ },
+ "49": {
+  "name": "VENOMOTH",
+  "types": [
+   "Bug",
+   "Poison"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 65,
+   "def": 60,
+   "spa": 90,
+   "spd": 75,
+   "spe": 90
+  },
+  "abilities": [
+   "SHIELD DUST"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 75,
+  "growth_rate": "medium_fast",
+  "exp_yield": 138,
+  "family": 48,
+  "evolutions": []
+ },
+ "50": {
+  "name": "DIGLETT",
+  "types": [
+   "Ground"
+  ],
+  "base": {
+   "hp": 10,
+   "atk": 55,
+   "def": 25,
+   "spa": 35,
+   "spd": 45,
+   "spe": 95
+  },
+  "abilities": [
+   "SAND VEIL",
+   "ARENA TRAP"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "medium_fast",
+  "exp_yield": 81,
+  "family": 50,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 26,
+    "target": 51,
+    "target_name": "DUGTRIO"
+   }
+  ]
+ },
+ "51": {
+  "name": "DUGTRIO",
+  "types": [
+   "Ground"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 80,
+   "def": 50,
+   "spa": 50,
+   "spd": 70,
+   "spe": 120
+  },
+  "abilities": [
+   "SAND VEIL",
+   "ARENA TRAP"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 50,
+  "growth_rate": "medium_fast",
+  "exp_yield": 153,
+  "family": 50,
+  "evolutions": []
+ },
+ "52": {
+  "name": "MEOWTH",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 45,
+   "def": 35,
+   "spa": 40,
+   "spd": 40,
+   "spe": 90
+  },
+  "abilities": [
+   "PICKUP"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "medium_fast",
+  "exp_yield": 69,
+  "family": 52,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 28,
+    "target": 53,
+    "target_name": "PERSIAN"
+   }
+  ]
+ },
+ "53": {
+  "name": "PERSIAN",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 70,
+   "def": 60,
+   "spa": 65,
+   "spd": 65,
+   "spe": 115
+  },
+  "abilities": [
+   "LIMBER"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 90,
+  "growth_rate": "medium_fast",
+  "exp_yield": 148,
+  "family": 52,
+  "evolutions": []
+ },
+ "54": {
+  "name": "PSYDUCK",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 52,
+   "def": 48,
+   "spa": 65,
+   "spd": 50,
+   "spe": 55
+  },
+  "abilities": [
+   "DAMP",
+   "CLOUD NINE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "medium_fast",
+  "exp_yield": 80,
+  "family": 54,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 33,
+    "target": 55,
+    "target_name": "GOLDUCK"
+   }
+  ]
+ },
+ "55": {
+  "name": "GOLDUCK",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 82,
+   "def": 78,
+   "spa": 95,
+   "spd": 80,
+   "spe": 85
+  },
+  "abilities": [
+   "DAMP",
+   "CLOUD NINE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 75,
+  "growth_rate": "medium_fast",
+  "exp_yield": 174,
+  "family": 54,
+  "evolutions": []
+ },
+ "56": {
+  "name": "MANKEY",
+  "types": [
+   "Fighting"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 80,
+   "def": 35,
+   "spa": 35,
+   "spd": 45,
+   "spe": 70
+  },
+  "abilities": [
+   "VITAL SPIRIT"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "medium_fast",
+  "exp_yield": 74,
+  "family": 56,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 28,
+    "target": 57,
+    "target_name": "PRIMEAPE"
+   }
+  ]
+ },
+ "57": {
+  "name": "PRIMEAPE",
+  "types": [
+   "Fighting"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 105,
+   "def": 60,
+   "spa": 60,
+   "spd": 70,
+   "spe": 95
+  },
+  "abilities": [
+   "VITAL SPIRIT"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 75,
+  "growth_rate": "medium_fast",
+  "exp_yield": 149,
+  "family": 56,
+  "evolutions": []
+ },
+ "58": {
+  "name": "GROWLITHE",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 70,
+   "def": 45,
+   "spa": 70,
+   "spd": 50,
+   "spe": 60
+  },
+  "abilities": [
+   "INTIMIDATE",
+   "FLASH FIRE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "slow",
+  "exp_yield": 91,
+  "family": 58,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 95,
+    "target": 59,
+    "target_name": "ARCANINE"
+   }
+  ]
+ },
+ "59": {
+  "name": "ARCANINE",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 110,
+   "def": 80,
+   "spa": 100,
+   "spd": 80,
+   "spe": 95
+  },
+  "abilities": [
+   "INTIMIDATE",
+   "FLASH FIRE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 75,
+  "growth_rate": "slow",
+  "exp_yield": 213,
+  "family": 58,
+  "evolutions": []
+ },
+ "60": {
+  "name": "POLIWAG",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 50,
+   "def": 40,
+   "spa": 40,
+   "spd": 40,
+   "spe": 90
+  },
+  "abilities": [
+   "WATER ABSORB",
+   "DAMP"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "medium_slow",
+  "exp_yield": 77,
+  "family": 60,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 25,
+    "target": 61,
+    "target_name": "POLIWHIRL"
+   }
+  ]
+ },
+ "61": {
+  "name": "POLIWHIRL",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 65,
+   "def": 65,
+   "spa": 50,
+   "spd": 50,
+   "spe": 90
+  },
+  "abilities": [
+   "WATER ABSORB",
+   "DAMP"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 120,
+  "growth_rate": "medium_slow",
+  "exp_yield": 131,
+  "family": 60,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 97,
+    "target": 62,
+    "target_name": "POLIWRATH"
+   },
+   {
+    "method": 6,
+    "method_name": "TRADE_ITEM",
+    "param": 187,
+    "target": 186,
+    "target_name": "POLITOED"
+   }
+  ]
+ },
+ "62": {
+  "name": "POLIWRATH",
+  "types": [
+   "Water",
+   "Fighting"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 85,
+   "def": 95,
+   "spa": 70,
+   "spd": 90,
+   "spe": 70
+  },
+  "abilities": [
+   "WATER ABSORB",
+   "DAMP"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 185,
+  "family": 60,
+  "evolutions": []
+ },
+ "63": {
+  "name": "ABRA",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 25,
+   "atk": 20,
+   "def": 15,
+   "spa": 105,
+   "spd": 55,
+   "spe": 90
+  },
+  "abilities": [
+   "SYNCHRONIZE",
+   "INNER FOCUS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 200,
+  "growth_rate": "medium_slow",
+  "exp_yield": 73,
+  "family": 63,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 16,
+    "target": 64,
+    "target_name": "KADABRA"
+   }
+  ]
+ },
+ "64": {
+  "name": "KADABRA",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 35,
+   "def": 30,
+   "spa": 120,
+   "spd": 70,
+   "spe": 105
+  },
+  "abilities": [
+   "SYNCHRONIZE",
+   "INNER FOCUS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 100,
+  "growth_rate": "medium_slow",
+  "exp_yield": 145,
+  "family": 63,
+  "evolutions": [
+   {
+    "method": 5,
+    "method_name": "TRADE",
+    "param": 0,
+    "target": 65,
+    "target_name": "ALAKAZAM"
+   }
+  ]
+ },
+ "65": {
+  "name": "ALAKAZAM",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 50,
+   "def": 45,
+   "spa": 135,
+   "spd": 85,
+   "spe": 120
+  },
+  "abilities": [
+   "SYNCHRONIZE",
+   "INNER FOCUS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 50,
+  "growth_rate": "medium_slow",
+  "exp_yield": 186,
+  "family": 63,
+  "evolutions": []
+ },
+ "66": {
+  "name": "MACHOP",
+  "types": [
+   "Fighting"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 80,
+   "def": 50,
+   "spa": 35,
+   "spd": 35,
+   "spe": 35
+  },
+  "abilities": [
+   "GUTS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 180,
+  "growth_rate": "medium_slow",
+  "exp_yield": 88,
+  "family": 66,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 28,
+    "target": 67,
+    "target_name": "MACHOKE"
+   }
+  ]
+ },
+ "67": {
+  "name": "MACHOKE",
+  "types": [
+   "Fighting"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 100,
+   "def": 70,
+   "spa": 50,
+   "spd": 60,
+   "spe": 45
+  },
+  "abilities": [
+   "GUTS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 90,
+  "growth_rate": "medium_slow",
+  "exp_yield": 146,
+  "family": 66,
+  "evolutions": [
+   {
+    "method": 5,
+    "method_name": "TRADE",
+    "param": 0,
+    "target": 68,
+    "target_name": "MACHAMP"
+   }
+  ]
+ },
+ "68": {
+  "name": "MACHAMP",
+  "types": [
+   "Fighting"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 130,
+   "def": 80,
+   "spa": 65,
+   "spd": 85,
+   "spe": 55
+  },
+  "abilities": [
+   "GUTS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 193,
+  "family": 66,
+  "evolutions": []
+ },
+ "69": {
+  "name": "BELLSPROUT",
+  "types": [
+   "Grass",
+   "Poison"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 75,
+   "def": 35,
+   "spa": 70,
+   "spd": 30,
+   "spe": 40
+  },
+  "abilities": [
+   "CHLOROPHYLL"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "medium_slow",
+  "exp_yield": 84,
+  "family": 69,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 21,
+    "target": 70,
+    "target_name": "WEEPINBELL"
+   }
+  ]
+ },
+ "70": {
+  "name": "WEEPINBELL",
+  "types": [
+   "Grass",
+   "Poison"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 90,
+   "def": 50,
+   "spa": 85,
+   "spd": 45,
+   "spe": 55
+  },
+  "abilities": [
+   "CHLOROPHYLL"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 120,
+  "growth_rate": "medium_slow",
+  "exp_yield": 151,
+  "family": 69,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 98,
+    "target": 71,
+    "target_name": "VICTREEBEL"
+   }
+  ]
+ },
+ "71": {
+  "name": "VICTREEBEL",
+  "types": [
+   "Grass",
+   "Poison"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 105,
+   "def": 65,
+   "spa": 100,
+   "spd": 60,
+   "spe": 70
+  },
+  "abilities": [
+   "CHLOROPHYLL"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 191,
+  "family": 69,
+  "evolutions": []
+ },
+ "72": {
+  "name": "TENTACOOL",
+  "types": [
+   "Water",
+   "Poison"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 40,
+   "def": 35,
+   "spa": 50,
+   "spd": 100,
+   "spe": 70
+  },
+  "abilities": [
+   "CLEAR BODY",
+   "LIQUID OOZE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "slow",
+  "exp_yield": 105,
+  "family": 72,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 73,
+    "target_name": "TENTACRUEL"
+   }
+  ]
+ },
+ "73": {
+  "name": "TENTACRUEL",
+  "types": [
+   "Water",
+   "Poison"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 70,
+   "def": 65,
+   "spa": 80,
+   "spd": 120,
+   "spe": 100
+  },
+  "abilities": [
+   "CLEAR BODY",
+   "LIQUID OOZE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 60,
+  "growth_rate": "slow",
+  "exp_yield": 205,
+  "family": 72,
+  "evolutions": []
+ },
+ "74": {
+  "name": "GEODUDE",
+  "types": [
+   "Rock",
+   "Ground"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 80,
+   "def": 100,
+   "spa": 30,
+   "spd": 30,
+   "spe": 20
+  },
+  "abilities": [
+   "ROCK HEAD",
+   "STURDY"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "medium_slow",
+  "exp_yield": 86,
+  "family": 74,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 25,
+    "target": 75,
+    "target_name": "GRAVELER"
+   }
+  ]
+ },
+ "75": {
+  "name": "GRAVELER",
+  "types": [
+   "Rock",
+   "Ground"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 95,
+   "def": 115,
+   "spa": 45,
+   "spd": 45,
+   "spe": 35
+  },
+  "abilities": [
+   "ROCK HEAD",
+   "STURDY"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 120,
+  "growth_rate": "medium_slow",
+  "exp_yield": 134,
+  "family": 74,
+  "evolutions": [
+   {
+    "method": 5,
+    "method_name": "TRADE",
+    "param": 0,
+    "target": 76,
+    "target_name": "GOLEM"
+   }
+  ]
+ },
+ "76": {
+  "name": "GOLEM",
+  "types": [
+   "Rock",
+   "Ground"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 110,
+   "def": 130,
+   "spa": 55,
+   "spd": 65,
+   "spe": 45
+  },
+  "abilities": [
+   "ROCK HEAD",
+   "STURDY"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 177,
+  "family": 74,
+  "evolutions": []
+ },
+ "77": {
+  "name": "PONYTA",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 85,
+   "def": 55,
+   "spa": 65,
+   "spd": 65,
+   "spe": 90
+  },
+  "abilities": [
+   "RUN AWAY",
+   "FLASH FIRE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "medium_fast",
+  "exp_yield": 152,
+  "family": 77,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 40,
+    "target": 78,
+    "target_name": "RAPIDASH"
+   }
+  ]
+ },
+ "78": {
+  "name": "RAPIDASH",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 100,
+   "def": 70,
+   "spa": 80,
+   "spd": 80,
+   "spe": 105
+  },
+  "abilities": [
+   "RUN AWAY",
+   "FLASH FIRE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 60,
+  "growth_rate": "medium_fast",
+  "exp_yield": 192,
+  "family": 77,
+  "evolutions": []
+ },
+ "79": {
+  "name": "SLOWPOKE",
+  "types": [
+   "Water",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 65,
+   "def": 65,
+   "spa": 40,
+   "spd": 40,
+   "spe": 15
+  },
+  "abilities": [
+   "OBLIVIOUS",
+   "OWN TEMPO"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "medium_fast",
+  "exp_yield": 99,
+  "family": 79,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 37,
+    "target": 80,
+    "target_name": "SLOWBRO"
+   },
+   {
+    "method": 6,
+    "method_name": "TRADE_ITEM",
+    "param": 187,
+    "target": 199,
+    "target_name": "SLOWKING"
+   }
+  ]
+ },
+ "80": {
+  "name": "SLOWBRO",
+  "types": [
+   "Water",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 95,
+   "atk": 75,
+   "def": 110,
+   "spa": 100,
+   "spd": 80,
+   "spe": 30
+  },
+  "abilities": [
+   "OBLIVIOUS",
+   "OWN TEMPO"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 75,
+  "growth_rate": "medium_fast",
+  "exp_yield": 164,
+  "family": 79,
+  "evolutions": []
+ },
+ "81": {
+  "name": "MAGNEMITE",
+  "types": [
+   "Electric",
+   "Steel"
+  ],
+  "base": {
+   "hp": 25,
+   "atk": 35,
+   "def": 70,
+   "spa": 95,
+   "spd": 55,
+   "spe": 45
+  },
+  "abilities": [
+   "MAGNET PULL",
+   "STURDY"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "medium_fast",
+  "exp_yield": 89,
+  "family": 81,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 82,
+    "target_name": "MAGNETON"
+   }
+  ]
+ },
+ "82": {
+  "name": "MAGNETON",
+  "types": [
+   "Electric",
+   "Steel"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 60,
+   "def": 95,
+   "spa": 120,
+   "spd": 70,
+   "spe": 70
+  },
+  "abilities": [
+   "MAGNET PULL",
+   "STURDY"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 60,
+  "growth_rate": "medium_fast",
+  "exp_yield": 161,
+  "family": 81,
+  "evolutions": []
+ },
+ "83": {
+  "name": "FARFETCH'D",
+  "types": [
+   "Normal",
+   "Flying"
+  ],
+  "base": {
+   "hp": 52,
+   "atk": 65,
+   "def": 55,
+   "spa": 58,
+   "spd": 62,
+   "spe": 60
+  },
+  "abilities": [
+   "KEEN EYE",
+   "INNER FOCUS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 94,
+  "family": 83,
+  "evolutions": []
+ },
+ "84": {
+  "name": "DODUO",
+  "types": [
+   "Normal",
+   "Flying"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 85,
+   "def": 45,
+   "spa": 35,
+   "spd": 35,
+   "spe": 75
+  },
+  "abilities": [
+   "RUN AWAY",
+   "EARLY BIRD"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "medium_fast",
+  "exp_yield": 96,
+  "family": 84,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 31,
+    "target": 85,
+    "target_name": "DODRIO"
+   }
+  ]
+ },
+ "85": {
+  "name": "DODRIO",
+  "types": [
+   "Normal",
+   "Flying"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 110,
+   "def": 70,
+   "spa": 60,
+   "spd": 60,
+   "spe": 100
+  },
+  "abilities": [
+   "RUN AWAY",
+   "EARLY BIRD"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 158,
+  "family": 84,
+  "evolutions": []
+ },
+ "86": {
+  "name": "SEEL",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 45,
+   "def": 55,
+   "spa": 45,
+   "spd": 70,
+   "spe": 45
+  },
+  "abilities": [
+   "THICK FAT"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "medium_fast",
+  "exp_yield": 100,
+  "family": 86,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 34,
+    "target": 87,
+    "target_name": "DEWGONG"
+   }
+  ]
+ },
+ "87": {
+  "name": "DEWGONG",
+  "types": [
+   "Water",
+   "Ice"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 70,
+   "def": 80,
+   "spa": 70,
+   "spd": 95,
+   "spe": 70
+  },
+  "abilities": [
+   "THICK FAT"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 75,
+  "growth_rate": "medium_fast",
+  "exp_yield": 176,
+  "family": 86,
+  "evolutions": []
+ },
+ "88": {
+  "name": "GRIMER",
+  "types": [
+   "Poison"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 80,
+   "def": 50,
+   "spa": 40,
+   "spd": 50,
+   "spe": 25
+  },
+  "abilities": [
+   "STENCH",
+   "STICKY HOLD"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "medium_fast",
+  "exp_yield": 90,
+  "family": 88,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 38,
+    "target": 89,
+    "target_name": "MUK"
+   }
+  ]
+ },
+ "89": {
+  "name": "MUK",
+  "types": [
+   "Poison"
+  ],
+  "base": {
+   "hp": 105,
+   "atk": 105,
+   "def": 75,
+   "spa": 65,
+   "spd": 100,
+   "spe": 50
+  },
+  "abilities": [
+   "STENCH",
+   "STICKY HOLD"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 75,
+  "growth_rate": "medium_fast",
+  "exp_yield": 157,
+  "family": 88,
+  "evolutions": []
+ },
+ "90": {
+  "name": "SHELLDER",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 30,
+   "atk": 65,
+   "def": 100,
+   "spa": 45,
+   "spd": 25,
+   "spe": 40
+  },
+  "abilities": [
+   "SHELL ARMOR"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "slow",
+  "exp_yield": 97,
+  "family": 90,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 97,
+    "target": 91,
+    "target_name": "CLOYSTER"
+   }
+  ]
+ },
+ "91": {
+  "name": "CLOYSTER",
+  "types": [
+   "Water",
+   "Ice"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 95,
+   "def": 180,
+   "spa": 85,
+   "spd": 45,
+   "spe": 70
+  },
+  "abilities": [
+   "SHELL ARMOR"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 60,
+  "growth_rate": "slow",
+  "exp_yield": 203,
+  "family": 90,
+  "evolutions": []
+ },
+ "92": {
+  "name": "GASTLY",
+  "types": [
+   "Ghost",
+   "Poison"
+  ],
+  "base": {
+   "hp": 30,
+   "atk": 35,
+   "def": 30,
+   "spa": 100,
+   "spd": 35,
+   "spe": 80
+  },
+  "abilities": [
+   "LEVITATE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "medium_slow",
+  "exp_yield": 95,
+  "family": 92,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 25,
+    "target": 93,
+    "target_name": "HAUNTER"
+   }
+  ]
+ },
+ "93": {
+  "name": "HAUNTER",
+  "types": [
+   "Ghost",
+   "Poison"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 50,
+   "def": 45,
+   "spa": 115,
+   "spd": 55,
+   "spe": 95
+  },
+  "abilities": [
+   "LEVITATE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 90,
+  "growth_rate": "medium_slow",
+  "exp_yield": 126,
+  "family": 92,
+  "evolutions": [
+   {
+    "method": 5,
+    "method_name": "TRADE",
+    "param": 0,
+    "target": 94,
+    "target_name": "GENGAR"
+   }
+  ]
+ },
+ "94": {
+  "name": "GENGAR",
+  "types": [
+   "Ghost",
+   "Poison"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 65,
+   "def": 60,
+   "spa": 130,
+   "spd": 75,
+   "spe": 110
+  },
+  "abilities": [
+   "LEVITATE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 190,
+  "family": 92,
+  "evolutions": []
+ },
+ "95": {
+  "name": "ONIX",
+  "types": [
+   "Rock",
+   "Ground"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 45,
+   "def": 160,
+   "spa": 30,
+   "spd": 45,
+   "spe": 70
+  },
+  "abilities": [
+   "ROCK HEAD",
+   "STURDY"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 108,
+  "family": 95,
+  "evolutions": [
+   {
+    "method": 6,
+    "method_name": "TRADE_ITEM",
+    "param": 199,
+    "target": 208,
+    "target_name": "STEELIX"
+   }
+  ]
+ },
+ "96": {
+  "name": "DROWZEE",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 48,
+   "def": 45,
+   "spa": 43,
+   "spd": 90,
+   "spe": 42
+  },
+  "abilities": [
+   "INSOMNIA"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "medium_fast",
+  "exp_yield": 102,
+  "family": 96,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 26,
+    "target": 97,
+    "target_name": "HYPNO"
+   }
+  ]
+ },
+ "97": {
+  "name": "HYPNO",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 85,
+   "atk": 73,
+   "def": 70,
+   "spa": 73,
+   "spd": 115,
+   "spe": 67
+  },
+  "abilities": [
+   "INSOMNIA"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 75,
+  "growth_rate": "medium_fast",
+  "exp_yield": 165,
+  "family": 96,
+  "evolutions": []
+ },
+ "98": {
+  "name": "KRABBY",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 30,
+   "atk": 105,
+   "def": 90,
+   "spa": 25,
+   "spd": 25,
+   "spe": 50
+  },
+  "abilities": [
+   "HYPER CUTTER",
+   "SHELL ARMOR"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 225,
+  "growth_rate": "medium_fast",
+  "exp_yield": 115,
+  "family": 98,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 28,
+    "target": 99,
+    "target_name": "KINGLER"
+   }
+  ]
+ },
+ "99": {
+  "name": "KINGLER",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 130,
+   "def": 115,
+   "spa": 50,
+   "spd": 50,
+   "spe": 75
+  },
+  "abilities": [
+   "HYPER CUTTER",
+   "SHELL ARMOR"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 60,
+  "growth_rate": "medium_fast",
+  "exp_yield": 206,
+  "family": 98,
+  "evolutions": []
+ },
+ "100": {
+  "name": "VOLTORB",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 30,
+   "def": 50,
+   "spa": 55,
+   "spd": 55,
+   "spe": 100
+  },
+  "abilities": [
+   "SOUNDPROOF",
+   "STATIC"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "medium_fast",
+  "exp_yield": 103,
+  "family": 100,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 101,
+    "target_name": "ELECTRODE"
+   }
+  ]
+ },
+ "101": {
+  "name": "ELECTRODE",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 50,
+   "def": 70,
+   "spa": 80,
+   "spd": 80,
+   "spe": 140
+  },
+  "abilities": [
+   "SOUNDPROOF",
+   "STATIC"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 60,
+  "growth_rate": "medium_fast",
+  "exp_yield": 150,
+  "family": 100,
+  "evolutions": []
+ },
+ "102": {
+  "name": "EXEGGCUTE",
+  "types": [
+   "Grass",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 40,
+   "def": 80,
+   "spa": 60,
+   "spd": 45,
+   "spe": 40
+  },
+  "abilities": [
+   "CHLOROPHYLL"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 90,
+  "growth_rate": "slow",
+  "exp_yield": 98,
+  "family": 102,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 98,
+    "target": 103,
+    "target_name": "EXEGGUTOR"
+   }
+  ]
+ },
+ "103": {
+  "name": "EXEGGUTOR",
+  "types": [
+   "Grass",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 95,
+   "atk": 95,
+   "def": 85,
+   "spa": 125,
+   "spd": 65,
+   "spe": 55
+  },
+  "abilities": [
+   "CHLOROPHYLL"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "slow",
+  "exp_yield": 212,
+  "family": 102,
+  "evolutions": []
+ },
+ "104": {
+  "name": "CUBONE",
+  "types": [
+   "Ground"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 50,
+   "def": 95,
+   "spa": 40,
+   "spd": 50,
+   "spe": 35
+  },
+  "abilities": [
+   "ROCK HEAD",
+   "LIGHTNINGROD"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "medium_fast",
+  "exp_yield": 87,
+  "family": 104,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 28,
+    "target": 105,
+    "target_name": "MAROWAK"
+   }
+  ]
+ },
+ "105": {
+  "name": "MAROWAK",
+  "types": [
+   "Ground"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 80,
+   "def": 110,
+   "spa": 50,
+   "spd": 80,
+   "spe": 45
+  },
+  "abilities": [
+   "ROCK HEAD",
+   "LIGHTNINGROD"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 75,
+  "growth_rate": "medium_fast",
+  "exp_yield": 124,
+  "family": 104,
+  "evolutions": []
+ },
+ "106": {
+  "name": "HITMONLEE",
+  "types": [
+   "Fighting"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 120,
+   "def": 53,
+   "spa": 35,
+   "spd": 110,
+   "spe": 87
+  },
+  "abilities": [
+   "LIMBER"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 139,
+  "family": 236,
+  "evolutions": []
+ },
+ "107": {
+  "name": "HITMONCHAN",
+  "types": [
+   "Fighting"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 105,
+   "def": 79,
+   "spa": 35,
+   "spd": 110,
+   "spe": 76
+  },
+  "abilities": [
+   "KEEN EYE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 140,
+  "family": 236,
+  "evolutions": []
+ },
+ "108": {
+  "name": "LICKITUNG",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 55,
+   "def": 75,
+   "spa": 60,
+   "spd": 75,
+   "spe": 30
+  },
+  "abilities": [
+   "OWN TEMPO",
+   "OBLIVIOUS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 127,
+  "family": 108,
+  "evolutions": []
+ },
+ "109": {
+  "name": "KOFFING",
+  "types": [
+   "Poison"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 65,
+   "def": 95,
+   "spa": 60,
+   "spd": 45,
+   "spe": 35
+  },
+  "abilities": [
+   "LEVITATE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "medium_fast",
+  "exp_yield": 114,
+  "family": 109,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 35,
+    "target": 110,
+    "target_name": "WEEZING"
+   }
+  ]
+ },
+ "110": {
+  "name": "WEEZING",
+  "types": [
+   "Poison"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 90,
+   "def": 120,
+   "spa": 85,
+   "spd": 70,
+   "spe": 60
+  },
+  "abilities": [
+   "LEVITATE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 60,
+  "growth_rate": "medium_fast",
+  "exp_yield": 173,
+  "family": 109,
+  "evolutions": []
+ },
+ "111": {
+  "name": "RHYHORN",
+  "types": [
+   "Ground",
+   "Rock"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 85,
+   "def": 95,
+   "spa": 30,
+   "spd": 30,
+   "spe": 25
+  },
+  "abilities": [
+   "LIGHTNINGROD",
+   "ROCK HEAD"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 120,
+  "growth_rate": "slow",
+  "exp_yield": 135,
+  "family": 111,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 42,
+    "target": 112,
+    "target_name": "RHYDON"
+   }
+  ]
+ },
+ "112": {
+  "name": "RHYDON",
+  "types": [
+   "Ground",
+   "Rock"
+  ],
+  "base": {
+   "hp": 105,
+   "atk": 130,
+   "def": 120,
+   "spa": 45,
+   "spd": 45,
+   "spe": 40
+  },
+  "abilities": [
+   "LIGHTNINGROD",
+   "ROCK HEAD"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 60,
+  "growth_rate": "slow",
+  "exp_yield": 204,
+  "family": 111,
+  "evolutions": []
+ },
+ "113": {
+  "name": "CHANSEY",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 250,
+   "atk": 5,
+   "def": 5,
+   "spa": 35,
+   "spd": 105,
+   "spe": 50
+  },
+  "abilities": [
+   "NATURAL CURE",
+   "SERENE GRACE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 30,
+  "growth_rate": "fast",
+  "exp_yield": 255,
+  "family": 113,
+  "evolutions": [
+   {
+    "method": 1,
+    "method_name": "FRIENDSHIP",
+    "param": 0,
+    "target": 242,
+    "target_name": "BLISSEY"
+   }
+  ]
+ },
+ "114": {
+  "name": "TANGELA",
+  "types": [
+   "Grass"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 55,
+   "def": 115,
+   "spa": 100,
+   "spd": 40,
+   "spe": 60
+  },
+  "abilities": [
+   "CHLOROPHYLL"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 166,
+  "family": 114,
+  "evolutions": []
+ },
+ "115": {
+  "name": "KANGASKHAN",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 105,
+   "atk": 95,
+   "def": 80,
+   "spa": 40,
+   "spd": 80,
+   "spe": 90
+  },
+  "abilities": [
+   "EARLY BIRD"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 175,
+  "family": 115,
+  "evolutions": []
+ },
+ "116": {
+  "name": "HORSEA",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 30,
+   "atk": 40,
+   "def": 70,
+   "spa": 70,
+   "spd": 25,
+   "spe": 60
+  },
+  "abilities": [
+   "SWIFT SWIM"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 225,
+  "growth_rate": "medium_fast",
+  "exp_yield": 83,
+  "family": 116,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 32,
+    "target": 117,
+    "target_name": "SEADRA"
+   }
+  ]
+ },
+ "117": {
+  "name": "SEADRA",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 65,
+   "def": 95,
+   "spa": 95,
+   "spd": 45,
+   "spe": 85
+  },
+  "abilities": [
+   "POISON POINT"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 75,
+  "growth_rate": "medium_fast",
+  "exp_yield": 155,
+  "family": 116,
+  "evolutions": [
+   {
+    "method": 6,
+    "method_name": "TRADE_ITEM",
+    "param": 201,
+    "target": 230,
+    "target_name": "KINGDRA"
+   }
+  ]
+ },
+ "118": {
+  "name": "GOLDEEN",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 67,
+   "def": 60,
+   "spa": 35,
+   "spd": 50,
+   "spe": 63
+  },
+  "abilities": [
+   "SWIFT SWIM",
+   "WATER VEIL"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 225,
+  "growth_rate": "medium_fast",
+  "exp_yield": 111,
+  "family": 118,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 33,
+    "target": 119,
+    "target_name": "SEAKING"
+   }
+  ]
+ },
+ "119": {
+  "name": "SEAKING",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 92,
+   "def": 65,
+   "spa": 65,
+   "spd": 80,
+   "spe": 68
+  },
+  "abilities": [
+   "SWIFT SWIM",
+   "WATER VEIL"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 60,
+  "growth_rate": "medium_fast",
+  "exp_yield": 170,
+  "family": 118,
+  "evolutions": []
+ },
+ "120": {
+  "name": "STARYU",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 30,
+   "atk": 45,
+   "def": 55,
+   "spa": 70,
+   "spd": 55,
+   "spe": 85
+  },
+  "abilities": [
+   "ILLUMINATE",
+   "NATURAL CURE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 225,
+  "growth_rate": "slow",
+  "exp_yield": 106,
+  "family": 120,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 97,
+    "target": 121,
+    "target_name": "STARMIE"
+   }
+  ]
+ },
+ "121": {
+  "name": "STARMIE",
+  "types": [
+   "Water",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 75,
+   "def": 85,
+   "spa": 100,
+   "spd": 85,
+   "spe": 115
+  },
+  "abilities": [
+   "ILLUMINATE",
+   "NATURAL CURE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 60,
+  "growth_rate": "slow",
+  "exp_yield": 207,
+  "family": 120,
+  "evolutions": []
+ },
+ "122": {
+  "name": "MR. MIME",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 45,
+   "def": 65,
+   "spa": 100,
+   "spd": 120,
+   "spe": 90
+  },
+  "abilities": [
+   "SOUNDPROOF"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 136,
+  "family": 122,
+  "evolutions": []
+ },
+ "123": {
+  "name": "SCYTHER",
+  "types": [
+   "Bug",
+   "Flying"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 110,
+   "def": 80,
+   "spa": 55,
+   "spd": 80,
+   "spe": 105
+  },
+  "abilities": [
+   "SWARM"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 187,
+  "family": 123,
+  "evolutions": [
+   {
+    "method": 6,
+    "method_name": "TRADE_ITEM",
+    "param": 199,
+    "target": 212,
+    "target_name": "SCIZOR"
+   }
+  ]
+ },
+ "124": {
+  "name": "JYNX",
+  "types": [
+   "Ice",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 50,
+   "def": 35,
+   "spa": 115,
+   "spd": 95,
+   "spe": 95
+  },
+  "abilities": [
+   "OBLIVIOUS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 137,
+  "family": 238,
+  "evolutions": []
+ },
+ "125": {
+  "name": "ELECTABUZZ",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 83,
+   "def": 57,
+   "spa": 95,
+   "spd": 85,
+   "spe": 105
+  },
+  "abilities": [
+   "STATIC"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 156,
+  "family": 239,
+  "evolutions": []
+ },
+ "126": {
+  "name": "MAGMAR",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 95,
+   "def": 57,
+   "spa": 100,
+   "spd": 85,
+   "spe": 93
+  },
+  "abilities": [
+   "FLAME BODY"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 167,
+  "family": 240,
+  "evolutions": []
+ },
+ "127": {
+  "name": "PINSIR",
+  "types": [
+   "Bug"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 125,
+   "def": 100,
+   "spa": 55,
+   "spd": 70,
+   "spe": 85
+  },
+  "abilities": [
+   "HYPER CUTTER"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "slow",
+  "exp_yield": 200,
+  "family": 127,
+  "evolutions": []
+ },
+ "128": {
+  "name": "TAUROS",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 100,
+   "def": 95,
+   "spa": 40,
+   "spd": 70,
+   "spe": 110
+  },
+  "abilities": [
+   "INTIMIDATE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "slow",
+  "exp_yield": 211,
+  "family": 128,
+  "evolutions": []
+ },
+ "129": {
+  "name": "MAGIKARP",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 20,
+   "atk": 10,
+   "def": 55,
+   "spa": 15,
+   "spd": 20,
+   "spe": 80
+  },
+  "abilities": [
+   "SWIFT SWIM"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "slow",
+  "exp_yield": 20,
+  "family": 129,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 20,
+    "target": 130,
+    "target_name": "GYARADOS"
+   }
+  ]
+ },
+ "130": {
+  "name": "GYARADOS",
+  "types": [
+   "Water",
+   "Flying"
+  ],
+  "base": {
+   "hp": 95,
+   "atk": 125,
+   "def": 79,
+   "spa": 60,
+   "spd": 100,
+   "spe": 81
+  },
+  "abilities": [
+   "INTIMIDATE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "slow",
+  "exp_yield": 214,
+  "family": 129,
+  "evolutions": []
+ },
+ "131": {
+  "name": "LAPRAS",
+  "types": [
+   "Water",
+   "Ice"
+  ],
+  "base": {
+   "hp": 130,
+   "atk": 85,
+   "def": 80,
+   "spa": 85,
+   "spd": 95,
+   "spe": 60
+  },
+  "abilities": [
+   "WATER ABSORB",
+   "SHELL ARMOR"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "slow",
+  "exp_yield": 219,
+  "family": 131,
+  "evolutions": []
+ },
+ "132": {
+  "name": "DITTO",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 48,
+   "atk": 48,
+   "def": 48,
+   "spa": 48,
+   "spd": 48,
+   "spe": 48
+  },
+  "abilities": [
+   "LIMBER"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 35,
+  "growth_rate": "medium_fast",
+  "exp_yield": 61,
+  "family": 132,
+  "evolutions": []
+ },
+ "133": {
+  "name": "EEVEE",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 55,
+   "def": 50,
+   "spa": 45,
+   "spd": 65,
+   "spe": 55
+  },
+  "abilities": [
+   "RUN AWAY"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 92,
+  "family": 133,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 96,
+    "target": 135,
+    "target_name": "JOLTEON"
+   },
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 97,
+    "target": 134,
+    "target_name": "VAPOREON"
+   },
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 95,
+    "target": 136,
+    "target_name": "FLAREON"
+   },
+   {
+    "method": 2,
+    "method_name": "FRIENDSHIP_DAY",
+    "param": 0,
+    "target": 196,
+    "target_name": "ESPEON"
+   },
+   {
+    "method": 3,
+    "method_name": "FRIENDSHIP_NIGHT",
+    "param": 0,
+    "target": 197,
+    "target_name": "UMBREON"
+   }
+  ]
+ },
+ "134": {
+  "name": "VAPOREON",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 130,
+   "atk": 65,
+   "def": 60,
+   "spa": 110,
+   "spd": 95,
+   "spe": 65
+  },
+  "abilities": [
+   "WATER ABSORB"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 196,
+  "family": 133,
+  "evolutions": []
+ },
+ "135": {
+  "name": "JOLTEON",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 65,
+   "def": 60,
+   "spa": 110,
+   "spd": 95,
+   "spe": 130
+  },
+  "abilities": [
+   "VOLT ABSORB"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 197,
+  "family": 133,
+  "evolutions": []
+ },
+ "136": {
+  "name": "FLAREON",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 130,
+   "def": 60,
+   "spa": 95,
+   "spd": 110,
+   "spe": 65
+  },
+  "abilities": [
+   "FLASH FIRE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 198,
+  "family": 133,
+  "evolutions": []
+ },
+ "137": {
+  "name": "PORYGON",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 60,
+   "def": 70,
+   "spa": 85,
+   "spd": 75,
+   "spe": 40
+  },
+  "abilities": [
+   "TRACE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 130,
+  "family": 137,
+  "evolutions": [
+   {
+    "method": 6,
+    "method_name": "TRADE_ITEM",
+    "param": 218,
+    "target": 233,
+    "target_name": "PORYGON2"
+   }
+  ]
+ },
+ "138": {
+  "name": "OMANYTE",
+  "types": [
+   "Rock",
+   "Water"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 40,
+   "def": 100,
+   "spa": 90,
+   "spd": 55,
+   "spe": 35
+  },
+  "abilities": [
+   "SWIFT SWIM",
+   "SHELL ARMOR"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 120,
+  "family": 138,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 40,
+    "target": 139,
+    "target_name": "OMASTAR"
+   }
+  ]
+ },
+ "139": {
+  "name": "OMASTAR",
+  "types": [
+   "Rock",
+   "Water"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 60,
+   "def": 125,
+   "spa": 115,
+   "spd": 70,
+   "spe": 55
+  },
+  "abilities": [
+   "SWIFT SWIM",
+   "SHELL ARMOR"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 199,
+  "family": 138,
+  "evolutions": []
+ },
+ "140": {
+  "name": "KABUTO",
+  "types": [
+   "Rock",
+   "Water"
+  ],
+  "base": {
+   "hp": 30,
+   "atk": 80,
+   "def": 90,
+   "spa": 55,
+   "spd": 45,
+   "spe": 55
+  },
+  "abilities": [
+   "SWIFT SWIM",
+   "BATTLE ARMOR"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 119,
+  "family": 140,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 40,
+    "target": 141,
+    "target_name": "KABUTOPS"
+   }
+  ]
+ },
+ "141": {
+  "name": "KABUTOPS",
+  "types": [
+   "Rock",
+   "Water"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 115,
+   "def": 105,
+   "spa": 65,
+   "spd": 70,
+   "spe": 80
+  },
+  "abilities": [
+   "SWIFT SWIM",
+   "BATTLE ARMOR"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 201,
+  "family": 140,
+  "evolutions": []
+ },
+ "142": {
+  "name": "AERODACTYL",
+  "types": [
+   "Rock",
+   "Flying"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 105,
+   "def": 65,
+   "spa": 60,
+   "spd": 75,
+   "spe": 130
+  },
+  "abilities": [
+   "ROCK HEAD",
+   "PRESSURE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "slow",
+  "exp_yield": 202,
+  "family": 142,
+  "evolutions": []
+ },
+ "143": {
+  "name": "SNORLAX",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 160,
+   "atk": 110,
+   "def": 65,
+   "spa": 65,
+   "spd": 110,
+   "spe": 30
+  },
+  "abilities": [
+   "IMMUNITY",
+   "THICK FAT"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 25,
+  "growth_rate": "slow",
+  "exp_yield": 154,
+  "family": 143,
+  "evolutions": []
+ },
+ "144": {
+  "name": "ARTICUNO",
+  "types": [
+   "Ice",
+   "Flying"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 85,
+   "def": 100,
+   "spa": 95,
+   "spd": 125,
+   "spe": 85
+  },
+  "abilities": [
+   "PRESSURE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 3,
+  "growth_rate": "slow",
+  "exp_yield": 215,
+  "family": 144,
+  "evolutions": []
+ },
+ "145": {
+  "name": "ZAPDOS",
+  "types": [
+   "Electric",
+   "Flying"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 90,
+   "def": 85,
+   "spa": 125,
+   "spd": 90,
+   "spe": 100
+  },
+  "abilities": [
+   "PRESSURE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 3,
+  "growth_rate": "slow",
+  "exp_yield": 216,
+  "family": 145,
+  "evolutions": []
+ },
+ "146": {
+  "name": "MOLTRES",
+  "types": [
+   "Fire",
+   "Flying"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 100,
+   "def": 90,
+   "spa": 125,
+   "spd": 85,
+   "spe": 90
+  },
+  "abilities": [
+   "PRESSURE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 3,
+  "growth_rate": "slow",
+  "exp_yield": 217,
+  "family": 146,
+  "evolutions": []
+ },
+ "147": {
+  "name": "DRATINI",
+  "types": [
+   "Dragon"
+  ],
+  "base": {
+   "hp": 41,
+   "atk": 64,
+   "def": 45,
+   "spa": 50,
+   "spd": 50,
+   "spe": 50
+  },
+  "abilities": [
+   "SHED SKIN"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "slow",
+  "exp_yield": 67,
+  "family": 147,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 148,
+    "target_name": "DRAGONAIR"
+   }
+  ]
+ },
+ "148": {
+  "name": "DRAGONAIR",
+  "types": [
+   "Dragon"
+  ],
+  "base": {
+   "hp": 61,
+   "atk": 84,
+   "def": 65,
+   "spa": 70,
+   "spd": 70,
+   "spe": 70
+  },
+  "abilities": [
+   "SHED SKIN"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "slow",
+  "exp_yield": 144,
+  "family": 147,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 55,
+    "target": 149,
+    "target_name": "DRAGONITE"
+   }
+  ]
+ },
+ "149": {
+  "name": "DRAGONITE",
+  "types": [
+   "Dragon",
+   "Flying"
+  ],
+  "base": {
+   "hp": 91,
+   "atk": 134,
+   "def": 95,
+   "spa": 100,
+   "spd": 100,
+   "spe": 80
+  },
+  "abilities": [
+   "INNER FOCUS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "slow",
+  "exp_yield": 218,
+  "family": 147,
+  "evolutions": []
+ },
+ "150": {
+  "name": "MEWTWO",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 106,
+   "atk": 110,
+   "def": 90,
+   "spa": 154,
+   "spd": 90,
+   "spe": 130
+  },
+  "abilities": [
+   "PRESSURE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 3,
+  "growth_rate": "slow",
+  "exp_yield": 220,
+  "family": 150,
+  "evolutions": []
+ },
+ "151": {
+  "name": "MEW",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 100,
+   "def": 100,
+   "spa": 100,
+   "spd": 100,
+   "spe": 100
+  },
+  "abilities": [
+   "SYNCHRONIZE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 64,
+  "family": 151,
+  "evolutions": []
+ },
+ "152": {
+  "name": "CHIKORITA",
+  "types": [
+   "Grass"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 49,
+   "def": 65,
+   "spa": 49,
+   "spd": 65,
+   "spe": 45
+  },
+  "abilities": [
+   "OVERGROW"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 64,
+  "family": 152,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 16,
+    "target": 153,
+    "target_name": "BAYLEEF"
+   }
+  ]
+ },
+ "153": {
+  "name": "BAYLEEF",
+  "types": [
+   "Grass"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 62,
+   "def": 80,
+   "spa": 63,
+   "spd": 80,
+   "spe": 60
+  },
+  "abilities": [
+   "OVERGROW"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 141,
+  "family": 152,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 32,
+    "target": 154,
+    "target_name": "MEGANIUM"
+   }
+  ]
+ },
+ "154": {
+  "name": "MEGANIUM",
+  "types": [
+   "Grass"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 82,
+   "def": 100,
+   "spa": 83,
+   "spd": 100,
+   "spe": 80
+  },
+  "abilities": [
+   "OVERGROW"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 208,
+  "family": 152,
+  "evolutions": []
+ },
+ "155": {
+  "name": "CYNDAQUIL",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 39,
+   "atk": 52,
+   "def": 43,
+   "spa": 60,
+   "spd": 50,
+   "spe": 65
+  },
+  "abilities": [
+   "BLAZE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 65,
+  "family": 155,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 14,
+    "target": 156,
+    "target_name": "QUILAVA"
+   }
+  ]
+ },
+ "156": {
+  "name": "QUILAVA",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 58,
+   "atk": 64,
+   "def": 58,
+   "spa": 80,
+   "spd": 65,
+   "spe": 80
+  },
+  "abilities": [
+   "BLAZE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 142,
+  "family": 155,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 36,
+    "target": 157,
+    "target_name": "TYPHLOSION"
+   }
+  ]
+ },
+ "157": {
+  "name": "TYPHLOSION",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 78,
+   "atk": 84,
+   "def": 78,
+   "spa": 109,
+   "spd": 85,
+   "spe": 100
+  },
+  "abilities": [
+   "BLAZE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 209,
+  "family": 155,
+  "evolutions": []
+ },
+ "158": {
+  "name": "TOTODILE",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 65,
+   "def": 64,
+   "spa": 44,
+   "spd": 48,
+   "spe": 43
+  },
+  "abilities": [
+   "TORRENT"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 66,
+  "family": 158,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 18,
+    "target": 159,
+    "target_name": "CROCONAW"
+   }
+  ]
+ },
+ "159": {
+  "name": "CROCONAW",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 80,
+   "def": 80,
+   "spa": 59,
+   "spd": 63,
+   "spe": 58
+  },
+  "abilities": [
+   "TORRENT"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 143,
+  "family": 158,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 160,
+    "target_name": "FERALIGATR"
+   }
+  ]
+ },
+ "160": {
+  "name": "FERALIGATR",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 85,
+   "atk": 105,
+   "def": 100,
+   "spa": 79,
+   "spd": 83,
+   "spe": 78
+  },
+  "abilities": [
+   "TORRENT"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 210,
+  "family": 158,
+  "evolutions": []
+ },
+ "161": {
+  "name": "SENTRET",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 46,
+   "def": 34,
+   "spa": 35,
+   "spd": 45,
+   "spe": 20
+  },
+  "abilities": [
+   "RUN AWAY",
+   "KEEN EYE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "medium_fast",
+  "exp_yield": 57,
+  "family": 161,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 15,
+    "target": 162,
+    "target_name": "FURRET"
+   }
+  ]
+ },
+ "162": {
+  "name": "FURRET",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 85,
+   "atk": 76,
+   "def": 64,
+   "spa": 45,
+   "spd": 55,
+   "spe": 90
+  },
+  "abilities": [
+   "RUN AWAY",
+   "KEEN EYE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 90,
+  "growth_rate": "medium_fast",
+  "exp_yield": 116,
+  "family": 161,
+  "evolutions": []
+ },
+ "163": {
+  "name": "HOOTHOOT",
+  "types": [
+   "Normal",
+   "Flying"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 30,
+   "def": 30,
+   "spa": 36,
+   "spd": 56,
+   "spe": 50
+  },
+  "abilities": [
+   "INSOMNIA",
+   "KEEN EYE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "medium_fast",
+  "exp_yield": 58,
+  "family": 163,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 20,
+    "target": 164,
+    "target_name": "NOCTOWL"
+   }
+  ]
+ },
+ "164": {
+  "name": "NOCTOWL",
+  "types": [
+   "Normal",
+   "Flying"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 50,
+   "def": 50,
+   "spa": 76,
+   "spd": 96,
+   "spe": 70
+  },
+  "abilities": [
+   "INSOMNIA",
+   "KEEN EYE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 90,
+  "growth_rate": "medium_fast",
+  "exp_yield": 162,
+  "family": 163,
+  "evolutions": []
+ },
+ "165": {
+  "name": "LEDYBA",
+  "types": [
+   "Bug",
+   "Flying"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 20,
+   "def": 30,
+   "spa": 40,
+   "spd": 80,
+   "spe": 55
+  },
+  "abilities": [
+   "SWARM",
+   "EARLY BIRD"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "fast",
+  "exp_yield": 54,
+  "family": 165,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 18,
+    "target": 166,
+    "target_name": "LEDIAN"
+   }
+  ]
+ },
+ "166": {
+  "name": "LEDIAN",
+  "types": [
+   "Bug",
+   "Flying"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 35,
+   "def": 50,
+   "spa": 55,
+   "spd": 110,
+   "spe": 85
+  },
+  "abilities": [
+   "SWARM",
+   "EARLY BIRD"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 90,
+  "growth_rate": "fast",
+  "exp_yield": 134,
+  "family": 165,
+  "evolutions": []
+ },
+ "167": {
+  "name": "SPINARAK",
+  "types": [
+   "Bug",
+   "Poison"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 60,
+   "def": 40,
+   "spa": 40,
+   "spd": 40,
+   "spe": 30
+  },
+  "abilities": [
+   "SWARM",
+   "INSOMNIA"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "fast",
+  "exp_yield": 54,
+  "family": 167,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 22,
+    "target": 168,
+    "target_name": "ARIADOS"
+   }
+  ]
+ },
+ "168": {
+  "name": "ARIADOS",
+  "types": [
+   "Bug",
+   "Poison"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 90,
+   "def": 70,
+   "spa": 60,
+   "spd": 60,
+   "spe": 40
+  },
+  "abilities": [
+   "SWARM",
+   "INSOMNIA"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 90,
+  "growth_rate": "fast",
+  "exp_yield": 134,
+  "family": 167,
+  "evolutions": []
+ },
+ "169": {
+  "name": "CROBAT",
+  "types": [
+   "Poison",
+   "Flying"
+  ],
+  "base": {
+   "hp": 85,
+   "atk": 90,
+   "def": 80,
+   "spa": 70,
+   "spd": 80,
+   "spe": 130
+  },
+  "abilities": [
+   "INNER FOCUS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 90,
+  "growth_rate": "medium_fast",
+  "exp_yield": 204,
+  "family": 41,
+  "evolutions": []
+ },
+ "170": {
+  "name": "CHINCHOU",
+  "types": [
+   "Water",
+   "Electric"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 38,
+   "def": 38,
+   "spa": 56,
+   "spd": 56,
+   "spe": 67
+  },
+  "abilities": [
+   "VOLT ABSORB",
+   "ILLUMINATE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "slow",
+  "exp_yield": 90,
+  "family": 170,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 27,
+    "target": 171,
+    "target_name": "LANTURN"
+   }
+  ]
+ },
+ "171": {
+  "name": "LANTURN",
+  "types": [
+   "Water",
+   "Electric"
+  ],
+  "base": {
+   "hp": 125,
+   "atk": 58,
+   "def": 58,
+   "spa": 76,
+   "spd": 76,
+   "spe": 67
+  },
+  "abilities": [
+   "VOLT ABSORB",
+   "ILLUMINATE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 75,
+  "growth_rate": "slow",
+  "exp_yield": 156,
+  "family": 170,
+  "evolutions": []
+ },
+ "172": {
+  "name": "PICHU",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 20,
+   "atk": 40,
+   "def": 15,
+   "spa": 35,
+   "spd": 35,
+   "spe": 60
+  },
+  "abilities": [
+   "STATIC"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "medium_fast",
+  "exp_yield": 42,
+  "family": 172,
+  "evolutions": [
+   {
+    "method": 1,
+    "method_name": "FRIENDSHIP",
+    "param": 0,
+    "target": 25,
+    "target_name": "PIKACHU"
+   }
+  ]
+ },
+ "173": {
+  "name": "CLEFFA",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 25,
+   "def": 28,
+   "spa": 45,
+   "spd": 55,
+   "spe": 15
+  },
+  "abilities": [
+   "CUTE CHARM"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 150,
+  "growth_rate": "fast",
+  "exp_yield": 37,
+  "family": 173,
+  "evolutions": [
+   {
+    "method": 1,
+    "method_name": "FRIENDSHIP",
+    "param": 0,
+    "target": 35,
+    "target_name": "CLEFAIRY"
+   }
+  ]
+ },
+ "174": {
+  "name": "IGGLYBUFF",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 30,
+   "def": 15,
+   "spa": 40,
+   "spd": 20,
+   "spe": 15
+  },
+  "abilities": [
+   "CUTE CHARM"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 170,
+  "growth_rate": "fast",
+  "exp_yield": 39,
+  "family": 174,
+  "evolutions": [
+   {
+    "method": 1,
+    "method_name": "FRIENDSHIP",
+    "param": 0,
+    "target": 39,
+    "target_name": "JIGGLYPUFF"
+   }
+  ]
+ },
+ "175": {
+  "name": "TOGEPI",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 20,
+   "def": 65,
+   "spa": 40,
+   "spd": 65,
+   "spe": 20
+  },
+  "abilities": [
+   "HUSTLE",
+   "SERENE GRACE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "fast",
+  "exp_yield": 74,
+  "family": 175,
+  "evolutions": [
+   {
+    "method": 1,
+    "method_name": "FRIENDSHIP",
+    "param": 0,
+    "target": 176,
+    "target_name": "TOGETIC"
+   }
+  ]
+ },
+ "176": {
+  "name": "TOGETIC",
+  "types": [
+   "Normal",
+   "Flying"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 40,
+   "def": 85,
+   "spa": 80,
+   "spd": 105,
+   "spe": 40
+  },
+  "abilities": [
+   "HUSTLE",
+   "SERENE GRACE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 75,
+  "growth_rate": "fast",
+  "exp_yield": 114,
+  "family": 175,
+  "evolutions": []
+ },
+ "177": {
+  "name": "NATU",
+  "types": [
+   "Psychic",
+   "Flying"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 50,
+   "def": 45,
+   "spa": 70,
+   "spd": 45,
+   "spe": 70
+  },
+  "abilities": [
+   "SYNCHRONIZE",
+   "EARLY BIRD"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "medium_fast",
+  "exp_yield": 73,
+  "family": 177,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 25,
+    "target": 178,
+    "target_name": "XATU"
+   }
+  ]
+ },
+ "178": {
+  "name": "XATU",
+  "types": [
+   "Psychic",
+   "Flying"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 75,
+   "def": 70,
+   "spa": 95,
+   "spd": 70,
+   "spe": 95
+  },
+  "abilities": [
+   "SYNCHRONIZE",
+   "EARLY BIRD"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 75,
+  "growth_rate": "medium_fast",
+  "exp_yield": 171,
+  "family": 177,
+  "evolutions": []
+ },
+ "179": {
+  "name": "MAREEP",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 40,
+   "def": 40,
+   "spa": 65,
+   "spd": 45,
+   "spe": 35
+  },
+  "abilities": [
+   "STATIC"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 235,
+  "growth_rate": "medium_slow",
+  "exp_yield": 59,
+  "family": 179,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 15,
+    "target": 180,
+    "target_name": "FLAAFFY"
+   }
+  ]
+ },
+ "180": {
+  "name": "FLAAFFY",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 55,
+   "def": 55,
+   "spa": 80,
+   "spd": 60,
+   "spe": 45
+  },
+  "abilities": [
+   "STATIC"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 120,
+  "growth_rate": "medium_slow",
+  "exp_yield": 117,
+  "family": 179,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 181,
+    "target_name": "AMPHAROS"
+   }
+  ]
+ },
+ "181": {
+  "name": "AMPHAROS",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 75,
+   "def": 75,
+   "spa": 115,
+   "spd": 90,
+   "spe": 55
+  },
+  "abilities": [
+   "STATIC"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 194,
+  "family": 179,
+  "evolutions": []
+ },
+ "182": {
+  "name": "BELLOSSOM",
+  "types": [
+   "Grass"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 80,
+   "def": 85,
+   "spa": 90,
+   "spd": 100,
+   "spe": 50
+  },
+  "abilities": [
+   "CHLOROPHYLL"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 184,
+  "family": 43,
+  "evolutions": []
+ },
+ "183": {
+  "name": "MARILL",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 20,
+   "def": 50,
+   "spa": 20,
+   "spd": 50,
+   "spe": 40
+  },
+  "abilities": [
+   "THICK FAT",
+   "HUGE POWER"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "fast",
+  "exp_yield": 58,
+  "family": 350,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 18,
+    "target": 184,
+    "target_name": "AZUMARILL"
+   }
+  ]
+ },
+ "184": {
+  "name": "AZUMARILL",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 50,
+   "def": 80,
+   "spa": 50,
+   "spd": 80,
+   "spe": 50
+  },
+  "abilities": [
+   "THICK FAT",
+   "HUGE POWER"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 75,
+  "growth_rate": "fast",
+  "exp_yield": 153,
+  "family": 350,
+  "evolutions": []
+ },
+ "185": {
+  "name": "SUDOWOODO",
+  "types": [
+   "Rock"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 100,
+   "def": 115,
+   "spa": 30,
+   "spd": 65,
+   "spe": 30
+  },
+  "abilities": [
+   "STURDY",
+   "ROCK HEAD"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 65,
+  "growth_rate": "medium_fast",
+  "exp_yield": 135,
+  "family": 185,
+  "evolutions": []
+ },
+ "186": {
+  "name": "POLITOED",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 75,
+   "def": 75,
+   "spa": 90,
+   "spd": 100,
+   "spe": 70
+  },
+  "abilities": [
+   "WATER ABSORB",
+   "DAMP"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 185,
+  "family": 60,
+  "evolutions": []
+ },
+ "187": {
+  "name": "HOPPIP",
+  "types": [
+   "Grass",
+   "Flying"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 35,
+   "def": 40,
+   "spa": 35,
+   "spd": 55,
+   "spe": 50
+  },
+  "abilities": [
+   "CHLOROPHYLL"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "medium_slow",
+  "exp_yield": 74,
+  "family": 187,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 18,
+    "target": 188,
+    "target_name": "SKIPLOOM"
+   }
+  ]
+ },
+ "188": {
+  "name": "SKIPLOOM",
+  "types": [
+   "Grass",
+   "Flying"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 45,
+   "def": 50,
+   "spa": 45,
+   "spd": 65,
+   "spe": 80
+  },
+  "abilities": [
+   "CHLOROPHYLL"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 120,
+  "growth_rate": "medium_slow",
+  "exp_yield": 136,
+  "family": 187,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 27,
+    "target": 189,
+    "target_name": "JUMPLUFF"
+   }
+  ]
+ },
+ "189": {
+  "name": "JUMPLUFF",
+  "types": [
+   "Grass",
+   "Flying"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 55,
+   "def": 70,
+   "spa": 55,
+   "spd": 85,
+   "spe": 110
+  },
+  "abilities": [
+   "CHLOROPHYLL"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 176,
+  "family": 187,
+  "evolutions": []
+ },
+ "190": {
+  "name": "AIPOM",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 70,
+   "def": 55,
+   "spa": 40,
+   "spd": 55,
+   "spe": 85
+  },
+  "abilities": [
+   "RUN AWAY",
+   "PICKUP"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "fast",
+  "exp_yield": 94,
+  "family": 190,
+  "evolutions": []
+ },
+ "191": {
+  "name": "SUNKERN",
+  "types": [
+   "Grass"
+  ],
+  "base": {
+   "hp": 30,
+   "atk": 30,
+   "def": 30,
+   "spa": 30,
+   "spd": 30,
+   "spe": 30
+  },
+  "abilities": [
+   "CHLOROPHYLL"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 235,
+  "growth_rate": "medium_slow",
+  "exp_yield": 52,
+  "family": 191,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 93,
+    "target": 192,
+    "target_name": "SUNFLORA"
+   }
+  ]
+ },
+ "192": {
+  "name": "SUNFLORA",
+  "types": [
+   "Grass"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 75,
+   "def": 55,
+   "spa": 105,
+   "spd": 85,
+   "spe": 30
+  },
+  "abilities": [
+   "CHLOROPHYLL"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 120,
+  "growth_rate": "medium_slow",
+  "exp_yield": 146,
+  "family": 191,
+  "evolutions": []
+ },
+ "193": {
+  "name": "YANMA",
+  "types": [
+   "Bug",
+   "Flying"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 65,
+   "def": 45,
+   "spa": 75,
+   "spd": 45,
+   "spe": 95
+  },
+  "abilities": [
+   "SPEED BOOST",
+   "COMPOUNDEYES"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 75,
+  "growth_rate": "medium_fast",
+  "exp_yield": 147,
+  "family": 193,
+  "evolutions": []
+ },
+ "194": {
+  "name": "WOOPER",
+  "types": [
+   "Water",
+   "Ground"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 45,
+   "def": 45,
+   "spa": 25,
+   "spd": 25,
+   "spe": 15
+  },
+  "abilities": [
+   "DAMP",
+   "WATER ABSORB"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "medium_fast",
+  "exp_yield": 52,
+  "family": 194,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 20,
+    "target": 195,
+    "target_name": "QUAGSIRE"
+   }
+  ]
+ },
+ "195": {
+  "name": "QUAGSIRE",
+  "types": [
+   "Water",
+   "Ground"
+  ],
+  "base": {
+   "hp": 95,
+   "atk": 85,
+   "def": 85,
+   "spa": 65,
+   "spd": 65,
+   "spe": 35
+  },
+  "abilities": [
+   "DAMP",
+   "WATER ABSORB"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 90,
+  "growth_rate": "medium_fast",
+  "exp_yield": 137,
+  "family": 194,
+  "evolutions": []
+ },
+ "196": {
+  "name": "ESPEON",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 65,
+   "def": 60,
+   "spa": 130,
+   "spd": 95,
+   "spe": 110
+  },
+  "abilities": [
+   "SYNCHRONIZE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 197,
+  "family": 133,
+  "evolutions": []
+ },
+ "197": {
+  "name": "UMBREON",
+  "types": [
+   "Dark"
+  ],
+  "base": {
+   "hp": 95,
+   "atk": 65,
+   "def": 110,
+   "spa": 60,
+   "spd": 130,
+   "spe": 65
+  },
+  "abilities": [
+   "SYNCHRONIZE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 197,
+  "family": 133,
+  "evolutions": []
+ },
+ "198": {
+  "name": "MURKROW",
+  "types": [
+   "Dark",
+   "Flying"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 85,
+   "def": 42,
+   "spa": 85,
+   "spd": 42,
+   "spe": 91
+  },
+  "abilities": [
+   "INSOMNIA"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 30,
+  "growth_rate": "medium_slow",
+  "exp_yield": 107,
+  "family": 198,
+  "evolutions": []
+ },
+ "199": {
+  "name": "SLOWKING",
+  "types": [
+   "Water",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 95,
+   "atk": 75,
+   "def": 80,
+   "spa": 100,
+   "spd": 110,
+   "spe": 30
+  },
+  "abilities": [
+   "OBLIVIOUS",
+   "OWN TEMPO"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 70,
+  "growth_rate": "medium_fast",
+  "exp_yield": 164,
+  "family": 79,
+  "evolutions": []
+ },
+ "200": {
+  "name": "MISDREAVUS",
+  "types": [
+   "Ghost"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 60,
+   "def": 60,
+   "spa": 85,
+   "spd": 85,
+   "spe": 85
+  },
+  "abilities": [
+   "LEVITATE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "fast",
+  "exp_yield": 147,
+  "family": 200,
+  "evolutions": []
+ },
+ "201": {
+  "name": "UNOWN",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 48,
+   "atk": 72,
+   "def": 48,
+   "spa": 72,
+   "spd": 48,
+   "spe": 48
+  },
+  "abilities": [
+   "LEVITATE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 225,
+  "growth_rate": "medium_fast",
+  "exp_yield": 61,
+  "family": 201,
+  "evolutions": []
+ },
+ "202": {
+  "name": "WOBBUFFET",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 190,
+   "atk": 33,
+   "def": 58,
+   "spa": 33,
+   "spd": 58,
+   "spe": 33
+  },
+  "abilities": [
+   "SHADOW TAG"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 177,
+  "family": 360,
+  "evolutions": []
+ },
+ "203": {
+  "name": "GIRAFARIG",
+  "types": [
+   "Normal",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 80,
+   "def": 65,
+   "spa": 90,
+   "spd": 65,
+   "spe": 85
+  },
+  "abilities": [
+   "INNER FOCUS",
+   "EARLY BIRD"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 60,
+  "growth_rate": "medium_fast",
+  "exp_yield": 149,
+  "family": 203,
+  "evolutions": []
+ },
+ "204": {
+  "name": "PINECO",
+  "types": [
+   "Bug"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 65,
+   "def": 90,
+   "spa": 35,
+   "spd": 35,
+   "spe": 15
+  },
+  "abilities": [
+   "STURDY"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "medium_fast",
+  "exp_yield": 60,
+  "family": 204,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 31,
+    "target": 205,
+    "target_name": "FORRETRESS"
+   }
+  ]
+ },
+ "205": {
+  "name": "FORRETRESS",
+  "types": [
+   "Bug",
+   "Steel"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 90,
+   "def": 140,
+   "spa": 60,
+   "spd": 60,
+   "spe": 40
+  },
+  "abilities": [
+   "STURDY"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 75,
+  "growth_rate": "medium_fast",
+  "exp_yield": 118,
+  "family": 204,
+  "evolutions": []
+ },
+ "206": {
+  "name": "DUNSPARCE",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 70,
+   "def": 70,
+   "spa": 65,
+   "spd": 65,
+   "spe": 45
+  },
+  "abilities": [
+   "SERENE GRACE",
+   "RUN AWAY"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "medium_fast",
+  "exp_yield": 75,
+  "family": 206,
+  "evolutions": []
+ },
+ "207": {
+  "name": "GLIGAR",
+  "types": [
+   "Ground",
+   "Flying"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 75,
+   "def": 105,
+   "spa": 35,
+   "spd": 65,
+   "spe": 85
+  },
+  "abilities": [
+   "HYPER CUTTER",
+   "SAND VEIL"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 60,
+  "growth_rate": "medium_slow",
+  "exp_yield": 108,
+  "family": 207,
+  "evolutions": []
+ },
+ "208": {
+  "name": "STEELIX",
+  "types": [
+   "Steel",
+   "Ground"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 85,
+   "def": 200,
+   "spa": 55,
+   "spd": 65,
+   "spe": 30
+  },
+  "abilities": [
+   "ROCK HEAD",
+   "STURDY"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 25,
+  "growth_rate": "medium_fast",
+  "exp_yield": 196,
+  "family": 95,
+  "evolutions": []
+ },
+ "209": {
+  "name": "SNUBBULL",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 80,
+   "def": 50,
+   "spa": 40,
+   "spd": 40,
+   "spe": 30
+  },
+  "abilities": [
+   "INTIMIDATE",
+   "RUN AWAY"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "fast",
+  "exp_yield": 63,
+  "family": 209,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 23,
+    "target": 210,
+    "target_name": "GRANBULL"
+   }
+  ]
+ },
+ "210": {
+  "name": "GRANBULL",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 120,
+   "def": 75,
+   "spa": 60,
+   "spd": 60,
+   "spe": 45
+  },
+  "abilities": [
+   "INTIMIDATE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 75,
+  "growth_rate": "fast",
+  "exp_yield": 178,
+  "family": 209,
+  "evolutions": []
+ },
+ "211": {
+  "name": "QWILFISH",
+  "types": [
+   "Water",
+   "Poison"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 95,
+   "def": 75,
+   "spa": 55,
+   "spd": 55,
+   "spe": 85
+  },
+  "abilities": [
+   "POISON POINT",
+   "SWIFT SWIM"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 100,
+  "family": 211,
+  "evolutions": []
+ },
+ "212": {
+  "name": "SCIZOR",
+  "types": [
+   "Bug",
+   "Steel"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 130,
+   "def": 100,
+   "spa": 55,
+   "spd": 80,
+   "spe": 65
+  },
+  "abilities": [
+   "SWARM"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 25,
+  "growth_rate": "medium_fast",
+  "exp_yield": 200,
+  "family": 123,
+  "evolutions": []
+ },
+ "213": {
+  "name": "SHUCKLE",
+  "types": [
+   "Bug",
+   "Rock"
+  ],
+  "base": {
+   "hp": 20,
+   "atk": 10,
+   "def": 230,
+   "spa": 10,
+   "spd": 230,
+   "spe": 5
+  },
+  "abilities": [
+   "STURDY"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "medium_slow",
+  "exp_yield": 80,
+  "family": 213,
+  "evolutions": []
+ },
+ "214": {
+  "name": "HERACROSS",
+  "types": [
+   "Bug",
+   "Fighting"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 125,
+   "def": 75,
+   "spa": 40,
+   "spd": 95,
+   "spe": 85
+  },
+  "abilities": [
+   "SWARM",
+   "GUTS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "slow",
+  "exp_yield": 200,
+  "family": 214,
+  "evolutions": []
+ },
+ "215": {
+  "name": "SNEASEL",
+  "types": [
+   "Dark",
+   "Ice"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 95,
+   "def": 55,
+   "spa": 35,
+   "spd": 75,
+   "spe": 115
+  },
+  "abilities": [
+   "INNER FOCUS",
+   "KEEN EYE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 60,
+  "growth_rate": "medium_slow",
+  "exp_yield": 132,
+  "family": 215,
+  "evolutions": []
+ },
+ "216": {
+  "name": "TEDDIURSA",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 80,
+   "def": 50,
+   "spa": 50,
+   "spd": 50,
+   "spe": 40
+  },
+  "abilities": [
+   "PICKUP"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 120,
+  "growth_rate": "medium_fast",
+  "exp_yield": 124,
+  "family": 216,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 217,
+    "target_name": "URSARING"
+   }
+  ]
+ },
+ "217": {
+  "name": "URSARING",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 130,
+   "def": 75,
+   "spa": 75,
+   "spd": 75,
+   "spe": 55
+  },
+  "abilities": [
+   "GUTS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 60,
+  "growth_rate": "medium_fast",
+  "exp_yield": 189,
+  "family": 216,
+  "evolutions": []
+ },
+ "218": {
+  "name": "SLUGMA",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 40,
+   "def": 40,
+   "spa": 70,
+   "spd": 40,
+   "spe": 20
+  },
+  "abilities": [
+   "MAGMA ARMOR",
+   "FLAME BODY"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "medium_fast",
+  "exp_yield": 78,
+  "family": 218,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 38,
+    "target": 219,
+    "target_name": "MAGCARGO"
+   }
+  ]
+ },
+ "219": {
+  "name": "MAGCARGO",
+  "types": [
+   "Fire",
+   "Rock"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 50,
+   "def": 120,
+   "spa": 80,
+   "spd": 80,
+   "spe": 30
+  },
+  "abilities": [
+   "MAGMA ARMOR",
+   "FLAME BODY"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 75,
+  "growth_rate": "medium_fast",
+  "exp_yield": 154,
+  "family": 218,
+  "evolutions": []
+ },
+ "220": {
+  "name": "SWINUB",
+  "types": [
+   "Ice",
+   "Ground"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 50,
+   "def": 40,
+   "spa": 30,
+   "spd": 30,
+   "spe": 50
+  },
+  "abilities": [
+   "OBLIVIOUS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 225,
+  "growth_rate": "slow",
+  "exp_yield": 78,
+  "family": 220,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 33,
+    "target": 221,
+    "target_name": "PILOSWINE"
+   }
+  ]
+ },
+ "221": {
+  "name": "PILOSWINE",
+  "types": [
+   "Ice",
+   "Ground"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 100,
+   "def": 80,
+   "spa": 60,
+   "spd": 60,
+   "spe": 50
+  },
+  "abilities": [
+   "OBLIVIOUS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 75,
+  "growth_rate": "slow",
+  "exp_yield": 160,
+  "family": 220,
+  "evolutions": []
+ },
+ "222": {
+  "name": "CORSOLA",
+  "types": [
+   "Water",
+   "Rock"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 55,
+   "def": 85,
+   "spa": 65,
+   "spd": 85,
+   "spe": 35
+  },
+  "abilities": [
+   "HUSTLE",
+   "NATURAL CURE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 60,
+  "growth_rate": "fast",
+  "exp_yield": 113,
+  "family": 222,
+  "evolutions": []
+ },
+ "223": {
+  "name": "REMORAID",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 65,
+   "def": 35,
+   "spa": 65,
+   "spd": 35,
+   "spe": 65
+  },
+  "abilities": [
+   "HUSTLE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "medium_fast",
+  "exp_yield": 78,
+  "family": 223,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 25,
+    "target": 224,
+    "target_name": "OCTILLERY"
+   }
+  ]
+ },
+ "224": {
+  "name": "OCTILLERY",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 105,
+   "def": 75,
+   "spa": 105,
+   "spd": 75,
+   "spe": 45
+  },
+  "abilities": [
+   "SUCTION CUPS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 75,
+  "growth_rate": "medium_fast",
+  "exp_yield": 164,
+  "family": 223,
+  "evolutions": []
+ },
+ "225": {
+  "name": "DELIBIRD",
+  "types": [
+   "Ice",
+   "Flying"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 55,
+   "def": 45,
+   "spa": 65,
+   "spd": 45,
+   "spe": 75
+  },
+  "abilities": [
+   "VITAL SPIRIT",
+   "HUSTLE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "fast",
+  "exp_yield": 183,
+  "family": 225,
+  "evolutions": []
+ },
+ "226": {
+  "name": "MANTINE",
+  "types": [
+   "Water",
+   "Flying"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 40,
+   "def": 70,
+   "spa": 80,
+   "spd": 140,
+   "spe": 70
+  },
+  "abilities": [
+   "SWIFT SWIM",
+   "WATER ABSORB"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 25,
+  "growth_rate": "slow",
+  "exp_yield": 168,
+  "family": 226,
+  "evolutions": []
+ },
+ "227": {
+  "name": "SKARMORY",
+  "types": [
+   "Steel",
+   "Flying"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 80,
+   "def": 140,
+   "spa": 40,
+   "spd": 70,
+   "spe": 70
+  },
+  "abilities": [
+   "KEEN EYE",
+   "STURDY"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 25,
+  "growth_rate": "slow",
+  "exp_yield": 168,
+  "family": 227,
+  "evolutions": []
+ },
+ "228": {
+  "name": "HOUNDOUR",
+  "types": [
+   "Dark",
+   "Fire"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 60,
+   "def": 30,
+   "spa": 80,
+   "spd": 50,
+   "spe": 65
+  },
+  "abilities": [
+   "EARLY BIRD",
+   "FLASH FIRE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 120,
+  "growth_rate": "slow",
+  "exp_yield": 114,
+  "family": 228,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 24,
+    "target": 229,
+    "target_name": "HOUNDOOM"
+   }
+  ]
+ },
+ "229": {
+  "name": "HOUNDOOM",
+  "types": [
+   "Dark",
+   "Fire"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 90,
+   "def": 50,
+   "spa": 110,
+   "spd": 80,
+   "spe": 95
+  },
+  "abilities": [
+   "EARLY BIRD",
+   "FLASH FIRE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "slow",
+  "exp_yield": 204,
+  "family": 228,
+  "evolutions": []
+ },
+ "230": {
+  "name": "KINGDRA",
+  "types": [
+   "Water",
+   "Dragon"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 95,
+   "def": 95,
+   "spa": 95,
+   "spd": 95,
+   "spe": 85
+  },
+  "abilities": [
+   "SWIFT SWIM"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 207,
+  "family": 116,
+  "evolutions": []
+ },
+ "231": {
+  "name": "PHANPY",
+  "types": [
+   "Ground"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 60,
+   "def": 60,
+   "spa": 40,
+   "spd": 40,
+   "spe": 40
+  },
+  "abilities": [
+   "PICKUP"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 120,
+  "growth_rate": "medium_fast",
+  "exp_yield": 124,
+  "family": 231,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 25,
+    "target": 232,
+    "target_name": "DONPHAN"
+   }
+  ]
+ },
+ "232": {
+  "name": "DONPHAN",
+  "types": [
+   "Ground"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 120,
+   "def": 120,
+   "spa": 60,
+   "spd": 60,
+   "spe": 50
+  },
+  "abilities": [
+   "STURDY"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 60,
+  "growth_rate": "medium_fast",
+  "exp_yield": 189,
+  "family": 231,
+  "evolutions": []
+ },
+ "233": {
+  "name": "PORYGON2",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 85,
+   "atk": 80,
+   "def": 90,
+   "spa": 105,
+   "spd": 95,
+   "spe": 60
+  },
+  "abilities": [
+   "TRACE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 180,
+  "family": 137,
+  "evolutions": []
+ },
+ "234": {
+  "name": "STANTLER",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 73,
+   "atk": 95,
+   "def": 62,
+   "spa": 85,
+   "spd": 65,
+   "spe": 85
+  },
+  "abilities": [
+   "INTIMIDATE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "slow",
+  "exp_yield": 165,
+  "family": 234,
+  "evolutions": []
+ },
+ "235": {
+  "name": "SMEARGLE",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 20,
+   "def": 35,
+   "spa": 20,
+   "spd": 45,
+   "spe": 75
+  },
+  "abilities": [
+   "OWN TEMPO"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "fast",
+  "exp_yield": 106,
+  "family": 235,
+  "evolutions": []
+ },
+ "236": {
+  "name": "TYROGUE",
+  "types": [
+   "Fighting"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 35,
+   "def": 35,
+   "spa": 35,
+   "spd": 35,
+   "spe": 35
+  },
+  "abilities": [
+   "GUTS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 75,
+  "growth_rate": "medium_fast",
+  "exp_yield": 91,
+  "family": 236,
+  "evolutions": [
+   {
+    "method": 10,
+    "method_name": "LEVEL_ATK_LT_DEF",
+    "param": 20,
+    "target": 107,
+    "target_name": "HITMONCHAN"
+   },
+   {
+    "method": 8,
+    "method_name": "LEVEL_ATK_GT_DEF",
+    "param": 20,
+    "target": 106,
+    "target_name": "HITMONLEE"
+   },
+   {
+    "method": 9,
+    "method_name": "LEVEL_ATK_EQ_DEF",
+    "param": 20,
+    "target": 237,
+    "target_name": "HITMONTOP"
+   }
+  ]
+ },
+ "237": {
+  "name": "HITMONTOP",
+  "types": [
+   "Fighting"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 95,
+   "def": 95,
+   "spa": 35,
+   "spd": 110,
+   "spe": 70
+  },
+  "abilities": [
+   "INTIMIDATE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 138,
+  "family": 236,
+  "evolutions": []
+ },
+ "238": {
+  "name": "SMOOCHUM",
+  "types": [
+   "Ice",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 30,
+   "def": 15,
+   "spa": 85,
+   "spd": 65,
+   "spe": 65
+  },
+  "abilities": [
+   "OBLIVIOUS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 87,
+  "family": 238,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 124,
+    "target_name": "JYNX"
+   }
+  ]
+ },
+ "239": {
+  "name": "ELEKID",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 63,
+   "def": 37,
+   "spa": 65,
+   "spd": 55,
+   "spe": 95
+  },
+  "abilities": [
+   "STATIC"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 106,
+  "family": 239,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 125,
+    "target_name": "ELECTABUZZ"
+   }
+  ]
+ },
+ "240": {
+  "name": "MAGBY",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 75,
+   "def": 37,
+   "spa": 70,
+   "spd": 55,
+   "spe": 83
+  },
+  "abilities": [
+   "FLAME BODY"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 117,
+  "family": 240,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 126,
+    "target_name": "MAGMAR"
+   }
+  ]
+ },
+ "241": {
+  "name": "MILTANK",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 95,
+   "atk": 80,
+   "def": 105,
+   "spa": 40,
+   "spd": 70,
+   "spe": 100
+  },
+  "abilities": [
+   "THICK FAT"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "slow",
+  "exp_yield": 200,
+  "family": 241,
+  "evolutions": []
+ },
+ "242": {
+  "name": "BLISSEY",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 255,
+   "atk": 10,
+   "def": 10,
+   "spa": 75,
+   "spd": 135,
+   "spe": 55
+  },
+  "abilities": [
+   "NATURAL CURE",
+   "SERENE GRACE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 30,
+  "growth_rate": "fast",
+  "exp_yield": 255,
+  "family": 113,
+  "evolutions": []
+ },
+ "243": {
+  "name": "RAIKOU",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 85,
+   "def": 75,
+   "spa": 115,
+   "spd": 100,
+   "spe": 115
+  },
+  "abilities": [
+   "PRESSURE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 3,
+  "growth_rate": "slow",
+  "exp_yield": 216,
+  "family": 243,
+  "evolutions": []
+ },
+ "244": {
+  "name": "ENTEI",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 115,
+   "atk": 115,
+   "def": 85,
+   "spa": 90,
+   "spd": 75,
+   "spe": 100
+  },
+  "abilities": [
+   "PRESSURE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 3,
+  "growth_rate": "slow",
+  "exp_yield": 217,
+  "family": 244,
+  "evolutions": []
+ },
+ "245": {
+  "name": "SUICUNE",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 75,
+   "def": 115,
+   "spa": 90,
+   "spd": 115,
+   "spe": 85
+  },
+  "abilities": [
+   "PRESSURE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 3,
+  "growth_rate": "slow",
+  "exp_yield": 215,
+  "family": 245,
+  "evolutions": []
+ },
+ "246": {
+  "name": "LARVITAR",
+  "types": [
+   "Rock",
+   "Ground"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 64,
+   "def": 50,
+   "spa": 45,
+   "spd": 50,
+   "spe": 41
+  },
+  "abilities": [
+   "GUTS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "slow",
+  "exp_yield": 67,
+  "family": 246,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 247,
+    "target_name": "PUPITAR"
+   }
+  ]
+ },
+ "247": {
+  "name": "PUPITAR",
+  "types": [
+   "Rock",
+   "Ground"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 84,
+   "def": 70,
+   "spa": 65,
+   "spd": 70,
+   "spe": 51
+  },
+  "abilities": [
+   "SHED SKIN"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "slow",
+  "exp_yield": 144,
+  "family": 246,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 55,
+    "target": 248,
+    "target_name": "TYRANITAR"
+   }
+  ]
+ },
+ "248": {
+  "name": "TYRANITAR",
+  "types": [
+   "Rock",
+   "Dark"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 134,
+   "def": 110,
+   "spa": 95,
+   "spd": 100,
+   "spe": 61
+  },
+  "abilities": [
+   "SAND STREAM"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "slow",
+  "exp_yield": 218,
+  "family": 246,
+  "evolutions": []
+ },
+ "249": {
+  "name": "LUGIA",
+  "types": [
+   "Psychic",
+   "Flying"
+  ],
+  "base": {
+   "hp": 106,
+   "atk": 90,
+   "def": 130,
+   "spa": 90,
+   "spd": 154,
+   "spe": 110
+  },
+  "abilities": [
+   "PRESSURE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 3,
+  "growth_rate": "slow",
+  "exp_yield": 220,
+  "family": 249,
+  "evolutions": []
+ },
+ "250": {
+  "name": "HO-OH",
+  "types": [
+   "Fire",
+   "Flying"
+  ],
+  "base": {
+   "hp": 106,
+   "atk": 130,
+   "def": 90,
+   "spa": 110,
+   "spd": 154,
+   "spe": 90
+  },
+  "abilities": [
+   "PRESSURE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 3,
+  "growth_rate": "slow",
+  "exp_yield": 220,
+  "family": 250,
+  "evolutions": []
+ },
+ "251": {
+  "name": "CELEBI",
+  "types": [
+   "Psychic",
+   "Grass"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 100,
+   "def": 100,
+   "spa": 100,
+   "spd": 100,
+   "spe": 100
+  },
+  "abilities": [
+   "NATURAL CURE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 64,
+  "family": 251,
+  "evolutions": []
+ },
+ "277": {
+  "name": "TREECKO",
+  "types": [
+   "Grass"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 45,
+   "def": 35,
+   "spa": 65,
+   "spd": 55,
+   "spe": 70
+  },
+  "abilities": [
+   "OVERGROW"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 65,
+  "family": 277,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 16,
+    "target": 278,
+    "target_name": "GROVYLE"
+   }
+  ]
+ },
+ "278": {
+  "name": "GROVYLE",
+  "types": [
+   "Grass"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 65,
+   "def": 45,
+   "spa": 85,
+   "spd": 65,
+   "spe": 95
+  },
+  "abilities": [
+   "OVERGROW"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 141,
+  "family": 277,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 36,
+    "target": 279,
+    "target_name": "SCEPTILE"
+   }
+  ]
+ },
+ "279": {
+  "name": "SCEPTILE",
+  "types": [
+   "Grass"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 85,
+   "def": 65,
+   "spa": 105,
+   "spd": 85,
+   "spe": 120
+  },
+  "abilities": [
+   "OVERGROW"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 208,
+  "family": 277,
+  "evolutions": []
+ },
+ "280": {
+  "name": "TORCHIC",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 60,
+   "def": 40,
+   "spa": 70,
+   "spd": 50,
+   "spe": 45
+  },
+  "abilities": [
+   "BLAZE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 65,
+  "family": 280,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 16,
+    "target": 281,
+    "target_name": "COMBUSKEN"
+   }
+  ]
+ },
+ "281": {
+  "name": "COMBUSKEN",
+  "types": [
+   "Fire",
+   "Fighting"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 85,
+   "def": 60,
+   "spa": 85,
+   "spd": 60,
+   "spe": 55
+  },
+  "abilities": [
+   "BLAZE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 142,
+  "family": 280,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 36,
+    "target": 282,
+    "target_name": "BLAZIKEN"
+   }
+  ]
+ },
+ "282": {
+  "name": "BLAZIKEN",
+  "types": [
+   "Fire",
+   "Fighting"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 120,
+   "def": 70,
+   "spa": 110,
+   "spd": 70,
+   "spe": 80
+  },
+  "abilities": [
+   "BLAZE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 209,
+  "family": 280,
+  "evolutions": []
+ },
+ "283": {
+  "name": "MUDKIP",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 70,
+   "def": 50,
+   "spa": 50,
+   "spd": 50,
+   "spe": 40
+  },
+  "abilities": [
+   "TORRENT"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 65,
+  "family": 283,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 16,
+    "target": 284,
+    "target_name": "MARSHTOMP"
+   }
+  ]
+ },
+ "284": {
+  "name": "MARSHTOMP",
+  "types": [
+   "Water",
+   "Ground"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 85,
+   "def": 70,
+   "spa": 60,
+   "spd": 70,
+   "spe": 50
+  },
+  "abilities": [
+   "TORRENT"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 143,
+  "family": 283,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 36,
+    "target": 285,
+    "target_name": "SWAMPERT"
+   }
+  ]
+ },
+ "285": {
+  "name": "SWAMPERT",
+  "types": [
+   "Water",
+   "Ground"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 110,
+   "def": 90,
+   "spa": 85,
+   "spd": 90,
+   "spe": 60
+  },
+  "abilities": [
+   "TORRENT"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 210,
+  "family": 283,
+  "evolutions": []
+ },
+ "286": {
+  "name": "POOCHYENA",
+  "types": [
+   "Dark"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 55,
+   "def": 35,
+   "spa": 30,
+   "spd": 30,
+   "spe": 35
+  },
+  "abilities": [
+   "RUN AWAY"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "medium_fast",
+  "exp_yield": 55,
+  "family": 286,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 18,
+    "target": 287,
+    "target_name": "MIGHTYENA"
+   }
+  ]
+ },
+ "287": {
+  "name": "MIGHTYENA",
+  "types": [
+   "Dark"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 90,
+   "def": 70,
+   "spa": 60,
+   "spd": 60,
+   "spe": 70
+  },
+  "abilities": [
+   "INTIMIDATE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 127,
+  "growth_rate": "medium_fast",
+  "exp_yield": 128,
+  "family": 286,
+  "evolutions": []
+ },
+ "288": {
+  "name": "ZIGZAGOON",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 38,
+   "atk": 30,
+   "def": 41,
+   "spa": 30,
+   "spd": 41,
+   "spe": 60
+  },
+  "abilities": [
+   "PICKUP"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "medium_fast",
+  "exp_yield": 60,
+  "family": 288,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 20,
+    "target": 289,
+    "target_name": "LINOONE"
+   }
+  ]
+ },
+ "289": {
+  "name": "LINOONE",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 78,
+   "atk": 70,
+   "def": 61,
+   "spa": 50,
+   "spd": 61,
+   "spe": 100
+  },
+  "abilities": [
+   "PICKUP"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 90,
+  "growth_rate": "medium_fast",
+  "exp_yield": 128,
+  "family": 288,
+  "evolutions": []
+ },
+ "290": {
+  "name": "WURMPLE",
+  "types": [
+   "Bug"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 45,
+   "def": 35,
+   "spa": 20,
+   "spd": 30,
+   "spe": 20
+  },
+  "abilities": [
+   "SHIELD DUST"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "medium_fast",
+  "exp_yield": 54,
+  "family": 290,
+  "evolutions": [
+   {
+    "method": 11,
+    "method_name": "LEVEL_SILCOON",
+    "param": 7,
+    "target": 291,
+    "target_name": "SILCOON"
+   },
+   {
+    "method": 12,
+    "method_name": "LEVEL_CASCOON",
+    "param": 7,
+    "target": 293,
+    "target_name": "CASCOON"
+   }
+  ]
+ },
+ "291": {
+  "name": "SILCOON",
+  "types": [
+   "Bug"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 35,
+   "def": 55,
+   "spa": 25,
+   "spd": 25,
+   "spe": 15
+  },
+  "abilities": [
+   "SHED SKIN"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 120,
+  "growth_rate": "medium_fast",
+  "exp_yield": 71,
+  "family": 290,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 10,
+    "target": 292,
+    "target_name": "BEAUTIFLY"
+   }
+  ]
+ },
+ "292": {
+  "name": "BEAUTIFLY",
+  "types": [
+   "Bug",
+   "Flying"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 70,
+   "def": 50,
+   "spa": 90,
+   "spd": 50,
+   "spe": 65
+  },
+  "abilities": [
+   "SWARM"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 161,
+  "family": 290,
+  "evolutions": []
+ },
+ "293": {
+  "name": "CASCOON",
+  "types": [
+   "Bug"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 35,
+   "def": 55,
+   "spa": 25,
+   "spd": 25,
+   "spe": 15
+  },
+  "abilities": [
+   "SHED SKIN"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 120,
+  "growth_rate": "medium_fast",
+  "exp_yield": 72,
+  "family": 290,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 10,
+    "target": 294,
+    "target_name": "DUSTOX"
+   }
+  ]
+ },
+ "294": {
+  "name": "DUSTOX",
+  "types": [
+   "Bug",
+   "Poison"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 50,
+   "def": 70,
+   "spa": 50,
+   "spd": 90,
+   "spe": 65
+  },
+  "abilities": [
+   "SHIELD DUST"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 160,
+  "family": 290,
+  "evolutions": []
+ },
+ "295": {
+  "name": "LOTAD",
+  "types": [
+   "Water",
+   "Grass"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 30,
+   "def": 30,
+   "spa": 40,
+   "spd": 50,
+   "spe": 30
+  },
+  "abilities": [
+   "SWIFT SWIM",
+   "RAIN DISH"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "medium_slow",
+  "exp_yield": 74,
+  "family": 295,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 14,
+    "target": 296,
+    "target_name": "LOMBRE"
+   }
+  ]
+ },
+ "296": {
+  "name": "LOMBRE",
+  "types": [
+   "Water",
+   "Grass"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 50,
+   "def": 50,
+   "spa": 60,
+   "spd": 70,
+   "spe": 50
+  },
+  "abilities": [
+   "SWIFT SWIM",
+   "RAIN DISH"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 120,
+  "growth_rate": "medium_slow",
+  "exp_yield": 141,
+  "family": 295,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 97,
+    "target": 297,
+    "target_name": "LUDICOLO"
+   }
+  ]
+ },
+ "297": {
+  "name": "LUDICOLO",
+  "types": [
+   "Water",
+   "Grass"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 70,
+   "def": 70,
+   "spa": 90,
+   "spd": 100,
+   "spe": 70
+  },
+  "abilities": [
+   "SWIFT SWIM",
+   "RAIN DISH"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 181,
+  "family": 295,
+  "evolutions": []
+ },
+ "298": {
+  "name": "SEEDOT",
+  "types": [
+   "Grass"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 40,
+   "def": 50,
+   "spa": 30,
+   "spd": 30,
+   "spe": 30
+  },
+  "abilities": [
+   "CHLOROPHYLL",
+   "EARLY BIRD"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "medium_slow",
+  "exp_yield": 74,
+  "family": 298,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 14,
+    "target": 299,
+    "target_name": "NUZLEAF"
+   }
+  ]
+ },
+ "299": {
+  "name": "NUZLEAF",
+  "types": [
+   "Grass",
+   "Dark"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 70,
+   "def": 40,
+   "spa": 60,
+   "spd": 40,
+   "spe": 60
+  },
+  "abilities": [
+   "CHLOROPHYLL",
+   "EARLY BIRD"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 120,
+  "growth_rate": "medium_slow",
+  "exp_yield": 141,
+  "family": 298,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 98,
+    "target": 300,
+    "target_name": "SHIFTRY"
+   }
+  ]
+ },
+ "300": {
+  "name": "SHIFTRY",
+  "types": [
+   "Grass",
+   "Dark"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 100,
+   "def": 60,
+   "spa": 90,
+   "spd": 60,
+   "spe": 80
+  },
+  "abilities": [
+   "CHLOROPHYLL",
+   "EARLY BIRD"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 181,
+  "family": 298,
+  "evolutions": []
+ },
+ "301": {
+  "name": "NINCADA",
+  "types": [
+   "Bug",
+   "Ground"
+  ],
+  "base": {
+   "hp": 31,
+   "atk": 45,
+   "def": 90,
+   "spa": 30,
+   "spd": 30,
+   "spe": 40
+  },
+  "abilities": [
+   "COMPOUNDEYES"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "erratic",
+  "exp_yield": 65,
+  "family": 301,
+  "evolutions": [
+   {
+    "method": 13,
+    "method_name": "LEVEL_NINJASK",
+    "param": 20,
+    "target": 302,
+    "target_name": "NINJASK"
+   },
+   {
+    "method": 14,
+    "method_name": "LEVEL_SHEDINJA",
+    "param": 20,
+    "target": 303,
+    "target_name": "SHEDINJA"
+   }
+  ]
+ },
+ "302": {
+  "name": "NINJASK",
+  "types": [
+   "Bug",
+   "Flying"
+  ],
+  "base": {
+   "hp": 61,
+   "atk": 90,
+   "def": 45,
+   "spa": 50,
+   "spd": 50,
+   "spe": 160
+  },
+  "abilities": [
+   "SPEED BOOST"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 120,
+  "growth_rate": "erratic",
+  "exp_yield": 155,
+  "family": 301,
+  "evolutions": []
+ },
+ "303": {
+  "name": "SHEDINJA",
+  "types": [
+   "Bug",
+   "Ghost"
+  ],
+  "base": {
+   "hp": 1,
+   "atk": 90,
+   "def": 45,
+   "spa": 30,
+   "spd": 30,
+   "spe": 40
+  },
+  "abilities": [
+   "WONDER GUARD"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "erratic",
+  "exp_yield": 95,
+  "family": 301,
+  "evolutions": []
+ },
+ "304": {
+  "name": "TAILLOW",
+  "types": [
+   "Normal",
+   "Flying"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 55,
+   "def": 30,
+   "spa": 30,
+   "spd": 30,
+   "spe": 85
+  },
+  "abilities": [
+   "GUTS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 200,
+  "growth_rate": "medium_slow",
+  "exp_yield": 59,
+  "family": 304,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 22,
+    "target": 305,
+    "target_name": "SWELLOW"
+   }
+  ]
+ },
+ "305": {
+  "name": "SWELLOW",
+  "types": [
+   "Normal",
+   "Flying"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 85,
+   "def": 60,
+   "spa": 50,
+   "spd": 50,
+   "spe": 125
+  },
+  "abilities": [
+   "GUTS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 162,
+  "family": 304,
+  "evolutions": []
+ },
+ "306": {
+  "name": "SHROOMISH",
+  "types": [
+   "Grass"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 40,
+   "def": 60,
+   "spa": 40,
+   "spd": 60,
+   "spe": 35
+  },
+  "abilities": [
+   "EFFECT SPORE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "fluctuating",
+  "exp_yield": 65,
+  "family": 306,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 23,
+    "target": 307,
+    "target_name": "BRELOOM"
+   }
+  ]
+ },
+ "307": {
+  "name": "BRELOOM",
+  "types": [
+   "Grass",
+   "Fighting"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 130,
+   "def": 80,
+   "spa": 60,
+   "spd": 60,
+   "spe": 70
+  },
+  "abilities": [
+   "EFFECT SPORE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 90,
+  "growth_rate": "fluctuating",
+  "exp_yield": 165,
+  "family": 306,
+  "evolutions": []
+ },
+ "308": {
+  "name": "SPINDA",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 60,
+   "def": 60,
+   "spa": 60,
+   "spd": 60,
+   "spe": 60
+  },
+  "abilities": [
+   "OWN TEMPO"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "fast",
+  "exp_yield": 85,
+  "family": 308,
+  "evolutions": []
+ },
+ "309": {
+  "name": "WINGULL",
+  "types": [
+   "Water",
+   "Flying"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 30,
+   "def": 30,
+   "spa": 55,
+   "spd": 30,
+   "spe": 85
+  },
+  "abilities": [
+   "KEEN EYE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "medium_fast",
+  "exp_yield": 64,
+  "family": 309,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 25,
+    "target": 310,
+    "target_name": "PELIPPER"
+   }
+  ]
+ },
+ "310": {
+  "name": "PELIPPER",
+  "types": [
+   "Water",
+   "Flying"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 50,
+   "def": 100,
+   "spa": 85,
+   "spd": 70,
+   "spe": 65
+  },
+  "abilities": [
+   "KEEN EYE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 164,
+  "family": 309,
+  "evolutions": []
+ },
+ "311": {
+  "name": "SURSKIT",
+  "types": [
+   "Bug",
+   "Water"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 30,
+   "def": 32,
+   "spa": 50,
+   "spd": 52,
+   "spe": 65
+  },
+  "abilities": [
+   "SWIFT SWIM"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 200,
+  "growth_rate": "medium_fast",
+  "exp_yield": 63,
+  "family": 311,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 22,
+    "target": 312,
+    "target_name": "MASQUERAIN"
+   }
+  ]
+ },
+ "312": {
+  "name": "MASQUERAIN",
+  "types": [
+   "Bug",
+   "Flying"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 60,
+   "def": 62,
+   "spa": 80,
+   "spd": 82,
+   "spe": 60
+  },
+  "abilities": [
+   "INTIMIDATE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 75,
+  "growth_rate": "medium_fast",
+  "exp_yield": 128,
+  "family": 311,
+  "evolutions": []
+ },
+ "313": {
+  "name": "WAILMER",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 130,
+   "atk": 70,
+   "def": 35,
+   "spa": 70,
+   "spd": 35,
+   "spe": 60
+  },
+  "abilities": [
+   "WATER VEIL",
+   "OBLIVIOUS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 125,
+  "growth_rate": "fluctuating",
+  "exp_yield": 137,
+  "family": 313,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 40,
+    "target": 314,
+    "target_name": "WAILORD"
+   }
+  ]
+ },
+ "314": {
+  "name": "WAILORD",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 170,
+   "atk": 90,
+   "def": 45,
+   "spa": 90,
+   "spd": 45,
+   "spe": 60
+  },
+  "abilities": [
+   "WATER VEIL",
+   "OBLIVIOUS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 60,
+  "growth_rate": "fluctuating",
+  "exp_yield": 206,
+  "family": 313,
+  "evolutions": []
+ },
+ "315": {
+  "name": "SKITTY",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 45,
+   "def": 45,
+   "spa": 35,
+   "spd": 35,
+   "spe": 50
+  },
+  "abilities": [
+   "CUTE CHARM"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "fast",
+  "exp_yield": 65,
+  "family": 315,
+  "evolutions": [
+   {
+    "method": 7,
+    "method_name": "ITEM",
+    "param": 94,
+    "target": 316,
+    "target_name": "DELCATTY"
+   }
+  ]
+ },
+ "316": {
+  "name": "DELCATTY",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 65,
+   "def": 65,
+   "spa": 55,
+   "spd": 55,
+   "spe": 70
+  },
+  "abilities": [
+   "CUTE CHARM"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 60,
+  "growth_rate": "fast",
+  "exp_yield": 138,
+  "family": 315,
+  "evolutions": []
+ },
+ "317": {
+  "name": "KECLEON",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 90,
+   "def": 70,
+   "spa": 60,
+   "spd": 120,
+   "spe": 40
+  },
+  "abilities": [
+   "COLOR CHANGE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 200,
+  "growth_rate": "medium_slow",
+  "exp_yield": 132,
+  "family": 317,
+  "evolutions": []
+ },
+ "318": {
+  "name": "BALTOY",
+  "types": [
+   "Ground",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 40,
+   "def": 55,
+   "spa": 40,
+   "spd": 70,
+   "spe": 55
+  },
+  "abilities": [
+   "LEVITATE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "medium_fast",
+  "exp_yield": 58,
+  "family": 318,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 36,
+    "target": 319,
+    "target_name": "CLAYDOL"
+   }
+  ]
+ },
+ "319": {
+  "name": "CLAYDOL",
+  "types": [
+   "Ground",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 70,
+   "def": 105,
+   "spa": 70,
+   "spd": 120,
+   "spe": 75
+  },
+  "abilities": [
+   "LEVITATE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 90,
+  "growth_rate": "medium_fast",
+  "exp_yield": 189,
+  "family": 318,
+  "evolutions": []
+ },
+ "320": {
+  "name": "NOSEPASS",
+  "types": [
+   "Rock"
+  ],
+  "base": {
+   "hp": 30,
+   "atk": 45,
+   "def": 135,
+   "spa": 45,
+   "spd": 90,
+   "spe": 30
+  },
+  "abilities": [
+   "STURDY",
+   "MAGNET PULL"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "medium_fast",
+  "exp_yield": 108,
+  "family": 320,
+  "evolutions": []
+ },
+ "321": {
+  "name": "TORKOAL",
+  "types": [
+   "Fire"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 85,
+   "def": 140,
+   "spa": 85,
+   "spd": 70,
+   "spe": 20
+  },
+  "abilities": [
+   "WHITE SMOKE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 90,
+  "growth_rate": "medium_fast",
+  "exp_yield": 161,
+  "family": 321,
+  "evolutions": []
+ },
+ "322": {
+  "name": "SABLEYE",
+  "types": [
+   "Dark",
+   "Ghost"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 75,
+   "def": 75,
+   "spa": 65,
+   "spd": 65,
+   "spe": 50
+  },
+  "abilities": [
+   "KEEN EYE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 98,
+  "family": 322,
+  "evolutions": []
+ },
+ "323": {
+  "name": "BARBOACH",
+  "types": [
+   "Water",
+   "Ground"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 48,
+   "def": 43,
+   "spa": 46,
+   "spd": 41,
+   "spe": 60
+  },
+  "abilities": [
+   "OBLIVIOUS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "medium_fast",
+  "exp_yield": 92,
+  "family": 323,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 324,
+    "target_name": "WHISCASH"
+   }
+  ]
+ },
+ "324": {
+  "name": "WHISCASH",
+  "types": [
+   "Water",
+   "Ground"
+  ],
+  "base": {
+   "hp": 110,
+   "atk": 78,
+   "def": 73,
+   "spa": 76,
+   "spd": 71,
+   "spe": 60
+  },
+  "abilities": [
+   "OBLIVIOUS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 75,
+  "growth_rate": "medium_fast",
+  "exp_yield": 158,
+  "family": 323,
+  "evolutions": []
+ },
+ "325": {
+  "name": "LUVDISC",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 43,
+   "atk": 30,
+   "def": 55,
+   "spa": 40,
+   "spd": 65,
+   "spe": 97
+  },
+  "abilities": [
+   "SWIFT SWIM"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 225,
+  "growth_rate": "fast",
+  "exp_yield": 110,
+  "family": 325,
+  "evolutions": []
+ },
+ "326": {
+  "name": "CORPHISH",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 43,
+   "atk": 80,
+   "def": 65,
+   "spa": 50,
+   "spd": 35,
+   "spe": 35
+  },
+  "abilities": [
+   "HYPER CUTTER",
+   "SHELL ARMOR"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 205,
+  "growth_rate": "fluctuating",
+  "exp_yield": 111,
+  "family": 326,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 327,
+    "target_name": "CRAWDAUNT"
+   }
+  ]
+ },
+ "327": {
+  "name": "CRAWDAUNT",
+  "types": [
+   "Water",
+   "Dark"
+  ],
+  "base": {
+   "hp": 63,
+   "atk": 120,
+   "def": 85,
+   "spa": 90,
+   "spd": 55,
+   "spe": 55
+  },
+  "abilities": [
+   "HYPER CUTTER",
+   "SHELL ARMOR"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 155,
+  "growth_rate": "fluctuating",
+  "exp_yield": 161,
+  "family": 326,
+  "evolutions": []
+ },
+ "328": {
+  "name": "FEEBAS",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 20,
+   "atk": 15,
+   "def": 20,
+   "spa": 10,
+   "spd": 55,
+   "spe": 80
+  },
+  "abilities": [
+   "SWIFT SWIM"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "erratic",
+  "exp_yield": 61,
+  "family": 328,
+  "evolutions": [
+   {
+    "method": 15,
+    "method_name": "BEAUTY",
+    "param": 170,
+    "target": 329,
+    "target_name": "MILOTIC"
+   }
+  ]
+ },
+ "329": {
+  "name": "MILOTIC",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 95,
+   "atk": 60,
+   "def": 79,
+   "spa": 100,
+   "spd": 125,
+   "spe": 81
+  },
+  "abilities": [
+   "MARVEL SCALE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 60,
+  "growth_rate": "erratic",
+  "exp_yield": 213,
+  "family": 328,
+  "evolutions": []
+ },
+ "330": {
+  "name": "CARVANHA",
+  "types": [
+   "Water",
+   "Dark"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 90,
+   "def": 20,
+   "spa": 65,
+   "spd": 20,
+   "spe": 65
+  },
+  "abilities": [
+   "ROUGH SKIN"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 225,
+  "growth_rate": "slow",
+  "exp_yield": 88,
+  "family": 330,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 331,
+    "target_name": "SHARPEDO"
+   }
+  ]
+ },
+ "331": {
+  "name": "SHARPEDO",
+  "types": [
+   "Water",
+   "Dark"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 120,
+   "def": 40,
+   "spa": 95,
+   "spd": 40,
+   "spe": 95
+  },
+  "abilities": [
+   "ROUGH SKIN"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 60,
+  "growth_rate": "slow",
+  "exp_yield": 175,
+  "family": 330,
+  "evolutions": []
+ },
+ "332": {
+  "name": "TRAPINCH",
+  "types": [
+   "Ground"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 100,
+   "def": 45,
+   "spa": 45,
+   "spd": 45,
+   "spe": 10
+  },
+  "abilities": [
+   "HYPER CUTTER",
+   "ARENA TRAP"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "medium_slow",
+  "exp_yield": 73,
+  "family": 332,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 35,
+    "target": 333,
+    "target_name": "VIBRAVA"
+   }
+  ]
+ },
+ "333": {
+  "name": "VIBRAVA",
+  "types": [
+   "Ground",
+   "Dragon"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 70,
+   "def": 50,
+   "spa": 50,
+   "spd": 50,
+   "spe": 70
+  },
+  "abilities": [
+   "LEVITATE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 120,
+  "growth_rate": "medium_slow",
+  "exp_yield": 126,
+  "family": 332,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 45,
+    "target": 334,
+    "target_name": "FLYGON"
+   }
+  ]
+ },
+ "334": {
+  "name": "FLYGON",
+  "types": [
+   "Ground",
+   "Dragon"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 100,
+   "def": 80,
+   "spa": 80,
+   "spd": 80,
+   "spe": 100
+  },
+  "abilities": [
+   "LEVITATE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 197,
+  "family": 332,
+  "evolutions": []
+ },
+ "335": {
+  "name": "MAKUHITA",
+  "types": [
+   "Fighting"
+  ],
+  "base": {
+   "hp": 72,
+   "atk": 60,
+   "def": 30,
+   "spa": 20,
+   "spd": 30,
+   "spe": 25
+  },
+  "abilities": [
+   "THICK FAT",
+   "GUTS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 180,
+  "growth_rate": "fluctuating",
+  "exp_yield": 87,
+  "family": 335,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 24,
+    "target": 336,
+    "target_name": "HARIYAMA"
+   }
+  ]
+ },
+ "336": {
+  "name": "HARIYAMA",
+  "types": [
+   "Fighting"
+  ],
+  "base": {
+   "hp": 144,
+   "atk": 120,
+   "def": 60,
+   "spa": 40,
+   "spd": 60,
+   "spe": 50
+  },
+  "abilities": [
+   "THICK FAT",
+   "GUTS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 200,
+  "growth_rate": "fluctuating",
+  "exp_yield": 184,
+  "family": 335,
+  "evolutions": []
+ },
+ "337": {
+  "name": "ELECTRIKE",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 45,
+   "def": 40,
+   "spa": 65,
+   "spd": 40,
+   "spe": 65
+  },
+  "abilities": [
+   "STATIC",
+   "LIGHTNINGROD"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 120,
+  "growth_rate": "slow",
+  "exp_yield": 104,
+  "family": 337,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 26,
+    "target": 338,
+    "target_name": "MANECTRIC"
+   }
+  ]
+ },
+ "338": {
+  "name": "MANECTRIC",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 75,
+   "def": 60,
+   "spa": 105,
+   "spd": 60,
+   "spe": 105
+  },
+  "abilities": [
+   "STATIC",
+   "LIGHTNINGROD"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "slow",
+  "exp_yield": 168,
+  "family": 337,
+  "evolutions": []
+ },
+ "339": {
+  "name": "NUMEL",
+  "types": [
+   "Fire",
+   "Ground"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 60,
+   "def": 40,
+   "spa": 65,
+   "spd": 45,
+   "spe": 35
+  },
+  "abilities": [
+   "OBLIVIOUS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "medium_fast",
+  "exp_yield": 88,
+  "family": 339,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 33,
+    "target": 340,
+    "target_name": "CAMERUPT"
+   }
+  ]
+ },
+ "340": {
+  "name": "CAMERUPT",
+  "types": [
+   "Fire",
+   "Ground"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 100,
+   "def": 70,
+   "spa": 105,
+   "spd": 75,
+   "spe": 40
+  },
+  "abilities": [
+   "MAGMA ARMOR"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 150,
+  "growth_rate": "medium_fast",
+  "exp_yield": 175,
+  "family": 339,
+  "evolutions": []
+ },
+ "341": {
+  "name": "SPHEAL",
+  "types": [
+   "Ice",
+   "Water"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 40,
+   "def": 50,
+   "spa": 55,
+   "spd": 50,
+   "spe": 25
+  },
+  "abilities": [
+   "THICK FAT"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "medium_slow",
+  "exp_yield": 75,
+  "family": 341,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 32,
+    "target": 342,
+    "target_name": "SEALEO"
+   }
+  ]
+ },
+ "342": {
+  "name": "SEALEO",
+  "types": [
+   "Ice",
+   "Water"
+  ],
+  "base": {
+   "hp": 90,
+   "atk": 60,
+   "def": 70,
+   "spa": 75,
+   "spd": 70,
+   "spe": 45
+  },
+  "abilities": [
+   "THICK FAT"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 120,
+  "growth_rate": "medium_slow",
+  "exp_yield": 128,
+  "family": 341,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 44,
+    "target": 343,
+    "target_name": "WALREIN"
+   }
+  ]
+ },
+ "343": {
+  "name": "WALREIN",
+  "types": [
+   "Ice",
+   "Water"
+  ],
+  "base": {
+   "hp": 110,
+   "atk": 80,
+   "def": 90,
+   "spa": 95,
+   "spd": 90,
+   "spe": 65
+  },
+  "abilities": [
+   "THICK FAT"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 192,
+  "family": 341,
+  "evolutions": []
+ },
+ "344": {
+  "name": "CACNEA",
+  "types": [
+   "Grass"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 85,
+   "def": 40,
+   "spa": 85,
+   "spd": 40,
+   "spe": 35
+  },
+  "abilities": [
+   "SAND VEIL"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "medium_slow",
+  "exp_yield": 97,
+  "family": 344,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 32,
+    "target": 345,
+    "target_name": "CACTURNE"
+   }
+  ]
+ },
+ "345": {
+  "name": "CACTURNE",
+  "types": [
+   "Grass",
+   "Dark"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 115,
+   "def": 60,
+   "spa": 115,
+   "spd": 60,
+   "spe": 55
+  },
+  "abilities": [
+   "SAND VEIL"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 60,
+  "growth_rate": "medium_slow",
+  "exp_yield": 177,
+  "family": 344,
+  "evolutions": []
+ },
+ "346": {
+  "name": "SNORUNT",
+  "types": [
+   "Ice"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 50,
+   "def": 50,
+   "spa": 50,
+   "spd": 50,
+   "spe": 50
+  },
+  "abilities": [
+   "INNER FOCUS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "medium_fast",
+  "exp_yield": 74,
+  "family": 346,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 42,
+    "target": 347,
+    "target_name": "GLALIE"
+   }
+  ]
+ },
+ "347": {
+  "name": "GLALIE",
+  "types": [
+   "Ice"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 80,
+   "def": 80,
+   "spa": 80,
+   "spd": 80,
+   "spe": 80
+  },
+  "abilities": [
+   "INNER FOCUS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 75,
+  "growth_rate": "medium_fast",
+  "exp_yield": 187,
+  "family": 346,
+  "evolutions": []
+ },
+ "348": {
+  "name": "LUNATONE",
+  "types": [
+   "Rock",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 55,
+   "def": 65,
+   "spa": 95,
+   "spd": 85,
+   "spe": 70
+  },
+  "abilities": [
+   "LEVITATE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "fast",
+  "exp_yield": 150,
+  "family": 348,
+  "evolutions": []
+ },
+ "349": {
+  "name": "SOLROCK",
+  "types": [
+   "Rock",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 95,
+   "def": 85,
+   "spa": 55,
+   "spd": 65,
+   "spe": 70
+  },
+  "abilities": [
+   "LEVITATE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "fast",
+  "exp_yield": 150,
+  "family": 349,
+  "evolutions": []
+ },
+ "350": {
+  "name": "AZURILL",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 20,
+   "def": 40,
+   "spa": 20,
+   "spd": 40,
+   "spe": 20
+  },
+  "abilities": [
+   "THICK FAT",
+   "HUGE POWER"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 150,
+  "growth_rate": "fast",
+  "exp_yield": 33,
+  "family": 350,
+  "evolutions": [
+   {
+    "method": 1,
+    "method_name": "FRIENDSHIP",
+    "param": 0,
+    "target": 183,
+    "target_name": "MARILL"
+   }
+  ]
+ },
+ "351": {
+  "name": "SPOINK",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 25,
+   "def": 35,
+   "spa": 70,
+   "spd": 80,
+   "spe": 60
+  },
+  "abilities": [
+   "THICK FAT",
+   "OWN TEMPO"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "fast",
+  "exp_yield": 89,
+  "family": 351,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 32,
+    "target": 352,
+    "target_name": "GRUMPIG"
+   }
+  ]
+ },
+ "352": {
+  "name": "GRUMPIG",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 45,
+   "def": 65,
+   "spa": 90,
+   "spd": 110,
+   "spe": 80
+  },
+  "abilities": [
+   "THICK FAT",
+   "OWN TEMPO"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 60,
+  "growth_rate": "fast",
+  "exp_yield": 164,
+  "family": 351,
+  "evolutions": []
+ },
+ "353": {
+  "name": "PLUSLE",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 50,
+   "def": 40,
+   "spa": 85,
+   "spd": 75,
+   "spe": 95
+  },
+  "abilities": [
+   "PLUS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 200,
+  "growth_rate": "medium_fast",
+  "exp_yield": 120,
+  "family": 353,
+  "evolutions": []
+ },
+ "354": {
+  "name": "MINUN",
+  "types": [
+   "Electric"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 40,
+   "def": 50,
+   "spa": 75,
+   "spd": 85,
+   "spe": 95
+  },
+  "abilities": [
+   "MINUS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 200,
+  "growth_rate": "medium_fast",
+  "exp_yield": 120,
+  "family": 354,
+  "evolutions": []
+ },
+ "355": {
+  "name": "MAWILE",
+  "types": [
+   "Steel"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 85,
+   "def": 85,
+   "spa": 55,
+   "spd": 55,
+   "spe": 50
+  },
+  "abilities": [
+   "HYPER CUTTER",
+   "INTIMIDATE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "fast",
+  "exp_yield": 98,
+  "family": 355,
+  "evolutions": []
+ },
+ "356": {
+  "name": "MEDITITE",
+  "types": [
+   "Fighting",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 30,
+   "atk": 40,
+   "def": 55,
+   "spa": 40,
+   "spd": 55,
+   "spe": 60
+  },
+  "abilities": [
+   "PURE POWER"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 180,
+  "growth_rate": "medium_fast",
+  "exp_yield": 91,
+  "family": 356,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 37,
+    "target": 357,
+    "target_name": "MEDICHAM"
+   }
+  ]
+ },
+ "357": {
+  "name": "MEDICHAM",
+  "types": [
+   "Fighting",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 60,
+   "def": 75,
+   "spa": 60,
+   "spd": 75,
+   "spe": 80
+  },
+  "abilities": [
+   "PURE POWER"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 90,
+  "growth_rate": "medium_fast",
+  "exp_yield": 153,
+  "family": 356,
+  "evolutions": []
+ },
+ "358": {
+  "name": "SWABLU",
+  "types": [
+   "Normal",
+   "Flying"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 40,
+   "def": 60,
+   "spa": 40,
+   "spd": 75,
+   "spe": 50
+  },
+  "abilities": [
+   "NATURAL CURE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "erratic",
+  "exp_yield": 74,
+  "family": 358,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 35,
+    "target": 359,
+    "target_name": "ALTARIA"
+   }
+  ]
+ },
+ "359": {
+  "name": "ALTARIA",
+  "types": [
+   "Dragon",
+   "Flying"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 70,
+   "def": 90,
+   "spa": 70,
+   "spd": 105,
+   "spe": 80
+  },
+  "abilities": [
+   "NATURAL CURE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "erratic",
+  "exp_yield": 188,
+  "family": 358,
+  "evolutions": []
+ },
+ "360": {
+  "name": "WYNAUT",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 95,
+   "atk": 23,
+   "def": 48,
+   "spa": 23,
+   "spd": 48,
+   "spe": 23
+  },
+  "abilities": [
+   "SHADOW TAG"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 125,
+  "growth_rate": "medium_fast",
+  "exp_yield": 44,
+  "family": 360,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 15,
+    "target": 202,
+    "target_name": "WOBBUFFET"
+   }
+  ]
+ },
+ "361": {
+  "name": "DUSKULL",
+  "types": [
+   "Ghost"
+  ],
+  "base": {
+   "hp": 20,
+   "atk": 40,
+   "def": 90,
+   "spa": 30,
+   "spd": 90,
+   "spe": 25
+  },
+  "abilities": [
+   "LEVITATE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "fast",
+  "exp_yield": 97,
+  "family": 361,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 37,
+    "target": 362,
+    "target_name": "DUSCLOPS"
+   }
+  ]
+ },
+ "362": {
+  "name": "DUSCLOPS",
+  "types": [
+   "Ghost"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 70,
+   "def": 130,
+   "spa": 60,
+   "spd": 130,
+   "spe": 25
+  },
+  "abilities": [
+   "PRESSURE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 90,
+  "growth_rate": "fast",
+  "exp_yield": 179,
+  "family": 361,
+  "evolutions": []
+ },
+ "363": {
+  "name": "ROSELIA",
+  "types": [
+   "Grass",
+   "Poison"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 60,
+   "def": 45,
+   "spa": 100,
+   "spd": 80,
+   "spe": 65
+  },
+  "abilities": [
+   "NATURAL CURE",
+   "POISON POINT"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 150,
+  "growth_rate": "medium_slow",
+  "exp_yield": 152,
+  "family": 363,
+  "evolutions": []
+ },
+ "364": {
+  "name": "SLAKOTH",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 60,
+   "def": 60,
+   "spa": 35,
+   "spd": 35,
+   "spe": 30
+  },
+  "abilities": [
+   "TRUANT"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "slow",
+  "exp_yield": 83,
+  "family": 364,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 18,
+    "target": 365,
+    "target_name": "VIGOROTH"
+   }
+  ]
+ },
+ "365": {
+  "name": "VIGOROTH",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 80,
+   "def": 80,
+   "spa": 55,
+   "spd": 55,
+   "spe": 90
+  },
+  "abilities": [
+   "VITAL SPIRIT"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 120,
+  "growth_rate": "slow",
+  "exp_yield": 126,
+  "family": 364,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 36,
+    "target": 366,
+    "target_name": "SLAKING"
+   }
+  ]
+ },
+ "366": {
+  "name": "SLAKING",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 150,
+   "atk": 160,
+   "def": 100,
+   "spa": 95,
+   "spd": 65,
+   "spe": 100
+  },
+  "abilities": [
+   "TRUANT"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "slow",
+  "exp_yield": 210,
+  "family": 364,
+  "evolutions": []
+ },
+ "367": {
+  "name": "GULPIN",
+  "types": [
+   "Poison"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 43,
+   "def": 53,
+   "spa": 43,
+   "spd": 53,
+   "spe": 40
+  },
+  "abilities": [
+   "LIQUID OOZE",
+   "STICKY HOLD"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 225,
+  "growth_rate": "fluctuating",
+  "exp_yield": 75,
+  "family": 367,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 26,
+    "target": 368,
+    "target_name": "SWALOT"
+   }
+  ]
+ },
+ "368": {
+  "name": "SWALOT",
+  "types": [
+   "Poison"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 73,
+   "def": 83,
+   "spa": 73,
+   "spd": 83,
+   "spe": 55
+  },
+  "abilities": [
+   "LIQUID OOZE",
+   "STICKY HOLD"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 75,
+  "growth_rate": "fluctuating",
+  "exp_yield": 168,
+  "family": 367,
+  "evolutions": []
+ },
+ "369": {
+  "name": "TROPIUS",
+  "types": [
+   "Grass",
+   "Flying"
+  ],
+  "base": {
+   "hp": 99,
+   "atk": 68,
+   "def": 83,
+   "spa": 72,
+   "spd": 87,
+   "spe": 51
+  },
+  "abilities": [
+   "CHLOROPHYLL"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 200,
+  "growth_rate": "slow",
+  "exp_yield": 169,
+  "family": 369,
+  "evolutions": []
+ },
+ "370": {
+  "name": "WHISMUR",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 64,
+   "atk": 51,
+   "def": 23,
+   "spa": 51,
+   "spd": 23,
+   "spe": 28
+  },
+  "abilities": [
+   "SOUNDPROOF"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 190,
+  "growth_rate": "medium_slow",
+  "exp_yield": 68,
+  "family": 370,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 20,
+    "target": 371,
+    "target_name": "LOUDRED"
+   }
+  ]
+ },
+ "371": {
+  "name": "LOUDRED",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 84,
+   "atk": 71,
+   "def": 43,
+   "spa": 71,
+   "spd": 43,
+   "spe": 48
+  },
+  "abilities": [
+   "SOUNDPROOF"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 120,
+  "growth_rate": "medium_slow",
+  "exp_yield": 126,
+  "family": 370,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 40,
+    "target": 372,
+    "target_name": "EXPLOUD"
+   }
+  ]
+ },
+ "372": {
+  "name": "EXPLOUD",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 104,
+   "atk": 91,
+   "def": 63,
+   "spa": 91,
+   "spd": 63,
+   "spe": 68
+  },
+  "abilities": [
+   "SOUNDPROOF"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_slow",
+  "exp_yield": 184,
+  "family": 370,
+  "evolutions": []
+ },
+ "373": {
+  "name": "CLAMPERL",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 35,
+   "atk": 64,
+   "def": 85,
+   "spa": 74,
+   "spd": 55,
+   "spe": 32
+  },
+  "abilities": [
+   "SHELL ARMOR"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 255,
+  "growth_rate": "erratic",
+  "exp_yield": 142,
+  "family": 373,
+  "evolutions": [
+   {
+    "method": 6,
+    "method_name": "TRADE_ITEM",
+    "param": 192,
+    "target": 374,
+    "target_name": "HUNTAIL"
+   },
+   {
+    "method": 6,
+    "method_name": "TRADE_ITEM",
+    "param": 193,
+    "target": 375,
+    "target_name": "GOREBYSS"
+   }
+  ]
+ },
+ "374": {
+  "name": "HUNTAIL",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 104,
+   "def": 105,
+   "spa": 94,
+   "spd": 75,
+   "spe": 52
+  },
+  "abilities": [
+   "SWIFT SWIM"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 60,
+  "growth_rate": "erratic",
+  "exp_yield": 178,
+  "family": 373,
+  "evolutions": []
+ },
+ "375": {
+  "name": "GOREBYSS",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 55,
+   "atk": 84,
+   "def": 105,
+   "spa": 114,
+   "spd": 75,
+   "spe": 52
+  },
+  "abilities": [
+   "SWIFT SWIM"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 60,
+  "growth_rate": "erratic",
+  "exp_yield": 178,
+  "family": 373,
+  "evolutions": []
+ },
+ "376": {
+  "name": "ABSOL",
+  "types": [
+   "Dark"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 130,
+   "def": 60,
+   "spa": 75,
+   "spd": 60,
+   "spe": 75
+  },
+  "abilities": [
+   "PRESSURE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 30,
+  "growth_rate": "medium_slow",
+  "exp_yield": 174,
+  "family": 376,
+  "evolutions": []
+ },
+ "377": {
+  "name": "SHUPPET",
+  "types": [
+   "Ghost"
+  ],
+  "base": {
+   "hp": 44,
+   "atk": 75,
+   "def": 35,
+   "spa": 63,
+   "spd": 33,
+   "spe": 45
+  },
+  "abilities": [
+   "INSOMNIA"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 225,
+  "growth_rate": "fast",
+  "exp_yield": 97,
+  "family": 377,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 37,
+    "target": 378,
+    "target_name": "BANETTE"
+   }
+  ]
+ },
+ "378": {
+  "name": "BANETTE",
+  "types": [
+   "Ghost"
+  ],
+  "base": {
+   "hp": 64,
+   "atk": 115,
+   "def": 65,
+   "spa": 83,
+   "spd": 63,
+   "spe": 65
+  },
+  "abilities": [
+   "INSOMNIA"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "fast",
+  "exp_yield": 179,
+  "family": 377,
+  "evolutions": []
+ },
+ "379": {
+  "name": "SEVIPER",
+  "types": [
+   "Poison"
+  ],
+  "base": {
+   "hp": 73,
+   "atk": 100,
+   "def": 60,
+   "spa": 100,
+   "spd": 60,
+   "spe": 65
+  },
+  "abilities": [
+   "SHED SKIN"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 90,
+  "growth_rate": "fluctuating",
+  "exp_yield": 165,
+  "family": 379,
+  "evolutions": []
+ },
+ "380": {
+  "name": "ZANGOOSE",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 73,
+   "atk": 115,
+   "def": 60,
+   "spa": 60,
+   "spd": 60,
+   "spe": 90
+  },
+  "abilities": [
+   "IMMUNITY"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 90,
+  "growth_rate": "erratic",
+  "exp_yield": 165,
+  "family": 380,
+  "evolutions": []
+ },
+ "381": {
+  "name": "RELICANTH",
+  "types": [
+   "Water",
+   "Rock"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 90,
+   "def": 130,
+   "spa": 45,
+   "spd": 65,
+   "spe": 55
+  },
+  "abilities": [
+   "SWIFT SWIM",
+   "ROCK HEAD"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 25,
+  "growth_rate": "slow",
+  "exp_yield": 198,
+  "family": 381,
+  "evolutions": []
+ },
+ "382": {
+  "name": "ARON",
+  "types": [
+   "Steel",
+   "Rock"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 70,
+   "def": 100,
+   "spa": 40,
+   "spd": 40,
+   "spe": 30
+  },
+  "abilities": [
+   "STURDY",
+   "ROCK HEAD"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 180,
+  "growth_rate": "slow",
+  "exp_yield": 96,
+  "family": 382,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 32,
+    "target": 383,
+    "target_name": "LAIRON"
+   }
+  ]
+ },
+ "383": {
+  "name": "LAIRON",
+  "types": [
+   "Steel",
+   "Rock"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 90,
+   "def": 140,
+   "spa": 50,
+   "spd": 50,
+   "spe": 40
+  },
+  "abilities": [
+   "STURDY",
+   "ROCK HEAD"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 90,
+  "growth_rate": "slow",
+  "exp_yield": 152,
+  "family": 382,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 42,
+    "target": 384,
+    "target_name": "AGGRON"
+   }
+  ]
+ },
+ "384": {
+  "name": "AGGRON",
+  "types": [
+   "Steel",
+   "Rock"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 110,
+   "def": 180,
+   "spa": 60,
+   "spd": 60,
+   "spe": 50
+  },
+  "abilities": [
+   "STURDY",
+   "ROCK HEAD"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "slow",
+  "exp_yield": 205,
+  "family": 382,
+  "evolutions": []
+ },
+ "385": {
+  "name": "CASTFORM",
+  "types": [
+   "Normal"
+  ],
+  "base": {
+   "hp": 70,
+   "atk": 70,
+   "def": 70,
+   "spa": 70,
+   "spd": 70,
+   "spe": 70
+  },
+  "abilities": [
+   "FORECAST"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "medium_fast",
+  "exp_yield": 145,
+  "family": 385,
+  "evolutions": []
+ },
+ "386": {
+  "name": "VOLBEAT",
+  "types": [
+   "Bug"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 73,
+   "def": 55,
+   "spa": 47,
+   "spd": 75,
+   "spe": 85
+  },
+  "abilities": [
+   "ILLUMINATE",
+   "SWARM"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 150,
+  "growth_rate": "erratic",
+  "exp_yield": 146,
+  "family": 386,
+  "evolutions": []
+ },
+ "387": {
+  "name": "ILLUMISE",
+  "types": [
+   "Bug"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 47,
+   "def": 55,
+   "spa": 73,
+   "spd": 75,
+   "spe": 85
+  },
+  "abilities": [
+   "OBLIVIOUS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 150,
+  "growth_rate": "fluctuating",
+  "exp_yield": 146,
+  "family": 387,
+  "evolutions": []
+ },
+ "388": {
+  "name": "LILEEP",
+  "types": [
+   "Rock",
+   "Grass"
+  ],
+  "base": {
+   "hp": 66,
+   "atk": 41,
+   "def": 77,
+   "spa": 61,
+   "spd": 87,
+   "spe": 23
+  },
+  "abilities": [
+   "SUCTION CUPS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "erratic",
+  "exp_yield": 121,
+  "family": 388,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 40,
+    "target": 389,
+    "target_name": "CRADILY"
+   }
+  ]
+ },
+ "389": {
+  "name": "CRADILY",
+  "types": [
+   "Rock",
+   "Grass"
+  ],
+  "base": {
+   "hp": 86,
+   "atk": 81,
+   "def": 97,
+   "spa": 81,
+   "spd": 107,
+   "spe": 43
+  },
+  "abilities": [
+   "SUCTION CUPS"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "erratic",
+  "exp_yield": 201,
+  "family": 388,
+  "evolutions": []
+ },
+ "390": {
+  "name": "ANORITH",
+  "types": [
+   "Rock",
+   "Bug"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 95,
+   "def": 50,
+   "spa": 40,
+   "spd": 50,
+   "spe": 75
+  },
+  "abilities": [
+   "BATTLE ARMOR"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "erratic",
+  "exp_yield": 119,
+  "family": 390,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 40,
+    "target": 391,
+    "target_name": "ARMALDO"
+   }
+  ]
+ },
+ "391": {
+  "name": "ARMALDO",
+  "types": [
+   "Rock",
+   "Bug"
+  ],
+  "base": {
+   "hp": 75,
+   "atk": 125,
+   "def": 100,
+   "spa": 70,
+   "spd": 80,
+   "spe": 45
+  },
+  "abilities": [
+   "BATTLE ARMOR"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "erratic",
+  "exp_yield": 200,
+  "family": 390,
+  "evolutions": []
+ },
+ "392": {
+  "name": "RALTS",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 28,
+   "atk": 25,
+   "def": 25,
+   "spa": 45,
+   "spd": 35,
+   "spe": 40
+  },
+  "abilities": [
+   "SYNCHRONIZE",
+   "TRACE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 235,
+  "growth_rate": "slow",
+  "exp_yield": 70,
+  "family": 392,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 20,
+    "target": 393,
+    "target_name": "KIRLIA"
+   }
+  ]
+ },
+ "393": {
+  "name": "KIRLIA",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 38,
+   "atk": 35,
+   "def": 35,
+   "spa": 65,
+   "spd": 55,
+   "spe": 50
+  },
+  "abilities": [
+   "SYNCHRONIZE",
+   "TRACE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 120,
+  "growth_rate": "slow",
+  "exp_yield": 140,
+  "family": 392,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 394,
+    "target_name": "GARDEVOIR"
+   }
+  ]
+ },
+ "394": {
+  "name": "GARDEVOIR",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 68,
+   "atk": 65,
+   "def": 65,
+   "spa": 125,
+   "spd": 115,
+   "spe": 80
+  },
+  "abilities": [
+   "SYNCHRONIZE",
+   "TRACE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "slow",
+  "exp_yield": 208,
+  "family": 392,
+  "evolutions": []
+ },
+ "395": {
+  "name": "BAGON",
+  "types": [
+   "Dragon"
+  ],
+  "base": {
+   "hp": 45,
+   "atk": 75,
+   "def": 60,
+   "spa": 40,
+   "spd": 30,
+   "spe": 50
+  },
+  "abilities": [
+   "ROCK HEAD"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "slow",
+  "exp_yield": 89,
+  "family": 395,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 30,
+    "target": 396,
+    "target_name": "SHELGON"
+   }
+  ]
+ },
+ "396": {
+  "name": "SHELGON",
+  "types": [
+   "Dragon"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 95,
+   "def": 100,
+   "spa": 60,
+   "spd": 50,
+   "spe": 50
+  },
+  "abilities": [
+   "ROCK HEAD"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "slow",
+  "exp_yield": 144,
+  "family": 395,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 50,
+    "target": 397,
+    "target_name": "SALAMENCE"
+   }
+  ]
+ },
+ "397": {
+  "name": "SALAMENCE",
+  "types": [
+   "Dragon",
+   "Flying"
+  ],
+  "base": {
+   "hp": 95,
+   "atk": 135,
+   "def": 80,
+   "spa": 110,
+   "spd": 80,
+   "spe": 100
+  },
+  "abilities": [
+   "INTIMIDATE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "slow",
+  "exp_yield": 218,
+  "family": 395,
+  "evolutions": []
+ },
+ "398": {
+  "name": "BELDUM",
+  "types": [
+   "Steel",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 40,
+   "atk": 55,
+   "def": 80,
+   "spa": 35,
+   "spd": 60,
+   "spe": 30
+  },
+  "abilities": [
+   "CLEAR BODY"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 3,
+  "growth_rate": "slow",
+  "exp_yield": 103,
+  "family": 398,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 20,
+    "target": 399,
+    "target_name": "METANG"
+   }
+  ]
+ },
+ "399": {
+  "name": "METANG",
+  "types": [
+   "Steel",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 60,
+   "atk": 75,
+   "def": 100,
+   "spa": 55,
+   "spd": 80,
+   "spe": 50
+  },
+  "abilities": [
+   "CLEAR BODY"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 3,
+  "growth_rate": "slow",
+  "exp_yield": 153,
+  "family": 398,
+  "evolutions": [
+   {
+    "method": 4,
+    "method_name": "LEVEL",
+    "param": 45,
+    "target": 400,
+    "target_name": "METAGROSS"
+   }
+  ]
+ },
+ "400": {
+  "name": "METAGROSS",
+  "types": [
+   "Steel",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 135,
+   "def": 130,
+   "spa": 95,
+   "spd": 90,
+   "spe": 70
+  },
+  "abilities": [
+   "CLEAR BODY"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 3,
+  "growth_rate": "slow",
+  "exp_yield": 210,
+  "family": 398,
+  "evolutions": []
+ },
+ "401": {
+  "name": "REGIROCK",
+  "types": [
+   "Rock"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 100,
+   "def": 200,
+   "spa": 50,
+   "spd": 100,
+   "spe": 50
+  },
+  "abilities": [
+   "CLEAR BODY"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 3,
+  "growth_rate": "slow",
+  "exp_yield": 217,
+  "family": 401,
+  "evolutions": []
+ },
+ "402": {
+  "name": "REGICE",
+  "types": [
+   "Ice"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 50,
+   "def": 100,
+   "spa": 100,
+   "spd": 200,
+   "spe": 50
+  },
+  "abilities": [
+   "CLEAR BODY"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 3,
+  "growth_rate": "slow",
+  "exp_yield": 216,
+  "family": 402,
+  "evolutions": []
+ },
+ "403": {
+  "name": "REGISTEEL",
+  "types": [
+   "Steel"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 75,
+   "def": 150,
+   "spa": 75,
+   "spd": 150,
+   "spe": 50
+  },
+  "abilities": [
+   "CLEAR BODY"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 3,
+  "growth_rate": "slow",
+  "exp_yield": 215,
+  "family": 403,
+  "evolutions": []
+ },
+ "404": {
+  "name": "KYOGRE",
+  "types": [
+   "Water"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 100,
+   "def": 90,
+   "spa": 150,
+   "spd": 140,
+   "spe": 90
+  },
+  "abilities": [
+   "DRIZZLE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 5,
+  "growth_rate": "slow",
+  "exp_yield": 218,
+  "family": 404,
+  "evolutions": []
+ },
+ "405": {
+  "name": "GROUDON",
+  "types": [
+   "Ground"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 150,
+   "def": 140,
+   "spa": 100,
+   "spd": 90,
+   "spe": 90
+  },
+  "abilities": [
+   "DROUGHT"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 5,
+  "growth_rate": "slow",
+  "exp_yield": 218,
+  "family": 405,
+  "evolutions": []
+ },
+ "406": {
+  "name": "RAYQUAZA",
+  "types": [
+   "Dragon",
+   "Flying"
+  ],
+  "base": {
+   "hp": 105,
+   "atk": 150,
+   "def": 90,
+   "spa": 150,
+   "spd": 90,
+   "spe": 95
+  },
+  "abilities": [
+   "AIR LOCK"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 3,
+  "growth_rate": "slow",
+  "exp_yield": 220,
+  "family": 406,
+  "evolutions": []
+ },
+ "407": {
+  "name": "LATIAS",
+  "types": [
+   "Dragon",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 80,
+   "def": 90,
+   "spa": 110,
+   "spd": 130,
+   "spe": 110
+  },
+  "abilities": [
+   "LEVITATE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 3,
+  "growth_rate": "slow",
+  "exp_yield": 211,
+  "family": 407,
+  "evolutions": []
+ },
+ "408": {
+  "name": "LATIOS",
+  "types": [
+   "Dragon",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 80,
+   "atk": 90,
+   "def": 80,
+   "spa": 130,
+   "spd": 110,
+   "spe": 110
+  },
+  "abilities": [
+   "LEVITATE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 3,
+  "growth_rate": "slow",
+  "exp_yield": 211,
+  "family": 408,
+  "evolutions": []
+ },
+ "409": {
+  "name": "JIRACHI",
+  "types": [
+   "Steel",
+   "Psychic"
+  ],
+  "base": {
+   "hp": 100,
+   "atk": 100,
+   "def": 100,
+   "spa": 100,
+   "spd": 100,
+   "spe": 100
+  },
+  "abilities": [
+   "SERENE GRACE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 3,
+  "growth_rate": "slow",
+  "exp_yield": 215,
+  "family": 409,
+  "evolutions": []
+ },
+ "410": {
+  "name": "DEOXYS",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 50,
+   "atk": 150,
+   "def": 50,
+   "spa": 150,
+   "spd": 50,
+   "spe": 150
+  },
+  "abilities": [
+   "PRESSURE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 3,
+  "growth_rate": "slow",
+  "exp_yield": 215,
+  "family": 410,
+  "evolutions": []
+ },
+ "411": {
+  "name": "CHIMECHO",
+  "types": [
+   "Psychic"
+  ],
+  "base": {
+   "hp": 65,
+   "atk": 50,
+   "def": 70,
+   "spa": 95,
+   "spd": 80,
+   "spe": 65
+  },
+  "abilities": [
+   "LEVITATE"
+  ],
+  "hidden_ability": null,
+  "catch_rate": 45,
+  "growth_rate": "fast",
+  "exp_yield": 147,
+  "family": 411,
+  "evolutions": []
+ }
+}

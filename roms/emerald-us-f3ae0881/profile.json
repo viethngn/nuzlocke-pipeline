@@ -3,110 +3,1576 @@
   "sha1": "f3ae088181bf583e55daf962a92bb46f4f1d07b7",
   "base": "pokeemerald",
   "layout": "vanilla",
-  "verified": true,
+  "verified": false,
   "fingerprint": {
     "offset": 1048576,
     "hex": "0121a8f70bfba88320780021a8f706fbe8832078a6f70cfd0006000e01225242111c012800d1012169821223e85e80013821091a6983e88a401aa98a40182883"
   },
-  "mode_signatures": {},
+  "mode_signatures": {
+    "overworld": 134766173,
+    "battle": 134448161,
+    "start_menu": 134766173,
+    "party_menu": 135987633,
+    "bag": 135966045,
+    "naming_screen": 135155545,
+    "move_forget": 136051381,
+    "pc_storage": 135036245,
+    "party_submenu": 135987633,
+    "field_bag": 135966045,
+    "mart_list": 135134565,
+    "load_map": 134766541,
+    "egg_hatch": 134683285
+  },
   "hack_features": {},
+  "rom_tables": {
+    "species": {
+      "addr": "0x083203CC",
+      "stride": 28,
+      "count": 412,
+      "evidence": [
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7: gSpeciesInfo"
+      ]
+    },
+    "species_names": {
+      "addr": "0x083185C8",
+      "stride": 11,
+      "count": 412,
+      "evidence": [
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7: gSpeciesNames"
+      ]
+    },
+    "moves": {
+      "addr": "0x0831C898",
+      "stride": 12,
+      "count": 355,
+      "evidence": [
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7: gBattleMoves"
+      ]
+    },
+    "move_names": {
+      "addr": "0x0831977C",
+      "stride": 13,
+      "count": 355,
+      "evidence": [
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7: gMoveNames"
+      ]
+    },
+    "abilities": {
+      "addr": "0x0831B6DB",
+      "stride": 13,
+      "count": 78,
+      "evidence": [
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7: gAbilityNames"
+      ]
+    },
+    "items": {
+      "addr": "0x085839A0",
+      "stride": 44,
+      "count": 377,
+      "evidence": [
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7: gItems"
+      ]
+    },
+    "learnsets": {
+      "addr": "0x0832937C",
+      "stride": 4,
+      "count": 412,
+      "evidence": [
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7: gLevelUpLearnsets"
+      ]
+    },
+    "evolutions": {
+      "addr": "0x0832531C",
+      "stride": 40,
+      "count": 412,
+      "evidence": [
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7: gEvolutionTable"
+      ]
+    },
+    "type_chart": {
+      "addr": "0x0831ACE8",
+      "stride": 3,
+      "count": 112,
+      "evidence": [
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7: gTypeEffectiveness"
+      ]
+    },
+    "tmhm_learnsets": {
+      "addr": "0x0831E898",
+      "stride": 8,
+      "count": 412,
+      "evidence": [
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7: gTMHMLearnsets"
+      ]
+    },
+    "tutor_learnsets": {
+      "addr": "0x08615048",
+      "stride": 4,
+      "count": 412,
+      "evidence": [
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7: sTutorLearnsets"
+      ]
+    },
+    "tutor_moves": {
+      "addr": "0x0861500C",
+      "stride": 2,
+      "count": 30,
+      "evidence": [
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7: gTutorMoves"
+      ]
+    },
+    "tmhm_moves": {
+      "addr": "0x08616040",
+      "stride": 2,
+      "count": 58,
+      "evidence": [
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7: sTMHMMoves"
+      ]
+    },
+    "move_descriptions": {
+      "addr": "0x0861C524",
+      "stride": 4,
+      "count": 354,
+      "evidence": [
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7: gMoveDescriptionPointers"
+      ]
+    },
+    "map_groups": {
+      "addr": "0x08486578",
+      "groups": [
+        57,
+        5,
+        5,
+        6,
+        7,
+        8,
+        9,
+        7,
+        7,
+        14,
+        8,
+        17,
+        10,
+        23,
+        13,
+        15,
+        15,
+        2,
+        2,
+        2,
+        3,
+        1,
+        1,
+        1,
+        108,
+        61,
+        89,
+        2,
+        1,
+        13,
+        1,
+        1,
+        3,
+        1
+      ],
+      "evidence": [
+        "34 consecutive pointers at 0x08486578, each to an array of map-header pointers; 518 headers all with a layout pointer (width/height 1..1024) and an events pointer in ROM or 0"
+      ]
+    },
+    "region_map_names": {
+      "addr": "0x085A147C",
+      "stride": 8,
+      "count": 213,
+      "evidence": [
+        "entry 'LITTLEROOT TOWN' at 0x085a147c followed by 'OLDALE TOWN'; table = 213 valid {x,y,w,h,name*} entries from 0x085a147c; Littleroot is index 0"
+      ]
+    },
+    "trainers": {
+      "addr": "0x08310030",
+      "stride": 40,
+      "count": 855,
+      "evidence": [
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7: gTrainers",
+        "pokeemerald struct Trainer (40 bytes, layout_pokeemerald.json); party mon 8 or 16 bytes by partyFlags; count 855 = TRAINERS_COUNT"
+      ]
+    },
+    "trainer_class_names": {
+      "addr": "0x0830FCD4",
+      "stride": 13,
+      "count": 66,
+      "evidence": [
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7: gTrainerClassNames",
+        "class 31 (SIDNEY's) = ELITE FOUR, class 32 (ROXANNE's) = LEADER; inline 13-byte names"
+      ]
+    },
+    "std_scripts": {
+      "addr": "0x081DC2A0",
+      "count": 11,
+      "evidence": [
+        "11 script pointers at 0x081dc2a0; entries 2-5 decode to the std msgbox NPC/Sign/Default/YesNo scripts"
+      ]
+    },
+    "static_mon_special": {
+      "addr": "0x000001E2",
+      "evidence": [
+        "special 0x1e2 follows `setvar 0x8004 species; setvar 0x8005 level; setvar 0x8006 item` in 6 places with 6 distinct species"
+      ]
+    },
+    "tile_attributes": {
+      "addr": "0x08486EFC",
+      "count": 240,
+      "encounter": [
+        2,
+        3,
+        5,
+        6,
+        8,
+        11,
+        16,
+        17,
+        18,
+        21,
+        34,
+        36,
+        37,
+        42
+      ],
+      "surfable": [
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        25,
+        34,
+        42,
+        80,
+        81,
+        82,
+        83,
+        108,
+        109,
+        111
+      ],
+      "basis": "the one 4-aligned table of bytes 0..7 with MB_NORMAL bits 0-1 clear, tall/long grass bit 0, surfable water bit 1, and a literal-pool word pointing at it (2 words, first at 0x08088e08)"
+    },
+    "wild_headers": {
+      "addr": "0x08552D48",
+      "stride": 20,
+      "count": 124,
+      "fields": [
+        "land",
+        "water",
+        "rock_smash",
+        "fishing"
+      ],
+      "evidence": [
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7: gWildMonHeaders; 124 entries of 20 bytes naming valid maps up to the group-0xFF terminator, Route 101 land a valid 12-slot info; fields land, water, rock_smash, fishing (pokeemerald include/wild_encounter.h:19)"
+      ]
+    }
+  },
+  "layouts": {
+    "Storage": {
+      "boxes": 14,
+      "per_box": 30,
+      "mon_size": 80,
+      "boxes_off": 4,
+      "names_off": 33604,
+      "evidence": [
+        "IWRAM 0x03005D94 holds 0x0202985C; 14 box names ('BOX1'..'BOX14') decode as game text at +0x8344",
+        "currentBox byte = 0 < 14 boxes",
+        "names_off 0x8344 = boxes_off 4 + 14 boxes * 30 slots * 80 bytes",
+        "1 boxed Pokemon decode with a valid checksum at that size, 0 fail"
+      ]
+    },
+    "FieldMenus": {
+      "start_menu_entries": [
+        "POK\u00e9DEX",
+        "POK\u00e9MON",
+        "BAG",
+        "",
+        "SAVE",
+        "OPTION",
+        "EXIT"
+      ],
+      "start_menu_items_table": 139527488,
+      "party_submenu_entries": [
+        "SUMMARY",
+        "SWITCH",
+        "ITEM",
+        "CANCEL"
+      ],
+      "party_submenu_items_table": 140598280,
+      "field_bag_callback": 134766997
+    },
+    "FieldMenus.evidence": {
+      "start_menu": "shares the overworld callback2 (the menu is a field task): open = callback2 == overworld AND sLockFieldControls == 1 AND gWindows[sMenu.windowId] != 0xFF AND sMenu count 7 == len(sStartMenuActions texts)",
+      "start_menu_entries": "read from ROM table 0x08510540 through the action id array; the player-name entry's table text is empty (the name is drawn from SaveBlock2)",
+      "party_menu": "callback2 0x081B01B1 after A on the start-menu entry whose text is POK\u00e9MON",
+      "party_submenu": "same callback2 as the party menu (a task-driven window over it): open = party callback2 AND gWindows[sMenu.windowId] != 0xFF AND sMenu count 4; entries read from ROM table 0x08615C08",
+      "field_bag": "callback2 0x081AAD5D after A on BAG; the same as mode_signatures.bag (the battle bag): told apart by BagPosition.bagCallback (layouts.FieldMenus.field_bag_callback) at gBagPosition+0",
+      "field_bag.cursor": "gBagPosition.pocket/cursor follow Right/Left and Down/Up in the field bag (shared with the battle bag)"
+    },
+    "PlayerAvatar": {
+      "flags_off": 0,
+      "running_state_off": 2,
+      "surf_bit": 8,
+      "surf_bit_confirmed": false
+    },
+    "PlayerAvatar.evidence": {
+      "flags_off": "walking flags byte 0x21",
+      "running_state_off": "0 -> 1 -> 0 over a turn in place",
+      "surf_bit": "PLAYER_AVATAR_FLAG_SURFING prior 0x08: read clear (flags 0x21) while walking; unconfirmed until the player is seen surfing"
+    },
+    "BattlePokemon": {
+      "species": 0,
+      "nickname": 48,
+      "personality": 72,
+      "otId": 84,
+      "moves": 12,
+      "pp": 36,
+      "attack": 2,
+      "defense": 4,
+      "speed": 6,
+      "spAttack": 8,
+      "spDefense": 10,
+      "stats": 2,
+      "hp": 40,
+      "maxHP": 44,
+      "level": 42,
+      "statStages": 24,
+      "types": 33,
+      "ability": 32,
+      "ivs": 20,
+      "item": 46,
+      "status1": 76,
+      "status2": 80
+    },
+    "BattlePokemon.evidence": {
+      "species": "found by value: u16 281 (anchor)",
+      "nickname": "found by value: nickname bytes 'COMBUSKEN'",
+      "personality": "found by value: u32 personality 0x1E95DC7E",
+      "otId": "found by value: u32 otId 0xA74BA223",
+      "moves": "found by value: 4 x u16 moves [10, 45, 116, 52]",
+      "pp": "found by value: 4 x u8 pp [32, 40, 30, 25]",
+      "attack": "found by value: u16 31 (5 consecutive stats)",
+      "defense": "found by value: u16 26 (5 consecutive stats)",
+      "speed": "found by value: u16 25 (5 consecutive stats)",
+      "spAttack": "found by value: u16 36 (5 consecutive stats)",
+      "spDefense": "found by value: u16 28 (5 consecutive stats)",
+      "stats": "found by value: atk, def, spe, spa, spd are consecutive u16",
+      "hp": "found by value: u16 hp 38",
+      "maxHP": "found by value: u16 maxHP 46",
+      "level": "found by value: u8 level 16 (1 candidate(s), nearest to hp)",
+      "statStages": "found by value: 8 x u8 == 6 (neutral stages)",
+      "types": "found by value: u8 10,1 then third byte 0x00 (1 candidate(s))",
+      "ability": "found by value: u8 66 is one of the species' abilities [66] (1 candidate(s), nearest types)",
+      "ivs": "found by value: u32 low 30 bits == packed IVs 0x3859464A",
+      "item": "inferred (zero at discovery): right after maxHP (header order)",
+      "status1": "inferred (zero at discovery): right after personality (header order)",
+      "status2": "inferred (zero at discovery): right after status1 (header order)"
+    },
+    "BattlePokemon.stride": 88,
+    "Bag": {
+      "balls_pocket": 1,
+      "pockets": {
+        "Items": {
+          "index": 0,
+          "offset": 1376,
+          "slots": 30,
+          "named_by": "contents",
+          "unverified": false,
+          "evidence": [
+            "gBagPockets[0] = SaveBlock1+0x560, capacity 30 (exact)",
+            "1 non-empty slot(s) from SaveBlock1+0x560, every item in items.json pocket 'Items', quantities 1..999 after XOR with key16 0x6086: POTION x1"
+          ]
+        },
+        "Pok\u00e9 Balls": {
+          "index": 1,
+          "offset": 1616,
+          "slots": 16,
+          "named_by": "contents",
+          "unverified": false,
+          "evidence": [
+            "gBagPockets[1] = SaveBlock1+0x650, capacity 16 (exact)",
+            "1 non-empty slot(s) from SaveBlock1+0x650, every item in items.json pocket 'Pok\u00e9 Balls', quantities 1..999 after XOR with key16 0x6086: POK\u00e9 BALL x8"
+          ]
+        },
+        "TM/HM": {
+          "index": 2,
+          "offset": 1680,
+          "slots": 64,
+          "named_by": "contents",
+          "unverified": false,
+          "evidence": [
+            "gBagPockets[2] = SaveBlock1+0x690, capacity 64 (exact)",
+            "2 non-empty slot(s) from SaveBlock1+0x690, every item in items.json pocket 'TM/HM', quantities 1..999 after XOR with key16 0x6086: TM28 x1, HM02 x1"
+          ]
+        },
+        "Berries": {
+          "index": 3,
+          "offset": 1936,
+          "slots": 46,
+          "named_by": "contents",
+          "unverified": false,
+          "evidence": [
+            "gBagPockets[3] = SaveBlock1+0x790, capacity 46 (exact)",
+            "1 non-empty slot(s) from SaveBlock1+0x790, every item in items.json pocket 'Berries', quantities 1..999 after XOR with key16 0x6086: ORAN BERRY x1"
+          ]
+        },
+        "Key Items": {
+          "index": 4,
+          "offset": 1496,
+          "slots": 30,
+          "named_by": "contents",
+          "unverified": false,
+          "evidence": [
+            "gBagPockets[4] = SaveBlock1+0x5D8, capacity 30 (exact)",
+            "1 non-empty slot(s) from SaveBlock1+0x5D8, every item in items.json pocket 'Key Items', quantities 1..999 after XOR with key16 0x6086: MACH BIKE x1"
+          ]
+        }
+      }
+    },
+    "NamingScreen": {
+      "grids": {
+        "upper": [
+          "ABCDEF .",
+          "GHIJKL ,",
+          "MNOPQRS ",
+          "TUVWXYZ "
+        ],
+        "lower": [
+          "abcdef .",
+          "ghijkl ,",
+          "mnopqrs ",
+          "tuvwxyz "
+        ],
+        "symbols": [
+          "01234   ",
+          "56789   ",
+          "!?\u2642\u2640/-  ",
+          "\u2026\u201c\u201d\u2018'   "
+        ]
+      },
+      "grid_addr": {
+        "upper": 140033632,
+        "lower": 140033600,
+        "symbols": 140033664
+      },
+      "buffer_off": 6144,
+      "page_off": 7714,
+      "template_off": 7720,
+      "evidence": {
+        "naming_screen": "callback2 0x080E4F59, not a known screen, with the ROM keyboard grids found, a live heap block holding a naming template, and A/B typing then deleting one character",
+        "cursor": "u16 x/y at 0x0202065E; 97 cells explored with Left/Right/Up/Down/Select; the keyboard wraps, the button column (x = 8) is shorter, and a page switch lands on a clamped cell",
+        "buffer": "name buffer = struct + 0x1800; page byte = struct + 0x1E22; typed 1 char per page then B",
+        "max_chars": "ROM template at struct + 0x1E28: byte 1 = 10",
+        "start": "START moves the cursor to cell (2, 8, 2) (the OK button); A was never pressed on it"
+      },
+      "pages": {
+        "symbols": 0,
+        "upper": 1,
+        "lower": 2
+      },
+      "max_chars": 10,
+      "moves": {
+        "0:0,0": {
+          "Left": "0:6,0",
+          "Right": "0:1,0",
+          "Up": "0:0,3",
+          "Down": "0:0,1",
+          "Select": "1:0,0"
+        },
+        "0:0,1": {
+          "Left": "0:6,1",
+          "Right": "0:1,1",
+          "Up": "0:0,0",
+          "Down": "0:0,2",
+          "Select": "1:0,1"
+        },
+        "0:0,2": {
+          "Left": "0:6,1",
+          "Right": "0:1,2",
+          "Up": "0:0,1",
+          "Down": "0:0,3",
+          "Select": "1:0,2"
+        },
+        "0:0,3": {
+          "Left": "0:6,2",
+          "Right": "0:1,3",
+          "Up": "0:0,2",
+          "Down": "0:0,0",
+          "Select": "1:0,3"
+        },
+        "0:1,0": {
+          "Left": "0:0,0",
+          "Right": "0:2,0",
+          "Up": "0:1,3",
+          "Down": "0:1,1",
+          "Select": "1:1,0"
+        },
+        "0:1,1": {
+          "Left": "0:0,1",
+          "Right": "0:2,1",
+          "Up": "0:1,0",
+          "Down": "0:1,2",
+          "Select": "1:1,1"
+        },
+        "0:1,2": {
+          "Left": "0:0,2",
+          "Right": "0:2,2",
+          "Up": "0:1,1",
+          "Down": "0:1,3",
+          "Select": "1:1,2"
+        },
+        "0:1,3": {
+          "Left": "0:0,3",
+          "Right": "0:2,3",
+          "Up": "0:1,2",
+          "Down": "0:1,0",
+          "Select": "1:1,3"
+        },
+        "0:2,0": {
+          "Left": "0:1,0",
+          "Right": "0:3,0",
+          "Up": "0:2,3",
+          "Down": "0:2,1",
+          "Select": "1:2,0"
+        },
+        "0:2,1": {
+          "Left": "0:1,1",
+          "Right": "0:3,1",
+          "Up": "0:2,0",
+          "Down": "0:2,2",
+          "Select": "1:2,1"
+        },
+        "0:2,2": {
+          "Left": "0:1,2",
+          "Right": "0:3,2",
+          "Up": "0:2,1",
+          "Down": "0:2,3",
+          "Select": "1:2,2"
+        },
+        "0:2,3": {
+          "Left": "0:1,3",
+          "Right": "0:3,3",
+          "Up": "0:2,2",
+          "Down": "0:2,0",
+          "Select": "1:2,3"
+        },
+        "0:3,0": {
+          "Left": "0:2,0",
+          "Right": "0:4,0",
+          "Up": "0:3,3",
+          "Down": "0:3,1",
+          "Select": "1:3,0"
+        },
+        "0:3,1": {
+          "Left": "0:2,1",
+          "Right": "0:4,1",
+          "Up": "0:3,0",
+          "Down": "0:3,2",
+          "Select": "1:3,1"
+        },
+        "0:3,2": {
+          "Left": "0:2,2",
+          "Right": "0:4,2",
+          "Up": "0:3,1",
+          "Down": "0:3,3",
+          "Select": "1:3,2"
+        },
+        "0:3,3": {
+          "Left": "0:2,3",
+          "Right": "0:4,3",
+          "Up": "0:3,2",
+          "Down": "0:3,0",
+          "Select": "1:3,3"
+        },
+        "0:4,0": {
+          "Left": "0:3,0",
+          "Right": "0:5,0",
+          "Up": "0:4,3",
+          "Down": "0:4,1",
+          "Select": "1:4,0"
+        },
+        "0:4,1": {
+          "Left": "0:3,1",
+          "Right": "0:5,1",
+          "Up": "0:4,0",
+          "Down": "0:4,2",
+          "Select": "1:4,1"
+        },
+        "0:4,2": {
+          "Left": "0:3,2",
+          "Right": "0:5,2",
+          "Up": "0:4,1",
+          "Down": "0:4,3",
+          "Select": "1:4,2"
+        },
+        "0:4,3": {
+          "Left": "0:3,3",
+          "Right": "0:5,3",
+          "Up": "0:4,2",
+          "Down": "0:4,0",
+          "Select": "1:4,3"
+        },
+        "0:5,0": {
+          "Left": "0:4,0",
+          "Right": "0:6,0",
+          "Up": "0:5,3",
+          "Down": "0:5,1",
+          "Select": "1:5,0"
+        },
+        "0:5,1": {
+          "Left": "0:4,1",
+          "Right": "0:6,1",
+          "Up": "0:5,0",
+          "Down": "0:5,2",
+          "Select": "1:5,1"
+        },
+        "0:5,2": {
+          "Left": "0:4,2",
+          "Right": "0:6,1",
+          "Up": "0:5,1",
+          "Down": "0:5,3",
+          "Select": "1:5,2"
+        },
+        "0:5,3": {
+          "Left": "0:4,3",
+          "Right": "0:6,2",
+          "Up": "0:5,2",
+          "Down": "0:5,0",
+          "Select": "1:5,3"
+        },
+        "0:6,0": {
+          "Left": "0:5,0",
+          "Right": "0:0,0",
+          "Up": "0:6,2",
+          "Down": "0:6,1",
+          "Select": "1:8,0"
+        },
+        "0:6,1": {
+          "Left": "0:5,1",
+          "Right": "0:0,1",
+          "Up": "0:6,0",
+          "Down": "0:6,2",
+          "Select": "1:8,1"
+        },
+        "0:6,2": {
+          "Left": "0:5,3",
+          "Right": "0:0,3",
+          "Up": "0:6,1",
+          "Down": "0:6,0",
+          "Select": "1:8,2"
+        },
+        "1:0,0": {
+          "Left": "1:8,0",
+          "Right": "1:1,0",
+          "Up": "1:0,3",
+          "Down": "1:0,1",
+          "Select": "2:0,0"
+        },
+        "1:0,1": {
+          "Left": "1:8,1",
+          "Right": "1:1,1",
+          "Up": "1:0,0",
+          "Down": "1:0,2",
+          "Select": "2:0,1"
+        },
+        "1:0,2": {
+          "Left": "1:8,1",
+          "Right": "1:1,2",
+          "Up": "1:0,1",
+          "Down": "1:0,3",
+          "Select": "2:0,2"
+        },
+        "1:0,3": {
+          "Left": "1:8,2",
+          "Right": "1:1,3",
+          "Up": "1:0,2",
+          "Down": "1:0,0",
+          "Select": "2:0,3"
+        },
+        "1:1,0": {
+          "Left": "1:0,0",
+          "Right": "1:2,0",
+          "Up": "1:1,3",
+          "Down": "1:1,1",
+          "Select": "2:1,0"
+        },
+        "1:1,1": {
+          "Left": "1:0,1",
+          "Right": "1:2,1",
+          "Up": "1:1,0",
+          "Down": "1:1,2",
+          "Select": "2:1,1"
+        },
+        "1:1,2": {
+          "Left": "1:0,2",
+          "Right": "1:2,2",
+          "Up": "1:1,1",
+          "Down": "1:1,3",
+          "Select": "2:1,2"
+        },
+        "1:1,3": {
+          "Left": "1:0,3",
+          "Right": "1:2,3",
+          "Up": "1:1,2",
+          "Down": "1:1,0",
+          "Select": "2:1,3"
+        },
+        "1:2,0": {
+          "Left": "1:1,0",
+          "Right": "1:3,0",
+          "Up": "1:2,3",
+          "Down": "1:2,1",
+          "Select": "2:2,0"
+        },
+        "1:2,1": {
+          "Left": "1:1,1",
+          "Right": "1:3,1",
+          "Up": "1:2,0",
+          "Down": "1:2,2",
+          "Select": "2:2,1"
+        },
+        "1:2,2": {
+          "Left": "1:1,2",
+          "Right": "1:3,2",
+          "Up": "1:2,1",
+          "Down": "1:2,3",
+          "Select": "2:2,2"
+        },
+        "1:2,3": {
+          "Left": "1:1,3",
+          "Right": "1:3,3",
+          "Up": "1:2,2",
+          "Down": "1:2,0",
+          "Select": "2:2,3"
+        },
+        "1:3,0": {
+          "Left": "1:2,0",
+          "Right": "1:4,0",
+          "Up": "1:3,3",
+          "Down": "1:3,1",
+          "Select": "2:3,0"
+        },
+        "1:3,1": {
+          "Left": "1:2,1",
+          "Right": "1:4,1",
+          "Up": "1:3,0",
+          "Down": "1:3,2",
+          "Select": "2:3,1"
+        },
+        "1:3,2": {
+          "Left": "1:2,2",
+          "Right": "1:4,2",
+          "Up": "1:3,1",
+          "Down": "1:3,3",
+          "Select": "2:3,2"
+        },
+        "1:3,3": {
+          "Left": "1:2,3",
+          "Right": "1:4,3",
+          "Up": "1:3,2",
+          "Down": "1:3,0",
+          "Select": "2:3,3"
+        },
+        "1:4,0": {
+          "Left": "1:3,0",
+          "Right": "1:5,0",
+          "Up": "1:4,3",
+          "Down": "1:4,1",
+          "Select": "2:4,0"
+        },
+        "1:4,1": {
+          "Left": "1:3,1",
+          "Right": "1:5,1",
+          "Up": "1:4,0",
+          "Down": "1:4,2",
+          "Select": "2:4,1"
+        },
+        "1:4,2": {
+          "Left": "1:3,2",
+          "Right": "1:5,2",
+          "Up": "1:4,1",
+          "Down": "1:4,3",
+          "Select": "2:4,2"
+        },
+        "1:4,3": {
+          "Left": "1:3,3",
+          "Right": "1:5,3",
+          "Up": "1:4,2",
+          "Down": "1:4,0",
+          "Select": "2:4,3"
+        },
+        "1:5,0": {
+          "Left": "1:4,0",
+          "Right": "1:6,0",
+          "Up": "1:5,3",
+          "Down": "1:5,1",
+          "Select": "2:5,0"
+        },
+        "1:5,1": {
+          "Left": "1:4,1",
+          "Right": "1:6,1",
+          "Up": "1:5,0",
+          "Down": "1:5,2",
+          "Select": "2:5,1"
+        },
+        "1:5,2": {
+          "Left": "1:4,2",
+          "Right": "1:6,2",
+          "Up": "1:5,1",
+          "Down": "1:5,3",
+          "Select": "2:5,2"
+        },
+        "1:5,3": {
+          "Left": "1:4,3",
+          "Right": "1:6,3",
+          "Up": "1:5,2",
+          "Down": "1:5,0",
+          "Select": "2:5,3"
+        },
+        "1:6,0": {
+          "Left": "1:5,0",
+          "Right": "1:7,0",
+          "Up": "1:6,3",
+          "Down": "1:6,1",
+          "Select": "2:6,0"
+        },
+        "1:6,1": {
+          "Left": "1:5,1",
+          "Right": "1:7,1",
+          "Up": "1:6,0",
+          "Down": "1:6,2",
+          "Select": "2:6,1"
+        },
+        "1:6,2": {
+          "Left": "1:5,2",
+          "Right": "1:7,2",
+          "Up": "1:6,1",
+          "Down": "1:6,3",
+          "Select": "2:6,2"
+        },
+        "1:6,3": {
+          "Left": "1:5,3",
+          "Right": "1:7,3",
+          "Up": "1:6,2",
+          "Down": "1:6,0",
+          "Select": "2:6,3"
+        },
+        "1:7,0": {
+          "Left": "1:6,0",
+          "Right": "1:8,0",
+          "Up": "1:7,3",
+          "Down": "1:7,1",
+          "Select": "2:7,0"
+        },
+        "1:7,1": {
+          "Left": "1:6,1",
+          "Right": "1:8,1",
+          "Up": "1:7,0",
+          "Down": "1:7,2",
+          "Select": "2:7,1"
+        },
+        "1:7,2": {
+          "Left": "1:6,2",
+          "Right": "1:8,1",
+          "Up": "1:7,1",
+          "Down": "1:7,3",
+          "Select": "2:7,2"
+        },
+        "1:7,3": {
+          "Left": "1:6,3",
+          "Right": "1:8,2",
+          "Up": "1:7,2",
+          "Down": "1:7,0",
+          "Select": "2:7,3"
+        },
+        "1:8,0": {
+          "Left": "1:7,0",
+          "Right": "1:0,0",
+          "Up": "1:8,2",
+          "Down": "1:8,1",
+          "Select": "2:8,0"
+        },
+        "1:8,1": {
+          "Left": "1:7,2",
+          "Right": "1:0,2",
+          "Up": "1:8,0",
+          "Down": "1:8,2",
+          "Select": "2:8,1"
+        },
+        "1:8,2": {
+          "Left": "1:7,3",
+          "Right": "1:0,3",
+          "Up": "1:8,1",
+          "Down": "1:8,0",
+          "Select": "2:8,2"
+        },
+        "2:0,0": {
+          "Left": "2:8,0",
+          "Right": "2:1,0",
+          "Up": "2:0,3",
+          "Down": "2:0,1",
+          "Select": "0:0,0"
+        },
+        "2:0,1": {
+          "Left": "2:8,1",
+          "Right": "2:1,1",
+          "Up": "2:0,0",
+          "Down": "2:0,2",
+          "Select": "0:0,1"
+        },
+        "2:0,2": {
+          "Left": "2:8,1",
+          "Right": "2:1,2",
+          "Up": "2:0,1",
+          "Down": "2:0,3",
+          "Select": "0:0,2"
+        },
+        "2:0,3": {
+          "Left": "2:8,2",
+          "Right": "2:1,3",
+          "Up": "2:0,2",
+          "Down": "2:0,0",
+          "Select": "0:0,3"
+        },
+        "2:1,0": {
+          "Left": "2:0,0",
+          "Right": "2:2,0",
+          "Up": "2:1,3",
+          "Down": "2:1,1",
+          "Select": "0:1,0"
+        },
+        "2:1,1": {
+          "Left": "2:0,1",
+          "Right": "2:2,1",
+          "Up": "2:1,0",
+          "Down": "2:1,2",
+          "Select": "0:1,1"
+        },
+        "2:1,2": {
+          "Left": "2:0,2",
+          "Right": "2:2,2",
+          "Up": "2:1,1",
+          "Down": "2:1,3",
+          "Select": "0:1,2"
+        },
+        "2:1,3": {
+          "Left": "2:0,3",
+          "Right": "2:2,3",
+          "Up": "2:1,2",
+          "Down": "2:1,0",
+          "Select": "0:1,3"
+        },
+        "2:2,0": {
+          "Left": "2:1,0",
+          "Right": "2:3,0",
+          "Up": "2:2,3",
+          "Down": "2:2,1",
+          "Select": "0:2,0"
+        },
+        "2:2,1": {
+          "Left": "2:1,1",
+          "Right": "2:3,1",
+          "Up": "2:2,0",
+          "Down": "2:2,2",
+          "Select": "0:2,1"
+        },
+        "2:2,2": {
+          "Left": "2:1,2",
+          "Right": "2:3,2",
+          "Up": "2:2,1",
+          "Down": "2:2,3",
+          "Select": "0:2,2"
+        },
+        "2:2,3": {
+          "Left": "2:1,3",
+          "Right": "2:3,3",
+          "Up": "2:2,2",
+          "Down": "2:2,0",
+          "Select": "0:2,3"
+        },
+        "2:3,0": {
+          "Left": "2:2,0",
+          "Right": "2:4,0",
+          "Up": "2:3,3",
+          "Down": "2:3,1",
+          "Select": "0:3,0"
+        },
+        "2:3,1": {
+          "Left": "2:2,1",
+          "Right": "2:4,1",
+          "Up": "2:3,0",
+          "Down": "2:3,2",
+          "Select": "0:3,1"
+        },
+        "2:3,2": {
+          "Left": "2:2,2",
+          "Right": "2:4,2",
+          "Up": "2:3,1",
+          "Down": "2:3,3",
+          "Select": "0:3,2"
+        },
+        "2:3,3": {
+          "Left": "2:2,3",
+          "Right": "2:4,3",
+          "Up": "2:3,2",
+          "Down": "2:3,0",
+          "Select": "0:3,3"
+        },
+        "2:4,0": {
+          "Left": "2:3,0",
+          "Right": "2:5,0",
+          "Up": "2:4,3",
+          "Down": "2:4,1",
+          "Select": "0:4,0"
+        },
+        "2:4,1": {
+          "Left": "2:3,1",
+          "Right": "2:5,1",
+          "Up": "2:4,0",
+          "Down": "2:4,2",
+          "Select": "0:4,1"
+        },
+        "2:4,2": {
+          "Left": "2:3,2",
+          "Right": "2:5,2",
+          "Up": "2:4,1",
+          "Down": "2:4,3",
+          "Select": "0:4,2"
+        },
+        "2:4,3": {
+          "Left": "2:3,3",
+          "Right": "2:5,3",
+          "Up": "2:4,2",
+          "Down": "2:4,0",
+          "Select": "0:4,3"
+        },
+        "2:5,0": {
+          "Left": "2:4,0",
+          "Right": "2:6,0",
+          "Up": "2:5,3",
+          "Down": "2:5,1",
+          "Select": "0:5,0"
+        },
+        "2:5,1": {
+          "Left": "2:4,1",
+          "Right": "2:6,1",
+          "Up": "2:5,0",
+          "Down": "2:5,2",
+          "Select": "0:5,1"
+        },
+        "2:5,2": {
+          "Left": "2:4,2",
+          "Right": "2:6,2",
+          "Up": "2:5,1",
+          "Down": "2:5,3",
+          "Select": "0:5,2"
+        },
+        "2:5,3": {
+          "Left": "2:4,3",
+          "Right": "2:6,3",
+          "Up": "2:5,2",
+          "Down": "2:5,0",
+          "Select": "0:5,3"
+        },
+        "2:6,0": {
+          "Left": "2:5,0",
+          "Right": "2:7,0",
+          "Up": "2:6,3",
+          "Down": "2:6,1",
+          "Select": "0:5,0"
+        },
+        "2:6,1": {
+          "Left": "2:5,1",
+          "Right": "2:7,1",
+          "Up": "2:6,0",
+          "Down": "2:6,2",
+          "Select": "0:5,1"
+        },
+        "2:6,2": {
+          "Left": "2:5,2",
+          "Right": "2:7,2",
+          "Up": "2:6,1",
+          "Down": "2:6,3",
+          "Select": "0:5,2"
+        },
+        "2:6,3": {
+          "Left": "2:5,3",
+          "Right": "2:7,3",
+          "Up": "2:6,2",
+          "Down": "2:6,0",
+          "Select": "0:5,3"
+        },
+        "2:7,0": {
+          "Left": "2:6,0",
+          "Right": "2:8,0",
+          "Up": "2:7,3",
+          "Down": "2:7,1",
+          "Select": "0:5,0"
+        },
+        "2:7,1": {
+          "Left": "2:6,1",
+          "Right": "2:8,1",
+          "Up": "2:7,0",
+          "Down": "2:7,2",
+          "Select": "0:5,1",
+          "Start": "2:8,2"
+        },
+        "2:7,2": {
+          "Left": "2:6,2",
+          "Right": "2:8,1",
+          "Up": "2:7,1",
+          "Down": "2:7,3",
+          "Select": "0:5,2"
+        },
+        "2:7,3": {
+          "Left": "2:6,3",
+          "Right": "2:8,2",
+          "Up": "2:7,2",
+          "Down": "2:7,0",
+          "Select": "0:5,3"
+        },
+        "2:8,0": {
+          "Left": "2:7,0",
+          "Right": "2:0,0",
+          "Up": "2:8,2",
+          "Down": "2:8,1",
+          "Select": "0:6,0"
+        },
+        "2:8,1": {
+          "Left": "2:7,1",
+          "Right": "2:0,1",
+          "Up": "2:8,0",
+          "Down": "2:8,2",
+          "Select": "0:6,1"
+        },
+        "2:8,2": {
+          "Left": "2:7,3",
+          "Right": "2:0,3",
+          "Up": "2:8,1",
+          "Down": "2:8,0",
+          "Select": "0:6,2"
+        }
+      },
+      "start_cell": "2:8,2",
+      "cols": 8,
+      "rows": 4
+    },
+    "PCStorage": {
+      "pc_menu": {
+        "names_table": 140032880,
+        "names": [
+          "SOMEONE'S PC",
+          "LANETTE'S PC",
+          "'s PC",
+          "LOG OFF"
+        ],
+        "entries": 3
+      },
+      "evidence": {
+        "pc_menu": "3 entries, cursor 0, text \"AAAA's PC\" (the player's PC name was the last string built); the ROM name list at 0x0858BB70 is [\"SOMEONE'S PC\", \"LANETTE'S PC\", \"'s PC\", 'LOG OFF']: entry 0 is the storage PC",
+        "main_menu": "5 entries open; the ROM {text, description} table at 0x085716C0 lists ['WITHDRAW POK\u00e9MON', 'DEPOSIT POK\u00e9MON', 'MOVE POK\u00e9MON', 'MOVE ITEMS', 'SEE YA!'] in menu order (entry i of the menu = entry i of the table)",
+        "pc_storage": "callback2 0x080C7D55 after choosing WITHDRAW POK\u00e9MON (the box screen: shared by every mode)",
+        "cursor": "0x02039D78 area, 0x02039D79 position: position +1 on Right, +6 on Down; area 0 in the box and 2 on the title; on the title Right/Left move the displayed box (storage struct byte 0: 0 -> 1 -> 0)",
+        "mon_menu": "open when gWindows[sMenu.windowId] exists and is 2 tiles per entry high; the entries at 0x02003F10 (a heap struct member: re-verified on every use) are ['STORE', 'SUMMARY', 'MARK', 'RELEASE', 'CANCEL']",
+        "chooser": "opens with STORE; index byte 0x0200533C follows Right/Left; closed with B (nothing deposited)"
+      },
+      "main_menu_table": 139925184,
+      "main_menu": [
+        "WITHDRAW POK\u00e9MON",
+        "DEPOSIT POK\u00e9MON",
+        "MOVE POK\u00e9MON",
+        "MOVE ITEMS",
+        "SEE YA!"
+      ],
+      "areas": {
+        "box": 0,
+        "title": 2,
+        "party": 1
+      },
+      "cols": 6,
+      "menu_entry": 8
+    },
+    "PartyMenuInternal": {
+      "actions": 15
+    },
+    "Mart": {
+      "menu_table": 140024336,
+      "menu": [
+        "BUY",
+        "SELL",
+        "QUIT"
+      ],
+      "sell_bag_callback": 135134281,
+      "evidence": {
+        "clerk": "A opens a 3-entry menu (overworld task); the ROM {text, func} table at 0x08589A10 lists ['BUY', 'SELL', 'QUIT']",
+        "buy_prompt": "A on item 1 opens the quantity window (it overwrites gStringVar4 with its own text); A again: 'POK\u00e9 BALL? And you wanted 1?\\nThat will be \u00a5200.': (item, quantity, total) parsed = ('POK\u00e9 BALL', 1, 200), total = items.json price x quantity",
+        "sell": "SELL opens the bag with callback 0x080DFC49 (the field bag's is 0x08086195); 1 x POK\u00e9 BALL (price 200) -> 'I can pay \u00a5100.\\nWould that be okay?': offer 100 = price / 2"
+      },
+      "sell_divisor": 2
+    }
+  },
+  "battle_signatures": {
+    "action_menu": 134575497,
+    "move_menu": 134577149,
+    "yes_no": 134575365,
+    "target_picker": 134576165,
+    "party_select": 134584361
+  },
   "mechanics": {
     "gen": 3,
     "overrides": {},
     "evidence": [
-      "vanilla pokeemerald (pret decomp): Gen 3 battle engine, type-based physical/special split, 2x critical hits"
-    ]
+      "vanilla pokeemerald (pret decomp): Gen 3 battle engine, type-based physical/special split, 2x critical hits",
+      "badge_flags: vanilla engine seed, not read from any ROM: pret/pokeemerald include/constants/flags.h:1359-1366 FLAG_BADGE01_GET..FLAG_BADGE08_GET = SYSTEM_FLAGS (0x860) + 0x7..0xE = 0x867..0x86E",
+      "weather_bits: vanilla engine seed, not read from any ROM: pret/pokeemerald include/constants/battle.h:232-243 B_WEATHER_RAIN_* bits 0-2, SANDSTORM_* 3-4, SUN_* 5-6, HAIL_TEMPORARY 7"
+    ],
+    "engine": "pokeemerald",
+    "badge_flags": [
+      2151,
+      2152,
+      2153,
+      2154,
+      2155,
+      2156,
+      2157,
+      2158
+    ],
+    "flag_bases": {
+      "trainer_flags_start": 1280,
+      "system_flags": 2144,
+      "evidence": "vanilla engine seed, not read from any ROM: pret/pokeemerald include/constants/flags.h (TRAINER_FLAGS_START 0x500, SYSTEM_FLAGS 0x860)"
+    },
+    "weather_bits": {
+      "0": "rain",
+      "1": "rain",
+      "2": "rain",
+      "3": "sand",
+      "4": "sand",
+      "5": "sun",
+      "6": "sun",
+      "7": "hail"
+    },
+    "run": {
+      "kind": "hold_b",
+      "key": "B",
+      "evidence": [
+        "vanilla engine seed, not read from any ROM: pret/pokeemerald src/field_player_avatar.c:658 runs while B is held and FLAG_SYS_B_DASH (0x8C0, the Running Shoes) is set; there is no auto-run toggle"
+      ]
+    },
+    "move_targets": {
+      "kind": "vanilla",
+      "checked": {
+        "Tackle": 0,
+        "Counter": 1,
+        "Outrage": 4,
+        "Rock Slide": 8,
+        "Swords Dance": 16,
+        "Earthquake": 32,
+        "Spikes": 64,
+        "Helping Hand": 16,
+        "Haze": 16
+      },
+      "evidence": [
+        "Tackle (move 33) target 0, expected 0",
+        "Counter (move 68) target 1, expected 1",
+        "Outrage (move 200) target 4, expected 4",
+        "Rock Slide (move 157) target 8, expected 8",
+        "Swords Dance (move 14) target 16, expected 16",
+        "Earthquake (move 89) target 32, expected 32",
+        "Spikes (move 191) target 64, expected 64",
+        "Helping Hand (move 270) target 16, expected 16",
+        "Haze (move 114) target 16, expected 16"
+      ]
+    },
+    "field_moves": {
+      "rule": "party_knows",
+      "badges": {
+        "Cut": 1,
+        "Flash": 2,
+        "Rock Smash": 3,
+        "Strength": 4,
+        "Surf": 5,
+        "Fly": 6,
+        "Dive": 7,
+        "Waterfall": 8
+      },
+      "evidence": {
+        "Cut": "obstacle script 0x082906BB checkflag 0x867 = badge 1 (mechanics.badge_flags)",
+        "Flash": "base reference, not read from this ROM",
+        "Rock Smash": "obstacle script 0x082907A6 checkflag 0x869 = badge 3 (mechanics.badge_flags)",
+        "Strength": "obstacle script 0x082908BA checkflag 0x86A = badge 4 (mechanics.badge_flags)",
+        "Surf": "base reference, not read from this ROM",
+        "Fly": "base reference, not read from this ROM",
+        "Dive": "base reference, not read from this ROM",
+        "Waterfall": "base reference, not read from this ROM",
+        "rule": "party_knows: every obstacle script (3) makes the check checkpartymove; taken for every field move (the Surf, Waterfall and Dive checks in game code are not read)"
+      }
+    },
+    "exp_share": {
+      "kind": "held",
+      "item": 182,
+      "flag": null,
+      "evidence": [
+        "Exp. Share (item 182) is in pocket Items, not Key Items: a held item"
+      ]
+    },
+    "field_poison": {
+      "kind": "steps",
+      "evidence": [
+        "EventScript_FieldPoison at 0x082736bc is loaded from 0x0809ca44: the step code is compiled (OW_POISON_DAMAGE < GEN_5)"
+      ]
+    },
+    "exp_candy": {
+      "addr": null,
+      "values": null,
+      "evidence": [
+        "no unique Exp. Candy table (field-use function -> callback -> hold_param-indexed table); an Exp. Candy under a cap is refused"
+      ]
+    },
+    "move_fields": {
+      "kind": "verified",
+      "checked": {
+        "Pound": [
+          40,
+          0,
+          0,
+          35,
+          0
+        ],
+        "Ember": [
+          40,
+          10,
+          1,
+          25,
+          0
+        ],
+        "Thunderbolt": [
+          95,
+          13,
+          1,
+          15,
+          0
+        ],
+        "Quick Attack": [
+          40,
+          0,
+          0,
+          30,
+          1
+        ],
+        "Water Gun": [
+          40,
+          11,
+          1,
+          25,
+          0
+        ],
+        "Surf": [
+          95,
+          11,
+          1,
+          15,
+          0
+        ],
+        "Flamethrower": [
+          95,
+          10,
+          1,
+          15,
+          0
+        ],
+        "Ice Beam": [
+          95,
+          15,
+          1,
+          10,
+          0
+        ],
+        "Earthquake": [
+          100,
+          4,
+          0,
+          10,
+          0
+        ],
+        "Psychic": [
+          90,
+          14,
+          1,
+          10,
+          0
+        ],
+        "Swords Dance": [
+          0,
+          0,
+          2,
+          30,
+          0
+        ]
+      },
+      "evidence": [
+        "11 of 11 anchor moves match (need more than half)"
+      ]
+    },
+    "battle_prompts": {
+      "opcodes": {
+        "yesnobox": 103,
+        "yesnoboxlearnmove": 90,
+        "yesnoboxstoplearningmove": 91,
+        "trygivecaughtmonnick": 243
+      },
+      "text_opcodes": {
+        "endselectionscript": 68
+      },
+      "state": {
+        "yesnobox": "gBattleCommunication+0",
+        "trygivecaughtmonnick": "gBattleCommunication+0",
+        "yesnoboxlearnmove": "gBattleScripting.learnMoveState",
+        "yesnoboxstoplearningmove": "gBattleScripting.learnMoveState"
+      },
+      "cursor": "gBattleCommunication+1",
+      "evidence": [
+        "gBattleScriptingCommandsTable 0x0831BD10: the only table with >= 248 Thumb pointers dispatched as `ldr =X; ldr [X]; ldrb; ldr =table; lsl #2; ldr [rA, rT]` (at 0x0803DE18, 0x0803E068, 0x0803E096, 0x080458BE); X = gBattlescriptCurrInstr 0x02024214",
+        "opcodes = the table slots in the engine's command order (data/pokeemerald_battle_script_cmds.json): yesnobox 0x67 -> 0x0804EBC0, yesnoboxlearnmove 0x5A -> 0x0804E038, yesnoboxstoplearningmove 0x5B -> 0x0804E3C8, trygivecaughtmonnick 0xF3 -> 0x08056BEC; endselectionscript 0x44 (the forfeit box: text rule); each prompt handler's pool holds gBattlescriptCurrInstr",
+        "gBattleCommunication 0x02024332: the one RAM word both yesnobox and trygivecaughtmonnick read a byte of at +0 (the state), and yesnobox at +1 (the cursor)",
+        "gBattleScripting 0x02024474, learnMoveState at +0x1F: the one RAM word and offset both yesnoboxlearnmove and yesnoboxstoplearningmove read a byte at",
+        "state 1 = the yes/no input in all four (pokeemerald src/battle_script_commands.c Cmd_yesnobox, Cmd_yesnoboxlearnmove, Cmd_yesnoboxstoplearningmove, Cmd_trygivecaughtmonnick)"
+      ]
+    },
+    "battle_text_wait": {
+      "kind": "verified",
+      "printer": "0x020201B0",
+      "evidence": [
+        "text page 'wild marill appeared!': printer +0x0 currentChar 0x02022E42 windowId 0 active 1 state 2",
+        "yes/no box 'give a nickname to the captured marill?' (controller yes_no, battle script nickname box open): printer +0x0 currentChar 0x02022E54 windowId 0 active 0 state 0"
+      ]
+    },
+    "load_map": {
+      "kind": "verified",
+      "evidence": [
+        "across a warp callback2 read 0x08085E5D -> 0x08085FCD -> 0x08137201 -> 0x08085FFD -> 0x08085E5D; the first new function's literal pool (0x08085FCC+0x40) holds the next two (CB2_DoChangeMap, CB2_LoadMap2) and gMain 0x030022C0"
+      ]
+    },
+    "egg_hatch": {
+      "kind": "verified",
+      "evidence": [
+        "callback2 0x08071A95, text 'would you like to nickname the newly hatched wynaut?', sMenu cursor 0 min 0 max 1 window 1 (exists True, height 4)"
+      ]
+    }
   },
   "symbols": {
     "gPlayerParty": {
       "addr": "0x020244EC",
       "size": 600,
       "evidence": [
-        "pret/pokeemerald symbols branch"
+        "1 consecutive structs pass checksum; slot 1 species 280 confirmed",
+        "1 candidate(s) ['0x20244ec']; confirmed by user",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7"
       ]
     },
     "gPlayerPartyCount": {
       "addr": "0x020244E9",
       "size": 1,
       "evidence": [
-        "pret/pokeemerald symbols branch"
+        "byte at party-3 equals 1, matches the party screen",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7"
       ]
     },
     "gEnemyParty": {
       "addr": "0x02024744",
       "size": 600,
       "evidence": [
-        "pret/pokeemerald symbols branch"
+        "valid struct during battle (species 290, level 2), outside gPlayerParty; candidates ['0x2024744', '0x2038b68', '0x203c7c0', '0x203ca18']",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7"
       ]
     },
     "gSaveBlock1Ptr": {
       "addr": "0x03005D8C",
       "size": 4,
       "evidence": [
-        "pret/pokeemerald symbols branch"
+        "IWRAM pointer to 0x02025A28, = player x addr 0x02025A28 - 0",
+        "x candidates ['0x2025a28', '0x2037360', '0x2037364', '0x3005e5c', '0x3007d8c'], y candidates ['0x2025a2a', '0x2037362', '0x2037366', '0x3005e5e', '0x3006476', '0x300647a']",
+        "vanilla 0x03005D8C",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7"
       ]
     },
     "gSaveBlock2Ptr": {
       "addr": "0x03005D90",
       "size": 4,
       "evidence": [
-        "pret/pokeemerald symbols branch"
+        "gSaveBlock1Ptr+4 holds EWRAM pointer 0x02024AB4",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7"
       ]
     },
     "gMain": {
       "addr": "0x030022C0",
       "size": 1084,
       "evidence": [
-        "pret/pokeemerald symbols branch"
+        "callback1/2 + vblankCallback(+0xC) are ROM pointers and vblankCounter2(+0x24) advances at 0x030022C0; callback2 0x08085E5D (overworld) -> 0x08038421 (battle)",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7"
       ]
     },
     "gBattleTypeFlags": {
       "addr": "0x02022FEC",
       "size": 4,
       "evidence": [
-        "pret/pokeemerald symbols branch"
+        "u32 0x4 in a wild battle, 0xC (bit 3, BATTLE_TYPE_TRAINER, set) in a trainer battle; 4 candidate(s), pret symbol chosen over 0x02007E6C, 0x02024B60, 0x0203C7B8",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7: gBattleTypeFlags",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7"
       ]
     },
     "gObjectEvents": {
       "addr": "0x02037350",
       "size": 576,
       "evidence": [
-        "pret/pokeemerald symbols branch"
+        "pret/pokeemerald symbols branch",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7"
       ]
     },
     "gMapHeader": {
       "addr": "0x02037318",
       "size": 28,
       "evidence": [
-        "pret/pokeemerald symbols branch"
+        "u32 @0 is a ROM layout pointer with 20x20 (grid 35x34), u32 @4 is a ROM pointer; 1 candidate; re-checked across a warp: new grid 26x23 matches the new header",
+        "vanilla 0x02037318",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7"
       ]
     },
     "gBackupMapLayout": {
       "addr": "0x03005DC0",
       "size": 12,
       "evidence": [
-        "pret/pokeemerald symbols branch"
+        "IWRAM (w=35, h=34, ptr in EWRAM) = layout 20x20 + MAP_OFFSET margins (+15, +14); 1 matching candidate of 2 triples",
+        "vanilla 0x03005DC0",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7"
       ]
     },
     "sb1.pos": {
       "addr": "0x00000000",
       "size": 4,
       "evidence": [
-        "pret/pokeemerald include/global.h"
+        "x u16 at 0x02025A28 +1 on Right, -1 on Left; y at x+2 on Down/Up"
       ]
     },
     "sb1.location": {
       "addr": "0x00000004",
       "size": 8,
       "evidence": [
-        "pret/pokeemerald include/global.h"
+        "map group/num at SaveBlock1+0x4 changed across warp (1,4 -> 0,9)",
+        "SaveBlock1 relocated 0x02025A28 -> 0x02025A60 across the warp",
+        "all candidate offsets ['0x4', '0x5', '0x6', '0x7', '0x8', '0x9', '0xa', '0xb', '0x2d', '0x2e', '0x31', '0x32']"
       ]
     },
     "sb2.playerName": {
       "addr": "0x00000000",
       "size": 8,
       "evidence": [
-        "pret/pokeemerald include/global.h"
+        "text at SaveBlock2+0x0 decodes to 'AAAA', matches typed name"
       ]
     },
     "sb2.playerTrainerId": {
@@ -115,6 +1581,450 @@
       "evidence": [
         "pret/pokeemerald include/global.h"
       ]
+    },
+    "gBattlescriptCurrInstr": {
+      "addr": "0x02024214",
+      "size": 4,
+      "evidence": [
+        "gBattleScriptingCommandsTable 0x0831BD10: the only table with >= 248 Thumb pointers dispatched as `ldr =X; ldr [X]; ldrb; ldr =table; lsl #2; ldr [rA, rT]` (at 0x0803DE18, 0x0803E068, 0x0803E096, 0x080458BE); X = gBattlescriptCurrInstr 0x02024214",
+        "opcodes = the table slots in the engine's command order (data/pokeemerald_battle_script_cmds.json): yesnobox 0x67 -> 0x0804EBC0, yesnoboxlearnmove 0x5A -> 0x0804E038, yesnoboxstoplearningmove 0x5B -> 0x0804E3C8, trygivecaughtmonnick 0xF3 -> 0x08056BEC; endselectionscript 0x44 (the forfeit box: text rule); each prompt handler's pool holds gBattlescriptCurrInstr",
+        "gBattleCommunication 0x02024332: the one RAM word both yesnobox and trygivecaughtmonnick read a byte of at +0 (the state), and yesnobox at +1 (the cursor)",
+        "gBattleScripting 0x02024474, learnMoveState at +0x1F: the one RAM word and offset both yesnoboxlearnmove and yesnoboxstoplearningmove read a byte at",
+        "state 1 = the yes/no input in all four (pokeemerald src/battle_script_commands.c Cmd_yesnobox, Cmd_yesnoboxlearnmove, Cmd_yesnoboxstoplearningmove, Cmd_trygivecaughtmonnick)",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7"
+      ]
+    },
+    "gBattleCommunication": {
+      "addr": "0x02024332",
+      "size": 2,
+      "evidence": [
+        "gBattleScriptingCommandsTable 0x0831BD10: the only table with >= 248 Thumb pointers dispatched as `ldr =X; ldr [X]; ldrb; ldr =table; lsl #2; ldr [rA, rT]` (at 0x0803DE18, 0x0803E068, 0x0803E096, 0x080458BE); X = gBattlescriptCurrInstr 0x02024214",
+        "opcodes = the table slots in the engine's command order (data/pokeemerald_battle_script_cmds.json): yesnobox 0x67 -> 0x0804EBC0, yesnoboxlearnmove 0x5A -> 0x0804E038, yesnoboxstoplearningmove 0x5B -> 0x0804E3C8, trygivecaughtmonnick 0xF3 -> 0x08056BEC; endselectionscript 0x44 (the forfeit box: text rule); each prompt handler's pool holds gBattlescriptCurrInstr",
+        "gBattleCommunication 0x02024332: the one RAM word both yesnobox and trygivecaughtmonnick read a byte of at +0 (the state), and yesnobox at +1 (the cursor)",
+        "gBattleScripting 0x02024474, learnMoveState at +0x1F: the one RAM word and offset both yesnoboxlearnmove and yesnoboxstoplearningmove read a byte at",
+        "state 1 = the yes/no input in all four (pokeemerald src/battle_script_commands.c Cmd_yesnobox, Cmd_yesnoboxlearnmove, Cmd_yesnoboxstoplearningmove, Cmd_trygivecaughtmonnick)",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7"
+      ]
+    },
+    "gBattleScripting.learnMoveState": {
+      "addr": "0x02024493",
+      "size": 1,
+      "evidence": [
+        "gBattleScriptingCommandsTable 0x0831BD10: the only table with >= 248 Thumb pointers dispatched as `ldr =X; ldr [X]; ldrb; ldr =table; lsl #2; ldr [rA, rT]` (at 0x0803DE18, 0x0803E068, 0x0803E096, 0x080458BE); X = gBattlescriptCurrInstr 0x02024214",
+        "opcodes = the table slots in the engine's command order (data/pokeemerald_battle_script_cmds.json): yesnobox 0x67 -> 0x0804EBC0, yesnoboxlearnmove 0x5A -> 0x0804E038, yesnoboxstoplearningmove 0x5B -> 0x0804E3C8, trygivecaughtmonnick 0xF3 -> 0x08056BEC; endselectionscript 0x44 (the forfeit box: text rule); each prompt handler's pool holds gBattlescriptCurrInstr",
+        "gBattleCommunication 0x02024332: the one RAM word both yesnobox and trygivecaughtmonnick read a byte of at +0 (the state), and yesnobox at +1 (the cursor)",
+        "gBattleScripting 0x02024474, learnMoveState at +0x1F: the one RAM word and offset both yesnoboxlearnmove and yesnoboxstoplearningmove read a byte at",
+        "state 1 = the yes/no input in all four (pokeemerald src/battle_script_commands.c Cmd_yesnobox, Cmd_yesnoboxlearnmove, Cmd_yesnoboxstoplearningmove, Cmd_trygivecaughtmonnick)"
+      ]
+    },
+    "sb2.playerGender": {
+      "addr": "0x00000008",
+      "size": 1,
+      "evidence": [
+        "byte at SaveBlock2+0x8 = 0, matches the answered gender"
+      ]
+    },
+    "gStringVar4": {
+      "addr": "0x02021FC4",
+      "size": 1000,
+      "evidence": [
+        "EWRAM buffer holds the encoded name then 'booted up the PC' within 40 bytes",
+        "1 candidate(s): 0x02021FC4",
+        "vanilla prior 0x02021FC4",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7"
+      ]
+    },
+    "gPokemonStoragePtr": {
+      "addr": "0x03005D94",
+      "size": 4,
+      "evidence": [
+        "IWRAM 0x03005D94 holds 0x0202985C; 14 box names ('BOX1'..'BOX14') decode as game text at +0x8344",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7"
+      ]
+    },
+    "sStartMenuActions": {
+      "addr": "0x02037610",
+      "size": 7,
+      "evidence": [
+        "start menu: 7 (sMenu entry count) distinct u8 action ids at 0x02037610, each indexing the ROM table of {text, func} entries at 0x08510540; texts ['POK\u00e9DEX', 'POK\u00e9MON', 'BAG', '', 'SAVE', 'OPTION', 'EXIT']; 1 candidate",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7: sCurrentStartMenuActions",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7"
+      ]
+    },
+    "gStartMenuCursor": {
+      "addr": "0x0203CD92",
+      "size": 1,
+      "evidence": [
+        "start menu: u8 +1 on Down and back on Up (2 cycles), it is sMenu.cursorPos (sMenu 0x0203CD90 + 2); 2 candidate(s)"
+      ]
+    },
+    "gPartyMenuCursor": {
+      "addr": "0x0203CED1",
+      "size": 1,
+      "evidence": [
+        "party menu: u8 +1 on Down and back on Up (2 cycles), reads [0, 1, 2, 7, 0] over Down x4 (slots 0..2, CANCEL, wrap); 2 cycling candidate(s), the only one that leaves 0..2 on CANCEL"
+      ]
+    },
+    "gPlayerAvatar": {
+      "addr": "0x02037590",
+      "size": 8,
+      "evidence": [
+        "turn in place (pressed Down, facing 4 -> 1, position unchanged): byte +0 reads 0x21 (on foot + controllable, no bike/surf/underwater bit) throughout, byte +2 (runningState) 0 -> 1 -> 0; 1 candidate(s). Player object is slot 0 and its sprite is 0, so spriteId/objectEventId read 0 and do not discriminate",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7"
+      ]
+    },
+    "gDisplayedStringBattle": {
+      "addr": "0x02022E2C",
+      "size": 400,
+      "evidence": [
+        "EWRAM buffer holds the encoded battle text (1 candidate(s): 0x02022E2C); 'What will' prompt starts here",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7"
+      ]
+    },
+    "gActionSelectionCursor": {
+      "addr": "0x020244AC",
+      "size": 4,
+      "evidence": [
+        "u8 0 at the FIGHT menu, +1 after Right, back to 0 after Left (2 cycles); 1 candidate(s): 0x020244AC",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7",
+        "widened to u8[4]: 1.9.3 u8[MAX_BATTLERS_COUNT]; entry 0 discovered earlier; every use is read back"
+      ]
+    },
+    "gMoveSelectionCursor": {
+      "addr": "0x020244B0",
+      "size": 4,
+      "evidence": [
+        "u8 0 in the move menu, +2 after Down, back to 0 after Up (2 cycles); lead has 4 move(s); 1 candidate(s): 0x020244B0",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7",
+        "widened to u8[4]: 1.9.3 u8[MAX_BATTLERS_COUNT]; entry 0 discovered earlier; every use is read back"
+      ]
+    },
+    "gBattlerControllerFuncs": {
+      "addr": "0x03005D60",
+      "size": 16,
+      "evidence": [
+        "u32 [0] is ROM pointer 0x08057589 in the action menu (also after B from the move menu) and 0x08057BFD in the move menu, constant across 4 / 3 snapshots over 30 frames; [1] is a ROM pointer throughout; constant 0x080597B5 during the RUN text; 1 candidate(s) after narrowing",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7"
+      ]
+    },
+    "gBagPosition.pocket": {
+      "addr": "0x0203CE5D",
+      "size": 1,
+      "evidence": [
+        "battle bag: byte +/-1 on Right/Left and restored; structural: cursorPosition[pocket] == pocket+3+2*pocket (pocket 1); 2 pocket and 14 cursor candidate(s)"
+      ]
+    },
+    "gBagPosition.cursor": {
+      "addr": "0x0203CE62",
+      "size": 2,
+      "evidence": [
+        "battle bag: byte +/-1 on Down/Up and restored; structural: cursorPosition[pocket] == pocket+3+2*pocket; 2 pocket and 14 cursor candidate(s)"
+      ]
+    },
+    "gBagPosition": {
+      "addr": "0x0203CE58",
+      "size": 28,
+      "evidence": [
+        "structural: struct BagPosition base = pocket byte 0x0203CE5D - 5; 2 pocket and 14 cursor candidate(s)",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7"
+      ]
+    },
+    "sb1.bagPokeBalls": {
+      "addr": "0x00000650",
+      "size": 4,
+      "evidence": [
+        "u16 item id 4 (POK\u00e9 BALL) at SaveBlock1+0x650; quantity XOR key16 0x0704 == 5 (the in-game count); 4 candidate(s)"
+      ]
+    },
+    "sb2.encryptionKey": {
+      "addr": "0x000000AC",
+      "size": 4,
+      "evidence": [
+        "u32 at SaveBlock2+0xAC has low 16 bits 0x0704, the key that makes the ball quantity read 5; vanilla offset"
+      ]
+    },
+    "sNamingCursor": {
+      "addr": "0x0202065E",
+      "size": 4,
+      "evidence": [
+        "u16 x at +0, y at +2: follow Right/Left and Down/Up by 1 (2 cycles), steady when idle; lowest of 2 pair(s)"
+      ]
+    },
+    "sNamingScreen": {
+      "addr": "0x02039F94",
+      "size": 4,
+      "evidence": [
+        "pointer to the keyboard's heap block data 0x0200E7FC (aliases ['0x2039f94', '0x203ce54', '0x300090c']; evidence only, the runtime finds the block by its heap header): the name buffer +0x1800 went 0xFF -> character -> 0xFF on A then B; the page byte +0x1E22 cycled over Select",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7"
+      ]
+    },
+    "gBagPockets": {
+      "addr": "0x02039DD8",
+      "size": 40,
+      "evidence": [
+        "5 consecutive 8-byte entries (SaveBlock1 pointer, u8 capacity); regions tile SaveBlock1+0x560..0x848; entries for Items (+0x560, found by contents), Key Items (+0x5D8, found by contents), Pok\u00e9 Balls (+0x650, found by contents), TM/HM (+0x690, found by contents), Berries (+0x790, found by contents)",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7"
+      ]
+    },
+    "sb1.flags": {
+      "addr": "0x00001270",
+      "size": 300,
+      "evidence": [
+        "bit signature at SaveBlock1+0x1270: 5 set flag(s) [82, 116, 2144, 2145, 2240] are 1, 9 clear flag(s) [1, 2151, 2152, 2153, 2154, 2155, 2156, 2157, 2158] are 0; the only match in the first 0x3000 bytes",
+        "Signature of vanilla-live-1 save after getting the Pokedex (pokeemerald flags.h)."
+      ]
+    },
+    "sb1.money": {
+      "addr": "0x00000490",
+      "size": 4,
+      "evidence": [
+        "u32 at SaveBlock1+0x490 XOR SaveBlock2 encryptionKey 0x7B32E6E0 = 500, the trainer card amount; the only match"
+      ]
+    },
+    "gMoveForgetCursor": {
+      "addr": "0x020128C2",
+      "size": 1,
+      "evidence": [
+        "forget-move screen: byte +1 on Down and back on Up, 2 cycles; 1 candidate. It sits in the summary screen's heap struct (not a fixed global): evidence only, learn_move calibrates the cursor on the screen every time"
+      ]
+    },
+    "sb1.vars": {
+      "addr": "0x0000139C",
+      "size": 512,
+      "evidence": [
+        "1 pool(s) holding gSaveBlock1Ptr 0x03005D8C next to a RAM-pointer table (pools at 0x0809D68C); one table 0x081DBA0C (22 RAM pointers)",
+        "one negative constant 0xFFFF939C in those pools: offset = K + 2 * VARS_START 0x4000 = 0x139C",
+        "equals the flags' end 0x1270 + 300 (SaveBlock1 order flags, vars: expansion 1.9.3 include/global.h)",
+        "size 2 * VARS_COUNT 256 is the 1.9.3 constant (include/constants/vars.h), not read from code"
+      ]
+    },
+    "sLockFieldControls": {
+      "addr": "0x03000F2C",
+      "size": 1,
+      "evidence": [
+        "u8 0 before/after, 1 while the PC message and menu show",
+        "9 candidate(s): 0x02000AC5, 0x02000AC7, 0x02001E3C, 0x02001F7C, 0x02037375, 0x02037399, 0x020373BD, 0x020373E1, 0x03000F2C",
+        "vanilla prior 0x03000F2C",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7"
+      ]
+    },
+    "sMenu": {
+      "addr": "0x0203CD90",
+      "size": 12,
+      "evidence": [
+        "byte x/x+1/x on Down/Up with menu struct shape",
+        "1 candidate(s): 0x0203CD92",
+        "vanilla prior 0x0203CD90"
+      ]
+    },
+    "gWindows": {
+      "addr": "0x02020004",
+      "size": 384,
+      "evidence": [
+        "entry 1 (sMenu.windowId) bg != 0xFF with menu open, 0xFF after close; all 32 bg values plausible",
+        "1 candidate(s): 0x02020004",
+        "vanilla prior 0x02020004",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7"
+      ]
+    },
+    "gBattleMons": {
+      "addr": "0x02024084",
+      "size": 352,
+      "evidence": [
+        "u16 species 281 + level/hp/maxHP/stats/moves/pp/nickname/personality matched the lead mon at +0x0..; entry 1 at +0x58 holds gEnemyParty[0] (species 288, level 3)",
+        "layout discovered by value, not from the 1.9.3 header: species@0x0, attack@0x2, stats@0x2, defense@0x4, speed@0x6, spAttack@0x8, spDefense@0xA, moves@0xC, ivs@0x14, statStages@0x18, ability@0x20, types@0x21, pp@0x24, hp@0x28, level@0x2A, maxHP@0x2C, item@0x2E, nickname@0x30, personality@0x48, status1@0x4C, status2@0x50, otId@0x54",
+        "inferred (zero at discovery): item, status1, status2",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7: gBattleMons",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7"
+      ]
+    },
+    "gMultiUsePlayerCursor": {
+      "addr": "0x03005D74",
+      "size": 1,
+      "evidence": [
+        "u8 battler ids [1, 2, 3] over Right, Right (Right steps forward) in the target picker of TACKLE (controller 0x08057825); 1.9.3 cursor order (0, 2, 3, 1) over the reachable battlers [2, 3, 1], starting on battler 1; 1 candidate(s): 0x03005D74",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7"
+      ]
+    },
+    "gTextPrinters": {
+      "addr": "0x020201B0",
+      "size": 1152,
+      "evidence": [
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7"
+      ]
+    },
+    "sBoxCursorArea": {
+      "addr": "0x02039D78",
+      "size": 1,
+      "evidence": [
+        "byte before the position: 0 in the box, 2 on the box title (Up from row 1)",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7"
+      ]
+    },
+    "sBoxCursorPosition": {
+      "addr": "0x02039D79",
+      "size": 1,
+      "evidence": [
+        "follows Right/Left by 1 and Down/Up by 6 over 3 cycles, steady when idle: 1 candidate (a cursor in the box)",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7"
+      ]
+    },
+    "sPartyMenuInternal": {
+      "addr": "0x0203CEC4",
+      "size": 4,
+      "evidence": [
+        "EWRAM pointer 0x02000010 at -13 bytes from gPartyMenuCursor; the only one of 64 words that lands 0..64 before sPartySubmenuActions 0x0200001F (offset 15)",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7: sPartyMenuInternal",
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7"
+      ]
+    },
+    "sPartySubmenuActions": {
+      "addr": "0x0200001F",
+      "size": 4,
+      "evidence": [
+        "party submenu: 4 (sMenu entry count) distinct u8 action ids at 0x0200001F, each indexing the ROM table of {text, func} entries at 0x08615C08; texts ['SUMMARY', 'SWITCH', 'ITEM', 'CANCEL']; 1 candidate",
+        "9 candidates; the only one an EWRAM pointer near gPartyMenuCursor lands 0..64 before (PartyMenuInternal.actions): 0x0203CEC4 -> 0x02000010 (pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7: sPartyMenuInternal)",
+        "a heap field (PartyMenuInternal.actions, block 0x02000010 on this map): evidence only, never read; the submenu is read through sPartyMenuInternal + layouts.PartyMenuInternal.actions"
+      ]
+    },
+    "gPartySubmenuCursor": {
+      "addr": "0x0203CD92",
+      "size": 1,
+      "evidence": [
+        "party submenu: u8 +1 on Down and back on Up (2 cycles), it is sMenu.cursorPos (sMenu 0x0203CD90 + 2); 2 candidate(s)"
+      ]
+    },
+    "sStorage.menuItems": {
+      "addr": "0x02003F10",
+      "size": 64,
+      "evidence": [
+        "5 8-byte entries {ROM text pointer, text id}: ['STORE', 'SUMMARY', 'MARK', 'RELEASE', 'CANCEL'] (ids [1, 6, 8, 7, 0]), found while the menu was open"
+      ]
+    },
+    "sChooseBoxMenu.curBox": {
+      "addr": "0x0200533C",
+      "size": 1,
+      "evidence": [
+        "the box chooser's index: follows Right/Left by 1 over 3 cycles, steady when idle: 1 candidate (a heap struct member: re-verified on every use)"
+      ]
+    },
+    "sMartInfo.itemList": {
+      "addr": "0x02039F68",
+      "size": 8,
+      "evidence": [
+        "pointer to the ROM list of 11 item ids [4, 13, 14, 18, 17, 85, 86, 77, 75, 76, 121] at 0x08207D8C, followed by the u16 item count (read live: the list changes per clerk and badge count)"
+      ]
+    },
+    "gBattleWeather": {
+      "addr": "0x020243CC",
+      "size": 2,
+      "evidence": [
+        "pret symbols f3ae088181bf583e55daf962a92bb46f4f1d07b7"
+      ]
     }
+  },
+  "area_order": {
+    "order": [
+      "route-101",
+      "route-103",
+      "route-102",
+      "route-104",
+      "route-116",
+      "petalburg-woods",
+      "granite-cave",
+      "slateport-city",
+      "rustboro-city",
+      "mauville-city",
+      "rusturf-tunnel",
+      "fiery-path",
+      "route-117",
+      "route-112",
+      "dewford-town",
+      "route-113",
+      "route-114",
+      "jagged-pass",
+      "lavaridge-town",
+      "mirage-tower",
+      "mt-chimney",
+      "route-105",
+      "route-106",
+      "route-108",
+      "abandoned-ship",
+      "new-mauville",
+      "route-107",
+      "route-109",
+      "route-115",
+      "route-119",
+      "magma-hideout",
+      "altering-cave",
+      "petalburg-city",
+      "route-123",
+      "mossdeep-city",
+      "route-121",
+      "mt-pyre",
+      "shoal-cave",
+      "aqua-hideout",
+      "fortree-city",
+      "lilycove-city",
+      "route-124",
+      "route-126",
+      "route-129",
+      "route-130",
+      "route-133",
+      "route-134",
+      "route-125",
+      "route-127",
+      "route-131",
+      "route-132",
+      "route-128",
+      "seafloor-cavern",
+      "cave-of-origin",
+      "route-111",
+      "route-118",
+      "route-120",
+      "sky-pillar",
+      "sootopolis-city",
+      "safari-zone",
+      "mapsec-87",
+      "desert-underpass",
+      "route-110",
+      "victory-road",
+      "artisan-cave",
+      "ever-grande-city",
+      "meteor-falls",
+      "littleroot-town",
+      "oldale-town",
+      "fallarbor-town",
+      "verdanturf-town",
+      "pacifidlog-town",
+      "route-122",
+      "underwater",
+      "underwater-51",
+      "underwater-52",
+      "underwater-53",
+      "underwater-54",
+      "battle-frontier",
+      "underwater-69",
+      "southern-island",
+      "sealed-chamber",
+      "underwater-79",
+      "scorched-slab",
+      "island-cave",
+      "desert-ruins",
+      "ancient-tomb",
+      "inside-of-truck",
+      "secret-base",
+      "birth-island",
+      "faraway-island",
+      "marine-cave",
+      "underwater-204",
+      "terra-cave",
+      "underwater-206",
+      "underwater-207",
+      "underwater-208",
+      "navel-rock",
+      "trainer-hill"
+    ],
+    "confirmed": false
   }
 }

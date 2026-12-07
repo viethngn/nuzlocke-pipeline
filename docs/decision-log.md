@@ -4136,3 +4136,183 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** User choice: an unread name should not let a known other trainer lift the cap early.
 - **Cost if wrong / revisit when:** a variant row with its own ID and an unread name no longer lifts the cap.
 - **Refs:** `pipeline/nuzlocke/rules.py` (`league_match`), `tests/test_league_admission_and_finish.py`.
+
+## M6 Generality (2026-12-06)
+
+### D-359 · 2026-12-06 · M6 scope: any vanilla ROM onboards fully; latest expansion; CFRU the same; decision log and handover kept current
+- **By:** user
+- **Scope:** milestone M6, general
+- **Decision:**
+  - Any vanilla base ROM (Ruby, Sapphire, Emerald, FireRed, LeafGreen) must onboard fully to ready to play: extraction, tables and play tools, not only the profile. Today `nuz extract` refuses non-expansion layouts (`pipeline/rom/extract/__init__.py`, D-074).
+  - Expansion support covers the latest pokeemerald-expansion release (1.16.3 by the 2026-12-06 web search; to be confirmed against the repo), not only the 1.9.3 Seaglass pins (D-015).
+  - CFRU (FireRed with Dynamic Pokemon Expansion) gets the same standard: onboard fully, latest version.
+  - The user supplies the ROMs, from `~/Documents/Games/GBA`; ROMs are never committed. Docs come from the web, not from memory.
+  - Decision log and handover stay current through all of this work, as in the earlier development.
+- **Why:** The pipeline was meant to be generic; only the expansion layout was ever built (D-074 deferred the rest to M6).
+- **Cost if wrong / revisit when:** the "latest" versions move; re-check at the start of each ROM's onboarding.
+- **Refs:** docs/superpowers/specs/2026-11-14-nuzlocke-pipeline-design.md §5.6, §8.
+
+### D-360 · 2026-12-06 · M6 order: vanilla Emerald, FireRed, Ruby/Sapphire, latest expansion, CFRU; ARM toolchain from Homebrew; missing items sourced by Claude, never ROMs
+- **By:** user (order, toolchain, sourcing); claude (toolchain choice)
+- **Scope:** milestone M6, general
+- **Decision:**
+  - Build order: vanilla Emerald, then FireRed (CFRU hacks sit on it), then Ruby/Sapphire, then the latest pokeemerald-expansion, then CFRU. Each is brainstormed and built as its own slice.
+  - Missing docs, symbols and source (pret repos, expansion, CFRU, DPE) are fetched by Claude from public repos. Game ROMs are never downloaded: LeafGreen is not in the user's folder, so it is checked against pret symbols only.
+  - The user approved installing the ARM toolchain; Homebrew `arm-none-eabi-gcc` 16.2.0 and `arm-none-eabi-binutils` were installed instead of devkitARM (devkitARM needs sudo). Use it to build expansion from source for a ground-truth ROM and `.map`.
+  - Agent routing is on for M6 coding work (overseer plans; sub-agents implement, test and review).
+- **Why:** the user chose the recommended order; a source build gives exact symbols.
+- **Cost if wrong / revisit when:** if the Homebrew GCC cannot build expansion (it normally targets devkitARM or an arm-none-eabi toolchain), install devkitARM with the user's help.
+- **Refs:** D-359.
+
+### D-361 · 2026-12-06 · Vanilla slice answers: symbols for known SHA-1, fallback proven now, full play tool set
+- **By:** user (go to all three recommendations)
+- **Scope:** milestone M6, general
+- **Decision:** For the vanilla slice: (1) a known SHA-1 takes RAM symbols and mode/battle signatures from pret's symbols, and the remaining live discover steps are run by Claude with minimal test cheats on test runs; (2) the no-symbols fallback is built and proven in this slice by a test that hides symbols; (3) "ready to play" means every play tool works on vanilla Emerald, checked live through the nuz MCP tools.
+- **Why:** The user asked for any vanilla ROM to onboard fully, with discovery where anything differs (D-359).
+- **Cost if wrong / revisit when:** if pret symbols disagree with the ROM, the fallback decides and the entry is logged per ROM.
+- **Refs:** docs/superpowers/specs/2026-12-06-m6-vanilla-onboarding-design.md
+
+### D-362 · 2026-12-06 · Vanilla Emerald symbols and struct facts come from pret, checked against the ROM twice
+- **By:** claude
+- **Scope:** rom:emerald-us-f3ae0881, general for pokeemerald (vanilla)
+- **Decision:** The vanilla symbols file (pret `symbols` branch, `pokeemerald.sym`) is tracked at `pipeline/rom/data/symbols/<sha1>.sym`; the verified struct facts are in `pipeline/rom/data/vanilla_pokeemerald_facts.md`. pret source is cloned into git-ignored `.scratch/`.
+- **Why:** M6 vanilla slice (D-361). Findings that change behaviour: agbcc pads every struct to a multiple of 4 (evolution entry is 8 bytes in the ROM, species info 28, move 12); `gBaseStats` is named `gSpeciesInfo` in current pret and `sInGameTrades` is `sIngameTrades`; species ids run 0..411 (412 is out of range).
+- **Cost if wrong / revisit when:** tutor learnset bits are not decoded yet; a ROM revision other than rev 0 needs its own `.sym`.
+- **Refs:** docs/superpowers/plans/2026-12-06-m6-vanilla-onboarding.md Task 1.
+
+### D-363 · 2026-12-06 · LayoutSpec: struct layouts as data per base; engine check accepts vanilla pokeemerald
+- **By:** claude
+- **Scope:** milestone M6, general
+- **Decision:** `pipeline/rom/layout.py` (`load_layout(profile)`) returns a `LayoutSpec` from `pipeline/rom/data/layout_expansion_1_9_3.json` or `layout_pokeemerald.json`, with the same 11 struct keys. The expansion file holds today's constants and measured Seaglass strides; readers are switched over in later tasks. `engine_mismatch` accepts engine "pokeemerald" for a vanilla-layout profile.
+- **Why:** D-361 approach 1: readers shared, offsets as data. Seaglass output must not change.
+- **Cost if wrong / revisit when:** strides the code discovers per ROM (species 208, ability 28, wild header 24) are Seaglass's measured values, not universal for expansion hacks; revisit at the expansion-latest slice. The Emerald profile still lacks `mechanics.engine`, so doctor says "not recorded" until Task 4/11 sets it.
+- **Refs:** pipeline/rom/layout.py, tests/test_layout.py.
+
+### D-364 · 2026-12-06 · Symbols import: known SHA-1 fills the profile from pret, never overwrites, skips repeated names
+- **By:** claude
+- **Scope:** milestone M6, general
+- **Decision:** `pipeline/rom/symbols.py` (`parse_sym`, `sym_file_for`, `apply_symbols`, `load_and_apply`) fills the profile's own symbols and the doctor's `TOOL_NEEDS` symbols from the tracked pret `.sym` of the ROM's SHA-1, with evidence "pret symbols <sha1>". An existing symbol with another address is kept and reported. A name defined at several addresses (e.g. `sMenu`) is skipped and left to discovery. `onboard` says "no symbols for this ROM: discovery will decide" when none exists.
+- **Why:** D-361: symbols for a known ROM, discovery wherever they are missing or in doubt.
+- **Cost if wrong / revisit when:** local symbols with one definition (sLockFieldControls, sPartyMenuInternal) are trusted; confirm them in the live check (Task 11).
+- **Refs:** pipeline/rom/symbols.py, tests/test_symbols.py.
+
+### D-365 · 2026-12-06 · Vanilla RomTables: symbols first, value-checked, anchor finders as fallback; type ids kept as stored
+- **By:** claude
+- **Scope:** milestone M6, rom:emerald-us-f3ae0881 / general for pokeemerald
+- **Decision:** `discover_tables(rom, layout, symbols)` looks each vanilla table up by its pret symbol, checks it on known values (BULBASAUR/IVYSAUR, POUND/KARATE CHOP, MASTER BALL, evolutions, learnset pointers, the chart's first triples), and falls back to anchor finders on a missing symbol or a failed check, recording both in `evidence`. `RomTables` reads vanilla species (gSpeciesInfo, 28 bytes, names in gSpeciesNames), moves (gBattleMoves, 12 bytes, category by type, power 0 shown as Status), abilities, items (44 bytes), learnsets, evolutions and the chart; ids 412+ are out of range. Type ids stay as stored (Normal = 0); `RomTables.type_names` gives the vanilla names. `nuz tables` records `mechanics.engine = "pokeemerald"` for a vanilla profile.
+- **Why:** D-361. Known-value checks stop a wrong symbol reading as plausible data.
+- **Cost if wrong / revisit when:** counts are fixed at Emerald's (shortcut comments): FireRed and Ruby/Sapphire need their own. Move effect names, descriptions and TM moves are not read yet (Task 5). Other callers of the expansion `TYPE_NAMES` need the vanilla names (Task 9). `named` counts are 0 on vanilla (cosmetic).
+- **Refs:** pipeline/rom/tables.py, pipeline/cli.py, tests/test_tables_vanilla.py.
+
+### D-366 · 2026-12-06 · Vanilla extract part 1: species, items, learnsets, evolutions; vanilla engine data files by layout
+- **By:** claude
+- **Scope:** milestone M6, rom:emerald-us-f3ae0881 / general for pokeemerald
+- **Decision:** `run_extract` no longer refuses a vanilla profile (other layouts still refused). On vanilla, species, items and learnsets are read through the layout spec and `RomTables`; the EVO_*, HOLD_EFFECT_* and EFFECT_* names come from pret-generated `pipeline/rom/data/pokeemerald_{evolution_methods,hold_effects,move_effects}.json`, picked by layout (`engine_data(name, layout)`). `RomTables` also finds gTMHMLearnsets, sTutorLearnsets, gTutorMoves, sTMHMMoves and gMoveDescriptionPointers. Tutor bits decoded against pret (order recorded in the facts file). On vanilla a missing expansion-only finder table is reported but does not stop steps that do not need it.
+- **Why:** D-361; Task 5 of the M6 vanilla plan.
+- **Cost if wrong / revisit when:** item `effect` is `{}` (gItemEffectTable unread); secondary id and egg groups are not written; species 252-276 are pret's unused placeholders and appear as "?"; the "Exp. Candy exp table known" check fails on vanilla (no Exp. Candy in Gen 3) and must be skipped, not failed.
+- **Refs:** pipeline/rom/extract/{__init__,species,items,learnsets}.py, pipeline/rom/tables.py, tests/test_extract_vanilla_basic.py.
+
+### D-367 · 2026-12-06 · Vanilla extract part 2: trainers, encounters, trades; placeholder species dropped; no Exp. Candy check on vanilla
+- **By:** claude
+- **Scope:** milestone M6, rom:emerald-us-f3ae0881 / general for pokeemerald
+- **Decision:** On a vanilla profile `trainers`, `encounters` and `trades` read gTrainers (40-byte struct, four party-mon variants, 855 trainers), gTrainerClassNames (66), gWildMonHeaders (124 headers; slot rates are code constants, per the facts file) and sIngameTrades (4 x 60) by pret symbol with a value check, and by anchor search otherwise; both routes are recorded in `evidence`. Same json keys as Seaglass; nature and ability are null (vanilla derives them from the personality). Species ids 252-276 (pret's "?" placeholders) are not written (386 species). The "Exp. Candy exp table known" check is not recorded on vanilla (Gen 3 has no Exp. Candy).
+- **Why:** D-361; Task 6 and the Task 5 follow-ups. All 855 trainers and 124 headers were cross-checked against pret source.
+- **Cost if wrong / revisit when:** trainer, class-name and header counts are fixed at Emerald's (shortcut comments): FireRed and Ruby/Sapphire need their own. Altering Cave's 9 headers are kept as `variants`. Rival and Steven decode to the class "Pkmn Trainer" (pret's own name for TRAINER_CLASS_RIVAL). A vanilla boss's nature and ability stay unknown to the calc (it already takes the worst case).
+- **Refs:** pipeline/rom/extract/{trainers,encounters,trades,species,items}.py, tests/test_extract_vanilla_world.py.
+
+### D-368 · 2026-12-06 · Vanilla extract part 3a: script decoding, scan, battle text and script facts by layout
+- **By:** claude
+- **Scope:** milestone M6, rom:emerald-us-f3ae0881 / general for pokeemerald
+- **Decision:** Script command tables, battle string ids and battle script command order are data files by layout (`pipeline/rom/data/pokeemerald_{script_cmds,battle_string_ids,battle_script_cmds}.json`, generated from pret); `cmds_for(profile)` picks the table (vanilla differs at 0x79 givemon, 0xAA, 0xB6 setwildbattle, no 0xE3/0xE4). Scan, story, triggers, places, flags and graph use it. Vanilla `givemon` yields gift_mon events. Expansion-only natives (createmon, item-ball) are not searched on vanilla. A full `run_extract` on vanilla finishes (returns 0); Seaglass output is byte-identical.
+- **Why:** D-361; Task 7a.
+- **Cost if wrong / revisit when:** known failing checks on vanilla are strict xfails naming their owner: HM gate names are upper case (7b), no level-cap table (7b: caps from trainer data), rotating gates not found (7b; Emerald has them in Fortree Gym), `sb1.vars`/`sb1.flags` from discovery (Task 8), obstacle scripts, field-move rule. `giveegg` (Wynaut, Pichu) produces no event and Sudowoodo at the Battle Frontier is not extracted (7b). The battle-text `trainer_intro` rules fall back.
+- **Refs:** pipeline/rom/extract/{script,scan,story,triggers,places,flags,graph,battle_text,battle_script,battle_facts}.py, tests/test_extract_vanilla_scan.py.
+
+### D-369 · 2026-12-06 · Vanilla extract part 3b: world graph, caps from trainer data, rotating gates, gift eggs, boss classes
+- **By:** claude
+- **Scope:** milestone M6, rom:emerald-us-f3ae0881 / general for pokeemerald
+- **Decision:** Names are matched ignoring case where HM gates, rods and moves are looked up (data unchanged, Seaglass identical). On vanilla the level-cap table check is replaced by "caps vs ROM trainer data (no level-cap table in vanilla)": each segment's cap is its boss's highest level in `trainers.json` (Roxanne 15, Brawly 19, Wattson 24, Flannery 29, Norman 31, Winona 33, Tate&Liza 42, Juan 46, Sidney 49, Phoebe 51, Glacia 53, Drake 55, Champion Wallace 58). `BPEE_vanilla.json` gains `boss_classes` (Team Aqua/Magma: Archie, Maxie, Matt, Shelly, Tabitha). `gates.py` reads pret's rotating_gate.c layout (Fortree Gym 12.1: 8 gates; Trick House puzzle 6: 11). `giveegg` yields a gift_mon with `egg: true` at level 5 (Wynaut, Lavaridge Town). The report lists `static_missing` for a static encounter no map script reaches (the Battle Frontier Sudowoodo Lv40).
+- **Why:** D-361; Task 7b. Every cap, boss, map, Fly spot, nurse and mart was checked against pret.
+- **Cost if wrong / revisit when:** Pichu (Mystery Gift) has no event; the Sudowoodo encounter is not extracted (a player must treat it by hand); the Fly list has 16 destinations (the Battle Frontier is not listed); Ever Grande Pokémon League 1F and Trainer Hill Entrance have nurses/centers beside the 16 Pokémon Centers. The `sb1.vars` check still needs discovery (Task 8). `ENGINE_FACTS` text for gates is not updated yet.
+- **Refs:** pipeline/rom/extract/{story,gates,scan}.py, pipeline/world/{graph,reach}.py, pipeline/rom/profiles/BPEE_vanilla.json, tests/test_extract_vanilla_{scan,story,maps}.py.
+
+### D-370 · 2026-12-06 · Discovery reads the profile's layout; vanilla mechanics recorded from pret; steps can be skipped as not applicable
+- **By:** claude
+- **Scope:** milestone M6, general
+- **Decision:** `nuz discover` takes layout and base from the profile and refuses a missing or layout-less profile ("run `nuz onboard` first"); it no longer defaults to expansion. A step may return `("skipped", why)`; `cmd_discover`, `Progress` and `Found` show it as skipped. On vanilla: `step_battle_ram` reads the ability as u8 (BattlePokemon in pret `include/pokemon.h`: ability 0x20, types 0x21, size 0x58) and the ??? type id from the type names (9); doubles skips show-targets/show-field (a press of A there uses the move); `run_state` is skipped when the run kind is hold B (Emerald has no run toggle). `nuz tables` records the vanilla mechanics from `pipeline/rom/profiles/BPEE_vanilla.json` (gen 3, badge flags 0x867-0x86E, flag bases, weather bits rain 0-2/sand 3-4/sun 5-6/hail 7, run hold B), each with evidence, keeping values already recorded.
+- **Why:** D-361; Task 8. The previous default would have run expansion readers on a vanilla ROM and given plausible wrong data.
+- **Cost if wrong / revisit when:** `move_targets` stays kind "expansion" on vanilla because `preview_doubles` expects it (Task 9). The live steps (battle, flags, battle_bag, dialogue, bag, field_menus, battle_ram, mart, naming_screen, storage, pc_storage, egg_hatch, battle_doubles, learn_move, title, pokenav, load_map, battle_text_wait, battle_turn, battle_flag, hm_unlearned; gTextPrinters and the fly_map mode) are not run yet: Task 11. The `step_battle_ram` tests use synthetic RAM.
+- **Refs:** pipeline/rom/discover/{runner,core,progress,battle,doubles,run_state}.py, pipeline/cli.py, pipeline/rom/profiles/BPEE_vanilla.json, tests/test_discover_vanilla.py.
+
+### D-371 · 2026-12-06 · Play-side engine constants follow the profile's layout (status bits, battler read, type names, move targets)
+- **By:** claude
+- **Scope:** milestone M6, general for pokeemerald vanilla
+- **Decision:** Vanilla gets its own `VANILLA_STATUS2_FIELDS` (focus energy 20, defense curl 30, torment 31, wrapped 3 bits; pret `include/constants/battle.h:129-155`), STATUS3 priors (Mud/Water Sport bits 16/17, no gFieldStatuses), the BattlePokemon read (ability u8 at 0x20, two type slots from 0x21; byte 0x23 unused), types named by the ROM's own ids (`type_name`/`type_list`; Normal = 0, 17 types incl. ???), `VANILLA_SECONDARY` (Gen 3 EFFECT_*_HIT to MOVE_EFFECT secondaries, so side-effect odds, flinch and Wrap work) and `MOVE_TARGET_KINDS` with kind "vanilla" (bits equal expansion's, pret `include/battle.h:46-53`); `preview_doubles` accepts both. Same as expansion, checked against pret: metatile behaviours (105 ids), rotating-gate storage, SURFING flag, screen, Match Call, choose_party, trainerbattle byte.
+- **Why:** D-361; Task 9. Every constant came from the ENGINE_FACTS inventory.
+- **Cost if wrong / revisit when:** doubles target-cursor behaviour on Gen 3 is unverified beyond the bits; `SETUP_STAGES` overstates Minimize (eva 2 vs Gen 3 eva 1), Stockpile and Charge (Gen 3: no stat change) - tracked as strict xfails; `type_chart_diff_vs_gen9` still assumes the 441-entry expansion chart (only the gen 9 path calls it). The worktree has no `node_modules` for the calc: link the main checkout's before live play.
+- **Refs:** pipeline/battle/{state,mechanics,condition_discovery,seats,preview_doubles,battle_facts}.py, pipeline/rom/tables.py, tests/test_play_vanilla.py.
+
+### D-372 · 2026-12-06 · Gen 3 setup stages; no-symbols fallback proven on vanilla Emerald
+- **By:** claude
+- **Scope:** milestone M6, general / rom:emerald-us-f3ae0881
+- **Decision:** (1) `setup_stages(gen)` in `pipeline/battle/mechanics.py` returns the Gen 3 table for a Gen 3 profile (Minimize eva +1; Stockpile and Charge change no stat; pret `battle_scripts_1.s`, `battle_script_commands.c`) and the same `SETUP_STAGES` for gen 4+; `raised()`, `status_move_check` and preview pass `rules["gen"]`. (2) The spec's fallback is proven by `tests/test_vanilla_fallback.py`: with no symbols file the rom_tables and extracted json (species, items, learnsets, trainers, encounters, trades) equal the with-symbols run (evidence ignored); a wrong symbol (gTrainers +4) is rejected by its value check and replaced; an unknown-SHA copy of the ROM onboards and extracts the same.
+- **Why:** D-361 (any difference is settled by discovery); the three moves were found in the Task 9 review.
+- **Cost if wrong / revisit when:** without symbols the anchor finder returns `sUnusedData` (0x08615B94), a byte-identical copy, for `tmhm_moves` instead of `sTMHMMoves` (0x08616040): the moves read are the same, so nothing differs (strict xfail `test_tmhm_moves_same_address_without_symbols`). A hack of vanilla with different data would not have this twin; revisit if it shows up.
+- **Refs:** pipeline/battle/mechanics.py, pipeline/battle/preview.py, tests/test_play_vanilla.py, tests/test_vanilla_fallback.py.
+
+### D-373 · 2026-12-06 · Live discovery on vanilla Emerald: pret addresses break ties; seven step fixes
+- **By:** claude (the user approved the live onboarding; playing agents run on Sonnet, the user's call)
+- **Scope:** milestone M6, general / rom:emerald-us-f3ae0881
+- **Decision:** (1) `pret_tiebreak(sha1, name, cands)` in `pipeline/rom/symbols.py`: when a live step has two or more candidates and exactly one is a pret address for that name, it is taken, with evidence `pret symbols <sha1>: <name>`; unknown ROMs (no .sym) are unchanged. Used by `battle_ram` (gBattleMons 0x02024084 over 0x02023868 in gBattleBufferB), `field_menus` (sStartMenuActions 0x02037610 over sStartMenuCursorPos 0x0203760E) and `dialogue`. `PRET_ALIASES` maps profile names to pret names (gTextPrinters = sTextPrinters, sStartMenuActions = sCurrentStartMenuActions); `apply_symbols` seeds them, and live steps re-check them. (2) `dialogue` waits until the message stops printing before the menu A, stops the B loop only on a stable candidate set (sGlobalScriptContext 0x03000E40 showed for one press), and closes the menu. (3) `pc_storage` accepts either storage-menu order (vanilla WITHDRAW, DEPOSIT, MOVE; expansion MOVE, DEPOSIT, WITHDRAW) and stores the one the ROM table has. (4) `naming_screen` re-plans its page-typing route after a dropped press instead of losing the page. (5) `extract vars` reads vanilla's folded `base + 2*id + K` constant (K 0xFFFF939C, gSpecialVars pointer 0x18 before gSaveBlock1Ptr): sb1.vars 0x139C, checked against the flags' end. (6) `learn_move` records `battle_signatures.yes_no` only while the battle script shows the box open (state 1); the value itself is the controller's idle routine on both bases (D-130), vanilla 0x08057505 PlayerBufferRunCommand. (7) Doctor hints: `flags` needs a hand-written `flag_signature.json`; `battle_bag`/`bag`/`mart` need Poké Balls in the bag first (on a new game nothing gives them earlier, and `nuz dev give-item` needs sb2.encryptionKey from battle_bag).
+- **Why:** D-361 says live steps confirm pret's symbols on a known SHA-1; the first live run searched from scratch and left three symbols wrong or pending. Each fix comes from a failure seen live on `vanilla-live-1` (test run).
+- **Alternatives:** seeding every RAM symbol from pret with no live check (rejected: D-361 wants the live confirmation); hard-coding the vanilla menu order or 0x139C (rejected: read from the ROM).
+- **Cost if wrong / revisit when:** the naming-screen cause is likely, not proven; the dialogue print wait reads 256 KiB EWRAM per poll over the bridge. Four profile values (sLockFieldControls, sMenu, gWindows, gBattleMons) came from patched runs: the steps are re-run live with this code before the profile is committed. A ROM where the right candidate is the only one found but a wrong one is the pret address is not covered (the tie-break only acts on ties).
+- **Refs:** pipeline/rom/symbols.py, pipeline/rom/discover/{core,runner,battle,field_menus,dialogue,pc_storage,naming_screen,learn_move}.py, pipeline/rom/extract/vars.py, pipeline/rom/doctor.py, tests/test_pret_tiebreak.py, tests/test_{dialogue,discover_learn_move,discover_pc_storage,naming,extract_vars,extract_vanilla_scan,symbols,mcp_tools}.py.
+
+### D-374 · 2026-12-06 · Second live round on vanilla Emerald: real heap bounds, party submenu by pointer, pret symbols applied at discover
+- **By:** claude
+- **Scope:** milestone M6, general / rom:emerald-us-f3ae0881
+- **Decision:** (1) `pc_storage` no longer uses the fixed `HEAP = 0x02020000` (a rough line inside Seaglass's heap, D-142): with the box screen open it reads the heap range from the malloc block headers (`naming_screen.heap_headers`, pret MemBlock layout); cursor statics must lie outside it, `sChooseBoxMenu.curBox` inside; ties go to pret (`PRET_ALIASES` sBoxCursorPosition = sCursorPosition, sBoxCursorArea = sCursorArea). (2) `field_menus`: when the party submenu's actions array has several candidates, the one a `PartyMenuInternal` pointer lands 0..64 bytes before is taken (on a ROM with pret symbols only pret's `sPartyMenuInternal` word; actions at +15 in both bases); a failed submenu step backs out with B (bounded, START once if it closed the start menu) and still tries the bag; the avatar turn key differs from facing and movement direction (a key equal to `movementDirection` is a step and bumps a wall). (3) `discover()` applies the pret symbols a profile lacks (`load_and_apply`, never overwriting) before any step, so a profile onboarded before an alias existed still gets `gTextPrinters`; live steps re-check them. (4) A step that returns False after adding a pending entry is recorded as pending, not skipped. (5) `naming_screen` prints progress and asks for a fresh keyboard (upper page, first key) when started dirty; its ~13 min runtime is unchanged (a shorter wait drops presses during page animations).
+- **Why:** the live re-run after D-373: doctor 29 -> 18 missing, but pc_storage dropped the real cursor (0x02039D79 above the old bound), field_menus could not pick the submenu actions (8 candidates) and left the menu open, which blocked field_bag and mart; gTextPrinters never reached the profile.
+- **Cost if wrong / revisit when:** a kill (SIGTERM) still leaves a step "running" in discovery.json until re-run; seeding pret symbols at discover means a symbol pret names is in the profile before its live step confirms it (the step overwrites it when it finds one; D-361 accepts pret's symbols on a known SHA-1).
+- **Refs:** pipeline/rom/discover/{pc_storage,field_menus,naming_screen,runner}.py, pipeline/rom/symbols.py, tests/test_discover_{pc_storage,field_menus,pret_symbols}.py.
+
+### D-375 · 2026-12-07 · Third live round on vanilla Emerald: mart clerk across a counter, script-state yes/no proof for text wait, trainer tie-break
+- **By:** claude
+- **Scope:** milestone M6, general / rom:emerald-us-f3ae0881
+- **Decision:** (1) `faced_place` (mart) also accepts the clerk one tile further along the facing when the faced tile holds no object (pret `GetInteractedObjectEventId`: a counter tile passes the talk on). shortcut: the counter behaviour itself is not read (no World in the step); the play tools' `_nurse_spot` already reads MB_COUNTER. (2) `battle_text_wait` proves the yes/no box from the battle script state (any box at state 1, `_script_box` shared with learn_move) when the profile has `battle_prompts`; profiles without it keep the printer-text proof. On vanilla the YES/NO print has finished, so no printer shows it. The runner now passes the profile to the step. (3) `step_trainer` breaks a gBattleTypeFlags tie with pret (0x02022FEC among 0x02022FEC, 0x02024B2C, 0x0203C7B8, 0x03001594).
+- **Why:** the third live round (after D-374) brought the doctor to 52/54 tools ready; mart, battle_text_wait and trainer were the steps left failing.
+- **Cost if wrong / revisit when:** the mart shortcut would accept a clerk two tiles away across an empty non-counter tile; the check only gates the step before it presses A.
+- **Refs:** pipeline/rom/discover/{pc_storage,text_wait,battle,runner}.py, tests/test_discover_{pc_storage,text_wait,battle}.py.
+
+### D-376 · 2026-12-07 · Play tools checked live on vanilla Emerald; fixes from that check
+- **By:** claude
+- **Scope:** milestone M6, general / rom:emerald-us-f3ae0881
+- **Decision:** The live check (round 4, test run `vanilla-live-1`, tools called from Python with `NUZ_ROM_ID`, `.mcp.json` untouched) brought the doctor to 54/54 and every play tool tried worked except the bugs fixed here: (1) **Phantom weather:** on a vanilla layout the battle-text extraction compares phrase fragments case-insensitively and writes a `field.*` phrase the ROM's own `gBattleStringsTable` lacks as `null` (never printed) instead of False (may be worded unseen); `field._may_be` skips null, so a clear-weather preview no longer offers sand/snow/primal weathers/terrains. `conditions.*` keys stay False (some vanilla text comes from outside the table). `gBattleWeather` joins the pret-seeded names (0x020243CC). (2) **Mart sell divisor:** the step prices the item at scroll + cursor of the pocket shown (`gBagPosition` +5 pocket, +8 cursor[5], +18 scroll[5], pret `struct BagPosition`), moves Right past empty pockets, never presses A on CLOSE BAG, and leaves the divisor pending when the cursor can't be read (before, a cursor below row 0 could give a wrong divisor silently). (3) **Doctor:** buy/sell need every `layouts.Mart` key `MartDriver.check` needs. (4) **Unread foe slot:** an enemy-party slot that fails its checksum is the dict `{"bad_checksum": True}` (deliberate); `RulesEngine._judge_encounter` and `preview.match_trainers`/`trainer_items` now skip it instead of reading `.species` (the live `record_error` on a grind); `record_error` names the failing file:line. (5) **`move_learned.forgot`:** when the pending learn is gone (the tools were called from separate processes in the check; also after a server restart) the learner is rebuilt from the party before the forget step.
+- **Why:** each is a misread seen live (tools report state truthfully).
+- **Cost if wrong / revisit when:** the `forgot` fallback stays null when several party members have four moves; Fly, egg hatch, doubles, the TM/Berries/Key Items pockets and box slot size are still unverified live on vanilla (no Fly user, no egg, Route 104 doubles past the Wally scene not reached).
+- **Refs:** pipeline/rom/extract/battle_text.py, pipeline/battle/{field,preview,learn}.py, pipeline/rom/discover/mart.py, pipeline/rom/{doctor,symbols}.py, pipeline/nuzlocke/engine.py, pipeline/run/recorder.py, tests/test_vanilla_phrase_null.py, tests/test_{discover_mart,doctor,preview,rules_wiring,actor_learn}.py.
+
+### D-377 · 2026-12-07 · Vanilla Emerald onboarded end to end; its profile, extraction and test run are tracked
+- **By:** claude
+- **Scope:** milestone M6, rom:emerald-us-f3ae0881
+- **Decision:** `roms/emerald-us-f3ae0881` is committed like Seaglass's folder: `profile.json`, `profile_report.md`, `discovery.json`, `flag_signature.json` (hand-written for vanilla: the doctor hint says so), `stories.yaml`, `extracted/` (a full `nuz extract`: 39 PASS, 0 FAIL) and the test run `vanilla-live-1` (events, rules, run.json, run.md, state, cast). The ROM, saves and shots stay git-ignored. The last live round (5) passed with no workaround: mart found `sell_divisor` 2 from the item at the cursor, a clear-weather preview shows no weather, `move_learned.forgot` is set. Doctor 54/54; left: egg_hatch, battle_doubles and 8 unverified items (handover section 7). The four profile values first found by patched runs were removed and found again by the shipped code.
+- **Why:** spec "done when" 1-3: no manual step beyond the documented flag signature, known-value anchors pass, the live check passes.
+- **Cost if wrong / revisit when:** the test run's party is cheated (D-361 allows it on test runs only); a real vanilla run starts a new run id.
+- **Refs:** roms/emerald-us-f3ae0881/, docs/handover.md.
+
+### D-378 · 2026-12-07 · Fixes from the M6 slice 1 review
+- **By:** claude
+- **Scope:** milestone M6, general
+- **Decision:** (1) `nuz extract` on a vanilla layout still runs every step when a required table is missing, but it prints `NOT FOUND: ...` and exits 1 (it exited 0). Expansion still stops early. (2) Vanilla `std_scripts` is found with the profile's script command table (`find_std(rom, profile)` uses `cmds_for(profile)`), not the expansion one. (3) `battle_preview` item notes name hold effects and methods with the ROM's own layout ids. (4) The species "?"-name filter applies only to vanilla tables. (5) `static_missing` finds `setwildbattle` with a lookahead, so a false 0xB6 byte just before a real command no longer hides it. The opcode comes from the command table.
+- **Why:** the one review cycle after the slice (ponytail-review) found these. Each fix has a test.
+- **Cost if wrong / revisit when:** a clean extract of both ROMs gives the same JSON as before. Seaglass's `extraction_report.md` is refreshed: it dated from 2026-12-04, before the fly section and the D-328/D-340 unlearned-HM ruling went in. This is not a data change.
+- **Refs:** pipeline/rom/extract/{__init__,scan,species}.py, pipeline/battle/preview.py, tests/test_extract_{script,species,vanilla_basic}.py, tests/test_preview.py, roms/seaglass-3.0-b9f4d332/extracted/extraction_report.md.
+
+### D-379 · 2026-12-07 · Vanilla Emerald gaps checked live with test cheats; vanilla hatch text "Huh?"; Egg name "Egg"
+- **By:** user asked to cheat into the unchecked situations; claude ran it
+- **Scope:** milestone M6, general / rom:emerald-us-f3ae0881
+- **Decision:** (1) New test cheat `nuz dev set-party-mon --friendship N` (0..255; the Growth substruct byte 9, `FRIENDSHIP_OFF`, both layouts). For an Egg it holds the egg cycles left, so an Egg hatches within one cycle. (2) The live check on test run `vanilla-live-1` (Sonnet player, shipped code only) passed all six: the TM/HM, Berries and Key Items pockets (`--only bag`, named by contents); box slot size 80 (`--only storage`, a boxed Pokémon's checksum); the battle's "Delete a move?" path (`grind` then `learn_move(forget=3)`, `forgot` GROWL); Fly Oldale to Littleroot to Oldale, plus `tests/live/test_fly_live.py` (fly_map cb2 0x081248D5); Route 104 Twins double battle (`--only battle_doubles`: HandleInputChooseTarget, WaitForMonSelection); and the Lavaridge Wynaut Egg hatch (`--only egg_hatch`: CB2_EggHatch; also `load_map`: CB2_LoadMap). All four signatures match pret names. (3) `looks_like_hatch` accepts "Huh?" (pret pokeemerald; the ROM holds a standalone "Huh?" and no standalone "Oh?") as well as "Oh?" (expansion), still only while an Egg is due or just hatched. Before, a vanilla walk stopped `interrupted/dialogue`. (4) A decoded Egg's nickname reads "Egg": pret names an Egg the Japanese タマゴ, which the western charmap decodes to junk. (5) The doctor marks `fly` and the battle learn_move path as live-verified.
+- **Why:** the user asked to reach the unverified items with cheats instead of leaving them open.
+- **Cost if wrong / revisit when:** still open: the heap fields `gMoveForgetCursor`, `sStorage.menuItems` and `sChooseBoxMenu.curBox` (no step finds a pointer + offset); `mode:fly_map` and the title mode are not discovered; the doctor does not say `nuz dev warp` needs `load_map`. Another hack with a different hatch line would need its text added.
+- **Refs:** pipeline/dev.py, pipeline/cli.py, pipeline/state/pokemon.py, pipeline/exec/{hatch,executor,dialogue}.py, pipeline/rom/discover/egg_hatch.py, pipeline/rom/doctor.py, pipeline/guide.py, tests/test_{dev,egg_hatch,pokemon,doctor}.py, roms/emerald-us-f3ae0881/{profile.json,discovery.json,profile_report.md,runs/vanilla-live-1/}, docs/handover.md.

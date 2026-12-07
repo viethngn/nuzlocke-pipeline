@@ -40,6 +40,7 @@ def cmd_discover(args: argparse.Namespace) -> int:
                 return 1
     found = Found()
     from pipeline.dev import DevError
+    from pipeline.rom.profile import ProfileError
     try:
         prof = discover(args.rom_id, layout=args.layout, ask=lambda q: input(q + " > "),
                         only=only, out=found)
@@ -47,10 +48,15 @@ def cmd_discover(args: argparse.Namespace) -> int:
         steps = sorted((only or set(ALL_STEPS)) & PRESSING_STEPS)
         print(f"refused: {', '.join(steps)} presses keys: never on a real run ({e})", file=sys.stderr)
         return 1
+    except ProfileError as e:
+        print(f"refused: {e}", file=sys.stderr)
+        return 1
     left = [n for n in PENDING_M2 + ["gPlayerAvatar"] if n not in prof.symbols]
     print(f"wrote profile with {len(prof.symbols)} symbols; deferred: {', '.join(left) or 'none'}")
     for name, why in found.pending.items():
         print(f"pending {name}: {why}")
+    for name, why in found.skipped.items():
+        print(f"skipped {name}: {why}")
     return 0
 
 
@@ -152,7 +158,8 @@ def _cmd_dev(args: argparse.Namespace) -> int:
             elif args.dev_cmd == "set-party-mon":
                 out = dev.set_party_mon(c, prof, dev.load_tables(args.rom_id, prof), args.slot, level=args.level,
                                         exp=args.exp, exp_to_next=args.exp_to_next, hp=args.hp, status=args.status,
-                                        moves=args.move, held_item=args.item, species=dev.load_species(args.rom_id))
+                                        moves=args.move, held_item=args.item, species=dev.load_species(args.rom_id),
+                                        friendship=args.friendship)
             elif args.dev_cmd == "add-party-mon":
                 out = dev.add_party_mon(c, prof, dev.load_tables(args.rom_id, prof), args.from_slot,
                                         personality=args.personality)
@@ -266,6 +273,21 @@ def _merge_table(old: dict | None, new: dict) -> dict:
     return merged
 
 
+# pret constants a vanilla profile needs before any live step (BPEE_vanilla.json, with evidence); a value already
+# recorded (e.g. badge_flags from `discover --only flags`) is kept
+VANILLA_SEED = ("gen", "badge_flags", "flag_bases", "weather_bits", "run", "move_targets")
+
+
+def _seed_vanilla_mechanics(prof) -> None:
+    from pipeline.rom.profile import load_reference
+
+    ref = load_reference("BPEE_vanilla").mechanics
+    for k in VANILLA_SEED:
+        prof.mechanics.setdefault(k, ref[k])
+    ev = prof.mechanics.setdefault("evidence", [])
+    ev += [e for e in ref["evidence"] if e not in ev]
+
+
 def cmd_tables(args: argparse.Namespace) -> int:
     from pipeline.rom.profile import load_profile, save_profile
     from pipeline.rom.tables import RomTables, discover_tables
@@ -282,7 +304,17 @@ def cmd_tables(args: argparse.Namespace) -> int:
         from pipeline.rom.tables import tables_json
         print(json.dumps(tables_json(rom, prof), indent=1, ensure_ascii=False))
         return 0
-    found = discover_tables(rom)
+    vanilla = prof.layout == "vanilla"
+    if vanilla:
+        from pipeline.rom.layout import load_layout
+        from pipeline.rom.symbols import parse_sym, sym_file_for
+
+        sym = sym_file_for(prof.sha1)
+        found = discover_tables(rom, load_layout(prof), parse_sym(sym.read_text()) if sym else None)
+        prof.mechanics.setdefault("engine", "pokeemerald")
+        _seed_vanilla_mechanics(prof)
+    else:
+        found = discover_tables(rom)
     missing = [n for n in ("species", "moves", "abilities", "items", "type_chart") if n not in found]
     # keep what `extract` added to a table (items.fields, teachableLearnset, evidence) that a fresh find lacks
     prof.rom_tables = {**prof.rom_tables, **{n: _merge_table(prof.rom_tables.get(n), t) for n, t in found.items()}}
@@ -290,7 +322,7 @@ def cmd_tables(args: argparse.Namespace) -> int:
     for name, t in found.items():
         named = f" ({t['named']} named)" if "named" in t else ""
         print(f"{name}: addr {t['addr']} stride {t['stride']} count {t['count']}{named}")
-    if "type_chart" in found:
+    if "type_chart" in found and not vanilla:   # the Gen 9 diff reads the expansion 21x21 matrix
         diff = RomTables(rom, prof).type_chart_diff_vs_gen9()
         print(f"type chart differs from Gen 9 in {len(diff)} cell(s)")
         for c in diff:
@@ -446,6 +478,7 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--status", help="none, slp, psn, brn, frz, par, tox or frb")
     q.add_argument("--move", action="append", help="a move name or id, repeat for up to 4 (replaces all moves, full PP)")
     q.add_argument("--item", help="held item name or id, or none")
+    q.add_argument("--friendship", type=int, help="0..255; for an Egg the egg cycles left (0 hatches soonest)")
     q = dsub.add_parser("add-party-mon", help="outside a battle, copy a party member into the first empty party slot "
                         "(new personality, nickname = species name)")
     q.add_argument("rom_id")

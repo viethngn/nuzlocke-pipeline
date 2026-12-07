@@ -683,14 +683,19 @@ class TrainerSim:
     read_many = BattleSim.read_many
 
 
+def _put(c, a, v):
+    buf, base = (c.iw, IW) if a >= IW else (c.ew, EW)
+    struct.pack_into("<I", buf, a - base, v)
+
+
 def _trainer_ask(c, addrs):
     def ask(q):
         if "wild battle and wait" in q:
             for a in addrs:
-                struct.pack_into("<I", c.ew, a - EW, 4)
+                _put(c, a, 4)
         elif "trainer battle" in q:
             for a in addrs:
-                struct.pack_into("<I", c.ew, a - EW, 0xC)
+                _put(c, a, 0xC)
         return ""
     return ask
 
@@ -714,6 +719,18 @@ def test_step_trainer_prefers_the_candidate_just_below_gbattlemons():
     # without gBattleMons the two candidates stay pending
     c2, out2 = TrainerSim(), Found()
     assert not step_trainer(c2, _trainer_ask(c2, [far, near]), out2)
+    assert "gBattleTypeFlags" in out2.pending
+
+
+def test_step_trainer_breaks_a_tie_with_pret_symbols():
+    cands = [0x02022FEC, 0x02024B2C, 0x0203C7B8, 0x03001594]     # vanilla Emerald, live trainer battle
+    c = TrainerSim()
+    out = Found(sha1="f3ae088181bf583e55daf962a92bb46f4f1d07b7")
+    assert step_trainer(c, _trainer_ask(c, cands), out), out.pending
+    assert out.symbols["gBattleTypeFlags"].addr == 0x02022FEC
+    assert "pret symbols" in " ".join(out.symbols["gBattleTypeFlags"].evidence)
+    c2, out2 = TrainerSim(), Found(sha1="")
+    assert not step_trainer(c2, _trainer_ask(c2, cands), out2)
     assert "gBattleTypeFlags" in out2.pending
 
 

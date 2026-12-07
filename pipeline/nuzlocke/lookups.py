@@ -1120,9 +1120,9 @@ def _move_row(tables, mid: int, pp: int | None, bonus: int = 0) -> dict:
     if tables is None:
         return row
     try:
-        from pipeline.rom.tables import CATEGORIES, TYPE_NAMES
+        from pipeline.rom.tables import CATEGORIES, type_name
         m = tables.move(mid)
-        row.update(name=m.name, type=TYPE_NAMES.get(m.type, str(m.type)), category=CATEGORIES.get(m.category),
+        row.update(name=m.name, type=type_name(tables, m.type, str(m.type)), category=CATEGORIES.get(m.category),
                    power=m.power, accuracy=m.accuracy, max_pp=m.pp * (5 + bonus) // 5)   # +20% of base per PP Up
     except Exception:  # noqa: BLE001 - an unknown move id stays a bare row
         pass

@@ -68,8 +68,8 @@ class Progress:
         self._entry(step).update(status="pending", ended=_now(), reason=reason)
         self._write()
 
-    def skipped(self, step: str) -> None:
-        self._entry(step).update(status="skipped", ended=_now())
+    def skipped(self, step: str, reason: str | None = None) -> None:
+        self._entry(step).update(status="skipped", ended=_now(), **({"reason": reason} if reason else {}))
         self._write()
 
     def asking(self, step: str, text: str) -> None:

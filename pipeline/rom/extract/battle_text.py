@@ -19,11 +19,16 @@ from pipeline.rom.charmap import (_EN, _EXT_ARGS, EXT_CTRL, ONE_ARG_SINGLES, PLA
 from pipeline.rom.engine import load_engine_data
 
 MIN_SLOTS = 500         # 1.9.3 has BATTLESTRINGS_COUNT 713 slots; the other long string-pointer runs lack such a reader
+MIN_SLOTS_VANILLA = 300  # pret pokeemerald: BATTLESTRINGS_COUNT 381 - BATTLESTRINGS_TABLE_START 12 = 369 slots
 MAX_STRING = 0x400      # a battle string's 0xFF falls within this many bytes
 FN_REACH = 0x2000       # bytes searched back to the reader's `push {.., lr}` and forward for its pool loads
 BREAKS = {0xFE: "\n", 0xFA: "\\l", 0xFB: "\\p"}
 _IDS = load_engine_data("battle_string_ids")
 _PLACEHOLDER = {v: k for k, v in _IDS["placeholders"].items()}
+# layout "vanilla": pret pokeemerald's STRINGID_* and B_TXT_* ids (data/pokeemerald_battle_string_ids.json); its reader,
+# BufferStringBattle (src/battle_message.c:2243), indexes the table the same way
+_IDS_VANILLA = load_engine_data("battle_string_ids", "vanilla")
+_PLACEHOLDER_VANILLA = {v: k for k, v in _IDS_VANILLA["placeholders"].items()}
 # The ids our battle code reads (Task 1 survey Q7: the table entries behind the literals of screen.py, actor.py,
 # hits.py, the recorder, and Truant / recharge; the flee and faint lines of actor.py's outcome), plus PKMNGAINEDEXP
 USED = tuple(f"STRINGID_{n}" for n in (
@@ -43,11 +48,11 @@ USED = tuple(f"STRINGID_{n}" for n in (
 NAMED = {"trainer_intro": ("B_TRAINER1_CLASS", "B_TRAINER1_NAME"),
          "two_trainers_intro": ("B_TRAINER1_CLASS", "B_TRAINER1_NAME", "B_TRAINER2_CLASS", "B_TRAINER2_NAME")}
 # sub rX,#K; lsl rY,rX,#2, at any byte (the even ones are checked in code); the ldr rZ,[..] (register offset) follows
-# it directly or after one instruction (Seaglass's second reader has a `mov` there)
+# it directly or after one instruction (Seaglass's second reader has a `mov` there), or an add then ldr [rD, #0]
 _READER = re.compile(rb"(?s)(?=.[\x38-\x3f][\x80-\xbf]\x00)")
 
 
-def decode_template(data: bytes) -> str:
+def decode_template(data: bytes, placeholders: dict[int, str] = _PLACEHOLDER) -> str:
     """A battle string as a template: like charmap.decode_text, but 0xFD <id> is kept as {B_<name>} and 0xFA / 0xFB
     as \\l / \\p."""
     out, i, n = [], 0, len(data)
@@ -58,7 +63,7 @@ def decode_template(data: bytes) -> str:
             out.append(BREAKS[b])
         elif b == PLACEHOLDER:
             if i < n:
-                out.append("{%s}" % _PLACEHOLDER.get(data[i], f"B_0x{data[i]:02X}"))
+                out.append("{%s}" % placeholders.get(data[i], f"B_0x{data[i]:02X}"))
             i += 1
         elif b == EXT_CTRL:
             i += 1 + _EXT_ARGS.get(data[i], 0) if i < n else 0
@@ -88,9 +93,9 @@ def _slots(rom, t: int) -> int:
     return last
 
 
-def find_battle_strings(rom) -> dict | None:
+def find_battle_strings(rom, min_slots: int = MIN_SLOTS, start: int | None = None) -> dict | None:
     """{addr, start, count, basis, reader} of the battle string table, or None when no table, or more than one, has
-    a reader of the BufferStringBattle shape (and >= MIN_SLOTS slots)."""
+    a reader of the BufferStringBattle shape (and >= min_slots slots; with `start`, a reader subtracting exactly it)."""
     data = rom.bytes_at(0x08000000, len(rom))
     tables: dict[int, list[tuple[int, int]]] = {}
     for m in _READER.finditer(data):
@@ -101,8 +106,11 @@ def find_battle_strings(rom) -> dict | None:
         x, k, y = (sub >> 8) & 7, sub & 0xFF, lsl & 7
         if (lsl >> 3) & 7 != x:
             continue
-        lds = [h for h in struct.unpack_from("<2H", data, o + 4)
-               if h >> 9 == 0x2C and y in ((h >> 6) & 7, (h >> 3) & 7)] if o + 8 <= len(data) else []
+        nxt = struct.unpack_from("<3H", data, o + 4) if o + 10 <= len(data) else ()
+        lds = [h for h in nxt[:2] if h >> 9 == 0x2C and y in ((h >> 6) & 7, (h >> 3) & 7)]
+        # pret pokeemerald's agbcc build: `add rD, rY, rT; ldr rZ, [rD, #0]` in place of the register-offset ldr
+        lds += [h for h, h2 in zip(nxt, nxt[1:]) if h >> 9 == 0x0C and y in ((h >> 6) & 7, (h >> 3) & 7)
+                and h2 & 0xFFC0 == 0x6800 and (h2 >> 3) & 7 == h & 7]
         if not lds:
             continue
         rm, rn = (lds[0] >> 6) & 7, (lds[0] >> 3) & 7
@@ -115,16 +123,17 @@ def find_battle_strings(rom) -> dict | None:
                     tables.setdefault(struct.unpack_from("<I", data, lit)[0], []).append((0x08000000 + o, k))
                 break
     found = {t: users for t, users in tables.items()
-             if t % 4 == 0 and rom.contains(t, 4) and len({k for _, k in users}) == 1 and _slots(rom, t) >= MIN_SLOTS}
+             if t % 4 == 0 and rom.contains(t, 4) and len({k for _, k in users}) == 1 and _slots(rom, t) >= min_slots
+             and start in (None, users[0][1])}
     if len(found) != 1:
         return None
     (t, users), = found.items()
     return {"addr": t, "start": users[0][1], "count": _slots(rom, t), "reader": users[0][0],
-            "basis": f"the only run of >= {MIN_SLOTS} string-or-NULL words read as `sub #{users[0][1]}; lsl #2; "
+            "basis": f"the only run of >= {min_slots} string-or-NULL words read as `sub #{users[0][1]}; lsl #2; "
                      f"ldr [table]` (at {', '.join(f'0x{a:08X}' for a, _ in users)})"}
 
 
-def _pool_strings(rom, reader: int, skip: set[int]) -> dict[int, str]:
+def _pool_strings(rom, reader: int, skip: set[int], placeholders: dict[int, str] = _PLACEHOLDER) -> dict[int, str]:
     """Address -> template of each string the reader's function loads from its literal pools (not in `skip`): the
     function runs from the `push {.., lr}` before the reader to the next one, its pool words stepped over."""
     # shortcut: the function is bounded by `push {.., lr}` halfwords: a next function without one (a leaf) adds its
@@ -146,7 +155,7 @@ def _pool_strings(rom, reader: int, skip: set[int]) -> dict[int, str]:
             lits.add(lit)
             w = rom.u32(lit) if rom.contains(lit, 4) else 0
             raw = _string(rom, w) if w not in skip else None
-            if raw and len(raw) > 1 and REPLACEMENT not in (t := decode_template(raw)):
+            if raw and len(raw) > 1 and REPLACEMENT not in (t := decode_template(raw, placeholders)):
                 out[w] = t
         a += 2
     return out
@@ -174,9 +183,14 @@ def _in_rom(data: bytes, frag: str) -> int | None:
     return 0x08000000 + o if o >= 0 else None
 
 
-def read_battle_text(rom) -> dict:
-    """The content of extracted/battle_text.json (see the module doc); `basis` and `missing` are for the report."""
-    found = find_battle_strings(rom)
+def read_battle_text(rom, layout: str | None = None) -> dict:
+    """The content of extracted/battle_text.json (see the module doc); `basis` and `missing` are for the report. Layout
+    "vanilla" reads pret pokeemerald's ids; a USED id that engine does not have (Gen 4+ moves) is not missing."""
+    vanilla = layout == "vanilla"
+    ids_data, ph = (_IDS_VANILLA, _PLACEHOLDER_VANILLA) if vanilla else (_IDS, _PLACEHOLDER)
+    # vanilla: gMoveDescriptionPointers (354 slots, read as [move - 1]) is long enough too; the start id tells them apart
+    found = find_battle_strings(rom, MIN_SLOTS_VANILLA, ids_data["ids"]["STRINGID_TRAINER1LOSETEXT"]) if vanilla \
+        else find_battle_strings(rom)
     frags = _fragments()
     if found is None:
         data = rom.bytes_at(0x08000000, len(rom))
@@ -184,10 +198,10 @@ def read_battle_text(rom) -> dict:
                 "phrase_check": {k: _in_rom(data, f) is not None for k, f in frags.items()}}
     t, start, count = found["addr"], found["start"], found["count"]
     words = [rom.u32(t + 4 * k) for k in range(count)]
-    table = {start + k: decode_template(_string(rom, w)) for k, w in enumerate(words) if w}
-    ids = _IDS["ids"]
-    strings = {n: table[ids[n]] for n in USED if ids[n] in table}
-    pool = _pool_strings(rom, found["reader"], set(words) | {t})
+    table = {start + k: decode_template(_string(rom, w), ph) for k, w in enumerate(words) if w}
+    ids = ids_data["ids"]
+    strings = {n: table[ids[n]] for n in USED if n in ids and ids[n] in table}
+    pool = _pool_strings(rom, found["reader"], set(words) | {t}, ph)
     other = {}
     for key, want in NAMED.items():
         hits = [a for a, s in pool.items() if tuple(re.findall(r"\{(B_\w+)\}", s)) == want]
@@ -197,16 +211,23 @@ def read_battle_text(rom) -> dict:
     # a fragment's \n stands for any break: a build may break its line with 0xFA or 0xFB
     flat = [s.replace("\\l", "\n").replace("\\p", "\n")
             for s in list(table.values()) + [o["template"] for o in other.values()]]
+    check = {k: any(f in s for s in flat) for k, f in frags.items()}
+    if vanilla:
+        # vanilla CAPS its names ("SAFEGUARD") and the live matcher lowercases; pret's table holds every field message
+        # (weather, screens) a vanilla build prints, so a field phrase it lacks is absent (None), not worded otherwise
+        low = [s.lower() for s in flat]
+        check = {k: ok or any(frags[k].lower() in s for s in low) or (None if k.startswith("field.") else False)
+                 for k, ok in check.items()}
     return {"table": {"addr": f"0x{t:08X}", "start": start, "count": count},
             "strings": strings, "other": other,
-            "phrase_check": {k: any(f in s for s in flat) for k, f in frags.items()},
-            "basis": found["basis"], "missing": [n for n in USED if n not in strings]}
+            "phrase_check": check,
+            "basis": found["basis"], "missing": [n for n in USED if n in ids and n not in strings]}
 
 
 def step_battle_text(ctx) -> None:
     from pipeline.rom.extract.output import write_json
 
-    out = read_battle_text(ctx.rom)
+    out = read_battle_text(ctx.rom, getattr(ctx.profile, "layout", None))
     basis, missing = out.pop("basis", None), out.pop("missing", [])
     write_json(ctx.rom_id, "battle_text", out)
     ctx.report.check("battle string table found by its reader", out["table"] is not None,

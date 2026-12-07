@@ -199,7 +199,8 @@ class FieldHitTracker(HitTracker):
                                               (o[0]["move"] or "").casefold() in ("follow me", "rage powder"))
                for o in self._own.values()):
             return True
-        kind = TYPE_NAMES.get(getattr(_ask(self._move_row, h["move"]), "type", None))
+        row = _ask(self._move_row, h["move"])
+        kind = getattr(row, "type_name", "") or TYPE_NAMES.get(getattr(row, "type", None))
         rod = {"Electric": "lightningrod", "Water": "stormdrain"}.get(kind)
         return bool(rod) and any(((m or {}).get("ability") or "").replace(" ", "").casefold() == rod
                                  for p, m in b.items() if p != h["attacker_pos"])

@@ -5,6 +5,9 @@ Seaglass `SpeciesInfo` (208-byte entries) pointer fields, confirmed on the Torch
   +0x94 eggMoveLearnset (not output)         +0x98 evolutions
 `teachableLearnset` is ONE list holding TM/HM moves and tutor moves; `tm` is its intersection with
 the moves the TM/HM items teach, `tutor` is the rest.
+
+Vanilla pokeemerald (layout "vanilla") has bit sets instead: gTMHMLearnsets (u32[2] per species, bit k =
+sTMHMMoves[k], FOREACH_TMHM order) and sTutorLearnsets (u32, bit n = gTutorMoves[n]); `teachable` is tm + tutor.
 """
 from __future__ import annotations
 
@@ -59,8 +62,44 @@ def split_teachable(teachable: list[int], tm_set: set[int]) -> tuple[list[int], 
     return ([m for m in teachable if m in tm_set], [m for m in teachable if m not in tm_set])
 
 
+def _bits(rom, t, table: str, sid: int, moves_table: str) -> list[int]:
+    """Move ids of the set bits of species `sid`'s entry in `table` (little-endian, bit k -> moves_table[k])."""
+    a, stride = t._check(table, sid)
+    v = int.from_bytes(rom.bytes_at(a, stride), "little")
+    m0, mstride, mcount = t._t(moves_table)
+    return [rom.u16(m0 + k * mstride) for k in range(mcount) if v >> k & 1]
+
+
+def decode_vanilla_learnsets(ctx) -> dict:
+    rom, t = ctx.rom, ctx.tables
+    missing = [n for n in ("tmhm_learnsets", "tmhm_moves", "tutor_learnsets", "tutor_moves")
+               if n not in ctx.profile.rom_tables]
+    if missing:
+        ctx.report.check("vanilla TM/HM and tutor tables found", False, f"no {missing} in profile; run `nuz tables`")
+        return {}
+    out: dict = {}
+    for sid in range(1, int(ctx.profile.rom_tables["species"].get("count", 0))):
+        s = t.species(sid)
+        if not s.name:
+            continue
+        tm = _bits(rom, t, "tmhm_learnsets", sid, "tmhm_moves")
+        tutor = _bits(rom, t, "tutor_learnsets", sid, "tutor_moves")
+        out[str(sid)] = {
+            "name": s.name,
+            "level_up": [[lv, m, t.move(m).name] for lv, m in t.learnset(sid)],
+            "teachable": tm + tutor,
+            "teachable_names": [t.move(m).name for m in tm + tutor],
+            "tm": tm,
+            "tutor": tutor,
+            "evolutions": t.evolutions(sid),
+        }
+    return out
+
+
 def decode_learnsets(ctx) -> dict:
     rom, t = ctx.rom, ctx.tables
+    if getattr(t, "vanilla", False):
+        return decode_vanilla_learnsets(ctx)
     tm_set = set(tm_moves(rom, t).values())
     sp = ctx.profile.rom_tables["species"]
     off = (sp.get("fields") or {}).get("teachableLearnset")
@@ -114,9 +153,10 @@ def step_learnsets(ctx) -> None:
     write_json(ctx.rom_id, "learnsets", data)
     ctx.report.table("learnsets", {
         "species": len(data), "tm_hm_moves": len(tm_moves(ctx.rom, ctx.tables)),
-        "note": "teachableLearnset is one list (TM/HM + tutor); tm = teachable in the TM/HM item "
-                "moves, tutor = the rest"})
+        "note": "gTMHMLearnsets bits -> sTMHMMoves, sTutorLearnsets bits -> gTutorMoves; teachable = tm + tutor"
+        if getattr(ctx.tables, "vanilla", False) else "teachableLearnset is one list (TM/HM + tutor); tm = teachable in the TM/HM item "
+                                   "moves, tutor = the rest"})
     tor = next((v for v in data.values() if v["name"].lower() == "torchic"), None)
     ctx.report.check("Torchic level-up has Scratch and Growl",
-                     bool(tor) and {"Scratch", "Growl"} <= {x[2] for x in tor["level_up"][:4]})
+                     bool(tor) and {"SCRATCH", "GROWL"} <= {x[2].upper() for x in tor["level_up"][:4]})
     ctx.report.check("Torchic has TM/HM moves", bool(tor and tor["tm"]))

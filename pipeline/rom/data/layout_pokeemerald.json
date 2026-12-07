@@ -1,0 +1,27 @@
+{
+  "name": "pokeemerald",
+  "note": "From pipeline/rom/data/vanilla_pokeemerald_facts.md (pret pokeemerald, ROM sizes after agbcc's 4-byte rounding). Offsets are struct-relative, decimal. Species / move / ability names live in separate tables of name_len bytes per entry.",
+  "structs": {
+    "species": {"size": 28, "base_stats": 0, "types": 6, "catch_rate": 8, "exp_yield": 9, "ev_yield": 10,
+                "item_common": 12, "item_rare": 14, "gender_ratio": 16, "egg_cycles": 17, "friendship": 18,
+                "growth_rate": 19, "egg_groups": 20, "abilities": 22, "abilities_count": 2, "abilities_width": 1,
+                "safari_flee_rate": 24, "body_color": 25, "name_len": 11},
+    "move": {"size": 12, "effect": 0, "power": 1, "type": 2, "accuracy": 3, "pp": 4, "secondary_chance": 5,
+             "target": 6, "priority": 7, "flags": 8, "name_len": 13},
+    "ability_name": {"size": 13, "name": 0, "name_len": 13},
+    "item": {"size": 44, "name": 0, "name_len": 14, "item_id": 14, "price": 16, "hold_effect": 18, "hold_param": 19,
+             "description": 20, "importance": 24, "registrability": 25, "pocket": 26, "field_use": 27,
+             "field_use_func": 28, "battle_usage": 32, "battle_use_func": 36, "secondary_id": 40},
+    "trainer": {"size": 40, "party_flags": 0, "trainer_class": 1, "music_gender": 2, "pic": 3, "name": 4,
+                "name_len": 11, "items": 16, "double_battle": 24, "ai_flags": 28, "party_size": 32, "party": 36},
+    "party_mon": {"size": {"0": 8, "1": 16, "2": 8, "3": 16}, "ivs": 0, "level": 2, "species": 4, "held_item": 6,
+                  "moves": {"1": 6, "3": 8}},
+    "evolution": {"size": 8, "method": 0, "param": 2, "target": 4, "per_species": 5, "end_method": 0},
+    "learnset": {"size": 2, "move_mask": 511, "level_shift": 9, "end": 65535},
+    "type_chart": {"form": "triples", "types": 18, "entry_size": 3, "one_x": 10, "foresight": 254, "end": 255},
+    "wild_header": {"size": 20, "map_group": 0, "map_num": 1, "land": 4, "water": 8, "rock_smash": 12, "fishing": 16},
+    "trade": {"size": 60, "nickname": 0, "nickname_len": 11, "species": 12, "ivs": 14, "ability_num": 20,
+              "ot_id": 24, "conditions": 28, "personality": 36, "held_item": 40, "mail_num": 42, "ot_name": 43,
+              "ot_gender": 54, "sheen": 55, "requested_species": 56}
+  }
+}

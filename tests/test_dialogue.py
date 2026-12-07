@@ -640,3 +640,138 @@ def test_advance_hint_leaves_out_the_start_menus_clock():     # note 344
     e = ex(sim)
     e._menus_cache = NS(screen=lambda: "start_menu" if sim.i == 1 else "overworld")
     assert "2:36" not in e.advance_dialog()["hint"]
+
+
+# -- print wait, B loop, pret tie-break, menu closed (D-361 vanilla Emerald) ---------
+VANILLA_SHA1 = "f3ae088181bf583e55daf962a92bb46f4f1d07b7"
+SCRIPT_CTX = 0x03000E40      # vanilla sGlobalScriptContext: a script byte that mimics the lock for a press
+
+
+class PrintClient:
+    """EWRAM only: poll k < new_polls writes a fresh byte; later polls only toggle byte 0 (already seen)."""
+
+    def __init__(self, new_polls):
+        self.ew, self.new_polls, self.advances, self.frames = bytearray(EWRAM[1]), new_polls, 0, 0
+
+    def advance(self, n):
+        k, self.advances, self.frames = self.advances, self.advances + 1, self.frames + n
+        if k < self.new_polls:
+            self.ew[k] = 1
+        else:
+            self.ew[0] ^= 1
+
+    def read_many(self, rs):
+        return [bytes(self.ew[a - EWRAM[0]:a - EWRAM[0] + n]) for a, n in rs]
+
+
+def test_wait_printed_returns_once_only_seen_bytes_change():
+    from pipeline.rom.discover.dialogue import PRINT_POLL, _wait_printed
+    c = PrintClient(new_polls=5)
+    _wait_printed(c)
+    assert c.advances == 6 and c.frames == 6 * PRINT_POLL      # five printing polls, then the first idle one
+
+
+def test_wait_printed_needs_three_polls_even_when_idle_at_once():
+    from pipeline.rom.discover.dialogue import _wait_printed
+    c = PrintClient(new_polls=0)
+    _wait_printed(c)
+    assert c.advances == 3
+
+
+def test_wait_printed_times_out_when_it_never_settles():
+    from pipeline.rom.discover.dialogue import PRINT_POLLS, _wait_printed
+    c = PrintClient(new_polls=10_000)
+    _wait_printed(c)
+    assert c.advances == PRINT_POLLS == 30
+
+
+class ScriptByteClient(PcClient):
+    """PcClient plus a script byte that is 0 only at the second B press: a one-press candidate."""
+
+    def __init__(self):
+        self.bs = 0
+        super().__init__()
+
+    def _sync(self):
+        super()._sync()
+        self.iw[SCRIPT_CTX - IWRAM[0]] = 1 if self.phase != "idle" or self.bs not in (0, 2) else 0
+
+    def press(self, seq):
+        self.bs += seq[0].keys[0] == "B"
+        super().press(seq)
+
+
+def _found():
+    out = Found()
+    out.symbols["gSaveBlock2Ptr"] = sym(0x03000004)
+    out.symbols["sb2.playerName"] = sym(0, 8)
+    return out
+
+
+def test_a_one_press_candidate_does_not_end_the_b_loop():
+    from pipeline.rom.discover import step_dialogue
+    c, out = ScriptByteClient(), _found()
+    out.sha1 = ""                                        # no pret help: only the loop can separate them
+    assert step_dialogue(c, lambda q: "", out), out.pending
+    assert out.symbols["sLockFieldControls"].addr == LOCK
+    assert [k for k, _ in c.presses].count("B") == 4     # [lock], [lock, ctx], [lock], [lock]: equal twice
+    assert [p for p in c.presses if p[0] == "A" and p[1] == "menu"] == []
+
+
+def test_record_breaks_a_lock_tie_with_pret_symbols():
+    from pipeline.rom.discover.dialogue import _record
+    out = Found(sha1=VANILLA_SHA1)
+    got = _record(out, "sLockFieldControls", [SCRIPT_CTX, LOCK], 1, "why")
+    assert got == LOCK and out.symbols["sLockFieldControls"].addr == LOCK
+    assert any("pret symbols" in e for e in out.symbols["sLockFieldControls"].evidence)
+    assert "sLockFieldControls" not in out.pending
+
+
+def test_record_leaves_a_lock_tie_pending_without_a_sha1():
+    from pipeline.rom.discover.dialogue import _record
+    out = Found(sha1="")
+    assert _record(out, "sLockFieldControls", [SCRIPT_CTX, LOCK], 1, "why") is None
+    assert "sLockFieldControls" in out.pending and "sLockFieldControls" not in out.symbols
+
+
+class LateCloseClient(PcClient):
+    """The menu needs 10 B presses to close: more than the B loop's 8."""
+
+    def __init__(self):
+        self.bs = 0
+        super().__init__()
+
+    def press(self, seq):
+        if seq[0].keys[0] == "B" and self.phase != "idle" and self.bs < 9:
+            self.bs += 1
+            self.presses.append(("B", self.phase))
+            return
+        super().press(seq)
+
+
+def test_step_leaves_the_lock_byte_at_zero():
+    from pipeline.rom.discover import step_dialogue
+    c, out = PcClient(), _found()
+    assert step_dialogue(c, lambda q: "", out), out.pending
+    assert c.iw[LOCK - IWRAM[0]] == 0 and c.phase == "idle"
+
+
+def test_step_keeps_pressing_b_after_the_loop_until_the_lock_reads_zero():
+    from pipeline.rom.discover import step_dialogue
+    c, out = LateCloseClient(), _found()
+    assert step_dialogue(c, lambda q: "", out) is False      # no candidate: never read 0 while it looked
+    assert "sLockFieldControls" in out.pending
+    assert c.iw[LOCK - IWRAM[0]] == 0 and c.phase == "idle"
+    assert [k for k, _ in c.presses].count("B") == 10
+    assert [p for p in c.presses if p[0] == "A" and p[1] == "menu"] == []
+
+
+def test_wait_printed_cost_on_a_full_ewram():           # informational: prints the timing with -s
+    import time
+    from pipeline.rom.discover.dialogue import PRINT_POLLS, _wait_printed
+    c = PrintClient(new_polls=10_000)
+    t = time.perf_counter(); _wait_printed(c); worst = time.perf_counter() - t
+    c = PrintClient(new_polls=2)
+    t = time.perf_counter(); _wait_printed(c); typical = time.perf_counter() - t
+    print(f"\n_wait_printed 256 KiB: worst {worst * 1000:.0f} ms ({PRINT_POLLS} polls), short {typical * 1000:.0f} ms")
+    assert worst < 5

@@ -57,6 +57,7 @@ def test_discover_saves_earlier_steps_when_a_later_one_fails(env, monkeypatch):
         out.add("gMain", 0x03000000, 4, "e")
         raise KeyboardInterrupt
     monkeypatch.setattr(runner, "run_discovery", boom)
+    save_profile(Profile(**BASE))      # discovery needs the profile `nuz onboard` wrote
     with pytest.raises(KeyboardInterrupt):
         _run(env)
     assert "gMain" in load_profile("r").symbols

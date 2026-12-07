@@ -25,6 +25,9 @@ MOVE_TARGET = {
     "selected": 0, "depends": 1, "user_or_selected": 2, "random": 4, "both": 8, "user": 16,
     "foes_and_ally": 32, "opponents_field": 64, "ally": 128, "all_battlers": 256 | 16,
 }
+# profile.mechanics.move_targets kinds that MOVE_TARGET reads: pret pokeemerald include/battle.h:46-53 has the same
+# seven bits (no ALLY, no ALL_BATTLERS)
+MOVE_TARGET_KINDS = ("expansion", "vanilla")
 _T = MOVE_TARGET
 _ALL_BIT = 256
 _USER_OR_ALLY = _T["user"] | _T["ally"]  # e.g. Acupressure: its own picker case in 1.9.3

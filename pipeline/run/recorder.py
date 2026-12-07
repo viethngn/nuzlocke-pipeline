@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+import traceback
 from contextvars import ContextVar
 
 from pipeline.nuzlocke.engine import BATTLE_TOOLS, PC_TOOLS, _mons, party_whole
@@ -25,6 +26,13 @@ from pipeline.battle.screen import read_screen
 from pipeline.battle.seats import BATTLER, target_name
 from pipeline.state.reader import read_state
 from pipeline.state.slots import LOG_FROM_ONE, to_zero
+
+
+def _why(e: Exception) -> str:
+    """A record_error's text: the exception and the file:line it was raised at (the traceback is not kept)."""
+    last = (traceback.extract_tb(e.__traceback__) or [None])[-1]
+    return f"{type(e).__name__}: {e}" + (f" ({last.filename.rsplit('/', 1)[-1]}:{last.lineno})" if last else "")
+
 
 # tools that walk: their text is logged as dialogue only when the walk stopped for one
 WALK_TOOLS = ("walk_to", "step", "travel_to", "find_encounter", "heal_at_center", "buy", "sell", *PC_TOOLS)
@@ -777,7 +785,7 @@ class Recorder:
             self._write_state(after, {"tool": tool, "args": logged, "status": status}, last)
             self._write_cast()
         except Exception as e:  # noqa: BLE001
-            err = f"{type(e).__name__}: {e}"
+            err = _why(e)
         if isinstance(out, dict):
             out = dict(out)
             if ids:
@@ -798,7 +806,7 @@ class Recorder:
         try:
             self._derive(tool, args, out, before, after, ids)
         except Exception as e:  # noqa: BLE001 - the rules still judge the events already written (a logged loss)
-            err = f"{type(e).__name__}: {e}"
+            err = _why(e)
         finally:
             derived, self._collect = self._collect, None
         if self.engine is not None and isinstance(out, dict):
@@ -816,7 +824,7 @@ class Recorder:
                 if tool == "nickname" or tool in PC_TOOLS:
                     self._repair_names(after, ids)
             except Exception as e:  # noqa: BLE001
-                err = "; ".join(filter(None, (err, f"{type(e).__name__}: {e}")))
+                err = "; ".join(filter(None, (err, _why(e))))
                 self._stale = True  # the ledger may hold part of this call: re-fold it from the log next call
         return rules_block, err, after
 
@@ -839,7 +847,7 @@ class Recorder:
             last = self._seen_id or last
             self._write_state(before, {"tool": tool, "args": args, "status": status}, last)
         except Exception as e:  # noqa: BLE001
-            err = f"{type(e).__name__}: {e}"
+            err = _why(e)
         if ids:
             out["event_ids"] = ids
         if err:

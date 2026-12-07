@@ -38,6 +38,7 @@ def test_other_header_refuses_and_names_both_games(env, steps, game):
 def test_header_padding_is_ignored(env, steps):
     tmp, rom, client = env
     client.ping = lambda: {"title": "T\x00\x00 ", "code": "BPEE"}
+    save_profile(Profile(**BASE))      # discovery refuses a ROM `nuz onboard` has not written a profile for
     _run(env)
     assert steps == [None]
 
@@ -55,12 +56,14 @@ def test_reads_the_rom_file_fingerprint_at_0x08100000(env, steps):
     tmp, rom, client = env
     seen = []
     client.read_many = lambda rs: seen.extend(rs) or [bytes(n) for _, n in rs]
+    save_profile(Profile(**BASE))
     _run(env)
     assert seen == [(0x08100000, 64)]
 
 
 def test_correct_rom_onboarding_passes(env, steps):
     tmp, rom, client = env
+    save_profile(Profile(**BASE))
     p = _run(env)
     assert steps == [None]
     assert load_profile("r").fingerprint == make_fingerprint(rom) == p.fingerprint

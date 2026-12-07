@@ -140,20 +140,27 @@ def _leave(d: _MartDrv) -> bool:
     return d.in_overworld()
 
 
-def _bag_first_rows(c: EmuClient, out: Found, items: dict) -> list[dict]:
-    """The first item of every readable pocket (the open sell bag shows one of them, first row selected)."""
+def _bag_first_rows(c: EmuClient, out: Found, items: dict) -> list[dict] | None:
+    """[items.json record of the item under the cursor of the pocket on screen] when it has a price, else []; None when
+    the cursor cannot be read. A in the sell bag sells scroll + cursor of the shown pocket, not row 0: the game keeps
+    cursorPosition[5] at +8 and scrollPosition[5] at +18 of struct BagPosition (as exec/menus.bag_pos). The sell bag opens
+    on the last-viewed pocket, so the pocket byte says which one is shown (a cursor past the last row is CLOSE BAG)."""
     from types import SimpleNamespace
     from pipeline.state.bag import read_bag
 
-    prof = SimpleNamespace(symbols=out.symbols, layouts=out.layouts)
-    rows = read_bag(c, prof, items)
-    got = []
-    for pocket in rows.values():
-        if isinstance(pocket, list) and pocket:
-            rec = items.get(str(pocket[0]["id"]))
-            if rec and rec.get("price"):
-                got.append(rec)
-    return got
+    bp, psym = out.symbols["gBagPosition"], out.symbols.get("gBagPosition.pocket")
+    off = psym.addr - bp.addr if psym else 5
+    if bp.size < 8 + 4 * 5 or not 0 <= off < bp.size:
+        return None
+    raw = c.read(bp.addr, bp.size)
+    pk = raw[off]
+    name = next((n for n, r in out.layouts["Bag"]["pockets"].items() if r.get("index") == pk), None)
+    if name is None or pk >= 5:
+        return []
+    row = struct.unpack_from("<H", raw, 18 + 2 * pk)[0] + struct.unpack_from("<H", raw, 8 + 2 * pk)[0]
+    rows = read_bag(c, SimpleNamespace(symbols=out.symbols, layouts=out.layouts), items).get(name)
+    rec = items.get(str(rows[row]["id"])) if isinstance(rows, list) and row < len(rows) else None
+    return [rec] if rec and rec.get("price") else []
 
 
 def _clerk_menu(d: _MartDrv, entry: int, data: bytes, table: int) -> bool:
@@ -242,6 +249,20 @@ def _drive(c: EmuClient, out: Found, d: _MartDrv, data: bytes, items: dict, note
         return False
     lay["sell_bag_callback"] = d.bag_cb()
     c.advance(60)
+    for _ in range(5):                    # the remembered pocket may hold nothing sellable: Right to the next one
+        cands = _bag_first_rows(c, out, items)
+        if cands is None:
+            out.pending["Mart.sell_divisor"] = ("gBagPosition is too small to hold the per-pocket cursor and scroll: the sold "
+                                                "row is unknown; B pressed to leave")
+            return False
+        if cands:
+            break
+        d.tap("Right", 30)
+        c.advance(30)
+    else:
+        out.pending["Mart.sell_divisor"] = ("no pocket of the sell bag has a sellable item under its cursor: hold a sellable "
+                                            "item in the shown pocket, cursor on it; B pressed to leave")
+        return False
     before = d.msg()
     d.tap("A", 90)                        # the first row: the sell quantity window, or (one held) the YES/NO offer at once
     if not d.wait(lambda: d.msg() != before, 10, 10):
@@ -251,11 +272,10 @@ def _drive(c: EmuClient, out: Found, d: _MartDrv, data: bytes, items: dict, note
         d.tap("A", 90)                    # quantity 1: "I can pay X. Would that be okay?" (never answered)
         d.wait(lambda: parse_sell_prompt(d.msg()) is not None, 10, 10)
     offer = parse_sell_prompt(d.msg())
-    cands = _bag_first_rows(c, out, items)
     divs = {rec["price"] // offer for rec in cands if offer and rec["price"] % offer == 0 and rec["price"] // offer in (2, 3, 4, 5, 8)}
     if offer is None or len(divs) != 1:
-        out.pending["Mart.sell_divisor"] = (f"the sell prompt reads {d.msg()!r}; first rows of the bag "
-                                            f"{[r['name'] for r in cands]} give divisors {sorted(divs)} (need exactly one)")
+        out.pending["Mart.sell_divisor"] = (f"the sell prompt reads {d.msg()!r}; first row of the shown pocket "
+                                            f"{[r['name'] for r in cands]} gives divisors {sorted(divs)} (need exactly one)")
         return False
     sold = ", ".join(r["name"] for r in cands if r["price"] // offer in divs and r["price"] % offer == 0)
     rec = {"price": offer * next(iter(divs)), "name": sold}

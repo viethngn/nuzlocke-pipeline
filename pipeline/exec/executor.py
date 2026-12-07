@@ -47,7 +47,7 @@ LAND_POLL = 2
 RUN_KINDS = ("hold_b", "auto_run_toggle")   # profile mechanics.run.kind: a fact about the ROM, never an on/off
 MAX_REPLANS = 3
 CARRY_READS = 60          # reads a tile apart while a current carries the player on after the walk's last press
-HATCH_STOP_HINT = ("an Egg is hatching (\"Oh?\"): nothing more was pressed. Call advance_dialog: it pages \"Oh?\" and waits, "
+HATCH_STOP_HINT = ("an Egg is hatching (\"Oh?\" or \"Huh?\"): nothing more was pressed. Call advance_dialog: it pages it and waits, "
                    "pressing nothing, through the hatch scene to its YES/NO nickname question; then answer_prompt(\"yes\") "
                    "and nickname(name)")
 TRAINERBATTLE = 0x5C   # a trainer object's script starts `trainerbattle type, trainer id (u16)`
@@ -783,7 +783,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         return GATES_UNREAD if orient is None else (room, orient)
 
     def _stop_reason(self, s: GameState, prev: GameState | None = None) -> str:
-        """Why a walk stopped off the field: egg_hatching ("Oh?" with an Egg due, or an Egg that just hatched),
+        """Why a walk stopped off the field: egg_hatching ("Oh?" / "Huh?" with an Egg due, or an Egg that just hatched),
         dialogue (a message) or script_lock (a lock with no message)."""
         if s.mode != "battle" and hatch.looks_like_hatch(s.text, getattr(prev, "party", None) or [], s.party):
             return "egg_hatching"

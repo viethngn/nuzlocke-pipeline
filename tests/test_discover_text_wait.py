@@ -129,3 +129,73 @@ def test_seaglass_profile_carries_the_mark_on_window_0s_printer():
     from pipeline.rom.profile import load_profile
     p = load_profile("seaglass-3.0-b9f4d332")
     assert text_wait_printer(p) == p.symbols["gTextPrinters"].addr == 0x0203B540     # fix wave round 5, item 7
+
+
+# -- vanilla: the box is proven by the battle script (mechanics.battle_prompts), printers all inactive (D-373) ------
+INSTR, COMM, LEARNST, ROMOP = 0x02005000, 0x02005010, 0x02005020, 0x08100000
+NICK_OP, YESNO_OP = 0xF3, 0x5A
+
+
+class ScriptSim(Sim):
+    def __init__(self, screens, op=NICK_OP, state=1):
+        super().__init__(screens)
+        self.op, self.state = op, state
+
+    def read(self, addr, n):
+        if addr == ROMOP:
+            return bytes([self.op]) * n
+        return super().read(addr, n)
+
+    def read_many(self, rs):
+        mem = {INSTR: struct.pack("<I", ROMOP), COMM: bytes([self.state, 0]), LEARNST: b"\x00"}
+        return [mem[a][:n] for a, n in rs]
+
+
+def script_profile(prompts=True):
+    from pipeline.rom.profile import Profile
+    s = {"gBattlescriptCurrInstr": Symbol(INSTR, 4, ["t"]), "gBattleCommunication": Symbol(COMM, 2, ["t"]),
+         "gBattleScripting.learnMoveState": Symbol(LEARNST, 1, ["t"])}
+    mech = {"battle_prompts": {"opcodes": {"yesnobox": YESNO_OP, "trygivecaughtmonnick": NICK_OP}, "text_opcodes": {},
+                               "evidence": ["t"], "state": {"yesnobox": "gBattleCommunication+0",
+                                                            "trygivecaughtmonnick": "gBattleCommunication+0"}}
+            } if prompts else {}
+    return Profile(rom_id="t", sha1="", base="x", layout="vanilla", symbols=s, mechanics=mech)
+
+
+# vanilla: the question has finished printing, every printer reads active 0
+IDLE_BOX = (BATTLE, YESNO, "Give a nickname to the\ncaptured Lotad?", [printer(), printer(), printer()])
+
+
+def run_script(state=1, box=IDLE_BOX, profile=None):
+    out = found()
+    sim = ScriptSim([PAGE, box], state=state)
+    return step_battle_text_wait(sim, sim.ask, out, rom(), profile or script_profile()), out
+
+
+def test_script_box_at_state_1_proves_the_box_without_a_yes_no_printer():
+    ok, out = run_script()
+    m = out.mechanics["battle_text_wait"]
+    assert ok and m["kind"] == "verified" and m["printer"] == f"0x{PRN + 0x24:08X}"
+    assert "battle script nickname box open" in m["evidence"][1] and "Yes/No" not in m["evidence"][1]
+
+
+def test_script_state_not_1_is_not_proven_open_and_records_nothing():
+    ok, out = run_script(state=0)                    # a plain text page: the box is not up yet
+    assert not ok and "battle_text_wait" not in out.mechanics
+    assert "battle script box None" in out.pending["battle_text_wait"] and "nothing written" in out.pending["battle_text_wait"]
+
+
+def test_without_battle_prompts_the_printer_text_proof_stays():
+    ok, out = run_script(box=BOX, profile=script_profile(prompts=False))      # "Yes/No" printed to window 12
+    assert ok and "'Yes/No' printed to window 12" in out.mechanics["battle_text_wait"]["evidence"][1]
+    ok, out = run_script(profile=script_profile(prompts=False))               # idle printers, no script proof
+    assert not ok and "battle_text_wait" not in out.mechanics and "'unread'" in out.pending["battle_text_wait"]
+
+
+def test_run_discovery_passes_the_profile_to_the_step(monkeypatch):
+    import pipeline.rom.discover.runner as runner
+    got = []
+    monkeypatch.setattr(runner, "step_battle_text_wait", lambda c, ask, out, rom, profile=None: got.append(profile) or True)
+    prof = script_profile()
+    runner.run_discovery(None, lambda q: "", "vanilla", Found(), only={"battle_text_wait"}, profile=prof)
+    assert got == [prof] and got[0] is prof

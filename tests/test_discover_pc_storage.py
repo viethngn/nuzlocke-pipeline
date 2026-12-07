@@ -1,9 +1,13 @@
 """pc_storage discovery helpers: ROM text tables, the open Pokémon menu's entry list, cursor bytes (all pure)."""
 import struct
+from types import SimpleNamespace
+
+import pytest
 
 from pipeline.rom.charmap import encode_text
+from pipeline.rom.discover import pc_storage
 from pipeline.rom.discover.pc_storage import (
-    find_menu_arrays, find_pc_names, find_text_table, rom_text, stable_follow, step_pc_storage,
+    MAIN_MENUS, _drive, find_menu_arrays, find_pc_names, find_text_table, rom_text, stable_follow, step_pc_storage,
 )
 from pipeline.rom.discover.core import Found
 from pipeline.world.rom_image import ROM_BASE
@@ -37,6 +41,57 @@ def test_main_menu_table_is_found_by_its_entry_texts_in_order():
     data, _ = rom()
     assert find_text_table(data, tuple(TEXTS[:5]), 8) == [ROM_BASE + 0x100]
     assert find_text_table(data, ("DEPOSIT POKéMON", "MOVE POKéMON"), 8) == []        # wrong order: not a table
+
+
+def _two_orders(tables):
+    """A ROM image with the main-menu table(s) in the given orders (indices into MAIN_MENUS), plus the PC name list."""
+    data, ptr = rom()
+    data = bytearray(data)
+    for k, o in enumerate(tables):
+        for i, t in enumerate(MAIN_MENUS[o]):
+            struct.pack_into("<II", data, 0x400 + 0x100 * k + 8 * i, ptr[t], ptr["CANCEL"])
+    struct.pack_into("<II", data, 0x100, 0, 0)           # blank the default table rom() lays down
+    return bytes(data)
+
+
+def test_vanilla_order_is_found_and_the_expansion_order_is_not():
+    data = _two_orders([1])
+    assert find_text_table(data, MAIN_MENUS[1], 8) == [ROM_BASE + 0x400]
+    assert find_text_table(data, MAIN_MENUS[0], 8) == []
+
+
+class _Drv:
+    """The emulator-facing driver, stubbed to reach the main-menu table check: a PC menu of 3, then (second A) the main menu of 5."""
+    def __init__(self):
+        self.taps, self.c = 0, SimpleNamespace(advance=lambda f: None)
+    def tap(self, key, wait=0): self.taps += 1
+    def lock(self): return 1
+    def cb2(self): return 0
+    def prompt_open(self): return True
+    def menu(self): return {"n": 3 if self.taps < 2 else 5, "cursor": 0}
+    def text(self): return "RED'S PC"
+
+
+def _run(monkeypatch, data):
+    seen = []
+    monkeypatch.setattr(pc_storage, "_select", lambda d, menu, *a: seen.append(menu) or False)
+    out = Found()
+    return out, _drive(None, out, _Drv(), data, {}), seen
+
+
+@pytest.mark.parametrize("tables", [[0, 1], []])
+def test_drive_stops_unless_exactly_one_main_menu_order_matches(monkeypatch, tables):
+    out, ok, seen = _run(monkeypatch, _two_orders(tables))
+    assert ok is False and seen == []
+    assert "need exactly one" in out.pending["pc_storage"] and f"{len(tables)} ROM tables" in out.pending["pc_storage"]
+
+
+@pytest.mark.parametrize("which", [0, 1])
+def test_drive_stores_the_order_found_and_selects_by_text_from_it(monkeypatch, which):
+    out, ok, seen = _run(monkeypatch, _two_orders([which]))
+    assert seen == [list(MAIN_MENUS[which])]             # _select got the order found, not a fixed one
+    assert out.layouts["PCStorage"]["main_menu"] == list(MAIN_MENUS[which])
+    assert out.layouts["PCStorage"]["main_menu_table"] == ROM_BASE + 0x400
 
 
 def test_pc_name_list_ends_at_log_off_and_starts_with_the_storage_pc():
@@ -138,6 +193,43 @@ def test_faced_place_reads_the_tile_and_the_object_in_front():
     assert "places.json" in faced_place(Overworld(), out, None, "pc")
 
 
+def _oldale_mart(objs):
+    """The Overworld fake moved to vanilla Oldale Mart (map 2.4), player (1, 5) facing up; ``objs``: {(x, y): local_id}."""
+    from pipeline.state.reader import OBJ_SIZE
+    c = Overworld(facing=2)
+    struct.pack_into("<HH", c.ew, SB1 - EW + POS, 1, 5)
+    c.ew[SB1 - EW + LOC:SB1 - EW + LOC + 2] = bytes([2, 4])
+    for i, ((x, y), lid) in enumerate(objs.items()):
+        o = OBJS - EW + OBJ_SIZE * (1 + i)
+        c.ew[o:o + OBJ_SIZE] = bytes(OBJ_SIZE)
+        struct.pack_into("<I", c.ew, o, 1)
+        c.ew[o + 0x08] = lid
+        struct.pack_into("<hh", c.ew, o + 0x10, x + 7, y + 7)
+    return c
+
+
+MART_PLACES = [{"kind": "mart", "map": "2.4", "town": "Oldale Town", "object": {"x": 1, "y": 3, "local_id": 1}}]
+
+
+@pytest.mark.parametrize("objs, matched", [
+    ({(1, 3): 1}, True),                  # live Oldale case: counter (1, 4) empty, clerk 2 tiles along the facing
+    ({(1, 4): 1}, True),                  # clerk on the faced tile: the old behaviour
+    ({(1, 4): 5, (1, 3): 1}, False),      # another object on the faced tile blocks the 2-tile reach
+    ({(2, 3): 1}, False),                 # 2 tiles away but diagonal, not along the facing
+    ({(1, 2): 1}, False),                 # 3 tiles away
+])
+def test_faced_place_mart_clerk_one_tile_over_the_counter(objs, matched):
+    from pipeline.rom.discover.pc_storage import faced_place
+    why = faced_place(_oldale_mart(objs), _ow_found(), MART_PLACES, "mart")
+    assert (why is None) if matched else ("not a mart" in why)
+
+
+def test_faced_place_pc_does_not_reach_a_second_tile():
+    from pipeline.rom.discover.pc_storage import faced_place
+    pc = [{"kind": "pc", "map": "2.4", "town": "Oldale Town", "tile": {"x": 1, "y": 3}}]
+    assert "not a pc" in faced_place(_oldale_mart({}), _ow_found(), pc, "pc")
+
+
 def test_pc_storage_and_mart_press_nothing_unless_facing_the_pc_or_clerk():
     from pipeline.rom.discover.mart import step_mart
     from pipeline.world.rom_image import RomImage
@@ -148,3 +240,148 @@ def test_pc_storage_and_mart_press_nothing_unless_facing_the_pc_or_clerk():
     assert step_mart(c, out, rom_img, {"1": {}}, PLACES) is False
     assert c.presses == [] and "pressed nothing" in out.pending["mart"]
     assert step_pc_storage(c, out, rom_img, None) is False and c.presses == []
+
+
+# -- the real ROMs (skipped when absent) ---------------------------------------------------------------------
+def _real(rom_id):
+    from pipeline.paths import rom_dir
+    files = sorted((rom_dir(rom_id) / "rom").glob("*.gba"))
+    if not files:
+        pytest.skip(f"{rom_id} ROM not present")
+    return files[0].read_bytes()
+
+
+def test_vanilla_emerald_rom_has_exactly_the_vanilla_order_at_sMainMenuTexts():
+    data = _real("emerald-us-f3ae0881")
+    assert find_text_table(data, MAIN_MENUS[1], 8) == [0x085716C0]       # pret sMainMenuTexts (the vanilla .sym)
+    assert find_text_table(data, MAIN_MENUS[0], 8) == []
+
+
+def test_seaglass_rom_has_exactly_the_expansion_order_at_the_profiled_table():
+    import json
+    from pipeline.paths import rom_dir
+    data = _real("seaglass-3.0-b9f4d332")
+    stored = json.loads((rom_dir("seaglass-3.0-b9f4d332") / "profile.json").read_text())["layouts"]["PCStorage"]["main_menu_table"]
+    assert find_text_table(data, MAIN_MENUS[0], 8) == [stored]
+    assert find_text_table(data, MAIN_MENUS[1], 8) == []
+
+
+# --- the box screen's heap range comes from the malloc block headers, not a fixed address (D-373) -----------------
+from pipeline.rom.discover.core import EWRAM  # noqa: E402
+from pipeline.rom.discover.naming_screen import heap_headers  # noqa: E402
+
+VANILLA_SHA1 = "f3ae088181bf583e55daf962a92bb46f4f1d07b7"
+
+
+def _heap_image(start: int, sizes: list[int]) -> tuple[bytes, int]:
+    """An EWRAM image holding pret's MemBlock chain {u16 flag, u16 0xA3A3, u32 size, prev, next} + data, from ``start``;
+    returns (image, end of the last block's data)."""
+    ew, at, blocks = bytearray(EWRAM[1]), start, []
+    for s in sizes:
+        blocks.append(at)
+        at += 16 + s
+    for i, h in enumerate(blocks):    # pret: the first block's prev and the last block's next point at the first
+        prev, nxt = blocks[i - 1] if i else blocks[0], blocks[i + 1] if i + 1 < len(blocks) else blocks[0]
+        struct.pack_into("<HHIII", ew, h - EWRAM[0], i % 2, 0xA3A3, sizes[i], prev, nxt)
+    return bytes(ew), at
+
+
+def test_heap_headers_parse_pret_memblock_chain_and_range_is_the_chains_span():
+    ew, end = _heap_image(0x02000000, [0x40, 0x1000, 0x1BF70 - 0x1050 - 0x30 * 3, 0x30])
+    heads = heap_headers(ew)
+    assert sorted(heads) == [0x02000000, 0x02000050, 0x02001060, 0x02001060 + 16 + 0x1BF70 - 0x1050 - 0x90]
+    assert heads[0x02000000] == (0, 0x40) and heads[0x02000050] == (1, 0x1000)
+    assert max(h + 16 + size for h, (_, size) in heads.items()) == end
+
+
+# Position candidates are EWRAM offsets (cycle() output); the box screen's struct copies sit in the heap.
+VANILLA = dict(heap=(0x02000000, [0x100, 0x1BE00 - 0x20]), static=0x02039D79, copy=0x02005000, cur=0x02001234)
+SEAGLASS = dict(heap=(0x0201D810, [0x100, 0x1C000 - 0x120]), static=0x0201A175, copy=0x02020000, cur=0x02022B4C)
+
+
+class _BoxDrv:
+    """Scripted driver for _drive up to the end of step 6: cycle() answers are popped from ``sets`` (Right/Left, Down/Up,
+    then the chooser); area reads are scripted to the box -> title -> box -> party sequence."""
+    over = 0
+
+    def __init__(self, sets, area_addr):
+        self.taps, self.last, self.sets, self.chooser, self.boxes = 0, "", list(sets), False, iter([1, 0])
+        self.reads, self.area_addr = [], area_addr
+        self.areas = iter([b"\0\0", b"\2\0", b"\0", b"\1"])
+        self.c = SimpleNamespace(advance=lambda f: None, read=self.read)
+
+    def read(self, addr, n):
+        self.reads.append(addr)
+        return next(self.areas) if addr == self.area_addr else b"\0"
+    def tap(self, key, wait=0): self.taps, self.last = self.taps + 1, key
+    def lock(self): return 1
+    def cb2(self): return self.over if self.last == "B" else 1
+    def prompt_open(self): return not self.chooser
+    def menu(self): return {"n": 3 if self.taps < 2 else 5, "cursor": 0}
+    def text(self): return "RED'S PC"
+    def wait(self, pred, polls=0, frames=0): return True
+    def cur_box(self): return next(self.boxes)
+    def cycle(self, fwd, back, delta): return self.sets.pop(0)
+
+
+def _box_run(monkeypatch, heap, pos_cands, cur_cands, sha1=VANILLA_SHA1, headers=True, area=None):
+    """_drive through the cursor (3) and the chooser (6) with a synthetic heap; ``area`` is the area byte the scripted
+    reads answer for (the expected position - 1)."""
+    ew = _heap_image(heap[0], heap[1])[0] if headers else bytes(EWRAM[1])
+    off = lambda a: a - EWRAM[0]
+    pos = {off(a) for a in pos_cands}
+    sets = [pos, pos, {off(a) for a in cur_cands}]
+    d = _BoxDrv(sets, area)
+    monkeypatch.setattr(pc_storage, "snapshot", lambda c, regions=None: {EWRAM[0]: ew, 0x03000000: bytes(0x8000)})
+    monkeypatch.setattr(pc_storage, "_select", lambda *a: True)
+    monkeypatch.setattr(pc_storage, "find_menu_arrays", lambda *a: [(0x02030000, ["STORE", "CANCEL"], [0, 1])])
+    monkeypatch.setattr(pc_storage, "_select_menu", lambda dd, *a: setattr(dd, "chooser", True) or True)
+    out = Found()
+    out.sha1 = sha1
+    ok = _drive(d.c, out, d, _two_orders([1]), {})
+    return out, ok, d
+
+
+@pytest.mark.parametrize("case", [VANILLA, SEAGLASS], ids=["vanilla", "seaglass"])
+def test_heap_range_keeps_the_static_position_and_the_heap_curbox(monkeypatch, case):
+    # the static is outside the chain and the heap copy inside it; only the static survives as the single candidate
+    out, ok, d = _box_run(monkeypatch, case["heap"], [case["static"], case["copy"]], [case["cur"]],
+                           area=case["static"] - 1)
+    assert ok is True and not out.pending
+    assert out.symbols["sBoxCursorPosition"].addr == case["static"]
+    assert out.symbols["sBoxCursorArea"].addr == case["static"] - 1
+    assert out.symbols["sChooseBoxMenu.curBox"].addr == case["cur"]
+    assert "pret symbols" not in out.symbols["sBoxCursorPosition"].evidence      # no tie-break needed
+
+
+def test_curbox_outside_the_heap_is_dropped(monkeypatch):
+    out, ok, _ = _box_run(monkeypatch, VANILLA["heap"], [VANILLA["static"]], [0x02039D00],
+                       area=0x02039D78)
+    assert ok is False and "0 heap bytes" in out.pending["sChooseBoxMenu.curBox"]
+
+
+def test_pret_names_the_vanilla_cursor_statics_sCursorPosition_and_sCursorArea():
+    from pipeline.rom.symbols import pret_tiebreak
+    assert pret_tiebreak(VANILLA_SHA1, "sCursorPosition", [0x02039000, 0x02039D79])[0] == 0x02039D79
+    assert pret_tiebreak(VANILLA_SHA1, "sCursorArea", [0x02039000, 0x02039D78])[0] == 0x02039D78
+
+
+def test_two_static_candidates_on_vanilla_take_the_pret_one(monkeypatch):
+    other = 0x02039000
+    out, ok, d = _box_run(monkeypatch, VANILLA["heap"], [other, 0x02039D79], [VANILLA["cur"]],
+                           area=0x02039D78)
+    assert ok is True and out.symbols["sBoxCursorPosition"].addr == 0x02039D79 and out.symbols["sBoxCursorArea"].addr == 0x02039D78
+
+
+def test_two_static_candidates_on_an_unknown_rom_stay_pending(monkeypatch):
+    out, ok, _ = _box_run(monkeypatch, VANILLA["heap"], [0x02039000, 0x02039D79], [VANILLA["cur"]], sha1="0" * 40)
+    assert ok is False and "sBoxCursorPosition" in out.pending
+
+
+def test_no_headers_found_leaves_an_empty_range_so_curbox_is_pending_not_silent(monkeypatch):
+    # position: with no heap every candidate is a static; curBox: nothing is inside an empty range, so it gets an
+    # explicit pending message (it must not vanish silently)
+    out, ok, _ = _box_run(monkeypatch, None, [0x02039D79], [VANILLA["cur"]], headers=False, area=0x02039D78)
+    assert ok is False
+    assert "0 heap bytes" in out.pending["sChooseBoxMenu.curBox"]
+    assert "sChooseBoxMenu.curBox" not in out.symbols

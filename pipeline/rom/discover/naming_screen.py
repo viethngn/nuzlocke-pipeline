@@ -1,6 +1,11 @@
 """``naming_screen`` discovery: the on-screen keyboard (nickname / name entry). Run it while the keyboard is open
 (after answering yes to "Give a nickname to the captured X?"); otherwise it stays pending and presses nothing.
 
+Start condition: the keyboard has JUST been opened (upper-case page, cursor on the first key, empty name). The page and
+cursor are not readable until the step has found them, so it cannot move there itself: from another page it ends
+pending ("open the naming screen fresh"). It takes about 10 minutes on a real emulator and prints progress lines to
+stderr (phases, then every 25 explored cells with the expected total), so a caller can tell it is alive.
+
 Presses only Left/Right/Up/Down, SELECT (the page switch), START (to see which button it selects) and, for one
 character per page, A on cell (0, 0) with B right after to delete it. Never confirms (the OK button is never
 pressed) and leaves the keyboard open with an empty name.
@@ -22,6 +27,7 @@ What it finds, each from what the screen did:
 from __future__ import annotations
 
 import struct
+import sys
 from bisect import bisect_left
 
 from pipeline.emu.client import EmuClient, KeyPress
@@ -37,6 +43,12 @@ UI_WAIT = 50
 BUF_SPAN = 0x3000            # the struct's size bound when looking for fields from its pointer
 PAGE_NAMES = ("lower", "upper", "symbols")
 PAGE_FIRST = {"lower": "a", "upper": "A", "symbols": "0"}
+EXPECTED_CELLS = 3 * ROWS * COLS + 9    # 3 pages of letters plus a few button cells: only for the progress line
+FRESH = "; start from a freshly opened keyboard (upper page, cursor on the first key): open the naming screen fresh and run again"
+
+
+def say(msg: str) -> None:
+    print(f"[naming_screen] {msg}", file=sys.stderr, flush=True)
 
 
 # -- ROM: keyboard grids (pure) -------------------------------------------------------------------------
@@ -94,14 +106,15 @@ def bfs(graph: dict, start, goal) -> list[str] | None:
     return None
 
 
-def explore(read_state, press, keys=DIRS + ("Select",), limit: int = 1500) -> dict:
+def explore(read_state, press, keys=DIRS + ("Select",), limit: int = 1500, log=None) -> dict:
     """Learn the cursor graph from the screen. ``read_state()`` -> (page, x, y); ``press(key)`` presses and
     settles. Returns {state: {key: state}}: every state reached, every key tried on it. Moves to a state by
-    the shortest known path; a press that lands elsewhere than the graph says is re-planned from where it did land."""
+    the shortest known path; a press that lands elsewhere than the graph says is re-planned from where it did land.
+    ``log(cells, presses)``, when given, is called every 25 presses-of-a-new-key."""
     graph: dict = {}
     start = read_state()
     graph[start] = {}
-    presses = 0
+    presses = tried = 0
     while presses < limit:
         here = read_state()
         todo = [s for s in graph if any(k not in graph[s] for k in keys)]
@@ -129,6 +142,9 @@ def explore(read_state, press, keys=DIRS + ("Select",), limit: int = 1500) -> di
         new = read_state()
         graph[target][key] = new
         graph.setdefault(new, {})
+        tried += 1
+        if log is not None and tried % 25 == 0:
+            log(len(graph), presses)
     return graph
 
 
@@ -204,6 +220,7 @@ def step_naming_screen(c: EmuClient, out: Found, rom: RomImage | None) -> bool:
                                         "initialPage<=2, title text}) inside it (true only while the keyboard is live): not the keyboard; pressed nothing")
         return False
     out.pending.pop("naming_screen", None)
+    say("keyboard found; discovering the cursor (x,y) cells")
     notes: dict = {}
     lay = out.layouts.setdefault("NamingScreen", {})
     ok = _drive(c, out, d, data, pages, lay, notes)
@@ -256,13 +273,14 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, pages: dict, lay: dic
         if pairs:
             break
     if not pairs:
-        out.pending["sNamingCursor"] = f"{len(xs)} bytes follow Right/Left, {len(ys)} follow Down/Up: no x,y pair 2 apart"
+        out.pending["sNamingCursor"] = f"{len(xs)} bytes follow Right/Left, {len(ys)} follow Down/Up: no x,y pair 2 apart" + FRESH
         return False
     cur = pairs[0]
     d.cursor = cur
     if d.xy()[0] >= COLS:                   # the button column (OK/BACK/page): A there could confirm the name
         out.pending["sNamingCursor"] = f"the cursor reads x={d.xy()[0]} (the button column) before the typing A; not pressed"
         return False
+    say(f"cursor at 0x{cur:08X}; typing one character to find the name buffer")
     out.add("sNamingCursor", cur, 4, f"u16 x at +0, y at +2: follow Right/Left and Down/Up by 1 (2 cycles), steady when idle; "
             f"lowest of {len(pairs)} pair(s)")
     # the name buffer: type the character under the cursor, find the 0xFF -> code byte, delete it
@@ -274,7 +292,7 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, pages: dict, lay: dic
     typed = [i for i in range(len(before)) if before[i] == 0xFF and after[i] not in (0xFF, 0) and again[i] == 0xFF
              and after[i + 1:i + 2] == b"\xff"]
     if len(typed) != 1:
-        out.pending["sNamingScreen"] = f"{len(typed)} bytes went 0xFF -> a character -> 0xFF when A then B were pressed under the cursor"
+        out.pending["sNamingScreen"] = f"{len(typed)} bytes went 0xFF -> a character -> 0xFF when A then B were pressed under the cursor" + FRESH
         return False
     buf = _addr(typed[0])
     # saved only now: the screen typed a character into a name buffer and deleted it (later runs require this value)
@@ -286,6 +304,7 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, pages: dict, lay: dic
     # an incidental copy that dies with the emulator session)
     blocks = keyboard_blocks(snapshot(c, EWRAM_IWRAM), data)
     structs = sorted((v for v in blocks if 0 <= buf - v < BUF_SPAN), reverse=True)
+    say("name buffer found; cycling Select to find the page byte")
     # the page byte: three distinct steady values over the three Select presses, back to the first
     series = []
     for i in range(4):
@@ -328,7 +347,9 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, pages: dict, lay: dic
         return False
     lay["template_off"], max_chars = tmpl[0]
     # the cursor graph
-    graph = explore(d.state, lambda k: d.tap(k, 50))
+    say(f"exploring the cursor graph: about {EXPECTED_CELLS} cells x 5 keys, ~1000 presses (slowest phase)")
+    graph = explore(d.state, lambda k: d.tap(k, 50), log=lambda n, p: say(f"explored {n} of ~{EXPECTED_CELLS} cells, {p} presses"))
+    say(f"graph done: {len(graph)} cells; checking START and the page values")
     # START: which button it selects (never pressed A on it)
     home = d.state()
     d.tap("Start", 60)
@@ -355,13 +376,13 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, pages: dict, lay: dic
     for s in sorted({s for s in graph}):
         if (s[1], s[2]) != (0, 0) or s[0] in values.values():
             continue
-        cur_state = d.state()
-        route = bfs(graph, cur_state, s)
-        if route is None:
-            continue
-        for k in route:
-            d.tap(k, 50)
-        if d.state() != s:                   # a dropped press can leave the cursor on a button (OK): no A there
+        for _ in range(4):                   # a dropped press (a page switch eats input while it animates) is re-planned
+            route = bfs(graph, d.state(), s)
+            if not route:                    # None: off the explored graph; []: already there
+                break
+            for k in route:
+                d.tap(k, 80 if k == "Select" else 50)
+        if d.state() != s:                   # still elsewhere, maybe on a button (OK): no A there
             continue
         before = d.c.read(p0 + lay["buffer_off"], 1)[0]
         d.tap("A", 60)

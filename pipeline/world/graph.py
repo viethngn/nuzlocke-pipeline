@@ -40,7 +40,7 @@ from collections import Counter, defaultdict, deque
 from dataclasses import dataclass, field
 
 from pipeline.exec.navigator import _DIRS, STILL_TYPES, enter_elevation, ledge_landing
-from pipeline.rom.extract.script import decode_at, load_cmds, walk
+from pipeline.rom.extract.script import decode_at, cmds_for, walk
 from pipeline.rom.tables import _addr
 from pipeline.state.reader import MAP_OFFSET
 from pipeline.world import behaviors as B
@@ -125,7 +125,7 @@ def obstacle_script_map(rom: RomImage, profile, counts: Counter) -> tuple[dict[i
     from pipeline.rom.extract.scan import badge_flags
 
     badge_of = {f: i + 1 for i, f in enumerate(badge_flags(profile))}
-    cmds = load_cmds()
+    cmds = cmds_for(profile)
     std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
     hm, move_name = _hm_and_move_names(rom, profile)
     found: dict[int, str] = {}
@@ -141,6 +141,8 @@ def obstacle_script_map(rom: RomImage, profile, counts: Counter) -> tuple[dict[i
         if len(flags) != 1 or len(moves) != 1 or not any(c.name == "setfieldeffectargument" for c in w.cmds):
             continue
         (flag,), (move,) = flags, moves
+        # the ROM's move names may be upper case (vanilla "CUT"): matched case-blind, kept under our name
+        move = next((m for m in GATE_BY_MOVE if m.casefold() == move.casefold()), move)
         if move not in GATE_BY_MOVE:
             continue
         found[sc] = GATE_BY_MOVE[move]
@@ -158,7 +160,7 @@ def _item_ball_scripts(rom: RomImage, profile, scripts: set[int]) -> set[int]:
     if not t:
         return set()
     native = _addr(t["addr"])
-    cmds = load_cmds()
+    cmds = cmds_for(profile)
     out = set()
     for sc in scripts:
         c = decode_at(rom, sc, cmds)
@@ -883,7 +885,7 @@ def script_warps(rom: RomImage, profile, maps) -> list[dict]:
 
     out: list[dict] = []
     seen: set[tuple] = set()
-    cmds = load_cmds()
+    cmds = cmds_for(profile)
     std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
 
     def entry(mk: str, at, sc: int, wr: list, source: str, lid, var, value) -> None:
@@ -1100,7 +1102,7 @@ def dive_warps(rom: RomImage, profile, maps) -> list[dict]:
     """Every setdivewarp in a map's map scripts, as {map, dest: [group, num], warp_id, xy: [x, y] | None, on: the
     MAP_SCRIPT_* type, script}. The engine dives by the last one a map script ran on the map (sFixedDiveWarp, cleared on
     each warp), so every type counts: the ROMs set it ON_RESUME, or ON_DIVE_WARP as the player dives."""
-    cmds = load_cmds()
+    cmds = cmds_for(profile)
     std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
     out: list[dict] = []
     for e in event_scripts(rom, profile, maps):
@@ -1125,7 +1127,7 @@ def dive_warps(rom: RomImage, profile, maps) -> list[dict]:
 def _map_scripts(rom: RomImage, profile, maps):
     """(map key, tile or None, script, object local id or None, the walked commands, source, var or None, value or None)
     for every ``event_scripts`` entry whose script walks (a coord / map-script table entry runs only while var == value)."""
-    cmds = load_cmds()
+    cmds = cmds_for(profile)
     std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
     for e in event_scripts(rom, profile, maps):
         sc = e["script"]
@@ -1250,7 +1252,7 @@ def always_layouts(rom: RomImage, profile, maps) -> dict[str, int]:
     scripts name two such layouts is left out."""
     from pipeline.rom.extract.triggers import script_paths
 
-    cmds = load_cmds()
+    cmds = cmds_for(profile)
     std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
     out: dict[str, int] = {}
     mixed: set[str] = set()
@@ -1292,7 +1294,7 @@ def retiled_tiles(rom: RomImage, profile, maps, sources: list[MapSource] | None 
 
     swaps: dict[tuple[str, int], list] = {}
     cut: set[str] = set()
-    cmds = load_cmds()
+    cmds = cmds_for(profile)
     std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
     for e in event_scripts(rom, profile, maps):
         sc, key = e["script"], e["map"]

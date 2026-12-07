@@ -201,3 +201,23 @@ def test_find_std_scripts_real_rom():
         res = walk(rom, rom.u32(table + 4 * i), CMDS, std_table=table)
         assert res.unknown == [], (i, res.unknown)
         assert any(c.name in ("return", "end") for c in res.cmds)
+
+
+def test_find_std_scripts_vanilla_table_matches_default():
+    roms = sorted((Path(__file__).resolve().parents[1] / "roms" / "emerald-us-f3ae0881" / "rom").glob("*.gba"))
+    if not roms:
+        pytest.skip("vanilla Emerald ROM not present")
+    from pipeline.rom.engine import engine_data
+    rom = RomImage(roms[0])
+    vanilla = load_cmds(engine_data("script_cmds", "vanilla"))
+    assert find_std_scripts(rom, vanilla) == find_std_scripts(rom) is not None
+
+
+def test_static_missing_finds_real_command_after_decoy_opcode_byte():
+    from pipeline.rom.engine import engine_data
+    from pipeline.rom.extract.scan import static_missing
+    real = b"\xB6" + p16(0x10) + b"\x05" + p16(0)          # setwildbattle species 0x10, level 5, no item
+    tail = b"\x29" + p16(0x0100) + b"\xB7"                 # setflag, dowildbattle
+    decoy = b"\xB6\x00\x00\x05"                            # false match: its bytes 0-5 would swallow `real`'s opcode
+    rom = rom_with((0x100, decoy + real + tail))
+    assert static_missing(rom, load_cmds(engine_data("script_cmds", "vanilla")), set(), 0x200) == [(a(0x104), 0x10, 5)]

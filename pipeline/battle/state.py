@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pipeline.emu.client import EmuClient
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.profile import Profile, require
-from pipeline.rom.tables import CATEGORIES, TYPE_NAMES, RomTables
+from pipeline.rom.tables import CATEGORIES, RomTables, type_list, type_name
 from pipeline.state.pokemon import PARTY_MON_SIZE as PARTY_MON_BYTES   # personality is a mon's first u32
 
 TEXT_BYTES = 0x100
@@ -97,13 +97,23 @@ STATUS2_FIELDS = (
     ("cant_escape", 26, 1), ("nightmare", 27, 1), ("cursed", 28, 1), ("foresight", 29, 1),
     ("dragon_cheer", 30, 1), ("focus_energy", 31, 1),
 )
+# vanilla pret pokeemerald include/constants/battle.h:129-155: wrapped is a 3-bit turn count, no powder or dragon cheer,
+# focus energy 20, defense curl 30, torment 31 (bit 7 unused)
+VANILLA_STATUS2_FIELDS = (
+    ("confusion_turns", 0, 3), ("flinched", 3, 1), ("uproar_turns", 4, 3), ("bide_turns", 8, 2),
+    ("lock_confuse_turns", 10, 2), ("multiple_turns", 12, 1), ("wrapped", 13, 3), ("infatuated", 16, 4),
+    ("focus_energy", 20, 1), ("transformed", 21, 1), ("recharge", 22, 1), ("rage", 23, 1), ("substitute", 24, 1),
+    ("destiny_bond", 25, 1), ("cant_escape", 26, 1), ("nightmare", 27, 1), ("cursed", 28, 1), ("foresight", 29, 1),
+    ("defense_curl", 30, 1), ("torment", 31, 1),
+)
 STATUS2_COUNTERS = {"confusion_turns", "uproar_turns", "bide_turns", "lock_confuse_turns"}
 
 
-def decode_volatile(status2: int) -> dict:
-    """Every status2 bit: counters stay ints, flags become bools (`infatuated` = any of the 4 bits)."""
+def decode_volatile(status2: int, vanilla: bool = False) -> dict:
+    """Every status2 bit: counters stay ints, flags become bools (`infatuated` = any of the 4 bits). `vanilla`: the
+    pret pokeemerald layout (RomTables.vanilla)."""
     out: dict = {}
-    for name, shift, width in STATUS2_FIELDS:
+    for name, shift, width in VANILLA_STATUS2_FIELDS if vanilla else STATUS2_FIELDS:
         v = (status2 >> shift) & ((1 << width) - 1)
         out[name] = v if name in STATUS2_COUNTERS else bool(v)
     return out
@@ -128,12 +138,11 @@ def decode_battle_mon(raw: bytes, lay: dict, tables: RomTables) -> BattleMon | N
     if species_id == 0:
         return None
     sp = tables.species(species_id)
-    types: list[str] = []
-    for i in range(3):
-        t = raw[lay["types"] + i]
-        if t in (0, 10) or t not in TYPE_NAMES or TYPE_NAMES[t] in types:
-            continue
-        types.append(TYPE_NAMES[t])
+    vanilla = getattr(tables, "vanilla", False)
+    # vanilla BattlePokemon (pret include/pokemon.h:278-280): u8 ability, then types[2] and an unused byte (reads 0 =
+    # Normal there); expansion: u16 ability and a third type slot
+    types = list(dict.fromkeys(type_list(tables, raw[lay["types"]:lay["types"] + (2 if vanilla else 3)])))
+    ability = u8("ability") if vanilla else u16("ability")
     stages = raw[lay["statStages"] : lay["statStages"] + 8]
     boosts = {k: stages[i + 1] - 6 for i, k in enumerate(BOOST_KEYS)}
     moves = []
@@ -148,10 +157,10 @@ def decode_battle_mon(raw: bytes, lay: dict, tables: RomTables) -> BattleMon | N
     return BattleMon(
         species_id=species_id, name=sp.name, level=u8("level"), hp=u16("hp"),
         max_hp=u16("maxHP"), status=decode_status(u32("status1")), types=types,
-        ability=tables.ability(u16("ability")).name if u16("ability") else "",
+        ability=tables.ability(ability).name if ability else "",
         stats={"atk": u16("attack"), "def": u16("defense"), "spe": u16("speed"),
                "spa": u16("spAttack"), "spd": u16("spDefense")},
-        boosts=boosts, moves=moves, volatile=decode_volatile(u32("status2")),
+        boosts=boosts, moves=moves, volatile=decode_volatile(u32("status2"), vanilla),
         item=tables.item(item_id).name if item_id else None,
         gender=_gender(personality, sp.gender_ratio),
         nature=NATURES[personality % 25],   # BattlePokemon has no Mint modifier: the actor overlays the party mon's
@@ -164,7 +173,7 @@ def decode_battle_mon(raw: bytes, lay: dict, tables: RomTables) -> BattleMon | N
 def move_entry(tables: RomTables, mid: int, pp: int) -> dict:
     """A battler's move as the preview holds it."""
     m = tables.move(mid)
-    return {"id": mid, "name": m.name, "pp": pp, "type": TYPE_NAMES.get(m.type, "???"),
+    return {"id": mid, "name": m.name, "pp": pp, "type": type_name(tables, m.type),
             "category": CATEGORIES.get(m.category, "Status"), "power": m.power, "accuracy": m.accuracy}
 
 

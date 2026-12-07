@@ -44,15 +44,15 @@ def _valid_info(rom: RomImage, ptr: int, slots: int) -> bool:
     return True
 
 
-def _entry_ok(rom: RomImage, addr: int, stride: int, valid: set[tuple[int, int]]) -> bool:
+def _entry_ok(rom: RomImage, addr: int, stride: int, valid: set[tuple[int, int]], nptr: int = len(FIELDS)) -> bool:
     if addr < ROM_BASE or addr + stride > ROM_BASE + len(rom):
         return False
     g, n, pad = struct.unpack("<BBH", rom.bytes_at(addr, 4))
-    ps = struct.unpack("<5I", rom.bytes_at(addr + 4, 20))
+    ps = struct.unpack(f"<{nptr}I", rom.bytes_at(addr + 4, 4 * nptr))
     return (g, n) in valid and pad == 0 and all(_ptr_ok(rom, p) for p in ps)
 
 
-def find_wild_headers(rom: RomImage, maps: list[MapInfo]) -> dict | None:
+def find_wild_headers(rom: RomImage, maps: list[MapInfo], fields=FIELDS, strides=STRIDES) -> dict | None:
     """Locate the wild-encounter header array. Anchor: an entry for the first map named
     "Route 101" whose land pointer is a valid 12-slot info, extended in both directions by
     entries naming valid maps, ending at a 0xFF-group terminator."""
@@ -70,15 +70,15 @@ def find_wild_headers(rom: RomImage, maps: list[MapInfo]) -> dict | None:
             if i % 4 == 0:
                 land = struct.unpack_from("<I", data, i + 4)[0]
                 if land and _valid_info(rom, land, SLOT_COUNT["land"]):
-                    for stride in STRIDES:
-                        if not _entry_ok(rom, addr, stride, valid):
+                    for stride in strides:
+                        if not _entry_ok(rom, addr, stride, valid, len(fields)):
                             continue
                         start = addr
-                        while _entry_ok(rom, start - stride, stride, valid):
+                        while _entry_ok(rom, start - stride, stride, valid, len(fields)):
                             start -= stride
                         count = (addr - start) // stride
                         a = addr
-                        while _entry_ok(rom, a, stride, valid):
+                        while _entry_ok(rom, a, stride, valid, len(fields)):
                             a += stride
                             count += 1
                         if a + 4 > ROM_BASE + len(rom) or rom.u8(a) != TERMINATOR:
@@ -90,12 +90,40 @@ def find_wild_headers(rom: RomImage, maps: list[MapInfo]) -> dict | None:
     if best is None:
         return None
     count, start, stride = best
-    return {"addr": start, "stride": stride, "count": count, "fields": list(FIELDS),
+    return {"addr": start, "stride": stride, "count": count, "fields": list(fields),
             "evidence": [f"{count} entries of {stride} bytes {{u8 group, u8 num, u16 0, info* x"
-                         f"{len(FIELDS)}}} from {start:#010x}, each naming a valid map, ending at "
+                         f"{len(fields)}}} from {start:#010x}, each naming a valid map, ending at "
                          f"a group-0xFF terminator; anchor: Route 101 land pointer is a valid "
-                         f"12-slot info; pointer order {', '.join(FIELDS)} proven by slot counts "
-                         "(5 water, 5 rock smash, 3 hidden, 10 fishing)"]}
+                         f"12-slot info; pointer order {', '.join(fields)} proven by slot counts "
+                         f"({', '.join(f'{SLOT_COUNT[f]} {f}'.replace('_', ' ') for f in fields[1:])})"]}
+
+
+def find_wild_headers_vanilla(rom: RomImage, layout, maps: list[MapInfo]) -> dict | None:
+    """pokeemerald gWildMonHeaders (20 bytes: group, num, pad, land/water/rock smash/fishing info pointers) by its pret
+    symbol, checked: every entry names a valid map, the run ends at a group-0xFF terminator and holds Route 101 with a
+    valid 12-slot land info; else the anchor search above with that layout. No hidden-grass field in vanilla."""
+    from pipeline.rom.symbols import rom_symbols
+    W = layout.structs["wild_header"]
+    fields = sorted(("land", "water", "rock_smash", "fishing"), key=W.get)
+    assert [W[f] for f in fields] == [4, 8, 12, 16], "decode_encounters reads the info pointers from +4 in a row"
+    valid = {(m.group, m.num) for m in maps}
+    r101 = {(m.group, m.num) for m in maps if m.mapsec_name == "Route 101"}
+    sha1, syms = rom_symbols(rom)
+    start, ev = syms.get("gWildMonHeaders"), []
+    if start is not None:
+        a, seen = start, False
+        while _entry_ok(rom, a, W["size"], valid, len(fields)):
+            seen |= tuple(rom.bytes_at(a, 2)) in r101 and _valid_info(rom, rom.u32(a + W["land"]), SLOT_COUNT["land"])
+            a += W["size"]
+        if seen and rom.contains(a) and rom.u8(a) == TERMINATOR:
+            count = (a - start) // W["size"]
+            return {"addr": start, "stride": W["size"], "count": count, "fields": fields, "evidence": [
+                f"pret symbols {sha1}: gWildMonHeaders; {count} entries of {W['size']} bytes naming valid maps up to "
+                f"the group-0xFF terminator, Route 101 land a valid 12-slot info; fields {', '.join(fields)} "
+                "(pokeemerald include/wild_encounter.h:19)"]}
+        ev.append(f"pret symbol gWildMonHeaders 0x{start:08X} failed its anchor check")
+    found = find_wild_headers(rom, maps, tuple(fields), (W["size"],))
+    return found and found | {"evidence": ev + found["evidence"]}
 
 
 def _slot_chances(method: str) -> list[int | None]:
@@ -189,7 +217,11 @@ def step_encounters(ctx) -> None:
     from pipeline.rom.profile import save_profile
 
     if "wild_headers" not in ctx.profile.rom_tables:
-        found = find_wild_headers(ctx.rom, ctx.data["maps"])
+        if ctx.profile.layout == "vanilla":
+            from pipeline.rom.layout import load_layout
+            found = find_wild_headers_vanilla(ctx.rom, load_layout(ctx.profile), ctx.data["maps"])
+        else:
+            found = find_wild_headers(ctx.rom, ctx.data["maps"])
         if found is None:
             ctx.report.check("table wild_headers found", False, "not found in ROM")
             return
@@ -209,8 +241,9 @@ def step_encounters(ctx) -> None:
                             "encounter headers; all kept under 'variants', index 0 = default")
     r101 = next((v for v in data.values() if v["map_name"] == "Route 101"), None)
     land = [s["species_name"] for s in (r101 or {}).get("methods", {}).get("land", {}).get("slots", [])]
+    titled = {str(x).title() for x in land}     # vanilla names are stored upper case
     ctx.report.check("Route 101 land has Zigzagoon and Wurmple",
-                     "Zigzagoon" in land and "Wurmple" in land, ", ".join(sorted(set(map(str, land)))))
+                     "Zigzagoon" in titled and "Wurmple" in titled, ", ".join(sorted(set(map(str, land)))))
     if r101:
         total = sum(s["chance"] for s in r101["methods"]["land"]["slots"])
         ctx.report.check("Route 101 land chances sum to 100", total == 100, str(total))

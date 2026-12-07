@@ -7,7 +7,7 @@ from dataclasses import replace
 from pipeline.battle.conditions import SIDES, conditions_from_state
 from pipeline.battle.preview import _id, _incoming, battle_preview, calc_stats, upper_pct
 from pipeline.battle.state import BOOST_KEYS, BattleMon, BattleState, _field
-from pipeline.rom.tables import CATEGORIES, TYPE_NAMES
+from pipeline.rom.tables import CATEGORIES, type_list, type_name
 
 _FASTER = {"you first": "you", "tie": "tie", "foe first": "foe"}
 _WORST_FIRST = ("you", "tie", "foe")       # faster: the worst for us is the last
@@ -51,11 +51,11 @@ def _foe(t: dict, sid: int, ability: str, nature: str, tables) -> tuple[BattleMo
             unread.append(name)
             continue
         mv = tables.move(mid)
-        moves.append({"id": mid, "name": mv.name, "pp": mv.pp, "type": TYPE_NAMES.get(mv.type, "???"),
+        moves.append({"id": mid, "name": mv.name, "pp": mv.pp, "type": type_name(tables, mv.type),
                       "category": CATEGORIES.get(mv.category, "Status"), "power": mv.power, "accuracy": mv.accuracy})
     mon = BattleMon(species_id=sid, name=sp.name, level=t["level"], hp=st["hp"], max_hp=st["hp"],
                     status={"name": None, "sleep_turns": 0, "toxic_counter": 0},
-                    types=[TYPE_NAMES[x] for x in dict.fromkeys(sp.types) if x in TYPE_NAMES and x != 10],
+                    types=type_list(tables, dict.fromkeys(sp.types)),
                     ability=ability, stats={k: v for k, v in st.items() if k != "hp"},
                     boosts={k: 0 for k in BOOST_KEYS}, moves=moves, item=t.get("item"), nature=nature, ivs=ivs)
     return mon, unread

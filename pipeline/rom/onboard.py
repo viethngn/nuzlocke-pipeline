@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import shutil
+import sys
 from datetime import date
 from pathlib import Path
 
@@ -10,6 +11,7 @@ from pipeline import paths
 from pipeline.rom.extract.story import slug
 from pipeline.rom.identify import identify, known_rom_id
 from pipeline.rom.profile import Profile, ProfileError, load_profile, make_fingerprint, save_profile
+from pipeline.rom.symbols import load_and_apply
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 
@@ -38,6 +40,12 @@ def onboard(rom_path: Path, layout: str | None = None) -> str:
         prof = Profile(rom_id=rom_id, sha1=info.sha1, base="unknown", layout=layout or "vanilla")
     prof.sha1 = info.sha1
     prof.fingerprint = fingerprint
+    applied = load_and_apply(prof)
+    # the report goes to stderr: stdout stays the rom id for scripts
+    if applied is None:
+        print("no symbols for this ROM: discovery will decide", file=sys.stderr)
+    else:
+        print(f"pret symbols: {', '.join(applied) or 'none needed'}", file=sys.stderr)
     save_profile(prof)
 
     features = d / "hack_features.yaml"

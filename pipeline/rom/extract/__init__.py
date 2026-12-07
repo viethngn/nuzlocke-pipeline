@@ -84,6 +84,9 @@ STEPS["battle_facts"] = Step(step_battle_facts, deps=[])
 # Finders for tables the steps need: profile key -> (finder, required)
 # tables whose readers have a planned fallback (World.tile_attrs None: the hand list, tiles_basis "hand list")
 OPTIONAL_TABLES = {"tile_attributes"}
+# expansion natives vanilla pokeemerald has no counterpart of: it gives Pokemon with its own `givemon` command and its
+# item balls call `finditem` with the item inline (pret asm/macros/event.inc), so these are not looked for there
+EXPANSION_ONLY_TABLES = {"createmon_native", "object_item_native"}
 
 
 def _finders() -> dict[str, Callable]:
@@ -96,6 +99,19 @@ def _finders() -> dict[str, Callable]:
             "std_scripts": find_std, "createmon_native": find_createmon_native,
             "object_item_native": find_object_item_native,
             "static_mon_special": find_static_mon_special, "tile_attributes": find_tile_attributes}
+
+
+def _vanilla_finders(profile) -> dict[str, Callable]:
+    """The pokeemerald trainer finders (pret symbols, value-checked) in place of the expansion ones."""
+    from functools import partial
+
+    from pipeline.rom.extract.scan import find_std
+    from pipeline.rom.extract.trainers import find_trainer_class_names_vanilla, find_trainers_vanilla
+    from pipeline.rom.layout import load_layout
+    layout = load_layout(profile)
+    return {"trainers": partial(find_trainers_vanilla, layout=layout),
+            "trainer_class_names": partial(find_trainer_class_names_vanilla, layout=layout),
+            "std_scripts": partial(find_std, profile=profile)}
 
 
 def step_writing(output: str) -> str | None:
@@ -132,7 +148,7 @@ def plan(only: list[str] | None) -> list[str]:
 
 def run_extract(rom_id: str, only: list[str] | None) -> int:
     profile = load_profile(rom_id)
-    if profile.layout != "expansion":
+    if profile.layout not in ("expansion", "vanilla"):
         print("extraction supports the expansion layout only (M6 adds others)", file=sys.stderr)
         return 2
     bad = [n for n in (only or []) if n not in STEPS]
@@ -146,7 +162,10 @@ def run_extract(rom_id: str, only: list[str] | None) -> int:
     rom = RomImage(roms[0])
     report = Report()
     missing = []
-    for name, finder in _finders().items():
+    finders = _finders() | (_vanilla_finders(profile) if profile.layout == "vanilla" else {})
+    if profile.layout == "vanilla":
+        finders = {k: f for k, f in finders.items() if k not in EXPANSION_ONLY_TABLES}
+    for name, finder in finders.items():
         if name not in profile.rom_tables:
             found = finder(rom, trainers=profile.rom_tables.get("trainers")) \
                 if name == "trainer_class_names" else finder(rom)
@@ -172,12 +191,16 @@ def run_extract(rom_id: str, only: list[str] | None) -> int:
         t = profile.rom_tables.get(name)
         if t and "named" in t:
             report.table(name, {"table size": t["count"], "named": t["named"]})
-    if missing:
-        for n, why in missing:
-            report.check(f"table {n} found", False, why)
+    for n, why in missing:
+        report.check(f"table {n} found", False, why)
+    # expansion: a missing table stops here. vanilla: the steps still run (species/items/learnsets need none of
+    # them), but a missing required table leaves scripts/items/gifts incomplete, so the exit status is non-zero
+    if missing and profile.layout != "vanilla":
         report.write(rom_id)
         print(f"NOT FOUND: {', '.join(n for n, _w in missing)}", file=sys.stderr)
         return 1
+    if missing:
+        print(f"NOT FOUND: {', '.join(n for n, _w in missing)}", file=sys.stderr)
     ctx = ExtractCtx(rom_id, rom, profile, RomTables(rom, profile), report)
     failed = False
     for name in plan(only):
@@ -189,7 +212,7 @@ def run_extract(rom_id: str, only: list[str] | None) -> int:
             print(f"step {name} failed: {e}", file=sys.stderr)
     path = report.write(rom_id)
     print(f"wrote {path}")
-    return 1 if failed else 0
+    return 1 if failed or missing else 0
 from pipeline.rom.extract.world_graph import step_world_graph  # noqa: E402
 STEPS["world_graph"] = Step(step_world_graph, deps=["maps"])
 from pipeline.rom.extract.places import step_places  # noqa: E402

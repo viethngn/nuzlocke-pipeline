@@ -21,7 +21,7 @@ from collections import Counter, defaultdict
 
 from pipeline.rom.extract import scan as S
 from pipeline.rom.extract.output import write_json
-from pipeline.rom.extract.script import FLOW_STOP, load_cmds, script_ptrs, walk
+from pipeline.rom.extract.script import FLOW_STOP, cmds_for, script_ptrs, walk
 from pipeline.rom.tables import _addr
 
 VAR_RESULT = 0x800D
@@ -103,7 +103,7 @@ def flag_setters(rom, profile, maps) -> tuple[dict, Counter]:
     """(the flag_setters.json data, Counter of (unknown opcode, its address) that stopped a walk)."""
     from pipeline.world.graph import VAR_LAST_TALKED, event_scripts   # graph imports this package
 
-    cmds = load_cmds()
+    cmds = cmds_for(profile)
     std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
     hide: dict[tuple[str, int], int] = {}
     hide_of: dict[str, list] = defaultdict(list)

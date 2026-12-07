@@ -17,7 +17,8 @@ What it finds, each from what the screen did (D-068 style: press, one byte +1, r
   and end with CANCEL), n from ``sMenu``. Menu text is read from it, never indexed by position.
 - ``sChooseBoxMenu.curBox``: the "Deposit in which BOX?" chooser's box index, which follows Right/Left.
 - the ROM tables: the PC menu's name list (SOMEONE'S PC / LANETTE'S PC ... LOG OFF) and the storage main menu's
-  {text, description} table (MOVE POKéMON, DEPOSIT POKéMON, WITHDRAW POKéMON, MOVE ITEMS, SEE YA!).
+  {text, description} table (the same five entries; the order differs: expansion MOVE, DEPOSIT, WITHDRAW; vanilla
+  WITHDRAW, DEPOSIT, MOVE; found by which order the ROM table has).
 The two heap addresses are verified again by the tools on every use (the entry list must decode to menu words).
 """
 from __future__ import annotations
@@ -27,6 +28,8 @@ import struct
 from pipeline.emu.client import EmuClient, KeyPress
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.discover.core import EWRAM, EWRAM_IWRAM, ROM_RANGE, Found, snapshot
+from pipeline.rom.discover.naming_screen import heap_headers
+from pipeline.rom.symbols import pret_tiebreak
 from pipeline.world.rom_image import ROM_BASE, RomImage
 
 PRODUCES = ("mode:pc_storage", "symbol:sBoxCursorArea", "symbol:sBoxCursorPosition", "symbol:sStorage.menuItems",
@@ -36,19 +39,20 @@ WINDOW_BYTES = 12
 UI_WAIT = 70
 STABLE_WAIT = 90
 CYCLES = 3
-MAIN_MENU = ("MOVE POKéMON", "DEPOSIT POKéMON", "WITHDRAW POKéMON", "MOVE ITEMS", "SEE YA!")
+MAIN_MENUS = (("MOVE POKéMON", "DEPOSIT POKéMON", "WITHDRAW POKéMON", "MOVE ITEMS", "SEE YA!"),     # expansion
+              ("WITHDRAW POKéMON", "DEPOSIT POKéMON", "MOVE POKéMON", "MOVE ITEMS", "SEE YA!"))     # vanilla pokeemerald
+MAIN_MENU = MAIN_MENUS[0]       # the length; the order is whichever ROM table is found (lay["main_menu"])
 MENU_ENTRY = 8                  # {const u8 *text; u8 id; ...}
 MAX_MENU = 8
 MAX_TEXT = 40
 BACK_PRESSES = 10
-HEAP = 0x02020000               # the box screen's struct lives from here (statics below)
 STEP = {1: (0, 1), 2: (0, -1), 3: (-1, 0), 4: (1, 0)}   # facing (gObjectEvents +0x18 low nibble) -> faced tile
 FACE_NEEDS = ("gSaveBlock1Ptr", "sb1.pos", "sb1.location", "gObjectEvents")
 
 
 def faced_place(c: EmuClient, out: Found, places: list | None, kind: str) -> str | None:
     """None when the player faces a ``kind`` place of extracted/places.json ("pc": an MB_PC tile; "mart": the clerk
-    object, by local id, standing on the faced tile); otherwise why not. Read from RAM before any A."""
+    object, by local id, standing on the faced tile or, over a counter, one tile further); otherwise why not. Read from RAM before any A."""
     from pipeline.state.reader import MAP_OFFSET, OBJ_COUNT, OBJ_SIZE
     miss = [n for n in FACE_NEEDS if n not in out.symbols] + ([] if places else ["extracted/places.json (nuz extract)"])
     if miss:
@@ -78,6 +82,12 @@ def faced_place(c: EmuClient, out: Found, places: list | None, kind: str) -> str
         if kind == "pc" and (p["tile"]["x"], p["tile"]["y"]) == (fx, fy):
             return None
         if kind == "mart" and live.get((fx, fy)) == p["object"]["local_id"]:
+            return None
+        # pret GetInteractedObjectEventId: over a counter tile, A talks to the object one tile further (vanilla Oldale
+        # clerk). shortcut: the faced tile's MB_COUNTER is not read here (no World in discovery), so the 2-tile clerk is
+        # accepted when the faced tile holds no object; read world.behavior(fx, fy) == B.MB_COUNTER if this over-accepts.
+        far = (fx + facing[0], fy + facing[1])
+        if kind == "mart" and (fx, fy) not in live and live.get(far) == p["object"]["local_id"]:
             return None
     return f"the faced tile ({fx}, {fy}) on map {here} is not a {kind} of places.json"
 
@@ -365,16 +375,17 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, notes: dict) -> bool:
     if not (d.prompt_open() and d.menu()["n"] == len(MAIN_MENU)):
         out.pending["pc_storage"] = f"the storage main menu did not open (text {d.text()!r}); nothing more pressed"
         return False
-    bases = find_text_table(data, MAIN_MENU, 8)
-    if len(bases) != 1:
-        out.pending["pc_storage"] = f"{len(bases)} ROM tables list {MAIN_MENU}; need exactly one"
+    found = [(b, order) for order in MAIN_MENUS for b in find_text_table(data, order, 8)]
+    if len(found) != 1:
+        out.pending["pc_storage"] = f"{len(found)} ROM tables list the storage main menu ({MAIN_MENUS}); need exactly one"
         return False
-    lay["main_menu_table"], lay["main_menu"] = bases[0], list(MAIN_MENU)
-    notes["main_menu"] = (f"5 entries open; the ROM {{text, description}} table at 0x{bases[0]:08X} lists {list(MAIN_MENU)} "
+    base, menu = found[0][0], list(found[0][1])
+    lay["main_menu_table"], lay["main_menu"] = base, menu
+    notes["main_menu"] = (f"5 entries open; the ROM {{text, description}} table at 0x{base:08X} lists {menu} "
                           "in menu order (entry i of the menu = entry i of the table)")
     # 3. WITHDRAW POKéMON: the box screen, its cursor, the displayed box -------------------------------------
     box_cb2 = d.cb2()
-    if not _select(d, list(MAIN_MENU), "WITHDRAW POKéMON", "WITHDRAW POKéMON"):
+    if not _select(d, menu, "WITHDRAW POKéMON", "WITHDRAW POKéMON"):
         out.pending["pc_storage"] = "could not put the main-menu cursor on WITHDRAW POKéMON"
         return False
     if not d.wait(lambda: d.cb2() != box_cb2 and d.cb2() != d.over, polls=30, frames=15):
@@ -389,7 +400,14 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, notes: dict) -> bool:
     notes["pc_storage"] = f"callback2 0x{sig:08X} after choosing WITHDRAW POKéMON (the box screen: shared by every mode)"
     horiz, vert = d.cycle("Right", "Left", 1), d.cycle("Down", "Up", 6)
     both = sorted(horiz & vert)
-    pos_cands = [_addr(a) for a in both if _addr(a) < HEAP or _addr(a) >= 0x03000000]    # a static, not a heap struct copy
+    # the real malloc heap (its block headers: gHeap sits at EWRAM start on vanilla, elsewhere on an expansion ROM)
+    heads = heap_headers(snapshot(c, EWRAM_IWRAM)[EWRAM[0]])
+    heap = (min(heads), max(h + 16 + size for h, (_, size) in heads.items())) if heads else (0, 0)
+    pos_cands = [_addr(a) for a in both if not heap[0] <= _addr(a) < heap[1]]    # a static, not a heap struct copy
+    tie: tuple[str, ...] = ()
+    if len(pos_cands) != 1:
+        pret = pret_tiebreak(out.sha1, "sBoxCursorPosition", pos_cands)
+        pos_cands, tie = ([pret[0]], (pret[1],)) if pret else (pos_cands, ())
     if len(pos_cands) != 1:
         out.pending["sBoxCursorPosition"] = (f"{len(both)} bytes follow Right/Left by 1 and Down/Up by 6; "
                                              + ", ".join(f"0x{_addr(a):08X}" for a in both[:8]))
@@ -413,7 +431,7 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, notes: dict) -> bool:
         return False
     out.add("sBoxCursorArea", area, 1, f"byte before the position: 0 in the box, {on_title[0]} on the box title (Up from row 1)")
     out.add("sBoxCursorPosition", pos, 1, "follows Right/Left by 1 and Down/Up by 6 over "
-            f"{CYCLES} cycles, steady when idle: 1 candidate (a cursor in the box)")
+            f"{CYCLES} cycles, steady when idle: 1 candidate (a cursor in the box)", *tie)
     lay["areas"] = {"box": 0, "title": on_title[0]}
     lay["cols"] = 6
     notes["cursor"] = (f"0x{area:08X} area, 0x{pos:08X} position: position +1 on Right, +6 on Down; area 0 in the box and "
@@ -427,7 +445,7 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, notes: dict) -> bool:
     if not (d.cb2() == d.over and d.prompt_open() and d.menu()["n"] == len(MAIN_MENU)):
         out.pending["pc_storage"] = "B did not return to the storage main menu from the box screen"
         return False
-    if not _select(d, list(MAIN_MENU), "DEPOSIT POKéMON", "DEPOSIT POKéMON"):
+    if not _select(d, menu, "DEPOSIT POKéMON", "DEPOSIT POKéMON"):
         out.pending["pc_storage"] = "could not put the main-menu cursor on DEPOSIT POKéMON"
         return False
     if not d.wait(lambda: d.cb2() == sig, polls=30, frames=15):
@@ -465,9 +483,10 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, notes: dict) -> bool:
         out.pending["sChooseBoxMenu.curBox"] = f"STORE did not open the box chooser (menu still open; text {d.text()!r})"
         return False
     cb = d.cycle("Right", "Left", 1)
-    cb = sorted(_addr(a) for a in cb if HEAP <= _addr(a) < 0x02030000)
+    cb = sorted(_addr(a) for a in cb if heap[0] <= _addr(a) < heap[1])
     if len(cb) != 1:
-        out.pending["sChooseBoxMenu.curBox"] = (f"{len(cb)} heap bytes follow Right/Left in the box chooser; "
+        out.pending["sChooseBoxMenu.curBox"] = (f"{len(cb)} heap bytes follow Right/Left in the box chooser"
+                                                 + ("" if heads else " (heap not found: no malloc headers)") + "; "
                                                  + ", ".join(f"0x{a:08X}" for a in cb[:8]))
         return False
     out.add("sChooseBoxMenu.curBox", cb[0], 1, f"the box chooser's index: follows Right/Left by 1 over {CYCLES} cycles, "

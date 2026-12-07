@@ -1,0 +1,258 @@
+{
+ "frame": 112558,
+ "mode": "overworld",
+ "map": [
+  0,
+  12
+ ],
+ "area": "lavaridge-town",
+ "area_name": "Lavaridge Town",
+ "pos": [
+  4,
+  11
+ ],
+ "party": [
+  {
+   "species": 286,
+   "species_name": "POOCHYENA",
+   "nickname": "POOCHYENA",
+   "level": 13,
+   "hp": 33,
+   "max_hp": 33,
+   "status": 0,
+   "moves": [
+    {
+     "id": 33,
+     "name": "TACKLE",
+     "pp": 33
+    },
+    {
+     "id": 336,
+     "name": "HOWL",
+     "pp": 40
+    },
+    {
+     "id": 28,
+     "name": "SAND-ATTACK",
+     "pp": 15
+    },
+    {
+     "id": 44,
+     "name": "BITE",
+     "pp": 21
+    }
+   ]
+  },
+  {
+   "species": 281,
+   "species_name": "COMBUSKEN",
+   "nickname": "COMBUSKEN",
+   "level": 17,
+   "hp": 49,
+   "max_hp": 49,
+   "status": 0,
+   "moves": [
+    {
+     "id": 10,
+     "name": "SCRATCH",
+     "pp": 34
+    },
+    {
+     "id": 19,
+     "name": "FLY",
+     "pp": 15
+    },
+    {
+     "id": 116,
+     "name": "FOCUS ENERGY",
+     "pp": 30
+    },
+    {
+     "id": 52,
+     "name": "EMBER",
+     "pp": 25
+    }
+   ]
+  },
+  {
+   "species": 288,
+   "species_name": "ZIGZAGOON",
+   "nickname": "ZIGZAGOON",
+   "level": 12,
+   "hp": 33,
+   "max_hp": 33,
+   "status": 0,
+   "moves": [
+    {
+     "id": 33,
+     "name": "TACKLE",
+     "pp": 35
+    },
+    {
+     "id": 45,
+     "name": "GROWL",
+     "pp": 40
+    }
+   ]
+  },
+  {
+   "species": 360,
+   "species_name": "WYNAUT",
+   "nickname": "Nausicaa",
+   "level": 5,
+   "hp": 24,
+   "max_hp": 24,
+   "status": 0,
+   "moves": [
+    {
+     "id": 150,
+     "name": "SPLASH",
+     "pp": 40
+    },
+    {
+     "id": 204,
+     "name": "CHARM",
+     "pp": 20
+    },
+    {
+     "id": 227,
+     "name": "ENCORE",
+     "pp": 5
+    }
+   ]
+  }
+ ],
+ "badges": 6,
+ "badge_numbers": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6
+ ],
+ "money": 424,
+ "goal": {
+  "tool": "nickname",
+  "args": {
+   "name": "Nausicaa",
+   "reason": null
+  },
+  "status": "done"
+ },
+ "level_cap": 42,
+ "last_event_id": "e001249",
+ "nuzlocke": {
+  "areas_used": 4,
+  "families_caught": 6,
+  "dead": [
+   "Calypso"
+  ],
+  "open_encounter": null,
+  "run_over": false,
+  "unnamed": [
+   281,
+   286,
+   288,
+   290
+  ],
+  "over_cap": []
+ },
+ "bag": {
+  "Items": [
+   [
+    "POTION",
+    1
+   ]
+  ],
+  "Poké Balls": [
+   [
+    "POKé BALL",
+    8
+   ]
+  ],
+  "TM/HM": [
+   [
+    "TM28",
+    1
+   ],
+   [
+    "HM02",
+    1
+   ]
+  ],
+  "Berries": [],
+  "Key Items": [
+   [
+    "MACH BIKE",
+    1
+   ]
+  ]
+ },
+ "team": [
+  {
+   "nickname": "POOCHYENA",
+   "species": "POOCHYENA",
+   "level": 13,
+   "hp": 33,
+   "max_hp": 33,
+   "status": null,
+   "dead": false,
+   "unusable": false
+  },
+  {
+   "nickname": "COMBUSKEN",
+   "species": "COMBUSKEN",
+   "level": 17,
+   "hp": 49,
+   "max_hp": 49,
+   "status": null,
+   "dead": false,
+   "unusable": false
+  },
+  {
+   "nickname": "ZIGZAGOON",
+   "species": "ZIGZAGOON",
+   "level": 12,
+   "hp": 33,
+   "max_hp": 33,
+   "status": null,
+   "dead": false,
+   "unusable": false
+  },
+  {
+   "nickname": "Nausicaa",
+   "species": "WYNAUT",
+   "level": 5,
+   "hp": 24,
+   "max_hp": 24,
+   "status": null,
+   "dead": false,
+   "unusable": false
+  }
+ ],
+ "pc": {
+  "current_box": 3,
+  "counts": {
+   "BOX1": 1,
+   "BOX2": 0,
+   "BOX3": 0,
+   "BOX4": 0,
+   "BOX5": 0,
+   "BOX6": 0,
+   "BOX7": 0,
+   "BOX8": 0,
+   "BOX9": 0,
+   "BOX10": 0,
+   "BOX11": 0,
+   "BOX12": 0,
+   "BOX13": 0,
+   "BOX14": 0
+  },
+  "graveyard": {
+   "box": 14,
+   "name": "BOX14",
+   "count": 0
+  }
+ }
+}
