@@ -203,7 +203,9 @@ LIVE_PARTIAL = {
 M = "in the overworld (anytime)"
 FLAGS_WHEN = ("in the overworld, only after you hand-write roms/<rom-id>/flag_signature.json: JSON with \"set\" (flag numbers "
               "known to be 1 in this save), \"clear\" (known to be 0) and \"badge_flags\" (the badge flag numbers); without "
-              "it the step does nothing; see another ROM's roms/*/flag_signature.json; money also needs sb2.encryptionKey, "
+              "it the step does nothing; see another ROM's roms/*/flag_signature.json (`nuz onboard --auto` writes one); when "
+              "it matches several places the step asks you to pick up an item ball not taken yet, so stand near one; "
+              "money also needs sb2.encryptionKey, "
               "which `battle_bag` finds")
 BALLS = ("in a wild battle at the action menu with Poké Balls in the bag (on a new game: only once the player has been "
          "given Poké Balls, so the step cannot run earlier; `nuz dev give-item` needs sb2.encryptionKey, which only this step finds)")
