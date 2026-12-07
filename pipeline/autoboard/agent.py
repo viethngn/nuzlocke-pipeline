@@ -59,16 +59,22 @@ def agent_command(rom_id: str, call_dir: Path, setting: str | None = None) -> li
 
 
 def _answer(stdout: str) -> str | None:
-    lines = [l for l in stdout.splitlines() if l.startswith("ANSWER:")]
-    return lines[-1][len("ANSWER:"):].strip() if lines else None
+    """Text after the last `ANSWER:` line (markdown `**` around it allowed); None when missing or empty."""
+    lines = [l.lstrip(" \t*") for l in stdout.splitlines()]
+    lines = [l[len("ANSWER:"):].strip(" \t*") for l in lines if l.startswith("ANSWER:")]
+    return (lines[-1] or None) if lines else None
 
 
 def ask_agent(rom_id: str, prompt: str, *, kind: str, timeout: float = 1800,
               setting: str | None = None) -> AgentReply:
     call_dir = ROMS / rom_id / "onboarding" / "calls"
     write_mcp_config(rom_id, call_dir)
-    cmd = agent_command(rom_id, call_dir, setting)
     transcript = call_dir / f"{len(list(call_dir.glob('*.txt'))) + 1}-{kind}.txt"
+    try:
+        cmd = agent_command(rom_id, call_dir, setting)
+    except (ValueError, KeyError, TypeError) as e:     # a broken .nuz/agent.json (bad JSON, no "command")
+        transcript.write_text(f"--- prompt ---\n{prompt}\n--- cannot start agent: bad {CONFIG}: {e!r} ---\n")
+        return AgentReply(None, transcript, False, f"cannot start agent: bad {CONFIG}: {e!r}")
     log = [f"$ {shlex.join(cmd)}\n"]
     reply = AgentReply(None, transcript, False, "no ANSWER line")
     for text in (prompt, prompt + REMINDER):
@@ -79,6 +85,10 @@ def ask_agent(rom_id: str, prompt: str, *, kind: str, timeout: float = 1800,
         except subprocess.TimeoutExpired:
             log.append(f"--- timeout after {timeout}s ---\n")
             reply.why = f"timeout after {timeout}s"
+            break
+        except OSError as e:                            # FileNotFoundError: the agent binary is missing
+            log.append(f"--- cannot start agent: {e} ---\n")
+            reply.why = f"cannot start agent: {e}"
             break
         log.append(f"--- stdout ---\n{done.stdout}\n--- stderr ---\n{done.stderr}\n--- exit {done.returncode} ---\n")
         if done.returncode:

@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from pipeline import paths
+from pipeline.autoboard.live import phase_discover, phase_intro, phase_launch  # noqa: F401 - run() finds phases by name
 from pipeline.autoboard.state import State
 from pipeline.cli import cmd_tables
 from pipeline.dev import TEST_STORY
