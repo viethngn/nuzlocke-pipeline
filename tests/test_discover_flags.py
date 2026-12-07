@@ -87,3 +87,16 @@ def test_step_flags_size_covers_the_badge_flags():
 
 def test_step_flags_without_signature_skips():
     assert step_flags(Fake(_blob()), lambda q: "1", _out(), None) is False
+
+
+def test_step_flags_reads_money_after_the_answer():
+    """The amount is typed after the flags read: the money is read again then (the player may have earned some)."""
+    c = Fake(_blob(money=3000))
+
+    def ask(q):
+        c.mem[SB1] = bytes(_blob(money=3556))
+        return "3556"
+
+    out = _out()
+    step_flags(c, ask, out, SIG)
+    assert out.symbols["sb1.money"].addr == 0x40
