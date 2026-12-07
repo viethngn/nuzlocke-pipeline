@@ -136,10 +136,29 @@ def calc_field(f: dict | None, attacker_side: str, cond=None, mons: dict | None 
     return out
 
 
-def crit_pct(pct: float, k: float) -> float:
-    """The calc's crit maxPct at this ROM's crit multiplier (`k`: mechanics.crit_ratio), rounded up: the game applies
-    the crit factor once, before the random roll, so the scaled top roll is an upper bound."""
-    return pct if k == 1 else math.ceil(round(pct * k * 10, 6)) / 10
+# HP a scaled number can fall short of the game's, from the 1.15.2 damage formula's rounding (hns
+# src/battle_util.c:7754-7806 DoMoveDamageCalcVars, ApplyModifiersAfterDmgRoll; include/fpmath.h:70 every modifier
+# rounds half down). The top roll (100) is exact, and a whole modifier (x2, x4) is exact; each other one (STAB x1.5
+# :7422, type x0.5, the GetOtherModifiers chain :7714) rounds by up to 0.5 HP, then grows by the modifiers after it.
+# Crit (:7474, applied at :7772 before the roll): the calc's x1.5 step loses up to 0.5 HP, x4/3 later and through the
+# post-roll product P, so the shortfall is (2/3)P + (7/3)R, R the post-roll rounding (0.5 per step times the product
+# after it). Spread x0.5 (:7406-7411, applied at :7769) rounds down in the game, so only 1.5R is left.
+# shortcut: the bound takes STAB <= 2, type <= 4 and no other-chain modifier (items, abilities, screens): P <= 6 with
+# STAB x1.5 (R = 0.5 * 4 = 2) gives 8.67 HP for a crit and 3 HP for spread; Life Orb's x1.3 raises the crit bound to
+# 12.4 HP. Read the row's own modifiers to tighten or widen it.
+CRIT_SLACK_HP = 9
+SPREAD_SLACK_HP = 3
+
+
+def slack_pct(hp: float, max_hp: int) -> float:
+    """`hp` of slack as a percent of the target's max HP."""
+    return 100 * hp / max(1, max_hp)
+
+
+def crit_pct(pct: float, k: float, max_hp: int) -> float:
+    """The calc's crit maxPct at this ROM's crit multiplier (`k`: mechanics.crit_ratio) plus CRIT_SLACK_HP of the
+    target's `max_hp`, rounded up: an upper bound on the game's crit."""
+    return pct if k == 1 else math.ceil(round((pct * k + slack_pct(CRIT_SLACK_HP, max_hp)) * 10, 6)) / 10
 
 
 def row_adjust(row: dict, side: str, target, mv: dict, cm: dict, specs: dict, other: str, calc, cfield,
@@ -169,7 +188,7 @@ def row_adjust(row: dict, side: str, target, mv: dict, cm: dict, specs: dict, ot
                 row.pop("error", None)
                 row.pop("no_effect", None)
                 row.update(minPct=res["minPct"], maxPct=res["maxPct"], ko=ko_text(res.get("koChance")),
-                           critMaxPct=crit_pct(crit["maxPct"], crit_k),
+                           critMaxPct=crit_pct(crit["maxPct"], crit_k, target.max_hp),
                            grounded=f"grounded by {', '.join(gone)}: Ground hits")
                 if res.get("hits"):
                     row["hit_count"] = res["hits"]

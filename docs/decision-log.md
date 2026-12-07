@@ -4712,6 +4712,14 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
     - A config at GEN_1 or GEN_2 keeps the default gen's rule and is listed in `rules["not_modelled"]` and in the battle_preview notes, instead of a KeyError.
     - A move target value outside the layout's enum reads as `UNREAD_TARGET`. `move_target` is then unknown and the row is refused.
     - Correction: trainer exp is not under-counted. `exp_gen` reads `profile.mechanics.gen` (None on H&S), so engine.py applies the x1.5 trainer multiplier and `exp_estimate` takes the larger formula. The cap numbers are safe upper bounds, so the exp configs stay "not modelled" without a defect.
+  - Fix round 2 (re-review):
+    - Scaling alone is not an upper bound. The game rounds every non-whole modifier half down (hns include/fpmath.h:70), at the crit (src/battle_util.c:7474, :7772), STAB (:7422), type, and the other-modifier chain (:7714). So each scaled number now gets an HP slack, taken as a percent of the target's max HP:
+      - CRIT_SLACK_HP 9. This is the (2/3)P + (7/3)R bound with STAB ≤ 2, type ≤ 4 and no other-chain modifier: 8.67 HP.
+      - SPREAD_SLACK_HP 3. That is 1.5R, added to the upper numbers only.
+      - Both carry a `shortcut:` comment in preview_conditions. Life Orb raises the crit bound to 12.4 HP.
+    - `burn_divisor` and `spread_mult` now live only in `mechanics.CONFIG_RULES`, which applies only on an engine with battle_config data (1.15.2 on). Vanilla and 1.9.3 keep burn 1/16 and spread x0.75 exactly as before this task. crit_ratio is 1 on both.
+    - An unread move target counts as aimed (`_off_target` False), which is the safe side for `misses_hidden`.
+  - Known pre-existing gap, scope rom:emerald-us-f3ae0881, a follow-up outside this task: vanilla burn should be 1/8. Vanilla spread should follow pret's rule (src/pokemon.c CalculateBaseDamage): only a both-foes move is halved, only with both foes alive, and a foes-and-ally move is never reduced. The preview still shows burn 1/16 and spread x0.75 there.
 - **Why:** with the 1.9.3 constants, 1.15.2 target enums read as wrong bits, WRAP and hold-effect ids name other things, the new evolution form hides its conditions, and H&S's Gen 3 configs differ from the Gen 9 the rules assumed.
 - **Alternatives:** translating the enum to the nearest 1.9.3 bits (rejected: the picker rule, USER_AND_ALLY, OPPONENT and FIELD have no bit equivalent); hand-writing the config data (rejected: tests/test_gen_engine_data.py keeps every 1.15.2 file equal to a fresh generator run).
 - **Cost if wrong / revisit when:**

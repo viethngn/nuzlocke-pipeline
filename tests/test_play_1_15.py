@@ -545,15 +545,17 @@ def _crit_preview(rules):
 
 def test_crit_numbers_take_the_rom_s_multiplier():
     """B_CRIT_MULTIPLIER GEN_3 is x2 (hns include/config/battle.h:6, src/battle_util.c:7477) while the calc runs Gen 9
-    (x1.5): critMaxPct is scaled by 2/1.5, rounded up, so a crit KO at x2 (40% of 40 HP >= 14 HP: 35%) is flagged."""
+    (x1.5): critMaxPct is scaled by 2/1.5 plus CRIT_SLACK_HP (9 of 40 HP: 22.5%), rounded up. Fix round 2: at 17/40 HP
+    the scale alone (40% = 16 HP) misses a true x2 KO by 1 HP; the slack flags it."""
     hns = mechanics.rules_for(_profile())
     assert mechanics.crit_ratio(hns) == 2.0 / 1.5 and mechanics.crit_ratio(mechanics.rules_for(None)) == 1.0
     row = _crit_preview(hns)["theirs"][0]
-    assert row["critMaxPct"] == 40.0 and row["maxPct"] == 20.0
+    assert row["critMaxPct"] == 62.5 and row["maxPct"] == 20.0
     plain = _crit_preview(dict(mechanics.GEN_RULES[9]))["theirs"][0]
     assert plain["critMaxPct"] == 30.0                                       # vanilla / Seaglass: the calc's own
     from pipeline.battle.preview import switch_warning      # the switch-in crit-KO warning (grind.one_shot's rule)
-    assert switch_warning([row], "Kit", 14, 40) == "a critical hit from the foe's Tackle can KO Kit at 14/40 HP"
+    assert switch_warning([row], "Kit", 17, 40) == "a critical hit from the foe's Tackle can KO Kit at 17/40 HP"
+    assert switch_warning([{**row, "critMaxPct": 40.0}], "Kit", 17, 40) is None      # the scale alone: missed
     assert switch_warning([plain], "Kit", 14, 40) is None
 
 
@@ -565,7 +567,7 @@ def test_grounded_crit_takes_the_rom_s_multiplier():
     mv = {"name": "Earthquake", "type": "Ground", "category": "Physical", "power": 100}
     cm = {"name": "Earthquake", "overrides": {"basePower": 100, "type": "Ground", "category": "Physical"}}
     specs = {"you": {"overrides": {}}, "foe": {"overrides": {"types": ["Flying"]}}}
-    for k, crit in ((1.0, 300.0), (2.0 / 1.5, 400.0)):
+    for k, crit in ((1.0, 300.0), (2.0 / 1.5, 422.5)):         # x4/3 plus 9 of 40 HP
         row = {"minPct": 0.0, "maxPct": 0.0}
         row_adjust(row, "you", target, mv, cm, specs, "foe", tp.FakeCalc(), {}, {}, crit_k=k)
         assert row["critMaxPct"] == crit and row["grounded"]
@@ -576,7 +578,7 @@ def test_burn_and_frostbite_follow_b_burn_damage():
     from pipeline.battle.condition_rules import end_of_turn
     from tests import test_preview as tp
     hns, up = mechanics.rules_for(_profile()), mechanics.rules_for(None)
-    assert (hns["burn_divisor"], up["burn_divisor"]) == (8, 16)
+    assert hns["burn_divisor"] == 8 and "burn_divisor" not in up
 
     def lost(status, rules, ability=""):
         m = tp.bmon(1, status=status, ability=ability)
@@ -590,11 +592,13 @@ def test_doubles_spread_follows_b_multiple_targets_dmg():
     """hns src/battle_util.c:7406-7411: GEN_3 two targets x0.5, three or more x1.0 (Gen 4+: x0.75 both)."""
     from tests import test_preview_doubles as tpd
     hns = mechanics.rules_for(_profile())
-    assert hns["spread_mult"] == (0.5, 1.0) and mechanics.rules_for(None)["spread_mult"] == (0.75, 0.75)
+    assert hns["spread_mult"] == (0.5, 1.0) and "spread_mult" not in mechanics.rules_for(None)
     out = tpd.doubles_preview(tpd.field_state(), tpd.TB, tpd.SpreadCalc(), screens={"picker", "show_targets"},
                               rules=hns)
     slide, eq = tpd._row(out, "left", "Rock Slide"), tpd._row(out, "left", "Earthquake")
-    assert slide["vs"]["foe_left"]["maxPct"] == 75.0 and slide["vs"]["foe_left"]["fullPct"][1] == 150.0
+    # x0.5 plus SPREAD_SLACK_HP (3 of 40 HP: 7.5%); minPct takes no slack
+    assert slide["vs"]["foe_left"]["maxPct"] == 82.5 and slide["vs"]["foe_left"]["fullPct"][1] == 150.0
+    assert slide["vs"]["foe_left"]["minPct"] == 63.8
     assert slide["vs"]["foe_left"]["spread_mult"] == 0.5
     assert eq["vs"]["foe_left"]["maxPct"] == 200.0 and "fullPct" not in eq["vs"]["foe_left"]   # three hit: x1.0
     old = tpd.doubles_preview(tpd.field_state(), tpd.TB, tpd.SpreadCalc(), screens={"picker", "show_targets"})
@@ -626,3 +630,27 @@ def test_an_unread_target_is_unknown():
     assert mechanics.target_of(mv) == UNREAD_TARGET
     assert seats.move_target(mv, NS(types=["Normal"], name="X"), {"known": True}) is None
     assert seats.screen_for(UNREAD_TARGET, 0, {0, 1, 2, 3}) == "unread"
+
+
+def test_vanilla_and_1_9_3_keep_burn_and_spread():
+    """Fix round 2: burn_divisor and spread_mult come only from battle_config data (1.15.2 on). Vanilla (gen 3) and
+    Seaglass (1.9.3, gen 9) keep burn 1/16 and spread x0.75 as before Task 9; crit_ratio is 1 on both."""
+    from pipeline.battle.condition_rules import end_of_turn
+    from pipeline.rom.profile import load_profile
+    from tests import test_preview as tp
+    from tests import test_preview_doubles as tpd
+    for rom in ("emerald-us-f3ae0881", "seaglass-3.0-b9f4d332"):
+        r = mechanics.rules_for(load_profile(rom))
+        assert "burn_divisor" not in r and "spread_mult" not in r and mechanics.crit_ratio(r) == 1.0, rom
+        burned = tp.bmon(1, status="brn", ability="")
+        assert 40 - end_of_turn("you", burned, tp.bmon(3), None, {}, r)["hp_after"] == 2, rom
+        out = tpd.doubles_preview(tpd.field_state(), tpd.TB, tpd.SpreadCalc(), screens={"picker", "show_targets"},
+                                  rules=r)
+        assert tpd._row(out, "left", "Rock Slide")["vs"]["foe_left"]["maxPct"] == 112.5, rom
+        assert tpd._row(out, "left", "Earthquake")["vs"]["foe_left"]["maxPct"] == 150.0, rom
+
+
+def test_an_unread_target_is_aimed():
+    """Fix round 2: an unread target can miss a hidden (Fly / Dig) target, the safe side; a FIELD move cannot."""
+    from pipeline.rom.tables import UNREAD_TARGET
+    assert not mechanics._off_target(UNREAD_TARGET) and mechanics._off_target("TARGET_FIELD")

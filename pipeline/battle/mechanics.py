@@ -15,7 +15,7 @@ from __future__ import annotations
 import re
 
 from pipeline.rom.engine import load_engine_data
-from pipeline.rom.tables import TYPE_NAMES, from_layout
+from pipeline.rom.tables import TYPE_NAMES, UNREAD_TARGET, from_layout
 
 CATEGORY_NAMES = {0: "physical", 1: "special", 2: "status"}
 # MOVE_EFFECT_* name -> words; the ids come from the engine's data file (engine.ENGINE: FREEZE is 4, FROSTBITE 7;
@@ -115,8 +115,11 @@ def target_of(m):
 
 
 def _off_target(t) -> bool:
-    """`t` (target_of) aims at no Pokemon: its user, a side or the field."""
-    return t not in _AT_TARGET_NAMES if isinstance(t, str) else bool(t and not t & _AT_TARGET)
+    """`t` (target_of) aims at no Pokemon: its user, a side or the field. An unread target counts as aimed (the safe
+    side: it can miss a hidden target)."""
+    if isinstance(t, str):
+        return t not in _AT_TARGET_NAMES and t != UNREAD_TARGET
+    return bool(t and not t & _AT_TARGET)
 for _k, _s in _STATS.items():
     EFFECT_MAP[f"EFFECT_{_k}_DOWN"] = ("drop", _s, 1)
     EFFECT_MAP[f"EFFECT_{_k}_DOWN_2"] = ("drop", _s, 2)
@@ -208,10 +211,6 @@ def _gen_rules(g: int) -> dict:
         "crash_half_max_hp": g >= 5,
         "ghost_escapes": g >= 6,               # expansion B_GHOSTS_ESCAPE: a Ghost flees any wild battle, never trapped
         "shadow_tag_escapes_shadow_tag": g >= 4,   # expansion B_SHADOW_TAG_ESCAPE
-        # burn and frostbite at end of turn: max HP / this (1.15.2 src/battle_end_turn.c:525, :550: 16 from Gen 7)
-        "burn_divisor": 16 if g >= 7 else 8,
-        # a doubles move hitting (2, 3 or more) targets (1.15.2 src/battle_util.c:7406-7411 GetTargetDamageModifier)
-        "spread_mult": (0.75, 0.75) if g >= 4 else (0.5, 1.0),
     }
 
 
@@ -224,8 +223,15 @@ GEN_CONFIGS = {"crit_stage_chances": "B_CRIT_CHANCE", "crit_mult": "B_CRIT_MULTI
                "powder_grass_immune": "B_POWDER_GRASS", "prankster_dark_immune": "B_PRANKSTER_DARK_TYPES",
                "crash_half_max_hp": "B_RECOIL_IF_MISS_DMG", "toxic_poison_user_never_misses": "B_TOXIC_NEVER_MISS",
                "gale_wings_needs_full_hp": "B_GALE_WINGS", "shadow_tag_escapes_shadow_tag": "B_SHADOW_TAG_ESCAPE",
-               "illuminate_ignores_eva": "B_ILLUMINATE_EFFECT", "burn_divisor": "B_BURN_DAMAGE",
-               "spread_mult": "B_MULTIPLE_TARGETS_DMG"}
+               "illuminate_ignores_eva": "B_ILLUMINATE_EFFECT"}
+# rules only an engine with battle_config data (1.15.2 on) gets: rule -> (config, its value at a gen). Elsewhere the
+# consumers keep their old defaults (burn 1/16, spread x0.75), vanilla and 1.9.3 included (D-533 fix round 2)
+CONFIG_RULES = {
+    # burn and frostbite at end of turn: max HP / this (hns src/battle_end_turn.c:525, :550: 16 from Gen 7)
+    "burn_divisor": ("B_BURN_DAMAGE", lambda g: 16 if g >= 7 else 8),
+    # a doubles move hitting (2, 3 or more) targets (hns src/battle_util.c:7406-7411 GetTargetDamageModifier)
+    "spread_mult": ("B_MULTIPLE_TARGETS_DMG", lambda g: (0.75, 0.75) if g >= 4 else (0.5, 1.0)),
+}
 # catching.py ball name -> its B_*_BALL_MODIFIER (the same thresholds in 1.15.2 Cmd_handleballthrow)
 BALL_CONFIGS = {b: f"B_{b.removesuffix('ball').upper()}_BALL_MODIFIER"
                 for b in ("netball", "nestball", "repeatball", "timerball", "duskball", "quickball", "lureball",
@@ -253,9 +259,11 @@ def rules_for(profile) -> dict:
     if cfg:
         cv = cfg["configs"]
         rules.update({k: GEN_RULES[cv[b]][k] for k, b in GEN_CONFIGS.items() if cv[b] in GEN_RULES})
+        rules.update({k: f(cv[b]) for k, (b, f) in CONFIG_RULES.items() if cv[b] in GEN_RULES})
         rules["ball_gens"] = {ball: cv[b] for ball, b in BALL_CONFIGS.items() if cv[b] in GEN_RULES}
         # a config at a gen GEN_RULES lacks (GEN_1, GEN_2): its rule stays the default gen's, reported, never guessed
-        if off := sorted(b for b in (*GEN_CONFIGS.values(), *BALL_CONFIGS.values()) if cv[b] not in GEN_RULES):
+        if off := sorted(b for b in (*GEN_CONFIGS.values(), *BALL_CONFIGS.values(),
+                                     *(b for b, _ in CONFIG_RULES.values())) if cv[b] not in GEN_RULES):
             rules["not_modelled"] = [f"{b} GEN_{cv[b]}: rules shown are GEN_{gen}'s" for b in off]
     for k, v in (mech.get("overrides") or {}).items():
         rules[k] = v

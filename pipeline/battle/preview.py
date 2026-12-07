@@ -942,7 +942,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 if res.get("noEffect"):
                     row["no_effect"] = res["noEffect"]
                 crit = calc.calc(sp[side], sp[other[side]], {**cm, "isCrit": True}, cfield)
-                row["critMaxPct"] = crit_pct(crit["maxPct"], ck)
+                row["critMaxPct"] = crit_pct(crit["maxPct"], ck, mons[other[side]].max_hp)
                 row_adjust(row, side, mons[other[side]], mv, cm, sp, other[side], calc, cfield, f, crit_k=ck)
                 for key, power in grows.items():
                     res = calc.calc(sp[side], sp[other[side]],

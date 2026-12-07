@@ -185,7 +185,7 @@ def end_of_turn(side: str, mon, opp, cond: Conditions | None, f: dict | None, ru
     weather = _n(f.get("weather") or "").replace("_", "")     # FieldTracker says harsh_sun / heavy_rain
     st = mon.status or {}
     sname = st.get("name")
-    burn = (rules or {}).get("burn_divisor", 16)      # burn and frostbite: B_BURN_DAMAGE (mechanics.GEN_CONFIGS)
+    burn = (rules or {}).get("burn_divisor", 16)      # burn and frostbite: B_BURN_DAMAGE (mechanics.CONFIG_RULES)
 
     def hit(delta: int, why: str) -> None:
         nonlocal hp
