@@ -5363,7 +5363,7 @@
   {
    "id": "0.27:3",
    "map": "0.27",
-   "tiles_count": 533,
+   "tiles_count": 184,
    "kind": "land",
    "sample_tile": [
     25,
@@ -5413,6 +5413,66 @@
   {
    "id": "0.27:8",
    "map": "0.27",
+   "tiles_count": 155,
+   "kind": "land",
+   "sample_tile": [
+    14,
+    4
+   ]
+  },
+  {
+   "id": "0.27:9",
+   "map": "0.27",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    20,
+    5
+   ]
+  },
+  {
+   "id": "0.27:10",
+   "map": "0.27",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    21,
+    5
+   ]
+  },
+  {
+   "id": "0.27:11",
+   "map": "0.27",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    20,
+    6
+   ]
+  },
+  {
+   "id": "0.27:12",
+   "map": "0.27",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    21,
+    6
+   ]
+  },
+  {
+   "id": "0.27:13",
+   "map": "0.27",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    36,
+    6
+   ]
+  },
+  {
+   "id": "0.27:14",
+   "map": "0.27",
    "tiles_count": 45,
    "kind": "land",
    "sample_tile": [
@@ -5421,7 +5481,7 @@
    ]
   },
   {
-   "id": "0.27:9",
+   "id": "0.27:15",
    "map": "0.27",
    "tiles_count": 22,
    "kind": "water",
@@ -5431,7 +5491,7 @@
    ]
   },
   {
-   "id": "0.27:10",
+   "id": "0.27:16",
    "map": "0.27",
    "tiles_count": 242,
    "kind": "land",
@@ -5441,7 +5501,27 @@
    ]
   },
   {
-   "id": "0.27:11",
+   "id": "0.27:17",
+   "map": "0.27",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    15,
+    13
+   ]
+  },
+  {
+   "id": "0.27:18",
+   "map": "0.27",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    15,
+    14
+   ]
+  },
+  {
+   "id": "0.27:19",
    "map": "0.27",
    "tiles_count": 34,
    "kind": "water",
@@ -5451,7 +5531,17 @@
    ]
   },
   {
-   "id": "0.27:12",
+   "id": "0.27:20",
+   "map": "0.27",
+   "tiles_count": 185,
+   "kind": "land",
+   "sample_tile": [
+    20,
+    16
+   ]
+  },
+  {
+   "id": "0.27:21",
    "map": "0.27",
    "tiles_count": 47,
    "kind": "land",
@@ -5461,7 +5551,7 @@
    ]
   },
   {
-   "id": "0.27:13",
+   "id": "0.27:22",
    "map": "0.27",
    "tiles_count": 11,
    "kind": "land",
@@ -5471,7 +5561,7 @@
    ]
   },
   {
-   "id": "0.27:14",
+   "id": "0.27:23",
    "map": "0.27",
    "tiles_count": 32,
    "kind": "land",
@@ -5481,7 +5571,27 @@
    ]
   },
   {
-   "id": "0.27:15",
+   "id": "0.27:24",
+   "map": "0.27",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    17,
+    30
+   ]
+  },
+  {
+   "id": "0.27:25",
+   "map": "0.27",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    17,
+    31
+   ]
+  },
+  {
+   "id": "0.27:26",
    "map": "0.27",
    "tiles_count": 60,
    "kind": "water",
@@ -5491,9 +5601,9 @@
    ]
   },
   {
-   "id": "0.27:16",
+   "id": "0.27:27",
    "map": "0.27",
-   "tiles_count": 634,
+   "tiles_count": 491,
    "kind": "land",
    "sample_tile": [
     9,
@@ -5501,7 +5611,7 @@
    ]
   },
   {
-   "id": "0.27:17",
+   "id": "0.27:28",
    "map": "0.27",
    "tiles_count": 119,
    "kind": "land",
@@ -5511,7 +5621,7 @@
    ]
   },
   {
-   "id": "0.27:18",
+   "id": "0.27:29",
    "map": "0.27",
    "tiles_count": 3,
    "kind": "land",
@@ -5521,7 +5631,7 @@
    ]
   },
   {
-   "id": "0.27:19",
+   "id": "0.27:30",
    "map": "0.27",
    "tiles_count": 10,
    "kind": "land",
@@ -5531,7 +5641,7 @@
    ]
   },
   {
-   "id": "0.27:20",
+   "id": "0.27:31",
    "map": "0.27",
    "tiles_count": 14,
    "kind": "land",
@@ -5541,7 +5651,7 @@
    ]
   },
   {
-   "id": "0.27:21",
+   "id": "0.27:32",
    "map": "0.27",
    "tiles_count": 8,
    "kind": "land",
@@ -5551,7 +5661,7 @@
    ]
   },
   {
-   "id": "0.27:22",
+   "id": "0.27:33",
    "map": "0.27",
    "tiles_count": 1,
    "kind": "land",
@@ -5561,7 +5671,7 @@
    ]
   },
   {
-   "id": "0.27:23",
+   "id": "0.27:34",
    "map": "0.27",
    "tiles_count": 3,
    "kind": "land",
@@ -5571,7 +5681,7 @@
    ]
   },
   {
-   "id": "0.27:24",
+   "id": "0.27:35",
    "map": "0.27",
    "tiles_count": 1,
    "kind": "land",
@@ -5581,7 +5691,7 @@
    ]
   },
   {
-   "id": "0.27:25",
+   "id": "0.27:36",
    "map": "0.27",
    "tiles_count": 10,
    "kind": "land",
@@ -5591,7 +5701,7 @@
    ]
   },
   {
-   "id": "0.27:26",
+   "id": "0.27:37",
    "map": "0.27",
    "tiles_count": 3,
    "kind": "land",
@@ -5601,7 +5711,7 @@
    ]
   },
   {
-   "id": "0.27:27",
+   "id": "0.27:38",
    "map": "0.27",
    "tiles_count": 14,
    "kind": "land",
@@ -5611,7 +5721,7 @@
    ]
   },
   {
-   "id": "0.27:28",
+   "id": "0.27:39",
    "map": "0.27",
    "tiles_count": 6,
    "kind": "land",
@@ -5621,7 +5731,7 @@
    ]
   },
   {
-   "id": "0.27:29",
+   "id": "0.27:40",
    "map": "0.27",
    "tiles_count": 5,
    "kind": "land",
@@ -5631,7 +5741,7 @@
    ]
   },
   {
-   "id": "0.27:30",
+   "id": "0.27:41",
    "map": "0.27",
    "tiles_count": 24,
    "kind": "water",
@@ -5641,7 +5751,7 @@
    ]
   },
   {
-   "id": "0.27:31",
+   "id": "0.27:42",
    "map": "0.27",
    "tiles_count": 1,
    "kind": "land",
@@ -5651,7 +5761,7 @@
    ]
   },
   {
-   "id": "0.27:32",
+   "id": "0.27:43",
    "map": "0.27",
    "tiles_count": 8,
    "kind": "land",
@@ -5661,7 +5771,27 @@
    ]
   },
   {
-   "id": "0.27:33",
+   "id": "0.27:44",
+   "map": "0.27",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    17,
+    67
+   ]
+  },
+  {
+   "id": "0.27:45",
+   "map": "0.27",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    17,
+    68
+   ]
+  },
+  {
+   "id": "0.27:46",
    "map": "0.27",
    "tiles_count": 46,
    "kind": "land",
@@ -5671,7 +5801,7 @@
    ]
   },
   {
-   "id": "0.27:34",
+   "id": "0.27:47",
    "map": "0.27",
    "tiles_count": 44,
    "kind": "water",
@@ -5681,7 +5811,17 @@
    ]
   },
   {
-   "id": "0.27:35",
+   "id": "0.27:48",
+   "map": "0.27",
+   "tiles_count": 139,
+   "kind": "land",
+   "sample_tile": [
+    21,
+    70
+   ]
+  },
+  {
+   "id": "0.27:49",
    "map": "0.27",
    "tiles_count": 22,
    "kind": "water",
@@ -5691,7 +5831,7 @@
    ]
   },
   {
-   "id": "0.27:36",
+   "id": "0.27:50",
    "map": "0.27",
    "tiles_count": 1,
    "kind": "land",
@@ -5701,7 +5841,7 @@
    ]
   },
   {
-   "id": "0.27:37",
+   "id": "0.27:51",
    "map": "0.27",
    "tiles_count": 1,
    "kind": "land",
@@ -5711,7 +5851,27 @@
    ]
   },
   {
-   "id": "0.27:38",
+   "id": "0.27:52",
+   "map": "0.27",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    17,
+    87
+   ]
+  },
+  {
+   "id": "0.27:53",
+   "map": "0.27",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    17,
+    88
+   ]
+  },
+  {
+   "id": "0.27:54",
    "map": "0.27",
    "tiles_count": 44,
    "kind": "water",
@@ -6973,7 +7133,7 @@
   {
    "id": "0.35:0",
    "map": "0.35",
-   "tiles_count": 572,
+   "tiles_count": 570,
    "kind": "land",
    "sample_tile": [
     32,
@@ -7074,6 +7234,26 @@
    "id": "0.35:10",
    "map": "0.35",
    "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    36,
+    5
+   ]
+  },
+  {
+   "id": "0.35:11",
+   "map": "0.35",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    13,
+    6
+   ]
+  },
+  {
+   "id": "0.35:12",
+   "map": "0.35",
+   "tiles_count": 1,
    "kind": "water",
    "sample_tile": [
     35,
@@ -7081,7 +7261,7 @@
    ]
   },
   {
-   "id": "0.35:11",
+   "id": "0.35:13",
    "map": "0.35",
    "tiles_count": 1,
    "kind": "water",
@@ -7091,7 +7271,7 @@
    ]
   },
   {
-   "id": "0.35:12",
+   "id": "0.35:14",
    "map": "0.35",
    "tiles_count": 1,
    "kind": "land",
@@ -7101,32 +7281,12 @@
    ]
   },
   {
-   "id": "0.35:13",
+   "id": "0.35:15",
    "map": "0.35",
    "tiles_count": 7,
    "kind": "land",
    "sample_tile": [
     0,
-    10
-   ]
-  },
-  {
-   "id": "0.35:14",
-   "map": "0.35",
-   "tiles_count": 1,
-   "kind": "water",
-   "sample_tile": [
-    35,
-    10
-   ]
-  },
-  {
-   "id": "0.35:15",
-   "map": "0.35",
-   "tiles_count": 3,
-   "kind": "land",
-   "sample_tile": [
-    61,
     10
    ]
   },
@@ -7137,11 +7297,31 @@
    "kind": "water",
    "sample_tile": [
     35,
-    11
+    10
    ]
   },
   {
    "id": "0.35:17",
+   "map": "0.35",
+   "tiles_count": 3,
+   "kind": "land",
+   "sample_tile": [
+    61,
+    10
+   ]
+  },
+  {
+   "id": "0.35:18",
+   "map": "0.35",
+   "tiles_count": 1,
+   "kind": "water",
+   "sample_tile": [
+    35,
+    11
+   ]
+  },
+  {
+   "id": "0.35:19",
    "map": "0.35",
    "tiles_count": 16,
    "kind": "land",
@@ -7151,7 +7331,7 @@
    ]
   },
   {
-   "id": "0.35:18",
+   "id": "0.35:20",
    "map": "0.35",
    "tiles_count": 5,
    "kind": "land",
@@ -7161,7 +7341,7 @@
    ]
   },
   {
-   "id": "0.35:19",
+   "id": "0.35:21",
    "map": "0.35",
    "tiles_count": 1,
    "kind": "water",
@@ -7171,7 +7351,7 @@
    ]
   },
   {
-   "id": "0.35:20",
+   "id": "0.35:22",
    "map": "0.35",
    "tiles_count": 1,
    "kind": "water",
@@ -7181,7 +7361,7 @@
    ]
   },
   {
-   "id": "0.35:21",
+   "id": "0.35:23",
    "map": "0.35",
    "tiles_count": 1,
    "kind": "land",
@@ -7191,7 +7371,7 @@
    ]
   },
   {
-   "id": "0.35:22",
+   "id": "0.35:24",
    "map": "0.35",
    "tiles_count": 1,
    "kind": "water",
@@ -7201,7 +7381,7 @@
    ]
   },
   {
-   "id": "0.35:23",
+   "id": "0.35:25",
    "map": "0.35",
    "tiles_count": 1,
    "kind": "water",
@@ -7211,7 +7391,7 @@
    ]
   },
   {
-   "id": "0.35:24",
+   "id": "0.35:26",
    "map": "0.35",
    "tiles_count": 7,
    "kind": "land",
@@ -7221,7 +7401,7 @@
    ]
   },
   {
-   "id": "0.35:25",
+   "id": "0.35:27",
    "map": "0.35",
    "tiles_count": 3,
    "kind": "land",
@@ -7231,32 +7411,12 @@
    ]
   },
   {
-   "id": "0.35:26",
-   "map": "0.35",
-   "tiles_count": 1,
-   "kind": "water",
-   "sample_tile": [
-    27,
-    20
-   ]
-  },
-  {
-   "id": "0.35:27",
-   "map": "0.35",
-   "tiles_count": 1,
-   "kind": "water",
-   "sample_tile": [
-    34,
-    20
-   ]
-  },
-  {
    "id": "0.35:28",
    "map": "0.35",
    "tiles_count": 1,
    "kind": "water",
    "sample_tile": [
-    51,
+    27,
     20
    ]
   },
@@ -7267,11 +7427,31 @@
    "kind": "water",
    "sample_tile": [
     34,
-    21
+    20
    ]
   },
   {
    "id": "0.35:30",
+   "map": "0.35",
+   "tiles_count": 1,
+   "kind": "water",
+   "sample_tile": [
+    51,
+    20
+   ]
+  },
+  {
+   "id": "0.35:31",
+   "map": "0.35",
+   "tiles_count": 1,
+   "kind": "water",
+   "sample_tile": [
+    34,
+    21
+   ]
+  },
+  {
+   "id": "0.35:32",
    "map": "0.35",
    "tiles_count": 1,
    "kind": "land",
@@ -7281,7 +7461,7 @@
    ]
   },
   {
-   "id": "0.35:31",
+   "id": "0.35:33",
    "map": "0.35",
    "tiles_count": 1,
    "kind": "land",
@@ -7291,7 +7471,7 @@
    ]
   },
   {
-   "id": "0.35:32",
+   "id": "0.35:34",
    "map": "0.35",
    "tiles_count": 1,
    "kind": "water",
@@ -7301,7 +7481,7 @@
    ]
   },
   {
-   "id": "0.35:33",
+   "id": "0.35:35",
    "map": "0.35",
    "tiles_count": 1,
    "kind": "land",
@@ -7311,7 +7491,7 @@
    ]
   },
   {
-   "id": "0.35:34",
+   "id": "0.35:36",
    "map": "0.35",
    "tiles_count": 97,
    "kind": "water",
@@ -7321,7 +7501,7 @@
    ]
   },
   {
-   "id": "0.35:35",
+   "id": "0.35:37",
    "map": "0.35",
    "tiles_count": 26,
    "kind": "land",
@@ -7331,7 +7511,7 @@
    ]
   },
   {
-   "id": "0.35:36",
+   "id": "0.35:38",
    "map": "0.35",
    "tiles_count": 1,
    "kind": "land",
@@ -7341,7 +7521,7 @@
    ]
   },
   {
-   "id": "0.35:37",
+   "id": "0.35:39",
    "map": "0.35",
    "tiles_count": 1,
    "kind": "land",
@@ -7351,7 +7531,7 @@
    ]
   },
   {
-   "id": "0.35:38",
+   "id": "0.35:40",
    "map": "0.35",
    "tiles_count": 1,
    "kind": "water",
@@ -7361,7 +7541,7 @@
    ]
   },
   {
-   "id": "0.35:39",
+   "id": "0.35:41",
    "map": "0.35",
    "tiles_count": 3,
    "kind": "land",
@@ -7371,7 +7551,7 @@
    ]
   },
   {
-   "id": "0.35:40",
+   "id": "0.35:42",
    "map": "0.35",
    "tiles_count": 1,
    "kind": "water",
@@ -7381,7 +7561,7 @@
    ]
   },
   {
-   "id": "0.35:41",
+   "id": "0.35:43",
    "map": "0.35",
    "tiles_count": 27,
    "kind": "land",
@@ -7391,7 +7571,7 @@
    ]
   },
   {
-   "id": "0.35:42",
+   "id": "0.35:44",
    "map": "0.35",
    "tiles_count": 1,
    "kind": "water",
@@ -7401,7 +7581,7 @@
    ]
   },
   {
-   "id": "0.35:43",
+   "id": "0.35:45",
    "map": "0.35",
    "tiles_count": 1,
    "kind": "water",
@@ -7411,7 +7591,7 @@
    ]
   },
   {
-   "id": "0.35:44",
+   "id": "0.35:46",
    "map": "0.35",
    "tiles_count": 10,
    "kind": "land",
@@ -7421,7 +7601,7 @@
    ]
   },
   {
-   "id": "0.35:45",
+   "id": "0.35:47",
    "map": "0.35",
    "tiles_count": 6,
    "kind": "land",
@@ -7431,7 +7611,7 @@
    ]
   },
   {
-   "id": "0.35:46",
+   "id": "0.35:48",
    "map": "0.35",
    "tiles_count": 1,
    "kind": "water",
@@ -7441,7 +7621,7 @@
    ]
   },
   {
-   "id": "0.35:47",
+   "id": "0.35:49",
    "map": "0.35",
    "tiles_count": 1,
    "kind": "water",
@@ -7451,7 +7631,7 @@
    ]
   },
   {
-   "id": "0.35:48",
+   "id": "0.35:50",
    "map": "0.35",
    "tiles_count": 1,
    "kind": "land",
@@ -7461,7 +7641,7 @@
    ]
   },
   {
-   "id": "0.35:49",
+   "id": "0.35:51",
    "map": "0.35",
    "tiles_count": 5,
    "kind": "land",
@@ -7471,7 +7651,7 @@
    ]
   },
   {
-   "id": "0.35:50",
+   "id": "0.35:52",
    "map": "0.35",
    "tiles_count": 1,
    "kind": "water",
@@ -7481,7 +7661,7 @@
    ]
   },
   {
-   "id": "0.35:51",
+   "id": "0.35:53",
    "map": "0.35",
    "tiles_count": 3,
    "kind": "land",
@@ -7491,7 +7671,7 @@
    ]
   },
   {
-   "id": "0.35:52",
+   "id": "0.35:54",
    "map": "0.35",
    "tiles_count": 1,
    "kind": "water",
@@ -7501,7 +7681,7 @@
    ]
   },
   {
-   "id": "0.35:53",
+   "id": "0.35:55",
    "map": "0.35",
    "tiles_count": 1,
    "kind": "water",
@@ -7511,33 +7691,13 @@
    ]
   },
   {
-   "id": "0.35:54",
+   "id": "0.35:56",
    "map": "0.35",
    "tiles_count": 3,
    "kind": "land",
    "sample_tile": [
     32,
     29
-   ]
-  },
-  {
-   "id": "0.35:55",
-   "map": "0.35",
-   "tiles_count": 1,
-   "kind": "water",
-   "sample_tile": [
-    51,
-    29
-   ]
-  },
-  {
-   "id": "0.35:56",
-   "map": "0.35",
-   "tiles_count": 1,
-   "kind": "water",
-   "sample_tile": [
-    51,
-    30
    ]
   },
   {
@@ -7547,11 +7707,31 @@
    "kind": "water",
    "sample_tile": [
     51,
-    31
+    29
    ]
   },
   {
    "id": "0.35:58",
+   "map": "0.35",
+   "tiles_count": 1,
+   "kind": "water",
+   "sample_tile": [
+    51,
+    30
+   ]
+  },
+  {
+   "id": "0.35:59",
+   "map": "0.35",
+   "tiles_count": 1,
+   "kind": "water",
+   "sample_tile": [
+    51,
+    31
+   ]
+  },
+  {
+   "id": "0.35:60",
    "map": "0.35",
    "tiles_count": 3,
    "kind": "land",
@@ -7561,7 +7741,7 @@
    ]
   },
   {
-   "id": "0.35:59",
+   "id": "0.35:61",
    "map": "0.35",
    "tiles_count": 1,
    "kind": "land",
@@ -7571,32 +7751,12 @@
    ]
   },
   {
-   "id": "0.35:60",
+   "id": "0.35:62",
    "map": "0.35",
    "tiles_count": 28,
    "kind": "land",
    "sample_tile": [
     0,
-    33
-   ]
-  },
-  {
-   "id": "0.35:61",
-   "map": "0.35",
-   "tiles_count": 1,
-   "kind": "water",
-   "sample_tile": [
-    39,
-    33
-   ]
-  },
-  {
-   "id": "0.35:62",
-   "map": "0.35",
-   "tiles_count": 40,
-   "kind": "water",
-   "sample_tile": [
-    65,
     33
    ]
   },
@@ -7607,11 +7767,31 @@
    "kind": "water",
    "sample_tile": [
     39,
-    34
+    33
    ]
   },
   {
    "id": "0.35:64",
+   "map": "0.35",
+   "tiles_count": 40,
+   "kind": "water",
+   "sample_tile": [
+    65,
+    33
+   ]
+  },
+  {
+   "id": "0.35:65",
+   "map": "0.35",
+   "tiles_count": 1,
+   "kind": "water",
+   "sample_tile": [
+    39,
+    34
+   ]
+  },
+  {
+   "id": "0.35:66",
    "map": "0.35",
    "tiles_count": 15,
    "kind": "land",
@@ -7621,7 +7801,7 @@
    ]
   },
   {
-   "id": "0.35:65",
+   "id": "0.35:67",
    "map": "0.35",
    "tiles_count": 368,
    "kind": "water",
@@ -7631,7 +7811,7 @@
    ]
   },
   {
-   "id": "0.35:66",
+   "id": "0.35:68",
    "map": "0.35",
    "tiles_count": 1,
    "kind": "water",
@@ -7641,7 +7821,7 @@
    ]
   },
   {
-   "id": "0.35:67",
+   "id": "0.35:69",
    "map": "0.35",
    "tiles_count": 1,
    "kind": "water",
@@ -7651,7 +7831,7 @@
    ]
   },
   {
-   "id": "0.35:68",
+   "id": "0.35:70",
    "map": "0.35",
    "tiles_count": 171,
    "kind": "water",
@@ -7661,7 +7841,7 @@
    ]
   },
   {
-   "id": "0.35:69",
+   "id": "0.35:71",
    "map": "0.35",
    "tiles_count": 1,
    "kind": "land",
@@ -7671,7 +7851,7 @@
    ]
   },
   {
-   "id": "0.35:70",
+   "id": "0.35:72",
    "map": "0.35",
    "tiles_count": 14,
    "kind": "land",
@@ -7681,7 +7861,7 @@
    ]
   },
   {
-   "id": "0.35:71",
+   "id": "0.35:73",
    "map": "0.35",
    "tiles_count": 1,
    "kind": "land",
@@ -7691,7 +7871,7 @@
    ]
   },
   {
-   "id": "0.35:72",
+   "id": "0.35:74",
    "map": "0.35",
    "tiles_count": 24,
    "kind": "land",
@@ -7701,7 +7881,7 @@
    ]
   },
   {
-   "id": "0.35:73",
+   "id": "0.35:75",
    "map": "0.35",
    "tiles_count": 36,
    "kind": "water",
@@ -7711,7 +7891,7 @@
    ]
   },
   {
-   "id": "0.35:74",
+   "id": "0.35:76",
    "map": "0.35",
    "tiles_count": 1,
    "kind": "land",
@@ -7863,7 +8043,7 @@
   {
    "id": "0.37:5",
    "map": "0.37",
-   "tiles_count": 886,
+   "tiles_count": 807,
    "kind": "land",
    "sample_tile": [
     25,
@@ -7873,6 +8053,226 @@
   {
    "id": "0.37:6",
    "map": "0.37",
+   "tiles_count": 2,
+   "kind": "land",
+   "sample_tile": [
+    30,
+    12
+   ]
+  },
+  {
+   "id": "0.37:7",
+   "map": "0.37",
+   "tiles_count": 2,
+   "kind": "land",
+   "sample_tile": [
+    48,
+    12
+   ]
+  },
+  {
+   "id": "0.37:8",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    19,
+    14
+   ]
+  },
+  {
+   "id": "0.37:9",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    20,
+    14
+   ]
+  },
+  {
+   "id": "0.37:10",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    41,
+    14
+   ]
+  },
+  {
+   "id": "0.37:11",
+   "map": "0.37",
+   "tiles_count": 2,
+   "kind": "land",
+   "sample_tile": [
+    11,
+    15
+   ]
+  },
+  {
+   "id": "0.37:12",
+   "map": "0.37",
+   "tiles_count": 2,
+   "kind": "land",
+   "sample_tile": [
+    15,
+    15
+   ]
+  },
+  {
+   "id": "0.37:13",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    20,
+    15
+   ]
+  },
+  {
+   "id": "0.37:14",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    41,
+    15
+   ]
+  },
+  {
+   "id": "0.37:15",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    20,
+    16
+   ]
+  },
+  {
+   "id": "0.37:16",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    40,
+    16
+   ]
+  },
+  {
+   "id": "0.37:17",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    41,
+    16
+   ]
+  },
+  {
+   "id": "0.37:18",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    20,
+    17
+   ]
+  },
+  {
+   "id": "0.37:19",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    40,
+    17
+   ]
+  },
+  {
+   "id": "0.37:20",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    41,
+    17
+   ]
+  },
+  {
+   "id": "0.37:21",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    5,
+    18
+   ]
+  },
+  {
+   "id": "0.37:22",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    6,
+    18
+   ]
+  },
+  {
+   "id": "0.37:23",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    7,
+    18
+   ]
+  },
+  {
+   "id": "0.37:24",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    8,
+    18
+   ]
+  },
+  {
+   "id": "0.37:25",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    18,
+    18
+   ]
+  },
+  {
+   "id": "0.37:26",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    19,
+    18
+   ]
+  },
+  {
+   "id": "0.37:27",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    20,
+    18
+   ]
+  },
+  {
+   "id": "0.37:28",
+   "map": "0.37",
    "tiles_count": 5,
    "kind": "land",
    "sample_tile": [
@@ -7881,7 +8281,97 @@
    ]
   },
   {
-   "id": "0.37:7",
+   "id": "0.37:29",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    40,
+    18
+   ]
+  },
+  {
+   "id": "0.37:30",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    41,
+    18
+   ]
+  },
+  {
+   "id": "0.37:31",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    5,
+    19
+   ]
+  },
+  {
+   "id": "0.37:32",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    6,
+    19
+   ]
+  },
+  {
+   "id": "0.37:33",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    7,
+    19
+   ]
+  },
+  {
+   "id": "0.37:34",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    8,
+    19
+   ]
+  },
+  {
+   "id": "0.37:35",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    18,
+    19
+   ]
+  },
+  {
+   "id": "0.37:36",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    19,
+    19
+   ]
+  },
+  {
+   "id": "0.37:37",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    20,
+    19
+   ]
+  },
+  {
+   "id": "0.37:38",
    "map": "0.37",
    "tiles_count": 2,
    "kind": "land",
@@ -7891,7 +8381,97 @@
    ]
   },
   {
-   "id": "0.37:8",
+   "id": "0.37:39",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    40,
+    19
+   ]
+  },
+  {
+   "id": "0.37:40",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    41,
+    19
+   ]
+  },
+  {
+   "id": "0.37:41",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    5,
+    20
+   ]
+  },
+  {
+   "id": "0.37:42",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    6,
+    20
+   ]
+  },
+  {
+   "id": "0.37:43",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    7,
+    20
+   ]
+  },
+  {
+   "id": "0.37:44",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    8,
+    20
+   ]
+  },
+  {
+   "id": "0.37:45",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    18,
+    20
+   ]
+  },
+  {
+   "id": "0.37:46",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    19,
+    20
+   ]
+  },
+  {
+   "id": "0.37:47",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    20,
+    20
+   ]
+  },
+  {
+   "id": "0.37:48",
    "map": "0.37",
    "tiles_count": 18,
    "kind": "water",
@@ -7901,7 +8481,277 @@
    ]
   },
   {
-   "id": "0.37:9",
+   "id": "0.37:49",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    40,
+    20
+   ]
+  },
+  {
+   "id": "0.37:50",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    41,
+    20
+   ]
+  },
+  {
+   "id": "0.37:51",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    5,
+    21
+   ]
+  },
+  {
+   "id": "0.37:52",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    6,
+    21
+   ]
+  },
+  {
+   "id": "0.37:53",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    7,
+    21
+   ]
+  },
+  {
+   "id": "0.37:54",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    8,
+    21
+   ]
+  },
+  {
+   "id": "0.37:55",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    18,
+    21
+   ]
+  },
+  {
+   "id": "0.37:56",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    19,
+    21
+   ]
+  },
+  {
+   "id": "0.37:57",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    20,
+    21
+   ]
+  },
+  {
+   "id": "0.37:58",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    40,
+    21
+   ]
+  },
+  {
+   "id": "0.37:59",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    41,
+    21
+   ]
+  },
+  {
+   "id": "0.37:60",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    6,
+    22
+   ]
+  },
+  {
+   "id": "0.37:61",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    7,
+    22
+   ]
+  },
+  {
+   "id": "0.37:62",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    8,
+    22
+   ]
+  },
+  {
+   "id": "0.37:63",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    18,
+    22
+   ]
+  },
+  {
+   "id": "0.37:64",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    19,
+    22
+   ]
+  },
+  {
+   "id": "0.37:65",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    20,
+    22
+   ]
+  },
+  {
+   "id": "0.37:66",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    41,
+    22
+   ]
+  },
+  {
+   "id": "0.37:67",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    6,
+    23
+   ]
+  },
+  {
+   "id": "0.37:68",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    7,
+    23
+   ]
+  },
+  {
+   "id": "0.37:69",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    8,
+    23
+   ]
+  },
+  {
+   "id": "0.37:70",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    18,
+    23
+   ]
+  },
+  {
+   "id": "0.37:71",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    19,
+    23
+   ]
+  },
+  {
+   "id": "0.37:72",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    20,
+    23
+   ]
+  },
+  {
+   "id": "0.37:73",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    41,
+    23
+   ]
+  },
+  {
+   "id": "0.37:74",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    27,
+    25
+   ]
+  },
+  {
+   "id": "0.37:75",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    27,
+    26
+   ]
+  },
+  {
+   "id": "0.37:76",
    "map": "0.37",
    "tiles_count": 7,
    "kind": "land",
@@ -7911,13 +8761,83 @@
    ]
   },
   {
-   "id": "0.37:10",
+   "id": "0.37:77",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    27,
+    27
+   ]
+  },
+  {
+   "id": "0.37:78",
    "map": "0.37",
    "tiles_count": 1,
    "kind": "land",
    "sample_tile": [
     43,
     27
+   ]
+  },
+  {
+   "id": "0.37:79",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    27,
+    28
+   ]
+  },
+  {
+   "id": "0.37:80",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    27,
+    29
+   ]
+  },
+  {
+   "id": "0.37:81",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    27,
+    30
+   ]
+  },
+  {
+   "id": "0.37:82",
+   "map": "0.37",
+   "tiles_count": 2,
+   "kind": "land",
+   "sample_tile": [
+    36,
+    30
+   ]
+  },
+  {
+   "id": "0.37:83",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    12,
+    33
+   ]
+  },
+  {
+   "id": "0.37:84",
+   "map": "0.37",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    12,
+    34
    ]
   },
   {
@@ -10683,7 +11603,7 @@
   {
    "id": "0.57:0",
    "map": "0.57",
-   "tiles_count": 1530,
+   "tiles_count": 1440,
    "kind": "land",
    "sample_tile": [
     12,
@@ -10733,6 +11653,56 @@
   {
    "id": "0.57:5",
    "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    15,
+    11
+   ]
+  },
+  {
+   "id": "0.57:6",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    16,
+    11
+   ]
+  },
+  {
+   "id": "0.57:7",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    15,
+    12
+   ]
+  },
+  {
+   "id": "0.57:8",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    16,
+    12
+   ]
+  },
+  {
+   "id": "0.57:9",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    21,
+    12
+   ]
+  },
+  {
+   "id": "0.57:10",
+   "map": "0.57",
    "tiles_count": 1509,
    "kind": "water",
    "sample_tile": [
@@ -10741,7 +11711,87 @@
    ]
   },
   {
-   "id": "0.57:6",
+   "id": "0.57:11",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    15,
+    13
+   ]
+  },
+  {
+   "id": "0.57:12",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    16,
+    13
+   ]
+  },
+  {
+   "id": "0.57:13",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    20,
+    13
+   ]
+  },
+  {
+   "id": "0.57:14",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    21,
+    13
+   ]
+  },
+  {
+   "id": "0.57:15",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    15,
+    14
+   ]
+  },
+  {
+   "id": "0.57:16",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    16,
+    14
+   ]
+  },
+  {
+   "id": "0.57:17",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    20,
+    14
+   ]
+  },
+  {
+   "id": "0.57:18",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    21,
+    14
+   ]
+  },
+  {
+   "id": "0.57:19",
    "map": "0.57",
    "tiles_count": 145,
    "kind": "land",
@@ -10751,7 +11801,7 @@
    ]
   },
   {
-   "id": "0.57:7",
+   "id": "0.57:20",
    "map": "0.57",
    "tiles_count": 42,
    "kind": "water",
@@ -10761,7 +11811,7 @@
    ]
   },
   {
-   "id": "0.57:8",
+   "id": "0.57:21",
    "map": "0.57",
    "tiles_count": 4,
    "kind": "land",
@@ -10771,7 +11821,47 @@
    ]
   },
   {
-   "id": "0.57:9",
+   "id": "0.57:22",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    15,
+    15
+   ]
+  },
+  {
+   "id": "0.57:23",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    16,
+    15
+   ]
+  },
+  {
+   "id": "0.57:24",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    20,
+    15
+   ]
+  },
+  {
+   "id": "0.57:25",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    21,
+    15
+   ]
+  },
+  {
+   "id": "0.57:26",
    "map": "0.57",
    "tiles_count": 4,
    "kind": "land",
@@ -10781,7 +11871,57 @@
    ]
   },
   {
-   "id": "0.57:10",
+   "id": "0.57:27",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    15,
+    16
+   ]
+  },
+  {
+   "id": "0.57:28",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    16,
+    16
+   ]
+  },
+  {
+   "id": "0.57:29",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    21,
+    16
+   ]
+  },
+  {
+   "id": "0.57:30",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    16,
+    17
+   ]
+  },
+  {
+   "id": "0.57:31",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    17,
+    19
+   ]
+  },
+  {
+   "id": "0.57:32",
    "map": "0.57",
    "tiles_count": 4,
    "kind": "land",
@@ -10791,7 +11931,7 @@
    ]
   },
   {
-   "id": "0.57:11",
+   "id": "0.57:33",
    "map": "0.57",
    "tiles_count": 63,
    "kind": "land",
@@ -10801,7 +11941,7 @@
    ]
   },
   {
-   "id": "0.57:12",
+   "id": "0.57:34",
    "map": "0.57",
    "tiles_count": 4,
    "kind": "land",
@@ -10811,263 +11951,43 @@
    ]
   },
   {
-   "id": "0.57:13",
-   "map": "0.57",
-   "tiles_count": 4,
-   "kind": "land",
-   "sample_tile": [
-    10,
-    27
-   ]
-  },
-  {
-   "id": "0.57:14",
-   "map": "0.57",
-   "tiles_count": 4,
-   "kind": "land",
-   "sample_tile": [
-    26,
-    27
-   ]
-  },
-  {
-   "id": "0.57:15",
-   "map": "0.57",
-   "tiles_count": 4,
-   "kind": "land",
-   "sample_tile": [
-    10,
-    33
-   ]
-  },
-  {
-   "id": "0.57:16",
-   "map": "0.57",
-   "tiles_count": 4,
-   "kind": "land",
-   "sample_tile": [
-    26,
-    33
-   ]
-  },
-  {
-   "id": "0.57:17",
-   "map": "0.57",
-   "tiles_count": 4,
-   "kind": "land",
-   "sample_tile": [
-    10,
-    39
-   ]
-  },
-  {
-   "id": "0.57:18",
-   "map": "0.57",
-   "tiles_count": 4,
-   "kind": "land",
-   "sample_tile": [
-    26,
-    39
-   ]
-  },
-  {
-   "id": "0.57:19",
-   "map": "0.57",
-   "tiles_count": 4,
-   "kind": "land",
-   "sample_tile": [
-    10,
-    45
-   ]
-  },
-  {
-   "id": "0.57:20",
-   "map": "0.57",
-   "tiles_count": 4,
-   "kind": "land",
-   "sample_tile": [
-    26,
-    45
-   ]
-  },
-  {
-   "id": "0.57:21",
-   "map": "0.57",
-   "tiles_count": 4,
-   "kind": "land",
-   "sample_tile": [
-    10,
-    51
-   ]
-  },
-  {
-   "id": "0.57:22",
-   "map": "0.57",
-   "tiles_count": 4,
-   "kind": "land",
-   "sample_tile": [
-    26,
-    51
-   ]
-  },
-  {
-   "id": "0.57:23",
-   "map": "0.57",
-   "tiles_count": 7,
-   "kind": "land",
-   "sample_tile": [
-    17,
-    55
-   ]
-  },
-  {
-   "id": "0.57:24",
-   "map": "0.57",
-   "tiles_count": 4,
-   "kind": "land",
-   "sample_tile": [
-    10,
-    57
-   ]
-  },
-  {
-   "id": "0.57:25",
-   "map": "0.57",
-   "tiles_count": 4,
-   "kind": "land",
-   "sample_tile": [
-    26,
-    57
-   ]
-  },
-  {
-   "id": "0.57:26",
-   "map": "0.57",
-   "tiles_count": 2,
-   "kind": "land",
-   "sample_tile": [
-    18,
-    58
-   ]
-  },
-  {
-   "id": "0.57:27",
-   "map": "0.57",
-   "tiles_count": 9,
-   "kind": "water",
-   "sample_tile": [
-    32,
-    59
-   ]
-  },
-  {
-   "id": "0.57:28",
-   "map": "0.57",
-   "tiles_count": 18,
-   "kind": "land",
-   "sample_tile": [
-    3,
-    61
-   ]
-  },
-  {
-   "id": "0.57:29",
-   "map": "0.57",
-   "tiles_count": 1,
-   "kind": "land",
-   "sample_tile": [
-    18,
-    61
-   ]
-  },
-  {
-   "id": "0.57:30",
-   "map": "0.57",
-   "tiles_count": 4,
-   "kind": "land",
-   "sample_tile": [
-    10,
-    63
-   ]
-  },
-  {
-   "id": "0.57:31",
-   "map": "0.57",
-   "tiles_count": 28,
-   "kind": "land",
-   "sample_tile": [
-    17,
-    63
-   ]
-  },
-  {
-   "id": "0.57:32",
-   "map": "0.57",
-   "tiles_count": 4,
-   "kind": "land",
-   "sample_tile": [
-    26,
-    63
-   ]
-  },
-  {
-   "id": "0.57:33",
-   "map": "0.57",
-   "tiles_count": 4,
-   "kind": "land",
-   "sample_tile": [
-    10,
-    69
-   ]
-  },
-  {
-   "id": "0.57:34",
-   "map": "0.57",
-   "tiles_count": 33,
-   "kind": "water",
-   "sample_tile": [
-    32,
-    69
-   ]
-  },
-  {
    "id": "0.57:35",
    "map": "0.57",
    "tiles_count": 4,
    "kind": "land",
    "sample_tile": [
-    26,
-    71
+    10,
+    27
    ]
   },
   {
    "id": "0.57:36",
    "map": "0.57",
-   "tiles_count": 1,
+   "tiles_count": 4,
    "kind": "land",
    "sample_tile": [
-    18,
-    73
+    26,
+    27
    ]
   },
   {
    "id": "0.57:37",
    "map": "0.57",
-   "tiles_count": 2,
+   "tiles_count": 4,
    "kind": "land",
    "sample_tile": [
     10,
-    75
+    33
    ]
   },
   {
    "id": "0.57:38",
    "map": "0.57",
-   "tiles_count": 3,
+   "tiles_count": 4,
    "kind": "land",
    "sample_tile": [
-    17,
-    75
+    26,
+    33
    ]
   },
   {
@@ -11077,7 +11997,7 @@
    "kind": "land",
    "sample_tile": [
     10,
-    79
+    39
    ]
   },
   {
@@ -11087,7 +12007,7 @@
    "kind": "land",
    "sample_tile": [
     26,
-    79
+    39
    ]
   },
   {
@@ -11097,27 +12017,27 @@
    "kind": "land",
    "sample_tile": [
     10,
-    85
+    45
    ]
   },
   {
    "id": "0.57:42",
    "map": "0.57",
-   "tiles_count": 4,
+   "tiles_count": 1,
    "kind": "land",
    "sample_tile": [
-    26,
-    85
+    15,
+    45
    ]
   },
   {
    "id": "0.57:43",
    "map": "0.57",
-   "tiles_count": 63,
+   "tiles_count": 1,
    "kind": "land",
    "sample_tile": [
-    17,
-    89
+    16,
+    45
    ]
   },
   {
@@ -11126,188 +12046,188 @@
    "tiles_count": 4,
    "kind": "land",
    "sample_tile": [
-    10,
-    91
+    26,
+    45
    ]
   },
   {
    "id": "0.57:45",
    "map": "0.57",
-   "tiles_count": 4,
+   "tiles_count": 1,
    "kind": "land",
    "sample_tile": [
-    26,
-    91
+    15,
+    46
    ]
   },
   {
    "id": "0.57:46",
    "map": "0.57",
-   "tiles_count": 4,
+   "tiles_count": 1,
    "kind": "land",
    "sample_tile": [
-    10,
-    97
+    16,
+    46
    ]
   },
   {
    "id": "0.57:47",
    "map": "0.57",
-   "tiles_count": 4,
+   "tiles_count": 1,
    "kind": "land",
    "sample_tile": [
-    26,
-    97
+    21,
+    46
    ]
   },
   {
    "id": "0.57:48",
    "map": "0.57",
-   "tiles_count": 4,
+   "tiles_count": 1,
    "kind": "land",
    "sample_tile": [
-    10,
-    103
+    15,
+    47
    ]
   },
   {
    "id": "0.57:49",
    "map": "0.57",
-   "tiles_count": 4,
+   "tiles_count": 1,
    "kind": "land",
    "sample_tile": [
-    26,
-    103
+    16,
+    47
    ]
   },
   {
    "id": "0.57:50",
    "map": "0.57",
-   "tiles_count": 33,
-   "kind": "water",
+   "tiles_count": 1,
+   "kind": "land",
    "sample_tile": [
-    32,
-    103
+    20,
+    47
    ]
   },
   {
    "id": "0.57:51",
    "map": "0.57",
-   "tiles_count": 2,
+   "tiles_count": 1,
    "kind": "land",
    "sample_tile": [
-    26,
-    109
+    21,
+    47
    ]
   },
   {
    "id": "0.57:52",
    "map": "0.57",
-   "tiles_count": 4,
+   "tiles_count": 1,
    "kind": "land",
    "sample_tile": [
-    10,
-    113
+    15,
+    48
    ]
   },
   {
    "id": "0.57:53",
    "map": "0.57",
-   "tiles_count": 4,
+   "tiles_count": 1,
    "kind": "land",
    "sample_tile": [
-    26,
-    113
+    16,
+    48
    ]
   },
   {
    "id": "0.57:54",
    "map": "0.57",
-   "tiles_count": 4,
+   "tiles_count": 1,
    "kind": "land",
    "sample_tile": [
-    10,
-    119
+    20,
+    48
    ]
   },
   {
    "id": "0.57:55",
    "map": "0.57",
-   "tiles_count": 4,
+   "tiles_count": 1,
    "kind": "land",
    "sample_tile": [
-    26,
-    119
+    21,
+    48
    ]
   },
   {
    "id": "0.57:56",
    "map": "0.57",
-   "tiles_count": 63,
+   "tiles_count": 1,
    "kind": "land",
    "sample_tile": [
-    17,
-    123
+    15,
+    49
    ]
   },
   {
    "id": "0.57:57",
    "map": "0.57",
-   "tiles_count": 4,
+   "tiles_count": 1,
    "kind": "land",
    "sample_tile": [
-    10,
-    125
+    16,
+    49
    ]
   },
   {
    "id": "0.57:58",
    "map": "0.57",
-   "tiles_count": 4,
+   "tiles_count": 1,
    "kind": "land",
    "sample_tile": [
-    26,
-    125
+    20,
+    49
    ]
   },
   {
    "id": "0.57:59",
    "map": "0.57",
-   "tiles_count": 4,
+   "tiles_count": 1,
    "kind": "land",
    "sample_tile": [
-    10,
-    131
+    21,
+    49
    ]
   },
   {
    "id": "0.57:60",
    "map": "0.57",
-   "tiles_count": 4,
+   "tiles_count": 1,
    "kind": "land",
    "sample_tile": [
-    26,
-    131
+    15,
+    50
    ]
   },
   {
    "id": "0.57:61",
    "map": "0.57",
-   "tiles_count": 4,
+   "tiles_count": 1,
    "kind": "land",
    "sample_tile": [
-    10,
-    137
+    16,
+    50
    ]
   },
   {
    "id": "0.57:62",
    "map": "0.57",
-   "tiles_count": 4,
+   "tiles_count": 1,
    "kind": "land",
    "sample_tile": [
-    26,
-    137
+    21,
+    50
    ]
   },
   {
@@ -11317,17 +12237,927 @@
    "kind": "land",
    "sample_tile": [
     10,
-    143
+    51
    ]
   },
   {
    "id": "0.57:64",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    16,
+    51
+   ]
+  },
+  {
+   "id": "0.57:65",
+   "map": "0.57",
+   "tiles_count": 4,
+   "kind": "land",
+   "sample_tile": [
+    26,
+    51
+   ]
+  },
+  {
+   "id": "0.57:66",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    17,
+    53
+   ]
+  },
+  {
+   "id": "0.57:67",
+   "map": "0.57",
+   "tiles_count": 7,
+   "kind": "land",
+   "sample_tile": [
+    17,
+    55
+   ]
+  },
+  {
+   "id": "0.57:68",
+   "map": "0.57",
+   "tiles_count": 4,
+   "kind": "land",
+   "sample_tile": [
+    10,
+    57
+   ]
+  },
+  {
+   "id": "0.57:69",
+   "map": "0.57",
+   "tiles_count": 4,
+   "kind": "land",
+   "sample_tile": [
+    26,
+    57
+   ]
+  },
+  {
+   "id": "0.57:70",
+   "map": "0.57",
+   "tiles_count": 2,
+   "kind": "land",
+   "sample_tile": [
+    18,
+    58
+   ]
+  },
+  {
+   "id": "0.57:71",
+   "map": "0.57",
+   "tiles_count": 9,
+   "kind": "water",
+   "sample_tile": [
+    32,
+    59
+   ]
+  },
+  {
+   "id": "0.57:72",
+   "map": "0.57",
+   "tiles_count": 17,
+   "kind": "land",
+   "sample_tile": [
+    3,
+    61
+   ]
+  },
+  {
+   "id": "0.57:73",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    18,
+    61
+   ]
+  },
+  {
+   "id": "0.57:74",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    5,
+    63
+   ]
+  },
+  {
+   "id": "0.57:75",
+   "map": "0.57",
+   "tiles_count": 4,
+   "kind": "land",
+   "sample_tile": [
+    10,
+    63
+   ]
+  },
+  {
+   "id": "0.57:76",
+   "map": "0.57",
+   "tiles_count": 28,
+   "kind": "land",
+   "sample_tile": [
+    17,
+    63
+   ]
+  },
+  {
+   "id": "0.57:77",
+   "map": "0.57",
+   "tiles_count": 4,
+   "kind": "land",
+   "sample_tile": [
+    26,
+    63
+   ]
+  },
+  {
+   "id": "0.57:78",
+   "map": "0.57",
+   "tiles_count": 4,
+   "kind": "land",
+   "sample_tile": [
+    10,
+    69
+   ]
+  },
+  {
+   "id": "0.57:79",
+   "map": "0.57",
+   "tiles_count": 33,
+   "kind": "water",
+   "sample_tile": [
+    32,
+    69
+   ]
+  },
+  {
+   "id": "0.57:80",
+   "map": "0.57",
+   "tiles_count": 4,
+   "kind": "land",
+   "sample_tile": [
+    26,
+    71
+   ]
+  },
+  {
+   "id": "0.57:81",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    18,
+    73
+   ]
+  },
+  {
+   "id": "0.57:82",
+   "map": "0.57",
+   "tiles_count": 2,
+   "kind": "land",
+   "sample_tile": [
+    10,
+    75
+   ]
+  },
+  {
+   "id": "0.57:83",
+   "map": "0.57",
+   "tiles_count": 3,
+   "kind": "land",
+   "sample_tile": [
+    17,
+    75
+   ]
+  },
+  {
+   "id": "0.57:84",
+   "map": "0.57",
+   "tiles_count": 4,
+   "kind": "land",
+   "sample_tile": [
+    10,
+    79
+   ]
+  },
+  {
+   "id": "0.57:85",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    15,
+    79
+   ]
+  },
+  {
+   "id": "0.57:86",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    16,
+    79
+   ]
+  },
+  {
+   "id": "0.57:87",
+   "map": "0.57",
+   "tiles_count": 4,
+   "kind": "land",
+   "sample_tile": [
+    26,
+    79
+   ]
+  },
+  {
+   "id": "0.57:88",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    15,
+    80
+   ]
+  },
+  {
+   "id": "0.57:89",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    16,
+    80
+   ]
+  },
+  {
+   "id": "0.57:90",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    21,
+    80
+   ]
+  },
+  {
+   "id": "0.57:91",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    15,
+    81
+   ]
+  },
+  {
+   "id": "0.57:92",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    16,
+    81
+   ]
+  },
+  {
+   "id": "0.57:93",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    20,
+    81
+   ]
+  },
+  {
+   "id": "0.57:94",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    21,
+    81
+   ]
+  },
+  {
+   "id": "0.57:95",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    15,
+    82
+   ]
+  },
+  {
+   "id": "0.57:96",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    16,
+    82
+   ]
+  },
+  {
+   "id": "0.57:97",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    20,
+    82
+   ]
+  },
+  {
+   "id": "0.57:98",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    21,
+    82
+   ]
+  },
+  {
+   "id": "0.57:99",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    15,
+    83
+   ]
+  },
+  {
+   "id": "0.57:100",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    16,
+    83
+   ]
+  },
+  {
+   "id": "0.57:101",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    20,
+    83
+   ]
+  },
+  {
+   "id": "0.57:102",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    21,
+    83
+   ]
+  },
+  {
+   "id": "0.57:103",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    15,
+    84
+   ]
+  },
+  {
+   "id": "0.57:104",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    16,
+    84
+   ]
+  },
+  {
+   "id": "0.57:105",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    21,
+    84
+   ]
+  },
+  {
+   "id": "0.57:106",
+   "map": "0.57",
+   "tiles_count": 4,
+   "kind": "land",
+   "sample_tile": [
+    10,
+    85
+   ]
+  },
+  {
+   "id": "0.57:107",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    16,
+    85
+   ]
+  },
+  {
+   "id": "0.57:108",
+   "map": "0.57",
+   "tiles_count": 4,
+   "kind": "land",
+   "sample_tile": [
+    26,
+    85
+   ]
+  },
+  {
+   "id": "0.57:109",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    17,
+    87
+   ]
+  },
+  {
+   "id": "0.57:110",
+   "map": "0.57",
+   "tiles_count": 63,
+   "kind": "land",
+   "sample_tile": [
+    17,
+    89
+   ]
+  },
+  {
+   "id": "0.57:111",
+   "map": "0.57",
+   "tiles_count": 4,
+   "kind": "land",
+   "sample_tile": [
+    10,
+    91
+   ]
+  },
+  {
+   "id": "0.57:112",
+   "map": "0.57",
+   "tiles_count": 4,
+   "kind": "land",
+   "sample_tile": [
+    26,
+    91
+   ]
+  },
+  {
+   "id": "0.57:113",
+   "map": "0.57",
+   "tiles_count": 4,
+   "kind": "land",
+   "sample_tile": [
+    10,
+    97
+   ]
+  },
+  {
+   "id": "0.57:114",
+   "map": "0.57",
+   "tiles_count": 4,
+   "kind": "land",
+   "sample_tile": [
+    26,
+    97
+   ]
+  },
+  {
+   "id": "0.57:115",
+   "map": "0.57",
+   "tiles_count": 4,
+   "kind": "land",
+   "sample_tile": [
+    10,
+    103
+   ]
+  },
+  {
+   "id": "0.57:116",
+   "map": "0.57",
+   "tiles_count": 4,
+   "kind": "land",
+   "sample_tile": [
+    26,
+    103
+   ]
+  },
+  {
+   "id": "0.57:117",
+   "map": "0.57",
+   "tiles_count": 33,
+   "kind": "water",
+   "sample_tile": [
+    32,
+    103
+   ]
+  },
+  {
+   "id": "0.57:118",
+   "map": "0.57",
+   "tiles_count": 2,
+   "kind": "land",
+   "sample_tile": [
+    26,
+    109
+   ]
+  },
+  {
+   "id": "0.57:119",
+   "map": "0.57",
+   "tiles_count": 4,
+   "kind": "land",
+   "sample_tile": [
+    10,
+    113
+   ]
+  },
+  {
+   "id": "0.57:120",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    15,
+    113
+   ]
+  },
+  {
+   "id": "0.57:121",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    16,
+    113
+   ]
+  },
+  {
+   "id": "0.57:122",
+   "map": "0.57",
+   "tiles_count": 4,
+   "kind": "land",
+   "sample_tile": [
+    26,
+    113
+   ]
+  },
+  {
+   "id": "0.57:123",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    15,
+    114
+   ]
+  },
+  {
+   "id": "0.57:124",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    16,
+    114
+   ]
+  },
+  {
+   "id": "0.57:125",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    21,
+    114
+   ]
+  },
+  {
+   "id": "0.57:126",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    15,
+    115
+   ]
+  },
+  {
+   "id": "0.57:127",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    16,
+    115
+   ]
+  },
+  {
+   "id": "0.57:128",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    20,
+    115
+   ]
+  },
+  {
+   "id": "0.57:129",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    21,
+    115
+   ]
+  },
+  {
+   "id": "0.57:130",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    15,
+    116
+   ]
+  },
+  {
+   "id": "0.57:131",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    16,
+    116
+   ]
+  },
+  {
+   "id": "0.57:132",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    20,
+    116
+   ]
+  },
+  {
+   "id": "0.57:133",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    21,
+    116
+   ]
+  },
+  {
+   "id": "0.57:134",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    15,
+    117
+   ]
+  },
+  {
+   "id": "0.57:135",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    16,
+    117
+   ]
+  },
+  {
+   "id": "0.57:136",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    20,
+    117
+   ]
+  },
+  {
+   "id": "0.57:137",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    21,
+    117
+   ]
+  },
+  {
+   "id": "0.57:138",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    15,
+    118
+   ]
+  },
+  {
+   "id": "0.57:139",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    16,
+    118
+   ]
+  },
+  {
+   "id": "0.57:140",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    21,
+    118
+   ]
+  },
+  {
+   "id": "0.57:141",
+   "map": "0.57",
+   "tiles_count": 4,
+   "kind": "land",
+   "sample_tile": [
+    10,
+    119
+   ]
+  },
+  {
+   "id": "0.57:142",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    16,
+    119
+   ]
+  },
+  {
+   "id": "0.57:143",
+   "map": "0.57",
+   "tiles_count": 4,
+   "kind": "land",
+   "sample_tile": [
+    26,
+    119
+   ]
+  },
+  {
+   "id": "0.57:144",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    17,
+    121
+   ]
+  },
+  {
+   "id": "0.57:145",
+   "map": "0.57",
+   "tiles_count": 63,
+   "kind": "land",
+   "sample_tile": [
+    17,
+    123
+   ]
+  },
+  {
+   "id": "0.57:146",
+   "map": "0.57",
+   "tiles_count": 4,
+   "kind": "land",
+   "sample_tile": [
+    10,
+    125
+   ]
+  },
+  {
+   "id": "0.57:147",
+   "map": "0.57",
+   "tiles_count": 4,
+   "kind": "land",
+   "sample_tile": [
+    26,
+    125
+   ]
+  },
+  {
+   "id": "0.57:148",
+   "map": "0.57",
+   "tiles_count": 4,
+   "kind": "land",
+   "sample_tile": [
+    10,
+    131
+   ]
+  },
+  {
+   "id": "0.57:149",
+   "map": "0.57",
+   "tiles_count": 4,
+   "kind": "land",
+   "sample_tile": [
+    26,
+    131
+   ]
+  },
+  {
+   "id": "0.57:150",
+   "map": "0.57",
+   "tiles_count": 4,
+   "kind": "land",
+   "sample_tile": [
+    10,
+    137
+   ]
+  },
+  {
+   "id": "0.57:151",
+   "map": "0.57",
+   "tiles_count": 4,
+   "kind": "land",
+   "sample_tile": [
+    26,
+    137
+   ]
+  },
+  {
+   "id": "0.57:152",
+   "map": "0.57",
+   "tiles_count": 4,
+   "kind": "land",
+   "sample_tile": [
+    10,
+    143
+   ]
+  },
+  {
+   "id": "0.57:153",
    "map": "0.57",
    "tiles_count": 4,
    "kind": "land",
    "sample_tile": [
     26,
     143
+   ]
+  },
+  {
+   "id": "0.57:154",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    22,
+    145
+   ]
+  },
+  {
+   "id": "0.57:155",
+   "map": "0.57",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    24,
+    145
    ]
   },
   {
@@ -12953,7 +14783,7 @@
   {
    "id": "0.63:9",
    "map": "0.63",
-   "tiles_count": 8,
+   "tiles_count": 1,
    "kind": "land",
    "sample_tile": [
     7,
@@ -12963,6 +14793,16 @@
   {
    "id": "0.63:10",
    "map": "0.63",
+   "tiles_count": 7,
+   "kind": "land",
+   "sample_tile": [
+    8,
+    81
+   ]
+  },
+  {
+   "id": "0.63:11",
+   "map": "0.63",
    "tiles_count": 1,
    "kind": "land",
    "sample_tile": [
@@ -12971,7 +14811,7 @@
    ]
   },
   {
-   "id": "0.63:11",
+   "id": "0.63:12",
    "map": "0.63",
    "tiles_count": 142,
    "kind": "water",
@@ -12981,7 +14821,7 @@
    ]
   },
   {
-   "id": "0.63:12",
+   "id": "0.63:13",
    "map": "0.63",
    "tiles_count": 17,
    "kind": "land",
@@ -12991,7 +14831,7 @@
    ]
   },
   {
-   "id": "0.63:13",
+   "id": "0.63:14",
    "map": "0.63",
    "tiles_count": 22,
    "kind": "land",
@@ -13001,7 +14841,7 @@
    ]
   },
   {
-   "id": "0.63:14",
+   "id": "0.63:15",
    "map": "0.63",
    "tiles_count": 30,
    "kind": "land",
@@ -13011,9 +14851,9 @@
    ]
   },
   {
-   "id": "0.63:15",
+   "id": "0.63:16",
    "map": "0.63",
-   "tiles_count": 8,
+   "tiles_count": 1,
    "kind": "land",
    "sample_tile": [
     13,
@@ -13021,7 +14861,17 @@
    ]
   },
   {
-   "id": "0.63:16",
+   "id": "0.63:17",
+   "map": "0.63",
+   "tiles_count": 7,
+   "kind": "land",
+   "sample_tile": [
+    14,
+    99
+   ]
+  },
+  {
+   "id": "0.63:18",
    "map": "0.63",
    "tiles_count": 1,
    "kind": "land",
@@ -13031,7 +14881,7 @@
    ]
   },
   {
-   "id": "0.63:17",
+   "id": "0.63:19",
    "map": "0.63",
    "tiles_count": 99,
    "kind": "water",
@@ -13041,7 +14891,7 @@
    ]
   },
   {
-   "id": "0.63:18",
+   "id": "0.63:20",
    "map": "0.63",
    "tiles_count": 15,
    "kind": "land",
@@ -13051,7 +14901,7 @@
    ]
   },
   {
-   "id": "0.63:19",
+   "id": "0.63:21",
    "map": "0.63",
    "tiles_count": 11,
    "kind": "land",
@@ -13061,7 +14911,7 @@
    ]
   },
   {
-   "id": "0.63:20",
+   "id": "0.63:22",
    "map": "0.63",
    "tiles_count": 202,
    "kind": "land",
@@ -13071,7 +14921,7 @@
    ]
   },
   {
-   "id": "0.63:21",
+   "id": "0.63:23",
    "map": "0.63",
    "tiles_count": 5,
    "kind": "water",
@@ -13081,7 +14931,7 @@
    ]
   },
   {
-   "id": "0.63:22",
+   "id": "0.63:24",
    "map": "0.63",
    "tiles_count": 89,
    "kind": "land",
@@ -13091,7 +14941,7 @@
    ]
   },
   {
-   "id": "0.63:23",
+   "id": "0.63:25",
    "map": "0.63",
    "tiles_count": 5,
    "kind": "water",
@@ -13101,7 +14951,7 @@
    ]
   },
   {
-   "id": "0.63:24",
+   "id": "0.63:26",
    "map": "0.63",
    "tiles_count": 66,
    "kind": "land",
@@ -13111,7 +14961,7 @@
    ]
   },
   {
-   "id": "0.63:25",
+   "id": "0.63:27",
    "map": "0.63",
    "tiles_count": 40,
    "kind": "land",
@@ -13121,7 +14971,7 @@
    ]
   },
   {
-   "id": "0.63:26",
+   "id": "0.63:28",
    "map": "0.63",
    "tiles_count": 4,
    "kind": "land",
@@ -13131,7 +14981,7 @@
    ]
   },
   {
-   "id": "0.63:27",
+   "id": "0.63:29",
    "map": "0.63",
    "tiles_count": 1,
    "kind": "land",
@@ -13141,7 +14991,7 @@
    ]
   },
   {
-   "id": "0.63:28",
+   "id": "0.63:30",
    "map": "0.63",
    "tiles_count": 10,
    "kind": "land",
@@ -14213,7 +16063,7 @@
   {
    "id": "2.1:0",
    "map": "2.1",
-   "tiles_count": 4,
+   "tiles_count": 2,
    "kind": "land",
    "sample_tile": [
     1,
@@ -14232,6 +16082,26 @@
   },
   {
    "id": "2.1:2",
+   "map": "2.1",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    0,
+    3
+   ]
+  },
+  {
+   "id": "2.1:3",
+   "map": "2.1",
+   "tiles_count": 1,
+   "kind": "water",
+   "sample_tile": [
+    1,
+    3
+   ]
+  },
+  {
+   "id": "2.1:4",
    "map": "2.1",
    "tiles_count": 1,
    "kind": "water",
@@ -14283,7 +16153,7 @@
   {
    "id": "3.1:0",
    "map": "3.1",
-   "tiles_count": 4,
+   "tiles_count": 2,
    "kind": "land",
    "sample_tile": [
     1,
@@ -14302,6 +16172,26 @@
   },
   {
    "id": "3.1:2",
+   "map": "3.1",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    0,
+    3
+   ]
+  },
+  {
+   "id": "3.1:3",
+   "map": "3.1",
+   "tiles_count": 1,
+   "kind": "water",
+   "sample_tile": [
+    1,
+    3
+   ]
+  },
+  {
+   "id": "3.1:4",
    "map": "3.1",
    "tiles_count": 2,
    "kind": "water",
@@ -14413,7 +16303,7 @@
   {
    "id": "4.1:0",
    "map": "4.1",
-   "tiles_count": 4,
+   "tiles_count": 2,
    "kind": "land",
    "sample_tile": [
     1,
@@ -14432,6 +16322,26 @@
   },
   {
    "id": "4.1:2",
+   "map": "4.1",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    0,
+    3
+   ]
+  },
+  {
+   "id": "4.1:3",
+   "map": "4.1",
+   "tiles_count": 1,
+   "kind": "water",
+   "sample_tile": [
+    1,
+    3
+   ]
+  },
+  {
+   "id": "4.1:4",
    "map": "4.1",
    "tiles_count": 1,
    "kind": "water",
@@ -15783,7 +17693,7 @@
   {
    "id": "6.1:0",
    "map": "6.1",
-   "tiles_count": 4,
+   "tiles_count": 2,
    "kind": "land",
    "sample_tile": [
     1,
@@ -15802,6 +17712,26 @@
   },
   {
    "id": "6.1:2",
+   "map": "6.1",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    0,
+    3
+   ]
+  },
+  {
+   "id": "6.1:3",
+   "map": "6.1",
+   "tiles_count": 1,
+   "kind": "water",
+   "sample_tile": [
+    1,
+    3
+   ]
+  },
+  {
+   "id": "6.1:4",
    "map": "6.1",
    "tiles_count": 2,
    "kind": "water",
@@ -16893,7 +18823,7 @@
   {
    "id": "7.3:0",
    "map": "7.3",
-   "tiles_count": 4,
+   "tiles_count": 2,
    "kind": "land",
    "sample_tile": [
     1,
@@ -16912,6 +18842,26 @@
   },
   {
    "id": "7.3:2",
+   "map": "7.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    0,
+    3
+   ]
+  },
+  {
+   "id": "7.3:3",
+   "map": "7.3",
+   "tiles_count": 1,
+   "kind": "water",
+   "sample_tile": [
+    1,
+    3
+   ]
+  },
+  {
+   "id": "7.3:4",
    "map": "7.3",
    "tiles_count": 2,
    "kind": "water",
@@ -17063,7 +19013,7 @@
   {
    "id": "7.9:0",
    "map": "7.9",
-   "tiles_count": 143,
+   "tiles_count": 40,
    "kind": "land",
    "sample_tile": [
     3,
@@ -17073,6 +19023,16 @@
   {
    "id": "7.9:1",
    "map": "7.9",
+   "tiles_count": 102,
+   "kind": "land",
+   "sample_tile": [
+    6,
+    3
+   ]
+  },
+  {
+   "id": "7.9:2",
+   "map": "7.9",
    "tiles_count": 123,
    "kind": "land",
    "sample_tile": [
@@ -17081,7 +19041,7 @@
    ]
   },
   {
-   "id": "7.9:2",
+   "id": "7.9:3",
    "map": "7.9",
    "tiles_count": 119,
    "kind": "land",
@@ -17091,7 +19051,7 @@
    ]
   },
   {
-   "id": "7.9:3",
+   "id": "7.9:4",
    "map": "7.9",
    "tiles_count": 18,
    "kind": "land",
@@ -17101,9 +19061,9 @@
    ]
   },
   {
-   "id": "7.9:4",
+   "id": "7.9:5",
    "map": "7.9",
-   "tiles_count": 153,
+   "tiles_count": 144,
    "kind": "land",
    "sample_tile": [
     97,
@@ -17111,7 +19071,7 @@
    ]
   },
   {
-   "id": "7.9:5",
+   "id": "7.9:6",
    "map": "7.9",
    "tiles_count": 155,
    "kind": "land",
@@ -17121,7 +19081,7 @@
    ]
   },
   {
-   "id": "7.9:6",
+   "id": "7.9:7",
    "map": "7.9",
    "tiles_count": 250,
    "kind": "land",
@@ -17131,13 +19091,53 @@
    ]
   },
   {
-   "id": "7.9:7",
+   "id": "7.9:8",
    "map": "7.9",
-   "tiles_count": 41,
+   "tiles_count": 1,
+   "kind": "water",
+   "sample_tile": [
+    5,
+    4
+   ]
+  },
+  {
+   "id": "7.9:9",
+   "map": "7.9",
+   "tiles_count": 8,
+   "kind": "land",
+   "sample_tile": [
+    95,
+    7
+   ]
+  },
+  {
+   "id": "7.9:10",
+   "map": "7.9",
+   "tiles_count": 1,
+   "kind": "water",
+   "sample_tile": [
+    96,
+    7
+   ]
+  },
+  {
+   "id": "7.9:11",
+   "map": "7.9",
+   "tiles_count": 40,
    "kind": "land",
    "sample_tile": [
     126,
     8
+   ]
+  },
+  {
+   "id": "7.9:12",
+   "map": "7.9",
+   "tiles_count": 1,
+   "kind": "water",
+   "sample_tile": [
+    129,
+    11
    ]
   },
   {
@@ -17463,7 +19463,7 @@
   {
    "id": "10.1:0",
    "map": "10.1",
-   "tiles_count": 4,
+   "tiles_count": 2,
    "kind": "land",
    "sample_tile": [
     1,
@@ -17482,6 +19482,26 @@
   },
   {
    "id": "10.1:2",
+   "map": "10.1",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    0,
+    3
+   ]
+  },
+  {
+   "id": "10.1:3",
+   "map": "10.1",
+   "tiles_count": 1,
+   "kind": "water",
+   "sample_tile": [
+    1,
+    3
+   ]
+  },
+  {
+   "id": "10.1:4",
    "map": "10.1",
    "tiles_count": 2,
    "kind": "water",
@@ -18143,7 +20163,7 @@
   {
    "id": "14.5:0",
    "map": "14.5",
-   "tiles_count": 110,
+   "tiles_count": 88,
    "kind": "land",
    "sample_tile": [
     1,
@@ -18153,7 +20173,7 @@
   {
    "id": "14.5:1",
    "map": "14.5",
-   "tiles_count": 85,
+   "tiles_count": 82,
    "kind": "land",
    "sample_tile": [
     5,
@@ -18163,10 +20183,70 @@
   {
    "id": "14.5:2",
    "map": "14.5",
+   "tiles_count": 16,
+   "kind": "land",
+   "sample_tile": [
+    6,
+    6
+   ]
+  },
+  {
+   "id": "14.5:3",
+   "map": "14.5",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    9,
+    8
+   ]
+  },
+  {
+   "id": "14.5:4",
+   "map": "14.5",
+   "tiles_count": 1,
+   "kind": "water",
+   "sample_tile": [
+    9,
+    9
+   ]
+  },
+  {
+   "id": "14.5:5",
+   "map": "14.5",
+   "tiles_count": 5,
+   "kind": "land",
+   "sample_tile": [
+    5,
+    10
+   ]
+  },
+  {
+   "id": "14.5:6",
+   "map": "14.5",
+   "tiles_count": 1,
+   "kind": "water",
+   "sample_tile": [
+    8,
+    10
+   ]
+  },
+  {
+   "id": "14.5:7",
+   "map": "14.5",
    "tiles_count": 4,
    "kind": "land",
    "sample_tile": [
     6,
+    11
+   ]
+  },
+  {
+   "id": "14.5:8",
+   "map": "14.5",
+   "tiles_count": 1,
+   "kind": "water",
+   "sample_tile": [
+    10,
     11
    ]
   },
@@ -19033,7 +21113,7 @@
   {
    "id": "17.10:0",
    "map": "17.10",
-   "tiles_count": 115,
+   "tiles_count": 113,
    "kind": "land",
    "sample_tile": [
     4,
@@ -19042,6 +21122,16 @@
   },
   {
    "id": "17.10:1",
+   "map": "17.10",
+   "tiles_count": 2,
+   "kind": "water",
+   "sample_tile": [
+    11,
+    6
+   ]
+  },
+  {
+   "id": "17.10:2",
    "map": "17.10",
    "tiles_count": 9,
    "kind": "land",
@@ -22153,7 +24243,7 @@
   {
    "id": "24.5:0",
    "map": "24.5",
-   "tiles_count": 333,
+   "tiles_count": 331,
    "kind": "land",
    "sample_tile": [
     20,
@@ -22184,6 +24274,26 @@
    "id": "24.5:3",
    "map": "24.5",
    "tiles_count": 1,
+   "kind": "water",
+   "sample_tile": [
+    38,
+    17
+   ]
+  },
+  {
+   "id": "24.5:4",
+   "map": "24.5",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    39,
+    17
+   ]
+  },
+  {
+   "id": "24.5:5",
+   "map": "24.5",
+   "tiles_count": 1,
    "kind": "land",
    "sample_tile": [
     4,
@@ -22191,7 +24301,7 @@
    ]
   },
   {
-   "id": "24.5:4",
+   "id": "24.5:6",
    "map": "24.5",
    "tiles_count": 1,
    "kind": "land",
@@ -22201,7 +24311,7 @@
    ]
   },
   {
-   "id": "24.5:5",
+   "id": "24.5:7",
    "map": "24.5",
    "tiles_count": 86,
    "kind": "land",
@@ -22211,7 +24321,7 @@
    ]
   },
   {
-   "id": "24.5:6",
+   "id": "24.5:8",
    "map": "24.5",
    "tiles_count": 4,
    "kind": "land",
@@ -22221,7 +24331,7 @@
    ]
   },
   {
-   "id": "24.5:7",
+   "id": "24.5:9",
    "map": "24.5",
    "tiles_count": 1,
    "kind": "land",
@@ -22231,7 +24341,7 @@
    ]
   },
   {
-   "id": "24.5:8",
+   "id": "24.5:10",
    "map": "24.5",
    "tiles_count": 43,
    "kind": "water",
@@ -22241,7 +24351,7 @@
    ]
   },
   {
-   "id": "24.5:9",
+   "id": "24.5:11",
    "map": "24.5",
    "tiles_count": 11,
    "kind": "land",
@@ -22251,7 +24361,7 @@
    ]
   },
   {
-   "id": "24.5:10",
+   "id": "24.5:12",
    "map": "24.5",
    "tiles_count": 11,
    "kind": "land",
@@ -22261,7 +24371,7 @@
    ]
   },
   {
-   "id": "24.5:11",
+   "id": "24.5:13",
    "map": "24.5",
    "tiles_count": 1,
    "kind": "land",
@@ -22271,7 +24381,7 @@
    ]
   },
   {
-   "id": "24.5:12",
+   "id": "24.5:14",
    "map": "24.5",
    "tiles_count": 1,
    "kind": "land",
@@ -22281,7 +24391,7 @@
    ]
   },
   {
-   "id": "24.5:13",
+   "id": "24.5:15",
    "map": "24.5",
    "tiles_count": 42,
    "kind": "land",
@@ -22291,7 +24401,7 @@
    ]
   },
   {
-   "id": "24.5:14",
+   "id": "24.5:16",
    "map": "24.5",
    "tiles_count": 122,
    "kind": "land",
@@ -22301,7 +24411,7 @@
    ]
   },
   {
-   "id": "24.5:15",
+   "id": "24.5:17",
    "map": "24.5",
    "tiles_count": 1,
    "kind": "land",
@@ -25053,7 +27163,7 @@
   {
    "id": "24.18:12",
    "map": "24.18",
-   "tiles_count": 39,
+   "tiles_count": 38,
    "kind": "land",
    "sample_tile": [
     16,
@@ -25092,6 +27202,16 @@
   },
   {
    "id": "24.18:16",
+   "map": "24.18",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    18,
+    23
+   ]
+  },
+  {
+   "id": "24.18:17",
    "map": "24.18",
    "tiles_count": 5,
    "kind": "land",
@@ -37293,7 +39413,7 @@
   {
    "id": "24.38:53",
    "map": "24.38",
-   "tiles_count": 85,
+   "tiles_count": 83,
    "kind": "land",
    "sample_tile": [
     48,
@@ -37323,6 +39443,16 @@
   {
    "id": "24.38:56",
    "map": "24.38",
+   "tiles_count": 2,
+   "kind": "land",
+   "sample_tile": [
+    55,
+    49
+   ]
+  },
+  {
+   "id": "24.38:57",
+   "map": "24.38",
    "tiles_count": 1,
    "kind": "land",
    "sample_tile": [
@@ -37331,7 +39461,7 @@
    ]
   },
   {
-   "id": "24.38:57",
+   "id": "24.38:58",
    "map": "24.38",
    "tiles_count": 9,
    "kind": "land",
@@ -37341,7 +39471,7 @@
    ]
   },
   {
-   "id": "24.38:58",
+   "id": "24.38:59",
    "map": "24.38",
    "tiles_count": 14,
    "kind": "land",
@@ -37351,7 +39481,7 @@
    ]
   },
   {
-   "id": "24.38:59",
+   "id": "24.38:60",
    "map": "24.38",
    "tiles_count": 10,
    "kind": "land",
@@ -37361,7 +39491,7 @@
    ]
   },
   {
-   "id": "24.38:60",
+   "id": "24.38:61",
    "map": "24.38",
    "tiles_count": 6,
    "kind": "land",
@@ -37371,7 +39501,7 @@
    ]
   },
   {
-   "id": "24.38:61",
+   "id": "24.38:62",
    "map": "24.38",
    "tiles_count": 13,
    "kind": "land",
@@ -37381,7 +39511,7 @@
    ]
   },
   {
-   "id": "24.38:62",
+   "id": "24.38:63",
    "map": "24.38",
    "tiles_count": 18,
    "kind": "land",
@@ -37391,7 +39521,7 @@
    ]
   },
   {
-   "id": "24.38:63",
+   "id": "24.38:64",
    "map": "24.38",
    "tiles_count": 1,
    "kind": "land",
@@ -37401,7 +39531,7 @@
    ]
   },
   {
-   "id": "24.38:64",
+   "id": "24.38:65",
    "map": "24.38",
    "tiles_count": 304,
    "kind": "land",
@@ -37411,7 +39541,7 @@
    ]
   },
   {
-   "id": "24.38:65",
+   "id": "24.38:66",
    "map": "24.38",
    "tiles_count": 18,
    "kind": "land",
@@ -37421,7 +39551,7 @@
    ]
   },
   {
-   "id": "24.38:66",
+   "id": "24.38:67",
    "map": "24.38",
    "tiles_count": 9,
    "kind": "land",
@@ -37431,7 +39561,7 @@
    ]
   },
   {
-   "id": "24.38:67",
+   "id": "24.38:68",
    "map": "24.38",
    "tiles_count": 9,
    "kind": "land",
@@ -37441,7 +39571,7 @@
    ]
   },
   {
-   "id": "24.38:68",
+   "id": "24.38:69",
    "map": "24.38",
    "tiles_count": 22,
    "kind": "land",
@@ -37451,7 +39581,7 @@
    ]
   },
   {
-   "id": "24.38:69",
+   "id": "24.38:70",
    "map": "24.38",
    "tiles_count": 1,
    "kind": "water",
@@ -37461,7 +39591,7 @@
    ]
   },
   {
-   "id": "24.38:70",
+   "id": "24.38:71",
    "map": "24.38",
    "tiles_count": 2,
    "kind": "land",
@@ -37471,7 +39601,7 @@
    ]
   },
   {
-   "id": "24.38:71",
+   "id": "24.38:72",
    "map": "24.38",
    "tiles_count": 2,
    "kind": "land",
@@ -45553,7 +47683,7 @@
   {
    "id": "24.76:10",
    "map": "24.76",
-   "tiles_count": 56,
+   "tiles_count": 1,
    "kind": "land",
    "sample_tile": [
     48,
@@ -45563,6 +47693,16 @@
   {
    "id": "24.76:11",
    "map": "24.76",
+   "tiles_count": 55,
+   "kind": "land",
+   "sample_tile": [
+    47,
+    25
+   ]
+  },
+  {
+   "id": "24.76:12",
+   "map": "24.76",
    "tiles_count": 72,
    "kind": "land",
    "sample_tile": [
@@ -45571,7 +47711,7 @@
    ]
   },
   {
-   "id": "24.76:12",
+   "id": "24.76:13",
    "map": "24.76",
    "tiles_count": 15,
    "kind": "land",
@@ -45581,7 +47721,7 @@
    ]
   },
   {
-   "id": "24.76:13",
+   "id": "24.76:14",
    "map": "24.76",
    "tiles_count": 6,
    "kind": "land",
@@ -45591,7 +47731,7 @@
    ]
   },
   {
-   "id": "24.76:14",
+   "id": "24.76:15",
    "map": "24.76",
    "tiles_count": 1,
    "kind": "land",
@@ -45601,7 +47741,7 @@
    ]
   },
   {
-   "id": "24.76:15",
+   "id": "24.76:16",
    "map": "24.76",
    "tiles_count": 1,
    "kind": "land",
@@ -45611,7 +47751,7 @@
    ]
   },
   {
-   "id": "24.76:16",
+   "id": "24.76:17",
    "map": "24.76",
    "tiles_count": 1,
    "kind": "land",
@@ -45621,7 +47761,7 @@
    ]
   },
   {
-   "id": "24.76:17",
+   "id": "24.76:18",
    "map": "24.76",
    "tiles_count": 1,
    "kind": "land",
@@ -45631,7 +47771,7 @@
    ]
   },
   {
-   "id": "24.76:18",
+   "id": "24.76:19",
    "map": "24.76",
    "tiles_count": 4,
    "kind": "land",
@@ -45641,7 +47781,7 @@
    ]
   },
   {
-   "id": "24.76:19",
+   "id": "24.76:20",
    "map": "24.76",
    "tiles_count": 7,
    "kind": "land",
@@ -45651,7 +47791,7 @@
    ]
   },
   {
-   "id": "24.76:20",
+   "id": "24.76:21",
    "map": "24.76",
    "tiles_count": 1,
    "kind": "land",
@@ -45661,7 +47801,7 @@
    ]
   },
   {
-   "id": "24.76:21",
+   "id": "24.76:22",
    "map": "24.76",
    "tiles_count": 3,
    "kind": "land",
@@ -45671,7 +47811,7 @@
    ]
   },
   {
-   "id": "24.76:22",
+   "id": "24.76:23",
    "map": "24.76",
    "tiles_count": 1,
    "kind": "land",
@@ -45681,7 +47821,7 @@
    ]
   },
   {
-   "id": "24.76:23",
+   "id": "24.76:24",
    "map": "24.76",
    "tiles_count": 76,
    "kind": "land",
@@ -45691,7 +47831,7 @@
    ]
   },
   {
-   "id": "24.76:24",
+   "id": "24.76:25",
    "map": "24.76",
    "tiles_count": 6,
    "kind": "land",
@@ -45701,7 +47841,7 @@
    ]
   },
   {
-   "id": "24.76:25",
+   "id": "24.76:26",
    "map": "24.76",
    "tiles_count": 48,
    "kind": "land",
@@ -47163,7 +49303,7 @@
   {
    "id": "26.2:0",
    "map": "26.2",
-   "tiles_count": 4,
+   "tiles_count": 2,
    "kind": "land",
    "sample_tile": [
     4,
@@ -47182,6 +49322,26 @@
   },
   {
    "id": "26.2:2",
+   "map": "26.2",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    3,
+    9
+   ]
+  },
+  {
+   "id": "26.2:3",
+   "map": "26.2",
+   "tiles_count": 1,
+   "kind": "water",
+   "sample_tile": [
+    4,
+    9
+   ]
+  },
+  {
+   "id": "26.2:4",
    "map": "26.2",
    "tiles_count": 2,
    "kind": "water",
@@ -47383,7 +49543,7 @@
   {
    "id": "26.9:12",
    "map": "26.9",
-   "tiles_count": 10,
+   "tiles_count": 8,
    "kind": "land",
    "sample_tile": [
     21,
@@ -47402,6 +49562,26 @@
   },
   {
    "id": "26.9:14",
+   "map": "26.9",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    22,
+    22
+   ]
+  },
+  {
+   "id": "26.9:15",
+   "map": "26.9",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    23,
+    22
+   ]
+  },
+  {
+   "id": "26.9:16",
    "map": "26.9",
    "tiles_count": 6,
    "kind": "water",
@@ -58493,7 +60673,7 @@
   {
    "id": "28.1:3",
    "map": "28.1",
-   "tiles_count": 754,
+   "tiles_count": 300,
    "kind": "land",
    "sample_tile": [
     4,
@@ -58523,6 +60703,36 @@
   {
    "id": "28.1:6",
    "map": "28.1",
+   "tiles_count": 441,
+   "kind": "land",
+   "sample_tile": [
+    43,
+    5
+   ]
+  },
+  {
+   "id": "28.1:7",
+   "map": "28.1",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    25,
+    7
+   ]
+  },
+  {
+   "id": "28.1:8",
+   "map": "28.1",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    25,
+    8
+   ]
+  },
+  {
+   "id": "28.1:9",
+   "map": "28.1",
    "tiles_count": 1,
    "kind": "land",
    "sample_tile": [
@@ -58531,7 +60741,17 @@
    ]
   },
   {
-   "id": "28.1:7",
+   "id": "28.1:10",
+   "map": "28.1",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    25,
+    9
+   ]
+  },
+  {
+   "id": "28.1:11",
    "map": "28.1",
    "tiles_count": 2,
    "kind": "land",
@@ -58541,7 +60761,27 @@
    ]
   },
   {
-   "id": "28.1:8",
+   "id": "28.1:12",
+   "map": "28.1",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    25,
+    10
+   ]
+  },
+  {
+   "id": "28.1:13",
+   "map": "28.1",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    31,
+    10
+   ]
+  },
+  {
+   "id": "28.1:14",
    "map": "28.1",
    "tiles_count": 2,
    "kind": "land",
@@ -58551,7 +60791,57 @@
    ]
   },
   {
-   "id": "28.1:9",
+   "id": "28.1:15",
+   "map": "28.1",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    25,
+    11
+   ]
+  },
+  {
+   "id": "28.1:16",
+   "map": "28.1",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    31,
+    11
+   ]
+  },
+  {
+   "id": "28.1:17",
+   "map": "28.1",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    25,
+    12
+   ]
+  },
+  {
+   "id": "28.1:18",
+   "map": "28.1",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    25,
+    13
+   ]
+  },
+  {
+   "id": "28.1:19",
+   "map": "28.1",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    25,
+    14
+   ]
+  },
+  {
+   "id": "28.1:20",
    "map": "28.1",
    "tiles_count": 6,
    "kind": "land",
@@ -58561,7 +60851,7 @@
    ]
   },
   {
-   "id": "28.1:10",
+   "id": "28.1:21",
    "map": "28.1",
    "tiles_count": 49,
    "kind": "land",
@@ -58571,7 +60861,7 @@
    ]
   },
   {
-   "id": "28.1:11",
+   "id": "28.1:22",
    "map": "28.1",
    "tiles_count": 4,
    "kind": "land",
@@ -58581,7 +60871,7 @@
    ]
   },
   {
-   "id": "28.1:12",
+   "id": "28.1:23",
    "map": "28.1",
    "tiles_count": 122,
    "kind": "land",
@@ -58591,7 +60881,7 @@
    ]
   },
   {
-   "id": "28.1:13",
+   "id": "28.1:24",
    "map": "28.1",
    "tiles_count": 24,
    "kind": "land",
@@ -58601,7 +60891,7 @@
    ]
   },
   {
-   "id": "28.1:14",
+   "id": "28.1:25",
    "map": "28.1",
    "tiles_count": 1,
    "kind": "land",
@@ -58611,7 +60901,7 @@
    ]
   },
   {
-   "id": "28.1:15",
+   "id": "28.1:26",
    "map": "28.1",
    "tiles_count": 20,
    "kind": "land",
@@ -58621,7 +60911,7 @@
    ]
   },
   {
-   "id": "28.1:16",
+   "id": "28.1:27",
    "map": "28.1",
    "tiles_count": 7,
    "kind": "land",
@@ -58631,7 +60921,7 @@
    ]
   },
   {
-   "id": "28.1:17",
+   "id": "28.1:28",
    "map": "28.1",
    "tiles_count": 12,
    "kind": "land",
@@ -58641,7 +60931,7 @@
    ]
   },
   {
-   "id": "28.1:18",
+   "id": "28.1:29",
    "map": "28.1",
    "tiles_count": 18,
    "kind": "land",
@@ -58651,7 +60941,7 @@
    ]
   },
   {
-   "id": "28.1:19",
+   "id": "28.1:30",
    "map": "28.1",
    "tiles_count": 5,
    "kind": "land",
@@ -58661,7 +60951,7 @@
    ]
   },
   {
-   "id": "28.1:20",
+   "id": "28.1:31",
    "map": "28.1",
    "tiles_count": 37,
    "kind": "land",
@@ -58671,7 +60961,7 @@
    ]
   },
   {
-   "id": "28.1:21",
+   "id": "28.1:32",
    "map": "28.1",
    "tiles_count": 6,
    "kind": "land",
@@ -58681,7 +60971,37 @@
    ]
   },
   {
-   "id": "28.1:22",
+   "id": "28.1:33",
+   "map": "28.1",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    11,
+    32
+   ]
+  },
+  {
+   "id": "28.1:34",
+   "map": "28.1",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    11,
+    33
+   ]
+  },
+  {
+   "id": "28.1:35",
+   "map": "28.1",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    11,
+    34
+   ]
+  },
+  {
+   "id": "28.1:36",
    "map": "28.1",
    "tiles_count": 46,
    "kind": "land",
@@ -58691,7 +61011,7 @@
    ]
   },
   {
-   "id": "28.1:23",
+   "id": "28.1:37",
    "map": "28.1",
    "tiles_count": 2,
    "kind": "land",
@@ -58743,7 +61063,7 @@
   {
    "id": "28.2:4",
    "map": "28.2",
-   "tiles_count": 1300,
+   "tiles_count": 987,
    "kind": "land",
    "sample_tile": [
     12,
@@ -58863,6 +61183,16 @@
   {
    "id": "28.2:16",
    "map": "28.2",
+   "tiles_count": 123,
+   "kind": "land",
+   "sample_tile": [
+    26,
+    4
+   ]
+  },
+  {
+   "id": "28.2:17",
+   "map": "28.2",
    "tiles_count": 1,
    "kind": "land",
    "sample_tile": [
@@ -58871,7 +61201,7 @@
    ]
   },
   {
-   "id": "28.2:17",
+   "id": "28.2:18",
    "map": "28.2",
    "tiles_count": 1,
    "kind": "land",
@@ -58881,7 +61211,7 @@
    ]
   },
   {
-   "id": "28.2:18",
+   "id": "28.2:19",
    "map": "28.2",
    "tiles_count": 1,
    "kind": "land",
@@ -58891,7 +61221,7 @@
    ]
   },
   {
-   "id": "28.2:19",
+   "id": "28.2:20",
    "map": "28.2",
    "tiles_count": 1,
    "kind": "land",
@@ -58901,7 +61231,7 @@
    ]
   },
   {
-   "id": "28.2:20",
+   "id": "28.2:21",
    "map": "28.2",
    "tiles_count": 1,
    "kind": "land",
@@ -58911,7 +61241,7 @@
    ]
   },
   {
-   "id": "28.2:21",
+   "id": "28.2:22",
    "map": "28.2",
    "tiles_count": 2,
    "kind": "land",
@@ -58921,7 +61251,7 @@
    ]
   },
   {
-   "id": "28.2:22",
+   "id": "28.2:23",
    "map": "28.2",
    "tiles_count": 1,
    "kind": "land",
@@ -58931,7 +61261,7 @@
    ]
   },
   {
-   "id": "28.2:23",
+   "id": "28.2:24",
    "map": "28.2",
    "tiles_count": 1,
    "kind": "land",
@@ -58941,7 +61271,7 @@
    ]
   },
   {
-   "id": "28.2:24",
+   "id": "28.2:25",
    "map": "28.2",
    "tiles_count": 1,
    "kind": "land",
@@ -58951,22 +61281,12 @@
    ]
   },
   {
-   "id": "28.2:25",
+   "id": "28.2:26",
    "map": "28.2",
    "tiles_count": 3,
    "kind": "land",
    "sample_tile": [
     12,
-    14
-   ]
-  },
-  {
-   "id": "28.2:26",
-   "map": "28.2",
-   "tiles_count": 2,
-   "kind": "land",
-   "sample_tile": [
-    69,
     14
    ]
   },
@@ -58976,7 +61296,7 @@
    "tiles_count": 2,
    "kind": "land",
    "sample_tile": [
-    72,
+    69,
     14
    ]
   },
@@ -58986,12 +61306,92 @@
    "tiles_count": 2,
    "kind": "land",
    "sample_tile": [
+    72,
+    14
+   ]
+  },
+  {
+   "id": "28.2:29",
+   "map": "28.2",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    46,
+    15
+   ]
+  },
+  {
+   "id": "28.2:30",
+   "map": "28.2",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    54,
+    15
+   ]
+  },
+  {
+   "id": "28.2:31",
+   "map": "28.2",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    46,
+    16
+   ]
+  },
+  {
+   "id": "28.2:32",
+   "map": "28.2",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    54,
+    16
+   ]
+  },
+  {
+   "id": "28.2:33",
+   "map": "28.2",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    46,
+    17
+   ]
+  },
+  {
+   "id": "28.2:34",
+   "map": "28.2",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    54,
+    17
+   ]
+  },
+  {
+   "id": "28.2:35",
+   "map": "28.2",
+   "tiles_count": 140,
+   "kind": "land",
+   "sample_tile": [
+    69,
+    17
+   ]
+  },
+  {
+   "id": "28.2:36",
+   "map": "28.2",
+   "tiles_count": 2,
+   "kind": "land",
+   "sample_tile": [
     73,
     17
    ]
   },
   {
-   "id": "28.2:29",
+   "id": "28.2:37",
    "map": "28.2",
    "tiles_count": 7,
    "kind": "land",
@@ -59001,7 +61401,7 @@
    ]
   },
   {
-   "id": "28.2:30",
+   "id": "28.2:38",
    "map": "28.2",
    "tiles_count": 26,
    "kind": "water",
@@ -59011,7 +61411,7 @@
    ]
   },
   {
-   "id": "28.2:31",
+   "id": "28.2:39",
    "map": "28.2",
    "tiles_count": 5,
    "kind": "land",
@@ -59021,7 +61421,7 @@
    ]
   },
   {
-   "id": "28.2:32",
+   "id": "28.2:40",
    "map": "28.2",
    "tiles_count": 2,
    "kind": "land",
@@ -59031,7 +61431,7 @@
    ]
   },
   {
-   "id": "28.2:33",
+   "id": "28.2:41",
    "map": "28.2",
    "tiles_count": 9,
    "kind": "land",
@@ -59041,7 +61441,7 @@
    ]
   },
   {
-   "id": "28.2:34",
+   "id": "28.2:42",
    "map": "28.2",
    "tiles_count": 82,
    "kind": "land",
@@ -59051,7 +61451,7 @@
    ]
   },
   {
-   "id": "28.2:35",
+   "id": "28.2:43",
    "map": "28.2",
    "tiles_count": 1,
    "kind": "land",
@@ -59061,7 +61461,7 @@
    ]
   },
   {
-   "id": "28.2:36",
+   "id": "28.2:44",
    "map": "28.2",
    "tiles_count": 6,
    "kind": "land",
@@ -59071,7 +61471,17 @@
    ]
   },
   {
-   "id": "28.2:37",
+   "id": "28.2:45",
+   "map": "28.2",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    65,
+    27
+   ]
+  },
+  {
+   "id": "28.2:46",
    "map": "28.2",
    "tiles_count": 1,
    "kind": "land",
@@ -59081,7 +61491,7 @@
    ]
   },
   {
-   "id": "28.2:38",
+   "id": "28.2:47",
    "map": "28.2",
    "tiles_count": 49,
    "kind": "land",
@@ -59091,7 +61501,87 @@
    ]
   },
   {
-   "id": "28.2:39",
+   "id": "28.2:48",
+   "map": "28.2",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    65,
+    28
+   ]
+  },
+  {
+   "id": "28.2:49",
+   "map": "28.2",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    66,
+    28
+   ]
+  },
+  {
+   "id": "28.2:50",
+   "map": "28.2",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    65,
+    29
+   ]
+  },
+  {
+   "id": "28.2:51",
+   "map": "28.2",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    66,
+    29
+   ]
+  },
+  {
+   "id": "28.2:52",
+   "map": "28.2",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    67,
+    29
+   ]
+  },
+  {
+   "id": "28.2:53",
+   "map": "28.2",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    66,
+    30
+   ]
+  },
+  {
+   "id": "28.2:54",
+   "map": "28.2",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    67,
+    30
+   ]
+  },
+  {
+   "id": "28.2:55",
+   "map": "28.2",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    67,
+    31
+   ]
+  },
+  {
+   "id": "28.2:56",
    "map": "28.2",
    "tiles_count": 1,
    "kind": "land",
@@ -59101,7 +61591,7 @@
    ]
   },
   {
-   "id": "28.2:40",
+   "id": "28.2:57",
    "map": "28.2",
    "tiles_count": 1,
    "kind": "land",
@@ -59111,7 +61601,7 @@
    ]
   },
   {
-   "id": "28.2:41",
+   "id": "28.2:58",
    "map": "28.2",
    "tiles_count": 1,
    "kind": "land",
@@ -59121,7 +61611,7 @@
    ]
   },
   {
-   "id": "28.2:42",
+   "id": "28.2:59",
    "map": "28.2",
    "tiles_count": 2,
    "kind": "land",
@@ -59131,7 +61621,7 @@
    ]
   },
   {
-   "id": "28.2:43",
+   "id": "28.2:60",
    "map": "28.2",
    "tiles_count": 3,
    "kind": "land",
@@ -59141,7 +61631,17 @@
    ]
   },
   {
-   "id": "28.2:44",
+   "id": "28.2:61",
+   "map": "28.2",
+   "tiles_count": 32,
+   "kind": "land",
+   "sample_tile": [
+    11,
+    37
+   ]
+  },
+  {
+   "id": "28.2:62",
    "map": "28.2",
    "tiles_count": 2,
    "kind": "land",
@@ -59151,7 +61651,7 @@
    ]
   },
   {
-   "id": "28.2:45",
+   "id": "28.2:63",
    "map": "28.2",
    "tiles_count": 8,
    "kind": "land",
@@ -59161,7 +61661,7 @@
    ]
   },
   {
-   "id": "28.2:46",
+   "id": "28.2:64",
    "map": "28.2",
    "tiles_count": 1,
    "kind": "land",
@@ -59171,7 +61671,7 @@
    ]
   },
   {
-   "id": "28.2:47",
+   "id": "28.2:65",
    "map": "28.2",
    "tiles_count": 2,
    "kind": "land",
@@ -59181,7 +61681,7 @@
    ]
   },
   {
-   "id": "28.2:48",
+   "id": "28.2:66",
    "map": "28.2",
    "tiles_count": 1,
    "kind": "land",
@@ -59191,7 +61691,7 @@
    ]
   },
   {
-   "id": "28.2:49",
+   "id": "28.2:67",
    "map": "28.2",
    "tiles_count": 1,
    "kind": "land",
@@ -59201,7 +61701,7 @@
    ]
   },
   {
-   "id": "28.2:50",
+   "id": "28.2:68",
    "map": "28.2",
    "tiles_count": 1,
    "kind": "land",
@@ -59211,7 +61711,7 @@
    ]
   },
   {
-   "id": "28.2:51",
+   "id": "28.2:69",
    "map": "28.2",
    "tiles_count": 4,
    "kind": "land",
@@ -59221,7 +61721,7 @@
    ]
   },
   {
-   "id": "28.2:52",
+   "id": "28.2:70",
    "map": "28.2",
    "tiles_count": 1,
    "kind": "land",
@@ -59231,7 +61731,7 @@
    ]
   },
   {
-   "id": "28.2:53",
+   "id": "28.2:71",
    "map": "28.2",
    "tiles_count": 2,
    "kind": "land",
@@ -59241,7 +61741,7 @@
    ]
   },
   {
-   "id": "28.2:54",
+   "id": "28.2:72",
    "map": "28.2",
    "tiles_count": 5,
    "kind": "land",
@@ -59251,7 +61751,17 @@
    ]
   },
   {
-   "id": "28.2:55",
+   "id": "28.2:73",
+   "map": "28.2",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    14,
+    43
+   ]
+  },
+  {
+   "id": "28.2:74",
    "map": "28.2",
    "tiles_count": 1,
    "kind": "land",
@@ -59261,7 +61771,7 @@
    ]
   },
   {
-   "id": "28.2:56",
+   "id": "28.2:75",
    "map": "28.2",
    "tiles_count": 165,
    "kind": "water",
@@ -59271,7 +61781,7 @@
    ]
   },
   {
-   "id": "28.2:57",
+   "id": "28.2:76",
    "map": "28.2",
    "tiles_count": 9,
    "kind": "land",
@@ -59281,7 +61791,27 @@
    ]
   },
   {
-   "id": "28.2:58",
+   "id": "28.2:77",
+   "map": "28.2",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    14,
+    44
+   ]
+  },
+  {
+   "id": "28.2:78",
+   "map": "28.2",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    14,
+    45
+   ]
+  },
+  {
+   "id": "28.2:79",
    "map": "28.2",
    "tiles_count": 1,
    "kind": "land",
@@ -59291,7 +61821,7 @@
    ]
   },
   {
-   "id": "28.2:59",
+   "id": "28.2:80",
    "map": "28.2",
    "tiles_count": 53,
    "kind": "land",
@@ -59301,7 +61831,7 @@
    ]
   },
   {
-   "id": "28.2:60",
+   "id": "28.2:81",
    "map": "28.2",
    "tiles_count": 1,
    "kind": "land",
@@ -59311,7 +61841,7 @@
    ]
   },
   {
-   "id": "28.2:61",
+   "id": "28.2:82",
    "map": "28.2",
    "tiles_count": 2,
    "kind": "land",
@@ -59321,7 +61851,7 @@
    ]
   },
   {
-   "id": "28.2:62",
+   "id": "28.2:83",
    "map": "28.2",
    "tiles_count": 1,
    "kind": "land",
@@ -59331,7 +61861,7 @@
    ]
   },
   {
-   "id": "28.2:63",
+   "id": "28.2:84",
    "map": "28.2",
    "tiles_count": 1,
    "kind": "land",
@@ -59341,7 +61871,7 @@
    ]
   },
   {
-   "id": "28.2:64",
+   "id": "28.2:85",
    "map": "28.2",
    "tiles_count": 2,
    "kind": "land",
@@ -59351,7 +61881,7 @@
    ]
   },
   {
-   "id": "28.2:65",
+   "id": "28.2:86",
    "map": "28.2",
    "tiles_count": 1,
    "kind": "land",
@@ -59361,7 +61891,7 @@
    ]
   },
   {
-   "id": "28.2:66",
+   "id": "28.2:87",
    "map": "28.2",
    "tiles_count": 1,
    "kind": "land",
@@ -59371,7 +61901,7 @@
    ]
   },
   {
-   "id": "28.2:67",
+   "id": "28.2:88",
    "map": "28.2",
    "tiles_count": 1,
    "kind": "land",
@@ -59381,7 +61911,7 @@
    ]
   },
   {
-   "id": "28.2:68",
+   "id": "28.2:89",
    "map": "28.2",
    "tiles_count": 3,
    "kind": "land",
@@ -59391,7 +61921,7 @@
    ]
   },
   {
-   "id": "28.2:69",
+   "id": "28.2:90",
    "map": "28.2",
    "tiles_count": 22,
    "kind": "land",
@@ -59401,7 +61931,7 @@
    ]
   },
   {
-   "id": "28.2:70",
+   "id": "28.2:91",
    "map": "28.2",
    "tiles_count": 6,
    "kind": "land",
@@ -59411,7 +61941,7 @@
    ]
   },
   {
-   "id": "28.2:71",
+   "id": "28.2:92",
    "map": "28.2",
    "tiles_count": 2,
    "kind": "land",
@@ -59421,7 +61951,7 @@
    ]
   },
   {
-   "id": "28.2:72",
+   "id": "28.2:93",
    "map": "28.2",
    "tiles_count": 1,
    "kind": "land",
@@ -59431,7 +61961,7 @@
    ]
   },
   {
-   "id": "28.2:73",
+   "id": "28.2:94",
    "map": "28.2",
    "tiles_count": 4,
    "kind": "land",
@@ -59441,7 +61971,7 @@
    ]
   },
   {
-   "id": "28.2:74",
+   "id": "28.2:95",
    "map": "28.2",
    "tiles_count": 2,
    "kind": "land",
@@ -59451,7 +61981,7 @@
    ]
   },
   {
-   "id": "28.2:75",
+   "id": "28.2:96",
    "map": "28.2",
    "tiles_count": 6,
    "kind": "land",
@@ -59461,7 +61991,7 @@
    ]
   },
   {
-   "id": "28.2:76",
+   "id": "28.2:97",
    "map": "28.2",
    "tiles_count": 2,
    "kind": "land",
@@ -59471,7 +62001,7 @@
    ]
   },
   {
-   "id": "28.2:77",
+   "id": "28.2:98",
    "map": "28.2",
    "tiles_count": 2,
    "kind": "land",
@@ -59483,7 +62013,7 @@
   {
    "id": "28.3:0",
    "map": "28.3",
-   "tiles_count": 1512,
+   "tiles_count": 386,
    "kind": "land",
    "sample_tile": [
     18,
@@ -59503,6 +62033,66 @@
   {
    "id": "28.3:2",
    "map": "28.3",
+   "tiles_count": 340,
+   "kind": "land",
+   "sample_tile": [
+    57,
+    3
+   ]
+  },
+  {
+   "id": "28.3:3",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    51,
+    4
+   ]
+  },
+  {
+   "id": "28.3:4",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    50,
+    5
+   ]
+  },
+  {
+   "id": "28.3:5",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    51,
+    5
+   ]
+  },
+  {
+   "id": "28.3:6",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    50,
+    6
+   ]
+  },
+  {
+   "id": "28.3:7",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    51,
+    6
+   ]
+  },
+  {
+   "id": "28.3:8",
+   "map": "28.3",
    "tiles_count": 14,
    "kind": "land",
    "sample_tile": [
@@ -59511,7 +62101,37 @@
    ]
   },
   {
-   "id": "28.3:3",
+   "id": "28.3:9",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    50,
+    7
+   ]
+  },
+  {
+   "id": "28.3:10",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    51,
+    7
+   ]
+  },
+  {
+   "id": "28.3:11",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    50,
+    8
+   ]
+  },
+  {
+   "id": "28.3:12",
    "map": "28.3",
    "tiles_count": 58,
    "kind": "land",
@@ -59521,7 +62141,7 @@
    ]
   },
   {
-   "id": "28.3:4",
+   "id": "28.3:13",
    "map": "28.3",
    "tiles_count": 2,
    "kind": "land",
@@ -59531,7 +62151,7 @@
    ]
   },
   {
-   "id": "28.3:5",
+   "id": "28.3:14",
    "map": "28.3",
    "tiles_count": 1,
    "kind": "land",
@@ -59541,7 +62161,17 @@
    ]
   },
   {
-   "id": "28.3:6",
+   "id": "28.3:15",
+   "map": "28.3",
+   "tiles_count": 210,
+   "kind": "land",
+   "sample_tile": [
+    67,
+    26
+   ]
+  },
+  {
+   "id": "28.3:16",
    "map": "28.3",
    "tiles_count": 9,
    "kind": "land",
@@ -59551,7 +62181,97 @@
    ]
   },
   {
-   "id": "28.3:7",
+   "id": "28.3:17",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    66,
+    29
+   ]
+  },
+  {
+   "id": "28.3:18",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    65,
+    30
+   ]
+  },
+  {
+   "id": "28.3:19",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    66,
+    30
+   ]
+  },
+  {
+   "id": "28.3:20",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    65,
+    31
+   ]
+  },
+  {
+   "id": "28.3:21",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    66,
+    31
+   ]
+  },
+  {
+   "id": "28.3:22",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    65,
+    32
+   ]
+  },
+  {
+   "id": "28.3:23",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    66,
+    32
+   ]
+  },
+  {
+   "id": "28.3:24",
+   "map": "28.3",
+   "tiles_count": 34,
+   "kind": "land",
+   "sample_tile": [
+    8,
+    33
+   ]
+  },
+  {
+   "id": "28.3:25",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    65,
+    33
+   ]
+  },
+  {
+   "id": "28.3:26",
    "map": "28.3",
    "tiles_count": 16,
    "kind": "land",
@@ -59561,7 +62281,77 @@
    ]
   },
   {
-   "id": "28.3:8",
+   "id": "28.3:27",
+   "map": "28.3",
+   "tiles_count": 184,
+   "kind": "land",
+   "sample_tile": [
+    30,
+    37
+   ]
+  },
+  {
+   "id": "28.3:28",
+   "map": "28.3",
+   "tiles_count": 273,
+   "kind": "land",
+   "sample_tile": [
+    7,
+    39
+   ]
+  },
+  {
+   "id": "28.3:29",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    15,
+    40
+   ]
+  },
+  {
+   "id": "28.3:30",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    20,
+    40
+   ]
+  },
+  {
+   "id": "28.3:31",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    15,
+    41
+   ]
+  },
+  {
+   "id": "28.3:32",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    20,
+    41
+   ]
+  },
+  {
+   "id": "28.3:33",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    20,
+    42
+   ]
+  },
+  {
+   "id": "28.3:34",
    "map": "28.3",
    "tiles_count": 1,
    "kind": "land",
@@ -59571,7 +62361,7 @@
    ]
   },
   {
-   "id": "28.3:9",
+   "id": "28.3:35",
    "map": "28.3",
    "tiles_count": 1,
    "kind": "land",
@@ -59581,7 +62371,87 @@
    ]
   },
   {
-   "id": "28.3:10",
+   "id": "28.3:36",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    49,
+    44
+   ]
+  },
+  {
+   "id": "28.3:37",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    49,
+    45
+   ]
+  },
+  {
+   "id": "28.3:38",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    50,
+    45
+   ]
+  },
+  {
+   "id": "28.3:39",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    49,
+    46
+   ]
+  },
+  {
+   "id": "28.3:40",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    50,
+    46
+   ]
+  },
+  {
+   "id": "28.3:41",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    49,
+    47
+   ]
+  },
+  {
+   "id": "28.3:42",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    50,
+    47
+   ]
+  },
+  {
+   "id": "28.3:43",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    50,
+    48
+   ]
+  },
+  {
+   "id": "28.3:44",
    "map": "28.3",
    "tiles_count": 2,
    "kind": "land",
@@ -59591,7 +62461,17 @@
    ]
   },
   {
-   "id": "28.3:11",
+   "id": "28.3:45",
+   "map": "28.3",
+   "tiles_count": 15,
+   "kind": "land",
+   "sample_tile": [
+    76,
+    50
+   ]
+  },
+  {
+   "id": "28.3:46",
    "map": "28.3",
    "tiles_count": 1,
    "kind": "land",
@@ -59601,7 +62481,7 @@
    ]
   },
   {
-   "id": "28.3:12",
+   "id": "28.3:47",
    "map": "28.3",
    "tiles_count": 2,
    "kind": "land",
@@ -59611,7 +62491,7 @@
    ]
   },
   {
-   "id": "28.3:13",
+   "id": "28.3:48",
    "map": "28.3",
    "tiles_count": 9,
    "kind": "land",
@@ -59621,7 +62501,7 @@
    ]
   },
   {
-   "id": "28.3:14",
+   "id": "28.3:49",
    "map": "28.3",
    "tiles_count": 24,
    "kind": "land",
@@ -59631,7 +62511,7 @@
    ]
   },
   {
-   "id": "28.3:15",
+   "id": "28.3:50",
    "map": "28.3",
    "tiles_count": 6,
    "kind": "land",
@@ -59641,7 +62521,7 @@
    ]
   },
   {
-   "id": "28.3:16",
+   "id": "28.3:51",
    "map": "28.3",
    "tiles_count": 6,
    "kind": "land",
@@ -59651,7 +62531,97 @@
    ]
   },
   {
-   "id": "28.3:17",
+   "id": "28.3:52",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    49,
+    58
+   ]
+  },
+  {
+   "id": "28.3:53",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    64,
+    58
+   ]
+  },
+  {
+   "id": "28.3:54",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    49,
+    59
+   ]
+  },
+  {
+   "id": "28.3:55",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    50,
+    59
+   ]
+  },
+  {
+   "id": "28.3:56",
+   "map": "28.3",
+   "tiles_count": 36,
+   "kind": "land",
+   "sample_tile": [
+    51,
+    59
+   ]
+  },
+  {
+   "id": "28.3:57",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    63,
+    59
+   ]
+  },
+  {
+   "id": "28.3:58",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    64,
+    59
+   ]
+  },
+  {
+   "id": "28.3:59",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    50,
+    60
+   ]
+  },
+  {
+   "id": "28.3:60",
+   "map": "28.3",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    63,
+    60
+   ]
+  },
+  {
+   "id": "28.3:61",
    "map": "28.3",
    "tiles_count": 1,
    "kind": "land",
@@ -59703,7 +62673,7 @@
   {
    "id": "28.4:4",
    "map": "28.4",
-   "tiles_count": 1026,
+   "tiles_count": 748,
    "kind": "land",
    "sample_tile": [
     30,
@@ -59753,6 +62723,16 @@
   {
    "id": "28.4:9",
    "map": "28.4",
+   "tiles_count": 292,
+   "kind": "land",
+   "sample_tile": [
+    26,
+    6
+   ]
+  },
+  {
+   "id": "28.4:10",
+   "map": "28.4",
    "tiles_count": 86,
    "kind": "land",
    "sample_tile": [
@@ -59761,7 +62741,7 @@
    ]
   },
   {
-   "id": "28.4:10",
+   "id": "28.4:11",
    "map": "28.4",
    "tiles_count": 130,
    "kind": "land",
@@ -59771,7 +62751,7 @@
    ]
   },
   {
-   "id": "28.4:11",
+   "id": "28.4:12",
    "map": "28.4",
    "tiles_count": 39,
    "kind": "land",
@@ -59781,7 +62761,7 @@
    ]
   },
   {
-   "id": "28.4:12",
+   "id": "28.4:13",
    "map": "28.4",
    "tiles_count": 5,
    "kind": "land",
@@ -59791,7 +62771,37 @@
    ]
   },
   {
-   "id": "28.4:13",
+   "id": "28.4:14",
+   "map": "28.4",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    28,
+    12
+   ]
+  },
+  {
+   "id": "28.4:15",
+   "map": "28.4",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    28,
+    13
+   ]
+  },
+  {
+   "id": "28.4:16",
+   "map": "28.4",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    28,
+    14
+   ]
+  },
+  {
+   "id": "28.4:17",
    "map": "28.4",
    "tiles_count": 5,
    "kind": "land",
@@ -59801,7 +62811,7 @@
    ]
   },
   {
-   "id": "28.4:14",
+   "id": "28.4:18",
    "map": "28.4",
    "tiles_count": 1,
    "kind": "land",
@@ -59811,7 +62821,7 @@
    ]
   },
   {
-   "id": "28.4:15",
+   "id": "28.4:19",
    "map": "28.4",
    "tiles_count": 10,
    "kind": "land",
@@ -59821,7 +62831,17 @@
    ]
   },
   {
-   "id": "28.4:16",
+   "id": "28.4:20",
+   "map": "28.4",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    29,
+    27
+   ]
+  },
+  {
+   "id": "28.4:21",
    "map": "28.4",
    "tiles_count": 5,
    "kind": "land",
@@ -59831,7 +62851,17 @@
    ]
   },
   {
-   "id": "28.4:17",
+   "id": "28.4:22",
+   "map": "28.4",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    29,
+    28
+   ]
+  },
+  {
+   "id": "28.4:23",
    "map": "28.4",
    "tiles_count": 50,
    "kind": "land",
@@ -59841,7 +62871,7 @@
    ]
   },
   {
-   "id": "28.4:18",
+   "id": "28.4:24",
    "map": "28.4",
    "tiles_count": 125,
    "kind": "land",
@@ -59851,7 +62881,7 @@
    ]
   },
   {
-   "id": "28.4:19",
+   "id": "28.4:25",
    "map": "28.4",
    "tiles_count": 1,
    "kind": "land",
@@ -59861,7 +62891,17 @@
    ]
   },
   {
-   "id": "28.4:20",
+   "id": "28.4:26",
+   "map": "28.4",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    29,
+    38
+   ]
+  },
+  {
+   "id": "28.4:27",
    "map": "28.4",
    "tiles_count": 13,
    "kind": "land",
@@ -59871,7 +62911,17 @@
    ]
   },
   {
-   "id": "28.4:21",
+   "id": "28.4:28",
+   "map": "28.4",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    29,
+    39
+   ]
+  },
+  {
+   "id": "28.4:29",
    "map": "28.4",
    "tiles_count": 13,
    "kind": "land",
@@ -59881,7 +62931,7 @@
    ]
   },
   {
-   "id": "28.4:22",
+   "id": "28.4:30",
    "map": "28.4",
    "tiles_count": 10,
    "kind": "land",
@@ -59891,7 +62941,7 @@
    ]
   },
   {
-   "id": "28.4:23",
+   "id": "28.4:31",
    "map": "28.4",
    "tiles_count": 6,
    "kind": "land",
@@ -59901,7 +62951,7 @@
    ]
   },
   {
-   "id": "28.4:24",
+   "id": "28.4:32",
    "map": "28.4",
    "tiles_count": 2,
    "kind": "land",
@@ -59911,7 +62961,7 @@
    ]
   },
   {
-   "id": "28.4:25",
+   "id": "28.4:33",
    "map": "28.4",
    "tiles_count": 1,
    "kind": "land",
@@ -59921,7 +62971,7 @@
    ]
   },
   {
-   "id": "28.4:26",
+   "id": "28.4:34",
    "map": "28.4",
    "tiles_count": 10,
    "kind": "land",
@@ -60013,7 +63063,7 @@
   {
    "id": "28.5:8",
    "map": "28.5",
-   "tiles_count": 641,
+   "tiles_count": 155,
    "kind": "land",
    "sample_tile": [
     17,
@@ -60063,6 +63113,76 @@
   {
    "id": "28.5:13",
    "map": "28.5",
+   "tiles_count": 462,
+   "kind": "land",
+   "sample_tile": [
+    13,
+    45
+   ]
+  },
+  {
+   "id": "28.5:14",
+   "map": "28.5",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    20,
+    46
+   ]
+  },
+  {
+   "id": "28.5:15",
+   "map": "28.5",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    28,
+    46
+   ]
+  },
+  {
+   "id": "28.5:16",
+   "map": "28.5",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    20,
+    47
+   ]
+  },
+  {
+   "id": "28.5:17",
+   "map": "28.5",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    21,
+    47
+   ]
+  },
+  {
+   "id": "28.5:18",
+   "map": "28.5",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    27,
+    47
+   ]
+  },
+  {
+   "id": "28.5:19",
+   "map": "28.5",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    28,
+    47
+   ]
+  },
+  {
+   "id": "28.5:20",
+   "map": "28.5",
    "tiles_count": 6,
    "kind": "land",
    "sample_tile": [
@@ -60071,7 +63191,47 @@
    ]
   },
   {
-   "id": "28.5:14",
+   "id": "28.5:21",
+   "map": "28.5",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    20,
+    48
+   ]
+  },
+  {
+   "id": "28.5:22",
+   "map": "28.5",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    21,
+    48
+   ]
+  },
+  {
+   "id": "28.5:23",
+   "map": "28.5",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    27,
+    48
+   ]
+  },
+  {
+   "id": "28.5:24",
+   "map": "28.5",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    28,
+    48
+   ]
+  },
+  {
+   "id": "28.5:25",
    "map": "28.5",
    "tiles_count": 2,
    "kind": "land",
@@ -60081,7 +63241,27 @@
    ]
   },
   {
-   "id": "28.5:15",
+   "id": "28.5:26",
+   "map": "28.5",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    21,
+    49
+   ]
+  },
+  {
+   "id": "28.5:27",
+   "map": "28.5",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    27,
+    49
+   ]
+  },
+  {
+   "id": "28.5:28",
    "map": "28.5",
    "tiles_count": 13,
    "kind": "land",
@@ -60091,7 +63271,7 @@
    ]
   },
   {
-   "id": "28.5:16",
+   "id": "28.5:29",
    "map": "28.5",
    "tiles_count": 8,
    "kind": "land",
@@ -60101,7 +63281,7 @@
    ]
   },
   {
-   "id": "28.5:17",
+   "id": "28.5:30",
    "map": "28.5",
    "tiles_count": 1,
    "kind": "land",
@@ -60111,7 +63291,7 @@
    ]
   },
   {
-   "id": "28.5:18",
+   "id": "28.5:31",
    "map": "28.5",
    "tiles_count": 1,
    "kind": "land",
@@ -60121,7 +63301,7 @@
    ]
   },
   {
-   "id": "28.5:19",
+   "id": "28.5:32",
    "map": "28.5",
    "tiles_count": 1,
    "kind": "land",
@@ -60131,7 +63311,7 @@
    ]
   },
   {
-   "id": "28.5:20",
+   "id": "28.5:33",
    "map": "28.5",
    "tiles_count": 70,
    "kind": "land",
@@ -60141,7 +63321,7 @@
    ]
   },
   {
-   "id": "28.5:21",
+   "id": "28.5:34",
    "map": "28.5",
    "tiles_count": 1,
    "kind": "land",
@@ -60151,7 +63331,7 @@
    ]
   },
   {
-   "id": "28.5:22",
+   "id": "28.5:35",
    "map": "28.5",
    "tiles_count": 1,
    "kind": "land",
@@ -60161,7 +63341,27 @@
    ]
   },
   {
-   "id": "28.5:23",
+   "id": "28.5:36",
+   "map": "28.5",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    21,
+    54
+   ]
+  },
+  {
+   "id": "28.5:37",
+   "map": "28.5",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    27,
+    54
+   ]
+  },
+  {
+   "id": "28.5:38",
    "map": "28.5",
    "tiles_count": 1,
    "kind": "land",
@@ -60171,7 +63371,7 @@
    ]
   },
   {
-   "id": "28.5:24",
+   "id": "28.5:39",
    "map": "28.5",
    "tiles_count": 51,
    "kind": "land",
@@ -60181,7 +63381,47 @@
    ]
   },
   {
-   "id": "28.5:25",
+   "id": "28.5:40",
+   "map": "28.5",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    20,
+    55
+   ]
+  },
+  {
+   "id": "28.5:41",
+   "map": "28.5",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    21,
+    55
+   ]
+  },
+  {
+   "id": "28.5:42",
+   "map": "28.5",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    27,
+    55
+   ]
+  },
+  {
+   "id": "28.5:43",
+   "map": "28.5",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    28,
+    55
+   ]
+  },
+  {
+   "id": "28.5:44",
    "map": "28.5",
    "tiles_count": 1,
    "kind": "land",
@@ -60191,7 +63431,47 @@
    ]
   },
   {
-   "id": "28.5:26",
+   "id": "28.5:45",
+   "map": "28.5",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    20,
+    56
+   ]
+  },
+  {
+   "id": "28.5:46",
+   "map": "28.5",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    21,
+    56
+   ]
+  },
+  {
+   "id": "28.5:47",
+   "map": "28.5",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    27,
+    56
+   ]
+  },
+  {
+   "id": "28.5:48",
+   "map": "28.5",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    28,
+    56
+   ]
+  },
+  {
+   "id": "28.5:49",
    "map": "28.5",
    "tiles_count": 3,
    "kind": "land",
@@ -60201,7 +63481,27 @@
    ]
   },
   {
-   "id": "28.5:27",
+   "id": "28.5:50",
+   "map": "28.5",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    20,
+    57
+   ]
+  },
+  {
+   "id": "28.5:51",
+   "map": "28.5",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    28,
+    57
+   ]
+  },
+  {
+   "id": "28.5:52",
    "map": "28.5",
    "tiles_count": 3,
    "kind": "land",
@@ -60211,7 +63511,7 @@
    ]
   },
   {
-   "id": "28.5:28",
+   "id": "28.5:53",
    "map": "28.5",
    "tiles_count": 5,
    "kind": "land",
@@ -60221,7 +63521,7 @@
    ]
   },
   {
-   "id": "28.5:29",
+   "id": "28.5:54",
    "map": "28.5",
    "tiles_count": 145,
    "kind": "land",
@@ -60231,7 +63531,7 @@
    ]
   },
   {
-   "id": "28.5:30",
+   "id": "28.5:55",
    "map": "28.5",
    "tiles_count": 7,
    "kind": "land",
@@ -60241,7 +63541,7 @@
    ]
   },
   {
-   "id": "28.5:31",
+   "id": "28.5:56",
    "map": "28.5",
    "tiles_count": 39,
    "kind": "land",
@@ -62263,7 +65563,7 @@
   {
    "id": "30.28:0",
    "map": "30.28",
-   "tiles_count": 2263,
+   "tiles_count": 2261,
    "kind": "land",
    "sample_tile": [
     0,
@@ -62288,6 +65588,26 @@
    "sample_tile": [
     43,
     6
+   ]
+  },
+  {
+   "id": "30.28:3",
+   "map": "30.28",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    36,
+    12
+   ]
+  },
+  {
+   "id": "30.28:4",
+   "map": "30.28",
+   "tiles_count": 1,
+   "kind": "land",
+   "sample_tile": [
+    43,
+    12
    ]
   },
   {
@@ -71097,7 +74417,7 @@
   },
   {
    "from": "0.14:1",
-   "to": "24.5:6",
+   "to": "24.5:8",
    "kind": "connection",
    "gate": null,
    "at": [
@@ -73214,8 +76534,41 @@
    "map": "0.26"
   },
   {
-   "from": "0.27:13",
-   "to": "0.27:3",
+   "from": "0.27:2",
+   "to": "0.10:20",
+   "kind": "connection",
+   "gate": null,
+   "at": [
+    20,
+    0
+   ],
+   "map": "0.27"
+  },
+  {
+   "from": "0.27:20",
+   "to": "0.27:22",
+   "kind": "gate",
+   "gate": "ledge",
+   "at": [
+    35,
+    22
+   ],
+   "map": "0.27"
+  },
+  {
+   "from": "0.27:20",
+   "to": "0.27:28",
+   "kind": "gate",
+   "gate": "ledge",
+   "at": [
+    21,
+    33
+   ],
+   "map": "0.27"
+  },
+  {
+   "from": "0.27:22",
+   "to": "0.27:20",
    "kind": "gate",
    "gate": "ledge",
    "at": [
@@ -73225,8 +76578,8 @@
    "map": "0.27"
   },
   {
-   "from": "0.27:16",
-   "to": "0.27:33",
+   "from": "0.27:27",
+   "to": "0.27:46",
    "kind": "gate",
    "gate": "flag_clear:429",
    "at": [
@@ -73236,18 +76589,18 @@
    "map": "0.27"
   },
   {
-   "from": "0.27:16",
-   "to": "0.27:35",
+   "from": "0.27:27",
+   "to": "0.27:48",
    "kind": "gate",
-   "gate": "surf",
+   "gate": "ledge",
    "at": [
-    26,
-    79
+    21,
+    68
    ],
    "map": "0.27"
   },
   {
-   "from": "0.27:16",
+   "from": "0.27:27",
    "to": "0.28:1",
    "kind": "connection",
    "gate": null,
@@ -73258,24 +76611,13 @@
    "map": "0.27"
   },
   {
-   "from": "0.27:17",
-   "to": "0.27:16",
+   "from": "0.27:28",
+   "to": "0.27:27",
    "kind": "gate",
    "gate": "ledge",
    "at": [
     27,
     53
-   ],
-   "map": "0.27"
-  },
-  {
-   "from": "0.27:2",
-   "to": "0.10:20",
-   "kind": "connection",
-   "gate": null,
-   "at": [
-    20,
-    0
    ],
    "map": "0.27"
   },
@@ -73292,18 +76634,51 @@
   },
   {
    "from": "0.27:3",
-   "to": "0.27:13",
+   "to": "0.27:20",
    "kind": "gate",
    "gate": "ledge",
    "at": [
-    35,
-    22
+    20,
+    14
    ],
    "map": "0.27"
   },
   {
-   "from": "0.27:3",
-   "to": "0.27:16",
+   "from": "0.27:46",
+   "to": "0.27:27",
+   "kind": "gate",
+   "gate": "flag_clear:429",
+   "at": [
+    35,
+    68
+   ],
+   "map": "0.27"
+  },
+  {
+   "from": "0.27:48",
+   "to": "0.27:49",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    26,
+    79
+   ],
+   "map": "0.27"
+  },
+  {
+   "from": "0.27:49",
+   "to": "0.27:48",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    26,
+    80
+   ],
+   "map": "0.27"
+  },
+  {
+   "from": "0.27:8",
+   "to": "0.27:27",
    "kind": "gate",
    "gate": "ledge",
    "at": [
@@ -73313,18 +76688,7 @@
    "map": "0.27"
   },
   {
-   "from": "0.27:3",
-   "to": "0.27:17",
-   "kind": "gate",
-   "gate": "ledge",
-   "at": [
-    21,
-    33
-   ],
-   "map": "0.27"
-  },
-  {
-   "from": "0.27:3",
+   "from": "0.27:8",
    "to": "24.1:2",
    "kind": "warp",
    "gate": null,
@@ -73335,30 +76699,8 @@
    "map": "0.27"
   },
   {
-   "from": "0.27:33",
-   "to": "0.27:16",
-   "kind": "gate",
-   "gate": "flag_clear:429",
-   "at": [
-    35,
-    68
-   ],
-   "map": "0.27"
-  },
-  {
-   "from": "0.27:35",
-   "to": "0.27:16",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    26,
-    80
-   ],
-   "map": "0.27"
-  },
-  {
    "from": "0.28:1",
-   "to": "0.27:16",
+   "to": "0.27:27",
    "kind": "connection",
    "gate": null,
    "at": [
@@ -80891,7 +84233,7 @@
   },
   {
    "from": "0.35:0",
-   "to": "0.35:10",
+   "to": "0.35:12",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -80902,7 +84244,7 @@
   },
   {
    "from": "0.35:0",
-   "to": "0.35:11",
+   "to": "0.35:13",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -80913,34 +84255,12 @@
   },
   {
    "from": "0.35:0",
-   "to": "0.35:14",
+   "to": "0.35:16",
    "kind": "gate",
    "gate": "surf",
    "at": [
     35,
     9
-   ],
-   "map": "0.35"
-  },
-  {
-   "from": "0.35:0",
-   "to": "0.35:15",
-   "kind": "gate",
-   "gate": "flag_clear:58",
-   "at": [
-    59,
-    12
-   ],
-   "map": "0.35"
-  },
-  {
-   "from": "0.35:0",
-   "to": "0.35:16",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    34,
-    11
    ],
    "map": "0.35"
   },
@@ -80957,11 +84277,22 @@
   },
   {
    "from": "0.35:0",
-   "to": "0.35:19",
+   "to": "0.35:18",
    "kind": "gate",
    "gate": "surf",
    "at": [
     34,
+    11
+   ],
+   "map": "0.35"
+  },
+  {
+   "from": "0.35:0",
+   "to": "0.35:19",
+   "kind": "gate",
+   "gate": "flag_clear:58",
+   "at": [
+    59,
     12
    ],
    "map": "0.35"
@@ -80972,19 +84303,19 @@
    "kind": "gate",
    "gate": "surf",
    "at": [
-    13,
-    6
+    14,
+    8
    ],
    "map": "0.35"
   },
   {
    "from": "0.35:0",
-   "to": "0.35:20",
+   "to": "0.35:21",
    "kind": "gate",
    "gate": "surf",
    "at": [
-    33,
-    14
+    34,
+    12
    ],
    "map": "0.35"
   },
@@ -80995,13 +84326,24 @@
    "gate": "surf",
    "at": [
     33,
+    14
+   ],
+   "map": "0.35"
+  },
+  {
+   "from": "0.35:0",
+   "to": "0.35:24",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    33,
     15
    ],
    "map": "0.35"
   },
   {
    "from": "0.35:0",
-   "to": "0.35:23",
+   "to": "0.35:25",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -81012,7 +84354,7 @@
   },
   {
    "from": "0.35:0",
-   "to": "0.35:26",
+   "to": "0.35:28",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -81023,7 +84365,7 @@
   },
   {
    "from": "0.35:0",
-   "to": "0.35:27",
+   "to": "0.35:29",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -81034,7 +84376,7 @@
   },
   {
    "from": "0.35:0",
-   "to": "0.35:28",
+   "to": "0.35:30",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -81045,7 +84387,7 @@
   },
   {
    "from": "0.35:0",
-   "to": "0.35:29",
+   "to": "0.35:31",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -81056,7 +84398,7 @@
   },
   {
    "from": "0.35:0",
-   "to": "0.35:32",
+   "to": "0.35:34",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -81067,7 +84409,7 @@
   },
   {
    "from": "0.35:0",
-   "to": "0.35:38",
+   "to": "0.35:40",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -81078,7 +84420,7 @@
   },
   {
    "from": "0.35:0",
-   "to": "0.35:40",
+   "to": "0.35:42",
    "kind": "gate",
    "gate": "flag_clear:187",
    "at": [
@@ -81089,7 +84431,7 @@
   },
   {
    "from": "0.35:0",
-   "to": "0.35:41",
+   "to": "0.35:43",
    "kind": "gate",
    "gate": "cut",
    "at": [
@@ -81104,7 +84446,7 @@
   },
   {
    "from": "0.35:0",
-   "to": "0.35:42",
+   "to": "0.35:44",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -81115,7 +84457,7 @@
   },
   {
    "from": "0.35:0",
-   "to": "0.35:43",
+   "to": "0.35:45",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -81126,7 +84468,7 @@
   },
   {
    "from": "0.35:0",
-   "to": "0.35:46",
+   "to": "0.35:48",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -81137,7 +84479,7 @@
   },
   {
    "from": "0.35:0",
-   "to": "0.35:47",
+   "to": "0.35:49",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -81159,7 +84501,7 @@
   },
   {
    "from": "0.35:0",
-   "to": "0.35:50",
+   "to": "0.35:52",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -81170,7 +84512,7 @@
   },
   {
    "from": "0.35:0",
-   "to": "0.35:53",
+   "to": "0.35:55",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -81181,7 +84523,7 @@
   },
   {
    "from": "0.35:0",
-   "to": "0.35:55",
+   "to": "0.35:57",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -81192,7 +84534,7 @@
   },
   {
    "from": "0.35:0",
-   "to": "0.35:56",
+   "to": "0.35:58",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -81203,7 +84545,7 @@
   },
   {
    "from": "0.35:0",
-   "to": "0.35:57",
+   "to": "0.35:59",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -81214,7 +84556,7 @@
   },
   {
    "from": "0.35:0",
-   "to": "0.35:61",
+   "to": "0.35:63",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -81225,7 +84567,7 @@
   },
   {
    "from": "0.35:0",
-   "to": "0.35:63",
+   "to": "0.35:65",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -81236,7 +84578,7 @@
   },
   {
    "from": "0.35:0",
-   "to": "0.35:65",
+   "to": "0.35:67",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -81247,7 +84589,7 @@
   },
   {
    "from": "0.35:0",
-   "to": "0.35:66",
+   "to": "0.35:68",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -81258,23 +84600,12 @@
   },
   {
    "from": "0.35:0",
-   "to": "0.35:67",
+   "to": "0.35:69",
    "kind": "gate",
    "gate": "surf",
    "at": [
     38,
     36
-   ],
-   "map": "0.35"
-  },
-  {
-   "from": "0.35:0",
-   "to": "0.35:68",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    37,
-    37
    ],
    "map": "0.35"
   },
@@ -81286,6 +84617,17 @@
    "at": [
     33,
     4
+   ],
+   "map": "0.35"
+  },
+  {
+   "from": "0.35:0",
+   "to": "0.35:70",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    37,
+    37
    ],
    "map": "0.35"
   },
@@ -81364,7 +84706,7 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:10",
+   "from": "0.35:12",
    "to": "0.35:0",
    "kind": "gate",
    "gate": null,
@@ -81375,7 +84717,7 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:11",
+   "from": "0.35:13",
    "to": "0.35:0",
    "kind": "gate",
    "gate": null,
@@ -81386,7 +84728,7 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:14",
+   "from": "0.35:16",
    "to": "0.35:0",
    "kind": "gate",
    "gate": null,
@@ -81397,7 +84739,7 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:15",
+   "from": "0.35:17",
    "to": "0.35:0",
    "kind": "gate",
    "gate": "flag_clear:58",
@@ -81408,8 +84750,8 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:15",
-   "to": "0.35:17",
+   "from": "0.35:17",
+   "to": "0.35:19",
    "kind": "gate",
    "gate": "flag_clear:58",
    "at": [
@@ -81419,7 +84761,7 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:15",
+   "from": "0.35:17",
    "to": "24.65:0",
    "kind": "warp",
    "gate": null,
@@ -81430,7 +84772,7 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:16",
+   "from": "0.35:18",
    "to": "0.35:0",
    "kind": "gate",
    "gate": null,
@@ -81441,7 +84783,7 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:17",
+   "from": "0.35:19",
    "to": "0.35:0",
    "kind": "gate",
    "gate": "flag_clear:58",
@@ -81452,8 +84794,8 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:17",
-   "to": "0.35:15",
+   "from": "0.35:19",
+   "to": "0.35:17",
    "kind": "gate",
    "gate": "flag_clear:58",
    "at": [
@@ -81463,7 +84805,7 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:17",
+   "from": "0.35:19",
    "to": "0.51:1",
    "kind": "connection",
    "gate": null,
@@ -81474,52 +84816,19 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:19",
-   "to": "0.35:0",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    34,
-    13
-   ],
-   "map": "0.35"
-  },
-  {
    "from": "0.35:2",
    "to": "0.35:0",
    "kind": "gate",
    "gate": null,
    "at": [
-    12,
-    6
+    14,
+    9
    ],
    "map": "0.35"
   },
   {
    "from": "0.35:2",
-   "to": "0.35:21",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    15,
-    15
-   ],
-   "map": "0.35"
-  },
-  {
-   "from": "0.35:2",
-   "to": "0.35:4",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    12,
-    3
-   ],
-   "map": "0.35"
-  },
-  {
-   "from": "0.35:2",
-   "to": "0.35:41",
+   "to": "0.35:43",
    "kind": "gate",
    "gate": null,
    "at": [
@@ -81530,7 +84839,7 @@
   },
   {
    "from": "0.35:2",
-   "to": "0.35:49",
+   "to": "0.35:51",
    "kind": "gate",
    "gate": null,
    "at": [
@@ -81540,24 +84849,13 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:20",
+   "from": "0.35:21",
    "to": "0.35:0",
    "kind": "gate",
    "gate": null,
    "at": [
     34,
-    14
-   ],
-   "map": "0.35"
-  },
-  {
-   "from": "0.35:21",
-   "to": "0.35:2",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    16,
-    15
+    13
    ],
    "map": "0.35"
   },
@@ -81568,12 +84866,23 @@
    "gate": null,
    "at": [
     34,
+    14
+   ],
+   "map": "0.35"
+  },
+  {
+   "from": "0.35:24",
+   "to": "0.35:0",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    34,
     15
    ],
    "map": "0.35"
   },
   {
-   "from": "0.35:23",
+   "from": "0.35:25",
    "to": "0.35:0",
    "kind": "gate",
    "gate": null,
@@ -81584,34 +84893,12 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:26",
-   "to": "0.35:0",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    27,
-    20
-   ],
-   "map": "0.35"
-  },
-  {
-   "from": "0.35:27",
-   "to": "0.35:0",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    34,
-    20
-   ],
-   "map": "0.35"
-  },
-  {
    "from": "0.35:28",
    "to": "0.35:0",
    "kind": "gate",
    "gate": null,
    "at": [
-    51,
+    27,
     20
    ],
    "map": "0.35"
@@ -81623,12 +84910,34 @@
    "gate": null,
    "at": [
     34,
+    20
+   ],
+   "map": "0.35"
+  },
+  {
+   "from": "0.35:30",
+   "to": "0.35:0",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    51,
+    20
+   ],
+   "map": "0.35"
+  },
+  {
+   "from": "0.35:31",
+   "to": "0.35:0",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    34,
     21
    ],
    "map": "0.35"
   },
   {
-   "from": "0.35:32",
+   "from": "0.35:34",
    "to": "0.35:0",
    "kind": "gate",
    "gate": null,
@@ -81639,8 +84948,8 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:34",
-   "to": "0.35:44",
+   "from": "0.35:36",
+   "to": "0.35:46",
    "kind": "gate",
    "gate": null,
    "at": [
@@ -81650,7 +84959,7 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:35",
+   "from": "0.35:37",
    "to": "0.51:1",
    "kind": "connection",
    "gate": null,
@@ -81661,7 +84970,7 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:38",
+   "from": "0.35:40",
    "to": "0.35:0",
    "kind": "gate",
    "gate": null,
@@ -81672,18 +84981,7 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:4",
-   "to": "0.35:2",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    13,
-    3
-   ],
-   "map": "0.35"
-  },
-  {
-   "from": "0.35:40",
+   "from": "0.35:42",
    "to": "0.35:0",
    "kind": "gate",
    "gate": "flag_clear:187",
@@ -81694,8 +84992,8 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:40",
-   "to": "0.35:32",
+   "from": "0.35:42",
+   "to": "0.35:34",
    "kind": "gate",
    "gate": "current",
    "at": [
@@ -81705,8 +85003,8 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:40",
-   "to": "0.35:42",
+   "from": "0.35:42",
+   "to": "0.35:44",
    "kind": "gate",
    "gate": "current",
    "at": [
@@ -81716,7 +85014,7 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:41",
+   "from": "0.35:43",
    "to": "0.35:0",
    "kind": "gate",
    "gate": "cut",
@@ -81731,7 +85029,7 @@
    ]
   },
   {
-   "from": "0.35:41",
+   "from": "0.35:43",
    "to": "0.35:2",
    "kind": "gate",
    "gate": "surf",
@@ -81742,7 +85040,7 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:41",
+   "from": "0.35:43",
    "to": "15.4:3",
    "kind": "warp",
    "gate": null,
@@ -81753,7 +85051,7 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:42",
+   "from": "0.35:44",
    "to": "0.35:0",
    "kind": "gate",
    "gate": null,
@@ -81764,7 +85062,7 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:43",
+   "from": "0.35:45",
    "to": "0.35:0",
    "kind": "gate",
    "gate": null,
@@ -81775,8 +85073,8 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:44",
-   "to": "0.35:34",
+   "from": "0.35:46",
+   "to": "0.35:36",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -81786,7 +85084,7 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:46",
+   "from": "0.35:48",
    "to": "0.35:0",
    "kind": "gate",
    "gate": null,
@@ -81797,24 +85095,13 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:47",
+   "from": "0.35:49",
    "to": "0.35:0",
    "kind": "gate",
    "gate": null,
    "at": [
     51,
     26
-   ],
-   "map": "0.35"
-  },
-  {
-   "from": "0.35:49",
-   "to": "0.35:2",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    44,
-    27
    ],
    "map": "0.35"
   },
@@ -81830,7 +85117,18 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:50",
+   "from": "0.35:51",
+   "to": "0.35:2",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    44,
+    27
+   ],
+   "map": "0.35"
+  },
+  {
+   "from": "0.35:52",
    "to": "0.35:0",
    "kind": "gate",
    "gate": null,
@@ -81841,7 +85139,7 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:53",
+   "from": "0.35:55",
    "to": "0.35:0",
    "kind": "gate",
    "gate": null,
@@ -81852,7 +85150,7 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:55",
+   "from": "0.35:57",
    "to": "0.35:0",
    "kind": "gate",
    "gate": null,
@@ -81863,7 +85161,7 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:56",
+   "from": "0.35:58",
    "to": "0.35:0",
    "kind": "gate",
    "gate": null,
@@ -81874,7 +85172,7 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:57",
+   "from": "0.35:59",
    "to": "0.35:0",
    "kind": "gate",
    "gate": null,
@@ -81885,35 +85183,13 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:59",
-   "to": "0.35:57",
+   "from": "0.35:61",
+   "to": "0.35:59",
    "kind": "gate",
    "gate": "surf",
    "at": [
     51,
     32
-   ],
-   "map": "0.35"
-  },
-  {
-   "from": "0.35:61",
-   "to": "0.35:0",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    39,
-    33
-   ],
-   "map": "0.35"
-  },
-  {
-   "from": "0.35:62",
-   "to": "0.35:70",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    67,
-    44
    ],
    "map": "0.35"
   },
@@ -81924,13 +85200,35 @@
    "gate": null,
    "at": [
     39,
-    34
+    33
    ],
    "map": "0.35"
   },
   {
    "from": "0.35:64",
-   "to": "0.35:65",
+   "to": "0.35:72",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    67,
+    44
+   ],
+   "map": "0.35"
+  },
+  {
+   "from": "0.35:65",
+   "to": "0.35:0",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    39,
+    34
+   ],
+   "map": "0.35"
+  },
+  {
+   "from": "0.35:66",
+   "to": "0.35:67",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -81940,7 +85238,7 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:65",
+   "from": "0.35:67",
    "to": "0.35:0",
    "kind": "gate",
    "gate": null,
@@ -81951,8 +85249,8 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:65",
-   "to": "0.35:64",
+   "from": "0.35:67",
+   "to": "0.35:66",
    "kind": "gate",
    "gate": null,
    "at": [
@@ -81962,8 +85260,8 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:65",
-   "to": "0.35:72",
+   "from": "0.35:67",
+   "to": "0.35:74",
    "kind": "gate",
    "gate": null,
    "at": [
@@ -81973,7 +85271,7 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:65",
+   "from": "0.35:67",
    "to": "15.2:2",
    "kind": "connection",
    "gate": null,
@@ -81984,7 +85282,7 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:65",
+   "from": "0.35:67",
    "to": "15.2:3",
    "kind": "connection",
    "gate": null,
@@ -81995,7 +85293,7 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:66",
+   "from": "0.35:68",
    "to": "0.35:0",
    "kind": "gate",
    "gate": null,
@@ -82006,35 +85304,13 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:67",
+   "from": "0.35:69",
    "to": "0.35:0",
    "kind": "gate",
    "gate": null,
    "at": [
     39,
     36
-   ],
-   "map": "0.35"
-  },
-  {
-   "from": "0.35:68",
-   "to": "0.35:0",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    36,
-    37
-   ],
-   "map": "0.35"
-  },
-  {
-   "from": "0.35:68",
-   "to": "15.2:0",
-   "kind": "connection",
-   "gate": null,
-   "at": [
-    28,
-    54
    ],
    "map": "0.35"
   },
@@ -82051,7 +85327,29 @@
   },
   {
    "from": "0.35:70",
-   "to": "0.35:62",
+   "to": "0.35:0",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    36,
+    37
+   ],
+   "map": "0.35"
+  },
+  {
+   "from": "0.35:70",
+   "to": "15.2:0",
+   "kind": "connection",
+   "gate": null,
+   "at": [
+    28,
+    54
+   ],
+   "map": "0.35"
+  },
+  {
+   "from": "0.35:72",
+   "to": "0.35:64",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -82061,8 +85359,8 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:70",
-   "to": "0.35:73",
+   "from": "0.35:72",
+   "to": "0.35:75",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -82072,8 +85370,8 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:72",
-   "to": "0.35:65",
+   "from": "0.35:74",
+   "to": "0.35:67",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -82083,8 +85381,8 @@
    "map": "0.35"
   },
   {
-   "from": "0.35:73",
-   "to": "0.35:70",
+   "from": "0.35:75",
+   "to": "0.35:72",
    "kind": "gate",
    "gate": null,
    "at": [
@@ -82389,6 +85687,28 @@
    "map": "0.37"
   },
   {
+   "from": "0.37:11",
+   "to": "17.10:0",
+   "kind": "warp",
+   "gate": null,
+   "at": [
+    11,
+    14
+   ],
+   "map": "0.37"
+  },
+  {
+   "from": "0.37:12",
+   "to": "17.10:0",
+   "kind": "warp",
+   "gate": null,
+   "at": [
+    15,
+    14
+   ],
+   "map": "0.37"
+  },
+  {
    "from": "0.37:2",
    "to": "0.37:0",
    "kind": "gate",
@@ -82396,6 +85716,17 @@
    "at": [
     18,
     4
+   ],
+   "map": "0.37"
+  },
+  {
+   "from": "0.37:28",
+   "to": "0.37:48",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    27,
+    19
    ],
    "map": "0.37"
   },
@@ -82412,6 +85743,17 @@
    "down": true
   },
   {
+   "from": "0.37:38",
+   "to": "0.37:48",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    24,
+    19
+   ],
+   "map": "0.37"
+  },
+  {
    "from": "0.37:4",
    "to": "0.37:0",
    "kind": "gate",
@@ -82419,6 +85761,39 @@
    "at": [
     3,
     8
+   ],
+   "map": "0.37"
+  },
+  {
+   "from": "0.37:48",
+   "to": "0.37:28",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    27,
+    20
+   ],
+   "map": "0.37"
+  },
+  {
+   "from": "0.37:48",
+   "to": "0.37:38",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    24,
+    20
+   ],
+   "map": "0.37"
+  },
+  {
+   "from": "0.37:48",
+   "to": "0.37:5",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    24,
+    22
    ],
    "map": "0.37"
   },
@@ -82446,7 +85821,7 @@
   },
   {
    "from": "0.37:5",
-   "to": "0.37:8",
+   "to": "0.37:48",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -82479,67 +85854,12 @@
   },
   {
    "from": "0.37:5",
-   "to": "17.0:0",
-   "kind": "warp",
-   "gate": null,
-   "at": [
-    48,
-    11
-   ],
-   "map": "0.37"
-  },
-  {
-   "from": "0.37:5",
-   "to": "17.10:0",
-   "kind": "warp",
-   "gate": null,
-   "at": [
-    11,
-    14
-   ],
-   "map": "0.37"
-  },
-  {
-   "from": "0.37:5",
-   "to": "17.10:0",
-   "kind": "warp",
-   "gate": null,
-   "at": [
-    15,
-    14
-   ],
-   "map": "0.37"
-  },
-  {
-   "from": "0.37:5",
    "to": "17.17:2",
    "kind": "warp",
    "gate": null,
    "at": [
     12,
     30
-   ],
-   "map": "0.37"
-  },
-  {
-   "from": "0.37:5",
-   "to": "17.1:0",
-   "kind": "warp",
-   "gate": null,
-   "at": [
-    36,
-    29
-   ],
-   "map": "0.37"
-  },
-  {
-   "from": "0.37:5",
-   "to": "17.3:1",
-   "kind": "warp",
-   "gate": null,
-   "at": [
-    30,
-    11
    ],
    "map": "0.37"
   },
@@ -82556,56 +85876,34 @@
   },
   {
    "from": "0.37:6",
-   "to": "0.37:8",
-   "kind": "gate",
-   "gate": "surf",
+   "to": "17.3:1",
+   "kind": "warp",
+   "gate": null,
    "at": [
-    27,
-    19
+    30,
+    11
    ],
    "map": "0.37"
   },
   {
    "from": "0.37:7",
-   "to": "0.37:8",
-   "kind": "gate",
-   "gate": "surf",
+   "to": "17.0:0",
+   "kind": "warp",
+   "gate": null,
    "at": [
-    24,
-    19
+    48,
+    11
    ],
    "map": "0.37"
   },
   {
-   "from": "0.37:8",
-   "to": "0.37:5",
-   "kind": "gate",
+   "from": "0.37:82",
+   "to": "17.1:0",
+   "kind": "warp",
    "gate": null,
    "at": [
-    24,
-    22
-   ],
-   "map": "0.37"
-  },
-  {
-   "from": "0.37:8",
-   "to": "0.37:6",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    27,
-    20
-   ],
-   "map": "0.37"
-  },
-  {
-   "from": "0.37:8",
-   "to": "0.37:7",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    24,
-    20
+    36,
+    29
    ],
    "map": "0.37"
   },
@@ -84122,7 +87420,7 @@
   },
   {
    "from": "0.51:1",
-   "to": "0.35:17",
+   "to": "0.35:19",
    "kind": "connection",
    "gate": null,
    "at": [
@@ -84133,7 +87431,7 @@
   },
   {
    "from": "0.51:1",
-   "to": "0.35:35",
+   "to": "0.35:37",
    "kind": "connection",
    "gate": null,
    "at": [
@@ -85017,78 +88315,155 @@
   },
   {
    "from": "0.57:1",
-   "to": "0.57:12",
+   "to": "0.57:108",
    "kind": "gate",
    "gate": null,
    "at": [
     26,
-    20
+    84
    ],
    "map": "0.57"
   },
   {
    "from": "0.57:1",
-   "to": "0.57:14",
+   "to": "0.57:112",
    "kind": "gate",
    "gate": null,
    "at": [
     26,
-    26
+    90
    ],
    "map": "0.57"
   },
   {
    "from": "0.57:1",
-   "to": "0.57:16",
+   "to": "0.57:114",
    "kind": "gate",
    "gate": null,
    "at": [
     26,
-    32
+    96
    ],
    "map": "0.57"
   },
   {
    "from": "0.57:1",
-   "to": "0.57:18",
+   "to": "0.57:116",
    "kind": "gate",
    "gate": null,
    "at": [
     26,
-    38
+    102
    ],
    "map": "0.57"
   },
   {
    "from": "0.57:1",
-   "to": "0.57:20",
+   "to": "0.57:118",
    "kind": "gate",
    "gate": null,
    "at": [
     26,
-    44
+    108
    ],
    "map": "0.57"
   },
   {
    "from": "0.57:1",
-   "to": "0.57:22",
+   "to": "0.57:122",
    "kind": "gate",
    "gate": null,
    "at": [
     26,
-    50
+    112
    ],
    "map": "0.57"
   },
   {
    "from": "0.57:1",
-   "to": "0.57:25",
+   "to": "0.57:143",
    "kind": "gate",
    "gate": null,
    "at": [
     26,
-    56
+    118
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:1",
+   "to": "0.57:147",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    26,
+    124
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:1",
+   "to": "0.57:149",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    26,
+    130
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:1",
+   "to": "0.57:151",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    26,
+    136
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:1",
+   "to": "0.57:153",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    26,
+    142
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:1",
+   "to": "0.57:19",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    31,
+    13
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:1",
+   "to": "0.57:19",
+   "kind": "gate",
+   "gate": "waterfall",
+   "at": [
+    29,
+    60
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:1",
+   "to": "0.57:26",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    26,
+    14
    ],
    "map": "0.57"
   },
@@ -85105,23 +88480,34 @@
   },
   {
    "from": "0.57:1",
-   "to": "0.57:32",
+   "to": "0.57:34",
    "kind": "gate",
    "gate": null,
    "at": [
     26,
-    62
+    20
    ],
    "map": "0.57"
   },
   {
    "from": "0.57:1",
-   "to": "0.57:35",
+   "to": "0.57:36",
    "kind": "gate",
    "gate": null,
    "at": [
     26,
-    70
+    26
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:1",
+   "to": "0.57:38",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    26,
+    32
    ],
    "map": "0.57"
   },
@@ -85132,161 +88518,73 @@
    "gate": null,
    "at": [
     26,
+    38
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:1",
+   "to": "0.57:44",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    26,
+    44
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:1",
+   "to": "0.57:65",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    26,
+    50
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:1",
+   "to": "0.57:69",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    26,
+    56
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:1",
+   "to": "0.57:77",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    26,
+    62
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:1",
+   "to": "0.57:80",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    26,
+    70
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:1",
+   "to": "0.57:87",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    26,
     78
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:1",
-   "to": "0.57:42",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    26,
-    84
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:1",
-   "to": "0.57:45",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    26,
-    90
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:1",
-   "to": "0.57:47",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    26,
-    96
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:1",
-   "to": "0.57:49",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    26,
-    102
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:1",
-   "to": "0.57:51",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    26,
-    108
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:1",
-   "to": "0.57:53",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    26,
-    112
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:1",
-   "to": "0.57:55",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    26,
-    118
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:1",
-   "to": "0.57:58",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    26,
-    124
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:1",
-   "to": "0.57:6",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    31,
-    13
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:1",
-   "to": "0.57:6",
-   "kind": "gate",
-   "gate": "waterfall",
-   "at": [
-    29,
-    60
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:1",
-   "to": "0.57:60",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    26,
-    130
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:1",
-   "to": "0.57:62",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    26,
-    136
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:1",
-   "to": "0.57:64",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    26,
-    142
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:1",
-   "to": "0.57:9",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    26,
-    14
    ],
    "map": "0.57"
   },
@@ -85303,191 +88601,631 @@
   },
   {
    "from": "0.57:10",
-   "to": "0.57:5",
+   "to": "0.57:106",
    "kind": "gate",
-   "gate": "surf",
+   "gate": null,
    "at": [
     10,
-    21
+    84
    ],
    "map": "0.57"
   },
   {
-   "from": "0.57:12",
+   "from": "0.57:10",
+   "to": "0.57:111",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    10,
+    90
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:10",
+   "to": "0.57:113",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    10,
+    96
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:10",
+   "to": "0.57:115",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    10,
+    102
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:10",
+   "to": "0.57:119",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    10,
+    112
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:10",
+   "to": "0.57:141",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    10,
+    118
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:10",
+   "to": "0.57:146",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    10,
+    124
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:10",
+   "to": "0.57:148",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    10,
+    130
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:10",
+   "to": "0.57:150",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    10,
+    136
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:10",
+   "to": "0.57:152",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    10,
+    142
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:10",
+   "to": "0.57:21",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    10,
+    14
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:10",
+   "to": "0.57:32",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    10,
+    20
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:10",
+   "to": "0.57:35",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    10,
+    26
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:10",
+   "to": "0.57:37",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    10,
+    32
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:10",
+   "to": "0.57:39",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    10,
+    38
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:10",
+   "to": "0.57:41",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    10,
+    44
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:10",
+   "to": "0.57:63",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    10,
+    50
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:10",
+   "to": "0.57:68",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    10,
+    56
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:10",
+   "to": "0.57:72",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    3,
+    60
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:10",
+   "to": "0.57:72",
+   "kind": "gate",
+   "gate": "waterfall",
+   "at": [
+    3,
+    63
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:10",
+   "to": "0.57:75",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    10,
+    62
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:10",
+   "to": "0.57:78",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    10,
+    68
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:10",
+   "to": "0.57:82",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    10,
+    74
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:10",
+   "to": "0.57:84",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    10,
+    78
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:10",
+   "to": "0.58:0",
+   "kind": "connection",
+   "gate": null,
+   "at": [
+    6,
+    157
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:106",
+   "to": "0.57:10",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    10,
+    85
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:108",
    "to": "0.57:1",
    "kind": "gate",
    "gate": "surf",
    "at": [
     26,
-    21
+    85
    ],
    "map": "0.57"
   },
   {
-   "from": "0.57:13",
-   "to": "0.57:5",
+   "from": "0.57:111",
+   "to": "0.57:10",
    "kind": "gate",
    "gate": "surf",
    "at": [
     10,
-    27
+    91
    ],
    "map": "0.57"
   },
   {
-   "from": "0.57:14",
+   "from": "0.57:112",
    "to": "0.57:1",
    "kind": "gate",
    "gate": "surf",
    "at": [
     26,
-    27
+    91
    ],
    "map": "0.57"
   },
   {
-   "from": "0.57:15",
-   "to": "0.57:5",
+   "from": "0.57:113",
+   "to": "0.57:10",
    "kind": "gate",
    "gate": "surf",
    "at": [
     10,
-    33
+    97
    ],
    "map": "0.57"
   },
   {
-   "from": "0.57:16",
+   "from": "0.57:114",
    "to": "0.57:1",
    "kind": "gate",
    "gate": "surf",
    "at": [
     26,
-    33
+    97
    ],
    "map": "0.57"
   },
   {
-   "from": "0.57:17",
-   "to": "0.57:5",
+   "from": "0.57:115",
+   "to": "0.57:10",
    "kind": "gate",
    "gate": "surf",
    "at": [
     10,
-    39
+    103
    ],
    "map": "0.57"
   },
   {
-   "from": "0.57:18",
+   "from": "0.57:116",
    "to": "0.57:1",
    "kind": "gate",
    "gate": "surf",
    "at": [
     26,
-    39
+    103
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:117",
+   "to": "0.57:19",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    32,
+    103
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:118",
+   "to": "0.57:1",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    26,
+    109
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:119",
+   "to": "0.57:10",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    10,
+    113
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:122",
+   "to": "0.57:1",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    26,
+    113
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:141",
+   "to": "0.57:10",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    10,
+    119
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:143",
+   "to": "0.57:1",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    26,
+    119
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:146",
+   "to": "0.57:10",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    10,
+    125
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:147",
+   "to": "0.57:1",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    26,
+    125
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:148",
+   "to": "0.57:10",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    10,
+    131
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:149",
+   "to": "0.57:1",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    26,
+    131
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:150",
+   "to": "0.57:10",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    10,
+    137
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:151",
+   "to": "0.57:1",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    26,
+    137
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:152",
+   "to": "0.57:10",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    10,
+    143
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:153",
+   "to": "0.57:1",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    26,
+    143
    ],
    "map": "0.57"
   },
   {
    "from": "0.57:19",
-   "to": "0.57:5",
+   "to": "0.57:1",
    "kind": "gate",
    "gate": "surf",
    "at": [
-    10,
-    45
+    31,
+    14
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:19",
+   "to": "0.57:1",
+   "kind": "gate",
+   "gate": "waterfall",
+   "at": [
+    29,
+    58
+   ],
+   "map": "0.57",
+   "down": true
+  },
+  {
+   "from": "0.57:19",
+   "to": "0.57:117",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    32,
+    102
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:19",
+   "to": "0.57:20",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    31,
+    14
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:19",
+   "to": "0.57:71",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    32,
+    58
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:19",
+   "to": "0.57:79",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    32,
+    68
    ],
    "map": "0.57"
   },
   {
    "from": "0.57:20",
-   "to": "0.57:1",
+   "to": "0.57:19",
    "kind": "gate",
-   "gate": "surf",
+   "gate": null,
    "at": [
-    26,
-    45
+    32,
+    14
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:20",
+   "to": "0.57:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    32,
+    14
    ],
    "map": "0.57"
   },
   {
    "from": "0.57:21",
-   "to": "0.57:5",
+   "to": "0.57:10",
    "kind": "gate",
    "gate": "surf",
    "at": [
     10,
-    51
+    15
    ],
    "map": "0.57"
   },
   {
-   "from": "0.57:22",
+   "from": "0.57:26",
    "to": "0.57:1",
    "kind": "gate",
    "gate": "surf",
    "at": [
     26,
-    51
+    15
    ],
    "map": "0.57"
-  },
-  {
-   "from": "0.57:24",
-   "to": "0.57:5",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    10,
-    57
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:25",
-   "to": "0.57:1",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    26,
-    57
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:27",
-   "to": "0.57:6",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    32,
-    59
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:28",
-   "to": "0.57:5",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    3,
-    61
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:28",
-   "to": "0.57:5",
-   "kind": "gate",
-   "gate": "waterfall",
-   "at": [
-    3,
-    61
-   ],
-   "map": "0.57",
-   "down": true
   },
   {
    "from": "0.57:3",
@@ -85502,7 +89240,7 @@
   },
   {
    "from": "0.57:3",
-   "to": "0.57:7",
+   "to": "0.57:20",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -85512,79 +89250,79 @@
    "map": "0.57"
   },
   {
-   "from": "0.57:30",
-   "to": "0.57:5",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    10,
-    63
-   ],
-   "map": "0.57"
-  },
-  {
    "from": "0.57:32",
-   "to": "0.57:1",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    26,
-    63
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:33",
-   "to": "0.57:5",
+   "to": "0.57:10",
    "kind": "gate",
    "gate": "surf",
    "at": [
     10,
-    69
+    21
    ],
    "map": "0.57"
   },
   {
    "from": "0.57:34",
-   "to": "0.57:6",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    32,
-    69
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:35",
    "to": "0.57:1",
    "kind": "gate",
    "gate": "surf",
    "at": [
     26,
-    71
+    21
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:35",
+   "to": "0.57:10",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    10,
+    27
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:36",
+   "to": "0.57:1",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    26,
+    27
    ],
    "map": "0.57"
   },
   {
    "from": "0.57:37",
-   "to": "0.57:5",
+   "to": "0.57:10",
    "kind": "gate",
    "gate": "surf",
    "at": [
     10,
-    75
+    33
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:38",
+   "to": "0.57:1",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    26,
+    33
    ],
    "map": "0.57"
   },
   {
    "from": "0.57:39",
-   "to": "0.57:5",
+   "to": "0.57:10",
    "kind": "gate",
    "gate": "surf",
    "at": [
     10,
-    79
+    39
    ],
    "map": "0.57"
   },
@@ -85595,641 +89333,201 @@
    "gate": "surf",
    "at": [
     26,
-    79
+    39
    ],
    "map": "0.57"
   },
   {
    "from": "0.57:41",
-   "to": "0.57:5",
+   "to": "0.57:10",
    "kind": "gate",
    "gate": "surf",
    "at": [
     10,
-    85
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:42",
-   "to": "0.57:1",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    26,
-    85
+    45
    ],
    "map": "0.57"
   },
   {
    "from": "0.57:44",
-   "to": "0.57:5",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    10,
-    91
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:45",
    "to": "0.57:1",
    "kind": "gate",
    "gate": "surf",
    "at": [
     26,
-    91
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:46",
-   "to": "0.57:5",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    10,
-    97
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:47",
-   "to": "0.57:1",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    26,
-    97
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:48",
-   "to": "0.57:5",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    10,
-    103
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:49",
-   "to": "0.57:1",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    26,
-    103
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:5",
-   "to": "0.57:10",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    20
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:5",
-   "to": "0.57:13",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    26
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:5",
-   "to": "0.57:15",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    32
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:5",
-   "to": "0.57:17",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    38
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:5",
-   "to": "0.57:19",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    44
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:5",
-   "to": "0.57:21",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    50
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:5",
-   "to": "0.57:24",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    56
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:5",
-   "to": "0.57:28",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    3,
-    60
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:5",
-   "to": "0.57:28",
-   "kind": "gate",
-   "gate": "waterfall",
-   "at": [
-    3,
-    63
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:5",
-   "to": "0.57:30",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    62
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:5",
-   "to": "0.57:33",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    68
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:5",
-   "to": "0.57:37",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    74
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:5",
-   "to": "0.57:39",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    78
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:5",
-   "to": "0.57:41",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    84
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:5",
-   "to": "0.57:44",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    90
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:5",
-   "to": "0.57:46",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    96
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:5",
-   "to": "0.57:48",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    102
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:5",
-   "to": "0.57:52",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    112
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:5",
-   "to": "0.57:54",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    118
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:5",
-   "to": "0.57:57",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    124
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:5",
-   "to": "0.57:59",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    130
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:5",
-   "to": "0.57:61",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    136
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:5",
-   "to": "0.57:63",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    142
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:5",
-   "to": "0.57:8",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    10,
-    14
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:5",
-   "to": "0.58:0",
-   "kind": "connection",
-   "gate": null,
-   "at": [
-    6,
-    157
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:50",
-   "to": "0.57:6",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    32,
-    103
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:51",
-   "to": "0.57:1",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    26,
-    109
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:52",
-   "to": "0.57:5",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    10,
-    113
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:53",
-   "to": "0.57:1",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    26,
-    113
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:54",
-   "to": "0.57:5",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    10,
-    119
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:55",
-   "to": "0.57:1",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    26,
-    119
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:57",
-   "to": "0.57:5",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    10,
-    125
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:58",
-   "to": "0.57:1",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    26,
-    125
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:59",
-   "to": "0.57:5",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    10,
-    131
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:6",
-   "to": "0.57:1",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    31,
-    14
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:6",
-   "to": "0.57:1",
-   "kind": "gate",
-   "gate": "waterfall",
-   "at": [
-    29,
-    58
-   ],
-   "map": "0.57",
-   "down": true
-  },
-  {
-   "from": "0.57:6",
-   "to": "0.57:27",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    32,
-    58
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:6",
-   "to": "0.57:34",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    32,
-    68
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:6",
-   "to": "0.57:50",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    32,
-    102
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:6",
-   "to": "0.57:7",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    31,
-    14
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:60",
-   "to": "0.57:1",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    26,
-    131
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:61",
-   "to": "0.57:5",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    10,
-    137
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:62",
-   "to": "0.57:1",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    26,
-    137
+    45
    ],
    "map": "0.57"
   },
   {
    "from": "0.57:63",
-   "to": "0.57:5",
+   "to": "0.57:10",
    "kind": "gate",
    "gate": "surf",
    "at": [
     10,
-    143
+    51
    ],
    "map": "0.57"
   },
   {
-   "from": "0.57:64",
+   "from": "0.57:65",
    "to": "0.57:1",
    "kind": "gate",
    "gate": "surf",
    "at": [
     26,
-    143
+    51
    ],
    "map": "0.57"
   },
   {
-   "from": "0.57:7",
-   "to": "0.57:3",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    32,
-    14
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:7",
-   "to": "0.57:6",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    32,
-    14
-   ],
-   "map": "0.57"
-  },
-  {
-   "from": "0.57:8",
-   "to": "0.57:5",
+   "from": "0.57:68",
+   "to": "0.57:10",
    "kind": "gate",
    "gate": "surf",
    "at": [
     10,
-    15
+    57
    ],
    "map": "0.57"
   },
   {
-   "from": "0.57:9",
+   "from": "0.57:69",
    "to": "0.57:1",
    "kind": "gate",
    "gate": "surf",
    "at": [
     26,
-    15
+    57
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:71",
+   "to": "0.57:19",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    32,
+    59
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:72",
+   "to": "0.57:10",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    3,
+    61
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:72",
+   "to": "0.57:10",
+   "kind": "gate",
+   "gate": "waterfall",
+   "at": [
+    3,
+    61
+   ],
+   "map": "0.57",
+   "down": true
+  },
+  {
+   "from": "0.57:75",
+   "to": "0.57:10",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    10,
+    63
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:77",
+   "to": "0.57:1",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    26,
+    63
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:78",
+   "to": "0.57:10",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    10,
+    69
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:79",
+   "to": "0.57:19",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    32,
+    69
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:80",
+   "to": "0.57:1",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    26,
+    71
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:82",
+   "to": "0.57:10",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    10,
+    75
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:84",
+   "to": "0.57:10",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    10,
+    79
+   ],
+   "map": "0.57"
+  },
+  {
+   "from": "0.57:87",
+   "to": "0.57:1",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    26,
+    79
    ],
    "map": "0.57"
   },
   {
    "from": "0.58:0",
-   "to": "0.57:5",
+   "to": "0.57:10",
    "kind": "connection",
    "gate": null,
    "at": [
@@ -88126,6 +91424,39 @@
   },
   {
    "from": "0.63:10",
+   "to": "0.63:11",
+   "kind": "gate",
+   "gate": "acro",
+   "at": [
+    9,
+    82
+   ],
+   "map": "0.63"
+  },
+  {
+   "from": "0.63:10",
+   "to": "0.63:8",
+   "kind": "gate",
+   "gate": "acro",
+   "at": [
+    9,
+    82
+   ],
+   "map": "0.63"
+  },
+  {
+   "from": "0.63:11",
+   "to": "0.63:10",
+   "kind": "gate",
+   "gate": "acro",
+   "at": [
+    10,
+    81
+   ],
+   "map": "0.63"
+  },
+  {
+   "from": "0.63:11",
    "to": "0.63:8",
    "kind": "gate",
    "gate": "acro",
@@ -88136,19 +91467,8 @@
    "map": "0.63"
   },
   {
-   "from": "0.63:10",
-   "to": "0.63:9",
-   "kind": "gate",
-   "gate": "acro",
-   "at": [
-    10,
-    81
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:11",
-   "to": "0.63:12",
+   "from": "0.63:12",
+   "to": "0.63:13",
    "kind": "gate",
    "gate": null,
    "at": [
@@ -88158,8 +91478,8 @@
    "map": "0.63"
   },
   {
-   "from": "0.63:11",
-   "to": "0.63:13",
+   "from": "0.63:12",
+   "to": "0.63:14",
    "kind": "gate",
    "gate": null,
    "at": [
@@ -88169,8 +91489,8 @@
    "map": "0.63"
   },
   {
-   "from": "0.63:11",
-   "to": "0.63:14",
+   "from": "0.63:12",
+   "to": "0.63:15",
    "kind": "gate",
    "gate": null,
    "at": [
@@ -88180,30 +91500,8 @@
    "map": "0.63"
   },
   {
-   "from": "0.63:11",
-   "to": "0.63:15",
-   "kind": "gate",
-   "gate": "acro",
-   "at": [
-    15,
-    98
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:11",
-   "to": "0.63:15",
-   "kind": "gate",
-   "gate": "mach",
-   "at": [
-    12,
-    98
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:11",
-   "to": "0.63:16",
+   "from": "0.63:12",
+   "to": "0.63:17",
    "kind": "gate",
    "gate": "acro",
    "at": [
@@ -88214,7 +91512,18 @@
   },
   {
    "from": "0.63:12",
-   "to": "0.63:11",
+   "to": "0.63:18",
+   "kind": "gate",
+   "gate": "acro",
+   "at": [
+    15,
+    98
+   ],
+   "map": "0.63"
+  },
+  {
+   "from": "0.63:13",
+   "to": "0.63:12",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -88224,8 +91533,8 @@
    "map": "0.63"
   },
   {
-   "from": "0.63:13",
-   "to": "0.63:11",
+   "from": "0.63:14",
+   "to": "0.63:12",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -88235,8 +91544,8 @@
    "map": "0.63"
   },
   {
-   "from": "0.63:14",
-   "to": "0.63:11",
+   "from": "0.63:15",
+   "to": "0.63:12",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -88246,63 +91555,52 @@
    "map": "0.63"
   },
   {
-   "from": "0.63:15",
-   "to": "0.63:11",
+   "from": "0.63:17",
+   "to": "0.63:12",
    "kind": "gate",
    "gate": "acro",
    "at": [
     15,
     100
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:15",
-   "to": "0.63:11",
-   "kind": "gate",
-   "gate": "mach",
-   "at": [
-    13,
-    99
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:15",
-   "to": "0.63:16",
-   "kind": "gate",
-   "gate": "acro",
-   "at": [
-    15,
-    100
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:16",
-   "to": "0.63:11",
-   "kind": "gate",
-   "gate": "acro",
-   "at": [
-    16,
-    99
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:16",
-   "to": "0.63:15",
-   "kind": "gate",
-   "gate": "acro",
-   "at": [
-    16,
-    99
    ],
    "map": "0.63"
   },
   {
    "from": "0.63:17",
    "to": "0.63:18",
+   "kind": "gate",
+   "gate": "acro",
+   "at": [
+    15,
+    100
+   ],
+   "map": "0.63"
+  },
+  {
+   "from": "0.63:18",
+   "to": "0.63:12",
+   "kind": "gate",
+   "gate": "acro",
+   "at": [
+    16,
+    99
+   ],
+   "map": "0.63"
+  },
+  {
+   "from": "0.63:18",
+   "to": "0.63:17",
+   "kind": "gate",
+   "gate": "acro",
+   "at": [
+    16,
+    99
+   ],
+   "map": "0.63"
+  },
+  {
+   "from": "0.63:19",
+   "to": "0.63:20",
    "kind": "gate",
    "gate": null,
    "at": [
@@ -88312,8 +91610,8 @@
    "map": "0.63"
   },
   {
-   "from": "0.63:17",
-   "to": "0.63:19",
+   "from": "0.63:19",
+   "to": "0.63:21",
    "kind": "gate",
    "gate": null,
    "at": [
@@ -88323,8 +91621,8 @@
    "map": "0.63"
   },
   {
-   "from": "0.63:17",
-   "to": "0.63:20",
+   "from": "0.63:19",
+   "to": "0.63:22",
    "kind": "gate",
    "gate": null,
    "at": [
@@ -88334,8 +91632,8 @@
    "map": "0.63"
   },
   {
-   "from": "0.63:18",
-   "to": "0.63:17",
+   "from": "0.63:20",
+   "to": "0.63:19",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -88345,8 +91643,8 @@
    "map": "0.63"
   },
   {
-   "from": "0.63:19",
-   "to": "0.63:17",
+   "from": "0.63:21",
+   "to": "0.63:19",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -88356,8 +91654,8 @@
    "map": "0.63"
   },
   {
-   "from": "0.63:20",
-   "to": "0.63:17",
+   "from": "0.63:22",
+   "to": "0.63:19",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -88367,8 +91665,8 @@
    "map": "0.63"
   },
   {
-   "from": "0.63:20",
-   "to": "0.63:21",
+   "from": "0.63:22",
+   "to": "0.63:23",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -88378,8 +91676,8 @@
    "map": "0.63"
   },
   {
-   "from": "0.63:21",
-   "to": "0.63:20",
+   "from": "0.63:23",
+   "to": "0.63:22",
    "kind": "gate",
    "gate": null,
    "at": [
@@ -88389,8 +91687,8 @@
    "map": "0.63"
   },
   {
-   "from": "0.63:21",
-   "to": "0.63:22",
+   "from": "0.63:23",
+   "to": "0.63:24",
    "kind": "gate",
    "gate": null,
    "at": [
@@ -88400,8 +91698,8 @@
    "map": "0.63"
   },
   {
-   "from": "0.63:22",
-   "to": "0.63:21",
+   "from": "0.63:24",
+   "to": "0.63:23",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -88411,8 +91709,8 @@
    "map": "0.63"
   },
   {
-   "from": "0.63:22",
-   "to": "0.63:23",
+   "from": "0.63:24",
+   "to": "0.63:25",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -88422,8 +91720,8 @@
    "map": "0.63"
   },
   {
-   "from": "0.63:23",
-   "to": "0.63:22",
+   "from": "0.63:25",
+   "to": "0.63:24",
    "kind": "gate",
    "gate": null,
    "at": [
@@ -88433,8 +91731,8 @@
    "map": "0.63"
   },
   {
-   "from": "0.63:23",
-   "to": "0.63:24",
+   "from": "0.63:25",
+   "to": "0.63:26",
    "kind": "gate",
    "gate": null,
    "at": [
@@ -88444,8 +91742,8 @@
    "map": "0.63"
   },
   {
-   "from": "0.63:24",
-   "to": "0.63:23",
+   "from": "0.63:26",
+   "to": "0.63:25",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -88522,67 +91820,23 @@
   },
   {
    "from": "0.63:8",
+   "to": "0.63:11",
+   "kind": "gate",
+   "gate": "acro",
+   "at": [
+    9,
+    80
+   ],
+   "map": "0.63"
+  },
+  {
+   "from": "0.63:8",
    "to": "0.63:7",
    "kind": "gate",
    "gate": null,
    "at": [
     9,
     71
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:8",
-   "to": "0.63:9",
-   "kind": "gate",
-   "gate": "acro",
-   "at": [
-    9,
-    80
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:8",
-   "to": "0.63:9",
-   "kind": "gate",
-   "gate": "mach",
-   "at": [
-    6,
-    80
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:9",
-   "to": "0.63:10",
-   "kind": "gate",
-   "gate": "acro",
-   "at": [
-    9,
-    82
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:9",
-   "to": "0.63:8",
-   "kind": "gate",
-   "gate": "acro",
-   "at": [
-    9,
-    82
-   ],
-   "map": "0.63"
-  },
-  {
-   "from": "0.63:9",
-   "to": "0.63:8",
-   "kind": "gate",
-   "gate": "mach",
-   "at": [
-    7,
-    81
    ],
    "map": "0.63"
   },
@@ -89718,7 +92972,7 @@
   },
   {
    "from": "2.1:1",
-   "to": "2.1:2",
+   "to": "2.1:4",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -89728,7 +92982,29 @@
    "map": "2.1"
   },
   {
-   "from": "2.1:2",
+   "from": "2.1:3",
+   "to": "2.1:0",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    1,
+    3
+   ],
+   "map": "2.1"
+  },
+  {
+   "from": "2.1:3",
+   "to": "2.1:2",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    1,
+    3
+   ],
+   "map": "2.1"
+  },
+  {
+   "from": "2.1:4",
    "to": "2.1:1",
    "kind": "gate",
    "gate": null,
@@ -89773,7 +93049,7 @@
   },
   {
    "from": "3.1:1",
-   "to": "3.1:2",
+   "to": "3.1:4",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -89783,7 +93059,29 @@
    "map": "3.1"
   },
   {
-   "from": "3.1:2",
+   "from": "3.1:3",
+   "to": "3.1:0",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    1,
+    3
+   ],
+   "map": "3.1"
+  },
+  {
+   "from": "3.1:3",
+   "to": "3.1:2",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    1,
+    3
+   ],
+   "map": "3.1"
+  },
+  {
+   "from": "3.1:4",
    "to": "3.1:1",
    "kind": "gate",
    "gate": null,
@@ -89861,7 +93159,7 @@
   },
   {
    "from": "4.1:1",
-   "to": "4.1:2",
+   "to": "4.1:4",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -89871,7 +93169,29 @@
    "map": "4.1"
   },
   {
-   "from": "4.1:2",
+   "from": "4.1:3",
+   "to": "4.1:0",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    1,
+    3
+   ],
+   "map": "4.1"
+  },
+  {
+   "from": "4.1:3",
+   "to": "4.1:2",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    1,
+    3
+   ],
+   "map": "4.1"
+  },
+  {
+   "from": "4.1:4",
    "to": "4.1:1",
    "kind": "gate",
    "gate": null,
@@ -90628,7 +93948,7 @@
   },
   {
    "from": "6.1:1",
-   "to": "6.1:2",
+   "to": "6.1:4",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -90638,7 +93958,29 @@
    "map": "6.1"
   },
   {
-   "from": "6.1:2",
+   "from": "6.1:3",
+   "to": "6.1:0",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    1,
+    3
+   ],
+   "map": "6.1"
+  },
+  {
+   "from": "6.1:3",
+   "to": "6.1:2",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    1,
+    3
+   ],
+   "map": "6.1"
+  },
+  {
+   "from": "6.1:4",
    "to": "6.1:1",
    "kind": "gate",
    "gate": null,
@@ -91014,7 +94356,7 @@
   },
   {
    "from": "7.3:1",
-   "to": "7.3:2",
+   "to": "7.3:4",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -91024,7 +94366,29 @@
    "map": "7.3"
   },
   {
-   "from": "7.3:2",
+   "from": "7.3:3",
+   "to": "7.3:0",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    1,
+    3
+   ],
+   "map": "7.3"
+  },
+  {
+   "from": "7.3:3",
+   "to": "7.3:2",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    1,
+    3
+   ],
+   "map": "7.3"
+  },
+  {
+   "from": "7.3:4",
    "to": "7.3:1",
    "kind": "gate",
    "gate": null,
@@ -91331,7 +94695,73 @@
    "map": "7.8"
   },
   {
+   "from": "7.9:0",
+   "to": "7.9:8",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    4,
+    4
+   ],
+   "map": "7.9"
+  },
+  {
    "from": "7.9:1",
+   "to": "7.9:8",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    6,
+    4
+   ],
+   "map": "7.9"
+  },
+  {
+   "from": "7.9:10",
+   "to": "7.9:5",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    96,
+    7
+   ],
+   "map": "7.9"
+  },
+  {
+   "from": "7.9:10",
+   "to": "7.9:9",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    96,
+    7
+   ],
+   "map": "7.9"
+  },
+  {
+   "from": "7.9:11",
+   "to": "7.9:12",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    129,
+    10
+   ],
+   "map": "7.9"
+  },
+  {
+   "from": "7.9:12",
+   "to": "7.9:11",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    129,
+    11
+   ],
+   "map": "7.9"
+  },
+  {
+   "from": "7.9:2",
    "to": "7.9:0",
    "kind": "warp",
    "gate": null,
@@ -91342,13 +94772,13 @@
    "map": "7.9"
   },
   {
-   "from": "7.9:4",
-   "to": "7.9:3",
-   "kind": "warp",
-   "gate": null,
+   "from": "7.9:5",
+   "to": "7.9:10",
+   "kind": "gate",
+   "gate": "surf",
    "at": [
     97,
-    5
+    7
    ],
    "map": "7.9"
   },
@@ -91358,19 +94788,63 @@
    "kind": "warp",
    "gate": null,
    "at": [
+    97,
+    5
+   ],
+   "map": "7.9"
+  },
+  {
+   "from": "7.9:6",
+   "to": "7.9:5",
+   "kind": "warp",
+   "gate": null,
+   "at": [
     120,
     4
    ],
    "map": "7.9"
   },
   {
-   "from": "7.9:6",
-   "to": "7.9:7",
+   "from": "7.9:7",
+   "to": "7.9:11",
    "kind": "warp",
    "gate": null,
    "at": [
     156,
     14
+   ],
+   "map": "7.9"
+  },
+  {
+   "from": "7.9:8",
+   "to": "7.9:0",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    5,
+    4
+   ],
+   "map": "7.9"
+  },
+  {
+   "from": "7.9:8",
+   "to": "7.9:1",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    5,
+    4
+   ],
+   "map": "7.9"
+  },
+  {
+   "from": "7.9:9",
+   "to": "7.9:10",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    95,
+    7
    ],
    "map": "7.9"
   },
@@ -91865,7 +95339,7 @@
   },
   {
    "from": "10.1:1",
-   "to": "10.1:2",
+   "to": "10.1:4",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -91875,7 +95349,29 @@
    "map": "10.1"
   },
   {
-   "from": "10.1:2",
+   "from": "10.1:3",
+   "to": "10.1:0",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    1,
+    3
+   ],
+   "map": "10.1"
+  },
+  {
+   "from": "10.1:3",
+   "to": "10.1:2",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    1,
+    3
+   ],
+   "map": "10.1"
+  },
+  {
+   "from": "10.1:4",
    "to": "10.1:1",
    "kind": "gate",
    "gate": null,
@@ -92034,8 +95530,8 @@
    "kind": "gate",
    "gate": "flag_clear:183",
    "at": [
-    7,
-    7
+    8,
+    13
    ],
    "map": "14.5"
   },
@@ -92045,8 +95541,30 @@
    "kind": "gate",
    "gate": "flag_clear:467",
    "at": [
-    5,
-    12
+    6,
+    13
+   ],
+   "map": "14.5"
+  },
+  {
+   "from": "14.5:0",
+   "to": "14.5:5",
+   "kind": "gate",
+   "gate": "flag_clear:467",
+   "at": [
+    6,
+    13
+   ],
+   "map": "14.5"
+  },
+  {
+   "from": "14.5:0",
+   "to": "14.5:6",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    8,
+    11
    ],
    "map": "14.5"
   },
@@ -92056,8 +95574,8 @@
    "kind": "gate",
    "gate": "flag_clear:183",
    "at": [
-    7,
-    5
+    9,
+    12
    ],
    "map": "14.5"
   },
@@ -92073,8 +95591,184 @@
    "map": "14.5"
   },
   {
+   "from": "14.5:1",
+   "to": "14.5:2",
+   "kind": "gate",
+   "gate": "flag_clear:183",
+   "at": [
+    7,
+    5
+   ],
+   "map": "14.5"
+  },
+  {
+   "from": "14.5:1",
+   "to": "14.5:5",
+   "kind": "gate",
+   "gate": "flag_clear:183",
+   "at": [
+    4,
+    11
+   ],
+   "map": "14.5"
+  },
+  {
+   "from": "14.5:1",
+   "to": "14.5:5",
+   "kind": "gate",
+   "gate": "flag_clear:467",
+   "at": [
+    5,
+    14
+   ],
+   "map": "14.5"
+  },
+  {
+   "from": "14.5:2",
+   "to": "14.5:1",
+   "kind": "gate",
+   "gate": "flag_clear:183",
+   "at": [
+    7,
+    7
+   ],
+   "map": "14.5"
+  },
+  {
+   "from": "14.5:2",
+   "to": "14.5:4",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    10,
+    9
+   ],
+   "map": "14.5"
+  },
+  {
+   "from": "14.5:2",
+   "to": "14.5:6",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    9,
+    10
+   ],
+   "map": "14.5"
+  },
+  {
+   "from": "14.5:2",
+   "to": "14.5:8",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    10,
+    10
+   ],
+   "map": "14.5"
+  },
+  {
+   "from": "14.5:4",
+   "to": "14.5:2",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    9,
+    9
+   ],
+   "map": "14.5"
+  },
+  {
+   "from": "14.5:5",
+   "to": "14.5:0",
+   "kind": "gate",
+   "gate": "flag_clear:467",
+   "at": [
+    5,
+    12
+   ],
+   "map": "14.5"
+  },
+  {
+   "from": "14.5:5",
+   "to": "14.5:1",
+   "kind": "gate",
+   "gate": "flag_clear:183",
+   "at": [
+    5,
+    12
+   ],
+   "map": "14.5"
+  },
+  {
+   "from": "14.5:5",
+   "to": "14.5:1",
+   "kind": "gate",
+   "gate": "flag_clear:467",
+   "at": [
+    5,
+    12
+   ],
+   "map": "14.5"
+  },
+  {
+   "from": "14.5:5",
+   "to": "14.5:6",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    7,
+    10
+   ],
+   "map": "14.5"
+  },
+  {
+   "from": "14.5:6",
+   "to": "14.5:0",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    8,
+    10
+   ],
+   "map": "14.5"
+  },
+  {
+   "from": "14.5:6",
+   "to": "14.5:2",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    8,
+    10
+   ],
+   "map": "14.5"
+  },
+  {
+   "from": "14.5:6",
+   "to": "14.5:5",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    8,
+    10
+   ],
+   "map": "14.5"
+  },
+  {
+   "from": "14.5:8",
+   "to": "14.5:2",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    10,
+    11
+   ],
+   "map": "14.5"
+  },
+  {
    "from": "15.2:0",
-   "to": "0.35:68",
+   "to": "0.35:70",
    "kind": "connection",
    "gate": null,
    "at": [
@@ -92129,7 +95823,7 @@
   },
   {
    "from": "15.2:2",
-   "to": "0.35:65",
+   "to": "0.35:67",
    "kind": "connection",
    "gate": null,
    "at": [
@@ -92151,7 +95845,7 @@
   },
   {
    "from": "15.2:3",
-   "to": "0.35:65",
+   "to": "0.35:67",
    "kind": "connection",
    "gate": null,
    "at": [
@@ -93138,6 +96832,28 @@
     2
    ],
    "map": "17.9"
+  },
+  {
+   "from": "17.10:0",
+   "to": "17.10:1",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    10,
+    6
+   ],
+   "map": "17.10"
+  },
+  {
+   "from": "17.10:1",
+   "to": "17.10:0",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    11,
+    6
+   ],
+   "map": "17.10"
   },
   {
    "from": "17.17:1",
@@ -95016,6 +98732,17 @@
   },
   {
    "from": "24.5:0",
+   "to": "24.5:10",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    24,
+    32
+   ],
+   "map": "24.5"
+  },
+  {
+   "from": "24.5:0",
    "to": "24.5:2",
    "kind": "gate",
    "gate": "surf",
@@ -95027,12 +98754,12 @@
   },
   {
    "from": "24.5:0",
-   "to": "24.5:8",
+   "to": "24.5:3",
    "kind": "gate",
    "gate": "surf",
    "at": [
-    24,
-    32
+    37,
+    17
    ],
    "map": "24.5"
   },
@@ -95049,7 +98776,29 @@
   },
   {
    "from": "24.5:10",
-   "to": "24.5:13",
+   "to": "24.5:0",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    24,
+    33
+   ],
+   "map": "24.5"
+  },
+  {
+   "from": "24.5:10",
+   "to": "24.5:16",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    25,
+    37
+   ],
+   "map": "24.5"
+  },
+  {
+   "from": "24.5:12",
+   "to": "24.5:15",
    "kind": "gate",
    "gate": "ledge",
    "at": [
@@ -95059,7 +98808,7 @@
    "map": "24.5"
   },
   {
-   "from": "24.5:10",
+   "from": "24.5:12",
    "to": "24.9:3",
    "kind": "warp",
    "gate": null,
@@ -95070,8 +98819,8 @@
    "map": "24.5"
   },
   {
-   "from": "24.5:13",
-   "to": "24.5:14",
+   "from": "24.5:15",
+   "to": "24.5:16",
    "kind": "gate",
    "gate": "ledge",
    "at": [
@@ -95081,8 +98830,8 @@
    "map": "24.5"
   },
   {
-   "from": "24.5:14",
-   "to": "24.5:8",
+   "from": "24.5:16",
+   "to": "24.5:10",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -95114,7 +98863,40 @@
    "map": "24.5"
   },
   {
-   "from": "24.5:5",
+   "from": "24.5:3",
+   "to": "24.5:0",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    38,
+    17
+   ],
+   "map": "24.5"
+  },
+  {
+   "from": "24.5:3",
+   "to": "24.5:4",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    38,
+    17
+   ],
+   "map": "24.5"
+  },
+  {
+   "from": "24.5:4",
+   "to": "24.5:3",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    39,
+    17
+   ],
+   "map": "24.5"
+  },
+  {
+   "from": "24.5:7",
    "to": "24.9:0",
    "kind": "warp",
    "gate": null,
@@ -95125,35 +98907,13 @@
    "map": "24.5"
   },
   {
-   "from": "24.5:6",
+   "from": "24.5:8",
    "to": "0.14:1",
    "kind": "connection",
    "gate": null,
    "at": [
     45,
     25
-   ],
-   "map": "24.5"
-  },
-  {
-   "from": "24.5:8",
-   "to": "24.5:0",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    24,
-    33
-   ],
-   "map": "24.5"
-  },
-  {
-   "from": "24.5:8",
-   "to": "24.5:14",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    25,
-    37
    ],
    "map": "24.5"
   },
@@ -95285,17 +99045,6 @@
   },
   {
    "from": "24.11:0",
-   "to": "24.11:17",
-   "kind": "gate",
-   "gate": "flag_clear:245",
-   "at": [
-    21,
-    14
-   ],
-   "map": "24.11"
-  },
-  {
-   "from": "24.11:0",
    "to": "24.11:2",
    "kind": "gate",
    "gate": "flag_clear:100",
@@ -95372,17 +99121,6 @@
    "at": [
     11,
     24
-   ],
-   "map": "24.11"
-  },
-  {
-   "from": "24.11:17",
-   "to": "24.11:0",
-   "kind": "gate",
-   "gate": "flag_clear:245",
-   "at": [
-    21,
-    16
    ],
    "map": "24.11"
   },
@@ -97605,7 +101343,7 @@
   },
   {
    "from": "24.18:13",
-   "to": "24.18:16",
+   "to": "24.18:17",
    "kind": "gate",
    "gate": null,
    "at": [
@@ -97615,7 +101353,7 @@
    "map": "24.18"
   },
   {
-   "from": "24.18:16",
+   "from": "24.18:17",
    "to": "24.18:13",
    "kind": "gate",
    "gate": "surf",
@@ -107753,8 +111491,8 @@
    "map": "24.38"
   },
   {
-   "from": "24.38:63",
-   "to": "24.38:65",
+   "from": "24.38:64",
+   "to": "24.38:66",
    "kind": "gate",
    "gate": "flag_clear:53",
    "at": [
@@ -107764,7 +111502,7 @@
    "map": "24.38"
   },
   {
-   "from": "24.38:63",
+   "from": "24.38:64",
    "to": "24.39:14",
    "kind": "warp",
    "gate": null,
@@ -107775,8 +111513,8 @@
    "map": "24.38"
   },
   {
-   "from": "24.38:65",
-   "to": "24.38:63",
+   "from": "24.38:66",
+   "to": "24.38:64",
    "kind": "gate",
    "gate": "flag_clear:53",
    "at": [
@@ -107786,24 +111524,13 @@
    "map": "24.38"
   },
   {
-   "from": "24.38:68",
-   "to": "24.38:69",
+   "from": "24.38:69",
+   "to": "24.38:70",
    "kind": "gate",
    "gate": "surf",
    "at": [
     57,
     91
-   ],
-   "map": "24.38"
-  },
-  {
-   "from": "24.38:69",
-   "to": "24.38:68",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    57,
-    92
    ],
    "map": "24.38"
   },
@@ -107815,6 +111542,17 @@
    "at": [
     41,
     10
+   ],
+   "map": "24.38"
+  },
+  {
+   "from": "24.38:70",
+   "to": "24.38:69",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    57,
+    92
    ],
    "map": "24.38"
   },
@@ -112291,8 +116029,8 @@
    "kind": "gate",
    "gate": "flag_clear:398",
    "at": [
-    1,
-    40
+    2,
+    39
    ],
    "map": "24.60"
   },
@@ -115952,7 +119690,7 @@
   },
   {
    "from": "24.76:0",
-   "to": "24.76:11",
+   "to": "24.76:12",
    "kind": "gate",
    "gate": "rock_smash",
    "at": [
@@ -115966,7 +119704,7 @@
    ]
   },
   {
-   "from": "24.76:11",
+   "from": "24.76:12",
    "to": "24.76:0",
    "kind": "gate",
    "gate": "rock_smash",
@@ -117589,7 +121327,7 @@
   },
   {
    "from": "26.2:1",
-   "to": "26.2:2",
+   "to": "26.2:4",
    "kind": "gate",
    "gate": "surf",
    "at": [
@@ -117599,7 +121337,29 @@
    "map": "26.2"
   },
   {
-   "from": "26.2:2",
+   "from": "26.2:3",
+   "to": "26.2:0",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    4,
+    9
+   ],
+   "map": "26.2"
+  },
+  {
+   "from": "26.2:3",
+   "to": "26.2:2",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    4,
+    9
+   ],
+   "map": "26.2"
+  },
+  {
+   "from": "26.2:4",
    "to": "26.2:1",
    "kind": "gate",
    "gate": null,
@@ -129835,24 +133595,24 @@
    "map": "28.0"
   },
   {
-   "from": "28.1:22",
+   "from": "28.1:3",
+   "to": "28.1:36",
+   "kind": "gate",
+   "gate": "flag_clear:910",
+   "at": [
+    4,
+    38
+   ],
+   "map": "28.1"
+  },
+  {
+   "from": "28.1:36",
    "to": "28.1:3",
    "kind": "gate",
    "gate": "flag_clear:910",
    "at": [
     4,
     40
-   ],
-   "map": "28.1"
-  },
-  {
-   "from": "28.1:3",
-   "to": "28.1:22",
-   "kind": "gate",
-   "gate": "flag_clear:910",
-   "at": [
-    4,
-    38
    ],
    "map": "28.1"
   },
@@ -129869,7 +133629,7 @@
   },
   {
    "from": "28.2:1",
-   "to": "28.4:17",
+   "to": "28.4:23",
    "kind": "connection",
    "gate": null,
    "at": [
@@ -129880,7 +133640,7 @@
   },
   {
    "from": "28.2:2",
-   "to": "28.4:21",
+   "to": "28.4:29",
    "kind": "connection",
    "gate": null,
    "at": [
@@ -129891,7 +133651,7 @@
   },
   {
    "from": "28.2:3",
-   "to": "28.4:24",
+   "to": "28.4:32",
    "kind": "connection",
    "gate": null,
    "at": [
@@ -129901,13 +133661,13 @@
    "map": "28.2"
   },
   {
-   "from": "28.2:33",
-   "to": "28.2:4",
+   "from": "28.2:35",
+   "to": "28.2:75",
    "kind": "gate",
-   "gate": "ledge",
+   "gate": "surf",
    "at": [
-    14,
-    31
+    56,
+    47
    ],
    "map": "28.2"
   },
@@ -129924,23 +133684,12 @@
   },
   {
    "from": "28.2:4",
-   "to": "28.2:33",
+   "to": "28.2:41",
    "kind": "gate",
    "gate": "ledge",
    "at": [
     13,
     24
-   ],
-   "map": "28.2"
-  },
-  {
-   "from": "28.2:4",
-   "to": "28.2:56",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    56,
-    47
    ],
    "map": "28.2"
   },
@@ -129956,57 +133705,13 @@
    "map": "28.2"
   },
   {
-   "from": "28.2:54",
-   "to": "28.2:56",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    56,
-    43
-   ],
-   "map": "28.2"
-  },
-  {
-   "from": "28.2:56",
+   "from": "28.2:41",
    "to": "28.2:4",
    "kind": "gate",
-   "gate": null,
+   "gate": "ledge",
    "at": [
-    55,
-    47
-   ],
-   "map": "28.2"
-  },
-  {
-   "from": "28.2:56",
-   "to": "28.2:54",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    55,
-    43
-   ],
-   "map": "28.2"
-  },
-  {
-   "from": "28.2:56",
-   "to": "28.2:59",
-   "kind": "gate",
-   "gate": null,
-   "at": [
-    38,
-    47
-   ],
-   "map": "28.2"
-  },
-  {
-   "from": "28.2:59",
-   "to": "28.2:56",
-   "kind": "gate",
-   "gate": "surf",
-   "at": [
-    37,
-    47
+    14,
+    31
    ],
    "map": "28.2"
   },
@@ -130023,7 +133728,7 @@
   },
   {
    "from": "28.2:7",
-   "to": "28.4:23",
+   "to": "28.4:31",
    "kind": "connection",
    "gate": null,
    "at": [
@@ -130033,8 +133738,52 @@
    "map": "28.2"
   },
   {
+   "from": "28.2:72",
+   "to": "28.2:75",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    56,
+    43
+   ],
+   "map": "28.2"
+  },
+  {
+   "from": "28.2:75",
+   "to": "28.2:35",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    55,
+    47
+   ],
+   "map": "28.2"
+  },
+  {
+   "from": "28.2:75",
+   "to": "28.2:72",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    55,
+    43
+   ],
+   "map": "28.2"
+  },
+  {
+   "from": "28.2:75",
+   "to": "28.2:80",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    38,
+    47
+   ],
+   "map": "28.2"
+  },
+  {
    "from": "28.2:8",
-   "to": "28.4:26",
+   "to": "28.4:34",
    "kind": "connection",
    "gate": null,
    "at": [
@@ -130044,7 +133793,29 @@
    "map": "28.2"
   },
   {
+   "from": "28.2:80",
+   "to": "28.2:75",
+   "kind": "gate",
+   "gate": "surf",
+   "at": [
+    37,
+    47
+   ],
+   "map": "28.2"
+  },
+  {
    "from": "28.3:0",
+   "to": "28.5:13",
+   "kind": "connection",
+   "gate": null,
+   "at": [
+    18,
+    0
+   ],
+   "map": "28.3"
+  },
+  {
+   "from": "28.3:28",
    "to": "28.4:4",
    "kind": "connection",
    "gate": null,
@@ -130055,18 +133826,7 @@
    "map": "28.3"
   },
   {
-   "from": "28.3:0",
-   "to": "28.5:8",
-   "kind": "connection",
-   "gate": null,
-   "at": [
-    18,
-    0
-   ],
-   "map": "28.3"
-  },
-  {
-   "from": "28.3:13",
+   "from": "28.3:48",
    "to": "28.4:3",
    "kind": "connection",
    "gate": null,
@@ -130088,7 +133848,7 @@
    "map": "28.4"
   },
   {
-   "from": "28.4:15",
+   "from": "28.4:19",
    "to": "29.11:1",
    "kind": "warp",
    "gate": null,
@@ -130099,7 +133859,7 @@
    "map": "28.4"
   },
   {
-   "from": "28.4:17",
+   "from": "28.4:23",
    "to": "28.2:1",
    "kind": "connection",
    "gate": null,
@@ -130110,7 +133870,7 @@
    "map": "28.4"
   },
   {
-   "from": "28.4:21",
+   "from": "28.4:29",
    "to": "28.2:2",
    "kind": "connection",
    "gate": null,
@@ -130121,7 +133881,18 @@
    "map": "28.4"
   },
   {
-   "from": "28.4:23",
+   "from": "28.4:3",
+   "to": "28.3:48",
+   "kind": "connection",
+   "gate": null,
+   "at": [
+    28,
+    0
+   ],
+   "map": "28.4"
+  },
+  {
+   "from": "28.4:31",
    "to": "28.2:7",
    "kind": "connection",
    "gate": null,
@@ -130132,7 +133903,7 @@
    "map": "28.4"
   },
   {
-   "from": "28.4:24",
+   "from": "28.4:32",
    "to": "28.2:3",
    "kind": "connection",
    "gate": null,
@@ -130143,35 +133914,13 @@
    "map": "28.4"
   },
   {
-   "from": "28.4:26",
+   "from": "28.4:34",
    "to": "28.2:8",
    "kind": "connection",
    "gate": null,
    "at": [
     42,
     50
-   ],
-   "map": "28.4"
-  },
-  {
-   "from": "28.4:3",
-   "to": "28.3:13",
-   "kind": "connection",
-   "gate": null,
-   "at": [
-    28,
-    0
-   ],
-   "map": "28.4"
-  },
-  {
-   "from": "28.4:4",
-   "to": "28.1:3",
-   "kind": "warp",
-   "gate": null,
-   "at": [
-    13,
-    33
    ],
    "map": "28.4"
   },
@@ -130188,7 +133937,7 @@
   },
   {
    "from": "28.4:4",
-   "to": "28.3:0",
+   "to": "28.3:28",
    "kind": "connection",
    "gate": null,
    "at": [
@@ -130253,6 +134002,17 @@
    "map": "28.4"
   },
   {
+   "from": "28.4:9",
+   "to": "28.1:6",
+   "kind": "warp",
+   "gate": null,
+   "at": [
+    13,
+    33
+   ],
+   "map": "28.4"
+  },
+  {
    "from": "28.5:11",
    "to": "28.5:12",
    "kind": "gate",
@@ -130275,7 +134035,18 @@
    "map": "28.5"
   },
   {
-   "from": "28.5:16",
+   "from": "28.5:13",
+   "to": "28.3:0",
+   "kind": "connection",
+   "gate": null,
+   "at": [
+    24,
+    74
+   ],
+   "map": "28.5"
+  },
+  {
+   "from": "28.5:29",
    "to": "29.14:1",
    "kind": "warp",
    "gate": null,
@@ -130286,8 +134057,8 @@
    "map": "28.5"
   },
   {
-   "from": "28.5:25",
-   "to": "28.5:28",
+   "from": "28.5:44",
+   "to": "28.5:53",
    "kind": "gate",
    "gate": "flag_clear:604",
    "at": [
@@ -130300,8 +134071,8 @@
    ]
   },
   {
-   "from": "28.5:28",
-   "to": "28.5:25",
+   "from": "28.5:53",
+   "to": "28.5:44",
    "kind": "gate",
    "gate": "flag_clear:604",
    "at": [
@@ -130314,8 +134085,8 @@
    ]
   },
   {
-   "from": "28.5:28",
-   "to": "28.5:30",
+   "from": "28.5:53",
+   "to": "28.5:55",
    "kind": "gate",
    "gate": "flag_clear:604",
    "at": [
@@ -130328,8 +134099,8 @@
    ]
   },
   {
-   "from": "28.5:30",
-   "to": "28.5:28",
+   "from": "28.5:55",
+   "to": "28.5:53",
    "kind": "gate",
    "gate": "flag_clear:604",
    "at": [
@@ -130340,17 +134111,6 @@
    "also": [
     "flag_clear:605"
    ]
-  },
-  {
-   "from": "28.5:8",
-   "to": "28.3:0",
-   "kind": "connection",
-   "gate": null,
-   "at": [
-    24,
-    74
-   ],
-   "map": "28.5"
   },
   {
    "from": "29.8:0",
@@ -130552,7 +134312,7 @@
   },
   {
    "from": "29.11:1",
-   "to": "28.4:15",
+   "to": "28.4:19",
    "kind": "warp",
    "gate": null,
    "at": [
@@ -130574,7 +134334,7 @@
   },
   {
    "from": "29.13:0",
-   "to": "28.4:4",
+   "to": "28.4:9",
    "kind": "warp",
    "gate": null,
    "at": [
@@ -130585,7 +134345,7 @@
   },
   {
    "from": "29.14:1",
-   "to": "28.5:16",
+   "to": "28.5:29",
    "kind": "script_warp",
    "gate": "story",
    "at": [
@@ -130596,7 +134356,7 @@
   },
   {
    "from": "29.14:1",
-   "to": "28.5:16",
+   "to": "28.5:29",
    "kind": "warp",
    "gate": null,
    "at": [
@@ -136315,7 +140075,7 @@
   "step triggers turning back without an item (gate item:<id>)": 0,
   "warp events on a tile that takes no warp (landing points only)": 983,
   "connections with no walkable edge tile pair": 39,
-  "ledge hops inside one region": 820,
+  "ledge hops inside one region": 796,
   "gate clusters mixing gates": 6,
   "warps with a dynamic destination (warp id 0xFF or map 127.127)": 7,
   "script warps": 239,

@@ -334,25 +334,25 @@
 - evidence: priors (the engine's layout file, not anchored): types, catch rate, gender, abilities
 
 ### world_graph
-- nodes: 6592
-- nodes land: 3876
-- nodes water: 2716
-- edges: 6180
+- nodes: 6924
+- nodes land: 4193
+- nodes water: 2731
+- edges: 6220
 - edges connection: 325
-- edges gate: 5267
+- edges gate: 5307
 - edges script_warp: 157
 - edges warp: 431
 - gate acro: 22
 - gate current: 1626
 - gate cut: 44
-- gate flag_clear: 472
-- gate free (water to land): 1088
-- gate ledge: 108
-- gate mach: 22
+- gate flag_clear: 478
+- gate free (water to land): 1113
+- gate ledge: 110
+- gate mach: 18
 - gate rock_smash: 82
 - gate slope: 2
 - gate strength: 56
-- gate surf: 1053
+- gate surf: 1064
 - gate waterfall: 692
 - dropped: 91
 - objects that never move (solid): 1919
@@ -360,7 +360,7 @@
 - step triggers turning back without an item (gate item:<id>): 0
 - warp events on a tile that takes no warp (landing points only): 983
 - connections with no walkable edge tile pair: 39
-- ledge hops inside one region: 820
+- ledge hops inside one region: 796
 - gate clusters mixing gates: 6
 - warps with a dynamic destination (warp id 0xFF or map 127.127): 7
 - script warps: 239
@@ -416,7 +416,7 @@
 - ticket-gated (script warp whose script checks a ticket given somewhere reachable): 0
 - first segment changed: 0
 - nodes reached: 8
-- of: 6592
+- of: 6924
 - moves usable from segment: Cut None, Dive None, Flash None, Fly None, Mach Bike None, Rock Smash None, Strength None, Surf None, Waterfall None, flag:1 0, flag:2 None, flag:2207 None, flag:2208 None, flag:592 None, the Acro Bike None
 - evidence: start = node 0.11:2 (largest land region, 758 tiles) on map 0.11, the first map of area route-29, the first in the level-based order
 - evidence: two passes: free (script_warp and flag_clear edges closed, but a script warp checking only flags that scripts on reachable maps set opens then) and story (open); an area reachable only through story edges gets max(story segment, level estimate) (basis reach+levels); the earlier candidate wins

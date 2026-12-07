@@ -814,11 +814,12 @@ class TravelMixin:
             self._map_infos = list_maps(self.rom, self.profile)
         info = next(m for m in self._map_infos if f"{m.group}.{m.num}" == key)
         lid = self._nav().graph.notes.get("layouts", {}).get(key)
+        remap = B.behavior_map(self.profile)
         if lid is None:
-            return map_source(self.rom, info)
+            return map_source(self.rom, info, remap=remap)
         if self._layout_table is None:
             self._layout_table = layout_table(self.rom, [map_source(self.rom, m) for m in self._map_infos])
-        return map_source(self.rom, info, lid, self._layout_table)
+        return map_source(self.rom, info, lid, self._layout_table, remap)
 
     def _map_world(self, key: str):
         """World of map `key` from the ROM grid: for planning walks on a map the player is not on."""

@@ -111,7 +111,7 @@ class WorldCache:
 
         md = self._maps.get((*gk, lptr))
         if md is None:
-            md = decode_map_header(rom, header)
+            md = decode_map_header(rom, header, B.behavior_map(p))
             self._maps[(*gk, lptr)] = md
         cells = (md.width + 2 * MAP_OFFSET + 1) * (md.height + 2 * MAP_OFFSET)
         if guess and len(res) > 2 and guess[:3] == (lptr, md.width, md.height) and guess[3] == mptr \

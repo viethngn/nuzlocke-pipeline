@@ -729,7 +729,7 @@ def test_locate_uses_the_rom_grid_like_the_graph(monkeypatch):
 
     rom_map = make_map("0.0", ["..#.."])
     monkeypatch.setattr(maps_mod, "list_maps", lambda rom, profile: [NS(group=0, num=0, header_addr=0, mapsec_name="")])
-    monkeypatch.setattr(graph_mod, "decode_map_header", lambda rom, raw: rom_map.md)
+    monkeypatch.setattr(graph_mod, "decode_map_header", lambda rom, raw, remap=None: rom_map.md)
     monkeypatch.setattr(graph_mod, "read_grid", lambda rom, md: rom_map.grid)
 
     class T(TravelMixin):

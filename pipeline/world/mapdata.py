@@ -70,6 +70,7 @@ class MapData:
     objects: list[ObjectEvent] = field(default_factory=list)
     map_ptr: int = 0              # layout +0x0C: u16 grid (metatile | collision<<10 | elevation<<12)
     map_type: int = 0             # header +0x17 (MAP_TYPE_*)
+    remap: dict = field(default_factory=dict)   # behaviors.behavior_map(profile): the engine's behaviours 1.9.3 lacks
 
     def behavior(self, metatile_id: int) -> int:
         if metatile_id < 0:
@@ -80,14 +81,15 @@ class MapData:
             table, idx = self.secondary_attrs, metatile_id - NUM_METATILES_IN_PRIMARY
         if idx * 2 + 2 > len(table):
             return 0
-        return (table[idx * 2] | (table[idx * 2 + 1] << 8)) & BEHAVIOR_MASK
+        mb = (table[idx * 2] | (table[idx * 2 + 1] << 8)) & BEHAVIOR_MASK
+        return self.remap.get(mb, mb)
 
 
 def _u32(b: bytes, off: int) -> int:
     return int.from_bytes(b[off:off + 4], "little")
 
 
-def decode_map_header(rom: RomImage, header: bytes) -> MapData:
+def decode_map_header(rom: RomImage, header: bytes, remap: dict | None = None) -> MapData:
     if len(header) < MAP_HEADER_SIZE:
         raise RomError("map header too short")
     layout_ptr = _u32(header, 0x00)
@@ -140,7 +142,7 @@ def decode_map_header(rom: RomImage, header: bytes) -> MapData:
     return MapData(layout_ptr=layout_ptr, width=width, height=height,
                    primary_attrs=primary_attrs, secondary_attrs=secondary_attrs,
                    warps=warps, connections=connections, map_layout_id=map_layout_id,
-                   objects=objects, map_ptr=rom.u32(layout_ptr + 0x0C), map_type=header[0x17])
+                   objects=objects, map_ptr=rom.u32(layout_ptr + 0x0C), map_type=header[0x17], remap=remap or {})
 
 
 def read_grid(rom: RomImage, md: MapData) -> list[int]:
