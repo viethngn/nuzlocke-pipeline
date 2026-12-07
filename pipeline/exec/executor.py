@@ -1453,7 +1453,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                                                                              s.elevation)
             if stairs is False:
                 return res("failed", "blocked", s, f"sideways stairs at {here} turn the press {d} diagonal, onto a tile "
-                           "off the map or a collision tile the tools do not walk onto; nothing pressed for it",
+                           "off the map, a collision tile or water, which the tools do not walk onto; nothing pressed "
+                           "for it",
                            blocked=[*here, d])
             if stairs:
                 nxt = stairs[:2]
@@ -1522,7 +1523,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             # a surfer's press may land him on the shore: land tiles are judged as "land", water as "water";
             # an unread surf state (None) checks water too: an unknown is never treated as safe
             # and so does a clear read of a surf bit not yet confirmed on this ROM; underwater, seaweed is water's;
-            # a stairs diagonal can land a walker on water, which rolls water encounters (hns src/wild_encounter.c:878)
+            # a stairs landing is judged for water too: stairs_landing refuses is_water landings, but the encounter
+            # kind comes from the ROM's tile table, and any water-encounter tile rolls without the surf flag
+            # (hns src/wild_encounter.c:878)
             for method in (("land", "water") if self._is_surfing(s) is not False or not self._surf_bit_confirmed()
                            or self._is_underwater(s, world)[0] or stairs else ("land",)):
                 if any(world.in_bounds(*p) and world.encounter_kind(*p) == method for p in chain):
@@ -1564,7 +1567,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             if same_map and s.mode == "overworld" and (s.x, s.y) in taken:
                 s = self._poll_map_change(pm)
             observe_route(s)
-            moved = abs(s.x - here[0]) + abs(s.y - here[1]) if same_map else 1
+            moved = 1 if stairs or not same_map else abs(s.x - here[0]) + abs(s.y - here[1])   # a diagonal is one tile
             steps += moved
             if room and same_map:
                 got = room.orient_from_vars(map_var(s, here_map))

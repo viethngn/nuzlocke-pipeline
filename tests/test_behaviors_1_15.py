@@ -297,7 +297,7 @@ def test_the_catch_preview_says_unread_when_the_badge_flags_are_unread(monkeypat
 
 
 @pytest.mark.parametrize("key, here, key_pressed, landing, kind", [
-    ("0.24", (58, 7), "Right", (59, 8), "water"),        # Route 42: right stairs' foot, pressed east, lands south-east
+    ("28.2", (67, 31), "Right", (68, 32), "land"),       # Route 49: right stairs' foot, pressed east, lands south-east
     ("28.3", (50, 8), "Left", (49, 9), "land"),          # Route 50: left stairs' foot, pressed west, lands south-west
 ])
 def test_step_judges_and_expects_the_stairs_landing(key, here, key_pressed, landing, kind):
@@ -320,3 +320,25 @@ def test_step_judges_and_expects_the_stairs_landing(key, here, key_pressed, land
     assert r["reason"] == "encounter_at_risk" and r["hint"] == f"{kind} unused" and sim.presses == []
     r = ex.step(key_pressed.lower(), confirm=True)
     assert r["status"] == "done" and (sim.s.x, sim.s.y) == landing and sim.presses == [key_pressed]
+    assert r["steps"] == 1                               # a diagonal is one tile moved
+
+
+def test_a_stairs_landing_on_water_is_refused_on_route_42():
+    """Route 42's right stairs' foot (58, 7) pressed east lands on ocean (59, 8): a walker would stand on a
+    water-encounter tile (hns src/wild_encounter.c:878 needs no surf flag). stairs_landing refuses it, as the world
+    graph keeps land landings only, so plan_path never presses it and step is blocked with nothing pressed."""
+    from pipeline.exec.navigator import plan_path, stairs_landing
+    from pipeline.world.graph import _make_world
+    from tests.test_executor import Sim, make
+
+    prof, rom, info = _hns_source("0.24")
+    w = _make_world(map_source(rom, info, fmt=map_format(prof)))
+    el = w.tile(58, 7)[2]
+    assert B.stairs_diagonal(w.behavior(58, 7), w.behavior(59, 7), "east") and w.encounter_kind(59, 8) == "water"
+    assert stairs_landing(w, 58, 7, 1, 0, "east", el) is False
+    path = plan_path(w, (58, 7), el, (59, 7), [])
+    assert path is None or path[:1] != ["right"]
+    sim = Sim(w, pos=(58, 7), facing="right")
+    sim.s.elevation = el
+    r = make(sim).step("right", confirm=True)
+    assert r["status"] == "failed" and r["reason"] == "blocked" and sim.presses == []
