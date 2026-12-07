@@ -201,6 +201,6 @@
 
 - [ ] **Step 1:** Merge `refs/heads/<expansion-1-15 branch>` here only after the user says so. Then run `uv run pytest -q`.
 - [ ] **Step 2:** Run `uv run nuz onboard --auto "~/Documents/Games/GBA/Pokémon Heart and Soul (v2.0.6).gba"`. Expected: exit 0 and every doctor tool ready. The story order is confirmed from `roms/pokemon-hns-79ee6df0/docs/`.
-- [ ] **Step 3:** For Done #2, run the intro and one discover step with `--agent codex`. Codex must be installed and signed in by the user (it is not installed now). If the user declines, record that and test the template path with a second Claude model instead.
+- [ ] **Step 3:** For Done #2 (the user's choice, 2026-12-07: no Codex), run the intro and one discover step with `--agent` set to a full command template that uses a different Claude model (`claude -p --model opus ...`), proving the template path, not the preset.
 - [ ] **Step 4:** Check Done #3: `test_firered_stops_engine_not_supported` passes against the real FireRed ROM.
 - [ ] **Step 5:** Log decisions, update the handover, commit, and raise the PR against `main`. Don't merge it.
