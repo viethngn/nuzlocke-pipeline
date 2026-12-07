@@ -75,7 +75,8 @@ later base cheaper: once a base's code exists, its ROMs onboard by themselves.
    answer, the story-order evidence, and the agent and model used. Each AI call's transcript is kept in the run folder.
 
 **The agent setting:** one command template, set in a git-ignored local config or an environment variable, with
-presets for Claude Code and Codex. The driver gives the agent a prompt (the onboarding brief plus the question) and the
+presets for Claude Code and Codex. The Claude Code preset uses Sonnet (the user's call, D-383); the model is part
+of the command, so a user can change it. The driver gives the agent a prompt (the onboarding brief plus the question) and the
 `nuz` MCP server for this ROM (its `NUZ_ROM_ID`) without editing the tracked `.mcp.json`. The agent's last line is its
 answer. The brief (how to use the tools, the test-run rules) lives in the repo as a tracked file, shared by every agent.
 

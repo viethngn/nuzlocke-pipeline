@@ -4340,3 +4340,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the user's next play is Heart & Soul v2.0.6; docs per ROM feed the player and the story order.
 - **Cost if wrong / revisit when:** H&S's own Nuzlocke mode, hard level caps and challenge settings are New Game options: the run must choose and record them at New Game. Keeping docs as text loses the JS-loaded moves and Pokédex lists (the ROM extraction has them).
 - **Refs:** roms/pokemon-hns-79ee6df0/{docs/,hack_features.yaml}, .gitignore, docs/superpowers/specs/2026-12-07-auto-onboarding-design.md
+
+### D-383 · 2026-12-07 · The onboarding agent runs on Sonnet; expansion 1.15.2 support runs as its own session in parallel
+- **By:** user
+- **Scope:** milestone M6, general
+- **Decision:** (1) The AI agent that `nuz onboard --auto` drives (the intro and discover's questions) defaults to Sonnet in the Claude Code preset; the model is part of the agent command, so a user can change it. (2) Expansion 1.15.2 support for Heart & Soul is built at the same time, in a separate session on its own branch cut from `claude/auto-onboarding`. The final automatic-onboarding test on Heart & Soul waits for both. Decision numbers: this branch uses D-383..D-399, the 1.15.2 branch D-400 and up, so the logs merge without clashes.
+- **Why:** the user's choices; playing agents are always Sonnet (their earlier rule); running both at once is the quickest path to the next play.
+- **Cost if wrong / revisit when:** if Sonnet cannot get through a hack's intro, the report says so and a user can set a stronger model in the command.
+- **Refs:** docs/superpowers/specs/2026-12-07-auto-onboarding-design.md, D-381, D-382
