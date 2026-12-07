@@ -24,7 +24,7 @@ from pipeline.exec.navigator import (_DIRS, COSTLY_TRIGGERS, DELTA, _cond, doubl
                                      trigger_view)
 from pipeline.exec.result import GRASS_HINT, goal_result
 from pipeline.names import norm_words
-from pipeline.rom.field_moves import field_move_badges, field_move_rule
+from pipeline.rom.field_moves import field_move_badges, field_move_rule, field_moves
 from pipeline.run.route import observe_route, plan_route
 from pipeline.state.reader import MAP_OFFSET, Obj
 from pipeline.world import behaviors as B
@@ -219,6 +219,7 @@ class GateView:
     var: object = lambda n: None                     # game variable n or None when unread (map_var: no temporary one)
     hm_badges: dict[str, int] = field(default_factory=lambda: field_move_badges(None))
     rule: str | None = "hm_in_bag"
+    rules: dict[str, str | None] = field(default_factory=dict)     # per move when the scripts differ (field_moves)
     party_knows: dict[str, bool | None] = field(default_factory=dict)
     party_can: dict[str, bool | None] = field(default_factory=dict)
     trainer_beaten: object = lambda tid: None        # GameState.trainer_beaten: None when not readable
@@ -325,20 +326,21 @@ class GateView:
             return False, f"{move}: badges unknown (profile has no badge flags), not guessing"
         if need not in self.badges:
             return False, f"{move} needs badge {need} (you have {len(self.badges)})"
-        if self.rule != "party_knows":
+        rule = self.rules.get(move, self.rule) if self.rule != "hm_can_learn" else self.rule
+        if rule != "party_knows":
             have = self.hm.get(move)
             if have is None:
                 return False, f"{move}: the TM/HM pocket is unverified or not discovered, so the HM is unknown (not guessing)"
             if not have:
                 return False, f"{move} needs its HM in the bag (not there)"
-        if self.rule == "hm_can_learn":
+        if rule == "hm_can_learn":
             can = self.party_can.get(move)
             if can is None:
                 return False, (f"{move}: the party or extracted/learnsets.json is unread, so whether a member can learn "
                                "it is unknown (not guessing)")
             if not can:
                 return False, f"{move} needs a party member that can learn it (none in the party can)"
-        elif self.rule != "hm_in_bag":
+        elif rule != "hm_in_bag":
             knows = self.party_knows.get(move)
             if knows is None:
                 return False, f"{move}: the party is unread, so whether a member knows it is unknown (not guessing)"
@@ -877,7 +879,8 @@ class TravelMixin:
             live = None
         return GateView(badges, hm, lambda n: state.flag(n) if read > n // 8 else None, self._nav().flag_setters, keys,
                         {it["id"]: it["name"] for it in items.values() if "id" in it and it.get("name")}, unread,
-                        var=map_var(state), hm_badges=hm_badges, rule=rule, party_knows=knows,
+                        var=map_var(state), hm_badges=hm_badges, rule=rule,
+                        rules=field_moves(self.profile).get("rules") or {}, party_knows=knows,
                         party_can=can,
                         trainer_beaten=state.trainer_beaten, trainer_name=self._trainer_where, live_warps=live)
 

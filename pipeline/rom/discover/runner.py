@@ -31,7 +31,7 @@ from pipeline.rom.discover.text_wait import step_battle_text_wait
 from pipeline.rom.discover.pokenav import step_pokenav
 from pipeline.rom.discover.title import step_title
 from pipeline.rom.discover.m1 import (
-    step_battle, step_location, step_party, step_position, step_saveblock1, step_saveblock2,
+    save_block1_priors, step_battle, step_location, step_party, step_position, step_saveblock1, step_saveblock2,
 )
 from pipeline.rom.discover.map import step_map, step_objects
 from pipeline.rom.discover.progress import Progress
@@ -72,12 +72,12 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
     def s_saveblock():
         if not (st["xs"] and st["ys"]):
             return False
-        step_saveblock1(c, st["xs"], st["ys"], out)
+        step_saveblock1(c, st["xs"], st["ys"], out, save_block1_priors(profile).get("pos"))
 
     def s_location():
         if not have_sb1():
             return False
-        step_location(c, ask, out)
+        step_location(c, ask, out, save_block1_priors(profile).get("location"))
 
     def s_saveblock2():
         if not have_sb1():
@@ -126,7 +126,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
         return step_battle_doubles(c, ask, out, tables)
 
     def s_bag():            # pure RAM reads: never presses a button, never asks
-        return step_bag_pockets(c, out, items)
+        return step_bag_pockets(c, out, items, profile)
 
     def s_storage():        # pure RAM reads: never presses a button, never asks
         return step_storage(c, out, layout)

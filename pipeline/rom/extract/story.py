@@ -127,11 +127,13 @@ def build_areas(maps, encounters: dict, events: list[dict], confirmed_order: lis
                         method_max[method] = max(method_max.get(method, 0), s["max"])
                         cur = bucket.get(s["species"])
                         if cur is None:
-                            bucket[s["species"]] = {"species": s["species"], "species_name": s["species_name"],
-                                                    "min": s["min"], "max": s["max"]}
+                            cur = bucket[s["species"]] = {"species": s["species"], "species_name": s["species_name"],
+                                                          "min": s["min"], "max": s["max"]}
                         else:
                             cur["min"] = min(cur["min"], s["min"])
                             cur["max"] = max(cur["max"], s["max"])
+                        if "time" in s and s["time"] not in cur.setdefault("times", []):   # 1.15.2: tables by time
+                            cur["times"].append(s["time"])
         evs = [e for k in keys for e in ev_by_map.get(k, [])]
         gifts = [e for e in evs if e["type"] == "gift_mon"]
         statics = [e for e in evs if e["type"] == "static_mon"]
@@ -607,7 +609,7 @@ def step_story(ctx) -> None:
                          + ": each segment's cap equals its boss's highest level in trainers.json")
     elif table is None and _level_cap_type(prof) == 0:
         ctx.report.not_applicable(
-            "caps vs ROM", "Task 10 (play side: the run's cap rule)",
+            "caps vs ROM", "the run's rules (rules.level_cap over the segments below, D-534)",
             "the engine has no level cap: B_LEVEL_CAP_TYPE is LEVEL_CAP_NONE (engine data mechanics.level_cap_type 0), "
             "so sLevelCapFlagMap is compiled out; a hack's own caps (e.g. a New Game challenge option's tables) are "
             "not extracted")

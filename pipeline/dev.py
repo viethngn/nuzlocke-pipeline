@@ -489,7 +489,8 @@ def set_var(client, profile, var: int, value: int) -> dict:
 
 def set_badges(client, profile, count: int) -> dict:
     """Own the first ``count`` badges and none of the rest (mechanics.badge_flags, in badge order)."""
-    bf = (profile.mechanics or {}).get("badge_flags")
+    from pipeline.state.reader import _engine_badge_flags
+    bf = (profile.mechanics or {}).get("badge_flags") or _engine_badge_flags(profile)
     if not bf:
         raise DevError("badge flags are not discovered (nuz discover --only flags)")
     if not 0 <= count <= len(bf):

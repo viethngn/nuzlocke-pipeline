@@ -50,7 +50,7 @@ CARRY_READS = 60          # reads a tile apart while a current carries the playe
 HATCH_STOP_HINT = ("an Egg is hatching (\"Oh?\" or \"Huh?\"): nothing more was pressed. Call advance_dialog: it pages it and waits, "
                    "pressing nothing, through the hatch scene to its YES/NO nickname question; then answer_prompt(\"yes\") "
                    "and nickname(name)")
-TRAINERBATTLE = 0x5C   # a trainer object's script starts `trainerbattle type, trainer id (u16)`
+TRAINERBATTLE = 0x5C   # a trainer object's script starts `trainerbattle`; the id's offset by engine (_tb_id_off)
 GATES_UNREAD = ("this room has rotating gates and their positions (game variables) can not be read: nothing pressed")
 
 
@@ -555,9 +555,17 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
     def _trainer_id(self, script: int) -> int | None:
         """GetTrainerFlagFromScriptPointer: the trainer id in the object's `trainerbattle`; None when unreadable."""
         try:
-            return self.rom.u16(script + 2) if self.rom.u8(script) == TRAINERBATTLE else None
+            return self.rom.u16(script + self._tb_id_off()) if self.rom.u8(script) == TRAINERBATTLE else None
         except Exception:  # noqa: BLE001 - no ROM or a bad pointer: the trainer counts as unbeaten
             return None
+
+    def _tb_id_off(self) -> int:
+        """Trainer A's id offset in `trainerbattle`: +3 in 1.15.2's fixed form (op, flags, localIdA, trainerA), else +2
+        (op, type, trainer)."""
+        if getattr(self, "_tb_off", None) is None:
+            from pipeline.rom.extract.script import TB_FIXED_ARGS, cmds_for
+            self._tb_off = 3 if len(cmds_for(self.profile)[TRAINERBATTLE]["args"]) == TB_FIXED_ARGS else 2
+        return self._tb_off
 
     def _trainer_info(self, tid: int | None) -> dict:
         """{"trainer": class and name, "team": ["Species LvN @ held item"], "items": its bag} from

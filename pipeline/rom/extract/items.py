@@ -35,11 +35,15 @@ def _items(tables) -> tuple[int, int, int]:
     return _addr(t["addr"]), int(t["stride"]), int(t.get("count", 0))
 
 
-def pocket_off(tables) -> int:
+def pocket_off(tables) -> int | None:
     """The pocket byte's name-relative offset: anchored by `find_item_fields` when known, else the D-084 prior.
-    Vanilla: the layout's struct offset (its table address is the struct start, the name is at +0)."""
+    Vanilla: the layout's struct offset (its table address is the struct start, the name is at +0). A from-layout
+    engine (1.15.2 on) reads pockets with `tables.item(i).pocket`: None (unread) unless extract anchored the field,
+    never the 1.9.3 prior."""
     if getattr(tables, "vanilla", False):
         return tables._L["item"]["pocket"]
+    if getattr(tables, "from_layout", False):
+        return (tables.profile.rom_tables["items"].get("fields") or {}).get("pocket")
     return int((tables.profile.rom_tables["items"].get("fields") or {}).get("pocket", ITEM_POCKET_OFF))
 
 
@@ -187,7 +191,8 @@ def find_item_fields(rom, tables) -> tuple[dict[str, int], list[str], list[str]]
 
 def _r0_calls(rom, start: int, limit: int = 0x80) -> list[tuple[int | None, int]]:
     """(r0 constant, target) for each Thumb BL from ``start`` to the first ``bx`` / ``pop {pc}``: r0 is the constant
-    the instruction just before the BL loads (``movs r0, #imm`` or ``ldr r0, [pc, #]``), else None."""
+    the instructions just before the BL build (``movs r0, #imm`` or ``ldr r0, [pc, #]``, then ``lsls r0, r0, #n`` or
+    ``adds r0, #imm``, with a ``push`` between kept), else None."""
     out, a, r0 = [], start & ~1, None
     for _ in range(limit // 2):
         h = rom.u16(a)
@@ -198,7 +203,15 @@ def _r0_calls(rom, start: int, limit: int = 0x80) -> list[tuple[int | None, int]
             continue
         if h & 0xFF87 == 0x4700 or h >> 8 == 0xBD:              # bx rN / pop {.., pc}: the function returns
             break
-        r0 = h & 0xFF if h >> 8 == 0x20 else rom.u32(((a + 4) & ~3) + (h & 0xFF) * 4) if h >> 8 == 0x48 else None
+        if h >> 9 == 0b1011010:                                  # push {..}: r0 unchanged
+            a += 2
+            continue
+        if r0 is not None and h & 0xF83F == 0 and h:            # lsls r0, r0, #n (GCC builds 0x880 as 0x88 << 4)
+            r0 = r0 << (h >> 6 & 31) & 0xFFFFFFFF
+        elif r0 is not None and h >> 8 == 0x30:                 # adds r0, #imm
+            r0 += h & 0xFF
+        else:
+            r0 = h & 0xFF if h >> 8 == 0x20 else rom.u32(((a + 4) & ~3) + (h & 0xFF) * 4) if h >> 8 == 0x48 else None
         a += 2
     return out
 
@@ -213,7 +226,8 @@ def find_exp_share(rom, tables) -> dict:
     if iid is None:
         return {"kind": "none", "evidence": ["no item named Exp. Share in the item table"]}
     it, pockets = tables.item(iid), getattr(tables, "pocket_names", POCKET_NAMES)
-    if pockets.get(it.pocket) != POCKET_NAMES[_KEY]:
+    key = tables._L["item"]["pockets"]["POCKET_KEY_ITEMS"] if getattr(tables, "from_layout", False) else _KEY
+    if it.pocket != key:            # by the engine's enum, not by name
         return {"kind": "held", "item": iid, "flag": None,
                 "evidence": [f"Exp. Share (item {iid}) is in pocket {pockets.get(it.pocket, it.pocket)}, not "
                              "Key Items: a held item"]}

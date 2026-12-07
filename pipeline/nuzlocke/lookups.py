@@ -79,6 +79,31 @@ class Extracted:
         return self._c["mechanics#"]
 
     @property
+    def time_of_day(self) -> dict | None:
+        """Timed wild encounters (1.15.2 on, OW_TIME_OF_DAY_ENCOUNTERS): {times: names in enum TimeOfDay order,
+        fallback: the time an empty table falls back to (GetTimeOfDayForEncounters), hours: {time: [begin, end)}
+        (include/constants/rtc.h by OW_TIMES_OF_DAY)}, from the profile's engine layout; None otherwise."""
+        if "tod#" not in self._c:
+            self._c["tod#"] = None
+            try:
+                from pipeline.rom.layout import load_layout
+                from pipeline.rom.profile import from_dict
+                from pipeline.rom.tables import from_layout
+                prof = from_dict(json.loads((self.dir.parent / "profile.json").read_text()))
+                if from_layout(prof):
+                    L = load_layout(prof)
+                    mech, ids = L.mechanics, L.structs["wild_header"]["time_names"]
+                    names = {v: k.removeprefix("TIME_").lower() for k, v in ids.items()}
+                    times = [names[v] for v in sorted(names)]
+                    if mech.get("time_of_day_encounters"):
+                        self._c["tod#"] = {"times": times, "fallback": names.get(mech.get("time_of_day_fallback")),
+                                           "hours": {t: [mech.get(f"{t}_hour_begin"), mech.get(f"{t}_hour_end")]
+                                                     for t in times}}
+            except Exception:  # noqa: BLE001 - no profile or layout: encounters read untimed
+                pass
+        return self._c["tod#"]
+
+    @property
     def hm_badges(self) -> dict[str, int]:
         """field_move_badges of the ROM's profile (profile.json beside extracted/); the base reference's without one."""
         if "hm_badges#" not in self._c:
@@ -310,6 +335,22 @@ def _map_tables(area: dict) -> dict[str, dict[str, list]]:
             for mk, tabs in (area.get("by_map") or {}).items()}
 
 
+def _time_tables(slots: list, tod: dict | None) -> dict[str, list] | None:
+    """{time: the slots the game uses then} for a timed table: the time's own slots, else the fallback time's, else
+    none (hns src/wild_encounter.c GetTimeOfDayForEncounters: a NULL table falls back to OW_TIME_OF_DAY_FALLBACK, and
+    an empty fallback has no encounter). None for untimed slots."""
+    if not tod or not any("time" in x for x in slots):
+        return None
+    own: dict[str, list] = {}
+    for x in slots:
+        own.setdefault(x.get("time"), []).append(x)
+    return {t: own.get(t) or own.get(tod["fallback"]) or [] for t in tod["times"]}
+
+
+TIME_UNREAD = ("the game clock is not read (it lives in RAM, not discovered yet): which time applies now is unknown; "
+               "every time's table is listed in by_time")
+
+
 def _method_families(ex, slots, fam, caught):
     """Group a method's slots by family: total chance, species, level range, new flag."""
     groups: dict[int, dict] = {}
@@ -447,6 +488,23 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
     if not tables:      # no per-map data: the area-level slots (no chances)
         tables = {"": {m: e["slots"] for m, e in (a.get("encounters") or {}).items() if m in METHODS and e.get("slots")}}
 
+    tod = ex.time_of_day
+
+    def pool(slots) -> dict:
+        """Families with chance %, levels and (with a run) odds_new and all_caught for one table."""
+        out = {"families": _method_families(ex, slots, fam, caught),
+               "levels": [min(x["min"] for x in slots), max(x["max"] for x in slots)]}
+        if run:
+            new = [g for g in out["families"] if g["new"]]
+            choice = new if rules_.dupes_clause else out["families"]
+            tot = sum(g["chance"] for g in choice)
+            out["odds_new"] = {g["family_name"]: round(100 * g["chance"] / tot, 1) for g in choice} if tot else {}
+            if choice and not tot:      # slots with no chance (`hidden`): new families remain, their odds unknown
+                out["odds_new"] = None
+                out["unknown"] = ["odds_new"]
+            out["all_caught"] = not new
+        return out
+
     def build(tab) -> dict:
         methods: dict = {}
         for m in METHODS:
@@ -473,17 +531,27 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
                     info["item_check"] = check
             if is_open is not True and reqs:
                 info["opens"] = " + ".join(missing) if live and bag is not None and missing else _requirement_text(reqs)
-            info["families"] = _method_families(ex, slots, fam, caught)
-            info["levels"] = [min(x["min"] for x in slots), max(x["max"] for x in slots)]
-            if run:
-                new = [g for g in info["families"] if g["new"]]
-                pool = new if rules_.dupes_clause else info["families"]
-                tot = sum(g["chance"] for g in pool)
-                info["odds_new"] = {g["family_name"]: round(100 * g["chance"] / tot, 1) for g in pool} if tot else {}
-                if pool and not tot:      # slots with no chance (`hidden`): new families remain, their odds unknown
-                    info["odds_new"] = None
-                    info["unknown"] = ["odds_new"]
-                info["all_caught"] = not new
+            by_time = _time_tables(slots, tod)
+            if by_time is None:
+                info.update(pool(slots))
+            else:       # chances are per time: one area is still one encounter whatever the time (D-520)
+                info["levels"] = [min(x["min"] for x in slots), max(x["max"] for x in slots)]
+                info["time_now"] = None
+                info["unknown"] = ["time_now"]
+                info["time_note"] = TIME_UNREAD
+                rows: list[dict] = []
+                for t, ts in by_time.items():
+                    row = next((r for r in rows if r["_slots"] == ts), None)
+                    if row is None:
+                        rows.append(row := {"_slots": ts, "times": [], "hours": {}})
+                    row["times"].append(t)
+                    row["hours"][t] = tod["hours"].get(t)
+                info["by_time"] = []
+                for r in rows:
+                    ts = r.pop("_slots")
+                    info["by_time"].append({**r, **(pool(ts) if ts else {"families": [], "note": "no encounter then"})})
+                if run:
+                    info["all_caught"] = all(r.get("all_caught", True) for r in info["by_time"])
             methods[m] = info
         return methods
 
@@ -643,9 +711,15 @@ def _locations(ex, sid) -> list[dict]:
             for m, slots in tab.items():
                 hit = [x for x in slots if x["species"] == sid]
                 if hit:
-                    out.append({"area": aid, "area_name": a["name"], "map": mk, "method": m,
-                                "chance": round(sum(x.get("chance") or 0.0 for x in hit), 2),
-                                "levels": [min(x["min"] for x in hit), max(x["max"] for x in hit)]})
+                    row = {"area": aid, "area_name": a["name"], "map": mk, "method": m,
+                           "chance": round(sum(x.get("chance") or 0.0 for x in hit), 2),
+                           "levels": [min(x["min"] for x in hit), max(x["max"] for x in hit)]}
+                    if (by_time := _time_tables(slots, ex.time_of_day)) is not None:    # chances are per time
+                        del row["chance"]
+                        row["chance_by_time"] = {
+                            t: round(sum(x.get("chance") or 0.0 for x in ts if x["species"] == sid), 2)
+                            for t, ts in by_time.items()}
+                    out.append(row)
     return out
 
 
