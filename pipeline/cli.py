@@ -266,11 +266,11 @@ def cmd_operator(args: argparse.Namespace) -> int:
 
 
 def _merge_table(old: dict | None, new: dict) -> dict:
-    if not old:
-        return new
-    merged = {**old, **new}
-    if isinstance(old.get("fields"), dict):
-        merged["fields"] = {**old["fields"], **(new.get("fields") or {})}
+    merged = {**(old or {}), **new}
+    if isinstance((old or {}).get("fields"), dict) or isinstance(new.get("fields"), dict):
+        # a None in the fresh find drops the recorded offset (a failed check)
+        f = {**((old or {}).get("fields") or {}), **(new.get("fields") or {})}
+        merged["fields"] = {k: v for k, v in f.items() if v is not None}
     return merged
 
 
@@ -329,7 +329,8 @@ def cmd_tables(args: argparse.Namespace) -> int:
     else:
         _record_engine(prof, roms[0])      # first: an engine past 1.9.3 reads its tables through its layout
         found = discover_tables(rom, profile=prof) if from_layout(prof) else discover_tables(rom)
-    missing = [n for n in ("species", "moves", "abilities", "items", "type_chart") if n not in found]
+    missing = [n for n in ("species", "moves", "abilities", "items", "type_chart",
+                            *(("tm_moves",) if from_layout(prof) else ())) if n not in found]
     # keep what `extract` added to a table (items.fields, teachableLearnset, evidence) that a fresh find lacks
     prof.rom_tables = {**prof.rom_tables, **{n: _merge_table(prof.rom_tables.get(n), t) for n, t in found.items()}}
     save_profile(prof)

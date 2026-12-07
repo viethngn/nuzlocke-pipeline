@@ -129,3 +129,39 @@ def test_cli_tables_records_engine_and_reads_through_the_layout(tmp_path, monkey
     assert prof.mechanics["engine"] == ENGINE
     assert prof.rom_tables["items"]["addr"] == "0x0878EFC0" and "tm_moves" in prof.rom_tables
     assert "type chart differs from Gen 9 in 0 cell(s)" in capsys.readouterr().out
+
+
+@needs_rom
+def test_failed_species_field_check_makes_reads_raise(hns):
+    import copy
+    from pipeline.cli import _merge_table
+    from pipeline.rom.tables import TablesError, _layout_species_fields
+    rom, found, _ = hns
+    bad = copy.deepcopy(found)
+    bad["moves"]["count"] = 2                         # every learnset move now out of range: the check fails
+    del bad["species"]["fields"]
+    _layout_species_fields(rom, bad, _profile())
+    assert bad["species"]["evidence"][-1].startswith("FAILED")
+    # a rerun that fails drops the offsets an earlier run recorded
+    merged = _merge_table(found["species"], bad["species"])
+    assert "levelUpLearnset" not in merged["fields"] and "evolutions" not in merged["fields"]
+    t = RomTables(rom, _profile(**{**found, "species": merged}))
+    with pytest.raises(TablesError):
+        t.learnset(1)
+    with pytest.raises(TablesError):
+        t.evolutions(1)
+
+
+@needs_rom
+def test_missing_tm_table_is_reported(tmp_path, monkeypatch, capsys):
+    import pipeline.cli as cli
+    import pipeline.rom.profile as pr
+    import pipeline.rom.tables as tb
+    monkeypatch.setattr(tb, "_layout_tm_moves", lambda *a: {})
+    prof = Profile(HNS, "", "pokeemerald", "expansion")
+    monkeypatch.setattr(cli, "rom_dir", lambda i: Path(_ROMS[0]).parent.parent)
+    monkeypatch.setattr(pr, "load_profile", lambda i: prof)
+    monkeypatch.setattr(pr, "save_profile", lambda p: None)
+    assert cli.cmd_tables(argparse.Namespace(rom_id=HNS)) == 1
+    assert "NOT FOUND: tm_moves" in capsys.readouterr().err
+    assert prof.rom_tables["items"]["evidence"][-1].startswith("FAILED tm_moves")
