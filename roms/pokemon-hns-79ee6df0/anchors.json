@@ -1,5 +1,6 @@
 {
  "region_map_names": {"names": ["NEW BARK TOWN", "CHERRYGROVE CITY"], "index": 63},
  "trainer": {"name": "FALKNER", "id": 402, "class": "LEADER"},
- "wild": {"map": "ROUTE 29", "land": ["PIDGEY", "SENTRET"]}
+ "wild": {"map": "ROUTE 29", "land": ["PIDGEY", "SENTRET"]},
+ "story": {"badge_boss": {"8": 422}, "league_after_badge": 8}
 }

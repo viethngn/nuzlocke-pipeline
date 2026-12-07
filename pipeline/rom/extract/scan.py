@@ -785,11 +785,14 @@ def step_scripts(ctx) -> None:
                "SYSTEM_FLAGS), this ROM's engine" if vanilla else ": the base reference's, not checked on this ROM"))
     battles = {(e["map"], e.get("script")) for e in events if e["type"] == "trainer_battle"}
     setters = {f: [e for e in events if e["type"] == "badge" and e["flag"] == f] for f in sc.badge_of}
+    from pipeline.rom.profile import load_anchors
+    named = (load_anchors(ctx.rom_id).get("story") or {}).get("badge_boss") or {}    # no battle sets these badges
     bad = [f"{f:#x}: {len(es)} setters" if len(es) != 1 else f"{f:#x}: its script {es[0].get('script')} on map "
            f"{es[0]['map']} starts no trainer battle" for f, es in setters.items()
-           if len(es) != 1 or (es[0]["map"], es[0].get("script")) not in battles]
+           if len(es) != 1 or (es[0]["map"], es[0].get("script")) not in battles and str(sc.badge_of[f]) not in named]
     r.check("each badge flag set by exactly one script, a trainer battle's", not bad,
-            "; ".join(bad) or ", ".join(f"badge {sc.badge_of[f]} {f:#x} on map {es[0]['map']}" for f, es in setters.items()))
+            "; ".join(bad) or ", ".join(f"badge {sc.badge_of[f]} {f:#x} on map {es[0]['map']}" for f, es in setters.items())
+            + "".join(f"; badge {b}: no battle, boss trainer {t} (anchors.json story.badge_boss)" for b, t in named.items()))
     for op, (addrs, (mapid, addr)) in sorted(sc.unknown_ops.items()):
         r.undecoded("script opcode", addr, f"opcode {op:#04x}: {len(addrs)} places; first on map {mapid}")
     for nat, (addrs, (mapid, addr)) in sorted(sc.native_calls.items()):
