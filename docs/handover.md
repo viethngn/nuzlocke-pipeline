@@ -216,7 +216,7 @@ current: update it at the end of each play session or fix round.
   `pipeline/rom/symbols.py`: pret symbols, `PRET_ALIASES`, `pret_tiebreak`. Engine data files per layout:
   `engine_data(name, layout)` in `pipeline/rom/engine.py`.
 - `pipeline/rom/engine.py`: engines and their data. `EXPANSION_LAYOUTS` lists each expansion version with files.
-  `engine_data` / `load_engine_data(name, profile)` read a base data file, with the ROM's patch merged in.
+  `engine_data` names the base data file; `load_engine_data(name, profile)` reads it with the ROM's patch merged in.
   `engine_patch` reads the patch, `merge` merges it. `has_engine_files` says if a version has files.
   `PLAY_ENGINES` lists the engines whose play constants are ported (the doctor gates the play tools on it).
 - `pipeline/rom/layout.py` `engine_of`: the engine from the ROM's RHH header. `tables.from_layout`: true for an
