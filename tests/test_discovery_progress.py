@@ -150,8 +150,8 @@ def test_flags_step_in_progress_and_signature_passed(tmp_path, monkeypatch):
     out = Found()
     out.add("gSaveBlock1Ptr", 0x03005D8C, 4, "t")
     runner.run_discovery(None, lambda q: "", "expansion", out, only={"flags"},
-                         flag_signature={"set": [1]}, item_flags=[1039], progress=Progress(path, "r"))
-    assert seen["sig"] == {"set": [1]} and seen["items"] == [1039]
+                         flag_signature={"set": [1]}, item_flags={1039: {"map": "0.0", "item_name": "ETHER"}}, progress=Progress(path, "r"))
+    assert seen["sig"] == {"set": [1]} and seen["items"] == {1039: {"map": "0.0", "item_name": "ETHER"}}
     s = _read(path)["steps"][0]
     assert s["name"] == "flags" and s["status"] == "done" and s["found"] == ["sb1.flags"]
 

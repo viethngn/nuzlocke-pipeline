@@ -47,7 +47,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
                   progress: Progress | None = None,
                   flag_signature: dict | None = None, items: dict | None = None,
                   places: list | None = None, profile: Profile | None = None,
-                  item_flags: list[int] | None = None) -> Found:
+                  item_flags: dict[int, dict] | None = None) -> Found:
     """Run the discovery steps; ``only`` restricts to those names (default: all).
 
     map/objects need ``rom_path``. In a full run they follow the M1 steps and use the
@@ -331,8 +331,9 @@ def discover(rom_id: str, layout: str | None = None, ask: Ask = input,
     sig_path = rom_dir(rom_id) / "flag_signature.json"
     flag_signature = json.loads(sig_path.read_text()) if sig_path.exists() else None
     events_path = rom_dir(rom_id) / "extracted" / "script_events.json"
-    item_flags = sorted({e["flag"] for e in json.loads(events_path.read_text())
-                         if e.get("type") == "item_ball" and e.get("flag")}) if events_path.exists() else None
+    item_flags = {e["flag"]: {"map": e.get("map"), "item_name": e.get("item_name")}
+                  for e in json.loads(events_path.read_text())
+                  if e.get("type") == "item_ball" and e.get("flag")} if events_path.exists() else None
     layout = layout or existing.layout
 
     def save(found: Found) -> Profile:

@@ -102,7 +102,7 @@ def test_step_flags_reads_money_after_the_answer():
     assert out.symbols["sb1.money"].addr == 0x40
 
 
-ITEM_FLAGS = [1039, 1040]
+ITEM_FLAGS = {1039: {"map": "0.0", "item_name": "MAX REVIVE"}, 1040: {"map": "0.0", "item_name": "POKé BALL"}}
 
 
 def _twice(b, at):
@@ -111,28 +111,48 @@ def _twice(b, at):
     return b
 
 
-def test_step_flags_breaks_a_signature_tie_by_an_item_pickup():
-    c, out = Fake(_twice(_blob(), 0x700)), _out()     # the signature matches +0x300 and +0x700
+def _flip(c, at, n):
+    b = bytearray(c.mem[SB1])
+    b[at + n // 8] |= 1 << (n % 8)
+    c.mem[SB1] = bytes(b)
+
+
+def _tie_run(changes, answer="Poke Ball"):
+    """Signature matches +0x300 (real) and +0x700; `changes` are (offset, flag) bits turned on during the pickup."""
+    c, out = Fake(_twice(_blob(), 0x700)), _out()
 
     def ask(q):
         if "item ball" in q:
-            b = bytearray(c.mem[SB1])
-            b[0x300 + 1040 // 8] |= 1 << (1040 % 8)     # the real array: the picked ball's flag turns on
-            c.mem[SB1] = bytes(b)
-            return ""
+            for at, n in changes:
+                _flip(c, at, n)
+            return answer
         return "3556"
+    ok = step_flags(c, ask, out, SIG, ITEM_FLAGS)
+    return ok, out
 
-    assert step_flags(c, ask, out, SIG, ITEM_FLAGS) is True
+
+def test_step_flags_breaks_a_signature_tie_by_an_item_pickup():
+    ok, out = _tie_run([(0x300, 1040)])
     f = out.symbols["sb1.flags"]
-    assert f.addr == 0x300 and "item-ball flag(s) on at +0x300 ([1040])" in f.evidence[0]
+    assert ok and f.addr == 0x300 and "+0x300 (flag 1040)" in f.evidence[0]
+
+
+def test_step_flags_a_look_alike_flip_without_a_named_match_stays_pending():
+    """Review C1: no real pickup, a look-alike bit turns on: the named item is not that ball's, so nothing is kept."""
+    ok, out = _tie_run([(0x700, 1039)])
+    assert not ok and "sb1.flags" not in out.symbols and "sb1.flags" in out.pending
+
+
+def test_step_flags_more_than_one_bit_on_is_not_a_pickup():
+    """Review I1: walking changes other bytes too; an offset where another bit also turned on is rejected."""
+    ok, out = _tie_run([(0x300, 1040), (0x700, 1040), (0x700, 1100)])
+    assert ok and out.symbols["sb1.flags"].addr == 0x300
 
 
 def test_step_flags_tie_stays_pending_when_no_or_skipped_pickup():
     for answer in ("skip", ""):
-        out = _out()
-        step_flags(Fake(_twice(_blob(), 0x700)), lambda q, a=answer: a if "item ball" in q else "3556", out, SIG,
-                   ITEM_FLAGS)
-        assert "sb1.flags" not in out.symbols and "sb1.flags" in out.pending
+        ok, out = _tie_run([], answer)
+        assert not ok and "sb1.flags" not in out.symbols and "sb1.flags" in out.pending
 
 
 def test_step_flags_asks_for_no_pickup_without_a_tie():

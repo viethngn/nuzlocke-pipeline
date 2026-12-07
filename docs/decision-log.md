@@ -4479,3 +4479,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** guessing set flags from flag_setters (rejected by the user); more clear flags from late-story item balls (weaker: zeroed regions still match).
 - **Cost if wrong / revisit when:** the step needs an item ball the player can reach; the agent finds one with `find_item`/`walk_to`. A pickup that also flips another item flag elsewhere in a signature match would leave two candidates (pending, never a wrong pick).
 - **Refs:** pipeline/rom/discover/{flags,runner}.py, pipeline/rom/doctor.py, docs/handover.md, tests/test_discover_flags.py, tests/test_discovery_progress.py, tests/test_discover_pret_symbols.py, D-517.
+
+### D-519 · 2026-12-08 · The pickup tie-break checks the named item, the map and that nothing else turned on (supersedes D-518's check)
+- **By:** claude (review of D-518: a look-alike offset could be kept)
+- **Scope:** milestone M6, general
+- **Decision:** The flags step now asks the player to pick up one item ball and type the item's name. A signature match is kept only when, across the pickup, the signature still holds there, the only bit in its flag bytes that turned 0->1 is one item ball's flag (bits that cleared are allowed: temporary flags reset at a map change), that ball holds the named item (case, spaces, punctuation and accents ignored) and, when `sb1.location` is known, lies on the current map. One such match is recorded; none or several stay pending, naming what matched where. `discover()` passes the item balls as flag -> {map, item_name} from `extracted/script_events.json`.
+- **Why:** with D-518's "any item-ball flag turned on" a press of Enter without a real pickup, while a look-alike region in changing SaveBlock1 data flipped a bit, recorded the wrong offset (reproduced with the test fakes); and walking to a ball changes many bytes, so most live runs would have stayed pending. D-074: never guess.
+- **Cost if wrong / revisit when:** a hack whose item-ball script sets more than the ball's flag in the same flag bytes (another flag on pickup) never matches: pending, not a wrong pick. The agent must type the item name the game shows.
+- **Refs:** pipeline/rom/discover/{flags,runner}.py, tests/test_discover_flags.py, tests/test_discovery_progress.py, D-518.
