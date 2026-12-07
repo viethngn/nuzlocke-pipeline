@@ -28,7 +28,7 @@ from pipeline.battle.mechanics import (_MOLD, FIRST_TURN_ONLY, FOE_WORST_RAISE, 
 from pipeline.battle.power_rules import CALC_SELF_DOUBLES, CALLS_A_MOVE, POWER_RANGE, chain_power, shown_power
 from pipeline.battle.preview_conditions import (_mem, ability_specs, calc_field,  # noqa: F401
                                                 condition_notes, crit_into, gendered, ko_text,
-                                                other_chain, row_adjust)
+                                                DOUBLED_KEYS, other_chain, row_adjust)
 from pipeline.battle.state import BOOST_KEYS, NATURES, BattleMon, _gender, decode_status
 from pipeline.calc.service import CalcError
 from pipeline.rom.evo_methods import method_name, method_names
@@ -147,7 +147,7 @@ def _ohko(nums: dict, target) -> str | None:
 def hidden_x2(row: dict, foe: bool, why: str, target) -> None:
     """A damage row whose move hits a semi-invulnerable target for double (`hidden_reach` 2): every number x2, and
     the KO text judged again on them against `target`."""
-    for key in ("minPct", "maxPct", "critMaxPct", "grows_to"):
+    for key in (*DOUBLED_KEYS, "grows_to"):
         if key in row:
             row[key] = _scale(row[key], 2, foe)
     if "next_hit" in row:
@@ -179,7 +179,7 @@ def ability_rows(row: dict, spec: dict, move_type: str | None, foe: bool) -> Non
     if boost:
         k = boost["type_boost"].get(move_type)
         if k and "critMaxPct" in row:
-            for key in ("minPct", "maxPct", "critMaxPct", "grows_to"):
+            for key in (*DOUBLED_KEYS, "grows_to"):
                 if key in row:
                     row[key] = scale(row[key], k)
             if "next_hit" in row:
@@ -191,10 +191,9 @@ def ability_rows(row: dict, spec: dict, move_type: str | None, foe: bool) -> Non
     if not name:
         return
     row["ability_unmodelled"] = name
-    if foe and "critMaxPct" in row:     # the larger bound kept (crit_into's may be set already)
-        row["could_be_up_to"] = max(row.get("could_be_up_to", 0), scale(row["maxPct"], UNMODELLED_ABILITY_BOUND))
-        row["crit_could_be_up_to"] = max(row.get("crit_could_be_up_to", 0),
-                                         scale(row["critMaxPct"], UNMODELLED_ABILITY_BOUND))
+    if foe and "critMaxPct" in row:     # on crit_into's wide bound where it set one
+        for key, bound in _UPPER.items():
+            row[bound] = scale(row.get(bound, row[key]), UNMODELLED_ABILITY_BOUND)
         if "grows_to" in row:
             row["grows_to"] = scale(row["grows_to"], UNMODELLED_ABILITY_BOUND)
 
@@ -1127,7 +1126,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 if moves_first:
                     hidden_x2(row, False, f"x2: the target is {_where(st)} and you move first", target)
                 else:
-                    x2 = {k: _scale(row[k], 2, False) for k in ("minPct", "maxPct", "critMaxPct") if k in row}
+                    x2 = {k: _scale(row[k], 2, False) for k in DOUBLED_KEYS if k in row}
                     row["x2_if_you_move_first"] = x2
                     if (ko := _ohko(x2, target)) != _ohko(row, target):
                         row["ko"] = f"{row.get('ko') or 'no OHKO'}; if you move first it is doubled: {ko or 'no OHKO'}"

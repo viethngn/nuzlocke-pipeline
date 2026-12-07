@@ -533,14 +533,15 @@ def test_species_info_shows_evolution_conditions(tmp_path):
 
 def _crit_preview(rules, **foe):
     """The foe's Tackle on us: FakeCalc 80% x0.25 = 20% max, its crit 30% at the calc's x1.5; we are at 14/40. The foe
-    holds no item and has a read ability (Blaze) unless `foe` says otherwise."""
+    holds no item and both have a read ability (Blaze; fix round 4: an unread defender's is wide) unless `foe` says
+    otherwise."""
     from tests import test_preview as tp
 
     class Quarter(tp.FakeCalc):
         def calc(self, a, d, m, field=None):
             r = super().calc(a, d, m, field)
             return {**r, "minPct": r["minPct"] / 4, "maxPct": r["maxPct"] / 4}
-    st = tp.state(tp.bmon(1, moves=(9,), hp=14, ability=""), tp.bmon(3, moves=(1,), **{"ability": "Blaze", **foe}))
+    st = tp.state(tp.bmon(1, moves=(9,), hp=14), tp.bmon(3, moves=(1,), **{"ability": "Blaze", **foe}))
     return tp.battle_preview(st, tp.T, Quarter(), rules=rules)
 
 
@@ -686,11 +687,11 @@ def test_an_unread_item_or_ability_takes_the_wide_path():
     hns = mechanics.rules_for(_profile())
     assert _crit_preview(hns, item="")["theirs"][0]["crit_could_be_up_to"] == 87.5
     assert _crit_preview(hns, ability="")["theirs"][0]["crit_could_be_up_to"] == 87.5
-    plain = NS(item=None, ability="Blaze")
-    assert not other_chain(plain, NS(volatile={}), "EFFECT_HIT")
-    assert other_chain(NS(item=None, ability="Sniper"), NS(volatile={}), "EFFECT_HIT")
-    assert other_chain(plain, NS(volatile={}), "EFFECT_COLLISION_COURSE")
-    assert other_chain(plain, NS(volatile={"glaive_rush": True}), "EFFECT_HIT")      # the pre-roll x2 (:7773)
+    plain, foe = NS(item=None, ability="Blaze"), NS(volatile={}, ability="Blaze")
+    assert not other_chain(plain, foe, "EFFECT_HIT")
+    assert other_chain(NS(item=None, ability="Sniper"), foe, "EFFECT_HIT")
+    assert other_chain(plain, foe, "EFFECT_COLLISION_COURSE")
+    assert other_chain(plain, NS(volatile={"glaive_rush": True}, ability="Blaze"), "EFFECT_HIT")   # pre-roll x2 (:7773)
     from pipeline.battle.state import VOLATILES_FIELDS
     assert ("glaive_rush", "glaiveRush") in VOLATILES_FIELDS and "glaiveRush" in VOL
 
@@ -724,7 +725,119 @@ def test_a_wide_spread_row_says_could_be_up_to():
     for item, bound in ((None, None), ("Life Orb", 92.5)):
         gale = tpd.mon("Gale", (1, 2, 3, 4))
         gale.ability, gale.item = "Blaze", item
-        out = tpd.doubles_preview(tpd.field_state(left=gale), tpd.TB, tpd.SpreadCalc(),
+        foes = {k: tpd.mon(k) for k in ("FoeA", "FoeB")}
+        for m in foes.values():
+            m.ability = "Blaze"     # fix round 4: an unread defender's ability is wide
+        out = tpd.doubles_preview(tpd.field_state(left=gale, foe_left=foes["FoeA"], foe_right=foes["FoeB"]), tpd.TB,
+                                  tpd.SpreadCalc(),
                                   screens={"picker", "show_targets"}, rules=hns)
         foe = tpd._row(out, "left", "Rock Slide")["vs"]["foe_left"]
         assert foe["maxPct"] == 82.5 and foe.get("could_be_up_to") == bound, item
+
+
+# -- Task 9 fix round 4 (D-533): doubled rows, the defender's side -----------------------------------------------------
+
+def _hidden_foe(spe):
+    """Our Life Orb holder's Quake on a wild foe underground (40/40 HP, ability read): the calc gives 4-5%, crit 7.5%.
+    At x4/3: critMaxPct 32.5 (+9 HP), crit_could_be_up_to 57.5 (+19 HP); doubled 65 and 115. Only the doubled wide
+    bound reaches the foe's 100%."""
+    from pipeline.battle.conditions import Conditions, Entry
+    from tests import test_preview as tp
+
+    class Small(tp.FakeCalc):
+        def calc(self, a, d, m, field=None):
+            r = super().calc(a, d, m, field)
+            return {**r, "minPct": 4.0, "maxPct": 7.5 if m.get("isCrit") else 5.0, "koChance": {"text": "9HKO"}}
+    st = tp.state(tp.bmon(1, moves=(tp.QUAKE,), spe=spe, item="Life Orb"), tp.bmon(3, moves=(tp.DIG,), spe=60))
+    st.conditions = Conditions()
+    st.conditions.vol["foe"]["semi_invulnerable"] = Entry(move="dig", state="underground")
+    return tp.battle_preview(st, tp.T, Small(), rules=mechanics.rules_for(_profile()))["mine"][0]
+
+
+def test_a_doubled_row_doubles_its_wide_crit_bound():
+    """R3-1: hidden_x2 (we move first) and x2_if_you_move_first (a speed tie) double crit_could_be_up_to with the row,
+    so _kills judges the doubled bound, not a stale half-size one."""
+    from pipeline.battle.preview import _kills
+    first = _hidden_foe(200)
+    assert "hidden_x2" in first and (first["critMaxPct"], first["crit_could_be_up_to"]) == (65.0, 115.0)
+    assert _kills(first, "critMaxPct", 40, 40)
+    x2 = _hidden_foe(60)["x2_if_you_move_first"]
+    assert (x2["critMaxPct"], x2["crit_could_be_up_to"]) == (65.0, 115.0) and _kills(x2, "critMaxPct", 40, 40)
+
+
+def test_minimize_and_tar_shot_double_the_wide_bound():
+    """R3-1: row_adjust's Minimize (Stomp) and Tar Shot (a Fire move) doubles take the bounds along."""
+    from pipeline.battle.preview import _kills
+    from pipeline.battle.preview_conditions import crit_into, row_adjust
+    from tests import test_preview as tp
+    for vol, mv in (("minimize", {"name": "Stomp", "type": "Normal", "category": "Physical", "power": 65}),
+                    ("tar_shot", {"name": "Ember", "type": "Fire", "category": "Special", "power": 40})):
+        target = tp.bmon(3, **{vol: True})
+        row = {"minPct": 4.0, "maxPct": 5.0}
+        crit_into(row, 7.5, 2.0 / 1.5, target, True)
+        row_adjust(row, "you", target, mv, {}, {}, "foe", tp.FakeCalc(), {}, {}, crit_k=2.0 / 1.5, wide=True)
+        assert (row["critMaxPct"], row["crit_could_be_up_to"]) == (65.0, 115.0), vol
+        assert _kills(row, "critMaxPct", 40, 40), vol
+
+
+def test_a_doubled_spread_row_doubles_its_bounds():
+    """R3-1 in doubles: the x0.5 spread copy of x2_if_you_move_first is the spread row doubled, bounds included."""
+    from pipeline.battle.preview_doubles import _spread_row
+    full = {"minPct": 4.0, "maxPct": 5.0, "critMaxPct": 32.5, "crit_could_be_up_to": 57.5,
+            "x2_if_you_move_first": {"minPct": 8.0, "maxPct": 10.0, "critMaxPct": 65.0, "crit_could_be_up_to": 115.0}}
+    s = _spread_row(full, 0.5, NS(max_hp=40, hp=40), wide=True)
+    assert s["crit_could_be_up_to"] == 46.3                               # 57.5 x0.5 + 7 HP (17.5%)
+    assert s["x2_if_you_move_first"]["crit_could_be_up_to"] == 92.6
+
+
+def test_fluffy_or_an_unread_defender_takes_the_wide_path():
+    """R3-2: GetDefenderAbilitiesModifier (hns src/battle_util.c:7604-7609) gives Fluffy x2 against a non-contact Fire
+    move; an unread defender ability may be it."""
+    from pipeline.battle.preview_conditions import other_chain
+    us = NS(item=None, ability="Blaze")
+    assert not other_chain(us, NS(volatile={}, ability="Blaze"), "EFFECT_HIT")
+    assert other_chain(us, NS(volatile={}, ability="Fluffy"), "EFFECT_HIT")
+    assert other_chain(us, NS(volatile={}, ability=""), "EFFECT_HIT")
+    assert _crit_preview(mechanics.rules_for(_profile()))["theirs"][0].get("crit_could_be_up_to") is None
+    from tests import test_preview as tp
+    st = tp.state(tp.bmon(1, moves=(9,), hp=14, ability="Fluffy"), tp.bmon(3, moves=(1,)))
+    row = tp.battle_preview(st, tp.T, tp.FakeCalc(), rules=mechanics.rules_for(_profile()))["theirs"][0]
+    assert "crit_could_be_up_to" in row
+
+
+@needs_src
+def test_fluffy_is_the_only_defender_side_raiser():
+    """GetOtherModifiers' defender-side steps (hns src/battle_util.c:7580-7701, screens :7527): only Fluffy's block
+    multiplies past x1."""
+    from pipeline.battle.mechanics import _n
+    from pipeline.battle.preview_conditions import OTHER_CHAIN_DEFENDER_ABILITIES
+    src = (SCRATCH / "hns" / "src" / "battle_util.c").read_text()
+
+    def body(fn):
+        start = re.search(rf"^static inline \w+ {fn}\(", src, re.M).start()
+        return src[start:src.index("\n}\n", start)]
+    def given(text):        # the modifiers set or returned, not the ones a condition compares against
+        return [float(x) for x in re.findall(r"(?<![<>]= )(?<![<>] )UQ_4_12\(([\d.]+)\)", text)]
+    raisers = set()
+    for block in body("GetDefenderAbilitiesModifier").split("break;"):
+        if any(x > 1 for x in given(block)):
+            raisers |= {_n(a.replace("_", " ")) for a in re.findall(r"case ABILITY_(\w+):", block)}
+    assert raisers == OTHER_CHAIN_DEFENDER_ABILITIES == {"fluffy"}
+    for fn in ("GetDefenderPartnerAbilitiesModifier", "GetDefenderItemsModifier", "GetScreensModifier"):
+        assert given(body(fn)) and max(given(body(fn))) <= 1, fn
+
+
+def test_an_unmodelled_ability_bounds_the_wide_number():
+    """R3-a: a foe row with both a wide crit bound and an unmodelled ability: the ability bound (x2) of the wide one."""
+    from pipeline.battle.preview import ability_rows
+    row = {"minPct": 10.0, "maxPct": 20.0, "critMaxPct": 32.5, "crit_could_be_up_to": 57.5}
+    ability_rows(row, {"ability_unmodelled": "Mystery"}, None, True)
+    assert (row["could_be_up_to"], row["crit_could_be_up_to"]) == (40.0, 115.0)
+
+
+def test_a_type_boost_scales_the_wide_bound():
+    """R3-1's sweep: ability_rows' profile type_boost multiplies the row after crit_into, so the bound with it."""
+    from pipeline.battle.preview import ability_rows
+    row = {"minPct": 10.0, "maxPct": 20.0, "critMaxPct": 32.5, "crit_could_be_up_to": 57.5}
+    ability_rows(row, {"ability_boost": {"name": "Boost", "type_boost": {"Fire": 1.5}}}, "Fire", True)
+    assert (row["critMaxPct"], row["crit_could_be_up_to"]) == (48.8, 86.3)

@@ -147,7 +147,10 @@ def calc_field(f: dict | None, attacker_side: str, cond=None, mons: dict | None 
 # side: P <= 6 with STAB x1.5 (R = 0.5 * 4 = 2) gives 8.67 HP for a crit and 3 HP for spread. Where one can apply
 # (other_chain) the WIDE bounds take that chain <= x2 (the Metronome item's top): P = 12, R = 0.5 * 8 + 0.5 = 4.5 give
 # 18.5 HP for a crit and 6.75 HP for spread, written as could_be_up_to (not as read). Stacked chain multipliers past x2
-# (Sniper with Life Orb) are outside even that; read the row's own modifiers to tighten it.
+# (the Metronome item with Sniper) are outside even that; read the row's own modifiers to tighten it. A whole x2 the
+# pipeline applies after the calc (Minimize, Dig / Dive / Fly, Tar Shot) doubles the bounds with the row.
+# the numbers a whole x2 doubles: the bounds with the row, else upper_pct reads a stale half-size bound
+DOUBLED_KEYS = ("minPct", "maxPct", "critMaxPct", "could_be_up_to", "crit_could_be_up_to")
 CRIT_SLACK_HP = 9
 SPREAD_SLACK_HP = 3
 WIDE_CRIT_SLACK_HP = 19
@@ -156,7 +159,10 @@ WIDE_SPREAD_SLACK_HP = 7
 # GetAttackerAbilitiesModifier :7558-7578 (case labels), GetCollisionCourseElectroDriftModifier :7551-7556 (the move
 # effect), GetAttackerItemsModifier :7656-7680 (Metronome, Expert Belt, Life Orb: any held item takes the wide path),
 # GetOtherModifiers :7714-7745 chains them; GetGlaiveRushModifier :7481-7486 is a pre-roll x2 (:7773) on a target in
-# Glaive Rush. tests/test_play_1_15.py parses these sets from the source.
+# Glaive Rush. On the defender's side only GetDefenderAbilitiesModifier :7604-7609 raises (Fluffy, x2 against a
+# non-contact Fire move); Multiscale, Filter, Punk Rock, Ice Scales (:7587-7628), Friend Guard (:7640-7654), resist
+# berries (:7682-7701) and screens (:7527) are <= x1. tests/test_play_1_15.py parses these sets from the source.
+OTHER_CHAIN_DEFENDER_ABILITIES = frozenset({"fluffy"})
 OTHER_CHAIN_ABILITIES = frozenset({"neuroforce", "sniper", "tintedlens"})
 OTHER_CHAIN_EFFECTS = frozenset({"EFFECT_COLLISION_COURSE"})
 
@@ -164,9 +170,11 @@ OTHER_CHAIN_EFFECTS = frozenset({"EFFECT_COLLISION_COURSE"})
 def other_chain(attacker, target, effect: str | None) -> bool:
     """Whether an other-modifier multiplier (or Glaive Rush's x2) can apply to this hit, so the narrow slack is no
     bound: the attacker holds an item or its item reads empty (unread), its ability is unread or in
-    OTHER_CHAIN_ABILITIES, the move's effect is in OTHER_CHAIN_EFFECTS, or the target is in Glaive Rush."""
-    ab = _n(getattr(attacker, "ability", "") or "")
+    OTHER_CHAIN_ABILITIES, the target's is unread or in OTHER_CHAIN_DEFENDER_ABILITIES, the move's effect is in
+    OTHER_CHAIN_EFFECTS, or the target is in Glaive Rush."""
+    ab, tab = (_n(getattr(m, "ability", "") or "") for m in (attacker, target))
     return (getattr(attacker, "item", None) is not None or not ab or ab in OTHER_CHAIN_ABILITIES
+            or not tab or tab in OTHER_CHAIN_DEFENDER_ABILITIES
             or effect in OTHER_CHAIN_EFFECTS or bool((getattr(target, "volatile", None) or {}).get("glaive_rush")))
 
 
@@ -224,13 +232,13 @@ def row_adjust(row: dict, side: str, target, mv: dict, cm: dict, specs: dict, ot
             except CalcError:
                 pass
     if (target.volatile or {}).get("minimize") and name in MINIMIZE_MOVES and "minPct" in row:
-        for k in ("minPct", "maxPct", "critMaxPct"):
+        for k in DOUBLED_KEYS:
             if k in row:
                 row[k] = round(row[k] * 2, 2)
         row["ko"] = None
         row["minimize"] = "Minimize: double damage, never misses"
     if (target.volatile or {}).get("tar_shot") and mtype == "Fire" and "minPct" in row:
-        for k in ("minPct", "maxPct", "critMaxPct"):
+        for k in DOUBLED_KEYS:
             if k in row:
                 row[k] = round(row[k] * 2, 2)
         row["ko"] = None
