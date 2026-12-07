@@ -90,3 +90,13 @@ def test_extract_failure_stops(tmp_path, monkeypatch):
     c = ctx(fake_agent(tmp_path, ['["route-101"]']))
     assert story_order.phase_story_order(c) is False
     assert any("nuz extract exited 1" in n and "boom" in n for n in c.state.notes)
+
+
+def test_hand_confirmed_order_is_kept(tmp_path, isolated):
+    order = ["route-101", "littleroot-town", "oldale-town"]
+    save_profile(Profile(ROM_ID, "0" * 40, "E", "vanilla", area_order={"order": order, "confirmed": True}))
+    c = ctx(fake_agent(tmp_path, ['["oldale-town"]']))
+    assert story_order.phase_story_order(c) is True
+    assert load_profile(ROM_ID).area_order["order"] == order
+    assert not (tmp_path / "count").exists() and isolated == []
+    assert any("kept" in n for n in c.state.notes)

@@ -44,10 +44,18 @@ and `report`. A second run resumes from `roms/<id>/onboarding/state.json`: finis
 - **Test run only.** It plays on run `autoboard-1`, story `pipeline-tests`. Cheats are allowed only there. If a
   real run is active, `--auto` refuses before it presses a key.
 - **Ready** means every play tool is ready in `nuz doctor` (`dev_*` cheat tools excluded). Unverified items never
-  block.
+  block. A tool that misses only what no discover step fills (for example `symbol:gTextPrinters` on a ROM without
+  pret symbols) is not waited on: the report lists it under "Needs a person". `mechanics:engine` still blocks.
 - **Unsupported base** (for example FireRed): it stops in the `static` phase with "base not supported yet" and
-  still writes the report.
-- **Exit code:** 0 done, 1 stopped (see the report), 2 refused (a real run is active).
+  still writes the report. An Emerald-based engine whose table sizes match no layout file stops there too, with
+  "engine not supported: no layout matches" and the sizes it measured.
+- **A ROM dir it did not make:** if `roms/<id>/` already has a profile with data (tables or symbols) and no
+  `onboarding/state.json`, `--auto` refuses (exit 2) before any phase, so a hand-onboarded ROM such as
+  `roms/emerald-us-f3ae0881/` is never rewritten. `--layout` does not go with `--auto` (it picks the layout).
+- **Restarts:** the intro ends with an in-game save. When a resume starts mGBA again and the test run has a save
+  state (`./stop.sh` writes one), it loads the newest one (a `recovery` event, reason "autoboard resume").
+- **Exit code:** 0 done, 1 stopped (see the report), 2 refused (a real run is active, a ROM dir it did not make, or
+  `--layout` with `--auto`).
 - **Where things land:** `roms/<id>/onboarding_report.md` (tracked: phases, doctor summary, unverified items,
   cheats used, agent calls, notes). `roms/<id>/onboarding/` (git-ignored): `state.json` and one transcript per
   agent call, `calls/<n>-<kind>.txt`. mGBA stays open; stop it with `./stop.sh`.
@@ -61,7 +69,8 @@ without `--agent` keeps the `--agent` an earlier run gave (saved in `state.json`
 - `codex`: `codex exec`. Written from Codex's docs and not yet tested live.
 
 A template may use `{mcp_config}` (a per-call MCP config with the `nuz` server), `{rom_id}`, `{model}` and
-`{repo}`. The prompt goes in on stdin. The agent's answer is the last line of its output that starts with
+`{repo}`. `{model}` is always `gpt-5-codex` (the `codex` preset's model); for any other model, write it into the
+command. The prompt goes in on stdin. The agent's answer is the last line of its output that starts with
 `ANSWER:`. The model is part of the command, so to change it, change the command. For example, Opus in
 `.nuz/agent.json`:
 

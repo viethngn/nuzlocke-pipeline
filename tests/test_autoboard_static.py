@@ -92,6 +92,8 @@ def test_skeleton_profile_takes_the_picked_layout(monkeypatch):
 def test_profile_with_data_and_other_layout_stops(monkeypatch):
     rom = need(EMERALD)
     rom_id = _seed(rom, layout="expansion", rom_tables={"species": {"addr": "0x08000000"}})
+    from pipeline.autoboard.state import State
+    State(rom_id).save()            # a resume: without onboarding state, --auto refuses a ROM dir with data
     assert driver.run(rom) == 1
     assert "profile layout expansion differs from the picked vanilla" in \
         (paths.ROMS / rom_id / "onboarding_report.md").read_text()
@@ -110,3 +112,18 @@ def test_extract_exception_stops_with_traceback_and_saves_state(monkeypatch):
     from pipeline.autoboard.state import State
     notes = "\n".join(State.load(rom_id_for(identify(rom))).notes)
     assert "nuz extract exited 1" in notes and "halfway" in notes and "RuntimeError: extract broke" in notes
+
+
+def test_tracked_vanilla_dir_with_data_is_refused():
+    rom = need(EMERALD)
+    rom_id = _seed(rom, layout="vanilla", rom_tables={"species": {"addr": "0x08000000"}})
+    assert driver.run(rom) == 2
+    assert load_profile(rom_id).rom_tables == {"species": {"addr": "0x08000000"}}
+    assert not (paths.ROMS / rom_id / "onboarding").exists()
+
+
+def test_layout_with_auto_is_refused(capsys):
+    from pipeline import cli
+
+    assert cli.main(["onboard", "rom.gba", "--auto", "--layout", "vanilla"]) == 2
+    assert "--layout" in capsys.readouterr().err

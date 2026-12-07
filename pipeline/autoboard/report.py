@@ -7,21 +7,35 @@ import json
 from pathlib import Path
 
 from pipeline import paths
+from pipeline.paths import REPO
 from pipeline.autoboard.agent import _answer, agent_command
 from pipeline.autoboard.live import RUN_ID
 from pipeline.rom import doctor
 from pipeline.rom.profile import load_profile
 
 
+PERSON_ONLY = doctor.NO_STEP - {"mechanics:engine"}     # the engine still blocks: its own task records it
+
+
+def needs_person(tool: dict) -> list[str]:
+    """The missing needs of a not-ready tool when no discover step can fill any of them, else []."""
+    missing = [r["need"] for r in tool["requires"] if not r["present"]]
+    return missing if tool["status"] != "ready" and missing and set(missing) <= PERSON_ONLY else []
+
+
 def _doctor(rom_id: str) -> list[str]:
     rep = doctor.diagnose(rom_id)
     out = [doctor.render(rep).splitlines()[-1], ""]
+    person = [t for t in rep["tools"] if needs_person(t)]
     for t in rep["tools"]:
-        if t["status"] != "ready":
+        if t["status"] != "ready" and t not in person:
             why = "; ".join(r["need"] + (f" -> {r['fix']['command']} [{r['fix']['when']}]" if r.get("fix") else "")
                             + (f" ({r['why']})" if r.get("why") else "") for r in t["requires"] if not r["present"])
             out.append(f"- {t['tool']}{' (test cheat, not waited on)' if t['tool'].startswith('dev_') else ''}: "
                        f"{why}")
+    out += ["", "Needs a person (never waited on):"] + ([
+        f"- {t['tool']}: needs a person: no discover step fills {', '.join(needs_person(t))}" for t in person]
+        or ["- none"])
     out += ["", "Unverified (never blocks):"] + ([f"- {u['what']}: {u['why']}" for u in rep["unverified"]] or ["- none"])
     return out
 
@@ -76,7 +90,7 @@ def write_report(ctx, stopped: str | None = None) -> Path:
     lines += ["", "## Notes", "", *(f"- {n}" for n in ctx.state.notes)]
     f = paths.rom_dir(ctx.rom_id) / "onboarding_report.md"
     f.parent.mkdir(parents=True, exist_ok=True)        # a static stop can come before the ROM dir exists
-    f.write_text("\n".join(lines) + "\n")
+    f.write_text(("\n".join(lines) + "\n").replace(f"{REPO}/", ""))      # tracked: no home paths
     return f
 
 

@@ -146,3 +146,63 @@ def test_report_written_when_a_phase_raises(monkeypatch):
     assert driver.run(Path("rom.gba")) == 1                         # a failing report never masks the stop
     notes = "\n".join(State.load(ROM_ID).notes)
     assert "static broke" in notes and "disk" in notes
+
+
+def test_tool_missing_only_what_no_step_fills_is_not_waited_on(tmp_path, monkeypatch):
+    fish = tool("fish", False, [{"need": "symbol:gTextPrinters"}])
+    fake_diagnose(monkeypatch, [rep([tool("bag", True), fish])])
+    monkeypatch.setattr(driver, "discover", lambda *a, **k: pytest.fail("discover ran"))
+    c = ctx(fake_agent(tmp_path))
+    assert driver.phase_doctor(c) is True
+    text = report.write_report(c).read_text()
+    assert "Needs a person" in text and "fish: needs a person: no discover step fills symbol:gTextPrinters" in text
+
+
+def test_engine_still_blocks(tmp_path, monkeypatch):
+    fake_diagnose(monkeypatch, [rep([tool("battle_turn", False, [{"need": "mechanics:engine"}])])])
+    assert driver.phase_doctor(ctx(fake_agent(tmp_path))) is False
+
+
+def test_system_exit_in_a_phase_is_a_stop_with_a_report(monkeypatch):
+    monkeypatch.setattr(driver, "identify", lambda p: None)
+    monkeypatch.setattr(driver, "rom_id_for", lambda info: ROM_ID)
+
+    def boom(ctx):
+        raise SystemExit("expected exactly one .gba")
+    monkeypatch.setattr(driver, "phase_static", boom)
+    assert driver.run(Path("rom.gba")) == 1
+    assert "expected exactly one .gba" in (paths.ROMS / ROM_ID / "onboarding_report.md").read_text()
+
+
+def test_quiet_turns_system_exit_into_its_code():
+    def fn():
+        print("half")
+        raise SystemExit(3)
+    code, out = driver._quiet(fn)
+    assert code == 3 and "half" in out
+
+
+def test_refuses_a_rom_dir_with_profile_data_and_no_onboarding_state(monkeypatch):
+    monkeypatch.setattr(driver, "identify", lambda p: None)
+    monkeypatch.setattr(driver, "rom_id_for", lambda info: ROM_ID)
+    save_profile(Profile(ROM_ID, "0" * 40, "E", "vanilla", rom_tables={"species": {"addr": "0x08000000"}}))
+    monkeypatch.setattr(driver, "phase_static", lambda ctx: pytest.fail("a phase ran"))
+    assert driver.run(Path("rom.gba")) == 2
+    assert not State.path(ROM_ID).exists()
+
+
+def test_rom_dir_with_onboarding_state_resumes(monkeypatch):
+    monkeypatch.setattr(driver, "identify", lambda p: None)
+    monkeypatch.setattr(driver, "rom_id_for", lambda info: ROM_ID)
+    save_profile(Profile(ROM_ID, "0" * 40, "E", "vanilla", rom_tables={"species": {"addr": "0x08000000"}}))
+    State(ROM_ID).save()
+    monkeypatch.setattr(driver, "phase_static", lambda ctx: True)
+    assert driver.run(Path("rom.gba"), until="static") == 0
+
+
+def test_report_paths_are_relative_to_the_repo(monkeypatch):
+    fake_diagnose(monkeypatch, [rep([tool("bag", True)])])
+    c = ctx("claude")
+    c.state.notes.append(f"intro: ready (transcript {paths.REPO / 'roms' / ROM_ID / 'onboarding' / 'calls' / '1-intro.txt'})")
+    text = report.write_report(c).read_text()
+    assert str(paths.REPO) not in text and f"transcript roms/{ROM_ID}/onboarding/calls/1-intro.txt" in text

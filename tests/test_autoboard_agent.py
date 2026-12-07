@@ -86,3 +86,22 @@ def test_empty_answer_retries_once_then_fails(tmp_path):
 def test_markdown_wrapped_answer_line(tmp_path):
     reply = agent.ask_agent("x-1", "q", kind="discover", setting=fake(tmp_path, "print('  **ANSWER:** 5')\n"))
     assert reply.ok and reply.answer == "5"
+
+
+@pytest.mark.parametrize("line, want", [('`ANSWER: ["a"]`', '["a"]'), ("ANSWER: `enter`", "enter"),
+                                        ("**ANSWER: 3**", "3"), ("> ANSWER: 4", "4")])
+def test_answer_in_markdown_or_backticks(line, want):
+    assert agent._answer(f"thinking\n{line}\n") == want
+
+
+def test_timeout_kills_the_process_group_and_keeps_partial_output(tmp_path):
+    import time
+
+    # the grandchild holds the agent's stdout open: without a process-group kill, reading it waits for its sleep
+    body = ("import subprocess, time\nsubprocess.Popen([sys.executable, '-c', 'import time; time.sleep(10)'])\n"
+            "print('partial work', flush=True)\ntime.sleep(10)\n")
+    t = time.monotonic()
+    reply = agent.ask_agent("x-1", "q", kind="intro", timeout=1, setting=fake(tmp_path, body))
+    assert time.monotonic() - t < 5
+    assert reply.ok is False and "timeout" in reply.why
+    assert "partial work" in reply.transcript.read_text()

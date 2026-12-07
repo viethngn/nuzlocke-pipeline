@@ -75,6 +75,11 @@ def cmd_onboard(args: argparse.Namespace) -> int:
     if args.auto:
         from pipeline.autoboard.driver import run
 
+        if args.layout:
+            print("error: --layout does not go with --auto: --auto picks the layout from the ROM's tables",
+                  file=sys.stderr)
+            return 2
+
         return run(Path(args.rom), agent=args.agent)
     from pipeline.rom.onboard import onboard
 
@@ -360,10 +365,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--auto", action="store_true",
                    help="onboard end to end on test run autoboard-1 (static, launch, intro, discover, story order, "
                         "doctor, report); re-run to resume; writes roms/<id>/onboarding_report.md; "
-                        "exit 0 done, 1 stopped, 2 refused (a real run is active)")
+                        "exit 0 done, 1 stopped, 2 refused (a real run is active, or roms/<id>/ has profile data "
+                        "and no onboarding/state.json); not with --layout")
     p.add_argument("--agent", default=None,
                    help="with --auto: agent preset (claude = Claude Code on sonnet, codex = untested) or a command "
-                        "template ({mcp_config} {rom_id} {model} {repo}); the model is part of the command; "
+                        "template ({mcp_config} {rom_id} {model} {repo}; {model} is gpt-5-codex, the codex preset's; "
+                        "for another model write it into the command); "
                         "default: env NUZ_AGENT, then .nuz/agent.json {\"command\": ...}, then claude")
     p.set_defaults(func=cmd_onboard)
 

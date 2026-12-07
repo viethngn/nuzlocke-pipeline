@@ -121,7 +121,7 @@ def test_launch_refuses_on_real_run(monkeypatch):
 
 def test_launch_creates_the_test_run_then_starts(monkeypatch):
     started = []
-    monkeypatch.setattr(live, "start", lambda rom_id, run_id, recover: started.append((rom_id, run_id, recover)))
+    monkeypatch.setattr(live, "start", lambda rom_id, run_id, recover, reason=None: started.append((rom_id, run_id, recover)))
     assert live.phase_launch(ctx()) is True
     info = json.loads((paths.ROMS / ROM_ID / "runs" / "autoboard-1" / "run.json").read_text())
     assert info["story"] == "pipeline-tests" and started == [(ROM_ID, "autoboard-1", False)]
@@ -141,10 +141,10 @@ def test_resume_relaunches_mgba_when_launch_is_done(monkeypatch):
     started = []
     monkeypatch.setattr(driver, "identify", lambda p: None)
     monkeypatch.setattr(driver, "rom_id_for", lambda info: ROM_ID)
-    monkeypatch.setattr(live, "start", lambda *a, **k: started.append(a))
+    monkeypatch.setattr(live, "start", lambda *a, **k: started.append((a, k)))
     monkeypatch.setattr(driver, "phase_intro", lambda ctx: True)
     assert driver.run(Path("rom.gba"), until="intro") == 0
-    assert started == [(ROM_ID, "autoboard-1")]
+    assert started == [((ROM_ID, "autoboard-1"), {"recover": False, "reason": None})]   # no state saved yet
     assert State.load(ROM_ID).done == ["static", "launch", "intro"]
 
 
@@ -156,3 +156,23 @@ def test_launch_with_the_bridge_up_does_not_start_again(monkeypatch):
     monkeypatch.setattr(live, "port_in_use", lambda port: True)
     monkeypatch.setattr(live, "start", lambda *a, **k: pytest.fail("started a second mGBA"))
     assert live.phase_launch(ctx()) is True
+
+
+def test_relaunch_with_a_saved_state_recovers_it(monkeypatch):
+    State(ROM_ID, done=["static", "launch"]).save()
+    from pipeline.rom.onboard import new_run
+
+    new_run(ROM_ID, "autoboard-1", story="pipeline-tests")
+    saves = paths.ROMS / ROM_ID / "runs" / "autoboard-1" / "saves"
+    saves.mkdir(parents=True, exist_ok=True)
+    (saves / "stop-20261208-120000.ss0").write_bytes(b"")
+    started = []
+    monkeypatch.setattr(live, "start", lambda *a, **k: started.append(k))
+    c = ctx()
+    c.state.done = ["static", "launch"]
+    assert live.phase_launch(c) is True
+    assert started == [{"recover": True, "reason": "autoboard resume"}]
+
+
+def test_intro_asks_for_an_in_game_save():
+    assert "SAVE" in live.INTRO and "CONTINUE" in live.BRIEF.read_text()

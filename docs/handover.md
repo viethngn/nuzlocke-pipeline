@@ -98,7 +98,8 @@ current: update it at the end of each play session or fix round.
   the tools assume English game text. Engine facts follow the profile's `layout` ("expansion" = 1.9.3, "vanilla" =
   pret pokeemerald, D-361..D-376); any other engine is refused, not guessed.
 - Tools inform; they never choose for the player (no lead picking, no route preference, no move choice).
-- Every decision goes in `docs/decision-log.md` (next free **D-213**), in the same commit as the change. Never edit
+- Every decision goes in `docs/decision-log.md` (next free: one past the last entry; branch `claude/auto-onboarding`
+  uses D-384..D-399, D-400+ belong to the expansion-1.15 branch), in the same commit as the change. Never edit
   old entries; supersede them.
 - Commit on a branch, never straight to `main`; merge only when the user says so. Use `git add <paths>` and
   `git commit -- <paths>`; never `git stash`, `checkout --`, `restore` or `add -A`. Commit trailer:
@@ -204,18 +205,23 @@ current: update it at the end of each play session or fix round.
   `static` is the base check, `pick_layout` by table strides, onboard, tables, extract), `state.py` keeps
   `roms/<id>/onboarding/state.json` so a re-run resumes, `agent.py` runs the AI agent (`PRESETS` `claude` and
   `codex`, `agent_command` picks `--agent`, `NUZ_AGENT`, `.nuz/agent.json`, `claude`; `ask_agent` reads the last
-  `ANSWER:` line, one retry with a format reminder; D-384, D-386, D-390). `live.py` has the live phases: `launch` (test run `autoboard-1`, story `pipeline-tests`, mGBA via
-  the launcher), `intro` (the agent plays to the overworld), `discover` (`discover()` with `agent_ask` answering,
-  one retry) and `flag_signature` (D-387). `story_order.py`: the agent orders the areas from `roms/<id>/docs/`, the driver checks the ids,
-  writes a confirmed `area_order` (`by: agent`, `evidence`: the transcript) and re-extracts; a bad list twice is a skip
-  with a note, an extract failure a stop (D-388). `brief.md` is the onboarding brief every agent prompt starts with.
+  `ANSWER:` line (backticks, `**`, `>` around it allowed), one retry with a format reminder; the agent runs in its
+  own process group, killed on timeout; D-384, D-386, D-390, D-393). `live.py` has the live phases: `launch` (test
+  run `autoboard-1`, story `pipeline-tests`, mGBA via the launcher; a relaunch loads the run's newest save state),
+  `intro` (the agent plays to the overworld and saves in game), `discover` (`discover()` with `agent_ask`
+  answering, one retry) and `flag_signature` (D-387). `story_order.py`: the agent orders the areas from
+  `roms/<id>/docs/`, the driver checks the ids, writes a confirmed `area_order` (`by: agent`, `evidence`: the
+  transcript) and re-extracts; a bad list twice is a skip with a note, an extract failure a stop; an order a person
+  confirmed (`by` not `agent`) is kept (D-388, D-393). `run()` refuses a ROM dir with profile data and no
+  `onboarding/state.json`; a `SystemExit` in a phase is a stop with a report (D-393). `brief.md` is the onboarding brief every agent prompt starts with.
   Each agent call's transcript: `roms/<id>/onboarding/calls/<n>-<kind>.txt`. `phase_doctor` (driver.py) loops
   `doctor.diagnose` until every play tool is ready (`dev_*` tools and `unverified` items never block): each named
   discover step runs `--only` with the agent told the row's `when`, two attempts per step (`State.attempts`
-  `doctor:<step>`), and each `nuz extract`/`nuz tables` fix runs once (D-389). `report.py`: `write_report` writes the
+  `doctor:<step>`), and each `nuz extract`/`nuz tables` fix runs once (D-389); a tool missing only what no step
+  fills (`doctor.NO_STEP` except `mechanics:engine`, `report.needs_person`) is not waited on (D-393). `report.py`: `write_report` writes the
   tracked `roms/<id>/onboarding_report.md` (phases, doctor summary and tools not ready, unverified, cheats from
   `runs/autoboard-1/events.jsonl`, agent calls, story order, agent and model, notes) on every stop and as the last
-  phase; a phase that raises is a stop too.
+  phase; a phase that raises is a stop too. Its paths are relative to the repo root (it is tracked).
 - Per ROM (`roms/<rom-id>/`): `profile.json` (+ `profile_report.md` evidence), `extracted/`, `hack_features.yaml`,
   `stories.yaml`, `wiki/`, `docs/`, `runs/<run-id>/` (`rules.yaml`, `run.json`, `events.jsonl`, `state.json`,
   `cast.json`, `saves/` and `shots/` git-ignored).
@@ -233,11 +239,12 @@ current: update it at the end of each play session or fix round.
   `nuz tables`, `nuz extract`, `nuz wiki` (README "Adding a ROM"); read every `general` decision and the `rom:*`
   decisions for the same base first. Automatic: `uv run nuz onboard --auto <rom.gba> [--agent claude|codex|<cmd>]`
   (exit 0 done, 1 stopped with `roms/<id>/onboarding_report.md`, 2 refused while a real run is in
-  `.nuz/session.json`; re-run to resume; it starts mGBA itself (`./stop.sh` when done); D-386, D-387, D-388, D-389).
+  `.nuz/session.json`, on a ROM dir with profile data and no `onboarding/state.json`, or with `--layout`; re-run to
+  resume; it starts mGBA itself (`./stop.sh` when done); D-386, D-387, D-388, D-389).
   The agent: `--agent`, else env `NUZ_AGENT`, else `.nuz/agent.json` `{"command": "..."}` (git-ignored), else the
   preset `claude` (`claude -p --model sonnet ...`, D-383). `codex` is written from Codex's docs, not tested live.
-  A template takes `{mcp_config}`, `{rom_id}`, `{model}`, `{repo}`; the model is in the command, so another model
-  is another command (README "Adding a ROM" has an Opus example). A resume without `--agent` keeps an earlier
+  A template takes `{mcp_config}`, `{rom_id}`, `{model}` (always `gpt-5-codex`, the `codex` preset's), `{repo}`; the
+  model is in the command, so another model is another command (README "Adding a ROM" has an Opus example). A resume without `--agent` keeps an earlier
   run's `--agent` (`state.agent`).
   Afterwards a person reviews `area_order` (the agent's order and its evidence) and sets `profile.verified` (D-390).
 - Cheats on a test run: `uv run nuz dev <cmd>` (give-item, set-flag, set-var, set-badges, warp, set-party-mon, ...);
