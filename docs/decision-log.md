@@ -4316,3 +4316,169 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the user asked to reach the unverified items with cheats instead of leaving them open.
 - **Cost if wrong / revisit when:** still open: the heap fields `gMoveForgetCursor`, `sStorage.menuItems` and `sChooseBoxMenu.curBox` (no step finds a pointer + offset); `mode:fly_map` and the title mode are not discovered; the doctor does not say `nuz dev warp` needs `load_map`. Another hack with a different hatch line would need its text added.
 - **Refs:** pipeline/dev.py, pipeline/cli.py, pipeline/state/pokemon.py, pipeline/exec/{hatch,executor,dialogue}.py, pipeline/rom/discover/egg_hatch.py, pipeline/rom/doctor.py, pipeline/guide.py, tests/test_{dev,egg_hatch,pokemon,doctor}.py, roms/emerald-us-f3ae0881/{profile.json,discovery.json,profile_report.md,runs/vanilla-live-1/}, docs/handover.md.
+
+### D-380 · 2026-12-01 · Content: hand-draft one comic before designing the writer
+- **By:** user (chose "draft chapter 1 by hand first"), claude (the draft and the gap list)
+- **Scope:** general
+- **Decision:**
+  1. Before designing the comic writer, one chapter is written by hand from a live log (tides-05, Littleroot to the Stone Badge) to find what the log lacks. Drafts and findings live in `docs/content/`.
+  2. Badge 1 fits one 4-page comic: the 60+ grind battles collapse to nothing. So chapter cuts should follow drama, not a fixed 5 per badge (the writer owns cuts, D-125).
+  3. Real outcomes, made-up everything else (user ruling). The writer relies on the battle log (`turn`, `ko`, battle items: most of the drama) and on outcomes (catches, evolutions, deaths, badges, team, `cast.json`). Narration is a scratch pad for mood and fears, rewritten freely; dialogue is optional; screenshots are not needed per panel, since the art is drawn.
+  4. Run history is read from the story's earlier runs (`run_end`, `death` with cause, `cast.json`), so the writer reads every run of a story. The only log gap worth fixing for content is gender on PC catches (computable from personality and gender ratio, both already logged). Screenshot timing, dialogue speakers and narration notes are dropped.
+  5. Workflow (user ruling): code fixes found while making content go to the live-run session; content and decisions stay in the content session's branch and are merged later. The gender fix and two log bugs (`item_used.effect.hp` read before the heal, `evolution.to` null for Wurmple → Silcoon) were sent there on 2026-12-01.
+- **Why:** cheaper to learn the writer's input needs from one real draft than to design the writer blind. A Nuzlocke's appeal is that the stakes really happened; the rest is storytelling, like a human jotting notes during play.
+- **Cost if wrong / revisit when:** one chapter may not be typical; redo with a chapter that has deaths.
+- **Refs:** `docs/content/tides-05/ch01-stone-badge.md`, `docs/content/log-gaps.md`.
+
+### D-381 · 2026-12-01 · Content: Young Yong Tales look, first-person isekai told by Brito
+- **By:** user (style, theme, the narrator: Brito, a British Shorthair cat), claude (the pitch)
+- **Scope:** general
+- **Decision:** Comics take the look of Young Yong Tales (mostly white, loose thick outlines, flat colour, a simple self-insert narrator with a big expressive face) with our own narrator design, not the channel's mascot. The story is told in the first person by Brito, isekai-ed into the game. Lost runs of a story are his nine lives: he wakes in the moving truck again, remembering; the Pokémon don't. He arrives by Truck-kun (hit walking home), so every life starts with a truck. Tone (user): about 70% dry cat comedy; aloof like a cat, but he deeply cares for his companions and shows it in actions, not words; deaths are played quiet, with no jokes. Format (user, corrected): every page is a 4-panel strip and an episode has as many pages as it needs; the story is paced in beats of four. Art must look sketch-drawn like Young Yong Tales, so image prompts attach reference frames (kept locally in `docs/content/style-refs/`, git-ignored as third-party art); a cast sheet per character comes before any page. Final art style (user): a pencil/pen sketchbook look, drawn as photos of sketchbook pages; Gemini only got there when asked for "a photo of a sketchbook page", not when told to be imperfect. The style reference is the user's own ChatGPT pencil sheet of Brito (light graphite hatching). Pokémon (user): each one stays true to its official design and sprite (anatomy, proportions, posture); only the pencil technique is shared, never Brito's round mascot body. Prompts that said "drawn the same round, chunky way as Brito" turned every Pokémon into a Brito-shaped mascot. Avatar (user): Brito is drawn as a British Shorthair cat, as Young Yong Tales draws himself as a tofu. Story (user): Brito is isekai-ed into Marin, whom everyone knows as the boy who dreams of being a sea captain; he wants to get home, and he learns the League Champion can get Devon's teleport technology. NPCs talk to him in speech bubbles (Mom, May, Birch, the Devon researcher, gym leaders); dialogue is invented around real events. Pitch in `docs/content/story-salaryman-isekai.md`, awaiting the user's review.
+- **Why:** the user found the first draft machine-like; a narrator character gives the run a human voice, and the five tides runs give real loops to build on.
+- **Cost if wrong / revisit when:** the user changes the narrator or the format (pages vs narrated video).
+- **Refs:** `docs/content/story-salaryman-isekai.md`; reference video youtube.com/watch?v=AMBjeqHNnLY.
+
+### D-382 · 2026-12-03 · rom:seaglass: odyssey comic canon and frame (supersedes the story frames of D-326, D-327 for the comic)
+- **By:** user (claude proposed the angle and the Lotos reading)
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** A four-panel comic modelled on the 2026 film The Odyssey. The Maxie wipe in odyssey-01-5 is the only wipe; the Tate & Liza wipe is ignored. This volume ends with Maxie, which is what lands the trainer on Ogygia; finding home is a later volume. Canon and premise are in docs/stories/odyssey/brief.md.
+- **Why:** The user wants the film's shape, with one true defeat.
+- **Cost if wrong / revisit when:** record.py reads whole runs, so story-beats must apply the brief's canon by hand.
+- **Refs:** docs/stories/odyssey/brief.md
+
+### D-383 · 2026-12-03 · rom:seaglass: odyssey comic keeps the trainer unnamed; they take the Mudkip's name from grief
+- **By:** user
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** The castaway answering to "Odysseus" stays as an invented hook showing how severely they take the Mudkip's death. The trainer is never named, including the in-game name.
+- **Why:** The user prefers the hook over the shared in-game name.
+- **Refs:** docs/stories/odyssey/brief.md; D-382
+
+### D-384 · 2026-12-03 · rom:seaglass: odyssey comic is a light-hearted parody
+- **By:** user
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** The overall tone is light-hearted comedy and parody, replacing the serious mythic tone in the brief. Canon and frame (D-382, D-383) are unchanged.
+- **Why:** The user found the story too gloomy.
+- **Refs:** docs/stories/odyssey/brief.md
+
+### D-385 · 2026-12-04 · rom:seaglass: odyssey comic art is full colour; the castaway is a British Shorthair cat
+- **By:** user
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** The odyssey comic is drawn in full colour, and the unnamed castaway is a British Shorthair cat. This drops the brief's earlier "no cat narrator" line (claude's call, never chosen by the user).
+- **Why:** The user's choice before generating episode one.
+- **Refs:** docs/stories/odyssey/brief.md
+
+### D-386 · 2026-12-04 · rom:seaglass: the odyssey castaway looks like the Brito avatar (clarifies D-385)
+- **By:** user (the option they picked said so; claude had relayed it as a generic cat)
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** The castaway is drawn as the author's Brito-style British Shorthair avatar plus a seaweed cape. The character stays unnamed in the story (D-383).
+- **Refs:** docs/stories/odyssey/brief.md; D-385
+
+### D-387 · 2026-12-04 · rom:seaglass: odyssey art style follows Young Yong Tales in full colour
+- **By:** user (relayed by the "Nuzlocke comic creation" session)
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** The overall art follows Young Yong Tales, as the tides story does, in full colour. The Brito reference sets only Brito's look. Per-page colour grades (cool blue for Ogygia, warm faded for memories) stay on top.
+- **Refs:** docs/stories/odyssey/brief.md; docs/stories/odyssey/gemini-prompts.md
+
+### D-388 · 2026-12-05 · rom:seaglass: odyssey comic needs bridged pages and natural conversation
+- **By:** user (claude proposed the approach, user approved a two-page sample)
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** Each page ends on something that leads into the next, the first pages establish who the castaway is and where, and dialogue is fuller conversation, not setup and punchline. Episode one goes from 6 to 8 pages, drawn as 2×2 grids; nothing is drawn until the script is approved.
+- **Why:** The user could not follow the drawn six pages and found the text short, abrupt and AI-sounding.
+- **Refs:** docs/stories/odyssey/episodes/ep-01.md
+
+### D-389 · 2026-12-06 · Odyssey art: one page is the style reference, with a locked style block
+- **By:** user (page 1 is the style), claude (method)
+- **Scope:** general
+- **Decision:** Odyssey ep-01 pages are redrawn in a new Gemini chat with the blank-bubble page 1 attached as "style only" and the cast sheets as "character design only". Every page prompt repeats one style block word for word, taking its line and fill description from page 1.
+- **Why:** the user found the style inconsistent. The prompts said only "same flat style", in one long chat that held sheets from an older style.
+- **Alternatives:** page 6 as the reference; a community image skill (the one read needs a paid API key).
+- **Cost if wrong / revisit when:** if the first night test page still drifts.
+- **Refs:** `docs/stories/odyssey/gemini-prompts.md`.
+
+### D-390 · 2026-12-06 · Odyssey art: pages drawn in Google Flow, with no Gemini pages as references
+- **By:** user (redo from page 1; keep the first page 1; use Flow; redraw the Gemini pages in Flow, none brought across), claude (method)
+- **Scope:** general
+- **Decision:** (supersedes the "new Gemini chat" part of D-389.) The user found Brito's eyes wrong on the first redraw, so all pages restarted from page 1. They then ruled the first page 1 attempt the style anchor and that small-detail edits to a page are not wanted. Google Flow (Nano Banana 2.1, free, about 400 images a day, accepts uploaded references) replaced Gemini after Gemini's daily image limit; pages 5-8 were drawn there. Then the user ruled that the Gemini pages 1-4 are redrawn in Flow too, and no Gemini page is used as a reference. The style anchor for pages 1, 3 and 4 is the Flow page 2; the references are the character sheets only. The story session also required page 2 to be redrawn: the cat sits far from the fire with his back to it (the script's fire-avoidance sets up page 8).
+- **Why:** one generator and one style anchor keep the pages consistent; Flow has the quota; the story needs the fire-avoidance panel.
+- **Cost if wrong / revisit when:** the redrawn pages 1-4 drift from pages 5-8, or the character sheets (made in Gemini) pull the style.
+- **Refs:** `docs/stories/odyssey/gemini-prompts.md`.
+
+### D-391 · 2026-12-07 · rom:seaglass: odyssey ep-01 dialogue tightened to short spoken balloons
+- **By:** user (claude accepted the comic session's line edits)
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** After lettering, the user found the dialogue too wordy and AI-sounding. The balloons are shortened to one sentence or two with spoken rhythm, beats unchanged. The final text is the letter.py PAGES in the comic session's worktree; ep-01.md matches it, except P8 keeps present tense ("She eats those") so it does not hint she is gone.
+- **Supersedes:** the fuller dialogue asked for in D-388, on length only.
+- **Refs:** docs/stories/odyssey/episodes/ep-01.md
+
+### D-392 · 2026-12-07 · rom:seaglass: odyssey comic restarted as the plain Seaglass run told as comedy, with Brito as the cat
+- **By:** user
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** The Ogygia frame, the flashbacks, the castaway teller, the unnamed trainer and the secret of the Mudkip's name are dropped. The story is the run as it happened, as comedy. Brito is a house cat brought to Hoenn with Brendan's family who has just seen the film The Odyssey and wants an epic saga; the film only inspires the names. Brito takes the player's place (no human Brendan on the page). Each teammate gets their own character and world building, one episode each, in the order they join. The character sheets and art style stay. Canon stays as D-382 set it (only the Maxie wipe).
+- **Supersedes:** D-383 (unnamed trainer takes the Mudkip's name), D-386 (castaway with seaweed cape) and the Ogygia frame of D-382 and D-388; the old drafts are kept under docs/stories/odyssey/archive/ogygia-frame/.
+- **Refs:** docs/stories/odyssey/brief.md
+
+### D-393 · 2026-12-07 · rom:seaglass: odyssey ep-01 (Odysseus the Mudkip) shape agreed
+- **By:** user
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** Episode one covers the arrival in Littleroot to the walk back after May's fight, no death. Brito talks (reason to be told later), picks a random ball so as not to dirty a paw, saw the film on the TV in Brendan's room, and names the Docile female Mudkip Odysseus. Teammates take their character from their nature. The span ends before the first gym; the Mudkip's death is a later episode.
+- **Refs:** docs/stories/odyssey/shapes/ep-01.md
+
+### D-394 · 2026-12-07 · rom:seaglass: odyssey ep-01 drafted; voices built from cast profiles; Birch's attacker is a Zigzagoon
+- **By:** user (voices), agent (Zigzagoon ruling)
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** Every character's lines are built from a researched personality profile in docs/stories/odyssey/cast.md (user approved the sample voices). Ep-01 is drafted in eight panel-4 pages. On Route 101 Birch's attacker is drawn as a Zigzagoon, because the log's KO says Zigzagoon [odyssey-01:e000141]; the player's narration and the material said Poochyena, and on outcomes the log wins.
+- **Refs:** docs/stories/odyssey/cast.md, docs/stories/odyssey/episodes/ep-01.md, docs/stories/odyssey/issues.md
+
+### D-395 · 2026-12-07 · rom:seaglass: odyssey ep-01 approved as the voice sample
+- **By:** user
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** The rewritten ep-01 is the story's voice sample (brief voice_samples), and later episodes are measured against it. Odysseus eating things she should not is canon.
+- **Refs:** docs/stories/odyssey/brief.md, docs/stories/odyssey/invented.md
+
+### D-396 · 2026-12-07 · Odyssey ep-01: lettering done by script, with dialogue tightened for speech
+- **By:** user (pages picked 1B, 2B, 3A, 4A; "text too small", dialogue sounds AI), claude (method), story session (accepted the rewritten lines; page 8 balloon 2 in present tense so it does not hint she is gone)
+- **Scope:** general
+- **Decision:** The final Flow pages are saved by the user (the built-in browser cannot save files; Claude in Chrome was not connected) into `docs/stories/odyssey/art/`. `docs/stories/odyssey/letter.py` letters them with Pillow (Comic Sans MS, font fitted to each blank bubble or caption box, tail rows skipped) into `lettered/`. Dialogue was rewritten after reading comic-writing guides: one short sentence per balloon, no echoing the art, no hedging, read aloud. The tightened lines in `letter.py` PAGES are the source; the story session aligns `ep-01.md` to them.
+- **Why:** the script text read as machine-made once in balloons; fitted fonts came out too small until the size cap was raised.
+- **Cost if wrong / revisit when:** page 1's bubbles are small, so its text is smallest; redraw page 1 with bigger blank bubbles if that is not enough.
+- **Refs:** `docs/stories/odyssey/letter.py`, `docs/stories/odyssey/gemini-prompts.md`.
+
+### D-397 · 2026-12-07 · Odyssey ep-01 reset: new comedy pages drawn in Flow and lettered verbatim; old Ogygia pages archived
+- **By:** story session (D-392 reset, ep-01 approved), user (picked the final Flow tiles, saved them to ~/Downloads/odyssey run), claude (method)
+- **Scope:** general
+- **Decision:** (supersedes the page text and art of D-396; its method stays.) The 8 new ep-01 pages were drawn in Flow from the character sheets (no-cape Brito, cast sheet) and page 2 as style anchor, then lettered by `letter.py` with the text of `episodes/ep-01.md` verbatim (tags stripped). The old Ogygia `art/` and `lettered/` moved to `docs/stories/odyssey/archive-ogygia/` and are not reused. Page 3 took four Flow attempts (double bags, Birch far away); the fix was to state that Birch carries no bag and only one satchel exists, on the path.
+- **Why:** the story was reset to a Seaglass comedy; the script text is fixed, so the bubbles were not resized to fit it.
+- **Cost if wrong / revisit when:** page 1 (panels 3-4), page 2 panel 1 and page 5 panel 2 have small blank bubbles, so their text is 9-11 px; page 1 panel 4's large bubble sits by Brito, whose line is short, while Mum's long line is in the small one. Redraw those pages with bigger bubbles if the text reads too small.
+- **Refs:** `docs/stories/odyssey/letter.py`, `docs/stories/odyssey/episodes/ep-01.md` (in the odyssey-story worktree).
+
+### D-398 · 2026-12-07 · Odyssey ep-01: pages 1, 2 and 5 redrawn with bubbles sized to the script
+- **By:** user ("Yes, redraw"; downloaded the new tiles), claude (method)
+- **Scope:** general
+- **Decision:** (supersedes the small-bubble limitation in D-397.) Pages 1, 2 and 5 were redrawn in Flow with the previous version of the page attached and bubble sizes stated as shares of the panel. Page 1 panel 4 is mirrored (Brito left, Mum right) so Mum's long line gets the large bubble and Brito speaks first. The smallest lettering on any page is now 12 px on a 1024 px page.
+- **Why:** the script text is fixed, so the art has to give it room; 9-11 px did not read.
+- **Cost if wrong / revisit when:** for future pages, state each bubble's size from its line length in the first prompt.
+- **Refs:** `docs/stories/odyssey/letter.py`.
+
+### D-399 · 2026-12-07 · Odyssey ep-01 page 5: a wrong bubble tail is fixed by script, not by a redraw
+- **By:** user (reported: panel 3, Brito's bubble points at Birch), claude (method)
+- **Scope:** general
+- **Decision:** `docs/stories/odyssey/fix_p5_tail.py` erases the tail and draws a new one down to Brito on `art/p5.jpg` (run once on a fresh Flow download, then `letter.py`). Check every bubble's tail against its speaker before calling a page done.
+- **Why:** a Flow redraw can change anything else on the page; the local edit touches only the tail.
+- **Cost if wrong / revisit when:** the page is redrawn; the script's coordinates then no longer apply.
+- **Refs:** `docs/stories/odyssey/fix_p5_tail.py`.
+
+### D-400 · 2026-12-07 · Odyssey ep-01: all bubble tails checked; page 7 panel 3 tail lengthened
+- **By:** user ("Yes, check all"), claude (check and fix)
+- **Scope:** general
+- **Decision:** Every tail on the 8 pages was checked against its speaker at full size. Apart from page 5 (D-399), only page 7 panel 3 was unclear: Brito's tail stopped short of him. `docs/stories/odyssey/fix_p7_tail.py` lengthens it (run once on a fresh Flow download, then `letter.py`).
+- **Why:** a tail that reaches nobody leaves the speaker to guess.
+- **Cost if wrong / revisit when:** the page is redrawn; the script's coordinates then no longer apply.
+- **Refs:** `docs/stories/odyssey/fix_p7_tail.py`.
+
+### D-401 · 2026-12-07 · The Odyssey comic folder is local only: gitignored, with a copy in the main checkout
+- **By:** user
+- **Scope:** general
+- **Decision:** `docs/stories/odyssey/` and everything under it is gitignored. A combined copy of the story worktree's files and the art worktree's files is in the main checkout at `docs/stories/odyssey/`, so it can be browsed in Finder (`.claude/worktrees` is hidden there). The entries of the comic branches were renumbered to follow main when this was merged.
+- **Why:** the user wants to see the files in Finder and not track them.
+- **Cost if wrong / revisit when:** an ignored folder has no history or backup in git; `comic/odyssey-canon` still tracks some story files and must not be merged as it is.
+- **Refs:** `.gitignore`.
