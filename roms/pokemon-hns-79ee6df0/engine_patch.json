@@ -16,7 +16,9 @@
     "B_LURE_BALL_MODIFIER": 3,
     "B_HEAVY_BALL_MODIFIER": 3,
     "B_SPORT_BALL_MODIFIER": 3,
-    "B_SAFARI_BALL_MODIFIER": 3
+    "B_SAFARI_BALL_MODIFIER": 3,
+    "B_BURN_DAMAGE": 3,
+    "B_MULTIPLE_TARGETS_DMG": 3
    }
   },
   "battle_string_ids": {

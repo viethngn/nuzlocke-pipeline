@@ -344,6 +344,9 @@ def _addr(v) -> int:
     return int(v, 0) if isinstance(v, str) else int(v)
 
 
+UNREAD_TARGET = "TARGET_UNREAD"     # a move target value outside the layout's MoveTarget enum (seats: unknown)
+
+
 def from_layout(profile) -> bool:
     """An expansion ROM on a version with its own files past ENGINE (1.15.2): offsets from its LayoutSpec, ids from
     its engine data. ENGINE, an unrecorded engine and a version without files keep the constants here (Seaglass;
@@ -519,7 +522,7 @@ class RomTables:
                     effect, self._effects.get(effect, f"EFFECT_{effect}"), prio, target,
                     _bf(r, a, M["strike_count"]), _bf(r, a, M["crit_stage"]), flags, secondary,
                     self._described(r.u32(a + M["description"])),
-                    target_name={v: k for k, v in M["targets"].items()}.get(target, ""))
+                    target_name={v: k for k, v in M["targets"].items()}.get(target, UNREAD_TARGET))
 
     def _x_item(self, id_: int) -> Item:
         I, r = self._L["item"], self.rom

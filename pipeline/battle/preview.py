@@ -23,11 +23,11 @@ from pipeline.battle.conditions import SIDES, conditions_from_state
 from pipeline.battle.mechanics import (_MOLD, FIRST_TURN_ONLY, FOE_WORST_RAISE, MOVE_EFFECT_NAMES, _ab,
                                        _item, act_chance, crit_chance, effect_names, effective_speed, first_chance,
                                        flinch_chance, hidden_reach, hit_chance, misses_hidden, move_priority,
-                                       norm_move, priority_blocked, raised, rules_for, run_odds, setup_stages,
+                                       crit_ratio, norm_move, priority_blocked, raised, rules_for, run_odds, setup_stages,
                                        secondary_summary, status_move_check, target_of, turn_order)
 from pipeline.battle.power_rules import CALC_SELF_DOUBLES, CALLS_A_MOVE, POWER_RANGE, chain_power, shown_power
 from pipeline.battle.preview_conditions import (_mem, ability_specs, calc_field,  # noqa: F401
-                                                condition_notes, gendered, ko_text, row_adjust)
+                                                condition_notes, crit_pct, gendered, ko_text, row_adjust)
 from pipeline.battle.state import BOOST_KEYS, NATURES, BattleMon, _gender, decode_status
 from pipeline.calc.service import CalcError
 from pipeline.rom.evo_methods import method_name, method_names
@@ -829,6 +829,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     `bench` = [(slot, Mon)] of the party's other Pokemon, for the `switch_ins` rows. `ledger` (the run's RunLedger) feeds the catch block.
     `game_type` other than "Singles" goes to the calc's Field (spread moves at 0.75 in "Doubles")."""
     rules = rules or rules_for(getattr(tables, "profile", None))
+    ck = crit_ratio(rules)      # the ROM's crit multiplier over the calc's (B_CRIT_MULTIPLIER set apart from the gen)
     cond = getattr(state, "conditions", None) or conditions_from_state(state)
     me, foe = overlay(state.player, cond, "you"), overlay(state.foe, cond, "foe")
     fld = field_overlay(mechanics_field(state.field), cond)
@@ -941,8 +942,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 if res.get("noEffect"):
                     row["no_effect"] = res["noEffect"]
                 crit = calc.calc(sp[side], sp[other[side]], {**cm, "isCrit": True}, cfield)
-                row["critMaxPct"] = crit["maxPct"]
-                row_adjust(row, side, mons[other[side]], mv, cm, sp, other[side], calc, cfield, f)
+                row["critMaxPct"] = crit_pct(crit["maxPct"], ck)
+                row_adjust(row, side, mons[other[side]], mv, cm, sp, other[side], calc, cfield, f, crit_k=ck)
                 for key, power in grows.items():
                     res = calc.calc(sp[side], sp[other[side]],
                                     {**cm, "overrides": {**cm["overrides"], "basePower": power}}, cfield)
@@ -955,7 +956,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             except CalcError as e:
                 row["error"] = str(e)
                 row_adjust(row, side, mons[other[side]], mv, cm, sp, other[side], calc, cfield, f,
-                           errored=True)
+                           errored=True, crit_k=ck)
             if "fallback" in cm or "fallback" in sp[side] or "fallback" in sp[other[side]]:
                 row["fallback"] = True
             if items := [s["item_unmodelled"] for s in (sp[side], sp[other[side]]) if s.get("item_unmodelled")]:
@@ -1243,6 +1244,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     cnotes = condition_notes(cond) + ([f"your {getattr(state.player, 'nickname', '') or state.player.name} is "
                                        f"{_where(hidden['you'])}: the foe's {', '.join(unreached)} cannot reach it "
                                        "before it lands but is shown hitting (the safe side)"] if unreached else [])
+    cnotes += rules.get("not_modelled") or []
     if cnotes:
         out["notes"] = cnotes
     if bench is not None:

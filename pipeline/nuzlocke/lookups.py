@@ -917,10 +917,11 @@ def find_item(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
     return out
 
 
-def _ball_rule(it, gen: int) -> dict | None:
+def _ball_rule(it, gen: int, ball_gens: dict | None = None) -> dict | None:
     if it.get("pocket") != "Poké Balls":          # by the item data: Smoke/Light/Iron Ball and Snowball are not balls
         return None
-    from pipeline.battle.catching import CatchContext, ball_modifier
+    from pipeline.battle.catching import CatchContext, _n, ball_modifier
+    gen = (ball_gens or {}).get(_n(it["name"]), gen)        # the ball's own configured gen, as catch_options
     triggers = {
         "Net Ball": ("target is Bug or Water type", CatchContext(target_types=["Bug"])),
         "Dusk Ball": ("night or in a cave", CatchContext(is_night=True)),
@@ -964,14 +965,15 @@ def holdable_info(rec: dict) -> tuple[bool | str, str]:
 
 
 def item_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, name=None,
-              bag: dict | None = None, gen: int | None = None) -> dict:
+              bag: dict | None = None, gen: int | None = None, ball_gens: dict | None = None) -> dict:
+    """`ball_gens`: {ball: gen} for balls whose rule this ROM sets apart from `gen` (mechanics.rules_for)."""
     iid, sugg = _find_item(ex, name)
     if iid is None:
         return _unknown("item", name, sugg)
     it = dict(ex.items[iid])
     it["id"] = iid
     it.pop("sources", None)
-    rule = _ball_rule(it, gen if gen is not None else 9)
+    rule = _ball_rule(it, gen if gen is not None else 9, ball_gens)
     if rule:
         if gen is None:
             rule["gen_assumed"] = True

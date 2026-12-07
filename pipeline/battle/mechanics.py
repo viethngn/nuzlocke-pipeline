@@ -208,6 +208,10 @@ def _gen_rules(g: int) -> dict:
         "crash_half_max_hp": g >= 5,
         "ghost_escapes": g >= 6,               # expansion B_GHOSTS_ESCAPE: a Ghost flees any wild battle, never trapped
         "shadow_tag_escapes_shadow_tag": g >= 4,   # expansion B_SHADOW_TAG_ESCAPE
+        # burn and frostbite at end of turn: max HP / this (1.15.2 src/battle_end_turn.c:525, :550: 16 from Gen 7)
+        "burn_divisor": 16 if g >= 7 else 8,
+        # a doubles move hitting (2, 3 or more) targets (1.15.2 src/battle_util.c:7406-7411 GetTargetDamageModifier)
+        "spread_mult": (0.75, 0.75) if g >= 4 else (0.5, 1.0),
     }
 
 
@@ -220,11 +224,18 @@ GEN_CONFIGS = {"crit_stage_chances": "B_CRIT_CHANCE", "crit_mult": "B_CRIT_MULTI
                "powder_grass_immune": "B_POWDER_GRASS", "prankster_dark_immune": "B_PRANKSTER_DARK_TYPES",
                "crash_half_max_hp": "B_RECOIL_IF_MISS_DMG", "toxic_poison_user_never_misses": "B_TOXIC_NEVER_MISS",
                "gale_wings_needs_full_hp": "B_GALE_WINGS", "shadow_tag_escapes_shadow_tag": "B_SHADOW_TAG_ESCAPE",
-               "illuminate_ignores_eva": "B_ILLUMINATE_EFFECT"}
+               "illuminate_ignores_eva": "B_ILLUMINATE_EFFECT", "burn_divisor": "B_BURN_DAMAGE",
+               "spread_mult": "B_MULTIPLE_TARGETS_DMG"}
 # catching.py ball name -> its B_*_BALL_MODIFIER (the same thresholds in 1.15.2 Cmd_handleballthrow)
 BALL_CONFIGS = {b: f"B_{b.removesuffix('ball').upper()}_BALL_MODIFIER"
                 for b in ("netball", "nestball", "repeatball", "timerball", "duskball", "quickball", "lureball",
                           "heavyball", "dreamball", "sportball", "safariball")}
+
+
+def crit_ratio(rules: dict) -> float:
+    """This ROM's crit multiplier over the calc's own (the calc runs at rules["gen"]); 1.0 when they agree."""
+    own = GEN_RULES.get(rules.get("gen"), {}).get("crit_mult")
+    return rules["crit_mult"] / own if own and rules.get("crit_mult") else 1.0
 
 
 def rules_for(profile) -> dict:
@@ -240,8 +251,12 @@ def rules_for(profile) -> dict:
         raise ValueError(f"unsupported mechanics gen {gen}")
     rules = dict(GEN_RULES[gen])
     if cfg:
-        rules.update({k: GEN_RULES[cfg["configs"][b]][k] for k, b in GEN_CONFIGS.items()})
-        rules["ball_gens"] = {ball: cfg["configs"][b] for ball, b in BALL_CONFIGS.items()}
+        cv = cfg["configs"]
+        rules.update({k: GEN_RULES[cv[b]][k] for k, b in GEN_CONFIGS.items() if cv[b] in GEN_RULES})
+        rules["ball_gens"] = {ball: cv[b] for ball, b in BALL_CONFIGS.items() if cv[b] in GEN_RULES}
+        # a config at a gen GEN_RULES lacks (GEN_1, GEN_2): its rule stays the default gen's, reported, never guessed
+        if off := sorted(b for b in (*GEN_CONFIGS.values(), *BALL_CONFIGS.values()) if cv[b] not in GEN_RULES):
+            rules["not_modelled"] = [f"{b} GEN_{cv[b]}: rules shown are GEN_{gen}'s" for b in off]
     for k, v in (mech.get("overrides") or {}).items():
         rules[k] = v
     rules["assumed"] = assumed

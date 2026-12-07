@@ -8,12 +8,14 @@ immune target is not absent and counts). So a spread move whose other targets fa
 rows against our side are full damage (the spread number is an extra `spreadPct`), our rows against the foes are
 the spread number when two or more are hit now (`fullPct` extra). GetScreensModifier: Reflect / Light Screen /
 Aurora Veil are 0.667 whenever BATTLE_TYPE_DOUBLE (any alive count), not crits; the calc in Doubles mode uses the
-same 2732/4096, so every run here is in Doubles mode with the move's target pinned by `_Pinned`."""
+same 2732/4096, so every run here is in Doubles mode with the move's target pinned by `_Pinned`. The x0.75 is
+B_MULTIPLE_TARGETS_DMG Gen 4+; before (rules["spread_mult"]) two targets take x0.5, three or more x1.0 (1.15.2
+battle_util.c:7406-7411): those rows are the full run scaled (`_spread_row`)."""
 
 from __future__ import annotations
 
 from pipeline.battle.mechanics import effective_speed, move_priority, rules_for
-from pipeline.battle.preview import (_field_summary, _kills, ability_rows, battle_preview, facts, field_source,
+from pipeline.battle.preview import (_field_summary, _kills, _ohko, _scale, ability_rows, battle_preview, facts, field_source,
                                      item_notes, mechanics_field, switch_ins, switch_warning, upper_pct)
 from pipeline.battle.mechanics import target_of
 from pipeline.battle.seats import (MOVE_TARGET_KINDS, PARTNER_SLOTS, POSITIONS, hits, move_target, reachable,
@@ -41,6 +43,25 @@ class _Pinned:
 
     def __getattr__(self, k):
         return getattr(self._calc, k)
+
+
+CALC_SPREAD = 0.75      # the calc's own spread modifier ("allAdjacentFoes")
+_SPREAD_KEYS = ("minPct", "maxPct", "critMaxPct", "could_be_up_to", "crit_could_be_up_to", "grows_to")
+
+
+def _spread_row(full: dict, k: float, target) -> dict:
+    """A full-damage row at a spread modifier the calc lacks (`k`, rules["spread_mult"]): each number scaled and
+    rounded up, the KO judged again on them; the roll counts and expected damage dropped (they were the full hit's)."""
+    s = {key: v for key, v in full.items() if key not in ("kills_on_rolls", "expected_pct", "next_hit")}
+    for key in _SPREAD_KEYS:
+        if s.get(key) is not None:
+            s[key] = _scale(s[key], k, True)
+    if x2 := s.get("x2_if_you_move_first"):
+        s["x2_if_you_move_first"] = {key: _scale(v, k, True) for key, v in x2.items()}
+    if "maxPct" in s:
+        s["ko"] = _ohko(s, target)
+    s["spread_mult"] = k
+    return s
 
 
 # a singles row's order against one target misleads with four battlers: doubles has its own `order`
@@ -119,6 +140,11 @@ def doubles_preview(fs, tables, calc, *, screens: set[str], bench: list | None =
     def multi(b: int, i: int) -> bool:   # a spread move that hits two or more now (the ROM's target bits)
         return spread(bits[b][i]) and len(hits(bits[b][i], b, alive)) >= 2
 
+    two, more = rules.get("spread_mult", (CALC_SPREAD, CALC_SPREAD))
+
+    def factor(b: int, i: int) -> float:   # the spread modifier now: 1.0 unless a spread move hits two or more
+        return (two if len(hits(bits[b][i], b, alive)) == 2 else more) if multi(b, i) else 1.0
+
     cache: dict = {}
 
     def pair(u: int, t: int) -> dict:
@@ -130,7 +156,7 @@ def doubles_preview(fs, tables, calc, *, screens: set[str], bench: list | None =
             def run(target):
                 return battle_preview(st, tables, _Pinned(calc, target), rules=rules, player_evs=evs.get(u),
                                       game_type="Doubles")
-            need = any(multi(b, i) for b in (u, t) for i in range(len(bits[b])))
+            need = any(factor(b, i) == CALC_SPREAD for b in (u, t) for i in range(len(bits[b])))
             cache[(u, t)] = {"full": run("normal"), "spread": run("allAdjacentFoes") if need else None}
         return cache[(u, t)]
 
@@ -140,8 +166,8 @@ def doubles_preview(fs, tables, calc, *, screens: set[str], bench: list | None =
         a, d = (u, t) if k == "mine" else (t, u)
         p = pair(u, t)
         r = dict(p["full"][k][i])
-        if multi(a, i):
-            s = dict(p["spread"][k][i])
+        if (sk := factor(a, i)) != 1.0:
+            s = dict(p["spread"][k][i]) if sk == CALC_SPREAD else _spread_row(r, sk, fs.battlers[d])
             if d & 1:
                 r, s = s, r
                 if "maxPct" in s:

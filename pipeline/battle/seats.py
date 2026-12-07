@@ -9,6 +9,7 @@ exp1152 src/battle_controller_player.c (the same in hns).
 
 from pipeline.battle.mechanics import _grounded, _n, target_of
 from pipeline.battle.screen import BATTLE_TYPE_DOUBLE
+from pipeline.rom.tables import UNREAD_TARGET
 
 # index = battler id = B_POSITION_* (include/constants/battle.h)
 POSITIONS = ("left", "foe_left", "right", "foe_right")
@@ -103,6 +104,8 @@ def move_target(move, mon, field: dict | None) -> int | str | None:
       field unread, is unknown; read MoveInfo.argument.terrainBoost to name Expanding Force.
     """
     t = target_of(move)
+    if t == UNREAD_TARGET:
+        return None
     if isinstance(t, str):
         if _n(move.name) == "curse" and "Ghost" not in mon.types:
             return "TARGET_USER"
@@ -131,6 +134,8 @@ def screen_for(bits: int | str, user: int, alive: set[int]) -> str | None:
 
     shortcut: 0 PP (picker skipped) is not modelled, callers refuse 0-PP moves before this.
     """
+    if bits == UNREAD_TARGET:
+        return "unread"       # matches no discovered screen
     if isinstance(bits, str):
         screen = None if bits in _E_NO_PICKER else "picker"
         if bits == "TARGET_USER_OR_ALLY" and user ^ 2 in alive:
