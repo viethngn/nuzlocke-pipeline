@@ -15,11 +15,15 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from pipeline import paths
-from pipeline.autoboard.live import phase_discover, phase_intro, phase_launch  # noqa: F401 - run() finds phases by name
+from pipeline.autoboard import report
+from pipeline.autoboard.live import agent_ask, phase_discover, phase_intro, phase_launch  # noqa: F401 - run() finds phases by name
+from pipeline.autoboard.report import phase_report  # noqa: F401 - run() finds phases by name
 from pipeline.autoboard.state import State
 from pipeline.autoboard.story_order import phase_story_order  # noqa: F401 - run() finds phases by name
 from pipeline.cli import cmd_tables
 from pipeline.dev import TEST_STORY
+from pipeline.rom import doctor
+from pipeline.rom.discover import discover
 from pipeline.rom.engine import DATA_DIR
 from pipeline.rom.extract import run_extract
 from pipeline.rom.identify import identify
@@ -119,10 +123,51 @@ def _real_run() -> str | None:
     return None if story == TEST_STORY else f"{run.rom_id}/{run.run_id} (story {story!r})"
 
 
-def _report(ctx: Ctx) -> None:
-    f = paths.rom_dir(ctx.rom_id) / "onboarding_report.md"
-    f.write_text(f"# Onboarding report: {ctx.rom_id}\n\n- Phases done: {', '.join(ctx.state.done) or 'none'}\n\n"
-                 + "".join(f"- {n}\n" for n in ctx.state.notes))
+def _fix(command: str) -> tuple:
+    """(fn, args) for a doctor row's `nuz extract <id> [--only <step>]` or `nuz tables <id>` fix, as the static
+    phase calls them."""
+    words = command.split()
+    if words[1] == "tables":
+        return cmd_tables, (argparse.Namespace(rom_id=words[2], json=False),)
+    return run_extract, (words[2], words[4:] or None)
+
+
+def phase_doctor(ctx: Ctx) -> bool:
+    """Run doctor; while a play tool is not ready, run the discover steps it names (two attempts each, the agent
+    answering with the state the step needs) and its extract/tables fixes (once each). `dev_` tools are test cheats:
+    reported, never waited on; unverified items never block."""
+    fixed: set[str] = set()
+    while True:
+        rep = doctor.diagnose(ctx.rom_id)
+        if all(t["status"] == "ready" for t in rep["tools"] if not t["tool"].startswith("dev_")):
+            return True
+        ran = False
+        fixes = {r["fix"]["command"] for t in rep["tools"] for r in t["requires"]
+                 if not r["present"] and r.get("fix") and r["fix"]["command"].split()[1] in ("extract", "tables")}
+        for cmd in sorted(fixes - fixed):
+            fixed.add(cmd)
+            ran = True
+            fn, args = _fix(cmd)
+            code, out = _quiet(fn, *args)
+            ctx.state.notes.append(f"doctor: {cmd} exited {code}" + (f":\n{out}" if code else ""))
+        for s in rep["steps_to_run"]:
+            step = s["command"].split("--only ")[1]
+            key = f"doctor:{step}"
+            if ctx.state.attempts.get(key, 0) >= 2:
+                continue
+            ctx.state.attempts[key] = ctx.state.attempts.get(key, 0) + 1
+            ctx.state.save()        # a resume continues the count
+            ran = True
+            try:
+                discover(ctx.rom_id, ask=agent_ask(ctx, step, s["when"]), only={step})
+                ctx.state.notes.append(f"doctor: discover --only {step}: done (attempt {ctx.state.attempts[key]})")
+            except (Exception, SystemExit) as e:     # noqa: BLE001 - find_rom and friends exit; the note keeps why
+                ctx.state.notes.append(f"doctor: discover --only {step}: attempt {ctx.state.attempts[key]} failed: "
+                                       f"{type(e).__name__}: {e}")
+        if not ran:
+            ctx.state.notes.append("doctor: stopped, no step has attempts left: "
+                                   + doctor.render(rep).splitlines()[-1])
+            return False
 
 
 def run(rom_path: Path, agent: str | None = None, until: str | None = None) -> int:
@@ -141,12 +186,19 @@ def run(rom_path: Path, agent: str | None = None, until: str | None = None) -> i
         relaunch = name == "launch" and name in state.done and any(p not in state.done for p in PHASES[i + 1:])
         if name not in state.done or relaunch:
             phase = globals().get(f"phase_{name}")
-            ok = phase(ctx) if phase else False
+            try:
+                ok = phase(ctx) if phase else False
+            except Exception:  # noqa: BLE001 - a crashed phase is a stop with its traceback, never a missing report
+                state.notes.append(f"{name}: raised:\n{traceback.format_exc()}")
+                ok = False
             if phase is None:
                 state.notes.append(f"{name}: phase not implemented yet")
             if not ok:
+                try:
+                    report.write_report(ctx, stopped=name)
+                except Exception as e:  # noqa: BLE001 - the stop is the result; the report error goes to the notes
+                    state.notes.append(f"report: not written: {type(e).__name__}: {e}")
                 state.save()
-                _report(ctx)
                 print(f"stopped in {name}: see {paths.rom_dir(rom_id) / 'onboarding_report.md'}", file=sys.stderr)
                 return 1
             if name not in state.done:

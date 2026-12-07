@@ -202,8 +202,13 @@ current: update it at the end of each play session or fix round.
   one retry) and `flag_signature` (D-387). `story_order.py`: the agent orders the areas from `roms/<id>/docs/`, the driver checks the ids,
   writes a confirmed `area_order` (`by: agent`, `evidence`: the transcript) and re-extracts; a bad list twice is a skip
   with a note, an extract failure a stop (D-388). `brief.md` is the onboarding brief every agent prompt starts with.
-  Each agent call's transcript: `roms/<id>/onboarding/calls/<n>-<kind>.txt`. A stop writes
-  `roms/<id>/onboarding_report.md`.
+  Each agent call's transcript: `roms/<id>/onboarding/calls/<n>-<kind>.txt`. `phase_doctor` (driver.py) loops
+  `doctor.diagnose` until every play tool is ready (`dev_*` tools and `unverified` items never block): each named
+  discover step runs `--only` with the agent told the row's `when`, two attempts per step (`State.attempts`
+  `doctor:<step>`), and each `nuz extract`/`nuz tables` fix runs once (D-389). `report.py`: `write_report` writes the
+  tracked `roms/<id>/onboarding_report.md` (phases, doctor summary and tools not ready, unverified, cheats from
+  `runs/autoboard-1/events.jsonl`, agent calls, story order, agent and model, notes) on every stop and as the last
+  phase; a phase that raises is a stop too.
 - Per ROM (`roms/<rom-id>/`): `profile.json` (+ `profile_report.md` evidence), `extracted/`, `hack_features.yaml`,
   `stories.yaml`, `wiki/`, `docs/`, `runs/<run-id>/` (`rules.yaml`, `run.json`, `events.jsonl`, `state.json`,
   `cast.json`, `saves/` and `shots/` git-ignored).
@@ -221,8 +226,7 @@ current: update it at the end of each play session or fix round.
   `nuz tables`, `nuz extract`, `nuz wiki` (README "Adding a ROM"); read every `general` decision and the `rom:*`
   decisions for the same base first. Automatic: `uv run nuz onboard --auto <rom.gba> [--agent claude|codex|<cmd>]`
   (exit 0 done, 1 stopped with `roms/<id>/onboarding_report.md`, 2 refused while a real run is in
-  `.nuz/session.json`; re-run to resume; it starts mGBA itself (`./stop.sh` when done); phases after `story_order`
-  come with later tasks, D-386, D-387, D-388).
+  `.nuz/session.json`; re-run to resume; it starts mGBA itself (`./stop.sh` when done); D-386, D-387, D-388, D-389).
 - Cheats on a test run: `uv run nuz dev <cmd>` (give-item, set-flag, set-var, set-badges, warp, set-party-mon, ...);
   over MCP the same cheats are `dev_<cmd>` (`dev_give_item`, `dev_warp`, ...), returning `result` done, refused or
   failed.
