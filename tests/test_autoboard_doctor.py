@@ -1,0 +1,148 @@
+import json
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from pipeline import dev, paths
+from pipeline.autoboard import agent, driver, report
+from pipeline.autoboard.agent import ask_agent
+from pipeline.autoboard.driver import Ctx
+from pipeline.autoboard.state import State
+from pipeline.launch import launch
+from pipeline.rom import doctor
+from pipeline.rom.profile import Profile, save_profile
+
+ROM_ID = "x-1"
+WHEN = "after putting an item of that pocket in the bag (a TM, a berry, a key item)"
+STEP = {"command": f"nuz discover {ROM_ID} --only bag", "when": WHEN}
+
+
+@pytest.fixture(autouse=True)
+def isolated(tmp_path, monkeypatch, real_active_run):
+    monkeypatch.setattr(paths, "ROMS", tmp_path / "roms")
+    monkeypatch.setattr(agent, "ROMS", tmp_path / "roms")
+    monkeypatch.setattr(agent, "CONFIG", tmp_path / "agent.json")
+    monkeypatch.setattr(launch, "SESSION", tmp_path / "session.json")
+    monkeypatch.delenv("NUZ_AGENT", raising=False)
+    (tmp_path / "roms" / ROM_ID).mkdir(parents=True)
+
+
+def fake_agent(tmp_path, answer="5"):
+    script = tmp_path / "fake_agent.py"
+    script.write_text(f"import sys\nprint(sys.stdin.read())\nprint('ANSWER: {answer}')\n")
+    return f"{sys.executable} {script}"
+
+
+def tool(name, ready, rows=()):
+    return {"tool": name, "status": "ready" if ready else "missing", "missing": [r["need"] for r in rows],
+            "missing_optional": [],
+            "requires": [{**r, "present": False} for r in rows]}
+
+
+def rep(tools, steps=(), unverified=()):
+    return {"rom_id": ROM_ID, "tools": tools, "steps_to_run": list(steps), "unverified": list(unverified)}
+
+
+def fake_diagnose(monkeypatch, reports):
+    """diagnose answers reports[0], reports[1], ... then the last one again."""
+    calls = []
+
+    def diagnose(rom_id):
+        calls.append(rom_id)
+        return reports[min(len(calls), len(reports)) - 1]
+    monkeypatch.setattr(doctor, "diagnose", diagnose)
+    return calls
+
+
+def fake_discover(monkeypatch, fail=None):
+    got = []
+
+    def discover(rom_id, ask, only):
+        got.append((only, ask("Put the item in, then press Enter")))
+        if fail:
+            raise RuntimeError(fail)
+    monkeypatch.setattr(driver, "discover", discover)
+    return got
+
+
+def ctx(setting=None):
+    st = State(ROM_ID)
+    st.agent = setting
+    return Ctx(Path("rom.gba"), ROM_ID, st)
+
+
+def test_loop_runs_named_steps_until_ready(tmp_path, monkeypatch):
+    extract_row = {"need": "extracted:trainers", "fix": {"command": f"nuz extract {ROM_ID} --only trainers",
+                                                         "when": "anytime (reads the ROM)"}}
+    bag_row = {"need": "layout:Bag", "fix": STEP}
+    cheat = tool("dev_give_item", False, [{"need": "symbol:gFoo"}])     # a test cheat: never waited on
+    not_ready = rep([tool("bag", False, [bag_row, extract_row]), cheat], [STEP])
+    fake_diagnose(monkeypatch, [not_ready, not_ready, rep([tool("bag", True), cheat])])
+    got = fake_discover(monkeypatch)
+    extracts = []
+    monkeypatch.setattr(driver, "run_extract", lambda rom_id, only: extracts.append((rom_id, only)) or 0)
+    c = ctx(fake_agent(tmp_path))
+    assert driver.phase_doctor(c) is True
+    assert got == [({"bag"}, "5"), ({"bag"}, "5")]
+    assert c.state.attempts == {"doctor:bag": 2}
+    assert extracts == [(ROM_ID, ["trainers"])]                       # once, though two reports name it
+    sent = next((tmp_path / "roms" / ROM_ID / "onboarding" / "calls").glob("*-discover.txt")).read_text()
+    assert WHEN in sent and "`bag`" in sent
+
+
+def test_step_failing_twice_is_reported_and_loop_ends(tmp_path, monkeypatch):
+    fake_diagnose(monkeypatch, [rep([tool("bag", False, [{"need": "layout:Bag", "fix": STEP}])], [STEP])])
+    got = fake_discover(monkeypatch, fail="no pocket changed")
+    c = ctx(fake_agent(tmp_path))
+    assert driver.phase_doctor(c) is False
+    assert len(got) == 2 and c.state.attempts == {"doctor:bag": 2}
+    assert driver.phase_doctor(c) is False and len(got) == 2         # a resume keeps the count: no third try
+    text = report.write_report(c).read_text()
+    assert "no pocket changed" in text and "bag" in text and "layout:Bag" in text
+    assert "0/1 tools ready" in text
+
+
+def test_unverified_items_never_block(tmp_path, monkeypatch):
+    State(ROM_ID, done=["static", "launch", "intro", "discover", "story_order"]).save()
+    monkeypatch.setattr(driver, "identify", lambda p: None)
+    monkeypatch.setattr(driver, "rom_id_for", lambda info: ROM_ID)
+    monkeypatch.setattr(driver, "phase_launch", lambda ctx: True)
+    fake_diagnose(monkeypatch, [rep([tool("bag", True)], unverified=[
+        {"what": "layout:Storage", "why": "slot size not confirmed by a boxed Pokémon's checksum", "fix": None}])])
+    monkeypatch.setattr(driver, "discover", lambda *a, **k: pytest.fail("discover ran with every tool ready"))
+    assert driver.run(Path("rom.gba")) == 0
+    text = (paths.ROMS / ROM_ID / "onboarding_report.md").read_text()
+    assert "layout:Storage" in text and "slot size not confirmed" in text
+    assert State.load(ROM_ID).done[-2:] == ["doctor", "report"]
+
+
+def test_report_lists_cheats_and_agent_calls(tmp_path, monkeypatch):
+    run = paths.ROMS / ROM_ID / "runs" / "autoboard-1"
+    run.mkdir(parents=True)
+    dev.log_cheat(SimpleNamespace(dir=run), "give_item", {"item": "POKE BALL", "count": 5})
+    reply = ask_agent(ROM_ID, "How many balls?", kind="discover", setting=fake_agent(tmp_path, "7"))
+    save_profile(Profile(ROM_ID, "0" * 40, "E", "vanilla", area_order={
+        "order": ["littleroot-town", "route-101"], "confirmed": True, "by": "agent", "evidence": str(reply.transcript)}))
+    fake_diagnose(monkeypatch, [rep([tool("bag", True)])])
+    c = ctx("claude")
+    text = report.write_report(c).read_text()
+    assert "give_item" in text and "POKE BALL" in text
+    assert "discover" in text and "7" in text and str(reply.transcript) in text
+    assert "littleroot-town, route-101" in text and "confirmed" in text
+    assert "claude" in text and "sonnet" in text
+    assert "1/1 tools ready" in text
+
+
+def test_report_written_when_a_phase_raises(monkeypatch):
+    monkeypatch.setattr(driver, "identify", lambda p: None)
+    monkeypatch.setattr(driver, "rom_id_for", lambda info: ROM_ID)
+
+    def boom(ctx):
+        raise RuntimeError("static broke")
+    monkeypatch.setattr(driver, "phase_static", boom)
+    monkeypatch.setattr(report, "write_report", lambda ctx, stopped=None: (_ for _ in ()).throw(OSError("disk")))
+    assert driver.run(Path("rom.gba")) == 1                         # a failing report never masks the stop
+    notes = "\n".join(State.load(ROM_ID).notes)
+    assert "static broke" in notes and "disk" in notes

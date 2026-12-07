@@ -92,11 +92,13 @@ def phase_intro(ctx) -> bool:
     return True
 
 
-def agent_ask(ctx, step: str):
-    """discover()'s `ask` for one step: the question goes to the agent, its answer comes back (`enter` -> "")."""
+def agent_ask(ctx, step: str, when: str | None = None):
+    """discover()'s `ask` for one step: the question goes to the agent, its answer comes back (`enter` -> "").
+    `when`: the state the step needs, as doctor names it."""
+    need = f"The step needs this state first: {when}.\n\n" if when else ""
     def ask(question: str) -> str:
-        reply = ask_agent(ctx.rom_id, _prompt(f"Discover step `{step}` asks the question below. Get the game into "
-                                              f"the state it asks for, then answer it.\n\n{question}"),
+        reply = ask_agent(ctx.rom_id, _prompt(f"Discover step `{step}` asks the question below. {need}Get the game "
+                                              f"into the state it asks for, then answer it.\n\n{question}"),
                           kind="discover", setting=ctx.state.agent)
         if not reply.ok or reply.answer.lower().startswith("stuck"):
             raise AgentFailed(f"{reply.why or reply.answer} (transcript {reply.transcript})")
