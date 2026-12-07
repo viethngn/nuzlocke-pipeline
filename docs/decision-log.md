@@ -4370,3 +4370,18 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** hand-copying the inventory's probe dumps was rejected, because it is not reproducible. Keeping 1.9.3's hand-sized trainerbattle "special" was rejected, because 1.15.2's macro is fixed size. Bit masks in the layout were rejected; `[byte, bit, width]` reads the same for any bitfield.
 - **Cost if wrong / revisit when:** if a hack sets a config switch that changes a struct and is read only in a `.c` file, the probe would not see it; that would show as a failed ROM value check. Revisit if the next expansion hack needs a header outside `HEADERS`.
 - **Refs:** scripts/gen_engine_data.py, pipeline/rom/data/{layout_expansion_1_15_2.json, expansion_1_15_2_*.json, expansion_1_15_2_facts.md}, roms/pokemon-hns-79ee6df0/engine_patch.json, tests/test_gen_engine_data.py
+
+### D-403 · 2026-12-07 · Engine version from the ROM's RHH header; engine data and layout by version, plus the ROM's patch
+- **By:** claude (plan task 2, D-400)
+- **Scope:** general; rom:seaglass-3.0-b9f4d332; rom:pokemon-hns-79ee6df0
+- **Decision:**
+  - `identify` reads the RHH header (`src/rom_header_rhh.c`: magic "RHHEXP", then major, minor, patch bytes). It is linked right after the GF header and found by its magic in the first 0x1000 bytes; both ROMs have it at 0x204. It gives `"pokeemerald-expansion X.Y.Z"`; vanilla has none. `nuz identify` prints it.
+  - `nuz tables` (expansion layout) records it in `mechanics.engine` when nothing is recorded. A different recorded value is kept and reported on stderr, never overwritten. Vanilla keeps "pokeemerald".
+  - `engine_data(name, x)` keeps its old behaviour for a layout string or None (ENGINE, 1.9.3). Given a profile, it picks the files of the profile's `mechanics.engine` (unrecorded: ENGINE). `load_engine_data(name, profile)` merges `roms/<rom_id>/engine_patch.json` `data[name]` into it: a dict merges key by key, recursively; any other value, a list too, replaces.
+  - `load_layout(profile)` picks `layout_expansion_<version>.json` and merges the patch's `structs` and `mechanics`. `LayoutSpec` gains `mechanics` (default {}), so `LayoutSpec(name, structs)` still works.
+  - An expansion version with no files is refused with "no engine data for pokeemerald-expansion X.Y.Z" (`EngineError`, `LayoutError`, `engine_mismatch`), never the nearest version. `engine_mismatch` accepts any version with files.
+- **Why:** the plan (D-400) reads the engine from the ROM, and H&S needs the 1.15.2 files plus its patch. Per-ROM files are found by the rom id, as `flag_signature.json` is.
+- **Finding:** Seaglass's header reads **1.9.2**, flags 0 (untagged: a dev build after 1.9.1), not 1.9.3. Its profile records 1.9.3 from the anchors (D-015, D-055), so `nuz tables` keeps 1.9.3 and reports the difference. H&S reads 1.15.2, also untagged (its `expansion.h` says "Last version: 1.15.1").
+- **Alternatives:** resolving by the header at load time was rejected, because Seaglass would switch to a version without files. Changing the return type of `engine_data` was rejected, because current callers read its Path (they move in later tasks).
+- **Cost if wrong / revisit when:** an untagged header names the next release, not the code it holds. If a hack sits between releases whose data differ, the version alone picks the wrong files; the ROM value checks would show it. Revisit if `nuz tables` should refuse instead of warn on a mismatch.
+- **Refs:** pipeline/rom/{engine.py, layout.py, identify.py, doctor.py}, pipeline/cli.py, tests/test_engine_version.py, tests/test_doctor.py

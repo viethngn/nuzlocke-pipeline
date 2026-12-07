@@ -147,7 +147,7 @@ def test_a_rom_on_another_engine_version_is_flagged_for_the_walk_battle_and_extr
     for t in ("walk_to", "travel_to", "battle_turn", "area_info", "choose_party", "advance_dialog", "get_state"):
         assert "mechanics:engine" in by[t]["missing"], t
         row = next(r for r in by[t]["requires"] if r["need"] == "mechanics:engine")
-        assert "1.10.0" in row["why"] and "1.9.3" in row["why"]
+        assert "no engine data for pokeemerald-expansion 1.10.0" in row["why"]
     assert by["screenshot"]["status"] == "ready" and by["narrate"]["status"] == "ready"
     out = doctor.render(rep)
     assert "MISSING walk_to" in out and "needs mechanics:engine" in out and "1.10.0" in out

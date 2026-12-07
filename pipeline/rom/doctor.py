@@ -3,7 +3,7 @@
 
 Requirement keys: ``symbol:NAME``, ``layout:NAME``, ``mode:NAME`` (mode_signatures), ``battle_sig:NAME``,
 ``table:NAME`` (rom_tables), ``mechanics:NAME``, ``extracted:FILE`` (roms/<id>/extracted/FILE.json).
-``mechanics:engine`` holds only when the profile's engine is the one whose constants pipeline/ keeps (engine.ENGINE).
+``mechanics:engine`` holds only when pipeline/ has data files for the profile's engine (engine.engine_mismatch).
 """
 
 from __future__ import annotations
