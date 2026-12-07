@@ -4316,3 +4316,19 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the user asked to reach the unverified items with cheats instead of leaving them open.
 - **Cost if wrong / revisit when:** still open: the heap fields `gMoveForgetCursor`, `sStorage.menuItems` and `sChooseBoxMenu.curBox` (no step finds a pointer + offset); `mode:fly_map` and the title mode are not discovered; the doctor does not say `nuz dev warp` needs `load_map`. Another hack with a different hatch line would need its text added.
 - **Refs:** pipeline/dev.py, pipeline/cli.py, pipeline/state/pokemon.py, pipeline/exec/{hatch,executor,dialogue}.py, pipeline/rom/discover/egg_hatch.py, pipeline/rom/doctor.py, pipeline/guide.py, tests/test_{dev,egg_hatch,pokemon,doctor}.py, roms/emerald-us-f3ae0881/{profile.json,discovery.json,profile_report.md,runs/vanilla-live-1/}, docs/handover.md.
+
+### D-380 · 2026-12-07 · FireRed (M6 slice 2) paused; automatic onboarding comes first
+- **By:** user
+- **Scope:** milestone M6, general
+- **Decision:** FireRed is paused: no FireRed ROM is planned for a story now. Next is a way to onboard a new ROM with no human input, so anyone using the pipeline can let it run until the ROM is ready to play. The FireRed scouting stays useful later: the ROM in the user's folder is FireRed (U) rev 0, SHA-1 `41cb23d8…`, which pret's `pokefirered.sym` matches (gSpeciesNames 0x08245EE0 decodes BULBASAUR); about 45 places in `pipeline/` treat "vanilla" as Emerald (anchors, flags, script ids, seeds), and the TM Case, Berry Pouch, Fly map and region-name table need new code.
+- **Why:** the user's goal is hands-off onboarding; a new base only helps ROMs they will play.
+- **Cost if wrong / revisit when:** when a FireRed or CFRU hack is chosen for a story; start from this entry and pret pokefirered (cloned in `.scratch/pret/`).
+- **Refs:** D-360.
+
+### D-381 · 2026-12-07 · Automatic onboarding: Python driver with any AI agent as a command; test ROMs Emerald and Heart & Soul
+- **By:** user (approach A, any AI not only Claude, test ROMs); claude (builder-check calls)
+- **Scope:** milestone M6, general
+- **Decision:** `nuz onboard --auto` owns the order, retries and the doctor loop; only judgement steps (the intro, getting the game into the state a discover step asks for, the story order) go to an AI agent set as one command (presets for Claude Code and Codex), driving the game through the `nuz` MCP tools. Claude's calls: "ready" means every doctor tool's status, never `profile.verified`; the needed test cheats become MCP tools gated to test runs (no shell for the agent); before the profile reads RAM the agent may use `screenshot` and raw `press_buttons` (no rule is in play yet); the agent writes a confirmed story order to `profile.json -> area_order` with its evidence in the report (the user did not pick between confirm and propose). Test ROMs: vanilla Emerald and Pokémon Heart & Soul v1.2.1 (SHA-1 `a4be81f8…`), which a scratch probe shows is built on vanilla pokeemerald with relocated tables and no pret symbols; every vanilla table finder locates its table except `species`.
+- **Why:** the user wants no human control and no tie to one AI provider; Heart & Soul is new for the next play and exercises AI-answered discovery.
+- **Cost if wrong / revisit when:** if the AI's confirmed story order is wrong, level-cap stages and area unlocks are wrong until a person fixes `area_order`; switch to "propose only" if that happens often.
+- **Refs:** docs/superpowers/specs/2026-12-07-auto-onboarding-design.md
