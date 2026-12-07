@@ -197,7 +197,11 @@ current: update it at the end of each play session or fix round.
 - `pipeline/autoboard/`: automatic onboarding (`nuz onboard --auto`): `driver.py` runs the phases (`PHASES`; each
   `phase_<name>(ctx) -> bool`, so far `static`: base check, `pick_layout` by table strides, onboard, tables,
   extract), `state.py` keeps `roms/<id>/onboarding/state.json` so a re-run resumes, `agent.py` runs the AI agent
-  (D-384, D-386). A stop writes `roms/<id>/onboarding_report.md`.
+  (D-384, D-386). `live.py` has the live phases: `launch` (test run `autoboard-1`, story `pipeline-tests`, mGBA via
+  the launcher), `intro` (the agent plays to the overworld), `discover` (`discover()` with `agent_ask` answering,
+  one retry) and `flag_signature` (D-387). `brief.md` is the onboarding brief every agent prompt starts with.
+  Each agent call's transcript: `roms/<id>/onboarding/calls/<n>-<kind>.txt`. A stop writes
+  `roms/<id>/onboarding_report.md`.
 - Per ROM (`roms/<rom-id>/`): `profile.json` (+ `profile_report.md` evidence), `extracted/`, `hack_features.yaml`,
   `stories.yaml`, `wiki/`, `docs/`, `runs/<run-id>/` (`rules.yaml`, `run.json`, `events.jsonl`, `state.json`,
   `cast.json`, `saves/` and `shots/` git-ignored).
@@ -215,7 +219,8 @@ current: update it at the end of each play session or fix round.
   `nuz tables`, `nuz extract`, `nuz wiki` (README "Adding a ROM"); read every `general` decision and the `rom:*`
   decisions for the same base first. Automatic: `uv run nuz onboard --auto <rom.gba> [--agent claude|codex|<cmd>]`
   (exit 0 done, 1 stopped with `roms/<id>/onboarding_report.md`, 2 refused while a real run is in
-  `.nuz/session.json`; re-run to resume; phases after `static` come with later tasks, D-386).
+  `.nuz/session.json`; re-run to resume; it starts mGBA itself (`./stop.sh` when done); phases after `discover`
+  come with later tasks, D-386, D-387).
 - Cheats on a test run: `uv run nuz dev <cmd>` (give-item, set-flag, set-var, set-badges, warp, set-party-mon, ...);
   over MCP the same cheats are `dev_<cmd>` (`dev_give_item`, `dev_warp`, ...), returning `result` done, refused or
   failed.

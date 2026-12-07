@@ -67,3 +67,22 @@ def test_setting_from_env_then_config(tmp_path, monkeypatch):
     monkeypatch.setenv("NUZ_AGENT", "codex")
     cmd = agent.agent_command("r", tmp_path)
     assert cmd[:2] == ["codex", "exec"] and 'mcp_servers.nuz.env={NUZ_ROM_ID="r"}' in cmd
+
+
+def test_missing_binary_or_bad_config_is_a_failed_reply(tmp_path):
+    reply = agent.ask_agent("x-1", "q", kind="intro", setting="/no/such/agent-binary")
+    assert reply.ok is False and reply.why.startswith("cannot start agent:") and reply.transcript.exists()
+    (tmp_path / "agent.json").write_text("{not json")
+    reply = agent.ask_agent("x-1", "q", kind="intro")
+    assert reply.ok is False and reply.why.startswith("cannot start agent:") and reply.transcript.exists()
+
+
+def test_empty_answer_retries_once_then_fails(tmp_path):
+    reply = agent.ask_agent("x-1", "q", kind="discover", setting=fake(tmp_path, "print('ANSWER:   ')\n"))
+    assert (tmp_path / "count").read_text() == "2"
+    assert reply.ok is False and "no ANSWER line" in reply.why
+
+
+def test_markdown_wrapped_answer_line(tmp_path):
+    reply = agent.ask_agent("x-1", "q", kind="discover", setting=fake(tmp_path, "print('  **ANSWER:** 5')\n"))
+    assert reply.ok and reply.answer == "5"

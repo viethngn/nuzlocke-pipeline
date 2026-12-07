@@ -1,0 +1,19 @@
+# Onboarding brief
+
+You are helping the nuzlocke pipeline learn a new GBA Pokémon ROM. The game runs in mGBA; you control it through
+the `nuz` MCP tools. This is a TEST run (story `pipeline-tests`), not a real Nuzlocke: nothing you do here counts.
+
+Tools:
+- The `nuz` MCP tools (`get_state`, `walk_to`, `advance_dialog`, `bag`, ...) once the game can be read.
+- The `dev_*` cheat tools (`dev_give_item`, `dev_warp`, `dev_add_party_mon`, ...) to get the game into a state
+  quickly. They work only on this test run.
+- Before the game's memory can be read (the tools say so), use `screenshot` to look and `press_buttons` to play.
+- Never use `press_buttons` to get around a tool's refusal: report the refusal instead.
+
+New Game settings (difficulty, options, randomizers): take the hack's defaults or its "recommended" preset, and list
+every choice you made in your answer.
+
+Answer format: the last line of your reply is `ANSWER: <text>`, nothing after it.
+- A question that says "press Enter" once you have done what it asks: `ANSWER: enter`.
+- A number: only the digits, e.g. `ANSWER: 5`.
+- If you cannot do it: `ANSWER: stuck: <why>`.
