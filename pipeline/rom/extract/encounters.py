@@ -129,15 +129,17 @@ def find_wild_headers_vanilla(rom: RomImage, layout, maps: list[MapInfo]) -> dic
     return found and found | {"evidence": ev + found["evidence"]}
 
 
-def find_wild_headers_layout(rom: RomImage, profile, maps: list[MapInfo], anchor: str) -> dict | None:
+def find_wild_headers_layout(rom: RomImage, profile, maps: list[MapInfo], anchor: str) -> dict | str | None:
     """1.15.2 on: WildPokemonHeader {group, num, encounterTypes[TIMES_OF_DAY_COUNT]} with the layout's size and field
-    order, anchored on `anchor` (anchors.json's wild map); `times` names each set by enum TimeOfDay."""
+    order, anchored on `anchor` (anchors.json's wild map); `times` names each set by enum TimeOfDay. A str: why the
+    layout is refused (not found: None)."""
     from pipeline.rom.layout import load_layout
     lay = load_layout(profile)
     W = lay.structs["wild_header"]
     fields = sorted(("land", "water", "rock_smash", "fishing", "hidden"), key=W.get)
-    assert [W[f] for f in fields] == [4, 8, 12, 16, 20] and W["time_stride"] == 4 * len(fields), \
-        "decode_encounters reads the info pointers from +4 in a row, one set per time"
+    if [W[f] for f in fields] != [4, 8, 12, 16, 20] or W["time_stride"] != 4 * len(fields):
+        return (f"layout wild_header fields {', '.join(f'{f} +{W[f]}' for f in fields)}, time_stride "
+                f"{W['time_stride']}: decode_encounters reads the info pointers from +4 in a row, one set per time")
     found = find_wild_headers(rom, maps, tuple(fields), (W["size"],), anchor, W["times"])
     if found is None:
         return None
@@ -256,8 +258,8 @@ def step_encounters(ctx) -> None:
             found = find_wild_headers_layout(ctx.rom, ctx.profile, ctx.data["maps"], wild["map"])
         else:
             found = find_wild_headers(ctx.rom, ctx.data["maps"])
-        if found is None:
-            ctx.report.check("table wild_headers found", False, "not found in ROM")
+        if not isinstance(found, dict):
+            ctx.report.check("table wild_headers found", False, found or "not found in ROM")
             return
         found = dict(found)
         found["addr"] = f"0x{found['addr']:08X}"

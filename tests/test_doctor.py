@@ -154,6 +154,20 @@ def test_a_rom_on_another_engine_version_is_flagged_for_the_walk_battle_and_extr
     assert engine_mismatch(SimpleNamespace(mechanics={"engine": ENGINE})) is None
 
 
+def test_play_tools_wait_for_the_play_constants_on_an_engine_with_data_only(monkeypatch):
+    from pipeline.rom.engine import engine_mismatch, play_mismatch
+    rep = _diag_engine(monkeypatch, "pokeemerald-expansion 1.15.2", ["walk_to", "get_state", "screenshot"])
+    by = {t["tool"]: t for t in rep["tools"]}
+    for t in ("walk_to", "get_state"):
+        row = next(r for r in by[t]["requires"] if r["need"] == "mechanics:engine")
+        assert row["present"] is False and row["why"] == "play constants not yet ported to pokeemerald-expansion 1.15.2"
+    assert by["screenshot"]["status"] == "ready"
+    hns = SimpleNamespace(mechanics={"engine": "pokeemerald-expansion 1.15.2"}, layout="expansion")
+    assert engine_mismatch(hns) is None                     # extraction and nuz tables still accept it
+    for e, lay in (("pokeemerald-expansion 1.9.3", "expansion"), ("pokeemerald", "vanilla")):
+        assert play_mismatch(SimpleNamespace(mechanics={"engine": e}, layout=lay)) is None
+
+
 def test_a_profile_without_the_engine_says_engine_not_recorded(monkeypatch):
     rep = _diag_engine(monkeypatch, None, ["walk_to"])
     row = next(r for r in rep["tools"][0]["requires"] if r["need"] == "mechanics:engine")

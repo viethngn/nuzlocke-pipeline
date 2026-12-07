@@ -30,7 +30,7 @@ def _offsets(t) -> tuple[int, int, bool]:
     if getattr(t, "vanilla", False):
         S = t._L["species"]
         return S["growth_rate"], S["exp_yield"], False
-    if getattr(t, "from_layout", False):     # expYield is u16 (hns include/pokemon.h:406)
+    if getattr(t, "from_layout", False):     # expYield is u16 (exp1152 include/pokemon.h:401)
         S = t._L["species"]
         return S["growth_rate"], S["exp_yield"], True
     return GROWTH_OFF, EXP_YIELD_OFF, True

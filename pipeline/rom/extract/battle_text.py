@@ -46,13 +46,13 @@ USED = tuple(f"STRINGID_{n}" for n in (
 # 1.15.2 on: a USED name that engine no longer has -> its successor, the id the same battle script prints there now;
 # None: no successor, the line is never printed (absent, as D-376 writes a vanilla field phrase)
 SUCCESSOR = {
-    # exp193 data/battle_scripts_1.s:5427,5441 BattleScript_FaintAttacker/Target; hns :4012 BattleScript_FaintBattler
+    # exp193 data/battle_scripts_1.s:5427,5441 BattleScript_FaintAttacker/Target; exp1152 :4012 BattleScript_FaintBattler
     "STRINGID_ATTACKERFAINTED": "STRINGID_BATTLERFAINTED", "STRINGID_TARGETFAINTED": "STRINGID_BATTLERFAINTED",
-    # exp193 :5603 the wild loss's money line; hns :4207
+    # exp193 :5603 the wild loss's money line; exp1152 :4195
     "STRINGID_PLAYERWHITEOUT2": "STRINGID_PLAYERWHITEOUT2_WILD",
-    # exp193 :5610 the trainer loss's prize-money line; hns :4213
+    # exp193 :5610 the trainer loss's prize-money line; exp1152 :4201
     "STRINGID_PLAYERPAIDPRIZEMONEY": "STRINGID_PLAYERWHITEOUT2_TRAINER",
-    # exp193 :5607 "lost against <trainer>": hns BattleScript_LocalBattleLost (:4201-4216) prints no such line
+    # exp193 :5607 "lost against <trainer>": exp1152 BattleScript_LocalBattleLost (:4180-4205) prints no such line
     "STRINGID_PLAYERLOSTTOENEMYTRAINER": None,
 }
 # `other` keys: the reader's pool string whose placeholders are exactly these, in order (1.9.3
@@ -150,8 +150,8 @@ _DIRECT = re.compile(rb"(?s)(?=[\x80-\xbf]\x00.[\x58\x59])")
 
 
 def find_battle_strings_direct(rom, count: int) -> dict | None:
-    """1.15.2 on: BufferStringBattle reads gBattleStringsTable[stringID] with no BATTLESTRINGS_TABLE_START (hns
-    src/battle_message.c:2858), as `ldr rT, =table` a few instructions before `lsl rY, rX, #2; ldr rZ, [rY, rT]`.
+    """1.15.2 on: BufferStringBattle reads gBattleStringsTable[stringID] with no BATTLESTRINGS_TABLE_START (exp1152
+    src/battle_message.c:2837), as `ldr rT, =table` a few instructions before `lsl rY, rX, #2; ldr rZ, [rY, rT]`.
     The table: the only one so read whose string-or-NULL slots number exactly `count`, the engine's STRINGID_COUNT
     (a sound-effect name table of 675 slots, read the 1.9.3 way, is no candidate)."""
     data = rom.bytes_at(0x08000000, len(rom))

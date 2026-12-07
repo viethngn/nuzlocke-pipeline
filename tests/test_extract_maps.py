@@ -88,6 +88,25 @@ def test_region_map_names_synthetic(case):
     assert r["evidence"]
 
 
+def test_region_map_index_anchor_is_validated():
+    from pipeline.rom.extract.maps import find_region_map_names
+    find = lambda b: find_region_map_names(b.rom(), ["OLDALE TOWN", "ROUTE 101"], 1)     # noqa: E731
+    r = find(build_maps())
+    assert r["addr"] == ROM_BASE + 0x4000 and r["count"] == 3
+    b = build_maps()
+    b.put(0x4000, "BBBB", 30, 2, 1, 1)                 # entry 0 off the 28x15 region map
+    assert "off the 28x15 region map" in find(b)["not_found"]
+    b = build_maps()
+    b.put(0x4004, "I", a(0x6000))                      # entry 0's name pointer is not a name
+    b.put(0x6000, "I", 0)
+    assert "neither NULL nor a name" in find(b)["not_found"]
+    b = build_maps()
+    b.put(0x4004, "I", 0)                              # a NULL name is fine
+    assert find(b)["addr"] == ROM_BASE + 0x4000
+    b.put(0x1100 + 0x14, "B", 5)                       # no map header has mapsec 1
+    assert "no map header has mapsec 1" in find(b)["not_found"]
+
+
 def test_list_maps_mapsec():
     from pipeline.rom.extract.maps import find_map_groups, find_region_map_names, list_maps
     rom = build_maps().rom()

@@ -119,9 +119,10 @@ def find_battle_prompt_facts(rom, layout=None) -> dict | None:
     prompt handler's pool holds X, and the two RAM words are each read the way the engine reads them. Layout "vanilla":
     pret pokeemerald's command order (same four handlers and states, src/battle_script_commands.c). `layout` may be
     a profile: its engine's order with the ROM's patch (1.15.2: yesnobox 0x66, ...)."""
-    from pipeline.rom.engine import _PREFIX, engine_data, profile_engine
+    from pipeline.rom.engine import engine_data, engine_version, has_engine_files, profile_engine
     cmds = load_engine_data("battle_script_cmds", layout)["cmds"]
-    data_file, version = engine_data("battle_script_cmds", layout).name, profile_engine(layout)[1].removeprefix(_PREFIX)
+    data_file, engine = engine_data("battle_script_cmds", layout).name, profile_engine(layout)[1]
+    version = engine_version(engine) if has_engine_files(engine) else engine
     layout = layout if layout is None or isinstance(layout, str) else getattr(layout, "layout", None)
     op = {name: int(k, 16) for k, name in cmds.items()}
     n = len(cmds)

@@ -60,7 +60,7 @@ def step_reach(ctx) -> None:
     closed = _closed_in_rom(ctx, r.moves_without_item)
     missing = [m for m in r.moves_without_item if m not in closed]
     ctx.report.check("every HM gate has an HM item", not missing,
-                     ", ".join(missing) or "all located" + "".join(f"; {m}: {why}" for m, why in closed.items()))
+                     (", ".join(missing) or "all located") + "".join(f"; {m}: {why}" for m, why in closed.items()))
     if out["on_levels"]:
         ctx.report.note("areas left on the level basis (no path from the start even with every gate open): "
                         + ", ".join(out["on_levels"]))
@@ -101,7 +101,8 @@ def _closed_in_rom(ctx, moves: list[str]) -> dict[str, str]:
     from pipeline.world.reach import MACH_BIKE
     items = list((ctx.data.get("items") or {}).values())       # items.json: {id: item}
     out = {}
-    if "Dive" in moves and not any(str(i.get("tm_move_name")).casefold() == "dive" for i in items):
+    tm_read = any(i.get("tm_move_name") for i in items)        # no TM data read: Dive stays missing, never closed
+    if "Dive" in moves and tm_read and not any(str(i.get("tm_move_name")).casefold() == "dive" for i in items):
         out["Dive"] = "no TM/HM item teaches Dive in this ROM: Dive gates are absent (closed)"
     if MACH_BIKE not in moves or not from_layout(ctx.profile):
         return out

@@ -64,16 +64,24 @@ EXPANSION_LAYOUTS = {"1.9.3": "layout_expansion_1_9_3.json", "1.15.2": "layout_e
 _PREFIX = "pokeemerald-expansion "
 
 
+# engines whose play-side constants (ENGINE_FACTS modules) are ported; the doctor gates the play tools on it
+PLAY_ENGINES = {"pokeemerald-expansion 1.9.3", "pokeemerald"}
+
+
 class EngineError(Exception):
     pass
+
+
+def has_engine_files(engine: str | None) -> bool:
+    """True when `engine` is an expansion version pipeline/rom/data has files for."""
+    return bool(engine) and engine.startswith(_PREFIX) and engine.removeprefix(_PREFIX) in EXPANSION_LAYOUTS
 
 
 def engine_version(engine: str) -> str:
     """"pokeemerald-expansion 1.15.2" -> "1.15.2" when pipeline/ has that engine's data, else EngineError naming it
     (never the nearest version)."""
-    v = engine.removeprefix(_PREFIX)
-    if engine.startswith(_PREFIX) and v in EXPANSION_LAYOUTS:
-        return v
+    if has_engine_files(engine):
+        return engine.removeprefix(_PREFIX)
     raise EngineError(f"no engine data for {engine}")
 
 
@@ -142,3 +150,10 @@ def engine_mismatch(profile) -> str | None:
         except EngineError as e:
             return f"{e}: pipeline/rom/data has no files for this version (generate them: scripts/gen_engine_data.py)"
     return f"engine mismatch: this ROM is built on {got}, the engine constants in pipeline/ are {ENGINE}'s"
+
+
+def play_mismatch(profile) -> str | None:
+    """engine_mismatch, then whether the play-side constants are ported to the engine (PLAY_ENGINES)."""
+    why = engine_mismatch(profile)
+    got = (profile.mechanics or {}).get("engine")
+    return why or (None if got in PLAY_ENGINES else f"play constants not yet ported to {got}")

@@ -23,7 +23,7 @@ ANCHORS_VANILLA = {
     "Swords Dance": _T["user"], "Earthquake": _T["foes_and_ally"], "Spikes": _T["opponents_field"],
     "Helping Hand": _T["user"], "Haze": _T["user"],
 }
-# 1.15.2 on: `.target` is enum MoveTarget (the layout's move.targets), read by name (Move.target_name); hns
+# 1.15.2 on: `.target` is enum MoveTarget (the layout's move.targets), read by name (Move.target_name); exp1152
 # src/data/moves_info.h (Helping Hand: B_UPDATED_MOVE_DATA >= GEN_4 -> TARGET_ALLY; Haze TARGET_FIELD)
 ANCHORS_ENUM = {
     "Tackle": "TARGET_SELECTED", "Counter": "TARGET_DEPENDS", "Acupressure": "TARGET_USER_OR_ALLY",
