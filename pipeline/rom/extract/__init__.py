@@ -48,8 +48,12 @@ def _step_maps(ctx: ExtractCtx) -> None:
     ctx.report.table("maps", {"count": len(maps),
                               "evidence": ["map headers read through gMapGroups; mapsec name "
                                            "from gRegionMapEntries"]})
-    for anchor in ("Littleroot Town", "Route 101"):
-        ctx.report.check(f"map anchor {anchor}", anchor in names)
+    from pipeline.rom.profile import load_anchors
+    from pipeline.rom.tables import _display
+    a = load_anchors(ctx.rom_id)
+    for anchor in ((a.get("region_map_names") or {}).get("names", ["Littleroot Town"])[0],
+                   (a.get("wild") or {}).get("map", "Route 101")):
+        ctx.report.check(f"map anchor {_display(anchor)}", _display(anchor) in names)
     n_names = int(ctx.profile.rom_tables["region_map_names"]["count"])
     for m in maps:
         if m.mapsec >= n_names:
@@ -114,6 +118,29 @@ def _vanilla_finders(profile) -> dict[str, Callable]:
             "std_scripts": partial(find_std, profile=profile)}
 
 
+def _layout_finders(profile) -> dict[str, Callable]:
+    """1.15.2 on: trainer and class tables by the layout's struct shapes, anchored on anchors.json's trainer (and its
+    class name); region-map names on anchors.json's two first names when given."""
+    from functools import partial
+
+    from pipeline.rom.extract.maps import find_region_map_names
+    from pipeline.rom.extract.trainers import find_trainer_class_names_layout, find_trainers_layout
+    from pipeline.rom.layout import load_layout
+    from pipeline.rom.profile import load_anchors
+    layout, anchors = load_layout(profile), load_anchors(profile.rom_id)
+    if "trainer" not in anchors:
+        why = {"not_found": f"needs a trainer anchor in roms/{profile.rom_id}/anchors.json"}
+        out = {"trainers": lambda rom: why, "trainer_class_names": lambda rom, trainers=None: why}
+    else:
+        out = {"trainers": partial(find_trainers_layout, layout=layout, anchor=anchors["trainer"]),
+               "trainer_class_names": partial(find_trainer_class_names_layout, layout=layout,
+                                              anchor=anchors["trainer"])}
+    if "region_map_names" in anchors:
+        rn = anchors["region_map_names"]
+        out["region_map_names"] = partial(find_region_map_names, names=rn["names"], index=rn.get("index"))
+    return out
+
+
 def step_writing(output: str) -> str | None:
     """The step that writes extracted/<output>.json (for `--only`)."""
     return output if output in STEPS else next((n for n, s in STEPS.items() if output in s.writes), None)
@@ -162,7 +189,8 @@ def run_extract(rom_id: str, only: list[str] | None) -> int:
     rom = RomImage(roms[0])
     report = Report()
     missing = []
-    finders = _finders() | (_vanilla_finders(profile) if profile.layout == "vanilla" else {})
+    finders = _finders() | (_vanilla_finders(profile) if profile.layout == "vanilla" else {}) \
+        | (_layout_finders(profile) if from_layout(profile) else {})
     if profile.layout == "vanilla":
         finders = {k: f for k, f in finders.items() if k not in EXPANSION_ONLY_TABLES}
     for name, finder in finders.items():

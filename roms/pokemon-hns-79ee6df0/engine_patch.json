@@ -134,6 +134,9 @@
   "trainer": {
    "count": 653
   },
+  "trainer_class": {
+   "count": 172
+  },
   "learnset": {
    "max": 40
   },

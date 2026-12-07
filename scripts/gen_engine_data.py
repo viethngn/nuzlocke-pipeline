@@ -82,6 +82,8 @@ STRUCTS: dict[str, tuple[str, dict[str, str], dict[str, str]]] = {
         {"name_len": _sz("Trainer", "trainerName"), "items_count": "MAX_TRAINER_ITEMS",
          "difficulty_rows": "DIFFICULTY_COUNT", "difficulty_default": "DIFFICULTY_NORMAL",
          "count": "TRAINERS_COUNT"}),
+    "trainer_class": ("TrainerClass", {"name": "name", "money": "money", "ball": "ball"},
+                      {"name_len": _sz("TrainerClass", "name"), "count": "TRAINER_CLASS_COUNT"}),
     "party_mon": ("TrainerMon", {
         "nickname": "nickname", "evs": "ev", "ivs": "iv", "moves": "moves", "species": "species",
         "held_item": "heldItem", "ability": "ability", "level": "lvl", "ball": "ball", "friendship": "friendship",

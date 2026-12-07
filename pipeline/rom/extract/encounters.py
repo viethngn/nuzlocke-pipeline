@@ -52,12 +52,15 @@ def _entry_ok(rom: RomImage, addr: int, stride: int, valid: set[tuple[int, int]]
     return (g, n) in valid and pad == 0 and all(_ptr_ok(rom, p) for p in ps)
 
 
-def find_wild_headers(rom: RomImage, maps: list[MapInfo], fields=FIELDS, strides=STRIDES) -> dict | None:
+def find_wild_headers(rom: RomImage, maps: list[MapInfo], fields=FIELDS, strides=STRIDES, anchor: str = "Route 101",
+                      times: int = 1) -> dict | None:
     """Locate the wild-encounter header array. Anchor: an entry for the first map named
-    "Route 101" whose land pointer is a valid 12-slot info, extended in both directions by
-    entries naming valid maps, ending at a 0xFF-group terminator."""
+    "Route 101" (or `anchor`, any case) whose land pointer is a valid 12-slot info, extended in both directions by
+    entries naming valid maps, ending at a 0xFF-group terminator. With `times` time-of-day sets of the
+    `fields` pointers in a row (1.15.2 on), the land pointer of any set anchors."""
     valid = {(m.group, m.num) for m in maps}
-    anchors = [(m.group, m.num) for m in maps if m.mapsec_name == "Route 101"]
+    anchors = [(m.group, m.num) for m in maps if m.mapsec_name.lower() == anchor.lower()]
+    nptr = len(fields) * times
     if not anchors:
         return None
     data = rom.bytes_at(ROM_BASE, len(rom))
@@ -68,17 +71,17 @@ def find_wild_headers(rom: RomImage, maps: list[MapInfo], fields=FIELDS, strides
         while i >= 0:
             addr = ROM_BASE + i
             if i % 4 == 0:
-                land = struct.unpack_from("<I", data, i + 4)[0]
-                if land and _valid_info(rom, land, SLOT_COUNT["land"]):
+                lands = [struct.unpack_from("<I", data, i + 4 + 4 * len(fields) * k)[0] for k in range(times)]
+                if any(land and _valid_info(rom, land, SLOT_COUNT["land"]) for land in lands):
                     for stride in strides:
-                        if not _entry_ok(rom, addr, stride, valid, len(fields)):
+                        if not _entry_ok(rom, addr, stride, valid, nptr):
                             continue
                         start = addr
-                        while _entry_ok(rom, start - stride, stride, valid, len(fields)):
+                        while _entry_ok(rom, start - stride, stride, valid, nptr):
                             start -= stride
                         count = (addr - start) // stride
                         a = addr
-                        while _entry_ok(rom, a, stride, valid, len(fields)):
+                        while _entry_ok(rom, a, stride, valid, nptr):
                             a += stride
                             count += 1
                         if a + 4 > ROM_BASE + len(rom) or rom.u8(a) != TERMINATOR:
@@ -92,8 +95,8 @@ def find_wild_headers(rom: RomImage, maps: list[MapInfo], fields=FIELDS, strides
     count, start, stride = best
     return {"addr": start, "stride": stride, "count": count, "fields": list(fields),
             "evidence": [f"{count} entries of {stride} bytes {{u8 group, u8 num, u16 0, info* x"
-                         f"{len(fields)}}} from {start:#010x}, each naming a valid map, ending at "
-                         f"a group-0xFF terminator; anchor: Route 101 land pointer is a valid "
+                         f"{nptr}}} from {start:#010x}, each naming a valid map, ending at "
+                         f"a group-0xFF terminator; anchor: {anchor} land pointer is a valid "
                          f"12-slot info; pointer order {', '.join(fields)} proven by slot counts "
                          f"({', '.join(f'{SLOT_COUNT[f]} {f}'.replace('_', ' ') for f in fields[1:])})"]}
 
@@ -124,6 +127,26 @@ def find_wild_headers_vanilla(rom: RomImage, layout, maps: list[MapInfo]) -> dic
         ev.append(f"pret symbol gWildMonHeaders 0x{start:08X} failed its anchor check")
     found = find_wild_headers(rom, maps, tuple(fields), (W["size"],))
     return found and found | {"evidence": ev + found["evidence"]}
+
+
+def find_wild_headers_layout(rom: RomImage, profile, maps: list[MapInfo], anchor: str) -> dict | None:
+    """1.15.2 on: WildPokemonHeader {group, num, encounterTypes[TIMES_OF_DAY_COUNT]} with the layout's size and field
+    order, anchored on `anchor` (anchors.json's wild map); `times` names each set by enum TimeOfDay."""
+    from pipeline.rom.layout import load_layout
+    lay = load_layout(profile)
+    W = lay.structs["wild_header"]
+    fields = sorted(("land", "water", "rock_smash", "fishing", "hidden"), key=W.get)
+    assert [W[f] for f in fields] == [4, 8, 12, 16, 20] and W["time_stride"] == 4 * len(fields), \
+        "decode_encounters reads the info pointers from +4 in a row, one set per time"
+    found = find_wild_headers(rom, maps, tuple(fields), (W["size"],), anchor, W["times"])
+    if found is None:
+        return None
+    times = [n.removeprefix("TIME_").lower() for n, _v in sorted(W["time_names"].items(), key=lambda kv: kv[1])]
+    fb = next(n for n, v in W["time_names"].items() if v == lay.mechanics.get("time_of_day_fallback"))
+    return found | {"times": times[:W["times"]], "evidence": found["evidence"] + [
+        f"layout WildPokemonHeader {W['size']} bytes: {W['times']} sets ({', '.join(times)}) of "
+        f"{', '.join(fields)}; a null pointer in a time's set falls back to {fb} "
+        "(OW_TIME_OF_DAY_FALLBACK, GetTimeOfDayForEncounters): not copied into the other times"]}
 
 
 def _slot_chances(method: str) -> list[int | None]:
@@ -174,6 +197,8 @@ def decode_encounters(ctx) -> dict:
     base = int(t["addr"], 0) if isinstance(t["addr"], str) else int(t["addr"])
     stride = int(t["stride"])
     fields = t.get("fields", list(FIELDS))
+    times = t.get("times")      # 1.15.2 on: one set of the fields per time of day, every slot tagged with its time
+    nptr = len(fields) * len(times or [None])
     maps = {(m.group, m.num): m for m in ctx.data.get("maps", [])}
     out: dict = {}
     addr = base
@@ -181,7 +206,7 @@ def decode_encounters(ctx) -> dict:
         g, n, _ = struct.unpack("<BBH", rom.bytes_at(addr, 4))
         if g == TERMINATOR:
             break
-        ptrs = struct.unpack(f"<{len(fields)}I", rom.bytes_at(addr + 4, 4 * len(fields)))
+        ptrs = struct.unpack(f"<{nptr}I", rom.bytes_at(addr + 4, 4 * nptr))
         bad = [p for p in ptrs if not _ptr_ok(rom, p, 8)]
         if bad:
             ctx.report.undecoded("wild_header", addr,
@@ -190,17 +215,22 @@ def decode_encounters(ctx) -> dict:
         key = f"{g}.{n}"
         m = maps.get((g, n))
         methods: dict = {}
-        for field, p in zip(fields, ptrs):
-            if not p:
+        for k, p in enumerate(ptrs):
+            field = fields[k % len(fields)]
+            if not p:       # a null time slot is not copied: the game falls back (mechanics.time_of_day_fallback)
                 continue
             rate, slots = _read_slots(ctx, p, field, key)
-            if field == "fishing":
-                for rod, part in _split_fishing(slots).items():
-                    methods[rod] = {"rate": rate, "slots": part}
-            else:
-                methods[field] = {"rate": rate, "slots": slots}
+            parts = _split_fishing(slots) if field == "fishing" else {field: slots}
+            for name, part in parts.items():
+                if times:
+                    when = times[k // len(fields)]
+                    got = methods.setdefault(name, {"rates": {}, "slots": []})
+                    got["rates"][when] = rate
+                    got["slots"] += [s | {"time": when} for s in part]
+                else:
+                    methods[name] = {"rate": rate, "slots": part}
                 if field == "hidden":
-                    methods[field]["note"] = HIDDEN_NOTE
+                    methods[name]["note"] = HIDDEN_NOTE
         if key in out:      # several headers for one map (chosen by a story var): variants
             out[key].setdefault("variants", [{"index": 0, "methods": out[key]["methods"]}]).append(
                 {"index": len(out[key]["variants"]) if "variants" in out[key] else 1,
@@ -214,12 +244,16 @@ def decode_encounters(ctx) -> dict:
 
 def step_encounters(ctx) -> None:
     from pipeline.rom.extract.output import write_json
-    from pipeline.rom.profile import save_profile
+    from pipeline.rom.profile import load_anchors, save_profile
+    from pipeline.rom.tables import _display, from_layout
 
+    wild = load_anchors(ctx.rom_id).get("wild") or {"map": "Route 101", "land": ["Zigzagoon", "Wurmple"]}
     if "wild_headers" not in ctx.profile.rom_tables:
         if ctx.profile.layout == "vanilla":
             from pipeline.rom.layout import load_layout
             found = find_wild_headers_vanilla(ctx.rom, load_layout(ctx.profile), ctx.data["maps"])
+        elif from_layout(ctx.profile):
+            found = find_wild_headers_layout(ctx.rom, ctx.profile, ctx.data["maps"], wild["map"])
         else:
             found = find_wild_headers(ctx.rom, ctx.data["maps"])
         if found is None:
@@ -239,11 +273,15 @@ def step_encounters(ctx) -> None:
         if "variants" in v:
             ctx.report.note(f"wild variants {key}: map {key} ({v['map_name']}) has {len(v['variants'])} "
                             "encounter headers; all kept under 'variants', index 0 = default")
-    r101 = next((v for v in data.values() if v["map_name"] == "Route 101"), None)
+    where, want = _display(wild["map"]), [_display(x) for x in wild["land"]]
+    r101 = next((v for v in data.values() if v["map_name"] == where), None)
     land = [s["species_name"] for s in (r101 or {}).get("methods", {}).get("land", {}).get("slots", [])]
     titled = {str(x).title() for x in land}     # vanilla names are stored upper case
-    ctx.report.check("Route 101 land has Zigzagoon and Wurmple",
-                     "Zigzagoon" in titled and "Wurmple" in titled, ", ".join(sorted(set(map(str, land)))))
+    ctx.report.check(f"{where} land has {' and '.join(want)}",
+                     all(x in titled for x in want), ", ".join(sorted(set(map(str, land)))))
     if r101:
-        total = sum(s["chance"] for s in r101["methods"]["land"]["slots"])
-        ctx.report.check("Route 101 land chances sum to 100", total == 100, str(total))
+        by_time: dict = {}
+        for s in r101["methods"]["land"]["slots"]:
+            by_time[s.get("time")] = by_time.get(s.get("time"), 0) + s["chance"]
+        ctx.report.check(f"{where} land chances sum to 100", set(by_time.values()) == {100},
+                         ", ".join(f"{k}: {v}" if k else str(v) for k, v in by_time.items()))
