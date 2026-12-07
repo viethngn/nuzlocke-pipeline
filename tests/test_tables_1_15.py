@@ -165,3 +165,15 @@ def test_missing_tm_table_is_reported(tmp_path, monkeypatch, capsys):
     assert cli.cmd_tables(argparse.Namespace(rom_id=HNS)) == 1
     assert "NOT FOUND: tm_moves" in capsys.readouterr().err
     assert prof.rom_tables["items"]["evidence"][-1].startswith("FAILED tm_moves")
+
+
+@needs_rom
+def test_move_target_outside_the_enum_is_unread(hns, monkeypatch):
+    """A raw target value the layout's MoveTarget enum lacks reads as UNREAD_TARGET, never as 1.9.3 bits (fix round 1)."""
+    from pipeline.rom.tables import UNREAD_TARGET
+    rom, _, t = hns
+    fresh = RomTables(rom, t.profile)
+    targets = {k: v for k, v in fresh._L["move"]["targets"].items() if k != "TARGET_SELECTED"}
+    monkeypatch.setitem(fresh._L["move"], "targets", targets)
+    p = fresh.move(1)                                                         # Pound: raw 1, SELECTED dropped
+    assert (p.target, p.target_name) == (1, UNREAD_TARGET)

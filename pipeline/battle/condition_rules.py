@@ -185,6 +185,7 @@ def end_of_turn(side: str, mon, opp, cond: Conditions | None, f: dict | None, ru
     weather = _n(f.get("weather") or "").replace("_", "")     # FieldTracker says harsh_sun / heavy_rain
     st = mon.status or {}
     sname = st.get("name")
+    burn = (rules or {}).get("burn_divisor", 16)      # burn and frostbite: B_BURN_DAMAGE (mechanics.GEN_CONFIGS)
 
     def hit(delta: int, why: str) -> None:
         nonlocal hp
@@ -254,9 +255,9 @@ def end_of_turn(side: str, mon, opp, cond: Conditions | None, f: dict | None, ru
             n = min(int(st.get("toxic_counter", 0)) + 1, 15)
             hit(-max(1, mon.max_hp * n // 16), f"Bad poison ({n}/16)")
     elif sname == "brn":
-        damage(32 if ab == "heatproof" else 16, "Burn")
+        damage(burn * 2 if ab == "heatproof" else burn, "Burn")
     elif sname == "frb":
-        damage(16, "Frostbite")
+        damage(burn, "Frostbite")
     if cond.has(side, "nightmare") and sname == "slp":
         damage(4, "Nightmare")
     if cond.has(side, "curse") or vol.get("cursed"):

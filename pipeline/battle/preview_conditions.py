@@ -9,6 +9,8 @@
 
 from __future__ import annotations
 
+import math
+
 from pipeline.battle.condition_rules import ground_changes
 from pipeline.battle.mechanics import MINIMIZE_MOVES, _n, norm_move
 from pipeline.calc.service import CalcError
@@ -134,10 +136,16 @@ def calc_field(f: dict | None, attacker_side: str, cond=None, mons: dict | None 
     return out
 
 
+def crit_pct(pct: float, k: float) -> float:
+    """The calc's crit maxPct at this ROM's crit multiplier (`k`: mechanics.crit_ratio), rounded up: the game applies
+    the crit factor once, before the random roll, so the scaled top roll is an upper bound."""
+    return pct if k == 1 else math.ceil(round(pct * k * 10, 6)) / 10
+
+
 def row_adjust(row: dict, side: str, target, mv: dict, cm: dict, specs: dict, other: str, calc, cfield,
-               fld: dict, errored: bool = False) -> None:
+               fld: dict, errored: bool = False, crit_k: float = 1.0) -> None:
     """Condition effects the calc does not model, applied to one damage row. `errored`: the calc refused
-    the move."""
+    the move. `crit_k`: crit_pct's scale."""
     mtype, name = norm_move(mv)["type"], _n(mv["name"])
     if mtype == "Ground" and ("minPct" in row or errored):
         immune, gone = ground_changes(target, fld)
@@ -161,7 +169,8 @@ def row_adjust(row: dict, side: str, target, mv: dict, cm: dict, specs: dict, ot
                 row.pop("error", None)
                 row.pop("no_effect", None)
                 row.update(minPct=res["minPct"], maxPct=res["maxPct"], ko=ko_text(res.get("koChance")),
-                           critMaxPct=crit["maxPct"], grounded=f"grounded by {', '.join(gone)}: Ground hits")
+                           critMaxPct=crit_pct(crit["maxPct"], crit_k),
+                           grounded=f"grounded by {', '.join(gone)}: Ground hits")
                 if res.get("hits"):
                     row["hit_count"] = res["hits"]
             except CalcError:
