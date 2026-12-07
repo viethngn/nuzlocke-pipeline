@@ -358,11 +358,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("rom")
     p.add_argument("--layout", default=None, choices=["vanilla", "expansion"])
     p.add_argument("--auto", action="store_true",
-                   help="onboard end to end (static, launch, intro, discover, story order, doctor, report); "
-                        "resumable, writes roms/<id>/onboarding_report.md")
+                   help="onboard end to end on test run autoboard-1 (static, launch, intro, discover, story order, "
+                        "doctor, report); re-run to resume; writes roms/<id>/onboarding_report.md; "
+                        "exit 0 done, 1 stopped, 2 refused (a real run is active)")
     p.add_argument("--agent", default=None,
-                   help="with --auto: agent preset (claude, codex) or command template; default NUZ_AGENT, "
-                        ".nuz/agent.json, claude")
+                   help="with --auto: agent preset (claude = Claude Code on sonnet, codex = untested) or a command "
+                        "template ({mcp_config} {rom_id} {model} {repo}); the model is part of the command; "
+                        "default: env NUZ_AGENT, then .nuz/agent.json {\"command\": ...}, then claude")
     p.set_defaults(func=cmd_onboard)
 
     p = sub.add_parser("tables", help="find species/move/ability/item tables and the type chart by name")

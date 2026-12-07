@@ -20,6 +20,11 @@ current: update it at the end of each play session or fix round.
   `roms/emerald-us-f3ae0881` is onboarded end to end: extraction passes, doctor 54/54 after four live rounds on test
   run `vanilla-live-1`, and the play tools were checked live, including Fly, egg hatch and doubles via test cheats
   (D-379; section 7 lists what is left).
+- **Automatic onboarding (D-380..D-399, branch `claude/auto-onboarding`):** `nuz onboard --auto <rom.gba>` takes
+  a ROM to play-ready with an AI agent CLI answering the judgement steps (spec
+  `docs/superpowers/specs/2026-12-07-auto-onboarding-design.md`; code `pipeline/autoboard/`, section 10; commands
+  section 11; README "Adding a ROM"). FireRed (M6 slice 2) waits for it (D-380). Still to do: the live runs on
+  Emerald and Heart & Soul, and the template check with a different Claude model (D-390).
 - ROM: Pokémon Seaglass 3.0, id `seaglass-3.0-b9f4d332` (pokeemerald-expansion 1.9.3, English, Emerald base).
 - Story `tides`: attempts 1-2 abandoned, 3 lost, tides-04 lost at Winona, **tides-05 lost at Winona** (5 badges, 9
   dead: 3 at Norman, then a white-out to a +6 Dragon Dance Altaria; story log complete, `run_end` e009389). Next real
@@ -195,9 +200,11 @@ current: update it at the end of each play session or fix round.
   the `dev_*` MCP tools (group `[dev]`, `help("dev")`; kept out of the server instructions, so the player's context
   does not grow). `pipeline/cli.py`: the `nuz` command.
 - `pipeline/autoboard/`: automatic onboarding (`nuz onboard --auto`): `driver.py` runs the phases (`PHASES`; each
-  `phase_<name>(ctx) -> bool`, so far `static`: base check, `pick_layout` by table strides, onboard, tables,
-  extract), `state.py` keeps `roms/<id>/onboarding/state.json` so a re-run resumes, `agent.py` runs the AI agent
-  (D-384, D-386). `live.py` has the live phases: `launch` (test run `autoboard-1`, story `pipeline-tests`, mGBA via
+  `phase_<name>(ctx) -> bool`: `static`, `launch`, `intro`, `discover`, `story_order`, `doctor`, `report`;
+  `static` is the base check, `pick_layout` by table strides, onboard, tables, extract), `state.py` keeps
+  `roms/<id>/onboarding/state.json` so a re-run resumes, `agent.py` runs the AI agent (`PRESETS` `claude` and
+  `codex`, `agent_command` picks `--agent`, `NUZ_AGENT`, `.nuz/agent.json`, `claude`; `ask_agent` reads the last
+  `ANSWER:` line, one retry with a format reminder; D-384, D-386, D-390). `live.py` has the live phases: `launch` (test run `autoboard-1`, story `pipeline-tests`, mGBA via
   the launcher), `intro` (the agent plays to the overworld), `discover` (`discover()` with `agent_ask` answering,
   one retry) and `flag_signature` (D-387). `story_order.py`: the agent orders the areas from `roms/<id>/docs/`, the driver checks the ids,
   writes a confirmed `area_order` (`by: agent`, `evidence`: the transcript) and re-extracts; a bad list twice is a skip
@@ -227,6 +234,12 @@ current: update it at the end of each play session or fix round.
   decisions for the same base first. Automatic: `uv run nuz onboard --auto <rom.gba> [--agent claude|codex|<cmd>]`
   (exit 0 done, 1 stopped with `roms/<id>/onboarding_report.md`, 2 refused while a real run is in
   `.nuz/session.json`; re-run to resume; it starts mGBA itself (`./stop.sh` when done); D-386, D-387, D-388, D-389).
+  The agent: `--agent`, else env `NUZ_AGENT`, else `.nuz/agent.json` `{"command": "..."}` (git-ignored), else the
+  preset `claude` (`claude -p --model sonnet ...`, D-383). `codex` is written from Codex's docs, not tested live.
+  A template takes `{mcp_config}`, `{rom_id}`, `{model}`, `{repo}`; the model is in the command, so another model
+  is another command (README "Adding a ROM" has an Opus example). A resume without `--agent` keeps an earlier
+  run's `--agent` (`state.agent`).
+  Afterwards a person reviews `area_order` (the agent's order and its evidence) and sets `profile.verified` (D-390).
 - Cheats on a test run: `uv run nuz dev <cmd>` (give-item, set-flag, set-var, set-badges, warp, set-party-mon, ...);
   over MCP the same cheats are `dev_<cmd>` (`dev_give_item`, `dev_warp`, ...), returning `result` done, refused or
   failed.
@@ -256,3 +269,7 @@ current: update it at the end of each play session or fix round.
   `battle_bag`, `bag` and `mart` run after it; `flags` needs a hand-written `roms/<rom-id>/flag_signature.json`;
   `naming_screen` takes about 13 minutes and needs a freshly opened keyboard; `field_menus` needs open ground (the
   player must turn in place). Playing agents run on Sonnet (the user's call).
+- **Onboarding a new ROM now** starts with `nuz onboard --auto` (README "Adding a ROM"). Read
+  `roms/<id>/onboarding_report.md` when it stops; the transcripts in `roms/<id>/onboarding/calls/` show what the
+  agent saw and said. Fix the cause, then re-run to resume. The manual path (`nuz discover`, `nuz doctor`) still
+  works for any step.
