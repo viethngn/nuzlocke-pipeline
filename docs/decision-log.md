@@ -4400,3 +4400,12 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** after `./stop.sh`, a reboot or a crash, a resumed `--auto` would otherwise run `intro`/`discover` against no emulator and stop there on every re-run.
 - **Cost if wrong / revisit when:** a port answered by something other than this run's mGBA counts as up; discover's ROM check then refuses with a clear message.
 - **Refs:** pipeline/autoboard/driver.py (`run`), tests/test_autoboard_live.py
+
+### D-388 · 2026-12-08 · Auto onboarding: the agent orders the areas from the docs; the driver checks and confirms it
+- **By:** claude (auto-onboarding plan, task 5)
+- **Scope:** milestone M6, general
+- **Decision:** New phase `story_order` (`pipeline/autoboard/story_order.py`). The agent (kind `story_order`) gets every area's id, name and maps from `extracted/areas.json` and the paths (not contents) of `roms/<id>/docs/` ("none" when missing or empty, noted as "no docs"); it gives its evidence in the reply and answers a JSON list of area **ids** (not display names: `area_order.order` and `build_areas` key on ids, and names can repeat across map sections). The driver accepts a non-empty list of known ids without repeats; areas left out are appended in extracted (map) order and noted. It writes `profile.area_order = {"order", "confirmed": true, "by": "agent", "evidence": <transcript path>}` (`Profile.area_order` is kept as a dict, so the extra keys survive) and re-runs `run_extract(rom_id, None)`. A rejected list (or a failed agent call) gets one retry naming what was wrong, then the phase is skipped with a note (the order stays unconfirmed; not a stop). An extract failure is a stop, with its output in the notes.
+- **Why:** design step 6; the AI only writes `area_order`; an unconfirmed order still plays, stale extracted files do not.
+- **Alternatives:** an answer of display names mapped to ids (ambiguous when two sections share a name).
+- **Cost if wrong / revisit when:** a wrong but valid order is confirmed: the user re-orders `profile.json -> area_order` by hand and re-extracts; the transcript holds the agent's evidence.
+- **Refs:** pipeline/autoboard/story_order.py, pipeline/autoboard/driver.py, tests/test_autoboard_story.py, docs/handover.md

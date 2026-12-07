@@ -17,6 +17,7 @@ from pathlib import Path
 from pipeline import paths
 from pipeline.autoboard.live import phase_discover, phase_intro, phase_launch  # noqa: F401 - run() finds phases by name
 from pipeline.autoboard.state import State
+from pipeline.autoboard.story_order import phase_story_order  # noqa: F401 - run() finds phases by name
 from pipeline.cli import cmd_tables
 from pipeline.dev import TEST_STORY
 from pipeline.rom.engine import DATA_DIR
