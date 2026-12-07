@@ -85,22 +85,20 @@ class Extracted:
         (include/constants/rtc.h by OW_TIMES_OF_DAY)}, from the profile's engine layout; None otherwise."""
         if "tod#" not in self._c:
             self._c["tod#"] = None
-            try:
-                from pipeline.rom.layout import load_layout
-                from pipeline.rom.profile import from_dict
-                from pipeline.rom.tables import from_layout
-                prof = from_dict(json.loads((self.dir.parent / "profile.json").read_text()))
-                if from_layout(prof):
-                    L = load_layout(prof)
-                    mech, ids = L.mechanics, L.structs["wild_header"]["time_names"]
-                    names = {v: k.removeprefix("TIME_").lower() for k, v in ids.items()}
-                    times = [names[v] for v in sorted(names)]
-                    if mech.get("time_of_day_encounters"):
-                        self._c["tod#"] = {"times": times, "fallback": names.get(mech.get("time_of_day_fallback")),
-                                           "hours": {t: [mech.get(f"{t}_hour_begin"), mech.get(f"{t}_hour_end")]
-                                                     for t in times}}
-            except Exception:  # noqa: BLE001 - no profile or layout: encounters read untimed
-                pass
+            from pipeline.rom.layout import load_layout
+            from pipeline.rom.profile import from_dict
+            from pipeline.rom.tables import from_layout
+            path = self.dir.parent / "profile.json"
+            prof = from_dict(json.loads(path.read_text())) if path.exists() else None   # no profile: untimed
+            if prof is not None and from_layout(prof):     # a broken profile or layout raises: never summed chances
+                L = load_layout(prof)
+                mech, ids = L.mechanics, L.structs["wild_header"]["time_names"]
+                names = {v: k.removeprefix("TIME_").lower() for k, v in ids.items()}
+                times = [names[v] for v in sorted(names)]
+                if mech.get("time_of_day_encounters"):
+                    self._c["tod#"] = {"times": times, "fallback": names.get(mech.get("time_of_day_fallback")),
+                                       "hours": {t: [mech.get(f"{t}_hour_begin"), mech.get(f"{t}_hour_end")]
+                                                 for t in times}}
         return self._c["tod#"]
 
     @property

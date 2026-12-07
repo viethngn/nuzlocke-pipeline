@@ -260,11 +260,11 @@
         "Fly": "gFieldMoveInfo 0x085F6C5C Fly: isUnlockedFunc 0x08140259 = FlagGet(0x884) = badge 5",
         "Dive": "gFieldMoveInfo 0x085F6C5C Dive: isUnlockedFunc 0x08140249 = FlagGet(0x886) = badge 7",
         "Waterfall": "gFieldMoveInfo 0x085F6C5C Waterfall: isUnlockedFunc 0x08140239 = FlagGet(0x887) = badge 8",
-        "rule": "no single rule: the obstacle scripts' checks are ['checkitem+checkpartymove', 'checkpartymove']; one rule per move: Cut party_knows (checkpartymove), Rock Smash party_knows (checkpartymove), Strength HM and party_knows (checkitem+checkpartymove); the other moves need both the HM and a party member that knows it (their game-code checks are not read)"
+        "rule": "no single rule: the obstacle scripts' checks are ['checkitem+checkpartymove', 'checkpartymove']; one rule per move: Cut HM and party_knows (checkpartymove, also checkflag 0x1F5), Rock Smash HM and party_knows (checkpartymove, also checkflag 0x1F7), Strength HM and party_knows (checkitem+checkpartymove); the other moves need both the HM and a party member that knows it (their game-code checks are not read)"
       },
       "rules": {
-        "Rock Smash": "party_knows",
-        "Cut": "party_knows",
+        "Rock Smash": null,
+        "Cut": null,
         "Strength": null
       }
     },

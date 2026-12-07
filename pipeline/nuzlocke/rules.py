@@ -177,17 +177,20 @@ def _league_badges(segments, rules) -> int | None:
     return nb if on and nb < len(segments) else None
 
 
-def _past_league(segments, badges) -> bool:
-    """A badge past the league's (badge segments follow the league): the league is behind the run."""
-    return badges is not None and _league_end(segments) < len(segments) and badges > _league_at(segments)
+def _past_league(segments, badges, bosses=None, begun=None) -> bool:
+    """Badge segments follow the league and the league is behind the run: a badge past the league's, or the league
+    won (league_victory over `begun`). Never when the league is the last segments (vanilla, Seaglass)."""
+    if _league_end(segments) >= len(segments):
+        return False
+    return badges is not None and badges > _league_at(segments) or league_victory(segments, bosses, begun) is not None
 
 
-def _past_badges(segments, rules, badges) -> int | None:
+def _past_badges(segments, rules, badges, bosses=None, begun=None) -> int | None:
     """level_cap.league "champion" past the badge the league follows (and not past the league): that badge count,
     else None."""
     nb = _league_badges(segments, rules)
-    return nb if nb is not None and badges is not None and nb <= badges and not _past_league(segments, badges) \
-        else None
+    return nb if nb is not None and badges is not None and nb <= badges \
+        and not _past_league(segments, badges, bosses, begun) else None
 
 
 LIFTED = "lifted for the rest of the league (checked once, before the first Elite Four battle)"
@@ -230,7 +233,7 @@ def cap_lifted(segments: list, rules: Rules | None, badges: int | None, bosses=N
     order) to the run's end, on verified or D-339 evidence alike (D-339). `begun`: the ledger's trainer_begun; each
     carries its own badge count, so an unread `badges` (unused) never undoes the lift."""
     nb = _league_badges(segments, rules)
-    if nb is None or not begun or _past_league(segments, badges):
+    if nb is None or not begun or _past_league(segments, badges, bosses, begun):
         return False
     league = league_bosses(segments, bosses)
     return any(b["badges"] >= nb and any(league_match(boss, b) for boss in league) for b in begun)
@@ -266,7 +269,7 @@ def level_cap(segments: list, rules: "Rules | None", badges: int | None, bosses=
         return None
     if cap_lifted(segments, rules, badges, bosses, begun):
         return None
-    if _past_badges(segments, rules, badges) is not None:   # one cap for the whole league run (D-338, D-339)
+    if _past_badges(segments, rules, badges, bosses, begun) is not None:   # one cap for the league run (D-338, D-339)
         return _champion_cap(segments)
     i = segment_index(segments, badges, bosses, battles)
     return None if i is None else segments[i].get("cap")

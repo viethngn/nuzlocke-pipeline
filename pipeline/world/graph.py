@@ -135,6 +135,11 @@ def obstacle_script_map(rom: RomImage, profile, counts: Counter) -> tuple[dict[i
             break
         w = walk(rom, sc, cmds, std)
         flags = {c.args[0] for c in w.cmds if c.name == "checkflag" and c.args[0] in badge_of}
+        # another flag the script requires (`goto_if_unset`: checkflag, then goto_if FALSE), e.g. H&S's received-HM flag;
+        # a `goto_if_set` bypass (FLAG_SYS_USE_STRENGTH) is not a requirement
+        at = {c.addr: c for c in w.cmds}
+        other = sorted({c.args[0] for c in w.cmds if c.name == "checkflag" and c.args[0] not in badge_of
+                        and (nx := at.get(c.addr + c.length)) is not None and nx.name == "goto_if" and nx.args[0] == 0})
         items = {c.args[0]: hm[c.args[0]] for c in w.cmds if c.name == "checkitem" and c.args[0] in hm}
         knows = {move_name(c.args[0]) for c in w.cmds if c.name == "checkpartymove"}
         moves = set(items.values()) | knows
@@ -149,7 +154,8 @@ def obstacle_script_map(rom: RomImage, profile, counts: Counter) -> tuple[dict[i
         evidence["scripts"].append({"script": f"0x{sc:08X}", "gate": GATE_BY_MOVE[move], "objects": n,
                                     "badge_flag": f"0x{flag:03X}", "badge": badge_of[flag], "move": move,
                                     "check": "+".join(k for k, v in (("checkitem", items), ("checkpartymove", knows)) if v),
-                                    **({"hm_item": next(iter(items))} if items else {})})
+                                    **({"hm_item": next(iter(items))} if items else {}),
+                                    **({"other_flags": [f"0x{f:03X}" for f in other]} if other else {})})
     return found, evidence
 
 

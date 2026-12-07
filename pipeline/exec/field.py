@@ -25,6 +25,7 @@ from pipeline.world.mapdata import MAP_TYPE_UNDERWATER
 from pipeline.world.world import warps as world_warps
 
 ROD_METHODS = ("rod", "old_rod", "good_rod", "super_rod", "fishing", "fish")
+ROD_KEYS = ("old_rod", "good_rod", "super_rod")     # encounters.json's fishing tables
 SURFING_FLAG = 1 << 3                       # PLAYER_AVATAR_FLAG_SURFING (gPlayerAvatar.flags)
 # a surfer passes under these: the tile alone does not say whether he is on water
 UNDER_BRIDGE = B.BRIDGE_OVER_WATER | {B.MB_REFLECTION_UNDER_BRIDGE}
@@ -173,7 +174,7 @@ class FieldMixin(StatusMixin):
             return out
 
         m = (method or "land").lower()
-        basis.update(self._time_basis(s, "fishing" if m in ROD_METHODS else m))
+        basis.update(self._time_basis(s, m))
         if m in ROD_METHODS:
             return self._find_rod(m, max_casts, goal, res)
         if m not in ("land", "water"):
@@ -236,20 +237,22 @@ class FieldMixin(StatusMixin):
 
     def _time_basis(self, s, method: str) -> dict:
         """{"time_of_day": {now, note, by_time {time: species}}} when this map's `method` table is timed (1.15.2 on):
-        the clock is unread, so every time's species is said (lookups._time_tables); {} otherwise."""
+        the clock is unread, so every time's species is said (lookups._time_tables). A rod method (`rod`: each rod the
+        map has) gives `by_rod` {old_rod|good_rod|super_rod: {time: species}} instead. {} when nothing is timed."""
         from pipeline.nuzlocke.lookups import TIME_UNREAD, Extracted, _time_tables
-        try:
-            ex = Extracted(profile_io.rom_dir(self.profile.rom_id) / "extracted")
-            enc = ex._load("encounters") or {}
-            here = (enc.get(f"{s.map_group}.{s.map_num}") or {}).get("methods") or {}
-            slots = (here.get(method) or {}).get("slots")
-            by_time = _time_tables(slots or [], ex.time_of_day)
-        except Exception:  # noqa: BLE001 - no extracted data: nothing to say
+        rom_id = getattr(self.profile, "rom_id", None)
+        if rom_id is None:
             return {}
-        if by_time is None:
+        ex = Extracted(profile_io.rom_dir(rom_id) / "extracted")
+        here = ((ex._load("encounters") or {}).get(f"{s.map_group}.{s.map_num}") or {}).get("methods") or {}
+        rods = [r for r in ROD_KEYS if r in here] if method not in ROD_KEYS else [method]
+        tables = {k: _time_tables((here.get(k) or {}).get("slots") or [], ex.time_of_day)
+                  for k in (rods if method in ROD_METHODS else [method])}
+        by = {k: {t: sorted({x["species_name"] for x in ts}) for t, ts in bt.items()} for k, bt in tables.items() if bt}
+        if not by:
             return {}
         return {"time_of_day": {"now": None, "note": TIME_UNREAD,
-                                "by_time": {t: sorted({x["species_name"] for x in ts}) for t, ts in by_time.items()}}}
+                                **({"by_rod": by} if method in ROD_METHODS else {"by_time": by[method]})}}
 
     def _no_table(self, s, method: str) -> bool:
         """True when the extracted encounters (the data the areas are built from; the areas when it can not be read)
