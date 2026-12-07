@@ -119,7 +119,7 @@
     "area_id": "new-sinjoh",
     "x": 40,
     "y": 10,
-    "segment": 15
+    "segment": 20
    }
   ],
   "effect": {},
@@ -167,7 +167,7 @@
     "area_id": "route-4",
     "x": 4,
     "y": 4,
-    "segment": 7,
+    "segment": 13,
     "flag": 445
    },
    {
@@ -206,7 +206,7 @@
     "area_id": "indigo-plateau",
     "x": 10,
     "y": 10,
-    "segment": 15
+    "segment": 20
    },
    {
     "type": "item_ball",
@@ -255,7 +255,7 @@
     "area_id": "cerulean-cave",
     "x": 36,
     "y": 2,
-    "segment": 13,
+    "segment": 19,
     "flag": 394
    },
    {
@@ -265,7 +265,7 @@
     "area_id": "mt-silver",
     "x": 9,
     "y": 35,
-    "segment": 14,
+    "segment": 20,
     "flag": 385
    },
    {
@@ -275,7 +275,7 @@
     "area_id": "snowswept-cavern",
     "x": 24,
     "y": 68,
-    "segment": 15,
+    "segment": 20,
     "flag": 892
    },
    {
@@ -285,7 +285,7 @@
     "area_id": "route-50",
     "x": 28,
     "y": 8,
-    "segment": 15,
+    "segment": 20,
     "flag": 915
    },
    {
@@ -295,7 +295,7 @@
     "area_id": "new-sinjoh",
     "x": 40,
     "y": 10,
-    "segment": 15
+    "segment": 20
    },
    {
     "type": "shop",
@@ -304,7 +304,7 @@
     "area_id": "battle-frontier",
     "x": 1,
     "y": 3,
-    "segment": 17
+    "segment": 20
    }
   ],
   "effect": {},
@@ -396,7 +396,7 @@
     "area_id": "melemele-isle",
     "x": 5,
     "y": 9,
-    "segment": 15
+    "segment": 20
    }
   ],
   "effect": {},
@@ -460,7 +460,7 @@
     "area_id": "new-sinjoh",
     "x": 11,
     "y": 23,
-    "segment": 15,
+    "segment": 20,
     "flag": 902
    }
   ],
@@ -543,7 +543,7 @@
     "area_id": "mapsec-0",
     "x": null,
     "y": null,
-    "segment": 17
+    "segment": 20
    },
    {
     "type": "gift_item",
@@ -552,7 +552,7 @@
     "area_id": "mapsec-0",
     "x": null,
     "y": null,
-    "segment": 17
+    "segment": 20
    },
    {
     "type": "gift_item",
@@ -561,7 +561,7 @@
     "area_id": "mapsec-0",
     "x": null,
     "y": null,
-    "segment": 17
+    "segment": 20
    },
    {
     "type": "gift_item",
@@ -570,7 +570,7 @@
     "area_id": "mapsec-0",
     "x": null,
     "y": null,
-    "segment": 17
+    "segment": 20
    },
    {
     "type": "gift_item",
@@ -579,7 +579,7 @@
     "area_id": "mapsec-0",
     "x": null,
     "y": null,
-    "segment": 17
+    "segment": 20
    },
    {
     "type": "gift_item",
@@ -588,7 +588,7 @@
     "area_id": "mapsec-0",
     "x": null,
     "y": null,
-    "segment": 17
+    "segment": 20
    },
    {
     "type": "gift_item",
@@ -597,7 +597,7 @@
     "area_id": "viridian-city",
     "x": 14,
     "y": 2,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "gift_item",
@@ -606,7 +606,7 @@
     "area_id": "mapsec-0",
     "x": null,
     "y": null,
-    "segment": 17
+    "segment": 20
    },
    {
     "type": "gift_item",
@@ -615,7 +615,7 @@
     "area_id": "mapsec-0",
     "x": null,
     "y": null,
-    "segment": 17
+    "segment": 20
    },
    {
     "type": "gift_item",
@@ -624,7 +624,7 @@
     "area_id": "mapsec-0",
     "x": null,
     "y": null,
-    "segment": 17
+    "segment": 20
    },
    {
     "type": "gift_item",
@@ -633,7 +633,7 @@
     "area_id": "mapsec-0",
     "x": null,
     "y": null,
-    "segment": 17
+    "segment": 20
    },
    {
     "type": "gift_item",
@@ -642,7 +642,7 @@
     "area_id": "mapsec-0",
     "x": null,
     "y": null,
-    "segment": 17
+    "segment": 20
    },
    {
     "type": "gift_item",
@@ -651,7 +651,7 @@
     "area_id": "mapsec-0",
     "x": null,
     "y": null,
-    "segment": 17
+    "segment": 20
    }
   ],
   "effect": {},
@@ -733,7 +733,7 @@
     "area_id": "melemele-isle",
     "x": 5,
     "y": 9,
-    "segment": 15
+    "segment": 20
    }
   ],
   "effect": {},
@@ -920,7 +920,7 @@
     "area_id": "melemele-isle",
     "x": 4,
     "y": 5,
-    "segment": 15
+    "segment": 20
    }
   ],
   "effect": {},
@@ -1031,7 +1031,7 @@
     "area_id": "blackthorn-city",
     "x": 2,
     "y": 3,
-    "segment": 7
+    "segment": 0
    },
    {
     "type": "shop",
@@ -1040,7 +1040,7 @@
     "area_id": "viridian-city",
     "x": 2,
     "y": 3,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "shop",
@@ -1049,7 +1049,7 @@
     "area_id": "pewter-city",
     "x": 2,
     "y": 3,
-    "segment": 7
+    "segment": 13
    },
    {
     "type": "shop",
@@ -1058,7 +1058,7 @@
     "area_id": "cerulean-city",
     "x": 2,
     "y": 3,
-    "segment": 7
+    "segment": 13
    },
    {
     "type": "shop",
@@ -1067,7 +1067,7 @@
     "area_id": "vermilion-city",
     "x": 2,
     "y": 3,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "shop",
@@ -1076,7 +1076,7 @@
     "area_id": "lavender-town",
     "x": 2,
     "y": 3,
-    "segment": 17
+    "segment": 20
    },
    {
     "type": "shop",
@@ -1085,7 +1085,7 @@
     "area_id": "saffron-city",
     "x": 2,
     "y": 3,
-    "segment": 15
+    "segment": 20
    },
    {
     "type": "shop",
@@ -1094,7 +1094,7 @@
     "area_id": "fuchsia-city",
     "x": 2,
     "y": 3,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "item_ball",
@@ -1287,7 +1287,7 @@
     "area_id": "indigo-plateau",
     "x": 10,
     "y": 10,
-    "segment": 15
+    "segment": 20
    },
    {
     "type": "item_ball",
@@ -1336,7 +1336,7 @@
     "area_id": "battle-frontier",
     "x": 1,
     "y": 3,
-    "segment": 17
+    "segment": 20
    }
   ],
   "effect": {
@@ -1368,7 +1368,7 @@
     "area_id": "route-45",
     "x": 12,
     "y": 46,
-    "segment": 7,
+    "segment": 8,
     "flag": 431
    },
    {
@@ -1397,7 +1397,7 @@
     "area_id": "indigo-plateau",
     "x": 10,
     "y": 10,
-    "segment": 15
+    "segment": 20
    },
    {
     "type": "item_ball",
@@ -1456,7 +1456,7 @@
     "area_id": "viridian-forest",
     "x": 33,
     "y": 49,
-    "segment": 7,
+    "segment": 13,
     "flag": 404
    },
    {
@@ -1466,7 +1466,7 @@
     "area_id": "mt-silver",
     "x": 42,
     "y": 35,
-    "segment": 14,
+    "segment": 20,
     "flag": 381
    },
    {
@@ -1476,7 +1476,7 @@
     "area_id": "battle-frontier",
     "x": 1,
     "y": 3,
-    "segment": 17
+    "segment": 20
    }
   ],
   "effect": {
@@ -1508,7 +1508,7 @@
     "area_id": "indigo-plateau",
     "x": 10,
     "y": 10,
-    "segment": 15
+    "segment": 20
    },
    {
     "type": "item_ball",
@@ -1577,7 +1577,7 @@
     "area_id": "viridian-forest",
     "x": 56,
     "y": 49,
-    "segment": 7,
+    "segment": 13,
     "flag": 402
    },
    {
@@ -1587,7 +1587,7 @@
     "area_id": "mt-silver",
     "x": 9,
     "y": 23,
-    "segment": 14,
+    "segment": 20,
     "flag": 380
    },
    {
@@ -1597,7 +1597,7 @@
     "area_id": "battle-frontier",
     "x": 1,
     "y": 3,
-    "segment": 17
+    "segment": 20
    }
   ],
   "effect": {
@@ -1667,7 +1667,7 @@
     "area_id": "indigo-plateau",
     "x": 10,
     "y": 10,
-    "segment": 15
+    "segment": 20
    },
    {
     "type": "item_ball",
@@ -1716,7 +1716,7 @@
     "area_id": "viridian-forest",
     "x": 54,
     "y": 9,
-    "segment": 7,
+    "segment": 13,
     "flag": 405
    },
    {
@@ -1736,7 +1736,7 @@
     "area_id": "battle-frontier",
     "x": 1,
     "y": 3,
-    "segment": 17
+    "segment": 20
    }
   ],
   "effect": {
@@ -1868,7 +1868,7 @@
     "area_id": "cerulean-cave",
     "x": 31,
     "y": 10,
-    "segment": 13,
+    "segment": 19,
     "flag": 393
    },
    {
@@ -1878,7 +1878,7 @@
     "area_id": "new-sinjoh",
     "x": 35,
     "y": 11,
-    "segment": 15,
+    "segment": 20,
     "flag": 909
    }
   ],
@@ -1911,7 +1911,7 @@
     "area_id": "mt-moon",
     "x": 2,
     "y": 4,
-    "segment": 7
+    "segment": 8
    }
   ],
   "effect": {
@@ -1943,7 +1943,7 @@
     "area_id": "mt-moon",
     "x": 2,
     "y": 4,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "shop",
@@ -1952,7 +1952,7 @@
     "area_id": "new-sinjoh",
     "x": 16,
     "y": 7,
-    "segment": 15
+    "segment": 20
    }
   ],
   "effect": {
@@ -1984,7 +1984,7 @@
     "area_id": "mt-moon",
     "x": 2,
     "y": 4,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "shop",
@@ -1993,7 +1993,7 @@
     "area_id": "melemele-isle",
     "x": 5,
     "y": 9,
-    "segment": 15
+    "segment": 20
    }
   ],
   "effect": {
@@ -2108,7 +2108,7 @@
     "area_id": "new-sinjoh",
     "x": 40,
     "y": 10,
-    "segment": 15
+    "segment": 20
    }
   ],
   "effect": {
@@ -2169,7 +2169,7 @@
     "area_id": "new-sinjoh",
     "x": 40,
     "y": 10,
-    "segment": 15
+    "segment": 20
    },
    {
     "type": "shop",
@@ -2178,7 +2178,7 @@
     "area_id": "new-sinjoh",
     "x": 16,
     "y": 7,
-    "segment": 15
+    "segment": 20
    }
   ],
   "effect": {
@@ -2226,7 +2226,7 @@
     "area_id": "new-sinjoh",
     "x": 40,
     "y": 10,
-    "segment": 15
+    "segment": 20
    }
   ],
   "effect": {},
@@ -2319,7 +2319,7 @@
     "area_id": "blackthorn-city",
     "x": 2,
     "y": 3,
-    "segment": 7
+    "segment": 0
    },
    {
     "type": "shop",
@@ -2328,7 +2328,7 @@
     "area_id": "viridian-city",
     "x": 2,
     "y": 3,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "shop",
@@ -2337,7 +2337,7 @@
     "area_id": "pewter-city",
     "x": 2,
     "y": 3,
-    "segment": 7
+    "segment": 13
    },
    {
     "type": "shop",
@@ -2346,7 +2346,7 @@
     "area_id": "cerulean-city",
     "x": 2,
     "y": 3,
-    "segment": 7
+    "segment": 13
    },
    {
     "type": "shop",
@@ -2355,7 +2355,7 @@
     "area_id": "vermilion-city",
     "x": 2,
     "y": 3,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "shop",
@@ -2364,7 +2364,7 @@
     "area_id": "lavender-town",
     "x": 2,
     "y": 3,
-    "segment": 17
+    "segment": 20
    },
    {
     "type": "shop",
@@ -2373,7 +2373,7 @@
     "area_id": "saffron-city",
     "x": 2,
     "y": 3,
-    "segment": 15
+    "segment": 20
    },
    {
     "type": "shop",
@@ -2382,7 +2382,7 @@
     "area_id": "fuchsia-city",
     "x": 2,
     "y": 3,
-    "segment": 7
+    "segment": 8
    }
   ],
   "effect": {
@@ -2612,7 +2612,7 @@
     "area_id": "route-45",
     "x": 21,
     "y": 17,
-    "segment": 7,
+    "segment": 8,
     "flag": 430
    },
    {
@@ -2631,7 +2631,7 @@
     "area_id": "indigo-plateau",
     "x": 10,
     "y": 10,
-    "segment": 15
+    "segment": 20
    },
    {
     "type": "item_ball",
@@ -2680,7 +2680,7 @@
     "area_id": "viridian-forest",
     "x": 17,
     "y": 61,
-    "segment": 7,
+    "segment": 13,
     "flag": 401
    },
    {
@@ -2700,7 +2700,7 @@
     "area_id": "battle-frontier",
     "x": 1,
     "y": 3,
-    "segment": 17
+    "segment": 20
    }
   ],
   "effect": {
@@ -2865,7 +2865,7 @@
     "area_id": "viridian-forest",
     "x": 20,
     "y": 46,
-    "segment": 7,
+    "segment": 13,
     "flag": 403
    }
   ],
@@ -2911,7 +2911,7 @@
     "area_id": "route-45",
     "x": 35,
     "y": 67,
-    "segment": 7,
+    "segment": 8,
     "flag": 429
    },
    {
@@ -2921,7 +2921,7 @@
     "area_id": "route-12",
     "x": 22,
     "y": 41,
-    "segment": 15,
+    "segment": 20,
     "flag": 448
    },
    {
@@ -2961,7 +2961,7 @@
     "area_id": "viridian-forest",
     "x": 17,
     "y": 26,
-    "segment": 7,
+    "segment": 13,
     "flag": 400
    },
    {
@@ -2971,7 +2971,7 @@
     "area_id": "rock-tunnel",
     "x": 1,
     "y": 29,
-    "segment": 7,
+    "segment": 8,
     "flag": 395
    },
    {
@@ -2981,7 +2981,7 @@
     "area_id": "new-sinjoh",
     "x": 40,
     "y": 10,
-    "segment": 15
+    "segment": 20
    }
   ],
   "effect": {
@@ -3026,7 +3026,7 @@
     "area_id": "cerulean-cave",
     "x": 35,
     "y": 11,
-    "segment": 13,
+    "segment": 19,
     "flag": 387
    }
   ],
@@ -3062,7 +3062,7 @@
     "area_id": "new-sinjoh",
     "x": 16,
     "y": 7,
-    "segment": 15
+    "segment": 20
    }
   ],
   "effect": {
@@ -3253,7 +3253,7 @@
     "area_id": "new-sinjoh",
     "x": 4,
     "y": 39,
-    "segment": 15,
+    "segment": 20,
     "flag": 910
    },
    {
@@ -3263,7 +3263,7 @@
     "area_id": "new-sinjoh",
     "x": 16,
     "y": 7,
-    "segment": 15
+    "segment": 20
    }
   ],
   "effect": {
@@ -3418,7 +3418,7 @@
     "area_id": "melemele-isle",
     "x": 5,
     "y": 9,
-    "segment": 15
+    "segment": 20
    }
   ],
   "effect": {
@@ -3466,7 +3466,7 @@
     "area_id": "vermilion-city",
     "x": 46,
     "y": 16,
-    "segment": 7,
+    "segment": 8,
     "flag": 546
    },
    {
@@ -3476,7 +3476,7 @@
     "area_id": "route-4",
     "x": 94,
     "y": 3,
-    "segment": 7,
+    "segment": 13,
     "flag": 444
    },
    {
@@ -3495,7 +3495,7 @@
     "area_id": "celadon-city",
     "x": 3,
     "y": 13,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "shop",
@@ -3504,7 +3504,7 @@
     "area_id": "indigo-plateau",
     "x": 10,
     "y": 10,
-    "segment": 15
+    "segment": 20
    },
    {
     "type": "gift_item",
@@ -3542,7 +3542,7 @@
     "area_id": "akala-cave",
     "x": 23,
     "y": 17,
-    "segment": 7,
+    "segment": 13,
     "flag": 1164
    },
    {
@@ -3552,7 +3552,7 @@
     "area_id": "battle-frontier",
     "x": 1,
     "y": 3,
-    "segment": 17
+    "segment": 20
    }
   ],
   "effect": {
@@ -3614,7 +3614,7 @@
     "area_id": "celadon-city",
     "x": 3,
     "y": 13,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "shop",
@@ -3623,7 +3623,7 @@
     "area_id": "indigo-plateau",
     "x": 10,
     "y": 10,
-    "segment": 15
+    "segment": 20
    },
    {
     "type": "item_ball",
@@ -3642,7 +3642,7 @@
     "area_id": "cerulean-cave",
     "x": 34,
     "y": 13,
-    "segment": 13,
+    "segment": 19,
     "flag": 391
    },
    {
@@ -3662,7 +3662,7 @@
     "area_id": "akala-isle",
     "x": 44,
     "y": 25,
-    "segment": 13,
+    "segment": 19,
     "flag": 1170
    },
    {
@@ -3672,7 +3672,7 @@
     "area_id": "ula-ula-isle",
     "x": 32,
     "y": 65,
-    "segment": 7,
+    "segment": 13,
     "flag": 1162
    },
    {
@@ -3682,7 +3682,7 @@
     "area_id": "battle-frontier",
     "x": 1,
     "y": 3,
-    "segment": 17
+    "segment": 20
    }
   ],
   "effect": {
@@ -3734,7 +3734,7 @@
     "area_id": "celadon-city",
     "x": 3,
     "y": 13,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "shop",
@@ -3743,7 +3743,7 @@
     "area_id": "indigo-plateau",
     "x": 10,
     "y": 10,
-    "segment": 15
+    "segment": 20
    },
    {
     "type": "item_ball",
@@ -3772,7 +3772,7 @@
     "area_id": "rock-tunnel",
     "x": 25,
     "y": 14,
-    "segment": 7,
+    "segment": 8,
     "flag": 397
    },
    {
@@ -3782,7 +3782,7 @@
     "area_id": "akala-isle",
     "x": 42,
     "y": 12,
-    "segment": 13,
+    "segment": 19,
     "flag": 1169
    },
    {
@@ -3792,7 +3792,7 @@
     "area_id": "battle-frontier",
     "x": 1,
     "y": 3,
-    "segment": 17
+    "segment": 20
    }
   ],
   "effect": {
@@ -3835,7 +3835,7 @@
     "area_id": "route-12",
     "x": 4,
     "y": 74,
-    "segment": 15,
+    "segment": 20,
     "flag": 447
    },
    {
@@ -3854,7 +3854,7 @@
     "area_id": "celadon-city",
     "x": 3,
     "y": 13,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "shop",
@@ -3863,7 +3863,7 @@
     "area_id": "indigo-plateau",
     "x": 10,
     "y": 10,
-    "segment": 15
+    "segment": 20
    },
    {
     "type": "item_ball",
@@ -3882,7 +3882,7 @@
     "area_id": "battle-frontier",
     "x": 1,
     "y": 3,
-    "segment": 17
+    "segment": 20
    }
   ],
   "effect": {
@@ -3934,7 +3934,7 @@
     "area_id": "celadon-city",
     "x": 3,
     "y": 13,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "shop",
@@ -3943,7 +3943,7 @@
     "area_id": "indigo-plateau",
     "x": 10,
     "y": 10,
-    "segment": 15
+    "segment": 20
    },
    {
     "type": "item_ball",
@@ -3952,7 +3952,7 @@
     "area_id": "cerulean-cave",
     "x": 10,
     "y": 19,
-    "segment": 13,
+    "segment": 19,
     "flag": 392
    },
    {
@@ -3962,7 +3962,7 @@
     "area_id": "battle-frontier",
     "x": 1,
     "y": 3,
-    "segment": 17
+    "segment": 20
    }
   ],
   "effect": {
@@ -4005,7 +4005,7 @@
     "area_id": "route-2",
     "x": 20,
     "y": 55,
-    "segment": 7,
+    "segment": 8,
     "flag": 442
    },
    {
@@ -4024,7 +4024,7 @@
     "area_id": "celadon-city",
     "x": 3,
     "y": 13,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "shop",
@@ -4033,7 +4033,7 @@
     "area_id": "indigo-plateau",
     "x": 10,
     "y": 10,
-    "segment": 15
+    "segment": 20
    },
    {
     "type": "item_ball",
@@ -4082,7 +4082,7 @@
     "area_id": "akala-cave",
     "x": 7,
     "y": 26,
-    "segment": 7,
+    "segment": 13,
     "flag": 1165
    },
    {
@@ -4092,7 +4092,7 @@
     "area_id": "battle-frontier",
     "x": 1,
     "y": 3,
-    "segment": 17
+    "segment": 20
    }
   ],
   "effect": {
@@ -4126,7 +4126,7 @@
     "area_id": "route-15",
     "x": 30,
     "y": 6,
-    "segment": 7,
+    "segment": 13,
     "flag": 450
    },
    {
@@ -4156,7 +4156,7 @@
     "area_id": "rock-tunnel",
     "x": 1,
     "y": 39,
-    "segment": 7,
+    "segment": 8,
     "flag": 398
    },
    {
@@ -4166,7 +4166,7 @@
     "area_id": "cerulean-cave",
     "x": 7,
     "y": 8,
-    "segment": 13,
+    "segment": 19,
     "flag": 388
    },
    {
@@ -4176,7 +4176,7 @@
     "area_id": "akala-forest",
     "x": 2,
     "y": 3,
-    "segment": 7,
+    "segment": 13,
     "flag": 1166
    }
   ],
@@ -5062,7 +5062,7 @@
     "area_id": "vermilion-city",
     "x": 5,
     "y": 4,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "item_ball",
@@ -5111,7 +5111,7 @@
     "area_id": "cerulean-cave",
     "x": 12,
     "y": 22,
-    "segment": 13,
+    "segment": 19,
     "flag": 389
    },
    {
@@ -5121,7 +5121,7 @@
     "area_id": "mt-silver",
     "x": 10,
     "y": 40,
-    "segment": 14,
+    "segment": 20,
     "flag": 383
    }
   ],
@@ -5412,7 +5412,7 @@
     "area_id": "mt-moon",
     "x": 2,
     "y": 4,
-    "segment": 7
+    "segment": 8
    }
   ],
   "effect": {},
@@ -5487,7 +5487,7 @@
     "area_id": "indigo-plateau",
     "x": 10,
     "y": 10,
-    "segment": 15
+    "segment": 20
    },
    {
     "type": "item_ball",
@@ -5506,7 +5506,7 @@
     "area_id": "new-sinjoh",
     "x": 40,
     "y": 10,
-    "segment": 15
+    "segment": 20
    },
    {
     "type": "shop",
@@ -5515,7 +5515,7 @@
     "area_id": "battle-frontier",
     "x": 1,
     "y": 3,
-    "segment": 17
+    "segment": 20
    }
   ],
   "effect": {},
@@ -5543,7 +5543,7 @@
     "area_id": "route-49",
     "x": 60,
     "y": 42,
-    "segment": 15,
+    "segment": 20,
     "flag": 895
    }
   ],
@@ -5590,7 +5590,7 @@
     "area_id": "new-sinjoh",
     "x": 40,
     "y": 10,
-    "segment": 15
+    "segment": 20
    }
   ],
   "effect": {},
@@ -5705,7 +5705,7 @@
     "area_id": "trainer-hill",
     "x": 14,
     "y": 9,
-    "segment": 17
+    "segment": 20
    }
   ],
   "effect": {
@@ -5768,7 +5768,7 @@
     "area_id": "trainer-hill",
     "x": 14,
     "y": 9,
-    "segment": 17
+    "segment": 20
    }
   ],
   "effect": {
@@ -5811,7 +5811,7 @@
     "area_id": "trainer-hill",
     "x": 14,
     "y": 9,
-    "segment": 17
+    "segment": 20
    }
   ],
   "effect": {
@@ -5878,7 +5878,7 @@
     "area_id": "trainer-hill",
     "x": 14,
     "y": 9,
-    "segment": 17
+    "segment": 20
    }
   ],
   "effect": {
@@ -5921,7 +5921,7 @@
     "area_id": "trainer-hill",
     "x": 14,
     "y": 9,
-    "segment": 17
+    "segment": 20
    }
   ],
   "effect": {
@@ -5964,7 +5964,7 @@
     "area_id": "mt-silver",
     "x": 49,
     "y": 11,
-    "segment": 14,
+    "segment": 20,
     "flag": 379
    },
    {
@@ -5974,7 +5974,7 @@
     "area_id": "trainer-hill",
     "x": 14,
     "y": 9,
-    "segment": 17
+    "segment": 20
    }
   ],
   "effect": {
@@ -6037,7 +6037,7 @@
     "area_id": "trainer-hill",
     "x": 14,
     "y": 9,
-    "segment": 17
+    "segment": 20
    }
   ],
   "effect": {},
@@ -6065,7 +6065,7 @@
     "area_id": "mt-moon",
     "x": 2,
     "y": 4,
-    "segment": 7
+    "segment": 8
    }
   ],
   "effect": {},
@@ -6193,7 +6193,7 @@
     "area_id": "route-45",
     "x": 37,
     "y": 32,
-    "segment": 7,
+    "segment": 8,
     "flag": 432
    },
    {
@@ -6203,7 +6203,7 @@
     "area_id": "route-2",
     "x": 17,
     "y": 75,
-    "segment": 7,
+    "segment": 8,
     "flag": 443
    },
    {
@@ -6213,7 +6213,7 @@
     "area_id": "route-2",
     "x": 4,
     "y": 5,
-    "segment": 7,
+    "segment": 8,
     "flag": 541
    }
   ],
@@ -6262,7 +6262,7 @@
     "area_id": "route-25",
     "x": 72,
     "y": 19,
-    "segment": 7,
+    "segment": 13,
     "flag": 480
    },
    {
@@ -6302,7 +6302,7 @@
     "area_id": "route-50",
     "x": 33,
     "y": 37,
-    "segment": 15,
+    "segment": 20,
     "flag": 916
    }
   ],
@@ -6359,7 +6359,7 @@
     "area_id": "viridian-forest",
     "x": 55,
     "y": 41,
-    "segment": 7,
+    "segment": 13,
     "flag": 771
    }
   ],
@@ -6435,7 +6435,7 @@
     "area_id": "cerulean-cave",
     "x": 30,
     "y": 17,
-    "segment": 13,
+    "segment": 19,
     "flag": 390
    }
   ],
@@ -6502,7 +6502,7 @@
     "area_id": "route-49",
     "x": 41,
     "y": 37,
-    "segment": 15,
+    "segment": 20,
     "flag": 894
    }
   ],
@@ -6651,7 +6651,7 @@
     "area_id": "vermilion-city",
     "x": 50,
     "y": 12,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "gift_item",
@@ -6660,7 +6660,7 @@
     "area_id": "route-13",
     "x": 62,
     "y": 22,
-    "segment": 7
+    "segment": 13
    },
    {
     "type": "gift_item",
@@ -6705,7 +6705,7 @@
     "area_id": "tohjo-falls",
     "x": 2,
     "y": 6,
-    "segment": 7
+    "segment": 13
    },
    {
     "type": "gift_item",
@@ -6723,7 +6723,7 @@
     "area_id": "rock-tunnel",
     "x": 6,
     "y": 21,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "gift_item",
@@ -6732,7 +6732,7 @@
     "area_id": "rock-tunnel",
     "x": 23,
     "y": 11,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "gift_item",
@@ -6741,7 +6741,7 @@
     "area_id": "cerulean-cave",
     "x": 16,
     "y": 21,
-    "segment": 13
+    "segment": 19
    },
    {
     "type": "gift_item",
@@ -6750,7 +6750,7 @@
     "area_id": "cerulean-cave",
     "x": 5,
     "y": 13,
-    "segment": 13
+    "segment": 19
    },
    {
     "type": "gift_item",
@@ -6759,7 +6759,7 @@
     "area_id": "cerulean-cave",
     "x": 14,
     "y": 6,
-    "segment": 13
+    "segment": 19
    },
    {
     "type": "gift_item",
@@ -6768,7 +6768,7 @@
     "area_id": "mt-silver",
     "x": 48,
     "y": 3,
-    "segment": 14
+    "segment": 20
    },
    {
     "type": "gift_item",
@@ -6786,7 +6786,7 @@
     "area_id": "snowswept-cavern",
     "x": 24,
     "y": 66,
-    "segment": 15
+    "segment": 20
    },
    {
     "type": "gift_item",
@@ -6850,7 +6850,7 @@
     "area_id": "vermilion-city",
     "x": 50,
     "y": 12,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "gift_item",
@@ -6859,7 +6859,7 @@
     "area_id": "route-12",
     "x": 21,
     "y": 66,
-    "segment": 15
+    "segment": 20
    },
    {
     "type": "gift_item",
@@ -6904,7 +6904,7 @@
     "area_id": "tohjo-falls",
     "x": 2,
     "y": 6,
-    "segment": 7
+    "segment": 13
    },
    {
     "type": "gift_item",
@@ -6922,7 +6922,7 @@
     "area_id": "rock-tunnel",
     "x": 6,
     "y": 21,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "gift_item",
@@ -6931,7 +6931,7 @@
     "area_id": "rock-tunnel",
     "x": 23,
     "y": 11,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "gift_item",
@@ -6940,7 +6940,7 @@
     "area_id": "cerulean-cave",
     "x": 16,
     "y": 21,
-    "segment": 13
+    "segment": 19
    },
    {
     "type": "gift_item",
@@ -6949,7 +6949,7 @@
     "area_id": "cerulean-cave",
     "x": 5,
     "y": 13,
-    "segment": 13
+    "segment": 19
    },
    {
     "type": "gift_item",
@@ -6958,7 +6958,7 @@
     "area_id": "cerulean-cave",
     "x": 14,
     "y": 6,
-    "segment": 13
+    "segment": 19
    },
    {
     "type": "gift_item",
@@ -6967,7 +6967,7 @@
     "area_id": "mt-silver",
     "x": 48,
     "y": 3,
-    "segment": 14
+    "segment": 20
    },
    {
     "type": "gift_item",
@@ -6985,7 +6985,7 @@
     "area_id": "snowswept-cavern",
     "x": 24,
     "y": 66,
-    "segment": 15
+    "segment": 20
    },
    {
     "type": "gift_item",
@@ -7049,7 +7049,7 @@
     "area_id": "vermilion-city",
     "x": 50,
     "y": 12,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "gift_item",
@@ -7094,7 +7094,7 @@
     "area_id": "tohjo-falls",
     "x": 2,
     "y": 6,
-    "segment": 7
+    "segment": 13
    },
    {
     "type": "gift_item",
@@ -7112,7 +7112,7 @@
     "area_id": "rock-tunnel",
     "x": 6,
     "y": 21,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "gift_item",
@@ -7121,7 +7121,7 @@
     "area_id": "rock-tunnel",
     "x": 23,
     "y": 11,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "gift_item",
@@ -7130,7 +7130,7 @@
     "area_id": "cerulean-cave",
     "x": 16,
     "y": 21,
-    "segment": 13
+    "segment": 19
    },
    {
     "type": "gift_item",
@@ -7139,7 +7139,7 @@
     "area_id": "cerulean-cave",
     "x": 5,
     "y": 13,
-    "segment": 13
+    "segment": 19
    },
    {
     "type": "gift_item",
@@ -7148,7 +7148,7 @@
     "area_id": "cerulean-cave",
     "x": 14,
     "y": 6,
-    "segment": 13
+    "segment": 19
    },
    {
     "type": "gift_item",
@@ -7157,7 +7157,7 @@
     "area_id": "mt-silver",
     "x": 48,
     "y": 3,
-    "segment": 14
+    "segment": 20
    },
    {
     "type": "gift_item",
@@ -7175,7 +7175,7 @@
     "area_id": "snowswept-cavern",
     "x": 24,
     "y": 66,
-    "segment": 15
+    "segment": 20
    },
    {
     "type": "gift_item",
@@ -7239,7 +7239,7 @@
     "area_id": "vermilion-city",
     "x": 50,
     "y": 12,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "gift_item",
@@ -7284,7 +7284,7 @@
     "area_id": "tohjo-falls",
     "x": 2,
     "y": 6,
-    "segment": 7
+    "segment": 13
    },
    {
     "type": "gift_item",
@@ -7302,7 +7302,7 @@
     "area_id": "rock-tunnel",
     "x": 6,
     "y": 21,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "gift_item",
@@ -7311,7 +7311,7 @@
     "area_id": "rock-tunnel",
     "x": 23,
     "y": 11,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "gift_item",
@@ -7320,7 +7320,7 @@
     "area_id": "cerulean-cave",
     "x": 16,
     "y": 21,
-    "segment": 13
+    "segment": 19
    },
    {
     "type": "gift_item",
@@ -7329,7 +7329,7 @@
     "area_id": "cerulean-cave",
     "x": 5,
     "y": 13,
-    "segment": 13
+    "segment": 19
    },
    {
     "type": "gift_item",
@@ -7338,7 +7338,7 @@
     "area_id": "cerulean-cave",
     "x": 14,
     "y": 6,
-    "segment": 13
+    "segment": 19
    },
    {
     "type": "gift_item",
@@ -7347,7 +7347,7 @@
     "area_id": "mt-silver",
     "x": 48,
     "y": 3,
-    "segment": 14
+    "segment": 20
    },
    {
     "type": "gift_item",
@@ -7365,7 +7365,7 @@
     "area_id": "snowswept-cavern",
     "x": 24,
     "y": 66,
-    "segment": 15
+    "segment": 20
    },
    {
     "type": "gift_item",
@@ -7429,7 +7429,7 @@
     "area_id": "vermilion-city",
     "x": 50,
     "y": 12,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "gift_item",
@@ -7438,7 +7438,7 @@
     "area_id": "route-20",
     "x": 85,
     "y": 6,
-    "segment": 7
+    "segment": 13
    },
    {
     "type": "gift_item",
@@ -7483,7 +7483,7 @@
     "area_id": "tohjo-falls",
     "x": 15,
     "y": 11,
-    "segment": 7,
+    "segment": 13,
     "flag": 378
    },
    {
@@ -7493,7 +7493,7 @@
     "area_id": "tohjo-falls",
     "x": 2,
     "y": 6,
-    "segment": 7
+    "segment": 13
    },
    {
     "type": "gift_item",
@@ -7511,7 +7511,7 @@
     "area_id": "rock-tunnel",
     "x": 6,
     "y": 21,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "gift_item",
@@ -7520,7 +7520,7 @@
     "area_id": "rock-tunnel",
     "x": 23,
     "y": 11,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "gift_item",
@@ -7529,7 +7529,7 @@
     "area_id": "cerulean-cave",
     "x": 16,
     "y": 21,
-    "segment": 13
+    "segment": 19
    },
    {
     "type": "gift_item",
@@ -7538,7 +7538,7 @@
     "area_id": "cerulean-cave",
     "x": 5,
     "y": 13,
-    "segment": 13
+    "segment": 19
    },
    {
     "type": "gift_item",
@@ -7547,7 +7547,7 @@
     "area_id": "cerulean-cave",
     "x": 14,
     "y": 6,
-    "segment": 13
+    "segment": 19
    },
    {
     "type": "gift_item",
@@ -7556,7 +7556,7 @@
     "area_id": "mt-silver",
     "x": 48,
     "y": 3,
-    "segment": 14
+    "segment": 20
    },
    {
     "type": "gift_item",
@@ -7574,7 +7574,7 @@
     "area_id": "snowswept-cavern",
     "x": 24,
     "y": 66,
-    "segment": 15
+    "segment": 20
    },
    {
     "type": "gift_item",
@@ -7809,7 +7809,7 @@
     "area_id": "mt-moon",
     "x": 2,
     "y": 4,
-    "segment": 7
+    "segment": 8
    }
   ],
   "effect": {},
@@ -7924,7 +7924,7 @@
     "area_id": "pewter-city",
     "x": 22,
     "y": 2,
-    "segment": 7,
+    "segment": 13,
     "flag": 178
    }
   ],
@@ -7953,7 +7953,7 @@
     "area_id": "pewter-city",
     "x": 22,
     "y": 3,
-    "segment": 7,
+    "segment": 13,
     "flag": 177
    }
   ],
@@ -8803,7 +8803,7 @@
     "area_id": "vermilion-city",
     "x": 5,
     "y": 2,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "item_ball",
@@ -8845,7 +8845,7 @@
     "area_id": "pewter-city",
     "x": 12,
     "y": 2,
-    "segment": 7
+    "segment": 13
    },
    {
     "type": "item_ball",
@@ -8896,7 +8896,7 @@
     "area_id": "poni-isle",
     "x": 24,
     "y": 17,
-    "segment": 7,
+    "segment": 13,
     "flag": 1159
    },
    {
@@ -8939,7 +8939,7 @@
     "area_id": "pewter-city",
     "x": 12,
     "y": 2,
-    "segment": 7
+    "segment": 13
    }
   ],
   "effect": {
@@ -8981,7 +8981,7 @@
     "area_id": "mt-moon",
     "x": 2,
     "y": 4,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "item_ball",
@@ -9000,7 +9000,7 @@
     "area_id": "mt-moon",
     "x": 6,
     "y": 24,
-    "segment": 7,
+    "segment": 8,
     "flag": 386
    }
   ],
@@ -9217,7 +9217,7 @@
     "area_id": "route-25",
     "x": 7,
     "y": 6,
-    "segment": 7,
+    "segment": 13,
     "flag": 736
    }
   ],
@@ -9250,7 +9250,7 @@
     "area_id": "route-25",
     "x": 7,
     "y": 6,
-    "segment": 7,
+    "segment": 13,
     "flag": 736
    }
   ],
@@ -9330,7 +9330,7 @@
     "area_id": "saffron-city",
     "x": 31,
     "y": 2,
-    "segment": 15,
+    "segment": 20,
     "flag": 545
    }
   ],
@@ -9844,7 +9844,7 @@
     "area_id": "new-sinjoh",
     "x": 40,
     "y": 20,
-    "segment": 15
+    "segment": 20
    }
   ],
   "effect": {},
@@ -9926,7 +9926,7 @@
     "area_id": "snowswept-cavern",
     "x": 38,
     "y": 49,
-    "segment": 15,
+    "segment": 20,
     "flag": 899
    }
   ],
@@ -9991,7 +9991,7 @@
     "area_id": "route-49",
     "x": 29,
     "y": 4,
-    "segment": 15
+    "segment": 20
    }
   ],
   "effect": {},
@@ -10055,7 +10055,7 @@
     "area_id": "sinjoh-ruins",
     "x": 23,
     "y": 31,
-    "segment": 15
+    "segment": 20
    }
   ],
   "effect": {},
@@ -10101,7 +10101,7 @@
     "area_id": "route-50",
     "x": 52,
     "y": 28,
-    "segment": 15
+    "segment": 20
    }
   ],
   "effect": {},
@@ -10147,7 +10147,7 @@
     "area_id": "route-50",
     "x": 39,
     "y": 5,
-    "segment": 15
+    "segment": 20
    }
   ],
   "effect": {},
@@ -12461,7 +12461,7 @@
     "area_id": "new-sinjoh",
     "x": 16,
     "y": 7,
-    "segment": 15
+    "segment": 20
    }
   ],
   "effect": {},
@@ -12572,7 +12572,7 @@
     "area_id": "pewter-city",
     "x": 12,
     "y": 2,
-    "segment": 7
+    "segment": 13
    }
   ],
   "effect": {},
@@ -12600,7 +12600,7 @@
     "area_id": "pewter-city",
     "x": 12,
     "y": 2,
-    "segment": 7
+    "segment": 13
    }
   ],
   "effect": {},
@@ -12820,7 +12820,7 @@
     "area_id": "melemele-isle",
     "x": 5,
     "y": 9,
-    "segment": 15
+    "segment": 20
    }
   ],
   "effect": {},
@@ -13291,7 +13291,7 @@
     "area_id": "mt-silver",
     "x": 31,
     "y": 41,
-    "segment": 14,
+    "segment": 20,
     "flag": 382
    }
   ],
@@ -13501,7 +13501,7 @@
     "area_id": "blackthorn-city",
     "x": 27,
     "y": 39,
-    "segment": 7,
+    "segment": 0,
     "flag": 544
    },
    {
@@ -13511,7 +13511,7 @@
     "area_id": "mt-silver",
     "x": 10,
     "y": 7,
-    "segment": 14,
+    "segment": 20,
     "flag": 384
    }
   ],
@@ -13607,7 +13607,7 @@
     "area_id": "s-s-aqua",
     "x": null,
     "y": null,
-    "segment": 7
+    "segment": 13
    }
   ],
   "effect": {},
@@ -13779,7 +13779,7 @@
     "area_id": "snowswept-cavern",
     "x": 27,
     "y": 18,
-    "segment": 15,
+    "segment": 20,
     "flag": 890
    }
   ],
@@ -14170,7 +14170,7 @@
     "area_id": "route-5",
     "x": 4,
     "y": 5,
-    "segment": 7,
+    "segment": 8,
     "flag": 534
    }
   ],
@@ -14300,7 +14300,7 @@
     "area_id": "route-20",
     "x": 69,
     "y": 3,
-    "segment": 7,
+    "segment": 13,
     "flag": 451
    }
   ],
@@ -14484,7 +14484,7 @@
     "area_id": "new-sinjoh",
     "x": 11,
     "y": 5,
-    "segment": 15,
+    "segment": 20,
     "flag": 904
    }
   ],
@@ -14668,7 +14668,7 @@
     "area_id": "new-sinjoh",
     "x": 16,
     "y": 7,
-    "segment": 15
+    "segment": 20
    }
   ],
   "effect": {},
@@ -15243,7 +15243,7 @@
     "area_id": "viridian-city",
     "x": 26,
     "y": 5,
-    "segment": 7,
+    "segment": 8,
     "flag": 0
    },
    {
@@ -15253,7 +15253,7 @@
     "area_id": "viridian-city",
     "x": 27,
     "y": 5,
-    "segment": 7,
+    "segment": 8,
     "flag": 0
    },
    {
@@ -15263,7 +15263,7 @@
     "area_id": "fuchsia-city",
     "x": 13,
     "y": 9,
-    "segment": 7,
+    "segment": 8,
     "flag": 0
    }
   ],
@@ -16095,7 +16095,7 @@
     "area_id": "new-sinjoh",
     "x": 16,
     "y": 7,
-    "segment": 15
+    "segment": 20
    }
   ],
   "effect": {},
@@ -16429,7 +16429,7 @@
     "area_id": "new-sinjoh",
     "x": 16,
     "y": 7,
-    "segment": 15
+    "segment": 20
    },
    {
     "type": "gift_item",
@@ -16438,7 +16438,7 @@
     "area_id": "battle-frontier",
     "x": 2,
     "y": 3,
-    "segment": 17,
+    "segment": 20,
     "flag": 594
    }
   ],
@@ -16467,7 +16467,7 @@
     "area_id": "battle-frontier",
     "x": 2,
     "y": 3,
-    "segment": 17,
+    "segment": 20,
     "flag": 593
    }
   ],
@@ -16568,7 +16568,7 @@
     "area_id": "new-sinjoh",
     "x": 16,
     "y": 7,
-    "segment": 15
+    "segment": 20
    }
   ],
   "effect": {},
@@ -16713,7 +16713,7 @@
     "area_id": "cerulean-city",
     "x": 7,
     "y": 6,
-    "segment": 7
+    "segment": 13
    }
   ],
   "effect": {},
@@ -16804,7 +16804,7 @@
     "area_id": "route-17",
     "x": 14,
     "y": 121,
-    "segment": 7
+    "segment": 13
    }
   ],
   "effect": {},
@@ -16864,7 +16864,7 @@
     "area_id": "route-17",
     "x": 23,
     "y": 26,
-    "segment": 7
+    "segment": 13
    }
   ],
   "effect": {},
@@ -17027,7 +17027,7 @@
     "area_id": "seafoam-islands",
     "x": 29,
     "y": 17,
-    "segment": 7,
+    "segment": 8,
     "flag": 627
    }
   ],
@@ -17209,7 +17209,7 @@
     "area_id": "celadon-city",
     "x": 6,
     "y": 4,
-    "segment": 7,
+    "segment": 8,
     "flag": 2187
    }
   ],
@@ -17240,7 +17240,7 @@
     "area_id": "celadon-city",
     "x": 6,
     "y": 8,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "gift_item",
@@ -17249,7 +17249,7 @@
     "area_id": "trainer-hill",
     "x": 2,
     "y": 3,
-    "segment": 17,
+    "segment": 20,
     "flag": 0
    }
   ],
@@ -17280,7 +17280,7 @@
     "area_id": "celadon-city",
     "x": 5,
     "y": 13,
-    "segment": 7,
+    "segment": 8,
     "flag": 518
    }
   ],
@@ -17400,7 +17400,7 @@
     "area_id": "power-plant",
     "x": 11,
     "y": 5,
-    "segment": 17,
+    "segment": 20,
     "flag": 188
    }
   ],
@@ -17524,7 +17524,7 @@
     "area_id": "saffron-city",
     "x": 4,
     "y": 6,
-    "segment": 15,
+    "segment": 20,
     "flag": 523
    }
   ],
@@ -17585,7 +17585,7 @@
     "area_id": "route-17",
     "x": 22,
     "y": 86,
-    "segment": 7
+    "segment": 13
    }
   ],
   "effect": {},
@@ -17665,7 +17665,7 @@
     "area_id": "vermilion-city",
     "x": 5,
     "y": 2,
-    "segment": 7
+    "segment": 8
    }
   ],
   "effect": {},
@@ -17849,7 +17849,7 @@
     "area_id": "route-13",
     "x": 47,
     "y": 26,
-    "segment": 7,
+    "segment": 13,
     "flag": 528
    },
    {
@@ -17859,7 +17859,7 @@
     "area_id": "route-14",
     "x": 5,
     "y": 22,
-    "segment": 7,
+    "segment": 13,
     "flag": 528
    },
    {
@@ -17920,7 +17920,7 @@
     "area_id": "route-15",
     "x": 68,
     "y": 5,
-    "segment": 7
+    "segment": 13
    }
   ],
   "effect": {},
@@ -18081,7 +18081,7 @@
     "area_id": "mt-silver",
     "x": 4,
     "y": 4,
-    "segment": 14,
+    "segment": 20,
     "flag": 527
    }
   ],
@@ -18112,7 +18112,7 @@
     "area_id": "saffron-city",
     "x": 14,
     "y": 11,
-    "segment": 15,
+    "segment": 20,
     "flag": 2188
    }
   ],
@@ -18174,7 +18174,7 @@
     "area_id": "seafoam-islands",
     "x": 18,
     "y": 10,
-    "segment": 7,
+    "segment": 8,
     "flag": 2190
    }
   ],
@@ -18265,7 +18265,7 @@
     "area_id": "route-15",
     "x": 52,
     "y": 13,
-    "segment": 7
+    "segment": 13
    }
   ],
   "effect": {},
@@ -18326,7 +18326,7 @@
     "area_id": "route-19",
     "x": 8,
     "y": 27,
-    "segment": 7,
+    "segment": 13,
     "flag": 620
    },
    {
@@ -18336,7 +18336,7 @@
     "area_id": "celadon-city",
     "x": 6,
     "y": 8,
-    "segment": 7
+    "segment": 8
    }
   ],
   "effect": {},
@@ -18366,7 +18366,7 @@
     "area_id": "rock-tunnel",
     "x": 45,
     "y": 33,
-    "segment": 7,
+    "segment": 8,
     "flag": 396
    }
   ],
@@ -18428,7 +18428,7 @@
     "area_id": "celadon-city",
     "x": 6,
     "y": 8,
-    "segment": 7
+    "segment": 8
    }
   ],
   "effect": {},
@@ -18519,7 +18519,7 @@
     "area_id": "route-14",
     "x": 11,
     "y": 21,
-    "segment": 7
+    "segment": 13
    }
   ],
   "effect": {},
@@ -18549,7 +18549,7 @@
     "area_id": "route-6",
     "x": 28,
     "y": 25,
-    "segment": 7,
+    "segment": 11,
     "flag": 628
    }
   ],
@@ -18611,7 +18611,7 @@
     "area_id": "route-5",
     "x": 3,
     "y": 22,
-    "segment": 7,
+    "segment": 8,
     "flag": 634
    }
   ],
@@ -18704,7 +18704,7 @@
     "area_id": "celadon-city",
     "x": 3,
     "y": 7,
-    "segment": 7,
+    "segment": 8,
     "flag": 618
    }
   ],
@@ -18735,7 +18735,7 @@
     "area_id": "celadon-city",
     "x": 6,
     "y": 8,
-    "segment": 7
+    "segment": 8
    }
   ],
   "effect": {},
@@ -18765,7 +18765,7 @@
     "area_id": "route-10",
     "x": 14,
     "y": 74,
-    "segment": 7,
+    "segment": 13,
     "flag": 626
    }
   ],
@@ -18796,7 +18796,7 @@
     "area_id": "route-49",
     "x": 26,
     "y": 58,
-    "segment": 15,
+    "segment": 20,
     "flag": 948
    }
   ],
@@ -18827,7 +18827,7 @@
     "area_id": "route-13",
     "x": 8,
     "y": 26,
-    "segment": 7
+    "segment": 13
    }
   ],
   "effect": {},
@@ -18857,7 +18857,7 @@
     "area_id": "celadon-city",
     "x": 6,
     "y": 8,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "gift_item",
@@ -18897,7 +18897,7 @@
     "area_id": "route-14",
     "x": 7,
     "y": 30,
-    "segment": 7
+    "segment": 13
    }
   ],
   "effect": {},
@@ -18927,7 +18927,7 @@
     "area_id": "celadon-city",
     "x": 6,
     "y": 8,
-    "segment": 7
+    "segment": 8
    }
   ],
   "effect": {},
@@ -18977,7 +18977,7 @@
     "area_id": "celadon-city",
     "x": 6,
     "y": 8,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "item_ball",
@@ -18986,7 +18986,7 @@
     "area_id": "mt-silver",
     "x": 31,
     "y": 29,
-    "segment": 14,
+    "segment": 20,
     "flag": 619
    }
   ],
@@ -19017,7 +19017,7 @@
     "area_id": "viridian-forest",
     "x": 55,
     "y": 30,
-    "segment": 7,
+    "segment": 13,
     "flag": 629
    }
   ],
@@ -19048,7 +19048,7 @@
     "area_id": "celadon-city",
     "x": 6,
     "y": 8,
-    "segment": 7
+    "segment": 8
    }
   ],
   "effect": {},
@@ -19078,7 +19078,7 @@
     "area_id": "celadon-city",
     "x": 6,
     "y": 8,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "item_ball",
@@ -19118,7 +19118,7 @@
     "area_id": "pewter-city",
     "x": 6,
     "y": 5,
-    "segment": 7,
+    "segment": 13,
     "flag": 2184
    }
   ],
@@ -19149,7 +19149,7 @@
     "area_id": "viridian-forest",
     "x": 34,
     "y": 5,
-    "segment": 7
+    "segment": 13
    }
   ],
   "effect": {},
@@ -19179,7 +19179,7 @@
     "area_id": "celadon-city",
     "x": 4,
     "y": 4,
-    "segment": 7,
+    "segment": 8,
     "flag": 524
    }
   ],
@@ -19240,7 +19240,7 @@
     "area_id": "fuchsia-city",
     "x": 2,
     "y": 11,
-    "segment": 7,
+    "segment": 8,
     "flag": 2189
    }
   ],
@@ -19271,7 +19271,7 @@
     "area_id": "viridian-city",
     "x": 11,
     "y": 37,
-    "segment": 7,
+    "segment": 8,
     "flag": 529
    },
    {
@@ -19281,7 +19281,7 @@
     "area_id": "celadon-city",
     "x": 6,
     "y": 8,
-    "segment": 7
+    "segment": 8
    }
   ],
   "effect": {},
@@ -19311,7 +19311,7 @@
     "area_id": "route-11",
     "x": 28,
     "y": 20,
-    "segment": 7,
+    "segment": 11,
     "flag": 624
    }
   ],
@@ -19444,7 +19444,7 @@
     "area_id": "route-9",
     "x": 32,
     "y": 43,
-    "segment": 7,
+    "segment": 13,
     "flag": 631
    }
   ],
@@ -19475,7 +19475,7 @@
     "area_id": "viridian-city",
     "x": 5,
     "y": 2,
-    "segment": 7,
+    "segment": 8,
     "flag": 2191
    }
   ],
@@ -19913,7 +19913,7 @@
     "area_id": "celadon-city",
     "x": 5,
     "y": 12,
-    "segment": 7
+    "segment": 8
    }
   ],
   "effect": {},
@@ -19941,7 +19941,7 @@
     "area_id": "celadon-city",
     "x": 5,
     "y": 12,
-    "segment": 7
+    "segment": 8
    }
   ],
   "effect": {},
@@ -20342,7 +20342,7 @@
     "area_id": "route-12",
     "x": 7,
     "y": 4,
-    "segment": 15,
+    "segment": 20,
     "flag": 513
    }
   ],
@@ -20590,7 +20590,7 @@
     "area_id": "viridian-city",
     "x": 14,
     "y": 2,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "gift_item",
@@ -20599,7 +20599,7 @@
     "area_id": "fuchsia-city",
     "x": 12,
     "y": 7,
-    "segment": 7
+    "segment": 8
    },
    {
     "type": "gift_item",
@@ -20608,7 +20608,7 @@
     "area_id": "fuchsia-city",
     "x": null,
     "y": null,
-    "segment": 7
+    "segment": 8
    }
   ],
   "effect": {},
@@ -20736,7 +20736,7 @@
     "area_id": "battle-frontier",
     "x": 1,
     "y": 2,
-    "segment": 17,
+    "segment": 20,
     "flag": 0
    },
    {
@@ -20746,7 +20746,7 @@
     "area_id": "fuchsia-city",
     "x": 12,
     "y": 5,
-    "segment": 7
+    "segment": 8
    }
   ],
   "effect": {},
@@ -20820,7 +20820,7 @@
     "area_id": "vermilion-city",
     "x": 61,
     "y": 46,
-    "segment": 7,
+    "segment": 8,
     "flag": 458
    }
   ],
@@ -21057,7 +21057,7 @@
     "area_id": "birth-island",
     "x": 21,
     "y": 11,
-    "segment": 17
+    "segment": 20
    }
   ],
   "effect": {},
@@ -23746,7 +23746,7 @@
     "area_id": "vermilion-city",
     "x": 4,
     "y": 5,
-    "segment": 7
+    "segment": 8
    }
   ],
   "effect": {},
@@ -23774,7 +23774,7 @@
     "area_id": "cerulean-city",
     "x": 5,
     "y": 13,
-    "segment": 7,
+    "segment": 13,
     "flag": 467
    },
    {
@@ -23784,7 +23784,7 @@
     "area_id": "cerulean-city",
     "x": 0,
     "y": 13,
-    "segment": 7,
+    "segment": 13,
     "flag": 467
    }
   ],
@@ -23841,7 +23841,7 @@
     "area_id": "saffron-city",
     "x": 3,
     "y": 4,
-    "segment": 15
+    "segment": 20
    }
   ],
   "effect": {},
@@ -23869,7 +23869,7 @@
     "area_id": "pewter-city",
     "x": 37,
     "y": 19,
-    "segment": 7,
+    "segment": 13,
     "flag": 125
    },
    {
@@ -23963,7 +23963,7 @@
     "area_id": "pewter-city",
     "x": 37,
     "y": 19,
-    "segment": 7,
+    "segment": 13,
     "flag": 53
    },
    {
@@ -24192,7 +24192,7 @@
     "area_id": "mt-silver",
     "x": 21,
     "y": 48,
-    "segment": 14,
+    "segment": 20,
     "flag": 888
    }
   ],

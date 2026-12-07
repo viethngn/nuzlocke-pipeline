@@ -5,7 +5,6 @@
 - badge 5's script (0x083C277B) fights [418, 420, 421]; gym order needs confirming
 - badge 6's script (0x083BF006) fights [414, 416, 417]; gym order needs confirming
 - badge 7's script (0x083C3215) fights [410, 412, 413]; gym order needs confirming
-- badge 8's script (0x083EAB6D) fights no trainer; gym order needs confirming
 - gym order is incomplete (fewer than 8 decoded badge events); confirm it
 - gym leader Falkner (trainer 403) has no matching badge event
 - gym leader Bugsy (trainer 405) has no matching badge event
@@ -20,6 +19,7 @@
 - gym leader Chuck (trainer 419) has no matching badge event
 - gym leader Chuck (trainer 420) has no matching badge event
 - gym leader Chuck (trainer 421) has no matching badge event
+- gym leader Clair (trainer 423) has no matching badge event
 - gym leader Falkner (trainer 631) has no matching badge event
 - gym leader Bugsy (trainer 632) has no matching badge event
 - gym leader Whitney (trainer 633) has no matching badge event
@@ -27,6 +27,7 @@
 - gym leader Chuck (trainer 635) has no matching badge event
 - gym leader Jasmine (trainer 636) has no matching badge event
 - gym leader Pryce (trainer 637) has no matching badge event
+- gym leader Clair (trainer 638) has no matching badge event
 - gym leader Brock (trainer 639) has no matching badge event
 - gym leader Ltsurge (trainer 640) has no matching badge event
 - gym leader Janine (trainer 641) has no matching badge event
@@ -35,7 +36,7 @@
 - gym leader Blue (trainer 644) has no matching badge event
 - gym leader Misty (trainer 651) has no matching badge event
 - gym leader Erika (trainer 652) has no matching badge event
-- segment caps do not strictly increase: 11, 16, 21, 25, 31, 36, 33, 66, 63, 60, 62, 66, 64, 67, 69, 93, 95, 56
+- segment caps do not strictly increase: 11, 16, 21, 25, 31, 36, 33, 45, 50, 52, 54, 55, 56, 66, 63, 60, 62, 66, 64, 67, 69
 - no team leaders or admins: profile.json mechanics.boss_classes ({team_leader: [class ids], team_admin: [class ids]}) is not set
 - area order is a heuristic (first segment reached: highest trainer level on the area's maps (not gym/boss maps), else highest land/cave level; then that level, then map-section id); confirm or reorder profile.json -> area_order
 
@@ -49,7 +50,7 @@
 - PASS Route 29 land chances sum to 100: day: 100, night: 100
 - PASS starter table found: sStarterMon at 0x08d695cc: species [152, 155, 158], level 5 (prior); gift_mon choices emitted where a script sets FLAG_SYS_POKEMON_GET (0x890); three u16 species at 0x08d695cc, the only run of them within 0x40 bytes of starter_choose.c's ball (0x08d695f8) and label (0x08d695ec) coordinate tables that a literal-pool word references
 - PASS flag bases from the profile: trainer flags 0x500, system flags 0x890: the engine data's TRAINER_FLAGS_START and FLAG_SYS_POKEMON_GET (with the ROM's engine patch), compiled from the ROM's source
-- FAIL each badge flag set by exactly one script, a trainer battle's: 0x887: its script 0x083EAB6D on map 24.32 starts no trainer battle
+- PASS each badge flag set by exactly one script, a trainer battle's: badge 1 0x880 on map 3.5, badge 2 0x881 on map 4.4, badge 3 0x882 on map 5.6, badge 4 0x883 on map 6.8, badge 5 0x884 on map 8.5, badge 6 0x885 on map 7.1, badge 7 0x886 on map 9.1, badge 8 0x887 on map 24.32, badge 9 0x888 on map 13.4, badge 10 0x889 on map 14.5, badge 11 0x88a on map 15.4, badge 12 0x88b on map 17.17, badge 13 0x88c on map 18.5, badge 14 0x88d on map 19.4, badge 15 0x88e on map 24.68, badge 16 0x88f on map 12.4; badge 8: no battle, boss trainer 422 (anchors.json story.badge_boss)
 - PASS map scan covered every map: 0 maps failed
 - PASS teachableLearnset @0x9c is the layout's
 - PASS Torchic level-up has Scratch and Growl
@@ -58,10 +59,10 @@
 - PASS growth_rate @+0x15 matches 10 known species
 - PASS exp_yield @+0xa matches 6 known species
 - PASS world graph obstacle scripts found: cut, rock_smash, strength
-- FAIL field-move rule read from the obstacle scripts: no single rule: the obstacle scripts' checks are ['checkitem+checkpartymove', 'checkpartymove']
-- PASS league from scripts: Champion [441, 442, 649], Elite Four [431, 464, 650] (Hall of Fame map: the one whose script calls special GameClear)
+- N/A field-move rule read from the obstacle scripts: no single rule: the obstacle scripts' checks are ['checkitem+checkpartymove', 'checkpartymove']; owner: Task 10 (a rule per move)
+- PASS league from scripts: Champion [441, 442, 649], Elite Four [433, 434, 645, 439, 440, 646, 435, 436, 647, 437, 438, 648]; Hall of Fame map 21.6 (the one GameClear map a battle script warps to; GameClear maps ['21.6', '24.79', '24.80'])
 - PASS rival starter variants tagged: 21 of 21 rival fights name the player's starter
-- FAIL caps vs ROM: cap table not found
+- N/A caps vs ROM: the engine has no level cap: B_LEVEL_CAP_TYPE is LEVEL_CAP_NONE (engine data mechanics.level_cap_type 0), so sLevelCapFlagMap is compiled out; a hack's own caps (e.g. a New Game challenge option's tables) are not extracted; owner: Task 10 (play side: the run's cap rule)
 - PASS Exp. Share kind decoded (flag found for a key item): Exp. Share (item 461) is a key item; field-use function 0x0816d655 calls 0x080cb098 (IsGen6ExpShareEnabled = FlagGet(0x968) via 0x0811e8d4) and later 0x0811e81c(0x968) (FlagToggle): I_EXP_SHARE_FLAG = 0x968
 - PASS field poison decoded: EventScript_FieldPoison at 0x083356ed is loaded from 0x08137a9c: the step code is compiled (OW_POISON_DAMAGE < GEN_5)
 - PASS Exp. Candy exp table known (ROM, or a measured one kept): Exp. Candy field-use function 0x0816E025 stores callback 0x081A34E5, which reads 0x087E5F00 as a table indexed by hold_param - 1 at 0x081A3792, 0x081A37CC: the only such table within 0x600 bytes holding 5 increasing u32 <= 1640000
@@ -81,8 +82,8 @@
 - PASS places: pokemon centers found: 28 centers
 - PASS places: every center has a PC: 28 PC tiles in 28 centers
 - PASS start node found: start = node 0.11:2 (largest land region, 758 tiles) on map 0.11, the first map of area route-29, the first in the level-based order
-- FAIL every HM gate has an HM item: Dive, Mach Bike
-- FAIL fly destinations found: 0 runs of >= 8 {group, num, heal} entries whose map has mapsec 0, 1, 2...: []
+- PASS every HM gate has an HM item: all located; Dive: no TM/HM item teaches Dive in this ROM: Dive gates are absent (closed); Mach Bike: no obtainable item rides the Mach Bike (bike items given: 706 secondaryId 1): Mach Bike gates are impassable
+- PASS fly destinations found
 - N/A sb1.vars from the variable functions' literal pools: needs gSaveBlock1Ptr and sb1.flags in the profile (live discovery); no sb1.vars symbol written; owner: live discover: `nuz discover <rom-id> --only saveblock` (gSaveBlock1Ptr), then `--only flags` (sb1.flags)
 - PASS battle string table found by its reader: the only run of exactly 698 string-or-NULL words (STRINGID_COUNT) read as `lsl #2; ldr [table]`, indexed by the id directly (at 0x0808D97E, 0x08132E10, 0x08132E50, 0x08133750, 0x08133A14)
 - PASS every battle string our code reads has a template
@@ -103,9 +104,11 @@
 - world graph dropped 5 warp edge(s): bad_warp_dest (e.g. New Sinjoh 29.9 at [-16, 3] map 29.9 has 2 warps, warp id 2; Battle Frontier 30.40 at [39, 55] no map 55.99; Battle Frontier 30.45 at [28, 7] no map 55.100)
 - world graph dropped 1 warp edge(s): destination warp tile in no region (e.g. Battle Frontier 30.85 at [1, 6] 30.84 warp 2)
 - world graph dropped 7 warp edge(s): warp tile off the map (e.g. Route 26 0.67 at [12, -24] ; Tin Tower 24.47 at [-1, 10] ; Battle Frontier 30.50 at [6, 8] )
+- badge 8's script (0x083EAB6D) fights no trainer; its boss is trainer 422 (anchors.json story.badge_boss)
 - unplaced: Blue (Leader) 432 L69, no map
+- unplaced: Clair (Leader) 561 L60, no map
 - HM badge requirements: Cut 2, Flash 2, Rock Smash 1, Strength 3, Surf 5, Fly 6, Dive 7, Waterfall 8 (profile mechanics.field_moves, which the world_graph step writes after this step: a first extraction uses the base reference's; its evidence says per move what was read)
-- areas left on the level basis (no path from the start even with every gate open): faraway-island, southern-island, violet-city, olivine-city, sprout-tower, route-32, route-33, ilex-forest, slowpoke-well, azalea-town, route-35, burned-tower, ecruteak-city, route-36, national-park, route-37, route-38, route-39, route-42, olivine-lighthouse, route-40, route-43, route-48, cliff-cave, ruins-of-alph, cianwood-city, route-41, route-47, route-34, lake-of-rage, union-cave, whirl-islands, route-24, rocket-hideout, ice-path, mahogany-town, mt-mortar, goldenrod-city, route-44, route-46, safari-zone-gate, dragon-s-den, route-28, poni-cave, mt-lanikala, ula-ula-cave, blackthorn-city, victory-road, tin-tower, rock-tunnel, viridian-city, vermilion-city, celadon-city, fuchsia-city, route-5, route-16, seafoam-islands, route-45, route-2, route-22, diglett-s-cave, cinnabar-island, route-7, mt-moon, route-26, route-6, route-11, route-1, route-9, route-25, route-3, route-10, route-17, route-4, route-13, route-15, route-18, route-21, route-8, route-19, viridian-forest, cerulean-city, ula-ula-isle, akala-cave, akala-forest, route-20, s-s-aqua, route-14, poni-isle, pewter-city, akala-isle, cerulean-cave, melemele-sea, mt-silver, melemele-isle, snowswept-cavern, route-49, route-50, saffron-city, route-12, indigo-plateau, sinjoh-ruins, new-sinjoh, mapsec-0, abandoned-ship, battle-frontier, birth-island, trainer-hill, pallet-town, lavender-town, power-plant, embedded-tower
+- areas left on the level basis (no path from the start even with every gate open): faraway-island, southern-island, violet-city, olivine-city, blackthorn-city, sprout-tower, route-32, route-33, ilex-forest, slowpoke-well, azalea-town, route-35, burned-tower, ecruteak-city, route-36, national-park, route-37, route-38, route-39, route-42, olivine-lighthouse, route-40, route-43, route-48, cliff-cave, ruins-of-alph, cianwood-city, route-41, route-47, route-34, lake-of-rage, union-cave, whirl-islands, route-24, rocket-hideout, ice-path, mahogany-town, mt-mortar, goldenrod-city, route-44, route-46, safari-zone-gate, dragon-s-den, route-28, poni-cave, mt-lanikala, ula-ula-cave, victory-road, tin-tower, rock-tunnel, viridian-city, vermilion-city, celadon-city, fuchsia-city, route-5, route-16, seafoam-islands, route-45, route-2, route-22, diglett-s-cave, cinnabar-island, route-7, mt-moon, route-26, route-6, route-11, route-1, route-9, route-25, route-3, route-10, route-17, route-4, route-13, route-15, route-18, route-21, route-8, route-19, viridian-forest, cerulean-city, ula-ula-isle, akala-cave, akala-forest, route-20, s-s-aqua, route-14, poni-isle, pewter-city, akala-isle, cerulean-cave, melemele-sea, melemele-isle, snowswept-cavern, route-49, route-50, saffron-city, route-12, indigo-plateau, sinjoh-ruins, new-sinjoh, mt-silver, mapsec-0, abandoned-ship, battle-frontier, birth-island, trainer-hill, pallet-town, lavender-town, power-plant, embedded-tower
 - reach segment = earliest possible (all warps and connections free; a boat is modelled only as a script that hides the player and shows him on another map; story-only blockers are not modelled); area `order` stays the confirmed/level order, `order_reach` is the reach order
 - battle_text: no single pool string of the table's reader has trainer_intro's placeholders ('B_TRAINER1_CLASS', 'B_TRAINER1_NAME'): its rule keeps the fallback
 - battle_text: no single pool string of the table's reader has two_trainers_intro's placeholders ('B_TRAINER1_CLASS', 'B_TRAINER1_NAME', 'B_TRAINER2_CLASS', 'B_TRAINER2_NAME'): its rule keeps the fallback
@@ -387,8 +390,8 @@
 
 ### story
 - areas: 120
-- segments: 18
-- bosses: 70
+- segments: 21
+- bosses: 84
 
 ### places
 - pokemon centers: 28
@@ -424,37 +427,37 @@
 - areas: 2
 - methods: 30
 - evidence: route-27: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: tohjo-falls: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: tohjo-falls: level 13, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: route-30 water: level 5, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: route-30 rock_smash: level 2, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: route-30 old_rod: level 0, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: route-30 good_rod: level 0, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: route-30 super_rod: level 15, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-30 super_rod: level 20, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: new-bark-town water: level 5, reach 0 (every way is closed by surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: new-bark-town rock_smash: level 2, reach 0 (every way is closed by surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: new-bark-town old_rod: level 0, reach 0 (every way is closed by surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: new-bark-town good_rod: level 0, reach 0 (every way is closed by surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: new-bark-town super_rod: level 15, reach 0 (every way is closed by surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: new-bark-town super_rod: level 20, reach 0 (every way is closed by surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: cherrygrove-city water: level 5, reach 0 (every way is closed by flag_clear:605, surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: cherrygrove-city rock_smash: level 2, reach 0 (every way is closed by flag_clear:605, surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: cherrygrove-city old_rod: level 0, reach 0 (every way is closed by flag_clear:605, surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: cherrygrove-city good_rod: level 0, reach 0 (every way is closed by flag_clear:605, surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: cherrygrove-city super_rod: level 15, reach 0 (every way is closed by flag_clear:605, surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: cherrygrove-city super_rod: level 20, reach 0 (every way is closed by flag_clear:605, surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: route-31 water: level 5, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: route-31 rock_smash: level 2, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: route-31 old_rod: level 0, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: route-31 good_rod: level 0, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: route-31 super_rod: level 15, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-31 super_rod: level 20, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: route-27 land: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: route-27 water: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: route-27 rock_smash: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: route-27 old_rod: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: route-27 good_rod: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: route-27 super_rod: level 15, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: tohjo-falls land: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: tohjo-falls old_rod: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: tohjo-falls good_rod: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: tohjo-falls super_rod: level 15, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-27 super_rod: level 20, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: tohjo-falls land: level 13, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: tohjo-falls old_rod: level 13, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: tohjo-falls good_rod: level 13, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: tohjo-falls super_rod: level 20, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 
 ### flag_setters
 - flags with a setter: 770
@@ -462,6 +465,12 @@
 - hide flags: 555
 - hide flags with no setter found: 37
 - evidence: object, coord, bg and map scripts walked (std scripts followed); setflag <f>, and removeobject / removeobject_map of an object whose template has hide flag <f>; the last-talked variable is the calling object in its own script; needs = checkflag / checkitem whose branch to the command needs it set (sScriptConditionTable). A flag set inside a special or native is not seen: its flag shows no setter
+
+### fly
+- destinations: 25
+- evidence: sMapHealLocations at 0x08d4d1cc: 125 u8[3] {group, num, heal location} entries, entry i's map has mapsec i (maps.json); the 25 with a heal location are the towns
+- evidence: visited flags from sFlyLocations at 0x08d4d020 (42 {regionMapType, flag, mapsec} entries, the first entry per mapsec; expansion 1.15.2 src/region_map.c FlyLocation); heal entries with no fly location (not destinations): mapsec 2, 9, 112
+- evidence: square/size: gRegionMapEntries at 0x08D55DEC {x, y, width, height}, from the Fly map grid's top-left square (expansion 1.9.3 region_map.c GetMapSecIdAt)
 
 ### triggers
 - coord events: 587
