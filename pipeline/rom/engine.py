@@ -41,6 +41,9 @@ ENGINE_FACTS: dict[str, str] = {
     "pipeline.exec.field": "SURFING_FLAG (PLAYER_AVATAR_FLAG_SURFING)",
     "pipeline.exec.executor": "the trainerbattle command byte",
     "pipeline.battle.choose_party": "PICKS (GetMaxBattleEntries) and the CONFIRM / CANCEL menu rows",
+    "pipeline.battle.actor": "_ram_traps: gStatuses3 ROOTED 1 << 10 / SKY_DROPPED 1 << 31 and gFieldStatuses "
+                             "FAIRY_LOCK 1 << 11 (1.9.3), BATTLE_TYPE_FIRST_BATTLE 1 << 4; engines without gStatuses3 "
+                             "(condition_discovery.ENGINE_PRIORS) read them from the BattlePokemon volatiles",
     "pipeline.battle.condition_discovery": "STATUS3_* and the other status / field bit priors (vanilla: "
                                            "VANILLA_STATUS3_PRIORS, no gFieldStatuses, the profile's weather_bits; "
                                            "ENGINE_PRIORS per engine)",

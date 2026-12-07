@@ -23,7 +23,7 @@ from dataclasses import dataclass, field, replace
 
 from pipeline.battle.catch import CatchMixin
 from pipeline.battle.condition_rules import choice_lock, move_lock
-from pipeline.battle.condition_discovery import WINDOW_AFTER, WINDOW_BEFORE, DiscoveryQueue
+from pipeline.battle.condition_discovery import WINDOW_AFTER, WINDOW_BEFORE, DiscoveryQueue, gone
 from pipeline.battle.conditions import FOE_PREFIXES, MOVE_RE, RESTORE_NOTE, ConditionsTracker, status2_confirmed
 from pipeline.battle.doubles import DoublesMixin
 from pipeline.battle.field import FieldTracker, normalize, weather_from_ram
@@ -187,8 +187,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                                             phrase_check=self.texts.phrase_check)
         self.discovery = DiscoveryQueue(run_dir)              # snapshot pairs for `--only conditions`
         self._snap_before: bytes | None = None
-        self._snap_ok = (not {"gStatuses3", "gBattleWeather"} <= set(profile.symbols)
-                         and "gBattleMons" in profile.symbols)
+        wanted = {"gBattleWeather"} | (set() if gone(profile, "gStatuses3") else {"gStatuses3"})
+        self._snap_ok = not wanted <= set(profile.symbols) and "gBattleMons" in profile.symbols
         self.discovery_error: str | None = None
         self._evo: dict | None = None
         self._battle_lines: list[str] = []      # this battle's text across calls (reset where conditions reset)
@@ -359,7 +359,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
     def _ram_traps(self, st) -> None:
         """The traps that stop RUN and live outside status2 (expansion 1.9.3 include/constants/battle.h:
         gStatuses3 ROOTED 1 << 10, SKY_DROPPED 1 << 31; gFieldStatuses FAIRY_LOCK 1 << 11), read when the profile
-        has the symbol (memory over text). Neither memory nor text (a restart lost the battle's lines): None, unknown."""
+        has the symbol (memory over text). Neither memory nor text (a restart lost the battle's lines): None, unknown.
+        1.15.2 has no gStatuses3: the BattlePokemon read already gave ingrain and sky_dropped (state.VOLATILES_FIELDS)."""
         for sym, bits, put in (
                 ("gStatuses3", {"ingrain": 1 << 10, "sky_dropped": 1 << 31},
                  lambda k, v: st.player.volatile.__setitem__(k, v)),
@@ -372,6 +373,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             for k, b in bits.items():
                 if word is not None:
                     put(k, bool(word & b))
+                elif k in getattr(st.player, "volatile", {}) and sym == "gStatuses3":
+                    pass            # the BattlePokemon read gave it (1.15.2 Volatiles): never unknown over RAM
                 elif self._items_unread and not (k in self.conditions.vol["you"] or k in self.conditions.fld):
                     put(k, None)
         if s := self.profile.symbols.get("gBattleTypeFlags"):   # BATTLE_TYPE_FIRST_BATTLE 1 << 4: no running at all

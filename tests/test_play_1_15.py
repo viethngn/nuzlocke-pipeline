@@ -125,7 +125,7 @@ def test_volatiles_decode_from_the_layout():
         assert v[k] is True, k
     for k in ("flinched", "wrapped", "powder", "torment", "minimize", "aqua_ring", "smack_down", "magnet_rise"):
         assert v[k] is False, k
-    assert set(v) == {n for n, _ in VOLATILES_FIELDS}
+    assert set(v) == {n for n, _ in VOLATILES_FIELDS} | {"sky_dropped"}
 
 
 def test_volatiles_are_not_read_as_status2():
@@ -133,7 +133,7 @@ def test_volatiles_are_not_read_as_status2():
     v = decode_battle_mon(_battle_mon(_bits(substitute=1)), LAY, Tables115()).volatile
     assert v["substitute"] and not v["focus_energy"]
     assert decode_battle_mon(_battle_mon(0), LAY, Tables115()).volatile == dict.fromkeys(
-        (n for n, _ in VOLATILES_FIELDS), False) | {"confusion_turns": 0, "uproar_turns": 0, "bide_turns": 0,
+        [*(n for n, _ in VOLATILES_FIELDS), "sky_dropped"], False) | {"confusion_turns": 0, "uproar_turns": 0, "bide_turns": 0,
                                                    "lock_confuse_turns": 0}
 
 
@@ -251,3 +251,63 @@ def test_step_battle_ram_reads_the_136_byte_block():
     assert out.layouts["BattlePokemon.stride"] == 136 and out.symbols["gBattleMons"].size == 4 * 136
     assert (got["otId"], got["status1"], got["status2"]) == (0x80, 0x50, 0x54)
     assert {k: got[k] for k in LAY} == LAY
+
+
+# -- fix round 1: Sky Drop, the actor's RAM traps, discovery on an engine without gStatuses3 --------------------------
+
+def test_sky_drop_from_semi_invulnerable():
+    from pipeline.battle.state import STATE_SKY_DROP
+    assert decode_battle_mon(_battle_mon(_bits(semiInvulnerable=STATE_SKY_DROP)), LAY, Tables115()).volatile[
+        "sky_dropped"] is True
+    assert decode_battle_mon(_battle_mon(_bits(semiInvulnerable=3)), LAY, Tables115()).volatile[
+        "sky_dropped"] is False                                    # STATE_ON_AIR: the dropper, not the target
+
+
+@needs_src
+@pytest.mark.parametrize("tree", ["exp1152", "hns"])
+def test_state_sky_drop_matches_the_header(tree):
+    from pipeline.battle.state import STATE_SKY_DROP
+    order = re.search(r"enum SemiInvulnerableState\s*\{(.*?)\};",
+                      (SCRATCH / tree / "include/constants/battle.h").read_text(), re.S).group(1)
+    assert [m.group(1) for m in re.finditer(r"(STATE_\w+)", order)].index("STATE_SKY_DROP") == STATE_SKY_DROP
+
+
+def _actor_115():
+    from tests.test_actor import mk, simple_turn
+    f, a = mk(simple_turn())
+    a.profile.mechanics["engine"] = ENGINE
+    return a
+
+
+def test_ram_traps_keep_the_volatiles_read_after_a_restart():
+    a = _actor_115()
+    a._items_unread = True                                         # a restart lost the text
+    st = NS(player=NS(volatile={"ingrain": True, "sky_dropped": False}), field={})
+    a._ram_traps(st)
+    assert st.player.volatile == {"ingrain": True, "sky_dropped": False}
+    # 1.9.3 with no status2-side value and no gStatuses3: still unknown, as before
+    st = NS(player=NS(volatile={}), field={})
+    a._ram_traps(st)
+    assert st.player.volatile == {"ingrain": None, "sky_dropped": None}
+
+
+def test_discovery_snapshots_stop_without_gstatuses3():
+    from pipeline.battle.actor import BattleActor
+    from pipeline.rom.profile import Symbol as Sym
+    a = _actor_115()
+    p = a.profile
+    p.symbols["gBattleWeather"] = Sym(0x100, 2, ["t"])
+    assert BattleActor(a.client, p, a.tables)._snap_ok is False
+    p.mechanics["engine"] = "pokeemerald-expansion 1.9.3"           # 1.9.3 still wants gStatuses3
+    assert BattleActor(a.client, p, a.tables)._snap_ok is True
+
+
+def test_disable_structs_are_not_on_1_15_2():
+    assert "not on this engine" in resolve_pairs([], _profile())["pending"]["gDisableStructs"]
+    assert "needs value pairs" in resolve_pairs([])["pending"]["gDisableStructs"]
+    assert "needs value pairs" in resolve_pairs([], _profile())["pending"]["gSideTimers"]   # still there
+
+
+def test_engine_facts_name_the_actor():
+    from pipeline.rom.engine import ENGINE_FACTS
+    assert "gStatuses3" in ENGINE_FACTS["pipeline.battle.actor"]

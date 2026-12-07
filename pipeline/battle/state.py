@@ -111,6 +111,9 @@ STATUS2_COUNTERS = {"confusion_turns", "uproar_turns", "bide_turns", "lock_confu
 # decode_volatile key -> its member, whose [byte, bit, width] is in the layout's `volatiles`. recharge and charge are
 # timers there (> 0 = on: hns src/battle_util.c:396, 6635). The 1.9.3 gStatuses3 facts (condition_discovery
 # STATUS3_PRIORS) live here too; every STATUS3 prior has its member.
+# hns include/constants/battle.h:315-322 enum SemiInvulnerableState; the Sky Drop target gets it (hns
+# src/battle_move_resolution.c:1552) and cannot escape (src/battle_util.c:5109 CanBattlerEscape)
+STATE_SKY_DROP = 5
 VOLATILES_FIELDS = (
     ("confusion_turns", "confusionTurns"), ("flinched", "flinched"), ("uproar_turns", "uproarTurns"),
     ("torment", "torment"), ("bide_turns", "bideTurns"), ("lock_confuse_turns", "rampageTurns"),
@@ -136,6 +139,9 @@ def decode_volatile(status2: int, vanilla: bool = False, spec: dict | None = Non
     for name, shift, width in fields:
         v = (status2 >> shift) & ((1 << width) - 1)
         out[name] = v if name in STATUS2_COUNTERS else bool(v)
+    if spec:      # Sky Drop's target holds semiInvulnerable STATE_SKY_DROP (gStatuses3 SKY_DROPPED on 1.9.3)
+        b, bit, w = spec["semiInvulnerable"]
+        out["sky_dropped"] = status2 >> (8 * b + bit) & ((1 << w) - 1) == STATE_SKY_DROP
     return out
 
 
