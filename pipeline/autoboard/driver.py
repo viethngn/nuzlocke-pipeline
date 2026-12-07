@@ -174,7 +174,8 @@ def phase_doctor(ctx: Ctx) -> bool:
                                            f"nothing: {entry.get('reason') or entry.get('status') or 'no step entry'}")
             except (Exception, SystemExit) as e:     # noqa: BLE001 - find_rom and friends exit; the note keeps why
                 ctx.state.notes.append(f"doctor: discover --only {step}: attempt {ctx.state.attempts[key]} failed: "
-                                       f"{type(e).__name__}: {e}")
+                                       f"{type(e).__name__}: {e}\n"       # the last two frames: where it broke
+                                       + "".join(traceback.format_exc(limit=-2).splitlines(keepends=True)[1:-1]))
         if not ran:
             ctx.state.notes.append("doctor: stopped, no step has attempts left: "
                                    + doctor.render(rep).splitlines()[-1])
