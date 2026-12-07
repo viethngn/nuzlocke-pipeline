@@ -15,7 +15,7 @@ from __future__ import annotations
 import re
 
 from pipeline.rom.engine import load_engine_data
-from pipeline.rom.tables import TYPE_NAMES
+from pipeline.rom.tables import TYPE_NAMES, from_layout
 
 CATEGORY_NAMES = {0: "physical", 1: "special", 2: "status"}
 # MOVE_EFFECT_* name -> words; the ids come from the engine's data file (engine.ENGINE: FREEZE is 4, FROSTBITE 7;
@@ -54,6 +54,8 @@ _WORDS: dict[str, str] = {
     "MOVE_EFFECT_TERA_BLAST": "Tera Blast stat drop", **_STAT_NAMES}
 MOVE_EFFECT_NAMES = {_ID[n]: w for n, w in _WORDS.items()}
 _STAT_EFFECTS = {_ID[n]: w for n, w in _STAT_NAMES.items()}
+# FLINCH, CONFUSION and the status ids are the same on every engine with files (1.15.2 keeps 1-9 fixed: "Explicit
+# numbers until frostbite", exp1152 include/constants/battle.h); the names above are read per engine (effect_names)
 _FLINCH, _CONFUSION = _ID["MOVE_EFFECT_FLINCH"], _ID["MOVE_EFFECT_CONFUSION"]
 # secondary MOVE_EFFECT id -> primary status kind it applies (None = not a primary status)
 _SEC_STATUS = {_ID[f"MOVE_EFFECT_{n}"]: k for n, k in (("SLEEP", "slp"), ("POISON", "psn"), ("BURN", "brn"),
@@ -76,6 +78,27 @@ EFFECT_MAP: dict[str, tuple] = {
 # shortcut: quoted from the expansion headers, not in the repo; the fix round 1 live check (Task 13) confirms it.
 WEATHER_BITS = {0: "rain", 1: "rain", 2: "rain", 3: "heavy_rain", 4: "sand", 5: "sand", 6: "sun", 7: "sun",
                 8: "harsh_sun", 9: "hail", 10: "hail", 11: "strong_winds", 12: "snow", 13: "snow"}
+# BATTLE_WEATHER_* bits by engine where they differ from WEATHER_BITS: 1.15.2 renumbered them (exp1152 and hns
+# include/constants/battle.h:425-459: rain 0, primal rain 1, downpour 2, sun 3, primal sun 4, sand 5, hail 6, snow 7,
+# fog 8 (no name), strong winds 9)
+ENGINE_WEATHER_BITS = {"pokeemerald-expansion 1.15.2": {0: "rain", 1: "heavy_rain", 2: "rain", 3: "sun", 4: "harsh_sun",
+                                                        5: "sand", 6: "hail", 7: "snow", 9: "strong_winds"}}
+
+
+def weather_bits(profile=None) -> dict:
+    """The engine's gBattleWeather bit -> name (WEATHER_BITS unless ENGINE_WEATHER_BITS has the profile's engine)."""
+    return ENGINE_WEATHER_BITS.get((getattr(profile, "mechanics", None) or {}).get("engine"), WEATHER_BITS)
+
+
+def effect_names(profile=None) -> tuple[dict, dict]:
+    """(MOVE_EFFECT id -> words, the stat-change ids) by the profile's engine data; the module tables (engine.ENGINE)
+    for no profile, 1.9.3 and vanilla (tables.from_layout). A name the engine lacks is left out."""
+    if not from_layout(profile):
+        return MOVE_EFFECT_NAMES, _STAT_EFFECTS
+    ids = load_engine_data("move_effect_ids", profile)["ids"]
+    return ({ids[n]: w for n, w in _WORDS.items() if n in ids}, {ids[n]: w for n, w in _STAT_NAMES.items() if n in ids})
+
+
 # MOVE_TARGET_* bits (expansion 1.9.3) of moves aimed at a Pokemon: selected (0), depends, random, both, foes_and_ally
 _AT_TARGET = 1 | 4 | 8 | 32
 for _k, _s in _STATS.items():
@@ -188,6 +211,9 @@ def rules_for(profile) -> dict:
     for k, v in (mech.get("overrides") or {}).items():
         rules[k] = v
     rules["assumed"] = assumed
+    names = effect_names(None if isinstance(profile, dict) else profile)
+    if names[0] is not MOVE_EFFECT_NAMES:       # an engine past ENGINE: secondary_summary names its ids
+        rules["effect_names"] = names
     return rules
 
 
@@ -857,6 +883,7 @@ def secondary_summary(user, target, move, rules: dict, field: dict | None = None
     mv = norm_move(move)
     ua, ta = _ab(user), _ab(target)
     shielded = ta == "shielddust" and ua not in _MOLD or _item(target) == "covertcloak"
+    names, stat_ids = rules.get("effect_names") or (MOVE_EFFECT_NAMES, _STAT_EFFECTS)
     out = []
     for s in mv["secondary"]:
         # Sheer Force drops chance effects only (Close Combat's sure drop stays); the target's shield, its own only
@@ -865,8 +892,8 @@ def secondary_summary(user, target, move, rules: dict, field: dict | None = None
         eff, chance = s["effect"], s.get("chance", 0) or 100
         if ua == "serenegrace":
             chance = min(100, chance * 2)
-        name = MOVE_EFFECT_NAMES.get(eff) or f"unknown effect {eff}"
-        if eff in _STAT_EFFECTS:
+        name = names.get(eff) or f"unknown effect {eff}"
+        if eff in stat_ids:
             # the stat changes land on the user for a self effect; Mold Breaker ignores the target's ability
             ab = ua if s.get("self") else ta if ua not in _MOLD else ""
             if ab == "contrary":

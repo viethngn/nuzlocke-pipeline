@@ -10,7 +10,7 @@ and records a symbol when exactly one candidate fits: an aligned word in which t
 implies flipped on and nothing else in that word changed. Per-battler arrays (`gStatuses3`) are
 checked at base + 4 * battler (you = 0, foe = 1), so the candidate array is the same for every pair.
 `gBattleWeather` is found from weather start lines ("It started to rain!"): the one u16 that took exactly one
-bit of that weather (`mechanics.WEATHER_BITS`). Timers and counters (`gDisableStructs`, `gSideTimers`,
+bit of that weather (`mechanics.weather_bits`). Timers and counters (`gDisableStructs`, `gSideTimers`,
 `gFieldTimers`) need value pairs that a text line does not pin down; they stay pending.
 
 The bit values are priors copied from the expansion header at tag expansion/1.9.3 (not verified against
@@ -23,7 +23,7 @@ import json
 import struct
 from pathlib import Path
 
-from pipeline.battle.mechanics import WEATHER_BITS
+from pipeline.battle.mechanics import WEATHER_BITS, weather_bits
 
 QUEUE_NAME = "discovery_queue.jsonl"
 PER_ITEM_CAP = 3
@@ -46,6 +46,10 @@ FIELD_PRIORS = {"magic_room": 1 << 0, "wonder_room": 1 << 2, "mud_sport": 1 << 3
 # battler, 1 << 16 and 1 << 17; the Gen 4+ statuses do not exist), SIDE_STATUS_SPIKES 1 << 4 (line 213), no gFieldStatuses
 VANILLA_STATUS3_PRIORS = {"leech_seed": 1 << 2, "minimize": 1 << 8, "charge": 1 << 9, "ingrain": 1 << 10,
                           "imprison": 1 << 13, "mud_sport": 1 << 16, "water_sport": 1 << 17}
+# per engine, the groups that differ from the priors above (None: the symbol is gone). 1.15.2 (exp1152 and hns
+# include/constants/battle.h:357-367): SIDE_STATUS bit 4 is TAILWIND and Spikes left the side statuses (enum Hazards);
+# gStatuses3 is gone, its facts are BattlePokemon volatiles (battle/state.py VOLATILES_FIELDS)
+ENGINE_PRIORS = {"pokeemerald-expansion 1.15.2": {"gStatuses3": None, "gSideStatuses": {"tailwind": 1 << 4}}}
 PENDING_TIMERS = ("gDisableStructs", "gSideTimers", "gFieldTimers")
 
 
@@ -145,7 +149,7 @@ def _weather(pairs: list[dict], pending: dict, bits: dict = WEATHER_BITS) -> dic
     if common and len(common) == 1 and calm.get(addr := next(iter(common))):
         return {"gBattleWeather": {"addr": addr, "size": 2, "evidence": [
             f"{len(mine)} queued pair(s): {sorted({p['item'] for p in mine})} set exactly one of its B_WEATHER_* "
-            f"bits in this u16 (mechanics.WEATHER_BITS; vanilla: the profile's weather_bits); unchanged in {calm[addr]} other pair(s)"]}}
+            f"bits in this u16 (mechanics.weather_bits; vanilla: the profile's weather_bits); unchanged in {calm[addr]} other pair(s)"]}}
     pending["gBattleWeather"] = (f"{len(common or ())} candidates from {len(mine)} weather pair(s)"
                                  + ("" if len(common or ()) != 1 else "; no other queued pair shows it unchanged yet"))
     return {}
@@ -158,11 +162,16 @@ def resolve_pairs(pairs: list[dict], profile=None) -> dict:
     out: dict = {"pending": {}}
     vanilla = getattr(profile, "layout", None) == "vanilla"
     wb = vanilla and (getattr(profile, "mechanics", None) or {}).get("weather_bits")
-    groups = (("gStatuses3", VANILLA_STATUS3_PRIORS if vanilla else STATUS3_PRIORS, (4,), "battler", 16),
-              ("gSideStatuses", SIDE_PRIORS, (2, 4), "side", None))
+    over = ENGINE_PRIORS.get((getattr(profile, "mechanics", None) or {}).get("engine"), {})
+    groups = (("gStatuses3", over.get("gStatuses3", VANILLA_STATUS3_PRIORS if vanilla else STATUS3_PRIORS), (4,),
+               "battler", 16),
+              ("gSideStatuses", over.get("gSideStatuses", SIDE_PRIORS), (2, 4), "side", None))
     if not vanilla:
         groups += (("gFieldStatuses", FIELD_PRIORS, (4,), "single", 4),)
     for sym, priors, sizes, per, total in groups:
+        if priors is None:
+            out["pending"][sym] = "not on this engine: its facts are read from the BattlePokemon volatiles"
+            continue
         mine = [p for p in pairs if p["item"] in priors]
         if not mine:
             out["pending"][sym] = "no queued pair for it yet (play a battle that shows its start text)"
@@ -176,7 +185,7 @@ def resolve_pairs(pairs: list[dict], profile=None) -> dict:
         else:
             out["pending"][sym] = (f"{len(cands)} candidates from {len(mine)} pair(s)"
                                    + (f": {', '.join(f'0x{a:08X}/{s}' for a, s in sorted(cands)[:4])}" if cands else ""))
-    out.update(_weather(pairs, out["pending"], {int(b): n for b, n in wb.items()} if wb else WEATHER_BITS))
+    out.update(_weather(pairs, out["pending"], {int(b): n for b, n in wb.items()} if wb else weather_bits(profile)))
     for sym in PENDING_TIMERS:
         out["pending"][sym] = "timers/counters: a text line does not pin their value; needs value pairs"
     return out

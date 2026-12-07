@@ -107,13 +107,33 @@ VANILLA_STATUS2_FIELDS = (
     ("defense_curl", 30, 1), ("torment", 31, 1),
 )
 STATUS2_COUNTERS = {"confusion_turns", "uproar_turns", "bide_turns", "lock_confuse_turns"}
+# 1.15.2 replaced status2 with struct Volatiles (exp1152 and hns include/pokemon.h:327, include/constants/battle.h:178):
+# decode_volatile key -> its member, whose [byte, bit, width] is in the layout's `volatiles`. recharge and charge are
+# timers there (> 0 = on: hns src/battle_util.c:396, 6635). The 1.9.3 gStatuses3 facts (condition_discovery
+# STATUS3_PRIORS) live here too; every STATUS3 prior has its member.
+VOLATILES_FIELDS = (
+    ("confusion_turns", "confusionTurns"), ("flinched", "flinched"), ("uproar_turns", "uproarTurns"),
+    ("torment", "torment"), ("bide_turns", "bideTurns"), ("lock_confuse_turns", "rampageTurns"),
+    ("multiple_turns", "multipleTurns"), ("wrapped", "wrapped"), ("powder", "powder"), ("infatuated", "infatuation"),
+    ("defense_curl", "defenseCurl"), ("transformed", "transformed"), ("recharge", "rechargeTimer"), ("rage", "rage"),
+    ("substitute", "substitute"), ("destiny_bond", "destinyBond"), ("cant_escape", "escapePrevention"),
+    ("nightmare", "nightmare"), ("cursed", "cursed"), ("foresight", "foresight"), ("dragon_cheer", "dragonCheer"),
+    ("focus_energy", "focusEnergy"),
+    ("leech_seed", "leechSeed"), ("minimize", "minimize"), ("charge", "chargeTimer"), ("ingrain", "root"),
+    ("imprison", "imprison"), ("gastro_acid", "gastroAcid"), ("embargo", "embargo"), ("smack_down", "smackDown"),
+    ("telekinesis", "telekinesis"), ("miracle_eye", "miracleEye"), ("magnet_rise", "magnetRise"),
+    ("heal_block", "healBlock"), ("aqua_ring", "aquaRing"), ("laser_focus", "laserFocus"),
+)
 
 
-def decode_volatile(status2: int, vanilla: bool = False) -> dict:
+def decode_volatile(status2: int, vanilla: bool = False, spec: dict | None = None) -> dict:
     """Every status2 bit: counters stay ints, flags become bools (`infatuated` = any of the 4 bits). `vanilla`: the
-    pret pokeemerald layout (RomTables.vanilla)."""
+    pret pokeemerald layout (RomTables.vanilla). `spec`: a layout's `volatiles` bitfields; `status2` is then the
+    whole Volatiles block as one little-endian int (VOLATILES_FIELDS)."""
     out: dict = {}
-    for name, shift, width in VANILLA_STATUS2_FIELDS if vanilla else STATUS2_FIELDS:
+    fields = ((n, 8 * spec[m][0] + spec[m][1], spec[m][2]) for n, m in VOLATILES_FIELDS) if spec else \
+        VANILLA_STATUS2_FIELDS if vanilla else STATUS2_FIELDS
+    for name, shift, width in fields:
         v = (status2 >> shift) & ((1 << width) - 1)
         out[name] = v if name in STATUS2_COUNTERS else bool(v)
     return out
@@ -139,6 +159,7 @@ def decode_battle_mon(raw: bytes, lay: dict, tables: RomTables) -> BattleMon | N
         return None
     sp = tables.species(species_id)
     vanilla = getattr(tables, "vanilla", False)
+    vspec = getattr(tables, "from_layout", False) and tables._L.get("volatiles")    # 1.15.2: struct Volatiles
     # vanilla BattlePokemon (pret include/pokemon.h:278-280): u8 ability, then types[2] and an unused byte (reads 0 =
     # Normal there); expansion: u16 ability and a third type slot
     types = list(dict.fromkeys(type_list(tables, raw[lay["types"]:lay["types"] + (2 if vanilla else 3)])))
@@ -160,7 +181,9 @@ def decode_battle_mon(raw: bytes, lay: dict, tables: RomTables) -> BattleMon | N
         ability=tables.ability(ability).name if ability else "",
         stats={"atk": u16("attack"), "def": u16("defense"), "spe": u16("speed"),
                "spa": u16("spAttack"), "spd": u16("spDefense")},
-        boosts=boosts, moves=moves, volatile=decode_volatile(u32("status2"), vanilla),
+        boosts=boosts, moves=moves,
+        volatile=decode_volatile(int.from_bytes(raw[lay["status2"]:lay["status2"] + vspec["size"]], "little"),
+                                 spec=vspec) if vspec else decode_volatile(u32("status2"), vanilla),
         item=tables.item(item_id).name if item_id else None,
         gender=_gender(personality, sp.gender_ratio),
         nature=NATURES[personality % 25],   # BattlePokemon has no Mint modifier: the actor overlays the party mon's

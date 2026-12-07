@@ -380,10 +380,13 @@ def step_battle_ram(c: EmuClient, ask: Ask, layout: str, tables, out: Found) -> 
 
     # gBattleMons ------------------------------------------------------------------------
     # ability width and the ??? type id from the ROM's own layout and type names (vanilla: u8 ability, Mystery 9)
-    width = load_layout(SimpleNamespace(layout=layout)).structs["species"].get("abilities_width", 2)
+    # the window: the engine's compiled BattlePokemon size when its layout has one (1.15.2: 136, otId at 0x80)
+    structs = load_layout(getattr(tables, "profile", None) or SimpleNamespace(layout=layout)).structs
+    width = structs["species"].get("abilities_width", 2)
     mystery = next(i for i, n in getattr(tables, "type_names", TYPE_NAMES).items() if n == "???")
     mons = find_battle_mons(snap, lead, tuple(sp.types), tuple(sp.abilities), enemy=enemy,
-                            ability_width=width, mystery=mystery)
+                            ability_width=width, mystery=mystery,
+                            window=structs.get("battle_pokemon", {}).get("size", WINDOW))
     pret = pret_tiebreak(out.sha1, "gBattleMons", [m.addr for m in mons])
     if pret is not None:
         mons = [m for m in mons if m.addr == pret[0]]
