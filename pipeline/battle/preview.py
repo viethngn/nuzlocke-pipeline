@@ -144,6 +144,15 @@ def _ohko(nums: dict, target) -> str | None:
             else "OHKO only with a critical hit" if kills("critMaxPct") else None)
 
 
+def bound_ko(row: dict, target) -> None:
+    """A row whose bounds (crit_could_be_up_to, could_be_up_to: an other-chain modifier or a wide spread) reach a KO
+    its plain numbers do not: the `ko` text adds the bound's judgement, the one `_kills` decides by. An unmodelled
+    ability's bounds have their own tail (ability_rows)."""
+    up = {k: upper_pct(row, k) for k in ("minPct", "maxPct", "critMaxPct") if k in row}
+    if "ability_unmodelled" not in row and (ko := _ohko(up, target)) != _ohko(row, target):
+        row["ko"] = f"{row.get('ko') or 'no OHKO'}; at its bound (an unread or other damage modifier): {ko}"
+
+
 def hidden_x2(row: dict, foe: bool, why: str, target) -> None:
     """A damage row whose move hits a semi-invulnerable target for double (`hidden_reach` 2): every number x2, and
     the KO text judged again on them against `target`."""
@@ -648,9 +657,10 @@ def catch_block(state, tables, rules: dict, balls: list, ledger=None) -> list | 
                        and None not in genders and genders[0] != genders[1],
                        target_asleep=str(status or "").lower() in ("slp", "sleep")
                        or str(getattr(foe, "ability", "") or "").lower() == "comatose",
-                       unknown=unknown)
+                       badges=getattr(ledger, "badges", None), unknown=unknown)
     return catch_options(balls, catch_rate=rate, max_hp=foe.max_hp, hp=foe.hp, status=status, ctx=ctx,
-                         gen=int(rules.get("gen", 9)), ball_gens=rules.get("ball_gens"))
+                         gen=int(rules.get("gen", 9)), ball_gens=rules.get("ball_gens"),
+                         catch_configs=rules.get("catch_configs"))
 
 
 # expansion 1.9.3, Gen 5+ rule: a 2-5-hit move hits 2 or 3 times 35% each, 4 or 5 times 15% each; Loaded Dice 4 or 5
@@ -1178,6 +1188,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                                                f"{target.max_hp} HP{tail} if its ability {name} boosts it (not "
                                                f"modelled: up to {upper_pct(row, key)}%)")
                         break
+            bound_ko(row, target)
             if side == "you" and moves_first is not False and (st := misses_hidden(user, target, mv, rules)):
                 row["misses"] = f"the target is {_where(st)}" + ("" if moves_first else " if you move first")
                 if moves_first and row.get("ko"):

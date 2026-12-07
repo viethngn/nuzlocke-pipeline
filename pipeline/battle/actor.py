@@ -23,7 +23,7 @@ from dataclasses import dataclass, field, replace
 
 from pipeline.battle.catch import CatchMixin
 from pipeline.battle.condition_rules import choice_lock, move_lock
-from pipeline.battle.condition_discovery import WINDOW_AFTER, WINDOW_BEFORE, DiscoveryQueue, gone
+from pipeline.battle.condition_discovery import WINDOW_AFTER, WINDOW_BEFORE, DiscoveryQueue, gone, wanted
 from pipeline.battle.conditions import FOE_PREFIXES, MOVE_RE, RESTORE_NOTE, ConditionsTracker, status2_confirmed
 from pipeline.battle.doubles import DoublesMixin
 from pipeline.battle.field import FieldTracker, normalize, weather_from_ram
@@ -1304,7 +1304,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
     def _queue_discovery(self, raw: str) -> None:
         """Pair the snapshot before this text with the one now when the text announced a condition whose RAM
         home is unknown."""
-        events = [e for e in self.conditions.start_events if e["kind"] != "confirm_status2"]
+        events = [e for e in self.conditions.start_events
+                  if e["kind"] != "confirm_status2" and wanted(self.profile, e)]
         self.conditions.start_events.clear()
         if not self._snap_ok:
             return

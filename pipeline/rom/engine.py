@@ -40,10 +40,13 @@ ENGINE_FACTS: dict[str, str] = {
                              "(MOVE_TARGET_KINDS: expansion and vanilla share the bits; enum: the 1.15.2 MoveTarget "
                              "names and HandleInputChooseMove screens)",
     "pipeline.battle.state": "BATTLE_TYPE_TRAINER, the nature order, status2 bits by layout (STATUS2_FIELDS / "
-                             "VANILLA_STATUS2_FIELDS; 1.15.2 VOLATILES_FIELDS over the layout's volatiles), "
+                             "VANILLA_STATUS2_FIELDS; 1.15.2 VOLATILES_FIELDS over the layout's volatiles, the "
+                             "text-only conditions' members and timers included), "
                              "BattlePokemon ability width and type slots by layout",
     "pipeline.exec.field": "SURFING_FLAG (PLAYER_AVATAR_FLAG_SURFING)",
     "pipeline.exec.executor": "the trainerbattle command byte",
+    "pipeline.battle.catching": "1.9.3 Cmd_handleballthrow's odds; 1.15.2 on ComputeCaptureOdds (catch_odds_115: "
+                                "sBadgeLevel BADGE_LEVELS, the B_*_CATCH_* configs from data/*_battle_config.json)",
     "pipeline.battle.choose_party": "PICKS (GetMaxBattleEntries) and the CONFIRM / CANCEL menu rows",
     "pipeline.battle.actor": "_ram_traps: gStatuses3 ROOTED 1 << 10 / SKY_DROPPED 1 << 31 and gFieldStatuses "
                              "FAIRY_LOCK 1 << 11 (1.9.3), BATTLE_TYPE_FIRST_BATTLE 1 << 4; engines without gStatuses3 "
@@ -75,7 +78,7 @@ _PREFIX = "pokeemerald-expansion "
 
 
 # engines whose play-side constants (ENGINE_FACTS modules) are ported; the doctor gates the play tools on it
-PLAY_ENGINES = {"pokeemerald-expansion 1.9.3", "pokeemerald"}
+PLAY_ENGINES = {"pokeemerald-expansion 1.9.3", "pokeemerald-expansion 1.15.2", "pokeemerald"}
 
 
 class EngineError(Exception):

@@ -58,6 +58,17 @@ GONE = "not on this engine: its facts are read from the BattlePokemon volatiles"
 def gone(profile, sym: str) -> bool:
     """True when the profile's engine has no `sym` (ENGINE_PRIORS)."""
     return ENGINE_PRIORS.get((getattr(profile, "mechanics", None) or {}).get("engine"), {}).get(sym, 0) is None
+
+
+def wanted(profile, event: dict) -> bool:
+    """False for a start event no symbol of this engine can be found from: a volatile where gStatuses3 is gone (the
+    BattlePokemon volatiles read it, conditions.apply_ram), a side status outside the engine's gSideStatuses priors."""
+    if event.get("kind") == "vol":
+        return not gone(profile, "gStatuses3")
+    side = ENGINE_PRIORS.get((getattr(profile, "mechanics", None) or {}).get("engine"), {}).get("gSideStatuses")
+    return event.get("kind") != "side" or side is None or event.get("name") in side
+
+
 PENDING_TIMERS = ("gDisableStructs", "gSideTimers", "gFieldTimers")
 
 

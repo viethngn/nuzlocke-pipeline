@@ -12,7 +12,9 @@ converts either shape (type/category may be ids or names).
 
 from __future__ import annotations
 
+import functools
 import re
+from types import SimpleNamespace
 
 from pipeline.rom.engine import load_engine_data
 from pipeline.rom.tables import TYPE_NAMES, UNREAD_TARGET, from_layout
@@ -95,7 +97,25 @@ def effect_names(profile=None) -> tuple[dict, dict]:
     for no profile, 1.9.3 and vanilla (tables.from_layout). A name the engine lacks is left out."""
     if not from_layout(profile):
         return MOVE_EFFECT_NAMES, _STAT_EFFECTS
-    ids = load_engine_data("move_effect_ids", profile)["ids"]
+    return _effect_names_of(*_engine_key(profile))
+
+
+def _engine_key(profile) -> tuple:
+    return (getattr(profile, "rom_id", None), getattr(profile, "layout", None),
+            (getattr(profile, "mechanics", None) or {}).get("engine"))
+
+
+# shortcut: cached per (ROM, layout, engine) for the life of the process (rules_for runs on every battle read); a
+# re-extracted engine_patch.json needs a restart, as the reader's badge flags
+@functools.cache
+def _engine_data(name: str, rom_id, layout, engine) -> dict:
+    return load_engine_data(name, SimpleNamespace(rom_id=rom_id, layout=layout,
+                                                  mechanics={"engine": engine} if engine else {}))
+
+
+@functools.cache
+def _effect_names_of(rom_id, layout, engine) -> tuple[dict, dict]:
+    ids = _engine_data("move_effect_ids", rom_id, layout, engine)["ids"]
     return ({ids[n]: w for n, w in _WORDS.items() if n in ids}, {ids[n]: w for n, w in _STAT_NAMES.items() if n in ids})
 
 
@@ -238,6 +258,10 @@ BALL_CONFIGS = {b: f"B_{b.removesuffix('ball').upper()}_BALL_MODIFIER"
                           "heavyball", "dreamball", "sportball", "safariball")}
 
 
+# the catch-odds configs catching.catch_odds_115 reads (1.15.2 ComputeCaptureOdds), as gens
+CATCH_CONFIGS = ("B_INCAPACITATED_CATCH_BONUS", "B_LOW_LEVEL_CATCH_BONUS", "B_MISSING_BADGE_CATCH_MALUS")
+
+
 def crit_ratio(rules: dict) -> float:
     """This ROM's crit multiplier over the calc's own (the calc runs at rules["gen"]); 1.0 when they agree."""
     own = GEN_RULES.get(rules.get("gen"), {}).get("crit_mult")
@@ -250,7 +274,7 @@ def rules_for(profile) -> dict:
     file (1.15.2 on) and no recorded gen -> GEN_LATEST, each GEN_CONFIGS rule at its config's gen and `ball_gens`."""
     mech = profile if isinstance(profile, dict) else getattr(profile, "mechanics", None)
     mech = mech or {}
-    cfg = load_engine_data("battle_config", profile) if "gen" not in mech and from_layout(profile) else None
+    cfg = _engine_data("battle_config", *_engine_key(profile)) if "gen" not in mech and from_layout(profile) else None
     assumed = "gen" not in mech and cfg is None
     gen = int(mech.get("gen", cfg["gen_latest"] if cfg else 9))
     if gen not in GEN_RULES:
@@ -261,6 +285,7 @@ def rules_for(profile) -> dict:
         rules.update({k: GEN_RULES[cv[b]][k] for k, b in GEN_CONFIGS.items() if cv[b] in GEN_RULES})
         rules.update({k: f(cv[b]) for k, (b, f) in CONFIG_RULES.items() if cv[b] in GEN_RULES})
         rules["ball_gens"] = {ball: cv[b] for ball, b in BALL_CONFIGS.items() if cv[b] in GEN_RULES}
+        rules["catch_configs"] = {b: cv[b] for b in CATCH_CONFIGS}
         # a config at a gen GEN_RULES lacks (GEN_1, GEN_2): its rule stays the default gen's, reported, never guessed
         if off := sorted(b for b in (*GEN_CONFIGS.values(), *BALL_CONFIGS.values(),
                                      *(b for b, _ in CONFIG_RULES.values())) if cv[b] not in GEN_RULES):
