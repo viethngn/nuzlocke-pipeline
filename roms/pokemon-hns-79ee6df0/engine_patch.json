@@ -30,6 +30,18 @@
     "B_RIVAL_NAME": 72
    }
   },
+  "metatile_behaviors": {
+   "ids": {
+    "MB_BOOKSHELF_GREEN": 129,
+    "MB_SHOP_SHELF_DEPARTMENT": 130,
+    "MB_SHOP_SHELF_DEPARTMENT_FORWARD": 159,
+    "MB_TALL_GRASS_IMPASSABLE_NORTH": 215,
+    "MB_CAVE_IMPASSABLE_NORTH": 216,
+    "MB_HEADBUTT_TREE": 240,
+    "MB_WATER_NORTH_ARROW_WARP": 241,
+    "MB_BRIDGE_OVER_ICE": 242
+   }
+  },
   "script_cmds": {
    "cmds": {
     "0xe7": {

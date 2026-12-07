@@ -653,7 +653,9 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
                     continue
                 if B.directionally_blocked(r.beh(x, y), r.beh(*b), bname):
                     continue
-                if elev == 3 or (elev == 15 and _dismount_over_bridge(r, (x, y), li, (3,))):
+                # fast water: "the current is too fast" to Surf onto (exp1152 field_control_avatar.c
+                # GetInteractedWaterScript, EventScript_CurrentTooFast); a surfer may still move onto it
+                if r.beh(*b) != B.MB_FAST_WATER and (elev == 3 or (elev == 15 and _dismount_over_bridge(r, (x, y), li, (3,)))):
                     edges.add(nid(li), nid(lb), "gate", "surf", (x, y), s.key)
                 if r.step_ok(b, _OPP[bname]) and (elev != 15 or _dismount_over_bridge(r, (x, y), li)):
                     edges.add(nid(lb), nid(li), "gate", None, b, s.key)
@@ -1238,7 +1240,8 @@ def _keep_cond(old, new):
     return "var"
 
 
-def map_source(rom: RomImage, info, lid: int | None = None, table: int | None = None) -> MapSource:
+def map_source(rom: RomImage, info, lid: int | None = None, table: int | None = None,
+               remap: dict | None = None) -> MapSource:
     """MapSource of map `info` (a MapInfo) from the ROM; with `lid`, built from layout lid of gMapLayouts at `table`
     in place of its header's own (as setmaplayoutindex loads it: pointer and id)."""
     from pipeline.world.mapdata import MAP_HEADER_SIZE
@@ -1247,7 +1250,7 @@ def map_source(rom: RomImage, info, lid: int | None = None, table: int | None = 
     if lid is not None:
         head[0:4] = rom.u32(table + 4 * (lid - 1)).to_bytes(4, "little")
         head[0x12:0x14] = lid.to_bytes(2, "little")
-    md = decode_map_header(rom, bytes(head))
+    md = decode_map_header(rom, bytes(head), remap)
     return MapSource(f"{info.group}.{info.num}", md, read_grid(rom, md), info.mapsec_name)
 
 
@@ -1346,7 +1349,7 @@ def retiled_tiles(rom: RomImage, profile, maps, sources: list[MapSource] | None 
         if table is None or src is None or key not in infos or lid < 1 or not rom.contains(table + 4 * (lid - 1), 4):
             continue
         try:
-            sw = map_source(rom, infos[key], lid, table)
+            sw = map_source(rom, infos[key], lid, table, B.behavior_map(profile))
             md, grid = sw.md, sw.grid
         except Exception:  # noqa: BLE001 - an unreadable layout opens nothing
             continue
@@ -1423,7 +1426,8 @@ def extra_edges(path) -> list[dict]:
 
 def build_graph(rom: RomImage, profile, maps, extra: list[dict] | None = None) -> Graph:
     """The world graph of a ROM. `maps` is `extract.maps.list_maps(...)`; `extra`: the ROM's extra_edges records."""
-    sources = [map_source(rom, m) for m in maps]
+    remap = B.behavior_map(profile)
+    sources = [map_source(rom, m, remap=remap) for m in maps]
     # a map whose scripts load another layout on every entry is built from it (the base layout is never seen)
     layouts = always_layouts(rom, profile, maps)
     table = layout_table(rom, sources) if layouts else None
@@ -1434,7 +1438,7 @@ def build_graph(rom: RomImage, profile, maps, extra: list[dict] | None = None) -
         lid = layouts[key]
         if table is not None and lid >= 1 and rom.contains(table + 4 * (lid - 1), 4):
             try:
-                sources[i] = map_source(rom, m, lid, table)
+                sources[i] = map_source(rom, m, lid, table, remap)
                 continue
             except Exception:  # noqa: BLE001 - an unreadable layout keeps the base one
                 pass

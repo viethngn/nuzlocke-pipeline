@@ -37,7 +37,8 @@ STUBS = ("string.h", "stdlib.h", "map_groups.h", "constants/map_groups.h", "cons
 HEADERS = ("global.h", "pokemon.h", "move.h", "item.h", "data.h", "wild_encounter.h", "battle.h", "battle_main.h",
            "battle_message.h", "fpmath.h", "constants/expansion.h", "constants/flags.h", "constants/rtc.h",
            "constants/battle_string_ids.h", "constants/battle_script_commands.h", "constants/battle_move_effects.h",
-           "constants/hold_effects.h", "constants/item.h", "constants/difficulty.h", "field_move.h")
+           "constants/hold_effects.h", "constants/item.h", "constants/difficulty.h", "field_move.h",
+           "constants/metatile_behaviors.h")
 
 
 def _sz(st: str, f: str) -> str:
@@ -423,6 +424,10 @@ def generate(src: Path, game: str) -> tuple[str, str, dict, dict[str, dict]]:
             "placeholders": {"B_" + k[len("B_TXT_"):]: v for k, v in p.values({n: n for n in txt}).items()}}
         for name, (key, enum) in ENUM_FILES.items():
             data[name] = {"source": src_line(f"enum {enum}"), key: p.enum_values(enum)}
+        # MB_UNUSED_* are left out: a fork fills those slots (a patch only adds keys)
+        mbs = dict.fromkeys(re.findall(r"\b(MB_\w+)\b", (src / "include/constants/metatile_behaviors.h").read_text()))
+        data["metatile_behaviors"] = {"source": src_line("include/constants/metatile_behaviors.h, MB_UNUSED_* left out"),
+                                      "ids": p.values({n: n for n in mbs if not n.startswith("MB_UNUSED")})}
         data["battle_config"] = {"source": src_line("include/config/battle.h B_* generation configs, as generation "
                                                     "numbers (GEN_N + 1); gen_latest is GEN_LATEST's"),
                                  **p.values({"gen_latest": "GEN_LATEST + 1"}),

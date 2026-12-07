@@ -15,7 +15,9 @@ DATA_DIR = Path(__file__).resolve().parent / "data"
 # module -> what it holds from ENGINE (the inventory of ruling 7; a new engine constant adds its line here)
 ENGINE_FACTS: dict[str, str] = {
     "pipeline.rom.charmap": "the English character map and text control codes (charmap.txt, src/text.c)",
-    "pipeline.world.behaviors": "metatile behaviour ids (include/constants/metatile_behaviors.h)",
+    "pipeline.world.behaviors": "metatile behaviour ids (include/constants/metatile_behaviors.h); 1.15.2 on, the "
+                                "behaviours 1.9.3 lacks from data/*_metatile_behaviors.json and the engine patch "
+                                "(behavior_map; MapData.behavior returns them as EXT | id)",
     "pipeline.rom.tables": "MoveInfo / SpeciesInfo / ItemInfo offsets and the type chart; EFFECT_* names (data/*_move_effects.json); "
                            "type ids by layout (type_names, type_list); vanilla EFFECT_* -> MOVE_EFFECT_* secondaries "
                            "(VANILLA_SECONDARY)",
