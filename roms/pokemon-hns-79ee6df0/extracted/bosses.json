@@ -71,8 +71,58 @@
    "boss": "pryce-410"
   },
   {
-   "id": "badge-9",
+   "id": "badge-8",
    "index": 7,
+   "kind": "badge",
+   "badge": 8,
+   "flag": 2183,
+   "cap": 45,
+   "cap_source": "computed",
+   "boss": "clair-422"
+  },
+  {
+   "id": "elite-four-1",
+   "index": 8,
+   "kind": "elite_four",
+   "cap": 50,
+   "cap_source": "computed",
+   "boss": "will-433"
+  },
+  {
+   "id": "elite-four-2",
+   "index": 9,
+   "kind": "elite_four",
+   "cap": 52,
+   "cap_source": "computed",
+   "boss": "koga-439"
+  },
+  {
+   "id": "elite-four-3",
+   "index": 10,
+   "kind": "elite_four",
+   "cap": 54,
+   "cap_source": "computed",
+   "boss": "bruno-435"
+  },
+  {
+   "id": "elite-four-4",
+   "index": 11,
+   "kind": "elite_four",
+   "cap": 55,
+   "cap_source": "computed",
+   "boss": "karen-437"
+  },
+  {
+   "id": "champion",
+   "index": 12,
+   "kind": "champion",
+   "cap": 56,
+   "cap_source": "computed",
+   "boss": "lance-441"
+  },
+  {
+   "id": "badge-9",
+   "index": 13,
    "kind": "badge",
    "badge": 9,
    "flag": 2184,
@@ -82,7 +132,7 @@
   },
   {
    "id": "badge-10",
-   "index": 8,
+   "index": 14,
    "kind": "badge",
    "badge": 10,
    "flag": 2185,
@@ -92,7 +142,7 @@
   },
   {
    "id": "badge-11",
-   "index": 9,
+   "index": 15,
    "kind": "badge",
    "badge": 11,
    "flag": 2186,
@@ -102,7 +152,7 @@
   },
   {
    "id": "badge-12",
-   "index": 10,
+   "index": 16,
    "kind": "badge",
    "badge": 12,
    "flag": 2187,
@@ -112,7 +162,7 @@
   },
   {
    "id": "badge-13",
-   "index": 11,
+   "index": 17,
    "kind": "badge",
    "badge": 13,
    "flag": 2188,
@@ -122,7 +172,7 @@
   },
   {
    "id": "badge-14",
-   "index": 12,
+   "index": 18,
    "kind": "badge",
    "badge": 14,
    "flag": 2189,
@@ -132,7 +182,7 @@
   },
   {
    "id": "badge-15",
-   "index": 13,
+   "index": 19,
    "kind": "badge",
    "badge": 15,
    "flag": 2190,
@@ -142,37 +192,13 @@
   },
   {
    "id": "badge-16",
-   "index": 14,
+   "index": 20,
    "kind": "badge",
    "badge": 16,
    "flag": 2191,
    "cap": 69,
    "cap_source": "computed",
    "boss": "blue-431"
-  },
-  {
-   "id": "elite-four-1",
-   "index": 15,
-   "kind": "elite_four",
-   "cap": 93,
-   "cap_source": "computed",
-   "boss": "red-464"
-  },
-  {
-   "id": "elite-four-2",
-   "index": 16,
-   "kind": "elite_four",
-   "cap": 95,
-   "cap_source": "computed",
-   "boss": "red-650"
-  },
-  {
-   "id": "champion",
-   "index": 17,
-   "kind": "champion",
-   "cap": 56,
-   "cap_source": "computed",
-   "boss": "lance-441"
   }
  ],
  "bosses": [
@@ -3460,6 +3486,375 @@
    ]
   },
   {
+   "id": "clair-422",
+   "kind": "gym",
+   "trainer": 422,
+   "name": "Clair",
+   "class_name": "Leader",
+   "maps": [
+    "10.2"
+   ],
+   "segment": "badge-8",
+   "cap": 45,
+   "team": [
+    {
+     "species": 148,
+     "species_name": "Dragonair",
+     "level": 42,
+     "moves": [
+      86,
+      85,
+      53,
+      525
+     ],
+     "move_names": [
+      "Thunder Wave",
+      "Thunderbolt",
+      "Flamethrower",
+      "Dragon Tail"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 24,
+      "atk": 24,
+      "def": 24,
+      "spe": 24,
+      "spa": 24,
+      "spd": 24
+     }
+    },
+    {
+     "species": 130,
+     "species_name": "Gyarados",
+     "level": 43,
+     "moves": [
+      44,
+      127,
+      19,
+      423
+     ],
+     "move_names": [
+      "Bite",
+      "Waterfall",
+      "Fly",
+      "Ice Fang"
+     ],
+     "computed_moves": false,
+     "item": 469,
+     "item_name": "Focus Band",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 24,
+      "atk": 24,
+      "def": 24,
+      "spe": 24,
+      "spa": 24,
+      "spd": 24
+     }
+    },
+    {
+     "species": 131,
+     "species_name": "Lapras",
+     "level": 43,
+     "moves": [
+      362,
+      58,
+      34,
+      156
+     ],
+     "move_names": [
+      "Brine",
+      "Ice Beam",
+      "Body Slam",
+      "Rest"
+     ],
+     "computed_moves": false,
+     "item": 515,
+     "item_name": "Chesto Berry",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 24,
+      "atk": 24,
+      "def": 24,
+      "spe": 24,
+      "spa": 24,
+      "spd": 24
+     }
+    },
+    {
+     "species": 1373,
+     "species_name": "Dudunsparce",
+     "level": 44,
+     "moves": [
+      137,
+      246,
+      156,
+      398
+     ],
+     "move_names": [
+      "Glare",
+      "Ancient Power",
+      "Rest",
+      "Poison Jab"
+     ],
+     "computed_moves": false,
+     "item": 523,
+     "item_name": "Sitrus Berry",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 24,
+      "atk": 24,
+      "def": 24,
+      "spe": 24,
+      "spa": 24,
+      "spd": 24
+     }
+    },
+    {
+     "species": 230,
+     "species_name": "Kingdra",
+     "level": 45,
+     "moves": [
+      97,
+      57,
+      63,
+      406
+     ],
+     "move_names": [
+      "Agility",
+      "Surf",
+      "Hyper Beam",
+      "Dragon Pulse"
+     ],
+     "computed_moves": false,
+     "item": 472,
+     "item_name": "Leftovers",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 24,
+      "atk": 24,
+      "def": 24,
+      "spe": 24,
+      "spa": 24,
+      "spd": 24
+     }
+    }
+   ]
+  },
+  {
+   "id": "clair-423",
+   "kind": "gym",
+   "trainer": 423,
+   "name": "Clair",
+   "class_name": "Leader",
+   "maps": [
+    "18.4"
+   ],
+   "segment": null,
+   "cap": null,
+   "team": [
+    {
+     "species": 148,
+     "species_name": "Dragonair",
+     "level": 64,
+     "moves": [
+      86,
+      85,
+      401,
+      407
+     ],
+     "move_names": [
+      "Thunder Wave",
+      "Thunderbolt",
+      "Aqua Tail",
+      "Dragon Rush"
+     ],
+     "computed_moves": false,
+     "item": 441,
+     "item_name": "Metal Coat",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 24,
+      "atk": 24,
+      "def": 24,
+      "spe": 24,
+      "spa": 24,
+      "spd": 24
+     }
+    },
+    {
+     "species": 130,
+     "species_name": "Gyarados",
+     "level": 63,
+     "moves": [
+      242,
+      57,
+      19,
+      349
+     ],
+     "move_names": [
+      "Crunch",
+      "Surf",
+      "Fly",
+      "Dragon Dance"
+     ],
+     "computed_moves": false,
+     "item": 469,
+     "item_name": "Focus Band",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 24,
+      "atk": 24,
+      "def": 24,
+      "spe": 24,
+      "spa": 24,
+      "spd": 24
+     }
+    },
+    {
+     "species": 1373,
+     "species_name": "Dudunsparce",
+     "level": 63,
+     "moves": [
+      281,
+      137,
+      398,
+      813
+     ],
+     "move_names": [
+      "Yawn",
+      "Glare",
+      "Poison Jab",
+      "Hyper Drill"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 24,
+      "atk": 24,
+      "def": 24,
+      "spe": 24,
+      "spa": 24,
+      "spd": 24
+     }
+    },
+    {
+     "species": 372,
+     "species_name": "Shelgon",
+     "level": 64,
+     "moves": [
+      86,
+      428,
+      53,
+      337
+     ],
+     "move_names": [
+      "Thunder Wave",
+      "Zen Headbutt",
+      "Flamethrower",
+      "Dragon Claw"
+     ],
+     "computed_moves": false,
+     "item": 523,
+     "item_name": "Sitrus Berry",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 24,
+      "atk": 24,
+      "def": 24,
+      "spe": 24,
+      "spa": 24,
+      "spd": 24
+     }
+    },
+    {
+     "species": 149,
+     "species_name": "Dragonite",
+     "level": 65,
+     "moves": [
+      97,
+      87,
+      406,
+      63
+     ],
+     "move_names": [
+      "Agility",
+      "Thunder",
+      "Dragon Pulse",
+      "Hyper Beam"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 24,
+      "atk": 24,
+      "def": 24,
+      "spe": 24,
+      "spa": 24,
+      "spd": 24
+     }
+    },
+    {
+     "species": 230,
+     "species_name": "Kingdra",
+     "level": 65,
+     "moves": [
+      349,
+      56,
+      58,
+      406
+     ],
+     "move_names": [
+      "Dragon Dance",
+      "Hydro Pump",
+      "Ice Beam",
+      "Dragon Pulse"
+     ],
+     "computed_moves": false,
+     "item": 472,
+     "item_name": "Leftovers",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 24,
+      "atk": 24,
+      "def": 24,
+      "spe": 24,
+      "spa": 24,
+      "spd": 24
+     }
+    }
+   ]
+  },
+  {
    "id": "brock-424",
    "kind": "gym",
    "trainer": 424,
@@ -5267,6 +5662,1482 @@
    "placed": false
   },
   {
+   "id": "will-433",
+   "kind": "elite_four",
+   "trainer": 433,
+   "name": "Will",
+   "class_name": "Elite Four",
+   "maps": [
+    "21.1"
+   ],
+   "segment": "elite-four-1",
+   "cap": 50,
+   "team": [
+    {
+     "species": 203,
+     "species_name": "Girafarig",
+     "level": 48,
+     "moves": [
+      428,
+      417,
+      97,
+      226
+     ],
+     "move_names": [
+      "Zen Headbutt",
+      "Nasty Plot",
+      "Agility",
+      "Baton Pass"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 199,
+     "species_name": "Slowking",
+     "level": 49,
+     "moves": [
+      133,
+      7,
+      57,
+      94
+     ],
+     "move_names": [
+      "Amnesia",
+      "Fire Punch",
+      "Surf",
+      "Psychic"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 196,
+     "species_name": "Espeon",
+     "level": 48,
+     "moves": [
+      94,
+      247,
+      115,
+      29
+     ],
+     "move_names": [
+      "Psychic",
+      "Shadow Ball",
+      "Reflect",
+      "Headbutt"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 80,
+     "species_name": "Slowbro",
+     "level": 49,
+     "moves": [
+      174,
+      249,
+      34,
+      428
+     ],
+     "move_names": [
+      "Curse",
+      "Rock Smash",
+      "Body Slam",
+      "Zen Headbutt"
+     ],
+     "computed_moves": false,
+     "item": 462,
+     "item_name": "Quick Claw",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 178,
+     "species_name": "Xatu",
+     "level": 50,
+     "moves": [
+      403,
+      105,
+      109,
+      94
+     ],
+     "move_names": [
+      "Air Slash",
+      "Recover",
+      "Confuse Ray",
+      "Psychic"
+     ],
+     "computed_moves": false,
+     "item": 435,
+     "item_name": "Twisted Spoon",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    }
+   ]
+  },
+  {
+   "id": "will-434",
+   "kind": "elite_four",
+   "trainer": 434,
+   "name": "Will",
+   "class_name": "Elite Four",
+   "maps": [
+    "21.1"
+   ],
+   "segment": null,
+   "cap": null,
+   "team": [
+    {
+     "species": 282,
+     "species_name": "Gardevoir",
+     "level": 66,
+     "moves": [
+      94,
+      304,
+      585,
+      115
+     ],
+     "move_names": [
+      "Psychic",
+      "Hyper Voice",
+      "Moonblast",
+      "Reflect"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 124,
+     "species_name": "Jynx",
+     "level": 67,
+     "moves": [
+      59,
+      94,
+      195,
+      47
+     ],
+     "move_names": [
+      "Blizzard",
+      "Psychic",
+      "Perish Song",
+      "Sing"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 103,
+     "species_name": "Exeggutor",
+     "level": 67,
+     "moves": [
+      246,
+      79,
+      138,
+      135
+     ],
+     "move_names": [
+      "Ancient Power",
+      "Sleep Powder",
+      "Dream Eater",
+      "Soft-Boiled"
+     ],
+     "computed_moves": false,
+     "item": 523,
+     "item_name": "Sitrus Berry",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 326,
+     "species_name": "Grumpig",
+     "level": 67,
+     "moves": [
+      298,
+      408,
+      173,
+      156
+     ],
+     "move_names": [
+      "Teeter Dance",
+      "Power Gem",
+      "Snore",
+      "Rest"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 80,
+     "species_name": "Slowbro",
+     "level": 66,
+     "moves": [
+      7,
+      174,
+      89,
+      428
+     ],
+     "move_names": [
+      "Fire Punch",
+      "Curse",
+      "Earthquake",
+      "Zen Headbutt"
+     ],
+     "computed_moves": false,
+     "item": 462,
+     "item_name": "Quick Claw",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 178,
+     "species_name": "Xatu",
+     "level": 68,
+     "moves": [
+      248,
+      403,
+      109,
+      182
+     ],
+     "move_names": [
+      "Future Sight",
+      "Air Slash",
+      "Confuse Ray",
+      "Protect"
+     ],
+     "computed_moves": false,
+     "item": 472,
+     "item_name": "Leftovers",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    }
+   ]
+  },
+  {
+   "id": "bruno-435",
+   "kind": "elite_four",
+   "trainer": 435,
+   "name": "Bruno",
+   "class_name": "Elite Four",
+   "maps": [
+    "21.3"
+   ],
+   "segment": "elite-four-3",
+   "cap": 54,
+   "team": [
+    {
+     "species": 107,
+     "species_name": "Hitmonchan",
+     "level": 53,
+     "moves": [
+      370,
+      228,
+      146,
+      9
+     ],
+     "move_names": [
+      "Close Combat",
+      "Pursuit",
+      "Dizzy Punch",
+      "Thunder Punch"
+     ],
+     "computed_moves": false,
+     "item": 471,
+     "item_name": "Scope Lens",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 214,
+     "species_name": "Heracross",
+     "level": 52,
+     "moves": [
+      370,
+      224,
+      36,
+      89
+     ],
+     "move_names": [
+      "Close Combat",
+      "Megahorn",
+      "Take Down",
+      "Earthquake"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 106,
+     "species_name": "Hitmonlee",
+     "level": 53,
+     "moves": [
+      299,
+      96,
+      179,
+      136
+     ],
+     "move_names": [
+      "Blaze Kick",
+      "Meditate",
+      "Reversal",
+      "High Jump Kick"
+     ],
+     "computed_moves": false,
+     "item": 425,
+     "item_name": "Silk Scarf",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 208,
+     "species_name": "Steelix",
+     "level": 53,
+     "moves": [
+      242,
+      89,
+      444,
+      231
+     ],
+     "move_names": [
+      "Crunch",
+      "Earthquake",
+      "Stone Edge",
+      "Iron Tail"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 68,
+     "species_name": "Machamp",
+     "level": 54,
+     "moves": [
+      157,
+      7,
+      233,
+      238
+     ],
+     "move_names": [
+      "Rock Slide",
+      "Fire Punch",
+      "Vital Throw",
+      "Cross Chop"
+     ],
+     "computed_moves": false,
+     "item": 431,
+     "item_name": "Black Belt",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    }
+   ]
+  },
+  {
+   "id": "bruno-436",
+   "kind": "elite_four",
+   "trainer": 436,
+   "name": "Bruno",
+   "class_name": "Elite Four",
+   "maps": [
+    "21.3"
+   ],
+   "segment": null,
+   "cap": null,
+   "team": [
+    {
+     "species": 208,
+     "species_name": "Steelix",
+     "level": 67,
+     "moves": [
+      242,
+      89,
+      153,
+      231
+     ],
+     "move_names": [
+      "Crunch",
+      "Earthquake",
+      "Explosion",
+      "Iron Tail"
+     ],
+     "computed_moves": false,
+     "item": 462,
+     "item_name": "Quick Claw",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 62,
+     "species_name": "Poliwrath",
+     "level": 68,
+     "moves": [
+      66,
+      59,
+      56,
+      94
+     ],
+     "move_names": [
+      "Submission",
+      "Blizzard",
+      "Hydro Pump",
+      "Psychic"
+     ],
+     "computed_moves": false,
+     "item": 471,
+     "item_name": "Scope Lens",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 214,
+     "species_name": "Heracross",
+     "level": 67,
+     "moves": [
+      370,
+      224,
+      179,
+      89
+     ],
+     "move_names": [
+      "Close Combat",
+      "Megahorn",
+      "Reversal",
+      "Earthquake"
+     ],
+     "computed_moves": false,
+     "item": 462,
+     "item_name": "Quick Claw",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 297,
+     "species_name": "Hariyama",
+     "level": 68,
+     "moves": [
+      187,
+      265,
+      264,
+      69
+     ],
+     "move_names": [
+      "Belly Drum",
+      "Smelling Salts",
+      "Focus Punch",
+      "Seismic Toss"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 237,
+     "species_name": "Hitmontop",
+     "level": 67,
+     "moves": [
+      167,
+      24,
+      91,
+      228
+     ],
+     "move_names": [
+      "Triple Kick",
+      "Double Kick",
+      "Dig",
+      "Pursuit"
+     ],
+     "computed_moves": false,
+     "item": 471,
+     "item_name": "Scope Lens",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 68,
+     "species_name": "Machamp",
+     "level": 68,
+     "moves": [
+      157,
+      89,
+      34,
+      238
+     ],
+     "move_names": [
+      "Rock Slide",
+      "Earthquake",
+      "Body Slam",
+      "Cross Chop"
+     ],
+     "computed_moves": false,
+     "item": 472,
+     "item_name": "Leftovers",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    }
+   ]
+  },
+  {
+   "id": "karen-437",
+   "kind": "elite_four",
+   "trainer": 437,
+   "name": "Karen",
+   "class_name": "Elite Four",
+   "maps": [
+    "21.4"
+   ],
+   "segment": "elite-four-4",
+   "cap": 55,
+   "team": [
+    {
+     "species": 197,
+     "species_name": "Umbreon",
+     "level": 54,
+     "moves": [
+      185,
+      104,
+      226,
+      236
+     ],
+     "move_names": [
+      "Feint Attack",
+      "Double Team",
+      "Baton Pass",
+      "Moonlight"
+     ],
+     "computed_moves": false,
+     "item": 523,
+     "item_name": "Sitrus Berry",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 94,
+     "species_name": "Gengar",
+     "level": 53,
+     "moves": [
+      247,
+      95,
+      138,
+      109
+     ],
+     "move_names": [
+      "Shadow Ball",
+      "Hypnosis",
+      "Dream Eater",
+      "Confuse Ray"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 45,
+     "species_name": "Vileplume",
+     "level": 53,
+     "moves": [
+      79,
+      202,
+      73,
+      164
+     ],
+     "move_names": [
+      "Sleep Powder",
+      "Giga Drain",
+      "Leech Seed",
+      "Substitute"
+     ],
+     "computed_moves": false,
+     "item": 472,
+     "item_name": "Leftovers",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 430,
+     "species_name": "Honchkrow",
+     "level": 53,
+     "moves": [
+      403,
+      185,
+      211,
+      114
+     ],
+     "move_names": [
+      "Air Slash",
+      "Feint Attack",
+      "Steel Wing",
+      "Haze"
+     ],
+     "computed_moves": false,
+     "item": 434,
+     "item_name": "Sharp Beak",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 229,
+     "species_name": "Houndoom",
+     "level": 55,
+     "moves": [
+      53,
+      242,
+      231,
+      179
+     ],
+     "move_names": [
+      "Flamethrower",
+      "Crunch",
+      "Iron Tail",
+      "Reversal"
+     ],
+     "computed_moves": false,
+     "item": 440,
+     "item_name": "Black Glasses",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    }
+   ]
+  },
+  {
+   "id": "karen-438",
+   "kind": "elite_four",
+   "trainer": 438,
+   "name": "Karen",
+   "class_name": "Elite Four",
+   "maps": [
+    "21.4"
+   ],
+   "segment": null,
+   "cap": null,
+   "team": [
+    {
+     "species": 197,
+     "species_name": "Umbreon",
+     "level": 68,
+     "moves": [
+      74,
+      247,
+      237,
+      226
+     ],
+     "move_names": [
+      "Growth",
+      "Shadow Ball",
+      "Hidden Power",
+      "Baton Pass"
+     ],
+     "computed_moves": false,
+     "item": 523,
+     "item_name": "Sitrus Berry",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 461,
+     "species_name": "Weavile",
+     "level": 67,
+     "moves": [
+      468,
+      232,
+      400,
+      419
+     ],
+     "move_names": [
+      "Hone Claws",
+      "Metal Claw",
+      "Night Slash",
+      "Avalanche"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 53,
+     "species_name": "Persian",
+     "level": 68,
+     "moves": [
+      163,
+      372,
+      231,
+      583
+     ],
+     "move_names": [
+      "Slash",
+      "Assurance",
+      "Iron Tail",
+      "Play Rough"
+     ],
+     "computed_moves": false,
+     "item": 471,
+     "item_name": "Scope Lens",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 430,
+     "species_name": "Honchkrow",
+     "level": 68,
+     "moves": [
+      403,
+      399,
+      207,
+      417
+     ],
+     "move_names": [
+      "Air Slash",
+      "Dark Pulse",
+      "Swagger",
+      "Nasty Plot"
+     ],
+     "computed_moves": false,
+     "item": 434,
+     "item_name": "Sharp Beak",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 359,
+     "species_name": "Absol",
+     "level": 67,
+     "moves": [
+      427,
+      421,
+      195,
+      163
+     ],
+     "move_names": [
+      "Psycho Cut",
+      "Shadow Claw",
+      "Perish Song",
+      "Slash"
+     ],
+     "computed_moves": false,
+     "item": 472,
+     "item_name": "Leftovers",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 229,
+     "species_name": "Houndoom",
+     "level": 69,
+     "moves": [
+      53,
+      242,
+      231,
+      237
+     ],
+     "move_names": [
+      "Flamethrower",
+      "Crunch",
+      "Iron Tail",
+      "Hidden Power"
+     ],
+     "computed_moves": false,
+     "item": 426,
+     "item_name": "Charcoal",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    }
+   ]
+  },
+  {
+   "id": "koga-439",
+   "kind": "elite_four",
+   "trainer": 439,
+   "name": "Koga",
+   "class_name": "Elite Four",
+   "maps": [
+    "21.2"
+   ],
+   "segment": "elite-four-2",
+   "cap": 52,
+   "team": [
+    {
+     "species": 168,
+     "species_name": "Ariados",
+     "level": 50,
+     "moves": [
+      224,
+      202,
+      104,
+      92
+     ],
+     "move_names": [
+      "Megahorn",
+      "Giga Drain",
+      "Double Team",
+      "Toxic"
+     ],
+     "computed_moves": false,
+     "item": 465,
+     "item_name": "King'S Rock",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 211,
+     "species_name": "Qwilfish",
+     "level": 51,
+     "moves": [
+      401,
+      92,
+      182,
+      398
+     ],
+     "move_names": [
+      "Aqua Tail",
+      "Toxic",
+      "Protect",
+      "Poison Jab"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 89,
+     "species_name": "Muk",
+     "level": 50,
+     "moves": [
+      107,
+      126,
+      441,
+      92
+     ],
+     "move_names": [
+      "Minimize",
+      "Fire Blast",
+      "Gunk Shot",
+      "Toxic"
+     ],
+     "computed_moves": false,
+     "item": 472,
+     "item_name": "Leftovers",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 49,
+     "species_name": "Venomoth",
+     "level": 51,
+     "moves": [
+      141,
+      94,
+      305,
+      79
+     ],
+     "move_names": [
+      "Leech Life",
+      "Psychic",
+      "Poison Fang",
+      "Sleep Powder"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 169,
+     "species_name": "Crobat",
+     "level": 52,
+     "moves": [
+      104,
+      92,
+      44,
+      109
+     ],
+     "move_names": [
+      "Double Team",
+      "Toxic",
+      "Bite",
+      "Confuse Ray"
+     ],
+     "computed_moves": false,
+     "item": 459,
+     "item_name": "Bright Powder",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    }
+   ]
+  },
+  {
+   "id": "koga-440",
+   "kind": "elite_four",
+   "trainer": 440,
+   "name": "Koga",
+   "class_name": "Elite Four",
+   "maps": [
+    "21.2"
+   ],
+   "segment": null,
+   "cap": null,
+   "team": [
+    {
+     "species": 73,
+     "species_name": "Tentacruel",
+     "level": 67,
+     "moves": [
+      127,
+      59,
+      482,
+      156
+     ],
+     "move_names": [
+      "Waterfall",
+      "Blizzard",
+      "Sludge Wave",
+      "Rest"
+     ],
+     "computed_moves": false,
+     "item": 515,
+     "item_name": "Chesto Berry",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 89,
+     "species_name": "Muk",
+     "level": 67,
+     "moves": [
+      107,
+      126,
+      441,
+      92
+     ],
+     "move_names": [
+      "Minimize",
+      "Fire Blast",
+      "Gunk Shot",
+      "Toxic"
+     ],
+     "computed_moves": false,
+     "item": 472,
+     "item_name": "Leftovers",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 317,
+     "species_name": "Swalot",
+     "level": 67,
+     "moves": [
+      256,
+      254,
+      133,
+      255
+     ],
+     "move_names": [
+      "Swallow",
+      "Stockpile",
+      "Amnesia",
+      "Spit Up"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 34,
+     "species_name": "Nidoking",
+     "level": 67,
+     "moves": [
+      142,
+      126,
+      57,
+      89
+     ],
+     "move_names": [
+      "Lovely Kiss",
+      "Fire Blast",
+      "Surf",
+      "Earthquake"
+     ],
+     "computed_moves": false,
+     "item": 462,
+     "item_name": "Quick Claw",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 49,
+     "species_name": "Venomoth",
+     "level": 67,
+     "moves": [
+      318,
+      324,
+      94,
+      48
+     ],
+     "move_names": [
+      "Silver Wind",
+      "Signal Beam",
+      "Psychic",
+      "Supersonic"
+     ],
+     "computed_moves": false,
+     "item": 459,
+     "item_name": "Bright Powder",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 169,
+     "species_name": "Crobat",
+     "level": 68,
+     "moves": [
+      440,
+      403,
+      92,
+      109
+     ],
+     "move_names": [
+      "Cross Poison",
+      "Air Slash",
+      "Toxic",
+      "Confuse Ray"
+     ],
+     "computed_moves": false,
+     "item": 472,
+     "item_name": "Leftovers",
+     "ability": null,
+     "ability_name": null,
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    }
+   ]
+  },
+  {
    "id": "lance-441",
    "kind": "champion",
    "trainer": 441,
@@ -5909,8 +7780,8 @@
    "maps": [
     "5.3"
    ],
-   "segment": "badge-9",
-   "cap": 66,
+   "segment": "badge-8",
+   "cap": 45,
    "variant": {
     "starter": "Totodile",
     "player_gender": "female"
@@ -6082,8 +7953,8 @@
    "maps": [
     "24.55"
    ],
-   "segment": "badge-9",
-   "cap": 66,
+   "segment": "elite-four-1",
+   "cap": 50,
    "variant": {
     "starter": "Totodile",
     "player_gender": "female"
@@ -6928,8 +8799,8 @@
    "maps": [
     "5.3"
    ],
-   "segment": "badge-9",
-   "cap": 66,
+   "segment": "badge-8",
+   "cap": 45,
    "variant": {
     "starter": "Chikorita",
     "player_gender": "female"
@@ -7101,8 +8972,8 @@
    "maps": [
     "24.55"
    ],
-   "segment": "badge-9",
-   "cap": 66,
+   "segment": "elite-four-1",
+   "cap": 50,
    "variant": {
     "starter": "Chikorita",
     "player_gender": "female"
@@ -7947,8 +9818,8 @@
    "maps": [
     "5.3"
    ],
-   "segment": "badge-9",
-   "cap": 66,
+   "segment": "badge-8",
+   "cap": 45,
    "variant": {
     "starter": "Cyndaquil",
     "player_gender": "female"
@@ -8120,8 +9991,8 @@
    "maps": [
     "24.55"
    ],
-   "segment": "badge-9",
-   "cap": 66,
+   "segment": "elite-four-1",
+   "cap": 50,
    "variant": {
     "starter": "Cyndaquil",
     "player_gender": "female"
@@ -8724,37 +10595,34 @@
    ]
   },
   {
-   "id": "red-464",
-   "kind": "elite_four",
-   "trainer": 464,
-   "name": "Red",
-   "class_name": "Pkmn Trainer",
-   "maps": [
-    "24.79",
-    "24.80"
-   ],
-   "segment": "elite-four-1",
-   "cap": 93,
+   "id": "clair-561",
+   "kind": "gym",
+   "trainer": 561,
+   "name": "Clair",
+   "class_name": "Leader",
+   "maps": [],
+   "segment": null,
+   "cap": null,
    "team": [
     {
-     "species": 1487,
-     "species_name": "Pikachu",
-     "level": 93,
+     "species": 148,
+     "species_name": "Dragonair",
+     "level": 52,
      "moves": [
+      86,
       85,
-      57,
-      231,
-      104
+      53,
+      231
      ],
      "move_names": [
+      "Thunder Wave",
       "Thunderbolt",
-      "Surf",
-      "Iron Tail",
-      "Double Team"
+      "Flamethrower",
+      "Iron Tail"
      ],
      "computed_moves": false,
-     "item": 392,
-     "item_name": "Light Ball",
+     "item": 441,
+     "item_name": "Metal Coat",
      "ability": null,
      "ability_name": null,
      "nature": "Hardy",
@@ -8768,20 +10636,20 @@
      }
     },
     {
-     "species": 143,
-     "species_name": "Snorlax",
-     "level": 77,
+     "species": 230,
+     "species_name": "Kingdra",
+     "level": 56,
      "moves": [
-      187,
-      174,
-      484,
-      89
+      97,
+      56,
+      58,
+      225
      ],
      "move_names": [
-      "Belly Drum",
-      "Curse",
-      "Heavy Slam",
-      "Earthquake"
+      "Agility",
+      "Hydro Pump",
+      "Ice Beam",
+      "Dragon Breath"
      ],
      "computed_moves": false,
      "item": 472,
@@ -8799,117 +10667,24 @@
      }
     },
     {
-     "species": 6,
-     "species_name": "Charizard",
-     "level": 79,
+     "species": 149,
+     "species_name": "Dragonite",
+     "level": 60,
      "moves": [
-      126,
-      332,
-      200,
-      211
+      97,
+      87,
+      406,
+      63
      ],
      "move_names": [
-      "Fire Blast",
-      "Aerial Ace",
-      "Outrage",
-      "Steel Wing"
+      "Agility",
+      "Thunder",
+      "Dragon Pulse",
+      "Hyper Beam"
      ],
      "computed_moves": false,
-     "item": 426,
-     "item_name": "Charcoal",
-     "ability": null,
-     "ability_name": null,
-     "nature": "Hardy",
-     "ivs": {
-      "hp": 31,
-      "atk": 31,
-      "def": 31,
-      "spe": 31,
-      "spa": 31,
-      "spd": 31
-     }
-    },
-    {
-     "species": 3,
-     "species_name": "Venusaur",
-     "level": 79,
-     "moves": [
-      572,
-      38,
-      79,
-      73
-     ],
-     "move_names": [
-      "Petal Blizzard",
-      "Double-Edge",
-      "Sleep Powder",
-      "Leech Seed"
-     ],
-     "computed_moves": false,
-     "item": 429,
-     "item_name": "Miracle Seed",
-     "ability": null,
-     "ability_name": null,
-     "nature": "Hardy",
-     "ivs": {
-      "hp": 31,
-      "atk": 31,
-      "def": 31,
-      "spe": 31,
-      "spa": 31,
-      "spd": 31
-     }
-    },
-    {
-     "species": 9,
-     "species_name": "Blastoise",
-     "level": 79,
-     "moves": [
-      58,
-      56,
-      130,
-      89
-     ],
-     "move_names": [
-      "Ice Beam",
-      "Hydro Pump",
-      "Skull Bash",
-      "Earthquake"
-     ],
-     "computed_moves": false,
-     "item": 462,
-     "item_name": "Quick Claw",
-     "ability": null,
-     "ability_name": null,
-     "nature": "Hardy",
-     "ivs": {
-      "hp": 31,
-      "atk": 31,
-      "def": 31,
-      "spe": 31,
-      "spa": 31,
-      "spd": 31
-     }
-    },
-    {
-     "species": 196,
-     "species_name": "Espeon",
-     "level": 80,
-     "moves": [
-      94,
-      247,
-      237,
-      234
-     ],
-     "move_names": [
-      "Psychic",
-      "Shadow Ball",
-      "Hidden Power",
-      "Morning Sun"
-     ],
-     "computed_moves": false,
-     "item": 523,
-     "item_name": "Sitrus Berry",
+     "item": null,
+     "item_name": null,
      "ability": null,
      "ability_name": null,
      "nature": "Hardy",
@@ -8922,7 +10697,8 @@
       "spd": 31
      }
     }
-   ]
+   ],
+   "placed": false
   },
   {
    "id": "falkner-631",
@@ -10325,6 +12101,206 @@
    ]
   },
   {
+   "id": "clair-638",
+   "kind": "gym",
+   "trainer": 638,
+   "name": "Clair",
+   "class_name": "Leader",
+   "maps": [
+    "18.4"
+   ],
+   "segment": null,
+   "cap": null,
+   "team": [
+    {
+     "species": 148,
+     "species_name": "Dragonair",
+     "level": 71,
+     "moves": [
+      86,
+      85,
+      401,
+      113
+     ],
+     "move_names": [
+      "Thunder Wave",
+      "Thunderbolt",
+      "Aqua Tail",
+      "Light Screen"
+     ],
+     "computed_moves": false,
+     "item": 494,
+     "item_name": "Eviolite",
+     "ability": 63,
+     "ability_name": "Marvel Scale",
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 1373,
+     "species_name": "Dudunsparce",
+     "level": 69,
+     "moves": [
+      451,
+      586,
+      398,
+      366
+     ],
+     "move_names": [
+      "Charge Beam",
+      "Boomburst",
+      "Poison Jab",
+      "Tailwind"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": 32,
+     "ability_name": "Serene Grace",
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 972,
+     "species_name": "Exeggutor-A",
+     "level": 70,
+     "moves": [
+      452,
+      655,
+      73,
+      236
+     ],
+     "move_names": [
+      "Wood Hammer",
+      "Dragon Hammer",
+      "Leech Seed",
+      "Moonlight"
+     ],
+     "computed_moves": false,
+     "item": 523,
+     "item_name": "Sitrus Berry",
+     "ability": 139,
+     "ability_name": "Harvest",
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 373,
+     "species_name": "Salamence",
+     "level": 71,
+     "moves": [
+      349,
+      407,
+      442,
+      53
+     ],
+     "move_names": [
+      "Dragon Dance",
+      "Dragon Rush",
+      "Iron Head",
+      "Flamethrower"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": 153,
+     "ability_name": "Moxie",
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 230,
+     "species_name": "Kingdra",
+     "level": 69,
+     "moves": [
+      116,
+      406,
+      56,
+      58
+     ],
+     "move_names": [
+      "Focus Energy",
+      "Dragon Pulse",
+      "Hydro Pump",
+      "Ice Beam"
+     ],
+     "computed_moves": false,
+     "item": 471,
+     "item_name": "Scope Lens",
+     "ability": 97,
+     "ability_name": "Sniper",
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 0,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 149,
+     "species_name": "Dragonite",
+     "level": 70,
+     "moves": [
+      245,
+      406,
+      53,
+      63
+     ],
+     "move_names": [
+      "Extreme Speed",
+      "Dragon Pulse",
+      "Flamethrower",
+      "Hyper Beam"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": 136,
+     "ability_name": "Multiscale",
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    }
+   ]
+  },
+  {
    "id": "brock-639",
    "kind": "gym",
    "trainer": 639,
@@ -11523,6 +13499,806 @@
    ]
   },
   {
+   "id": "will-645",
+   "kind": "elite_four",
+   "trainer": 645,
+   "name": "Will",
+   "class_name": "Elite Four",
+   "maps": [
+    "21.1"
+   ],
+   "segment": null,
+   "cap": null,
+   "team": [
+    {
+     "species": 282,
+     "species_name": "Gardevoir",
+     "level": 74,
+     "moves": [
+      473,
+      585,
+      115,
+      410
+     ],
+     "move_names": [
+      "Psyshock",
+      "Moonblast",
+      "Reflect",
+      "Vacuum Wave"
+     ],
+     "computed_moves": false,
+     "item": 478,
+     "item_name": "Light Clay",
+     "ability": 36,
+     "ability_name": "Trace",
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 0,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 124,
+     "species_name": "Jynx",
+     "level": 75,
+     "moves": [
+      142,
+      186,
+      58,
+      94
+     ],
+     "move_names": [
+      "Lovely Kiss",
+      "Sweet Kiss",
+      "Ice Beam",
+      "Psychic"
+     ],
+     "computed_moves": false,
+     "item": 430,
+     "item_name": "Never-Melt Ice",
+     "ability": 87,
+     "ability_name": "Dry Skin",
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 0,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 985,
+     "species_name": "Slowking-G",
+     "level": 76,
+     "moves": [
+      754,
+      433,
+      347,
+      482
+     ],
+     "move_names": [
+      "Eerie Spell",
+      "Trick Room",
+      "Calm Mind",
+      "Sludge Wave"
+     ],
+     "computed_moves": false,
+     "item": 487,
+     "item_name": "Black Sludge",
+     "ability": 20,
+     "ability_name": "Own Tempo",
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 0,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 326,
+     "species_name": "Grumpig",
+     "level": 77,
+     "moves": [
+      298,
+      408,
+      173,
+      156
+     ],
+     "move_names": [
+      "Teeter Dance",
+      "Power Gem",
+      "Snore",
+      "Rest"
+     ],
+     "computed_moves": false,
+     "item": 472,
+     "item_name": "Leftovers",
+     "ability": 47,
+     "ability_name": "Thick Fat",
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 0,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 80,
+     "species_name": "Slowbro",
+     "level": 77,
+     "moves": [
+      7,
+      174,
+      89,
+      428
+     ],
+     "move_names": [
+      "Fire Punch",
+      "Curse",
+      "Earthquake",
+      "Zen Headbutt"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": 12,
+     "ability_name": "Oblivious",
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 178,
+     "species_name": "Xatu",
+     "level": 79,
+     "moves": [
+      248,
+      403,
+      109,
+      182
+     ],
+     "move_names": [
+      "Future Sight",
+      "Air Slash",
+      "Confuse Ray",
+      "Protect"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": 156,
+     "ability_name": "Magic Bounce",
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 0,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    }
+   ]
+  },
+  {
+   "id": "koga-646",
+   "kind": "elite_four",
+   "trainer": 646,
+   "name": "Koga",
+   "class_name": "Elite Four",
+   "maps": [
+    "21.2"
+   ],
+   "segment": null,
+   "cap": null,
+   "team": [
+    {
+     "species": 1371,
+     "species_name": "Clodsire",
+     "level": 74,
+     "moves": [
+      390,
+      89,
+      441,
+      174
+     ],
+     "move_names": [
+      "Toxic Spikes",
+      "Earthquake",
+      "Gunk Shot",
+      "Curse"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": 11,
+     "ability_name": "Water Absorb",
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 904,
+     "species_name": "Overqwil",
+     "level": 75,
+     "moves": [
+      767,
+      736,
+      14,
+      453
+     ],
+     "move_names": [
+      "Barb Barrage",
+      "Lash Out",
+      "Swords Dance",
+      "Aqua Jet"
+     ],
+     "computed_moves": false,
+     "item": 487,
+     "item_name": "Black Sludge",
+     "ability": 38,
+     "ability_name": "Poison Point",
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 168,
+     "species_name": "Ariados",
+     "level": 76,
+     "moves": [
+      564,
+      224,
+      440,
+      50
+     ],
+     "move_names": [
+      "Sticky Web",
+      "Megahorn",
+      "Cross Poison",
+      "Disable"
+     ],
+     "computed_moves": false,
+     "item": 511,
+     "item_name": "Blunder Policy",
+     "ability": 97,
+     "ability_name": "Sniper",
+     "nature": "Jolly",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 34,
+     "species_name": "Nidoking",
+     "level": 77,
+     "moves": [
+      126,
+      58,
+      414,
+      568
+     ],
+     "move_names": [
+      "Fire Blast",
+      "Ice Beam",
+      "Earth Power",
+      "Noble Roar"
+     ],
+     "computed_moves": false,
+     "item": 479,
+     "item_name": "Life Orb",
+     "ability": 125,
+     "ability_name": "Sheer Force",
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 0,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 49,
+     "species_name": "Venomoth",
+     "level": 77,
+     "moves": [
+      474,
+      405,
+      104,
+      50
+     ],
+     "move_names": [
+      "Venoshock",
+      "Bug Buzz",
+      "Double Team",
+      "Disable"
+     ],
+     "computed_moves": false,
+     "item": 459,
+     "item_name": "Bright Powder",
+     "ability": 19,
+     "ability_name": "Shield Dust",
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 0,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 169,
+     "species_name": "Crobat",
+     "level": 79,
+     "moves": [
+      512,
+      440,
+      92,
+      109
+     ],
+     "move_names": [
+      "Acrobatics",
+      "Cross Poison",
+      "Toxic",
+      "Confuse Ray"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": 39,
+     "ability_name": "Inner Focus",
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    }
+   ]
+  },
+  {
+   "id": "bruno-647",
+   "kind": "elite_four",
+   "trainer": 647,
+   "name": "Bruno",
+   "class_name": "Elite Four",
+   "maps": [
+    "21.3"
+   ],
+   "segment": null,
+   "cap": null,
+   "team": [
+    {
+     "species": 208,
+     "species_name": "Steelix",
+     "level": 74,
+     "moves": [
+      484,
+      89,
+      242,
+      401
+     ],
+     "move_names": [
+      "Heavy Slam",
+      "Earthquake",
+      "Crunch",
+      "Aqua Tail"
+     ],
+     "computed_moves": false,
+     "item": 503,
+     "item_name": "Assault Vest",
+     "ability": 69,
+     "ability_name": "Rock Head",
+     "nature": "Sassy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 1403,
+     "species_name": "Tauros-P",
+     "level": 75,
+     "moves": [
+      801,
+      370,
+      157,
+      339
+     ],
+     "move_names": [
+      "Raging Bull",
+      "Close Combat",
+      "Rock Slide",
+      "Bulk Up"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": 22,
+     "ability_name": "Intimidate",
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 214,
+     "species_name": "Heracross",
+     "level": 76,
+     "moves": [
+      42,
+      370,
+      89,
+      282
+     ],
+     "move_names": [
+      "Pin Missile",
+      "Close Combat",
+      "Earthquake",
+      "Knock Off"
+     ],
+     "computed_moves": false,
+     "item": 762,
+     "item_name": "Loaded Dice",
+     "ability": 153,
+     "ability_name": "Moxie",
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 297,
+     "species_name": "Hariyama",
+     "level": 77,
+     "moves": [
+      252,
+      187,
+      238,
+      34
+     ],
+     "move_names": [
+      "Fake Out",
+      "Belly Drum",
+      "Cross Chop",
+      "Body Slam"
+     ],
+     "computed_moves": false,
+     "item": 523,
+     "item_name": "Sitrus Berry",
+     "ability": 47,
+     "ability_name": "Thick Fat",
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 237,
+     "species_name": "Hitmontop",
+     "level": 77,
+     "moves": [
+      167,
+      765,
+      418,
+      228
+     ],
+     "move_names": [
+      "Triple Kick",
+      "Victory Dance",
+      "Bullet Punch",
+      "Pursuit"
+     ],
+     "computed_moves": false,
+     "item": 477,
+     "item_name": "Expert Belt",
+     "ability": 101,
+     "ability_name": "Technician",
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 68,
+     "species_name": "Machamp",
+     "level": 79,
+     "moves": [
+      263,
+      238,
+      89,
+      157
+     ],
+     "move_names": [
+      "Facade",
+      "Cross Chop",
+      "Earthquake",
+      "Rock Slide"
+     ],
+     "computed_moves": false,
+     "item": 445,
+     "item_name": "Flame Orb",
+     "ability": 62,
+     "ability_name": "Guts",
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    }
+   ]
+  },
+  {
+   "id": "karen-648",
+   "kind": "elite_four",
+   "trainer": 648,
+   "name": "Karen",
+   "class_name": "Elite Four",
+   "maps": [
+    "21.4"
+   ],
+   "segment": null,
+   "cap": null,
+   "team": [
+    {
+     "species": 197,
+     "species_name": "Umbreon",
+     "level": 74,
+     "moves": [
+      777,
+      492,
+      247,
+      347
+     ],
+     "move_names": [
+      "Lunar Blessing",
+      "Foul Play",
+      "Shadow Ball",
+      "Calm Mind"
+     ],
+     "computed_moves": false,
+     "item": 440,
+     "item_name": "Black Glasses",
+     "ability": 28,
+     "ability_name": "Synchronize",
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 0,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 461,
+     "species_name": "Weavile",
+     "level": 75,
+     "moves": [
+      468,
+      400,
+      556,
+      67
+     ],
+     "move_names": [
+      "Hone Claws",
+      "Night Slash",
+      "Icicle Crash",
+      "Low Kick"
+     ],
+     "computed_moves": false,
+     "item": 492,
+     "item_name": "Razor Claw",
+     "ability": 46,
+     "ability_name": "Pressure",
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 966,
+     "species_name": "Persian-A",
+     "level": 76,
+     "moves": [
+      252,
+      399,
+      417,
+      735
+     ],
+     "move_names": [
+      "Fake Out",
+      "Dark Pulse",
+      "Nasty Plot",
+      "Burning Jealousy"
+     ],
+     "computed_moves": false,
+     "item": 426,
+     "item_name": "Charcoal",
+     "ability": 169,
+     "ability_name": "Fur Coat",
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 430,
+     "species_name": "Honchkrow",
+     "level": 77,
+     "moves": [
+      400,
+      413,
+      355,
+      269
+     ],
+     "move_names": [
+      "Night Slash",
+      "Brave Bird",
+      "Roost",
+      "Taunt"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": 153,
+     "ability_name": "Moxie",
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 862,
+     "species_name": "Obstagoon",
+     "level": 77,
+     "moves": [
+      370,
+      38,
+      374,
+      238
+     ],
+     "move_names": [
+      "Close Combat",
+      "Double-Edge",
+      "Fling",
+      "Cross Chop"
+     ],
+     "computed_moves": false,
+     "item": 445,
+     "item_name": "Flame Orb",
+     "ability": 62,
+     "ability_name": "Guts",
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    },
+    {
+     "species": 229,
+     "species_name": "Houndoom",
+     "level": 79,
+     "moves": [
+      126,
+      242,
+      231,
+      194
+     ],
+     "move_names": [
+      "Fire Blast",
+      "Crunch",
+      "Iron Tail",
+      "Destiny Bond"
+     ],
+     "computed_moves": false,
+     "item": null,
+     "item_name": null,
+     "ability": 127,
+     "ability_name": "Unnerve",
+     "nature": "Hardy",
+     "ivs": {
+      "hp": 31,
+      "atk": 31,
+      "def": 31,
+      "spe": 31,
+      "spa": 31,
+      "spd": 31
+     }
+    }
+   ]
+  },
+  {
    "id": "lance-649",
    "kind": "champion",
    "trainer": 649,
@@ -11710,207 +14486,6 @@
      "item_name": "Leftovers",
      "ability": 136,
      "ability_name": "Multiscale",
-     "nature": "Hardy",
-     "ivs": {
-      "hp": 31,
-      "atk": 31,
-      "def": 31,
-      "spe": 31,
-      "spa": 31,
-      "spd": 31
-     }
-    }
-   ]
-  },
-  {
-   "id": "red-650",
-   "kind": "elite_four",
-   "trainer": 650,
-   "name": "Red",
-   "class_name": "Pkmn Trainer",
-   "maps": [
-    "24.79",
-    "24.80"
-   ],
-   "segment": "elite-four-2",
-   "cap": 95,
-   "team": [
-    {
-     "species": 1487,
-     "species_name": "Pikachu",
-     "level": 95,
-     "moves": [
-      344,
-      57,
-      231,
-      104
-     ],
-     "move_names": [
-      "Volt Tackle",
-      "Surf",
-      "Iron Tail",
-      "Double Team"
-     ],
-     "computed_moves": false,
-     "item": 392,
-     "item_name": "Light Ball",
-     "ability": 31,
-     "ability_name": "Lightning Rod",
-     "nature": "Hardy",
-     "ivs": {
-      "hp": 31,
-      "atk": 31,
-      "def": 31,
-      "spe": 31,
-      "spa": 31,
-      "spd": 31
-     }
-    },
-    {
-     "species": 143,
-     "species_name": "Snorlax",
-     "level": 85,
-     "moves": [
-      187,
-      89,
-      156,
-      484
-     ],
-     "move_names": [
-      "Belly Drum",
-      "Earthquake",
-      "Rest",
-      "Heavy Slam"
-     ],
-     "computed_moves": false,
-     "item": 515,
-     "item_name": "Chesto Berry",
-     "ability": 17,
-     "ability_name": "Immunity",
-     "nature": "Hardy",
-     "ivs": {
-      "hp": 31,
-      "atk": 31,
-      "def": 31,
-      "spe": 31,
-      "spa": 31,
-      "spd": 31
-     }
-    },
-    {
-     "species": 6,
-     "species_name": "Charizard",
-     "level": 87,
-     "moves": [
-      126,
-      69,
-      200,
-      211
-     ],
-     "move_names": [
-      "Fire Blast",
-      "Seismic Toss",
-      "Outrage",
-      "Steel Wing"
-     ],
-     "computed_moves": false,
-     "item": null,
-     "item_name": null,
-     "ability": 66,
-     "ability_name": "Blaze",
-     "nature": "Hardy",
-     "ivs": {
-      "hp": 31,
-      "atk": 31,
-      "def": 31,
-      "spe": 31,
-      "spa": 31,
-      "spd": 31
-     }
-    },
-    {
-     "species": 3,
-     "species_name": "Venusaur",
-     "level": 87,
-     "moves": [
-      241,
-      76,
-      414,
-      79
-     ],
-     "move_names": [
-      "Sunny Day",
-      "Solar Beam",
-      "Earth Power",
-      "Sleep Powder"
-     ],
-     "computed_moves": false,
-     "item": 511,
-     "item_name": "Blunder Policy",
-     "ability": 34,
-     "ability_name": "Chlorophyll",
-     "nature": "Hardy",
-     "ivs": {
-      "hp": 31,
-      "atk": 0,
-      "def": 31,
-      "spe": 31,
-      "spa": 31,
-      "spd": 31
-     }
-    },
-    {
-     "species": 9,
-     "species_name": "Blastoise",
-     "level": 86,
-     "moves": [
-      308,
-      130,
-      58,
-      430
-     ],
-     "move_names": [
-      "Hydro Cannon",
-      "Skull Bash",
-      "Ice Beam",
-      "Flash Cannon"
-     ],
-     "computed_moves": false,
-     "item": 472,
-     "item_name": "Leftovers",
-     "ability": 67,
-     "ability_name": "Torrent",
-     "nature": "Hardy",
-     "ivs": {
-      "hp": 31,
-      "atk": 31,
-      "def": 31,
-      "spe": 31,
-      "spa": 31,
-      "spd": 31
-     }
-    },
-    {
-     "species": 1402,
-     "species_name": "Tauros-P",
-     "level": 85,
-     "moves": [
-      801,
-      528,
-      339,
-      638
-     ],
-     "move_names": [
-      "Raging Bull",
-      "Wild Charge",
-      "Bulk Up",
-      "Throat Chop"
-     ],
-     "computed_moves": false,
-     "item": 523,
-     "item_name": "Sitrus Berry",
-     "ability": 291,
-     "ability_name": "Cud Chew",
      "nature": "Hardy",
      "ivs": {
       "hp": 31,
