@@ -57,6 +57,9 @@ _EXT_ARGS: dict[int, int] = {
     0x01: 1, 0x02: 1, 0x03: 1, 0x04: 3, 0x05: 1, 0x06: 1, 0x08: 1,
     0x0B: 2, 0x0C: 1, 0x0D: 1, 0x0E: 1, 0x10: 2, 0x11: 1, 0x12: 1,
     0x13: 1, 0x14: 1,
+    # 0x19 SPEAKER (none), 0x1A ACCENT, 0x1B BACKGROUND, 0x1C TEXT_COLORS: expansion 1.15.2 (hns src/string_util.c:709
+    # GetExtCtrlCodeLength, whose lengths count the code byte; include/constants/characters.h:235-238)
+    0x1A: 1, 0x1B: 1, 0x1C: 3,
 }
 
 

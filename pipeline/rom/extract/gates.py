@@ -239,8 +239,12 @@ def find_gate_puzzles(rom, tables: dict, maps, vanilla: bool = False) -> dict:
                 del picks[a]
                 misses[a] = cfg
     picked = {cfg for _k, cfg, _n in picks.values()}
+    # a load into a picked config's own entries (a newer compiler indexes the array from an inner element) is that
+    # puzzle's, not another map's
+    inner = {a: c for a, cfg in misses.items() for _k, c, n in picks.values() if c < cfg < c + 8 * n}
     unread = [{"config": f"0x{cfg:08X}", "at": f"0x{a:08X}", "why": "a gate-like config is loaded here, but no map "
-               "compare and single count were read before it"} for a, cfg in sorted(misses.items()) if cfg not in picked]
+               "compare and single count were read before it"} for a, cfg in sorted(misses.items())
+              if cfg not in picked and a not in inner]
     by_map: dict[int, set] = {}
     for key, cfg, count in picks.values():
         by_map.setdefault(key, set()).add((cfg, count))
@@ -254,10 +258,15 @@ def find_gate_puzzles(rom, tables: dict, maps, vanilla: bool = False) -> dict:
             owners.setdefault(cfg, set()).add(key)
     dims = {f"{m.group}.{m.num}": (rom.s32(rom.u32(m.header_addr)), rom.s32(rom.u32(m.header_addr) + 4))
             for m in maps}
-    puzzles, refused = {}, []
+    puzzles, refused, absent = {}, [], []
+    groups = {m.group for m in maps}
     for key, v in sorted(by_map.items()):
         mid = f"{key & 0xFF}.{key >> 8}"
         (cfg, count), why = min(v), None
+        if mid not in dims and (key & 0xFF) not in groups:     # the ROM's map table has no such group: never loaded
+            absent.append(f"map key 0x{key:04X} ({mid}, config 0x{cfg:08X}): no map group {key & 0xFF} in this ROM's "
+                          "map table, so no puzzle on its maps")
+            continue
         if len(v) > 1:
             why = f"loaders disagree on map {mid}: {sorted(f'0x{c:08X} x{n}' for c, n in v)}"
         elif len(owners[cfg]) > 1:
@@ -283,7 +292,9 @@ def find_gate_puzzles(rom, tables: dict, maps, vanilla: bool = False) -> dict:
         puzzles[mid] = {"gates": [{"at": [x, y], "shape": s, "orientation": o} for x, y, s, o, _p in gates],
                         "orientation_vars": ORIENTATION_VARS, "config": f"0x{cfg:08X}", "map_key": f"0x{key:04X}"}
     refused += [f"{u['why']} (config {u['config']} at {u['at']})" for u in unread]
-    return {"puzzles": puzzles, "unread_loaders": unread, "refused": refused, "evidence": [where] + type_evidence + [
+    absent += [f"config 0x{cfg:08X} loaded at 0x{a:08X} lies inside config 0x{c:08X}: that puzzle's"
+               for a, (cfg, c) in sorted((a, (misses[a], c)) for a, c in inner.items())]
+    return {"puzzles": puzzles, "unread_loaders": unread, "refused": refused, "evidence": [where] + type_evidence + absent + [
         f"map key {p['map_key']} (group | num << 8) -> {m}: {len(p['gates'])} gates at {p['config']}"
         for m, p in puzzles.items() if "gates" in p]}
 

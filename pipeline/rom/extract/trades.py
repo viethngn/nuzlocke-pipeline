@@ -113,6 +113,12 @@ def step_trades(ctx) -> None:
     vanilla = ctx.profile.layout == "vanilla"
     got = (find_ingame_trades_vanilla if vanilla else find_ingame_trades)(ctx.rom, ctx.profile)
     ok = "not_found" not in got
+    if not ok and "gSaveBlock1Ptr" not in ctx.profile.symbols and not vanilla:
+        ctx.report.not_applicable("in-game trade table from GetInGameTradeSpeciesInfo's pool",
+                                  "live discover: `nuz discover <rom-id> --only saveblock` (gSaveBlock1Ptr)",
+                                  f"{got['not_found']} (live discovery); a trade is judged as before (a loan)")
+        write_json(ctx.rom_id, "trades", got)
+        return
     ctx.report.check("in-game trade table " + ("sIngameTrades" if vanilla else "from GetInGameTradeSpeciesInfo's pool"), ok,
                      "; ".join(got["evidence"]) if ok else f"{got['not_found']}; a trade is judged as before (a loan)")
     write_json(ctx.rom_id, "trades", got)

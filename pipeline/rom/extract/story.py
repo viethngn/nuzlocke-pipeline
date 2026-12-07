@@ -14,7 +14,7 @@ import unicodedata
 
 from pipeline.names import norm_words
 from pipeline.rom.extract.output import write_json
-from pipeline.rom.extract.script import FLOW_STOP, cmds_for, walk
+from pipeline.rom.extract.script import FLOW_STOP, cmds_for, tb_trainers, walk
 from pipeline.rom.field_moves import field_move_badges
 from pipeline.world.rom_image import ROM_BASE, RomImage
 
@@ -295,12 +295,13 @@ def _line(tables, sp: int) -> list[int]:
 
 
 def _starter_compare(w: list, tid: int) -> int | None:
-    """The value v of `compare_var_to_value <starter var>, v` right before a `goto_if ==` whose branch reaches
-    `trainerbattle tid` (following gotos, falling through the other branches); None when no such compare."""
+    """The value v of `compare_var_to_value <starter var>, v` right before a `goto_if ==` (or `call_if ==`, a battle
+    in a subroutine) whose branch reaches `trainerbattle tid` (following gotos, falling through the other branches);
+    None when no such compare."""
     at = {c.addr: c for c in w}
     starter_vars = {VAR_STARTER_MON} | {c.args[0] for c in w if c.name == "copyvar" and c.args[1] == VAR_STARTER_MON}
     for c in w:
-        if c.name != "goto_if" or c.args[0] != 1:      # 1: the `==` condition (sScriptConditionTable)
+        if c.name not in ("goto_if", "call_if") or c.args[0] != 1:      # 1: `==` (sScriptConditionTable)
             continue
         prev = next((p for p in w if p.addr + p.length == c.addr), None)
         if not (prev and prev.name == "compare_var_to_value" and prev.args[0] in starter_vars):
@@ -310,7 +311,7 @@ def _starter_compare(w: list, tid: int) -> int | None:
             seen.add(pc)
             x = at[pc]
             if x.name == "trainerbattle":
-                if x.args[1] == tid:
+                if tid in tb_trainers(x):
                     return prev.args[1]
                 break
             if x.name in FLOW_STOP:

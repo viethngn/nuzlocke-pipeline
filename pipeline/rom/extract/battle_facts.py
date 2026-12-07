@@ -23,6 +23,17 @@ ANCHORS_VANILLA = {
     "Swords Dance": _T["user"], "Earthquake": _T["foes_and_ally"], "Spikes": _T["opponents_field"],
     "Helping Hand": _T["user"], "Haze": _T["user"],
 }
+# 1.15.2 on: `.target` is enum MoveTarget (the layout's move.targets), read by name (Move.target_name); hns
+# src/data/moves_info.h (Helping Hand: B_UPDATED_MOVE_DATA >= GEN_4 -> TARGET_ALLY; Haze TARGET_FIELD)
+ANCHORS_ENUM = {
+    "Tackle": "TARGET_SELECTED", "Counter": "TARGET_DEPENDS", "Acupressure": "TARGET_USER_OR_ALLY",
+    "Outrage": "TARGET_RANDOM", "Rock Slide": "TARGET_BOTH", "Swords Dance": "TARGET_USER",
+    "Earthquake": "TARGET_FOES_AND_ALLY", "Spikes": "TARGET_OPPONENTS_FIELD", "Helping Hand": "TARGET_ALLY",
+    "Haze": "TARGET_FIELD",
+}
+# the kind for an enum target: seats.MOVE_TARGET's bits do not read it (Task 9 adds its reader), so it is no
+# MOVE_TARGET_KINDS member and the doubles preview refuses it until then
+ENUM_KIND = "enum"
 MIN_ANCHORS = 6
 
 
@@ -30,16 +41,22 @@ def _vanilla(tables) -> bool:
     return getattr(getattr(tables, "profile", None), "layout", None) == "vanilla"
 
 
+def _enum(tables) -> bool:
+    from pipeline.rom.tables import from_layout
+    return from_layout(getattr(tables, "profile", None))
+
+
 def find_move_target_bits(tables) -> dict:
     """``profile.mechanics["move_targets"]``: kind expansion (vanilla on a vanilla layout) when at least MIN_ANCHORS
     anchor moves are found and each one's target field equals seats.MOVE_TARGET, else unknown."""
     checked, evidence, bad = {}, [], []
-    for name, want in (ANCHORS_VANILLA if _vanilla(tables) else ANCHORS).items():
+    enum = _enum(tables)
+    for name, want in (ANCHORS_VANILLA if _vanilla(tables) else ANCHORS_ENUM if enum else ANCHORS).items():
         mid = tables.move_id(name)
         if mid is None:
             evidence.append(f"{name}: not in the move table")
             continue
-        got = tables.move(mid).target
+        got = tables.move(mid).target_name if enum else tables.move(mid).target
         checked[name] = got
         evidence.append(f"{name} (move {mid}) target {got}, expected {want}")
         if got != want:
@@ -48,7 +65,8 @@ def find_move_target_bits(tables) -> dict:
         evidence.append(f"mismatch: {', '.join(bad)}")
     if len(checked) < MIN_ANCHORS:
         evidence.append(f"only {len(checked)} anchor moves found, need {MIN_ANCHORS}")
-    kind = ("vanilla" if _vanilla(tables) else "expansion") if len(checked) >= MIN_ANCHORS and not bad else "unknown"
+    kind = ("vanilla" if _vanilla(tables) else ENUM_KIND if enum else "expansion") \
+        if len(checked) >= MIN_ANCHORS and not bad else "unknown"
     return {"kind": kind, "checked": checked, "evidence": evidence}
 
 
@@ -179,13 +197,16 @@ def step_battle_facts(ctx) -> None:
 
     ctx.profile.mechanics["move_targets"] = mt = find_move_target_bits(ctx.tables)
     ctx.profile.mechanics["move_fields"] = mf = find_move_fields(ctx.tables)
-    ctx.report.check(f"MOVE_TARGET bits match {'pokeemerald' if _vanilla(ctx.tables) else 'expansion 1.9.3'} (anchor moves)",
-                     mt["kind"] in MOVE_TARGET_KINDS,
+    enum = _enum(ctx.tables)
+    ok_kinds = (ENUM_KIND,) if enum else MOVE_TARGET_KINDS
+    ctx.report.check("MOVE_TARGET enum names match the engine data (anchor moves)" if enum else
+                     f"MOVE_TARGET bits match {'pokeemerald' if _vanilla(ctx.tables) else 'expansion 1.9.3'} (anchor moves)",
+                     mt["kind"] in ok_kinds,
                      "; ".join(mt["evidence"]))
     ctx.report.check("MoveInfo power/type/category/pp/priority offsets (anchor moves)", mf["kind"] == "verified",
                      "; ".join(mf["evidence"]))
     save_profile(ctx.profile)       # the unknown marks are kept: the preview then refuses ROM move data
-    if mt["kind"] not in MOVE_TARGET_KINDS or mf["kind"] != "verified":
+    if mt["kind"] not in ok_kinds or mf["kind"] != "verified":
         msg = "battle_facts: an anchor check on the ROM's move table failed (see the checks above)"
         ctx.report.note(msg)
         raise AnchorCheckFailed(msg)

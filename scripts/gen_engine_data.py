@@ -106,7 +106,9 @@ STRUCTS: dict[str, tuple[str, dict[str, str], dict[str, str]]] = {
         "pos": "pos", "location": "location", "player_party_count": "playerPartyCount",
         "player_party": "playerParty", "money": "money", "bag": "bag", "flags": "flags", "vars": "vars"}, {}),
 }
+# system_flags is FLAG_SYS_POKEMON_GET, as profile.mechanics.flag_bases.system_flags is (set before the starter)
 MECHANICS = {"badge01_flag": "FLAG_BADGE01_GET", "num_badges": "NUM_BADGES",
+             "trainer_flags_start": "TRAINER_FLAGS_START", "system_flags": "FLAG_SYS_POKEMON_GET",
              "combine_bag_pockets": "I_COMBINE_BAG_POCKETS", "time_of_day_encounters": "OW_TIME_OF_DAY_ENCOUNTERS",
              "time_of_day_fallback": "OW_TIME_OF_DAY_FALLBACK"}
 # data file name -> (top-level key, C enum name)
@@ -284,6 +286,10 @@ def _ptr_param(p: str | None) -> bool:
     return p in S.PTR_PARAMS or bool(p and re.search(r"_text|_script|^cannot_battle$", p))
 
 
+def _untyped(args):
+    return [("ptr" if a == "tptr" else a) for a in args] if isinstance(args, list) else args
+
+
 def script_cmds(event_inc: str, table_inc: str) -> dict[str, dict]:
     entries = re.findall(r"^\s*script_cmd_table_entry\s+(\w+)\s+ScrCmd_(\w+)", table_inc, re.M)
     index = {c: i for i, (c, _f) in enumerate(entries)}
@@ -308,7 +314,9 @@ def script_cmds(event_inc: str, table_inc: str) -> dict[str, dict]:
                         width = {"byte": 1, "2byte": 2, "4byte": 4}[a.group(1)]
                         p = re.match(r"\\(\w+)", a.group(2).strip())
                         p = p.group(1) if p else None
-                        args.append("ptr" if width == 4 and _ptr_param(p) else S._arg_type(width, p))
+                        # `\func + ROM_SIZE`: 1.15.2's "requests effects" tag on a native pointer (stripped on read)
+                        args.append("tptr" if width == 4 and "ROM_SIZE" in line else
+                                    "ptr" if width == 4 and _ptr_param(p) else S._arg_type(width, p))
                     elif re.fullmatch(r"map \\\w+", line):
                         args += ["byte", "byte"]
                     elif re.fullmatch(r"formatwarp .*", line):
@@ -321,7 +329,9 @@ def script_cmds(event_inc: str, table_inc: str) -> dict[str, dict]:
                 if cmds[op][1] == args and fn in (name, cmds[op][0]):
                     cmds[op] = (fn, args)   # an alias macro of the same bytes (showplayer = showobjectat)
                     continue
-                if cmds[op][1] == args and cmds[op][0] == macro:
+                if _untyped(cmds[op][1]) == _untyped(args) and cmds[op][0] == macro:
+                    if "tptr" in args:      # the tagged path of the same macro: the pointer may carry the tag
+                        cmds[op] = (name, args)
                     continue                # another path of the same macro
                 raise ValueError(f"opcode {op:#04x}: {cmds[op]} / {(name, args)}")
             cmds[op] = (name, args)

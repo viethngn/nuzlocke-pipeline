@@ -1020,13 +1020,12 @@ def _retile_trainer(rom: RomImage, trail, j: int, std: int | None) -> list[dict]
     the path, a `trainerbattle` (won: its trainers beaten) or a checktrainerflag branch whose side is known, as
     [{"trainer": id, "beaten": b}]; None when there is none. shortcut: only the nearest trainer check counts, other
     checks of the path (flags, variables) are not read; upgrade if a ROM puts a door behind both."""
-    from pipeline.rom.extract.script import TB_TWO_TRAINERS
+    from pipeline.rom.extract.script import tb_trainers
 
     for i in range(j - 1, -1, -1):
         c = trail[i]
         if c.name == "trainerbattle":
-            ids = [c.args[1], c.args[3]] if c.args[0] == TB_TWO_TRAINERS else [c.args[1]]
-            return [{"trainer": t, "beaten": True} for t in ids]
+            return [{"trainer": t, "beaten": True} for t in tb_trainers(c)]
         if c.name in _BRANCH_CMDS and i and trail[i - 1].name == "checktrainerflag":
             try:
                 target = c.args[-1] if c.name in ("goto_if", "call_if") else rom.u32(std + 4 * c.args[1])

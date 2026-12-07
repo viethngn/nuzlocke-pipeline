@@ -180,6 +180,7 @@
  "mechanics": {
   "badge01_flag": 2176,
   "num_badges": 16,
+  "system_flags": 2192,
   "combine_bag_pockets": 1,
   "time_of_day_encounters": 1,
   "time_of_day_fallback": 1

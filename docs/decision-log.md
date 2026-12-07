@@ -4448,3 +4448,29 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** the first table holding the name pair (it is the 49-entry one on H&S); copying the Day set into empty times (it would hide which sets the ROM has); one `rate` number per method (rates differ by time).
 - **Cost if wrong / revisit when:** on 1.15.2 a method's slots hold every time, so `lookups` family chances add up across times (up to 400). Which time applies now is Task 10's. The trade finder on H&S waits for gSaveBlock1Ptr.
 - **Refs:** pipeline/rom/extract/{__init__,trainers,encounters,maps,trades}.py, pipeline/rom/profile.py, scripts/gen_engine_data.py, pipeline/rom/data/layout_expansion_1_15_2.json, roms/pokemon-hns-79ee6df0/{anchors.json,engine_patch.json,profile.json}, tests/test_extract_1_15_world.py
+
+### D-408 · 2026-12-08 · `nuz extract` part 3 on 1.15.2: script commands, battle text, prompts, starters, badges; N/A for live-discovery checks
+- **By:** claude (plan Task 6; rulings from the dispatch)
+- **Scope:** milestone M6; rom:pokemon-hns-79ee6df0
+- **Decision:**
+  - Script commands: `cmds_for(profile)` reads `load_engine_data("script_cmds", profile)` (base + engine_patch); before, H&S got the 1.9.3 table. 1.15.2 `trainerbattle` (0x5C) is a fixed 41 bytes, 14 args (hns asm/macros/event.inc); `tb_trainers` gives trainer A and B (when nonzero), `script_ptrs` eventA/eventB. Every trainerbattle reader (scan, triggers, story, world graph) uses `tb_trainers`.
+  - `+ROM_SIZE` tag: `.4byte \func + ROM_SIZE` (callnative/gotonative, hns event.inc:273,283) is a new arg kind `tptr`, untagged on decode (`untag`). Only 1.15.2's command data has it, so 1.9.3 pointers are read as before. No reader reads gSpecials or the command table, so nothing else is untagged.
+  - createmon inline data counts bit 24 (dmaxLevel) on 1.15.2. Ext ctrl codes FC 19-1C take 0/1/1/3 args (hns src/string_util.c:709).
+  - Std scripts on 1.15.2: 13 entries, Std_MsgboxSign has setflag/clearflag around the 1.9.3 body (`STD_1_15`).
+  - Battle strings on 1.15.2: gBattleStringsTable is indexed by the id directly (hns src/battle_message.c:2858). `find_battle_strings_direct` takes the only table read as `ldr rT,=table; lsl #2; ldr [rY,rT]` with exactly STRINGID_COUNT (max profile id + 1) string-or-NULL slots: 0x08477838, 698. The 1.9.3 `sub #1` shape picks a 675-slot sound-effect name table at 0x084EE334; it is never taken on 1.15.2 (test pins it).
+  - String ids gone in 1.15.2 map by name to a cited successor, else null (as D-376): ATTACKERFAINTED and TARGETFAINTED -> BATTLERFAINTED (exp193 battle_scripts_1.s:5427,5441; hns :4012), PLAYERWHITEOUT2 -> PLAYERWHITEOUT2_WILD (hns :4207), PLAYERPAIDPRIZEMONEY -> PLAYERWHITEOUT2_TRAINER (hns :4213), PLAYERLOSTTOENEMYTRAINER -> null. Never a neighbour id.
+  - Battle prompts read with the profile's engine data: yesnobox 0x66, learn 0x59, stop 0x5A, nick 0xD5, endselection 0x43.
+  - battle_facts on 1.15.2 checks anchor moves' `target_name` against the TARGET_* enum (Haze TARGET_FIELD, Helping Hand TARGET_ALLY) and writes kind `enum`. seats.py/preview_doubles do not accept that kind yet (Task 9).
+  - Starters: the brief's cite (LittlerootTown_ProfessorBirchsLab) is a stripped postgame map (group 32 has NULL headers). The real choice is NewBarkTown_Lab (map 1.0): VAR_STARTER_MON, then givemon VAR_TEMP_2, 5. The existing sStarterMon path finds it once the window rule allows newer GCC's rodata order: the only run of three u16 species within 0x40 of the ball/label coordinate tables that a literal word references (0x08D695CC: 152, 155, 158). Three gift_mon events, Lv 5, starter.
+  - Flag bases and badge flags: profile, then the layout's mechanics (TRAINER_FLAGS_START, FLAG_SYS_POKEMON_GET, BADGE01..num_badges; patch: system flags 0x890, 16 badges 0x880-0x88F), then the reference.
+  - `output.not_applicable(name, owner, why)` writes an `N/A` line. sb1.vars and trades are N/A on 1.15.2 until live discovery writes gSaveBlock1Ptr (D-368 pattern); the line names the `nuz discover` steps.
+  - Gates: a key whose map group is absent from the map table is evidence, not a refusal; an unread load inside a picked config's span belongs to that puzzle.
+- **Why:** H&S extract stopped at std_scripts and read battle strings from the wrong table. Every value above is checked on the ROM (tests/test_extract_1_15_scan.py, red at HEAD, green now). Seaglass and vanilla re-extract to the same extracted/.
+- **Alternatives:** a hack-named starter map in pipeline/ (rejected: no hack names); taking the string next to a removed id (rejected, D-376).
+- **Cost if wrong / revisit when:** five H&S checks stay FAIL, each a model gap, not hack code here:
+  1. badge 0x887 is set in Dragon's Den (24.32) after a non-battle script (hns DragonsDen_Shrine_hns/scripts.inc:263), not in Clair's battle: the badge-from-battle rule needs a gym-order source.
+  2. field-move rule is per move: Cut/Rock Smash checkpartymove, Strength checkitem+checkpartymove (hns field_move_scripts_hns.inc): play side, Task 10.
+  3. caps: H&S caps are tables by badge count (src/caps.c:19-41, B_LEVEL_CAP_TYPE NONE), not the flag map the finder anchors on: needs a new cap model.
+  4. HM gates without an HM item: Dive (H&S HM08 is Whirlpool) and Mach Bike (one "Bike" item).
+  5. fly: sMapHealLocations is mapsec-indexed with entries pointing at stripped maps; the content finder finds no run.
+- **Refs:** pipeline/rom/extract/{__init__,script,scan,story,triggers,battle_text,battle_script,battle_facts,output,vars,trades,gates}.py, pipeline/rom/charmap.py, pipeline/world/graph.py, scripts/gen_engine_data.py, pipeline/rom/data/{expansion_1_15_2_script_cmds,layout_expansion_1_15_2}.json, roms/pokemon-hns-79ee6df0/{engine_patch,profile}.json, tests/test_extract_1_15_scan.py, tests/test_gen_engine_data.py

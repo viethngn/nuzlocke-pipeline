@@ -113,12 +113,16 @@ def _handler_reads(rom, fn: int) -> tuple[set[int], set[tuple[int, int]]]:
     return lits, reads
 
 
-def find_battle_prompt_facts(rom, layout: str | None = None) -> dict | None:
+def find_battle_prompt_facts(rom, layout=None) -> dict | None:
     """``{"opcodes", "text_opcodes", "state", "symbols": {name: (addr, size)}, "evidence"}`` or None: the table is the
     only one dispatched by a `ldrb [[X]]` read with at least the engine's command count of Thumb pointers, every
     prompt handler's pool holds X, and the two RAM words are each read the way the engine reads them. Layout "vanilla":
-    pret pokeemerald's command order (same four handlers and states, src/battle_script_commands.c)."""
+    pret pokeemerald's command order (same four handlers and states, src/battle_script_commands.c). `layout` may be
+    a profile: its engine's order with the ROM's patch (1.15.2: yesnobox 0x66, ...)."""
+    from pipeline.rom.engine import _PREFIX, engine_data, profile_engine
     cmds = load_engine_data("battle_script_cmds", layout)["cmds"]
+    data_file, version = engine_data("battle_script_cmds", layout).name, profile_engine(layout)[1].removeprefix(_PREFIX)
+    layout = layout if layout is None or isinstance(layout, str) else getattr(layout, "layout", None)
     op = {name: int(k, 16) for k, name in cmds.items()}
     n = len(cmds)
     data = rom.bytes_at(ROM_BASE, len(rom))
@@ -150,8 +154,7 @@ def find_battle_prompt_facts(rom, layout: str | None = None) -> dict | None:
         "evidence": [
             f"gBattleScriptingCommandsTable 0x{table:08X}: the only table with >= {n} Thumb pointers dispatched as "
             f"`ldr =X; ldr [X]; ldrb; ldr =table; lsl #2; ldr [rA, rT]` (at {where}); X = {CURR} 0x{curr:08X}",
-            f"opcodes = the table slots in the engine's command order (data/"
-            f"{'pokeemerald' if layout == 'vanilla' else 'expansion_1_9_3'}_battle_script_cmds.json): "
+            f"opcodes = the table slots in the engine's command order (data/{data_file}): "
             + ", ".join(f"{name} 0x{op[name]:02X} -> 0x{handler[name]:08X}" for name in PROMPTS)
             + f"; {TEXT_RULE[0]} 0x{op[TEXT_RULE[0]]:02X} (the forfeit box: text rule); each prompt handler's pool "
               f"holds {CURR}",
@@ -159,7 +162,7 @@ def find_battle_prompt_facts(rom, layout: str | None = None) -> dict | None:
             f"state), and {COMM[0]} at +1 (the cursor)",
             f"gBattleScripting 0x{scripting:08X}, learnMoveState at +0x{k:X}: the one RAM word and offset both "
             f"{LEARN[0]} and {LEARN[1]} read a byte at",
-            f"state 1 = the yes/no input in all four ({'pokeemerald' if layout == 'vanilla' else '1.9.3'} "
+            f"state 1 = the yes/no input in all four ({'pokeemerald' if layout == 'vanilla' else version} "
             "src/battle_script_commands.c Cmd_yesnobox, "
             "Cmd_yesnoboxlearnmove, Cmd_yesnoboxstoplearningmove, Cmd_trygivecaughtmonnick)"]}
 
@@ -167,7 +170,7 @@ def find_battle_prompt_facts(rom, layout: str | None = None) -> dict | None:
 def step_battle_script(ctx) -> None:
     from pipeline.rom.profile import Symbol, load_profile, save_profile
 
-    got = find_battle_prompt_facts(ctx.rom, getattr(ctx.profile, "layout", None))
+    got = find_battle_prompt_facts(ctx.rom, ctx.profile)
     ctx.report.check("battle prompt commands from the battle script's command table", got is not None,
                      "; ".join(got["evidence"]) if got else "no single command table with the four prompt handlers "
                      "read as the engine reads them: nothing written, the battle yes/no stays on the text rule")
