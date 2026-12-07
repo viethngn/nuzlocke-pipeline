@@ -27,6 +27,53 @@ PATH); tests skip the calc suite if `node` or `node_modules` is absent.
 
 ## Adding a ROM
 
+### Automatic (`--auto`)
+
+```
+uv run nuz onboard --auto <path/to/rom.gba> [--agent claude|codex|<command>]
+```
+
+One command takes a ROM to play-ready. Python does the steps. An AI agent CLI answers the judgement steps
+(the intro, discover's questions, the story order). The code is in `pipeline/autoboard/`.
+
+It runs these phases in order: `static` (base check, layout pick, `onboard`, `tables`, `extract`), `launch`
+(starts mGBA on the test run), `intro` (the agent plays to the overworld), `discover`, `story_order` (the agent
+orders the areas from `roms/<id>/docs/`), `doctor` (runs the steps doctor names until the play tools are ready)
+and `report`. A second run resumes from `roms/<id>/onboarding/state.json`: finished phases are not redone.
+
+- **Test run only.** It plays on run `autoboard-1`, story `pipeline-tests`. Cheats are allowed only there. If a
+  real run is active, `--auto` refuses before it presses a key.
+- **Ready** means every play tool is ready in `nuz doctor` (`dev_*` cheat tools excluded). Unverified items never
+  block.
+- **Unsupported base** (for example FireRed): it stops in the `static` phase with "base not supported yet" and
+  still writes the report.
+- **Exit code:** 0 done, 1 stopped (see the report), 2 refused (a real run is active).
+- **Where things land:** `roms/<id>/onboarding_report.md` (tracked: phases, doctor summary, unverified items,
+  cheats used, agent calls, notes). `roms/<id>/onboarding/` (git-ignored): `state.json` and one transcript per
+  agent call, `calls/<n>-<kind>.txt`. mGBA stays open; stop it with `./stop.sh`.
+
+**The agent setting.** The first one found wins: `--agent`, then the env var `NUZ_AGENT`, then
+`.nuz/agent.json` at the repo root (git-ignored) as `{"command": "..."}`, then the preset `claude`. A resume
+without `--agent` keeps the `--agent` an earlier run gave (saved in `state.json`). The value is a preset name or a full command template.
+
+- `claude` (default): Claude Code, `claude -p --model sonnet --mcp-config {mcp_config} --strict-mcp-config
+  --allowedTools mcp__nuz__*`. Sonnet is the user's choice (D-383).
+- `codex`: `codex exec`. Written from Codex's docs and not yet tested live.
+
+A template may use `{mcp_config}` (a per-call MCP config with the `nuz` server), `{rom_id}`, `{model}` and
+`{repo}`. The prompt goes in on stdin. The agent's answer is the last line of its output that starts with
+`ANSWER:`. The model is part of the command, so to change it, change the command. For example, Opus in
+`.nuz/agent.json`:
+
+```json
+{"command": "claude -p --model opus --mcp-config {mcp_config} --strict-mcp-config --allowedTools mcp__nuz__*"}
+```
+
+**What still needs a person afterwards:** review `area_order` in `profile.json` (the agent's confirmed order and
+its evidence, the transcript) and `profile.verified`.
+
+### Manual
+
 ```
 uv run nuz onboard <path/to/rom.gba> [--layout vanilla|expansion]   # creates roms/<rom-id>/
 ./start.sh <rom-id>                                                # load a save in the overworld
