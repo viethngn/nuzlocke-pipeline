@@ -100,3 +100,42 @@ def test_step_flags_reads_money_after_the_answer():
     out = _out()
     step_flags(c, ask, out, SIG)
     assert out.symbols["sb1.money"].addr == 0x40
+
+
+ITEM_FLAGS = [1039, 1040]
+
+
+def _twice(b, at):
+    for n in SIG["set"]:
+        b[at + n // 8] |= 1 << (n % 8)
+    return b
+
+
+def test_step_flags_breaks_a_signature_tie_by_an_item_pickup():
+    c, out = Fake(_twice(_blob(), 0x700)), _out()     # the signature matches +0x300 and +0x700
+
+    def ask(q):
+        if "item ball" in q:
+            b = bytearray(c.mem[SB1])
+            b[0x300 + 1040 // 8] |= 1 << (1040 % 8)     # the real array: the picked ball's flag turns on
+            c.mem[SB1] = bytes(b)
+            return ""
+        return "3556"
+
+    assert step_flags(c, ask, out, SIG, ITEM_FLAGS) is True
+    f = out.symbols["sb1.flags"]
+    assert f.addr == 0x300 and "item-ball flag(s) on at +0x300 ([1040])" in f.evidence[0]
+
+
+def test_step_flags_tie_stays_pending_when_no_or_skipped_pickup():
+    for answer in ("skip", ""):
+        out = _out()
+        step_flags(Fake(_twice(_blob(), 0x700)), lambda q, a=answer: a if "item ball" in q else "3556", out, SIG,
+                   ITEM_FLAGS)
+        assert "sb1.flags" not in out.symbols and "sb1.flags" in out.pending
+
+
+def test_step_flags_asks_for_no_pickup_without_a_tie():
+    asked = []
+    step_flags(Fake(_blob()), lambda q: asked.append(q) or "3556", _out(), SIG, ITEM_FLAGS)
+    assert not any("item ball" in q for q in asked)

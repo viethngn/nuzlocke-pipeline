@@ -46,7 +46,8 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
                   queue_files: list[Path] | None = None,
                   progress: Progress | None = None,
                   flag_signature: dict | None = None, items: dict | None = None,
-                  places: list | None = None, profile: Profile | None = None) -> Found:
+                  places: list | None = None, profile: Profile | None = None,
+                  item_flags: list[int] | None = None) -> Found:
     """Run the discovery steps; ``only`` restricts to those names (default: all).
 
     map/objects need ``rom_path``. In a full run they follow the M1 steps and use the
@@ -225,7 +226,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
     def s_flags():
         if only is None:
             return False
-        return step_flags(c, ask, out, flag_signature)
+        return step_flags(c, ask, out, flag_signature, item_flags)
 
     plan = [("position", s_position), ("saveblock", s_saveblock), ("location", s_location),
             ("saveblock2", s_saveblock2), ("party", s_party), ("battle", s_battle),
@@ -329,6 +330,9 @@ def discover(rom_id: str, layout: str | None = None, ask: Ask = input,
     queue_files = sorted(rom_dir(rom_id).glob("runs/*/discovery_queue.jsonl"))
     sig_path = rom_dir(rom_id) / "flag_signature.json"
     flag_signature = json.loads(sig_path.read_text()) if sig_path.exists() else None
+    events_path = rom_dir(rom_id) / "extracted" / "script_events.json"
+    item_flags = sorted({e["flag"] for e in json.loads(events_path.read_text())
+                         if e.get("type") == "item_ball" and e.get("flag")}) if events_path.exists() else None
     layout = layout or existing.layout
 
     def save(found: Found) -> Profile:
@@ -352,7 +356,7 @@ def discover(rom_id: str, layout: str | None = None, ask: Ask = input,
 
     try:
         found = run_discovery(c, ask, layout, out, rom_path=rom_path, only=only, pos=pos,
-                              tables=tables, queue_files=queue_files, flag_signature=flag_signature, items=items, places=places, profile=existing,
+                              tables=tables, queue_files=queue_files, flag_signature=flag_signature, items=items, places=places, profile=existing, item_flags=item_flags,
                               progress=Progress(rom_dir(rom_id) / "discovery.json", rom_id))
     except BaseException:  # keep what the earlier steps found (the user did them in the game), then re-raise
         save(out)

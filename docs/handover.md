@@ -275,7 +275,8 @@ current: update it at the end of each play session or fix round.
   change must keep both layouts working: the vanilla tests (`tests/test_*vanilla*`) and Seaglass's byte-identical
   extraction are the guards.
 - **Onboarding a vanilla ROM** (what slice 1 found): a new game has no Poké Balls until the first rival battle, so
-  `battle_bag`, `bag` and `mart` run after it; `flags` needs a hand-written `roms/<rom-id>/flag_signature.json`;
+  `battle_bag`, `bag` and `mart` run after it; `flags` needs `roms/<rom-id>/flag_signature.json` (hand-written, or `--auto`'s; when it matches several places
+  the step asks for one item-ball pickup and keeps the place where an item-ball flag turned on, D-518);
   `naming_screen` takes about 13 minutes and needs a freshly opened keyboard; `field_menus` needs open ground (the
   player must turn in place). Playing agents run on Sonnet (the user's call).
 - **Onboarding a new ROM now** starts with `nuz onboard --auto` (README "Adding a ROM"). Read

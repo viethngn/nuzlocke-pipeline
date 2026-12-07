@@ -4470,3 +4470,12 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** live, the agent typed ₽5324 and `u32 ^ key == 5324` matched nothing: between the flags read and the answer the player may play (earn money) and Emerald moves SaveBlock1 (its pointer read 0x02025A40 at discovery and 0x02025A1C later).
 - **Cost if wrong / revisit when:** none known: the second read is the moment the amount was seen.
 - **Refs:** pipeline/rom/discover/flags.py, tests/test_discover_flags.py, D-516.
+
+### D-518 · 2026-12-08 · The flags step breaks a signature tie by one item-ball pickup
+- **By:** user (picked the before-and-after check over guessing set flags from intro scripts), claude (the build)
+- **Scope:** milestone M6, general
+- **Decision:** When the flag signature matches several offsets in SaveBlock1 and the ROM's item-ball flags are known (`extracted/script_events.json`, type `item_ball`), `step_flags` asks the player to pick up one item ball not taken yet (or type skip), reads SaveBlock1 again (through its pointer) and keeps the one signature match where an item-ball flag turned from 0 to 1. Several or none stay pending, naming what turned on where. With a unique signature match nothing more is asked. `discover()` passes the item-ball flags to the step; doctor's flags hint and the handover say so.
+- **Why:** live run 2: `--auto`'s signature (one set flag, the eight badge flags clear) matched 107 offsets. Flags set by the intro's scripts were the other option, but those scripts often run under conditions, so the set list would be a guess (D-074).
+- **Alternatives:** guessing set flags from flag_setters (rejected by the user); more clear flags from late-story item balls (weaker: zeroed regions still match).
+- **Cost if wrong / revisit when:** the step needs an item ball the player can reach; the agent finds one with `find_item`/`walk_to`. A pickup that also flips another item flag elsewhere in a signature match would leave two candidates (pending, never a wrong pick).
+- **Refs:** pipeline/rom/discover/{flags,runner}.py, pipeline/rom/doctor.py, docs/handover.md, tests/test_discover_flags.py, tests/test_discovery_progress.py, tests/test_discover_pret_symbols.py, D-517.
