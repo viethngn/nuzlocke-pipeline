@@ -94,8 +94,9 @@ def step_flags(c: EmuClient, ask: Ask, out: Found, signature: dict | None,
     sets, clears = list(signature["set"]), list(signature.get("clear", []))
     offs = find_flag_array(blob, sets, clears)
     pickup = ""
-    named = ask(f"The flag signature matches {len(offs)} places in memory. Pick up one item ball lying on the ground "
-                "(a Poké Ball item you have not picked up yet), then type the item's name as the game showed it "
+    named = ask(f"The flag signature matches {len(offs)} places in memory. First stand on the same map as an "
+                "item ball lying on the ground (a Poké Ball item not picked up yet), then pick it up with no battle, "
+                "warp or other event in between, then type the item's name as the game showed it "
                 "(or type skip)").strip() if len(offs) > 1 and item_flags else "skip"
     if named.lower() not in ("skip", ""):
         after = _sb1(c, out)

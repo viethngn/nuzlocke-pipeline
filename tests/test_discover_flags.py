@@ -159,3 +159,17 @@ def test_step_flags_asks_for_no_pickup_without_a_tie():
     asked = []
     step_flags(Fake(_blob()), lambda q: asked.append(q) or "3556", _out(), SIG, ITEM_FLAGS)
     assert not any("item ball" in q for q in asked)
+
+
+def test_step_flags_a_ball_on_another_map_is_not_the_pickup():
+    """With sb1.location known, the flipped ball must lie on the map the player stands on."""
+    c, out = Fake(_twice(_blob(), 0x700)), _out()
+    out.add("sb1.location", 0x4, 8, "t")
+    b = bytearray(c.mem[SB1]); b[4:6] = bytes([3, 1]); c.mem[SB1] = bytes(b)      # map 3.1; the balls are on 0.0
+
+    def ask(q):
+        if "item ball" in q:
+            _flip(c, 0x300, 1040)
+            return "Poke Ball"
+        return "3556"
+    assert not step_flags(c, ask, out, SIG, ITEM_FLAGS) and "sb1.flags" in out.pending
