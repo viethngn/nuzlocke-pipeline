@@ -7,6 +7,7 @@ Tools:
 - The `nuz` MCP tools (`get_state`, `walk_to`, `advance_dialog`, `bag`, ...) once the game can be read.
 - The `dev_*` cheat tools (`dev_give_item`, `dev_warp`, `dev_add_party_mon`, ...) to get the game into a state
   quickly. They work only on this test run.
+- If the game is on the title screen, choose CONTINUE (the intro saved the game).
 - Before the game's memory can be read (the tools say so), use `screenshot` to look and `press_buttons` to play.
 - Never use `press_buttons` to get around a tool's refusal: report the refusal instead.
 

@@ -2,6 +2,7 @@
 import json
 import os
 import shlex
+import signal
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -59,9 +60,10 @@ def agent_command(rom_id: str, call_dir: Path, setting: str | None = None) -> li
 
 
 def _answer(stdout: str) -> str | None:
-    """Text after the last `ANSWER:` line (markdown `**` around it allowed); None when missing or empty."""
-    lines = [l.lstrip(" \t*") for l in stdout.splitlines()]
-    lines = [l[len("ANSWER:"):].strip(" \t*") for l in lines if l.startswith("ANSWER:")]
+    """Text after the last `ANSWER:` line (markdown `**`, `>` or backticks around it allowed); None when missing or
+    empty."""
+    lines = [l.lstrip(" \t*`>") for l in stdout.splitlines()]
+    lines = [l[len("ANSWER:"):].strip(" \t*`") for l in lines if l.startswith("ANSWER:")]
     return (lines[-1] or None) if lines else None
 
 
@@ -79,17 +81,22 @@ def ask_agent(rom_id: str, prompt: str, *, kind: str, timeout: float = 1800,
     reply = AgentReply(None, transcript, False, "no ANSWER line")
     for text in (prompt, prompt + REMINDER):
         log.append(f"--- prompt ---\n{text}\n")
-        try:
-            done = subprocess.run(cmd, input=text, capture_output=True, text=True,
-                                  timeout=timeout, cwd=REPO)
-        except subprocess.TimeoutExpired:
-            log.append(f"--- timeout after {timeout}s ---\n")
-            reply.why = f"timeout after {timeout}s"
-            break
+        try:                # its own process group: a timeout kills the MCP server it started too
+            proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                    text=True, cwd=REPO, start_new_session=True)
         except OSError as e:                            # FileNotFoundError: the agent binary is missing
             log.append(f"--- cannot start agent: {e} ---\n")
             reply.why = f"cannot start agent: {e}"
             break
+        try:
+            out, err = proc.communicate(text, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+            out, err = proc.communicate()
+            log.append(f"--- stdout ---\n{out}\n--- stderr ---\n{err}\n--- timeout after {timeout}s ---\n")
+            reply.why = f"timeout after {timeout}s"
+            break
+        done = subprocess.CompletedProcess(cmd, proc.returncode, out, err)
         log.append(f"--- stdout ---\n{done.stdout}\n--- stderr ---\n{done.stderr}\n--- exit {done.returncode} ---\n")
         if done.returncode:
             reply.why = f"agent exited {done.returncode}"

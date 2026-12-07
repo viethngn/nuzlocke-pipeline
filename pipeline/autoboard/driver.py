@@ -60,11 +60,15 @@ def pick_layout(rom: RomImage, measured: dict | None = None) -> tuple[str, str] 
 
 
 def _quiet(fn, *a) -> tuple[int, str]:
-    """fn's exit code and everything it printed; an exception is exit 1 with its traceback."""
+    """fn's exit code and everything it printed; an exception is exit 1 with its traceback, a SystemExit its code
+    (1 when it carries a message)."""
     out = io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
         try:
             code = fn(*a)
+        except SystemExit as e:
+            print(e)
+            code = e.code if isinstance(e.code, int) else 1
         except Exception:  # noqa: BLE001 - the stop note keeps what it printed and why it failed
             traceback.print_exc()
             code = 1
@@ -139,7 +143,8 @@ def phase_doctor(ctx: Ctx) -> bool:
     fixed: set[str] = set()
     while True:
         rep = doctor.diagnose(ctx.rom_id)
-        if all(t["status"] == "ready" for t in rep["tools"] if not t["tool"].startswith("dev_")):
+        if all(t["status"] == "ready" or report.needs_person(t) for t in rep["tools"]
+               if not t["tool"].startswith("dev_")):
             return True
         ran = False
         fixes = {r["fix"]["command"] for t in rep["tools"] for r in t["requires"]
@@ -171,7 +176,8 @@ def phase_doctor(ctx: Ctx) -> bool:
 
 
 def run(rom_path: Path, agent: str | None = None, until: str | None = None) -> int:
-    """0: every phase passed (or stopped after `until`); 1: stopped with a report; 2: refused (a real run is active)."""
+    """0: every phase passed (or stopped after `until`); 1: stopped with a report; 2: refused (a real run is active, or
+    the ROM dir has a profile with data that --auto did not write)."""
     real = _real_run()
     if real:
         print(f"refused: a real run is active ({real}); onboarding launches the game and cheats", file=sys.stderr)
@@ -180,6 +186,15 @@ def run(rom_path: Path, agent: str | None = None, until: str | None = None) -> i
     rom_id = rom_id_for(identify(rom_path))
     state = State.load(rom_id)
     state.agent = agent or state.agent
+    try:
+        prof = load_profile(rom_id)
+    except ProfileError:
+        prof = None
+    if prof and (prof.rom_tables or prof.symbols) and not State.path(rom_id).exists():
+        print(f"refused: roms/{rom_id}/ already has a profile with data and was not onboarded by --auto; "
+              f"`nuz onboard --auto` would rewrite it (onboard by hand there, or move it away)", file=sys.stderr)
+        return 2
+    state.save()            # from here the ROM dir is --auto's: a crash mid-static resumes instead of refusing
     ctx = Ctx(rom_path, rom_id, state)
     for i, name in enumerate(PHASES):
         # the emulator is a precondition, not a one-off: launch again (a no-op while the bridge is up) on a resume
@@ -188,7 +203,7 @@ def run(rom_path: Path, agent: str | None = None, until: str | None = None) -> i
             phase = globals().get(f"phase_{name}")
             try:
                 ok = phase(ctx) if phase else False
-            except Exception:  # noqa: BLE001 - a crashed phase is a stop with its traceback, never a missing report
+            except (Exception, SystemExit):  # noqa: BLE001 - a crashed phase is a stop with its traceback, never a missing report
                 state.notes.append(f"{name}: raised:\n{traceback.format_exc()}")
                 ok = False
             if phase is None:

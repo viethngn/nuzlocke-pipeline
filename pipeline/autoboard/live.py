@@ -15,13 +15,14 @@ from pipeline.rom.discover import discover
 from pipeline.rom.onboard import new_run
 from pipeline.rom.profile import ProfileError, load_profile
 from pipeline.run.context import load_run_json
+from pipeline.run.saves import newest_state
 
 RUN_ID = "autoboard-1"
 BRIEF = Path(__file__).with_name("brief.md")
 INTRO = ("Play from the title screen to the overworld: start a New Game, get at least one Pokémon in the party and at "
          "least one Poké Ball in the bag (once the party can be read, `dev_give_item` may give the balls). Stop on "
-         "the overworld with no text box open. Answer `ready` (then your New Game choices, if any), or "
-         "`stuck: <why>`.")
+         "the overworld with no text box open, then save the game (START > SAVE) so a restart keeps it, and answer "
+         "`ready` (then your New Game choices, if any), or `stuck: <why>`.")
 
 
 class AgentFailed(Exception):
@@ -50,8 +51,10 @@ def phase_launch(ctx) -> bool:
     s = _read_session()
     if (s.get("rom_id"), s.get("run_id")) == (ctx.rom_id, RUN_ID) and s.get("port") and port_in_use(s["port"]):
         return True                                      # resumed: this run's mGBA is still up
+    # a relaunch (stop.sh, a crash, a reboot) picks up where the run left off: the newest state, else the battery save
+    recover = "launch" in ctx.state.done and newest_state(run) is not None
     try:
-        start(ctx.rom_id, RUN_ID, recover=False)        # returns once the bridge answers
+        start(ctx.rom_id, RUN_ID, recover=recover, reason="autoboard resume" if recover else None)
     except SystemExit as e:
         ctx.state.notes.append(f"launch: mGBA did not start: {e}")
         return False

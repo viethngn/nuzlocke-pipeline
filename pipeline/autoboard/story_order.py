@@ -35,6 +35,11 @@ def _check(answer: str | None, ids: list[str]) -> tuple[list[str] | None, str]:
 def phase_story_order(ctx) -> bool:
     from pipeline.autoboard.driver import _quiet    # driver imports this module
 
+    ao = load_profile(ctx.rom_id).area_order or {}
+    if ao.get("confirmed") and ao.get("by") != "agent":     # a person confirmed it: never overwritten
+        ctx.state.notes.append(f"story_order: kept the area order confirmed by {ao.get('by') or 'hand'}; "
+                               f"the agent was not asked")
+        return True
     areas = json.loads((extracted_dir(ctx.rom_id) / "areas.json").read_text())["areas"]
     ids = [a["id"] for a in areas]
     docs = paths.rom_dir(ctx.rom_id) / "docs"
