@@ -4720,6 +4720,12 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
     - `burn_divisor` and `spread_mult` now live only in `mechanics.CONFIG_RULES`, which applies only on an engine with battle_config data (1.15.2 on). Vanilla and 1.9.3 keep burn 1/16 and spread x0.75 exactly as before this task. crit_ratio is 1 on both.
     - An unread move target counts as aimed (`_off_target` False), which is the safe side for `misses_hidden`.
   - Known pre-existing gap, scope rom:emerald-us-f3ae0881, a follow-up outside this task: vanilla burn should be 1/8. Vanilla spread should follow pret's rule (src/pokemon.c CalculateBaseDamage): only a both-foes move is halved, only with both foes alive, and a foes-and-ally move is never reduced. The preview still shows burn 1/16 and spread x0.75 there.
+  - Fix round 3 (re-review A2): the 9 HP / 3 HP slack holds only when no other-modifier multiplier can apply on the attacker's side. The set comes from the hns source and a test parses it there (src/battle_util.c):
+    - GetAttackerAbilitiesModifier :7558-7578: Neuroforce, Sniper, Tinted Lens.
+    - GetCollisionCourseElectroDriftModifier :7551: EFFECT_COLLISION_COURSE.
+    - GetAttackerItemsModifier :7656-7680: any held item.
+    - Glaive Rush on the target, the pre-roll x2 at :7773 (`glaive_rush` is now decoded from Volatiles).
+    - An unread item or ability also counts. Such a row keeps its narrow number but also gets `crit_could_be_up_to` (and, for x0.5 spread rows, `could_be_up_to`) at 19 HP / 7 HP. That is the same derivation with the chain at most x2, the Metronome item's top. `_kills` and `grind.one_shot` judge by these bounds. Chained multipliers past x2 (Sniper with Life Orb) are outside even that, as the shortcut comment says. Seaglass and vanilla are untouched, because the scale there is 1.
 - **Why:** with the 1.9.3 constants, 1.15.2 target enums read as wrong bits, WRAP and hold-effect ids name other things, the new evolution form hides its conditions, and H&S's Gen 3 configs differ from the Gen 9 the rules assumed.
 - **Alternatives:** translating the enum to the nearest 1.9.3 bits (rejected: the picker rule, USER_AND_ALLY, OPPONENT and FIELD have no bit equivalent); hand-writing the config data (rejected: tests/test_gen_engine_data.py keeps every 1.15.2 file equal to a fresh generator run).
 - **Cost if wrong / revisit when:**
