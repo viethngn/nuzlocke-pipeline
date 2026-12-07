@@ -12,6 +12,7 @@ turned from 0 to 1 across the pickup is the array.
 from __future__ import annotations
 
 import struct
+import unicodedata
 
 from pipeline.emu.client import EmuClient
 from pipeline.rom.discover.core import Ask, Found
@@ -47,19 +48,41 @@ def _sb1(c: EmuClient, out: Found) -> bytes:
     return c.read(struct.unpack("<I", c.read(out.symbols["gSaveBlock1Ptr"].addr, 4))[0], SB1_SCAN)
 
 
-def flipped_on(before: bytes, after: bytes, offs: list[int], flags: list[int]) -> dict[int, list[int]]:
-    """Offset -> the ``flags`` whose bit was 0 in ``before`` and is 1 in ``after`` there (offsets with none left out)."""
+def _norm(name) -> str:
+    """Case, spaces, punctuation and accents dropped: "POKé BALL" and "Poke Ball" compare equal."""
+    return "".join(ch for ch in unicodedata.normalize("NFKD", str(name).lower()) if ch.isascii() and ch.isalnum())
+
+
+def pickup_match(before: bytes, after: bytes, offs: list[int], sets: list[int], clears: list[int],
+                 balls: dict[int, dict], named: str, here: str | None) -> dict[int, int]:
+    """Offset -> the item-ball flag a pickup set there: the signature still holds after, the ONLY bit that turned 0->1
+    in the flag bytes is that one ball's flag, the ball holds the ``named`` item and (``here`` known) lies on this map.
+    Bits that cleared (temporary flags at a map change) are allowed."""
+    span = max([FLAGS_BYTES] + [n // 8 + 1 for n in balls])
     out = {}
     for o in offs:
-        on = [n for n in flags if o + n // 8 < len(before) and not _bit(before, o, n) and _bit(after, o, n)]
-        if on:
-            out[o] = on
+        if not _sig(after, o, sets, clears):
+            continue
+        end = min(o + span, len(before))
+        on = [(i - o) * 8 + k for i in range(o, end) for k in range(8)
+              if not before[i] >> k & 1 and after[i] >> k & 1]
+        if len(on) != 1 or on[0] not in balls:
+            continue
+        ball = balls[on[0]]
+        if _norm(ball.get("item_name")) == _norm(named) and (here is None or ball.get("map") == here):
+            out[o] = on[0]
     return out
 
 
+def _sig(b: bytes, o: int, sets: list[int], clears: list[int]) -> bool:
+    return all(o + n // 8 < len(b) for n in [*sets, *clears]) and all(_bit(b, o, n) for n in sets) \
+        and not any(_bit(b, o, n) for n in clears)
+
+
 def step_flags(c: EmuClient, ask: Ask, out: Found, signature: dict | None,
-               item_flags: list[int] | None = None) -> bool:
-    """Record ``sb1.flags`` (needs ``signature``; ``item_flags``, the item balls' flags, break a tie by a pickup) and
+               item_flags: dict[int, dict] | None = None) -> bool:
+    """Record ``sb1.flags`` (needs ``signature``; ``item_flags``, flag -> its item ball's {map, item_name}, break a
+    tie by a pickup) and
     ``sb1.money`` (asks for the trainer-card amount); ``mechanics.badge_flags`` holds the badge flag numbers for the
     reader."""
     if "gSaveBlock1Ptr" not in out.symbols:
@@ -71,14 +94,19 @@ def step_flags(c: EmuClient, ask: Ask, out: Found, signature: dict | None,
     sets, clears = list(signature["set"]), list(signature.get("clear", []))
     offs = find_flag_array(blob, sets, clears)
     pickup = ""
-    if len(offs) > 1 and item_flags and ask(
-            f"The flag signature matches {len(offs)} places in memory. Pick up one item ball lying on the ground "
-            "(a Poké Ball item you have not picked up yet), then press Enter (or type skip)").strip().lower() != "skip":
-        on = flipped_on(blob, _sb1(c, out), offs, item_flags)
-        pickup = (f"of {len(offs)} signature matches, an item pickup turned item-ball flag(s) on at "
-                  + (", ".join(f"+0x{o:X} ({fl})" for o, fl in on.items()) or "none"))
-        if len(on) == 1:
-            offs = list(on)
+    named = ask(f"The flag signature matches {len(offs)} places in memory. Pick up one item ball lying on the ground "
+                "(a Poké Ball item you have not picked up yet), then type the item's name as the game showed it "
+                "(or type skip)").strip() if len(offs) > 1 and item_flags else "skip"
+    if named.lower() not in ("skip", ""):
+        after = _sb1(c, out)
+        loc = out.symbols.get("sb1.location")
+        here = f"{after[loc.addr]}.{after[loc.addr + 1]}" if loc is not None and loc.addr + 1 < len(after) else None
+        hit = pickup_match(blob, after, offs, sets, clears, item_flags, named, here)
+        pickup = (f"of {len(offs)} signature matches, picking up {named!r}" + (f" on map {here}" if here else "")
+                  + " set that ball's flag and nothing else at "
+                  + (", ".join(f"+0x{o:X} (flag {n})" for o, n in hit.items()) or "none"))
+        if len(hit) == 1:
+            offs = list(hit)
     if len(offs) == 1:
         out.pending.pop("sb1.flags", None)
         how = pickup or f"the only match in the first 0x{SB1_SCAN:X} bytes"
