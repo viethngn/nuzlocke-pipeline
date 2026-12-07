@@ -27,7 +27,8 @@ from pipeline.battle.mechanics import (_MOLD, FIRST_TURN_ONLY, FOE_WORST_RAISE, 
                                        secondary_summary, status_move_check, target_of, turn_order)
 from pipeline.battle.power_rules import CALC_SELF_DOUBLES, CALLS_A_MOVE, POWER_RANGE, chain_power, shown_power
 from pipeline.battle.preview_conditions import (_mem, ability_specs, calc_field,  # noqa: F401
-                                                condition_notes, crit_pct, gendered, ko_text, row_adjust)
+                                                condition_notes, crit_into, gendered, ko_text,
+                                                other_chain, row_adjust)
 from pipeline.battle.state import BOOST_KEYS, NATURES, BattleMon, _gender, decode_status
 from pipeline.calc.service import CalcError
 from pipeline.rom.evo_methods import method_name, method_names
@@ -190,9 +191,10 @@ def ability_rows(row: dict, spec: dict, move_type: str | None, foe: bool) -> Non
     if not name:
         return
     row["ability_unmodelled"] = name
-    if foe and "critMaxPct" in row:
-        row["could_be_up_to"] = scale(row["maxPct"], UNMODELLED_ABILITY_BOUND)
-        row["crit_could_be_up_to"] = scale(row["critMaxPct"], UNMODELLED_ABILITY_BOUND)
+    if foe and "critMaxPct" in row:     # the larger bound kept (crit_into's may be set already)
+        row["could_be_up_to"] = max(row.get("could_be_up_to", 0), scale(row["maxPct"], UNMODELLED_ABILITY_BOUND))
+        row["crit_could_be_up_to"] = max(row.get("crit_could_be_up_to", 0),
+                                         scale(row["critMaxPct"], UNMODELLED_ABILITY_BOUND))
         if "grows_to" in row:
             row["grows_to"] = scale(row["grows_to"], UNMODELLED_ABILITY_BOUND)
 
@@ -942,8 +944,10 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 if res.get("noEffect"):
                     row["no_effect"] = res["noEffect"]
                 crit = calc.calc(sp[side], sp[other[side]], {**cm, "isCrit": True}, cfield)
-                row["critMaxPct"] = crit_pct(crit["maxPct"], ck, mons[other[side]].max_hp)
-                row_adjust(row, side, mons[other[side]], mv, cm, sp, other[side], calc, cfield, f, crit_k=ck)
+                wide = ck != 1 and other_chain(mons[side], mons[other[side]], mv.get("effect_name"))
+                crit_into(row, crit["maxPct"], ck, mons[other[side]], wide)
+                row_adjust(row, side, mons[other[side]], mv, cm, sp, other[side], calc, cfield, f, crit_k=ck,
+                           wide=wide)
                 for key, power in grows.items():
                     res = calc.calc(sp[side], sp[other[side]],
                                     {**cm, "overrides": {**cm["overrides"], "basePower": power}}, cfield)
@@ -956,7 +960,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             except CalcError as e:
                 row["error"] = str(e)
                 row_adjust(row, side, mons[other[side]], mv, cm, sp, other[side], calc, cfield, f,
-                           errored=True, crit_k=ck)
+                           errored=True, crit_k=ck,
+                           wide=ck != 1 and other_chain(mons[side], mons[other[side]], mv.get("effect_name")))
             if "fallback" in cm or "fallback" in sp[side] or "fallback" in sp[other[side]]:
                 row["fallback"] = True
             if items := [s["item_unmodelled"] for s in (sp[side], sp[other[side]]) if s.get("item_unmodelled")]:

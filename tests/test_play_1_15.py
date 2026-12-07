@@ -531,15 +531,16 @@ def test_species_info_shows_evolution_conditions(tmp_path):
 
 # -- Task 9 fix round 1 (D-533) -------------------------------------------------------------------------------------
 
-def _crit_preview(rules):
-    """The foe's Tackle on us: FakeCalc 80% x0.25 = 20% max, its crit 30% at the calc's x1.5; we are at 14/40."""
+def _crit_preview(rules, **foe):
+    """The foe's Tackle on us: FakeCalc 80% x0.25 = 20% max, its crit 30% at the calc's x1.5; we are at 14/40. The foe
+    holds no item and has a read ability (Blaze) unless `foe` says otherwise."""
     from tests import test_preview as tp
 
     class Quarter(tp.FakeCalc):
         def calc(self, a, d, m, field=None):
             r = super().calc(a, d, m, field)
             return {**r, "minPct": r["minPct"] / 4, "maxPct": r["maxPct"] / 4}
-    st = tp.state(tp.bmon(1, moves=(9,), hp=14, ability=""), tp.bmon(3, moves=(1,), ability=""))
+    st = tp.state(tp.bmon(1, moves=(9,), hp=14, ability=""), tp.bmon(3, moves=(1,), **{"ability": "Blaze", **foe}))
     return tp.battle_preview(st, tp.T, Quarter(), rules=rules)
 
 
@@ -571,6 +572,9 @@ def test_grounded_crit_takes_the_rom_s_multiplier():
         row = {"minPct": 0.0, "maxPct": 0.0}
         row_adjust(row, "you", target, mv, cm, specs, "foe", tp.FakeCalc(), {}, {}, crit_k=k)
         assert row["critMaxPct"] == crit and row["grounded"]
+    row = {"minPct": 0.0, "maxPct": 0.0}               # fix round 3: an other-chain attacker also gets the wide bound
+    row_adjust(row, "you", target, mv, cm, specs, "foe", tp.FakeCalc(), {}, {}, crit_k=2.0 / 1.5, wide=True)
+    assert (row["critMaxPct"], row["crit_could_be_up_to"]) == (422.5, 447.5)
 
 
 def test_burn_and_frostbite_follow_b_burn_damage():
@@ -654,3 +658,73 @@ def test_an_unread_target_is_aimed():
     """Fix round 2: an unread target can miss a hidden (Fly / Dig) target, the safe side; a FIELD move cannot."""
     from pipeline.rom.tables import UNREAD_TARGET
     assert not mechanics._off_target(UNREAD_TARGET) and mechanics._off_target("TARGET_FIELD")
+
+
+# -- Task 9 fix round 3 (D-533): the other-modifier chain ------------------------------------------------------------
+
+def test_an_itemless_attacker_keeps_the_narrow_crit_slack():
+    """No held item, a read ability outside the chain: critMaxPct at x4/3 + 9 HP and no could-be-up-to."""
+    row = _crit_preview(mechanics.rules_for(_profile()))["theirs"][0]
+    assert row["critMaxPct"] == 62.5 and "crit_could_be_up_to" not in row
+
+
+def test_a_life_orb_attacker_gets_the_wide_crit_bound():
+    """Life Orb (GetAttackerItemsModifier, hns src/battle_util.c:7674) is outside the 9 HP envelope: the row also says
+    crit_could_be_up_to at x4/3 + 19 HP (47.5%), and _kills / switch_warning judge by it."""
+    from pipeline.battle.preview import switch_warning
+    row = _crit_preview(mechanics.rules_for(_profile()), item="Life Orb")["theirs"][0]
+    assert row["critMaxPct"] == 62.5 and row["crit_could_be_up_to"] == 87.5
+    assert switch_warning([row], "Kit", 30, 40) == "a critical hit from the foe's Tackle can KO Kit at 30/40 HP"
+    assert switch_warning([{k: v for k, v in row.items() if k != "crit_could_be_up_to"}], "Kit", 30, 40) is None
+    plain = _crit_preview(dict(mechanics.GEN_RULES[9]), item="Life Orb")["theirs"][0]
+    assert "crit_could_be_up_to" not in plain                                 # ratio 1: Seaglass / vanilla untouched
+
+
+def test_an_unread_item_or_ability_takes_the_wide_path():
+    """An item whose name reads empty, or an unread ability, may be in the chain: the wide bound."""
+    from pipeline.battle.preview_conditions import other_chain
+    hns = mechanics.rules_for(_profile())
+    assert _crit_preview(hns, item="")["theirs"][0]["crit_could_be_up_to"] == 87.5
+    assert _crit_preview(hns, ability="")["theirs"][0]["crit_could_be_up_to"] == 87.5
+    plain = NS(item=None, ability="Blaze")
+    assert not other_chain(plain, NS(volatile={}), "EFFECT_HIT")
+    assert other_chain(NS(item=None, ability="Sniper"), NS(volatile={}), "EFFECT_HIT")
+    assert other_chain(plain, NS(volatile={}), "EFFECT_COLLISION_COURSE")
+    assert other_chain(plain, NS(volatile={"glaive_rush": True}), "EFFECT_HIT")      # the pre-roll x2 (:7773)
+    from pipeline.battle.state import VOLATILES_FIELDS
+    assert ("glaive_rush", "glaiveRush") in VOLATILES_FIELDS and "glaiveRush" in VOL
+
+
+@needs_src
+def test_the_other_chain_sets_come_from_the_source():
+    """OTHER_CHAIN_ABILITIES / _EFFECTS are hns src/battle_util.c's own case labels: GetAttackerAbilitiesModifier and
+    GetCollisionCourseElectroDriftModifier; GetAttackerItemsModifier multiplies only by a held item's effect."""
+    from pipeline.battle.mechanics import _n
+    from pipeline.battle.preview_conditions import OTHER_CHAIN_ABILITIES, OTHER_CHAIN_EFFECTS
+    src = (SCRATCH / "hns" / "src" / "battle_util.c").read_text()
+
+    def body(fn):
+        start = re.search(rf"^static inline \w+ {fn}\(", src, re.M).start()
+        return src[start:src.index("\n}\n", start)]
+    abilities = {_n(a.replace("_", " ")) for a in re.findall(r"case ABILITY_(\w+):", body("GetAttackerAbilitiesModifier"))}
+    assert abilities == OTHER_CHAIN_ABILITIES
+    assert set(re.findall(r"(EFFECT_\w+)", body("GetCollisionCourseElectroDriftModifier"))) == OTHER_CHAIN_EFFECTS
+    assert set(re.findall(r"case (HOLD_EFFECT_\w+):", body("GetAttackerItemsModifier"))) == \
+        {"HOLD_EFFECT_METRONOME", "HOLD_EFFECT_EXPERT_BELT", "HOLD_EFFECT_LIFE_ORB"}     # any held item: wide
+    chain = body("GetOtherModifiers")
+    assert {f for f in re.findall(r"(Get\w+Modifier)\(", chain) if "Attacker" in f or "CollisionCourse" in f} == \
+        {"GetAttackerAbilitiesModifier", "GetAttackerItemsModifier", "GetCollisionCourseElectroDriftModifier"}
+    assert "DAMAGE_APPLY_MODIFIER(GetGlaiveRushModifier(ctx->battlerDef));" in body("DoMoveDamageCalcVars")
+
+
+def test_a_wide_spread_row_says_could_be_up_to():
+    """x0.5 spread: a Life Orb attacker's row adds could_be_up_to at x0.5 + 7 HP (17.5%); a plain one has none."""
+    from tests import test_preview_doubles as tpd
+    hns = mechanics.rules_for(_profile())
+    for item, bound in ((None, None), ("Life Orb", 92.5)):
+        gale = tpd.mon("Gale", (1, 2, 3, 4))
+        gale.ability, gale.item = "Blaze", item
+        out = tpd.doubles_preview(tpd.field_state(left=gale), tpd.TB, tpd.SpreadCalc(),
+                                  screens={"picker", "show_targets"}, rules=hns)
+        foe = tpd._row(out, "left", "Rock Slide")["vs"]["foe_left"]
+        assert foe["maxPct"] == 82.5 and foe.get("could_be_up_to") == bound, item

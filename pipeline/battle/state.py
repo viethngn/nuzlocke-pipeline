@@ -126,6 +126,7 @@ VOLATILES_FIELDS = (
     ("imprison", "imprison"), ("gastro_acid", "gastroAcid"), ("embargo", "embargo"), ("smack_down", "smackDown"),
     ("telekinesis", "telekinesis"), ("miracle_eye", "miracleEye"), ("magnet_rise", "magnetRise"),
     ("heal_block", "healBlock"), ("aqua_ring", "aquaRing"), ("laser_focus", "laserFocus"),
+    ("glaive_rush", "glaiveRush"),     # hns src/battle_util.c:7481 GetGlaiveRushModifier (preview_conditions.other_chain)
 )
 
 
