@@ -303,7 +303,7 @@ def _record_engine(prof, rom_path: Path) -> None:
 
 def cmd_tables(args: argparse.Namespace) -> int:
     from pipeline.rom.profile import load_profile, save_profile
-    from pipeline.rom.tables import RomTables, discover_tables
+    from pipeline.rom.tables import RomTables, discover_tables, from_layout
     from pipeline.world.rom_image import RomImage
 
     prof = load_profile(args.rom_id)
@@ -327,8 +327,8 @@ def cmd_tables(args: argparse.Namespace) -> int:
         prof.mechanics.setdefault("engine", "pokeemerald")
         _seed_vanilla_mechanics(prof)
     else:
-        found = discover_tables(rom)
-        _record_engine(prof, roms[0])
+        _record_engine(prof, roms[0])      # first: an engine past 1.9.3 reads its tables through its layout
+        found = discover_tables(rom, profile=prof) if from_layout(prof) else discover_tables(rom)
     missing = [n for n in ("species", "moves", "abilities", "items", "type_chart") if n not in found]
     # keep what `extract` added to a table (items.fields, teachableLearnset, evidence) that a fresh find lacks
     prof.rom_tables = {**prof.rom_tables, **{n: _merge_table(prof.rom_tables.get(n), t) for n, t in found.items()}}
