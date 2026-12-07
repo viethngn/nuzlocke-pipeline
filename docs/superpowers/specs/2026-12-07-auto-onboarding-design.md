@@ -93,14 +93,14 @@ answer. The brief (how to use the tools, the test-run rules) lives in the repo a
 
 ## Test ROMs (user's choice, D-381)
 - **Vanilla Emerald** (known SHA-1, pret symbols): the easy path.
-- **Pokémon Heart & Soul v1.2.1** (`~/Documents/Games/GBA/Pokemon Heart & Soul v1.2.1.gba`, SHA-1 `a4be81f8…`, header
-  BPEE, 32 MB): new for the next play. A probe in a scratch folder found it is built on vanilla pokeemerald (412
-  species, 355 moves, 377 items), with relocated tables and no pret symbols, so the AI answers nearly every discover
-  question. The vanilla finders located every table except `species` (base stats): the first gap this work must close
-  (find out why from the ROM, then fix the finder; never hand-enter it).
+- **Pokémon Heart & Soul v2.0.6** (`~/Documents/Games/GBA/Pokémon Heart and Soul (v2.0.6).gba`, SHA-1 `79ee6df0…`,
+  header BPEE "POKEMON HNS", 32 MB; rom id `pokemon-hns-79ee6df0`), the user's next play (D-382). It is built on
+  **pokeemerald-expansion 1.15.2**, not the 1.9.3 the pipeline reads (Pokémon entry 268 bytes vs 208, move 68 vs 56,
+  items not found), so it needs expansion 1.15 support before any onboarding. Its source is public at tag
+  `Release-v2.0.6`. Its docs are in `roms/pokemon-hns-79ee6df0/docs/` and `hack_features.yaml` is filled from them.
 
 ## Done when
-1. `nuz onboard --auto` on vanilla Emerald (a copy under a new rom id) and on Heart & Soul each end with every doctor
+1. `nuz onboard --auto` on vanilla Emerald (a copy under a new rom id) and on Heart & Soul (once expansion 1.15 support exists) each end with every doctor
    tool ready and a report, with no human input, using Claude Code as the agent.
 2. The same run's agent step works with a second agent CLI (Codex) on at least the intro and one discover step.
 3. A FireRed ROM stops at step 1 with a clear "base not supported yet" report.
