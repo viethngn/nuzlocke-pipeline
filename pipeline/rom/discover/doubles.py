@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from pipeline.battle.field_screen import read_field_screen
 from pipeline.battle.screen import BATTLE_TYPE_DOUBLE
+from pipeline.battle.mechanics import target_of
 from pipeline.battle.seats import reachable, screen_for
 from pipeline.battle.state import read_field
 from pipeline.emu.client import EmuClient
@@ -105,7 +106,7 @@ def _back(c: EmuClient, out: Found, *menus: str) -> None:
 def _move_for(fs, tables, kind: str):
     alive = fs.alive()
     for i, m in enumerate(fs.battlers[0].moves):
-        if m["pp"] and screen_for(tables.move(m["id"]).target, 0, alive) == kind:
+        if m["pp"] and screen_for(target_of(tables.move(m["id"])), 0, alive) == kind:
             return i, m
     return None
 
@@ -143,7 +144,7 @@ def _picker(c, out: Found, fs, tables) -> bool:
     out.battle_signatures["target_picker"] = v
     out.pending.pop("battle_signatures.target_picker", None)
     alive = fs.alive()
-    ring = [b for b in TARGET_CYCLE if b in reachable(tables.move(m["id"]).target, 0, alive)]
+    ring = [b for b in TARGET_CYCLE if b in reachable(target_of(tables.move(m["id"])), 0, alive)]
     start = 1 if 1 in alive else 3                 # 1.9.3: the foe's left, or the right when the left is gone
     snaps = [snapshot(c)]
     for _ in range(2):

@@ -662,7 +662,8 @@ def species_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = N
                  "family": {"id": root, "name": ex.sname(root),
                             "members": [{"id": s, "name": ex.sname(s), "evolutions": [
                                 {"method": e.get("method_name"), "param": e.get("param"),
-                                 "target": e.get("target_name") or ex.sname(e.get("target"))}
+                                 "target": e.get("target_name") or ex.sname(e.get("target")),
+                                 **({"conditions": e["conditions"]} if e.get("conditions") else {})}
                                 for e in ex.species[s].get("evolutions") or []]} for s in members]}}
     badges = badge_count(state, ledger)
     cap = level_cap(ex, rules, badges, ledger) if (ledger is not None or state is not None) else None

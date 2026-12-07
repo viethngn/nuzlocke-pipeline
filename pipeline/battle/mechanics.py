@@ -101,6 +101,22 @@ def effect_names(profile=None) -> tuple[dict, dict]:
 
 # MOVE_TARGET_* bits (expansion 1.9.3) of moves aimed at a Pokemon: selected (0), depends, random, both, foes_and_ally
 _AT_TARGET = 1 | 4 | 8 | 32
+# 1.15.2 on, enum MoveTarget by name (exp1152 include/constants/battle.h:726-741): the same moves, plus SMART (Dragon
+# Darts) and OPPONENT (Me First), which aim at a foe
+_AT_TARGET_NAMES = {"TARGET_SELECTED", "TARGET_SMART", "TARGET_DEPENDS", "TARGET_OPPONENT", "TARGET_RANDOM",
+                    "TARGET_BOTH", "TARGET_FOES_AND_ALLY"}
+
+
+def target_of(m):
+    """A move's target as the play side reads it: its MoveTarget enum name on 1.15.2 on (`Move.target_name`), else the
+    MOVE_TARGET bits (`target`). `m` is a tables Move or a move dict."""
+    g = m.get if isinstance(m, dict) else (lambda k, d=None: getattr(m, k, d))
+    return g("target_name") or g("target", 0) or 0
+
+
+def _off_target(t) -> bool:
+    """`t` (target_of) aims at no Pokemon: its user, a side or the field."""
+    return t not in _AT_TARGET_NAMES if isinstance(t, str) else bool(t and not t & _AT_TARGET)
 for _k, _s in _STATS.items():
     EFFECT_MAP[f"EFFECT_{_k}_DOWN"] = ("drop", _s, 1)
     EFFECT_MAP[f"EFFECT_{_k}_DOWN_2"] = ("drop", _s, 2)
@@ -196,18 +212,36 @@ def _gen_rules(g: int) -> dict:
 
 
 GEN_RULES: dict[int, dict] = {g: _gen_rules(g) for g in range(3, 10)}
+# rule -> the B_* config that sets it (exp1152 include/config/battle.h; each threshold above is the one the 1.15.2 code
+# tests, e.g. src/battle_util.c:7477 B_CRIT_MULTIPLIER >= GEN_6, src/battle_main.c:4994 B_PARALYSIS_SPEED >= GEN_7)
+GEN_CONFIGS = {"crit_stage_chances": "B_CRIT_CHANCE", "crit_mult": "B_CRIT_MULTIPLIER", "para_speed": "B_PARALYSIS_SPEED",
+               "confusion_self_hit": "B_CONFUSION_SELF_DMG_CHANCE", "burn_halves_facade": "B_BURN_FACADE_DMG",
+               "ghost_escapes": "B_GHOSTS_ESCAPE", "paralyze_electric_immune": "B_PARALYZE_ELECTRIC",
+               "powder_grass_immune": "B_POWDER_GRASS", "prankster_dark_immune": "B_PRANKSTER_DARK_TYPES",
+               "crash_half_max_hp": "B_RECOIL_IF_MISS_DMG", "toxic_poison_user_never_misses": "B_TOXIC_NEVER_MISS",
+               "gale_wings_needs_full_hp": "B_GALE_WINGS", "shadow_tag_escapes_shadow_tag": "B_SHADOW_TAG_ESCAPE",
+               "illuminate_ignores_eva": "B_ILLUMINATE_EFFECT"}
+# catching.py ball name -> its B_*_BALL_MODIFIER (the same thresholds in 1.15.2 Cmd_handleballthrow)
+BALL_CONFIGS = {b: f"B_{b.removesuffix('ball').upper()}_BALL_MODIFIER"
+                for b in ("netball", "nestball", "repeatball", "timerball", "duskball", "quickball", "lureball",
+                          "heavyball", "dreamball", "sportball", "safariball")}
 
 
 def rules_for(profile) -> dict:
     """Rules table for a ROM profile (object with `.mechanics`, or the mechanics dict itself).
-    No mechanics recorded -> Gen 9 with `assumed: True` so callers can say so."""
+    No mechanics recorded -> Gen 9 with `assumed: True` so callers can say so; an engine with a battle_config data
+    file (1.15.2 on) and no recorded gen -> GEN_LATEST, each GEN_CONFIGS rule at its config's gen and `ball_gens`."""
     mech = profile if isinstance(profile, dict) else getattr(profile, "mechanics", None)
     mech = mech or {}
-    assumed = "gen" not in mech
-    gen = int(mech.get("gen", 9))
+    cfg = load_engine_data("battle_config", profile) if "gen" not in mech and from_layout(profile) else None
+    assumed = "gen" not in mech and cfg is None
+    gen = int(mech.get("gen", cfg["gen_latest"] if cfg else 9))
     if gen not in GEN_RULES:
         raise ValueError(f"unsupported mechanics gen {gen}")
     rules = dict(GEN_RULES[gen])
+    if cfg:
+        rules.update({k: GEN_RULES[cfg["configs"][b]][k] for k, b in GEN_CONFIGS.items()})
+        rules["ball_gens"] = {ball: cfg["configs"][b] for ball, b in BALL_CONFIGS.items()}
     for k, v in (mech.get("overrides") or {}).items():
         rules[k] = v
     rules["assumed"] = assumed
@@ -246,7 +280,7 @@ def norm_move(m) -> dict:
     return {"name": g("name", "") or "", "type": t or "", "category": (c or "status").lower(),
             "power": g("power", 0) or 0, "accuracy": g("accuracy", 0) or 0,
             "priority": g("priority", 0) or 0, "effect": g("effect_name", "") or g("effect", "") or "",
-            "crit_stage": g("crit_stage", 0) or 0, "target": g("target", 0) or 0,
+            "crit_stage": g("crit_stage", 0) or 0, "target": target_of(m),
             "flags": set(g("flags") or ()), "secondary": list(g("secondary") or [])}
 
 
@@ -467,7 +501,7 @@ def misses_hidden(attacker, defender, move, rules: dict) -> str | None:
     our rows); add them if they show up."""
     mv = norm_move(move)
     st = (defender.volatile or {}).get("semi_invulnerable")
-    if (not st or "noguard" in (_ab(attacker), _ab(defender)) or (mv["target"] and not mv["target"] & _AT_TARGET)
+    if (not st or "noguard" in (_ab(attacker), _ab(defender)) or _off_target(mv["target"])
             or hidden_reach(mv, st)
             or (_n(mv["name"]) == "toxic" and "Poison" in attacker.types and rules["toxic_poison_user_never_misses"])):
         return None
@@ -769,7 +803,7 @@ def status_move_check(user, target, move, field: dict, rules: dict,
                                                              if after[s] != now[s])}
 
     unmodelled = {"works": "unknown", "why": f"unknown: {mv['effect'] or 'its effect'} is not modelled"}
-    if spec is None and mv["target"] and not mv["target"] & _AT_TARGET:
+    if spec is None and _off_target(mv["target"]):
         return unmodelled    # on the user, its side or the field: the target's Substitute, abilities and type don't apply
     if "sound" not in mv["flags"] and (target.volatile or {}).get("substitute") \
             and "ignores_substitute" not in mv["flags"] and _ab(user) != "infiltrator":

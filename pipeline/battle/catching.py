@@ -1,7 +1,8 @@
 """Poke Ball modifiers and catch chance (pure functions), as pokeemerald-expansion 1.9.3 `Cmd_handleballthrow`.
 
 `ball_modifier(ball, ctx, gen)` is the ball multiplier; `gen` stands for the `B_*_BALL_MODIFIER` configs (the
-expansion default is GEN_LATEST; Seaglass's own config is not public, so the ROM's `gen` rule is assumed for all).
+expansion default is GEN_LATEST; Seaglass's own config is not public, so the ROM's `gen` rule is assumed for all;
+1.15.2 on, `ball_gens` gives each ball its own config).
 Heavy Ball changes the species catch RATE instead (`catch_rate_adjust`). `catch_chance` is the game's integer maths:
     odds = (rate * ball% / 100) * (3*maxHP - 2*HP) / (3*maxHP), x2 sleep/freeze, x1.5 poison/burn/paralysis/frostbite;
     odds > 254 is a sure catch, else 4 shake checks each passing when Random() < 1048560 / Sqrt(Sqrt(16711680 / odds)),
@@ -172,12 +173,15 @@ def catch_chance(catch_rate: int, max_hp: int, hp: int, status, modifier: float)
     return (min(shake, 65536) / 65536) ** 4
 
 
-def catch_options(balls, *, catch_rate: int, max_hp: int, hp: int, status, ctx: CatchContext, gen: int) -> list:
-    """`[{ball, count, chance}]` for `balls` = [(name, count)] (the bag's ball pocket)."""
+def catch_options(balls, *, catch_rate: int, max_hp: int, hp: int, status, ctx: CatchContext, gen: int,
+                  ball_gens: dict | None = None) -> list:
+    """`[{ball, count, chance}]` for `balls` = [(name, count)] (the bag's ball pocket). `ball_gens` ({ball: gen}, the
+    ROM's own B_*_BALL_MODIFIER configs, rules_for) overrides `gen` per ball."""
     out = []
     for name, count in balls:
-        rate = catch_rate_adjust(name, catch_rate, ctx, gen)
-        p = catch_chance(rate, max_hp, hp, status, ball_modifier(name, ctx, gen))
+        g = (ball_gens or {}).get(_n(name), gen)
+        rate = catch_rate_adjust(name, catch_rate, ctx, g)
+        p = catch_chance(rate, max_hp, hp, status, ball_modifier(name, ctx, g))
         out.append({"ball": name, "count": count, "chance": p if p <= 0 or p >= 1 else min(max(round(p, 3), 0.001), 0.999)})   # only exact 0 / 1 show as 0 / 1
         note = unknown_note(name, ctx)
         if note:

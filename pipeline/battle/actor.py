@@ -27,7 +27,7 @@ from pipeline.battle.condition_discovery import WINDOW_AFTER, WINDOW_BEFORE, Dis
 from pipeline.battle.conditions import FOE_PREFIXES, MOVE_RE, RESTORE_NOTE, ConditionsTracker, status2_confirmed
 from pipeline.battle.doubles import DoublesMixin
 from pipeline.battle.field import FieldTracker, normalize, weather_from_ram
-from pipeline.battle.hits import SPLIT, HitTracker
+from pipeline.battle.hits import SPLIT, HitTracker, wrap_id
 from pipeline.battle.hits_doubles import FieldHitTracker, snap_row
 from pipeline.battle.learn import LearnMixin, learn_discovered
 from pipeline.battle.orders import LOCKED, _check_slot, fielded, switch_refusal
@@ -196,6 +196,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self.hits = HitTracker(self._hit_snap, self._move_effect, self._is_item, move_row)
         self.hits.texts = self.texts
         self.field_hits = FieldHitTracker(self._field_snap, self._move_effect, self._is_item, move_row)   # double and partner battles
+        self.hits.wrap = self.field_hits.wrap = wrap_id(profile)
         self._pending_learn: dict | None = None
         self._learn_ctx: dict | None = None
         self._turn_open = False                  # a move/run/switch/ball was committed and its turn not yet counted

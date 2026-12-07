@@ -1,0 +1,31 @@
+{
+ "source": "expansion/1.15.2 (6798f72e037d4af6d1a797835f3f3f11591f8c1c), -DEMERALD include/config/battle.h B_* generation configs, as generation numbers (GEN_N + 1); gen_latest is GEN_LATEST's; generated with: python scripts/gen_engine_data.py <src> --game EMERALD",
+ "gen_latest": 9,
+ "configs": {
+  "B_CRIT_CHANCE": 9,
+  "B_CRIT_MULTIPLIER": 9,
+  "B_PARALYSIS_SPEED": 9,
+  "B_CONFUSION_SELF_DMG_CHANCE": 9,
+  "B_BURN_FACADE_DMG": 9,
+  "B_GHOSTS_ESCAPE": 9,
+  "B_PARALYZE_ELECTRIC": 9,
+  "B_POWDER_GRASS": 9,
+  "B_PRANKSTER_DARK_TYPES": 9,
+  "B_RECOIL_IF_MISS_DMG": 9,
+  "B_TOXIC_NEVER_MISS": 9,
+  "B_GALE_WINGS": 9,
+  "B_SHADOW_TAG_ESCAPE": 9,
+  "B_ILLUMINATE_EFFECT": 9,
+  "B_NET_BALL_MODIFIER": 9,
+  "B_NEST_BALL_MODIFIER": 9,
+  "B_REPEAT_BALL_MODIFIER": 9,
+  "B_TIMER_BALL_MODIFIER": 9,
+  "B_DUSK_BALL_MODIFIER": 9,
+  "B_QUICK_BALL_MODIFIER": 9,
+  "B_LURE_BALL_MODIFIER": 9,
+  "B_HEAVY_BALL_MODIFIER": 9,
+  "B_DREAM_BALL_MODIFIER": 9,
+  "B_SPORT_BALL_MODIFIER": 9,
+  "B_SAFARI_BALL_MODIFIER": 9
+ }
+}

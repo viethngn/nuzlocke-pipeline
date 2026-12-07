@@ -21,17 +21,17 @@ from pipeline.battle.condition_rules import (choice_lock, end_of_turn, field_ove
                                              overlay, warnings)
 from pipeline.battle.conditions import SIDES, conditions_from_state
 from pipeline.battle.mechanics import (_MOLD, FIRST_TURN_ONLY, FOE_WORST_RAISE, MOVE_EFFECT_NAMES, _ab,
-                                       _item, act_chance, crit_chance, effective_speed, first_chance, flinch_chance,
-                                       hidden_reach, hit_chance, misses_hidden, move_priority, norm_move,
-                                       priority_blocked, raised, rules_for, run_odds, setup_stages,
-                                       secondary_summary, status_move_check, turn_order)
+                                       _item, act_chance, crit_chance, effect_names, effective_speed, first_chance,
+                                       flinch_chance, hidden_reach, hit_chance, misses_hidden, move_priority,
+                                       norm_move, priority_blocked, raised, rules_for, run_odds, setup_stages,
+                                       secondary_summary, status_move_check, target_of, turn_order)
 from pipeline.battle.power_rules import CALC_SELF_DOUBLES, CALLS_A_MOVE, POWER_RANGE, chain_power, shown_power
 from pipeline.battle.preview_conditions import (_mem, ability_specs, calc_field,  # noqa: F401
                                                 condition_notes, gendered, ko_text, row_adjust)
 from pipeline.battle.state import BOOST_KEYS, NATURES, BattleMon, _gender, decode_status
 from pipeline.calc.service import CalcError
-from pipeline.rom.evo_methods import method_name
-from pipeline.rom.hold_effects import hold_effect_name
+from pipeline.rom.evo_methods import method_name, method_names
+from pipeline.rom.hold_effects import hold_effect_name, hold_effect_names
 from pipeline.rom.tables import CATEGORIES, TYPE_NAMES, TablesError, type_list, type_name
 from pipeline.state.storage import calc_stats as storage_calc_stats
 
@@ -529,9 +529,12 @@ def facts(mon) -> dict:
     return out
 
 
-def _layout(tables) -> str | None:
-    """The layout key hold_effect_name / method_name take: "vanilla" for a pret pokeemerald ROM, else None."""
-    return "vanilla" if getattr(tables, "vanilla", False) else None
+def _layout(tables, names) -> str | dict | None:
+    """The key hold_effect_name / method_name take: "vanilla" for a pret pokeemerald ROM, the engine's names (`names`:
+    hold_effect_names / method_names) on 1.15.2 on, else None (1.9.3)."""
+    if getattr(tables, "vanilla", False):
+        return "vanilla"
+    return names(tables.profile) if getattr(tables, "from_layout", False) else None
 
 
 def item_notes(f: dict, tables) -> list[str]:
@@ -543,7 +546,7 @@ def item_notes(f: dict, tables) -> list[str]:
         it = tables.item(iid) if iid is not None else None
     except TablesError:       # no items table: the berry is not known
         it = None
-    if it and (how := _HEAL_BERRIES.get(hold_effect_name(it.hold_effect, _layout(tables)))):
+    if it and (how := _HEAL_BERRIES.get(hold_effect_name(it.hold_effect, _layout(tables, hold_effect_names)))):
         ripen = _id(f["ability"]) == "ripen"
         out.append(f"{f['item']}: {how.format(it.hold_param * (2 if ripen else 1))}" + (" (doubled: Ripen)" if ripen
                                                                                          else ""))
@@ -579,7 +582,7 @@ def _enrich(move: dict, tables) -> dict:
         m = tables.move(move["id"])
         out.update(priority=m.priority, effect_name=m.effect_name, flags=set(m.flags),
                    secondary=list(m.secondary), crit_stage=m.crit_stage, strike_count=m.strike_count,
-                   target=m.target)
+                   target=target_of(m))
     return out
 
 
@@ -596,7 +599,7 @@ def _moon_stone_line(tables, species_id: int) -> bool | None:
     try:
         stone = tables.item_id("moon stone")
         return None if stone is None else any(
-            method_name(e["method"], _layout(tables)) == "ITEM" and e["param"] == stone for e in tables.evolutions(species_id))
+            method_name(e["method"], _layout(tables, method_names)) == "ITEM" and e["param"] == stone for e in tables.evolutions(species_id))
     except Exception:  # noqa: BLE001 - tables without evolutions/items: unknown
         return None
 
@@ -646,7 +649,7 @@ def catch_block(state, tables, rules: dict, balls: list, ledger=None) -> list | 
                        or str(getattr(foe, "ability", "") or "").lower() == "comatose",
                        unknown=unknown)
     return catch_options(balls, catch_rate=rate, max_hp=foe.max_hp, hp=foe.hp, status=status, ctx=ctx,
-                         gen=int(rules.get("gen", 9)))
+                         gen=int(rules.get("gen", 9)), ball_gens=rules.get("ball_gens"))
 
 
 # expansion 1.9.3, Gen 5+ rule: a 2-5-hit move hits 2 or 3 times 35% each, 4 or 5 times 15% each; Loaded Dice 4 or 5
@@ -1501,21 +1504,22 @@ def _view(mon, tables):
         moves=[(m, p) for m, p in zip(mon.moves, mon.pp) if m])
 
 
-def _sec_text(sec: list) -> list[str]:
+def _sec_text(sec: list, names: dict = MOVE_EFFECT_NAMES) -> list[str]:
+    """`names`: MOVE_EFFECT id -> words for the ROM's engine (mechanics.effect_names)."""
     out = []
     for s in sec:
-        name = MOVE_EFFECT_NAMES.get(s["effect"], f"unknown effect {s['effect']}")
+        name = names.get(s["effect"], f"unknown effect {s['effect']}")
         who = "self " if s.get("self") else ""
         out.append(f"{s.get('chance') or 100}% {who}{name}")
     return out
 
 
-def _move_summary(m, view, pp_cur=None) -> dict:
+def _move_summary(m, view, pp_cur=None, names: dict = MOVE_EFFECT_NAMES) -> dict:
     cat = CATEGORIES.get(m.category, "Status")
     tname = _type_of(m)
     return {"id": m.id, "name": m.name, "type": tname, "category": cat, "power": m.power,
             "accuracy": m.accuracy, "pp": f"{m.pp if pp_cur is None else pp_cur}/{m.pp}",
-            "priority": m.priority, "effect": m.effect_name, "secondary": _sec_text(m.secondary),
+            "priority": m.priority, "effect": m.effect_name, "secondary": _sec_text(m.secondary, names),
             "flags": sorted(m.flags),
             "stab": cat != "Status" and m.power > 0 and tname in view.types,
             "uses_stat": {"Physical": "atk", "Special": "spa"}.get(cat)}
@@ -1554,10 +1558,20 @@ def _is_setup(m) -> bool:
     return bool(_SETUP_RE.match(m.effect_name) or m.effect_name in _SETUP_NAMES) and m.category == 2
 
 
-def _evo_text(e: dict, tables) -> dict:
-    const = f"EVO_{method_name(e['method'], _layout(tables))}"
+def _evo_text(e: dict, tables, names=None) -> dict:
+    """`names`: method_name's key (_layout); 1.15.2 on, the evolution's conditions [{condition: IF_*, args}] too."""
+    const = f"EVO_{method_name(e['method'], names)}"
     out = {"to": tables.species(e["target"]).name, "method": const, "param": e["param"]}
-    if const.startswith("EVO_LEVEL") or const == "EVO_LEVEL":
+    if e.get("conditions"):
+        out["conditions"] = [dict(c) for c in e["conditions"]]
+        for c in out["conditions"]:       # an item or move argument by name, as EVO_ITEM's item
+            if (look := {"IF_HOLD_ITEM": ("item", tables.item), "IF_KNOWS_MOVE": ("move", tables.move)}
+                    .get(c["condition"])):
+                try:
+                    c[look[0]] = look[1](c["args"][0]).name
+                except Exception:  # noqa: BLE001 - an id the tables cannot name: the raw args stay
+                    pass
+    if const.startswith("EVO_LEVEL") and (e["param"] or not e.get("conditions")):   # 1.15.2: LEVEL 0 = any level
         out["level"] = e["param"]
     elif "ITEM" in const or const == "EVO_TRADE_ITEM":
         try:
@@ -1576,6 +1590,7 @@ def move_learn_packet(mon, new_move_id: int, tables, rules: dict | None = None, 
                       level_cap: int | None = None, notes: list | None = None) -> dict:
     """Everything needed to choose which move to forget (or skip) when learning `new_move_id`."""
     v = _view(mon, tables)
+    sec_names = effect_names(getattr(tables, "profile", None))[0]
     chart = tables.type_chart()
     cur = [(tables.move(i), pp) for i, pp in v.moves]
     new = tables.move(new_move_id)
@@ -1607,7 +1622,8 @@ def move_learn_packet(mon, new_move_id: int, tables, rules: dict | None = None, 
     ls = tables.learnset(v.species_id)
     upcoming = [{"level": lv, "move": tables.move(mid).name} for lv, mid in ls if lv > v.level][:8]
     on_evo = [tables.move(mid).name for lv, mid in ls if lv == 0]
-    evos = [_evo_text(e, tables) for e in tables.evolutions(v.species_id)]
+    evo_names = _layout(tables, method_names)
+    evos = [_evo_text(e, tables, evo_names) for e in tables.evolutions(v.species_id)]
     if level_cap is not None:
         for e in evos:
             if "level" in e:
@@ -1615,8 +1631,8 @@ def move_learn_packet(mon, new_move_id: int, tables, rules: dict | None = None, 
     return {
         "mon": {"species": tables.species(v.species_id).name, "level": v.level, "types": v.types,
                 "atk": v.stats.get("atk"), "spa": v.stats.get("spa")},
-        "new": _move_summary(new, v),
-        "current": [_move_summary(m, v, pp) for m, pp in cur],
+        "new": _move_summary(new, v, names=sec_names),
+        "current": [_move_summary(m, v, pp, sec_names) for m, pp in cur],
         "options": options,
         "upcoming": {"moves": upcoming, "evolutions": evos, "level_cap": level_cap,
                      **({"on_evolution": on_evo} if on_evo else {})},

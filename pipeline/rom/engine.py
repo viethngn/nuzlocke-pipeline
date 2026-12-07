@@ -20,8 +20,11 @@ ENGINE_FACTS: dict[str, str] = {
                            "type ids by layout (type_names, type_list); vanilla EFFECT_* -> MOVE_EFFECT_* secondaries "
                            "(VANILLA_SECONDARY)",
     "pipeline.battle.mechanics": "MOVE_EFFECT_* ids (data/*_move_effect_ids.json; effect_names per engine), "
-                                 "weather bits (ENGINE_WEATHER_BITS per engine), gen rules",
-    "pipeline.battle.hits": "MOVE_EFFECT_WRAP (from the data file)",
+                                 "weather bits (ENGINE_WEATHER_BITS per engine), gen rules (1.15.2 on: GEN_CONFIGS / "
+                                 "BALL_CONFIGS from data/*_battle_config.json), MOVE_TARGET bits / enum names "
+                                 "aimed at a Pokemon (_AT_TARGET, _AT_TARGET_NAMES)",
+    "pipeline.battle.hits": "MOVE_EFFECT_WRAP (from the data file; wrap_id per engine), NO_TARGET (bits and 1.15.2 "
+                            "target names)",
     "pipeline.rom.extract.script": "script command ids and argument sizes (data/*_script_cmds.json)",
     "pipeline.rom.evo_methods": "EVO_* method ids (data/*_evolution_methods.json)",
     "pipeline.rom.extract.scan": "special vars (VAR_RESULT, gSpecialVar_*), std item scripts, warp commands, "
@@ -34,7 +37,8 @@ ENGINE_FACTS: dict[str, str] = {
     "pipeline.battle.screen": "BATTLE_TYPE_DOUBLE, the text control code PAUSE_UNTIL_PRESS, the yes/no state 1 of "
                               "the battle script commands (SCRIPT_KINDS)",
     "pipeline.battle.seats": "BATTLE_TYPE_MULTI / TWO_OPPONENTS / INGAME_PARTNER, B_POSITION_*, MOVE_TARGET_* "
-                             "(MOVE_TARGET_KINDS: expansion and vanilla share the bits)",
+                             "(MOVE_TARGET_KINDS: expansion and vanilla share the bits; enum: the 1.15.2 MoveTarget "
+                             "names and HandleInputChooseMove screens)",
     "pipeline.battle.state": "BATTLE_TYPE_TRAINER, the nature order, status2 bits by layout (STATUS2_FIELDS / "
                              "VANILLA_STATUS2_FIELDS; 1.15.2 VOLATILES_FIELDS over the layout's volatiles), "
                              "BattlePokemon ability width and type slots by layout",
