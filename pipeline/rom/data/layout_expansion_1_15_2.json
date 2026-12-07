@@ -27,6 +27,7 @@
   "trainer_flags_start": 1280,
   "system_flags": 2144,
   "time_of_day_encounters": 0,
-  "time_of_day_fallback": 0
+  "time_of_day_fallback": 0,
+  "level_cap_type": 0
  }
 }

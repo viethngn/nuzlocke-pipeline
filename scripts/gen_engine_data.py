@@ -110,7 +110,8 @@ STRUCTS: dict[str, tuple[str, dict[str, str], dict[str, str]]] = {
 MECHANICS = {"badge01_flag": "FLAG_BADGE01_GET", "num_badges": "NUM_BADGES",
              "trainer_flags_start": "TRAINER_FLAGS_START", "system_flags": "FLAG_SYS_POKEMON_GET",
              "combine_bag_pockets": "I_COMBINE_BAG_POCKETS", "time_of_day_encounters": "OW_TIME_OF_DAY_ENCOUNTERS",
-             "time_of_day_fallback": "OW_TIME_OF_DAY_FALLBACK"}
+             "time_of_day_fallback": "OW_TIME_OF_DAY_FALLBACK",
+             "level_cap_type": "B_LEVEL_CAP_TYPE"}
 # data file name -> (top-level key, C enum name)
 ENUM_FILES = {"move_effects": ("effects", "BattleMoveEffects"), "move_effect_ids": ("ids", "MoveEffect"),
               "evolution_methods": ("methods", "EvolutionMethods"),

@@ -50,7 +50,12 @@ def step_world_graph(ctx) -> None:
            "its map moves or removes it (applymovement / setobjectxy / setobjectxyperm / removeobject, notes 'objects moved by scripts')"]})
     ctx.report.check("world graph obstacle scripts found", len(scripts) >= 3,
                      ", ".join(sorted({s["gate"] for s in scripts})) or "none")
-    ctx.report.check("field-move rule read from the obstacle scripts", fm["rule"] is not None, fm["evidence"]["rule"])
+    if fm["rule"] is None and len({s["check"] for s in scripts}) > 1:      # one rule per move: the play side's
+        ctx.report.not_applicable("field-move rule read from the obstacle scripts", "Task 10 (a rule per move)",
+                                  fm["evidence"]["rule"])
+    else:
+        ctx.report.check("field-move rule read from the obstacle scripts", fm["rule"] is not None,
+                         fm["evidence"]["rule"])
     if extra:
         unplaced = [d for d in g.dropped if d["kind"] == "extra"]
         ctx.report.check("extra edges (extra_edges.json) placed", not unplaced,

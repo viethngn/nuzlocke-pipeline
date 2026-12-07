@@ -4474,3 +4474,19 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   4. HM gates without an HM item: Dive (H&S HM08 is Whirlpool) and Mach Bike (one "Bike" item).
   5. fly: sMapHealLocations is mapsec-indexed with entries pointing at stripped maps; the content finder finds no run.
 - **Refs:** pipeline/rom/extract/{__init__,script,scan,story,triggers,battle_text,battle_script,battle_facts,output,vars,trades,gates}.py, pipeline/rom/charmap.py, pipeline/world/graph.py, scripts/gen_engine_data.py, pipeline/rom/data/{expansion_1_15_2_script_cmds,layout_expansion_1_15_2}.json, roms/pokemon-hns-79ee6df0/{engine_patch,profile}.json, tests/test_extract_1_15_scan.py, tests/test_gen_engine_data.py
+
+### D-409 · 2026-12-08 · Per-ROM story facts in anchors.json `story`; the league is read by a rule first
+- **By:** claude (controller ruling, Task 6 review)
+- **Scope:** general; rom:pokemon-hns-79ee6df0
+- **Decision:**
+  - Hand facts about a ROM's story go in `roms/<rom-id>/anchors.json` under `"story"`. pipeline/ reads a key only when it is present, so ROMs without it read as before. Keys: `badge_boss` {badge: trainer id} for a badge no battle sets, `league_after_badge` N when the league is not after the last badge, and `league_map` only when no rule picks the Hall of Fame.
+  - Generic rule first: of several maps that call `special GameClear`, the Hall of Fame is the one a battle script warps to (the Champion's). With several such maps and no `league_map` fact, no league is picked and "league from scripts" FAILs. It never passes on a guess.
+  - Elite Four: a trainer in the Champion's map group whose battle script sets a flag the Hall of Fame clears, or a non-temp var it sets (a league progress var). Each room gets one segment, its first fight (the lowest highest level); rematches share the room.
+  - H&S: `{"badge_boss": {"8": 422}, "league_after_badge": 8}`. Badge 8 is set after the Dragon's Den shrine quiz (hns data/maps/DragonsDen_Shrine_hns/scripts.inc:263), and Clair 422 is its boss. The rule picks Hall of Fame 21.6 out of GameClear maps 21.6, 24.79 and 24.80 (Mt. Silver). The Elite Four are Will 433, Koga 439, Bruno 435 and Karen 437, whose rooms set VAR_LEAGUE_STATE. Segments: badges 1-8, the Elite Four, Lance 441, then badges 9-16.
+- **Why:** both GameClear maps were taken, so Blue and Red were read as the Elite Four, and badge 8 had no segment.
+- **Alternatives:** hack-named rules in pipeline/ (rejected).
+- **Cost if wrong / revisit when:**
+  - Caps after the league are not monotone (badges 9-16 at 60-69 after Lance 56). How caps work then is Task 10's; level_cap is unchanged.
+  - Red (Mt. Silver) is not read as a boss: no rule marks him.
+  - Gyms 5-7 fight three trainers each (418/420/421 and so on), so their gym order still needs confirmation.
+- **Refs:** pipeline/rom/extract/{story,scan}.py, roms/pokemon-hns-79ee6df0/anchors.json, tests/test_extract_1_15_scan.py

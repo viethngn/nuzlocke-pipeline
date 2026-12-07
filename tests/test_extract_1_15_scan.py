@@ -42,7 +42,7 @@ def ext(tmp_path_factory):
         rc = ex.run_extract(HNS, None)
         read = lambda n: json.loads((tmp / "extracted" / f"{n}.json").read_text())   # noqa: E731
         yield SimpleNamespace(rc=rc, profile=pm.load_profile(HNS), events=read("script_events"),
-                              battle_text=read("battle_text"), bosses=read("bosses"),
+                              battle_text=read("battle_text"), bosses=read("bosses"), fly=read("fly"),
                               rom=RomImage(tmp / "rom" / ROM_FILES[0].name),
                               report=(tmp / "extracted" / "extraction_report.md").read_text())
     finally:
@@ -174,3 +174,64 @@ def test_checks_needing_live_discovery_are_not_applicable(ext):
     assert "- N/A sb1.vars from the variable functions' literal pools" in ext.report
     assert "- N/A in-game trade table from GetInGameTradeSpeciesInfo's pool" in ext.report
     assert "--only saveblock" in ext.report
+
+
+# -- fix round 1 (D-408 review, D-409) ------------------------------------------------------------------------------
+
+def test_heal_table_found_by_a_mapsec_indexed_vote():
+    from pipeline.rom.extract.fly import find_heal_table
+    maps = [{"group": 0, "num": n, "mapsec": 20 + n} for n in range(10)] + [{"group": 1, "num": 1, "mapsec": 3}]
+    data = bytearray(0x400)
+    base = 0x100
+    for n in range(10):                                   # towns at mapsecs 20-29, zeros below (designated init)
+        data[base + 3 * (20 + n):base + 3 * (21 + n)] = bytes((0, n, 40 + n))
+    t = find_heal_table(bytes(data), maps)
+    assert t["addr"] == ROM_BASE + base and t["entries"][20] == (0, 0, 40) and t["entries"][3] is None
+
+
+def test_fly_locations_give_each_town_its_flag():
+    from pipeline.rom.extract.fly import find_fly_locations
+    ents = [(5, 0x8F0 + k, 63 + k) for k in range(8)] + [(5, 0x900, 20)]
+    data = b"\xff" * 16 + b"".join(struct.pack("<IHH", *e) for e in ents) + b"\xff" * 16
+    out = find_fly_locations(data, set(range(63, 71)) | {20})
+    assert out["addr"] == ROM_BASE + 16 and out["flags"][63] == 0x8F0 and out["flags"][20] == 0x900
+    assert "not_found" in find_fly_locations(data, {20})
+
+
+def test_several_game_clear_maps_and_no_rule_pick_no_league(monkeypatch):
+    import pipeline.rom.extract.story as st
+    import pipeline.world.graph as graph
+    from pipeline.rom.extract.script import Cmd
+    gc = Cmd(0, 0x25, "special", [st.SPECIAL_GAME_CLEAR], 3)
+    scripts = {0x100: [gc], 0x200: [gc]}
+    monkeypatch.setattr(graph, "event_scripts", lambda r, p, m: [{"map": "1.0", "script": 0x100},
+                                                                {"map": "2.0", "script": 0x200}])
+    monkeypatch.setattr(st, "walk", lambda r, a, c, s: SimpleNamespace(cmds=scripts[a]))
+    monkeypatch.setattr(st, "cmds_for", lambda p: {})
+    rom = SimpleNamespace(contains=lambda a: True)
+    prof = SimpleNamespace(rom_tables={})
+    f = st.boss_facts(rom, prof, [], [], None)
+    assert f["league_map"] is None and f["champion"] == [] and "2 GameClear maps" not in f["league_basis"]
+    assert st.boss_facts(rom, prof, [], [], None, {"league_map": "2.0"})["league_map"] == "2.0"
+
+
+@needs_rom
+def test_league_is_the_johto_elite_four_after_badge_8(ext):
+    segs = [(s["id"], s["boss"]) for s in ext.bosses["segments"]]
+    assert segs[7] == ("badge-8", "clair-422")                    # anchors.json story.badge_boss (shrine quiz)
+    assert [b for _i, b in segs[8:13]] == ["will-433", "koga-439", "bruno-435", "karen-437", "lance-441"]
+    assert [i for i, _b in segs[13:]] == [f"badge-{n}" for n in range(9, 17)]
+    assert [s["index"] for s in ext.bosses["segments"]] == list(range(len(segs)))
+    assert "- PASS league from scripts" in ext.report and "Hall of Fame map 21.6" in ext.report
+
+
+@needs_rom
+def test_fly_caps_field_moves_and_hm_gates(ext):
+    assert "- PASS fly destinations found" in ext.report
+    assert "- N/A caps vs ROM: the engine has no level cap: B_LEVEL_CAP_TYPE is LEVEL_CAP_NONE" in ext.report
+    assert "- N/A field-move rule read from the obstacle scripts" in ext.report and "owner: Task 10" in ext.report
+    line = next(x for x in ext.report.splitlines() if "every HM gate has an HM item" in x)
+    assert line.startswith("- PASS") and "Dive gates are absent" in line and "706 secondaryId 1): Mach Bike gates are impassable" in line
+    assert "- FAIL" not in ext.report
+    nb = next(d for d in ext.fly["destinations"] if d["mapsec"] == 63)
+    assert (nb["map"], nb["heal_location"], nb["visited_flag"]) == ("0.0", 43, 0x8F0)     # hns flags_hns.h:1299

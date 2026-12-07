@@ -248,7 +248,7 @@ STEPS["world_graph"] = Step(step_world_graph, deps=["maps"])
 from pipeline.rom.extract.places import step_places  # noqa: E402
 STEPS["places"] = Step(step_places, deps=["maps", "scripts"])
 from pipeline.rom.extract.reach import step_reach  # noqa: E402
-STEPS["reach"] = Step(step_reach, deps=["world_graph", "story"], writes=["areas"])
+STEPS["reach"] = Step(step_reach, deps=["world_graph", "story", "items"], writes=["areas"])
 from pipeline.rom.extract.flags import step_flag_setters  # noqa: E402
 STEPS["flag_setters"] = Step(step_flag_setters, deps=["maps", "scripts"])
 from pipeline.rom.extract.fly import step_fly  # noqa: E402
