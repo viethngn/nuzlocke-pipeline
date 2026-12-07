@@ -67,7 +67,7 @@ def _answer(stdout: str) -> str | None:
     return (lines[-1] or None) if lines else None
 
 
-def ask_agent(rom_id: str, prompt: str, *, kind: str, timeout: float = 1800,
+def ask_agent(rom_id: str, prompt: str, *, kind: str, timeout: float = 3600,
               setting: str | None = None) -> AgentReply:
     call_dir = ROMS / rom_id / "onboarding" / "calls"
     write_mcp_config(rom_id, call_dir)

@@ -264,7 +264,7 @@ for _k in ("symbol:gMultiUsePlayerCursor", "battle_sig:target_picker", "battle_s
                                        "never confirms a move or an item")
 PRODUCERS["mode:egg_hatch"] = ("egg_hatch", "on a test run, at an Egg's hatch stopped on 'Would you like to nickname the newly "
                                             "hatched X?' with YES/NO showing; the step presses nothing")
-PRODUCERS["mode:load_map"] = ("load_map", "in the overworld: walk through a door when asked")
+PRODUCERS["mode:load_map"] = ("load_map", "on the overworld, facing a warp one step away; name its direction when asked")
 PRODUCERS["battle_sig:yes_no"] = ("learn_move", "at a learn-move prompt (\"Delete a move?\")")
 for _k in ("layout:AutoRun",):         # the byte itself: symbol sb2.autoRun / sb1.autoRun / autoRun
     PRODUCERS[_k] =("run_state", "test run only, in the overworld on an open outdoor tile with no grass or trainer around; "

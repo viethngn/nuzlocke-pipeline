@@ -12,6 +12,7 @@ from pipeline.autoboard.driver import Ctx
 from pipeline.autoboard.state import State
 from pipeline.launch import launch
 from pipeline.rom import doctor
+from pipeline.rom.discover.progress import Progress
 from pipeline.rom.profile import Profile, save_profile
 
 ROM_ID = "x-1"
@@ -56,13 +57,20 @@ def fake_diagnose(monkeypatch, reports):
     return calls
 
 
-def fake_discover(monkeypatch, fail=None):
+def fake_discover(monkeypatch, fail=None, pending=None):
+    """Writes discovery.json as discover's Progress does: each step done, or pending with ``pending`` as the reason."""
     got = []
 
     def discover(rom_id, ask, only):
+        prog = Progress(paths.rom_dir(rom_id) / "discovery.json", rom_id)
         got.append((only, ask("Put the item in, then press Enter")))
         if fail:
             raise RuntimeError(fail)
+        for step in only:
+            if pending:
+                prog.pending(step, pending)
+            else:
+                prog.done(step, SimpleNamespace(symbols={}), SimpleNamespace(symbols={}))
     monkeypatch.setattr(driver, "discover", discover)
     return got
 
@@ -88,6 +96,7 @@ def test_loop_runs_named_steps_until_ready(tmp_path, monkeypatch):
     assert got == [({"bag"}, "5"), ({"bag"}, "5")]
     assert c.state.attempts == {"doctor:bag": 2}
     assert extracts == [(ROM_ID, ["trainers"])]                       # once, though two reports name it
+    assert "doctor: discover --only bag: done (attempt 1)" in c.state.notes
     sent = next((tmp_path / "roms" / ROM_ID / "onboarding" / "calls").glob("*-discover.txt")).read_text()
     assert WHEN in sent and "`bag`" in sent
 
@@ -102,6 +111,17 @@ def test_step_failing_twice_is_reported_and_loop_ends(tmp_path, monkeypatch):
     text = report.write_report(c).read_text()
     assert "no pocket changed" in text and "bag" in text and "layout:Bag" in text
     assert "0/1 tools ready" in text
+
+
+def test_step_that_found_nothing_is_noted_with_its_reason(tmp_path, monkeypatch):
+    fake_diagnose(monkeypatch, [rep([tool("bag", False, [{"need": "layout:Bag", "fix": STEP}])], [STEP])])
+    got = fake_discover(monkeypatch, pending="no pocket changed; nothing written")
+    c = ctx(fake_agent(tmp_path))
+    assert driver.phase_doctor(c) is False
+    assert len(got) == 2 and c.state.attempts == {"doctor:bag": 2}
+    notes = [n for n in c.state.notes if "discover --only bag" in n]
+    assert notes == [f"doctor: discover --only bag: attempt {n} found nothing: no pocket changed; nothing written"
+                     for n in (1, 2)]
 
 
 def test_unverified_items_never_block(tmp_path, monkeypatch):
