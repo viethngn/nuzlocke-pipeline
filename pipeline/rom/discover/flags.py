@@ -79,6 +79,9 @@ def _money(c: EmuClient, ask: Ask, out: Found, blob: bytes) -> None:
         out.pending["sb1.money"] = "no money amount given"
         return
     value = int(ans)
+    # read the money as it is now, when it was typed: the agent may have played (and SaveBlock1 moved) since the flags
+    base = struct.unpack("<I", c.read(out.symbols["gSaveBlock1Ptr"].addr, 4))[0]
+    blob = c.read(base, len(blob))
     sb2 = struct.unpack("<I", c.read(sb2_ptr.addr, 4))[0]
     key = struct.unpack("<I", c.read(sb2 + key_sym.addr, 4))[0]
     offs = find_money(blob, key, value)

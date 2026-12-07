@@ -4462,3 +4462,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** reading `out.pending` in the driver (the runner already maps False + pending to "pending"; the wrappers were the gap).
 - **Cost if wrong / revisit when:** a full `nuz discover` now marks those steps pending/skipped in discovery.json where it said done; nothing reads that status but the UI and the autoboard doctor.
 - **Refs:** pipeline/rom/discover/runner.py, pipeline/autoboard/driver.py, tests/test_discovery_progress.py, D-515.
+
+### D-517 · 2026-12-08 · The flags step reads the money again after the amount is typed
+- **By:** claude (second live Emerald run under `nuz onboard --auto`)
+- **Scope:** milestone M6, general
+- **Decision:** `step_flags` reads SaveBlock1 (pointer and bytes) a second time after the trainer-card money is typed and matches the money against that read, not the one taken before the question.
+- **Why:** live, the agent typed ₽5324 and `u32 ^ key == 5324` matched nothing: between the flags read and the answer the player may play (earn money) and Emerald moves SaveBlock1 (its pointer read 0x02025A40 at discovery and 0x02025A1C later).
+- **Cost if wrong / revisit when:** none known: the second read is the moment the amount was seen.
+- **Refs:** pipeline/rom/discover/flags.py, tests/test_discover_flags.py, D-516.
