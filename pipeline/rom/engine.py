@@ -19,7 +19,8 @@ ENGINE_FACTS: dict[str, str] = {
     "pipeline.rom.tables": "MoveInfo / SpeciesInfo / ItemInfo offsets and the type chart; EFFECT_* names (data/*_move_effects.json); "
                            "type ids by layout (type_names, type_list); vanilla EFFECT_* -> MOVE_EFFECT_* secondaries "
                            "(VANILLA_SECONDARY)",
-    "pipeline.battle.mechanics": "MOVE_EFFECT_* ids (data/*_move_effect_ids.json), weather bits, gen rules",
+    "pipeline.battle.mechanics": "MOVE_EFFECT_* ids (data/*_move_effect_ids.json; effect_names per engine), "
+                                 "weather bits (ENGINE_WEATHER_BITS per engine), gen rules",
     "pipeline.battle.hits": "MOVE_EFFECT_WRAP (from the data file)",
     "pipeline.rom.extract.script": "script command ids and argument sizes (data/*_script_cmds.json)",
     "pipeline.rom.evo_methods": "EVO_* method ids (data/*_evolution_methods.json)",
@@ -35,12 +36,14 @@ ENGINE_FACTS: dict[str, str] = {
     "pipeline.battle.seats": "BATTLE_TYPE_MULTI / TWO_OPPONENTS / INGAME_PARTNER, B_POSITION_*, MOVE_TARGET_* "
                              "(MOVE_TARGET_KINDS: expansion and vanilla share the bits)",
     "pipeline.battle.state": "BATTLE_TYPE_TRAINER, the nature order, status2 bits by layout (STATUS2_FIELDS / "
-                             "VANILLA_STATUS2_FIELDS), BattlePokemon ability width and type slots by layout",
+                             "VANILLA_STATUS2_FIELDS; 1.15.2 VOLATILES_FIELDS over the layout's volatiles), "
+                             "BattlePokemon ability width and type slots by layout",
     "pipeline.exec.field": "SURFING_FLAG (PLAYER_AVATAR_FLAG_SURFING)",
     "pipeline.exec.executor": "the trainerbattle command byte",
     "pipeline.battle.choose_party": "PICKS (GetMaxBattleEntries) and the CONFIRM / CANCEL menu rows",
     "pipeline.battle.condition_discovery": "STATUS3_* and the other status / field bit priors (vanilla: "
-                                           "VANILLA_STATUS3_PRIORS, no gFieldStatuses, the profile's weather_bits)",
+                                           "VANILLA_STATUS3_PRIORS, no gFieldStatuses, the profile's weather_bits; "
+                                           "ENGINE_PRIORS per engine)",
     "pipeline.battle.texts": "the STRINGID_* names each battle text rule reads (KEYS) and the {B_*} placeholder form",
     "pipeline.rom.extract.battle_text": "STRINGID_* and B_TXT_* placeholder ids (data/*_battle_string_ids.json), "
                                         "the BufferStringBattle table read",
