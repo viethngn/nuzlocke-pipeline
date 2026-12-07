@@ -18,7 +18,7 @@ from pipeline.battle.mechanics import effective_speed, move_priority, rules_for
 from pipeline.battle.preview import (_field_summary, _kills, _ohko, _scale, ability_rows, battle_preview, facts, field_source,
                                      item_notes, mechanics_field, switch_ins, switch_warning, upper_pct)
 from pipeline.battle.mechanics import target_of
-from pipeline.battle.preview_conditions import SPREAD_SLACK_HP, WIDE_SPREAD_SLACK_HP, other_chain, slack_pct
+from pipeline.battle.preview_conditions import DOUBLED_KEYS, SPREAD_SLACK_HP, WIDE_SPREAD_SLACK_HP, other_chain, slack_pct
 from pipeline.battle.seats import (MOVE_TARGET_KINDS, PARTNER_SLOTS, POSITIONS, hits, move_target, reachable,
                                    screen_for, seat, spread, target_name, you_battlers)
 
@@ -68,8 +68,8 @@ def _spread_row(full: dict, k: float, target, wide: bool = False) -> dict:
         for key, bound in (("maxPct", "could_be_up_to"), ("critMaxPct", "crit_could_be_up_to")):
             if full.get(key) is not None:
                 s[bound] = max(s.get(bound, 0), scaled(key, full.get(bound, full[key]), far))
-    if x2 := s.get("x2_if_you_move_first"):
-        s["x2_if_you_move_first"] = {key: scaled(key, v) for key, v in x2.items()}
+    if "x2_if_you_move_first" in s:     # the spread row doubled: its bounds and slack with it
+        s["x2_if_you_move_first"] = {key: _scale(s[key], 2, True) for key in DOUBLED_KEYS if key in s}
     if "maxPct" in s:
         s["ko"] = _ohko(s, target)
     s["spread_mult"] = k
