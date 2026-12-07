@@ -4332,3 +4332,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the user wants no human control and no tie to one AI provider; Heart & Soul is new for the next play and exercises AI-answered discovery.
 - **Cost if wrong / revisit when:** if the AI's confirmed story order is wrong, level-cap stages and area unlocks are wrong until a person fixes `area_order`; switch to "propose only" if that happens often.
 - **Refs:** docs/superpowers/specs/2026-12-07-auto-onboarding-design.md
+
+### D-382 · 2026-12-07 · Heart & Soul v2.0.6 replaces v1.2.1 as the test and next-play ROM; it is on expansion 1.15.2; its docs are kept per ROM
+- **By:** user (the ROM, the docs); claude (what is kept and how)
+- **Scope:** rom:pokemon-hns-79ee6df0, general
+- **Decision:** The Heart & Soul test ROM is v2.0.6 (SHA-1 `79ee6df0869c1773c8c6a5f764afc1f8d833d8bb`, header "POKEMON HNS" BPEE, rom id `pokemon-hns-79ee6df0`), superseding v1.2.1 in D-381. Its source (github.com/PokemonHnS-Development/pokehns-expansion, tag `Release-v2.0.6`, commit `167aa6d5`) is pokeemerald-expansion **1.15.2**; a scratch probe found Pokémon entries of 268 bytes (1.9.3: 208) and moves of 68 (56), and no items table, so the pipeline's 1.9.3 constants must not be used on it. Its official docs site is saved as text per page in `roms/<id>/docs/*.md` (raw HTML in git-ignored `docs/html/`, about 28 MB), with the release notes, the repo README and FEATURES, and `SOURCES.md`. `hack_features.yaml` is filled from the docs and the source (all `confirmed: false`); where they disagree the source wins (caps after badge 8: flat 56 on Easy until the Johto league, then 70, per `src/caps.c`; the FAQ says Lance's party).
+- **Why:** the user's next play is Heart & Soul v2.0.6; docs per ROM feed the player and the story order.
+- **Cost if wrong / revisit when:** H&S's own Nuzlocke mode, hard level caps and challenge settings are New Game options: the run must choose and record them at New Game. Keeping docs as text loses the JS-loaded moves and Pokédex lists (the ROM extraction has them).
+- **Refs:** roms/pokemon-hns-79ee6df0/{docs/,hack_features.yaml}, .gitignore, docs/superpowers/specs/2026-12-07-auto-onboarding-design.md
