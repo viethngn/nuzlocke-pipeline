@@ -4385,3 +4385,19 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** resolving by the header at load time was rejected, because Seaglass would switch to a version without files. Changing the return type of `engine_data` was rejected, because current callers read its Path (they move in later tasks).
 - **Cost if wrong / revisit when:** an untagged header names the next release, not the code it holds. If a hack sits between releases whose data differ, the version alone picks the wrong files; the ROM value checks would show it. Revisit if `nuz tables` should refuse instead of warn on a mismatch.
 - **Refs:** pipeline/rom/{engine.py, layout.py, identify.py, doctor.py}, pipeline/cli.py, tests/test_engine_version.py, tests/test_doctor.py
+
+### D-404 · 2026-12-08 · LAYOUT_FILES stays a registry of files; engine_of for the auto-onboarding driver
+- **By:** claude (controller ruling on the Task 2 review)
+- **Scope:** general; rom:pokemon-hns-79ee6df0
+- **Decision:**
+  - `LAYOUT_FILES` again names one concrete file per family, as before D-403 (`layout_expansion_1_9_3.json`, `layout_pokeemerald.json`). The onboarding driver's `pick_layout` opens each of them.
+  - `EXPANSION_LAYOUTS` (in `pipeline/rom/engine.py`, re-exported by `layout.py`) maps "1.9.3" and "1.15.2" to their layout files. `load_layout` picks from it by the profile's engine and keeps the named refusal.
+  - `layout.engine_of(rom_bytes)` gives ("expansion", "pokeemerald-expansion X.Y.Z") when the RHH header names a version in `EXPANSION_LAYOUTS`. Otherwise it gives None, so Seaglass's 1.9.2 header returns None.
+  - The version logic lives in engine.py only: `engine_version`, `profile_engine` and `EXPANSION_LAYOUTS`.
+  - A missing data file raises `EngineError("no <name> data for <engine>")`.
+  - `engine_patch.json` now carries `"engine"`, the base version written by the generator. A patch whose engine differs from the profile's is refused, naming both.
+  - `rhh_engine` returns None on a slice cut off before the version bytes.
+- **Why:** it is an interface shared across branches (the auto-onboarding driver). The review asked that a patch never apply to another base, and that a missing file read as an engine error rather than an OS error.
+- **Supersedes:** D-403's `LAYOUT_FILES` template and the rule that the patch applies whatever the base.
+- **Cost if wrong / revisit when:** a new expansion version needs its line in `EXPANSION_LAYOUTS` as well as its files.
+- **Refs:** pipeline/rom/{engine.py, layout.py, identify.py}, scripts/gen_engine_data.py, roms/pokemon-hns-79ee6df0/engine_patch.json, tests/test_engine_version.py

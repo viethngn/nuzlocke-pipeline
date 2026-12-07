@@ -1,5 +1,6 @@
 {
  "source": "Release-v2.0.6 (167aa6d537b109bb229c231ddce4616974c4da71), -DPOKEMON_HNS minus the base expansion/1.15.2 (6798f72e037d4af6d1a797835f3f3f11591f8c1c), -DEMERALD; generated with: python scripts/gen_engine_data.py <src> --game POKEMON_HNS --base <base src> --out <dir>",
+ "engine": "pokeemerald-expansion 1.15.2",
  "data": {
   "battle_string_ids": {
    "ids": {
