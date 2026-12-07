@@ -294,3 +294,29 @@ def test_the_catch_preview_says_unread_when_the_badge_flags_are_unread(monkeypat
         with pytest.raises(Seen):
             A.BattleActor._preview_of(act, St(NS(personality=1, species_id=1)))
     assert [lg.badges for lg in seen] == [None, 0]      # the ledger's 0 only once the badge flags are read
+
+
+@pytest.mark.parametrize("key, here, key_pressed, landing, kind", [
+    ("0.24", (58, 7), "Right", (59, 8), "water"),        # Route 42: right stairs' foot, pressed east, lands south-east
+    ("28.3", (50, 8), "Left", (49, 9), "land"),          # Route 50: left stairs' foot, pressed west, lands south-west
+])
+def test_step_judges_and_expects_the_stairs_landing(key, here, key_pressed, landing, kind):
+    """step's pre-press checks run on the diagonal landing, not the tile pressed towards (an ordinary tile here), and the
+    landing is the position it expects after the press."""
+    from pipeline.world.graph import _make_world
+    from tests.test_executor import Sim, make
+
+    prof, rom, info = _hns_source(key)
+    w = _make_world(map_source(rom, info, fmt=map_format(prof)))
+    dx = 1 if key_pressed == "Right" else -1
+    assert w.encounter_kind(here[0] + dx, here[1]) is None and w.encounter_kind(*landing) == kind
+    sim = Sim(w, pos=here, facing=key_pressed.lower())
+    sim.s.elevation = w.tile(*here)[2]
+    sim.hook = lambda sim, k: (setattr(sim.s, "x", landing[0]), setattr(sim.s, "y", landing[1]), True)[2]
+    ex = make(sim)
+    ex._is_surfing, ex._surf_bit_confirmed = (lambda st: False), (lambda: True)   # a known walker: water still judged
+    ex.encounter_check = lambda st, confirm, method="land": None if confirm else f"encounter_at_risk: {method} unused"
+    r = ex.step(key_pressed.lower())
+    assert r["reason"] == "encounter_at_risk" and r["hint"] == f"{kind} unused" and sim.presses == []
+    r = ex.step(key_pressed.lower(), confirm=True)
+    assert r["status"] == "done" and (sim.s.x, sim.s.y) == landing and sim.presses == [key_pressed]
