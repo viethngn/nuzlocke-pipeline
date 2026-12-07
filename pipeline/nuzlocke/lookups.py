@@ -91,6 +91,18 @@ class Extracted:
         return self._c["tod#"]
 
     @property
+    def method_notes(self) -> dict[str, str]:
+        """Per-ROM notes on an encounter method (anchors.json beside extracted/, `method_notes`: method -> text, e.g.
+        a table another field action shares); {} without them."""
+        if "method_notes#" not in self._c:
+            try:
+                self._c["method_notes#"] = json.loads((self.dir.parent / "anchors.json").read_text()).get(
+                    "method_notes") or {}
+            except (OSError, ValueError):
+                self._c["method_notes#"] = {}
+        return self._c["method_notes#"]
+
+    @property
     def hm_badges(self) -> dict[str, int]:
         """field_move_badges of the ROM's profile (profile.json beside extracted/); the base reference's without one."""
         if "hm_badges#" not in self._c:
@@ -498,6 +510,8 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
                 info["note"] = note
             if enc.get("segment_conflict"):
                 info["segment_conflict"] = enc["segment_conflict"]
+            if m in ex.method_notes:
+                info["rom_note"] = ex.method_notes[m]
             live = run or state is not None
             is_open, check, missing = _method_open(m, reqs, badges, bag, bag_flags) if live else (None, "", [])
             if live:

@@ -2,5 +2,6 @@
  "region_map_names": {"names": ["NEW BARK TOWN", "CHERRYGROVE CITY"], "index": 63},
  "trainer": {"name": "FALKNER", "id": 402, "class": "LEADER"},
  "wild": {"map": "ROUTE 29", "land": ["PIDGEY", "SENTRET"]},
- "story": {"badge_boss": {"8": 422}, "league_after_badge": 8}
+ "story": {"badge_boss": {"8": 422}, "league_after_badge": 8},
+ "method_notes": {"rock_smash": "also Headbutt trees' table (both call RockSmashWildEncounter: hns data/scripts/field_move_scripts_hns.inc:96, :127; src/wild_encounter.c:928): pressing A on a headbutt tree, once FLAG_GET_HEADBUTT is set and a party member knows Headbutt (not read), starts this area's encounter"}
 }

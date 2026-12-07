@@ -18,7 +18,15 @@
     "B_SPORT_BALL_MODIFIER": 3,
     "B_SAFARI_BALL_MODIFIER": 3,
     "B_BURN_DAMAGE": 3,
-    "B_MULTIPLE_TARGETS_DMG": 3
+    "B_MULTIPLE_TARGETS_DMG": 3,
+    "B_BADGE_BOOST": 3
+   },
+   "badge_boost_flags": {
+    "B_FLAG_BADGE_BOOST_ATTACK": 2176,
+    "B_FLAG_BADGE_BOOST_DEFENSE": 2181,
+    "B_FLAG_BADGE_BOOST_SPEED": 2178,
+    "B_FLAG_BADGE_BOOST_SPATK": 2182,
+    "B_FLAG_BADGE_BOOST_SPDEF": 2182
    }
   },
   "battle_string_ids": {

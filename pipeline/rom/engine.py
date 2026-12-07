@@ -20,10 +20,11 @@ ENGINE_FACTS: dict[str, str] = {
                                 "(behavior_map; MapData.behavior returns them as EXT | id)",
     "pipeline.rom.tables": "MoveInfo / SpeciesInfo / ItemInfo offsets and the type chart; EFFECT_* names (data/*_move_effects.json); "
                            "type ids by layout (type_names, type_list); vanilla EFFECT_* -> MOVE_EFFECT_* secondaries "
-                           "(VANILLA_SECONDARY)",
+                           "(VANILLA_SECONDARY); 1.15.2 on, the merged effects by MoveInfo.argument (play_effect)",
     "pipeline.battle.mechanics": "MOVE_EFFECT_* ids (data/*_move_effect_ids.json; effect_names per engine), "
                                  "weather bits (ENGINE_WEATHER_BITS per engine), gen rules (1.15.2 on: GEN_CONFIGS / "
-                                 "BALL_CONFIGS from data/*_battle_config.json), MOVE_TARGET bits / enum names "
+                                 "BALL_CONFIGS from data/*_battle_config.json; badge_boost from B_BADGE_BOOST and "
+                                 "its B_FLAG_BADGE_BOOST_* flags), MOVE_TARGET bits / enum names "
                                  "aimed at a Pokemon (_AT_TARGET, _AT_TARGET_NAMES)",
     "pipeline.battle.hits": "MOVE_EFFECT_WRAP (from the data file; wrap_id per engine), NO_TARGET (bits and 1.15.2 "
                             "target names)",

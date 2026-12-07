@@ -130,7 +130,10 @@ BATTLE_CONFIGS = ("B_CRIT_CHANCE", "B_CRIT_MULTIPLIER", "B_PARALYSIS_SPEED", "B_
                   "B_REPEAT_BALL_MODIFIER", "B_TIMER_BALL_MODIFIER", "B_DUSK_BALL_MODIFIER", "B_QUICK_BALL_MODIFIER",
                   "B_LURE_BALL_MODIFIER", "B_HEAVY_BALL_MODIFIER", "B_DREAM_BALL_MODIFIER", "B_SPORT_BALL_MODIFIER",
                   "B_SAFARI_BALL_MODIFIER", "B_BURN_DAMAGE", "B_MULTIPLE_TARGETS_DMG", "B_INCAPACITATED_CATCH_BONUS",
-                  "B_LOW_LEVEL_CATCH_BONUS", "B_MISSING_BADGE_CATCH_MALUS")
+                  "B_LOW_LEVEL_CATCH_BONUS", "B_MISSING_BADGE_CATCH_MALUS", "B_BADGE_BOOST")
+# the flag each Gen 3 badge stat boost needs (include/config/battle.h; B_BADGE_BOOST at GEN_3 or lower), as flag ids
+BADGE_BOOST_FLAGS = ("B_FLAG_BADGE_BOOST_ATTACK", "B_FLAG_BADGE_BOOST_DEFENSE", "B_FLAG_BADGE_BOOST_SPEED",
+                     "B_FLAG_BADGE_BOOST_SPATK", "B_FLAG_BADGE_BOOST_SPDEF")
 # data file name -> (top-level key, C enum name)
 ENUM_FILES = {"move_effects": ("effects", "BattleMoveEffects"), "move_effect_ids": ("ids", "MoveEffect"),
               "evolution_methods": ("methods", "EvolutionMethods"),
@@ -432,7 +435,8 @@ def generate(src: Path, game: str) -> tuple[str, str, dict, dict[str, dict]]:
         data["battle_config"] = {"source": src_line("include/config/battle.h B_* generation configs, as generation "
                                                     "numbers (GEN_N + 1); gen_latest is GEN_LATEST's"),
                                  **p.values({"gen_latest": "GEN_LATEST + 1"}),
-                                 "configs": p.values({n: f"{n} + 1" for n in BATTLE_CONFIGS})}
+                                 "configs": p.values({n: f"{n} + 1" for n in BATTLE_CONFIGS}),
+                                 "badge_boost_flags": p.values({n: n for n in BADGE_BOOST_FLAGS})}
     layout = {"name": f"pokeemerald-expansion {version}",
               "note": f"Generated from {tree} by scripts/gen_engine_data.py: offsets are struct-relative, decimal, "
                       "compiled from the tree's own headers; a bitfield is [byte, bit, width].",

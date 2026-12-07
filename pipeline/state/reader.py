@@ -256,6 +256,19 @@ def badges_readable(p) -> bool:
     return _optional(p, "sb1.flags") is not None and bool(p.mechanics.get("badge_flags") or _engine_badge_flags(p))
 
 
+def read_badges(c: EmuClient, p: Profile) -> list | None:
+    """The badge numbers owned, as read_state's GameState.badges (two reads); None when unread."""
+    flags_sym, bf = _optional(p, "sb1.flags"), p.mechanics.get("badge_flags") or _engine_badge_flags(p)
+    if not (flags_sym and bf) or max(bf) // 8 >= flags_sym.size:
+        return None
+    base = struct.unpack("<I", c.read(require(p, "gSaveBlock1Ptr").addr, 4))[0]
+    if not EWRAM_START <= base <= EWRAM_END - 8:
+        return None
+    lo = min(bf) // 8
+    raw = c.read(base + flags_sym.addr + lo, max(bf) // 8 - lo + 1)
+    return [i + 1 for i, n in enumerate(bf) if raw[n // 8 - lo] >> (n % 8) & 1]
+
+
 @functools.cache
 def _engine_badge_flags_of(rom_id, layout, engine) -> tuple[int, ...] | None:
     from types import SimpleNamespace

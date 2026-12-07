@@ -23,7 +23,7 @@ import struct
 from dataclasses import dataclass, field, replace
 
 from pipeline.battle.catch import CatchMixin
-from pipeline.state.reader import badges_readable
+from pipeline.state.reader import badges_readable, read_badges
 from pipeline.battle.condition_rules import choice_lock, move_lock
 from pipeline.battle.condition_discovery import WINDOW_AFTER, WINDOW_BEFORE, DiscoveryQueue, gone, wanted
 from pipeline.battle.conditions import FOE_PREFIXES, MOVE_RE, RESTORE_NOTE, ConditionsTracker, status2_confirmed
@@ -524,6 +524,11 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
     def _preview_of(self, st) -> dict:
         player, evs = self._party_facts(st.player)
         st = replace(st, player=player)
+        if rules_for(self.profile).get("badge_boost"):      # which badges raise our stats (Gen 3 badge boosts)
+            try:
+                st = replace(st, badges=read_badges(self.client, self.profile))
+            except Exception:  # noqa: BLE001 - an unreadable flag read: badges stay None, the boost a bound
+                pass
         try:
             ledger = self.run_ledger() if self.run_ledger else None
         except Exception:  # noqa: BLE001 - an unreadable run log: the catch rows note what is unknown
