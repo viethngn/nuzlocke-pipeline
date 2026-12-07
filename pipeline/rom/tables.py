@@ -607,13 +607,13 @@ class RomTables:
         return decode_text(r.bytes_at(ptr, min(DESC_MAX, ROM_BASE + len(r) - ptr))).strip()
 
     def _species_field(self, name: str) -> int:
-        if self.from_layout:
-            return int(self._L["species"][_LAYOUT_SPECIES_FIELDS.get(name, name)])
         t = self.profile.rom_tables.get("species") or {}
         off = (t.get("fields") or {}).get(name)
         if off is None:
             raise TablesError(f"no species field {name} in profile {self.profile.rom_id}; "
                               "run `nuz tables`")
+        if self.from_layout:      # recorded only once its structure check held; the offset is the layout's
+            return int(self._L["species"][_LAYOUT_SPECIES_FIELDS.get(name, name)])
         return int(off)
 
     def _ptr(self, id_: int, field_name: str) -> int | None:
@@ -1080,6 +1080,8 @@ def discover_tables(rom: RomImage, layout: LayoutSpec | None = None, symbols: di
                                           "Normal->Ghost 0, Fighting->Normal 0x2000"]}
     if L and "items" in out and "moves" in out:
         out.update(_layout_tm_moves(rom, data, out, profile))
+        if "tm_moves" not in out:
+            _tm_failed(out)
     return out
 
 
@@ -1158,6 +1160,7 @@ def _layout_species_fields(rom: RomImage, found: dict, profile: Profile) -> None
             f"{' ' + str(bad[:10]) if bad else ''}; Bulbasaur evolves EVO_LEVEL {evo_level} at 16 into 2: {bulba}")
     if bad or not bulba:
         sp["evidence"].append("FAILED " + line)
+        sp["fields"] = {"levelUpLearnset": None, "evolutions": None}     # None drops a stale recorded offset
         return
     sp["fields"] = {"levelUpLearnset": S["level_up_learnset"], "evolutions": S["evolutions"]}
     sp["evidence"].append(line)
@@ -1192,3 +1195,9 @@ def _layout_tm_moves(rom: RomImage, data: bytes, found: dict, profile: Profile) 
                                           f"entry 2 TM02 (item {tm02}); {n - 1} machines (item in the TM/HM "
                                           f"pocket {tm_pocket}, valid move)"]}}
     return {}
+
+
+def _tm_failed(found: dict) -> None:
+    """No gTMHMItemMoveIds match: the items table says so (TMs would teach nothing); `nuz tables` reports it missing."""
+    found["items"]["evidence"].append("FAILED tm_moves: no {0, 0} entry followed by TM01's item id with a valid move "
+                                      "and TM02's item id")
