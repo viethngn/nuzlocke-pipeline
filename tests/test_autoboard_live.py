@@ -132,3 +132,27 @@ def test_intro_answer_ready_or_stuck(tmp_path):
     assert live.phase_intro(ctx(fake_agent(tmp_path, "print('ANSWER: ready')\n"))) is True
     c = ctx(fake_agent(tmp_path, "print('ANSWER: stuck: no title screen')\n"))
     assert live.phase_intro(c) is False and "no title screen" in c.state.notes[-1]
+
+
+def test_resume_relaunches_mgba_when_launch_is_done(monkeypatch):
+    from pipeline.autoboard import driver
+
+    State(ROM_ID, done=["static", "launch"]).save()
+    started = []
+    monkeypatch.setattr(driver, "identify", lambda p: None)
+    monkeypatch.setattr(driver, "rom_id_for", lambda info: ROM_ID)
+    monkeypatch.setattr(live, "start", lambda *a, **k: started.append(a))
+    monkeypatch.setattr(driver, "phase_intro", lambda ctx: True)
+    assert driver.run(Path("rom.gba"), until="intro") == 0
+    assert started == [(ROM_ID, "autoboard-1")]
+    assert State.load(ROM_ID).done == ["static", "launch", "intro"]
+
+
+def test_launch_with_the_bridge_up_does_not_start_again(monkeypatch):
+    from pipeline.rom.onboard import new_run
+
+    new_run(ROM_ID, "autoboard-1", story="pipeline-tests")
+    launch.SESSION.write_text(json.dumps({"rom_id": ROM_ID, "run_id": "autoboard-1", "port": 8888}))
+    monkeypatch.setattr(live, "port_in_use", lambda port: True)
+    monkeypatch.setattr(live, "start", lambda *a, **k: pytest.fail("started a second mGBA"))
+    assert live.phase_launch(ctx()) is True

@@ -135,8 +135,10 @@ def run(rom_path: Path, agent: str | None = None, until: str | None = None) -> i
     state = State.load(rom_id)
     state.agent = agent or state.agent
     ctx = Ctx(rom_path, rom_id, state)
-    for name in PHASES:
-        if name not in state.done:
+    for i, name in enumerate(PHASES):
+        # the emulator is a precondition, not a one-off: launch again (a no-op while the bridge is up) on a resume
+        relaunch = name == "launch" and name in state.done and any(p not in state.done for p in PHASES[i + 1:])
+        if name not in state.done or relaunch:
             phase = globals().get(f"phase_{name}")
             ok = phase(ctx) if phase else False
             if phase is None:
@@ -146,7 +148,8 @@ def run(rom_path: Path, agent: str | None = None, until: str | None = None) -> i
                 _report(ctx)
                 print(f"stopped in {name}: see {paths.rom_dir(rom_id) / 'onboarding_report.md'}", file=sys.stderr)
                 return 1
-            state.done.append(name)
+            if name not in state.done:
+                state.done.append(name)
             state.save()
         if name == until:
             return 0

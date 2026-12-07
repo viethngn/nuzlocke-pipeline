@@ -4392,3 +4392,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** a module global set by a patched `run_discovery` (changes discover); a Poké Ball check from RAM in the intro (needs bag symbols the profile may not have yet: a `shortcut:` comment marks it).
 - **Cost if wrong / revisit when:** a signature of one set flag and eight clear ones may match several offsets in SaveBlock1 (the hand-written Emerald one added FLAG_SYS_POKEDEX_GET, the running shoes and an unused clear flag); then `sb1.flags` stays pending with the candidates and the doctor loop (task 6) must add set flags from extracted intro setters (spec step 5). Not yet checked against a live save.
 - **Refs:** pipeline/autoboard/{live,agent,driver}.py, pipeline/autoboard/brief.md, tests/test_autoboard_live.py, tests/test_autoboard_agent.py, docs/handover.md
+
+### D-392 · 2026-12-07 · Auto onboarding: the launch phase runs again on every resume
+- **By:** claude (controller ruling in the task 4 review)
+- **Scope:** milestone M6, general
+- **Decision:** Adds to D-386/D-387. While any phase after `launch` is not done, the driver runs `phase_launch` again even when `launch` is in `state.done`; it is a no-op when `.nuz/session.json` names this run and its bridge port answers, else it starts mGBA. `done` never holds a phase twice.
+- **Why:** after `./stop.sh`, a reboot or a crash, a resumed `--auto` would otherwise run `intro`/`discover` against no emulator and stop there on every re-run.
+- **Cost if wrong / revisit when:** a port answered by something other than this run's mGBA counts as up; discover's ROM check then refuses with a clear message.
+- **Refs:** pipeline/autoboard/driver.py (`run`), tests/test_autoboard_live.py
