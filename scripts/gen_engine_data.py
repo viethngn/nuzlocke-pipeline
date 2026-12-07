@@ -111,7 +111,10 @@ MECHANICS = {"badge01_flag": "FLAG_BADGE01_GET", "num_badges": "NUM_BADGES",
              "trainer_flags_start": "TRAINER_FLAGS_START", "system_flags": "FLAG_SYS_POKEMON_GET",
              "combine_bag_pockets": "I_COMBINE_BAG_POCKETS", "time_of_day_encounters": "OW_TIME_OF_DAY_ENCOUNTERS",
              "time_of_day_fallback": "OW_TIME_OF_DAY_FALLBACK",
-             "level_cap_type": "B_LEVEL_CAP_TYPE"}
+             "level_cap_type": "B_LEVEL_CAP_TYPE", "mach_bike": "MACH_BIKE", "acro_bike": "ACRO_BIKE",
+             "standard_bike": "STANDARD_BIKE"}
+# enum Item members read as mechanics (the bike items: one field-use function, the bike kind in secondaryId)
+ITEM_MECHANICS = {"item_bicycle": "ITEM_BICYCLE", "item_mach_bike": "ITEM_MACH_BIKE", "item_acro_bike": "ITEM_ACRO_BIKE"}
 # data file name -> (top-level key, C enum name)
 ENUM_FILES = {"move_effects": ("effects", "BattleMoveEffects"), "move_effect_ids": ("ids", "MoveEffect"),
               "evolution_methods": ("methods", "EvolutionMethods"),
@@ -377,6 +380,8 @@ def generate(src: Path, game: str) -> tuple[str, str, dict, dict[str, dict]]:
                                 **p.fields("Volatiles", {n: n for n in p.members("Volatiles")})}
         # a config switch the tree does not have (upstream has no I_COMBINE_BAG_POCKETS) is left out
         mechanics = p.values({k: n for k, n in MECHANICS.items() if n in p.defines})
+        items = set(p.enum("Item"))
+        mechanics |= p.values({k: n for k, n in ITEM_MECHANICS.items() if n in items})
 
         def src_line(path: str) -> str:
             return f"{tree} {path}; generated with: python scripts/gen_engine_data.py <src> --game {game}"

@@ -235,3 +235,33 @@ def test_fly_caps_field_moves_and_hm_gates(ext):
     assert "- FAIL" not in ext.report
     nb = next(d for d in ext.fly["destinations"] if d["mapsec"] == 63)
     assert (nb["map"], nb["heal_location"], nb["visited_flag"]) == ("0.0", 43, 0x8F0)     # hns flags_hns.h:1299
+
+
+def _bike_ctx(secondary: dict[int, int], names: dict[int, str], given: set[int]):
+    """A 1.15.2 ctx whose item table holds `secondary` (id -> secondaryId) at the layout's offset."""
+    from pipeline.rom.layout import load_layout
+    lay = load_layout(HNS_PROFILE)
+    stride, off = lay.structs["item"]["size"], lay.structs["item"]["secondary_id"]
+    data = bytearray(0x100 + 800 * stride)
+    for i, v in secondary.items():
+        struct.pack_into("<H", data, 0x100 + i * stride + off, v)
+    items = {str(i): {"id": i, "name": names.get(i, f"Item {i}"), "field_use_func": "0x0816D6E9",
+                      "sources": [{"map": "1.0"}] if i in given else []} for i in secondary}
+    prof = SimpleNamespace(**vars(HNS_PROFILE), rom_tables={"items": {"addr": f"0x{ROM_BASE + 0x100:08X}",
+                                                                      "stride": stride}})
+    return SimpleNamespace(profile=prof, rom=RomImage.from_bytes(bytes(data)), data={"items": items})
+
+
+def test_a_renamed_bike_that_rides_mach_never_closes_the_gate():
+    from pipeline.rom.extract.reach import _closed_in_rom
+    # no item is named "Mach Bike"; the given bike (the engine's ITEM_BICYCLE id) is a STANDARD_BIKE: Mach gates open
+    ctx = _bike_ctx({706: 2, 707: 0, 708: 1}, {706: "Bike", 707: "Fast Bike", 708: "Jump Bike"}, {706})
+    assert "Mach Bike" not in _closed_in_rom(ctx, ["Mach Bike"])
+    ctx = _bike_ctx({706: 0, 707: 0, 708: 1}, {706: "Bike", 707: "Fast Bike", 708: "Jump Bike"}, {706})
+    assert "Mach Bike" not in _closed_in_rom(ctx, ["Mach Bike"])
+    # H&S: the only given bike is ACRO_BIKE (hns src/data/items.h ITEM_BICYCLE secondaryId IS_HNS ? ACRO_BIKE)
+    ctx = _bike_ctx({706: 1, 707: 0, 708: 1}, {706: "Bike"}, {706})
+    assert "706 secondaryId 1" in _closed_in_rom(ctx, ["Mach Bike"])["Mach Bike"]
+    # no bike item found by the engine ids: no rule, the gate stays missing
+    ctx = _bike_ctx({5: 0}, {5: "Bike"}, {5})
+    assert _closed_in_rom(ctx, ["Mach Bike"]) == {}

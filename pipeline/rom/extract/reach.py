@@ -90,13 +90,12 @@ def step_reach(ctx) -> None:
     ctx.data["reach"] = r
 
 
-BIKE_RIDES_MACH = (0, 2)    # secondaryId MACH_BIKE, STANDARD_BIKE (1.15.2 src/item_use.c ItemUseOnFieldCB_Bike)
-
-
 def _closed_in_rom(ctx, moves: list[str]) -> dict[str, str]:
     """Gated moves this ROM gives no way to use, so their gates stay closed by design (not a miss), with why:
-    Dive when no TM/HM item teaches it; the Mach Bike when no obtainable item with the Mach Bike's use function has a
-    secondaryId that rides it (1.15.2 on, where the item layout gives secondaryId)."""
+    Dive when no TM/HM item teaches it; the Mach Bike (1.15.2 on) when no obtainable bike item rides it. Bike items:
+    the items sharing the field-use function of the engine's own bike ids (engine data item_bicycle / item_mach_bike
+    / item_acro_bike: ItemUseOutOfBattle_Bike, src/data/items.h); one rides the Mach Bike when its secondaryId is
+    MACH_BIKE or STANDARD_BIKE (src/item_use.c ItemUseOnFieldCB_Bike). No rule, no closing: the gate stays missing."""
     from pipeline.rom.layout import load_layout
     from pipeline.rom.tables import _addr, from_layout
     from pipeline.world.reach import MACH_BIKE
@@ -104,15 +103,23 @@ def _closed_in_rom(ctx, moves: list[str]) -> dict[str, str]:
     out = {}
     if "Dive" in moves and not any(str(i.get("tm_move_name")).casefold() == "dive" for i in items):
         out["Dive"] = "no TM/HM item teaches Dive in this ROM: Dive gates are absent (closed)"
-    mach = next((i for i in items if str(i.get("name")).casefold() == MACH_BIKE.casefold()), None)
-    if MACH_BIKE in moves and from_layout(ctx.profile):
-        t = ctx.profile.rom_tables["items"]
-        a0, stride = _addr(t["addr"]), int(t["stride"])
-        off = load_layout(ctx.profile).structs["item"]["secondary_id"]
-        bikes = {i["id"]: ctx.rom.u16(a0 + i["id"] * stride + off) for i in items
-                 if mach and i.get("sources") and i.get("field_use_func") == mach["field_use_func"]}
-        if not any(v in BIKE_RIDES_MACH for v in bikes.values()):
-            out[MACH_BIKE] = ("no obtainable item rides the Mach Bike (bike items given: "
-                              + (", ".join(f"{k} secondaryId {v}" for k, v in sorted(bikes.items())) or "none")
-                              + "): Mach Bike gates are impassable")
+    if MACH_BIKE not in moves or not from_layout(ctx.profile):
+        return out
+    lay = load_layout(ctx.profile)
+    mech = lay.mechanics
+    by_id = {i.get("id"): i for i in items}
+    funcs = {by_id[mech[k]].get("field_use_func") for k in ("item_bicycle", "item_mach_bike", "item_acro_bike")
+             if mech.get(k) in by_id}
+    if len(funcs) != 1 or None in funcs or "mach_bike" not in mech:
+        return out
+    func, = funcs
+    t = ctx.profile.rom_tables["items"]
+    a0, stride = _addr(t["addr"]), int(t["stride"])
+    off = lay.structs["item"]["secondary_id"]
+    bikes = {i["id"]: ctx.rom.u16(a0 + i["id"] * stride + off) for i in items
+             if i.get("sources") and i.get("field_use_func") == func}
+    if not any(v in (mech["mach_bike"], mech.get("standard_bike")) for v in bikes.values()):
+        out[MACH_BIKE] = ("no obtainable item rides the Mach Bike (bike items given: "
+                          + (", ".join(f"{k} secondaryId {v}" for k, v in sorted(bikes.items())) or "none")
+                          + "): Mach Bike gates are impassable")
     return out
