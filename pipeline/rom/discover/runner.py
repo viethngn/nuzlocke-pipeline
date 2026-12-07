@@ -159,7 +159,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
             return False
         return step_egg_hatch(c, ask, out)
 
-    def s_load_map():           # presses nothing: reads callback2 each frame while the user walks through a door
+    def s_load_map():           # holds the answered direction one step into a warp, then reads callback2 each frame
         if only is None:
             return False
         return step_load_map(c, ask, out, RomImage(rom_path) if rom_path is not None else None)
