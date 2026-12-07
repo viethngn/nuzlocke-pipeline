@@ -4348,3 +4348,12 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the user's choices; playing agents are always Sonnet (their earlier rule); running both at once is the quickest path to the next play.
 - **Cost if wrong / revisit when:** if Sonnet cannot get through a hack's intro, the report says so and a user can set a stronger model in the command.
 - **Refs:** docs/superpowers/specs/2026-12-07-auto-onboarding-design.md, D-381, D-382
+
+### D-384 · 2026-12-07 · Agent runner: one command template, Claude and Codex presets, an ANSWER: line
+- **By:** claude (implementing the approved auto-onboarding plan, task 1)
+- **Scope:** milestone M6, general
+- **Decision:** `pipeline/autoboard/agent.py` runs the onboarding agent as a subprocess (prompt on stdin, cwd the repo root, 1800 s default timeout). The setting is a preset name or a full command template, read from `NUZ_AGENT`, else git-ignored `.nuz/agent.json` (`{"command": ...}`), else preset `claude` = `claude -p --model sonnet --mcp-config {mcp_config} --strict-mcp-config --allowedTools mcp__nuz__*`. A string template is split with `shlex.split`, then `{mcp_config}`, `{rom_id}`, `{model}` and `{repo}` are replaced per argument (plain replace, so TOML braces survive). The per-call MCP config is a copy of `.mcp.json`'s `nuz` server with `NUZ_ROM_ID` set and an absolute `--directory`, written to `roms/<id>/onboarding/calls/mcp.json`; `.mcp.json` is never edited. The answer is the text after the last line starting `ANSWER:`; a reply without one is retried once with a format reminder, then fails ("no ANSWER line"). Timeouts and non-zero exits are failed replies. Every call's transcript (command, prompts, stdout, stderr, exit) goes to `roms/<id>/onboarding/calls/<n>-<kind>.txt` (git-ignored).
+- **Why:** one template keeps the agent swappable (spec "The agent setting", D-383); a fixed last-line marker is the simplest answer format any CLI can produce.
+- **Alternatives:** parsing JSON output (CLI-specific); editing `.mcp.json` per ROM (tracked file).
+- **Cost if wrong / revisit when:** the `codex` preset is unverified (Codex not installed; written from its docs, `{model}` fixed to `gpt-5-codex`): check it against `codex exec --help` when installed. The claude preset's flags were checked against Claude Code 2.1.x `--help` and parse; a real answer is proven later by the live template check.
+- **Refs:** pipeline/autoboard/agent.py, tests/test_autoboard_agent.py, .gitignore, docs/superpowers/specs/2026-12-07-auto-onboarding-design.md
