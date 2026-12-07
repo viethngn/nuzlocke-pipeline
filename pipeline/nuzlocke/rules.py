@@ -113,32 +113,46 @@ def _maybe(boss: dict | None, trainer: str | None, lead: int | None) -> bool:
     return lead is None or not team or team[0].get("species") == lead
 
 
+def _league_at(segments: list) -> int:
+    """The badge segments before the league's (the badge count the Elite Four follow); all of them when the league is
+    last."""
+    return next((k for k, s in enumerate(segments) if s.get("kind", "badge") != "badge"), len(segments))
+
+
+def _league_end(segments: list) -> int:
+    """The first badge segment after the league (badges that follow it, e.g. a second region's); len when none."""
+    nb = _league_at(segments)
+    return next((k for k in range(nb, len(segments)) if segments[k].get("kind", "badge") == "badge"), len(segments))
+
+
 def segment_index(segments: list, badges: int | None, bosses=None, battles=None) -> int | None:
-    """The current segment. Up to the last badge it is the badge count; past it (Elite Four, Champion) it moves one
-    segment per later boss the run has beaten, by the run's own won trainer battles (`battles`: the ledger's
-    trainer_battles). None = unknown: badges unreadable, no run evidence, or a battle that may have been an unbeaten
-    league boss (unnamed or unfinished); any other trainer battle changes nothing."""
+    """The current segment. Up to the badge the league follows it is the badge count; in the league (Elite Four,
+    Champion) it moves one segment per later boss the run has beaten, by the run's own won trainer battles (`battles`:
+    the ledger's trainer_battles); once the league is beaten, or past its badge count, badge segments after it (when
+    any) go on by the badge count. None = unknown: badges unreadable, no run evidence, or a battle that may have been
+    an unbeaten league boss (unnamed or unfinished); any other trainer battle changes nothing."""
     if badges is None or not segments:
         return None
-    nb = sum(1 for s in segments if s.get("kind", "badge") == "badge")
-    i = min(max(badges, 0), len(segments) - 1)
+    nb, end = _league_at(segments), _league_end(segments)
     if badges < nb or nb >= len(segments):
-        return i
+        return min(max(badges, 0), len(segments) - 1)
+    if badges > nb and end < len(segments):     # past the league's badge: the next badge after it (a rematch of
+        return min(end + badges - nb, len(segments) - 1)    # the league is never a new cap)
     if battles is None:
         return None
     by = {b.get("id"): b for b in bosses or []}
     tail = [(b[1], b[2], b[3] if len(b) > 3 else None) for b in battles if b[0] >= nb]
     lost = [k for k, (_, o, _) in enumerate(tail) if o == "lost"]
     tail = tail[lost[-1] + 1:] if lost else tail   # a lost battle sends the run back to the first league boss
-    for i in range(nb, len(segments)):
+    for i in range(nb, end):
         boss = by.get(segments[i].get("boss"))
         if i == len(segments) - 1 or not (boss and any(t and o == "won" and _beat(boss, t) for t, o, _ in tail)):
-            if i < len(segments) - 1:
-                ahead = [by.get(s.get("boss")) for s in segments[i:-1]]
+            if i < end - 1:
+                ahead = [by.get(s.get("boss")) for s in segments[i:end - 1]]
                 if any((t is None or o != "won") and any(_maybe(b, t, ld) for b in ahead) for t, o, ld in tail):
                     return None
             return i
-    return i
+    return min(end, len(segments) - 1)
 
 
 def badge_count(state, ledger=None) -> int | None:
@@ -157,16 +171,23 @@ def badge_count(state, ledger=None) -> int | None:
 
 
 def _league_badges(segments, rules) -> int | None:
-    """level_cap.league "champion" with league segments: the number of badge segments, else None."""
-    nb = sum(1 for s in segments or [] if s.get("kind", "badge") == "badge")
+    """level_cap.league "champion" with league segments: the badge count the league follows, else None."""
+    nb = _league_at(segments or [])
     on = rules is not None and rules.level_cap_enabled and rules.league_cap == "champion"
     return nb if on and nb < len(segments) else None
 
 
+def _past_league(segments, badges) -> bool:
+    """A badge past the league's (badge segments follow the league): the league is behind the run."""
+    return badges is not None and _league_end(segments) < len(segments) and badges > _league_at(segments)
+
+
 def _past_badges(segments, rules, badges) -> int | None:
-    """level_cap.league "champion" past the last badge: the number of badge segments, else None."""
+    """level_cap.league "champion" past the badge the league follows (and not past the league): that badge count,
+    else None."""
     nb = _league_badges(segments, rules)
-    return nb if nb is not None and badges is not None and nb <= badges else None
+    return nb if nb is not None and badges is not None and nb <= badges and not _past_league(segments, badges) \
+        else None
 
 
 LIFTED = "lifted for the rest of the league (checked once, before the first Elite Four battle)"
@@ -209,7 +230,7 @@ def cap_lifted(segments: list, rules: Rules | None, badges: int | None, bosses=N
     order) to the run's end, on verified or D-339 evidence alike (D-339). `begun`: the ledger's trainer_begun; each
     carries its own badge count, so an unread `badges` (unused) never undoes the lift."""
     nb = _league_badges(segments, rules)
-    if nb is None or not begun:
+    if nb is None or not begun or _past_league(segments, badges):
         return False
     league = league_bosses(segments, bosses)
     return any(b["badges"] >= nb and any(league_match(boss, b) for boss in league) for b in begun)
@@ -221,7 +242,7 @@ def league_victory(segments: list, bosses, begun) -> tuple[dict, dict, bool] | N
     four, champs = league_bosses(segments, bosses, ("elite_four",)), league_bosses(segments, bosses, ("champion",))
     if not champs or len(four) != sum(1 for s in segments if s.get("kind") == "elite_four"):
         return None
-    nb = sum(1 for s in segments if s.get("kind", "badge") == "badge")
+    nb = _league_at(segments)
     beaten: dict = {}
     for battle in begun or []:
         if battle["badges"] < nb:

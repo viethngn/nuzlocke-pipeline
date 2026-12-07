@@ -37,10 +37,12 @@ def field_move_rule(profile) -> str | None:
     return "hm_can_learn" if fm.get("unlearned_hm_use") is True else fm.get("rule")
 
 
-def find_field_moves(scripts: list[dict]) -> dict:
+def find_field_moves(scripts: list[dict], unlocks: dict[str, dict] | None = None) -> dict:
     """The field-move record from the obstacle scripts' evidence (graph.obstacle_script_map: each {script, move,
     badge, badge_flag, check}). A move gets the badge its scripts check (the latest one when they disagree); the rule is
-    the one check every script makes."""
+    the one check every script makes. When the scripts make different checks, `rules` gives each scripted move the one
+    check its scripts make (RULE_OF_CHECK; None = both the HM and a party member that knows it). `unlocks`
+    (find_field_move_unlocks, 1.15.2 on) gives a move no script checks its badge from the game's own unlock check."""
     base = _base()
     badges = dict(base["badges"])
     evidence = {m: BASE_BASIS for m in badges}
@@ -53,9 +55,80 @@ def find_field_moves(scripts: list[dict]) -> dict:
         badges[move] = max(got)
         evidence[move] = where + " (mechanics.badge_flags)" + (
             f"; the scripts disagree: the latest, badge {max(got)}, is taken" if len(got) > 1 else "")
+    for move, u in (unlocks or {}).items():
+        if move in by_move:
+            if u["badge"] != badges[move]:
+                evidence[move] += f"; the party menu's own check is badge {u['badge']} ({u['evidence']})"
+        elif move in badges:
+            badges[move], evidence[move] = u["badge"], u["evidence"]
     checks = {s["check"] for s in scripts}
     rule = RULE_OF_CHECK.get(next(iter(checks))) if len(checks) == 1 else None
-    evidence["rule"] = (f"{rule}: every obstacle script ({len(scripts)}) makes the check {next(iter(checks))}; "
-                        "taken for every field move (the Surf, Waterfall and Dive checks in game code are not read)"
-                        if rule else f"no single rule: the obstacle scripts' checks are {sorted(checks) or 'none'}")
-    return {"rule": rule, "badges": badges, "evidence": evidence}
+    out = {"rule": rule, "badges": badges, "evidence": evidence}
+    if rule:
+        evidence["rule"] = (f"{rule}: every obstacle script ({len(scripts)}) makes the check {next(iter(checks))}; "
+                            "taken for every field move (the Surf, Waterfall and Dive checks in game code are not "
+                            "read)")
+        return out
+    evidence["rule"] = f"no single rule: the obstacle scripts' checks are {sorted(checks) or 'none'}"
+    per = {m: {s["check"] for s in ss} for m, ss in by_move.items()}
+    if len(checks) > 1 and all(len(c) == 1 for c in per.values()):
+        out["rules"] = {m: RULE_OF_CHECK.get(next(iter(c))) for m, c in per.items()}
+        evidence["rule"] += ("; one rule per move: " + ", ".join(
+            f"{m} {out['rules'][m] or 'HM and party_knows'} ({next(iter(per[m]))})" for m in sorted(per))
+            + "; the other moves need both the HM and a party member that knows it (their game-code checks are not "
+              "read)")
+    return out
+
+
+def find_field_move_unlocks(rom, tables, badge_flags: list[int]) -> tuple[dict[str, dict], str]:
+    """1.15.2 on: ({move: {badge, evidence}}, why) from gFieldMoveInfo (include/field_move.h: fieldMoveFunc,
+    isUnlockedFunc, moveID; the layout's `field_move_info`). The table is the one run of entries with two Thumb ROM
+    pointers and a move id holding each base field move once; each isUnlockedFunc must decode to one call with a badge
+    flag in r0 (FlagGet(FLAG_BADGEnn_GET), hns src/field_move.c). ({}, why) when the table is not found; a move whose
+    function does not decode is left out (it keeps the base reference)."""
+    import re
+    import struct
+
+    from pipeline.rom.extract.items import _r0_calls
+    from pipeline.world.rom_image import ROM_BASE
+    L = (getattr(tables, "_L", None) or {}).get("field_move_info")
+    if not L:
+        return {}, "the layout has no field_move_info"
+    size, fn_off, mv_off = L["size"], L["is_unlocked_func"], L["move"]
+    names = {m: tables.move_id(m) for m in _base()["badges"]}
+    want = {i: m for m, i in names.items() if i is not None}
+    data = rom.bytes_at(ROM_BASE, len(rom))
+
+    def entry(o):
+        if o < 0 or o + size > len(data):
+            return None
+        f, u = struct.unpack_from("<II", data, o)
+        ok = all(p & 1 and ROM_BASE <= p < ROM_BASE + len(data) for p in (f, u))
+        return (u, struct.unpack_from("<H", data, o + mv_off)[0]) if ok else None
+
+    tables_found = set()
+    for m in re.finditer(re.escape(struct.pack("<H", names.get("Cut") or 0)), data):
+        o = m.start() - mv_off
+        if o % 4 or entry(o) is None:
+            continue
+        while entry(o - size) is not None:
+            o -= size
+        run, k = [], o
+        while (e := entry(k)) is not None:
+            run.append(e)
+            k += size
+        if sorted(mv for _, mv in run if mv in want) == sorted(want):
+            tables_found.add((o, tuple(run)))
+    if len(tables_found) != 1:
+        return {}, f"{len(tables_found)} gFieldMoveInfo candidate(s) holding {', '.join(names)} once each"
+    o, run = next(iter(tables_found))
+    badge_of = {f: i + 1 for i, f in enumerate(badge_flags)}
+    out = {}
+    for fn, mv in run:
+        if mv not in want:
+            continue
+        calls, where = _r0_calls(rom, fn), f"gFieldMoveInfo 0x{ROM_BASE + o:08X} {want[mv]}: isUnlockedFunc 0x{fn:08X}"
+        if len(calls) == 1 and calls[0][0] in badge_of:
+            out[want[mv]] = {"badge": badge_of[calls[0][0]],
+                             "evidence": f"{where} = FlagGet(0x{calls[0][0]:03X}) = badge {badge_of[calls[0][0]]}"}
+    return out, f"gFieldMoveInfo at 0x{ROM_BASE + o:08X}, {len(run)} entries"

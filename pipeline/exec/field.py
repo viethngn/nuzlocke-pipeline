@@ -173,6 +173,7 @@ class FieldMixin(StatusMixin):
             return out
 
         m = (method or "land").lower()
+        basis.update(self._time_basis(s, "fishing" if m in ROD_METHODS else m))
         if m in ROD_METHODS:
             return self._find_rod(m, max_casts, goal, res)
         if m not in ("land", "water"):
@@ -232,6 +233,23 @@ class FieldMixin(StatusMixin):
                 continue
             if r["status"] != "done":
                 return res(r["status"], r["reason"], st, r.get("hint"), legs=legs)
+
+    def _time_basis(self, s, method: str) -> dict:
+        """{"time_of_day": {now, note, by_time {time: species}}} when this map's `method` table is timed (1.15.2 on):
+        the clock is unread, so every time's species is said (lookups._time_tables); {} otherwise."""
+        from pipeline.nuzlocke.lookups import TIME_UNREAD, Extracted, _time_tables
+        try:
+            ex = Extracted(profile_io.rom_dir(self.profile.rom_id) / "extracted")
+            enc = ex._load("encounters") or {}
+            here = (enc.get(f"{s.map_group}.{s.map_num}") or {}).get("methods") or {}
+            slots = (here.get(method) or {}).get("slots")
+            by_time = _time_tables(slots or [], ex.time_of_day)
+        except Exception:  # noqa: BLE001 - no extracted data: nothing to say
+            return {}
+        if by_time is None:
+            return {}
+        return {"time_of_day": {"now": None, "note": TIME_UNREAD,
+                                "by_time": {t: sorted({x["species_name"] for x in ts}) for t, ts in by_time.items()}}}
 
     def _no_table(self, s, method: str) -> bool:
         """True when the extracted encounters (the data the areas are built from; the areas when it can not be read)

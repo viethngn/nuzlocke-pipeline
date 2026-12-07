@@ -43,8 +43,17 @@ def step_position(c: EmuClient, ask: Ask) -> tuple[list[int], list[int]]:
     return sorted(xs), sorted(ys)
 
 
-def step_saveblock1(c: EmuClient, xs: list[int], ys: list[int], out: Found) -> int | None:
-    """Pick the (x, y=x+2) pair that an IWRAM pointer points to; record SaveBlock1 symbols."""
+def save_block1_priors(profile) -> dict:
+    """The engine layout's SaveBlock1 offsets (with the ROM's patch: H&S's u16 saveVersion moves pos to 4 and location
+    to 8) on 1.15.2 on, as discovery's expected values; {} otherwise (the vanilla reference's priors)."""
+    from pipeline.rom.layout import load_layout
+    from pipeline.rom.tables import from_layout
+    return load_layout(profile).structs.get("save_block1") or {} if profile is not None and from_layout(profile) else {}
+
+
+def step_saveblock1(c: EmuClient, xs: list[int], ys: list[int], out: Found, pos_prior: int | None = None) -> int | None:
+    """Pick the (x, y=x+2) pair that an IWRAM pointer points to; record SaveBlock1 symbols. `pos_prior`: the layout's
+    SaveBlock1.pos, preferred among the pointers when one gives it."""
     snap = snapshot(c, (IWRAM,))
     y_set = set(ys)
     pairs = [x for x in xs if x + 2 in y_set] or xs
@@ -52,7 +61,7 @@ def step_saveblock1(c: EmuClient, xs: list[int], ys: list[int], out: Found) -> i
         # pointer to SaveBlock1 base; pos is at a small offset into the struct
         ptrs = find_pointers_to(snap, (x - 0x20, x + 1))
         if ptrs:
-            ptr_addr = ptrs[0]
+            ptr_addr = next((p for p in ptrs if x - _u32(snap, p) == pos_prior), ptrs[0])
             base = _u32(snap, ptr_addr)
             pos_off = x - base
             prior = _vanilla("gSaveBlock1Ptr")
@@ -61,6 +70,8 @@ def step_saveblock1(c: EmuClient, xs: list[int], ys: list[int], out: Found) -> i
                 f"IWRAM pointer to 0x{base:08X}, = player x addr 0x{x:08X} - {pos_off}",
                 f"x candidates {[hex(v) for v in xs]}, y candidates {[hex(v) for v in ys]}",
                 f"vanilla 0x{prior:08X}" if prior else "no vanilla prior",
+                *([f"layout SaveBlock1.pos {pos_prior}" + (" (matched)" if pos_off == pos_prior else " (not matched)")]
+                  if pos_prior is not None else []),
             )
             out.add("sb1.pos", pos_off, 4,
                     f"x u16 at 0x{x:08X} +1 on Right, -1 on Left; y at x+2 on Down/Up")
@@ -68,7 +79,8 @@ def step_saveblock1(c: EmuClient, xs: list[int], ys: list[int], out: Found) -> i
     return None
 
 
-def step_location(c: EmuClient, ask: Ask, out: Found) -> int | None:
+def step_location(c: EmuClient, ask: Ask, out: Found, prior: int | None = None) -> int | None:
+    """`prior`: the layout's SaveBlock1.location (save_block1_priors), else the vanilla reference's."""
     ptr = out.symbols["gSaveBlock1Ptr"].addr
     ask("Stand in front of a door (don't enter yet), then press Enter")
     c.advance(IDLE_FRAMES)
@@ -82,7 +94,7 @@ def step_location(c: EmuClient, ask: Ask, out: Found) -> int | None:
     cands = [o for o in range(4, 0xFE) if before[o] != after[o] or before[o + 1] != after[o + 1]]
     if not cands:
         return None
-    vanilla = _vanilla("sb1.location")
+    vanilla = prior if prior is not None else _vanilla("sb1.location")
     off = vanilla if vanilla in cands else cands[0]
     reloc = (
         f"SaveBlock1 relocated 0x{base0:08X} -> 0x{base1:08X} across the warp"

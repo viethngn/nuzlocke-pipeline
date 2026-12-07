@@ -58,11 +58,12 @@
 - PASS species.json non-empty
 - PASS growth_rate @+0x15 matches 10 known species
 - PASS exp_yield @+0xa matches 6 known species
+- PASS field-move badges from gFieldMoveInfo: gFieldMoveInfo at 0x085F6C5C, 14 entries; Cut badge 2; Flash badge 1; Rock Smash badge 1; Strength badge 3; Surf badge 4; Fly badge 5; Dive badge 7; Waterfall badge 8
 - PASS world graph obstacle scripts found: cut, rock_smash, strength
-- N/A field-move rule read from the obstacle scripts: no single rule: the obstacle scripts' checks are ['checkitem+checkpartymove', 'checkpartymove']; owner: Task 10 (a rule per move)
+- PASS field-move rule read from the obstacle scripts: no single rule: the obstacle scripts' checks are ['checkitem+checkpartymove', 'checkpartymove']; one rule per move: Cut party_knows (checkpartymove), Rock Smash party_knows (checkpartymove), Strength HM and party_knows (checkitem+checkpartymove); the other moves need both the HM and a party member that knows it (their game-code checks are not read)
 - PASS league from scripts: Champion [441, 442, 649], Elite Four [433, 434, 645, 439, 440, 646, 435, 436, 647, 437, 438, 648]; Hall of Fame map 21.6 (the one GameClear map a battle script warps to; GameClear maps ['21.6', '24.79', '24.80'])
 - PASS rival starter variants tagged: 21 of 21 rival fights name the player's starter
-- N/A caps vs ROM: the engine has no level cap: B_LEVEL_CAP_TYPE is LEVEL_CAP_NONE (engine data mechanics.level_cap_type 0), so sLevelCapFlagMap is compiled out; a hack's own caps (e.g. a New Game challenge option's tables) are not extracted; owner: Task 10 (play side: the run's cap rule)
+- N/A caps vs ROM: the engine has no level cap: B_LEVEL_CAP_TYPE is LEVEL_CAP_NONE (engine data mechanics.level_cap_type 0), so sLevelCapFlagMap is compiled out; a hack's own caps (e.g. a New Game challenge option's tables) are not extracted; owner: the run's rules (rules.level_cap over the segments below, D-534)
 - PASS Exp. Share kind decoded (flag found for a key item): Exp. Share (item 461) is a key item; field-use function 0x0816d655 calls 0x080cb098 (IsGen6ExpShareEnabled = FlagGet(0x968) via 0x0811e8d4) and later 0x0811e81c(0x968) (FlagToggle): I_EXP_SHARE_FLAG = 0x968
 - PASS field poison decoded: EventScript_FieldPoison at 0x083356ed is loaded from 0x08137a9c: the step code is compiled (OW_POISON_DAMAGE < GEN_5)
 - PASS Exp. Candy exp table known (ROM, or a measured one kept): Exp. Candy field-use function 0x0816E025 stores callback 0x081A34E5, which reads 0x087E5F00 as a table indexed by hold_param - 1 at 0x081A3792, 0x081A37CC: the only such table within 0x600 bytes holding 5 increasing u32 <= 1640000
@@ -107,7 +108,7 @@
 - badge 8's script (0x083EAB6D) fights no trainer; its boss is trainer 422 (anchors.json story.badge_boss)
 - unplaced: Blue (Leader) 432 L69, no map
 - unplaced: Clair (Leader) 561 L60, no map
-- HM badge requirements: Cut 2, Flash 2, Rock Smash 1, Strength 3, Surf 5, Fly 6, Dive 7, Waterfall 8 (profile mechanics.field_moves, which the world_graph step writes after this step: a first extraction uses the base reference's; its evidence says per move what was read)
+- HM badge requirements: Cut 2, Flash 1, Rock Smash 1, Strength 3, Surf 4, Fly 5, Dive 7, Waterfall 8 (profile mechanics.field_moves, which the world_graph step writes after this step: a first extraction uses the base reference's; its evidence says per move what was read)
 - areas left on the level basis (no path from the start even with every gate open): faraway-island, southern-island, violet-city, olivine-city, blackthorn-city, sprout-tower, route-32, route-33, ilex-forest, slowpoke-well, azalea-town, route-35, burned-tower, ecruteak-city, route-36, national-park, route-37, route-38, route-39, route-42, olivine-lighthouse, route-40, route-43, route-48, cliff-cave, ruins-of-alph, cianwood-city, route-41, route-47, route-34, lake-of-rage, union-cave, whirl-islands, route-24, rocket-hideout, ice-path, mahogany-town, mt-mortar, goldenrod-city, route-44, route-46, safari-zone-gate, dragon-s-den, route-28, poni-cave, mt-lanikala, ula-ula-cave, victory-road, tin-tower, rock-tunnel, viridian-city, vermilion-city, celadon-city, fuchsia-city, route-5, route-16, seafoam-islands, route-45, route-2, route-22, diglett-s-cave, cinnabar-island, route-7, mt-moon, route-26, route-6, route-11, route-1, route-9, route-25, route-3, route-10, route-17, route-4, route-13, route-15, route-18, route-21, route-8, route-19, viridian-forest, cerulean-city, ula-ula-isle, akala-cave, akala-forest, route-20, s-s-aqua, route-14, poni-isle, pewter-city, akala-isle, cerulean-cave, melemele-sea, melemele-isle, snowswept-cavern, route-49, route-50, saffron-city, route-12, indigo-plateau, sinjoh-ruins, new-sinjoh, mt-silver, mapsec-0, abandoned-ship, battle-frontier, birth-island, trainer-hill, pallet-town, lavender-town, power-plant, embedded-tower
 - reach segment = earliest possible (all warps and connections free; a boat is modelled only as a script that hides the player and shows him on another map; story-only blockers are not modelled); area `order` stays the confirmed/level order, `order_reach` is the reach order
 - battle_text: no single pool string of the table's reader has trainer_intro's placeholders ('B_TRAINER1_CLASS', 'B_TRAINER1_NAME'): its rule keeps the fallback
@@ -376,16 +377,16 @@
 - evidence: obstacle script 0x083503FC = rock_smash: used by 116 object events; walked, it checks badge flag 0x880 (badge 1, mechanics.badge_flags) and Rock Smash by checkpartymove, sets a field-effect argument
 - evidence: obstacle script 0x0835030C = cut: used by 52 object events; walked, it checks badge flag 0x881 (badge 2, mechanics.badge_flags) and Cut by checkpartymove, sets a field-effect argument
 - evidence: obstacle script 0x083507E2 = strength: used by 21 object events; walked, it checks badge flag 0x882 (badge 3, mechanics.badge_flags) and Strength by checkitem+checkpartymove (HM item 685), sets a field-effect argument
-- evidence: field moves (profile mechanics.field_moves): rule None; badges Cut 2, Flash 2, Rock Smash 1, Strength 3, Surf 5, Fly 6, Dive 7, Waterfall 8
+- evidence: field moves (profile mechanics.field_moves): rule None; badges Cut 2, Flash 1, Rock Smash 1, Strength 3, Surf 4, Fly 5, Dive 7, Waterfall 8
 - evidence: field move Cut: obstacle script 0x0835030C checkflag 0x881 = badge 2 (mechanics.badge_flags)
-- evidence: field move Flash: base reference, not read from this ROM
+- evidence: field move Flash: gFieldMoveInfo 0x085F6C5C Flash: isUnlockedFunc 0x08140289 = FlagGet(0x880) = badge 1
 - evidence: field move Rock Smash: obstacle script 0x083503FC checkflag 0x880 = badge 1 (mechanics.badge_flags)
 - evidence: field move Strength: obstacle script 0x083507E2 checkflag 0x882 = badge 3 (mechanics.badge_flags)
-- evidence: field move Surf: base reference, not read from this ROM
-- evidence: field move Fly: base reference, not read from this ROM
-- evidence: field move Dive: base reference, not read from this ROM
-- evidence: field move Waterfall: base reference, not read from this ROM
-- evidence: field move rule: no single rule: the obstacle scripts' checks are ['checkitem+checkpartymove', 'checkpartymove']
+- evidence: field move Surf: gFieldMoveInfo 0x085F6C5C Surf: isUnlockedFunc 0x08140269 = FlagGet(0x883) = badge 4
+- evidence: field move Fly: gFieldMoveInfo 0x085F6C5C Fly: isUnlockedFunc 0x08140259 = FlagGet(0x884) = badge 5
+- evidence: field move Dive: gFieldMoveInfo 0x085F6C5C Dive: isUnlockedFunc 0x08140249 = FlagGet(0x886) = badge 7
+- evidence: field move Waterfall: gFieldMoveInfo 0x085F6C5C Waterfall: isUnlockedFunc 0x08140239 = FlagGet(0x887) = badge 8
+- evidence: field move rule: no single rule: the obstacle scripts' checks are ['checkitem+checkpartymove', 'checkpartymove']; one rule per move: Cut party_knows (checkpartymove), Rock Smash party_knows (checkpartymove), Strength HM and party_knows (checkitem+checkpartymove); the other moves need both the HM and a party member that knows it (their game-code checks are not read)
 - evidence: gates: surf = land/water adjacency by tile behaviour; waterfall = waterfall-behaviour tiles; ledge = jump tiles (one-way); flag_clear:<n> = non-obstacle object with flagId n on a tile that splits a region; item_ball:<n> = an item ball with flagId n (picked up, it is gone); item:<id> = step triggers whose script pushes the player back unless the bag holds item id (triggers.py); an object with no flagId whose movement type never moves (navigator.STILL_TYPES) is solid unless a script of its map moves or removes it (applymovement / setobjectxy / setobjectxyperm / removeobject, notes 'objects moved by scripts')
 
 ### story
@@ -420,7 +421,7 @@
 - evidence: start = node 0.11:2 (largest land region, 758 tiles) on map 0.11, the first map of area route-29, the first in the level-based order
 - evidence: two passes: free (script_warp and flag_clear edges closed, but a script warp checking only flags that scripts on reachable maps set opens then) and story (open); an area reachable only through story edges gets max(story segment, level estimate) (basis reach+levels); the earlier candidate wins
 - evidence: gates: a move is open from the segment where its badge is owned and its HM item is obtainable on a map reachable by then; ledge, water-to-land and flag_clear edges are open (story flags are not simulated: a flag_clear edge may be a harmless NPC or a story blocker)
-- evidence: HM badges from profile mechanics.field_moves: Cut 2 (obstacle script 0x0835030C checkflag 0x881 = badge 2 (mechanics.badge_flags)); Flash 2 (base reference, not read from this ROM); Rock Smash 1 (obstacle script 0x083503FC checkflag 0x880 = badge 1 (mechanics.badge_flags)); Strength 3 (obstacle script 0x083507E2 checkflag 0x882 = badge 3 (mechanics.badge_flags)); Surf 5 (base reference, not read from this ROM); Fly 6 (base reference, not read from this ROM); Dive 7 (base reference, not read from this ROM); Waterfall 8 (base reference, not read from this ROM)
+- evidence: HM badges from profile mechanics.field_moves: Cut 2 (obstacle script 0x0835030C checkflag 0x881 = badge 2 (mechanics.badge_flags)); Flash 1 (gFieldMoveInfo 0x085F6C5C Flash: isUnlockedFunc 0x08140289 = FlagGet(0x880) = badge 1); Rock Smash 1 (obstacle script 0x083503FC checkflag 0x880 = badge 1 (mechanics.badge_flags)); Strength 3 (obstacle script 0x083507E2 checkflag 0x882 = badge 3 (mechanics.badge_flags)); Surf 4 (gFieldMoveInfo 0x085F6C5C Surf: isUnlockedFunc 0x08140269 = FlagGet(0x883) = badge 4); Fly 5 (gFieldMoveInfo 0x085F6C5C Fly: isUnlockedFunc 0x08140259 = FlagGet(0x884) = badge 5); Dive 7 (gFieldMoveInfo 0x085F6C5C Dive: isUnlockedFunc 0x08140249 = FlagGet(0x886) = badge 7); Waterfall 8 (gFieldMoveInfo 0x085F6C5C Waterfall: isUnlockedFunc 0x08140239 = FlagGet(0x887) = badge 8)
 
 ### Reach vs levels conflicts
 - count: 32
@@ -428,22 +429,22 @@
 - methods: 30
 - evidence: route-27: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: tohjo-falls: level 13, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: route-30 water: level 5, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-30 water: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: route-30 rock_smash: level 2, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: route-30 old_rod: level 0, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: route-30 good_rod: level 0, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: route-30 super_rod: level 20, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: new-bark-town water: level 5, reach 0 (every way is closed by surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: new-bark-town water: level 4, reach 0 (every way is closed by surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: new-bark-town rock_smash: level 2, reach 0 (every way is closed by surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: new-bark-town old_rod: level 0, reach 0 (every way is closed by surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: new-bark-town good_rod: level 0, reach 0 (every way is closed by surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: new-bark-town super_rod: level 20, reach 0 (every way is closed by surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: cherrygrove-city water: level 5, reach 0 (every way is closed by flag_clear:605, surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: cherrygrove-city water: level 4, reach 0 (every way is closed by flag_clear:605, surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: cherrygrove-city rock_smash: level 2, reach 0 (every way is closed by flag_clear:605, surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: cherrygrove-city old_rod: level 0, reach 0 (every way is closed by flag_clear:605, surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: cherrygrove-city good_rod: level 0, reach 0 (every way is closed by flag_clear:605, surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: cherrygrove-city super_rod: level 20, reach 0 (every way is closed by flag_clear:605, surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: route-31 water: level 5, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-31 water: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: route-31 rock_smash: level 2, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: route-31 old_rod: level 0, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: route-31 good_rod: level 0, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)

@@ -37,7 +37,7 @@ STUBS = ("string.h", "stdlib.h", "map_groups.h", "constants/map_groups.h", "cons
 HEADERS = ("global.h", "pokemon.h", "move.h", "item.h", "data.h", "wild_encounter.h", "battle.h", "battle_main.h",
            "battle_message.h", "fpmath.h", "constants/expansion.h", "constants/flags.h", "constants/rtc.h",
            "constants/battle_string_ids.h", "constants/battle_script_commands.h", "constants/battle_move_effects.h",
-           "constants/hold_effects.h", "constants/item.h", "constants/difficulty.h")
+           "constants/hold_effects.h", "constants/item.h", "constants/difficulty.h", "field_move.h")
 
 
 def _sz(st: str, f: str) -> str:
@@ -102,6 +102,8 @@ STRUCTS: dict[str, tuple[str, dict[str, str], dict[str, str]]] = {
     "trade": ("InGameTrade", {"nickname": "nickname", "species": "species", "ot_id": "otId",
                               "requested_species": "requestedSpecies"},
               {"nickname_len": _sz("InGameTrade", "nickname")}),
+    "field_move_info": ("FieldMoveInfo", {"is_unlocked_func": "isUnlockedFunc", "move": "moveID"},
+                        {"count": "FIELD_MOVES_COUNT"}),
     "save_block1": ("SaveBlock1", {
         "pos": "pos", "location": "location", "player_party_count": "playerPartyCount",
         "player_party": "playerParty", "money": "money", "bag": "bag", "flags": "flags", "vars": "vars"}, {}),
@@ -112,7 +114,10 @@ MECHANICS = {"badge01_flag": "FLAG_BADGE01_GET", "num_badges": "NUM_BADGES",
              "combine_bag_pockets": "I_COMBINE_BAG_POCKETS", "time_of_day_encounters": "OW_TIME_OF_DAY_ENCOUNTERS",
              "time_of_day_fallback": "OW_TIME_OF_DAY_FALLBACK",
              "level_cap_type": "B_LEVEL_CAP_TYPE", "mach_bike": "MACH_BIKE", "acro_bike": "ACRO_BIKE",
-             "standard_bike": "STANDARD_BIKE"}
+             "standard_bike": "STANDARD_BIKE",
+             # include/constants/rtc.h, by OW_TIMES_OF_DAY: the hours each time of day begins and ends
+             **{f"{t.lower()}_hour_{e.lower()}": f"{t}_HOUR_{e}" for t in ("MORNING", "DAY", "EVENING", "NIGHT")
+                for e in ("BEGIN", "END")}}
 # enum Item members read as mechanics (the bike items: one field-use function, the bike kind in secondaryId)
 ITEM_MECHANICS = {"item_bicycle": "ITEM_BICYCLE", "item_mach_bike": "ITEM_MACH_BIKE", "item_acro_bike": "ITEM_ACRO_BIKE"}
 # include/config/battle.h B_* generation configs pipeline.battle.mechanics models (GEN_CONFIGS, BALL_CONFIGS), written as
@@ -205,7 +210,9 @@ class Probe:
                 continue
             for part in _split(decl, ","):   # `u8 a:3, b:5;` declares two members
                 head, _c, width = _split_top(part, ":")
-                name = re.search(r"(\w+)\s*(?:\[[^\]]*\]\s*)*$", head.strip()).group(1)
+                # a function pointer `bool32 (*name)(void)` is named inside its first parentheses
+                name = (re.search(r"\(\s*\*\s*(\w+)\s*\)", head)
+                        or re.search(r"(\w+)\s*(?:\[[^\]]*\]\s*)*$", head.strip())).group(1)
                 out[name] = width.strip()
         return out
 

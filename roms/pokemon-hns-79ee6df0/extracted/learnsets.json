@@ -75553,7 +75553,7 @@
     "target": 292,
     "conditions": [
      {
-      "condition": "IF_36",
+      "condition": "IF_BAG_ITEM_COUNT",
       "args": [
        1,
        1,
@@ -309081,7 +309081,7 @@
     "target": 1393,
     "conditions": [
      {
-      "condition": "IF_36",
+      "condition": "IF_BAG_ITEM_COUNT",
       "args": [
        766,
        999,
@@ -309181,7 +309181,7 @@
     "target": 1393,
     "conditions": [
      {
-      "condition": "IF_36",
+      "condition": "IF_BAG_ITEM_COUNT",
       "args": [
        766,
        999,

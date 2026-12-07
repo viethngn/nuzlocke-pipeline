@@ -9628,7 +9628,7 @@
     "target_name": "Shedinja",
     "conditions": [
      {
-      "condition": "IF_36",
+      "condition": "IF_BAG_ITEM_COUNT",
       "args": [
        1,
        1,
@@ -41473,7 +41473,7 @@
     "target_name": "Gholdengo",
     "conditions": [
      {
-      "condition": "IF_36",
+      "condition": "IF_BAG_ITEM_COUNT",
       "args": [
        766,
        999,
@@ -41531,7 +41531,7 @@
     "target_name": "Gholdengo",
     "conditions": [
      {
-      "condition": "IF_36",
+      "condition": "IF_BAG_ITEM_COUNT",
       "args": [
        766,
        999,
