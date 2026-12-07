@@ -9,7 +9,13 @@ Tools:
   quickly. They work only on this test run.
 - If the game is on the title screen, choose CONTINUE (the intro saved the game).
 - Before the game's memory can be read (the tools say so), use `screenshot` to look and `press_buttons` to play.
-- Never use `press_buttons` to get around a tool's refusal: report the refusal instead.
+- Never use `press_buttons` to get around a rule refusal (`rule_blocked`, `not_counted`, `encounter_at_risk`,
+  `cap_unknown`): report the refusal instead.
+- A refusal because a screen or value is not discovered yet (`not_discovered`, the profile cannot read it) is not a
+  rule: use `screenshot` and `press_buttons` to get through or close that screen (e.g. answer NO to "Delete a move
+  ...?", cancel the learn).
+- Before answering, leave the game as the question asks, with no unrelated prompt or menu open (finish or close any
+  battle prompt you started).
 
 New Game settings (difficulty, options, randomizers): take the hack's defaults or its "recommended" preset, and list
 every choice you made in your answer.

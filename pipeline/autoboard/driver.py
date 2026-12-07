@@ -16,7 +16,7 @@ from pathlib import Path
 
 from pipeline import paths
 from pipeline.autoboard import report
-from pipeline.autoboard.live import agent_ask, phase_discover, phase_intro, phase_launch  # noqa: F401 - run() finds phases by name
+from pipeline.autoboard.live import _progress, agent_ask, phase_discover, phase_intro, phase_launch  # noqa: F401 - run() finds phases by name
 from pipeline.autoboard.report import phase_report  # noqa: F401 - run() finds phases by name
 from pipeline.autoboard.state import State
 from pipeline.autoboard.story_order import phase_story_order  # noqa: F401 - run() finds phases by name
@@ -165,7 +165,13 @@ def phase_doctor(ctx: Ctx) -> bool:
             ran = True
             try:
                 discover(ctx.rom_id, ask=agent_ask(ctx, step, s["when"]), only={step})
-                ctx.state.notes.append(f"doctor: discover --only {step}: done (attempt {ctx.state.attempts[key]})")
+                # discovery.json holds only this run's steps: a step that returned pending/skipped found nothing
+                entry = next((e for e in _progress(ctx.rom_id).get("steps", []) if e.get("name") == step), {})
+                if entry.get("status") == "done":
+                    ctx.state.notes.append(f"doctor: discover --only {step}: done (attempt {ctx.state.attempts[key]})")
+                else:
+                    ctx.state.notes.append(f"doctor: discover --only {step}: attempt {ctx.state.attempts[key]} found "
+                                           f"nothing: {entry.get('reason') or entry.get('status') or 'no step entry'}")
             except (Exception, SystemExit) as e:     # noqa: BLE001 - find_rom and friends exit; the note keeps why
                 ctx.state.notes.append(f"doctor: discover --only {step}: attempt {ctx.state.attempts[key]} failed: "
                                        f"{type(e).__name__}: {e}")

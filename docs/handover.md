@@ -144,7 +144,7 @@ current: update it at the end of each play session or fix round.
   box slot size and the battle's "Delete a move?" path were checked live with test cheats (D-379). Still open: the heap
   fields `gMoveForgetCursor`, `sStorage.menuItems` and `sChooseBoxMenu.curBox` have no pointer + offset (no step fills
   them; readers re-verify and refuse); `mode:fly_map` and a title mode are not discovered (the title screen reads mode
-  "unknown"); `nuz dev warp` needs `load_map` (the doctor names it under `dev_warp`, D-505); extraction leaves item `effect` empty, secondary ids and egg groups unwritten, trainer nature
+  "unknown"); `nuz dev warp` needs `load_map` (the doctor names it under `dev_warp`, D-505; the step asks which way a warp one step away is and walks into it itself, so it is a pressing step, D-515); extraction leaves item `effect` empty, secondary ids and egg groups unwritten, trainer nature
   and ability null, Pichu (Mystery Gift) and the Battle Frontier Sudowoodo unextracted. A killed discover step stays
   "running" in `discovery.json` until re-run. The mart counter check is a shortcut (D-375).
 - From tides-05 (details in live-run-notes): 355-361, 364, 375-378, and the log-and-continue batch 380-400. Most
@@ -206,18 +206,20 @@ current: update it at the end of each play session or fix round.
   `roms/<id>/onboarding/state.json` so a re-run resumes, `agent.py` runs the AI agent (`PRESETS` `claude` and
   `codex`, `agent_command` picks `--agent`, `NUZ_AGENT`, `.nuz/agent.json`, `claude`; `ask_agent` reads the last
   `ANSWER:` line (backticks, `**`, `>` around it allowed), one retry with a format reminder; the agent runs in its
-  own process group, killed on timeout; D-504, D-506, D-510, D-513). `live.py` has the live phases: `launch` (test
+  own process group, killed on timeout (default 3600 s, D-515); D-504, D-506, D-510, D-513). `live.py` has the live phases: `launch` (test
   run `autoboard-1`, story `pipeline-tests`, mGBA via the launcher; a relaunch loads the run's newest save state),
   `intro` (the agent plays to the overworld and saves in game), `discover` (`discover()` with `agent_ask`
   answering, one retry) and `flag_signature` (D-507). `story_order.py`: the agent orders the areas from
   `roms/<id>/docs/`, the driver checks the ids, writes a confirmed `area_order` (`by: agent`, `evidence`: the
   transcript) and re-extracts; a bad list twice is a skip with a note, an extract failure a stop; an order a person
   confirmed (`by` not `agent`) is kept (D-508, D-513). `run()` refuses a ROM dir with profile data and no
-  `onboarding/state.json`; a `SystemExit` in a phase is a stop with a report (D-513). `brief.md` is the onboarding brief every agent prompt starts with.
+  `onboarding/state.json`; a `SystemExit` in a phase is a stop with a report (D-513). `brief.md` is the onboarding brief every agent prompt starts with (rule refusals are never worked around; a
+  `not_discovered` screen may be got through with `press_buttons`; leave no unrelated prompt open, D-515).
   Each agent call's transcript: `roms/<id>/onboarding/calls/<n>-<kind>.txt`. `phase_doctor` (driver.py) loops
   `doctor.diagnose` until every play tool is ready (`dev_*` tools and `unverified` items never block): each named
   discover step runs `--only` with the agent told the row's `when`, two attempts per step (`State.attempts`
-  `doctor:<step>`), and each `nuz extract`/`nuz tables` fix runs once (D-509); a tool missing only what no step
+  `doctor:<step>`; a step that returns without finding anything, status pending or skipped in `discovery.json`, is
+  noted "attempt N found nothing: <reason>", not "done", D-515), and each `nuz extract`/`nuz tables` fix runs once (D-509); a tool missing only what no step
   fills (`doctor.NO_STEP` except `mechanics:engine`, `report.needs_person`) is not waited on (D-513). `report.py`: `write_report` writes the
   tracked `roms/<id>/onboarding_report.md` (phases, doctor summary and tools not ready, unverified, cheats from
   `runs/autoboard-1/events.jsonl`, agent calls, story order, agent and model, notes) on every stop and as the last

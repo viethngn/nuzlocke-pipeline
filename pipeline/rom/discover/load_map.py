@@ -1,6 +1,7 @@
 """`load_map` discovery: the map load's callback2 (CB2_LoadMap), so `nuz dev warp` can start the game's own map load.
 
-Presses nothing: the user walks through a door while gMain.callback2 is read once per frame. Every warp ends with
+The answer names the warp's direction from the player; the step holds that key one step into it (never a guess),
+then reads gMain.callback2 once per frame. Every warp ends with
 ``WarpIntoMap(); SetMainCallback2(CB2_LoadMap);`` and CB2_LoadMap sets callback2 to CB2_DoChangeMap and
 gMain.savedCallback to CB2_LoadMap2, which loads the map and returns to CB2_Overworld (expansion 1.9.3 overworld.c,
 field_screen_effect.c). So across a warp callback2 reads overworld, then three new Thumb functions, then overworld
@@ -11,12 +12,13 @@ from __future__ import annotations
 
 import struct
 
-from pipeline.emu.client import EmuClient
+from pipeline.emu.client import EmuClient, KeyPress
 from pipeline.rom.discover.core import Ask, Found
 
 SIGNATURE = "load_map"
 BATCH_FRAMES = 120
-MAX_BATCHES = 15          # 30 seconds to walk through the door
+MAX_BATCHES = 15          # 30 seconds for the warp to load the new map
+WALK_HOLD = 16            # frames: one step into the warp (core.step_dir)
 POOL_BYTES = 0x40
 
 
@@ -29,8 +31,13 @@ def step_load_map(c: EmuClient, ask: Ask, out: Found, rom) -> bool:
     if gm is None or over is None or rom is None:
         out.pending[SIGNATURE] = "needs gMain, mode_signatures.overworld and the ROM; read nothing"
         return False
-    ask("Stand one step in front of a door (or stairs, a cave mouth: any warp) on the overworld, press Enter here, "
-        "then within 30 seconds walk through it and wait for the new map")
+    answer = ask("Stand one step in front of a door (or stairs, a cave mouth: any warp) on the overworld, facing it. "
+                 "Which way is the warp from you? Type up, down, left or right.")
+    way = str(answer).strip(" .").lower()
+    if way not in ("up", "down", "left", "right"):
+        out.pending[SIGNATURE] = f"answer {str(answer).strip()!r} is not up/down/left/right; pressed nothing"
+        return False
+    c.press([KeyPress(keys=(way.capitalize(),), hold=WALK_HOLD, release=0)])
     seen: list[int] = []                    # callback2 values in order, consecutive repeats dropped
     for _ in range(MAX_BATCHES):
         res = c.batch([cmd for _ in range(BATCH_FRAMES)
