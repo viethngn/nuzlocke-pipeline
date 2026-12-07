@@ -4340,3 +4340,20 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the user's next play is Heart & Soul v2.0.6; docs per ROM feed the player and the story order.
 - **Cost if wrong / revisit when:** H&S's own Nuzlocke mode, hard level caps and challenge settings are New Game options: the run must choose and record them at New Game. Keeping docs as text loses the JS-loaded moves and Pokédex lists (the ROM extraction has them).
 - **Refs:** roms/pokemon-hns-79ee6df0/{docs/,hack_features.yaml}, .gitignore, docs/superpowers/specs/2026-12-07-auto-onboarding-design.md
+
+### D-400 · 2026-12-07 · Expansion 1.15.2 slice: base plus per-ROM patch, a kept generator, two PRs, day and night encounters
+- **By:** user (all four, the recommended options)
+- **Scope:** milestone M6, general / rom:pokemon-hns-79ee6df0
+- **Decision:** (1) `pipeline/rom/data/` holds plain upstream pokeemerald-expansion 1.15.2 engine files; what a hack changes goes in `roms/<rom-id>/engine_patch.json`, merged by the loader. (2) A kept script, `scripts/gen_engine_data.py`, makes the files from an expansion source tree (struct offsets by compiling its headers), and the patch as the difference from the base. (3) Two PRs: PR 1 static (engine check, data, tables, extract on Heart & Soul), PR 2 play side. (4) Wild Pokémon are extracted per time of day (morning, day, evening, night); an area stays one Nuzlocke encounter at any time; an empty slot falls back to Day (hns `src/wild_encounter.c:417-451`).
+- **Why:** a source inventory found Heart & Soul changes upstream 1.15.2 (16 script commands, two string ids appended, SpeciesInfo 268 bytes, badge flags from 0x880, 6 bag pockets): those must not reach the next plain 1.15.2 hack. PR 1 lets the auto-onboarding session start its static steps sooner.
+- **Alternatives:** one file set generated from H&S (rejected: the next 1.15.2 hack would read shifted ids); full engine files per ROM (rejected: copies); files made by hand once; one PR; day-only encounters (night-only Pokémon would be missing).
+- **Cost if wrong / revisit when:** if most hacks change their engine heavily, the patch grows toward a full set; revisit then.
+- **Refs:** docs/superpowers/specs/2026-12-07-m6-expansion-1-15-design.md, docs/superpowers/plans/2026-12-07-m6-expansion-1-15.md
+
+### D-401 · 2026-12-07 · Expansion 1.15.2 builder calls: engine read from the ROM header, one resolver, engine-level finder anchors, per-ROM anchors file
+- **By:** claude (the user may overrule at plan review)
+- **Scope:** milestone M6, general
+- **Decision:** The engine version is read from the RHH ROM header (`src/rom_header_rhh.c`) and recorded as `mechanics.engine`; `profile.layout` stays "expansion" and the version picks the files; a version with no files is refused by name. `engine_data(name, profile)` replaces the module-level loads (no profile keeps 1.9.3, so Seaglass is unchanged). Table finders anchor on facts every expansion ROM has; a table with none (trainers, wild headers) takes its anchor from `roms/<rom-id>/anchors.json`. Trainers: the Normal difficulty row, plus Easy/Hard parties where filled. New JSON keys only on 1.15.2 (time, difficulty, evolution conditions), so Seaglass's files stay byte-identical.
+- **Why:** the 1.9.3 finders anchor on Hoenn names (ROXANNE, Route 101) that Heart & Soul lacks; hack names must stay out of `pipeline/`. A source build is not byte-identical to the shipped ROM, so there is no symbols file.
+- **Cost if wrong / revisit when:** a hack that strips the RHH header needs the version set by hand; revisit if one shows up.
+- **Refs:** D-400, .superpowers/sdd/expansion-1-15/inventory.md (git-ignored)
