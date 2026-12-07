@@ -20,11 +20,11 @@ current: update it at the end of each play session or fix round.
   `roms/emerald-us-f3ae0881` is onboarded end to end: extraction passes, doctor 54/54 after four live rounds on test
   run `vanilla-live-1`, and the play tools were checked live, including Fly, egg hatch and doubles via test cheats
   (D-379; section 7 lists what is left).
-- **Automatic onboarding (D-380..D-399, branch `claude/auto-onboarding`):** `nuz onboard --auto <rom.gba>` takes
+- **Automatic onboarding (D-500..D-519, branch `claude/auto-onboarding`):** `nuz onboard --auto <rom.gba>` takes
   a ROM to play-ready with an AI agent CLI answering the judgement steps (spec
   `docs/superpowers/specs/2026-12-07-auto-onboarding-design.md`; code `pipeline/autoboard/`, section 10; commands
-  section 11; README "Adding a ROM"). FireRed (M6 slice 2) waits for it (D-380). Still to do: the live runs on
-  Emerald and Heart & Soul, and the template check with a different Claude model (D-390).
+  section 11; README "Adding a ROM"). FireRed (M6 slice 2) waits for it (D-500). Still to do: the live runs on
+  Emerald and Heart & Soul, and the template check with a different Claude model (D-510).
 - ROM: Pokémon Seaglass 3.0, id `seaglass-3.0-b9f4d332` (pokeemerald-expansion 1.9.3, English, Emerald base).
 - Story `tides`: attempts 1-2 abandoned, 3 lost, tides-04 lost at Winona, **tides-05 lost at Winona** (5 badges, 9
   dead: 3 at Norman, then a white-out to a +6 Dragon Dance Altaria; story log complete, `run_end` e009389). Next real
@@ -89,7 +89,7 @@ current: update it at the end of each play session or fix round.
 **Tests and cheats**
 - Cheats only on test runs (story `pipeline-tests`, e.g. `run-live-checks-3`), only through `uv run nuz dev ...` or
   its `dev_*` MCP tools (for an agent with no shell, e.g. the onboarding agent; both refuse outside an active
-  `pipeline-tests` run with nothing read or written, D-385), never inside a battle, as few as possible. Replay the real in-game battle or place where a fault happened; cheat
+  `pipeline-tests` run with nothing read or written, D-505), never inside a battle, as few as possible. Replay the real in-game battle or place where a fault happened; cheat
   only what is needed to get there (position, flags, badges, a level, HP, moves). Never build artificial battles.
 
 **Code**
@@ -99,7 +99,7 @@ current: update it at the end of each play session or fix round.
   pret pokeemerald, D-361..D-376); any other engine is refused, not guessed.
 - Tools inform; they never choose for the player (no lead picking, no route preference, no move choice).
 - Every decision goes in `docs/decision-log.md` (next free: one past the last entry; branch `claude/auto-onboarding`
-  uses D-384..D-399, D-400+ belong to the expansion-1.15 branch), in the same commit as the change. Never edit
+  uses D-500..D-519, then D-540 and up; main counts from D-402, the expansion-1.15 branch uses D-520..D-539), in the same commit as the change. Never edit
   old entries; supersede them.
 - Commit on a branch, never straight to `main`; merge only when the user says so. Use `git add <paths>` and
   `git commit -- <paths>`; never `git stash`, `checkout --`, `restore` or `add -A`. Commit trailer:
@@ -137,14 +137,14 @@ current: update it at the end of each play session or fix round.
   dropped through on purpose. `area_info` shows `reachable_now` for the first Briney boat.
 - `press_buttons`: the first tap of a new direction only turns the player; check position with `get_state`. On a
   profile with no RAM symbols yet (onboarding) it still presses and returns `frame` with `state_unread` (why the
-  state could not be read) instead of an error; `screenshot` works there too (D-385).
+  state could not be read) instead of an error; `screenshot` works there too (D-505).
 
 ## 7. Open items (not fixed; the player may meet them)
 - Vanilla Emerald (M6 slice 1): Fly, egg hatch, a trainer double battle, the TM/HM, Berries and Key Items pockets,
   box slot size and the battle's "Delete a move?" path were checked live with test cheats (D-379). Still open: the heap
   fields `gMoveForgetCursor`, `sStorage.menuItems` and `sChooseBoxMenu.curBox` have no pointer + offset (no step fills
   them; readers re-verify and refuse); `mode:fly_map` and a title mode are not discovered (the title screen reads mode
-  "unknown"); `nuz dev warp` needs `load_map` (the doctor names it under `dev_warp`, D-385); extraction leaves item `effect` empty, secondary ids and egg groups unwritten, trainer nature
+  "unknown"); `nuz dev warp` needs `load_map` (the doctor names it under `dev_warp`, D-505); extraction leaves item `effect` empty, secondary ids and egg groups unwritten, trainer nature
   and ability null, Pichu (Mystery Gift) and the Battle Frontier Sudowoodo unextracted. A killed discover step stays
   "running" in `discovery.json` until re-run. The mart counter check is a shortcut (D-375).
 - From tides-05 (details in live-run-notes): 355-361, 364, 375-378, and the log-and-continue batch 380-400. Most
@@ -206,19 +206,19 @@ current: update it at the end of each play session or fix round.
   `roms/<id>/onboarding/state.json` so a re-run resumes, `agent.py` runs the AI agent (`PRESETS` `claude` and
   `codex`, `agent_command` picks `--agent`, `NUZ_AGENT`, `.nuz/agent.json`, `claude`; `ask_agent` reads the last
   `ANSWER:` line (backticks, `**`, `>` around it allowed), one retry with a format reminder; the agent runs in its
-  own process group, killed on timeout; D-384, D-386, D-390, D-393). `live.py` has the live phases: `launch` (test
+  own process group, killed on timeout; D-504, D-506, D-510, D-513). `live.py` has the live phases: `launch` (test
   run `autoboard-1`, story `pipeline-tests`, mGBA via the launcher; a relaunch loads the run's newest save state),
   `intro` (the agent plays to the overworld and saves in game), `discover` (`discover()` with `agent_ask`
-  answering, one retry) and `flag_signature` (D-387). `story_order.py`: the agent orders the areas from
+  answering, one retry) and `flag_signature` (D-507). `story_order.py`: the agent orders the areas from
   `roms/<id>/docs/`, the driver checks the ids, writes a confirmed `area_order` (`by: agent`, `evidence`: the
   transcript) and re-extracts; a bad list twice is a skip with a note, an extract failure a stop; an order a person
-  confirmed (`by` not `agent`) is kept (D-388, D-393). `run()` refuses a ROM dir with profile data and no
-  `onboarding/state.json`; a `SystemExit` in a phase is a stop with a report (D-393). `brief.md` is the onboarding brief every agent prompt starts with.
+  confirmed (`by` not `agent`) is kept (D-508, D-513). `run()` refuses a ROM dir with profile data and no
+  `onboarding/state.json`; a `SystemExit` in a phase is a stop with a report (D-513). `brief.md` is the onboarding brief every agent prompt starts with.
   Each agent call's transcript: `roms/<id>/onboarding/calls/<n>-<kind>.txt`. `phase_doctor` (driver.py) loops
   `doctor.diagnose` until every play tool is ready (`dev_*` tools and `unverified` items never block): each named
   discover step runs `--only` with the agent told the row's `when`, two attempts per step (`State.attempts`
-  `doctor:<step>`), and each `nuz extract`/`nuz tables` fix runs once (D-389); a tool missing only what no step
-  fills (`doctor.NO_STEP` except `mechanics:engine`, `report.needs_person`) is not waited on (D-393). `report.py`: `write_report` writes the
+  `doctor:<step>`), and each `nuz extract`/`nuz tables` fix runs once (D-509); a tool missing only what no step
+  fills (`doctor.NO_STEP` except `mechanics:engine`, `report.needs_person`) is not waited on (D-513). `report.py`: `write_report` writes the
   tracked `roms/<id>/onboarding_report.md` (phases, doctor summary and tools not ready, unverified, cheats from
   `runs/autoboard-1/events.jsonl`, agent calls, story order, agent and model, notes) on every stop and as the last
   phase; a phase that raises is a stop too. Its paths are relative to the repo root (it is tracked).
@@ -240,13 +240,13 @@ current: update it at the end of each play session or fix round.
   decisions for the same base first. Automatic: `uv run nuz onboard --auto <rom.gba> [--agent claude|codex|<cmd>]`
   (exit 0 done, 1 stopped with `roms/<id>/onboarding_report.md`, 2 refused while a real run is in
   `.nuz/session.json`, on a ROM dir with profile data and no `onboarding/state.json`, or with `--layout`; re-run to
-  resume; it starts mGBA itself (`./stop.sh` when done); D-386, D-387, D-388, D-389).
+  resume; it starts mGBA itself (`./stop.sh` when done); D-506, D-507, D-508, D-509).
   The agent: `--agent`, else env `NUZ_AGENT`, else `.nuz/agent.json` `{"command": "..."}` (git-ignored), else the
-  preset `claude` (`claude -p --model sonnet ...`, D-383). `codex` is written from Codex's docs, not tested live.
+  preset `claude` (`claude -p --model sonnet ...`, D-503). `codex` is written from Codex's docs, not tested live.
   A template takes `{mcp_config}`, `{rom_id}`, `{model}` (always `gpt-5-codex`, the `codex` preset's), `{repo}`; the
   model is in the command, so another model is another command (README "Adding a ROM" has an Opus example). A resume without `--agent` keeps an earlier
   run's `--agent` (`state.agent`).
-  Afterwards a person reviews `area_order` (the agent's order and its evidence) and sets `profile.verified` (D-390).
+  Afterwards a person reviews `area_order` (the agent's order and its evidence) and sets `profile.verified` (D-510).
 - Cheats on a test run: `uv run nuz dev <cmd>` (give-item, set-flag, set-var, set-badges, warp, set-party-mon, ...);
   over MCP the same cheats are `dev_<cmd>` (`dev_give_item`, `dev_warp`, ...), returning `result` done, refused or
   failed.

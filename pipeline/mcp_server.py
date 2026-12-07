@@ -1278,7 +1278,7 @@ def help(topic: str | None = None) -> dict:
     return out
 
 
-# -- test-run cheats: `nuz dev` for an agent with no shell (onboarding, D-385) ----------------------------------------
+# -- test-run cheats: `nuz dev` for an agent with no shell (onboarding, D-505) ----------------------------------------
 def _dev(what: str, a: dict) -> dict:
     from pipeline import dev
     try:

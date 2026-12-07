@@ -1,6 +1,6 @@
 # Automatic onboarding: a new ROM to ready to play with no human (design)
 
-Status: draft for approval, 2026-12-07. Decisions: D-380 (FireRed paused, this first), D-381 (approach A, test ROMs,
+Status: draft for approval, 2026-12-07. Decisions: D-500 (FireRed paused, this first), D-501 (approach A, test ROMs,
 builder-check calls).
 
 ## Intent and why
@@ -10,7 +10,7 @@ play the intro, answer `nuz discover`'s questions ("start a wild battle, then pr
 `flag_signature.json`, confirm the story order and read `nuz doctor` to pick what to re-run. On Emerald, Claude did
 those by hand with a playing agent and test cheats. This design turns that into one command.
 
-The user does not need FireRed for a story now, so FireRed (M6 slice 2) is paused (D-380). This work makes every
+The user does not need FireRed for a story now, so FireRed (M6 slice 2) is paused (D-500). This work makes every
 later base cheaper: once a base's code exists, its ROMs onboard by themselves.
 
 ## Goals
@@ -65,7 +65,7 @@ later base cheaper: once a base's code exists, its ROMs onboard by themselves.
 6. **Story order:** the agent reads `roms/<id>/docs/`, the walkthrough and the extracted areas, and writes a
    **confirmed** order to `profile.json -> area_order` (what `extract/story.py` reads) with its evidence; the driver
    then re-runs `nuz extract` so areas and segments use it. The report shows the order and the evidence so a person
-   can check it later; it never blocks the run. (Claude's call, D-381; the user did not pick between confirm and
+   can check it later; it never blocks the run. (Claude's call, D-501; the user did not pick between confirm and
    propose.) This is the one place the AI writes profile data: it is an ordering of extracted areas, not a value.
 7. **Doctor loop:** run `nuz doctor --json`; for each tool not ready, run the `discover --only <step>` it names (with
    the AI answering). Stop when every tool's `status` is ready, or when a step has failed twice; then write the
@@ -75,7 +75,7 @@ later base cheaper: once a base's code exists, its ROMs onboard by themselves.
    answer, the story-order evidence, and the agent and model used. Each AI call's transcript is kept in the run folder.
 
 **The agent setting:** one command template, set in a git-ignored local config or an environment variable, with
-presets for Claude Code and Codex. The Claude Code preset uses Sonnet (the user's call, D-383); the model is part
+presets for Claude Code and Codex. The Claude Code preset uses Sonnet (the user's call, D-503); the model is part
 of the command, so a user can change it. The driver gives the agent a prompt (the onboarding brief plus the question) and the
 `nuz` MCP server for this ROM (its `NUZ_ROM_ID`) without editing the tracked `.mcp.json`. The agent's last line is its
 answer. The brief (how to use the tools, the test-run rules) lives in the repo as a tracked file, shared by every agent.
@@ -92,10 +92,10 @@ answer. The brief (how to use the tools, the test-run rules) lives in the repo a
 - Which existing launcher and test-run helpers it reuses (prefer reuse over new code).
 - Task slicing and test fixtures (fake agent command for tests; one live end-to-end run at the end).
 
-## Test ROMs (user's choice, D-381)
+## Test ROMs (user's choice, D-501)
 - **Vanilla Emerald** (known SHA-1, pret symbols): the easy path.
 - **Pokémon Heart & Soul v2.0.6** (`~/Documents/Games/GBA/Pokémon Heart and Soul (v2.0.6).gba`, SHA-1 `79ee6df0…`,
-  header BPEE "POKEMON HNS", 32 MB; rom id `pokemon-hns-79ee6df0`), the user's next play (D-382). It is built on
+  header BPEE "POKEMON HNS", 32 MB; rom id `pokemon-hns-79ee6df0`), the user's next play (D-502). It is built on
   **pokeemerald-expansion 1.15.2**, not the 1.9.3 the pipeline reads (Pokémon entry 268 bytes vs 208, move 68 vs 56,
   items not found), so it needs expansion 1.15 support before any onboarding. Its source is public at tag
   `Release-v2.0.6`. Its docs are in `roms/pokemon-hns-79ee6df0/docs/` and `hack_features.yaml` is filled from them.

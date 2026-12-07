@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3 (uv), FastMCP (`pipeline/mcp_server.py`), mGBA bridge, pytest. Agent CLIs: Claude Code (`claude -p`), Codex (`codex exec`).
 
-**Spec:** `docs/superpowers/specs/2026-12-07-auto-onboarding-design.md` (decisions D-380..D-383).
+**Spec:** `docs/superpowers/specs/2026-12-07-auto-onboarding-design.md` (decisions D-500..D-503).
 
 ## Global Constraints
 - Tools stay ROM independent with no play logic; judgement lives in the brief and the agent.
@@ -16,8 +16,8 @@
 - Never edit the tracked `.mcp.json`; per-call MCP configs are written under `roms/<id>/onboarding/` (git-ignored).
 - The AI never writes profile values except `profile.area_order`; every other value comes from tables, extract, discover's checks or doctor.
 - Unread is reported, never guessed (D-074).
-- Default agent: Claude Code preset with `--model sonnet` (D-383).
-- Decision numbers on this branch: D-384..D-399 (D-400+ belong to the expansion-1.15 branch).
+- Default agent: Claude Code preset with `--model sonnet` (D-503).
+- Decision numbers on this branch: D-504..D-519 (D-400+ belong to the expansion-1.15 branch).
 - Every commit appends its decision entry and updates `docs/handover.md` when behaviour or commands change; commits end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - Seaglass extraction stays byte-identical; `uv run pytest -q` passes after every task.
 
@@ -51,7 +51,7 @@
 - [ ] **Step 2:** `uv run pytest tests/test_autoboard_agent.py -q`. Expected: FAIL (module missing).
 - [ ] **Step 3:** Implement `agent.py`. Use `subprocess.run` with `input=prompt`, `capture_output`, `timeout`, and `cwd` set to the repo root.
 - [ ] **Step 4:** Run the tests. Expected: PASS. Then run `uv run pytest -q`.
-- [ ] **Step 5:** Add `roms/*/onboarding/` and `.nuz/agent.json` to `.gitignore`. Add a decision entry D-384 (agent runner, presets, answer format). Commit.
+- [ ] **Step 5:** Add `roms/*/onboarding/` and `.nuz/agent.json` to `.gitignore`. Add a decision entry D-504 (agent runner, presets, answer format). Commit.
 
 ### Task 2: Test-run cheat tools over MCP, and tools on a bare profile
 
@@ -70,7 +70,7 @@
 - [ ] **Step 2:** Run the tests. Expected: FAIL.
 - [ ] **Step 3:** Implement the tools. They are thin wrappers that reuse `cmd_dev`'s loading code; move the shared part into a helper in `pipeline/dev.py` if `cmd_dev` and the tools would otherwise duplicate it.
 - [ ] **Step 4:** Run the tests, then the full suite. Expected: PASS.
-- [ ] **Step 5:** Add decision entry D-385. Commit.
+- [ ] **Step 5:** Add decision entry D-505. Commit.
 
 ### Task 3: Driver skeleton, static phase, layout pick and resume
 
@@ -95,7 +95,7 @@
 - [ ] **Step 2:** Run the tests. Expected: FAIL.
 - [ ] **Step 3:** Implement `state.py`, `pick_layout` and the static phase. Each phase is a function `phase_<name>(ctx) -> bool`. The driver skips names already in `state.done` and stops on False.
 - [ ] **Step 4:** Run the tests, then the full suite. Expected: PASS.
-- [ ] **Step 5:** Add decision entry D-386 (layout pick by stride, resume state). Commit.
+- [ ] **Step 5:** Add decision entry D-506 (layout pick by stride, resume state). Commit.
 
 ### Task 4: Launch, intro and discover with the agent answering
 
@@ -124,7 +124,7 @@
 - [ ] **Step 2:** Run the tests. Expected: FAIL.
 - [ ] **Step 3:** Write `brief.md`: what the agent is, the tools it may use, the test-run rules, the ANSWER format, never `press_buttons` to work around a refusal, and New Game settings (take each hack's defaults or "recommended" and report the choices). Then implement `live.py`.
 - [ ] **Step 4:** Run the tests, then the full suite. Expected: PASS.
-- [ ] **Step 5:** Add decision entry D-387. Commit.
+- [ ] **Step 5:** Add decision entry D-507. Commit.
 
 ### Task 5: Story order by the agent
 
@@ -142,7 +142,7 @@
   - `test_unknown_area_name_retries_then_skips_without_writing`.
   - `test_order_missing_areas_appends_them_in_map_order`. Areas the agent left out keep their extracted order after the listed ones, and this is noted in the report.
 - [ ] **Steps 2-4:** Fail, implement, pass, then run the full suite.
-- [ ] **Step 5:** Add decision entry D-388. Commit.
+- [ ] **Step 5:** Add decision entry D-508. Commit.
 
 ### Task 6: Doctor loop and report
 
@@ -174,7 +174,7 @@
   - `test_unverified_items_never_block`: `unverified` is non-empty and every tool is ready. Expect exit 0.
   - `test_report_lists_cheats_and_agent_calls`.
 - [ ] **Steps 2-4:** Fail, implement, pass, then run the full suite.
-- [ ] **Step 5:** Add decision entry D-389. Commit.
+- [ ] **Step 5:** Add decision entry D-509. Commit.
 
 ### Task 7: Docs, CLI help and handover
 
@@ -187,7 +187,7 @@
   - Where the report and transcripts are kept.
   - What still needs a person: reviewing `area_order` and `profile.verified`.
 - [ ] **Step 2:** Run `uv run nuz onboard --help` and check that `--auto` and `--agent` are shown.
-- [ ] **Step 3:** Add decision entry D-390 if any rule was settled while writing. Commit.
+- [ ] **Step 3:** Add decision entry D-510 if any rule was settled while writing. Commit.
 
 ### Task 8: Live end-to-end on vanilla Emerald (overseer runs it; the agent plays on Sonnet)
 

@@ -65,7 +65,7 @@ and `report`. A second run resumes from `roms/<id>/onboarding/state.json`: finis
 without `--agent` keeps the `--agent` an earlier run gave (saved in `state.json`). The value is a preset name or a full command template.
 
 - `claude` (default): Claude Code, `claude -p --model sonnet --mcp-config {mcp_config} --strict-mcp-config
-  --allowedTools mcp__nuz__*`. Sonnet is the user's choice (D-383).
+  --allowedTools mcp__nuz__*`. Sonnet is the user's choice (D-503).
 - `codex`: `codex exec`. Written from Codex's docs and not yet tested live.
 
 A template may use `{mcp_config}` (a per-call MCP config with the `nuz` server), `{rom_id}`, `{model}` and

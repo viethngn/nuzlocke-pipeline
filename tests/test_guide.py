@@ -19,7 +19,7 @@ def test_guide_covers_every_tool():
     assert set(in_guide) <= set(reg)
     text = guide.instructions()
     assert all(t in text for t in in_guide if t not in guide.GROUPS["dev"])
-    assert not any(t in text for t in guide.GROUPS["dev"])      # test-run cheats: in help("dev") only (D-385)
+    assert not any(t in text for t in guide.GROUPS["dev"])      # test-run cheats: in help("dev") only (D-505)
 
 
 def test_instructions_wired_into_server():
@@ -71,7 +71,7 @@ def _documented(name: str, doc: str) -> str:
 def test_docstrings_fit_the_budget():
     docs = _tool_docs()
     assert set(docs) == set(_registered())
-    assert sum(map(len, docs.values())) <= 26_000, sum(map(len, docs.values()))     # +1000: the dev_* tools (D-385)
+    assert sum(map(len, docs.values())) <= 26_000, sum(map(len, docs.values()))     # +1000: the dev_* tools (D-505)
     for name, doc in docs.items():
         assert len(doc) <= (3000 if name in ("battle_turn", "battle_preview") else 1500), (name, len(doc))
 
