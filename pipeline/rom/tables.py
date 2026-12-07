@@ -5,7 +5,7 @@ Seaglass ships no symbol file, so each table is located from name strings
 expansion/1.9.3 (`SpeciesInfo`, `MoveInfo`, `AbilityInfo`, `ItemInfo`); the MoveInfo
 flag-word offsets below were confirmed against Seaglass anchor moves and differ from
 the header comments (see MOVE_* constants). An expansion ROM on a later version with its own files (1.15.2,
-`from_layout`) is read through its LayoutSpec and engine data instead (D-405).
+`from_layout`) is read through its LayoutSpec and engine data instead (D-525).
 """
 
 from __future__ import annotations

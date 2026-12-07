@@ -1,5 +1,5 @@
 """`nuz extract` part 1 on a pokeemerald-expansion 1.15.2 ROM (Heart & Soul v2.0.6): species, items, learnsets and
-evolutions in Seaglass's keys, plus `conditions` and the ROM's 6 pockets (D-406). Run on a temp copy of the rom dir.
+evolutions in Seaglass's keys, plus `conditions` and the ROM's 6 pockets (D-526). Run on a temp copy of the rom dir.
 Expected values: .superpowers/sdd/expansion-1-15/inventory.md and the hns source (.scratch/hns)."""
 import json
 import shutil

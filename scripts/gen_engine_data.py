@@ -1,4 +1,4 @@
-"""Generate the pokeemerald-expansion engine data files from an expansion source tree (D-400, D-402).
+"""Generate the pokeemerald-expansion engine data files from an expansion source tree (D-520, D-522).
 
 Usage:
   python scripts/gen_engine_data.py <src> [--game EMERALD] [--out pipeline/rom/data]

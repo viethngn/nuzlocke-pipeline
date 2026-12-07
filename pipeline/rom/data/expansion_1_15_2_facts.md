@@ -1,4 +1,4 @@
-# pokeemerald-expansion 1.15.2 facts (M6 expansion slice, D-402)
+# pokeemerald-expansion 1.15.2 facts (M6 expansion slice, D-522)
 
 Sources:
 - `upstream`: pokeemerald-expansion tag `expansion/1.15.2`, commit `6798f72e`.
