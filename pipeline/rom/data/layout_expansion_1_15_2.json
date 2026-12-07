@@ -9,6 +9,7 @@
   "item": {"size": 44, "price": 0, "secondary_id": 4, "field_use_func": 8, "description": 12, "effect": 16, "name_ptr": 20, "plural_name": 24, "hold_effect": 28, "hold_param": 29, "importance": [30, 0, 2], "not_consumed": [30, 2, 1], "pocket": [30, 3, 5], "sort_type": 31, "type": 32, "battle_usage": 33, "fling_power": 34, "icon_pic": 36, "icon_palette": 40, "pockets": {"POCKET_ITEMS": 0, "POCKET_POKE_BALLS": 1, "POCKET_TM_HM": 2, "POCKET_BERRIES": 3, "POCKET_KEY_ITEMS": 4}},
   "tm_moves": {"size": 4, "item": 0, "move": 2},
   "trainer": {"size": 52, "ai_flags": 0, "party": 8, "items": 12, "starting_status": 20, "trainer_class": 28, "music": [29, 0, 7], "gender": [29, 7, 1], "pic": 30, "name": 31, "battle_type": [42, 0, 2], "party_size": 43, "pool_size": 44, "override_trainer": 48, "back_pic": 50, "name_len": 11, "items_count": 4, "difficulty_rows": 3, "difficulty_default": 1, "count": 855},
+  "trainer_class": {"size": 16, "name": 0, "money": 13, "ball": 14, "name_len": 13, "count": 116},
   "party_mon": {"size": 36, "nickname": 0, "evs": 4, "ivs": 8, "moves": 12, "species": 20, "held_item": 22, "ability": 24, "level": 26, "ball": 27, "friendship": 28, "nature": [29, 0, 5], "gender": [29, 5, 2], "is_shiny": [29, 7, 1], "tera_type": [30, 0, 5], "tags": 32},
   "evolution": {"size": 12, "method": 0, "param": 2, "target": 4, "params": 8, "end_method": 65535},
   "evolution_param": {"size": 8, "condition": 0, "arg1": 2, "arg2": 4, "arg3": 6, "end": 39},
