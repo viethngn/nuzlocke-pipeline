@@ -106,7 +106,7 @@ VANILLA_STATUS2_FIELDS = (
     ("destiny_bond", 25, 1), ("cant_escape", 26, 1), ("nightmare", 27, 1), ("cursed", 28, 1), ("foresight", 29, 1),
     ("defense_curl", 30, 1), ("torment", 31, 1),
 )
-STATUS2_COUNTERS = {"confusion_turns", "uproar_turns", "bide_turns", "lock_confuse_turns"}
+STATUS2_COUNTERS = {"confusion_turns", "uproar_turns", "bide_turns", "lock_confuse_turns", "perish_timer"}
 # 1.15.2 replaced status2 with struct Volatiles (exp1152 and hns include/pokemon.h:327, include/constants/battle.h:178):
 # decode_volatile key -> its member, whose [byte, bit, width] is in the layout's `volatiles`. recharge and charge are
 # timers there (> 0 = on: hns src/battle_util.c:396, 6635). The 1.9.3 gStatuses3 facts (condition_discovery
@@ -127,6 +127,13 @@ VOLATILES_FIELDS = (
     ("telekinesis", "telekinesis"), ("miracle_eye", "miracleEye"), ("magnet_rise", "magnetRise"),
     ("heal_block", "healBlock"), ("aqua_ring", "aquaRing"), ("laser_focus", "laserFocus"),
     ("glaive_rush", "glaiveRush"),     # hns src/battle_util.c:7481 GetGlaiveRushModifier (preview_conditions.other_chain)
+    # the conditions tracker's text-only volatiles (conditions.DISCOVERABLE_VOL), on while the member is set or its
+    # timer runs (hns src/battle_end_turn.c:704 taunt, :738 encore, :766 disable, :867 yawn, :926 perish, :61 Throat
+    # Chop; src/battle_util.c:1704 encore); perish_timer is perishSongTimer, the count the next end of turn prints (:928)
+    ("taunt", "tauntTimer"), ("encore", "encoreTimer"), ("disable", "disableTimer"), ("drowsy", "yawn"),
+    ("perish", "perishSong"), ("perish_timer", "perishSongTimer"), ("salt_cure", "saltCure"),
+    ("syrup_bomb", "syrupBomb"), ("octolock", "octolock"), ("throat_chop", "throatChopTimer"),
+    ("power_trick", "powerTrick"), ("tar_shot", "tarShot"), ("no_retreat", "noRetreat"),
 )
 
 

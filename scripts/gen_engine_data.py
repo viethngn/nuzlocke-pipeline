@@ -128,7 +128,8 @@ BATTLE_CONFIGS = ("B_CRIT_CHANCE", "B_CRIT_MULTIPLIER", "B_PARALYSIS_SPEED", "B_
                   "B_SHADOW_TAG_ESCAPE", "B_ILLUMINATE_EFFECT", "B_NET_BALL_MODIFIER", "B_NEST_BALL_MODIFIER",
                   "B_REPEAT_BALL_MODIFIER", "B_TIMER_BALL_MODIFIER", "B_DUSK_BALL_MODIFIER", "B_QUICK_BALL_MODIFIER",
                   "B_LURE_BALL_MODIFIER", "B_HEAVY_BALL_MODIFIER", "B_DREAM_BALL_MODIFIER", "B_SPORT_BALL_MODIFIER",
-                  "B_SAFARI_BALL_MODIFIER", "B_BURN_DAMAGE", "B_MULTIPLE_TARGETS_DMG")
+                  "B_SAFARI_BALL_MODIFIER", "B_BURN_DAMAGE", "B_MULTIPLE_TARGETS_DMG", "B_INCAPACITATED_CATCH_BONUS",
+                  "B_LOW_LEVEL_CATCH_BONUS", "B_MISSING_BADGE_CATCH_MALUS")
 # data file name -> (top-level key, C enum name)
 ENUM_FILES = {"move_effects": ("effects", "BattleMoveEffects"), "move_effect_ids": ("ids", "MoveEffect"),
               "evolution_methods": ("methods", "EvolutionMethods"),

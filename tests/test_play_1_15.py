@@ -286,7 +286,7 @@ def test_ram_traps_keep_the_volatiles_read_after_a_restart():
     st = NS(player=NS(volatile={"ingrain": True, "sky_dropped": False}), field={})
     a._ram_traps(st)
     assert st.player.volatile == {"ingrain": True, "sky_dropped": False}
-    # 1.9.3 with no status2-side value and no gStatuses3: still unknown, as before
+    # the same 1.15.2 actor with an empty volatile dict (no Volatiles read) and no gStatuses3: still unknown, as before
     st = NS(player=NS(volatile={}), field={})
     a._ram_traps(st)
     assert st.player.volatile == {"ingrain": None, "sky_dropped": None}
@@ -620,7 +620,9 @@ def test_a_gen_1_or_2_config_is_reported_not_modelled(monkeypatch):
             d = {**d, "configs": {**d["configs"], "B_CRIT_MULTIPLIER": 2, "B_QUICK_BALL_MODIFIER": 1}}
         return d
     monkeypatch.setattr(mechanics, "load_engine_data", fake)
+    mechanics._engine_data.cache_clear()
     r = mechanics.rules_for(_profile())
+    mechanics._engine_data.cache_clear()
     assert r["crit_mult"] == 1.5 and "quickball" not in r["ball_gens"]
     assert r["not_modelled"] == ["B_CRIT_MULTIPLIER GEN_2: rules shown are GEN_9's",
                                  "B_QUICK_BALL_MODIFIER GEN_1: rules shown are GEN_9's"]
@@ -841,3 +843,163 @@ def test_a_type_boost_scales_the_wide_bound():
     row = {"minPct": 10.0, "maxPct": 20.0, "critMaxPct": 32.5, "crit_could_be_up_to": 57.5}
     ability_rows(row, {"ability_boost": {"name": "Boost", "type_boost": {"Fire": 1.5}}}, "Fire", True)
     assert (row["critMaxPct"], row["crit_could_be_up_to"]) == (48.8, 86.3)
+
+
+# -- Task 11 (D-535): the engine-facts sweep ---------------------------------------------------------------------------
+
+def test_text_only_volatiles_decode_from_the_volatiles():
+    """Taunt, Encore, Disable, Yawn, Perish Song and the rest of conditions.DISCOVERABLE_VOL are Volatiles members."""
+    from pipeline.battle.conditions import DISCOVERABLE_VOL
+    v = decode_battle_mon(_battle_mon(_bits(tauntTimer=3, encoreTimer=2, yawn=1, perishSong=1, perishSongTimer=2,
+                                            saltCure=1, throatChopTimer=1, tarShot=1)), LAY, Tables115()).volatile
+    for k in ("taunt", "encore", "drowsy", "perish", "salt_cure", "throat_chop", "tar_shot"):
+        assert v[k] is True, k
+    for k in ("disable", "syrup_bomb", "octolock", "power_trick", "no_retreat"):
+        assert v[k] is False, k
+    assert v["perish_timer"] == 2
+    assert DISCOVERABLE_VOL <= set(v)                 # every text-only volatile has its member: none left text-only
+
+
+def test_apply_ram_reads_the_text_only_volatiles_where_the_decode_has_them():
+    from pipeline.battle.conditions import ConditionsTracker, Entry
+    t = ConditionsTracker(ram_confirmed=True)
+    t.apply_ram("foe", {"taunt": True, "perish": True, "perish_timer": 1, "encore": False})
+    assert t.vol["foe"]["taunt"].source == "ram" and t.vol["foe"]["perish"].count == 2   # the next print is 1
+    t.vol["foe"]["encore"] = Entry(turns=3, move="Tackle")
+    t.apply_ram("foe", {"taunt": True, "perish": True, "perish_timer": 1, "encore": False})
+    assert "encore" not in t.vol["foe"]               # the RAM owns it: off in RAM, gone
+    t.apply_ram("foe", {"taunt": False, "perish": True, "perish_timer": 0})
+    assert "taunt" not in t.vol["foe"] and t.vol["foe"]["perish"].count == 2      # an entry keeps its text count
+    old = ConditionsTracker(ram_confirmed=True)        # 1.9.3: status2 has no such key, the text entry stays
+    old.vol["you"]["taunt"] = Entry(turns=3)
+    old.apply_ram("you", {"substitute": False})
+    assert old.vol["you"]["taunt"].turns == 3
+
+
+def test_no_discovery_pairs_for_symbols_the_engine_lacks():
+    from pipeline.battle.condition_discovery import wanted
+    hns, old = _profile(), NS(mechanics={"engine": "pokeemerald-expansion 1.9.3"})
+    for name in ("taunt", "leech_seed", "salt_cure"):
+        assert not wanted(hns, {"name": name, "kind": "vol"}) and wanted(old, {"name": name, "kind": "vol"})
+    assert not wanted(hns, {"name": "spikes", "kind": "side"}) and wanted(old, {"name": "spikes", "kind": "side"})
+    assert wanted(hns, {"name": "tailwind", "kind": "side"}) and wanted(hns, {"name": "weather_rain", "kind": "weather"})
+    assert wanted(hns, {"name": "gravity", "kind": "field"}) and wanted(None, {"name": "taunt", "kind": "vol"})
+
+
+def test_the_actor_queues_no_pair_for_a_volatile_on_1_15_2():
+    a = _actor_115()
+    a._snap_ok, a._snap_before = True, b"\0" * 8
+    a._window = lambda: b"\1" * 8
+    a.profile.symbols["gBattleMons"] = Symbol(0x2000000, 4, ["t"])
+    a.conditions.start_events[:] = [{"name": "taunt", "side": "foe", "kind": "vol"},
+                                    {"name": "weather_rain", "side": None, "kind": "weather"}]
+    a._queue_discovery("It started to rain!")
+    assert [p["item"] for p in a.discovery.pairs] == ["weather_rain"]
+
+
+def test_rules_for_loads_the_engine_json_once(monkeypatch):
+    seen = []
+    real = mechanics.load_engine_data
+
+    def counting(name, profile=None):
+        seen.append(name)
+        return real(name, profile)
+    monkeypatch.setattr(mechanics, "load_engine_data", counting)
+    mechanics._engine_data.cache_clear()
+    mechanics._effect_names_of.cache_clear()
+    for _ in range(3):
+        mechanics.rules_for(_profile())
+    assert sorted(seen) == ["battle_config", "move_effect_ids"]
+    mechanics._engine_data.cache_clear()
+    mechanics._effect_names_of.cache_clear()
+
+
+def test_the_ko_text_follows_the_wide_crit_bound():
+    """A Life Orb foe's crit: critMaxPct 62.5% (25 of 40 HP), crit_could_be_up_to 87.5% (35 HP). At 30/40 HP only the
+    bound KOs, so the ko text says so, as _kills does."""
+    from tests import test_preview as tp
+
+    class Quarter(tp.FakeCalc):
+        def calc(self, a, d, m, field=None):
+            r = super().calc(a, d, m, field)
+            return {**r, "minPct": r["minPct"] / 4, "maxPct": r["maxPct"] / 4}
+    hns = mechanics.rules_for(_profile())
+    for item, tail in (("Life Orb", True), (None, False)):
+        st = tp.state(tp.bmon(1, moves=(9,), hp=30), tp.bmon(3, moves=(1,), ability="Blaze", item=item))
+        row = tp.battle_preview(st, tp.T, Quarter(), rules=hns)["theirs"][0]
+        assert ("at its bound" in (row["ko"] or "")) is tail, item
+    assert row["ko"] is None or "critical" not in row["ko"]
+    assert "OHKO only with a critical hit" in tp.battle_preview(
+        tp.state(tp.bmon(1, moves=(9,), hp=30), tp.bmon(3, moves=(1,), ability="Blaze", item="Life Orb")), tp.T,
+        Quarter(), rules=hns)["theirs"][0]["ko"]
+
+
+def test_species_times_include_the_fallback_times():
+    """Pidgey has a Day slot only: Morning and Evening fall back to Day (OW_TIME_OF_DAY_FALLBACK), so its `times` say
+    morning, day and evening; Hoothoot's night slot stays night."""
+    from pipeline.rom.extract import story as S
+    from pipeline.rom.extract.maps import MapInfo
+    tod = S.time_of_day(_profile())
+    assert tod["fallback"] == "day"
+    slot = lambda sid, t: {"species": sid, "species_name": f"M{sid}", "min": 2, "max": 3, "chance": 50, "time": t}  # noqa: E731
+    enc = {"0.11": {"methods": {"land": {"rate": 20, "slots": [slot(16, "day"), slot(163, "night")]}}}}
+    out = S.build_areas([MapInfo(0, 11, 0, 1, "Route", 0, 0)], enc, [], tod=tod)
+    merged = {s["species"]: s for s in out["areas"][0]["encounters"]["land"]["slots"]}
+    assert merged[16]["times"] == ["morning", "day", "evening"] and merged[163]["times"] == ["night"]
+
+
+def test_catch_odds_on_1_15_2_take_the_level_badge_and_sleep_terms():
+    """1.15.2 ComputeCaptureOdds at GEN_9 (hns src/battle_script_commands.c:10874-10933): a Lv5 target x2.6, a Lv40
+    target with no badges x0.8^4 (past 25, 30, 35 and... not 40), a sleeping one x2.5."""
+    from pipeline.battle.catching import catch_chance, catch_odds_115
+    cfg = mechanics.rules_for(_profile())["catch_configs"]
+    assert cfg == {"B_INCAPACITATED_CATCH_BONUS": 9, "B_LOW_LEVEL_CATCH_BONUS": 9, "B_MISSING_BADGE_CATCH_MALUS": 9}
+    assert "catch_configs" not in mechanics.rules_for(None)
+    base = (300 - 2 * 50) * 45 // 300                                      # 30: half HP, rate 45, Poke Ball
+    assert catch_odds_115(45, 100, 50, None, 1.0, cfg, 20, 20, 8) == base
+    assert catch_odds_115(45, 100, 50, None, 1.0, cfg, 5, 5, 8) == base * 26 // 10
+    assert catch_odds_115(45, 100, 50, None, 1.0, cfg, 40, 40, 0) == base * 4 // 5 * 4 // 5 * 4 // 5
+    assert catch_odds_115(45, 100, 50, None, 1.0, cfg, 40, 40, 3) == base
+    assert catch_odds_115(45, 100, 50, "slp", 1.0, cfg, 20, 20, 8) == base * 25 // 10
+    assert catch_chance(45, 100, 50, None, 1.0, cfg, 5, 5, 8) > catch_chance(45, 100, 50, None, 1.0)   # 1.9.3 odds
+
+
+def test_catch_options_say_when_the_badge_count_is_unread():
+    from pipeline.battle.catching import CatchContext, catch_options
+    cfg = mechanics.rules_for(_profile())["catch_configs"]
+    kw = {"catch_rate": 45, "max_hp": 100, "hp": 50, "status": None, "gen": 9, "catch_configs": cfg}
+    unread = catch_options([("Poke Ball", 1)], ctx=CatchContext(target_level=40), **kw)[0]
+    read = catch_options([("Poke Ball", 1)], ctx=CatchContext(target_level=40, badges=8), **kw)[0]
+    assert "badge count unread" in unread["note"] and "note" not in read and unread["chance"] < read["chance"]
+
+
+@needs_src
+def test_constants_kept_from_1_9_3_match_the_hns_header():
+    """Inventory section D rows marked the same: STATUS1, BATTLE_TYPE, B_POSITION and STATUS_FIELD bits."""
+    from pipeline.battle import screen, seats, state
+    from pipeline.battle.condition_discovery import FIELD_PRIORS
+    h = (SCRATCH / "hns/include/constants/battle.h").read_text()
+
+    def bit(name):
+        return 1 << int(re.search(rf"#define {name}\s+\(1 << (\d+)\)", h).group(1))
+    assert (state.STATUS1_PSN, state.STATUS1_BRN, state.STATUS1_FRZ, state.STATUS1_PAR, state.STATUS1_TOX,
+            state.STATUS1_FRB) == tuple(bit(f"STATUS1_{n}") for n in ("POISON", "BURN", "FREEZE", "PARALYSIS",
+                                                                     "TOXIC_POISON", "FROSTBITE"))
+    assert re.search(r"#define STATUS1_SLEEP\s+\(1 << 0 \| 1 << 1 \| 1 << 2\)", h)
+    assert (screen.BATTLE_TYPE_DOUBLE, state.BATTLE_TYPE_TRAINER, seats.BATTLE_TYPE_MULTI,
+            seats.BATTLE_TYPE_TWO_OPPONENTS, seats.BATTLE_TYPE_INGAME_PARTNER) == tuple(
+        bit(f"BATTLE_TYPE_{n}") for n in ("DOUBLE", "TRAINER", "MULTI", "TWO_OPPONENTS", "INGAME_PARTNER"))
+    assert bit("BATTLE_TYPE_FIRST_BATTLE") == 1 << 4                        # actor._ram_traps
+    pos = re.search(r"enum BattlerPosition\s*\{(.*?)\}", h, re.S)
+    names = re.findall(r"B_POSITION_(\w+)", pos.group(1)) if pos else re.findall(r"#define B_POSITION_(\w+)\s+\d", h)
+    assert names[:4] == ["PLAYER_LEFT", "OPPONENT_LEFT", "PLAYER_RIGHT", "OPPONENT_RIGHT"]
+    assert seats.POSITIONS == ("left", "foe_left", "right", "foe_right")
+    field = {"magic_room": "MAGIC_ROOM", "wonder_room": "WONDER_ROOM", "mud_sport": "MUDSPORT",
+             "water_sport": "WATERSPORT", "gravity": "GRAVITY", "ion_deluge": "ION_DELUGE", "fairy_lock": "FAIRY_LOCK"}
+    assert FIELD_PRIORS == {k: bit(f"STATUS_FIELD_{v}") for k, v in field.items()}
+
+
+def test_engine_facts_name_the_catch_odds():
+    from pipeline.rom.engine import ENGINE_FACTS
+    assert "ComputeCaptureOdds" in ENGINE_FACTS["pipeline.battle.catching"]
+    assert "text-only conditions" in ENGINE_FACTS["pipeline.battle.state"]

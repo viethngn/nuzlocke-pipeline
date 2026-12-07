@@ -21,7 +21,7 @@ from pipeline.nuzlocke.ledger import EXEMPT_CATCH, RUN_OVER, UNUSABLE_GIFT
 from pipeline.nuzlocke.rules import LIFTED, Rules, _beat, badge_count, cap_lifted, league_victory
 from pipeline.nuzlocke.rules import level_cap as _level_cap
 from pipeline.nuzlocke.rules import segment_index
-from pipeline.rom.extract.story import METHOD_HM, METHOD_ROD, old_slug, slug
+from pipeline.rom.extract.story import METHOD_HM, METHOD_ROD, _time_tables, old_slug, slug, time_of_day
 from pipeline.rom.field_moves import field_move_badges
 from pipeline.run.ask import TEST_TAG
 from pipeline.run.context import active_run
@@ -84,21 +84,10 @@ class Extracted:
         fallback: the time an empty table falls back to (GetTimeOfDayForEncounters), hours: {time: [begin, end)}
         (include/constants/rtc.h by OW_TIMES_OF_DAY)}, from the profile's engine layout; None otherwise."""
         if "tod#" not in self._c:
-            self._c["tod#"] = None
-            from pipeline.rom.layout import load_layout
             from pipeline.rom.profile import from_dict
-            from pipeline.rom.tables import from_layout
             path = self.dir.parent / "profile.json"
             prof = from_dict(json.loads(path.read_text())) if path.exists() else None   # no profile: untimed
-            if prof is not None and from_layout(prof):     # a broken profile or layout raises: never summed chances
-                L = load_layout(prof)
-                mech, ids = L.mechanics, L.structs["wild_header"]["time_names"]
-                names = {v: k.removeprefix("TIME_").lower() for k, v in ids.items()}
-                times = [names[v] for v in sorted(names)]
-                if mech.get("time_of_day_encounters"):
-                    self._c["tod#"] = {"times": times, "fallback": names.get(mech.get("time_of_day_fallback")),
-                                       "hours": {t: [mech.get(f"{t}_hour_begin"), mech.get(f"{t}_hour_end")]
-                                                 for t in times}}
+            self._c["tod#"] = time_of_day(prof)
         return self._c["tod#"]
 
     @property
@@ -331,18 +320,6 @@ def _map_tables(area: dict) -> dict[str, dict[str, list]]:
     """map key -> method -> slots with chances (each map's own table; maps of one area can differ)."""
     return {mk: {m: t.get("slots") or [] for m, t in tabs.items() if m in METHODS and t.get("slots")}
             for mk, tabs in (area.get("by_map") or {}).items()}
-
-
-def _time_tables(slots: list, tod: dict | None) -> dict[str, list] | None:
-    """{time: the slots the game uses then} for a timed table: the time's own slots, else the fallback time's, else
-    none (hns src/wild_encounter.c GetTimeOfDayForEncounters: a NULL table falls back to OW_TIME_OF_DAY_FALLBACK, and
-    an empty fallback has no encounter). None for untimed slots."""
-    if not tod or not any("time" in x for x in slots):
-        return None
-    own: dict[str, list] = {}
-    for x in slots:
-        own.setdefault(x.get("time"), []).append(x)
-    return {t: own.get(t) or own.get(tod["fallback"]) or [] for t in tod["times"]}
 
 
 TIME_UNREAD = ("the game clock is not read (it lives in RAM, not discovered yet): which time applies now is unknown; "

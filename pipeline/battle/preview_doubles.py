@@ -15,8 +15,8 @@ battle_util.c:7406-7411): those rows are the full run scaled (`_spread_row`)."""
 from __future__ import annotations
 
 from pipeline.battle.mechanics import effective_speed, move_priority, rules_for
-from pipeline.battle.preview import (_field_summary, _kills, _ohko, _scale, ability_rows, battle_preview, facts, field_source,
-                                     item_notes, mechanics_field, switch_ins, switch_warning, upper_pct)
+from pipeline.battle.preview import (_field_summary, _kills, _ohko, _scale, ability_rows, battle_preview, bound_ko, facts,
+                                     field_source, item_notes, mechanics_field, switch_ins, switch_warning, upper_pct)
 from pipeline.battle.mechanics import target_of
 from pipeline.battle.preview_conditions import DOUBLED_KEYS, SPREAD_SLACK_HP, WIDE_SPREAD_SLACK_HP, other_chain, slack_pct
 from pipeline.battle.seats import (MOVE_TARGET_KINDS, PARTNER_SLOTS, POSITIONS, hits, move_target, reachable,
@@ -72,6 +72,7 @@ def _spread_row(full: dict, k: float, target, wide: bool = False) -> dict:
         s["x2_if_you_move_first"] = {key: _scale(s[key], 2, True) for key in DOUBLED_KEYS if key in s}
     if "maxPct" in s:
         s["ko"] = _ohko(s, target)
+        bound_ko(s, target)
     s["spread_mult"] = k
     return s
 
