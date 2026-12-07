@@ -53,6 +53,10 @@ def _var_pools(rom, sb1_addr: int) -> tuple[dict, set, list, set]:
     return tables, consts, pools, late
 
 
+NEEDS_SB1 = "needs gSaveBlock1Ptr and sb1.flags in the profile"
+DISCOVER_SB1 = "live discover: `nuz discover <rom-id> --only saveblock` (gSaveBlock1Ptr), then `--only flags` (sb1.flags)"
+
+
 def special_vars_table(rom, profile) -> int | str:
     """gSpecialVars' ROM address (the one RAM-pointer table the variable functions' pools name), or why not."""
     sb1 = profile.symbols.get("gSaveBlock1Ptr")
@@ -70,7 +74,7 @@ def find_vars_symbol(rom, profile) -> dict:
     of expansion 1.9.3 include/global.h: flags, then vars)."""
     sb1, flags = profile.symbols.get("gSaveBlock1Ptr"), profile.symbols.get("sb1.flags")
     if sb1 is None or flags is None:
-        return {"not_found": "needs gSaveBlock1Ptr and sb1.flags in the profile"}
+        return {"not_found": NEEDS_SB1}
     tables, consts, pools, late = _var_pools(rom, sb1.addr)
     where = f"{len(pools)} pool(s) holding gSaveBlock1Ptr 0x{sb1.addr:08X} next to a RAM-pointer table"
     if len(tables) != 1:
@@ -101,6 +105,10 @@ def step_vars(ctx) -> None:
 
     got = find_vars_symbol(ctx.rom, ctx.profile)
     ok = "not_found" not in got
+    if not ok and got["not_found"] == NEEDS_SB1:
+        ctx.report.not_applicable("sb1.vars from the variable functions' literal pools", DISCOVER_SB1,
+                                  f"{NEEDS_SB1} (live discovery); no sb1.vars symbol written")
+        return
     ctx.report.check("sb1.vars from the variable functions' literal pools", ok,
                      "; ".join(got["evidence"]) if ok else f"{got['not_found']}; no sb1.vars symbol written")
     if ok:

@@ -115,7 +115,7 @@ EVENT = r"""
 def test_script_cmds_size_every_branch_and_leave_out_slots_no_macro_emits():
     assert gen.script_cmds(EVENT, TABLE) == {
         "0x00": {"name": "end", "args": []},
-        "0x01": {"name": "callnative", "args": ["ptr"]},
+        "0x01": {"name": "callnative", "args": ["tptr"]},    # the `+ ROM_SIZE` path: tagged
         "0x02": {"name": "setvar", "args": ["var", "half"]},
         "0x03": {"name": "applymovement", "args": ["half", "ptr"]},
         "0x04": {"name": "applymovement_map", "args": ["half", "ptr", "byte", "byte"]},

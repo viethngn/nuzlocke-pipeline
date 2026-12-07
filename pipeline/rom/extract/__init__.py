@@ -120,21 +120,23 @@ def _vanilla_finders(profile) -> dict[str, Callable]:
 
 def _layout_finders(profile) -> dict[str, Callable]:
     """1.15.2 on: trainer and class tables by the layout's struct shapes, anchored on anchors.json's trainer (and its
-    class name); region-map names on anchors.json's two first names when given."""
+    class name); region-map names on anchors.json's two first names when given; std scripts by the engine's shape."""
     from functools import partial
 
     from pipeline.rom.extract.maps import find_region_map_names
     from pipeline.rom.extract.trainers import find_trainer_class_names_layout, find_trainers_layout
+    from pipeline.rom.extract.scan import find_std
     from pipeline.rom.layout import load_layout
     from pipeline.rom.profile import load_anchors
     layout, anchors = load_layout(profile), load_anchors(profile.rom_id)
+    out = {"std_scripts": partial(find_std, profile=profile)}
     if "trainer" not in anchors:
         why = {"not_found": f"needs a trainer anchor in roms/{profile.rom_id}/anchors.json"}
-        out = {"trainers": lambda rom: why, "trainer_class_names": lambda rom, trainers=None: why}
+        out |= {"trainers": lambda rom: why, "trainer_class_names": lambda rom, trainers=None: why}
     else:
-        out = {"trainers": partial(find_trainers_layout, layout=layout, anchor=anchors["trainer"]),
-               "trainer_class_names": partial(find_trainer_class_names_layout, layout=layout,
-                                              anchor=anchors["trainer"])}
+        out |= {"trainers": partial(find_trainers_layout, layout=layout, anchor=anchors["trainer"]),
+                "trainer_class_names": partial(find_trainer_class_names_layout, layout=layout,
+                                               anchor=anchors["trainer"])}
     if "region_map_names" in anchors:
         rn = anchors["region_map_names"]
         out["region_map_names"] = partial(find_region_map_names, names=rn["names"], index=rn.get("index"))

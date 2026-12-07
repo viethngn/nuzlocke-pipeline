@@ -12,7 +12,7 @@ from collections import Counter
 
 from pipeline.rom.extract.items import is_tm, tm_moves
 from pipeline.rom.extract.script import (
-    Cmd, FLOW_STOP, cmds_for, createmon_extra_len, decode_at, find_std_scripts, load_cmds, walk,  # noqa: F401
+    Cmd, FLOW_STOP, cmds_for, createmon_extra_len, tb_trainers, untag, decode_at, find_std_scripts, load_cmds, walk,  # noqa: F401
 )
 from pipeline.rom.tables import _addr
 from pipeline.world.rom_image import ROM_BASE, RomError, RomImage
@@ -50,25 +50,41 @@ MART_MAX = 128
 CREATEMON_RE = re.compile(rb"\x23(....)\x00\x06", re.S)
 
 
+def _layout_mechanics(profile) -> dict:
+    """1.15.2 on: the engine data's mechanics with the ROM's patch (flag bases, badge flags); {} otherwise."""
+    from pipeline.rom.layout import load_layout
+    from pipeline.rom.tables import from_layout
+    return load_layout(profile).mechanics if from_layout(profile) else {}
+
+
 def flag_bases(profile) -> dict:
-    """mechanics.flag_bases (trainer_flags_start, system_flags); the base reference's (an engine seed, not read from
-    any ROM) when the profile has none: step_scripts' report says so."""
+    """mechanics.flag_bases (trainer_flags_start, system_flags = FLAG_SYS_POKEMON_GET); else, 1.15.2 on, the engine
+    data's (with the ROM's patch); else the base reference's (an engine seed, not read from any ROM): step_scripts'
+    report says which."""
     from pipeline.rom.profile import load_reference
+    lm = _layout_mechanics(profile)
     return (getattr(profile, "mechanics", None) or {}).get("flag_bases") \
+        or ({k: lm[k] for k in ("trainer_flags_start", "system_flags")} if "system_flags" in lm else None) \
         or load_reference("BPEE_vanilla").mechanics["flag_bases"]
 
 
 def badge_flags(profile) -> list[int]:
-    """The badge flags in badge order: mechanics.badge_flags, else SYSTEM_FLAGS + 0x7 .. + 0xE."""
+    """The badge flags in badge order: mechanics.badge_flags; else, 1.15.2 on, FLAG_BADGE01_GET .. + NUM_BADGES - 1
+    from the engine data (with the ROM's patch); else SYSTEM_FLAGS + 0x7 .. + 0xE."""
     bf = (getattr(profile, "mechanics", None) or {}).get("badge_flags")
-    return list(bf) if bf else [flag_bases(profile)["system_flags"] + BADGE01_AFTER_SYSTEM + i for i in range(8)]
+    if bf:
+        return list(bf)
+    lm = _layout_mechanics(profile)
+    if "badge01_flag" in lm:
+        return [lm["badge01_flag"] + i for i in range(lm["num_badges"])]
+    return [flag_bases(profile)["system_flags"] + BADGE01_AFTER_SYSTEM + i for i in range(8)]
 
 
 def find_createmon_native(rom: RomImage) -> dict | None:
     """ScrCmd_createmon: the pointer shared by the `callnative X; <side=0, slot=6>` sequences of
     givemon (the most common callnative target followed by the 00 06 inline header)."""
     data = rom.bytes_at(ROM_BASE, len(rom))
-    cnt: Counter = Counter(struct.unpack("<I", m.group(1))[0] for m in CREATEMON_RE.finditer(data))
+    cnt: Counter = Counter(untag(struct.unpack("<I", m.group(1))[0]) for m in CREATEMON_RE.finditer(data))
     if not cnt:
         return None
     (addr, n), *rest = cnt.most_common(2)
@@ -139,10 +155,14 @@ def find_static_mon_special(rom: RomImage) -> dict | None:
 # sPokeballCoords {60,64},{120,88},{180,64}, sStarterLabelCoords {0,9},{16,10},{8,4}, then u16 sStarterMon[3]
 # (1.9.3 src/starter_choose.c, declared in this order; alignment padding between them)
 STARTER_RE = re.compile(rb"\x3c\x40\x78\x58\xb4\x40(?:\x00\x00)?\x00\x09\x10\x0a\x08\x04(?:\x00\x00)?(......)", re.S)
+BALL_COORDS, LABEL_COORDS = b"\x3c\x40\x78\x58\xb4\x40", b"\x00\x09\x10\x0a\x08\x04"
+STARTER_NEAR = 0x40      # a newer compiler places starter_choose.c's small tables in another order, within this
 
 
 def find_starter_mon(rom: RomImage) -> dict | None:
-    """sStarterMon, the Birch-bag starter species, found by the two coordinate tables declared before it."""
+    """sStarterMon, the Birch-bag starter species, found by the two coordinate tables declared before it; else (a
+    newer compiler's order, 1.15.2) the one run of three u16 species within STARTER_NEAR bytes of both tables that
+    code references (a literal-pool word holds its address)."""
     data = rom.bytes_at(ROM_BASE, len(rom))
     for m in STARTER_RE.finditer(data):
         sps = list(struct.unpack("<3H", m.group(1)))
@@ -150,12 +170,38 @@ def find_starter_mon(rom: RomImage) -> dict | None:
             return {"addr": ROM_BASE + m.start(1), "species": sps, "evidence": [
                 f"three u16 species after the ball / label coordinate tables of starter_choose.c at "
                 f"{ROM_BASE + m.start():#010x}"]}
-    return None
+    ball, label = data.find(BALL_COORDS), data.find(LABEL_COORDS)
+    if ball < 0 or label < 0 or abs(ball - label) > STARTER_NEAR:
+        return None
+    lo = min(ball, label) - STARTER_NEAR & ~1
+    hits = []
+    for o in range(lo, max(ball, label) + STARTER_NEAR, 2):
+        sps = list(struct.unpack("<3H", data[o:o + 6]))
+        a = ROM_BASE + o
+        if all(0 < sp < 2048 for sp in sps) and any(i % 4 == 0 for i in _all(data, struct.pack("<I", a))):
+            hits.append((a, sps))
+    if len(hits) != 1:
+        return None
+    (a, sps), = hits
+    return {"addr": a, "species": sps, "evidence": [
+        f"three u16 species at {a:#010x}, the only run of them within {STARTER_NEAR:#x} bytes of starter_choose.c's "
+        f"ball ({ROM_BASE + ball:#010x}) and label ({ROM_BASE + label:#010x}) coordinate tables that a literal-pool "
+        "word references"]}
+
+
+def _all(data: bytes, pat: bytes):
+    i = data.find(pat)
+    while i >= 0:
+        yield i
+        i = data.find(pat, i + 1)
 
 
 def find_std(rom: RomImage, profile=None) -> dict | None:
     """profile None (the expansion finder call has none) keeps find_std_scripts' expansion table."""
-    t = find_std_scripts(rom, cmds_for(profile) if profile is not None else None)
+    from pipeline.rom.extract.script import STD_1_15
+    from pipeline.rom.tables import from_layout
+    t = find_std_scripts(rom, cmds_for(profile) if profile is not None else None,
+                         *([STD_1_15] if profile is not None and from_layout(profile) else []))
     return None if t is None else dict(t, addr=int(t["addr"], 0))
 
 
@@ -391,8 +437,7 @@ class Scanner:
             if c.addr in blocked:
                 continue
             if n == "trainerbattle":
-                ids = [c.args[1], c.args[3]] if c.args[0] == 13 else [c.args[1]]
-                for tid in ids:
+                for tid in tb_trainers(c):
                     t = self.trainers.get(tid)
                     if t is None:
                         self._unres(mapid, c.addr, f"trainerbattle id {tid} not in the trainer table")
@@ -731,9 +776,12 @@ def step_scripts(ctx) -> None:
     fb = flag_bases(ctx.profile)
     own = "flag_bases" in (getattr(ctx.profile, "mechanics", None) or {})
     vanilla = getattr(ctx.profile, "layout", None) == "vanilla"     # the reference's are pokeemerald's own
-    r.check("flag bases from the profile", own or vanilla,
+    engine = not own and "system_flags" in _layout_mechanics(ctx.profile)
+    r.check("flag bases from the profile", own or vanilla or engine,
             f"trainer flags {fb['trainer_flags_start']:#x}, system flags {fb['system_flags']:#x}"
-            + ("" if own else ": pret pokeemerald include/constants/flags.h:1343-1348 (TRAINER_FLAGS_START, "
+            + ("" if own else ": the engine data's TRAINER_FLAGS_START and FLAG_SYS_POKEMON_GET (with the ROM's "
+               "engine patch), compiled from the ROM's source" if engine else
+               ": pret pokeemerald include/constants/flags.h:1343-1348 (TRAINER_FLAGS_START, "
                "SYSTEM_FLAGS), this ROM's engine" if vanilla else ": the base reference's, not checked on this ROM"))
     battles = {(e["map"], e.get("script")) for e in events if e["type"] == "trainer_battle"}
     setters = {f: [e for e in events if e["type"] == "badge" and e["flag"] == f] for f in sc.badge_of}
