@@ -15,10 +15,10 @@ from __future__ import annotations
 from pipeline.battle.mechanics import effective_speed, move_priority, rules_for
 from pipeline.battle.preview import (_field_summary, _kills, ability_rows, battle_preview, facts, field_source,
                                      item_notes, mechanics_field, switch_ins, switch_warning, upper_pct)
-from pipeline.battle.seats import (MOVE_TARGET, MOVE_TARGET_KINDS, PARTNER_SLOTS, POSITIONS, hits, move_target,
-                                   reachable, screen_for, seat, target_name, you_battlers)
+from pipeline.battle.mechanics import target_of
+from pipeline.battle.seats import (MOVE_TARGET_KINDS, PARTNER_SLOTS, POSITIONS, hits, move_target, reachable,
+                                   screen_for, seat, spread, target_name, you_battlers)
 
-_SPREAD = MOVE_TARGET["both"] | MOVE_TARGET["foes_and_ally"]
 # shortcut: a battler underground or in the air (Dig, Fly) is read from side-level battle text, which a double battle
 # does not use (fs.pair: RAM only), so rows against it keep their hit chance and its landing is not warned; read
 # STATUS3 per battler to show them
@@ -113,11 +113,11 @@ def doubles_preview(fs, tables, calc, *, screens: set[str], bench: list | None =
     # the game's target type (seats.move_target); where it is unknown, the move data's own, and our row is refused
     game = {b: [move_target(tables.move(m["id"]), fs.battlers[b], fs.field) for m in fs.battlers[b].moves]
             for b in alive}
-    bits = {b: [tables.move(m["id"]).target if t is None else t for m, t in zip(fs.battlers[b].moves, game[b])]
+    bits = {b: [target_of(tables.move(m["id"])) if t is None else t for m, t in zip(fs.battlers[b].moves, game[b])]
             for b in alive}
 
     def multi(b: int, i: int) -> bool:   # a spread move that hits two or more now (the ROM's target bits)
-        return bool(bits[b][i] & _SPREAD) and len(hits(bits[b][i], b, alive)) >= 2
+        return spread(bits[b][i]) and len(hits(bits[b][i], b, alive)) >= 2
 
     cache: dict = {}
 

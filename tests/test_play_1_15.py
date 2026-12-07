@@ -4,6 +4,7 @@ offsets in pipeline/rom/data/layout_expansion_1_15_2.json (no live battle). Expe
 or .scratch/hns is absent."""
 import re
 import struct
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace as NS
 
@@ -311,3 +312,218 @@ def test_disable_structs_are_not_on_1_15_2():
 def test_engine_facts_name_the_actor():
     from pipeline.rom.engine import ENGINE_FACTS
     assert "gStatuses3" in ENGINE_FACTS["pipeline.battle.actor"]
+
+
+# -- Task 9: moves and items in play (D-533) -------------------------------------------------------------------------
+
+def _mv(name="x", target="TARGET_SELECTED", **kw) -> Move:
+    """A 1.15.2 Move: `target` the raw enum, `target_name` its name (the layout's move.targets)."""
+    targets = L["move"]["targets"]
+    return Move(1, name, 0, 0, 40, 100, 10, target=targets[target], target_name=target, **kw)
+
+
+def test_move_targets_by_name_on_1_15_2():
+    """exp1152 src/battle_controller_player.c HandleInputChooseMove; inventory A3 (Pound target 1 = SELECTED)."""
+    from pipeline.battle import seats
+    assert mechanics.target_of(_mv()) == "TARGET_SELECTED" and _mv().target == 1
+    assert mechanics.target_of(Move(1, "x", 0, 0, 40, 100, 10, target=8)) == 8          # 1.9.3: the bits
+    full, lone = {0, 1, 2, 3}, {0, 1}
+    assert seats.screen_for("TARGET_SELECTED", 0, lone) == "picker"       # 1.15.2 keeps the picker with one foe left
+    assert seats.screen_for(0, 0, lone) is None                           # 1.9.3 skips it
+    assert seats.screen_for("TARGET_USER_AND_ALLY", 0, full) == "show_targets"
+    assert seats.hits("TARGET_USER_AND_ALLY", 0, full) == [0, 2]
+    assert seats.screen_for("TARGET_FIELD", 0, full) == "show_field" and seats.hits("TARGET_FIELD", 0, full) == [0, 1, 2, 3]
+    assert seats.screen_for("TARGET_USER_OR_ALLY", 0, full) == "picker"
+    assert seats.reachable("TARGET_USER_OR_ALLY", 0, full) == {0, 2}
+    assert seats.screen_for("TARGET_USER_OR_ALLY", 0, lone) is None and seats.hits("TARGET_USER_OR_ALLY", 0, lone) == [0]
+    assert seats.reachable("TARGET_OPPONENT", 0, full) == {1, 3}           # Me First: foes only
+    assert seats.reachable("TARGET_SMART", 0, full) == {1, 2, 3}
+    assert seats.hits("TARGET_BOTH", 0, full) == [1, 3] and seats.spread("TARGET_FOES_AND_ALLY")
+    assert not seats.spread("TARGET_OPPONENTS_FIELD") and seats.spread(8) and not seats.spread(64)
+    assert "enum" in seats.MOVE_TARGET_KINDS
+
+
+def test_move_target_overrides_by_name():
+    """GetBattlerMoveTargetType (exp1152 src/battle_util.c:9545): Curse by a non-Ghost targets its user; a terrain move
+    that may hit both foes is unknown under a terrain (its argument is not read)."""
+    from pipeline.battle.seats import move_target
+    mon = NS(types=["Normal"], name="Snorlax")
+    assert move_target(_mv("Curse", "TARGET_SELECTED"), mon, None) == "TARGET_USER"
+    tb = _mv("Expanding Force", effect_name="EFFECT_TERRAIN_BOOST")
+    assert move_target(tb, mon, {"known": True, "terrain": "psychic"}) is None
+    assert move_target(tb, mon, None) is None
+    assert move_target(tb, mon, {"known": True, "terrain": None}) == "TARGET_SELECTED"
+
+
+def test_aimed_at_a_pokemon_by_name():
+    """status_move_check / misses_hidden read 1.15.2 names: Haze (TARGET_FIELD) aims at no Pokemon."""
+    assert mechanics._off_target("TARGET_FIELD") and mechanics._off_target("TARGET_USER_AND_ALLY")
+    assert not mechanics._off_target("TARGET_OPPONENT") and not mechanics._off_target(0)
+    mon = NS(ability="", item=None, status={}, volatile={"substitute": True}, types=["Normal"], hp=10, max_hp=10)
+    haze = {"name": "Haze", "type": "Ice", "category": "status", "power": 0, "accuracy": 0,
+            "effect_name": "EFFECT_HAZE", "target": "TARGET_FIELD"}
+    assert mechanics.status_move_check(mon, mon, haze, {}, mechanics.rules_for(_profile()))["works"] == "unknown"
+    row = replace(_mv("Haze", "TARGET_FIELD", effect_name="EFFECT_HAZE"), category=2)    # a tables Move: enum 12
+    assert mechanics.norm_move(row)["target"] == "TARGET_FIELD"
+
+
+def test_move_effect_wrap_is_13_on_1_15_2():
+    """hns include/constants/battle.h:477 (enum MoveEffect: NONE 0 .. FROSTBITE 7, then WRAP 13); 1.9.3 14."""
+    from pipeline.battle.hits import MOVE_EFFECT_WRAP, NO_TARGET, HitTracker, _binding, wrap_id
+    assert wrap_id(_profile()) == 13 and wrap_id(None) == MOVE_EFFECT_WRAP == 14
+    row = _mv(secondary=[{"effect": 13, "chance": 100, "self": False}])
+    assert _binding(row, wrap_id(_profile())) and not _binding(row)
+    assert HitTracker.wrap == 14
+    assert mechanics.target_of(_mv(target="TARGET_FIELD")) in NO_TARGET
+    assert mechanics.target_of(_mv(target="TARGET_SELECTED")) not in NO_TARGET
+
+
+def test_actor_sets_the_engine_s_wrap_id():
+    from pipeline.battle.actor import BattleActor
+    a = _actor_115()
+    assert a.hits.wrap == 14                                         # built before the engine was set
+    b = BattleActor(a.client, a.profile, a.tables)
+    assert b.hits.wrap == b.field_hits.wrap == 13
+
+
+def test_move_summary_names_secondaries_by_engine():
+    """preview._sec_text (learn-move packet) takes the engine's MOVE_EFFECT names: 13 is WRAP on 1.15.2."""
+    from pipeline.battle import preview
+    names = mechanics.effect_names(_profile())[0]
+    assert preview._sec_text([{"effect": 13, "chance": 0}], names) == ["100% trap (binding)"]
+    assert preview._sec_text([{"effect": 13, "chance": 0}]) == ["100% charging"]      # 1.9.3: 13 is CHARGING
+
+
+def test_item_notes_take_the_1_15_2_hold_effect_ids():
+    """HOLD_EFFECT_RESTORE_PCT_HP has its own number on 1.15.2 (hns include/constants/hold_effects.h)."""
+    from pipeline.battle import preview
+    he = load_engine_data("hold_effects", _profile())["hold_effects"]["HOLD_EFFECT_RESTORE_PCT_HP"]
+    tables = NS(vanilla=False, from_layout=True, profile=_profile(), item_id=lambda n: 1,
+                item=lambda i: NS(hold_effect=he, hold_param=25))
+    assert preview.item_notes({"item": "Sitrus Berry", "ability": None}, tables) == \
+        ["Sitrus Berry: heals 25% of max HP when its holder falls to half HP or less"]
+    old = NS(**{**tables.__dict__, "from_layout": False})              # the 1.9.3 table names that id otherwise
+    assert preview.item_notes({"item": "Sitrus Berry", "ability": None}, old) != preview.item_notes(
+        {"item": "Sitrus Berry", "ability": None}, tables)
+
+
+def test_evolution_text_with_conditions():
+    """1.15.2 evolutions: EVO_LEVEL 0 with IF_MIN_FRIENDSHIP (Golbat), an item condition named (hns
+    include/constants/pokemon.h:276-345)."""
+    from pipeline.battle import preview
+    from pipeline.rom.evo_methods import method_names
+    names, m = method_names(_profile()), load_engine_data("evolution_methods", _profile())["methods"]
+    tables = NS(species=lambda i: NS(name=f"sp{i}"), item=lambda i: NS(name=f"item{i}"), move=lambda i: NS(name="m"))
+    e = {"method": m["EVO_LEVEL"], "param": 0, "target": 2,
+         "conditions": [{"condition": "IF_MIN_FRIENDSHIP", "args": [160, 0, 0]}]}
+    out = preview._evo_text(e, tables, names)
+    assert out["method"] == "EVO_LEVEL" and "level" not in out and out["conditions"][0]["args"] == [160, 0, 0]
+    held = preview._evo_text({"method": m["EVO_TRADE"], "param": 0, "target": 3,
+                              "conditions": [{"condition": "IF_HOLD_ITEM", "args": [7, 0, 0]}]}, tables, names)
+    assert held["method"] == "EVO_TRADE" and held["conditions"][0]["item"] == "item7"
+    assert preview._evo_text({"method": m["EVO_LEVEL"], "param": 16, "target": 2, "conditions": []}, tables,
+                             names)["level"] == 16
+
+
+def test_if_bag_item_count_is_a_condition():
+    """IF_BAG_ITEM_COUNT (Shedinja's condition) ends in COUNT but is no sentinel: exp1152 include/constants/pokemon.h:316."""
+    c = load_engine_data("evolution_conditions", _profile())["conditions"]
+    assert c["IF_BAG_ITEM_COUNT"] == 36 and c["IF_REGION"] == 37 and c["CONDITIONS_END"] == 39
+
+
+def test_shedinja_edge_by_name():
+    """1.15.2 makes Shedinja by EVO_SPLIT_FROM_EVO (4): shedinja_separate and shedinja_species read it by name."""
+    from pipeline.nuzlocke.families import families, shedinja_species
+    sp = {1: {"evolutions": [{"method": 1, "method_name": "LEVEL", "param": 20, "target": 2},
+                             {"method": 4, "method_name": "SPLIT_FROM_EVO", "param": 2, "target": 3}]},
+          2: {"evolutions": []}, 3: {"evolutions": []}}
+    assert shedinja_species(sp) == {3}
+    assert families({k: v["evolutions"] for k, v in sp.items()}, shedinja_separate=True) == {1: 1, 2: 1, 3: 3}
+    # the 1.9.3 id without a name still works (tables evolutions)
+    assert families({1: [{"method": 14, "target": 3}], 3: []}, shedinja_separate=True) == {1: 1, 3: 3}
+
+
+def test_gen_rules_from_the_config():
+    """H&S sets B_CRIT_MULTIPLIER, B_PARALYSIS_SPEED, B_CONFUSION_SELF_DMG_CHANCE, B_PARALYZE_ELECTRIC,
+    B_TOXIC_NEVER_MISS and most ball modifiers to GEN_3 (hns include/config/battle.h); upstream is GEN_LATEST (9)."""
+    r = mechanics.rules_for(_profile())
+    assert r["gen"] == 9 and r["assumed"] is False
+    assert (r["crit_mult"], r["para_speed"], r["confusion_self_hit"]) == (2.0, 0.25, 0.5)
+    assert r["paralyze_electric_immune"] is False and r["toxic_poison_user_never_misses"] is False
+    assert r["powder_grass_immune"] is True and r["crit_stage_chances"][0] == 1 / 24
+    assert r["ball_gens"]["quickball"] == 3 and r["ball_gens"]["repeatball"] == 9
+    up = mechanics.rules_for(Profile("x", "", "pokeemerald", "expansion", mechanics={"engine": ENGINE}))
+    assert up["crit_mult"] == 1.5 and up["ball_gens"]["quickball"] == 9
+    for old in (None, Profile("x", "", "pokeemerald", "expansion",
+                              mechanics={"engine": "pokeemerald-expansion 1.9.3", "gen": 9})):
+        assert "ball_gens" not in mechanics.rules_for(old) and mechanics.rules_for(old)["crit_mult"] == 1.5
+
+
+@needs_src
+@pytest.mark.parametrize("tree", ["exp1152", "hns"])
+def test_battle_config_matches_the_header(tree):
+    """The battle_config data (patch merged for hns) equals include/config/battle.h, GEN_LATEST read as 9."""
+    text = (SCRATCH / tree / "include/config/battle.h").read_text()
+    got = load_engine_data("battle_config", _profile() if tree == "hns" else Profile("x", "", "pokeemerald", "expansion",
+                                                                                      mechanics={"engine": ENGINE}))
+    for name, gen in got["configs"].items():
+        v = re.search(rf"^#define {name}\s+(\w+)", text, re.M).group(1)
+        assert gen == (9 if v == "GEN_LATEST" else int(v.removeprefix("GEN_"))), name
+
+
+def test_catch_odds_take_each_ball_s_gen():
+    """Quick Ball x4 at B_QUICK_BALL_MODIFIER GEN_3, x5 at GEN_5+ (hns src/battle_script_commands.c:10700)."""
+    from pipeline.battle.catching import CatchContext, catch_options
+    kw = {"catch_rate": 45, "max_hp": 100, "hp": 100, "status": None, "ctx": CatchContext(), "gen": 9}
+    three = catch_options([("Quick Ball", 1)], ball_gens={"quickball": 3}, **kw)[0]["chance"]
+    nine = catch_options([("Quick Ball", 1)], **kw)[0]["chance"]
+    assert three < nine
+
+
+def test_doubles_preview_reads_enum_targets(monkeypatch):
+    """doubles_preview on 1.15.2 target names: spread rows (BOTH, FOES_AND_ALLY) and the picker for SELECTED."""
+    from tests import test_preview_doubles as tpd
+    names = {1: "TARGET_SELECTED", 2: "TARGET_FOES_AND_ALLY", 3: "TARGET_BOTH", 4: "TARGET_USER"}
+    for i, n in names.items():
+        monkeypatch.setitem(tpd.MOVES, i, replace(tpd.MOVES[i], target=L["move"]["targets"][n], target_name=n))
+    out = tpd.preview(tpd.field_state())
+    eq, slide, tackle = (tpd._row(out, "left", m) for m in ("Earthquake", "Rock Slide", "Tackle"))
+    assert eq["spread"] and set(eq["vs"]) == {"foe_left", "foe_right", "ally"} and eq["screen"] == "show_targets"
+    assert slide["spread"] and set(slide["vs"]) == {"foe_left", "foe_right"}
+    assert tackle["screen"] == "picker" and set(tackle["vs"]) == {"foe_left", "foe_right", "ally"}
+    assert tpd._row(out, "left", "Swords Dance")["screen"] is None
+
+
+def test_spread_copy_reads_enum_targets():
+    """hits_doubles._spread_hit asks seats.spread / hits with the row's target name (a str & bits raised before)."""
+    from pipeline.battle.hits_doubles import FieldHitTracker
+    t = FieldHitTracker(move_row=lambda n: _mv(n, "TARGET_BOTH"))
+    t._move = {"turn": t.turn, "source": "move", "attacker_pos": "left", "move": "Rock Slide", "unknown": []}
+    t._move_before = {"foe_right": {"hp": 20}}
+    out = t._spread_hit("foe_right", {"foe_right": {"nickname": "B"}})
+    assert out and out["target_pos"] == "foe_right" and out["hp_after"] == 0
+
+
+def test_discovery_picks_moves_by_enum_screen():
+    """rom/discover/doubles._move_for asks screen_for with the target name: Rock Slide (enum 6) opens show_targets."""
+    from pipeline.rom.discover.doubles import _move_for
+    moves = {1: _mv("Rock Slide", "TARGET_BOTH"), 2: _mv("Tackle", "TARGET_SELECTED")}
+    fs = NS(alive=lambda: {0, 1, 2, 3}, battlers=[NS(moves=[{"id": 1, "pp": 5}, {"id": 2, "pp": 5}])])
+    tables = NS(move=moves.get)
+    assert _move_for(fs, tables, "show_targets") == (0, {"id": 1, "pp": 5})
+    assert _move_for(fs, tables, "picker") == (1, {"id": 2, "pp": 5})
+
+
+def test_species_info_shows_evolution_conditions(tmp_path):
+    """species_info's family members carry a 1.15.2 evolution's conditions (Golbat: LEVEL 0 + IF_MIN_FRIENDSHIP)."""
+    import json
+    from pipeline.nuzlocke import lookups
+    cond = [{"condition": "IF_MIN_FRIENDSHIP", "args": [160, 0, 0]}]
+    sp = {"1": {"name": "Golbat", "family": 1, "evolutions": [{"method": 1, "method_name": "LEVEL", "param": 0,
+                                                               "target": 2, "target_name": "Crobat",
+                                                               "conditions": cond}]},
+          "2": {"name": "Crobat", "family": 1, "evolutions": []}}
+    (tmp_path / "species.json").write_text(json.dumps(sp))
+    out = lookups.species_info(lookups.Extracted(tmp_path), name="Golbat")
+    assert out["family"]["members"][0]["evolutions"] == [{"method": "LEVEL", "param": 0, "target": "Crobat",
+                                                          "conditions": cond}]

@@ -25,9 +25,11 @@ import re
 from pipeline.battle import condition_phrases as cph
 from pipeline.battle.conditions import FOE_PREFIXES, MOVE_RE, YOU_PREFIXES
 from pipeline.battle.field import normalize
+from pipeline.battle.mechanics import target_of
 from pipeline.battle.seats import MOVE_TARGET
 from pipeline.battle.texts import FALLBACK, HEALS, SELF_HEALS, Texts
 from pipeline.rom.engine import load_engine_data
+from pipeline.rom.tables import from_layout
 
 SPLIT = re.compile(r"(?<=[!.…])\s+")
 FAINT_RE = re.compile(r"^(.+?) fainted!")
@@ -47,12 +49,21 @@ SELF_EFFECTS = {"EFFECT_EXPLOSION": "sacrifice", "EFFECT_MEMENTO": "sacrifice", 
                 "EFFECT_RECOIL_HP_25": "recoil"}
 SELF_TEXT = (("kept going and crashed", "crash"), ("cut its own hp and laid a curse", "hp_cost"))
 # A binding move (Wrap, Bind, Sand Tomb, Whirlpool, Infestation...) is EFFECT_HIT with this secondary MOVE_EFFECT
-# (the engine's data file: 14 in expansion 1.9.3; every binding move's live preview row reads "100% effect 14")
+# (the engine's data file: 14 in expansion 1.9.3; every binding move's live preview row reads "100% effect 14"; 13 on
+# 1.15.2, hns include/constants/battle.h:477: `wrap_id`, which the actor sets on its trackers)
 MOVE_EFFECT_WRAP = load_engine_data("move_effect_ids")["ids"]["MOVE_EFFECT_WRAP"]
+
+
+def wrap_id(profile) -> int:
+    """MOVE_EFFECT_WRAP by the profile's engine data (1.15.2 on), else the module's (1.9.3, vanilla, no profile)."""
+    return load_engine_data("move_effect_ids", profile)["ids"]["MOVE_EFFECT_WRAP"] if from_layout(profile) \
+        else MOVE_EFFECT_WRAP
 # Move targets with no Pokémon target (include/constants/battle.h, expansion 1.9.3, as seats.MOVE_TARGET; this ROM's
 # profile.mechanics.move_targets reads Swords Dance 16, Spikes 64, Haze 272): its user (Bulk Up; screens and Tailwind
 # are MOVE_TARGET_USER there too), the opponents' field (hazards), the whole field (weather, Trick Room)
-NO_TARGET = {MOVE_TARGET["user"], MOVE_TARGET["opponents_field"], MOVE_TARGET["all_battlers"], 256}
+# 1.15.2 on by name (mechanics.target_of): its user (USER_AND_ALLY: Howl raises the ally too), its foes' side, the field
+NO_TARGET = {MOVE_TARGET["user"], MOVE_TARGET["opponents_field"], MOVE_TARGET["all_battlers"], 256,
+             "TARGET_USER", "TARGET_USER_AND_ALLY", "TARGET_OPPONENTS_FIELD", "TARGET_FIELD", "TARGET_ALL_BATTLERS"}
 HEAL_BLOCK = tuple(p for p in cph.ALL if p.name == "heal_block")    # its start and end lines (checked on the ROM)
 
 
@@ -68,8 +79,8 @@ def _effectiveness(low: str, texts: Texts = FALLBACK) -> str | None:
     return None
 
 
-def _binding(row) -> bool:
-    return any(e.get("effect") == MOVE_EFFECT_WRAP for e in getattr(row, "secondary", None) or ())
+def _binding(row, wrap: int = MOVE_EFFECT_WRAP) -> bool:
+    return any(e.get("effect") == wrap for e in getattr(row, "secondary", None) or ())
 
 
 def _ask(fn, name: str | None):
@@ -176,6 +187,7 @@ class HitMemory:
 
 class HitTracker:
     texts = FALLBACK                         # the battle text rules (texts.py); the actor sets the ROM's on its own
+    wrap = MOVE_EFFECT_WRAP                  # the engine's MOVE_EFFECT_WRAP (wrap_id); the actor sets the ROM's
 
     def __init__(self, sides=None, effect=None, is_item=None, move_row=None):
         self._sides = sides                  # () -> snap: the settled state, read when a call ends
@@ -314,13 +326,13 @@ class HitTracker:
                 if move.casefold() == "baton pass" and pid in self._blocked:
                     self._passing[seat] = pid
             row = _ask(self._move_row, move)
-            if _binding(row):                  # two users of one binding move on a side: its damage names neither
+            if _binding(row, self.wrap):       # two users of one binding move on a side: its damage names neither
                 user, key = (m.group(1), seats.get("apos")), (side, move.casefold())
                 self._binders[key] = user if self._binders.get(key, user) == user else (None, None)
             self._begin(snap, s, side=side, attacker=m.group(1), move=move, source="move",
                         unknown=[] if side != "unknown" else ["side"], **seats)
             # Bide targets its user in the table but hits the foe when it unleashes
-            if getattr(row, "target", None) in NO_TARGET and _ask(self._effect, move) != "EFFECT_BIDE":
+            if target_of(row) in NO_TARGET and _ask(self._effect, move) != "EFFECT_BIDE":
                 self._open["self_move"] = True
         elif (r := self._residual(s)):
             po, n0 = self._open, len(self._closed)
@@ -343,7 +355,7 @@ class HitTracker:
             # Leech Seed's sap: the seeder's side is the other one (its battler may have left: attacker stays null)
             if sap:
                 side = _other(tside) or "unknown"
-            elif hurt and _binding(_ask(self._move_row, hurt.group(2))):
+            elif hurt and _binding(_ask(self._move_row, hurt.group(2)), self.wrap):
                 # a binding move's damage each turn: the move's, by its user on the other side when it was seen
                 move, side, source = hurt.group(2), _other(tside) or "unknown", "move"
                 att, apos = self._binders.get((side, move.casefold()), (None, None))

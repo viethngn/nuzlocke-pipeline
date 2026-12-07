@@ -115,6 +115,15 @@ MECHANICS = {"badge01_flag": "FLAG_BADGE01_GET", "num_badges": "NUM_BADGES",
              "standard_bike": "STANDARD_BIKE"}
 # enum Item members read as mechanics (the bike items: one field-use function, the bike kind in secondaryId)
 ITEM_MECHANICS = {"item_bicycle": "ITEM_BICYCLE", "item_mach_bike": "ITEM_MACH_BIKE", "item_acro_bike": "ITEM_ACRO_BIKE"}
+# include/config/battle.h B_* generation configs pipeline.battle.mechanics models (GEN_CONFIGS, BALL_CONFIGS), written as
+# generation numbers (GEN_N + 1: GEN_1 is 0 in include/config/general.h)
+BATTLE_CONFIGS = ("B_CRIT_CHANCE", "B_CRIT_MULTIPLIER", "B_PARALYSIS_SPEED", "B_CONFUSION_SELF_DMG_CHANCE",
+                  "B_BURN_FACADE_DMG", "B_GHOSTS_ESCAPE", "B_PARALYZE_ELECTRIC", "B_POWDER_GRASS",
+                  "B_PRANKSTER_DARK_TYPES", "B_RECOIL_IF_MISS_DMG", "B_TOXIC_NEVER_MISS", "B_GALE_WINGS",
+                  "B_SHADOW_TAG_ESCAPE", "B_ILLUMINATE_EFFECT", "B_NET_BALL_MODIFIER", "B_NEST_BALL_MODIFIER",
+                  "B_REPEAT_BALL_MODIFIER", "B_TIMER_BALL_MODIFIER", "B_DUSK_BALL_MODIFIER", "B_QUICK_BALL_MODIFIER",
+                  "B_LURE_BALL_MODIFIER", "B_HEAVY_BALL_MODIFIER", "B_DREAM_BALL_MODIFIER", "B_SPORT_BALL_MODIFIER",
+                  "B_SAFARI_BALL_MODIFIER")
 # data file name -> (top-level key, C enum name)
 ENUM_FILES = {"move_effects": ("effects", "BattleMoveEffects"), "move_effect_ids": ("ids", "MoveEffect"),
               "evolution_methods": ("methods", "EvolutionMethods"),
@@ -213,13 +222,14 @@ class Probe:
         return {k: out[k] for k in keys}
 
     def enum(self, name: str) -> list[str]:
-        """Members of a named enum, without *COUNT sentinels and `A = B` aliases."""
+        """Members of a named enum, without `A = B` aliases and a *COUNT sentinel after the last member
+        (IF_BAG_ITEM_COUNT, before CONDITIONS_END, is a member)."""
         names = []
         for item in _split(self.body("enum", name), ","):
             m = re.match(r"\s*(\w+)\s*(?:=\s*(.*))?$", item, re.S)
-            if m and not m.group(1).endswith("COUNT") and not re.fullmatch(r"\s*[A-Za-z_]\w*\s*", m.group(2) or "0"):
+            if m and not re.fullmatch(r"\s*[A-Za-z_]\w*\s*", m.group(2) or "0"):
                 names.append(m.group(1))
-        return names
+        return names[:-1] if names and names[-1].endswith("COUNT") else names
 
     def enum_values(self, name: str) -> dict[str, int]:
         return self.values({n: n for n in self.enum(name)})
@@ -405,6 +415,10 @@ def generate(src: Path, game: str) -> tuple[str, str, dict, dict[str, dict]]:
             "placeholders": {"B_" + k[len("B_TXT_"):]: v for k, v in p.values({n: n for n in txt}).items()}}
         for name, (key, enum) in ENUM_FILES.items():
             data[name] = {"source": src_line(f"enum {enum}"), key: p.enum_values(enum)}
+        data["battle_config"] = {"source": src_line("include/config/battle.h B_* generation configs, as generation "
+                                                    "numbers (GEN_N + 1); gen_latest is GEN_LATEST's"),
+                                 **p.values({"gen_latest": "GEN_LATEST + 1"}),
+                                 "configs": p.values({n: f"{n} + 1" for n in BATTLE_CONFIGS})}
     layout = {"name": f"pokeemerald-expansion {version}",
               "note": f"Generated from {tree} by scripts/gen_engine_data.py: offsets are struct-relative, decimal, "
                       "compiled from the tree's own headers; a bitfield is [byte, bit, width].",
