@@ -9,7 +9,7 @@ from pipeline.exec.fishing import FishingMixin
 from pipeline.exec.fly import FlyMixin
 from pipeline.exec.grind import GrindMixin
 from pipeline.exec.items import ItemsMixin
-from pipeline.exec.navigator import (DELTA, _FACINGS, RANGED_TYPES, beaten_unknown, _offmap_ok, double_walls, ledge_landing, plan_path,
+from pipeline.exec.navigator import (_DIRS, DELTA, _FACINGS, RANGED_TYPES, beaten_unknown, _offmap_ok, double_walls, ledge_landing, plan_path,
                                      armed_values, live_triggers, map_var, sight_tiles, still_objects, trigger_runs, trigger_view)
 from pipeline.exec.mart import MartMixin
 from pipeline.exec.menus import mark_start_menu
@@ -75,12 +75,16 @@ def _coord_elevation(s: GameState, prev: GameState) -> int:
 
 
 def _path_positions(world: World, start: tuple[int, int], path: list[str]) -> list[tuple[int, int]]:
-    """Tile occupied after each step (index 0 = start); a ledge hop covers two tiles."""
+    """Tile occupied after each step (index 0 = start); a ledge hop covers two tiles, a horizontal press on sideways
+    stairs lands diagonally (B.stairs_diagonal)."""
     pos = [start]
     x, y = start
     for d in path:
         dx, dy = DELTA[d]
-        if B.jump_dir(world.behavior(x + dx, y + dy)) is not None:
+        if world.in_bounds(x + dx, y + dy) and (diag := B.stairs_diagonal(world.behavior(x, y), world.behavior(
+                x + dx, y + dy), _DIRS[d][2])):
+            dx, dy = diag
+        elif B.jump_dir(world.behavior(x + dx, y + dy)) is not None:
             dx, dy = dx * 2, dy * 2
         x, y = x + dx, y + dy
         pos.append((x, y))

@@ -809,17 +809,18 @@ class TravelMixin:
         from (notes "layouts"). walk_to still steps on the live grid."""
         from pipeline.rom.extract.maps import list_maps
         from pipeline.world.graph import layout_table, map_source
+        from pipeline.world.mapdata import map_format
 
         if self._map_infos is None:
             self._map_infos = list_maps(self.rom, self.profile)
         info = next(m for m in self._map_infos if f"{m.group}.{m.num}" == key)
         lid = self._nav().graph.notes.get("layouts", {}).get(key)
-        remap = B.behavior_map(self.profile)
+        fmt = map_format(self.profile)
         if lid is None:
-            return map_source(self.rom, info, remap=remap)
+            return map_source(self.rom, info, fmt=fmt)
         if self._layout_table is None:
-            self._layout_table = layout_table(self.rom, [map_source(self.rom, m) for m in self._map_infos])
-        return map_source(self.rom, info, lid, self._layout_table, remap)
+            self._layout_table = layout_table(self.rom, [map_source(self.rom, m, fmt=fmt) for m in self._map_infos])
+        return map_source(self.rom, info, lid, self._layout_table, fmt)
 
     def _map_world(self, key: str):
         """World of map `key` from the ROM grid: for planning walks on a map the player is not on."""

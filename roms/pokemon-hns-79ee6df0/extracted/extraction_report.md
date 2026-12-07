@@ -83,7 +83,7 @@
 - PASS places: pokemon centers found: 28 centers
 - PASS places: every center has a PC: 28 PC tiles in 28 centers
 - PASS start node found: start = node 0.11:2 (largest land region, 758 tiles) on map 0.11, the first map of area route-29, the first in the level-based order
-- PASS every HM gate has an HM item: all located; Dive: no TM/HM item teaches Dive in this ROM: Dive gates are absent (closed); Mach Bike: no obtainable item rides the Mach Bike (bike items given: 706 secondaryId 1): Mach Bike gates are impassable
+- PASS every HM gate has an HM item: all located; Dive: no TM/HM item teaches Dive in this ROM: Dive gates are absent (closed)
 - PASS fly destinations found
 - N/A sb1.vars from the variable functions' literal pools: needs gSaveBlock1Ptr and sb1.flags in the profile (live discovery); no sb1.vars symbol written; owner: live discover: `nuz discover <rom-id> --only saveblock` (gSaveBlock1Ptr), then `--only flags` (sb1.flags)
 - PASS battle string table found by its reader: the only run of exactly 698 string-or-NULL words (STRINGID_COUNT) read as `lsl #2; ldr [table]`, indexed by the id directly (at 0x0808D97E, 0x08132E10, 0x08132E50, 0x08133750, 0x08133A14)
@@ -102,14 +102,17 @@
 - world graph dropped 6 script_warp edge(s): bad_warp_dest (e.g. Ice Path 24.25 at [49, 25] no map 34.14; Birth Island 30.39 at [8, 5] no map 44.10; Battle Frontier 30.58 at [17, 9] no map 34.14)
 - world graph dropped 60 script_warp edge(s): destination tile in no region (e.g. Goldenrod City 5.5 at [10, 7] 5.5 warp; Goldenrod City 5.20 at [9, 5] 5.5 warp; Goldenrod City 5.21 at [9, 5] 5.5 warp)
 - world graph dropped 12 script_warp edge(s): no source region (e.g.  30.95 at None warp;  30.95 at None warp;  30.96 at None warp)
-- world graph dropped 5 warp edge(s): bad_warp_dest (e.g. New Sinjoh 29.9 at [-16, 3] map 29.9 has 2 warps, warp id 2; Battle Frontier 30.40 at [39, 55] no map 55.99; Battle Frontier 30.45 at [28, 7] no map 55.100)
+- world graph dropped 8 warp edge(s): bad_warp_dest (e.g. Fuchsia City 19.5 at [7, 1] map 0.39 has 8 warps, warp id 8; Fuchsia City 19.5 at [7, 9] map 0.59 has 1 warps, warp id 8; New Sinjoh 29.9 at [-16, 3] map 29.9 has 2 warps, warp id 2)
 - world graph dropped 1 warp edge(s): destination warp tile in no region (e.g. Battle Frontier 30.85 at [1, 6] 30.84 warp 2)
 - world graph dropped 7 warp edge(s): warp tile off the map (e.g. Route 26 0.67 at [12, -24] ; Tin Tower 24.47 at [-1, 10] ; Battle Frontier 30.50 at [6, 8] )
 - badge 8's script (0x083EAB6D) fights no trainer; its boss is trainer 422 (anchors.json story.badge_boss)
 - unplaced: Blue (Leader) 432 L69, no map
 - unplaced: Clair (Leader) 561 L60, no map
 - HM badge requirements: Cut 2, Flash 1, Rock Smash 1, Strength 3, Surf 4, Fly 5, Dive 7, Waterfall 8 (profile mechanics.field_moves, which the world_graph step writes after this step: a first extraction uses the base reference's; its evidence says per move what was read)
-- areas left on the level basis (no path from the start even with every gate open): faraway-island, southern-island, violet-city, olivine-city, blackthorn-city, sprout-tower, route-32, route-33, ilex-forest, slowpoke-well, azalea-town, route-35, burned-tower, ecruteak-city, route-36, national-park, route-37, route-38, route-39, route-42, olivine-lighthouse, route-40, route-43, route-48, cliff-cave, ruins-of-alph, cianwood-city, route-41, route-47, route-34, lake-of-rage, union-cave, whirl-islands, route-24, rocket-hideout, ice-path, mahogany-town, mt-mortar, goldenrod-city, route-44, route-46, safari-zone-gate, dragon-s-den, route-28, poni-cave, mt-lanikala, ula-ula-cave, victory-road, tin-tower, rock-tunnel, viridian-city, vermilion-city, celadon-city, fuchsia-city, route-5, route-16, seafoam-islands, route-45, route-2, route-22, diglett-s-cave, cinnabar-island, route-7, mt-moon, route-26, route-6, route-11, route-1, route-9, route-25, route-3, route-10, route-17, route-4, route-13, route-15, route-18, route-21, route-8, route-19, viridian-forest, cerulean-city, ula-ula-isle, akala-cave, akala-forest, route-20, s-s-aqua, route-14, poni-isle, pewter-city, akala-isle, cerulean-cave, melemele-sea, melemele-isle, snowswept-cavern, route-49, route-50, saffron-city, route-12, indigo-plateau, sinjoh-ruins, new-sinjoh, mt-silver, mapsec-0, abandoned-ship, battle-frontier, birth-island, trainer-hill, pallet-town, lavender-town, power-plant, embedded-tower
+- areas left on the level basis (no path from the start even with every gate open): whirl-islands, mapsec-0, abandoned-ship
+- event-only areas (no level evidence, reached only through a script warp whose script checks nothing given in the data): event true, first_segment_reach null: pallet-town, lavender-town
+- ticket-gated area battle-frontier: segment 0; the warp script checks one of Aurora Ticket, Eon Ticket, Old Sea Map, S.S. Ticket, given by object 2 at (12, 5) on Fuchsia City 30.103 (script 0x083D3606, segment 0)
+- ticket-gated area birth-island: segment 0; the warp script checks one of Aurora Ticket, Eon Ticket, Old Sea Map, S.S. Ticket, given by object 2 at (12, 5) on Fuchsia City 30.103 (script 0x083D3606, segment 0)
 - reach segment = earliest possible (all warps and connections free; a boat is modelled only as a script that hides the player and shows him on another map; story-only blockers are not modelled); area `order` stays the confirmed/level order, `order_reach` is the reach order
 - battle_text: no single pool string of the table's reader has trainer_intro's placeholders ('B_TRAINER1_CLASS', 'B_TRAINER1_NAME'): its rule keeps the fallback
 - battle_text: no single pool string of the table's reader has two_trainers_intro's placeholders ('B_TRAINER1_CLASS', 'B_TRAINER1_NAME', 'B_TRAINER2_CLASS', 'B_TRAINER2_NAME'): its rule keeps the fallback
@@ -334,35 +337,31 @@
 - evidence: priors (the engine's layout file, not anchored): types, catch rate, gender, abilities
 
 ### world_graph
-- nodes: 6924
-- nodes land: 4193
-- nodes water: 2731
-- edges: 6220
-- edges connection: 325
-- edges gate: 5307
-- edges script_warp: 157
-- edges warp: 431
-- gate acro: 22
-- gate current: 1626
+- nodes: 5163
+- nodes land: 4706
+- nodes water: 457
+- edges: 3581
+- edges connection: 327
+- edges gate: 1742
+- edges script_warp: 168
+- edges warp: 1344
 - gate cut: 44
-- gate flag_clear: 478
-- gate free (water to land): 1113
-- gate ledge: 110
-- gate mach: 18
+- gate flag_clear: 406
+- gate free (water to land): 490
+- gate ledge: 212
 - gate rock_smash: 82
-- gate slope: 2
-- gate strength: 56
-- gate surf: 1064
-- gate waterfall: 692
-- dropped: 91
-- objects that never move (solid): 1919
+- gate strength: 60
+- gate surf: 418
+- gate waterfall: 30
+- dropped: 94
+- objects that never move (solid): 1921
 - item balls (gate item_ball:<flag>): 0
 - step triggers turning back without an item (gate item:<id>): 0
-- warp events on a tile that takes no warp (landing points only): 983
-- connections with no walkable edge tile pair: 39
-- ledge hops inside one region: 796
-- gate clusters mixing gates: 6
+- warp events on a tile that takes no warp (landing points only): 66
+- connections with no walkable edge tile pair: 37
+- ledge hops inside one region: 906
 - warps with a dynamic destination (warp id 0xFF or map 127.127): 7
+- gate clusters mixing gates: 1
 - script warps: 239
 - prompt doors: 22
 - layouts: {}
@@ -409,56 +408,179 @@
 
 ### reach
 - areas: 120
-- on reach (free pass or earlier story path): 4
-- on level basis (no path): 112
-- on reach+levels (story edges only): 4
-- event-only: 0
-- ticket-gated (script warp whose script checks a ticket given somewhere reachable): 0
-- first segment changed: 0
-- nodes reached: 8
-- of: 6924
-- moves usable from segment: Cut None, Dive None, Flash None, Fly None, Mach Bike None, Rock Smash None, Strength None, Surf None, Waterfall None, flag:1 0, flag:2 None, flag:2207 None, flag:2208 None, flag:592 None, the Acro Bike None
+- on reach (free pass or earlier story path): 5
+- on level basis (no path): 3
+- on reach+levels (story edges only): 108
+- event-only: 2
+- ticket-gated (script warp whose script checks a ticket given somewhere reachable): 2
+- first segment changed: 1
+- nodes reached: 17
+- of: 5163
+- moves usable from segment: Cut None, Dive None, Flash None, Fly None, Rock Smash None, Strength None, Surf None, Waterfall None, flag:1 0, flag:2 None, flag:2207 None, flag:2208 None, flag:592 None
 - evidence: start = node 0.11:2 (largest land region, 758 tiles) on map 0.11, the first map of area route-29, the first in the level-based order
 - evidence: two passes: free (script_warp and flag_clear edges closed, but a script warp checking only flags that scripts on reachable maps set opens then) and story (open); an area reachable only through story edges gets max(story segment, level estimate) (basis reach+levels); the earlier candidate wins
 - evidence: gates: a move is open from the segment where its badge is owned and its HM item is obtainable on a map reachable by then; ledge, water-to-land and flag_clear edges are open (story flags are not simulated: a flag_clear edge may be a harmless NPC or a story blocker)
 - evidence: HM badges from profile mechanics.field_moves: Cut 2 (obstacle script 0x0835030C checkflag 0x881 = badge 2 (mechanics.badge_flags)); Flash 1 (gFieldMoveInfo 0x085F6C5C Flash: isUnlockedFunc 0x08140289 = FlagGet(0x880) = badge 1); Rock Smash 1 (obstacle script 0x083503FC checkflag 0x880 = badge 1 (mechanics.badge_flags)); Strength 3 (obstacle script 0x083507E2 checkflag 0x882 = badge 3 (mechanics.badge_flags)); Surf 4 (gFieldMoveInfo 0x085F6C5C Surf: isUnlockedFunc 0x08140269 = FlagGet(0x883) = badge 4); Fly 5 (gFieldMoveInfo 0x085F6C5C Fly: isUnlockedFunc 0x08140259 = FlagGet(0x884) = badge 5); Dive 7 (gFieldMoveInfo 0x085F6C5C Dive: isUnlockedFunc 0x08140249 = FlagGet(0x886) = badge 7); Waterfall 8 (gFieldMoveInfo 0x085F6C5C Waterfall: isUnlockedFunc 0x08140239 = FlagGet(0x887) = badge 8)
 
 ### Reach vs levels conflicts
-- count: 32
-- areas: 2
-- methods: 30
-- evidence: route-27: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- count: 155
+- areas: 25
+- methods: 130
+- evidence: route-48: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: cliff-cave: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: cianwood-city: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-41: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-47: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: safari-zone-gate: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: dragon-s-den: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: poni-cave: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: mt-lanikala: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: ula-ula-cave: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: seafoam-islands: level 8, reach 0 (every way is closed by flag_clear:565, surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: cinnabar-island: level 8, reach 0 (every way is closed by flag_clear:565, surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-21: level 13, reach 0 (every way is closed by flag_clear:565, surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: tohjo-falls: level 13, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: ula-ula-isle: level 13, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: akala-cave: level 13, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: akala-forest: level 13, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-20: level 13, reach 0 (every way is closed by flag_clear:565, surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: poni-isle: level 13, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: akala-isle: level 19, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: cerulean-cave: level 19, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: melemele-sea: level 20, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: indigo-plateau: level 20, reach 2 (every way is closed by strength, whose opening is not placed: no earlier than segment 2, where that way is first reached)
+- evidence: power-plant: level 20, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: embedded-tower: level 20, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: route-30 water: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: route-30 rock_smash: level 2, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: route-30 old_rod: level 0, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: route-30 good_rod: level 0, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: route-30 super_rod: level 20, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: new-bark-town water: level 4, reach 0 (every way is closed by surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: new-bark-town rock_smash: level 2, reach 0 (every way is closed by surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: new-bark-town old_rod: level 0, reach 0 (every way is closed by surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: new-bark-town good_rod: level 0, reach 0 (every way is closed by surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: new-bark-town super_rod: level 20, reach 0 (every way is closed by surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: cherrygrove-city water: level 4, reach 0 (every way is closed by flag_clear:605, surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: cherrygrove-city rock_smash: level 2, reach 0 (every way is closed by flag_clear:605, surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: cherrygrove-city old_rod: level 0, reach 0 (every way is closed by flag_clear:605, surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: cherrygrove-city good_rod: level 0, reach 0 (every way is closed by flag_clear:605, surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: cherrygrove-city super_rod: level 20, reach 0 (every way is closed by flag_clear:605, surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: new-bark-town water: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: cherrygrove-city water: level 4, reach 0 (every way is closed by flag_clear:605, surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: violet-city water: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: olivine-city water: level 4, reach 0 (every way is closed by flag_clear:130, surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: blackthorn-city water: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: route-31 water: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: route-31 rock_smash: level 2, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: route-31 old_rod: level 0, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: route-31 good_rod: level 0, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: route-31 super_rod: level 20, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: route-27 land: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-32 water: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: ilex-forest water: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: slowpoke-well water: level 4, reach 0 (every way is closed by strength, surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-35 water: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: ecruteak-city water: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-42 water: level 4, reach 0 (every way is closed by strength, surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-40 water: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-43 water: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-48 land: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-48 rock_smash: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: cliff-cave water: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: cliff-cave land: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: cliff-cave rock_smash: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: ruins-of-alph water: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: cianwood-city water: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: cianwood-city rock_smash: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: cianwood-city old_rod: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: cianwood-city good_rod: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: cianwood-city super_rod: level 20, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: cianwood-city land: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-41 water: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-41 old_rod: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-41 good_rod: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-41 super_rod: level 20, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-47 land: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-47 water: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-47 rock_smash: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-47 old_rod: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-47 good_rod: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-47 super_rod: level 20, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-34 water: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: lake-of-rage water: level 4, reach 0 (every way is closed by flag_clear:157, surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: union-cave water: level 4, reach 0 (every way is closed by flag_clear:254, surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-24 water: level 4, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: dark-cave water: level 5, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: mt-mortar water: level 7, reach 0 (every way is closed by strength, surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-44 water: level 7, reach 0 (every way is closed by flag_clear:426, surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: safari-zone-gate rock_smash: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: safari-zone-gate land: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: safari-zone-gate water: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: safari-zone-gate old_rod: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: safari-zone-gate good_rod: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: safari-zone-gate super_rod: level 20, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: dragon-s-den water: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: dragon-s-den old_rod: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: dragon-s-den good_rod: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: dragon-s-den super_rod: level 20, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-28 water: level 7, reach 2 (every way is closed by flag_clear:976, surf, whose opening is not placed: no earlier than segment 2, where that way is first reached)
+- evidence: poni-cave land: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: poni-cave water: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: poni-cave old_rod: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: poni-cave good_rod: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: poni-cave super_rod: level 20, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: mt-lanikala land: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: ula-ula-cave land: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: route-27 water: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: route-27 rock_smash: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: route-27 old_rod: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: route-27 good_rod: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
-- evidence: route-27 super_rod: level 20, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: victory-road water: level 7, reach 2 (every way is closed by strength, whose opening is not placed: no earlier than segment 2, where that way is first reached)
+- evidence: viridian-city water: level 8, reach 2 (every way is closed by surf, whose opening is not placed: no earlier than segment 2, where that way is first reached)
+- evidence: vermilion-city water: level 8, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: celadon-city water: level 8, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: fuchsia-city water: level 8, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: seafoam-islands land: level 8, reach 0 (every way is closed by flag_clear:565, surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-45 water: level 8, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-22 water: level 8, reach 2 (every way is closed by surf, whose opening is not placed: no earlier than segment 2, where that way is first reached)
+- evidence: cinnabar-island land: level 8, reach 0 (every way is closed by flag_clear:565, surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: cinnabar-island water: level 8, reach 0 (every way is closed by flag_clear:565, surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: cinnabar-island old_rod: level 8, reach 0 (every way is closed by flag_clear:565, surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: cinnabar-island good_rod: level 8, reach 0 (every way is closed by flag_clear:565, surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: cinnabar-island super_rod: level 20, reach 0 (every way is closed by flag_clear:565, surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: mt-moon water: level 8, reach 2 (every way is closed by surf, whose opening is not placed: no earlier than segment 2, where that way is first reached)
+- evidence: route-26 water: level 8, reach 2 (every way is closed by surf, whose opening is not placed: no earlier than segment 2, where that way is first reached)
+- evidence: route-6 water: level 11, reach 0 (every way is closed by flag_clear:628, surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-25 water: level 13, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-10 water: level 13, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-4 water: level 13, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-13 water: level 13, reach 0 (every way is closed by flag_clear:448, surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-21 land: level 13, reach 0 (every way is closed by flag_clear:565, surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-21 water: level 13, reach 0 (every way is closed by flag_clear:565, surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-21 old_rod: level 13, reach 0 (every way is closed by flag_clear:565, surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-21 good_rod: level 13, reach 0 (every way is closed by flag_clear:565, surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-21 super_rod: level 20, reach 0 (every way is closed by flag_clear:565, surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-19 water: level 13, reach 0 (every way is closed by flag_clear:565, surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: tohjo-falls land: level 13, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: tohjo-falls water: level 13, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: tohjo-falls old_rod: level 13, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: tohjo-falls good_rod: level 13, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
 - evidence: tohjo-falls super_rod: level 20, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: cerulean-city water: level 13, reach 0 (every way is closed by flag_clear:183, flag_clear:467, surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: ula-ula-isle land: level 13, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: ula-ula-isle water: level 13, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: ula-ula-isle old_rod: level 13, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: ula-ula-isle good_rod: level 13, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: ula-ula-isle super_rod: level 20, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: akala-cave land: level 13, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: akala-forest land: level 13, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-20 water: level 13, reach 0 (every way is closed by flag_clear:565, surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-20 old_rod: level 13, reach 0 (every way is closed by flag_clear:565, surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-20 good_rod: level 13, reach 0 (every way is closed by flag_clear:565, surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-20 super_rod: level 20, reach 0 (every way is closed by flag_clear:565, surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: poni-isle land: level 13, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: poni-isle water: level 13, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: poni-isle old_rod: level 13, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: poni-isle good_rod: level 13, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: poni-isle super_rod: level 20, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: akala-isle land: level 19, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: akala-isle water: level 19, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: akala-isle old_rod: level 19, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: akala-isle good_rod: level 19, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: akala-isle super_rod: level 20, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: cerulean-cave land: level 19, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: cerulean-cave water: level 19, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: cerulean-cave rock_smash: level 19, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: cerulean-cave old_rod: level 19, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: cerulean-cave good_rod: level 19, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: cerulean-cave super_rod: level 20, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: melemele-sea water: level 20, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: melemele-sea old_rod: level 20, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: melemele-sea good_rod: level 20, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: melemele-sea super_rod: level 20, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: melemele-isle water: level 20, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-49 water: level 20, reach 2 (every way is closed by surf, whose opening is not placed: no earlier than segment 2, where that way is first reached)
+- evidence: route-12 water: level 20, reach 0 (every way is closed by flag_clear:448, surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: mt-silver water: level 20, reach 2 (every way is closed by surf, whose opening is not placed: no earlier than segment 2, where that way is first reached)
 
 ### flag_setters
 - flags with a setter: 770

@@ -153,15 +153,58 @@ MB_HEADBUTT_TREE = EXT | 0xF0
 MB_WATER_NORTH_ARROW_WARP = EXT | 0xF1
 MB_BRIDGE_OVER_ICE = EXT | 0xF2
 
-SIDEWAYS_STAIRS = frozenset(range(MB_SIDEWAYS_STAIRS_RIGHT_SIDE, MB_SIDEWAYS_STAIRS_LEFT_SIDE_BOTTOM + 1))
-# Movement the tools do not model, so never planned onto (directionally_blocked): sideways stairs move a horizontal
-# step diagonally (exp1152 event_object_movement.c GetSidewaysStairsCollision, COLLISION_SIDEWAYS_STAIRS_TO_*); spin
+# Sideways stairs (hns src/metatile_behavior.c IsSidewaysStairs*): stairs_blocked and stairs_diagonal
+_STAIRS_LEFT = frozenset({MB_SIDEWAYS_STAIRS_LEFT_SIDE, MB_SIDEWAYS_STAIRS_LEFT_SIDE_BOTTOM})
+_STAIRS_RIGHT = frozenset({MB_SIDEWAYS_STAIRS_RIGHT_SIDE, MB_SIDEWAYS_STAIRS_RIGHT_SIDE_BOTTOM})
+_STAIRS_LEFT_ANY = _STAIRS_LEFT | {MB_SIDEWAYS_STAIRS_LEFT_SIDE_TOP}
+_STAIRS_RIGHT_ANY = _STAIRS_RIGHT | {MB_SIDEWAYS_STAIRS_RIGHT_SIDE_TOP}
+_STAIRS_TOP = frozenset({MB_SIDEWAYS_STAIRS_LEFT_SIDE_TOP, MB_SIDEWAYS_STAIRS_RIGHT_SIDE_TOP})
+_STAIRS_BOTTOM = frozenset({MB_SIDEWAYS_STAIRS_LEFT_SIDE_BOTTOM, MB_SIDEWAYS_STAIRS_RIGHT_SIDE_BOTTOM})
+SIDEWAYS_STAIRS = _STAIRS_LEFT_ANY | _STAIRS_RIGHT_ANY
+# Get{Left,Right}SideStairsDirection (hns src/field_player_avatar.c:2265-2293): a horizontal press goes diagonally
+_LEFT_DIAG = {"west": (-1, 1), "east": (1, -1)}        # DIR_SOUTHWEST, DIR_NORTHEAST
+_RIGHT_DIAG = {"west": (-1, -1), "east": (1, 1)}       # DIR_NORTHWEST, DIR_SOUTHEAST
+
+
+def stairs_blocked(cur: int, nxt: int, direction: str) -> bool:
+    """The seven sideways-stairs rules GetCollisionAtCoords applies before any other (hns src/event_object_movement.c
+    :6900-6916): a step from behaviour `cur` onto `nxt` going `direction` is COLLISION_IMPASSABLE."""
+    d = direction
+    return ((nxt == MB_SIDEWAYS_STAIRS_LEFT_SIDE_TOP and d == "east")
+            or (nxt == MB_SIDEWAYS_STAIRS_RIGHT_SIDE_TOP and d == "west")
+            or (nxt == MB_SIDEWAYS_STAIRS_RIGHT_SIDE_BOTTOM and d in ("east", "south"))
+            or (nxt == MB_SIDEWAYS_STAIRS_LEFT_SIDE_BOTTOM and d in ("west", "south"))
+            or (cur in _STAIRS_TOP and d == "north")
+            or (cur not in _STAIRS_TOP and d == "south" and nxt in _STAIRS_TOP)
+            or (cur not in _STAIRS_BOTTOM and d == "north" and nxt in _STAIRS_BOTTOM))
+
+
+def stairs_diagonal(cur: int, nxt: int, direction: str) -> tuple[int, int] | None:
+    """(dx, dy) when a press `direction` from behaviour `cur` towards a tile of behaviour `nxt` moves diagonally
+    (GetSidewaysStairsCollision, hns src/event_object_movement.c:6796-6838, then directionOverwrite); else None (an
+    ordinary step, or one stairs_blocked refuses). The diagonal move ignores the collision of the tile pressed towards
+    (COLLISION_SIDEWAYS_STAIRS_TO_* turns it into COLLISION_NONE); only an object on the landing tile stops it."""
+    d = direction
+    if d not in ("east", "west") or stairs_blocked(cur, nxt, d) or is_water(nxt):
+        return None
+    if nxt in _STAIRS_LEFT:
+        return None if d == "west" and cur != nxt else _LEFT_DIAG[d]
+    if nxt in _STAIRS_RIGHT:
+        return None if d == "east" and cur != nxt else _RIGHT_DIAG[d]
+    if cur in _STAIRS_LEFT_ANY:
+        return _LEFT_DIAG[d] if d == "west" and nxt != cur else None
+    if cur in _STAIRS_RIGHT_ANY:
+        return _RIGHT_DIAG[d] if d == "east" and nxt != cur else None
+    return None
+
+
+# Movement the tools do not model, so never planned onto (directionally_blocked): spin
 # tiles are forced movement (metatile_behavior.c IsForcedMovementTile, field_player_avatar.c sForcedMovementFuncs);
 # the cycling-road pull drags a bike rider down (bike.c IsCyclingRoadPullDownTile); Rock Climb needs its field move
 # (field_control_avatar.c EventScript_UseRockClimb); a bridge over ice is ice at elevation 3 or lower (the fork's
 # metatile_behavior.c IsIce). MB_ROCK_STAIRS only slows the walk (ObjectMovingOnRockStairs) and MB_STOP_SPINNING
 # only ends a spin: both walkable.
-UNMODELLED = frozenset({*SIDEWAYS_STAIRS, MB_SPIN_RIGHT, MB_SPIN_LEFT, MB_SPIN_UP, MB_SPIN_DOWN,
+UNMODELLED = frozenset({MB_SPIN_RIGHT, MB_SPIN_LEFT, MB_SPIN_UP, MB_SPIN_DOWN,
                         MB_CYCLING_ROAD_PULL_DOWN, MB_CYCLING_ROAD_PULL_DOWN_GRASS, MB_ROCK_CLIMB, MB_BRIDGE_OVER_ICE})
 
 
@@ -340,7 +383,7 @@ def directionally_blocked(cur_mb: int, target_mb: int, direction: str) -> bool:
     """
     if direction not in _BLOCKED:
         raise ValueError(f"bad direction {direction!r}")
-    if target_mb in UNMODELLED or (cur_mb in SIDEWAYS_STAIRS and direction in ("east", "west")):
-        return True                     # never planned (UNMODELLED): onto one, or a diagonal step off the stairs
+    if target_mb in UNMODELLED or stairs_blocked(cur_mb, target_mb, direction):
+        return True                     # never planned (UNMODELLED), or a sideways-stairs rule
     return (cur_mb in _BLOCKED[direction]
             or target_mb in _BLOCKED[_OPPOSITE[direction]])

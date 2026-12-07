@@ -206,6 +206,11 @@
      "slots": 92
     }
    }
+  },
+  "map_layout": {
+   "primary_metatiles": {
+    "2": 640
+   }
   }
  },
  "mechanics": {

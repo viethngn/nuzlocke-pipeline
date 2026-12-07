@@ -245,7 +245,8 @@ def test_fly_caps_field_moves_and_hm_gates(ext):
     assert "Cut HM and party_knows (checkpartymove, also checkflag 0x1F5)" in ext.report
     assert "Strength HM and party_knows (checkitem+checkpartymove);" in ext.report
     line = next(x for x in ext.report.splitlines() if "every HM gate has an HM item" in x)
-    assert line.startswith("- PASS") and "Dive gates are absent" in line and "706 secondaryId 1): Mach Bike gates are impassable" in line
+    # read with 640 primary metatiles (D-536) H&S has no Mach or Acro bike tile, so no Mach Bike gate to close
+    assert line.startswith("- PASS") and "Dive gates are absent" in line and "Mach Bike" not in line
     assert "- FAIL" not in ext.report
     nb = next(d for d in ext.fly["destinations"] if d["mapsec"] == 63)
     assert (nb["map"], nb["heal_location"], nb["visited_flag"]) == ("0.0", 43, 0x8F0)     # hns flags_hns.h:1299
