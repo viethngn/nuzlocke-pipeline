@@ -63,6 +63,7 @@ class BattleState:
     field: dict = field(default_factory=_field)
     conditions: object | None = None     # pipeline.battle.conditions.Conditions, set by the actor
     allies: dict | None = None           # doubles: {"you": player's partner, "foe": foe's partner} (alive or None)
+    badges: list | None = None           # badge numbers owned (GameState.badges), set by the actor; None = unread
 
 
 def decode_status(status1: int) -> dict:

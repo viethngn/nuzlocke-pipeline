@@ -873,6 +873,14 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     other = {"you": "foe", "foe": "you"}
     allies = getattr(state, "allies", None) or {}
     ability_specs(specs, mons, allies, cond, tables)
+    # Gen 3 badge boosts (rules["badge_boost"]): our Attack / Sp. Atk x1.1 in the calc where its badge is owned; where
+    # the badges are unread, only our rows' could_be_up_to bounds carry it
+    boost, owned, unread_boost = rules.get("badge_boost"), getattr(state, "badges", None), {}
+    for stat in ("atk", "spa") if boost else ():
+        if owned is None or boost[stat] is None:
+            unread_boost[stat] = boost["mod"]
+        elif boost[stat] in owned:
+            specs["you"].setdefault("stat_mods", {})[stat] = boost["mod"]
     # each side's semi-invulnerable state. Ours is taken off our overlay: a foe move that cannot reach us is shown
     # hitting (the safe side; a note says so), one that can is doubled where its flag says (hidden_x2)
     hidden = {"you": me.volatile.pop("semi_invulnerable", None), "foe": (foe.volatile or {}).get("semi_invulnerable")}
@@ -1008,6 +1016,16 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
 
     for side in ("you", "foe"):
         rows[side] = [move_row(side, raw, *side_ctx(side), mons) for raw in mons[side].moves]
+    if unread_boost:
+        sp, cf = side_ctx("you")
+        up = {**sp, "you": {**sp["you"], "stat_mods": {**sp["you"].get("stat_mods", {}), **unread_boost}}}
+        for raw, row in zip(mons["you"].moves, rows["you"]):
+            if "maxPct" in row:
+                alt = move_row("you", raw, up, cf, mons)
+                for key, bound in _UPPER.items():
+                    if upper_pct(alt, key) > upper_pct(row, key):
+                        row[bound] = upper_pct(alt, key)
+                        row.pop("kills_on_rolls", None)     # the plain hit's rolls
     struggling = bool(rows["foe"]) and all(r["pp"] == 0 for r in rows["foe"])     # a blocked row at 0 PP too
     if struggling and (sid := getattr(tables, "move_id", lambda _: None)("struggle")):
         m = tables.move(sid)        # the move the game uses with no PP left: the same row code
@@ -1260,6 +1278,9 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                                        f"{_where(hidden['you'])}: the foe's {', '.join(unreached)} cannot reach it "
                                        "before it lands but is shown hitting (the safe side)"] if unreached else [])
     cnotes += rules.get("not_modelled") or []
+    if unread_boost:
+        cnotes.append("badges unread: your Attack / Sp. Atk may carry a Gen 3 badge boost (x1.1); your rows' "
+                      "could_be_up_to include it")
     if cnotes:
         out["notes"] = cnotes
     if bench is not None:

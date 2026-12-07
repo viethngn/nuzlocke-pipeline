@@ -1003,3 +1003,114 @@ def test_engine_facts_name_the_catch_odds():
     from pipeline.rom.engine import ENGINE_FACTS
     assert "ComputeCaptureOdds" in ENGINE_FACTS["pipeline.battle.catching"]
     assert "text-only conditions" in ENGINE_FACTS["pipeline.battle.state"]
+
+
+# -- final fix wave (D-538): Gen 3 badge boosts, field moves with no prompt, renamed effects ---------------------------
+
+def test_badge_boost_rules_are_h_and_s_only():
+    """hns include/config/battle.h:30, :253-263: B_BADGE_BOOST GEN_3, Attack on badge 1, Sp. Atk on badge 7; x1.1 is
+    UQ_4_12(1.1) = 4506 (src/battle_util.c:9135). Upstream 1.15.2 (GEN_LATEST), 1.9.3 and vanilla get none."""
+    r = mechanics.rules_for(_profile())
+    assert r["badge_boost"] == {"mod": 4506, "atk": 1, "spa": 7}
+    assert mechanics.BADGE_BOOST_SAFE_SIDE in r["not_modelled"]
+    for other in (Profile("x", "", "pokeemerald", "expansion", mechanics={"engine": ENGINE}), None,
+                  Profile("x", "", "pokeemerald", "expansion", mechanics={"engine": "pokeemerald-expansion 1.9.3",
+                                                                          "gen": 9})):
+        assert "badge_boost" not in mechanics.rules_for(other)
+
+
+def _boost_preview(badges, hp=20):
+    """Our Tackle (FakeCalc 80% max at 40 HP) raised by the attacker's stat_mods atk / 4096, on a foe at `hp`/40:
+    32 HP plain, 35.2 boosted."""
+    from tests import test_preview as tp
+
+    class Boost(tp.FakeCalc):
+        def calc(self, a, d, m, field=None):
+            r = super().calc(a, d, m, field)
+            k = (a.get("stat_mods") or {}).get("atk", 4096) / 4096
+            return {**r, "minPct": r["minPct"] * k / 2, "maxPct": r["maxPct"] * k / 2}
+    st = replace(tp.state(tp.bmon(1, moves=(1,)), tp.bmon(3, moves=(9,), hp=hp)), badges=badges)
+    return tp.battle_preview(st, tp.T, Boost(), rules=mechanics.rules_for(_profile()))
+
+
+def test_an_owned_attack_badge_raises_our_hit_to_a_ko():
+    """Foe at 17/40 HP: 40% (16 HP) does not KO; with badge 1 owned x1.1 = 44% (17.6 HP) does. Badge 7 alone (Sp. Atk)
+    does not touch a physical hit."""
+    from pipeline.battle.preview import _kills
+    plain = _boost_preview([7], hp=17)["mine"][0]
+    boosted = _boost_preview([1], hp=17)["mine"][0]
+    assert plain["maxPct"] == 40.0 and "could_be_up_to" not in plain and not _kills(plain, "maxPct", 17, 40)
+    assert boosted["maxPct"] == 40.0 * 4506 / 4096 and _kills(boosted, "maxPct", 17, 40)
+
+
+def test_unread_badges_put_the_boost_in_the_bound():
+    """Badges unread: the shown numbers stay the plain ones, could_be_up_to carries x1.1, and the KO text and the
+    _kills rule judge by it."""
+    from pipeline.battle.preview import _kills
+    out = _boost_preview(None, hp=17)
+    row = out["mine"][0]
+    assert row["maxPct"] == 40.0 and row["could_be_up_to"] == 40.0 * 4506 / 4096
+    assert "at its bound" in row["ko"] and _kills(row, "maxPct", 17, 40)
+    assert any("badges unread" in n for n in out["notes"])
+
+
+def test_read_badges_reads_the_engine_badge_flags():
+    """H&S badge flags 0x880.. (16): the flags byte window from sb1.flags; badges 1 and 7 set. No sb1.flags: None."""
+    from pipeline.state.reader import read_badges
+    sb1, flags_off = 0x02025A00, 0x1270
+
+    class C:
+        def read(self, addr, n):
+            if addr == 0x03005D8C:
+                return struct.pack("<I", sb1)
+            mem = bytearray(0x200)
+            mem[0x880 // 8] = 1 | 1 << 6         # 0x880 and 0x886 share a byte
+            off = addr - sb1 - flags_off
+            return bytes(mem[off:off + n])
+    p = _profile(symbols={"gSaveBlock1Ptr": Symbol(0x03005D8C, 4, ["t"]), "sb1.flags": Symbol(flags_off, 0x12C, ["t"])})
+    assert read_badges(C(), p) == [1, 7]
+    assert read_badges(C(), _profile(symbols={"gSaveBlock1Ptr": Symbol(0x03005D8C, 4, ["t"])})) is None
+
+
+def test_play_effect_maps_the_merged_effects_by_argument():
+    """hns include/move.h:159-193: nonVolatileStatus is a MOVE_EFFECT id, reflectDamage {damagePercent:12,
+    damageCategories:4}; an argument with no 1.9.3 effect keeps the 1.15.2 name."""
+    from pipeline.rom.tables import play_effect
+    ids = load_engine_data("move_effect_ids", _profile())["ids"]
+    assert play_effect("EFFECT_NON_VOLATILE_STATUS", ids["MOVE_EFFECT_PARALYSIS"], False, ids) == "EFFECT_PARALYZE"
+    assert play_effect("EFFECT_NON_VOLATILE_STATUS", ids["MOVE_EFFECT_FREEZE"], False, ids) == \
+        "EFFECT_NON_VOLATILE_STATUS"
+    assert play_effect("EFFECT_REFLECT_DAMAGE", 200 | 2 << 12, False, ids) == "EFFECT_MIRROR_COAT"
+    assert play_effect("EFFECT_FIXED_PERCENT_DAMAGE", 25, False, ids) == "EFFECT_FIXED_PERCENT_DAMAGE"
+    assert play_effect("EFFECT_HIT", 0, True, ids) == "EFFECT_EXPLOSION" and play_effect("EFFECT_HIT", 0, False,
+                                                                                         ids) == "EFFECT_HIT"
+
+
+def _field_move_run(move, gone_after: int | None, prompt: str | None = None, moves_player: bool = False):
+    """TravelMixin._field_move on a fake executor facing right at a tree at (6, 5): `gone_after` reads until the object
+    goes (None: it stays), `prompt` a yes/no text, `moves_player` Waterfall's climb."""
+    from pipeline.exec.travel import TravelMixin
+    from pipeline.state.reader import Obj
+    reads = {"n": 0}
+    tree = Obj(1, 6, 5, 3, 82, False)
+
+    def state():
+        reads["n"] += 1
+        gone = gone_after is not None and reads["n"] > gone_after
+        return NS(mode="overworld", x=5, y=4 if moves_player and gone else 5, text=prompt,
+                  objects=[] if gone else [tree])
+    ex = NS(_state=state, client=NS(advance=lambda n: None), choose=lambda i: {"status": "done", "steps": 1},
+            interact=lambda d, button="A": {"status": "done", "reason": "choice_prompt" if prompt else "advanced",
+                                           "steps": 2})
+    return TravelMixin._field_move(ex, move, "right")
+
+
+def test_a_field_move_with_no_prompt_is_done_when_its_object_goes():
+    """H&S Cut and Rock Smash run on A with no YES/NO (field_move_scripts_hns.inc:11, :77): the tree gone is done; one
+    that stays (no badge, no HM) is still refused. Waterfall (:393): the climb moved the player."""
+    assert _field_move_run("Cut", gone_after=3)["reason"] == "field_move"
+    assert _field_move_run("Cut", gone_after=None)["reason"] == "field_move_refused"
+    assert _field_move_run("Waterfall", gone_after=2, moves_player=True)["reason"] == "field_move"
+    # vanilla and Seaglass: the prompt that names the move is still answered yes
+    assert _field_move_run("Cut", gone_after=None, prompt="Would you like to CUT it?")["reason"] == "field_move"
+

@@ -2165,3 +2165,41 @@ def test_the_gate_view_reads_who_can_learn_the_hm_from_the_learnsets(monkeypatch
         sim._fly_learnsets = lambda ls=ls: ls
         g = TravelMixin._gate_view(sim, st)
         assert (g.rule, g.party_can["Waterfall"], g.hm["Waterfall"]) == ("hm_can_learn", can, True)
+
+
+def _rock_sim(gone: bool):
+    """The cut gate of GRAPH as a rock_smash gate (H&S: no YES/NO, field_move_scripts_hns.inc:77); A smashes the rock
+    (its object goes) when `gone`."""
+    from pipeline.world.graph import Graph as G
+    sim = Sim(pos=(5, 5), badges=(1, 3), hm={"Rock Smash": True}, objects=list(TREE))
+    sim._travel_nav = Nav(G(nodes=GRAPH.nodes, edges=[{**e, "gate": "rock_smash"} if e["gate"] == "cut" else e
+                                                      for e in GRAPH.edges]),
+                          obstacles={0xAB: "rock_smash"}, map_names=NAMES, areas=AREAS)
+    sim.client = NS(advance=lambda n: None)
+    sim.dialog = ("Kit used Rock Smash!", False)
+    plain = sim.interact
+
+    def interact(direction=None, button="A"):
+        r = plain(direction, button)
+        sim.s.mode = "overworld"
+        if gone:
+            sim.s.objects = []
+        return r
+    sim.interact = interact
+    return sim
+
+
+def test_rock_smash_checks_the_encounter_and_a_promptless_smash_is_done():
+    """D-538: an unused area's rock_smash table stops the trip before the press; confirmed (or no table), the smash
+    runs, and with no prompt the rock gone is done, not field_move_refused."""
+    sim = _rock_sim(gone=True)
+    sim._no_table = lambda s, m: False
+    sim._encounter_why = lambda s, confirm, m: None if confirm else f"encounter_at_risk: {m} unused"
+    r = sim.travel_to([0, 0, 6, 5])
+    assert (r["reason"], r["hint"], sim.interacts) == ("encounter_at_risk", "rock_smash unused", [])
+    r = sim.travel_to([0, 0, 6, 5], confirm=True)
+    assert sim.interacts == ["right"] and sim.chooses == [] and r["status"] == "done", r
+    sim = _rock_sim(gone=False)
+    sim._no_table = lambda s, m: True          # no table: no check; the rock stays (no badge): refused as before
+    sim._encounter_why = lambda *a: pytest.fail("checked a map with no rock_smash table")
+    assert sim.travel_to([0, 0, 6, 5])["reason"] == "field_move_refused"

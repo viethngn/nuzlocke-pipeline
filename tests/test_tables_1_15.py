@@ -177,3 +177,29 @@ def test_move_target_outside_the_enum_is_unread(hns, monkeypatch):
     monkeypatch.setitem(fresh._L["move"], "targets", targets)
     p = fresh.move(1)                                                         # Pound: raw 1, SELECTED dropped
     assert (p.target, p.target_name) == (1, UNREAD_TARGET)
+
+
+@needs_rom
+def test_merged_1_15_2_effects_read_as_the_play_code_s_names(hns):
+    """D-538: the 1.15.2 effects that merged 1.9.3 ones read by MoveInfo.argument (hns src/data/moves_info.h), so
+    Thunder Wave works or not by the type chart, and Super Fang halves the target's HP."""
+    from pipeline.battle import mechanics
+    from pipeline.battle.preview import damage_bound
+    from tests import test_preview as tp
+    _, _, t = hns
+    got = {n: t.move(t.move_id(n)).effect_name for n in (
+        "Thunder Wave", "Sleep Powder", "Toxic", "Will-O-Wisp", "Poison Powder", "Super Fang", "Counter",
+        "Mirror Coat", "Metal Burst", "Explosion", "Self-Destruct", "Struggle", "Tackle", "Misty Explosion")}
+    assert got == {"Thunder Wave": "EFFECT_PARALYZE", "Sleep Powder": "EFFECT_SLEEP", "Toxic": "EFFECT_TOXIC",
+                   "Will-O-Wisp": "EFFECT_WILL_O_WISP", "Poison Powder": "EFFECT_POISON",
+                   "Super Fang": "EFFECT_SUPER_FANG", "Counter": "EFFECT_COUNTER", "Mirror Coat": "EFFECT_MIRROR_COAT",
+                   "Metal Burst": "EFFECT_METAL_BURST", "Explosion": "EFFECT_EXPLOSION",
+                   "Self-Destruct": "EFFECT_EXPLOSION", "Struggle": "EFFECT_RECOIL_HP_25", "Tackle": "EFFECT_HIT",
+                   "Misty Explosion": "EFFECT_TERRAIN_BOOST"}
+    rules = mechanics.rules_for(Profile(HNS, "", "pokeemerald", "expansion", mechanics={"engine": ENGINE}))
+    tw = t.move(t.move_id("Thunder Wave"))
+    assert mechanics.status_move_check(tp.bmon(1), tp.bmon(3), tw, {}, rules)["works"] is True
+    assert mechanics.status_move_check(tp.bmon(1), tp.bmon(3, types=["Ground"]), tw, {}, rules,
+                                       chart=tp.T.type_chart())["works"] is False
+    sf = damage_bound({"effect_name": t.move(t.move_id("Super Fang")).effect_name}, tp.bmon(1), tp.bmon(3, hp=30))
+    assert (sf["minPct"], sf["maxPct"]) == (37.5, 37.5)

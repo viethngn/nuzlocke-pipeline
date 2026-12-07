@@ -40,6 +40,10 @@ from pipeline.rom.profile import Profile, make_fingerprint, save_profile
 from pipeline.paths import rom_dir
 from pipeline.world.rom_image import RomImage
 
+CLOCK_PENDING = ("not built yet (D-538): no step finds the game clock (gLocalTime); time_now and the Dusk Ball's night "
+                 "stay unread")
+
+
 def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
                   rom_path: Path | None = None, only: set[str] | None = None,
                   pos: tuple[int, int] | None = None, tables=None,
@@ -227,6 +231,10 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
             return False
         return step_flags(c, ask, out, flag_signature)
 
+    def s_clock():      # shortcut: a declared stub (D-538); build it to find gLocalTime when time_now is needed live
+        out.pending["clock"] = CLOCK_PENDING
+        return False
+
     plan = [("position", s_position), ("saveblock", s_saveblock), ("location", s_location),
             ("saveblock2", s_saveblock2), ("party", s_party), ("battle", s_battle),
             ("map", s_map), ("objects", s_objects), ("dialogue", s_dialogue),
@@ -236,7 +244,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
             ("flags", s_flags), ("pc_storage", s_pc_storage), ("naming_screen", s_naming_screen), ("mart", s_mart),
             ("battle_text_wait", s_battle_text_wait), ("egg_hatch", s_egg_hatch), ("run_state", s_run_state),
             ("load_map", s_load_map), ("title", s_title), ("pokenav", s_pokenav), ("battle_turn", s_battle_turn),
-            ("battle_flag", s_battle_flag), ("hm_unlearned", s_hm_unlearned)]
+            ("battle_flag", s_battle_flag), ("hm_unlearned", s_hm_unlearned), ("clock", s_clock)]
     plan = [(n, f) for n, f in plan if n in want]
     current = [""]
     if progress is not None:

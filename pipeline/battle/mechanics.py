@@ -262,6 +262,26 @@ BALL_CONFIGS = {b: f"B_{b.removesuffix('ball').upper()}_BALL_MODIFIER"
 CATCH_CONFIGS = ("B_INCAPACITATED_CATCH_BONUS", "B_LOW_LEVEL_CATCH_BONUS", "B_MISSING_BADGE_CATCH_MALUS")
 
 
+# the Gen 3 badge boosts preview leaves out: each only makes the shown numbers err on the safe side
+BADGE_BOOST_SAFE_SIDE = ("Gen 3 badge boosts to your Defense, Sp. Def and Speed (x1.1) are not modelled: the foe's "
+                         "damage is shown a little high and your speed a little low")
+
+
+def badge_boost(profile, cfg: dict) -> dict | None:
+    """B_BADGE_BOOST at GEN_3 or lower (hns src/battle_util.c:9135-9157): {"mod": the UQ4.12 x1.1 (x1.125 below
+    GEN_3), "atk"/"spa": the badge number whose flag raises the player's Attack / Sp. Atk (None: unread)}; None from
+    Gen 4."""
+    if cfg["configs"].get("B_BADGE_BOOST", 9) > 3:
+        return None
+    from pipeline.state.reader import _engine_badge_flags
+    bf = list((getattr(profile, "mechanics", None) or {}).get("badge_flags") or _engine_badge_flags(profile) or [])
+    flags = cfg.get("badge_boost_flags") or {}
+    out = {"mod": int((1.125 if cfg["configs"]["B_BADGE_BOOST"] < 3 else 1.1) * 4096 + 0.5)}  # UQ_4_12(n)
+    for stat, name in (("atk", "B_FLAG_BADGE_BOOST_ATTACK"), ("spa", "B_FLAG_BADGE_BOOST_SPATK")):
+        out[stat] = bf.index(flags[name]) + 1 if flags.get(name) in bf else None    # None: which badge is unread
+    return out
+
+
 def crit_ratio(rules: dict) -> float:
     """This ROM's crit multiplier over the calc's own (the calc runs at rules["gen"]); 1.0 when they agree."""
     own = GEN_RULES.get(rules.get("gen"), {}).get("crit_mult")
@@ -286,6 +306,9 @@ def rules_for(profile) -> dict:
         rules.update({k: f(cv[b]) for k, (b, f) in CONFIG_RULES.items() if cv[b] in GEN_RULES})
         rules["ball_gens"] = {ball: cv[b] for ball, b in BALL_CONFIGS.items() if cv[b] in GEN_RULES}
         rules["catch_configs"] = {b: cv[b] for b in CATCH_CONFIGS}
+        if (boost := badge_boost(profile, cfg)) is not None:
+            rules["badge_boost"] = boost
+            rules["not_modelled"] = [*rules.get("not_modelled", []), BADGE_BOOST_SAFE_SIDE]
         # a config at a gen GEN_RULES lacks (GEN_1, GEN_2): its rule stays the default gen's, reported, never guessed
         if off := sorted(b for b in (*GEN_CONFIGS.values(), *BALL_CONFIGS.values(),
                                      *(b for b, _ in CONFIG_RULES.values())) if cv[b] not in GEN_RULES):

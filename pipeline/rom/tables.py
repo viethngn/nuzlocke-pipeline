@@ -120,6 +120,28 @@ LAYOUT_MOVE_FLAGS = {
     "damagesAirborneDoubleDamage": "damages_airborne_double", "thawsUser": "thaws_user",
     "ignoresSubstitute": "ignores_substitute",
 }
+# 1.15.2 merged effects the play code keys on by their 1.9.3 names (preview, mechanics, hits): the 1.9.3 name from
+# MoveInfo.argument (hns include/move.h:159-193, src/data/moves_info.h); any other argument keeps the 1.15.2 name
+NON_VOLATILE_EFFECTS = {"MOVE_EFFECT_SLEEP": "EFFECT_SLEEP", "MOVE_EFFECT_POISON": "EFFECT_POISON",
+                        "MOVE_EFFECT_TOXIC": "EFFECT_TOXIC", "MOVE_EFFECT_PARALYSIS": "EFFECT_PARALYZE",
+                        "MOVE_EFFECT_BURN": "EFFECT_WILL_O_WISP"}
+# reflectDamage {damagePercent:12, damageCategories:4} -> name; categories bit 0 physical, bit 1 special
+REFLECT_EFFECTS = {(200, 1): "EFFECT_COUNTER", (200, 2): "EFFECT_MIRROR_COAT", (150, 3): "EFFECT_METAL_BURST"}
+
+
+def play_effect(name: str, arg: int, explosion: bool, status_ids: dict) -> str:
+    """A 1.15.2 effect name as the play code knows it (the 1.9.3 name it replaced), from the move's argument word."""
+    if name == "EFFECT_NON_VOLATILE_STATUS":
+        return NON_VOLATILE_EFFECTS.get(next((k for k, v in status_ids.items() if v == arg), ""), name)
+    if name == "EFFECT_FIXED_PERCENT_DAMAGE" and arg == 50:      # Super Fang, Nature's Madness, Ruination
+        return "EFFECT_SUPER_FANG"
+    if name == "EFFECT_REFLECT_DAMAGE":
+        return REFLECT_EFFECTS.get((arg & 0xFFF, arg >> 12 & 0xF), name)
+    if name == "EFFECT_HIT" and explosion:                       # Self-Destruct, Explosion
+        return "EFFECT_EXPLOSION"
+    return "EFFECT_RECOIL_HP_25" if name == "EFFECT_STRUGGLE" else name
+
+
 MAX_EVOLUTIONS = 128         # read cap of a 1.15.2 evolutions list (no engine max; Milcery has dozens of Alcremie forms)
 ITEM_TEXT_MAX = 32           # longest item name read through ItemInfo.name (a pointer from 1.15.2 on)
 # profile.rom_tables species field name -> its layout key
@@ -502,6 +524,12 @@ class RomTables:
                        tuple(int.from_bytes(r.bytes_at(ab + k * w, w), "little") for k in range(S["abilities_count"])),
                        r.u8(a + S["catch_rate"]), r.u8(a + S["gender_ratio"]))
 
+    def _status_ids(self) -> dict:
+        """The engine's MOVE_EFFECT ids (play_effect's argument names), read once."""
+        if getattr(self, "_move_effect_ids", None) is None:
+            self._move_effect_ids = load_engine_data("move_effect_ids", self.profile)["ids"]
+        return self._move_effect_ids
+
     def _x_move(self, id_: int) -> Move:
         M, X, r = self._L["move"], self._L["additional_effect"], self.rom
         a, _ = self._check("moves", id_)
@@ -517,9 +545,11 @@ class RomTables:
                 if eff := r.u8(e + X["move_effect"]):    # MOVE_EFFECT 0 is "no effect"
                     secondary.append({"effect": eff, "chance": r.u8(e + X["chance"]), "self": bool(_bf(r, e, X["self"]))})
         effect, target = r.u16(a + M["effect"]), _bf(r, a, M["target"])
+        ename = play_effect(self._effects.get(effect, f"EFFECT_{effect}"), r.u32(a + M["argument"]),
+                            bool(_bf(r, a, M["flags"]["explosion"])), self._status_ids())
         return Move(id_, _display(decode_text(r.bytes_at(r.u32(a + M["name_ptr"]), 24))), _bf(r, a, M["type"]),
                     _bf(r, a, M["category"]), _bf(r, a, M["power"]), _bf(r, a, M["accuracy"]), r.u8(a + M["pp"]),
-                    effect, self._effects.get(effect, f"EFFECT_{effect}"), prio, target,
+                    effect, ename, prio, target,
                     _bf(r, a, M["strike_count"]), _bf(r, a, M["crit_stage"]), flags, secondary,
                     self._described(r.u32(a + M["description"])),
                     target_name={v: k for k, v in M["targets"].items()}.get(target, UNREAD_TARGET))

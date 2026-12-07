@@ -38,6 +38,7 @@ from pipeline.world.reach import MACH_BIKE
 GATE_MOVE = {"surf": "Surf", "cut": "Cut", "rock_smash": "Rock Smash", "waterfall": "Waterfall", "dive": "Dive"}
 # gates that need a field-move prompt on the way through
 FIELD_GATES = tuple(GATE_MOVE)
+FIELD_MOVE_POLLS, FIELD_MOVE_CHUNK = 12, 10      # up to 120 frames for a promptless move's object to go
 # what a leg says about the avatar bits (FieldMixin._confirm_surf_bit, _surf_contradiction, walk_to's underwater note):
 # copied to the trip's result
 SURF_KEYS = ("surf_bit_confirmed", "surf_bit_unconfirmed", "surf_bit_unsaved", "surf_bit_contradiction",
@@ -1629,6 +1630,12 @@ class TravelMixin:
             if gate == "waterfall" and d != "up":
                 # only a surfer facing north is offered Waterfall; any other way onto it, it carries him down
                 return self._cross(nav, edge, s, world, avoid_grass, grass, leg, steps, fight, confirm, detour)
+            if gate == "rock_smash" and d != "present-gone" and not self._no_table(s, "rock_smash"):
+                # a smashed rock may start this map's rock_smash encounter (RockSmashWildEncounter)
+                why = self._encounter_why(s, confirm, "rock_smash")
+                if why and why.startswith("encounter_at_risk"):
+                    return {"status": "interrupted", "reason": "encounter_at_risk", "steps": steps,
+                            "hint": why.partition(":")[2].strip()}
             if d != "present-gone":
                 r = self._field_move(GATE_MOVE[gate], d)
                 r["steps"] = r.get("steps", 0) + steps
@@ -1775,7 +1782,9 @@ class TravelMixin:
 
     def _field_move(self, move: str, direction: str, button: str = "A") -> dict:
         """Face the obstacle, press ``button`` and answer the move's prompt: A on a yes/no only when its text names the
-        move."""
+        move. With no prompt (the move ran at once), done when the move took effect."""
+        s0 = self._state()
+        ahead = (s0.x + DELTA[direction][0], s0.y + DELTA[direction][1]) if direction else None
         r = self.interact(direction, button=button)
         if r["reason"] == "choice_prompt":
             st = self._state()
@@ -1791,6 +1800,18 @@ class TravelMixin:
                     "hint": text or None}
         if r["status"] != "done":
             return r
+        # no prompt: a ROM may run the move at once (H&S data/scripts/field_move_scripts_hns.inc:11, :77, :393). It ran
+        # when the faced object is gone, or Waterfall moved the player
+        for _ in range(FIELD_MOVE_POLLS if direction else 0):     # Dive (on its tile) still asks on every ROM
+            st = self._state()
+            if st.mode == "battle":
+                return {"status": "interrupted", "reason": "battle", "steps": r.get("steps", 0),
+                        "hint": f"{move} ran with no prompt and a wild battle started"}
+            if (st.x, st.y) != (s0.x, s0.y) if move == "Waterfall" else \
+                    not any((o.x, o.y) == ahead for o in st.objects):
+                return {"status": "done", "reason": "field_move", "steps": r.get("steps", 0),
+                        "hint": f"{move} ran with no prompt"}
+            self.client.advance(FIELD_MOVE_CHUNK)
         text = r.get("hint") or ""
         return {"status": "failed", "reason": "field_move_refused", "steps": r.get("steps", 0),
                 "hint": f"no {move} prompt appeared: {text}" if text else f"no {move} prompt appeared"}

@@ -201,3 +201,17 @@ def test_buy_sell_need_every_mart_layout_key(monkeypatch):
     p.layouts["Mart"]["sell_divisor"] = 4
     by = {t["tool"]: t for t in doctor.diagnose(ROM, ["buy", "sell"])["tools"]}
     assert all("layout:Mart.sell_divisor" not in by[t]["missing"] for t in ("buy", "sell"))
+
+
+def test_the_clock_step_is_named_for_time_now_on_timed_encounters():
+    """D-538 (spec choice 4 deviation): H&S's timed encounters need the game clock for time_now; the doctor names the
+    `clock` step (a declared stub that reports pending). Seaglass has no timed encounters: no clock need."""
+    from pipeline.rom.discover import Found
+    from pipeline.rom.discover.runner import CLOCK_PENDING, run_discovery
+    hns = doctor.diagnose("pokemon-hns-79ee6df0", ["area_info", "find_encounter", "battle_preview", "catch"])
+    assert all("symbol:gLocalTime" in t["missing_optional"] for t in hns["tools"])
+    assert any(s["command"].endswith("--only clock") for s in hns["steps_to_run"])
+    sg = doctor.diagnose("seaglass-3.0-b9f4d332", ["area_info"])
+    assert "symbol:gLocalTime" not in sg["tools"][0]["missing_optional"]
+    out = run_discovery(None, lambda q: "", "expansion", Found(), only={"clock"})
+    assert out.pending["clock"] == CLOCK_PENDING

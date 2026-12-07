@@ -386,3 +386,10 @@ def test_gen3_an_item_the_generation_lacks_is_silently_ignored(gen3):
     for item in ("Life Orb", "Muscle Band"):
         r = gen3.calc({**ZIG50, "item": item}, MACHOP50, {"name": "Tackle"})
         assert (r["min"], r["max"]) == (16, 19), item
+
+
+def test_stat_mods_raise_the_raw_stat_with_the_game_s_rounding(gen3):
+    """D-538: a Gen 3 badge boost, stat_mods atk 4506 (UQ_4_12(1.1)): Atk 50 -> (4506 * 50 + 2047) >> 12 = 55, kept
+    through calculate()'s clones. Tackle: floor(770 * 55 / 70 / 50) + 2 = 14, STAB 21 -> 17-21 (plain 16-19)."""
+    t = gen3.calc({**ZIG50, "stat_mods": {"atk": 4506}}, MACHOP50, {"name": "Tackle"})
+    assert (t["min"], t["max"]) == (17, 21)
