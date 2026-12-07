@@ -16,10 +16,14 @@ from pipeline.rom.symbols import load_and_apply
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 
 
+def rom_id_for(info) -> str:
+    return known_rom_id(info.sha1) or f"{slug(info.title) or 'rom'}-{info.sha1[:8]}"
+
+
 def onboard(rom_path: Path, layout: str | None = None) -> str:
     rom_path = Path(rom_path)
     info = identify(rom_path)
-    rom_id = known_rom_id(info.sha1) or f"{slug(info.title) or 'rom'}-{info.sha1[:8]}"
+    rom_id = rom_id_for(info)
     d = paths.rom_dir(rom_id)
     for sub in ("rom", "extracted", "runs"):
         (d / sub).mkdir(parents=True, exist_ok=True)
