@@ -64,6 +64,18 @@ GROUPS: dict[str, dict[str, str]] = {
         "ask_user": "you are stuck: log a question for the user (with a screenshot) and notify them",
         "user_answer": "record the user's answer to an ask_user question, in the log and the ROM's wiki",
     },
+    "dev": {
+        "dev_give_item": "test runs only: add an item to the bag",
+        "dev_remove_item": "test runs only: take an item out of the bag",
+        "dev_set_money": "test runs only: set the money",
+        "dev_heal_party": "test runs only: heal the party, never the dead",
+        "dev_set_party_mon": "test runs only: rewrite a party member (level, exp, HP, status, moves, held item)",
+        "dev_add_party_mon": "test runs only: copy a party member into the first empty slot",
+        "dev_set_flag": "test runs only: set or clear an event flag",
+        "dev_set_var": "test runs only: set a saved game variable",
+        "dev_set_badges": "test runs only: own the first N badges",
+        "dev_warp": "test runs only: load a map with the player on a tile",
+    },
 }
 
 HABITS: list[str] = [
@@ -1432,6 +1444,12 @@ TOPICS: dict[str, dict] = {
                    "Name Pokemon by nickname; every slot and move index counts from 0: read the move list before typing a number.",
                    "Before an item errand, `walk_to` the tile: \"unreachable\" means a gate (Cut, water, a ledge); skip it.",
                    "Narrate as you go, not at the end."]}},
+    "dev": {"question": "How do I set up a test scenario (onboarding a ROM, a live check)?",
+            "tools": {t: d for t, d in GROUPS["dev"].items()},
+            "results": "The `nuz dev` cheats, for test runs only: each works only in an active run of story "
+                       "pipeline-tests and is refused anywhere else (result refused, reason; nothing read or written). "
+                       "Never inside a battle. done: the cheat's read-back values and `event` (a `cheat` event in the "
+                       "run's log). failed: a bridge or profile error; a write that may have landed is still logged."},
 }
 
 
@@ -1553,6 +1571,8 @@ def instructions() -> str:
     lines += rules_briefing(_active_rules()[0], "the rules as of server start, maybe not the current run's")
     lines.append("\nTools by group (each docstring starts with its group in brackets):")
     for g, tools in GROUPS.items():
+        if g == "dev":      # test-run cheats for the onboarding agent: kept out of every player's context (help("dev"))
+            continue
         lines.append(f"\n[{g}]")
         lines += [f"- {t}: {d}" for t, d in tools.items()]
     lines.append("\nHabits:")

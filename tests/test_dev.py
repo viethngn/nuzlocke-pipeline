@@ -191,7 +191,8 @@ def test_a_cheat_is_logged_as_a_user_event(session):
     assert ev["id"] == eid and ev["type"] == "cheat" and ev["source"] == "user" and ev["data"]["item"] == "Potion"
 
 
-def test_cheats_are_not_an_mcp_tool():
+def test_cheats_are_mcp_tools_only_as_dev_tools():
+    """D-385: the cheats are MCP tools named dev_* (gated like `nuz dev`), never under a play tool's name."""
     from pipeline import mcp_server
     names = {t.name for t in mcp_server.mcp._tool_manager.list_tools()}
     assert not any("cheat" in n or n in ("give_item_cheat", "set_money", "heal_party") for n in names)
