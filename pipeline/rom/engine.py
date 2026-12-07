@@ -1,10 +1,13 @@
-"""The engine build whose constants `pipeline/` keeps (plan ruling 7): a ROM on another build reads them wrong, so
-`nuz doctor` checks `profile.mechanics["engine"]` against `ENGINE` (`engine_mismatch`)."""
+"""The engine builds whose constants `pipeline/` keeps (plan ruling 7): data/ holds one file set per expansion version,
+picked by `profile.mechanics["engine"]` (read from the ROM's RHH header), plus the ROM's engine_patch.json. A ROM on a
+build without files reads them wrong, so `nuz doctor` refuses it (`engine_mismatch`). `ENGINE` is the default."""
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
+
+from pipeline.paths import rom_dir
 
 ENGINE = "pokeemerald-expansion 1.9.3"
 DATA_DIR = Path(__file__).resolve().parent / "data"
@@ -56,25 +59,71 @@ ENGINE_FACTS: dict[str, str] = {
 }
 
 
-def engine_data(name: str, layout: str | None = None) -> Path:
-    """The data file `name` of ENGINE, e.g. "move_effects" -> data/expansion_1_9_3_move_effects.json; layout "vanilla"
-    -> data/pokeemerald_<name>.json (pret pokeemerald constants)."""
+class EngineError(Exception):
+    pass
+
+
+def _version(engine: str) -> str:
+    """"pokeemerald-expansion 1.15.2" -> "1_15_2" when pipeline/ has that engine's data, else EngineError naming it
+    (never the nearest version)."""
+    v = engine.removeprefix("pokeemerald-expansion ").replace(".", "_")
+    if engine.startswith("pokeemerald-expansion ") and (DATA_DIR / f"layout_expansion_{v}.json").exists():
+        return v
+    raise EngineError(f"no engine data for {engine}")
+
+
+def _layout_engine(profile_or_layout) -> tuple[str | None, str]:
+    if profile_or_layout is None or isinstance(profile_or_layout, str):
+        return profile_or_layout, ENGINE
+    # a profile without a recorded engine reads ENGINE's files, as before (the doctor reports the missing record)
+    return profile_or_layout.layout, (getattr(profile_or_layout, "mechanics", None) or {}).get("engine") or ENGINE
+
+
+def engine_data(name: str, profile_or_layout=None) -> Path:
+    """The base data file `name`: layout "vanilla" -> data/pokeemerald_<name>.json (pret pokeemerald constants); else
+    the engine's, e.g. "move_effects" -> data/expansion_1_9_3_move_effects.json. A layout string or None reads ENGINE;
+    a profile reads its `mechanics.engine`. The ROM's engine patch is merged by `load_engine_data`."""
+    layout, engine = _layout_engine(profile_or_layout)
     if layout == "vanilla":
         return DATA_DIR / f"pokeemerald_{name}.json"
-    return DATA_DIR / f"expansion_{ENGINE.rsplit(' ', 1)[1].replace('.', '_')}_{name}.json"
+    return DATA_DIR / f"expansion_{_version(engine)}_{name}.json"
 
 
-def load_engine_data(name: str, layout: str | None = None) -> dict:
-    return json.loads(engine_data(name, layout).read_text())
+def merge(base: dict, patch: dict) -> dict:
+    """A dict value merges into the base dict key by key; any other value (a list too) replaces."""
+    out = dict(base)
+    for k, v in patch.items():
+        out[k] = merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
+
+
+def engine_patch(profile) -> dict:
+    """roms/<rom-id>/engine_patch.json: the hack's changes to its engine's base files ({} when none)."""
+    rom_id = getattr(profile, "rom_id", None)
+    p = rom_dir(rom_id) / "engine_patch.json" if rom_id else None
+    return json.loads(p.read_text()) if p and p.exists() else {}
+
+
+def load_engine_data(name: str, profile_or_layout=None) -> dict:
+    d = json.loads(engine_data(name, profile_or_layout).read_text())
+    if profile_or_layout is None or isinstance(profile_or_layout, str):
+        return d
+    return merge(d, engine_patch(profile_or_layout).get("data", {}).get(name, {}))
 
 
 def engine_mismatch(profile) -> str | None:
-    """None when the profile's engine is ENGINE, or vanilla pokeemerald on the vanilla layout; else what is wrong,
-    naming both."""
+    """None when pipeline/ has data for the profile's engine (an expansion version with files, or vanilla
+    pokeemerald on the vanilla layout); else what is wrong, naming it."""
     got = (profile.mechanics or {}).get("engine")
-    if got == ENGINE or (got == "pokeemerald" and getattr(profile, "layout", None) == "vanilla"):
+    if got == "pokeemerald" and getattr(profile, "layout", None) == "vanilla":
         return None
     if not got:
-        return (f"engine not recorded: profile.mechanics.engine is absent; the engine constants in pipeline/ are "
-                f"{ENGINE}'s (check the ROM's build, then record it)")
+        return (f"engine not recorded: profile.mechanics.engine is absent; pipeline/ has engine data for "
+                f"{ENGINE} and the other versions in pipeline/rom/data (check the ROM's build, then record it)")
+    if got.startswith("pokeemerald-expansion "):
+        try:
+            _version(got)
+            return None
+        except EngineError as e:
+            return f"{e}: pipeline/rom/data has no files for this version (generate them: scripts/gen_engine_data.py)"
     return f"engine mismatch: this ROM is built on {got}, the engine constants in pipeline/ are {ENGINE}'s"
