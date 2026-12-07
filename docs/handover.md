@@ -174,16 +174,37 @@ current: update it at the end of each play session or fix round.
   117 script misread).
 
 - Heart & Soul (`pokemon-hns-79ee6df0`, expansion 1.15.2, PR 2 of its slice):
-  - Play is on. A live `nuz discover` is still needed; the auto-onboarding session runs it. The review's list of what
-    live discover must confirm is in `.superpowers/sdd/2026-12-07-m6-expansion-1-15/final-review-pr2.md`.
+  - Play is on. A live `nuz discover` is still needed; the auto-onboarding session runs it. It must confirm:
+    - SaveBlock1 (`sb1.pos` 4, `sb1.location` 8 after the saveVersion shift; flags, vars, money, party 0x23C, bag
+      0x564) and SaveBlock2 (encryptionKey, prior 0xAC; playerName).
+    - Flags on a save with badges: badge flags 0x880-0x88F (write a `flag_signature.json`), received-HM flags 0x1F5
+      and 0x1F7, Exp. Share 0x968, the running flag.
+    - Bag: 6 pockets (Items, Medicine, Poke Balls, TM/HM, Berries, Key Items), the bag screen's tab order,
+      `balls_pocket`, gBagPosition.pocket.
+    - Battle RAM: gBattleMons stride 136, status1 0x50, Volatiles 0x54, otId 0x80; the Volatiles conditions (Sky Drop
+      is semiInvulnerable 5); gBattleWeather bits, Tailwind at side bit 4, gFieldStatuses, gBattleTypeFlags, the turn
+      counter.
+    - Battle prompts and text waits, including the swap-into-party prompt after a catch with a full party; doubles
+      target screens (a single-target move keeps the picker) and whether wild doubles happen.
+    - Trainers: the trainerbattle id at +3 on a real trainer; trainer sight with the follower present.
+    - The clock (gLocalTime / gTimeOfDay): no step reads it yet.
+    - Overworld: a live decode of a 640-metatile layout, the follower object (0xFE), the surf bit, the `creeping`
+      bit 7 in runningState.
+    - Walking: sideways-stairs landings (Routes 31, 42, 49, 50), slow movement on stairs, stair warps, the water north
+      arrow warp, north-blocked grass and cave, the Bike (Acro, no tricks).
+    - Field moves with no YES/NO, Waterfall's "done" on the first climb tile, a battle right after Rock Smash, the
+      party-menu unlocks (Flash 1, Surf 4, Fly 5, Dive 7, Waterfall 8), Rock Smash and Headbutt encounters.
+    - Mart sell divisor (expected 2), the PC, menus, naming, egg hatch, learn move, field poison, a real catch throw,
+      the WRAP id 13.
   - Encounter odds are per time of day (D-534): `area_info` shows each time's table. The clock is not read: `time_now`
     is null. The `clock` step is only a stub (D-538); build it to read the time.
   - Map layouts by version: H&S has 640 primary metatiles (`layoutVersion`, D-536). Sideways stairs land diagonally;
     walks and `step` model it, but no live walk has checked it yet (D-536, D-537).
   - Badge stat boosts (Gen 3): Attack x1.1 from badge 1, Sp. Atk from badge 7. The preview uses them; with badges
     unread they are in `could_be_up_to`. Defense, Sp. Def and Speed boosts are not modelled (safe side, D-538).
-  - Cut, Rock Smash, Strength and Waterfall run on A with no YES/NO; travel_to handles it. The rock_smash table is
-    also Headbutt trees' (`area_info` `rom_note`).
+  - Cut, Rock Smash, Strength and Waterfall run on A with no YES/NO. travel_to handles Cut, Rock Smash and Waterfall,
+    and checks the Rock Smash encounter first; Strength boulders are walls for planning. The rock_smash table is also
+    Headbutt trees' (`area_info` `rom_note`). `interact` on a tree or a rock starts that encounter with no stop.
   - Open, for the user (D-538): which gym's cap applies when the gym order is free (today: badge-flag order), and the
     cap after badge 16 (today it stays at 69).
   - Red is not read as a boss. The order of gyms 5-7 is not confirmed (three trainers each).
