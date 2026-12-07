@@ -4490,3 +4490,16 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   - Red (Mt. Silver) is not read as a boss: no rule marks him.
   - Gyms 5-7 fight three trainers each (418/420/421 and so on), so their gym order still needs confirmation.
 - **Refs:** pipeline/rom/extract/{story,scan}.py, roms/pokemon-hns-79ee6df0/anchors.json, tests/test_extract_1_15_scan.py
+
+### D-410 · 2026-12-08 · PR 1 close: final review fixes; play tools gated by PLAY_ENGINES until PR 2
+- **By:** claude (controller rulings, final whole-branch review)
+- **Scope:** milestone M6; rom:pokemon-hns-79ee6df0
+- **Decision:**
+  - `engine_mismatch` still accepts 1.15.2 (extraction and `nuz tables` need it). New `PLAY_ENGINES` in pipeline/rom/engine.py = {"pokeemerald-expansion 1.9.3", "pokeemerald"}: the engines whose play constants (ENGINE_FACTS modules) are ported. The doctor's `mechanics:engine` row (the play tools) uses `play_mismatch`: on another engine it says "play constants not yet ported to <engine>". PR 2 adds 1.15.2.
+  - Dive's gate is closed by design only when items.json has TM data (some item has `tm_move_name`) and none teaches Dive. Unread items leave Dive missing, so the HM-gate check FAILs.
+  - The HM-gate check text shows the closed-gate reasons after the missing list too (precedence fix). Seaglass and vanilla text is unchanged.
+  - Region-map `index` anchor (anchors.json): entries 0..index-1 must lie on the 28x15 region map (exp1152 src/region_map.c:42-43) with a NULL or valid name, and a map header must have mapsec `index`; else the table is refused with the reason.
+  - Cleanups: one bitfield reader (`tables._bf`); public `has_engine_files` replaces three copies and the private `_PREFIX` imports; trainer mons read the layout's `party_mon` offsets; `find_wild_headers_layout` returns a reason instead of asserting; `load_layout` wraps an `engine_patch` EngineError as LayoutError; base 1.15.2 facts cite exp1152, not the hns tree.
+- **Why:** final review of PR 1. A green doctor on H&S would send the player into 1.9.3 play constants. Dive closed on unread data passed a check on nothing.
+- **Cost if wrong / revisit when:** PR 2 must add 1.15.2 to PLAY_ENGINES once the play constants are ported. The 28x15 bound is the expansion's; a hack with a bigger region map would be refused (the reason names it).
+- **Refs:** pipeline/rom/{engine,doctor,layout,tables,charmap}.py, pipeline/rom/extract/{reach,maps,trainers,encounters,items,battle_script,battle_text,battle_facts,species}.py, tests/test_{doctor,extract_1_15_scan,extract_maps,item_effects}.py, docs/handover.md

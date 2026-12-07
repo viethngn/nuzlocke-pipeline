@@ -213,6 +213,16 @@ def test_several_game_clear_maps_and_no_rule_pick_no_league(monkeypatch):
     f = st.boss_facts(rom, prof, [], [], None)
     assert f["league_map"] is None and f["champion"] == [] and "2 GameClear maps" not in f["league_basis"]
     assert st.boss_facts(rom, prof, [], [], None, {"league_map": "2.0"})["league_map"] == "2.0"
+    # two GameClear maps a battle script warps to: still no league, and the basis names both
+    scripts |= {0x300: [Cmd(0, 0x39, "warp", [1, 0, 0, 0, 0], 8)], 0x400: [Cmd(0, 0x39, "warp", [2, 0, 0, 0, 0], 8)]}
+    monkeypatch.setattr(graph, "event_scripts", lambda r, p, m: [{"map": "1.0", "script": 0x100},
+                                                                {"map": "2.0", "script": 0x200},
+                                                                {"map": "3.0", "script": 0x300},
+                                                                {"map": "3.1", "script": 0x400}])
+    events = [{"type": "trainer_battle", "trainer": t, "script": f"0x{s:X}", "map": m}
+              for t, s, m in ((1, 0x300, "3.0"), (2, 0x400, "3.1"))]
+    f = st.boss_facts(rom, prof, [], events, None)
+    assert f["league_map"] is None and f["champion"] == [] and "2 GameClear maps" in f["league_basis"]
 
 
 @needs_rom
@@ -265,3 +275,39 @@ def test_a_renamed_bike_that_rides_mach_never_closes_the_gate():
     # no bike item found by the engine ids: no rule, the gate stays missing
     ctx = _bike_ctx({5: 0}, {5: "Bike"}, {5})
     assert _closed_in_rom(ctx, ["Mach Bike"]) == {}
+
+
+def test_dive_closes_only_when_the_tm_data_was_read():
+    from pipeline.rom.extract.reach import _closed_in_rom
+    ctx = lambda items: SimpleNamespace(profile=HNS_PROFILE, data={"items": items})     # noqa: E731
+    assert _closed_in_rom(ctx(None), ["Dive"]) == {}                         # items.json not written
+    assert _closed_in_rom(ctx({"1": {"id": 1, "name": "Potion"}}), ["Dive"]) == {}   # no TM data
+    tms = {"1": {"id": 1, "tm_move_name": "Surf"}}
+    assert "Dive" in _closed_in_rom(ctx(tms), ["Dive"])
+    assert _closed_in_rom(ctx(tms | {"2": {"id": 2, "tm_move_name": "Dive"}}), ["Dive"]) == {}
+
+
+def test_a_trainer_mon_is_read_at_the_layouts_party_mon_offsets():
+    from pipeline.rom.extract.trainers import _decode_mon
+    P = {"nickname": 0, "evs": 4, "ivs": 8, "moves": 12, "species": 22, "held_item": 20, "ability": 24, "level": 27,
+         "nature": [26, 0, 5]}                       # species and item swapped, level and nature moved
+    data = bytearray(0x100 + 32)
+    struct.pack_into("<4H", data, 0x100 + 12, 33, 0, 0, 0)
+    struct.pack_into("<HHH", data, 0x100 + 20, 7, 25, 0)
+    data[0x100 + 26], data[0x100 + 27] = 3, 12
+    named = lambda kind, x: f"{kind} {x}"          # noqa: E731
+    lk = SimpleNamespace(species_name=lambda sp: f"sp {sp}", named=named, abilities=lambda sp: None,
+                         learnset=lambda sp: [])
+    ctx = SimpleNamespace(rom=RomImage.from_bytes(bytes(data)), profile=SimpleNamespace(mechanics={}),
+                          report=SimpleNamespace(undecoded=lambda *a: None))
+    m = _decode_mon(ctx, lk, ROM_BASE + 0x100, P)
+    assert (m["species"], m["item"], m["level"], m["nature"], m["moves"]) == (25, 7, 12, "Adamant", [33])
+
+
+@needs_rom
+def test_the_region_map_index_anchor_holds_on_hns_and_a_wrong_index_is_refused():
+    from pipeline.rom.extract.maps import find_region_map_names
+    rom = RomImage(ROM_FILES[0])
+    names = json.loads((rom_dir(HNS) / "anchors.json").read_text())["region_map_names"]["names"]
+    assert find_region_map_names(rom, names, 63)["addr"] == 0x08D55DEC
+    assert "off the 28x15 region map" in find_region_map_names(rom, names, 70)["not_found"]

@@ -314,6 +314,7 @@ def build_sources(events: list[dict], areas) -> dict[int, list[dict]]:
 # in any struct field; they are read from the item's own description text, but only for items whose
 # battleUsage confirms the category. Anything else decodes to {} (never guessed).
 # `effect_source` records where each key came from.
+# The EFFECT_ITEM_* / ITEM_USE_* numbers are 1.15.2's too (tests/test_item_effects.py checks the headers).
 
 _STAT_RE = r"(Sp\. ?Atk|Sp\. ?Def|Attack|Defense|Speed|HP)"
 _STATUS_ORDER = ("poison", "burn", "freeze", "sleep", "paralysis", "confusion", "infatuation")

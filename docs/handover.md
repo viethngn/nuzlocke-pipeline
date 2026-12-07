@@ -1,9 +1,9 @@
-# Handover: development and live play (written 2026-11-30, updated 2026-12-01 after tides-05, 2026-12-07 for M6 slice 1 and its cheat-driven live check)
+# Handover: development and live play (written 2026-11-30, updated 2026-12-01 after tides-05, 2026-12-07 for M6 slice 1 and its cheat-driven live check, 2026-12-08 for the expansion 1.15.2 slice PR 1)
 
 Read this first in any fresh session on this repo, whether it builds the pipeline or runs a real Nuzlocke run. It
 collects the method, the rules and the lessons of tides-01 to tides-04 and fix rounds 1 to 6. Sections 2-3 and 5-7
 are for live play; sections 9-12 are for development; sections 4 and 8 apply to both. The details behind each line
-are in `docs/decision-log.md` (D-001 to D-231) and `docs/live-run-notes.md` (items 1 to 400). Keep this file
+are in `docs/decision-log.md` (D-001 to D-410; next free: D-411) and `docs/live-run-notes.md` (items 1 to 400). Keep this file
 current: update it at the end of each play session or fix round.
 
 ## 1. Where things stand
@@ -20,6 +20,13 @@ current: update it at the end of each play session or fix round.
   `roms/emerald-us-f3ae0881` is onboarded end to end: extraction passes, doctor 54/54 after four live rounds on test
   run `vanilla-live-1`, and the play tools were checked live, including Fly, egg hatch and doubles via test cheats
   (D-379; section 7 lists what is left).
+- **M6 expansion 1.15.2 slice (D-400..D-410), branch `claude/expansion-1-15-c0bcb1`:** spec
+  `docs/superpowers/specs/2026-12-07-m6-expansion-1-15-design.md`, plan
+  `docs/superpowers/plans/2026-12-07-m6-expansion-1-15.md`. PR 1 is done: engine detection, the 1.15.2 data files,
+  tables and extraction. Test ROM: Pokémon Heart & Soul, id `pokemon-hns-79ee6df0`. Its extraction: 44 PASS, 0 FAIL,
+  4 N/A. The N/A lines: the field-move rule (Task 10); caps (B_LEVEL_CAP_TYPE is LEVEL_CAP_NONE); sb1.vars and
+  trades (they wait for a live `nuz discover`). Seaglass and vanilla extract the same as before. Next: PR 2, the play
+  side.
 - ROM: Pokémon Seaglass 3.0, id `seaglass-3.0-b9f4d332` (pokeemerald-expansion 1.9.3, English, Emerald base).
 - Story `tides`: attempts 1-2 abandoned, 3 lost, tides-04 lost at Winona, **tides-05 lost at Winona** (5 badges, 9
   dead: 3 at Norman, then a white-out to a +6 Dragon Dance Altaria; story log complete, `run_end` e009389). Next real
@@ -156,6 +163,18 @@ current: update it at the end of each play session or fix round.
   `nuz extract --only` truncating the extraction report: always run a full `uv run nuz extract <rom-id>`, a Route
   117 script misread).
 
+- Heart & Soul (`pokemon-hns-79ee6df0`, expansion 1.15.2, PR 1 of its slice):
+  - The play tools are not ready on it until PR 2. `nuz doctor` says so: "play constants not yet ported".
+  - Encounter odds per time of day: the lookups add the times together (Task 10).
+  - Caps after the Johto league go down, then up again. Badges 9-16 after the league need the play-side rule
+    (Task 10).
+  - Red is not read as a boss. The order of gyms 5-7 is not confirmed (three trainers each).
+  - The Mach Bike and Dive gates are closed on purpose: H&S has no Mach Bike and no Dive HM.
+  - A live `nuz discover` is still needed. The auto-onboarding session runs it.
+  - Every vanilla re-extract drops the "pret symbols" evidence line from the Emerald `profile.json`. This is older
+    than the slice: the battle_script step replaces the Symbol's evidence instead of adding to it. Restore the file
+    with `git show HEAD:roms/emerald-us-f3ae0881/profile.json > roms/emerald-us-f3ae0881/profile.json`.
+
 ## 8. Techniques that worked (for fixes and checks)
 - Live checks run the tools from a `git archive HEAD` snapshot with a small driver, on a test run. Run the snapshot
   with `PYTHONPATH=.`, or `uv run python` imports the live package and the check proves nothing (item 307).
@@ -196,6 +215,16 @@ current: update it at the end of each play session or fix round.
 - `pipeline/rom/layout.py` + `pipeline/rom/data/layout_{expansion_1_9_3,pokeemerald}.json`: struct offsets per base.
   `pipeline/rom/symbols.py`: pret symbols, `PRET_ALIASES`, `pret_tiebreak`. Engine data files per layout:
   `engine_data(name, layout)` in `pipeline/rom/engine.py`.
+- `pipeline/rom/engine.py`: engines and their data. `EXPANSION_LAYOUTS` lists each expansion version with files.
+  `engine_data` / `load_engine_data(name, profile)` read a base data file, with the ROM's patch merged in.
+  `engine_patch` reads the patch, `merge` merges it. `has_engine_files` says if a version has files.
+  `PLAY_ENGINES` lists the engines whose play constants are ported (the doctor gates the play tools on it).
+- `pipeline/rom/layout.py` `engine_of`: the engine from the ROM's RHH header. `tables.from_layout`: true for an
+  expansion ROM on a newer version with its own files (offsets come from its layout).
+- `pipeline/rom/data/expansion_1_15_2_*` and `layout_expansion_1_15_2.json`: the 1.15.2 base files (upstream only).
+  `scripts/gen_engine_data.py` makes them from the source tree.
+- Per ROM: `engine_patch.json` (the hack's changes to its engine's base files) and `anchors.json` (keys:
+  `region_map_names`, `trainer`, `wild`, `story`).
 
 ## 11. Commands
 - Tests: `uv run pytest -q` (about 1 minute; live tests are excluded by default). Live tests: `uv run pytest -m live`
@@ -232,3 +261,6 @@ current: update it at the end of each play session or fix round.
   `battle_bag`, `bag` and `mart` run after it; `flags` needs a hand-written `roms/<rom-id>/flag_signature.json`;
   `naming_screen` takes about 13 minutes and needs a freshly opened keyboard; `field_menus` needs open ground (the
   player must turn in place). Playing agents run on Sonnet (the user's call).
+- **Adding a new expansion version:** make the base files with `scripts/gen_engine_data.py` from the upstream tag.
+  Then make the hack's patch with `--base`. Hack facts go in `engine_patch.json` or `anchors.json`, never in
+  `pipeline/`. ROM tests skip without the ROM: link it under `roms/<rom-id>/rom/`.

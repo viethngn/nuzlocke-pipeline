@@ -142,3 +142,16 @@ def test_patch_for_another_base_is_refused(tmp_path, monkeypatch):
     with pytest.raises(EngineError, match=f"{E1152}.*{ENGINE}|{ENGINE}.*{E1152}"):
         load_engine_data("script_cmds", _p(ENGINE, rom_id="x"))
     assert load_engine_data("script_cmds", _p(E1152, rom_id="x"))["cmds"]
+
+
+def test_a_patch_for_another_engine_is_a_layout_error(monkeypatch):
+    import pipeline.rom.layout as lay
+    from pipeline.rom.engine import has_engine_files
+
+    def bad(_p):
+        raise EngineError("patches 1.9.3")
+    monkeypatch.setattr(lay, "engine_patch", bad)
+    with pytest.raises(lay.LayoutError, match="patches 1.9.3"):
+        lay.load_layout(_p(E1152))
+    assert has_engine_files(E1152) and not has_engine_files("pokeemerald-expansion 1.12.0") \
+        and not has_engine_files("pokeemerald") and not has_engine_files(None)

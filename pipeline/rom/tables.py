@@ -17,7 +17,7 @@ import struct
 from dataclasses import dataclass, field
 
 from pipeline.rom.charmap import REPLACEMENT, decode_text, encode_text
-from pipeline.rom.engine import _PREFIX, ENGINE, EXPANSION_LAYOUTS, engine_data, load_engine_data
+from pipeline.rom.engine import ENGINE, engine_data, has_engine_files, load_engine_data
 from pipeline.rom.evo_methods import EVO_LEVEL, EVO_NONE
 from pipeline.rom.layout import LayoutSpec, load_layout
 from pipeline.rom.profile import Profile
@@ -350,7 +350,7 @@ def from_layout(profile) -> bool:
     `nuz doctor` reports a version without files)."""
     engine = (getattr(profile, "mechanics", None) or {}).get("engine") or ENGINE
     return getattr(profile, "layout", None) == "expansion" and engine != ENGINE \
-        and engine.removeprefix(_PREFIX) in EXPANSION_LAYOUTS
+        and has_engine_files(engine)
 
 
 def _bf(rom: RomImage, a: int, f) -> int:

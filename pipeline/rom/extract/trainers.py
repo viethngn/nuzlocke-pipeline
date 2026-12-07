@@ -12,7 +12,7 @@ import zlib
 from pipeline.battle.state import NATURES
 from pipeline.rom.charmap import decode_text, encode_text
 from pipeline.rom.symbols import rom_symbols
-from pipeline.rom.tables import _display, _occurrences, _rom_bytes, find_name_table, from_layout
+from pipeline.rom.tables import _bf, _display, _occurrences, _rom_bytes, find_name_table, from_layout
 from pipeline.world.rom_image import ROM_BASE, RomImage
 
 # Trainer entry, 36 bytes. Same field order as 1.9.3 (aiFlags is u32 here, partySize last), but
@@ -322,18 +322,23 @@ def default_moves(learnset: list[tuple[int, int]], level: int) -> list[int]:
     return moves
 
 
-def _decode_mon(ctx, lk: _Lookup, a: int, layout: bool = False) -> dict | None:
-    rom = ctx.rom
+_M_LAYOUT = {"nickname": M_NICK, "evs": M_EVS, "ivs": M_IVS, "moves": M_MOVES, "species": M_SPECIES,
+             "held_item": M_ITEM, "ability": M_ABILITY, "level": M_LEVEL, "nature": [M_NATURE, 0, 5]}
+
+
+def _decode_mon(ctx, lk: _Lookup, a: int, P: dict | None = None) -> dict | None:
+    """One TrainerMon at a: offsets from the layout's party_mon P when given, else 1.9.3's (the M_* constants)."""
+    rom, layout, o = ctx.rom, P is not None, P or _M_LAYOUT
     b = rom.bytes_at(a, M_STRIDE)
-    nick, evs, ivw = struct.unpack_from("<III", b, 0)
-    moves = [m for m in struct.unpack_from("<4H", b, M_MOVES) if m]
-    sp, item, ability = struct.unpack_from("<3H", b, M_SPECIES)
-    level = b[M_LEVEL]
+    nick, evs, ivw = (struct.unpack_from("<I", b, o[k])[0] for k in ("nickname", "evs", "ivs"))
+    moves = [m for m in struct.unpack_from("<4H", b, o["moves"]) if m]
+    sp, item, ability = (struct.unpack_from("<H", b, o[k])[0] for k in ("species", "held_item", "ability"))
+    level = b[o["level"]]
     sname = lk.species_name(sp)
     if sname is None or not 1 <= level <= 100:
         ctx.report.undecoded("trainer_mon", a, f"species {sp} level {level}: not a valid party mon")
         return None
-    nature = b[M_NATURE] & NATURE_BITS
+    nature = _bf(rom, a, o["nature"])
     # 1.15.2 fills ball, friendship, gender, tera and dynamax level by default (not decoded): only 1.9.3 checks them
     if nick or evs or (not layout and (any(b[i] for i in M_TAIL if i != M_NATURE) or b[M_NATURE] & ~NATURE_BITS)) \
             or nature >= len(NATURES):
@@ -429,7 +434,7 @@ def decode_trainers(ctx) -> list[dict]:
             decode = lambda q: _decode_vanilla_mon(ctx, lk, q, flags, P)     # noqa: E731
         else:
             msize = P["size"] if layout else M_STRIDE      # 1.15.2: 36 bytes, the first 32 as 1.9.3's (tags after)
-            decode = lambda q: _decode_mon(ctx, lk, q, layout)     # noqa: E731
+            decode = lambda q: _decode_mon(ctx, lk, q, P if layout else None)     # noqa: E731
         party: list[dict] = []
         if n and (not msize or ptr % 4 or not rom.contains(ptr, n * msize)):
             ctx.report.undecoded("trainer_party", a + T["party"],
@@ -456,7 +461,7 @@ def decode_trainers(ctx) -> list[dict]:
         party, ptr = party_of(i, b, a)
         name = _display(decode_text(b[T["name"]:T["name"] + T["name_len"]])).strip()
         if layout:      # bitfields [byte, bit, width]; battleType 1 = TRAINER_BATTLE_TYPE_DOUBLES (data.h:88)
-            female, double = _bits(b, T["gender"]) == 1, _bits(b, T["battle_type"]) == 1
+            female, double = _bf(rom, a, T["gender"]) == 1, _bf(rom, a, T["battle_type"]) == 1
             ai = struct.unpack_from("<Q", b, T["ai_flags"])[0]
         else:
             female, double = bool(b[T["music_gender"]] & F_TRAINER_FEMALE), bool(b[T["double_battle"]] & 1)
@@ -477,11 +482,6 @@ def decode_trainers(ctx) -> list[dict]:
                     tr.setdefault("difficulty", {})[dname] = {"party": party_of(i, rb, ra)[0]}
         out.append(tr)
     return out
-
-
-def _bits(b: bytes, spec: list[int]) -> int:
-    byte, bit, width = spec
-    return b[byte] >> bit & ((1 << width) - 1)
 
 
 def run_trainers_step(ctx) -> None:

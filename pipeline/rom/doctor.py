@@ -3,7 +3,8 @@
 
 Requirement keys: ``symbol:NAME``, ``layout:NAME``, ``mode:NAME`` (mode_signatures), ``battle_sig:NAME``,
 ``table:NAME`` (rom_tables), ``mechanics:NAME``, ``extracted:FILE`` (roms/<id>/extracted/FILE.json).
-``mechanics:engine`` holds only when pipeline/ has data files for the profile's engine (engine.engine_mismatch).
+``mechanics:engine`` holds only when pipeline/ has data files for the profile's engine and its play constants
+are ported (engine.play_mismatch, PLAY_ENGINES).
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ import json
 from pipeline import paths
 from pipeline.battle.catch import BAG_SYMBOLS
 from pipeline.battle.switch import NEEDS_SYMBOLS as SWITCH_SYMBOLS
-from pipeline.rom.engine import engine_mismatch
+from pipeline.rom.engine import play_mismatch
 from pipeline.rom.profile import load_profile
 
 CORE = ["symbol:gSaveBlock1Ptr", "symbol:sb1.pos", "symbol:sb1.location", "symbol:gPlayerParty",
@@ -269,7 +270,7 @@ def _has(profile, key: str, rom_id: str) -> bool:
     if kind == "table":
         return bool(profile.rom_tables.get(name))
     if key == "mechanics:engine":
-        return engine_mismatch(profile) is None
+        return play_mismatch(profile) is None
     if kind == "mechanics":
         return name in profile.mechanics
     if kind == "extracted":
@@ -309,7 +310,7 @@ def diagnose(rom_id: str, tools: list[str] | None = None) -> dict:
         if not ok:
             run_kind = ((profile.mechanics or {}).get("run") or {}).get("kind")
             if key == "mechanics:engine":
-                r["why"] = engine_mismatch(profile)
+                r["why"] = play_mismatch(profile)
             elif key == "layout:AutoRun" and run_kind in ("hold_b", "none"):
                 r["why"] = f"not applicable: mechanics.run.kind is {run_kind!r} (no auto-run toggle)"
             elif key.startswith("extracted:"):
