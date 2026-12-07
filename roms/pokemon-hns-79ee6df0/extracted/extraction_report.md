@@ -1,0 +1,716 @@
+# Extraction report
+
+## Needs confirmation
+
+- badge 5's script (0x083C277B) fights [418, 420, 421]; gym order needs confirming
+- badge 6's script (0x083BF006) fights [414, 416, 417]; gym order needs confirming
+- badge 7's script (0x083C3215) fights [410, 412, 413]; gym order needs confirming
+- badge 8's script (0x083EAB6D) fights no trainer; gym order needs confirming
+- gym order is incomplete (fewer than 8 decoded badge events); confirm it
+- gym leader Falkner (trainer 403) has no matching badge event
+- gym leader Bugsy (trainer 405) has no matching badge event
+- gym leader Whitney (trainer 407) has no matching badge event
+- gym leader Morty (trainer 409) has no matching badge event
+- gym leader Pryce (trainer 411) has no matching badge event
+- gym leader Pryce (trainer 412) has no matching badge event
+- gym leader Pryce (trainer 413) has no matching badge event
+- gym leader Jasmine (trainer 415) has no matching badge event
+- gym leader Jasmine (trainer 416) has no matching badge event
+- gym leader Jasmine (trainer 417) has no matching badge event
+- gym leader Chuck (trainer 419) has no matching badge event
+- gym leader Chuck (trainer 420) has no matching badge event
+- gym leader Chuck (trainer 421) has no matching badge event
+- gym leader Falkner (trainer 631) has no matching badge event
+- gym leader Bugsy (trainer 632) has no matching badge event
+- gym leader Whitney (trainer 633) has no matching badge event
+- gym leader Morty (trainer 634) has no matching badge event
+- gym leader Chuck (trainer 635) has no matching badge event
+- gym leader Jasmine (trainer 636) has no matching badge event
+- gym leader Pryce (trainer 637) has no matching badge event
+- gym leader Brock (trainer 639) has no matching badge event
+- gym leader Ltsurge (trainer 640) has no matching badge event
+- gym leader Janine (trainer 641) has no matching badge event
+- gym leader Sabrina (trainer 642) has no matching badge event
+- gym leader Blaine (trainer 643) has no matching badge event
+- gym leader Blue (trainer 644) has no matching badge event
+- gym leader Misty (trainer 651) has no matching badge event
+- gym leader Erika (trainer 652) has no matching badge event
+- segment caps do not strictly increase: 11, 16, 21, 25, 31, 36, 33, 66, 63, 60, 62, 66, 64, 67, 69, 93, 95, 56
+- no team leaders or admins: profile.json mechanics.boss_classes ({team_leader: [class ids], team_admin: [class ids]}) is not set
+- area order is a heuristic (first segment reached: highest trainer level on the area's maps (not gym/boss maps), else highest land/cave level; then that level, then map-section id); confirm or reorder profile.json -> area_order
+
+## Checks
+
+- PASS map anchor New Bark Town
+- PASS map anchor Route 29
+- PASS trainer anchor Falkner is a Leader with a party
+- PASS every trainer after id 0 has a party: 0 without
+- PASS Route 29 land has Pidgey and Sentret: Hoothoot, Hoppip, Pidgey, Rattata, Sentret
+- PASS Route 29 land chances sum to 100: day: 100, night: 100
+- PASS starter table found: sStarterMon at 0x08d695cc: species [152, 155, 158], level 5 (prior); gift_mon choices emitted where a script sets FLAG_SYS_POKEMON_GET (0x890); three u16 species at 0x08d695cc, the only run of them within 0x40 bytes of starter_choose.c's ball (0x08d695f8) and label (0x08d695ec) coordinate tables that a literal-pool word references
+- PASS flag bases from the profile: trainer flags 0x500, system flags 0x890: the engine data's TRAINER_FLAGS_START and FLAG_SYS_POKEMON_GET (with the ROM's engine patch), compiled from the ROM's source
+- FAIL each badge flag set by exactly one script, a trainer battle's: 0x887: its script 0x083EAB6D on map 24.32 starts no trainer battle
+- PASS map scan covered every map: 0 maps failed
+- PASS teachableLearnset @0x9c is the layout's
+- PASS Torchic level-up has Scratch and Growl
+- PASS Torchic has TM/HM moves
+- PASS species.json non-empty
+- PASS growth_rate @+0x15 matches 10 known species
+- PASS exp_yield @+0xa matches 6 known species
+- PASS world graph obstacle scripts found: cut, rock_smash, strength
+- FAIL field-move rule read from the obstacle scripts: no single rule: the obstacle scripts' checks are ['checkitem+checkpartymove', 'checkpartymove']
+- PASS league from scripts: Champion [441, 442, 649], Elite Four [431, 464, 650] (Hall of Fame map: the one whose script calls special GameClear)
+- PASS rival starter variants tagged: 21 of 21 rival fights name the player's starter
+- FAIL caps vs ROM: cap table not found
+- PASS Exp. Share kind decoded (flag found for a key item): Exp. Share (item 461) is a key item; field-use function 0x0816d655 calls 0x080cb098 (IsGen6ExpShareEnabled = FlagGet(0x968) via 0x0811e8d4) and later 0x0811e81c(0x968) (FlagToggle): I_EXP_SHARE_FLAG = 0x968
+- PASS field poison decoded: EventScript_FieldPoison at 0x083356ed is loaded from 0x08137a9c: the step code is compiled (OW_POISON_DAMAGE < GEN_5)
+- PASS Exp. Candy exp table known (ROM, or a measured one kept): Exp. Candy field-use function 0x0816E025 stores callback 0x081A34E5, which reads 0x087E5F00 as a table indexed by hold_param - 1 at 0x081A3792, 0x081A37CC: the only such table within 0x600 bytes holding 5 increasing u32 <= 1640000
+- PASS Poké Ball priced, in the balls pocket, Master Ball free
+- PASS Leftovers hold effect LEFTOVERS
+- PASS Choice Band hold effect CHOICE_BAND
+- PASS X Attack battle usage equals X Defense and is non-zero
+- PASS every shop item has a shop source
+- PASS item effect anchor: Potion heals 20 (hold_param, battle_usage 1)
+- PASS item effect anchor: Antidote cures poison only (battle_usage 2 + description)
+- PASS item effect anchor: Full Heal cures every status (battle_usage 2 + description)
+- PASS item effect anchor: Revive is half, Max Revive full (battle_usage 9 + description)
+- PASS item effect anchor: X Attack raises Atk (battle_usage 4, hold_param 2, +2 in Gen 7+ else +1)
+- PASS item effect anchor: Rare Candy is level_up (description)
+- PASS MOVE_TARGET enum names match the engine data (anchor moves): Tackle (move 33) target TARGET_SELECTED, expected TARGET_SELECTED; Counter (move 68) target TARGET_DEPENDS, expected TARGET_DEPENDS; Acupressure (move 367) target TARGET_USER_OR_ALLY, expected TARGET_USER_OR_ALLY; Outrage (move 200) target TARGET_RANDOM, expected TARGET_RANDOM; Rock Slide (move 157) target TARGET_BOTH, expected TARGET_BOTH; Swords Dance (move 14) target TARGET_USER, expected TARGET_USER; Earthquake (move 89) target TARGET_FOES_AND_ALLY, expected TARGET_FOES_AND_ALLY; Spikes (move 191) target TARGET_OPPONENTS_FIELD, expected TARGET_OPPONENTS_FIELD; Helping Hand (move 270) target TARGET_ALLY, expected TARGET_ALLY; Haze (move 114) target TARGET_FIELD, expected TARGET_FIELD
+- PASS MoveInfo power/type/category/pp/priority offsets (anchor moves): 12 of 12 anchor moves match (need more than half)
+- PASS places: pokemon centers found: 28 centers
+- PASS places: every center has a PC: 28 PC tiles in 28 centers
+- PASS start node found: start = node 0.11:2 (largest land region, 758 tiles) on map 0.11, the first map of area route-29, the first in the level-based order
+- FAIL every HM gate has an HM item: Dive, Mach Bike
+- FAIL fly destinations found: 0 runs of >= 8 {group, num, heal} entries whose map has mapsec 0, 1, 2...: []
+- N/A sb1.vars from the variable functions' literal pools: needs gSaveBlock1Ptr and sb1.flags in the profile (live discovery); no sb1.vars symbol written; owner: live discover: `nuz discover <rom-id> --only saveblock` (gSaveBlock1Ptr), then `--only flags` (sb1.flags)
+- PASS battle string table found by its reader: the only run of exactly 698 string-or-NULL words (STRINGID_COUNT) read as `lsl #2; ldr [table]`, indexed by the id directly (at 0x0808D97E, 0x08132E10, 0x08132E50, 0x08133750, 0x08133A14)
+- PASS every battle string our code reads has a template
+- PASS rotating gate tables and puzzles found by content: config word 0x02038140 (the one EWRAM literal beside the arm layout's 3 literals); 4 loader pick(s) at 0x081FB45C, 0x081FB494, 0x081FB5F2, 0x081FB608; map key 0x002C (44.0, config 0x08D58540): no map group 44 in this ROM's map table, so no puzzle on its maps; map key 0x083C (60.8, config 0x08D58580): no map group 60 in this ROM's map table, so no puzzle on its maps; config 0x08D585B8 loaded at 0x081FB6C2 lies inside config 0x08D58580: that puzzle's; config 0x08D585B8 loaded at 0x081FB7FA lies inside config 0x08D58580: that puzzle's
+- PASS battle prompt commands from the battle script's command table: gBattleScriptingCommandsTable 0x084816F8: the only table with >= 256 Thumb pointers dispatched as `ldr =X; ldr [X]; ldrb; ldr =table; lsl #2; ldr [rA, rT]` (at 0x080C754A); X = gBattlescriptCurrInstr 0x02000128; opcodes = the table slots in the engine's command order (data/expansion_1_15_2_battle_script_cmds.json): yesnobox 0x66 -> 0x080AE8E4, yesnoboxlearnmove 0x59 -> 0x080AEC68, yesnoboxstoplearningmove 0x5A -> 0x080AEA7C, trygivecaughtmonnick 0xD5 -> 0x080AE168; endselectionscript 0x43 (the forfeit box: text rule); each prompt handler's pool holds gBattlescriptCurrInstr; gBattleCommunication 0x020001BC: the one RAM word both yesnobox and trygivecaughtmonnick read a byte of at +0 (the state), and yesnobox at +1 (the cursor); gBattleScripting 0x020000E8, learnMoveState at +0x1F: the one RAM word and offset both yesnoboxlearnmove and yesnoboxstoplearningmove read a byte at; state 1 = the yes/no input in all four (1.15.2 src/battle_script_commands.c Cmd_yesnobox, Cmd_yesnoboxlearnmove, Cmd_yesnoboxstoplearningmove, Cmd_trygivecaughtmonnick)
+- N/A in-game trade table from GetInGameTradeSpeciesInfo's pool: gSpecialVars: needs gSaveBlock1Ptr in the profile (live discovery); a trade is judged as before (a loan); owner: live discover: `nuz discover <rom-id> --only saveblock` (gSaveBlock1Ptr)
+
+## Notes
+
+- placeholder trainers (party size 0) inside the table: [330]
+- wild variants 24.78: map 24.78 (Mt. Silver) has 3 encounter headers; all kept under 'variants', index 0 = default
+- hidden_item flags are FLAG_HIDDEN_ITEMS_START (0x1f4, a 1.9.3 prior, not anchored in this ROM) + the bg event's id: marked flag_basis "prior"
+- script warps: 239 edges from 339 warp commands (gate story), + 0 rides (the player hidden on a map and shown on another); crossing map sections: Route 13 0.53 -> Melemele Isle 25.2; Vermilion City 15.3 -> Southern Island 30.34; Vermilion City 15.3 -> Faraway Island 30.36; Vermilion City 15.3 -> Birth Island 30.38; Vermilion City 15.3 -> Battle Frontier 30.40; Vermilion City 15.3 -> S.S. Aqua 30.8; Indigo Plateau 21.0 -> New Bark Town 0.0; Slowpoke Well 24.11 -> Azalea Town 4.2; Poni Isle 25.0 -> Akala Isle 25.1; Poni Isle 25.0 -> Melemele Isle 25.2; Poni Isle 25.0 -> Ula'Ula Isle 26.12; Akala Isle 25.1 -> Poni Isle 25.0; Akala Isle 25.1 -> Melemele Isle 25.2; Akala Isle 25.1 -> Ula'Ula Isle 26.12; Melemele Isle 25.2 -> Route 13 0.53; Melemele Isle 25.2 -> Poni Isle 25.0; Melemele Isle 25.2 -> Akala Isle 25.1; Melemele Isle 25.2 -> Ula'Ula Isle 26.12; Ula'Ula Isle 26.12 -> Poni Isle 25.0; Ula'Ula Isle 26.12 -> Akala Isle 25.1; Ula'Ula Isle 26.12 -> Melemele Isle 25.2; S.S. Aqua 30.8 -> Vermilion City 15.3; 30.87 30.87 -> Viridian City 30.94; 30.88 30.88 -> Viridian City 30.94; 30.89 30.89 -> Viridian City 30.94; 30.90 30.90 -> Viridian City 30.94; 30.91 30.91 -> Viridian City 30.94; 30.92 30.92 -> Viridian City 30.94; Goldenrod City 5.14 -> Saffron City 18.2; Ecruteak City 6.7 -> Tin Tower 24.40; Olivine City 7.8 -> Vermilion City 15.3; Olivine City 7.8 -> Southern Island 30.34; Olivine City 7.8 -> Faraway Island 30.36; Olivine City 7.8 -> Birth Island 30.38; Olivine City 7.8 -> Battle Frontier 30.40; Olivine City 7.8 -> S.S. Aqua 30.8
+- layout swaps (setmaplayoutindex): unconditional, the map built from that layout: none; conditional, base layout plus conditional doors: 17.15 layout 817, 17.15 layout 818, 17.6 layout 814, 17.6 layout 816, 24.23 layout 929, 24.23 layout 932, 24.49 layout 1105, 24.49 layout 1106, 24.79 layout 961, 24.79 layout 962, 5.26 layout 900, 5.26 layout 901
+- world graph dropped 6 script_warp edge(s): bad_warp_dest (e.g. Ice Path 24.25 at [49, 25] no map 34.14; Birth Island 30.39 at [8, 5] no map 44.10; Battle Frontier 30.58 at [17, 9] no map 34.14)
+- world graph dropped 60 script_warp edge(s): destination tile in no region (e.g. Goldenrod City 5.5 at [10, 7] 5.5 warp; Goldenrod City 5.20 at [9, 5] 5.5 warp; Goldenrod City 5.21 at [9, 5] 5.5 warp)
+- world graph dropped 12 script_warp edge(s): no source region (e.g.  30.95 at None warp;  30.95 at None warp;  30.96 at None warp)
+- world graph dropped 5 warp edge(s): bad_warp_dest (e.g. New Sinjoh 29.9 at [-16, 3] map 29.9 has 2 warps, warp id 2; Battle Frontier 30.40 at [39, 55] no map 55.99; Battle Frontier 30.45 at [28, 7] no map 55.100)
+- world graph dropped 1 warp edge(s): destination warp tile in no region (e.g. Battle Frontier 30.85 at [1, 6] 30.84 warp 2)
+- world graph dropped 7 warp edge(s): warp tile off the map (e.g. Route 26 0.67 at [12, -24] ; Tin Tower 24.47 at [-1, 10] ; Battle Frontier 30.50 at [6, 8] )
+- unplaced: Blue (Leader) 432 L69, no map
+- HM badge requirements: Cut 2, Flash 2, Rock Smash 1, Strength 3, Surf 5, Fly 6, Dive 7, Waterfall 8 (profile mechanics.field_moves, which the world_graph step writes after this step: a first extraction uses the base reference's; its evidence says per move what was read)
+- areas left on the level basis (no path from the start even with every gate open): faraway-island, southern-island, violet-city, olivine-city, sprout-tower, route-32, route-33, ilex-forest, slowpoke-well, azalea-town, route-35, burned-tower, ecruteak-city, route-36, national-park, route-37, route-38, route-39, route-42, olivine-lighthouse, route-40, route-43, route-48, cliff-cave, ruins-of-alph, cianwood-city, route-41, route-47, route-34, lake-of-rage, union-cave, whirl-islands, route-24, rocket-hideout, ice-path, mahogany-town, mt-mortar, goldenrod-city, route-44, route-46, safari-zone-gate, dragon-s-den, route-28, poni-cave, mt-lanikala, ula-ula-cave, blackthorn-city, victory-road, tin-tower, rock-tunnel, viridian-city, vermilion-city, celadon-city, fuchsia-city, route-5, route-16, seafoam-islands, route-45, route-2, route-22, diglett-s-cave, cinnabar-island, route-7, mt-moon, route-26, route-6, route-11, route-1, route-9, route-25, route-3, route-10, route-17, route-4, route-13, route-15, route-18, route-21, route-8, route-19, viridian-forest, cerulean-city, ula-ula-isle, akala-cave, akala-forest, route-20, s-s-aqua, route-14, poni-isle, pewter-city, akala-isle, cerulean-cave, melemele-sea, mt-silver, melemele-isle, snowswept-cavern, route-49, route-50, saffron-city, route-12, indigo-plateau, sinjoh-ruins, new-sinjoh, mapsec-0, abandoned-ship, battle-frontier, birth-island, trainer-hill, pallet-town, lavender-town, power-plant, embedded-tower
+- reach segment = earliest possible (all warps and connections free; a boat is modelled only as a script that hides the player and shows him on another map; story-only blockers are not modelled); area `order` stays the confirmed/level order, `order_reach` is the reach order
+- battle_text: no single pool string of the table's reader has trainer_intro's placeholders ('B_TRAINER1_CLASS', 'B_TRAINER1_NAME'): its rule keeps the fallback
+- battle_text: no single pool string of the table's reader has two_trainers_intro's placeholders ('B_TRAINER1_CLASS', 'B_TRAINER1_NAME', 'B_TRAINER2_CLASS', 'B_TRAINER2_NAME'): its rule keeps the fallback
+- phrase field.weather_start.sunlight got bright 'The sunlight got bright!' is in no battle string of this ROM; nowhere in the ROM
+- phrase field.weather_start.a sandstorm brewed 'A sandstorm brewed!' is in no battle string of this ROM; nowhere in the ROM
+- phrase field.weather_start.sunlight turned extremely harsh 'The sunlight turned\nextremely harsh!' is in no battle string of this ROM; nowhere in the ROM
+- phrase field.weather_start.mysterious air current is protecting 'A mysterious air current is\nprotecting Flying-type Pokémon!' is in no battle string of this ROM; nowhere in the ROM
+- phrase field.weather_continue.the sandstorm rages 'The sandstorm rages.' is in no battle string of this ROM; nowhere in the ROM
+- phrase field.weather_continue.it is raining 'It is raining.' is in no battle string of this ROM; nowhere in the ROM
+- phrase field.weather_continue.sandstorm is raging 'A sandstorm is raging.' is in no battle string of this ROM; nowhere in the ROM
+- phrase field.weather_continue.hail continues to fall 'Hail continues to fall.' is in no battle string of this ROM; nowhere in the ROM
+- phrase field.weather_suppressed.the effects of weather disappeared 'The effects of weather\ndisappeared.' is in no battle string of this ROM; nowhere in the ROM
+- phrase field.weather_end.extreme sunlight faded 'The extreme sunlight faded.' is in no battle string of this ROM; nowhere in the ROM
+- phrase field.weather_end.strong winds have dissipated 'The mysterious strong winds\nhave dissipated!' is in no battle string of this ROM; nowhere in the ROM
+- phrase field.terrain_start.electric current runs across 'An electric current runs across\nthe battlefield!' is in no battle string of this ROM; nowhere in the ROM
+- phrase field.terrain_start.grass grew to cover 'Grass grew to cover\nthe battlefield!' is in no battle string of this ROM; nowhere in the ROM
+- phrase field.terrain_start.mist swirled about 'Mist swirled about\nthe battlefield!' is in no battle string of this ROM; nowhere in the ROM
+- phrase field.terrain_end.the electricity disappeared 'The electricity disappeared\nfrom the battlefield.' is in no battle string of this ROM; nowhere in the ROM
+- phrase field.terrain_end.the grass disappeared 'The grass disappeared\nfrom the battlefield.' is in no battle string of this ROM; nowhere in the ROM
+- phrase field.terrain_end.the mist disappeared 'The mist disappeared\nfrom the battlefield.' is in no battle string of this ROM; nowhere in the ROM
+- phrase field.terrain_end.the weirdness disappeared 'The weirdness disappeared\nfrom the battlefield.' is in no battle string of this ROM; nowhere in the ROM
+- phrase field.terrain_end.the terrain returned to normal 'The terrain returned to\nnormal!' is in no battle string of this ROM; nowhere in the ROM
+- phrase field.screen_start.reflect 'raised DEFENSE!' is in no battle string of this ROM; nowhere in the ROM
+- phrase field.screen_start.light screen 'raised SP. DEF!' is in no battle string of this ROM; nowhere in the ROM
+- phrase field.screen_start.party is covered by a veil 'party is covered\nby a veil!' is in no battle string of this ROM; nowhere in the ROM
+- phrase field.screen_start.shrouded in mist 'became\nshrouded in MIST!' is in no battle string of this ROM; nowhere in the ROM
+- phrase field.screen_start.tailwind blew from behind 'The tailwind blew from\nbehind' is in no battle string of this ROM; nowhere in the ROM
+- phrase field.screen_end.no longer protected by safeguard 'party is no longer\nprotected by Safeguard!' is in no battle string of this ROM; nowhere in the ROM
+- phrase field.screen_end.tailwind petered out "team's tailwind\npetered out!" is in no battle string of this ROM; nowhere in the ROM
+- phrase field.screen_end.stopped working 'stopped working!' is in no battle string of this ROM; nowhere in the ROM
+- phrase field.clear_screens.all screens on the field were cleansed 'All screens on the field were\ncleansed!' is in no battle string of this ROM; nowhere in the ROM
+- phrase field.trick_start.twisted the dimensions 'twisted\nthe dimensions!' is in no battle string of this ROM; nowhere in the ROM
+- phrase field.trick_start.the dimensions were twisted 'The dimensions were\ntwisted!' is in no battle string of this ROM; nowhere in the ROM
+- phrase field.trick_end.twisted dimensions returned to normal 'The twisted dimensions returned to\nnormal!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.leech_seed.health is sapped by leech seed 'sapped by LEECH SEED!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.taunt.fell for the taunt! 'fell for\nthe Taunt!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.encore.got an encore! 'got\nan ENCORE!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.infatuation.is in love with 'is in love\nwith' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.infatuation.fell in love from the 'fell in love\nfrom the' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.confusion.became confused! 'became\nconfused!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.confusion.became confused due to fatigue 'became\nconfused due to fatigue!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.confusion.is confused! 'is\nconfused!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.uproar.caused an uproar! 'caused\nan UPROAR!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.uproar.is making an uproar! 'is making\nan UPROAR!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.cant_escape.can't escape now! "can't\nescape now!" is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.octolock.can no longer escape because of 'can no longer escape\nbecause of' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.cant_escape.can no longer escape because of 'can no longer escape\nbecause of' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.no_retreat.can no longer escape because it used 'can no longer escape\nbecause it used' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.bound.got trapped by a snap trap 'got trapped\nby a snap trap!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.bound.was trapped in the vortex 'was trapped\nin the vortex!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.bound.was trapped by sand tomb 'was trapped\nby SAND TOMB!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.bound.was wrapped by 'was WRAPPED by' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.bound.clamped 'CLAMPED' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.bound.has been afflicted with an infestation 'has been afflicted\nwith an infestation by' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.bound.became trapped by swirling magma 'became\ntrapped by swirling magma!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.curse.laid a curse on 'laid a CURSE on' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.curse.is afflicted by the curse! 'is afflicted\nby the CURSE!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.nightmare.fell into a nightmare! 'fell into\na NIGHTMARE!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.nightmare.is locked in a nightmare! 'is locked\nin a NIGHTMARE!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.substitute.made a substitute! 'made\na SUBSTITUTE!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.substitute.already has a substitute! 'already\nhas a SUBSTITUTE!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.ingrain.absorbed nutrients with its roots 'absorbed\nnutrients with its roots!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.syrup_bomb.got covered in sticky syrup! 'in sticky syrup!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.focus_energy.is getting pumped! 'is getting\npumped!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.gastro_acid.ability was suppressed! 'ability\nwas suppressed!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.smack_down.fell straight down! 'fell\nstraight down!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.magnet_rise.levitated on electromagnetism! 'levitated on\nelectromagnetism!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.telekinesis.was hurled into the air! 'was hurled\ninto the air!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.embargo.can't use items anymore! "can't use\nitems anymore!" is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.charge.began charging power! 'began\ncharging power!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.throat_chop.due to throat chop! 'due to Throat Chop!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.power_trick.switched its attack and defense! 'Attack and Defense!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.imprison.sealed the opponent's move(s)! "sealed the\nopponent's move(s)!" is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.bide.is storing energy! 'is storing\nenergy!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.destiny_bond.is trying to take its foe with it! 'is trying\nto take its foe with it!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.transformed.transformed into 'transformed\ninto' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.foresight.was identified! 'was\nidentified!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.foresight.identified 'identified\n' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.taunt.shook off the taunt! 'shook off\nthe taunt!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.encore.encore ended! 'ENCORE\nended!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.disable.is disabled no more! 'is disabled\nno more!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.torment.tormented no more! 'tormented no more!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.confusion.snapped out of confusion! 'out of confusion!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.bound.was freed from 'was freed\nfrom' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.leech_seed.shed leech seed! 'shed\nLEECH SEED!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.substitute.substitute faded! 'SUBSTITUTE faded!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.bide.unleashed energy! 'unleashed\nenergy!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.drowsy.went to sleep! 'went\nto sleep!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.spikes.spikes were scattered all around 'Spikes were scattered all around' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.toxic_spikes.poison spikes were scattered 'Poison Spikes were scattered all' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.sticky_web.a sticky web spreads out 'A sticky web spreads out on the' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.steelsurge.sharp-pointed steel floats 'Sharp-pointed steel floats' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.spikes.spikes disappeared from the ground 'spikes disappeared from\nthe ground' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.steelsurge.sharp steel disappeared 'sharp steel disappeared from' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.spikes.blew away spikes! 'blew away\nspikes!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.toxic_spikes.blew away toxic spikes! 'blew away\nToxic Spikes!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.sticky_web.blew away sticky web! 'blew away\nSticky Web!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.stealth_rock.blew away stealth rock! 'blew away\nStealth Rock!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.steelsurge.blew away sharp steel! 'blew away\nsharp steel!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.lucky_chant.lucky chant wore off! 'Lucky Chant\nwore off!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.gmax_vine_lash.team got trapped with vines! 'team got trapped\nwith vines!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.gmax_cannonade.caught in a vortex of water! 'caught\nin a vortex of water!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.gmax_wildfire.team was surrounded by flames! 'team was surrounded\nby flames!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.gmax_volcalith.team was surrounded by rocks! 'team was surrounded\nby rocks!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.wonder_room.defense and sp. def stats are swapped 'Defense and Sp. Def stats are swapped!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.magic_room.hold items lost their effects 'Hold items lost their effects!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.water_sport.fire's power was weakened! "Fire's power was\nweakened!" is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.mud_sport.electricity's power was weakened! "Electricity's power was\nweakened!" is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.underground.dug a hole! 'dug a hole!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.air.flew up high! 'flew\nup high!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.underwater.hid underwater! 'hid\nunderwater!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.vanished.vanished instantly! 'vanished\ninstantly!' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.switch_in.sent out 'sent\nout' is in no battle string of this ROM; nowhere in the ROM
+- phrase conditions.dragged_in.was dragged out 'was\ndragged out!' is in no battle string of this ROM; nowhere in the ROM
+- phrase loaf 'is\nloafing around!' is in no battle string of this ROM; nowhere in the ROM
+- phrase recharge 'must\nrecharge!' is in no battle string of this ROM; nowhere in the ROM
+
+## Tables
+
+### map_groups
+- addr: 0x092DF5A4
+- evidence: 31 consecutive pointers at 0x092df5a4, each to an array of map-header pointers; 544 headers all with a layout pointer (width/height 1..1024) and an events pointer in ROM or 0
+- groups: 31
+- maps: 544
+
+### object_item_native
+- addr: 0x0816799D
+- item_bound: 900
+- evidence: the native bounds the item id at 900 (`item >= bound -> 1`)
+- evidence: script at 0x08350dc4: callnative 0x0816799d then setorcopyvar 0x8000<-VAR_RESULT, 0x8001<-0x8009, callstd STD_FIND_ITEM; the native loads u16 @0xE and u8 @0xA of the object template (item, quantity nibble)
+
+### static_mon_special
+- addr: 0x000001EB
+- evidence: special 0x1eb follows `setvar 0x8004 species; setvar 0x8005 level; setvar 0x8006 item` in 35 places with 26 distinct species
+
+### tile_attributes
+- addr: 0x087B3CB4
+- count: 244
+- encounter: [2, 3, 5, 6, 8, 11, 12, 16, 17, 18, 21, 34, 36, 37, 42, 201, 215, 216]
+- surfable: [16, 17, 18, 19, 20, 21, 25, 34, 42, 44, 45, 80, 81, 82, 83, 108, 109, 111, 241]
+- basis: the one 4-aligned table of bytes 0..7 with MB_NORMAL bits 0-1 clear, tall/long grass bit 0, surfable water bit 1, and a literal-pool word pointing at it (5 words, first at 0x08188370)
+
+### region_map_names
+- addr: 0x08D55DEC
+- stride: 8
+- count: 125
+- evidence: entry 'NEW BARK TOWN' at 0x08d55fe4 followed by 'CHERRYGROVE CITY'; table = 125 valid {x,y,w,h,name*} entries from 0x08d55dec; 'NEW BARK TOWN' is index 63
+
+### trainers
+- count: 653
+- stride: 52
+- evidence: FALKNER@0x084cee53 = trainer 402 of the Normal row (anchors.json); row = entry - 402 x 52
+- evidence: gTrainers[3][653] at 0x084c17e8 (layout: Trainer 52 bytes, TRAINERS_COUNT 653, Normal = row 1); all 1959 entries have party size 0..6 and a party pointer 0 or in ROM; party mon 36 bytes
+
+### trainer_class_names
+- addr: 0x08474F14
+- stride: 16
+- count: 172
+- evidence: LEADER@0x084757f4 = class 142 of FALKNER (anchors.json); TrainerClass 16 bytes x TRAINER_CLASS_COUNT 172 (layout), every name inline and 0xFF terminated
+
+### std_scripts
+- addr: 0x08294B00
+- count: 13
+- evidence: 13 script pointers at 0x08294b00; entries 2-5 decode to the std msgbox NPC/Sign/Default/YesNo scripts
+
+### createmon_native
+- addr: 0x0820B30D
+- count: 43
+- evidence: callnative 0x0820b30d followed by inline side=0 slot=6 in 43 places (next most common: 6)
+
+### species
+- table size: 1524
+- named: 1427
+
+### items
+- table size: 901
+- named: 900
+- effects decoded: 104 of 900 items have a non-empty effect; the rest are {} (held items, balls, key items, anything the fields cannot decide)
+- effect sources: no per-item effect byte array exists in this ROM: the -0x0c pointer is the shared field-use function. effect = battle_usage (EFFECT_ITEM_*) + hold_param (amounts, X-item stages, 255 = full) + field_use (5 = pick a move) + the item's own description for which status / half or full / which stat; each key's source is in effect_source
+- effect anchors: Potion heals 20 (hold_param, battle_usage 1), Antidote cures poison only (battle_usage 2 + description), Full Heal cures every status (battle_usage 2 + description), Revive is half, Max Revive full (battle_usage 9 + description), X Attack raises Atk (battle_usage 4, hold_param 2, +2 in Gen 7+ else +1), Rare Candy is level_up (description)
+- items.json entries: 900
+- with a source: 309
+- struct: ItemInfo at the offsets of the engine's layout file (D-406)
+- field offsets (name-relative): 
+- hold effects without a name in hold_effects.py: none
+- evidence: ItemInfo (44 bytes) at the layout offsets
+
+### maps
+- count: 544
+- evidence: map headers read through gMapGroups; mapsec name from gRegionMapEntries
+
+### wild_headers
+- addr: 0x091856C4
+- stride: 84
+- count: 167
+- evidence: 167 entries of 84 bytes {u8 group, u8 num, u16 0, info* x20} from 0x091856c4, each naming a valid map, ending at a group-0xFF terminator; anchor: ROUTE 29 land pointer is a valid 12-slot info; pointer order land, water, rock_smash, fishing, hidden proven by slot counts (5 water, 5 rock smash, 10 fishing, 3 hidden)
+- evidence: layout WildPokemonHeader 84 bytes: 4 sets (morning, day, evening, night) of land, water, rock_smash, fishing, hidden; a null pointer in a time's set falls back to TIME_DAY (OW_TIME_OF_DAY_FALLBACK, GetTimeOfDayForEncounters): not copied into the other times
+- times: ['morning', 'day', 'evening', 'night']
+- decoded: 165
+
+### scripts
+- events: 1312
+- events badge: 16
+- events gift_item: 261
+- events gift_mon: 21
+- events hidden_item: 144
+- events item_ball: 263
+- events shop: 31
+- events static_mon: 61
+- events trainer_battle: 515
+- evidence: objects, coord/bg events and map-script tables walked with the event-script decoder
+
+### learnsets
+- species: 1427
+- tm_hm_moves: 100
+- note: teachableLearnset is one list (TM/HM + tutor); tm = teachable in the TM/HM item moves, tutor = the rest
+
+### species.json
+- species: 1427
+- families: 568
+- evidence: growth_rate @+0x15, exp_yield @+0xa: checked against the anchor species above
+- evidence: priors (the engine's layout file, not anchored): types, catch rate, gender, abilities
+
+### world_graph
+- nodes: 6592
+- nodes land: 3876
+- nodes water: 2716
+- edges: 6180
+- edges connection: 325
+- edges gate: 5267
+- edges script_warp: 157
+- edges warp: 431
+- gate acro: 22
+- gate current: 1626
+- gate cut: 44
+- gate flag_clear: 472
+- gate free (water to land): 1088
+- gate ledge: 108
+- gate mach: 22
+- gate rock_smash: 82
+- gate slope: 2
+- gate strength: 56
+- gate surf: 1053
+- gate waterfall: 692
+- dropped: 91
+- objects that never move (solid): 1919
+- item balls (gate item_ball:<flag>): 0
+- step triggers turning back without an item (gate item:<id>): 0
+- warp events on a tile that takes no warp (landing points only): 983
+- connections with no walkable edge tile pair: 39
+- ledge hops inside one region: 820
+- gate clusters mixing gates: 6
+- warps with a dynamic destination (warp id 0xFF or map 127.127): 7
+- script warps: 239
+- prompt doors: 22
+- layouts: {}
+- layout swaps behind a condition (base layout, conditional doors): ['17.15 layout 817', '17.15 layout 818', '17.6 layout 814', '17.6 layout 816', '24.23 layout 929', '24.23 layout 932', '24.49 layout 1105', '24.49 layout 1106', '24.79 layout 961', '24.79 layout 962', '5.26 layout 900', '5.26 layout 901']
+- script warp commands found: 339
+- setdivewarp map scripts: []
+- item-ball scripts: 0
+- objects moved by scripts: {'0.0': [2, 3, 255], '0.1': [1, 14, 255], '0.2': [4, 6, 7, 8, 28, 31, 255], '0.3': [6, 18, 255], '0.4': [11], '0.5': [8, 33, 255], '0.6': [4, 21], '0.7': [1, 2, 6, 15, 16, 17, 18, 19, 20, 255], '0.9': [3, 255], '0.10': [2, 255], '0.11': [6, 8], '0.12': [5, 6], '0.13': [5, 6, 7], '0.14': [1, 3, 4, 5, 8, 14, 15, 32, 38, 255], '0.16': [8, 9, 12, 24], '0.17': [10, 11, 12, 21], '0.18': [3, 6], '0.20': [9], '0.21': [2, 10, 17, 19, 255], '0.22': [1, 2, 3, 4], '0.23': [255], '0.24': [1, 2, 3, 17, 18, 19, 255], '0.25': [5], '0.26': [7, 8, 9], '0.27': [3, 5, 8, 10], '0.28': [4], '0.29': [3, 6, 10, 11, 33], '0.32': [13, 23], '0.35': [1, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 42, 44, 45, 255], '0.37': [12, 13, 15, 21, 22, 23], '0.39': [13], '0.40': [1, 12], '0.42': [1, 2, 3, 4, 5, 6, 9], '0.44': [1, 10], '0.46': [11], '0.48': [3, 4], '0.49': [12], '0.50': [1, 2, 8, 9, 10, 11, 12, 16], '0.51': [16], '0.52': [6, 7, 8, 9], '0.53': [6, 9, 12, 13, 14, 15, 16, 127, 255], '0.54': [1, 3, 5, 6, 9, 10, 11, 12, 255], '0.55': [1, 18, 19, 20], '0.56': [6], '0.58': [3, 6], '0.59': [20], '0.60': [15], '0.62': [6, 7], '0.65': [1, 4, 255], '0.66': [8, 10, 11, 15, 16, 20, 255], '0.69': [6, 7, 19, 20], '0.70': [16, 17], '1.0': [1, 2, 4, 5, 6, 7, 255], '1.3': [1, 2, 255], '1.4': [255, 32776], '2.0': [255, 32776, 32779], '3.0': [255, 32776, 32779], '4.0': [255, 32776, 32779], '4.2': [1, 3, 255, 32776], '4.4': [8, 9, 10, 11, 12, 13, 255], '5.0': [255, 32776, 32779], '5.2': [8, 9, 10, 11, 12], '5.3': [7, 8, 9, 10, 255], '5.4': [1, 2, 3], '5.5': [1, 2, 3, 4, 5, 6, 7, 11, 12, 13, 255], '5.6': [255], '5.9': [1], '5.13': [10, 11], '5.14': [1, 7, 127, 255], '5.15': [3, 4, 6], '5.19': [1, 2, 3, 4, 5], '5.20': [255], '5.21': [255], '5.22': [255], '5.23': [255], '5.24': [255], '5.25': [4, 255], '5.26': [1], '5.27': [1], '5.28': [255], '6.0': [6, 255, 32776, 32779], '6.2': [5, 7, 12, 127, 255], '6.5': [3], '6.7': [1, 48, 127, 255], '7.0': [255, 32776, 32779], '7.1': [16384], '7.2': [4], '7.7': [3], '7.8': [1, 6, 7, 255], '7.9': [12, 13, 14, 15, 16, 17, 18], '8.0': [255, 32776, 32779], '8.5': [1, 9, 10], '9.0': [255, 32776, 32779], '9.2': [2, 3, 4, 255], '9.4': [255, 32776], '10.0': [255, 32776, 32779], '10.5': [1], '12.0': [255, 32776, 32779], '13.0': [255, 32776, 32779], '13.5': [3, 5, 6], '14.0': [255, 32776, 32779], '14.5': [5, 10, 127, 255, 32783], '15.0': [255, 32776, 32779], '15.3': [1, 2, 255], '15.5': [5], '16.0': [255, 32776, 32779], '17.0': [255, 32776, 32779], '17.9': [1, 2, 3, 4, 8, 9], '17.10': [255], '17.11': [255], '17.12': [255], '17.13': [255], '17.14': [5, 255], '17.17': [7, 8, 9], '18.0': [255, 32776, 32779], '18.2': [1, 5, 127, 255], '18.6': [2], '18.8': [1, 6, 7], '19.0': [4, 6, 255, 32776, 32779], '19.4': [1, 2, 3, 4, 7, 8, 9, 10], '20.0': [255, 32776, 32779], '21.0': [255, 32776, 32779], '21.1': [255], '21.2': [255], '21.3': [255], '21.4': [255], '21.5': [1, 2, 3, 255], '21.6': [1, 255], '22.7': [255], '22.13': [1, 255], '22.14': [1, 255], '22.15': [2, 3], '22.16': [1, 255], '22.17': [1, 255], '22.18': [1, 2, 3, 255], '22.19': [1, 255], '22.20': [1, 255], '22.21': [1, 2, 3], '22.22': [1, 4, 255], '22.26': [2, 3, 255], '22.27': [255, 32776, 32779], '22.28': [3], '22.31': [255, 32776, 32779], '22.32': [1, 3, 9, 10, 16, 17, 255, 32776], '22.33': [254], '22.34': [255, 32776, 32779], '23.6': [255, 32776], '23.11': [1], '23.19': [255, 32776, 32779], '23.23': [255], '23.24': [255], '23.26': [255, 32776, 32779], '24.0': [1, 2, 3, 4, 5, 6, 7, 8], '24.1': [1, 2, 4, 5], '24.2': [6], '24.3': [3], '24.4': [5, 6, 7], '24.6': [12, 13, 14, 15], '24.7': [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 255], '24.8': [1, 4, 6, 9], '24.9': [3, 5], '24.10': [1, 3, 6, 12], '24.11': [11, 12, 13, 15, 19, 20, 21, 22], '24.12': [1, 2], '24.13': [3, 4, 7, 9, 10, 11, 30, 31, 32, 33, 35, 37, 38, 254, 255], '24.14': [11, 12, 13], '24.15': [1, 2, 11, 12, 13, 18, 19, 20, 21, 255, 32781], '24.16': [1, 3, 12, 14, 255], '24.17': [1, 2, 3, 4, 5, 11, 255], '24.19': [1, 2], '24.20': [1, 2, 3, 4, 5, 6, 7], '24.21': [1, 2, 3, 4, 5, 6], '24.22': [3, 4, 5, 6, 7], '24.23': [3, 4, 8, 10, 11, 12, 16, 17], '24.25': [1, 2, 3, 9, 255], '24.26': [1, 5], '24.27': [1, 4, 5], '24.28': [1, 2, 4, 255], '24.29': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], '24.31': [5, 6, 7, 8, 35, 255], '24.32': [4], '24.33': [1, 2, 9, 10], '24.34': [1, 2, 3, 4, 6], '24.38': [1, 2, 3], '24.39': [1, 2, 3, 4, 5, 6, 127, 255], '24.42': [1], '24.43': [1, 2, 3], '24.44': [1, 3], '24.45': [1], '24.46': [1], '24.47': [1], '24.48': [2, 3], '24.49': [3, 4, 5, 6, 7, 8, 127, 255], '24.50': [3, 4, 5, 6, 7, 8, 127, 255], '24.51': [1], '24.52': [1, 2, 3, 4, 5, 6, 7, 8], '24.53': [9, 10, 11], '24.54': [8, 10, 11], '24.55': [1, 2, 3, 4, 5, 6, 7, 8, 13], '24.56': [3, 4, 5, 6, 7, 16, 18, 19, 32, 33, 34, 35], '24.57': [1], '24.58': [1, 9], '24.59': [1, 2, 3, 4, 5, 6, 7, 8, 9], '24.60': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], '24.61': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], '24.62': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], '24.63': [1, 2, 3, 4, 5, 6, 7, 8], '24.64': [1], '24.67': [255], '24.69': [1, 7], '24.70': [1], '24.72': [1], '24.73': [1, 2, 3, 4, 19], '24.74': [1], '24.75': [23], '24.76': [1, 2, 3, 4, 5, 18], '24.78': [1, 2], '24.79': [1], '24.80': [1], '24.81': [2, 3, 4, 5, 6, 7, 8, 9, 10, 11], '24.82': [1], '24.83': [1, 3, 6, 7, 8, 255, 16384], '24.84': [1, 2, 3, 4, 5, 6, 7, 8, 12, 13, 14, 15, 16, 255], '24.85': [2, 3, 5, 6, 7, 8, 9, 12, 14, 15, 16, 17, 255], '24.90': [1], '25.0': [1, 2, 6, 7, 11, 255], '25.1': [3, 13, 14, 15, 16, 255], '25.2': [2, 3, 7, 9, 11, 12, 127, 255], '25.4': [9, 11, 12, 13, 255], '26.0': [1], '26.1': [5, 255, 32776, 32779], '26.5': [2], '26.8': [2], '26.9': [2, 3], '26.10': [3, 6], '26.11': [1, 2, 3, 4], '26.12': [1, 2, 255], '26.13': [2], '26.14': [1, 2, 3, 4], '27.0': [2, 3, 4, 5, 6, 7, 8, 9], '28.0': [1, 2, 4, 6, 14, 15, 16, 17, 18, 20, 21, 36, 37, 38], '28.1': [5, 6, 8, 9, 40961], '28.2': [3, 4, 5, 11, 12, 23], '28.3': [1, 6, 7, 29], '28.4': [23, 255], '28.5': [1, 127, 255], '29.0': [255, 32776, 32779], '29.2': [1], '29.3': [1], '29.4': [1], '29.5': [1], '29.6': [1], '29.7': [1], '29.8': [1, 2, 255], '29.11': [127], '29.13': [1, 2, 3, 255], '29.14': [1, 8, 255], '30.1': [255, 32779], '30.7': [1, 255], '30.8': [2, 255], '30.9': [255], '30.10': [1, 2], '30.12': [1, 2, 3], '30.16': [1, 2, 255], '30.27': [40, 41, 42, 43], '30.34': [1, 255, 32772], '30.35': [1, 2], '30.36': [1, 255, 32772], '30.37': [1, 32783], '30.38': [1, 2, 4, 255, 32772], '30.39': [1, 255, 32772], '30.40': [3, 9, 10, 12, 14, 18, 23, 255, 32772], '30.41': [1, 6, 7, 255, 32783], '30.42': [1, 255], '30.43': [1, 255], '30.44': [1, 2, 3, 255], '30.45': [14, 32783], '30.46': [1, 2, 3, 4, 5, 6, 7, 8, 9, 255], '30.47': [1, 2, 3, 4], '30.48': [1, 2, 3, 4, 5, 6], '30.49': [1, 6, 255], '30.50': [1, 255], '30.51': [1, 255], '30.52': [1, 2, 6, 9, 13, 15, 255], '30.53': [1, 6, 255, 32783], '30.54': [1, 255], '30.55': [1, 2, 3, 4, 5, 255], '30.56': [1, 2, 255], '30.58': [1, 2, 127, 255], '30.59': [1, 255], '30.60': [1, 255], '30.61': [1, 2, 3, 4, 5, 7, 8, 9, 255], '30.62': [1, 6, 255, 32783], '30.63': [1, 255], '30.64': [1, 2, 3, 4, 5, 6, 7, 8, 255], '30.65': [1, 255], '30.66': [1, 255], '30.67': [2, 255], '30.68': [1, 2, 127, 255], '30.69': [1], '30.70': [255], '30.75': [1, 2, 3, 4], '30.77': [1], '30.81': [1, 2, 4, 255], '30.84': [255, 32776, 32779], '30.85': [1, 3, 255, 32775], '30.86': [2], '30.87': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '30.88': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '30.89': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '30.90': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '30.91': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '30.92': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '30.93': [4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31], '30.94': [1, 2, 3, 4, 9, 10, 11, 16, 17, 18, 255, 32776], '30.95': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '30.96': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '30.97': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '30.98': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '30.99': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '30.100': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16387, 32779], '30.103': [2, 3, 9, 10, 16, 17, 255, 32776]}
+- step trigger gates: {}
+- region_rules: 8
+- json: indented
+- evidence: obstacle script 0x083503FC = rock_smash: used by 116 object events; walked, it checks badge flag 0x880 (badge 1, mechanics.badge_flags) and Rock Smash by checkpartymove, sets a field-effect argument
+- evidence: obstacle script 0x0835030C = cut: used by 52 object events; walked, it checks badge flag 0x881 (badge 2, mechanics.badge_flags) and Cut by checkpartymove, sets a field-effect argument
+- evidence: obstacle script 0x083507E2 = strength: used by 21 object events; walked, it checks badge flag 0x882 (badge 3, mechanics.badge_flags) and Strength by checkitem+checkpartymove (HM item 685), sets a field-effect argument
+- evidence: field moves (profile mechanics.field_moves): rule None; badges Cut 2, Flash 2, Rock Smash 1, Strength 3, Surf 5, Fly 6, Dive 7, Waterfall 8
+- evidence: field move Cut: obstacle script 0x0835030C checkflag 0x881 = badge 2 (mechanics.badge_flags)
+- evidence: field move Flash: base reference, not read from this ROM
+- evidence: field move Rock Smash: obstacle script 0x083503FC checkflag 0x880 = badge 1 (mechanics.badge_flags)
+- evidence: field move Strength: obstacle script 0x083507E2 checkflag 0x882 = badge 3 (mechanics.badge_flags)
+- evidence: field move Surf: base reference, not read from this ROM
+- evidence: field move Fly: base reference, not read from this ROM
+- evidence: field move Dive: base reference, not read from this ROM
+- evidence: field move Waterfall: base reference, not read from this ROM
+- evidence: field move rule: no single rule: the obstacle scripts' checks are ['checkitem+checkpartymove', 'checkpartymove']
+- evidence: gates: surf = land/water adjacency by tile behaviour; waterfall = waterfall-behaviour tiles; ledge = jump tiles (one-way); flag_clear:<n> = non-obstacle object with flagId n on a tile that splits a region; item_ball:<n> = an item ball with flagId n (picked up, it is gone); item:<id> = step triggers whose script pushes the player back unless the bag holds item id (triggers.py); an object with no flagId whose movement type never moves (navigator.STILL_TYPES) is solid unless a script of its map moves or removes it (applymovement / setobjectxy / setobjectxyperm / removeobject, notes 'objects moved by scripts')
+
+### story
+- areas: 120
+- segments: 18
+- bosses: 70
+
+### places
+- pokemon centers: 28
+- center PCs: 28
+- marts: 30
+- signs with text: 731
+- centers in: ['Azalea Town 4.0', 'Battle Frontier 30.84', 'Blackthorn City 10.0', 'Celadon City 17.0', 'Cerulean City 14.0', 'Cherrygrove City 2.0', 'Cianwood City 8.0', 'Cinnabar Island 20.0', 'Ecruteak City 6.0', 'Fuchsia City 19.0', 'Goldenrod City 5.0', 'Indigo Plateau 21.0', 'Lavender Town 16.0', 'Mahogany Town 9.0', 'Melemele Isle 26.1', 'Mt. Silver 22.34', 'New Sinjoh 29.0', 'Olivine City 7.0', 'Pewter City 13.0', 'Route 32 22.27', 'Route 4 23.26', 'Route 9 23.19', 'Safari Zone Gate 22.31', 'Saffron City 18.0', 'Trainer Hill 30.1', 'Vermilion City 15.0', 'Violet City 3.0', 'Viridian City 12.0']
+- nurse call: 0x08332893
+- maps skipped (unreadable header): []
+- marts on an outdoor map (stalls, `outdoor`): 3
+- evidence: nurse scripts: 3 object scripts call 0x08332893 at their start (28 object events); that script starts field effect 25 and awaits it, then calls special 0 (heal) and counts game stat 15
+- evidence: PCs: map tiles whose metatile behaviour is MB_PC (0x83) on the Center maps
+- evidence: marts: objects whose script reaches pokemart (script_events shop); `outdoor`: on a map with connections; `when`: the flag / variable / item checks every path to its pokemart passes (a shop open only after a story step)
+
+### reach
+- areas: 120
+- on reach (free pass or earlier story path): 4
+- on level basis (no path): 112
+- on reach+levels (story edges only): 4
+- event-only: 0
+- ticket-gated (script warp whose script checks a ticket given somewhere reachable): 0
+- first segment changed: 0
+- nodes reached: 8
+- of: 6592
+- moves usable from segment: Cut None, Dive None, Flash None, Fly None, Mach Bike None, Rock Smash None, Strength None, Surf None, Waterfall None, flag:1 0, flag:2 None, flag:2207 None, flag:2208 None, flag:592 None, the Acro Bike None
+- evidence: start = node 0.11:2 (largest land region, 758 tiles) on map 0.11, the first map of area route-29, the first in the level-based order
+- evidence: two passes: free (script_warp and flag_clear edges closed, but a script warp checking only flags that scripts on reachable maps set opens then) and story (open); an area reachable only through story edges gets max(story segment, level estimate) (basis reach+levels); the earlier candidate wins
+- evidence: gates: a move is open from the segment where its badge is owned and its HM item is obtainable on a map reachable by then; ledge, water-to-land and flag_clear edges are open (story flags are not simulated: a flag_clear edge may be a harmless NPC or a story blocker)
+- evidence: HM badges from profile mechanics.field_moves: Cut 2 (obstacle script 0x0835030C checkflag 0x881 = badge 2 (mechanics.badge_flags)); Flash 2 (base reference, not read from this ROM); Rock Smash 1 (obstacle script 0x083503FC checkflag 0x880 = badge 1 (mechanics.badge_flags)); Strength 3 (obstacle script 0x083507E2 checkflag 0x882 = badge 3 (mechanics.badge_flags)); Surf 5 (base reference, not read from this ROM); Fly 6 (base reference, not read from this ROM); Dive 7 (base reference, not read from this ROM); Waterfall 8 (base reference, not read from this ROM)
+
+### Reach vs levels conflicts
+- count: 32
+- areas: 2
+- methods: 30
+- evidence: route-27: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: tohjo-falls: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-30 water: level 5, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-30 rock_smash: level 2, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-30 old_rod: level 0, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-30 good_rod: level 0, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-30 super_rod: level 15, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: new-bark-town water: level 5, reach 0 (every way is closed by surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: new-bark-town rock_smash: level 2, reach 0 (every way is closed by surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: new-bark-town old_rod: level 0, reach 0 (every way is closed by surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: new-bark-town good_rod: level 0, reach 0 (every way is closed by surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: new-bark-town super_rod: level 15, reach 0 (every way is closed by surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: cherrygrove-city water: level 5, reach 0 (every way is closed by flag_clear:605, surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: cherrygrove-city rock_smash: level 2, reach 0 (every way is closed by flag_clear:605, surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: cherrygrove-city old_rod: level 0, reach 0 (every way is closed by flag_clear:605, surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: cherrygrove-city good_rod: level 0, reach 0 (every way is closed by flag_clear:605, surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: cherrygrove-city super_rod: level 15, reach 0 (every way is closed by flag_clear:605, surf, waterfall, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-31 water: level 5, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-31 rock_smash: level 2, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-31 old_rod: level 0, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-31 good_rod: level 0, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-31 super_rod: level 15, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-27 land: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-27 water: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-27 rock_smash: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-27 old_rod: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-27 good_rod: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: route-27 super_rod: level 15, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: tohjo-falls land: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: tohjo-falls old_rod: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: tohjo-falls good_rod: level 7, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+- evidence: tohjo-falls super_rod: level 15, reach 0 (every way is closed by surf, whose opening is not placed: no earlier than segment 0, where that way is first reached)
+
+### flag_setters
+- flags with a setter: 770
+- flags with a clearer: 355
+- hide flags: 555
+- hide flags with no setter found: 37
+- evidence: object, coord, bg and map scripts walked (std scripts followed); setflag <f>, and removeobject / removeobject_map of an object whose template has hide flag <f>; the last-talked variable is the calling object in its own script; needs = checkflag / checkitem whose branch to the command needs it set (sScriptConditionTable). A flag set inside a special or native is not seen: its flag shows no setter
+
+### triggers
+- coord events: 587
+- kind push_back: 131
+- kind map_change: 29
+- kind unknown_effect: 164
+- kind unknown: 0
+- kind scene: 177
+- kind ambient: 86
+- item-gated push-backs: 0
+- evidence: coord events read x@0 y@2 elevation@4 var@6 value@8 script@12; each path of the script walked (std scripts and calls followed, values the script setvars itself followed); push_back = applymovement of object 0xFF on a path that leaves the trigger's var at its value; specials and natives are kept by number, their effect is not guessed
+
+### battle_text
+- addr: 0x08477838
+- start: 0
+- count: 698
+- strings: 51
+- other: 58
+- evidence: the only run of exactly 698 string-or-NULL words (STRINGID_COUNT) read as `lsl #2; ldr [table]`, indexed by the id directly (at 0x0808D97E, 0x08132E10, 0x08132E50, 0x08133750, 0x08133A14)
+
+## Undecoded
+
+- trainer_mon_fields @ 0x084dc780: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 54 c8 4d 08 ff ff ff 3f b2 01 b5 01 35 00 ca 00 cc 03 bb 01 00 00 46 1d 00 6f 00 0a
+- trainer_mon_fields @ 0x084dc7a4: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 4c c8 4d 08 ff ff ff 3f 3d 02 5f 00 02 01 91 02 c2 03 de 01 75 00 46 1d 00 6a 00 0a
+- trainer_mon_fields @ 0x084dc7c8: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 44 c8 4d 08 ff ff ff 3f bc 01 07 00 59 00 09 02 c9 03 ba 01 2a 00 46 1d 00 63 00 0a
+- trainer_mon_fields @ 0x084dc7ec: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 3c c8 4d 08 ff ff ff 3f e4 00 b9 01 1a 01 07 00 cb 03 f7 01 8f 00 46 1d 00 63 00 0a
+- trainer_mon_fields @ 0x084dc810: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 34 c8 4d 08 ff ff ff 3f 49 00 a4 00 93 01 5c 00 65 01 0b 02 8b 00 46 1d 00 65 00 0a
+- trainer_mon_fields @ 0x084dc730: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 54 c7 4d 08 ff ff ff 3f 00 00 00 00 00 00 00 00 cb 02 bb 01 00 00 46 1d 00 e0 00 0a
+- trainer_mon_fields @ 0x084dc650: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 74 c6 4d 08 1f fc ff 3f d5 00 41 02 f7 01 ba 00 72 01 eb 01 21 00 40 1d 00 4a 00 0a
+- trainer_mon_fields @ 0x084dc528: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 94 c5 4d 08 ff ff ff 3f 23 01 a3 01 ae 00 69 00 79 00 e5 01 94 00 42 1d 00 63 00 0a
+- trainer_mon_fields @ 0x084dc3cc: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 48 c4 4d 08 ff ff ff 3f f7 01 41 02 14 00 6d 00 70 01 00 00 5d 00 3f 1d 00 6a 00 0a
+- trainer_mon_fields @ 0x084dc3f0: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 40 c4 4d 08 ff ff ff 3f cc 00 bd 01 e4 02 11 01 72 01 00 00 21 00 3f 1d 00 6d 00 0a
+- trainer_mon_fields @ 0x084dc414: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 38 c4 4d 08 ff ff ff 3f 41 01 a3 01 91 01 e9 01 5e 01 00 00 38 00 42 1d 00 43 00 0a
+- trainer_mon_fields @ 0x084dc348: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 c4 c3 4d 08 1f fc ff 3f b3 01 3a 00 0c 01 94 00 ab 00 00 00 0a 00 3d 1d 00 60 00 0a
+- trainer_mon_fields @ 0x084dc36c: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 bc c3 4d 08 1f fc ff 3f 43 01 88 01 38 02 3a 00 41 01 0b 02 2e 00 3d 1d 00 60 00 0a
+- trainer_mon_fields @ 0x084dc390: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 b4 c3 4d 08 ff ff ff 3f 98 00 d4 01 5b 00 0c 00 63 00 df 01 7d 00 41 1d 00 60 00 0a
+- trainer_mon_fields @ 0x084dbd78: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 78 be 4d 08 1f fc ff 3f d0 00 ae 00 c0 02 b6 00 f1 00 d8 01 2f 00 46 1d 00 60 00 0a
+- trainer_mon_fields @ 0x084dbd9c: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 70 be 4d 08 ff ff ff 3f d0 00 07 00 ba 01 be 01 f1 00 aa 01 9d 00 46 1d 00 60 00 0a
+- trainer_mon_fields @ 0x084dbdc0: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 68 be 4d 08 ff ff ff 3f d0 00 d5 00 56 00 26 00 f1 00 d8 01 2f 00 46 1d 00 60 00 0a
+- trainer_mon_fields @ 0x084dbde4: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 60 be 4d 08 ff ff ff 3f d0 00 6f 00 c0 02 cd 00 f1 00 b5 01 9d 00 46 1d 00 60 00 0a
+- trainer_mon_fields @ 0x084dbe08: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 58 be 4d 08 ff 7f f0 3f d0 00 5c 00 44 00 07 01 f1 00 e5 01 71 00 46 1d 00 60 00 0a
+- trainer_mon_fields @ 0x084dbe2c: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 50 be 4d 08 ff ff ff 3f d0 00 26 00 47 02 64 02 f1 00 a9 01 71 00 50 1d 00 60 00 0a
+- trainer_mon_fields @ 0x084dbd4c: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 70 bd 4d 08 ff ff ff 3f 5c 01 eb 00 e7 00 19 01 d6 01 fd 00 22 00 46 1d 00 63 00 0a
+- trainer_mon_fields @ 0x084dbd20: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 44 bd 4d 08 1f fc ff 3f e5 01 3b 00 2c 03 f7 00 d7 01 fe 00 73 00 46 1d 00 6f 00 0a
+- trainer_mon_fields @ 0x084dbcf4: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 18 bd 4d 08 ff ff ff 3f 82 00 e7 00 ae 00 2f 00 bc 02 0a 01 b6 00 46 1d fe 63 00 0a
+- trainer_mon_fields @ 0x084dbbec: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 ec bc 4d 08 ff ff ff 3f db 01 9d 01 ba 01 bf 00 e3 00 f9 02 05 00 4d 1d 00 63 00 0a
+- trainer_mon_fields @ 0x084dbc10: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 e4 bc 4d 08 1f fc ff 3f 38 00 d8 02 6a 01 86 01 8b 00 0b 02 4b 00 4d 1d 00 67 00 0a
+- trainer_mon_fields @ 0x084dbc34: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 dc bc 4d 08 1f fc ff 3f 71 00 73 00 d5 02 9e 01 58 01 de 01 1a 00 4d 1d 00 6f 00 0a
+- trainer_mon_fields @ 0x084dbc58: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 d4 bc 4d 08 ff ff ff 3f e4 01 c0 02 ae 00 9d 00 32 01 f0 01 86 00 4d 1d 00 63 00 0a
+- trainer_mon_fields @ 0x084dbc7c: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 cc bc 4d 08 ff ff ff 3f f6 02 94 01 b8 01 68 00 84 03 d7 01 24 01 4d 1d 00 63 00 0a
+- trainer_mon_fields @ 0x084dbca0: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 c4 bc 4d 08 ff ff ff 3f a2 01 35 01 94 02 42 01 78 01 b9 01 1d 00 4f 1d 00 62 00 0a
+- trainer_mon_fields @ 0x084dbb44: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 e4 bb 4d 08 1f fc ff 3f 49 03 4a 03 01 01 e7 02 4a 01 e1 01 1a 00 46 1d 00 6f 00 0a
+- trainer_mon_fields @ 0x084dbb68: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 dc bb 4d 08 ff ff ff 3f 5d 01 97 01 f2 00 4b 03 75 01 07 01 16 00 46 1d 00 63 00 0a
+- trainer_mon_fields @ 0x084dbb8c: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 d4 bb 4d 08 1f fc ff 3f ae 01 4a 01 fa 00 61 00 e6 00 d7 01 61 00 46 1d 00 6f 00 0a
+- trainer_mon_fields @ 0x084dba3c: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 3c bb 4d 08 1f fc ff 3f 37 01 9e 01 45 00 3a 00 ba 00 bf 01 02 00 46 1d 00 76 00 0a
+- trainer_mon_fields @ 0x084dba60: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 34 bb 4d 08 1f fc ff 3f f3 01 f7 01 9e 01 69 00 54 01 e7 01 00 00 46 1d 00 71 00 0a
+- trainer_mon_fields @ 0x084dba84: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 2c bb 4d 08 1f fc ff 3f b3 01 44 01 09 02 5d 02 ab 00 f7 01 0a 00 46 1d 00 76 00 0a
+- trainer_mon_fields @ 0x084dbaa8: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 24 bb 4d 08 1f fc ff 3f 88 01 f0 00 3a 00 34 01 09 00 d8 01 2c 00 46 1d 00 25 00 0a
+- trainer_mon_fields @ 0x084dbacc: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 1c bb 4d 08 ff ff ff 3f 91 01 f8 01 f2 00 a7 01 6f 01 d9 01 21 00 46 1d 00 6d 00 0a
+- trainer_mon_fields @ 0x084dbaf0: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 14 bb 4d 08 1f fc ff 3f 1e 02 38 00 6e 01 29 01 17 01 fb 00 02 00 46 1d 00 6f 00 0a
+- trainer_mon_fields @ 0x084db960: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 34 ba 4d 08 ff ff ff 3f 59 00 ba 01 be 01 0e 00 c4 03 e1 01 9f 00 46 1d 00 60 00 0a
+- trainer_mon_fields @ 0x084db984: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 2c ba 4d 08 ff 7f f0 3f c9 01 68 01 94 02 a8 01 d0 00 f7 01 45 00 46 1d 00 76 00 0a
+- trainer_mon_fields @ 0x084db9a8: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 24 ba 4d 08 ff ff ff 3f 2a 03 e6 02 ba 01 ae 00 d4 00 f9 02 65 00 46 1d 00 63 00 0a
+- trainer_mon_fields @ 0x084db9cc: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 1c ba 4d 08 ff ff ff 3f e4 01 c0 02 4e 01 5e 01 32 01 fa 02 86 00 46 1d 00 67 00 0a
+- trainer_mon_fields @ 0x084db9f0: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 14 ba 4d 08 ff ff ff 3f e7 00 d4 01 47 02 2b 03 5f 03 09 01 fc 00 46 1d 00 63 00 0a
+- trainer_mon_fields @ 0x084db884: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 58 b9 4d 08 ff ff ff 3f e6 02 72 01 82 02 ab 01 7b 00 d1 01 65 00 46 1d 00 6b 00 0a
+- trainer_mon_fields @ 0x084db8a8: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 50 b9 4d 08 ff ff ff 3f 6e 01 76 01 00 02 59 00 d8 01 be 01 5a 00 46 1d 00 63 00 0a
+- trainer_mon_fields @ 0x084db8cc: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 48 b9 4d 08 ff ff ff 3f b8 01 9d 01 63 01 8d 00 a9 00 eb 01 27 00 46 1d 00 63 00 0a
+- trainer_mon_fields @ 0x084db8f0: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 40 b9 4d 08 ff ff ff 3f 07 01 63 01 d3 00 6e 01 15 01 bd 01 3e 00 46 1d 00 63 00 0a
+- trainer_mon_fields @ 0x084db914: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 38 b9 4d 08 ff ff ff 3f 11 02 74 00 41 00 26 00 16 00 d7 01 61 00 46 1d 00 6e 00 0a
+- trainer_mon_fields @ 0x084da98c: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 1c aa 4d 08 ff ff ff 3f 34 02 e0 00 b8 01 32 00 a8 00 ff 01 61 00 4c 1d 00 6d 00 0a
+- trainer_mon_fields @ 0x084da864: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 3c a9 4d 08 ff ff ff 3f e4 01 59 00 f2 00 91 01 d0 00 f7 01 45 00 4a 1d 00 76 00 0a
+- trainer_mon_fields @ 0x084da640: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 ac a6 4d 08 1f fc ff 3f f1 00 4c 00 9e 01 4f 00 03 00 ff 01 22 00 57 1d 00 60 0d 0a
+- trainer_mon_fields @ 0x084db054: nickname/EV pointer, tail byte or nature out of range set: 00 00 00 00 e4 b0 4d 08 1f fc ff 3f 88 01 38 00 3a 00 97 00 86 00 d8 01 0b 00 47 1d 00 60 00 0a
+- script opcode @ 0x084208a3: opcode 0x79: 1 places; first on map 29.1
+- script opcode @ 0x083e4786: opcode 0xfa: 1 places; first on map 24.7
+- script opcode @ 0x08424293: opcode 0xfb: 2 places; first on map 28.1
+- script opcode @ 0x083da333: opcode 0xfe: 3 places; first on map 22.14
+- script opcode @ 0x083e084a: opcode 0xff: 3 places; first on map 22.34
+- script native @ 0x083da29a: callnative 0x08078455: 15 places; first on map 22.15 (inline data, if any, is not decoded)
+- script native @ 0x083bc671: callnative 0x0808bcdd: 15 places; first on map 6.2 (inline data, if any, is not decoded)
+- script native @ 0x083f0342: callnative 0x080b8789: 1 places; first on map 24.84 (inline data, if any, is not decoded)
+- script native @ 0x08333185: callnative 0x080efd49: 1 places; first on map 22.28 (inline data, if any, is not decoded)
+- script native @ 0x0838d02a: callnative 0x080f0109: 19 places; first on map 0.6 (inline data, if any, is not decoded)
+- script native @ 0x083da582: callnative 0x0812846d: 10 places; first on map 22.16 (inline data, if any, is not decoded)
+- script native @ 0x0835052f: callnative 0x0812afc9: 1 places; first on map 0.2 (inline data, if any, is not decoded)
+- script native @ 0x08350342: callnative 0x0812b0ad: 2 places; first on map 0.2 (inline data, if any, is not decoded)
+- script native @ 0x08394f4b: callnative 0x0812d265: 28 places; first on map 0.13 (inline data, if any, is not decoded)
+- script native @ 0x0838e27c: callnative 0x0814067d: 16 places; first on map 0.0 (inline data, if any, is not decoded); path stopped at it in 1 places (following bytes do not decode)
+- script native @ 0x0838e0bb: callnative 0x0815b441: 1 places; first on map 30.41 (inline data, if any, is not decoded)
+- script native @ 0x083a4659: callnative 0x0815fe85: 13 places; first on map 0.53 (inline data, if any, is not decoded); path stopped at it in 2 places (following bytes do not decode)
+- script native @ 0x083ac629: callnative 0x0815ff69: 5 places; first on map 1.4 (inline data, if any, is not decoded)
+- script native @ 0x08405735: callnative 0x0817bfd1: 1 places; first on map 30.53 (inline data, if any, is not decoded)
+- script native @ 0x08332c2b: callnative 0x0819aadd: 2 places; first on map 0.1 (inline data, if any, is not decoded)
+- script native @ 0x08332c3a: callnative 0x0819aae5: 3 places; first on map 0.1 (inline data, if any, is not decoded)
+- script native @ 0x08332cb3: callnative 0x081f02ed: 1 places; first on map 0.2 (inline data, if any, is not decoded)
+- script native @ 0x08332aed: callnative 0x081f038d: 1 places; first on map 0.1 (inline data, if any, is not decoded)
+- script native @ 0x08427124: callnative 0x08203d85: 9 places; first on map 25.1 (inline data, if any, is not decoded)
+- script native @ 0x0842b45c: callnative 0x08206d61: 12 places; first on map 26.9 (inline data, if any, is not decoded); path stopped at it in 1 places (following bytes do not decode)
+- script native @ 0x083e05ca: callnative 0x08207119: 7 places; first on map 22.33 (inline data, if any, is not decoded)
+- script native @ 0x08428dbc: callnative 0x082079ad: 11 places; first on map 26.0 (inline data, if any, is not decoded)
+- script native @ 0x083aa2ea: callnative 0x08207a19: 13 places; first on map 1.0 (inline data, if any, is not decoded); path stopped at it in 3 places (following bytes do not decode)
+- script native @ 0x083c6076: callnative 0x08207cb9: 1 places; first on map 10.5 (inline data, if any, is not decoded)
+- script native @ 0x0838e2d1: callnative 0x08208779: 85 places; first on map 0.0 (inline data, if any, is not decoded)
+- script native @ 0x0842a8b2: callnative 0x0823cb65: 2 places; first on map 26.1 (inline data, if any, is not decoded)
+- script native @ 0x0808087b: callnative 0x464b4698: 1 places; first on map 0.10 (inline data, if any, is not decoded)
+- script native @ 0x0808082d: callnative 0x4684a80c: 1 places; first on map 0.10 (inline data, if any, is not decoded)
+- map pointer @ 0x00000000: map 2.1: pokemart item list outside the ROM
+- map pointer @ 0x00000000: map 3.1: pokemart item list outside the ROM
+- map pointer @ 0x00000000: map 4.1: pokemart item list outside the ROM
+- map pointer @ 0x00000000: map 6.1: pokemart item list outside the ROM
+- map pointer @ 0x00000000: map 7.3: pokemart item list outside the ROM
+- map pointer @ 0x00000000: map 10.1: pokemart item list outside the ROM
+- map pointer @ 0x00000000: map 12.1: pokemart item list outside the ROM
+- map pointer @ 0x00000000: map 13.1: pokemart item list outside the ROM
+- map pointer @ 0x00000000: map 14.1: pokemart item list outside the ROM
+- map pointer @ 0x00000000: map 15.1: pokemart item list outside the ROM
+- map pointer @ 0x00000000: map 16.1: pokemart item list outside the ROM
+- map pointer @ 0x00000000: map 17.11: pokemart item list outside the ROM
+- map pointer @ 0x00000000: map 18.1: pokemart item list outside the ROM
+- map pointer @ 0x00000000: map 19.1: pokemart item list outside the ROM
+- map pointer @ 0x00000000: map 30.1: pokemart item list outside the ROM
+- script value @ 0x08080837: map 0.10: trainerbattle id 17504 not in the trainer table
+- script value @ 0x08080837: map 0.10: trainerbattle id 1640 not in the trainer table
+- script value @ 0x08394ecd: map 0.13: item/quantity from unresolved var 0x4097: no setter within reach (set on another path)
+- script value @ 0x08398165: map 0.18: item/quantity from unresolved var 0x4098: no setter within reach (set on another path)
+- script value @ 0x0839902f: map 0.20: item/quantity from unresolved var 0x409a: no setter within reach (set on another path)
+- script value @ 0x08399f05: map 0.21: item/quantity from unresolved var 0x409d: no setter within reach (set on another path)
+- script value @ 0x0839b8c2: map 0.24: item/quantity from unresolved var 0x409b: no setter within reach (set on another path)
+- script value @ 0x0839c716: map 0.26: item/quantity from unresolved var 0x40c3: no setter within reach (set on another path)
+- script value @ 0x0839d302: map 0.27: item/quantity from unresolved var 0x40a0: no setter within reach (set on another path)
+- script value @ 0x08080837: map 0.55: trainerbattle id 17504 not in the trainer table
+- script value @ 0x08080837: map 0.55: trainerbattle id 1640 not in the trainer table
+- script value @ 0x08080837: map 0.55: trainerbattle id 17504 not in the trainer table
+- script value @ 0x08080837: map 0.55: trainerbattle id 1640 not in the trainer table
+- script value @ 0x08080837: map 0.55: trainerbattle id 17504 not in the trainer table
+- script value @ 0x08080837: map 0.55: trainerbattle id 1640 not in the trainer table
+- script value @ 0x08080837: map 0.55: trainerbattle id 17504 not in the trainer table
+- script value @ 0x08080837: map 0.55: trainerbattle id 1640 not in the trainer table
+- script value @ 0x08080837: map 0.58: trainerbattle id 17504 not in the trainer table
+- script value @ 0x08080837: map 0.58: trainerbattle id 1640 not in the trainer table
+- script value @ 0x08080837: map 0.58: trainerbattle id 17504 not in the trainer table
+- script value @ 0x08080837: map 0.58: trainerbattle id 1640 not in the trainer table
+- script value @ 0x08080837: map 0.58: trainerbattle id 17504 not in the trainer table
+- script value @ 0x08080837: map 0.58: trainerbattle id 1640 not in the trainer table
+- script value @ 0x083a91a8: map 0.69: item/quantity from unresolved var 0x409f: no setter within reach (set on another path)
+- script value @ 0x08080837: map 0.69: trainerbattle id 17504 not in the trainer table
+- script value @ 0x08080837: map 0.69: trainerbattle id 1640 not in the trainer table
+- script value @ 0x08080837: map 0.69: trainerbattle id 17504 not in the trainer table
+- script value @ 0x08080837: map 0.69: trainerbattle id 1640 not in the trainer table
+- script value @ 0x083a9f94: map 1.0: createmon species/level from unresolved var 0x4002: subroutine entered by call
+- script value @ 0x083a9f58: map 1.0: createmon species/level from unresolved var 0x4002: subroutine entered by call
+- script value @ 0x083a9f94: map 1.0: createmon species/level from unresolved var 0x4002: subroutine entered by call
+- script value @ 0x083a9f58: map 1.0: createmon species/level from unresolved var 0x4002: subroutine entered by call
+- script value @ 0x083a9f94: map 1.0: createmon species/level from unresolved var 0x4002: subroutine entered by call
+- script value @ 0x083a9f58: map 1.0: createmon species/level from unresolved var 0x4002: subroutine entered by call
+- script value @ 0x083b55ec: map 5.13: createmon species/level from unresolved var 0x4001: no setter within reach (set on another path)
+- script value @ 0x083b55d3: map 5.13: createmon species/level from unresolved var 0x4001: no setter within reach (set on another path)
+- script value @ 0x083b55ba: map 5.13: createmon species/level from unresolved var 0x4001: no setter within reach (set on another path)
+- script value @ 0x083b55a1: map 5.13: createmon species/level from unresolved var 0x4001: no setter within reach (set on another path)
+- script value @ 0x083b5588: map 5.13: createmon species/level from unresolved var 0x4001: no setter within reach (set on another path)
+- script value @ 0x083b556f: map 5.13: createmon species/level from unresolved var 0x4001: no setter within reach (set on another path)
+- script value @ 0x083b7501: map 5.15: item/quantity from unresolved var 0x8005: no setter within reach (set on another path)
+- script value @ 0x083b75a5: map 5.15: item/quantity from unresolved var 0x4045: no setter within reach (set on another path)
+- script value @ 0x083b7bcb: map 5.16: item/quantity from unresolved var 0x8004: VAR_RESULT may be overwritten by special
+- script value @ 0x083b55ec: map 17.9: createmon species/level from unresolved var 0x4001: no setter within reach (set on another path)
+- script value @ 0x083b55d3: map 17.9: createmon species/level from unresolved var 0x4001: no setter within reach (set on another path)
+- script value @ 0x083b55ba: map 17.9: createmon species/level from unresolved var 0x4001: no setter within reach (set on another path)
+- script value @ 0x083b55a1: map 17.9: createmon species/level from unresolved var 0x4001: no setter within reach (set on another path)
+- script value @ 0x083b5588: map 17.9: createmon species/level from unresolved var 0x4001: no setter within reach (set on another path)
+- script value @ 0x083b556f: map 17.9: createmon species/level from unresolved var 0x4001: no setter within reach (set on another path)
+- script value @ 0x083e2b07: map 23.27: item/quantity from unresolved var 0x4000: no setter within reach (set on another path)
+- script value @ 0x083e7229: map 24.14: item/quantity from unresolved var 0x409e: no setter within reach (set on another path)
+- script value @ 0x08365811: map 24.15: item/quantity from unresolved var 0x8005: no setter within reach (set on another path)
+- script value @ 0x08080837: map 28.1: trainerbattle id 17504 not in the trainer table
+- script value @ 0x08080837: map 28.1: trainerbattle id 1640 not in the trainer table
+- script value @ 0x08080837: map 28.2: trainerbattle id 17504 not in the trainer table
+- script value @ 0x08080837: map 28.2: trainerbattle id 1640 not in the trainer table
+- script value @ 0x08080837: map 28.3: trainerbattle id 17504 not in the trainer table
+- script value @ 0x08080837: map 28.3: trainerbattle id 1640 not in the trainer table
+- script value @ 0x08080837: map 28.3: trainerbattle id 17504 not in the trainer table
+- script value @ 0x08080837: map 28.3: trainerbattle id 1640 not in the trainer table
+- script value @ 0x08420956: map 29.1: trainerbattle id 27656 not in the trainer table
+- flag setter @ 0x08352025: map 1.4: removeobject of var 0x8008 on map 1.4: the object (and its hide flag) is not known
+- flag setter @ 0x08352025: map 2.0: removeobject of var 0x8008 on map 2.0: the object (and its hide flag) is not known
+- flag setter @ 0x08352025: map 3.0: removeobject of var 0x8008 on map 3.0: the object (and its hide flag) is not known
+- flag setter @ 0x08352025: map 4.0: removeobject of var 0x8008 on map 4.0: the object (and its hide flag) is not known
+- flag setter @ 0x08352025: map 4.2: removeobject of var 0x8008 on map 4.2: the object (and its hide flag) is not known
+- flag setter @ 0x08352025: map 5.0: removeobject of var 0x8008 on map 5.0: the object (and its hide flag) is not known
+- flag setter @ 0x08352025: map 6.0: removeobject of var 0x8008 on map 6.0: the object (and its hide flag) is not known
+- flag setter @ 0x08352025: map 7.0: removeobject of var 0x8008 on map 7.0: the object (and its hide flag) is not known
+- flag setter @ 0x08352025: map 8.0: removeobject of var 0x8008 on map 8.0: the object (and its hide flag) is not known
+- flag setter @ 0x08352025: map 9.0: removeobject of var 0x8008 on map 9.0: the object (and its hide flag) is not known
+- flag setter @ 0x08352025: map 9.4: removeobject of var 0x8008 on map 9.4: the object (and its hide flag) is not known
+- flag setter @ 0x08352025: map 10.0: removeobject of var 0x8008 on map 10.0: the object (and its hide flag) is not known
+- flag setter @ 0x08352025: map 12.0: removeobject of var 0x8008 on map 12.0: the object (and its hide flag) is not known
+- flag setter @ 0x08352025: map 13.0: removeobject of var 0x8008 on map 13.0: the object (and its hide flag) is not known
+- flag setter @ 0x08352025: map 14.0: removeobject of var 0x8008 on map 14.0: the object (and its hide flag) is not known
+- flag setter @ 0x083c8ea9: map 14.5: removeobject of var 0x800F on map 14.5: the object (and its hide flag) is not known
+- flag setter @ 0x08352025: map 15.0: removeobject of var 0x8008 on map 15.0: the object (and its hide flag) is not known
+- flag setter @ 0x08352025: map 16.0: removeobject of var 0x8008 on map 16.0: the object (and its hide flag) is not known
+- flag setter @ 0x08352025: map 17.0: removeobject of var 0x8008 on map 17.0: the object (and its hide flag) is not known
+- flag setter @ 0x08352025: map 18.0: removeobject of var 0x8008 on map 18.0: the object (and its hide flag) is not known
+- flag setter @ 0x08352025: map 19.0: removeobject of var 0x8008 on map 19.0: the object (and its hide flag) is not known
+- flag setter @ 0x08352025: map 20.0: removeobject of var 0x8008 on map 20.0: the object (and its hide flag) is not known
+- flag setter @ 0x08352025: map 21.0: removeobject of var 0x8008 on map 21.0: the object (and its hide flag) is not known
+- flag setter @ 0x08352025: map 22.27: removeobject of var 0x8008 on map 22.27: the object (and its hide flag) is not known
+- flag setter @ 0x08352025: map 22.31: removeobject of var 0x8008 on map 22.31: the object (and its hide flag) is not known
+- flag setter @ 0x08352025: map 22.34: removeobject of var 0x8008 on map 22.34: the object (and its hide flag) is not known
+- flag setter @ 0x08352025: map 23.6: removeobject of var 0x8008 on map 23.6: the object (and its hide flag) is not known
+- flag setter @ 0x08352025: map 23.19: removeobject of var 0x8008 on map 23.19: the object (and its hide flag) is not known
+- flag setter @ 0x08352025: map 23.26: removeobject of var 0x8008 on map 23.26: the object (and its hide flag) is not known
+- flag setter @ 0x083ef51b: map 24.83: removeobject of var 0x4000 on map 24.83: the object (and its hide flag) is not known
+- flag setter @ 0x083ef51b: map 24.83: removeobject of var 0x4000 on map 24.83: the object (and its hide flag) is not known
+- flag setter @ 0x083ef55c: map 24.83: removeobject of var 0x4000 on map 24.83: the object (and its hide flag) is not known
+- flag setter @ 0x083ef55c: map 24.83: removeobject of var 0x4000 on map 24.83: the object (and its hide flag) is not known
+- flag setter @ 0x083ef59d: map 24.83: removeobject of var 0x4000 on map 24.83: the object (and its hide flag) is not known
+- flag setter @ 0x083ef59d: map 24.83: removeobject of var 0x4000 on map 24.83: the object (and its hide flag) is not known
+- flag setter @ 0x083ef5de: map 24.83: removeobject of var 0x4000 on map 24.83: the object (and its hide flag) is not known
+- flag setter @ 0x083ef5de: map 24.83: removeobject of var 0x4000 on map 24.83: the object (and its hide flag) is not known
+- flag setter @ 0x083ef61f: map 24.83: removeobject of var 0x4000 on map 24.83: the object (and its hide flag) is not known
+- flag setter @ 0x083ef61f: map 24.83: removeobject of var 0x4000 on map 24.83: the object (and its hide flag) is not known
+- flag setter @ 0x083ef51b: map 24.83: removeobject of var 0x4000 on map 24.83: the object (and its hide flag) is not known
+- flag setter @ 0x083ef51b: map 24.83: removeobject of var 0x4000 on map 24.83: the object (and its hide flag) is not known
+- flag setter @ 0x083ef55c: map 24.83: removeobject of var 0x4000 on map 24.83: the object (and its hide flag) is not known
+- flag setter @ 0x083ef55c: map 24.83: removeobject of var 0x4000 on map 24.83: the object (and its hide flag) is not known
+- flag setter @ 0x083ef61f: map 24.83: removeobject of var 0x4000 on map 24.83: the object (and its hide flag) is not known
+- flag setter @ 0x083ef61f: map 24.83: removeobject of var 0x4000 on map 24.83: the object (and its hide flag) is not known
+- flag setter @ 0x083ef5de: map 24.83: removeobject of var 0x4000 on map 24.83: the object (and its hide flag) is not known
+- flag setter @ 0x083ef5de: map 24.83: removeobject of var 0x4000 on map 24.83: the object (and its hide flag) is not known
+- flag setter @ 0x083ef59d: map 24.83: removeobject of var 0x4000 on map 24.83: the object (and its hide flag) is not known
+- flag setter @ 0x083ef59d: map 24.83: removeobject of var 0x4000 on map 24.83: the object (and its hide flag) is not known
+- flag setter @ 0x08352025: map 26.1: removeobject of var 0x8008 on map 26.1: the object (and its hide flag) is not known
+- flag setter @ 0x083f2ebf: map 28.1: removeobject of var 0xA001 on map 28.1: the object (and its hide flag) is not known
+- flag setter @ 0x08352025: map 29.0: removeobject of var 0x8008 on map 29.0: the object (and its hide flag) is not known
+- flag setter @ 0x083f4f80: map 30.37: removeobject of var 0x800F on map 30.37: the object (and its hide flag) is not known
+- flag setter @ 0x083fa754: map 30.45: removeobject of var 0x800F on map 30.45: the object (and its hide flag) is not known
+- flag setter @ 0x08352025: map 30.84: removeobject of var 0x8008 on map 30.84: the object (and its hide flag) is not known
+- script opcode @ 0x084208a3: flag setters: opcode 0x79 unknown to the command table stops 1 walk(s): a flag set past it is not seen
+- script opcode @ 0x083e4786: flag setters: opcode 0xfa unknown to the command table stops 1 walk(s): a flag set past it is not seen
+- script opcode @ 0x0842110f: flag setters: opcode 0xfb unknown to the command table stops 1 walk(s): a flag set past it is not seen
+- script opcode @ 0x08424293: flag setters: opcode 0xfb unknown to the command table stops 4 walk(s): a flag set past it is not seen
+- script opcode @ 0x083da333: flag setters: opcode 0xfe unknown to the command table stops 1 walk(s): a flag set past it is not seen
+- script opcode @ 0x083de67d: flag setters: opcode 0xfe unknown to the command table stops 2 walk(s): a flag set past it is not seen
+- script opcode @ 0x0840cf3b: flag setters: opcode 0xfe unknown to the command table stops 1 walk(s): a flag set past it is not seen
+- script opcode @ 0x083a9f64: flag setters: opcode 0xff unknown to the command table stops 3 walk(s): a flag set past it is not seen
+- script opcode @ 0x083a9fa0: flag setters: opcode 0xff unknown to the command table stops 3 walk(s): a flag set past it is not seen
+- script opcode @ 0x083e084a: flag setters: opcode 0xff unknown to the command table stops 1 walk(s): a flag set past it is not seen
+- script opcode @ 0x0841e8df: flag setters: opcode 0xff unknown to the command table stops 1 walk(s): a flag set past it is not seen
+- script opcode @ 0x09556a0c: flag setters: opcode 0xff unknown to the command table stops 2 walk(s): a flag set past it is not seen
+- step trigger @ 0x00000000: a jump off the ROM: 37 trigger path(s) not followed to the end (class unknown)
+- step trigger @ 0x00000000: unknown opcode 0xFF: 6 trigger path(s) not followed to the end (class unknown)
