@@ -62,3 +62,6 @@ roms/*/player-lessons.md
 
 # Local scratch (pret clones, self-check scripts), never tracked
 .scratch/
+
+# Odyssey comic: local only, not tracked (D-401)
+docs/stories/odyssey/

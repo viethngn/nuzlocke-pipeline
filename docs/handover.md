@@ -3,7 +3,7 @@
 Read this first in any fresh session on this repo, whether it builds the pipeline or runs a real Nuzlocke run. It
 collects the method, the rules and the lessons of tides-01 to tides-04 and fix rounds 1 to 6. Sections 2-3 and 5-7
 are for live play; sections 9-12 are for development; sections 4 and 8 apply to both. The details behind each line
-are in `docs/decision-log.md` (D-001 to D-530; next free: D-411) and `docs/live-run-notes.md` (items 1 to 400). Keep this file
+are in `docs/decision-log.md` (D-001 to D-401, then D-500 to D-531; next free: D-402 on main, D-532 on the expansion slice) and `docs/live-run-notes.md` (items 1 to 400). Keep this file
 current: update it at the end of each play session or fix round.
 
 ## 1. Where things stand
@@ -99,7 +99,7 @@ current: update it at the end of each play session or fix round.
   the tools assume English game text. Engine facts follow the profile's `layout` ("expansion" = 1.9.3, "vanilla" =
   pret pokeemerald, D-361..D-376); any other engine is refused, not guessed.
 - Tools inform; they never choose for the player (no lead picking, no route preference, no move choice).
-- Every decision goes in `docs/decision-log.md` (next free **D-213**), in the same commit as the change. Never edit
+- Every decision goes in `docs/decision-log.md` (next free: see the top of this file), in the same commit as the change. Never edit
   old entries; supersede them.
 - Commit on a branch, never straight to `main`; merge only when the user says so. Use `git add <paths>` and
   `git commit -- <paths>`; never `git stash`, `checkout --`, `restore` or `add -A`. Commit trailer:
