@@ -251,6 +251,11 @@ def _engine_badge_flags(p) -> list[int] | None:
     return list(flags) if flags is not None else None
 
 
+def badges_readable(p) -> bool:
+    """Whether read_state counts badges (GameState.badges not None): sb1.flags found and the badge flags known."""
+    return _optional(p, "sb1.flags") is not None and bool(p.mechanics.get("badge_flags") or _engine_badge_flags(p))
+
+
 @functools.cache
 def _engine_badge_flags_of(rom_id, layout, engine) -> tuple[int, ...] | None:
     from types import SimpleNamespace

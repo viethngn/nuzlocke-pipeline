@@ -38,7 +38,7 @@ HEADERS = ("global.h", "pokemon.h", "move.h", "item.h", "data.h", "wild_encounte
            "battle_message.h", "fpmath.h", "constants/expansion.h", "constants/flags.h", "constants/rtc.h",
            "constants/battle_string_ids.h", "constants/battle_script_commands.h", "constants/battle_move_effects.h",
            "constants/hold_effects.h", "constants/item.h", "constants/difficulty.h", "field_move.h",
-           "constants/metatile_behaviors.h")
+           "constants/metatile_behaviors.h", "fieldmap.h")
 
 
 def _sz(st: str, f: str) -> str:
@@ -397,6 +397,7 @@ def generate(src: Path, game: str) -> tuple[str, str, dict, dict[str, dict]]:
                                      **p.fields("BattlePokemon", {_snake(n): n for n in bp})}
         structs["volatiles"] = {"size": p.values({"s": "sizeof(struct Volatiles)"})["s"],
                                 **p.fields("Volatiles", {n: n for n in p.members("Volatiles")})}
+        structs["map_layout"] = map_layout(p, (src / "src/fieldmap.c").read_text())
         # a config switch the tree does not have (upstream has no I_COMBINE_BAG_POCKETS) is left out
         mechanics = p.values({k: n for k, n in MECHANICS.items() if n in p.defines})
         items = set(p.enum("Item"))
@@ -437,6 +438,39 @@ def generate(src: Path, game: str) -> tuple[str, str, dict, dict[str, dict]]:
                       "compiled from the tree's own headers; a bitfield is [byte, bit, width].",
               "structs": structs, "mechanics": mechanics}
     return version, tree, layout, {k: data[k] for k in sorted(data)}
+
+
+# the byte after secondaryTileset that says how a layout's tilesets are read: upstream `bool8 isFrlg`, a fork may widen
+# it to a version number (H&S `u8 layoutVersion`, enum at include/global.fieldmap.h:59-63)
+LAYOUT_VERSION_MEMBERS = ("isFrlg", "layoutVersion")
+
+
+def map_layout(p: Probe, fieldmap_c: str) -> dict:
+    """struct MapLayout offsets, and from src/fieldmap.c: primary metatiles per layout version (GetNumMetatilesInPrimary:
+    a ternary on isFrlg or a switch on the version; `primary_metatiles` by version, else `primary_metatiles_default`)
+    and the version whose attributes are u32 FRLG ones (ExtractMetatileAttribute's `if`)."""
+    mem = p.members("MapLayout")
+    ver = next((m for m in LAYOUT_VERSION_MEMBERS if m in mem), None)
+    out = {"size": p.values({"s": "sizeof(struct MapLayout)"})["s"],
+           **p.fields("MapLayout", {"primary_tileset": "primaryTileset", "secondary_tileset": "secondaryTileset",
+                                    **({"version": ver} if ver else {})})}
+    fn = lambda name: re.search(rf"^\w[\w ]*\b{name}\([^)]*\)\s*\{{(.*?)^\}}", fieldmap_c, re.S | re.M)  # noqa: E731
+    if ver is None or not (body := fn("GetNumMetatilesInPrimary")):
+        return out
+    b = body.group(1)
+    if t := re.search(r"->\w+\s*\?\s*(\w+)\s*:\s*(\w+)", b):           # isFrlg ? FRLG : EMERALD
+        cases, default = [("1", t.group(1))], t.group(2)
+    else:
+        cases = re.findall(r"case\s+(\w+)\s*:\s*return\s+(\w+)\s*;", b)
+        default = re.search(r"default\s*:\s*return\s+(\w+)\s*;", b).group(1)
+    v = p.values({f"k{i}": k for i, (k, _) in enumerate(cases)} | {f"n{i}": n for i, (_, n) in enumerate(cases)}
+                 | {"d": default})
+    out["primary_metatiles"] = {str(v[f"k{i}"]): v[f"n{i}"] for i in range(len(cases))}
+    out["primary_metatiles_default"] = v["d"]
+    if (body := fn("ExtractMetatileAttribute")) and (m := re.search(
+            r"if\s*\((\w+)(?:\s*==\s*(\w+))?\)\s*return\s*\(attributes\s*&\s*sMetatileAttrMasks\[", body.group(1))):
+        out["u32_attributes_version"] = p.values({"v": m.group(2)})["v"] if m.group(2) else 1
+    return out
 
 
 def _snake(name: str) -> str:

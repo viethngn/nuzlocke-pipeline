@@ -47,7 +47,8 @@ def water_under(world, x: int, y: int) -> bool | None:
     """Whether (x, y) is surfable water: the ROM's tile table, else the hand list; None under a bridge or off the grid."""
     if not world.in_bounds(x, y) or (mb := world.behavior(x, y)) in UNDER_BRIDGE:
         return None
-    return mb in world.tile_attrs["surfable"] if world.tile_attrs is not None else B.is_water(mb)
+    # the ROM's table is by the ROM's id: the low byte of a behaviour behavior_map moved past 0xFF
+    return (mb & 0xFF) in world.tile_attrs["surfable"] if world.tile_attrs is not None else B.is_water(mb)
 
 
 def party_hp(state) -> list[dict]:

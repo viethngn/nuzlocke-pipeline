@@ -17,11 +17,13 @@ Rules this module keeps:
 
 from __future__ import annotations
 
+import copy
 import re
 import struct
 from dataclasses import dataclass, field, replace
 
 from pipeline.battle.catch import CatchMixin
+from pipeline.state.reader import badges_readable
 from pipeline.battle.condition_rules import choice_lock, move_lock
 from pipeline.battle.condition_discovery import WINDOW_AFTER, WINDOW_BEFORE, DiscoveryQueue, gone, wanted
 from pipeline.battle.conditions import FOE_PREFIXES, MOVE_RE, RESTORE_NOTE, ConditionsTracker, status2_confirmed
@@ -526,6 +528,9 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             ledger = self.run_ledger() if self.run_ledger else None
         except Exception:  # noqa: BLE001 - an unreadable run log: the catch rows note what is unknown
             ledger = None
+        if ledger is not None and not badges_readable(self.profile):
+            ledger = copy.copy(ledger)      # the ledger counts from 0; with the badge flags unread the count is unread
+            ledger.badges = None
         out = dict(battle_preview(st, self.tables, self.calc, player_evs=evs,
                                   bench=self._bench((st.player.personality, st.player.species_id)),
                                   balls=self._balls(st), ledger=ledger, run_tries=self._run_tries))

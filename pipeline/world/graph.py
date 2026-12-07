@@ -39,12 +39,12 @@ from __future__ import annotations
 from collections import Counter, defaultdict, deque
 from dataclasses import dataclass, field
 
-from pipeline.exec.navigator import _DIRS, STILL_TYPES, enter_elevation, ledge_landing
+from pipeline.exec.navigator import _DIRS, STILL_TYPES, enter_elevation, ledge_landing, stairs_landing
 from pipeline.rom.extract.script import decode_at, cmds_for, walk
 from pipeline.rom.tables import _addr
 from pipeline.state.reader import MAP_OFFSET
 from pipeline.world import behaviors as B
-from pipeline.world.mapdata import MAP_TYPE_UNDERWATER, MapData, decode_map_header, read_grid
+from pipeline.world.mapdata import MAP_TYPE_UNDERWATER, MapData, decode_map_header, map_format, read_grid
 from pipeline.world.rom_image import ROM_BASE, RomImage
 from pipeline.world.world import World
 
@@ -325,9 +325,14 @@ class _Regions:
                 t, e = st
                 for dx, dy, bname in _DIRS.values():
                     b = (t[0] + dx, t[1] + dy)
-                    if self.kind.get(b) != self.kind[t] or B.directionally_blocked(self.beh(*t), self.beh(*b), bname):
+                    stairs = None if e == -1 else stairs_landing(self.world, *t, dx, dy, bname, e)
+                    if stairs is not None:      # a diagonal step on sideways stairs: lands off the tile pressed to
+                        if stairs is False or self.kind.get(stairs[:2]) != "land":
+                            continue
+                        b, nb = stairs[:2], (stairs[:2], stairs[2])
+                    elif self.kind.get(b) != self.kind[t] or B.directionally_blocked(self.beh(*t), self.beh(*b), bname):
                         continue
-                    if e == -1:     # water: a one-way current step is no link (it becomes a `current` gate edge)
+                    elif e == -1:     # water: a one-way current step is no link (it becomes a `current` gate edge)
                         if not (self.step_ok(t, bname) and self.step_ok(b, _OPP[bname])):
                             continue
                         nb = (b, -1)
@@ -1241,7 +1246,7 @@ def _keep_cond(old, new):
 
 
 def map_source(rom: RomImage, info, lid: int | None = None, table: int | None = None,
-               remap: dict | None = None) -> MapSource:
+               fmt=None) -> MapSource:
     """MapSource of map `info` (a MapInfo) from the ROM; with `lid`, built from layout lid of gMapLayouts at `table`
     in place of its header's own (as setmaplayoutindex loads it: pointer and id)."""
     from pipeline.world.mapdata import MAP_HEADER_SIZE
@@ -1250,7 +1255,7 @@ def map_source(rom: RomImage, info, lid: int | None = None, table: int | None = 
     if lid is not None:
         head[0:4] = rom.u32(table + 4 * (lid - 1)).to_bytes(4, "little")
         head[0x12:0x14] = lid.to_bytes(2, "little")
-    md = decode_map_header(rom, bytes(head), remap)
+    md = decode_map_header(rom, bytes(head), fmt)
     return MapSource(f"{info.group}.{info.num}", md, read_grid(rom, md), info.mapsec_name)
 
 
@@ -1349,7 +1354,7 @@ def retiled_tiles(rom: RomImage, profile, maps, sources: list[MapSource] | None 
         if table is None or src is None or key not in infos or lid < 1 or not rom.contains(table + 4 * (lid - 1), 4):
             continue
         try:
-            sw = map_source(rom, infos[key], lid, table, B.behavior_map(profile))
+            sw = map_source(rom, infos[key], lid, table, map_format(profile))
             md, grid = sw.md, sw.grid
         except Exception:  # noqa: BLE001 - an unreadable layout opens nothing
             continue
@@ -1426,8 +1431,8 @@ def extra_edges(path) -> list[dict]:
 
 def build_graph(rom: RomImage, profile, maps, extra: list[dict] | None = None) -> Graph:
     """The world graph of a ROM. `maps` is `extract.maps.list_maps(...)`; `extra`: the ROM's extra_edges records."""
-    remap = B.behavior_map(profile)
-    sources = [map_source(rom, m, remap=remap) for m in maps]
+    fmt = map_format(profile)
+    sources = [map_source(rom, m, fmt=fmt) for m in maps]
     # a map whose scripts load another layout on every entry is built from it (the base layout is never seen)
     layouts = always_layouts(rom, profile, maps)
     table = layout_table(rom, sources) if layouts else None
@@ -1438,7 +1443,7 @@ def build_graph(rom: RomImage, profile, maps, extra: list[dict] | None = None) -
         lid = layouts[key]
         if table is not None and lid >= 1 and rom.contains(table + 4 * (lid - 1), 4):
             try:
-                sources[i] = map_source(rom, m, lid, table, remap)
+                sources[i] = map_source(rom, m, lid, table, fmt)
                 continue
             except Exception:  # noqa: BLE001 - an unreadable layout keeps the base one
                 pass
