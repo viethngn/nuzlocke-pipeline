@@ -48,8 +48,16 @@ VANILLA_STATUS3_PRIORS = {"leech_seed": 1 << 2, "minimize": 1 << 8, "charge": 1 
                           "imprison": 1 << 13, "mud_sport": 1 << 16, "water_sport": 1 << 17}
 # per engine, the groups that differ from the priors above (None: the symbol is gone). 1.15.2 (exp1152 and hns
 # include/constants/battle.h:357-367): SIDE_STATUS bit 4 is TAILWIND and Spikes left the side statuses (enum Hazards);
-# gStatuses3 is gone, its facts are BattlePokemon volatiles (battle/state.py VOLATILES_FIELDS)
-ENGINE_PRIORS = {"pokeemerald-expansion 1.15.2": {"gStatuses3": None, "gSideStatuses": {"tailwind": 1 << 4}}}
+# gStatuses3 and gDisableStructs are gone (no reference in either tree), their facts are BattlePokemon volatiles
+# (battle/state.py VOLATILES_FIELDS)
+ENGINE_PRIORS = {"pokeemerald-expansion 1.15.2": {"gStatuses3": None, "gDisableStructs": None,
+                                                  "gSideStatuses": {"tailwind": 1 << 4}}}
+GONE = "not on this engine: its facts are read from the BattlePokemon volatiles"
+
+
+def gone(profile, sym: str) -> bool:
+    """True when the profile's engine has no `sym` (ENGINE_PRIORS)."""
+    return ENGINE_PRIORS.get((getattr(profile, "mechanics", None) or {}).get("engine"), {}).get(sym, 0) is None
 PENDING_TIMERS = ("gDisableStructs", "gSideTimers", "gFieldTimers")
 
 
@@ -170,7 +178,7 @@ def resolve_pairs(pairs: list[dict], profile=None) -> dict:
         groups += (("gFieldStatuses", FIELD_PRIORS, (4,), "single", 4),)
     for sym, priors, sizes, per, total in groups:
         if priors is None:
-            out["pending"][sym] = "not on this engine: its facts are read from the BattlePokemon volatiles"
+            out["pending"][sym] = GONE
             continue
         mine = [p for p in pairs if p["item"] in priors]
         if not mine:
@@ -187,7 +195,8 @@ def resolve_pairs(pairs: list[dict], profile=None) -> dict:
                                    + (f": {', '.join(f'0x{a:08X}/{s}' for a, s in sorted(cands)[:4])}" if cands else ""))
     out.update(_weather(pairs, out["pending"], {int(b): n for b, n in wb.items()} if wb else weather_bits(profile)))
     for sym in PENDING_TIMERS:
-        out["pending"][sym] = "timers/counters: a text line does not pin their value; needs value pairs"
+        out["pending"][sym] = GONE if gone(profile, sym) else \
+            "timers/counters: a text line does not pin their value; needs value pairs"
     return out
 
 
