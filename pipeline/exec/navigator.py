@@ -236,14 +236,15 @@ def enter_elevation(world: World, x: int, y: int, cur_elev: int, *, collision_ok
 def stairs_landing(world: World, x: int, y: int, dx: int, dy: int, bname: str, el: int):
     """A press `bname` from (x, y) that sideways stairs turn diagonal (B.stairs_diagonal): its landing (x, y, elevation);
     None: no diagonal (an ordinary step); False: a diagonal this plan refuses (off the map or onto a collision tile, which
-    the game does not check: GetSidewaysStairsCollision overrides the collision of the tile pressed towards)."""
+    the game does not check: GetSidewaysStairsCollision overrides the collision of the tile pressed towards; or onto
+    water, which would put a walker on a water-encounter tile: the world graph keeps land landings only)."""
     if not world.in_bounds(x + dx, y + dy):
         return None
     diag = B.stairs_diagonal(world.behavior(x, y), world.behavior(x + dx, y + dy), bname)
     if diag is None:
         return None
     lx, ly = x + diag[0], y + diag[1]
-    if not world.on_map(lx, ly) or world.tile(lx, ly)[1]:
+    if not world.on_map(lx, ly) or world.tile(lx, ly)[1] or B.is_water(world.behavior(lx, ly)):
         return False
     elev = world.tile(lx, ly)[2]
     return lx, ly, el if elev == 15 else elev       # ObjectEventUpdateElevation, as enter_elevation
