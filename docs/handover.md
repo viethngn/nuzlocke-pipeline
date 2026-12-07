@@ -1,9 +1,9 @@
-# Handover: development and live play (written 2026-11-30, updated 2026-12-01 after tides-05, 2026-12-07 for M6 slice 1 and its cheat-driven live check, 2026-12-08 for the expansion 1.15.2 slice PR 1)
+# Handover: development and live play (written 2026-11-30, updated 2026-12-01 after tides-05, 2026-12-07 for M6 slice 1 and its cheat-driven live check, 2026-12-08 for the expansion 1.15.2 slice PR 1 and PR 2)
 
 Read this first in any fresh session on this repo, whether it builds the pipeline or runs a real Nuzlocke run. It
 collects the method, the rules and the lessons of tides-01 to tides-04 and fix rounds 1 to 6. Sections 2-3 and 5-7
 are for live play; sections 9-12 are for development; sections 4 and 8 apply to both. The details behind each line
-are in `docs/decision-log.md` (D-001 to D-401, then D-500 to D-531; next free: D-402 on main, D-532 on the expansion slice) and `docs/live-run-notes.md` (items 1 to 400). Keep this file
+are in `docs/decision-log.md` (D-001 to D-401, then D-500 to D-538; next free: D-402 on main, D-539 on the expansion slice) and `docs/live-run-notes.md` (items 1 to 400). Keep this file
 current: update it at the end of each play session or fix round.
 
 ## 1. Where things stand
@@ -25,8 +25,18 @@ current: update it at the end of each play session or fix round.
   `docs/superpowers/plans/2026-12-07-m6-expansion-1-15.md`. PR 1 is done: engine detection, the 1.15.2 data files,
   tables and extraction. Test ROM: Pokémon Heart & Soul, id `pokemon-hns-79ee6df0`. Its extraction: 44 PASS, 0 FAIL,
   4 N/A. The N/A lines: the field-move rule (Task 10); caps (B_LEVEL_CAP_TYPE is LEVEL_CAP_NONE); sb1.vars and
-  trades (they wait for a live `nuz discover`). Seaglass and vanilla extract the same as before. Next: PR 2, the play
-  side.
+  trades (they wait for a live `nuz discover`). Seaglass and vanilla extract the same as before.
+- **PR 2 (D-532..D-538), branch `claude/expansion-1-15-play`:** the play side for 1.15.2. Play is on for H&S
+  (`PLAY_ENGINES` has 1.15.2). What each task added:
+  - Task 8 (D-532): battle RAM: the 136-byte BattlePokemon, the Volatiles decode, the renumbered weather and side bits.
+  - Task 9 (D-533): moves and items: target names, effect ids, hold effects, evolution conditions, the gen configs
+    (crit x2, burn 1/8, spread x0.5 / x1, catch odds).
+  - Task 10 (D-534): field and state: the trainerbattle id, 6 bag pockets, 16 badge flags, encounters per time of day,
+    caps after the league, field-move unlocks.
+  - Task 11 (D-535..D-537): the engine-facts sweep, tile behaviours per engine, the 640-metatile layouts, sideways
+    stairs.
+  - Final fix wave (D-538): badge stat boosts in the preview, field moves with no YES/NO, the merged effect names, a
+    `clock` step stub.
 - ROM: Pokémon Seaglass 3.0, id `seaglass-3.0-b9f4d332` (pokeemerald-expansion 1.9.3, English, Emerald base).
 - Story `tides`: attempts 1-2 abandoned, 3 lost, tides-04 lost at Winona, **tides-05 lost at Winona** (5 badges, 9
   dead: 3 at Norman, then a white-out to a +6 Dragon Dance Altaria; story log complete, `run_end` e009389). Next real
@@ -163,14 +173,22 @@ current: update it at the end of each play session or fix round.
   `nuz extract --only` truncating the extraction report: always run a full `uv run nuz extract <rom-id>`, a Route
   117 script misread).
 
-- Heart & Soul (`pokemon-hns-79ee6df0`, expansion 1.15.2, PR 1 of its slice):
-  - The play tools are not ready on it until PR 2. `nuz doctor` says so: "play constants not yet ported".
-  - Encounter odds per time of day: the lookups add the times together (Task 10).
-  - Caps after the Johto league go down, then up again. Badges 9-16 after the league need the play-side rule
-    (Task 10).
+- Heart & Soul (`pokemon-hns-79ee6df0`, expansion 1.15.2, PR 2 of its slice):
+  - Play is on. A live `nuz discover` is still needed; the auto-onboarding session runs it. The review's list of what
+    live discover must confirm is in `.superpowers/sdd/2026-12-07-m6-expansion-1-15/final-review-pr2.md`.
+  - Encounter odds are per time of day (D-534): `area_info` shows each time's table. The clock is not read: `time_now`
+    is null. The `clock` step is only a stub (D-538); build it to read the time.
+  - Map layouts by version: H&S has 640 primary metatiles (`layoutVersion`, D-536). Sideways stairs land diagonally;
+    walks and `step` model it, but no live walk has checked it yet (D-536, D-537).
+  - Badge stat boosts (Gen 3): Attack x1.1 from badge 1, Sp. Atk from badge 7. The preview uses them; with badges
+    unread they are in `could_be_up_to`. Defense, Sp. Def and Speed boosts are not modelled (safe side, D-538).
+  - Cut, Rock Smash, Strength and Waterfall run on A with no YES/NO; travel_to handles it. The rock_smash table is
+    also Headbutt trees' (`area_info` `rom_note`).
+  - Open, for the user (D-538): which gym's cap applies when the gym order is free (today: badge-flag order), and the
+    cap after badge 16 (today it stays at 69).
   - Red is not read as a boss. The order of gyms 5-7 is not confirmed (three trainers each).
   - The Mach Bike and Dive gates are closed on purpose: H&S has no Mach Bike and no Dive HM.
-  - A live `nuz discover` is still needed. The auto-onboarding session runs it.
+  - After a re-extract, restart the MCP server: the mechanics, behaviour and map-format caches keep the old data.
   - Every vanilla re-extract drops the "pret symbols" evidence line from the Emerald `profile.json`. This is older
     than the slice: the battle_script step replaces the Symbol's evidence instead of adding to it. Restore the file
     with `git show HEAD:roms/emerald-us-f3ae0881/profile.json > roms/emerald-us-f3ae0881/profile.json`.
@@ -180,7 +198,8 @@ current: update it at the end of each play session or fix round.
   with `PYTHONPATH=.`, or `uv run python` imports the live package and the check proves nothing (item 307).
 - Measure, then write the profile: unknown RAM bits are polled read-only on the test run and written to
   `profile.json` with an evidence line in `profile_report.md` (e.g. underwater bit 0x10, Mach bit 0x02).
-- Cite the engine source (pokeemerald-expansion tag 1.9.3) for every game rule a fix relies on.
+- Cite the engine source for every game rule a fix relies on: pokeemerald-expansion tag 1.9.3 for Seaglass,
+  `.scratch/exp1152` (1.15.2) and `.scratch/hns` for H&S.
 - Each fix gets a test that fails without it; full suite green before each commit.
 - `./stop.sh` at the end of every live session.
 
@@ -224,7 +243,7 @@ current: update it at the end of each play session or fix round.
 - `pipeline/rom/data/expansion_1_15_2_*` and `layout_expansion_1_15_2.json`: the 1.15.2 base files (upstream only).
   `scripts/gen_engine_data.py` makes them from the source tree.
 - Per ROM: `engine_patch.json` (the hack's changes to its engine's base files) and `anchors.json` (keys:
-  `region_map_names`, `trainer`, `wild`, `story`).
+  `region_map_names`, `trainer`, `wild`, `story`, `method_notes`).
 
 ## 11. Commands
 - Tests: `uv run pytest -q` (about 1 minute; live tests are excluded by default). Live tests: `uv run pytest -m live`
@@ -252,7 +271,8 @@ current: update it at the end of each play session or fix round.
   not checked and the risk (ponytail mode "full"). When asking, give options with your recommendation first. Use
   they/them for the user. Plans always go back to the user for review before building.
 - **Code style:** the smallest change that fully works; reuse what exists; a test that fails without each fix;
-  `shortcut: <limit>, <when to upgrade>` comments for known limits; cite the 1.9.3 source for game rules.
+  `shortcut: <limit>, <when to upgrade>` comments for known limits; cite the engine source for game rules (1.9.3;
+  for 1.15.2 `.scratch/exp1152`).
 - **Where the next work likely is:** the open items in section 7, and whatever tides-05 finds; M6 slice 2 is
   FireRed (a new base: its layout JSON, symbols file, script and battle data files; read D-359..D-376 first). Every
   change must keep both layouts working: the vanilla tests (`tests/test_*vanilla*`) and Seaglass's byte-identical
