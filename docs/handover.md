@@ -82,8 +82,9 @@ current: update it at the end of each play session or fix round.
 - Never edit `.nuz/session.json`. Never play on old real runs (`tides-01`…`tides-04`, `run-001`).
 
 **Tests and cheats**
-- Cheats only on test runs (story `pipeline-tests`, e.g. `run-live-checks-3`), only through `uv run nuz dev ...`,
-  never inside a battle, as few as possible. Replay the real in-game battle or place where a fault happened; cheat
+- Cheats only on test runs (story `pipeline-tests`, e.g. `run-live-checks-3`), only through `uv run nuz dev ...` or
+  its `dev_*` MCP tools (for an agent with no shell, e.g. the onboarding agent; both refuse outside an active
+  `pipeline-tests` run with nothing read or written, D-385), never inside a battle, as few as possible. Replay the real in-game battle or place where a fault happened; cheat
   only what is needed to get there (position, flags, badges, a level, HP, moves). Never build artificial battles.
 
 **Code**
@@ -128,14 +129,16 @@ current: update it at the end of each play session or fix round.
 - World: `travel_to` takes boats, the cable car, currents, Surf, Waterfall, Dive (A to dive, B to come up), straight
   Mach Bike lines, and rotating gates. Cracked floors and holes are walls on foot; a hole named as the walk's goal is
   dropped through on purpose. `area_info` shows `reachable_now` for the first Briney boat.
-- `press_buttons`: the first tap of a new direction only turns the player; check position with `get_state`.
+- `press_buttons`: the first tap of a new direction only turns the player; check position with `get_state`. On a
+  profile with no RAM symbols yet (onboarding) it still presses and returns `frame` with `state_unread` (why the
+  state could not be read) instead of an error; `screenshot` works there too (D-385).
 
 ## 7. Open items (not fixed; the player may meet them)
 - Vanilla Emerald (M6 slice 1): Fly, egg hatch, a trainer double battle, the TM/HM, Berries and Key Items pockets,
   box slot size and the battle's "Delete a move?" path were checked live with test cheats (D-379). Still open: the heap
   fields `gMoveForgetCursor`, `sStorage.menuItems` and `sChooseBoxMenu.curBox` have no pointer + offset (no step fills
   them; readers re-verify and refuse); `mode:fly_map` and a title mode are not discovered (the title screen reads mode
-  "unknown"); `nuz dev warp` needs `load_map`, which the doctor does not mention; extraction leaves item `effect` empty, secondary ids and egg groups unwritten, trainer nature
+  "unknown"); `nuz dev warp` needs `load_map` (the doctor names it under `dev_warp`, D-385); extraction leaves item `effect` empty, secondary ids and egg groups unwritten, trainer nature
   and ability null, Pichu (Mystery Gift) and the Battle Frontier Sudowoodo unextracted. A killed discover step stays
   "running" in `discovery.json` until re-run. The mart counter check is a shortcut (D-375).
 - From tides-05 (details in live-run-notes): 355-361, 364, 375-378, and the log-and-continue batch 380-400. Most
@@ -188,7 +191,9 @@ current: update it at the end of each play session or fix round.
   doubles, catching, learning moves, the hit log.
 - `pipeline/nuzlocke/`: the rules engine, the run ledger, level caps, families, lookups (`area_info` and friends).
 - `pipeline/run/`: the event log recorder, saves, cast, recap, `ask_user`, `check-log`.
-- `pipeline/dev.py`: `nuz dev` cheats (test runs only). `pipeline/cli.py`: the `nuz` command.
+- `pipeline/dev.py`: `nuz dev` cheats (test runs only); `dev.cheat` runs one and logs it, shared by `nuz dev` and
+  the `dev_*` MCP tools (group `[dev]`, `help("dev")`; kept out of the server instructions, so the player's context
+  does not grow). `pipeline/cli.py`: the `nuz` command.
 - Per ROM (`roms/<rom-id>/`): `profile.json` (+ `profile_report.md` evidence), `extracted/`, `hack_features.yaml`,
   `stories.yaml`, `wiki/`, `docs/`, `runs/<run-id>/` (`rules.yaml`, `run.json`, `events.jsonl`, `state.json`,
   `cast.json`, `saves/` and `shots/` git-ignored).
@@ -205,7 +210,9 @@ current: update it at the end of each play session or fix round.
 - What a ROM still lacks: `uv run nuz doctor <rom-id>`. New ROM: `nuz onboard`, `start.sh`, `nuz discover`,
   `nuz tables`, `nuz extract`, `nuz wiki` (README "Adding a ROM"); read every `general` decision and the `rom:*`
   decisions for the same base first.
-- Cheats on a test run: `uv run nuz dev <cmd>` (give-item, set-flag, set-var, set-badges, warp, set-party-mon, ...).
+- Cheats on a test run: `uv run nuz dev <cmd>` (give-item, set-flag, set-var, set-badges, warp, set-party-mon, ...);
+  over MCP the same cheats are `dev_<cmd>` (`dev_give_item`, `dev_warp`, ...), returning `result` done, refused or
+  failed.
 
 ## 12. How development is done here
 - **Flow:** the user names the work. Brainstorm (questions one at a time, options with a recommendation) → a spec in
