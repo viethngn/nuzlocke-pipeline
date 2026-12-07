@@ -47,5 +47,13 @@ VANILLA_HOLD_EFFECTS: dict[int, str] = {v: k.removeprefix("HOLD_EFFECT_")
                                         for k, v in load_engine_data("hold_effects", "vanilla")["hold_effects"].items()}
 
 
-def hold_effect_name(value: int, layout: str | None = None) -> str:
-    return (VANILLA_HOLD_EFFECTS if layout == "vanilla" else HOLD_EFFECTS).get(value, f"UNKNOWN_{value}")
+def hold_effect_names(profile) -> dict[int, str]:
+    """HOLD_EFFECT_* value -> name from the profile's engine data (1.15.2 on, with its patch)."""
+    return {v: k.removeprefix("HOLD_EFFECT_")
+            for k, v in load_engine_data("hold_effects", profile)["hold_effects"].items()}
+
+
+def hold_effect_name(value: int, layout: str | dict | None = None) -> str:
+    """`layout` "vanilla", None (1.9.3) or a `hold_effect_names` map."""
+    names = layout if isinstance(layout, dict) else VANILLA_HOLD_EFFECTS if layout == "vanilla" else HOLD_EFFECTS
+    return names.get(value, f"UNKNOWN_{value}")

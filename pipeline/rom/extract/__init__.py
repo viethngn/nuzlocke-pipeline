@@ -12,7 +12,7 @@ from typing import Callable
 from pipeline.paths import rom_dir
 from pipeline.rom.extract.output import AnchorCheckFailed, Report  # noqa: F401 - AnchorCheckFailed re-exported
 from pipeline.rom.profile import Profile, load_profile, save_profile
-from pipeline.rom.tables import RomTables
+from pipeline.rom.tables import RomTables, from_layout
 from pipeline.world.rom_image import RomImage
 
 # world_graph before story: it writes profile.mechanics.field_moves, whose badges story reads (field_move_badges)
@@ -193,9 +193,9 @@ def run_extract(rom_id: str, only: list[str] | None) -> int:
             report.table(name, {"table size": t["count"], "named": t["named"]})
     for n, why in missing:
         report.check(f"table {n} found", False, why)
-    # expansion: a missing table stops here. vanilla: the steps still run (species/items/learnsets need none of
-    # them), but a missing required table leaves scripts/items/gifts incomplete, so the exit status is non-zero
-    if missing and profile.layout != "vanilla":
+    # expansion: a missing table stops here. vanilla and 1.15.2 on: the steps still run (species/items/learnsets need
+    # none of them), but a missing required table leaves scripts/items/gifts incomplete, so the exit status is non-zero
+    if missing and profile.layout != "vanilla" and not from_layout(profile):
         report.write(rom_id)
         print(f"NOT FOUND: {', '.join(n for n, _w in missing)}", file=sys.stderr)
         return 1
