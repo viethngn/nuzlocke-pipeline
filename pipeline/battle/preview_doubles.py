@@ -18,6 +18,7 @@ from pipeline.battle.mechanics import effective_speed, move_priority, rules_for
 from pipeline.battle.preview import (_field_summary, _kills, _ohko, _scale, ability_rows, battle_preview, facts, field_source,
                                      item_notes, mechanics_field, switch_ins, switch_warning, upper_pct)
 from pipeline.battle.mechanics import target_of
+from pipeline.battle.preview_conditions import SPREAD_SLACK_HP, slack_pct
 from pipeline.battle.seats import (MOVE_TARGET_KINDS, PARTNER_SLOTS, POSITIONS, hits, move_target, reachable,
                                    screen_for, seat, spread, target_name, you_battlers)
 
@@ -51,13 +52,18 @@ _SPREAD_KEYS = ("minPct", "maxPct", "critMaxPct", "could_be_up_to", "crit_could_
 
 def _spread_row(full: dict, k: float, target) -> dict:
     """A full-damage row at a spread modifier the calc lacks (`k`, rules["spread_mult"]): each number scaled and
-    rounded up, the KO judged again on them; the roll counts and expected damage dropped (they were the full hit's)."""
+    rounded up, the upper ones plus SPREAD_SLACK_HP (preview_conditions), the KO judged again on them; the roll counts
+    and expected damage dropped (they were the full hit's)."""
     s = {key: v for key, v in full.items() if key not in ("kills_on_rolls", "expected_pct", "next_hit")}
+    up = slack_pct(SPREAD_SLACK_HP, target.max_hp) if k < 1 else 0.0     # the rounding the scale misses (upper only)
+
+    def scaled(key, v):
+        return _scale(v * k + (0 if key == "minPct" else up), 1, True)
     for key in _SPREAD_KEYS:
         if s.get(key) is not None:
-            s[key] = _scale(s[key], k, True)
+            s[key] = scaled(key, s[key])
     if x2 := s.get("x2_if_you_move_first"):
-        s["x2_if_you_move_first"] = {key: _scale(v, k, True) for key, v in x2.items()}
+        s["x2_if_you_move_first"] = {key: scaled(key, v) for key, v in x2.items()}
     if "maxPct" in s:
         s["ko"] = _ohko(s, target)
     s["spread_mult"] = k
