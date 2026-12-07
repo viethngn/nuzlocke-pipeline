@@ -107,3 +107,38 @@ def test_tables_records_the_header_engine_and_reports_a_different_record(tmp_pat
     vanilla = SimpleNamespace(mechanics={})
     _record_engine(vanilla, plain)
     assert vanilla.mechanics == {}
+
+
+def test_layout_files_stays_a_registry_and_engine_of_names_known_versions():
+    from pipeline.rom.engine import DATA_DIR
+    from pipeline.rom.layout import EXPANSION_LAYOUTS, LAYOUT_FILES, engine_of
+
+    assert LAYOUT_FILES == {"expansion": "layout_expansion_1_9_3.json", "vanilla": "layout_pokeemerald.json"}
+    assert all((DATA_DIR / f).exists() for f in [*LAYOUT_FILES.values(), *EXPANSION_LAYOUTS.values()])
+    assert engine_of(_header(1, 15, 2)) == ("expansion", E1152)
+    assert engine_of(_header(1, 9, 3)) == ("expansion", ENGINE)
+    assert engine_of(_header(1, 9, 2)) is None and engine_of(bytes(0x400)) is None
+    if HNS_ROM.exists():
+        assert engine_of(HNS_ROM.read_bytes()) == ("expansion", E1152)
+
+
+def test_rhh_engine_on_a_truncated_slice():
+    assert rhh_engine(b"RHHEXP\x01\x0f") is None
+
+
+def test_missing_data_file_is_an_engine_error():
+    with pytest.raises(EngineError, match=f"no nosuch data for {E1152}"):
+        engine_data("nosuch", _p(E1152))
+    with pytest.raises(EngineError, match="no nosuch data for pokeemerald"):
+        engine_data("nosuch", "vanilla")
+
+
+def test_patch_for_another_base_is_refused(tmp_path, monkeypatch):
+    import pipeline.rom.engine as eng
+
+    assert json.loads((rom_dir(HNS) / "engine_patch.json").read_text())["engine"] == E1152
+    (tmp_path / "engine_patch.json").write_text(json.dumps({"engine": E1152, "data": {}}))
+    monkeypatch.setattr(eng, "rom_dir", lambda i: tmp_path)
+    with pytest.raises(EngineError, match=f"{E1152}.*{ENGINE}|{ENGINE}.*{E1152}"):
+        load_engine_data("script_cmds", _p(ENGINE, rom_id="x"))
+    assert load_engine_data("script_cmds", _p(E1152, rom_id="x"))["cmds"]

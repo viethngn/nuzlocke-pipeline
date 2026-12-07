@@ -6,7 +6,8 @@ Usage:
 
 Without --base it writes layout_expansion_<X_Y_Z>.json and expansion_<X_Y_Z>_<name>.json (X.Y.Z read from the tree's
 include/constants/expansion.h). With --base it writes <out>/engine_patch.json: only what the hack tree changes from
-the base tree, key by key, in the shape {"source", "data": {<name>: ...}, "structs": ..., "mechanics": ...}.
+the base tree, key by key, in the shape {"source", "engine" (the base version), "data": {<name>: ...}, "structs": ...,
+"mechanics": ...}.
 
 Every struct offset and constant comes from compiling the tree's own headers with arm-none-eabi-gcc under the
 Makefile's release flags (`-DMODERN=1 -DTESTING=0 -D<GAME_VERSION> -DRELEASE`): a whole field's offset by
@@ -449,6 +450,7 @@ def main(argv: list[str] | None = None) -> None:
     strip = lambda d: {k: v for k, v in d.items() if "source" not in k}  # noqa: E731
     patch = {"source": f"{tree} minus the base {btree}; generated with: python scripts/gen_engine_data.py <src> "
                        f"--game {a.game} --base <base src> --out <dir>",
+             "engine": f"pokeemerald-expansion {bversion}",   # the base this patch applies to
              "data": {n: d for n in data if (d := diff(strip(bdata[n]), strip(data[n]), n))},
              "structs": diff(blayout["structs"], layout["structs"], "structs"),
              "mechanics": diff(blayout["mechanics"], layout["mechanics"], "mechanics")}
