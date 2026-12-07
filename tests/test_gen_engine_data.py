@@ -1,4 +1,4 @@
-"""scripts/gen_engine_data.py (D-402): compile probes on a tiny source tree, the event.inc parser, the patch diff, and
+"""scripts/gen_engine_data.py (D-522): compile probes on a tiny source tree, the event.inc parser, the patch diff, and
 the committed 1.15.2 files equal a fresh run on the pinned source trees (when .scratch has them)."""
 import importlib.util
 import shutil

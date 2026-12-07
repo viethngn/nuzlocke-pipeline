@@ -4317,7 +4317,7 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** still open: the heap fields `gMoveForgetCursor`, `sStorage.menuItems` and `sChooseBoxMenu.curBox` (no step finds a pointer + offset); `mode:fly_map` and the title mode are not discovered; the doctor does not say `nuz dev warp` needs `load_map`. Another hack with a different hatch line would need its text added.
 - **Refs:** pipeline/dev.py, pipeline/cli.py, pipeline/state/pokemon.py, pipeline/exec/{hatch,executor,dialogue}.py, pipeline/rom/discover/egg_hatch.py, pipeline/rom/doctor.py, pipeline/guide.py, tests/test_{dev,egg_hatch,pokemon,doctor}.py, roms/emerald-us-f3ae0881/{profile.json,discovery.json,profile_report.md,runs/vanilla-live-1/}, docs/handover.md.
 
-### D-380 · 2026-12-07 · FireRed (M6 slice 2) paused; automatic onboarding comes first
+### D-500 · 2026-12-07 · FireRed (M6 slice 2) paused; automatic onboarding comes first
 - **By:** user
 - **Scope:** milestone M6, general
 - **Decision:** FireRed is paused: no FireRed ROM is planned for a story now. Next is a way to onboard a new ROM with no human input, so anyone using the pipeline can let it run until the ROM is ready to play. The FireRed scouting stays useful later: the ROM in the user's folder is FireRed (U) rev 0, SHA-1 `41cb23d8…`, which pret's `pokefirered.sym` matches (gSpeciesNames 0x08245EE0 decodes BULBASAUR); about 45 places in `pipeline/` treat "vanilla" as Emerald (anchors, flags, script ids, seeds), and the TM Case, Berry Pouch, Fly map and region-name table need new code.
@@ -4325,7 +4325,7 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** when a FireRed or CFRU hack is chosen for a story; start from this entry and pret pokefirered (cloned in `.scratch/pret/`).
 - **Refs:** D-360.
 
-### D-381 · 2026-12-07 · Automatic onboarding: Python driver with any AI agent as a command; test ROMs Emerald and Heart & Soul
+### D-501 · 2026-12-07 · Automatic onboarding: Python driver with any AI agent as a command; test ROMs Emerald and Heart & Soul
 - **By:** user (approach A, any AI not only Claude, test ROMs); claude (builder-check calls)
 - **Scope:** milestone M6, general
 - **Decision:** `nuz onboard --auto` owns the order, retries and the doctor loop; only judgement steps (the intro, getting the game into the state a discover step asks for, the story order) go to an AI agent set as one command (presets for Claude Code and Codex), driving the game through the `nuz` MCP tools. Claude's calls: "ready" means every doctor tool's status, never `profile.verified`; the needed test cheats become MCP tools gated to test runs (no shell for the agent); before the profile reads RAM the agent may use `screenshot` and raw `press_buttons` (no rule is in play yet); the agent writes a confirmed story order to `profile.json -> area_order` with its evidence in the report (the user did not pick between confirm and propose). Test ROMs: vanilla Emerald and Pokémon Heart & Soul v1.2.1 (SHA-1 `a4be81f8…`), which a scratch probe shows is built on vanilla pokeemerald with relocated tables and no pret symbols; every vanilla table finder locates its table except `species`.
@@ -4333,15 +4333,15 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** if the AI's confirmed story order is wrong, level-cap stages and area unlocks are wrong until a person fixes `area_order`; switch to "propose only" if that happens often.
 - **Refs:** docs/superpowers/specs/2026-12-07-auto-onboarding-design.md
 
-### D-382 · 2026-12-07 · Heart & Soul v2.0.6 replaces v1.2.1 as the test and next-play ROM; it is on expansion 1.15.2; its docs are kept per ROM
+### D-502 · 2026-12-07 · Heart & Soul v2.0.6 replaces v1.2.1 as the test and next-play ROM; it is on expansion 1.15.2; its docs are kept per ROM
 - **By:** user (the ROM, the docs); claude (what is kept and how)
 - **Scope:** rom:pokemon-hns-79ee6df0, general
-- **Decision:** The Heart & Soul test ROM is v2.0.6 (SHA-1 `79ee6df0869c1773c8c6a5f764afc1f8d833d8bb`, header "POKEMON HNS" BPEE, rom id `pokemon-hns-79ee6df0`), superseding v1.2.1 in D-381. Its source (github.com/PokemonHnS-Development/pokehns-expansion, tag `Release-v2.0.6`, commit `167aa6d5`) is pokeemerald-expansion **1.15.2**; a scratch probe found Pokémon entries of 268 bytes (1.9.3: 208) and moves of 68 (56), and no items table, so the pipeline's 1.9.3 constants must not be used on it. Its official docs site is saved as text per page in `roms/<id>/docs/*.md` (raw HTML in git-ignored `docs/html/`, about 28 MB), with the release notes, the repo README and FEATURES, and `SOURCES.md`. `hack_features.yaml` is filled from the docs and the source (all `confirmed: false`); where they disagree the source wins (caps after badge 8: flat 56 on Easy until the Johto league, then 70, per `src/caps.c`; the FAQ says Lance's party).
+- **Decision:** The Heart & Soul test ROM is v2.0.6 (SHA-1 `79ee6df0869c1773c8c6a5f764afc1f8d833d8bb`, header "POKEMON HNS" BPEE, rom id `pokemon-hns-79ee6df0`), superseding v1.2.1 in D-501. Its source (github.com/PokemonHnS-Development/pokehns-expansion, tag `Release-v2.0.6`, commit `167aa6d5`) is pokeemerald-expansion **1.15.2**; a scratch probe found Pokémon entries of 268 bytes (1.9.3: 208) and moves of 68 (56), and no items table, so the pipeline's 1.9.3 constants must not be used on it. Its official docs site is saved as text per page in `roms/<id>/docs/*.md` (raw HTML in git-ignored `docs/html/`, about 28 MB), with the release notes, the repo README and FEATURES, and `SOURCES.md`. `hack_features.yaml` is filled from the docs and the source (all `confirmed: false`); where they disagree the source wins (caps after badge 8: flat 56 on Easy until the Johto league, then 70, per `src/caps.c`; the FAQ says Lance's party).
 - **Why:** the user's next play is Heart & Soul v2.0.6; docs per ROM feed the player and the story order.
 - **Cost if wrong / revisit when:** H&S's own Nuzlocke mode, hard level caps and challenge settings are New Game options: the run must choose and record them at New Game. Keeping docs as text loses the JS-loaded moves and Pokédex lists (the ROM extraction has them).
 - **Refs:** roms/pokemon-hns-79ee6df0/{docs/,hack_features.yaml}, .gitignore, docs/superpowers/specs/2026-12-07-auto-onboarding-design.md
 
-### D-400 · 2026-12-07 · Expansion 1.15.2 slice: base plus per-ROM patch, a kept generator, two PRs, day and night encounters
+### D-520 · 2026-12-07 · Expansion 1.15.2 slice: base plus per-ROM patch, a kept generator, two PRs, day and night encounters
 - **By:** user (all four, the recommended options)
 - **Scope:** milestone M6, general / rom:pokemon-hns-79ee6df0
 - **Decision:** (1) `pipeline/rom/data/` holds plain upstream pokeemerald-expansion 1.15.2 engine files; what a hack changes goes in `roms/<rom-id>/engine_patch.json`, merged by the loader. (2) A kept script, `scripts/gen_engine_data.py`, makes the files from an expansion source tree (struct offsets by compiling its headers), and the patch as the difference from the base. (3) Two PRs: PR 1 static (engine check, data, tables, extract on Heart & Soul), PR 2 play side. (4) Wild Pokémon are extracted per time of day (morning, day, evening, night); an area stays one Nuzlocke encounter at any time; an empty slot falls back to Day (hns `src/wild_encounter.c:417-451`).
@@ -4350,15 +4350,15 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** if most hacks change their engine heavily, the patch grows toward a full set; revisit then.
 - **Refs:** docs/superpowers/specs/2026-12-07-m6-expansion-1-15-design.md, docs/superpowers/plans/2026-12-07-m6-expansion-1-15.md
 
-### D-401 · 2026-12-07 · Expansion 1.15.2 builder calls: engine read from the ROM header, one resolver, engine-level finder anchors, per-ROM anchors file
+### D-521 · 2026-12-07 · Expansion 1.15.2 builder calls: engine read from the ROM header, one resolver, engine-level finder anchors, per-ROM anchors file
 - **By:** claude (the user may overrule at plan review)
 - **Scope:** milestone M6, general
 - **Decision:** The engine version is read from the RHH ROM header (`src/rom_header_rhh.c`) and recorded as `mechanics.engine`; `profile.layout` stays "expansion" and the version picks the files; a version with no files is refused by name. `engine_data(name, profile)` replaces the module-level loads (no profile keeps 1.9.3, so Seaglass is unchanged). Table finders anchor on facts every expansion ROM has; a table with none (trainers, wild headers) takes its anchor from `roms/<rom-id>/anchors.json`. Trainers: the Normal difficulty row, plus Easy/Hard parties where filled. New JSON keys only on 1.15.2 (time, difficulty, evolution conditions), so Seaglass's files stay byte-identical.
 - **Why:** the 1.9.3 finders anchor on Hoenn names (ROXANNE, Route 101) that Heart & Soul lacks; hack names must stay out of `pipeline/`. A source build is not byte-identical to the shipped ROM, so there is no symbols file.
 - **Cost if wrong / revisit when:** a hack that strips the RHH header needs the version set by hand; revisit if one shows up.
-- **Refs:** D-400, .superpowers/sdd/expansion-1-15/inventory.md (git-ignored)
+- **Refs:** D-520, .superpowers/sdd/expansion-1-15/inventory.md (git-ignored)
 
-### D-402 · 2026-12-07 · Expansion 1.15.2 engine data: generator, base files, Heart & Soul patch
+### D-522 · 2026-12-07 · Expansion 1.15.2 engine data: generator, base files, Heart & Soul patch
 - **By:** claude (executing the plan's Task 1)
 - **Scope:** milestone M6, general / rom:pokemon-hns-79ee6df0
 - **Decision:** `scripts/gen_engine_data.py <src> [--game G] [--base <src> --out <dir>]` writes `layout_expansion_1_15_2.json` and 8 `expansion_1_15_2_*.json` files (the 1.9.3 shapes, plus `evolution_conditions` and `hold_effects`) from upstream `expansion/1.15.2`. It also writes `roms/pokemon-hns-79ee6df0/engine_patch.json` from H&S `Release-v2.0.6` with `--base` upstream.
@@ -4366,13 +4366,13 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   - **Layout file.** It gains a `mechanics` part (badge-01 flag, badge count, time-of-day encounters and fallback, `I_COMBINE_BAG_POCKETS` when the tree has it). It also gains `move.flags` (every 1-bit MoveInfo field), `move.targets`, `item.pockets`, `tm_moves`, `evolution_param`, `wild_header.times/time_stride/time_names`, `trainer.difficulty_rows/count`, `save_block1` with `bag_pockets`, `battle_pokemon` and `volatiles`.
   - **Patch shape.** `{"source", "data": {<name>: changed keys}, "structs": ..., "mechanics": ...}`, key by key. The generator refuses a hack that drops a key, because a merge can only add or replace.
   - **Script commands.** Every `.if/.else` path of a macro is sized. A map variant is named `<macro>_map`, as in 1.9.3. trainerbattle is now fixed size (41 bytes), with its text and script pointers typed `ptr`. A table slot that no macro emits (0x79 `ScrCmd_nop1`) is left out, as 1.9.3 left it out.
-- **Why:** the plan (D-400) asks for no hand-copied offsets. The upstream output reproduces the inventory's measured values. The 225 script commands that 1.15.2 shares with 1.9.3 come out identical to the 1.9.3 file. The patch holds what the inventory predicted: cmds 0xE7-0xF6, STRINGID 696/697, B_TXT 72, species 268 with its pointers at 152/156/164, 6 pockets, badge flag 0x880 with 16 badges, the SaveBlock1 `saveVersion` shift, time-of-day encounters on with Day fallback, TRAINERS_COUNT 653, MAX_LEVEL_UP_MOVES 40 and the move flag `randomizerInvalid`. The merged files decode the H&S ROM correctly for Bulbasaur, Pound, Karate Chop (crit 1), Master Ball, Leftovers (hold 41), TM01 to Focus Punch through gTMHMItemMoveIds row 1, and Falkner (`pipeline/rom/data/expansion_1_15_2_facts.md`).
+- **Why:** the plan (D-520) asks for no hand-copied offsets. The upstream output reproduces the inventory's measured values. The 225 script commands that 1.15.2 shares with 1.9.3 come out identical to the 1.9.3 file. The patch holds what the inventory predicted: cmds 0xE7-0xF6, STRINGID 696/697, B_TXT 72, species 268 with its pointers at 152/156/164, 6 pockets, badge flag 0x880 with 16 badges, the SaveBlock1 `saveVersion` shift, time-of-day encounters on with Day fallback, TRAINERS_COUNT 653, MAX_LEVEL_UP_MOVES 40 and the move flag `randomizerInvalid`. The merged files decode the H&S ROM correctly for Bulbasaur, Pound, Karate Chop (crit 1), Master Ball, Leftovers (hold 41), TM01 to Focus Punch through gTMHMItemMoveIds row 1, and Falkner (`pipeline/rom/data/expansion_1_15_2_facts.md`).
 - **Alternatives:** hand-copying the inventory's probe dumps was rejected, because it is not reproducible. Keeping 1.9.3's hand-sized trainerbattle "special" was rejected, because 1.15.2's macro is fixed size. Bit masks in the layout were rejected; `[byte, bit, width]` reads the same for any bitfield.
 - **Cost if wrong / revisit when:** if a hack sets a config switch that changes a struct and is read only in a `.c` file, the probe would not see it; that would show as a failed ROM value check. Revisit if the next expansion hack needs a header outside `HEADERS`.
 - **Refs:** scripts/gen_engine_data.py, pipeline/rom/data/{layout_expansion_1_15_2.json, expansion_1_15_2_*.json, expansion_1_15_2_facts.md}, roms/pokemon-hns-79ee6df0/engine_patch.json, tests/test_gen_engine_data.py
 
-### D-403 · 2026-12-07 · Engine version from the ROM's RHH header; engine data and layout by version, plus the ROM's patch
-- **By:** claude (plan task 2, D-400)
+### D-523 · 2026-12-07 · Engine version from the ROM's RHH header; engine data and layout by version, plus the ROM's patch
+- **By:** claude (plan task 2, D-520)
 - **Scope:** general; rom:seaglass-3.0-b9f4d332; rom:pokemon-hns-79ee6df0
 - **Decision:**
   - `identify` reads the RHH header (`src/rom_header_rhh.c`: magic "RHHEXP", then major, minor, patch bytes). It is linked right after the GF header and found by its magic in the first 0x1000 bytes; both ROMs have it at 0x204. It gives `"pokeemerald-expansion X.Y.Z"`; vanilla has none. `nuz identify` prints it.
@@ -4380,17 +4380,17 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   - `engine_data(name, x)` keeps its old behaviour for a layout string or None (ENGINE, 1.9.3). Given a profile, it picks the files of the profile's `mechanics.engine` (unrecorded: ENGINE). `load_engine_data(name, profile)` merges `roms/<rom_id>/engine_patch.json` `data[name]` into it: a dict merges key by key, recursively; any other value, a list too, replaces.
   - `load_layout(profile)` picks `layout_expansion_<version>.json` and merges the patch's `structs` and `mechanics`. `LayoutSpec` gains `mechanics` (default {}), so `LayoutSpec(name, structs)` still works.
   - An expansion version with no files is refused with "no engine data for pokeemerald-expansion X.Y.Z" (`EngineError`, `LayoutError`, `engine_mismatch`), never the nearest version. `engine_mismatch` accepts any version with files.
-- **Why:** the plan (D-400) reads the engine from the ROM, and H&S needs the 1.15.2 files plus its patch. Per-ROM files are found by the rom id, as `flag_signature.json` is.
+- **Why:** the plan (D-520) reads the engine from the ROM, and H&S needs the 1.15.2 files plus its patch. Per-ROM files are found by the rom id, as `flag_signature.json` is.
 - **Finding:** Seaglass's header reads **1.9.2**, flags 0 (untagged: a dev build after 1.9.1), not 1.9.3. Its profile records 1.9.3 from the anchors (D-015, D-055), so `nuz tables` keeps 1.9.3 and reports the difference. H&S reads 1.15.2, also untagged (its `expansion.h` says "Last version: 1.15.1").
 - **Alternatives:** resolving by the header at load time was rejected, because Seaglass would switch to a version without files. Changing the return type of `engine_data` was rejected, because current callers read its Path (they move in later tasks).
 - **Cost if wrong / revisit when:** an untagged header names the next release, not the code it holds. If a hack sits between releases whose data differ, the version alone picks the wrong files; the ROM value checks would show it. Revisit if `nuz tables` should refuse instead of warn on a mismatch.
 - **Refs:** pipeline/rom/{engine.py, layout.py, identify.py, doctor.py}, pipeline/cli.py, tests/test_engine_version.py, tests/test_doctor.py
 
-### D-404 · 2026-12-08 · LAYOUT_FILES stays a registry of files; engine_of for the auto-onboarding driver
+### D-524 · 2026-12-08 · LAYOUT_FILES stays a registry of files; engine_of for the auto-onboarding driver
 - **By:** claude (controller ruling on the Task 2 review)
 - **Scope:** general; rom:pokemon-hns-79ee6df0
 - **Decision:**
-  - `LAYOUT_FILES` again names one concrete file per family, as before D-403 (`layout_expansion_1_9_3.json`, `layout_pokeemerald.json`). The onboarding driver's `pick_layout` opens each of them.
+  - `LAYOUT_FILES` again names one concrete file per family, as before D-523 (`layout_expansion_1_9_3.json`, `layout_pokeemerald.json`). The onboarding driver's `pick_layout` opens each of them.
   - `EXPANSION_LAYOUTS` (in `pipeline/rom/engine.py`, re-exported by `layout.py`) maps "1.9.3" and "1.15.2" to their layout files. `load_layout` picks from it by the profile's engine and keeps the named refusal.
   - `layout.engine_of(rom_bytes)` gives ("expansion", "pokeemerald-expansion X.Y.Z") when the RHH header names a version in `EXPANSION_LAYOUTS`. Otherwise it gives None, so Seaglass's 1.9.2 header returns None.
   - The version logic lives in engine.py only: `engine_version`, `profile_engine` and `EXPANSION_LAYOUTS`.
@@ -4398,11 +4398,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   - `engine_patch.json` now carries `"engine"`, the base version written by the generator. A patch whose engine differs from the profile's is refused, naming both.
   - `rhh_engine` returns None on a slice cut off before the version bytes.
 - **Why:** it is an interface shared across branches (the auto-onboarding driver). The review asked that a patch never apply to another base, and that a missing file read as an engine error rather than an OS error.
-- **Supersedes:** D-403's `LAYOUT_FILES` template and the rule that the patch applies whatever the base.
+- **Supersedes:** D-523's `LAYOUT_FILES` template and the rule that the patch applies whatever the base.
 - **Cost if wrong / revisit when:** a new expansion version needs its line in `EXPANSION_LAYOUTS` as well as its files.
 - **Refs:** pipeline/rom/{engine.py, layout.py, identify.py}, scripts/gen_engine_data.py, roms/pokemon-hns-79ee6df0/engine_patch.json, tests/test_engine_version.py
 
-### D-405 · 2026-12-08 · RomTables on 1.15.2: offsets from the LayoutSpec, finders that work on Heart & Soul
+### D-525 · 2026-12-08 · RomTables on 1.15.2: offsets from the LayoutSpec, finders that work on Heart & Soul
 - **By:** claude (plan Task 3)
 - **Scope:** milestone M6; rom:pokemon-hns-79ee6df0
 - **Decision:**
@@ -4418,7 +4418,7 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** `is_tm`, `pocket_off`, `find_item_fields` and pocket names in `extract/items.py` still assume Seaglass's name-anchored items (Task 4). `Move.secondary` effect ids and evolution method ids are in the 1.15.2 id space, and the battle code that maps them comes in later tasks.
 - **Refs:** pipeline/rom/tables.py, pipeline/rom/extract/items.py (`tm_moves`), pipeline/cli.py (`cmd_tables`), tests/test_tables_1_15.py
 
-### D-406 · 2026-12-08 · `nuz extract` part 1 on 1.15.2: species, items, learnsets and evolutions in Seaglass's keys
+### D-526 · 2026-12-08 · `nuz extract` part 1 on 1.15.2: species, items, learnsets and evolutions in Seaglass's keys
 - **By:** claude (plan Task 4)
 - **Scope:** milestone M6; rom:pokemon-hns-79ee6df0
 - **Decision:**
@@ -4433,7 +4433,7 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** battle_facts still fails on H&S: its move-target anchors are 1.9.3 bits (Task 9). `battle/use_item.py` still names pockets with `POCKET_NAMES` (play side, Task 10). A re-extract of Seaglass and vanilla gives the same extracted/ files.
 - **Refs:** pipeline/rom/extract/{__init__,species,items,learnsets}.py, pipeline/rom/{tables,evo_methods,hold_effects}.py, tests/test_extract_1_15_basic.py, roms/pokemon-hns-79ee6df0/profile.json
 
-### D-407 · 2026-12-08 · `nuz extract` part 2 on 1.15.2: trainers by difficulty row, encounters by time of day, anchors.json
+### D-527 · 2026-12-08 · `nuz extract` part 2 on 1.15.2: trainers by difficulty row, encounters by time of day, anchors.json
 - **By:** claude (plan Task 5)
 - **Scope:** milestone M6; rom:pokemon-hns-79ee6df0
 - **Decision:**
@@ -4449,7 +4449,7 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** on 1.15.2 a method's slots hold every time, so `lookups` family chances add up across times (up to 400). Which time applies now is Task 10's. The trade finder on H&S waits for gSaveBlock1Ptr.
 - **Refs:** pipeline/rom/extract/{__init__,trainers,encounters,maps,trades}.py, pipeline/rom/profile.py, scripts/gen_engine_data.py, pipeline/rom/data/layout_expansion_1_15_2.json, roms/pokemon-hns-79ee6df0/{anchors.json,engine_patch.json,profile.json}, tests/test_extract_1_15_world.py
 
-### D-408 · 2026-12-08 · `nuz extract` part 3 on 1.15.2: script commands, battle text, prompts, starters, badges; N/A for live-discovery checks
+### D-528 · 2026-12-08 · `nuz extract` part 3 on 1.15.2: script commands, battle text, prompts, starters, badges; N/A for live-discovery checks
 - **By:** claude (plan Task 6; rulings from the dispatch)
 - **Scope:** milestone M6; rom:pokemon-hns-79ee6df0
 - **Decision:**
@@ -4475,7 +4475,7 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   5. fly: sMapHealLocations is mapsec-indexed with entries pointing at stripped maps; the content finder finds no run.
 - **Refs:** pipeline/rom/extract/{__init__,script,scan,story,triggers,battle_text,battle_script,battle_facts,output,vars,trades,gates}.py, pipeline/rom/charmap.py, pipeline/world/graph.py, scripts/gen_engine_data.py, pipeline/rom/data/{expansion_1_15_2_script_cmds,layout_expansion_1_15_2}.json, roms/pokemon-hns-79ee6df0/{engine_patch,profile}.json, tests/test_extract_1_15_scan.py, tests/test_gen_engine_data.py
 
-### D-409 · 2026-12-08 · Per-ROM story facts in anchors.json `story`; the league is read by a rule first
+### D-529 · 2026-12-08 · Per-ROM story facts in anchors.json `story`; the league is read by a rule first
 - **By:** claude (controller ruling, Task 6 review)
 - **Scope:** general; rom:pokemon-hns-79ee6df0
 - **Decision:**
@@ -4491,7 +4491,7 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
   - Gyms 5-7 fight three trainers each (418/420/421 and so on), so their gym order still needs confirmation.
 - **Refs:** pipeline/rom/extract/{story,scan}.py, roms/pokemon-hns-79ee6df0/anchors.json, tests/test_extract_1_15_scan.py
 
-### D-410 · 2026-12-08 · PR 1 close: final review fixes; play tools gated by PLAY_ENGINES until PR 2
+### D-530 · 2026-12-08 · PR 1 close: final review fixes; play tools gated by PLAY_ENGINES until PR 2
 - **By:** claude (controller rulings, final whole-branch review)
 - **Scope:** milestone M6; rom:pokemon-hns-79ee6df0
 - **Decision:**

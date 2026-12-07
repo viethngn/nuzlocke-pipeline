@@ -3,7 +3,7 @@
 Read this first in any fresh session on this repo, whether it builds the pipeline or runs a real Nuzlocke run. It
 collects the method, the rules and the lessons of tides-01 to tides-04 and fix rounds 1 to 6. Sections 2-3 and 5-7
 are for live play; sections 9-12 are for development; sections 4 and 8 apply to both. The details behind each line
-are in `docs/decision-log.md` (D-001 to D-410; next free: D-411) and `docs/live-run-notes.md` (items 1 to 400). Keep this file
+are in `docs/decision-log.md` (D-001 to D-530; next free: D-411) and `docs/live-run-notes.md` (items 1 to 400). Keep this file
 current: update it at the end of each play session or fix round.
 
 ## 1. Where things stand
@@ -20,7 +20,7 @@ current: update it at the end of each play session or fix round.
   `roms/emerald-us-f3ae0881` is onboarded end to end: extraction passes, doctor 54/54 after four live rounds on test
   run `vanilla-live-1`, and the play tools were checked live, including Fly, egg hatch and doubles via test cheats
   (D-379; section 7 lists what is left).
-- **M6 expansion 1.15.2 slice (D-400..D-410), branch `claude/expansion-1-15-c0bcb1`:** spec
+- **M6 expansion 1.15.2 slice (D-520..D-530), branch `claude/expansion-1-15-c0bcb1`:** spec
   `docs/superpowers/specs/2026-12-07-m6-expansion-1-15-design.md`, plan
   `docs/superpowers/plans/2026-12-07-m6-expansion-1-15.md`. PR 1 is done: engine detection, the 1.15.2 data files,
   tables and extraction. Test ROM: Pokémon Heart & Soul, id `pokemon-hns-79ee6df0`. Its extraction: 44 PASS, 0 FAIL,

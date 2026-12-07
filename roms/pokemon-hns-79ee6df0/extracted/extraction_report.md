@@ -291,7 +291,7 @@
 - effect anchors: Potion heals 20 (hold_param, battle_usage 1), Antidote cures poison only (battle_usage 2 + description), Full Heal cures every status (battle_usage 2 + description), Revive is half, Max Revive full (battle_usage 9 + description), X Attack raises Atk (battle_usage 4, hold_param 2, +2 in Gen 7+ else +1), Rare Candy is level_up (description)
 - items.json entries: 900
 - with a source: 309
-- struct: ItemInfo at the offsets of the engine's layout file (D-406)
+- struct: ItemInfo at the offsets of the engine's layout file (D-526)
 - field offsets (name-relative): 
 - hold effects without a name in hold_effects.py: none
 - evidence: ItemInfo (44 bytes) at the layout offsets

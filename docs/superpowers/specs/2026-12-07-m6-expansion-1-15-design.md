@@ -1,11 +1,11 @@
 # M6 slice: pokeemerald-expansion 1.15.2, proven on Heart & Soul v2.0.6 (design)
 
-Status: draft for approval, 2026-12-07. Decisions: D-400 (the user's four choices), D-401 (builder calls).
-Branch `claude/expansion-1-15-c0bcb1`, cut from `claude/auto-onboarding` (D-383: this branch uses D-400 and up).
+Status: draft for approval, 2026-12-07. Decisions: D-520 (the user's four choices), D-521 (builder calls).
+Branch `claude/expansion-1-15-c0bcb1`, cut from `claude/auto-onboarding` (D-503: this branch uses D-520 and up).
 
 ## Intent and why
 The user's next play is Pokémon Heart & Soul v2.0.6 (`roms/pokemon-hns-79ee6df0`). It is built on
-pokeemerald-expansion 1.15.2 (D-382), and every engine constant in `pipeline/` is 1.9.3's (Seaglass) or pret
+pokeemerald-expansion 1.15.2 (D-502), and every engine constant in `pipeline/` is 1.9.3's (Seaglass) or pret
 pokeemerald's (vanilla). A source inventory (`.superpowers/sdd/expansion-1-15/inventory.md`, git-ignored, every value
 cited to source and checked on the ROM) shows the gap is about as large as the vanilla slice:
 - Only 4 table finders work on H&S (species, moves, abilities, type chart). Items, species fields, trainers, class
@@ -31,7 +31,7 @@ cited to source and checked on the ROM) shows the gap is about as large as the v
   `uv run pytest -q` passes.
 
 ## Non-goals
-- No live discover on H&S: the auto-onboarding session (D-381, D-383) runs it after this lands. This slice leaves
+- No live discover on H&S: the auto-onboarding session (D-501, D-503) runs it after this lands. This slice leaves
   H&S statically ready (profile skeleton, tables, extraction) plus the play constants.
 - No onboarding automation; nothing in `pipeline/onboard_auto*` or the agent-driver files.
 - No other expansion version (1.16.x, 1.10-1.14): only what 1.15.2 and H&S need. The mechanism must make the next
@@ -43,7 +43,7 @@ cited to source and checked on the ROM) shows the gap is about as large as the v
 - H&S's fork facts in the shared 1.15.2 files: the next plain 1.15.2 hack would read shifted ids.
 - A finder that only works because it knows a Johto name: hack names belong in per-ROM files.
 
-## The user's choices (D-400)
+## The user's choices (D-520)
 1. **Base plus per-ROM patch.** `pipeline/rom/data/` holds plain upstream 1.15.2 files (layout, script commands,
    battle script commands, string ids, move effects, move effect ids, evolution methods, hold effects).
    `roms/<rom-id>/engine_patch.json` holds only what the hack changes (H&S: extra script commands, appended string
@@ -61,7 +61,7 @@ cited to source and checked on the ROM) shows the gap is about as large as the v
    extraction records that fallback rather than copying. Tools show what appears now and at other times (PR 2 reads
    the game clock).
 
-## Builder calls (D-401; the user may overrule at plan review)
+## Builder calls (D-521; the user may overrule at plan review)
 - **Engine from the ROM.** `identify`/`nuz tables` read the RHH ROM header (`src/rom_header_rhh.c`: expansion major,
   minor, patch) and record `mechanics.engine = "pokeemerald-expansion X.Y.Z"`. Seaglass reads 1.9.3 from its own
   header (a check of the reader). `profile.layout` stays `"expansion"`; the engine version picks the data files.
@@ -101,4 +101,4 @@ must still confirm (SaveBlock offsets, badge flags, bag, battle RAM) for the aut
 - Volatiles change what condition discovery can learn from RAM; PR 2 may find a tool needs a narrower reading on
   1.15.2. Any such gap is reported, never guessed.
 - H&S's New Game options (Nuzlocke mode, difficulty, caps) change which trainer row and caps apply; the run records
-  them (D-382).
+  them (D-502).

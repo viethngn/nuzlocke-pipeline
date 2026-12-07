@@ -1,6 +1,6 @@
 """`nuz extract` part 3 on a pokeemerald-expansion 1.15.2 ROM (Heart & Soul v2.0.6): script commands (base + patch,
 the fixed 41-byte trainerbattle, the +ROM_SIZE native tag), std scripts, battle strings read directly, battle prompt
-opcodes, the move-target enum, starters, badge flags and the not-applicable checks (D-408). Expected values: the hns
+opcodes, the move-target enum, starters, badge flags and the not-applicable checks (D-528). Expected values: the hns
 source (.scratch/hns) and the inventory's ROM checks."""
 import json
 import shutil
@@ -176,7 +176,7 @@ def test_checks_needing_live_discovery_are_not_applicable(ext):
     assert "--only saveblock" in ext.report
 
 
-# -- fix round 1 (D-408 review, D-409) ------------------------------------------------------------------------------
+# -- fix round 1 (D-528 review, D-529) ------------------------------------------------------------------------------
 
 def test_heal_table_found_by_a_mapsec_indexed_vote():
     from pipeline.rom.extract.fly import find_heal_table

@@ -1,5 +1,5 @@
 """`nuz extract` part 2 on a pokeemerald-expansion 1.15.2 ROM (Heart & Soul v2.0.6): trainers (Normal row of the
-difficulty table), trainer classes, region-map names, wild encounters by time of day and the in-game trades (D-407).
+difficulty table), trainer classes, region-map names, wild encounters by time of day and the in-game trades (D-527).
 Run on a temp copy of the rom dir with the ROM's anchors.json. Expected values: the hns source (.scratch/hns)."""
 import json
 import shutil

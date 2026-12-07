@@ -558,7 +558,7 @@ def step_items(ctx) -> None:
         "effect anchors": ", ".join(anchors),
         "items.json entries": len(data),
         "with a source": sum(1 for v in data.values() if v["sources"]),
-        "struct": "ItemInfo at the offsets of the engine's layout file (D-406)" if layout else
+        "struct": "ItemInfo at the offsets of the engine's layout file (D-526)" if layout else
                   f"anchored on the name; the struct starts {ITEM_NAME_ANCHOR_TO_STRUCT:#x} before it, "
                   f"size {STRUCT_SIZE:#x} (D-084)",
         "field offsets (name-relative)": ", ".join(f"{k} {v:+#x}" for k, v in fields.items()),
