@@ -61,6 +61,11 @@ def tm_moves(rom, tables) -> dict[int, int]:
         maddr, mstride, mcount = tables._t("tmhm_moves")
         tms = [i for i in range(_items(tables)[2]) if is_tm(rom, tables, i)]
         return {i: rom.u16(maddr + k * mstride) for k, i in enumerate(tms[:mcount])}
+    if getattr(tables, "from_layout", False):     # 1.15.2 on: gTMHMItemMoveIds {item, move}, entry 0 the failsafe
+        if "tm_moves" not in tables.profile.rom_tables:
+            return {}
+        T, (taddr, tstride, tcount) = tables._L["tm_moves"], tables._t("tm_moves")
+        return {rom.u16(e + T["item"]): rom.u16(e + T["move"]) for e in (taddr + k * tstride for k in range(1, tcount))}
     addr, stride, count = _items(tables)
     poff = pocket_off(tables)
     out: dict[int, int] = {}
