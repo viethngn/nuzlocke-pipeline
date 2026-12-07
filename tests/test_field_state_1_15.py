@@ -243,3 +243,70 @@ def test_location_discovery_takes_the_layout_prior(hns):
     out = Found()
     out.add("gSaveBlock1Ptr", 0x03005D8C, 4, "test")
     assert step_location(WarpClient(), lambda q: "", out, pri["location"]) == 8
+
+
+# -- fix round 1 -----------------------------------------------------------------------------------------------------
+
+def test_champion_mode_cap_after_the_league_is_the_next_badge(hns_bosses):
+    segs, bosses = hns_bosses
+    names = ["ELITE FOUR WILL", "ELITE FOUR KOGA", "ELITE FOUR BRUNO", "ELITE FOUR KAREN", "CHAMPION LANCE"]
+    battles = [(8, n, "won", None) for n in names]
+    begun = [{"badges": 8, "trainer": n, "outcome": "won"} for n in names]
+    default = level_cap(segs, Rules(), 8, bosses, battles, begun)
+    assert default == 66                                                            # badge 9's segment
+    champ = Rules(league_cap="champion")
+    assert not cap_lifted(segs, champ, 8, bosses, begun)
+    assert level_cap(segs, champ, 8, bosses, battles, begun) == default
+    assert cap_lifted(segs, champ, 8, bosses, begun[:4])                            # still in the league: lifted
+
+
+def test_seaglass_league_stays_lifted_after_the_champion():
+    fix = json.loads((Path(__file__).parent / "fixtures" / "bosses_seaglass_league.json").read_text())
+    segs, bosses = fix["segments"], fix["bosses"]
+    four = [b for b in bosses if b["id"] in {s["boss"] for s in segs if s.get("kind") == "elite_four"}]
+    champ = next(b for b in bosses if b["id"] == segs[-1]["boss"])
+    begun = [{"badges": 8, "trainer": f"{b['class_name']} {b['name']}", "outcome": "won"} for b in [*four, champ]]
+    assert cap_lifted(segs, Rules(league_cap="champion"), 8, bosses, begun)     # the league is the end: unchanged
+
+
+def test_a_script_that_also_checks_a_flag_keeps_both_checks():
+    scripts = [{"script": "0x1", "move": "Cut", "badge": 2, "badge_flag": "0x881", "check": "checkpartymove",
+                "other_flags": ["0x123"]},
+               {"script": "0x3", "move": "Rock Smash", "badge": 1, "badge_flag": "0x880", "check": "checkpartymove"},
+               {"script": "0x2", "move": "Strength", "badge": 3, "badge_flag": "0x882",
+                "check": "checkitem+checkpartymove"}]
+    fm = find_field_moves(scripts)
+    assert fm["rules"] == {"Cut": None, "Rock Smash": "party_knows", "Strength": None}
+    assert "also checkflag 0x123" in fm["evidence"]["rule"]
+
+
+def test_find_encounter_time_basis_for_rods(tmp_path, monkeypatch):
+    from pipeline.exec import field as F
+    ext = tmp_path / HNS / "extracted"
+    ext.mkdir(parents=True)
+    shutil.copy(HNS_DIR / "profile.json", tmp_path / HNS / "profile.json")
+    enc = {"0.11": {"methods": {"old_rod": {"slots": [slot(129, "Magikarp", 100, "day")]},
+                                "super_rod": {"slots": [slot(130, "Gyarados", 100, "night")]}}}}
+    (ext / "encounters.json").write_text(json.dumps(enc))
+    monkeypatch.setattr(F.profile_io, "rom_dir", lambda rid: tmp_path / rid)
+    fx = object.__new__(Executor)
+    fx.profile = NS(rom_id=HNS)
+    s = NS(map_group=0, map_num=11)
+    got = fx._time_basis(s, "rod")["time_of_day"]["by_rod"]
+    assert got["old_rod"]["night"] == ["Magikarp"] and got["super_rod"]["day"] == []
+    assert list(fx._time_basis(s, "super_rod")["time_of_day"]["by_rod"]) == ["super_rod"]
+
+
+def test_a_broken_profile_is_not_read_as_untimed(tmp_path):
+    ext = tmp_path / "extracted"
+    ext.mkdir()
+    (tmp_path / "profile.json").write_text("{not json")
+    with pytest.raises(ValueError):
+        L.Extracted(ext).time_of_day
+
+
+def test_engine_badge_flags_are_cached(hns, monkeypatch):
+    import pipeline.rom.extract.scan as scan
+    _engine_badge_flags(hns)
+    monkeypatch.setattr(scan, "badge_flags", lambda p: pytest.fail("layout reloaded"))
+    assert _engine_badge_flags(hns) == list(range(0x880, 0x890))

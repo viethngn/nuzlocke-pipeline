@@ -71,10 +71,13 @@ def find_field_moves(scripts: list[dict], unlocks: dict[str, dict] | None = None
         return out
     evidence["rule"] = f"no single rule: the obstacle scripts' checks are {sorted(checks) or 'none'}"
     per = {m: {s["check"] for s in ss} for m, ss in by_move.items()}
+    # a script that also checks another flag (H&S FLAG_RECEIVED_HM_CUT) keeps both: the HM stands for that flag
+    flagged = {m: sorted({f for s in ss for f in s.get("other_flags", ())}) for m, ss in by_move.items()}
     if len(checks) > 1 and all(len(c) == 1 for c in per.values()):
-        out["rules"] = {m: RULE_OF_CHECK.get(next(iter(c))) for m, c in per.items()}
+        out["rules"] = {m: None if flagged[m] else RULE_OF_CHECK.get(next(iter(c))) for m, c in per.items()}
         evidence["rule"] += ("; one rule per move: " + ", ".join(
-            f"{m} {out['rules'][m] or 'HM and party_knows'} ({next(iter(per[m]))})" for m in sorted(per))
+            f"{m} {out['rules'][m] or 'HM and party_knows'} ({next(iter(per[m]))}"
+            + (f", also checkflag {', '.join(flagged[m])}" if flagged[m] else "") + ")" for m in sorted(per))
             + "; the other moves need both the HM and a party member that knows it (their game-code checks are not "
               "read)")
     return out

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import struct
 from dataclasses import dataclass, field
 from typing import Literal
@@ -244,10 +245,20 @@ def team_order(mons: list, menu_open: bool, battle: bool = False) -> list | None
 
 def _engine_badge_flags(p) -> list[int] | None:
     """1.15.2 on, without discovered badge_flags: the engine's FLAG_BADGE01_GET .. NUM_BADGES (with the ROM's patch;
-    H&S 0x880, 16). None otherwise: the reader never guesses 1.9.3's flags."""
+    H&S 0x880, 16). None otherwise: the reader never guesses 1.9.3's flags. Cached per ROM, layout and engine."""
+    flags = _engine_badge_flags_of(getattr(p, "rom_id", None), getattr(p, "layout", None),
+                                   (getattr(p, "mechanics", None) or {}).get("engine"))
+    return list(flags) if flags is not None else None
+
+
+@functools.cache
+def _engine_badge_flags_of(rom_id, layout, engine) -> tuple[int, ...] | None:
+    from types import SimpleNamespace
+
     from pipeline.rom.extract.scan import badge_flags
     from pipeline.rom.tables import from_layout
-    return badge_flags(p) if from_layout(p) else None
+    p = SimpleNamespace(rom_id=rom_id, layout=layout, mechanics={"engine": engine} if engine else {})
+    return tuple(badge_flags(p)) if from_layout(p) else None
 
 
 def read_state(c: EmuClient, p: Profile) -> GameState:

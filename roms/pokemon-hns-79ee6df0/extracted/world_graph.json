@@ -136345,7 +136345,10 @@
     "badge_flag": "0x880",
     "badge": 1,
     "move": "Rock Smash",
-    "check": "checkpartymove"
+    "check": "checkpartymove",
+    "other_flags": [
+     "0x1F7"
+    ]
    },
    {
     "script": "0x0835030C",
@@ -136354,7 +136357,10 @@
     "badge_flag": "0x881",
     "badge": 2,
     "move": "Cut",
-    "check": "checkpartymove"
+    "check": "checkpartymove",
+    "other_flags": [
+     "0x1F5"
+    ]
    },
    {
     "script": "0x083507E2",
