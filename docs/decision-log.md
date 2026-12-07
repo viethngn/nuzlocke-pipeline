@@ -4453,3 +4453,12 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** (2) keeping the wait and having the driver walk after the answer (the step knows the warp check, the driver does not); guessing the direction from the map (play logic in a tool, against the ROM-independence rule).
 - **Cost if wrong / revisit when:** (2) a warp entered by a direction key that is not "into" it (a ledge, a hole, a door that needs A) does not trigger with a held direction: the step stays pending with "no warp seen". A player not yet facing the warp turns first and may not take the step in 16 frames.
 - **Refs:** pipeline/autoboard/{driver,agent}.py, pipeline/autoboard/brief.md, pipeline/rom/discover/{load_map,core}.py, pipeline/rom/doctor.py, README.md, docs/handover.md, tests/test_autoboard_doctor.py, tests/test_discover_load_map.py, tests/test_discover_gate.py, D-505, D-509
+
+### D-516 · 2026-12-08 · Discover runner passes each step's result on; doctor notes keep where an exception broke
+- **By:** claude (second live Emerald run under `nuz onboard --auto`, after D-515)
+- **Scope:** milestone M6, general
+- **Decision:** The `run_discovery` wrappers for map, objects, dialogue, battle_ram, battle_bag (`step_bag`), trainer and learn_move now `return` their step's result, so a step that returns False after recording `out.pending` shows as pending with its reason in `discovery.json`, not done. The doctor phase's note for a discover step that raised now ends with the last two stack frames.
+- **Why:** live run 2 showed `trainer` "done" twice while `gBattleTypeFlags` stayed missing, `dialogue` "done" while `gWindows` stayed missing, and `dialogue` failing with a bare `IndexError: index out of range`: the wrappers dropped the False (D-515's check could not see it) and the note had no location.
+- **Alternatives:** reading `out.pending` in the driver (the runner already maps False + pending to "pending"; the wrappers were the gap).
+- **Cost if wrong / revisit when:** a full `nuz discover` now marks those steps pending/skipped in discovery.json where it said done; nothing reads that status but the UI and the autoboard doctor.
+- **Refs:** pipeline/rom/discover/runner.py, pipeline/autoboard/driver.py, tests/test_discovery_progress.py, D-515.

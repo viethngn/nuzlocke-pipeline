@@ -154,3 +154,17 @@ def test_flags_step_in_progress_and_signature_passed(tmp_path, monkeypatch):
     assert seen["sig"] == {"set": [1]}
     s = _read(path)["steps"][0]
     assert s["name"] == "flags" and s["status"] == "done" and s["found"] == ["sb1.flags"]
+
+
+def test_a_wrapped_step_that_finds_nothing_is_pending_not_done(tmp_path, monkeypatch):
+    """The runner passes a step's False on: trainer recording only a pending reason must not read as done."""
+    path = tmp_path / "discovery.json"
+
+    def trainer(c, ask, out):
+        out.pending["gBattleTypeFlags"] = "2 candidates"
+        return False
+
+    _patch(monkeypatch, step_trainer=trainer)
+    runner.run_discovery(None, lambda q: "", "expansion", Found(), only={"trainer"}, progress=Progress(path, "r"))
+    (s,) = _read(path)["steps"]
+    assert (s["status"], s["reason"]) == ("pending", "2 candidates")

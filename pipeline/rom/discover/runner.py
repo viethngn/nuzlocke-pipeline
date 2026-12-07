@@ -96,28 +96,28 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
     def s_map():
         if rom_path is None:
             return False
-        step_map(c, RomImage(rom_path), out, ask if full else None)
+        return step_map(c, RomImage(rom_path), out, ask if full else None)
 
     def s_objects():
         if rom_path is None or not (pos is not None or (have_sb1() and "sb1.pos" in out.symbols)):
             return False
-        step_objects(c, out, pos)
+        return step_objects(c, out, pos)
 
     def s_dialogue():
-        step_dialogue(c, ask, out)
+        return step_dialogue(c, ask, out)
 
     # battle RAM steps run only with --only (never in ALL_STEPS); each needs the profile's ROM tables
     def s_battle_ram():
         if tables is None:
             out.pending["battle_ram"] = no_tables
             return False
-        step_battle_ram(c, ask, layout, tables, out)
+        return step_battle_ram(c, ask, layout, tables, out)
 
     def s_battle_bag():
         if tables is None:
             out.pending["battle_ram"] = no_tables
             return False
-        step_bag(c, ask, tables, out)
+        return step_bag(c, ask, tables, out)
 
     def s_battle_doubles():   # test run or no run, trainer double battle: A on FIGHT / POKéMON / a move only, never confirms
         if tables is None:
@@ -210,12 +210,12 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
         return step_hm_unlearned(c, out, profile, RomImage(rom_path) if rom_path is not None else None, items, ls)
 
     def s_trainer():
-        step_trainer(c, ask, out)
+        return step_trainer(c, ask, out)
 
     def s_learn_move():
         if only is None:
             return False
-        step_learn_move(c, ask, out, profile)
+        return step_learn_move(c, ask, out, profile)
 
     def s_conditions():
         if only is None:
