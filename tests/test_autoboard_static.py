@@ -69,3 +69,44 @@ def test_no_layout_matches_stops_with_strides(monkeypatch):
     assert driver.run(rom) == 1
     report = (paths.ROMS / rom_id_for(identify(rom)) / "onboarding_report.md").read_text()
     assert "engine not supported: no layout matches" in report and "'species': None" in report
+
+
+def _seed(rom: Path, **kw) -> str:
+    from pipeline.rom.profile import Profile, save_profile
+
+    info = identify(rom)
+    rom_id = rom_id_for(info)
+    (paths.ROMS / rom_id).mkdir(parents=True)
+    save_profile(Profile(rom_id=rom_id, sha1=info.sha1, base="unknown", **kw))
+    return rom_id
+
+
+def test_skeleton_profile_takes_the_picked_layout(monkeypatch):
+    rom = need(EMERALD)
+    rom_id = _seed(rom, layout="expansion")
+    monkeypatch.setattr(driver, "run_extract", lambda rom_id, only: 0)
+    assert driver.run(rom, until="static") == 0
+    assert load_profile(rom_id).layout == "vanilla"
+
+
+def test_profile_with_data_and_other_layout_stops(monkeypatch):
+    rom = need(EMERALD)
+    rom_id = _seed(rom, layout="expansion", rom_tables={"species": {"addr": "0x08000000"}})
+    assert driver.run(rom) == 1
+    assert "profile layout expansion differs from the picked vanilla" in \
+        (paths.ROMS / rom_id / "onboarding_report.md").read_text()
+    assert load_profile(rom_id).rom_tables == {"species": {"addr": "0x08000000"}}
+    assert not (paths.ROMS / rom_id / "rom").exists()
+
+
+def test_extract_exception_stops_with_traceback_and_saves_state(monkeypatch):
+    rom = need(EMERALD)
+
+    def boom(rom_id, only):
+        print("halfway")
+        raise RuntimeError("extract broke")
+    monkeypatch.setattr(driver, "run_extract", boom)
+    assert driver.run(rom) == 1
+    from pipeline.autoboard.state import State
+    notes = "\n".join(State.load(rom_id_for(identify(rom))).notes)
+    assert "nuz extract exited 1" in notes and "halfway" in notes and "RuntimeError: extract broke" in notes

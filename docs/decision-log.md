@@ -4375,3 +4375,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** picking by header code alone (cannot tell vanilla from expansion hacks, which keep BPEE).
 - **Cost if wrong / revisit when:** two layouts with equal species/move/item sizes would both match and the first wins; add another stride (abilities, learnsets) then. A FireRed/CFRU reader would replace the base check.
 - **Refs:** pipeline/autoboard/{driver,state}.py, pipeline/cli.py (`cmd_onboard`), pipeline/rom/onboard.py, tests/test_autoboard_static.py, docs/handover.md
+
+### D-391 · 2026-12-07 · Auto onboarding: the picked layout wins over a skeleton profile; a step's exception is a stop
+- **By:** claude (controller ruling in the task 3 review; numbered D-391 because the plan reserves D-387..D-390 for tasks 4 to 7)
+- **Scope:** milestone M6, general
+- **Decision:** Adds to D-386. (1) `onboard` keeps an existing profile's layout, so the static phase sets `layout` to the pick after it. An existing profile that already has `rom_tables` or `symbols` under a different layout stops the phase before anything is written: "profile layout <X> differs from the picked <Y>: remove roms/<id>/profile.json or fix the layout". The check runs before `onboard`, because `onboard` applies pret symbols on a known SHA-1 (vanilla Emerald), which would make every skeleton look like it has data. (2) An exception in onboard, `nuz tables` or `nuz extract` is a non-zero exit: what it printed and its traceback go to the notes, the state is saved and the report written.
+- **Why:** a ROM first onboarded by hand (plain `nuz onboard` defaults to vanilla) would otherwise be read with the wrong layout; a crash would otherwise lose the output and the state.
+- **Cost if wrong / revisit when:** a profile with data under the wrong layout needs a person; revisit if that happens often.
+- **Refs:** pipeline/autoboard/driver.py (`_onboard`, `_quiet`, `phase_static`), tests/test_autoboard_static.py
