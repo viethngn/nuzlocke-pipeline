@@ -72,6 +72,10 @@ def cmd_doctor(args: argparse.Namespace) -> int:
 
 
 def cmd_onboard(args: argparse.Namespace) -> int:
+    if args.auto:
+        from pipeline.autoboard.driver import run
+
+        return run(Path(args.rom), agent=args.agent)
     from pipeline.rom.onboard import onboard
 
     print(onboard(Path(args.rom), layout=args.layout))
@@ -353,6 +357,12 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("onboard", help="create roms/<id>/ for a ROM and write its profile skeleton")
     p.add_argument("rom")
     p.add_argument("--layout", default=None, choices=["vanilla", "expansion"])
+    p.add_argument("--auto", action="store_true",
+                   help="onboard end to end (static, launch, intro, discover, story order, doctor, report); "
+                        "resumable, writes roms/<id>/onboarding_report.md")
+    p.add_argument("--agent", default=None,
+                   help="with --auto: agent preset (claude, codex) or command template; default NUZ_AGENT, "
+                        ".nuz/agent.json, claude")
     p.set_defaults(func=cmd_onboard)
 
     p = sub.add_parser("tables", help="find species/move/ability/item tables and the type chart by name")

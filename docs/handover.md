@@ -194,6 +194,10 @@ current: update it at the end of each play session or fix round.
 - `pipeline/dev.py`: `nuz dev` cheats (test runs only); `dev.cheat` runs one and logs it, shared by `nuz dev` and
   the `dev_*` MCP tools (group `[dev]`, `help("dev")`; kept out of the server instructions, so the player's context
   does not grow). `pipeline/cli.py`: the `nuz` command.
+- `pipeline/autoboard/`: automatic onboarding (`nuz onboard --auto`): `driver.py` runs the phases (`PHASES`; each
+  `phase_<name>(ctx) -> bool`, so far `static`: base check, `pick_layout` by table strides, onboard, tables,
+  extract), `state.py` keeps `roms/<id>/onboarding/state.json` so a re-run resumes, `agent.py` runs the AI agent
+  (D-384, D-386). A stop writes `roms/<id>/onboarding_report.md`.
 - Per ROM (`roms/<rom-id>/`): `profile.json` (+ `profile_report.md` evidence), `extracted/`, `hack_features.yaml`,
   `stories.yaml`, `wiki/`, `docs/`, `runs/<run-id>/` (`rules.yaml`, `run.json`, `events.jsonl`, `state.json`,
   `cast.json`, `saves/` and `shots/` git-ignored).
@@ -209,7 +213,9 @@ current: update it at the end of each play session or fix round.
   `--only`, see 329), then commit only the changed files under `extracted/`.
 - What a ROM still lacks: `uv run nuz doctor <rom-id>`. New ROM: `nuz onboard`, `start.sh`, `nuz discover`,
   `nuz tables`, `nuz extract`, `nuz wiki` (README "Adding a ROM"); read every `general` decision and the `rom:*`
-  decisions for the same base first.
+  decisions for the same base first. Automatic: `uv run nuz onboard --auto <rom.gba> [--agent claude|codex|<cmd>]`
+  (exit 0 done, 1 stopped with `roms/<id>/onboarding_report.md`, 2 refused while a real run is in
+  `.nuz/session.json`; re-run to resume; phases after `static` come with later tasks, D-386).
 - Cheats on a test run: `uv run nuz dev <cmd>` (give-item, set-flag, set-var, set-badges, warp, set-party-mon, ...);
   over MCP the same cheats are `dev_<cmd>` (`dev_give_item`, `dev_warp`, ...), returning `result` done, refused or
   failed.
