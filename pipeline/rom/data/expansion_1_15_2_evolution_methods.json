@@ -1,0 +1,14 @@
+{
+ "source": "expansion/1.15.2 (6798f72e037d4af6d1a797835f3f3f11591f8c1c), -DEMERALD enum EvolutionMethods; generated with: python scripts/gen_engine_data.py <src> --game EMERALD",
+ "methods": {
+  "EVO_NONE": 0,
+  "EVO_LEVEL": 1,
+  "EVO_TRADE": 2,
+  "EVO_ITEM": 3,
+  "EVO_SPLIT_FROM_EVO": 4,
+  "EVO_SCRIPT_TRIGGER": 5,
+  "EVO_LEVEL_BATTLE_ONLY": 6,
+  "EVO_BATTLE_END": 7,
+  "EVO_SPIN": 8
+ }
+}

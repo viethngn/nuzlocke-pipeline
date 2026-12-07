@@ -1,0 +1,183 @@
+{
+ "source": "Release-v2.0.6 (167aa6d537b109bb229c231ddce4616974c4da71), -DPOKEMON_HNS minus the base expansion/1.15.2 (6798f72e037d4af6d1a797835f3f3f11591f8c1c), -DEMERALD; generated with: python scripts/gen_engine_data.py <src> --game POKEMON_HNS --base <base src> --out <dir>",
+ "data": {
+  "battle_string_ids": {
+   "ids": {
+    "STRINGID_WILDPKMNDROPPEDITEM": 696,
+    "STRINGID_DROPPEDITEMBAGFULL": 697
+   },
+   "placeholders": {
+    "B_RIVAL_NAME": 72
+   }
+  },
+  "script_cmds": {
+   "cmds": {
+    "0xe7": {
+     "name": "applymovement2",
+     "args": [
+      "half",
+      "ptr"
+     ]
+    },
+    "0xe8": {
+     "name": "givenamedmon",
+     "args": [
+      "half"
+     ]
+    },
+    "0xe9": {
+     "name": "removenamedmon",
+     "args": [
+      "half"
+     ]
+    },
+    "0xea": {
+     "name": "remove5mons",
+     "args": []
+    },
+    "0xeb": {
+     "name": "baobacheckmon",
+     "args": [
+      "half"
+     ]
+    },
+    "0xec": {
+     "name": "givebp",
+     "args": [
+      "half"
+     ]
+    },
+    "0xed": {
+     "name": "setwildbattleshiny",
+     "args": [
+      "half",
+      "byte",
+      "half"
+     ]
+    },
+    "0xee": {
+     "name": "removegenericmon",
+     "args": [
+      "half"
+     ]
+    },
+    "0xef": {
+     "name": "giveoddegg",
+     "args": [
+      "half"
+     ]
+    },
+    "0xf0": {
+     "name": "buffermoncategory",
+     "args": [
+      "byte",
+      "half"
+     ]
+    },
+    "0xf1": {
+     "name": "checknuzlocke",
+     "args": []
+    },
+    "0xf2": {
+     "name": "checkrandomizer",
+     "args": []
+    },
+    "0xf3": {
+     "name": "checkpartymonlevel",
+     "args": [
+      "half"
+     ]
+    },
+    "0xf4": {
+     "name": "calculatemonstats",
+     "args": []
+    },
+    "0xf5": {
+     "name": "deleteparty",
+     "args": []
+    },
+    "0xf6": {
+     "name": "checkpartymove",
+     "args": [
+      "half"
+     ]
+    }
+   }
+  }
+ },
+ "structs": {
+  "species": {
+   "size": 268,
+   "level_up_learnset": 152,
+   "teachable_learnset": 156,
+   "evolutions": 164
+  },
+  "move": {
+   "flags": {
+    "randomizerInvalid": [
+     29,
+     7,
+     1
+    ]
+   }
+  },
+  "item": {
+   "pockets": {
+    "POCKET_MEDICINE": 1,
+    "POCKET_POKE_BALLS": 2,
+    "POCKET_TM_HM": 3,
+    "POCKET_BERRIES": 4,
+    "POCKET_KEY_ITEMS": 5
+   }
+  },
+  "trainer": {
+   "count": 653
+  },
+  "learnset": {
+   "max": 40
+  },
+  "save_block1": {
+   "size": 15760,
+   "pos": 4,
+   "location": 8,
+   "player_party_count": 568,
+   "player_party": 572,
+   "money": 1172,
+   "bag": 1380,
+   "flags": 6540,
+   "vars": 6844,
+   "bag_pockets": {
+    "items": {
+     "slots": 236
+    },
+    "keyItems": {
+     "offset": 944,
+     "slots": 60
+    },
+    "pokeBalls": {
+     "offset": 1184,
+     "slots": 39
+    },
+    "TMsHMs": {
+     "offset": 1340,
+     "slots": 160
+    },
+    "berries": {
+     "offset": 1980,
+     "slots": 66
+    },
+    "medicine": {
+     "offset": 2244,
+     "slots": 92
+    }
+   }
+  }
+ },
+ "mechanics": {
+  "badge01_flag": 2176,
+  "num_badges": 16,
+  "combine_bag_pockets": 1,
+  "time_of_day_encounters": 1,
+  "time_of_day_fallback": 1
+ }
+}
