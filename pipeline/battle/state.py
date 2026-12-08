@@ -63,6 +63,7 @@ class BattleState:
     field: dict = field(default_factory=_field)
     conditions: object | None = None     # pipeline.battle.conditions.Conditions, set by the actor
     allies: dict | None = None           # doubles: {"you": player's partner, "foe": foe's partner} (alive or None)
+    badges: list | None = None           # badge numbers owned (GameState.badges), set by the actor; None = unread
 
 
 def decode_status(status1: int) -> dict:
@@ -106,16 +107,50 @@ VANILLA_STATUS2_FIELDS = (
     ("destiny_bond", 25, 1), ("cant_escape", 26, 1), ("nightmare", 27, 1), ("cursed", 28, 1), ("foresight", 29, 1),
     ("defense_curl", 30, 1), ("torment", 31, 1),
 )
-STATUS2_COUNTERS = {"confusion_turns", "uproar_turns", "bide_turns", "lock_confuse_turns"}
+STATUS2_COUNTERS = {"confusion_turns", "uproar_turns", "bide_turns", "lock_confuse_turns", "perish_timer"}
+# 1.15.2 replaced status2 with struct Volatiles (exp1152 and hns include/pokemon.h:327, include/constants/battle.h:178):
+# decode_volatile key -> its member, whose [byte, bit, width] is in the layout's `volatiles`. recharge and charge are
+# timers there (> 0 = on: hns src/battle_util.c:396, 6635). The 1.9.3 gStatuses3 facts (condition_discovery
+# STATUS3_PRIORS) live here too; every STATUS3 prior has its member.
+# hns include/constants/battle.h:315-322 enum SemiInvulnerableState; the Sky Drop target gets it (hns
+# src/battle_move_resolution.c:1552) and cannot escape (src/battle_util.c:5109 CanBattlerEscape)
+STATE_SKY_DROP = 5
+VOLATILES_FIELDS = (
+    ("confusion_turns", "confusionTurns"), ("flinched", "flinched"), ("uproar_turns", "uproarTurns"),
+    ("torment", "torment"), ("bide_turns", "bideTurns"), ("lock_confuse_turns", "rampageTurns"),
+    ("multiple_turns", "multipleTurns"), ("wrapped", "wrapped"), ("powder", "powder"), ("infatuated", "infatuation"),
+    ("defense_curl", "defenseCurl"), ("transformed", "transformed"), ("recharge", "rechargeTimer"), ("rage", "rage"),
+    ("substitute", "substitute"), ("destiny_bond", "destinyBond"), ("cant_escape", "escapePrevention"),
+    ("nightmare", "nightmare"), ("cursed", "cursed"), ("foresight", "foresight"), ("dragon_cheer", "dragonCheer"),
+    ("focus_energy", "focusEnergy"),
+    ("leech_seed", "leechSeed"), ("minimize", "minimize"), ("charge", "chargeTimer"), ("ingrain", "root"),
+    ("imprison", "imprison"), ("gastro_acid", "gastroAcid"), ("embargo", "embargo"), ("smack_down", "smackDown"),
+    ("telekinesis", "telekinesis"), ("miracle_eye", "miracleEye"), ("magnet_rise", "magnetRise"),
+    ("heal_block", "healBlock"), ("aqua_ring", "aquaRing"), ("laser_focus", "laserFocus"),
+    ("glaive_rush", "glaiveRush"),     # hns src/battle_util.c:7481 GetGlaiveRushModifier (preview_conditions.other_chain)
+    # the conditions tracker's text-only volatiles (conditions.DISCOVERABLE_VOL), on while the member is set or its
+    # timer runs (hns src/battle_end_turn.c:704 taunt, :738 encore, :766 disable, :867 yawn, :926 perish, :61 Throat
+    # Chop; src/battle_util.c:1704 encore); perish_timer is perishSongTimer, the count the next end of turn prints (:928)
+    ("taunt", "tauntTimer"), ("encore", "encoreTimer"), ("disable", "disableTimer"), ("drowsy", "yawn"),
+    ("perish", "perishSong"), ("perish_timer", "perishSongTimer"), ("salt_cure", "saltCure"),
+    ("syrup_bomb", "syrupBomb"), ("octolock", "octolock"), ("throat_chop", "throatChopTimer"),
+    ("power_trick", "powerTrick"), ("tar_shot", "tarShot"), ("no_retreat", "noRetreat"),
+)
 
 
-def decode_volatile(status2: int, vanilla: bool = False) -> dict:
+def decode_volatile(status2: int, vanilla: bool = False, spec: dict | None = None) -> dict:
     """Every status2 bit: counters stay ints, flags become bools (`infatuated` = any of the 4 bits). `vanilla`: the
-    pret pokeemerald layout (RomTables.vanilla)."""
+    pret pokeemerald layout (RomTables.vanilla). `spec`: a layout's `volatiles` bitfields; `status2` is then the
+    whole Volatiles block as one little-endian int (VOLATILES_FIELDS)."""
     out: dict = {}
-    for name, shift, width in VANILLA_STATUS2_FIELDS if vanilla else STATUS2_FIELDS:
+    fields = ((n, 8 * spec[m][0] + spec[m][1], spec[m][2]) for n, m in VOLATILES_FIELDS) if spec else \
+        VANILLA_STATUS2_FIELDS if vanilla else STATUS2_FIELDS
+    for name, shift, width in fields:
         v = (status2 >> shift) & ((1 << width) - 1)
         out[name] = v if name in STATUS2_COUNTERS else bool(v)
+    if spec:      # Sky Drop's target holds semiInvulnerable STATE_SKY_DROP (gStatuses3 SKY_DROPPED on 1.9.3)
+        b, bit, w = spec["semiInvulnerable"]
+        out["sky_dropped"] = status2 >> (8 * b + bit) & ((1 << w) - 1) == STATE_SKY_DROP
     return out
 
 
@@ -139,6 +174,7 @@ def decode_battle_mon(raw: bytes, lay: dict, tables: RomTables) -> BattleMon | N
         return None
     sp = tables.species(species_id)
     vanilla = getattr(tables, "vanilla", False)
+    vspec = getattr(tables, "from_layout", False) and tables._L.get("volatiles")    # 1.15.2: struct Volatiles
     # vanilla BattlePokemon (pret include/pokemon.h:278-280): u8 ability, then types[2] and an unused byte (reads 0 =
     # Normal there); expansion: u16 ability and a third type slot
     types = list(dict.fromkeys(type_list(tables, raw[lay["types"]:lay["types"] + (2 if vanilla else 3)])))
@@ -160,7 +196,9 @@ def decode_battle_mon(raw: bytes, lay: dict, tables: RomTables) -> BattleMon | N
         ability=tables.ability(ability).name if ability else "",
         stats={"atk": u16("attack"), "def": u16("defense"), "spe": u16("speed"),
                "spa": u16("spAttack"), "spd": u16("spDefense")},
-        boosts=boosts, moves=moves, volatile=decode_volatile(u32("status2"), vanilla),
+        boosts=boosts, moves=moves,
+        volatile=decode_volatile(int.from_bytes(raw[lay["status2"]:lay["status2"] + vspec["size"]], "little"),
+                                 spec=vspec) if vspec else decode_volatile(u32("status2"), vanilla),
         item=tables.item(item_id).name if item_id else None,
         gender=_gender(personality, sp.gender_ratio),
         nature=NATURES[personality % 25],   # BattlePokemon has no Mint modifier: the actor overlays the party mon's

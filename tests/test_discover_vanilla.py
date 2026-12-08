@@ -346,7 +346,7 @@ def test_cmd_tables_records_the_vanilla_mechanics_with_evidence(tmp_path, monkey
     ev = "\n".join(m["evidence"])
     assert "badge_flags" in ev and "weather_bits" in ev and "pret" in ev
     from pipeline.rom.profile import from_dict
-    assert doctor.engine_mismatch(from_dict(d)) is None
+    assert doctor.play_mismatch(from_dict(d)) is None
 
 
 @needs_rom

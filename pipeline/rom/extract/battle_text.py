@@ -43,6 +43,18 @@ USED = tuple(f"STRINGID_{n}" for n in (
     "SUPEREFFECTIVE", "PKMNABSORBEDNUTRIENTS", "AQUARINGHEAL", "PKMNSITEMRESTOREDHPALITTLE",
     "PKMNSXRESTOREDHPALITTLE2", "PKMNRESTOREDHPUSING", "PKMNSITEMRESTOREDHEALTH", "PKMNLOAFING", "PKMNMUSTRECHARGE",
     "PKMNREGAINEDHEALTH", "PKMNSLEPTHEALTHY"))
+# 1.15.2 on: a USED name that engine no longer has -> its successor, the id the same battle script prints there now;
+# None: no successor, the line is never printed (absent, as D-376 writes a vanilla field phrase)
+SUCCESSOR = {
+    # exp193 data/battle_scripts_1.s:5427,5441 BattleScript_FaintAttacker/Target; exp1152 :4012 BattleScript_FaintBattler
+    "STRINGID_ATTACKERFAINTED": "STRINGID_BATTLERFAINTED", "STRINGID_TARGETFAINTED": "STRINGID_BATTLERFAINTED",
+    # exp193 :5603 the wild loss's money line; exp1152 :4195
+    "STRINGID_PLAYERWHITEOUT2": "STRINGID_PLAYERWHITEOUT2_WILD",
+    # exp193 :5610 the trainer loss's prize-money line; exp1152 :4201
+    "STRINGID_PLAYERPAIDPRIZEMONEY": "STRINGID_PLAYERWHITEOUT2_TRAINER",
+    # exp193 :5607 "lost against <trainer>": exp1152 BattleScript_LocalBattleLost (:4180-4205) prints no such line
+    "STRINGID_PLAYERLOSTTOENEMYTRAINER": None,
+}
 # `other` keys: the reader's pool string whose placeholders are exactly these, in order (1.9.3
 # sText_Trainer1WantsToBattle, sText_TwoTrainersWantToBattle); kept only when one pool string has them
 NAMED = {"trainer_intro": ("B_TRAINER1_CLASS", "B_TRAINER1_NAME"),
@@ -133,6 +145,44 @@ def find_battle_strings(rom, min_slots: int = MIN_SLOTS, start: int | None = Non
                      f"ldr [table]` (at {', '.join(f'0x{a:08X}' for a, _ in users)})"}
 
 
+# 1.15.2's direct read: lsl rY, rX, #2 then ldr rZ, [rY, rT] (register offset)
+_DIRECT = re.compile(rb"(?s)(?=[\x80-\xbf]\x00.[\x58\x59])")
+
+
+def find_battle_strings_direct(rom, count: int) -> dict | None:
+    """1.15.2 on: BufferStringBattle reads gBattleStringsTable[stringID] with no BATTLESTRINGS_TABLE_START (exp1152
+    src/battle_message.c:2837), as `ldr rT, =table` a few instructions before `lsl rY, rX, #2; ldr rZ, [rY, rT]`.
+    The table: the only one so read whose string-or-NULL slots number exactly `count`, the engine's STRINGID_COUNT
+    (a sound-effect name table of 675 slots, read the 1.9.3 way, is no candidate)."""
+    data = rom.bytes_at(0x08000000, len(rom))
+    tables: dict[int, list[int]] = {}
+    for m in _DIRECT.finditer(data):
+        o = m.start()
+        if o % 2:
+            continue
+        lsl, ldr = struct.unpack_from("<2H", data, o)
+        y = lsl & 7
+        rm, rn = (ldr >> 6) & 7, (ldr >> 3) & 7
+        if y not in (rm, rn):
+            continue
+        t_reg = rn if rm == y else rm
+        for q in range(o - 2, max(o - 10, 0), -2):    # the table's own literal load, a few instructions before
+            h = data[q] | data[q + 1] << 8
+            if h >> 11 == 0x09 and (h >> 8) & 7 == t_reg:
+                lit = ((q + 4) & ~3) + (h & 0xFF) * 4
+                if lit + 4 <= len(data):
+                    tables.setdefault(struct.unpack_from("<I", data, lit)[0], []).append(0x08000000 + o)
+                break
+    found = {t: users for t, users in tables.items()
+             if t % 4 == 0 and rom.contains(t, 4) and _slots(rom, t) == count}
+    if len(found) != 1:
+        return None
+    (t, users), = found.items()
+    return {"addr": t, "start": 0, "count": count, "reader": min(users),
+            "basis": f"the only run of exactly {count} string-or-NULL words (STRINGID_COUNT) read as `lsl #2; "
+                     f"ldr [table]`, indexed by the id directly (at {', '.join(f'0x{a:08X}' for a in sorted(users))})"}
+
+
 def _pool_strings(rom, reader: int, skip: set[int], placeholders: dict[int, str] = _PLACEHOLDER) -> dict[int, str]:
     """Address -> template of each string the reader's function loads from its literal pools (not in `skip`): the
     function runs from the `push {.., lr}` before the reader to the next one, its pool words stepped over."""
@@ -183,13 +233,21 @@ def _in_rom(data: bytes, frag: str) -> int | None:
     return 0x08000000 + o if o >= 0 else None
 
 
-def read_battle_text(rom, layout: str | None = None) -> dict:
-    """The content of extracted/battle_text.json (see the module doc); `basis` and `missing` are for the report. Layout
-    "vanilla" reads pret pokeemerald's ids; a USED id that engine does not have (Gen 4+ moves) is not missing."""
-    vanilla = layout == "vanilla"
+def read_battle_text(rom, profile=None) -> dict:
+    """The content of extracted/battle_text.json (see the module doc); `basis` and `missing` are for the report.
+    `profile` (or a layout string): layout "vanilla" reads pret pokeemerald's ids; a USED id that engine does not have
+    (Gen 4+ moves) is not missing. 1.15.2 on: the engine's ids with the ROM's patch, the table read directly, and a
+    USED name that engine dropped read from its SUCCESSOR (null when none)."""
+    from pipeline.rom.tables import from_layout
+    layout = profile if profile is None or isinstance(profile, str) else getattr(profile, "layout", None)
+    vanilla, direct = layout == "vanilla", not isinstance(profile, str) and profile is not None and from_layout(profile)
     ids_data, ph = (_IDS_VANILLA, _PLACEHOLDER_VANILLA) if vanilla else (_IDS, _PLACEHOLDER)
+    if direct:
+        ids_data = load_engine_data("battle_string_ids", profile)
+        ph = {v: k for k, v in ids_data["placeholders"].items()}
     # vanilla: gMoveDescriptionPointers (354 slots, read as [move - 1]) is long enough too; the start id tells them apart
     found = find_battle_strings(rom, MIN_SLOTS_VANILLA, ids_data["ids"]["STRINGID_TRAINER1LOSETEXT"]) if vanilla \
+        else find_battle_strings_direct(rom, max(ids_data["ids"].values()) + 1) if direct \
         else find_battle_strings(rom)
     frags = _fragments()
     if found is None:
@@ -201,6 +259,8 @@ def read_battle_text(rom, layout: str | None = None) -> dict:
     table = {start + k: decode_template(_string(rom, w), ph) for k, w in enumerate(words) if w}
     ids = ids_data["ids"]
     strings = {n: table[ids[n]] for n in USED if n in ids and ids[n] in table}
+    if direct:
+        strings |= {n: table.get(ids.get(s)) for n, s in SUCCESSOR.items() if n not in ids and (s is None or s in ids)}
     pool = _pool_strings(rom, found["reader"], set(words) | {t}, ph)
     other = {}
     for key, want in NAMED.items():
@@ -221,13 +281,14 @@ def read_battle_text(rom, layout: str | None = None) -> dict:
     return {"table": {"addr": f"0x{t:08X}", "start": start, "count": count},
             "strings": strings, "other": other,
             "phrase_check": check,
-            "basis": found["basis"], "missing": [n for n in USED if n in ids and n not in strings]}
+            "basis": found["basis"], "missing": [n for n in USED if n in ids and n not in strings]
+            + [n for n in SUCCESSOR if direct and n not in ids and strings.get(n) is None and SUCCESSOR[n]]}
 
 
 def step_battle_text(ctx) -> None:
     from pipeline.rom.extract.output import write_json
 
-    out = read_battle_text(ctx.rom, getattr(ctx.profile, "layout", None))
+    out = read_battle_text(ctx.rom, ctx.profile)
     basis, missing = out.pop("basis", None), out.pop("missing", [])
     write_json(ctx.rom_id, "battle_text", out)
     ctx.report.check("battle string table found by its reader", out["table"] is not None,

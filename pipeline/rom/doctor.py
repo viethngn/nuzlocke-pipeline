@@ -3,7 +3,8 @@
 
 Requirement keys: ``symbol:NAME``, ``layout:NAME``, ``mode:NAME`` (mode_signatures), ``battle_sig:NAME``,
 ``table:NAME`` (rom_tables), ``mechanics:NAME``, ``extracted:FILE`` (roms/<id>/extracted/FILE.json).
-``mechanics:engine`` holds only when the profile's engine is the one whose constants pipeline/ keeps (engine.ENGINE).
+``mechanics:engine`` holds only when pipeline/ has data files for the profile's engine and its play constants
+are ported (engine.play_mismatch, PLAY_ENGINES).
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ import json
 from pipeline import paths
 from pipeline.battle.catch import BAG_SYMBOLS
 from pipeline.battle.switch import NEEDS_SYMBOLS as SWITCH_SYMBOLS
-from pipeline.rom.engine import engine_mismatch
+from pipeline.rom.engine import play_mismatch
 from pipeline.rom.profile import load_profile
 
 CORE = ["symbol:gSaveBlock1Ptr", "symbol:sb1.pos", "symbol:sb1.location", "symbol:gPlayerParty",
@@ -272,6 +273,10 @@ for _k in ("layout:AutoRun",):         # the byte itself: symbol sb2.autoRun / s
     PRODUCERS[_k] =("run_state", "test run only, in the overworld on an open outdoor tile with no grass or trainer around; "
                                   "the step takes one-tile steps out and back and taps the run key four times, reading and "
                                   "closing its message each time (left in the overworld as found)")
+# a ROM with timed encounters (1.15.2 on): these tools' time_now (the time's table, the Dusk Ball's night) needs the clock
+CLOCK_TOOLS = ("area_info", "find_encounter", "battle_preview", "catch")
+PRODUCERS["symbol:gLocalTime"] = ("clock", "not built yet (D-538): the step only reports pending; until it is built "
+                                           "time_now stays unread")
 
 
 def _has(profile, key: str, rom_id: str) -> bool:
@@ -289,7 +294,7 @@ def _has(profile, key: str, rom_id: str) -> bool:
     if kind == "table":
         return bool(profile.rom_tables.get(name))
     if key == "mechanics:engine":
-        return engine_mismatch(profile) is None
+        return play_mismatch(profile) is None
     if kind == "mechanics":
         return name in profile.mechanics
     if kind == "extracted":
@@ -329,7 +334,7 @@ def diagnose(rom_id: str, tools: list[str] | None = None) -> dict:
         if not ok:
             run_kind = ((profile.mechanics or {}).get("run") or {}).get("kind")
             if key == "mechanics:engine":
-                r["why"] = engine_mismatch(profile)
+                r["why"] = play_mismatch(profile)
             elif key == "layout:AutoRun" and run_kind in ("hold_b", "none"):
                 r["why"] = f"not applicable: mechanics.run.kind is {run_kind!r} (no auto-run toggle)"
             elif key.startswith("extracted:"):
@@ -345,8 +350,11 @@ def diagnose(rom_id: str, tools: list[str] | None = None) -> dict:
                 steps.setdefault(step, when)
         return r
 
+    from pipeline.rom.extract.story import time_of_day
+    timed = time_of_day(profile) is not None
     for t in names:
         req, opt = TOOL_NEEDS.get(t, ([], []))
+        opt = opt + ["symbol:gLocalTime"] if timed and t in CLOCK_TOOLS else opt
         rrows, orows = [row(k) for k in dict.fromkeys(req)], [row(k) for k in dict.fromkeys(opt)]
         miss = [r["need"] for r in rrows if not r["present"]]
         status = "ready" if not miss else "missing"

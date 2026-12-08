@@ -25,6 +25,14 @@ class RomInfo:
     title: str
     game_code: str
     base_guess: str
+    engine: str | None = None
+
+
+def rhh_engine(data: bytes) -> str | None:
+    """The expansion version in the RHH ROM header (src/rom_header_rhh.c: magic "RHHEXP", then major, minor, patch
+    bytes), linked right after the GF header; found by its magic. None on a ROM without it (vanilla)."""
+    i = data.find(b"RHHEXP", 0, 0x1000)
+    return None if i < 0 or len(data) < i + 9 else "pokeemerald-expansion {}.{}.{}".format(*data[i + 6:i + 9])
 
 
 def identify(path: Path) -> RomInfo:
@@ -37,6 +45,7 @@ def identify(path: Path) -> RomInfo:
         title=title,
         game_code=game_code,
         base_guess=_BASE_BY_CODE.get(game_code, "unknown"),
+        engine=rhh_engine(data),
     )
 
 

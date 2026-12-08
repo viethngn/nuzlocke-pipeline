@@ -21,7 +21,7 @@ from pipeline.nuzlocke.ledger import EXEMPT_CATCH, RUN_OVER, UNUSABLE_GIFT
 from pipeline.nuzlocke.rules import LIFTED, Rules, _beat, badge_count, cap_lifted, league_victory
 from pipeline.nuzlocke.rules import level_cap as _level_cap
 from pipeline.nuzlocke.rules import segment_index
-from pipeline.rom.extract.story import METHOD_HM, METHOD_ROD, old_slug, slug
+from pipeline.rom.extract.story import METHOD_HM, METHOD_ROD, _time_tables, old_slug, slug, time_of_day
 from pipeline.rom.field_moves import field_move_badges
 from pipeline.run.ask import TEST_TAG
 from pipeline.run.context import active_run
@@ -77,6 +77,30 @@ class Extracted:
             except (OSError, ValueError):
                 self._c["mechanics#"] = {}
         return self._c["mechanics#"]
+
+    @property
+    def time_of_day(self) -> dict | None:
+        """Timed wild encounters (1.15.2 on, OW_TIME_OF_DAY_ENCOUNTERS): {times: names in enum TimeOfDay order,
+        fallback: the time an empty table falls back to (GetTimeOfDayForEncounters), hours: {time: [begin, end)}
+        (include/constants/rtc.h by OW_TIMES_OF_DAY)}, from the profile's engine layout; None otherwise."""
+        if "tod#" not in self._c:
+            from pipeline.rom.profile import from_dict
+            path = self.dir.parent / "profile.json"
+            prof = from_dict(json.loads(path.read_text())) if path.exists() else None   # no profile: untimed
+            self._c["tod#"] = time_of_day(prof)
+        return self._c["tod#"]
+
+    @property
+    def method_notes(self) -> dict[str, str]:
+        """Per-ROM notes on an encounter method (anchors.json beside extracted/, `method_notes`: method -> text, e.g.
+        a table another field action shares); {} without them."""
+        if "method_notes#" not in self._c:
+            try:
+                self._c["method_notes#"] = json.loads((self.dir.parent / "anchors.json").read_text()).get(
+                    "method_notes") or {}
+            except (OSError, ValueError):
+                self._c["method_notes#"] = {}
+        return self._c["method_notes#"]
 
     @property
     def hm_badges(self) -> dict[str, int]:
@@ -310,6 +334,10 @@ def _map_tables(area: dict) -> dict[str, dict[str, list]]:
             for mk, tabs in (area.get("by_map") or {}).items()}
 
 
+TIME_UNREAD = ("the game clock is not read (it lives in RAM, not discovered yet): which time applies now is unknown; "
+               "every time's table is listed in by_time")
+
+
 def _method_families(ex, slots, fam, caught):
     """Group a method's slots by family: total chance, species, level range, new flag."""
     groups: dict[int, dict] = {}
@@ -447,6 +475,23 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
     if not tables:      # no per-map data: the area-level slots (no chances)
         tables = {"": {m: e["slots"] for m, e in (a.get("encounters") or {}).items() if m in METHODS and e.get("slots")}}
 
+    tod = ex.time_of_day
+
+    def pool(slots) -> dict:
+        """Families with chance %, levels and (with a run) odds_new and all_caught for one table."""
+        out = {"families": _method_families(ex, slots, fam, caught),
+               "levels": [min(x["min"] for x in slots), max(x["max"] for x in slots)]}
+        if run:
+            new = [g for g in out["families"] if g["new"]]
+            choice = new if rules_.dupes_clause else out["families"]
+            tot = sum(g["chance"] for g in choice)
+            out["odds_new"] = {g["family_name"]: round(100 * g["chance"] / tot, 1) for g in choice} if tot else {}
+            if choice and not tot:      # slots with no chance (`hidden`): new families remain, their odds unknown
+                out["odds_new"] = None
+                out["unknown"] = ["odds_new"]
+            out["all_caught"] = not new
+        return out
+
     def build(tab) -> dict:
         methods: dict = {}
         for m in METHODS:
@@ -465,6 +510,8 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
                 info["note"] = note
             if enc.get("segment_conflict"):
                 info["segment_conflict"] = enc["segment_conflict"]
+            if m in ex.method_notes:
+                info["rom_note"] = ex.method_notes[m]
             live = run or state is not None
             is_open, check, missing = _method_open(m, reqs, badges, bag, bag_flags) if live else (None, "", [])
             if live:
@@ -473,17 +520,27 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
                     info["item_check"] = check
             if is_open is not True and reqs:
                 info["opens"] = " + ".join(missing) if live and bag is not None and missing else _requirement_text(reqs)
-            info["families"] = _method_families(ex, slots, fam, caught)
-            info["levels"] = [min(x["min"] for x in slots), max(x["max"] for x in slots)]
-            if run:
-                new = [g for g in info["families"] if g["new"]]
-                pool = new if rules_.dupes_clause else info["families"]
-                tot = sum(g["chance"] for g in pool)
-                info["odds_new"] = {g["family_name"]: round(100 * g["chance"] / tot, 1) for g in pool} if tot else {}
-                if pool and not tot:      # slots with no chance (`hidden`): new families remain, their odds unknown
-                    info["odds_new"] = None
-                    info["unknown"] = ["odds_new"]
-                info["all_caught"] = not new
+            by_time = _time_tables(slots, tod)
+            if by_time is None:
+                info.update(pool(slots))
+            else:       # chances are per time: one area is still one encounter whatever the time (D-520)
+                info["levels"] = [min(x["min"] for x in slots), max(x["max"] for x in slots)]
+                info["time_now"] = None
+                info["unknown"] = ["time_now"]
+                info["time_note"] = TIME_UNREAD
+                rows: list[dict] = []
+                for t, ts in by_time.items():
+                    row = next((r for r in rows if r["_slots"] == ts), None)
+                    if row is None:
+                        rows.append(row := {"_slots": ts, "times": [], "hours": {}})
+                    row["times"].append(t)
+                    row["hours"][t] = tod["hours"].get(t)
+                info["by_time"] = []
+                for r in rows:
+                    ts = r.pop("_slots")
+                    info["by_time"].append({**r, **(pool(ts) if ts else {"families": [], "note": "no encounter then"})})
+                if run:
+                    info["all_caught"] = all(r.get("all_caught", True) for r in info["by_time"])
             methods[m] = info
         return methods
 
@@ -643,9 +700,15 @@ def _locations(ex, sid) -> list[dict]:
             for m, slots in tab.items():
                 hit = [x for x in slots if x["species"] == sid]
                 if hit:
-                    out.append({"area": aid, "area_name": a["name"], "map": mk, "method": m,
-                                "chance": round(sum(x.get("chance") or 0.0 for x in hit), 2),
-                                "levels": [min(x["min"] for x in hit), max(x["max"] for x in hit)]})
+                    row = {"area": aid, "area_name": a["name"], "map": mk, "method": m,
+                           "chance": round(sum(x.get("chance") or 0.0 for x in hit), 2),
+                           "levels": [min(x["min"] for x in hit), max(x["max"] for x in hit)]}
+                    if (by_time := _time_tables(slots, ex.time_of_day)) is not None:    # chances are per time
+                        del row["chance"]
+                        row["chance_by_time"] = {
+                            t: round(sum(x.get("chance") or 0.0 for x in ts if x["species"] == sid), 2)
+                            for t, ts in by_time.items()}
+                    out.append(row)
     return out
 
 
@@ -662,7 +725,8 @@ def species_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = N
                  "family": {"id": root, "name": ex.sname(root),
                             "members": [{"id": s, "name": ex.sname(s), "evolutions": [
                                 {"method": e.get("method_name"), "param": e.get("param"),
-                                 "target": e.get("target_name") or ex.sname(e.get("target"))}
+                                 "target": e.get("target_name") or ex.sname(e.get("target")),
+                                 **({"conditions": e["conditions"]} if e.get("conditions") else {})}
                                 for e in ex.species[s].get("evolutions") or []]} for s in members]}}
     badges = badge_count(state, ledger)
     cap = level_cap(ex, rules, badges, ledger) if (ledger is not None or state is not None) else None
@@ -916,10 +980,11 @@ def find_item(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
     return out
 
 
-def _ball_rule(it, gen: int) -> dict | None:
+def _ball_rule(it, gen: int, ball_gens: dict | None = None) -> dict | None:
     if it.get("pocket") != "Poké Balls":          # by the item data: Smoke/Light/Iron Ball and Snowball are not balls
         return None
-    from pipeline.battle.catching import CatchContext, ball_modifier
+    from pipeline.battle.catching import CatchContext, _n, ball_modifier
+    gen = (ball_gens or {}).get(_n(it["name"]), gen)        # the ball's own configured gen, as catch_options
     triggers = {
         "Net Ball": ("target is Bug or Water type", CatchContext(target_types=["Bug"])),
         "Dusk Ball": ("night or in a cave", CatchContext(is_night=True)),
@@ -963,14 +1028,15 @@ def holdable_info(rec: dict) -> tuple[bool | str, str]:
 
 
 def item_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, name=None,
-              bag: dict | None = None, gen: int | None = None) -> dict:
+              bag: dict | None = None, gen: int | None = None, ball_gens: dict | None = None) -> dict:
+    """`ball_gens`: {ball: gen} for balls whose rule this ROM sets apart from `gen` (mechanics.rules_for)."""
     iid, sugg = _find_item(ex, name)
     if iid is None:
         return _unknown("item", name, sugg)
     it = dict(ex.items[iid])
     it["id"] = iid
     it.pop("sources", None)
-    rule = _ball_rule(it, gen if gen is not None else 9)
+    rule = _ball_rule(it, gen if gen is not None else 9, ball_gens)
     if rule:
         if gen is None:
             rule["gen_assumed"] = True

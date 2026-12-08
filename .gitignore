@@ -66,3 +66,5 @@ roms/*/player-lessons.md
 # Automatic onboarding: agent call transcripts per ROM, and the local agent command (.nuz/ above covers it too)
 roms/*/onboarding/
 .nuz/agent.json
+# Odyssey comic: local only, not tracked (D-401)
+docs/stories/odyssey/

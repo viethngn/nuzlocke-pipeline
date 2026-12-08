@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import struct
 from dataclasses import dataclass, field
 from typing import Literal
@@ -242,6 +243,42 @@ def team_order(mons: list, menu_open: bool, battle: bool = False) -> list | None
     return out
 
 
+def _engine_badge_flags(p) -> list[int] | None:
+    """1.15.2 on, without discovered badge_flags: the engine's FLAG_BADGE01_GET .. NUM_BADGES (with the ROM's patch;
+    H&S 0x880, 16). None otherwise: the reader never guesses 1.9.3's flags. Cached per ROM, layout and engine."""
+    flags = _engine_badge_flags_of(getattr(p, "rom_id", None), getattr(p, "layout", None),
+                                   (getattr(p, "mechanics", None) or {}).get("engine"))
+    return list(flags) if flags is not None else None
+
+
+def badges_readable(p) -> bool:
+    """Whether read_state counts badges (GameState.badges not None): sb1.flags found and the badge flags known."""
+    return _optional(p, "sb1.flags") is not None and bool(p.mechanics.get("badge_flags") or _engine_badge_flags(p))
+
+
+def read_badges(c: EmuClient, p: Profile) -> list | None:
+    """The badge numbers owned, as read_state's GameState.badges (two reads); None when unread."""
+    flags_sym, bf = _optional(p, "sb1.flags"), p.mechanics.get("badge_flags") or _engine_badge_flags(p)
+    if not (flags_sym and bf) or max(bf) // 8 >= flags_sym.size:
+        return None
+    base = struct.unpack("<I", c.read(require(p, "gSaveBlock1Ptr").addr, 4))[0]
+    if not EWRAM_START <= base <= EWRAM_END - 8:
+        return None
+    lo = min(bf) // 8
+    raw = c.read(base + flags_sym.addr + lo, max(bf) // 8 - lo + 1)
+    return [i + 1 for i, n in enumerate(bf) if raw[n // 8 - lo] >> (n % 8) & 1]
+
+
+@functools.cache
+def _engine_badge_flags_of(rom_id, layout, engine) -> tuple[int, ...] | None:
+    from types import SimpleNamespace
+
+    from pipeline.rom.extract.scan import badge_flags
+    from pipeline.rom.tables import from_layout
+    p = SimpleNamespace(rom_id=rom_id, layout=layout, mechanics={"engine": engine} if engine else {})
+    return tuple(badge_flags(p)) if from_layout(p) else None
+
+
 def read_state(c: EmuClient, p: Profile) -> GameState:
     sb1_ptr = require(p, "gSaveBlock1Ptr")
     party_cnt = require(p, "gPlayerPartyCount")
@@ -424,7 +461,7 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
 
     flags = res2[flags_idx] if flags_idx >= 0 else b""
     badges = None
-    badge_flags = p.mechanics.get("badge_flags")
+    badge_flags = p.mechanics.get("badge_flags") or _engine_badge_flags(p)
     if flags and badge_flags and max(badge_flags) // 8 < len(flags):   # a flag past the read: unknown, not unowned
         badges = [i + 1 for i, n in enumerate(badge_flags) if flags[n // 8] >> (n % 8) & 1]
     money = None

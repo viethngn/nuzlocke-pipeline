@@ -10,7 +10,8 @@ COMPACT_OVER_BYTES = 5_000_000
 
 def step_world_graph(ctx) -> None:
     from pipeline.paths import rom_dir
-    from pipeline.rom.field_moves import find_field_moves
+    from pipeline.rom.extract.scan import badge_flags
+    from pipeline.rom.field_moves import find_field_move_unlocks, find_field_moves
     from pipeline.rom.profile import save_profile
     from pipeline.world.graph import build_graph, extra_edges
 
@@ -25,7 +26,12 @@ def step_world_graph(ctx) -> None:
     ctx.data["world_graph"] = g
     notes = dict(g.notes)
     scripts = notes.pop("obstacle scripts", [])
-    fm = find_field_moves(scripts)
+    unlocks, where = ({}, None)
+    if getattr(getattr(ctx, "tables", None), "from_layout", False):     # 1.15.2 on: the game's own unlock check per field move
+        unlocks, where = find_field_move_unlocks(ctx.rom, ctx.tables, badge_flags(ctx.profile))
+        ctx.report.check("field-move badges from gFieldMoveInfo", bool(unlocks),
+                         where + "".join(f"; {m} badge {u['badge']}" for m, u in unlocks.items()))
+    fm = find_field_moves(scripts, unlocks)
     old = ctx.profile.mechanics.get("field_moves") or {}
     if "unlearned_hm_use" in old:       # found by `discover --only hm_unlearned`, not by the scripts: kept
         fm["unlearned_hm_use"] = old["unlearned_hm_use"]
@@ -50,7 +56,8 @@ def step_world_graph(ctx) -> None:
            "its map moves or removes it (applymovement / setobjectxy / setobjectxyperm / removeobject, notes 'objects moved by scripts')"]})
     ctx.report.check("world graph obstacle scripts found", len(scripts) >= 3,
                      ", ".join(sorted({s["gate"] for s in scripts})) or "none")
-    ctx.report.check("field-move rule read from the obstacle scripts", fm["rule"] is not None, fm["evidence"]["rule"])
+    ctx.report.check("field-move rule read from the obstacle scripts", fm["rule"] is not None or "rules" in fm,
+                     fm["evidence"]["rule"])
     if extra:
         unplaced = [d for d in g.dropped if d["kind"] == "extra"]
         ctx.report.check("extra edges (extra_edges.json) placed", not unplaced,

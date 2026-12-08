@@ -233,6 +233,23 @@ def enter_elevation(world: World, x: int, y: int, cur_elev: int, *, collision_ok
     return cur_elev if elev == 15 else elev     # ObjectEventUpdateElevation: a 0 tile sets 0, only 15 keeps it
 
 
+def stairs_landing(world: World, x: int, y: int, dx: int, dy: int, bname: str, el: int):
+    """A press `bname` from (x, y) that sideways stairs turn diagonal (B.stairs_diagonal): its landing (x, y, elevation);
+    None: no diagonal (an ordinary step); False: a diagonal this plan refuses (off the map or onto a collision tile, which
+    the game does not check: GetSidewaysStairsCollision overrides the collision of the tile pressed towards; or onto
+    water, which would put a walker on a water-encounter tile: the world graph keeps land landings only)."""
+    if not world.in_bounds(x + dx, y + dy):
+        return None
+    diag = B.stairs_diagonal(world.behavior(x, y), world.behavior(x + dx, y + dy), bname)
+    if diag is None:
+        return None
+    lx, ly = x + diag[0], y + diag[1]
+    if not world.on_map(lx, ly) or world.tile(lx, ly)[1] or B.is_water(world.behavior(lx, ly)):
+        return False
+    elev = world.tile(lx, ly)[2]
+    return lx, ly, el if elev == 15 else elev       # ObjectEventUpdateElevation, as enter_elevation
+
+
 def ledge_landing(world: World, nx: int, ny: int, dx: int, dy: int, bname: str, el: int,
                   *, collision_ok=lambda lx, ly: False) -> tuple[int, int, int] | None:
     """If (nx, ny) is a ledge tile that can be jumped moving `bname`, the landing (x, y, elevation)."""
@@ -416,13 +433,16 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
                 continue
             turn = TURN_COST if last is not None and last != d else 0.0
             tmb = world.behavior(nx, ny)
-            if B.jump_dir(tmb) is not None and not surfing:
-                land = ledge_landing(world, nx, ny, dx, dy, bname, el,
-                                     collision_ok=lambda lx, ly: (lx, ly) == goal and goal_special(lx, ly))
+            stairs = None if surfing else stairs_landing(world, x, y, dx, dy, bname, el)
+            if stairs is False:
+                continue
+            if stairs or (B.jump_dir(tmb) is not None and not surfing):
+                land = stairs or ledge_landing(world, nx, ny, dx, dy, bname, el,
+                                               collision_ok=lambda lx, ly: (lx, ly) == goal and goal_special(lx, ly))
                 if land is None or land[:2] in still:
                     continue
                 lx, ly, nel = land
-                cost = LEDGE_COST + turn + (NPC_COST if (lx, ly) in npcs else 0.0) + (SIGHT_COST if (lx, ly) in sight else 0.0) \
+                cost = (1.0 if stairs else LEDGE_COST) + turn + (NPC_COST if (lx, ly) in npcs else 0.0) + (SIGHT_COST if (lx, ly) in sight else 0.0) \
                     + (WALL_COST if (lx, ly) in walls else 0.0) + trig(lx, ly, nel or el)
                 if avoid_grass and world.is_grass(lx, ly):
                     cost += GRASS_COST

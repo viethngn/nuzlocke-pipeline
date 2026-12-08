@@ -12,7 +12,7 @@ from typing import Callable
 from pipeline.paths import rom_dir
 from pipeline.rom.extract.output import AnchorCheckFailed, Report  # noqa: F401 - AnchorCheckFailed re-exported
 from pipeline.rom.profile import Profile, load_profile, save_profile
-from pipeline.rom.tables import RomTables
+from pipeline.rom.tables import RomTables, from_layout
 from pipeline.world.rom_image import RomImage
 
 # world_graph before story: it writes profile.mechanics.field_moves, whose badges story reads (field_move_badges)
@@ -48,8 +48,12 @@ def _step_maps(ctx: ExtractCtx) -> None:
     ctx.report.table("maps", {"count": len(maps),
                               "evidence": ["map headers read through gMapGroups; mapsec name "
                                            "from gRegionMapEntries"]})
-    for anchor in ("Littleroot Town", "Route 101"):
-        ctx.report.check(f"map anchor {anchor}", anchor in names)
+    from pipeline.rom.profile import load_anchors
+    from pipeline.rom.tables import _display
+    a = load_anchors(ctx.rom_id)
+    for anchor in ((a.get("region_map_names") or {}).get("names", ["Littleroot Town"])[0],
+                   (a.get("wild") or {}).get("map", "Route 101")):
+        ctx.report.check(f"map anchor {_display(anchor)}", _display(anchor) in names)
     n_names = int(ctx.profile.rom_tables["region_map_names"]["count"])
     for m in maps:
         if m.mapsec >= n_names:
@@ -114,6 +118,31 @@ def _vanilla_finders(profile) -> dict[str, Callable]:
             "std_scripts": partial(find_std, profile=profile)}
 
 
+def _layout_finders(profile) -> dict[str, Callable]:
+    """1.15.2 on: trainer and class tables by the layout's struct shapes, anchored on anchors.json's trainer (and its
+    class name); region-map names on anchors.json's two first names when given; std scripts by the engine's shape."""
+    from functools import partial
+
+    from pipeline.rom.extract.maps import find_region_map_names
+    from pipeline.rom.extract.trainers import find_trainer_class_names_layout, find_trainers_layout
+    from pipeline.rom.extract.scan import find_std
+    from pipeline.rom.layout import load_layout
+    from pipeline.rom.profile import load_anchors
+    layout, anchors = load_layout(profile), load_anchors(profile.rom_id)
+    out = {"std_scripts": partial(find_std, profile=profile)}
+    if "trainer" not in anchors:
+        why = {"not_found": f"needs a trainer anchor in roms/{profile.rom_id}/anchors.json"}
+        out |= {"trainers": lambda rom: why, "trainer_class_names": lambda rom, trainers=None: why}
+    else:
+        out |= {"trainers": partial(find_trainers_layout, layout=layout, anchor=anchors["trainer"]),
+                "trainer_class_names": partial(find_trainer_class_names_layout, layout=layout,
+                                               anchor=anchors["trainer"])}
+    if "region_map_names" in anchors:
+        rn = anchors["region_map_names"]
+        out["region_map_names"] = partial(find_region_map_names, names=rn["names"], index=rn.get("index"))
+    return out
+
+
 def step_writing(output: str) -> str | None:
     """The step that writes extracted/<output>.json (for `--only`)."""
     return output if output in STEPS else next((n for n, s in STEPS.items() if output in s.writes), None)
@@ -162,7 +191,8 @@ def run_extract(rom_id: str, only: list[str] | None) -> int:
     rom = RomImage(roms[0])
     report = Report()
     missing = []
-    finders = _finders() | (_vanilla_finders(profile) if profile.layout == "vanilla" else {})
+    finders = _finders() | (_vanilla_finders(profile) if profile.layout == "vanilla" else {}) \
+        | (_layout_finders(profile) if from_layout(profile) else {})
     if profile.layout == "vanilla":
         finders = {k: f for k, f in finders.items() if k not in EXPANSION_ONLY_TABLES}
     for name, finder in finders.items():
@@ -193,9 +223,9 @@ def run_extract(rom_id: str, only: list[str] | None) -> int:
             report.table(name, {"table size": t["count"], "named": t["named"]})
     for n, why in missing:
         report.check(f"table {n} found", False, why)
-    # expansion: a missing table stops here. vanilla: the steps still run (species/items/learnsets need none of
-    # them), but a missing required table leaves scripts/items/gifts incomplete, so the exit status is non-zero
-    if missing and profile.layout != "vanilla":
+    # expansion: a missing table stops here. vanilla and 1.15.2 on: the steps still run (species/items/learnsets need
+    # none of them), but a missing required table leaves scripts/items/gifts incomplete, so the exit status is non-zero
+    if missing and profile.layout != "vanilla" and not from_layout(profile):
         report.write(rom_id)
         print(f"NOT FOUND: {', '.join(n for n, _w in missing)}", file=sys.stderr)
         return 1
@@ -218,7 +248,7 @@ STEPS["world_graph"] = Step(step_world_graph, deps=["maps"])
 from pipeline.rom.extract.places import step_places  # noqa: E402
 STEPS["places"] = Step(step_places, deps=["maps", "scripts"])
 from pipeline.rom.extract.reach import step_reach  # noqa: E402
-STEPS["reach"] = Step(step_reach, deps=["world_graph", "story"], writes=["areas"])
+STEPS["reach"] = Step(step_reach, deps=["world_graph", "story", "items"], writes=["areas"])
 from pipeline.rom.extract.flags import step_flag_setters  # noqa: E402
 STEPS["flag_setters"] = Step(step_flag_setters, deps=["maps", "scripts"])
 from pipeline.rom.extract.fly import step_fly  # noqa: E402
