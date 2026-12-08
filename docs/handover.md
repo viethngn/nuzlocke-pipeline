@@ -274,7 +274,8 @@ current: update it at the end of each play session or fix round.
   transcript) and re-extracts; a bad list twice is a skip with a note, an extract failure a stop; an order a person
   confirmed (`by` not `agent`) is kept (D-508, D-513). `run()` refuses a ROM dir with profile data and no
   `onboarding/state.json`; a `SystemExit` in a phase is a stop with a report (D-513). `brief.md` is the onboarding brief every agent prompt starts with (rule refusals are never worked around; a
-  `not_discovered` screen may be got through with `press_buttons`; leave no unrelated prompt open, D-515).
+  `not_discovered` screen may be got through with `press_buttons`; leave no unrelated prompt open, D-515; reach a state with the `dev_*` cheats first and play only what
+  no cheat does, D-550).
   Each agent call's transcript: `roms/<id>/onboarding/calls/<n>-<kind>.txt`. `phase_doctor` (driver.py) loops
   `doctor.diagnose` until every play tool is ready (`dev_*` tools and `unverified` items never block): each named
   discover step runs `--only` with the agent told the row's `when` (a step that asks nothing and finds nothing gets
