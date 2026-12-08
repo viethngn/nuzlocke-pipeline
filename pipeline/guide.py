@@ -15,7 +15,7 @@ GROUPS: dict[str, dict[str, str]] = {
         "area_info": "an area's encounters by method, odds of new families, dupes, gifts",
         "species_info": "a species' types, stats, moves, evolutions and where to find it",
         "boss_info": "a boss trainer's team, level cap and location",
-        "next_boss": "the next boss for your badge count",
+        "next_boss": "the lowest-cap unbeaten gym, or the next league boss",
         "find_item": "where to get an item",
         "item_info": "what an item does, its price and pocket",
         "look": "see the game screen now (an image); not recorded",

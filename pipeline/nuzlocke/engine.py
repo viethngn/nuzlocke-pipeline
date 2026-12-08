@@ -166,9 +166,13 @@ class RulesEngine:
         """The badge count every cap uses: the read, but never above the ledger (a rise counts once `after` confirmed it)."""
         return badge_count(state, self.ledger)
 
-    def cap(self, badges: int | None) -> int | None:
+    def cap(self, badges: int | None, owned=None) -> int | None:
         return level_cap(self.segments, self.rules, badges, self.bosses, self.ledger.trainer_battles,
-                         self.ledger.trainer_begun)
+                         self.ledger.trainer_begun, owned)
+
+    def state_cap(self, state) -> int | None:
+        """`cap` at the state's guarded count and owned badges (D-539)."""
+        return self.cap(self._badges(state), getattr(state, "badges", None))
 
     def _lifted(self) -> bool:
         return cap_lifted(self.segments, self.rules, None, self.bosses, self.ledger.trainer_begun)
@@ -354,7 +358,7 @@ class RulesEngine:
                 exp = candy and candy[1]
                 if (item.lower() == "rare candy" or candy) and not args.get("allow_over_cap"):
                     a = f"an {item}" if candy else "a Rare Candy"
-                    cap = self.cap(self._badges(state))
+                    cap = self.state_cap(state)
                     if self.cap_unread(self._badges(state)):
                         return (f"cap_unknown: the rules have level caps on but the current cap could not be read, so {a} "
                                 "is not used; pass allow_over_cap=True to use it anyway (logged as a rule_note)")
@@ -899,11 +903,12 @@ class RulesEngine:
             self._badges_seen = None
         if na is not None and na > led.badges:
             for n in range(led.badges + 1, na + 1):
-                put("badge", {"badge": n, "new_cap": self.cap(n), **({"late": True} if nb is None or n <= nb else {})},
+                put("badge", {"badge": n, "new_cap": self.cap(n, getattr(after, "badges", None)),
+                              **({"late": True} if nb is None or n <= nb else {})},
                     state=after, shot=True, milestone="badge")
 
         # level cap
-        cap = self.cap(self._badges(after))
+        cap = self.state_cap(after)
         over = []
         warnings = []
         if cap is not None:
@@ -1042,7 +1047,7 @@ class RulesEngine:
         Share feeds all, and in a double battle both seats gain. ``gain_up_to`` sums _exp_up_to over every foe, as if
         that member took every KO: an upper bound. ``double`` only changes the note. None without a cap. Read-only:
         it picks no one."""
-        cap = self.cap(self._badges(state))
+        cap = self.state_cap(state)
         if cap is None:
             return None
         bag = self._bag()
@@ -1091,7 +1096,7 @@ class RulesEngine:
         largest (a spread move or both of ours can KO two foes in one turn): of the foes on the field when ``battlers``
         names any (a two-trainer double holds both parties), else of every living one. ``from`` names that foe or those
         two. Read-only; the preview, `catch` and the warnings share it."""
-        cap = self.cap(self._badges(state)) if cap is None else cap
+        cap = self.state_cap(state) if cap is None else cap
         foes = [f for f in getattr(state, "enemy_party", None) or [] if not isinstance(f, dict) and (getattr(f, "hp", 1) or 0) > 0]
         if cap is None or getattr(state, "mode", None) != "battle" or not foes:
             return None
@@ -1241,7 +1246,7 @@ class RulesEngine:
                 return (f"rule_blocked: {self._name(m)} is the last living Pokémon in the party and cannot be put in the "
                         "PC (an empty living party is a white-out)")
             if tool == "bench":
-                cap = self.cap(self._badges(state))
+                cap = self.state_cap(state)
                 over = cap is not None and m.level > cap
                 if not over:
                     if not args.get("force"):
@@ -1266,7 +1271,7 @@ class RulesEngine:
                 return f"rule_blocked: {self._name(m)} is dead; a fallen Pokémon is not withdrawn"
             if why := self._unusable(m):
                 return why
-            cap = self.cap(self._badges(state))
+            cap = self.state_cap(state)
             stays = "stays benched" if tool == "unbench" else "stays in the box"
             # an unread cap blocks unbench only: a failed badge read must not block withdrawing an ordinary Pokémon
             if tool == "unbench" and self.cap_unread(self._badges(state)):

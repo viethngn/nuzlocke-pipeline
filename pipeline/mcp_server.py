@@ -826,7 +826,7 @@ def _level_cap_now():
         return None
     try:
         c, p, _ = _get_ctx()
-        return eng.cap(eng._badges(read_state(c, p)))   # guarded: a bad read never lifts the cap above the ledger
+        return eng.state_cap(read_state(c, p))   # guarded: a bad read never lifts the cap above the ledger
     except Exception:  # noqa: BLE001
         return None
 
