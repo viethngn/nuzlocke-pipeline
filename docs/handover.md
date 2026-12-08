@@ -3,7 +3,7 @@
 Read this first in any fresh session on this repo, whether it builds the pipeline or runs a real Nuzlocke run. It
 collects the method, the rules and the lessons of tides-01 to tides-04 and fix rounds 1 to 6. Sections 2-3 and 5-7
 are for live play; sections 9-12 are for development; sections 4 and 8 apply to both. The details behind each line
-are in `docs/decision-log.md` (D-001 to D-401, then D-500 to D-538; next free: D-402 on main, D-539 on the expansion slice) and `docs/live-run-notes.md` (items 1 to 400). Keep this file
+are in `docs/decision-log.md` (D-001 to D-401, then D-500 to D-539; next free: D-402 on main, D-540 on the expansion slice) and `docs/live-run-notes.md` (items 1 to 400). Keep this file
 current: update it at the end of each play session or fix round.
 
 ## 1. Where things stand
@@ -205,8 +205,9 @@ current: update it at the end of each play session or fix round.
   - Cut, Rock Smash, Strength and Waterfall run on A with no YES/NO. travel_to handles Cut, Rock Smash and Waterfall,
     and checks the Rock Smash encounter first; Strength boulders are walls for planning. The rock_smash table is also
     Headbutt trees' (`area_info` `rom_note`). `interact` on a tree or a rock starts that encounter with no stop.
-  - Open, for the user (D-538): which gym's cap applies when the gym order is free (today: badge-flag order), and the
-    cap after badge 16 (today it stays at 69).
+  - Decided (D-539): when the gym order is free, the cap is the lowest cap among the unbeaten gyms of that run of
+    badges (before or after the league), from the owned badge flags; a count alone or unread badges keep badge-flag
+    order. Still open, for the user: the cap after badge 16 (today it stays at 69).
   - Red is not read as a boss. The order of gyms 5-7 is not confirmed (three trainers each).
   - The Mach Bike and Dive gates are closed on purpose: H&S has no Mach Bike and no Dive HM.
   - After a re-extract, restart the MCP server: the mechanics, behaviour and map-format caches keep the old data.
