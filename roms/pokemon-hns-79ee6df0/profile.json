@@ -1,0 +1,603 @@
+{
+  "rom_id": "pokemon-hns-79ee6df0",
+  "sha1": "79ee6df0869c1773c8c6a5f764afc1f8d833d8bb",
+  "base": "unknown",
+  "layout": "expansion",
+  "verified": false,
+  "fingerprint": {
+    "offset": 1048576,
+    "hex": "0a495cf03df9f0bcbb46b246a946a046f0bc01bc0047c046640c0002f0d0d60864a703024c0200024e0200023e3f000030b5104b1b780006000edb070bd58400"
+  },
+  "mode_signatures": {},
+  "hack_features": {},
+  "rom_tables": {
+    "species": {
+      "addr": "0x087E6544",
+      "stride": 268,
+      "count": 1524,
+      "named": 1427,
+      "evidence": [
+        "BULBASAUR@0x087e667c IVYSAUR@+0x10c; entry = name - 0x2c; id 0 = entry - stride",
+        "table size 1524 (highest id + 1), 1427 named species; blank names are unused ids",
+        "levelUpLearnset @0x98, evolutions @0xa4 (layout): 1427 named species, 0 failing the learnset / evolution structure check; Bulbasaur evolves EVO_LEVEL 1 at 16 into 2: True",
+        "teachableLearnset @0x9c: Torchic pointer to a 0xFFFF-ended move list mostly of TM/HM moves"
+      ],
+      "fields": {
+        "levelUpLearnset": 152,
+        "evolutions": 164,
+        "teachableLearnset": 156
+      }
+    },
+    "moves": {
+      "addr": "0x087B5C68",
+      "stride": 68,
+      "count": 867,
+      "evidence": [
+        "name pointers to POUND/KARATE CHOP/DOUBLE SLAP at 0x087b5cac stride 0x44; id 0 = entry - stride"
+      ]
+    },
+    "abilities": {
+      "addr": "0x08D35734",
+      "stride": 28,
+      "count": 311,
+      "evidence": [
+        "STENCH@0x08d35750 DRIZZLE@+0x1c"
+      ]
+    },
+    "items": {
+      "addr": "0x0878EFC0",
+      "stride": 44,
+      "count": 901,
+      "named": 900,
+      "anchors": {
+        "POK\u00e9 BALL": 1,
+        "GREAT BALL": 2
+      },
+      "evidence": [
+        "name pointers to POK\u00e9 BALL/GREAT BALL/ULTRA BALL at 0x0878f000 stride 0x2c (layout size); entry = slot - 0x14; id 0 '????????'",
+        "table size 901: entries up to the first without a valid name pointer"
+      ]
+    },
+    "type_chart": {
+      "addr": "0x08475D1C",
+      "stride": 84,
+      "count": 21,
+      "evidence": [
+        "21x21 u32 block matching the Gen 9 chart in >=18 rows; Normal->Ghost 0, Fighting->Normal 0x2000"
+      ]
+    },
+    "tm_moves": {
+      "addr": "0x0878EE2C",
+      "stride": 4,
+      "count": 101,
+      "evidence": [
+        "entry 0 {0, 0}, entry 1 TM01 (item 582) -> move 264 (Focus Punch), entry 2 TM02 (item 583); 100 machines (item in the TM/HM pocket 3, valid move)"
+      ]
+    },
+    "map_groups": {
+      "addr": "0x092DF5A4",
+      "groups": [
+        71,
+        5,
+        5,
+        6,
+        5,
+        29,
+        9,
+        10,
+        6,
+        6,
+        6,
+        5,
+        5,
+        7,
+        6,
+        9,
+        7,
+        18,
+        10,
+        7,
+        1,
+        7,
+        35,
+        28,
+        91,
+        5,
+        15,
+        1,
+        6,
+        15,
+        108
+      ],
+      "evidence": [
+        "31 consecutive pointers at 0x092df5a4, each to an array of map-header pointers; 544 headers all with a layout pointer (width/height 1..1024) and an events pointer in ROM or 0"
+      ]
+    },
+    "object_item_native": {
+      "addr": "0x0816799D",
+      "item_bound": 900,
+      "evidence": [
+        "the native bounds the item id at 900 (`item >= bound -> 1`)",
+        "script at 0x08350dc4: callnative 0x0816799d then setorcopyvar 0x8000<-VAR_RESULT, 0x8001<-0x8009, callstd STD_FIND_ITEM; the native loads u16 @0xE and u8 @0xA of the object template (item, quantity nibble)"
+      ]
+    },
+    "static_mon_special": {
+      "addr": "0x000001EB",
+      "evidence": [
+        "special 0x1eb follows `setvar 0x8004 species; setvar 0x8005 level; setvar 0x8006 item` in 35 places with 26 distinct species"
+      ]
+    },
+    "tile_attributes": {
+      "addr": "0x087B3CB4",
+      "count": 244,
+      "encounter": [
+        2,
+        3,
+        5,
+        6,
+        8,
+        11,
+        12,
+        16,
+        17,
+        18,
+        21,
+        34,
+        36,
+        37,
+        42,
+        201,
+        215,
+        216
+      ],
+      "surfable": [
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        25,
+        34,
+        42,
+        44,
+        45,
+        80,
+        81,
+        82,
+        83,
+        108,
+        109,
+        111,
+        241
+      ],
+      "basis": "the one 4-aligned table of bytes 0..7 with MB_NORMAL bits 0-1 clear, tall/long grass bit 0, surfable water bit 1, and a literal-pool word pointing at it (5 words, first at 0x08188370)"
+    },
+    "region_map_names": {
+      "addr": "0x08D55DEC",
+      "stride": 8,
+      "count": 125,
+      "evidence": [
+        "entry 'NEW BARK TOWN' at 0x08d55fe4 followed by 'CHERRYGROVE CITY'; table = 125 valid {x,y,w,h,name*} entries from 0x08d55dec; 'NEW BARK TOWN' is index 63"
+      ]
+    },
+    "trainers": {
+      "addr": "0x084C9C8C",
+      "stride": 52,
+      "count": 653,
+      "evidence": [
+        "FALKNER@0x084cee53 = trainer 402 of the Normal row (anchors.json); row = entry - 402 x 52",
+        "gTrainers[3][653] at 0x084c17e8 (layout: Trainer 52 bytes, TRAINERS_COUNT 653, Normal = row 1); all 1959 entries have party size 0..6 and a party pointer 0 or in ROM; party mon 36 bytes"
+      ]
+    },
+    "trainer_class_names": {
+      "addr": "0x08474F14",
+      "stride": 16,
+      "count": 172,
+      "evidence": [
+        "LEADER@0x084757f4 = class 142 of FALKNER (anchors.json); TrainerClass 16 bytes x TRAINER_CLASS_COUNT 172 (layout), every name inline and 0xFF terminated"
+      ]
+    },
+    "wild_headers": {
+      "addr": "0x091856C4",
+      "stride": 84,
+      "count": 167,
+      "fields": [
+        "land",
+        "water",
+        "rock_smash",
+        "fishing",
+        "hidden"
+      ],
+      "evidence": [
+        "167 entries of 84 bytes {u8 group, u8 num, u16 0, info* x20} from 0x091856c4, each naming a valid map, ending at a group-0xFF terminator; anchor: ROUTE 29 land pointer is a valid 12-slot info; pointer order land, water, rock_smash, fishing, hidden proven by slot counts (5 water, 5 rock smash, 10 fishing, 3 hidden)",
+        "layout WildPokemonHeader 84 bytes: 4 sets (morning, day, evening, night) of land, water, rock_smash, fishing, hidden; a null pointer in a time's set falls back to TIME_DAY (OW_TIME_OF_DAY_FALLBACK, GetTimeOfDayForEncounters): not copied into the other times"
+      ],
+      "times": [
+        "morning",
+        "day",
+        "evening",
+        "night"
+      ]
+    },
+    "std_scripts": {
+      "addr": "0x08294B00",
+      "count": 13,
+      "evidence": [
+        "13 script pointers at 0x08294b00; entries 2-5 decode to the std msgbox NPC/Sign/Default/YesNo scripts"
+      ]
+    },
+    "createmon_native": {
+      "addr": "0x0820B30D",
+      "count": 43,
+      "evidence": [
+        "callnative 0x0820b30d followed by inline side=0 slot=6 in 43 places (next most common: 6)"
+      ]
+    }
+  },
+  "layouts": {},
+  "battle_signatures": {},
+  "mechanics": {
+    "engine": "pokeemerald-expansion 1.15.2",
+    "field_moves": {
+      "rule": null,
+      "badges": {
+        "Cut": 2,
+        "Flash": 1,
+        "Rock Smash": 1,
+        "Strength": 3,
+        "Surf": 4,
+        "Fly": 5,
+        "Dive": 7,
+        "Waterfall": 8
+      },
+      "evidence": {
+        "Cut": "obstacle script 0x0835030C checkflag 0x881 = badge 2 (mechanics.badge_flags)",
+        "Flash": "gFieldMoveInfo 0x085F6C5C Flash: isUnlockedFunc 0x08140289 = FlagGet(0x880) = badge 1",
+        "Rock Smash": "obstacle script 0x083503FC checkflag 0x880 = badge 1 (mechanics.badge_flags)",
+        "Strength": "obstacle script 0x083507E2 checkflag 0x882 = badge 3 (mechanics.badge_flags)",
+        "Surf": "gFieldMoveInfo 0x085F6C5C Surf: isUnlockedFunc 0x08140269 = FlagGet(0x883) = badge 4",
+        "Fly": "gFieldMoveInfo 0x085F6C5C Fly: isUnlockedFunc 0x08140259 = FlagGet(0x884) = badge 5",
+        "Dive": "gFieldMoveInfo 0x085F6C5C Dive: isUnlockedFunc 0x08140249 = FlagGet(0x886) = badge 7",
+        "Waterfall": "gFieldMoveInfo 0x085F6C5C Waterfall: isUnlockedFunc 0x08140239 = FlagGet(0x887) = badge 8",
+        "rule": "no single rule: the obstacle scripts' checks are ['checkitem+checkpartymove', 'checkpartymove']; one rule per move: Cut HM and party_knows (checkpartymove, also checkflag 0x1F5), Rock Smash HM and party_knows (checkpartymove, also checkflag 0x1F7), Strength HM and party_knows (checkitem+checkpartymove); the other moves need both the HM and a party member that knows it (their game-code checks are not read)"
+      },
+      "rules": {
+        "Rock Smash": null,
+        "Cut": null,
+        "Strength": null
+      }
+    },
+    "move_targets": {
+      "kind": "enum",
+      "checked": {
+        "Tackle": "TARGET_SELECTED",
+        "Counter": "TARGET_DEPENDS",
+        "Acupressure": "TARGET_USER_OR_ALLY",
+        "Outrage": "TARGET_RANDOM",
+        "Rock Slide": "TARGET_BOTH",
+        "Swords Dance": "TARGET_USER",
+        "Earthquake": "TARGET_FOES_AND_ALLY",
+        "Spikes": "TARGET_OPPONENTS_FIELD",
+        "Helping Hand": "TARGET_ALLY",
+        "Haze": "TARGET_FIELD"
+      },
+      "evidence": [
+        "Tackle (move 33) target TARGET_SELECTED, expected TARGET_SELECTED",
+        "Counter (move 68) target TARGET_DEPENDS, expected TARGET_DEPENDS",
+        "Acupressure (move 367) target TARGET_USER_OR_ALLY, expected TARGET_USER_OR_ALLY",
+        "Outrage (move 200) target TARGET_RANDOM, expected TARGET_RANDOM",
+        "Rock Slide (move 157) target TARGET_BOTH, expected TARGET_BOTH",
+        "Swords Dance (move 14) target TARGET_USER, expected TARGET_USER",
+        "Earthquake (move 89) target TARGET_FOES_AND_ALLY, expected TARGET_FOES_AND_ALLY",
+        "Spikes (move 191) target TARGET_OPPONENTS_FIELD, expected TARGET_OPPONENTS_FIELD",
+        "Helping Hand (move 270) target TARGET_ALLY, expected TARGET_ALLY",
+        "Haze (move 114) target TARGET_FIELD, expected TARGET_FIELD"
+      ]
+    },
+    "move_fields": {
+      "kind": "verified",
+      "checked": {
+        "Pound": [
+          40,
+          1,
+          0,
+          35,
+          0
+        ],
+        "Ember": [
+          40,
+          11,
+          1,
+          25,
+          0
+        ],
+        "Thunderbolt": [
+          90,
+          14,
+          1,
+          15,
+          0
+        ],
+        "Quick Attack": [
+          40,
+          1,
+          0,
+          30,
+          1
+        ],
+        "Water Gun": [
+          40,
+          12,
+          1,
+          25,
+          0
+        ],
+        "Surf": [
+          90,
+          12,
+          1,
+          15,
+          0
+        ],
+        "Flamethrower": [
+          90,
+          11,
+          1,
+          15,
+          0
+        ],
+        "Ice Beam": [
+          90,
+          16,
+          1,
+          10,
+          0
+        ],
+        "Earthquake": [
+          100,
+          5,
+          0,
+          10,
+          0
+        ],
+        "Psychic": [
+          90,
+          15,
+          1,
+          10,
+          0
+        ],
+        "Extreme Speed": [
+          80,
+          1,
+          0,
+          5,
+          2
+        ],
+        "Swords Dance": [
+          0,
+          1,
+          2,
+          20,
+          0
+        ]
+      },
+      "evidence": [
+        "12 of 12 anchor moves match (need more than half)"
+      ]
+    },
+    "exp_share": {
+      "kind": "party",
+      "item": 461,
+      "flag": 2408,
+      "evidence": [
+        "Exp. Share (item 461) is a key item; field-use function 0x0816d655 calls 0x080cb098 (IsGen6ExpShareEnabled = FlagGet(0x968) via 0x0811e8d4) and later 0x0811e81c(0x968) (FlagToggle): I_EXP_SHARE_FLAG = 0x968"
+      ]
+    },
+    "field_poison": {
+      "kind": "steps",
+      "evidence": [
+        "EventScript_FieldPoison at 0x083356ed is loaded from 0x08137a9c: the step code is compiled (OW_POISON_DAMAGE < GEN_5)"
+      ]
+    },
+    "exp_candy": {
+      "addr": 142499584,
+      "values": [
+        100,
+        800,
+        3000,
+        10000,
+        30000
+      ],
+      "evidence": [
+        "Exp. Candy field-use function 0x0816E025 stores callback 0x081A34E5, which reads 0x087E5F00 as a table indexed by hold_param - 1 at 0x081A3792, 0x081A37CC: the only such table within 0x600 bytes holding 5 increasing u32 <= 1640000"
+      ]
+    },
+    "battle_prompts": {
+      "opcodes": {
+        "yesnobox": 102,
+        "yesnoboxlearnmove": 89,
+        "yesnoboxstoplearningmove": 90,
+        "trygivecaughtmonnick": 213
+      },
+      "text_opcodes": {
+        "endselectionscript": 67
+      },
+      "state": {
+        "yesnobox": "gBattleCommunication+0",
+        "trygivecaughtmonnick": "gBattleCommunication+0",
+        "yesnoboxlearnmove": "gBattleScripting.learnMoveState",
+        "yesnoboxstoplearningmove": "gBattleScripting.learnMoveState"
+      },
+      "cursor": "gBattleCommunication+1",
+      "evidence": [
+        "gBattleScriptingCommandsTable 0x084816F8: the only table with >= 256 Thumb pointers dispatched as `ldr =X; ldr [X]; ldrb; ldr =table; lsl #2; ldr [rA, rT]` (at 0x080C754A); X = gBattlescriptCurrInstr 0x02000128",
+        "opcodes = the table slots in the engine's command order (data/expansion_1_15_2_battle_script_cmds.json): yesnobox 0x66 -> 0x080AE8E4, yesnoboxlearnmove 0x59 -> 0x080AEC68, yesnoboxstoplearningmove 0x5A -> 0x080AEA7C, trygivecaughtmonnick 0xD5 -> 0x080AE168; endselectionscript 0x43 (the forfeit box: text rule); each prompt handler's pool holds gBattlescriptCurrInstr",
+        "gBattleCommunication 0x020001BC: the one RAM word both yesnobox and trygivecaughtmonnick read a byte of at +0 (the state), and yesnobox at +1 (the cursor)",
+        "gBattleScripting 0x020000E8, learnMoveState at +0x1F: the one RAM word and offset both yesnoboxlearnmove and yesnoboxstoplearningmove read a byte at",
+        "state 1 = the yes/no input in all four (1.15.2 src/battle_script_commands.c Cmd_yesnobox, Cmd_yesnoboxlearnmove, Cmd_yesnoboxstoplearningmove, Cmd_trygivecaughtmonnick)"
+      ]
+    }
+  },
+  "symbols": {
+    "gBattlescriptCurrInstr": {
+      "addr": "0x02000128",
+      "size": 4,
+      "evidence": [
+        "gBattleScriptingCommandsTable 0x084816F8: the only table with >= 256 Thumb pointers dispatched as `ldr =X; ldr [X]; ldrb; ldr =table; lsl #2; ldr [rA, rT]` (at 0x080C754A); X = gBattlescriptCurrInstr 0x02000128",
+        "opcodes = the table slots in the engine's command order (data/expansion_1_15_2_battle_script_cmds.json): yesnobox 0x66 -> 0x080AE8E4, yesnoboxlearnmove 0x59 -> 0x080AEC68, yesnoboxstoplearningmove 0x5A -> 0x080AEA7C, trygivecaughtmonnick 0xD5 -> 0x080AE168; endselectionscript 0x43 (the forfeit box: text rule); each prompt handler's pool holds gBattlescriptCurrInstr",
+        "gBattleCommunication 0x020001BC: the one RAM word both yesnobox and trygivecaughtmonnick read a byte of at +0 (the state), and yesnobox at +1 (the cursor)",
+        "gBattleScripting 0x020000E8, learnMoveState at +0x1F: the one RAM word and offset both yesnoboxlearnmove and yesnoboxstoplearningmove read a byte at",
+        "state 1 = the yes/no input in all four (1.15.2 src/battle_script_commands.c Cmd_yesnobox, Cmd_yesnoboxlearnmove, Cmd_yesnoboxstoplearningmove, Cmd_trygivecaughtmonnick)"
+      ]
+    },
+    "gBattleCommunication": {
+      "addr": "0x020001BC",
+      "size": 2,
+      "evidence": [
+        "gBattleScriptingCommandsTable 0x084816F8: the only table with >= 256 Thumb pointers dispatched as `ldr =X; ldr [X]; ldrb; ldr =table; lsl #2; ldr [rA, rT]` (at 0x080C754A); X = gBattlescriptCurrInstr 0x02000128",
+        "opcodes = the table slots in the engine's command order (data/expansion_1_15_2_battle_script_cmds.json): yesnobox 0x66 -> 0x080AE8E4, yesnoboxlearnmove 0x59 -> 0x080AEC68, yesnoboxstoplearningmove 0x5A -> 0x080AEA7C, trygivecaughtmonnick 0xD5 -> 0x080AE168; endselectionscript 0x43 (the forfeit box: text rule); each prompt handler's pool holds gBattlescriptCurrInstr",
+        "gBattleCommunication 0x020001BC: the one RAM word both yesnobox and trygivecaughtmonnick read a byte of at +0 (the state), and yesnobox at +1 (the cursor)",
+        "gBattleScripting 0x020000E8, learnMoveState at +0x1F: the one RAM word and offset both yesnoboxlearnmove and yesnoboxstoplearningmove read a byte at",
+        "state 1 = the yes/no input in all four (1.15.2 src/battle_script_commands.c Cmd_yesnobox, Cmd_yesnoboxlearnmove, Cmd_yesnoboxstoplearningmove, Cmd_trygivecaughtmonnick)"
+      ]
+    },
+    "gBattleScripting.learnMoveState": {
+      "addr": "0x02000107",
+      "size": 1,
+      "evidence": [
+        "gBattleScriptingCommandsTable 0x084816F8: the only table with >= 256 Thumb pointers dispatched as `ldr =X; ldr [X]; ldrb; ldr =table; lsl #2; ldr [rA, rT]` (at 0x080C754A); X = gBattlescriptCurrInstr 0x02000128",
+        "opcodes = the table slots in the engine's command order (data/expansion_1_15_2_battle_script_cmds.json): yesnobox 0x66 -> 0x080AE8E4, yesnoboxlearnmove 0x59 -> 0x080AEC68, yesnoboxstoplearningmove 0x5A -> 0x080AEA7C, trygivecaughtmonnick 0xD5 -> 0x080AE168; endselectionscript 0x43 (the forfeit box: text rule); each prompt handler's pool holds gBattlescriptCurrInstr",
+        "gBattleCommunication 0x020001BC: the one RAM word both yesnobox and trygivecaughtmonnick read a byte of at +0 (the state), and yesnobox at +1 (the cursor)",
+        "gBattleScripting 0x020000E8, learnMoveState at +0x1F: the one RAM word and offset both yesnoboxlearnmove and yesnoboxstoplearningmove read a byte at",
+        "state 1 = the yes/no input in all four (1.15.2 src/battle_script_commands.c Cmd_yesnobox, Cmd_yesnoboxlearnmove, Cmd_yesnoboxstoplearningmove, Cmd_trygivecaughtmonnick)"
+      ]
+    }
+  },
+  "area_order": {
+    "order": [
+      "route-29",
+      "route-30",
+      "faraway-island",
+      "southern-island",
+      "new-bark-town",
+      "cherrygrove-city",
+      "violet-city",
+      "olivine-city",
+      "blackthorn-city",
+      "route-31",
+      "sprout-tower",
+      "route-32",
+      "route-33",
+      "ilex-forest",
+      "slowpoke-well",
+      "azalea-town",
+      "route-35",
+      "burned-tower",
+      "ecruteak-city",
+      "route-36",
+      "national-park",
+      "route-37",
+      "route-38",
+      "route-39",
+      "route-42",
+      "olivine-lighthouse",
+      "route-40",
+      "route-43",
+      "route-48",
+      "cliff-cave",
+      "ruins-of-alph",
+      "cianwood-city",
+      "route-41",
+      "route-47",
+      "route-34",
+      "lake-of-rage",
+      "union-cave",
+      "whirl-islands",
+      "route-24",
+      "rocket-hideout",
+      "dark-cave",
+      "ice-path",
+      "mahogany-town",
+      "mt-mortar",
+      "goldenrod-city",
+      "route-44",
+      "route-46",
+      "safari-zone-gate",
+      "dragon-s-den",
+      "route-28",
+      "poni-cave",
+      "mt-lanikala",
+      "ula-ula-cave",
+      "route-27",
+      "victory-road",
+      "tin-tower",
+      "rock-tunnel",
+      "viridian-city",
+      "vermilion-city",
+      "celadon-city",
+      "fuchsia-city",
+      "route-5",
+      "route-16",
+      "seafoam-islands",
+      "route-45",
+      "route-2",
+      "route-22",
+      "diglett-s-cave",
+      "cinnabar-island",
+      "route-7",
+      "mt-moon",
+      "route-26",
+      "route-6",
+      "route-11",
+      "route-1",
+      "route-9",
+      "route-25",
+      "route-3",
+      "route-10",
+      "route-17",
+      "route-4",
+      "route-13",
+      "route-15",
+      "route-18",
+      "route-21",
+      "route-8",
+      "route-19",
+      "viridian-forest",
+      "tohjo-falls",
+      "cerulean-city",
+      "ula-ula-isle",
+      "akala-cave",
+      "akala-forest",
+      "route-20",
+      "s-s-aqua",
+      "route-14",
+      "poni-isle",
+      "pewter-city",
+      "akala-isle",
+      "cerulean-cave",
+      "melemele-sea",
+      "melemele-isle",
+      "snowswept-cavern",
+      "route-49",
+      "route-50",
+      "saffron-city",
+      "route-12",
+      "indigo-plateau",
+      "sinjoh-ruins",
+      "new-sinjoh",
+      "mt-silver",
+      "mapsec-0",
+      "abandoned-ship",
+      "battle-frontier",
+      "birth-island",
+      "trainer-hill",
+      "pallet-town",
+      "lavender-town",
+      "power-plant",
+      "embedded-tower"
+    ],
+    "confirmed": false
+  }
+}

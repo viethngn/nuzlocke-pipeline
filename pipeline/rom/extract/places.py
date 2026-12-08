@@ -98,7 +98,7 @@ def sign_text(rom, script: int, cmds) -> str | None:
 
 
 def find_places(rom, profile, maps, events: list[dict]) -> dict:
-    from pipeline.world.mapdata import MAP_HEADER_SIZE, decode_map_header
+    from pipeline.world.mapdata import MAP_HEADER_SIZE, decode_map_header, map_format
 
     cmds = cmds_for(profile)
     std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
@@ -110,7 +110,7 @@ def find_places(rom, profile, maps, events: list[dict]) -> dict:
     for m in maps:
         key = f"{m.group}.{m.num}"
         try:
-            md = decode_map_header(rom, rom.bytes_at(m.header_addr, MAP_HEADER_SIZE))
+            md = decode_map_header(rom, rom.bytes_at(m.header_addr, MAP_HEADER_SIZE), map_format(profile))
         except RomError as e:            # one bad map pointer must not drop every other map's places
             bad.append(f"{key}: {e}")
             continue

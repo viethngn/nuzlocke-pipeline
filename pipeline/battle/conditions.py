@@ -42,7 +42,8 @@ RAM_MAP = {"confusion_turns": ("confusion", True), "infatuated": ("infatuation",
            "foresight": ("foresight", False), "dragon_cheer": ("dragon_cheer", False),
            "focus_energy": ("focus_energy", False)}
 # Start phrases whose RAM home (gStatuses3, gDisableStructs, gSideStatuses, gFieldStatuses ...) is not read
-# yet; each is a discovery candidate (condition_discovery).
+# yet; each is a discovery candidate (condition_discovery). 1.15.2 on, the BattlePokemon volatiles carry every one of
+# them (state.VOLATILES_FIELDS): `apply_ram` reads each the decoded volatile dict has, as it reads status2.
 DISCOVERABLE_VOL = {"leech_seed", "taunt", "encore", "disable", "drowsy", "perish", "heal_block", "embargo",
                     "magnet_rise", "telekinesis", "charge", "laser_focus", "ingrain", "aqua_ring",
                     "gastro_acid", "smack_down", "imprison", "salt_cure", "syrup_bomb", "octolock",
@@ -466,8 +467,19 @@ class ConditionsTracker:
             if counter:
                 e.turns, e.approx, e.lasts = int(v), False, None
             self._disagree.pop((side, name), None)
+        for name in DISCOVERABLE_VOL & volatile.keys():     # presence only: the text keeps its counts and moves
+            if not volatile[name]:
+                continue
+            have.add(name)
+            e = self.vol[side].get(name)
+            if e is None:
+                e = self.vol[side][name] = Entry(autodec=False)
+                if name == "perish":           # the count the text last printed: one above the timer
+                    e.count = int(volatile.get("perish_timer", 0)) + 1
+            e.source = src
+            self._disagree.pop((side, name), None)
         for name in list(self.vol[side]):
-            if name in RAM_OWNED and name not in have:
+            if (name in RAM_OWNED or name in DISCOVERABLE_VOL and name in volatile) and name not in have:
                 e = self.vol[side][name]
                 if self.ram_confirmed or e.source.startswith("ram"):
                     del self.vol[side][name]

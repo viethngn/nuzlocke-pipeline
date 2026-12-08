@@ -116,6 +116,12 @@ def load_profile(rom_id: str) -> Profile:
         raise ProfileError(f"{path} is corrupt or incomplete ({type(e).__name__}: {e})") from e
 
 
+def load_anchors(rom_id: str) -> dict:
+    """roms/<id>/anchors.json: per-ROM finder anchors (names the ROM spells), {} when absent (the finders' defaults)."""
+    path = rom_dir(rom_id) / "anchors.json"
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
 def save_profile(p: Profile) -> None:
     _write(p, rom_dir(p.rom_id) / "profile.json")
 

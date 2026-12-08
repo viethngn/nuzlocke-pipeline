@@ -34,7 +34,7 @@ class Report:
         self.tables: dict[str, dict] = {}
         self.confirmations: list[str] = []
         self.undecoded_items: list[tuple[str, int, str]] = []
-        self.checks: list[tuple[str, bool, str]] = []
+        self.checks: list[tuple[str, bool | None, str]] = []    # ok None: not applicable yet (its owner named)
         self.notes: list[str] = []
 
     def table(self, name: str, info: dict) -> None:
@@ -49,6 +49,10 @@ class Report:
     def check(self, name: str, ok: bool, detail: str = "") -> None:
         self.checks.append((name, bool(ok), detail))
 
+    def not_applicable(self, name: str, owner: str, why: str) -> None:
+        """A check that cannot run yet: `owner` is what fills its input (a live discover step, a later task)."""
+        self.checks.append((name, None, f"{why}; owner: {owner}"))
+
     def note(self, text: str) -> None:
         self.notes.append(text)
 
@@ -56,7 +60,7 @@ class Report:
         out = ["# Extraction report", "", "## Needs confirmation", ""]
         out += [f"- {c}" for c in self.confirmations] or ["- nothing"]
         out += ["", "## Checks", ""]
-        out += [f"- {'PASS' if ok else 'FAIL'} {n}" + (f": {d}" if d else "")
+        out += [f"- {'N/A' if ok is None else 'PASS' if ok else 'FAIL'} {n}" + (f": {d}" if d else "")
                 for n, ok, d in self.checks] or ["- none"]
         out += ["", "## Notes", ""]
         out += [f"- {n}" for n in self.notes] or ["- none"]

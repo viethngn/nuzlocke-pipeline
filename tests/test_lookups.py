@@ -848,3 +848,31 @@ def test_next_boss_shows_every_sheet_of_the_segment_fight(tmp_path):
     out = L.next_boss(ex, led, None, Rules())
     assert out["segment"] == "badge-2" and [s["id"] for s in out["boss"]["sheets"]] == ["duo-30", "duo-31"]
     assert L.next_boss(ex, RunLedger(), None, Rules())["boss"]["id"] == "leader-1"     # one sheet: flat as before
+
+
+def test_item_info_takes_each_ball_s_gen(ex, monkeypatch):
+    """Quick Ball x4 at B_QUICK_BALL_MODIFIER GEN_3, x5 at GEN_5+ (hns src/battle_script_commands.c:10700); item_info
+    and the MCP tool read the ROM's ball_gens as catch_options does (fix round 1, D-533)."""
+    assert L.item_info(ex, name="Quick Ball", gen=9)["ball"]["modifier_when"] == 5
+    q = L.item_info(ex, name="Quick Ball", gen=9, ball_gens={"quickball": 3})["ball"]
+    assert (q["modifier_when"], q["gen"]) == (4, 3)
+    from pipeline import mcp_server as M
+    monkeypatch.setenv("NUZ_ROM_ID", "seaglass-3.0-b9f4d332")
+    monkeypatch.setattr("pipeline.run.context.active_run", lambda: None)
+    monkeypatch.setattr(M, "_get_ctx", lambda: (_ for _ in ()).throw(M.ProfileError("no emulator")))
+    monkeypatch.setattr("pipeline.battle.mechanics.rules_for",
+                        lambda p: {"gen": 9, "assumed": False, "ball_gens": {"quickball": 3}})
+    M._ctx.pop("lookup_ex", None)
+    assert M.item_info("Quick Ball")["ball"]["modifier_when"] == 4
+
+
+def test_area_info_names_a_rom_s_method_note():
+    """D-538: H&S anchors.json `method_notes`: its rock_smash table is also Headbutt trees' (hns
+    data/scripts/field_move_scripts_hns.inc:96, :127). Seaglass has none."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent / "roms"
+    hns = L.area_info(L.Extracted(root / "pokemon-hns-79ee6df0/extracted"), area="route-29")
+    rs = [g["methods"]["rock_smash"] for g in hns["by_map"] if "rock_smash" in g["methods"]]
+    assert rs and all("Headbutt" in m["rom_note"] for m in rs)
+    assert all("rom_note" not in m for g in hns["by_map"] for k, m in g["methods"].items() if k != "rock_smash")
+    assert L.Extracted(root / "seaglass-3.0-b9f4d332/extracted").method_notes == {}

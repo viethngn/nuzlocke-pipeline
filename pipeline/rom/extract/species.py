@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from pipeline.nuzlocke.families import families
-from pipeline.rom.evo_methods import method_name
+from pipeline.rom.evo_methods import method_name, method_names
 from pipeline.rom.extract.output import AnchorCheckFailed
 from pipeline.rom.tables import TYPE_NAMES
 
@@ -25,10 +25,14 @@ VANILLA_EXP_YIELD_ANCHORS = {"BULBASAUR": 64, "MAGIKARP": 20, "PIKACHU": 82, "CH
 
 
 def _offsets(t) -> tuple[int, int, bool]:
-    """(growth offset, exp yield offset, exp yield is u16): expansion 1.9.3 constants, or the vanilla layout's."""
+    """(growth offset, exp yield offset, exp yield is u16): expansion 1.9.3 constants, or the vanilla or 1.15.2
+    layout's."""
     if getattr(t, "vanilla", False):
         S = t._L["species"]
         return S["growth_rate"], S["exp_yield"], False
+    if getattr(t, "from_layout", False):     # expYield is u16 (exp1152 include/pokemon.h:401)
+        S = t._L["species"]
+        return S["growth_rate"], S["exp_yield"], True
     return GROWTH_OFF, EXP_YIELD_OFF, True
 
 
@@ -53,7 +57,8 @@ def decode_species(ctx) -> dict:
     named = {i: s for i, s in named.items() if not placeholder(s.name)}
     evos = {i: t.evolutions(i) for i in named}
     fam = families(evos, names={i: s.name for i, s in named.items()})
-    layout = "vanilla" if getattr(t, "vanilla", False) else None
+    layout = "vanilla" if getattr(t, "vanilla", False) else \
+        method_names(ctx.profile) if getattr(t, "from_layout", False) else None
     out: dict = {}
     for i, s in named.items():
         types = [getattr(t, "type_names", TYPE_NAMES).get(x, f"type{x}") for x in dict.fromkeys(s.types)]
@@ -73,7 +78,8 @@ def decode_species(ctx) -> dict:
             "family": fam[i],
             "evolutions": [{"method": e["method"], "method_name": method_name(e["method"], layout),
                             "param": e["param"], "target": e["target"],
-                            "target_name": named[e["target"]].name if e["target"] in named else ""}
+                            "target_name": named[e["target"]].name if e["target"] in named else "",
+                            **({"conditions": e["conditions"]} if "conditions" in e else {})}
                            for e in evos[i]],
         }
     return out
@@ -89,10 +95,12 @@ def step_species(ctx) -> None:
     data = decode_species(ctx)
     ctx.report.check("species.json non-empty", bool(data))
     vanilla = getattr(getattr(ctx, "tables", None), "vanilla", False)
-    growth_off, exp_off, _ = _offsets(ctx.tables) if vanilla else (GROWTH_OFF, EXP_YIELD_OFF, True)
+    growth_off, exp_off, _ = _offsets(getattr(ctx, "tables", None))
     growth_anchors = {n.upper(): g for n, g in GROWTH_ANCHORS.items()} if vanilla else GROWTH_ANCHORS
     exp_anchors = VANILLA_EXP_YIELD_ANCHORS if vanilla else EXP_YIELD_ANCHORS
     priors = ("priors (layout_pokeemerald.json, not anchored): types, catch rate, gender, abilities" if vanilla
+              else "priors (the engine's layout file, not anchored): types, catch rate, gender, abilities"
+              if getattr(getattr(ctx, "tables", None), "from_layout", False)
               else f"priors (1.9.3 layout, not anchored): {UNANCHORED}")
     by_name = {}
     for v in data.values():

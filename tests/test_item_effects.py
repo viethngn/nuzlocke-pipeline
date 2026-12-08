@@ -100,3 +100,27 @@ def test_seaglass_effects():
     assert by["Poké Ball"]["effect"] == {} and by["Leftovers"]["effect"] == {}
     assert by["Ether"]["effect"]["pp"]["all_moves"] is False
     assert by["Potion"]["effect_source"]["heal_hp"] == "battle_usage+hold_param"
+
+
+@pytest.mark.parametrize("tree", ["exp1152", "hns"])
+def test_decode_effect_numbers_match_the_1_15_2_headers(tree):
+    """decode_effect's battle_usage (EFFECT_ITEM_*) and field_use (ITEM_USE_*) numbers are 1.15.2's
+    (include/constants/items.h enum ItemType / enum EffectItem)."""
+    import re
+    from pathlib import Path
+    h = Path(__file__).resolve().parents[1] / ".scratch" / tree / "include" / "constants" / "items.h"
+    if not h.exists():
+        pytest.skip(f"{h} not present")
+    ids = {}
+    for body in re.findall(r"enum (?:ItemType|EffectItem)\s*\{(.*?)\}", h.read_text(), re.S):
+        n = 0
+        for name, val in re.findall(r"^\s*(\w+)\s*(?:=\s*(\d+))?\s*,", re.sub(r"//.*", "", body), re.M):
+            n = int(val) if val else n
+            ids[name] = n
+            n += 1
+    assert {k: ids[k] for k in ("EFFECT_ITEM_RESTORE_HP", "EFFECT_ITEM_CURE_STATUS", "EFFECT_ITEM_HEAL_AND_CURE_STATUS",
+                                "EFFECT_ITEM_INCREASE_STAT", "EFFECT_ITEM_REVIVE", "EFFECT_ITEM_RESTORE_PP",
+                                "ITEM_USE_PARTY_MENU_MOVES")} == {
+        "EFFECT_ITEM_RESTORE_HP": 1, "EFFECT_ITEM_CURE_STATUS": 2, "EFFECT_ITEM_HEAL_AND_CURE_STATUS": 3,
+        "EFFECT_ITEM_INCREASE_STAT": 4, "EFFECT_ITEM_REVIVE": 9, "EFFECT_ITEM_RESTORE_PP": 10,
+        "ITEM_USE_PARTY_MENU_MOVES": 5}

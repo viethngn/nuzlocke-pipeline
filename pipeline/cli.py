@@ -15,6 +15,7 @@ def cmd_identify(args: argparse.Namespace) -> int:
     print(f"title:     {info.title}")
     print(f"code:      {info.game_code}")
     print(f"base:      {info.base_guess}")
+    print(f"engine:    {info.engine or 'no RHH header (not pokeemerald-expansion)'}")
     print(f"rom_id:    {known_rom_id(info.sha1) or 'unknown'}")
     return 0
 
@@ -265,11 +266,11 @@ def cmd_operator(args: argparse.Namespace) -> int:
 
 
 def _merge_table(old: dict | None, new: dict) -> dict:
-    if not old:
-        return new
-    merged = {**old, **new}
-    if isinstance(old.get("fields"), dict):
-        merged["fields"] = {**old["fields"], **(new.get("fields") or {})}
+    merged = {**(old or {}), **new}
+    if isinstance((old or {}).get("fields"), dict) or isinstance(new.get("fields"), dict):
+        # a None in the fresh find drops the recorded offset (a failed check)
+        f = {**((old or {}).get("fields") or {}), **(new.get("fields") or {})}
+        merged["fields"] = {k: v for k, v in f.items() if v is not None}
     return merged
 
 
@@ -288,9 +289,21 @@ def _seed_vanilla_mechanics(prof) -> None:
     ev += [e for e in ref["evidence"] if e not in ev]
 
 
+def _record_engine(prof, rom_path: Path) -> None:
+    """mechanics.engine from the ROM's RHH header; a different recorded value is kept and reported, never overwritten."""
+    from pipeline.rom.identify import rhh_engine
+
+    with open(rom_path, "rb") as f:
+        hdr, got = rhh_engine(f.read(0x1000)), prof.mechanics.get("engine")
+    if hdr and got and got != hdr:
+        print(f"engine: the ROM header reads {hdr}, the profile records {got}; kept {got}", file=sys.stderr)
+    elif hdr:
+        prof.mechanics["engine"] = hdr
+
+
 def cmd_tables(args: argparse.Namespace) -> int:
     from pipeline.rom.profile import load_profile, save_profile
-    from pipeline.rom.tables import RomTables, discover_tables
+    from pipeline.rom.tables import RomTables, discover_tables, from_layout
     from pipeline.world.rom_image import RomImage
 
     prof = load_profile(args.rom_id)
@@ -314,8 +327,10 @@ def cmd_tables(args: argparse.Namespace) -> int:
         prof.mechanics.setdefault("engine", "pokeemerald")
         _seed_vanilla_mechanics(prof)
     else:
-        found = discover_tables(rom)
-    missing = [n for n in ("species", "moves", "abilities", "items", "type_chart") if n not in found]
+        _record_engine(prof, roms[0])      # first: an engine past 1.9.3 reads its tables through its layout
+        found = discover_tables(rom, profile=prof) if from_layout(prof) else discover_tables(rom)
+    missing = [n for n in ("species", "moves", "abilities", "items", "type_chart",
+                            *(("tm_moves",) if from_layout(prof) else ())) if n not in found]
     # keep what `extract` added to a table (items.fields, teachableLearnset, evidence) that a fresh find lacks
     prof.rom_tables = {**prof.rom_tables, **{n: _merge_table(prof.rom_tables.get(n), t) for n, t in found.items()}}
     save_profile(prof)

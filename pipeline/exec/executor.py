@@ -9,7 +9,7 @@ from pipeline.exec.fishing import FishingMixin
 from pipeline.exec.fly import FlyMixin
 from pipeline.exec.grind import GrindMixin
 from pipeline.exec.items import ItemsMixin
-from pipeline.exec.navigator import (DELTA, _FACINGS, RANGED_TYPES, beaten_unknown, _offmap_ok, double_walls, ledge_landing, plan_path,
+from pipeline.exec.navigator import (_DIRS, DELTA, _FACINGS, RANGED_TYPES, beaten_unknown, _offmap_ok, double_walls, ledge_landing, plan_path, stairs_landing,
                                      armed_values, live_triggers, map_var, sight_tiles, still_objects, trigger_runs, trigger_view)
 from pipeline.exec.mart import MartMixin
 from pipeline.exec.menus import mark_start_menu
@@ -50,7 +50,7 @@ CARRY_READS = 60          # reads a tile apart while a current carries the playe
 HATCH_STOP_HINT = ("an Egg is hatching (\"Oh?\" or \"Huh?\"): nothing more was pressed. Call advance_dialog: it pages it and waits, "
                    "pressing nothing, through the hatch scene to its YES/NO nickname question; then answer_prompt(\"yes\") "
                    "and nickname(name)")
-TRAINERBATTLE = 0x5C   # a trainer object's script starts `trainerbattle type, trainer id (u16)`
+TRAINERBATTLE = 0x5C   # a trainer object's script starts `trainerbattle`; the id's offset by engine (_tb_id_off)
 GATES_UNREAD = ("this room has rotating gates and their positions (game variables) can not be read: nothing pressed")
 
 
@@ -75,12 +75,16 @@ def _coord_elevation(s: GameState, prev: GameState) -> int:
 
 
 def _path_positions(world: World, start: tuple[int, int], path: list[str]) -> list[tuple[int, int]]:
-    """Tile occupied after each step (index 0 = start); a ledge hop covers two tiles."""
+    """Tile occupied after each step (index 0 = start); a ledge hop covers two tiles, a horizontal press on sideways
+    stairs lands diagonally (B.stairs_diagonal)."""
     pos = [start]
     x, y = start
     for d in path:
         dx, dy = DELTA[d]
-        if B.jump_dir(world.behavior(x + dx, y + dy)) is not None:
+        if world.in_bounds(x + dx, y + dy) and (diag := B.stairs_diagonal(world.behavior(x, y), world.behavior(
+                x + dx, y + dy), _DIRS[d][2])):
+            dx, dy = diag
+        elif B.jump_dir(world.behavior(x + dx, y + dy)) is not None:
             dx, dy = dx * 2, dy * 2
         x, y = x + dx, y + dy
         pos.append((x, y))
@@ -555,9 +559,17 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
     def _trainer_id(self, script: int) -> int | None:
         """GetTrainerFlagFromScriptPointer: the trainer id in the object's `trainerbattle`; None when unreadable."""
         try:
-            return self.rom.u16(script + 2) if self.rom.u8(script) == TRAINERBATTLE else None
+            return self.rom.u16(script + self._tb_id_off()) if self.rom.u8(script) == TRAINERBATTLE else None
         except Exception:  # noqa: BLE001 - no ROM or a bad pointer: the trainer counts as unbeaten
             return None
+
+    def _tb_id_off(self) -> int:
+        """Trainer A's id offset in `trainerbattle`: +3 in 1.15.2's fixed form (op, flags, localIdA, trainerA), else +2
+        (op, type, trainer)."""
+        if getattr(self, "_tb_off", None) is None:
+            from pipeline.rom.extract.script import TB_FIXED_ARGS, cmds_for
+            self._tb_off = 3 if len(cmds_for(self.profile)[TRAINERBATTLE]["args"]) == TB_FIXED_ARGS else 2
+        return self._tb_off
 
     def _trainer_info(self, tid: int | None) -> dict:
         """{"trainer": class and name, "team": ["Species LvN @ held item"], "items": its bag} from
@@ -1436,9 +1448,20 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             world = self.world_cache.get(self.client, self.profile, self.rom, s)
             here, nxt = (s.x, s.y), (s.x + dx, s.y + dy)
             plan_route(s, goal, d, nxt)
+            # sideways stairs turn this press diagonal: the landing is the tile it reaches (as _path_positions)
+            stairs = None if self._is_surfing(s) is True else stairs_landing(world, *here, dx, dy, KEY_TO_ARROW[d],
+                                                                             s.elevation)
+            if stairs is False:
+                return res("failed", "blocked", s, f"sideways stairs at {here} turn the press {d} diagonal, onto a tile "
+                           "off the map, a collision tile or water, which the tools do not walk onto; nothing pressed "
+                           "for it",
+                           blocked=[*here, d])
+            if stairs:
+                nxt = stairs[:2]
             # every tile this press can carry you to: a ledge's landing, then ice or a current pushing on
             chain = [nxt]
-            land = ledge_landing(world, *nxt, dx, dy, KEY_TO_ARROW[d], s.elevation) if world.in_bounds(*nxt) else None
+            land = ledge_landing(world, *nxt, dx, dy, KEY_TO_ARROW[d], s.elevation) \
+                if world.in_bounds(*nxt) and not stairs else None
             if land:
                 chain.append(land[:2])
             while len(chain) < MAX_STEP_COUNT and world.in_bounds(*chain[-1]):
@@ -1461,7 +1484,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                     "ride (travel_to rides the Mach Bike over cracked floors and up muddy slopes). Nothing was pressed for "
                     "it", blocked=[*here, d])
             # a rotating gate's arm across this move (judged only when normal collision lets the step through)
-            turn = room.move_effect(nxt, d, orient, solid(world)) if room and land is None and world.in_bounds(*nxt) \
+            turn = room.move_effect(nxt, d, orient, solid(world)) if room and land is None and not stairs \
+                and world.in_bounds(*nxt) \
                 and not world.tile(*nxt)[1] else None
             if turn is not None and turn[1] is None:
                 gx, gy, _ = room.gates[turn[0]]
@@ -1498,9 +1522,12 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 return res("interrupted", a[0], s, a[1], **a[2])
             # a surfer's press may land him on the shore: land tiles are judged as "land", water as "water";
             # an unread surf state (None) checks water too: an unknown is never treated as safe
-            # and so does a clear read of a surf bit not yet confirmed on this ROM; underwater, seaweed is water's
+            # and so does a clear read of a surf bit not yet confirmed on this ROM; underwater, seaweed is water's;
+            # a stairs landing is judged for water too: stairs_landing refuses is_water landings, but the encounter
+            # kind comes from the ROM's tile table, and any water-encounter tile rolls without the surf flag
+            # (hns src/wild_encounter.c:878)
             for method in (("land", "water") if self._is_surfing(s) is not False or not self._surf_bit_confirmed()
-                           or self._is_underwater(s, world)[0] else ("land",)):
+                           or self._is_underwater(s, world)[0] or stairs else ("land",)):
                 if any(world.in_bounds(*p) and world.encounter_kind(*p) == method for p in chain):
                     why = self._encounter_why(s, confirm, method)
                     if why and why.startswith("encounter_at_risk"):
@@ -1540,7 +1567,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             if same_map and s.mode == "overworld" and (s.x, s.y) in taken:
                 s = self._poll_map_change(pm)
             observe_route(s)
-            moved = abs(s.x - here[0]) + abs(s.y - here[1]) if same_map else 1
+            moved = 1 if stairs or not same_map else abs(s.x - here[0]) + abs(s.y - here[1])   # a diagonal is one tile
             steps += moved
             if room and same_map:
                 got = room.orient_from_vars(map_var(s, here_map))

@@ -184,7 +184,7 @@ def _marts(monkeypatch, shops):
     from pipeline.rom.extract import places as P
 
     maps = [NS(group=0, num=n, header_addr=0, mapsec_name=f"Map{n}") for n in (1, 2, 3)]
-    monkeypatch.setattr("pipeline.world.mapdata.decode_map_header", lambda rom, raw: NS(objects=[], connections=[]))
+    monkeypatch.setattr("pipeline.world.mapdata.decode_map_header", lambda rom, raw, fmt=None: NS(objects=[], connections=[]))
     monkeypatch.setattr("pipeline.world.graph.event_scripts", lambda *a: [])
     rom = NS(bytes_at=lambda *a: b"")
     events = [{"type": "shop", "source": "object", "map": m, "object_id": o, "x": 1, "y": 1,
