@@ -27,6 +27,74 @@ PATH); tests skip the calc suite if `node` or `node_modules` is absent.
 
 ## Adding a ROM
 
+### Automatic (`--auto`)
+
+```
+uv run nuz onboard --auto <path/to/rom.gba> [--agent claude|codex|<command>]
+```
+
+One command takes a ROM to play-ready. Python does the steps. An AI agent CLI answers the judgement steps
+(the intro, discover's questions, the story order). The code is in `pipeline/autoboard/`.
+
+It runs these phases in order: `static` (base check, layout pick, `onboard`, `tables`, `extract`), `launch`
+(starts mGBA on the test run), `intro` (the agent plays to the overworld), `discover`, `story_order` (the agent
+orders the areas from `roms/<id>/docs/`), `doctor` (runs the steps doctor names until the play tools are ready,
+two attempts each; a step that found nothing is noted with its reason; a step that asks nothing and finds the
+game elsewhere has the agent set its state up, then runs again in the same attempt) and `report`. Each agent call times out
+after an hour. A second run resumes from `roms/<id>/onboarding/state.json`: finished phases are not redone.
+
+- **Test run only.** It plays on run `autoboard-1`, story `pipeline-tests`. Cheats are allowed only there. If a
+  real run is active, `--auto` refuses before it presses a key. Its `rules.yaml` is relaxed at every launch (D-546):
+  no per-area encounter limit, no dupes clause, gifts never use an area, no level cap, nicknames optional, and a
+  white-out does not end the run. It tests the tools, not a Nuzlocke.
+- **Ready** means every play tool is ready in `nuz doctor` (`dev_*` cheat tools excluded). Unverified items never
+  block. A tool that misses only what no discover step fills (for example `symbol:gTextPrinters` on a ROM without
+  pret symbols) is not waited on: the report lists it under "Needs a person". `mechanics:engine` still blocks.
+- **Unsupported base** (for example FireRed): it stops in the `static` phase with "base not supported yet" and
+  still writes the report. An Emerald-based engine whose table sizes match no layout file stops there too, with
+  "engine not supported: no layout matches" and the sizes it measured.
+- **Expansion version from the header:** a ROM whose RHH header names an expansion version with files in
+  `pipeline/rom/data` (1.9.3, 1.15.2) takes that version's layout, not a size guess. A hack that changes that
+  version's structs (Heart & Soul: SpeciesInfo is 268 bytes) needs `roms/<id>/engine_patch.json` (and
+  `anchors.json` where its extraction asks for one) before `--auto`, made from its source with
+  `scripts/gen_engine_data.py --base`. Without it `nuz tables` misses a table and the stop note says so.
+- **Guide addresses:** `roms/<id>/guide.sym` (pret .sym format, RAM lines) holds a hack's symbols built from its
+  source when the build is near but not identical to the release. Discovery uses it only to break a tie: the
+  candidate within 0x100 of the guide address, when every other one is farther by more than that (D-545).
+- **A ROM dir it did not make:** if `roms/<id>/` already has a profile with data (tables or symbols) and no
+  `onboarding/state.json`, `--auto` refuses (exit 2) before any phase, so a hand-onboarded ROM such as
+  `roms/emerald-us-f3ae0881/` is never rewritten. `--layout` does not go with `--auto` (it picks the layout).
+- **Restarts:** the intro ends with an in-game save. When a resume starts mGBA again and the test run has a save
+  state (`./stop.sh` writes one), it loads the newest one (a `recovery` event, reason "autoboard resume").
+- **Exit code:** 0 done, 1 stopped (see the report), 2 refused (a real run is active, a ROM dir it did not make, or
+  `--layout` with `--auto`).
+- **Where things land:** `roms/<id>/onboarding_report.md` (tracked: phases, doctor summary, unverified items,
+  cheats used, agent calls, notes). `roms/<id>/onboarding/` (git-ignored): `state.json` and one transcript per
+  agent call, `calls/<n>-<kind>.txt`. mGBA stays open; stop it with `./stop.sh`.
+
+**The agent setting.** The first one found wins: `--agent`, then the env var `NUZ_AGENT`, then
+`.nuz/agent.json` at the repo root (git-ignored) as `{"command": "..."}`, then the preset `claude`. A resume
+without `--agent` keeps the `--agent` an earlier run gave (saved in `state.json`). The value is a preset name or a full command template.
+
+- `claude` (default): Claude Code, `claude -p --model sonnet --mcp-config {mcp_config} --strict-mcp-config
+  --allowedTools mcp__nuz__*`. Sonnet is the user's choice (D-503).
+- `codex`: `codex exec`. Written from Codex's docs and not yet tested live.
+
+A template may use `{mcp_config}` (a per-call MCP config with the `nuz` server), `{rom_id}`, `{model}` and
+`{repo}`. `{model}` is always `gpt-5-codex` (the `codex` preset's model); for any other model, write it into the
+command. The prompt goes in on stdin. The agent's answer is the last line of its output that starts with
+`ANSWER:`. The model is part of the command, so to change it, change the command. For example, Opus in
+`.nuz/agent.json`:
+
+```json
+{"command": "claude -p --model opus --mcp-config {mcp_config} --strict-mcp-config --allowedTools mcp__nuz__*"}
+```
+
+**What still needs a person afterwards:** review `area_order` in `profile.json` (the agent's confirmed order and
+its evidence, the transcript) and `profile.verified`.
+
+### Manual
+
 ```
 uv run nuz onboard <path/to/rom.gba> [--layout vanilla|expansion]   # creates roms/<rom-id>/
 ./start.sh <rom-id>                                                # load a save in the overworld
@@ -264,7 +332,8 @@ without it):
 `item_info` and `find_item` add `in_bag` (the quantity carried, 0 when none) from the same bag read.
 
 **Pockets.** The bag is read from SaveBlock1 through the game's pocket table (`gBagPockets`, one pointer plus capacity per
-pocket), which the `bag` discovery step finds. A pocket is named by what it holds; a pocket that has never held an item is
+pocket), which the `bag` discovery step finds (it searches RAM when two pockets hold items; with a symbol file that names
+`gBagPockets` it reads the table there, and one pocket that holds an item is enough). A pocket is named by what it holds; a pocket that has never held an item is
 named from the table's enum order and is stored with `named_by: enum order` and `unverified: true`, and `bag()` repeats
 that flag per pocket. Put an item in it and re-run `nuz discover <rom-id> --only bag` to confirm the name.
 

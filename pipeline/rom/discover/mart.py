@@ -191,6 +191,14 @@ def _open_clerk(d: _MartDrv) -> bool:
     return d.prompt() and d.menu()["n"] == len(MENU)
 
 
+def _quantity_a(d: _MartDrv) -> None:
+    """Quantity 1: A once the quantity window has overwritten the printed question in gStringVar4 (buy: x01, sell: its
+    price). An A while the question still prints only finishes the text (D-551)."""
+    question = d.msg()
+    d.wait(lambda: d.msg() != question, 20, 10)
+    d.tap("A", 90)
+
+
 def _drive(c: EmuClient, out: Found, d: _MartDrv, data: bytes, items: dict, notes: dict) -> bool:
     lay: dict = out.layouts.setdefault("Mart", {})
     if not _open_clerk(d):
@@ -227,7 +235,7 @@ def _drive(c: EmuClient, out: Found, d: _MartDrv, data: bytes, items: dict, note
         out.pending["mart"] = "A on the first list item wrote no message; B pressed to leave"
         return False
     if parse_buy_prompt(d.msg()) is None and "that'll be" not in flat(d.msg()):
-        d.tap("A", 90)                    # quantity 1: the price prompt (a YES/NO that is never answered)
+        _quantity_a(d)                    # quantity 1: the price prompt (a YES/NO that is never answered)
         d.wait(lambda: parse_buy_prompt(d.msg()) is not None, 10, 10)
     parsed = parse_buy_prompt(d.msg())
     name = (items.get(str(ids[0])) or {}).get("name")
@@ -269,7 +277,7 @@ def _drive(c: EmuClient, out: Found, d: _MartDrv, data: bytes, items: dict, note
         out.pending["Mart.sell_divisor"] = "A on the first bag row wrote no message; B pressed to leave"
         return False
     if parse_sell_prompt(d.msg()) is None:
-        d.tap("A", 90)                    # quantity 1: "I can pay X. Would that be okay?" (never answered)
+        _quantity_a(d)                    # quantity 1: "I can pay X. Would that be okay?" (never answered)
         d.wait(lambda: parse_sell_prompt(d.msg()) is not None, 10, 10)
     offer = parse_sell_prompt(d.msg())
     divs = {rec["price"] // offer for rec in cands if offer and rec["price"] % offer == 0 and rec["price"] // offer in (2, 3, 4, 5, 8)}

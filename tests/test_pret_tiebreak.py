@@ -87,3 +87,26 @@ def test_battle_ram_applies_the_tiebreak_for_vanilla(monkeypatch):
 def test_battle_ram_stays_pending_without_a_sha1(monkeypatch):
     ok, out = _battle(monkeypatch, "")
     assert "gBattleMons" in out.pending and "gBattleMons" not in out.symbols
+
+
+def test_guide_addresses_break_a_tie_only_when_near_and_clear(tmp_path, monkeypatch):
+    """D-545: roms/<id>/guide.sym (a hack built from source, addresses a little off) picks the candidate near its
+    address when the others are clearly farther; never an exact claim, never a pick between two near ones."""
+    import json
+
+    from pipeline import paths
+    from pipeline.rom import symbols
+
+    monkeypatch.setattr(paths, "ROMS", tmp_path)
+    symbols.guide_file_for.cache_clear()
+    d = tmp_path / "hack-abc"
+    d.mkdir()
+    (d / "profile.json").write_text(json.dumps({"sha1": "AB" * 20}))
+    (d / "guide.sym").write_text("02023860 g 00000004 gBattleTypeFlags\n")
+    sha = "ab" * 20
+    got = pret_tiebreak(sha, "gBattleTypeFlags", [0x02023868, 0x02024084])
+    assert got[0] == 0x02023868 and "not exact" in got[1]
+    assert pret_tiebreak(sha, "gBattleTypeFlags", [0x02023868, 0x02023900]) is None      # both near: no pick
+    assert pret_tiebreak(sha, "gBattleTypeFlags", [0x02025000, 0x02026000]) is None      # none near
+    assert pret_tiebreak("cd" * 20, "gBattleTypeFlags", [0x02023868, 0x02024084]) is None  # another ROM
+    symbols.guide_file_for.cache_clear()

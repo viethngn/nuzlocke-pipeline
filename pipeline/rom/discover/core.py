@@ -163,7 +163,8 @@ EXTRA_STEPS = ("battle_ram", "battle_bag", "battle_doubles", "trainer", "learn_m
                "clock")
 # Steps that press keys or walk the player: refused while a real run is active (`discover` checks).
 PRESSING_STEPS = frozenset({"position", "dialogue", "field_menus", "battle_ram", "battle_bag", "battle_doubles",
-                            "learn_move", "pc_storage", "naming_screen", "mart", "run_state", "hm_unlearned"})
+                            "learn_move", "pc_storage", "naming_screen", "mart", "run_state", "hm_unlearned",
+                            "load_map"})
 PENDING_M2 = ["gObjectEvents", "gMapHeader", "gBackupMapLayout"]
 PENDING_NOTES = {
     "gBattleTypeFlags": "pending \u2014 discover during first trainer battle "

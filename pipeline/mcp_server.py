@@ -583,7 +583,10 @@ def _press_buttons(seq: list[dict], *, operator: bool = False, reason: str | Non
         ]
         frame = c.press(steps)
         ex.keys_pressed([k for s in steps for k in s.keys])   # an auto-run key pressed here: the tracked state is stale
-        st = read_state(c, p)
+        try:
+            st = read_state(c, p)
+        except ProfileError as e:      # a profile with no RAM symbols yet (onboarding): the keys were pressed all the same
+            return {"frame": frame, "state_unread": str(e)}
         ex.note_text(st)                                       # ...unless its message ("Auto Run Enabled.") is on screen
         if st.mode == "battle" and ex._battle is not None:
             # a raw press may have been a run attempt or a trainer's item the actor never read
@@ -1275,6 +1278,82 @@ def help(topic: str | None = None) -> dict:
     if topic == "nicknames" and "error" not in out:
         out = {**out, "theme": _theme() or "none set: pick a name that suits the Pokemon", "unique": "no two Pokemon in a run share a name"}
     return out
+
+
+# -- test-run cheats: `nuz dev` for an agent with no shell (onboarding, D-505) ----------------------------------------
+def _dev(what: str, a: dict) -> dict:
+    from pipeline import dev
+    try:
+        run = dev.require_test_run(os.environ.get("NUZ_ROM_ID", ""))      # first: a refusal reads and writes nothing
+        c, p, _ = _get_ctx()
+        return {"result": "done", **dev.cheat(run, c, p, what, a)}
+    except dev.DevError as e:
+        return {"result": "refused", "reason": str(e)}
+    except Exception as e:  # noqa: BLE001 - the bridge or the profile; dev.cheat logged a write that may have landed
+        return {"result": "failed", "reason": f"{type(e).__name__}: {e}"}
+
+
+@mcp.tool()
+def dev_give_item(item: str, qty: int = 1) -> dict:
+    """[dev] Test runs only: add `qty` of an item to the bag. Details: help("dev")"""
+    return _dev("give-item", {"item": item, "qty": qty})
+
+
+@mcp.tool()
+def dev_remove_item(item: str, qty: int | None = None) -> dict:
+    """[dev] Test runs only: take an item out of the bag (all of it without `qty`). Details: help("dev")"""
+    return _dev("remove-item", {"item": item, "qty": qty})
+
+
+@mcp.tool()
+def dev_set_money(amount: int) -> dict:
+    """[dev] Test runs only: set the money (0..999999). Details: help("dev")"""
+    return _dev("set-money", {"amount": amount})
+
+
+@mcp.tool()
+def dev_heal_party() -> dict:
+    """[dev] Test runs only: full HP and no status for the party, never the dead. Details: help("dev")"""
+    return _dev("heal-party", {})
+
+
+@mcp.tool()
+def dev_set_party_mon(slot: int, level: int | None = None, exp: int | None = None, exp_to_next: int | None = None,
+                      hp: int | None = None, status: str | None = None, moves: list[str] | None = None,
+                      held_item: str | None = None, friendship: int | None = None) -> dict:
+    """[dev] Test runs only: rewrite party slot `slot` (0..5); only the given fields change. Details: help("dev")"""
+    return _dev("set-party-mon", {"slot": slot, "level": level, "exp": exp, "exp_to_next": exp_to_next, "hp": hp,
+                                  "status": status, "move": moves, "item": held_item, "friendship": friendship})
+
+
+@mcp.tool()
+def dev_add_party_mon(from_slot: int, personality: int | None = None) -> dict:
+    """[dev] Test runs only: copy party slot `from_slot` into the first empty party slot. Details: help("dev")"""
+    return _dev("add-party-mon", {"from_slot": from_slot, "personality": personality})
+
+
+@mcp.tool()
+def dev_set_flag(flag: int, on: bool) -> dict:
+    """[dev] Test runs only: set or clear one event flag. Details: help("dev")"""
+    return _dev("set-flag", {"flag": flag, "on": on})
+
+
+@mcp.tool()
+def dev_set_var(var: int, value: int) -> dict:
+    """[dev] Test runs only: set one saved game variable (0x4000 and up) to 0..65535. Details: help("dev")"""
+    return _dev("set-var", {"var": var, "value": value})
+
+
+@mcp.tool()
+def dev_set_badges(count: int) -> dict:
+    """[dev] Test runs only: own the first `count` badges and none of the rest. Details: help("dev")"""
+    return _dev("set-badges", {"count": count})
+
+
+@mcp.tool()
+def dev_warp(map_group: int, map_num: int, x: int, y: int) -> dict:
+    """[dev] Test runs only: on the overworld, load map `map_group`.`map_num` with the player on tile (x, y). Details: help("dev")"""
+    return _dev("warp", {"map_group": map_group, "map_num": map_num, "x": x, "y": y})
 
 
 if __name__ == "__main__":

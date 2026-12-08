@@ -289,6 +289,36 @@ def test_field_prompt_yes_then_one_a_reaches_the_forget_screen():
     assert [p for p in c.presses if p[0] == "A"] == [("A", "fprompt"), ("A", "fwhich")]
 
 
+class PrintingSim(FieldSim):
+    """FieldSim whose forget question prints for 120 frames (glyph bytes change each frame); an A while it prints
+    only finishes the text (live vanilla Emerald, D-548)."""
+    left = 0
+
+    def advance(self, n):
+        if self.phase == "fwhich" and self.left > 0:
+            self.left = max(0, self.left - n)
+            self.ew[0x100 + self.left % 64] ^= 0xFF          # new glyph pixels while printing
+        return 0
+
+    def press(self, seq):
+        if seq[0].keys[0] == "A" and self.phase == "fwhich" and self.left > 0:
+            self.presses.append(("A", "printing"))
+            self.left = 0
+            return 0
+        was = self.phase
+        r = super().press(seq)
+        if was == "fprompt" and self.phase == "fwhich":
+            self.left = 120
+        return r
+
+
+def test_field_forget_question_gets_its_a_only_after_it_has_printed():
+    c, out = PrintingSim(), field_found()
+    step_learn_move(c, lambda q: "", out)
+    assert [p for p in c.presses if p[0] == "A"] == [("A", "fprompt"), ("A", "fwhich")]
+    assert out.mode_signatures["move_forget"] == CB_FORGET
+
+
 def test_field_stale_text_in_the_overworld_presses_nothing():
     c, out = FieldSim(cb2=CB_OVER, menu_open=False), field_found()
     assert not step_learn_move(c, lambda q: "", out)

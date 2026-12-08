@@ -55,7 +55,8 @@ FISH_NEED = (CORE + MAP + DIALOGUE + MENUS + ["symbol:gStringVar4", "symbol:gBag
                                               "symbol:sb2.encryptionKey", "symbol:gTextPrinters"])
 SURF_NEED = ["symbol:gPlayerAvatar", "layout:PlayerAvatar"]    # the surfing flag (water method; fish's ashore check)
 RUN_OPT = ["symbol:gPlayerAvatar", "layout:AutoRun"]   # the landing wait, the auto-run byte (run_state)
-NO_STEP = {"symbol:gTextPrinters", "mechanics:engine", "mode:fly_map"}          # no discover step fills these: the doctor names them only
+NO_STEP = {"symbol:gTextPrinters", "mechanics:engine", "mode:fly_map",
+           "symbol:sb1.vars"}          # no discover step fills these: the doctor names them only (sb1.vars: `nuz extract --only vars`)
 PC_TOOLS_NEED =(CORE + MAP + DIALOGUE + PC_NEED + ["symbol:gPokemonStoragePtr", "layout:Storage", "extracted:species",
                                                     "extracted:world_graph", "extracted:places"])
 
@@ -138,6 +139,22 @@ TOOL_NEEDS: dict[str, tuple[list[str], list[str]]] = {
     "user_answer": ([], []),
     "help": ([], []),
 }
+# the test-run cheats (pipeline.dev): each refuses inside a battle (gMain against the battle signature)
+_OUT, _SB = ["symbol:gMain", "mode:battle"], ["symbol:gSaveBlock1Ptr", "symbol:gSaveBlock2Ptr", "symbol:sb2.encryptionKey"]
+_PARTY = ["symbol:gPlayerParty", "symbol:gPlayerPartyCount"]
+TOOL_NEEDS |= {
+    "dev_give_item": (_OUT + _SB + ["layout:Bag", "extracted:items"], ["symbol:gBagPockets"]),
+    "dev_remove_item": (_OUT + _SB + ["layout:Bag", "extracted:items"], ["symbol:gBagPockets"]),
+    "dev_set_money": (_OUT + _SB + ["symbol:sb1.money"], []),
+    "dev_heal_party": (_OUT + _PARTY, []),
+    "dev_set_party_mon": (_OUT + _PARTY + ["extracted:species", "table:species", "table:moves", "table:items"], []),
+    "dev_add_party_mon": (_OUT + _PARTY + ["table:species", "table:items"], []),
+    "dev_set_flag": (_OUT + ["symbol:gSaveBlock1Ptr", "symbol:sb1.flags"], []),
+    "dev_set_var": (_OUT + ["symbol:gSaveBlock1Ptr", "symbol:sb1.vars"], []),
+    "dev_set_badges": (_OUT + ["symbol:gSaveBlock1Ptr", "symbol:sb1.flags", "mechanics:badge_flags"], []),
+    "dev_warp": (_OUT + ["symbol:gSaveBlock1Ptr", "symbol:sb1.location", "symbol:sb1.pos", "mode:overworld",
+                         "mode:load_map"], []),
+}
 # The walk (map), battle and extracted-data tools, choose_party (PICKS), advance_dialog (tile behaviours) and
 # get_state (its detail mode's world and battle constants) read engine constants (engine.ENGINE_FACTS): they need the engine.
 TOOL_NEEDS = {t: (req + ["mechanics:engine"] if t in ("choose_party", "advance_dialog", "get_state") or any(
@@ -187,7 +204,9 @@ LIVE_PARTIAL = {
 M = "in the overworld (anytime)"
 FLAGS_WHEN = ("in the overworld, only after you hand-write roms/<rom-id>/flag_signature.json: JSON with \"set\" (flag numbers "
               "known to be 1 in this save), \"clear\" (known to be 0) and \"badge_flags\" (the badge flag numbers); without "
-              "it the step does nothing; see another ROM's roms/*/flag_signature.json; money also needs sb2.encryptionKey, "
+              "it the step does nothing; see another ROM's roms/*/flag_signature.json (`nuz onboard --auto` writes one); when "
+              "it matches several places the step asks you to pick up an item ball not taken yet, so stand near one; "
+              "money also needs sb2.encryptionKey, "
               "which `battle_bag` finds")
 BALLS = ("in a wild battle at the action menu with Poké Balls in the bag (on a new game: only once the player has been "
          "given Poké Balls, so the step cannot run earlier; `nuz dev give-item` needs sb2.encryptionKey, which only this step finds)")
@@ -248,7 +267,11 @@ for _k in ("symbol:gMultiUsePlayerCursor", "battle_sig:target_picker", "battle_s
                                        "never confirms a move or an item")
 PRODUCERS["mode:egg_hatch"] = ("egg_hatch", "on a test run, at an Egg's hatch stopped on 'Would you like to nickname the newly "
                                             "hatched X?' with YES/NO showing; the step presses nothing")
-PRODUCERS["battle_sig:yes_no"] = ("learn_move", "at a learn-move prompt (\"Delete a move?\")")
+PRODUCERS["mode:load_map"] = ("load_map", "on the overworld, facing a warp one step away; name its direction when asked")
+# the battle's YES/NO controller: a field prompt (TM, Rare Candy) never gives it (D-553)
+PRODUCERS["battle_sig:yes_no"] = ("learn_move", "in a battle, at its YES/NO prompt \"Delete a move to make room for X?\" "
+                                                "(4 moves known) or \"Give a nickname to the captured X?\"; not the field "
+                                                "prompt of a TM or Rare Candy")
 for _k in ("layout:AutoRun",):         # the byte itself: symbol sb2.autoRun / sb1.autoRun / autoRun
     PRODUCERS[_k] =("run_state", "test run only, in the overworld on an open outdoor tile with no grass or trainer around; "
                                   "the step takes one-tile steps out and back and taps the run key four times, reading and "

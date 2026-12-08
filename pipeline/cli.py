@@ -73,6 +73,15 @@ def cmd_doctor(args: argparse.Namespace) -> int:
 
 
 def cmd_onboard(args: argparse.Namespace) -> int:
+    if args.auto:
+        from pipeline.autoboard.driver import run
+
+        if args.layout:
+            print("error: --layout does not go with --auto: --auto picks the layout from the ROM's tables",
+                  file=sys.stderr)
+            return 2
+
+        return run(Path(args.rom), agent=args.agent)
     from pipeline.rom.onboard import onboard
 
     print(onboard(Path(args.rom), layout=args.layout))
@@ -150,48 +159,13 @@ def _cmd_dev(args: argparse.Namespace) -> int:
         c = EmuClient(port=port) if port is not None else EmuClient()
         prof = load_profile(args.rom_id)
         try:
-            if args.dev_cmd == "give-item":
-                out = dev.give_item(c, prof, dev.load_items(args.rom_id), args.item, args.qty)
-            elif args.dev_cmd == "remove-item":
-                out = dev.remove_item(c, prof, dev.load_items(args.rom_id), args.item, args.qty)
-            elif args.dev_cmd == "set-money":
-                out = dev.set_money(c, prof, args.amount)
-            elif args.dev_cmd == "set-party-mon":
-                out = dev.set_party_mon(c, prof, dev.load_tables(args.rom_id, prof), args.slot, level=args.level,
-                                        exp=args.exp, exp_to_next=args.exp_to_next, hp=args.hp, status=args.status,
-                                        moves=args.move, held_item=args.item, species=dev.load_species(args.rom_id),
-                                        friendship=args.friendship)
-            elif args.dev_cmd == "add-party-mon":
-                out = dev.add_party_mon(c, prof, dev.load_tables(args.rom_id, prof), args.from_slot,
-                                        personality=args.personality)
-            elif args.dev_cmd == "set-flag":
-                out = dev.set_flag(c, prof, args.flag, args.on == "on")
-            elif args.dev_cmd == "set-var":
-                out = dev.set_var(c, prof, args.var, args.value)
-            elif args.dev_cmd == "set-badges":
-                out = dev.set_badges(c, prof, args.count)
-            elif args.dev_cmd == "warp":
-                size = dev.map_size(args.rom_id, prof, args.map_group, args.map_num)
-                if size is None:
-                    raise dev.DevError(f"no map {args.map_group}.{args.map_num} in the ROM")
-                out = dev.warp(c, prof, args.map_group, args.map_num, args.x, args.y, size)
-            else:
-                out = dev.heal_party(c, prof, dev.dead_personalities(run))
+            out = dev.cheat(run, c, prof, args.dev_cmd, {k: v for k, v in vars(args).items() if k in dev.CHEAT_ARGS})
         except dev.DevError:
             raise
-        except Exception as e:      # e.g. a bridge failure after a write: the cheat may have landed, so log it
-            dev.log_cheat(run, args.dev_cmd, {
-                **{k: v for k, v in vars(args).items() if k in ("item", "qty", "amount", "slot", "move", "level", "exp",
-                                                              "exp_to_next", "hp", "status", "flag", "on", "count",
-                                                              "map_group", "map_num", "x", "y", "from_slot",
-                                                              "personality", "var", "value")},
-                "verified": False, "error": f"{type(e).__name__}: {e}", "maybe_written": True})
+        except Exception as e:      # logged by dev.cheat: the cheat may have landed
             print(f"failed: {type(e).__name__}: {e}")
             return 1
-        out["event"] = dev.log_cheat(run, args.dev_cmd, out)
     except dev.DevError as e:
-        if e.data is not None:      # the write happened: it is still on record
-            dev.log_cheat(run, args.dev_cmd, {**e.data, "verified": False, "error": str(e)})
         print(f"refused: {e}")
         return 1
     print(out)
@@ -403,6 +377,16 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("onboard", help="create roms/<id>/ for a ROM and write its profile skeleton")
     p.add_argument("rom")
     p.add_argument("--layout", default=None, choices=["vanilla", "expansion"])
+    p.add_argument("--auto", action="store_true",
+                   help="onboard end to end on test run autoboard-1 (static, launch, intro, discover, story order, "
+                        "doctor, report); re-run to resume; writes roms/<id>/onboarding_report.md; "
+                        "exit 0 done, 1 stopped, 2 refused (a real run is active, or roms/<id>/ has profile data "
+                        "and no onboarding/state.json); not with --layout")
+    p.add_argument("--agent", default=None,
+                   help="with --auto: agent preset (claude = Claude Code on sonnet, codex = untested) or a command "
+                        "template ({mcp_config} {rom_id} {model} {repo}; {model} is gpt-5-codex, the codex preset's; "
+                        "for another model write it into the command); "
+                        "default: env NUZ_AGENT, then .nuz/agent.json {\"command\": ...}, then claude")
     p.set_defaults(func=cmd_onboard)
 
     p = sub.add_parser("tables", help="find species/move/ability/item tables and the type chart by name")

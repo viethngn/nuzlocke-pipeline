@@ -50,7 +50,8 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
                   queue_files: list[Path] | None = None,
                   progress: Progress | None = None,
                   flag_signature: dict | None = None, items: dict | None = None,
-                  places: list | None = None, profile: Profile | None = None) -> Found:
+                  places: list | None = None, profile: Profile | None = None,
+                  item_flags: dict[int, dict] | None = None) -> Found:
     """Run the discovery steps; ``only`` restricts to those names (default: all).
 
     map/objects need ``rom_path``. In a full run they follow the M1 steps and use the
@@ -100,28 +101,28 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
     def s_map():
         if rom_path is None:
             return False
-        step_map(c, RomImage(rom_path), out, ask if full else None)
+        return step_map(c, RomImage(rom_path), out, ask if full else None)
 
     def s_objects():
         if rom_path is None or not (pos is not None or (have_sb1() and "sb1.pos" in out.symbols)):
             return False
-        step_objects(c, out, pos)
+        return step_objects(c, out, pos)
 
     def s_dialogue():
-        step_dialogue(c, ask, out)
+        return step_dialogue(c, ask, out)
 
     # battle RAM steps run only with --only (never in ALL_STEPS); each needs the profile's ROM tables
     def s_battle_ram():
         if tables is None:
             out.pending["battle_ram"] = no_tables
             return False
-        step_battle_ram(c, ask, layout, tables, out)
+        return step_battle_ram(c, ask, layout, tables, out)
 
     def s_battle_bag():
         if tables is None:
             out.pending["battle_ram"] = no_tables
             return False
-        step_bag(c, ask, tables, out)
+        return step_bag(c, ask, tables, out)
 
     def s_battle_doubles():   # test run or no run, trainer double battle: A on FIGHT / POKéMON / a move only, never confirms
         if tables is None:
@@ -163,7 +164,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
             return False
         return step_egg_hatch(c, ask, out)
 
-    def s_load_map():           # presses nothing: reads callback2 each frame while the user walks through a door
+    def s_load_map():           # holds the answered direction one step into a warp, then reads callback2 each frame
         if only is None:
             return False
         return step_load_map(c, ask, out, RomImage(rom_path) if rom_path is not None else None)
@@ -214,12 +215,12 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
         return step_hm_unlearned(c, out, profile, RomImage(rom_path) if rom_path is not None else None, items, ls)
 
     def s_trainer():
-        step_trainer(c, ask, out)
+        return step_trainer(c, ask, out)
 
     def s_learn_move():
         if only is None:
             return False
-        step_learn_move(c, ask, out, profile)
+        return step_learn_move(c, ask, out, profile)
 
     def s_conditions():
         if only is None:
@@ -229,7 +230,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
     def s_flags():
         if only is None:
             return False
-        return step_flags(c, ask, out, flag_signature)
+        return step_flags(c, ask, out, flag_signature, item_flags)
 
     def s_clock():      # shortcut: a declared stub (D-538); build it to find gLocalTime when time_now is needed live
         out.pending["clock"] = CLOCK_PENDING
@@ -337,6 +338,10 @@ def discover(rom_id: str, layout: str | None = None, ask: Ask = input,
     queue_files = sorted(rom_dir(rom_id).glob("runs/*/discovery_queue.jsonl"))
     sig_path = rom_dir(rom_id) / "flag_signature.json"
     flag_signature = json.loads(sig_path.read_text()) if sig_path.exists() else None
+    events_path = rom_dir(rom_id) / "extracted" / "script_events.json"
+    item_flags = {e["flag"]: {"map": e.get("map"), "item_name": e.get("item_name")}
+                  for e in json.loads(events_path.read_text())
+                  if e.get("type") == "item_ball" and e.get("flag")} if events_path.exists() else None
     layout = layout or existing.layout
 
     def save(found: Found) -> Profile:
@@ -360,7 +365,7 @@ def discover(rom_id: str, layout: str | None = None, ask: Ask = input,
 
     try:
         found = run_discovery(c, ask, layout, out, rom_path=rom_path, only=only, pos=pos,
-                              tables=tables, queue_files=queue_files, flag_signature=flag_signature, items=items, places=places, profile=existing,
+                              tables=tables, queue_files=queue_files, flag_signature=flag_signature, items=items, places=places, profile=existing, item_flags=item_flags,
                               progress=Progress(rom_dir(rom_id) / "discovery.json", rom_id))
     except BaseException:  # keep what the earlier steps found (the user did them in the game), then re-raise
         save(out)
