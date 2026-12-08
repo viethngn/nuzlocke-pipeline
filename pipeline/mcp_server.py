@@ -1008,13 +1008,13 @@ def _lookup_env(need_bag: bool = False):
         if engine is None:       # fold the events fresh
             engine = RulesEngine(run.dir, load_rules(run.dir), ext_dir)
         ledger, rules = engine.ledger, engine.rules
-    state = bag = None
-    gen = None
+    state = bag = gen = ball_gens = None
     try:
         from pipeline.battle.mechanics import rules_for
 
         r = rules_for(load_profile(rom_id))
         gen = None if r.get("assumed") else int(r["gen"])
+        ball_gens = r.get("ball_gens")
     except Exception:  # noqa: BLE001 - no profile: the gen stays unknown
         pass
     try:
@@ -1027,7 +1027,7 @@ def _lookup_env(need_bag: bool = False):
             bag = bag_counts(read_bag(c, p, ex.items))     # None when no pocket is discovered
     except Exception:  # noqa: BLE001 - lookups work without the emulator
         pass
-    return ex, ledger, state, rules, bag, gen
+    return ex, ledger, state, rules, bag, gen, ball_gens
 
 
 def _live_kwargs(live: str, ex, state) -> dict:
@@ -1060,9 +1060,11 @@ def _lookup(fn_name: str, need_bag: bool = False, live: str | None = None, **kw)
     try:
         from pipeline.nuzlocke import lookups
 
-        ex, ledger, state, rules, bag, gen = _lookup_env(need_bag)
+        ex, ledger, state, rules, bag, gen, ball_gens = _lookup_env(need_bag)
         if need_bag:
             kw["bag"], kw["gen"] = bag, gen
+        if fn_name == "item_info":
+            kw["ball_gens"] = ball_gens
         if live:
             kw.update(_live_kwargs(live, ex, state))
         if fn_name == "find_item" and state is not None and getattr(state, "flags", b""):

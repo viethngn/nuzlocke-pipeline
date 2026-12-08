@@ -5,7 +5,10 @@ Struct layouts from pokeemerald-expansion expansion/1.9.3 include/global.fieldma
 """
 from __future__ import annotations
 
+import functools
 from dataclasses import dataclass, field
+from types import SimpleNamespace
+from typing import NamedTuple
 
 from pipeline.world.rom_image import RomImage, RomError
 
@@ -70,24 +73,66 @@ class MapData:
     objects: list[ObjectEvent] = field(default_factory=list)
     map_ptr: int = 0              # layout +0x0C: u16 grid (metatile | collision<<10 | elevation<<12)
     map_type: int = 0             # header +0x17 (MAP_TYPE_*)
+    remap: dict = field(default_factory=dict)   # behaviors.behavior_map(profile): the engine's behaviours 1.9.3 lacks
+    num_primary: int = NUM_METATILES_IN_PRIMARY     # metatiles in the primary tileset (GetNumMetatilesInPrimary)
 
     def behavior(self, metatile_id: int) -> int:
         if metatile_id < 0:
             return 0
-        if metatile_id < NUM_METATILES_IN_PRIMARY:
+        if metatile_id < self.num_primary:
             table, idx = self.primary_attrs, metatile_id
         else:
-            table, idx = self.secondary_attrs, metatile_id - NUM_METATILES_IN_PRIMARY
+            table, idx = self.secondary_attrs, metatile_id - self.num_primary
         if idx * 2 + 2 > len(table):
             return 0
-        return (table[idx * 2] | (table[idx * 2 + 1] << 8)) & BEHAVIOR_MASK
+        mb = (table[idx * 2] | (table[idx * 2 + 1] << 8)) & BEHAVIOR_MASK
+        return self.remap.get(mb, mb)
 
 
 def _u32(b: bytes, off: int) -> int:
     return int.from_bytes(b[off:off + 4], "little")
 
 
-def decode_map_header(rom: RomImage, header: bytes) -> MapData:
+class MapFormat(NamedTuple):
+    """How a profile's engine lays out maps: `remap` (behaviors.behavior_map) and `layout`, the engine layout's
+    structs.map_layout (the version byte's offset and the primary metatiles per version), None: 1.9.3 and vanilla, whose
+    MapLayout ends at 0x18 and whose primary tileset always holds 512 metatiles."""
+    remap: dict
+    layout: dict | None
+
+
+def map_format(profile) -> MapFormat:
+    return _map_format(getattr(profile, "rom_id", None), getattr(profile, "layout", None),
+                       (getattr(profile, "mechanics", None) or {}).get("engine"))
+
+
+# shortcut: cached per (ROM, layout, engine) for the process, as behavior_map; a re-extract needs a restart
+@functools.cache
+def _map_format(rom_id, layout, engine) -> MapFormat:
+    from pipeline.rom.layout import load_layout
+    from pipeline.rom.tables import from_layout
+    from pipeline.world.behaviors import behavior_map
+
+    p = SimpleNamespace(rom_id=rom_id, layout=layout, mechanics={"engine": engine} if engine else {})
+    return MapFormat(behavior_map(p), load_layout(p).structs.get("map_layout") if from_layout(p) else None)
+
+
+def num_primary(rom: RomImage, layout_ptr: int, fmt: MapFormat | None) -> int:
+    """Metatiles in the layout's primary tileset: GetNumMetatilesInPrimary on the layout's version byte where the engine
+    has one (exp1152 / hns src/fieldmap.c), else 512. An FRLG-format layout (u32 attributes, 9-bit behaviours,
+    ExtractMetatileAttribute) raises: not read."""
+    lay = fmt.layout if fmt else None
+    if not lay or "version" not in lay:
+        return NUM_METATILES_IN_PRIMARY
+    ver = rom.u8(layout_ptr + lay["version"])
+    if ver == lay.get("u32_attributes_version"):
+        # shortcut: FRLG-format layouts are refused (none on H&S); read the u32 attributes when a ROM has one
+        raise RomError(f"layout at 0x{layout_ptr:08X} has version {ver}: FRLG metatile attributes (u32, 9-bit "
+                       "behaviours) are not read")
+    return lay["primary_metatiles"].get(str(ver), lay["primary_metatiles_default"])
+
+
+def decode_map_header(rom: RomImage, header: bytes, fmt: MapFormat | None = None) -> MapData:
     if len(header) < MAP_HEADER_SIZE:
         raise RomError("map header too short")
     layout_ptr = _u32(header, 0x00)
@@ -99,9 +144,9 @@ def decode_map_header(rom: RomImage, header: bytes) -> MapData:
     height = rom.s32(layout_ptr + 4)
     primary = rom.u32(layout_ptr + 0x10)
     secondary = rom.u32(layout_ptr + 0x14)
-    primary_attrs = rom.bytes_at(rom.u32(primary + 0x10), NUM_METATILES_IN_PRIMARY * 2)
-    secondary_attrs = rom.bytes_at(rom.u32(secondary + 0x10),
-                                   (NUM_METATILES_TOTAL - NUM_METATILES_IN_PRIMARY) * 2)
+    n = num_primary(rom, layout_ptr, fmt)
+    primary_attrs = rom.bytes_at(rom.u32(primary + 0x10), n * 2)
+    secondary_attrs = rom.bytes_at(rom.u32(secondary + 0x10), (NUM_METATILES_TOTAL - n) * 2)
 
     warps: list[Warp] = []
     if events_ptr:
@@ -140,7 +185,8 @@ def decode_map_header(rom: RomImage, header: bytes) -> MapData:
     return MapData(layout_ptr=layout_ptr, width=width, height=height,
                    primary_attrs=primary_attrs, secondary_attrs=secondary_attrs,
                    warps=warps, connections=connections, map_layout_id=map_layout_id,
-                   objects=objects, map_ptr=rom.u32(layout_ptr + 0x0C), map_type=header[0x17])
+                   objects=objects, map_ptr=rom.u32(layout_ptr + 0x0C), map_type=header[0x17],
+                   remap=fmt.remap if fmt else {}, num_primary=n)
 
 
 def read_grid(rom: RomImage, md: MapData) -> list[int]:

@@ -239,9 +239,14 @@ def test_league_is_the_johto_elite_four_after_badge_8(ext):
 def test_fly_caps_field_moves_and_hm_gates(ext):
     assert "- PASS fly destinations found" in ext.report
     assert "- N/A caps vs ROM: the engine has no level cap: B_LEVEL_CAP_TYPE is LEVEL_CAP_NONE" in ext.report
-    assert "- N/A field-move rule read from the obstacle scripts" in ext.report and "owner: Task 10" in ext.report
+    assert "- PASS field-move rule read from the obstacle scripts" in ext.report and "one rule per move" in ext.report
+    assert "- PASS field-move badges from gFieldMoveInfo" in ext.report and "Surf badge 4" in ext.report     # D-534
+    # the received-HM flags keep both checks; Strength's goto_if_set FLAG_SYS_USE_STRENGTH bypass is no requirement
+    assert "Cut HM and party_knows (checkpartymove, also checkflag 0x1F5)" in ext.report
+    assert "Strength HM and party_knows (checkitem+checkpartymove);" in ext.report
     line = next(x for x in ext.report.splitlines() if "every HM gate has an HM item" in x)
-    assert line.startswith("- PASS") and "Dive gates are absent" in line and "706 secondaryId 1): Mach Bike gates are impassable" in line
+    # read with 640 primary metatiles (D-536) H&S has no Mach or Acro bike tile, so no Mach Bike gate to close
+    assert line.startswith("- PASS") and "Dive gates are absent" in line and "Mach Bike" not in line
     assert "- FAIL" not in ext.report
     nb = next(d for d in ext.fly["destinations"] if d["mapsec"] == 63)
     assert (nb["map"], nb["heal_location"], nb["visited_flag"]) == ("0.0", 43, 0x8F0)     # hns flags_hns.h:1299

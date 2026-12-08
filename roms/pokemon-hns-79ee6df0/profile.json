@@ -243,24 +243,29 @@
       "rule": null,
       "badges": {
         "Cut": 2,
-        "Flash": 2,
+        "Flash": 1,
         "Rock Smash": 1,
         "Strength": 3,
-        "Surf": 5,
-        "Fly": 6,
+        "Surf": 4,
+        "Fly": 5,
         "Dive": 7,
         "Waterfall": 8
       },
       "evidence": {
         "Cut": "obstacle script 0x0835030C checkflag 0x881 = badge 2 (mechanics.badge_flags)",
-        "Flash": "base reference, not read from this ROM",
+        "Flash": "gFieldMoveInfo 0x085F6C5C Flash: isUnlockedFunc 0x08140289 = FlagGet(0x880) = badge 1",
         "Rock Smash": "obstacle script 0x083503FC checkflag 0x880 = badge 1 (mechanics.badge_flags)",
         "Strength": "obstacle script 0x083507E2 checkflag 0x882 = badge 3 (mechanics.badge_flags)",
-        "Surf": "base reference, not read from this ROM",
-        "Fly": "base reference, not read from this ROM",
-        "Dive": "base reference, not read from this ROM",
-        "Waterfall": "base reference, not read from this ROM",
-        "rule": "no single rule: the obstacle scripts' checks are ['checkitem+checkpartymove', 'checkpartymove']"
+        "Surf": "gFieldMoveInfo 0x085F6C5C Surf: isUnlockedFunc 0x08140269 = FlagGet(0x883) = badge 4",
+        "Fly": "gFieldMoveInfo 0x085F6C5C Fly: isUnlockedFunc 0x08140259 = FlagGet(0x884) = badge 5",
+        "Dive": "gFieldMoveInfo 0x085F6C5C Dive: isUnlockedFunc 0x08140249 = FlagGet(0x886) = badge 7",
+        "Waterfall": "gFieldMoveInfo 0x085F6C5C Waterfall: isUnlockedFunc 0x08140239 = FlagGet(0x887) = badge 8",
+        "rule": "no single rule: the obstacle scripts' checks are ['checkitem+checkpartymove', 'checkpartymove']; one rule per move: Cut HM and party_knows (checkpartymove, also checkflag 0x1F5), Rock Smash HM and party_knows (checkpartymove, also checkflag 0x1F7), Strength HM and party_knows (checkitem+checkpartymove); the other moves need both the HM and a party member that knows it (their game-code checks are not read)"
+      },
+      "rules": {
+        "Rock Smash": null,
+        "Cut": null,
+        "Strength": null
       }
     },
     "move_targets": {

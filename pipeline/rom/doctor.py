@@ -253,6 +253,10 @@ for _k in ("layout:AutoRun",):         # the byte itself: symbol sb2.autoRun / s
     PRODUCERS[_k] =("run_state", "test run only, in the overworld on an open outdoor tile with no grass or trainer around; "
                                   "the step takes one-tile steps out and back and taps the run key four times, reading and "
                                   "closing its message each time (left in the overworld as found)")
+# a ROM with timed encounters (1.15.2 on): these tools' time_now (the time's table, the Dusk Ball's night) needs the clock
+CLOCK_TOOLS = ("area_info", "find_encounter", "battle_preview", "catch")
+PRODUCERS["symbol:gLocalTime"] = ("clock", "not built yet (D-538): the step only reports pending; until it is built "
+                                           "time_now stays unread")
 
 
 def _has(profile, key: str, rom_id: str) -> bool:
@@ -326,8 +330,11 @@ def diagnose(rom_id: str, tools: list[str] | None = None) -> dict:
                 steps.setdefault(step, when)
         return r
 
+    from pipeline.rom.extract.story import time_of_day
+    timed = time_of_day(profile) is not None
     for t in names:
         req, opt = TOOL_NEEDS.get(t, ([], []))
+        opt = opt + ["symbol:gLocalTime"] if timed and t in CLOCK_TOOLS else opt
         rrows, orows = [row(k) for k in dict.fromkeys(req)], [row(k) for k in dict.fromkeys(opt)]
         miss = [r["need"] for r in rrows if not r["present"]]
         status = "ready" if not miss else "missing"

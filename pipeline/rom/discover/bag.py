@@ -11,12 +11,13 @@ import struct
 from pipeline.emu.client import EmuClient
 from pipeline.rom.discover.core import Found
 from pipeline.rom.discover.core import EWRAM_IWRAM, snapshot
-from pipeline.state.bag import ENTRY, MAX_WINDOW, find_pocket_table, find_pockets, name_pockets
+from pipeline.state.bag import ENTRY, MAX_WINDOW, find_pocket_table, find_pockets, name_pockets, pocket_order
 
 BAG_PENDING = "layouts.Bag.pockets"
 
 
-def step_bag_pockets(c: EmuClient, out: Found, items: dict | None) -> bool:
+def step_bag_pockets(c: EmuClient, out: Found, items: dict | None, profile=None) -> bool:
+    order = pocket_order(profile)
     sy = out.symbols
     need = [n for n in ("gSaveBlock1Ptr", "gSaveBlock2Ptr", "sb1.bagPokeBalls", "sb2.encryptionKey")
             if n not in sy]
@@ -32,7 +33,7 @@ def step_bag_pockets(c: EmuClient, out: Found, items: dict | None) -> bool:
     lo = max(0, anchor - MAX_WINDOW)
     data, key = c.read_many([(sb1 + lo, 2 * MAX_WINDOW), (sb2 + sy["sb2.encryptionKey"].addr, 4)])
     key16 = struct.unpack("<I", key)[0] & 0xFFFF
-    found = find_pockets(b"\0" * lo + data, key16, items, anchor)
+    found = find_pockets(b"\0" * lo + data, key16, items, anchor, order)
     if not found:
         out.pending[BAG_PENDING] = (f"no pocket confirmed: no run of items of one pocket around "
                                     f"SaveBlock1+0x{anchor:X}")
@@ -49,7 +50,7 @@ def step_bag_pockets(c: EmuClient, out: Found, items: dict | None) -> bool:
         return True
     addr, table = tables[0]
     out.pending.pop("gBagPockets", None)
-    named = name_pockets(table, content)
+    named = name_pockets(table, content, order)
     out.add("gBagPockets", addr, ENTRY * len(table),
             f"{len(table)} consecutive 8-byte entries (SaveBlock1 pointer, u8 capacity); regions tile "
             f"SaveBlock1+0x{min(o for o, _ in table):X}..0x{max(o + 4 * n for o, n in table):X}; entries for "

@@ -41,6 +41,18 @@ function pinTypes(mon, types) {
   };
 }
 
+// stat_mods {stat: UQ4.12 modifier}: a raw-stat modifier the calc lacks (a Gen 3 badge boost), rounded as the game's
+// uq4_12_multiply_by_int_half_down (hns include/fpmath.h:70). Kept through calculate()'s clones as pinTypes is.
+function pinStats(mon, mods) {
+  for (const [k, m] of Object.entries(mods)) mon.rawStats[k] = mon.stats[k] = Math.floor((m * mon.rawStats[k] + 2047) / 4096);
+  const orig = mon.clone;
+  mon.clone = function () {
+    const c = orig.call(this);
+    pinStats(c, mods);
+    return c;
+  };
+}
+
 function buildPokemon(spec) {
   const o = spec.overrides || {};
   const opts = { level: spec.level };
@@ -54,6 +66,7 @@ function buildPokemon(spec) {
   if (Object.keys(ov).length) opts.overrides = ov;
   const mon = new Pokemon(gen, spec.species, opts);
   if (Array.isArray(o.types) && o.types.length) pinTypes(mon, o.types.slice(0, 2));
+  if (spec.stat_mods) pinStats(mon, spec.stat_mods);
   checkTypes(mon.types);
   return mon;
 }

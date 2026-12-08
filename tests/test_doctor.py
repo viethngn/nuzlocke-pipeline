@@ -154,18 +154,26 @@ def test_a_rom_on_another_engine_version_is_flagged_for_the_walk_battle_and_extr
     assert engine_mismatch(SimpleNamespace(mechanics={"engine": ENGINE})) is None
 
 
-def test_play_tools_wait_for_the_play_constants_on_an_engine_with_data_only(monkeypatch):
+def test_play_tools_on_1_15_2_and_the_gate_for_an_engine_with_data_only(monkeypatch):
+    from pipeline.rom import engine
     from pipeline.rom.engine import engine_mismatch, play_mismatch
     rep = _diag_engine(monkeypatch, "pokeemerald-expansion 1.15.2", ["walk_to", "get_state", "screenshot"])
     by = {t["tool"]: t for t in rep["tools"]}
-    for t in ("walk_to", "get_state"):
+    for t in ("walk_to", "get_state"):          # 1.15.2's play constants are ported (D-535)
         row = next(r for r in by[t]["requires"] if r["need"] == "mechanics:engine")
-        assert row["present"] is False and row["why"] == "play constants not yet ported to pokeemerald-expansion 1.15.2"
-    assert by["screenshot"]["status"] == "ready"
+        assert row["present"] is True, t
+    assert "not yet ported" not in doctor.render(rep)
     hns = SimpleNamespace(mechanics={"engine": "pokeemerald-expansion 1.15.2"}, layout="expansion")
-    assert engine_mismatch(hns) is None                     # extraction and nuz tables still accept it
+    assert engine_mismatch(hns) is None and play_mismatch(hns) is None
     for e, lay in (("pokeemerald-expansion 1.9.3", "expansion"), ("pokeemerald", "vanilla")):
         assert play_mismatch(SimpleNamespace(mechanics={"engine": e}, layout=lay)) is None
+    # the gate itself: an engine with data files but not in PLAY_ENGINES keeps the play tools off
+    monkeypatch.setattr(engine, "PLAY_ENGINES", {"pokeemerald-expansion 1.9.3", "pokeemerald"})
+    rep = _diag_engine(monkeypatch, "pokeemerald-expansion 1.15.2", ["walk_to", "screenshot"])
+    by = {t["tool"]: t for t in rep["tools"]}
+    row = next(r for r in by["walk_to"]["requires"] if r["need"] == "mechanics:engine")
+    assert row["present"] is False and row["why"] == "play constants not yet ported to pokeemerald-expansion 1.15.2"
+    assert by["screenshot"]["status"] == "ready"
 
 
 def test_a_profile_without_the_engine_says_engine_not_recorded(monkeypatch):
@@ -193,3 +201,17 @@ def test_buy_sell_need_every_mart_layout_key(monkeypatch):
     p.layouts["Mart"]["sell_divisor"] = 4
     by = {t["tool"]: t for t in doctor.diagnose(ROM, ["buy", "sell"])["tools"]}
     assert all("layout:Mart.sell_divisor" not in by[t]["missing"] for t in ("buy", "sell"))
+
+
+def test_the_clock_step_is_named_for_time_now_on_timed_encounters():
+    """D-538 (spec choice 4 deviation): H&S's timed encounters need the game clock for time_now; the doctor names the
+    `clock` step (a declared stub that reports pending). Seaglass has no timed encounters: no clock need."""
+    from pipeline.rom.discover import Found
+    from pipeline.rom.discover.runner import CLOCK_PENDING, run_discovery
+    hns = doctor.diagnose("pokemon-hns-79ee6df0", ["area_info", "find_encounter", "battle_preview", "catch"])
+    assert all("symbol:gLocalTime" in t["missing_optional"] for t in hns["tools"])
+    assert any(s["command"].endswith("--only clock") for s in hns["steps_to_run"])
+    sg = doctor.diagnose("seaglass-3.0-b9f4d332", ["area_info"])
+    assert "symbol:gLocalTime" not in sg["tools"][0]["missing_optional"]
+    out = run_discovery(None, lambda q: "", "expansion", Found(), only={"clock"})
+    assert out.pending["clock"] == CLOCK_PENDING

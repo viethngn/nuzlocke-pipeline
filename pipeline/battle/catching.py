@@ -1,7 +1,9 @@
-"""Poke Ball modifiers and catch chance (pure functions), as pokeemerald-expansion 1.9.3 `Cmd_handleballthrow`.
+"""Poke Ball modifiers and catch chance (pure functions), as pokeemerald-expansion 1.9.3 `Cmd_handleballthrow` (1.15.2
+on, its ComputeCaptureOdds: catch_odds_115).
 
 `ball_modifier(ball, ctx, gen)` is the ball multiplier; `gen` stands for the `B_*_BALL_MODIFIER` configs (the
-expansion default is GEN_LATEST; Seaglass's own config is not public, so the ROM's `gen` rule is assumed for all).
+expansion default is GEN_LATEST; Seaglass's own config is not public, so the ROM's `gen` rule is assumed for all;
+1.15.2 on, `ball_gens` gives each ball its own config).
 Heavy Ball changes the species catch RATE instead (`catch_rate_adjust`). `catch_chance` is the game's integer maths:
     odds = (rate * ball% / 100) * (3*maxHP - 2*HP) / (3*maxHP), x2 sleep/freeze, x1.5 poison/burn/paralysis/frostbite;
     odds > 254 is a sure catch, else 4 shake checks each passing when Random() < 1048560 / Sqrt(Sqrt(16711680 / odds)),
@@ -37,6 +39,7 @@ class CatchContext:
     opposite_gender_same_species: bool = False
     target_asleep: bool = False
     ultra_beast: bool = False
+    badges: int | None = None      # badges owned (1.15.2's missing-badge malus); None = unread
     unknown: set = field(default_factory=set)   # names of the fields above the caller could not read
 
 
@@ -152,18 +155,55 @@ def status_bonus(status) -> float:
     return 1.0
 
 
-def catch_chance(catch_rate: int, max_hp: int, hp: int, status, modifier: float) -> float:
-    """Chance the ball catches: the game's integer odds and four shake checks (no critical capture)."""
+# 1.15.2 ComputeCaptureOdds' sBadgeLevel (exp1152 and hns src/battle_script_commands.c:10862): under
+# B_MISSING_BADGE_CATCH_MALUS GEN_9 each level past the next missing badge's costs x0.8; 8 badges or more, none
+BADGE_LEVELS = (25, 30, 35, 40, 45, 50, 55, 60, 100)
+
+
+def catch_odds_115(catch_rate: int, max_hp: int, hp: int, status, modifier: float, cfg: dict, level: int,
+                   player_level: int, badges: int | None) -> int:
+    """1.15.2 ComputeCaptureOdds (hns src/battle_script_commands.c:10874-10933): HP first, then the ball, then the
+    B_MISSING_BADGE_CATCH_MALUS, B_LOW_LEVEL_CATCH_BONUS and B_INCAPACITATED_CATCH_BONUS terms of `cfg` (their gens).
+    `badges` None counts as none: the lowest odds."""
+    odds = (max_hp * 3 - max(1, hp) * 2) * max(1, catch_rate) // (3 * max_hp) * round(modifier * 100) // 100
+    n, malus, low = min(badges or 0, 8), cfg.get("B_MISSING_BADGE_CATCH_MALUS"), cfg.get("B_LOW_LEVEL_CATCH_BONUS", 0)
+    if malus == 8 and n < 8 and player_level < level:
+        odds = odds * 410 // 4096
+    if malus == 9 and n < 8:
+        for cap in BADGE_LEVELS[n:]:
+            if level <= cap:
+                break
+            odds = odds * 4 // 5
+    if low == 8 and level <= 20:
+        odds = odds * (30 - level) // 10
+    elif low >= 9 and level <= 13:
+        odds = odds * (36 - level * 2) // 10
+    bonus = status_bonus(status)
+    if bonus == 2.0:
+        odds = odds * 25 // 10 if cfg.get("B_INCAPACITATED_CATCH_BONUS", 0) >= 5 else odds * 2
+    elif bonus == 1.5:
+        odds = odds * 15 // 10
+    return odds
+
+
+def catch_chance(catch_rate: int, max_hp: int, hp: int, status, modifier: float, cfg: dict | None = None,
+                 level: int = 1, player_level: int = 1, badges: int | None = None) -> float:
+    """Chance the ball catches: the game's integer odds and four shake checks (no critical capture). `cfg`: the ROM's
+    catch configs (rules catch_configs, 1.15.2 on): catch_odds_115 with the target's `level`, the active Pokemon's
+    `player_level` and the `badges` count; None: 1.9.3's odds."""
     if modifier >= MASTER:
         return 1.0
     if max_hp <= 0:
         return 0.0
-    odds = (catch_rate * round(modifier * 100) // 100) * (max_hp * 3 - max(1, hp) * 2) // (3 * max_hp)
-    bonus = status_bonus(status)
-    if bonus == 2.0:
-        odds *= 2
-    elif bonus == 1.5:
-        odds = odds * 15 // 10
+    if cfg is not None:
+        odds = catch_odds_115(catch_rate, max_hp, hp, status, modifier, cfg, level, player_level, badges)
+    else:
+        odds = (catch_rate * round(modifier * 100) // 100) * (max_hp * 3 - max(1, hp) * 2) // (3 * max_hp)
+        bonus = status_bonus(status)
+        if bonus == 2.0:
+            odds *= 2
+        elif bonus == 1.5:
+            odds = odds * 15 // 10
     if odds > 254:
         return 1.0
     if odds <= 0:
@@ -172,14 +212,21 @@ def catch_chance(catch_rate: int, max_hp: int, hp: int, status, modifier: float)
     return (min(shake, 65536) / 65536) ** 4
 
 
-def catch_options(balls, *, catch_rate: int, max_hp: int, hp: int, status, ctx: CatchContext, gen: int) -> list:
-    """`[{ball, count, chance}]` for `balls` = [(name, count)] (the bag's ball pocket)."""
+def catch_options(balls, *, catch_rate: int, max_hp: int, hp: int, status, ctx: CatchContext, gen: int,
+                  ball_gens: dict | None = None, catch_configs: dict | None = None) -> list:
+    """`[{ball, count, chance}]` for `balls` = [(name, count)] (the bag's ball pocket). `ball_gens` ({ball: gen}, the
+    ROM's own B_*_BALL_MODIFIER configs, rules_for) overrides `gen` per ball; `catch_configs` (rules_for, 1.15.2 on)
+    takes the 1.15.2 odds (catch_chance)."""
     out = []
+    unread = (catch_configs or {}).get("B_MISSING_BADGE_CATCH_MALUS") in (8, 9) and ctx.badges is None
     for name, count in balls:
-        rate = catch_rate_adjust(name, catch_rate, ctx, gen)
-        p = catch_chance(rate, max_hp, hp, status, ball_modifier(name, ctx, gen))
+        g = (ball_gens or {}).get(_n(name), gen)
+        rate = catch_rate_adjust(name, catch_rate, ctx, g)
+        p = catch_chance(rate, max_hp, hp, status, ball_modifier(name, ctx, g), catch_configs, ctx.target_level,
+                         ctx.player_level, ctx.badges)
         out.append({"ball": name, "count": count, "chance": p if p <= 0 or p >= 1 else min(max(round(p, 3), 0.001), 0.999)})   # only exact 0 / 1 show as 0 / 1
-        note = unknown_note(name, ctx)
+        note = "; ".join(x for x in (unknown_note(name, ctx), unread and
+                                     "badge count unread: shown with no badges (the lowest chance)") if x)
         if note:
             out[-1]["note"] = note
     return out

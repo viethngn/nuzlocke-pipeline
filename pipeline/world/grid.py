@@ -21,7 +21,7 @@ _LEDGE = {"south": "v", "north": "^", "west": "<", "east": ">"}
 # Walkable behaviours that move or stop the player in a way the grid does not draw.
 _SPECIAL = {B.MB_ICE, B.MB_THIN_ICE, B.MB_CRACKED_ICE, B.MB_CRACKED_FLOOR, B.MB_CRACKED_FLOOR_HOLE, B.MB_MT_PYRE_HOLE,
             B.MB_MUDDY_SLOPE, B.MB_UP_ESCALATOR, B.MB_DOWN_ESCALATOR, B.MB_TRICK_HOUSE_PUZZLE_8_FLOOR, B.MB_INVALID,
-            *range(B.MB_JUMP_NORTHEAST, B.MB_SLIDE_SOUTH + 1), *(b for s in B._BLOCKED.values() for b in s)}
+            *range(B.MB_JUMP_NORTHEAST, B.MB_SLIDE_SOUTH + 1), *(b for s in B._BLOCKED.values() for b in s), *B.UNMODELLED}
 _NAMED = {v for k, v in vars(B).items() if k.startswith("MB_")}
 
 

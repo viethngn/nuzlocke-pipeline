@@ -127,6 +127,8 @@ TOPICS: dict[str, dict] = {
                                  "not yet caught) and `odds_new`: the chance % of each family that is still new, "
                                  "renormalised after the dupes clause (empty and `all_caught` when nothing new remains; "
                                  "null with `unknown: [\"odds_new\"]` when the slots have no chances, as for `hidden`). "
+                                 "`rom_note`: this ROM's word on the method (e.g. another action that starts the same "
+                                 "encounter). "
                                  "Gifts and statics: one with `choice` is one of several (`starter`: the starter pick); "
                                  "one with `flag` is a map object only while its hide flag is clear (`shown` with the "
                                  "emulator). Run-state fields are left out without an active run. `reachable_now` (with the emulator; not for an "

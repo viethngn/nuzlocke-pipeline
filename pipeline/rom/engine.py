@@ -15,12 +15,19 @@ DATA_DIR = Path(__file__).resolve().parent / "data"
 # module -> what it holds from ENGINE (the inventory of ruling 7; a new engine constant adds its line here)
 ENGINE_FACTS: dict[str, str] = {
     "pipeline.rom.charmap": "the English character map and text control codes (charmap.txt, src/text.c)",
-    "pipeline.world.behaviors": "metatile behaviour ids (include/constants/metatile_behaviors.h)",
+    "pipeline.world.behaviors": "metatile behaviour ids (include/constants/metatile_behaviors.h); 1.15.2 on, the "
+                                "behaviours 1.9.3 lacks from data/*_metatile_behaviors.json and the engine patch "
+                                "(behavior_map; MapData.behavior returns them as EXT | id)",
     "pipeline.rom.tables": "MoveInfo / SpeciesInfo / ItemInfo offsets and the type chart; EFFECT_* names (data/*_move_effects.json); "
                            "type ids by layout (type_names, type_list); vanilla EFFECT_* -> MOVE_EFFECT_* secondaries "
-                           "(VANILLA_SECONDARY)",
-    "pipeline.battle.mechanics": "MOVE_EFFECT_* ids (data/*_move_effect_ids.json), weather bits, gen rules",
-    "pipeline.battle.hits": "MOVE_EFFECT_WRAP (from the data file)",
+                           "(VANILLA_SECONDARY); 1.15.2 on, the merged effects by MoveInfo.argument (play_effect)",
+    "pipeline.battle.mechanics": "MOVE_EFFECT_* ids (data/*_move_effect_ids.json; effect_names per engine), "
+                                 "weather bits (ENGINE_WEATHER_BITS per engine), gen rules (1.15.2 on: GEN_CONFIGS / "
+                                 "BALL_CONFIGS from data/*_battle_config.json; badge_boost from B_BADGE_BOOST and "
+                                 "its B_FLAG_BADGE_BOOST_* flags), MOVE_TARGET bits / enum names "
+                                 "aimed at a Pokemon (_AT_TARGET, _AT_TARGET_NAMES)",
+    "pipeline.battle.hits": "MOVE_EFFECT_WRAP (from the data file; wrap_id per engine), NO_TARGET (bits and 1.15.2 "
+                            "target names)",
     "pipeline.rom.extract.script": "script command ids and argument sizes (data/*_script_cmds.json)",
     "pipeline.rom.evo_methods": "EVO_* method ids (data/*_evolution_methods.json)",
     "pipeline.rom.extract.scan": "special vars (VAR_RESULT, gSpecialVar_*), std item scripts, warp commands, "
@@ -33,14 +40,23 @@ ENGINE_FACTS: dict[str, str] = {
     "pipeline.battle.screen": "BATTLE_TYPE_DOUBLE, the text control code PAUSE_UNTIL_PRESS, the yes/no state 1 of "
                               "the battle script commands (SCRIPT_KINDS)",
     "pipeline.battle.seats": "BATTLE_TYPE_MULTI / TWO_OPPONENTS / INGAME_PARTNER, B_POSITION_*, MOVE_TARGET_* "
-                             "(MOVE_TARGET_KINDS: expansion and vanilla share the bits)",
+                             "(MOVE_TARGET_KINDS: expansion and vanilla share the bits; enum: the 1.15.2 MoveTarget "
+                             "names and HandleInputChooseMove screens)",
     "pipeline.battle.state": "BATTLE_TYPE_TRAINER, the nature order, status2 bits by layout (STATUS2_FIELDS / "
-                             "VANILLA_STATUS2_FIELDS), BattlePokemon ability width and type slots by layout",
+                             "VANILLA_STATUS2_FIELDS; 1.15.2 VOLATILES_FIELDS over the layout's volatiles, the "
+                             "text-only conditions' members and timers included), "
+                             "BattlePokemon ability width and type slots by layout",
     "pipeline.exec.field": "SURFING_FLAG (PLAYER_AVATAR_FLAG_SURFING)",
     "pipeline.exec.executor": "the trainerbattle command byte",
+    "pipeline.battle.catching": "1.9.3 Cmd_handleballthrow's odds; 1.15.2 on ComputeCaptureOdds (catch_odds_115: "
+                                "sBadgeLevel BADGE_LEVELS, the B_*_CATCH_* configs from data/*_battle_config.json)",
     "pipeline.battle.choose_party": "PICKS (GetMaxBattleEntries) and the CONFIRM / CANCEL menu rows",
+    "pipeline.battle.actor": "_ram_traps: gStatuses3 ROOTED 1 << 10 / SKY_DROPPED 1 << 31 and gFieldStatuses "
+                             "FAIRY_LOCK 1 << 11 (1.9.3), BATTLE_TYPE_FIRST_BATTLE 1 << 4; engines without gStatuses3 "
+                             "(condition_discovery.ENGINE_PRIORS) read them from the BattlePokemon volatiles",
     "pipeline.battle.condition_discovery": "STATUS3_* and the other status / field bit priors (vanilla: "
-                                           "VANILLA_STATUS3_PRIORS, no gFieldStatuses, the profile's weather_bits)",
+                                           "VANILLA_STATUS3_PRIORS, no gFieldStatuses, the profile's weather_bits; "
+                                           "ENGINE_PRIORS per engine)",
     "pipeline.battle.texts": "the STRINGID_* names each battle text rule reads (KEYS) and the {B_*} placeholder form",
     "pipeline.rom.extract.battle_text": "STRINGID_* and B_TXT_* placeholder ids (data/*_battle_string_ids.json), "
                                         "the BufferStringBattle table read",
@@ -65,7 +81,7 @@ _PREFIX = "pokeemerald-expansion "
 
 
 # engines whose play-side constants (ENGINE_FACTS modules) are ported; the doctor gates the play tools on it
-PLAY_ENGINES = {"pokeemerald-expansion 1.9.3", "pokeemerald"}
+PLAY_ENGINES = {"pokeemerald-expansion 1.9.3", "pokeemerald-expansion 1.15.2", "pokeemerald"}
 
 
 class EngineError(Exception):
