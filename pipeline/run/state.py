@@ -58,7 +58,7 @@ def snapshot_from(state, profile, tables, extracted, goal, last_event_id, nuzloc
     # the ledger's trainer_battles move the cap through the league past the last badge
     seg_args = (bosses.get("segments") or [], rules, badges, bosses.get("bosses"))
     begun = getattr(ledger, "trainer_begun", None)
-    cap = level_cap(*seg_args, getattr(ledger, "trainer_battles", None), begun)
+    cap = level_cap(*seg_args, getattr(ledger, "trainer_battles", None), begun, owned)
     key = f"{state.map_group}.{state.map_num}"
     area = next((a for a in (extracted.get("areas") or {}).get("areas") or []
                  if key in a.get("maps", [])), None)

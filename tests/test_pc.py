@@ -998,7 +998,7 @@ def test_pc_withdraw_honours_the_level_cap_like_unbench(env):
     assert "stays benched" in eng.check("unbench", {"box": 1, "box_slot": 1}, state)
     assert eng.check("pc_withdraw", {"box": 1, "box_slot": 2}, state) is None
     assert eng.check("pc_withdraw", {"box": 1, "box_slot": 3}, state).startswith("cap_unknown")
-    eng.cap = lambda badges: None                                   # caps on, but the cap could not be read
+    eng.cap = lambda badges, owned=None: None                                   # caps on, but the cap could not be read
     assert eng.check("pc_withdraw", {"box": 1, "box_slot": 1}, state) is None
     assert eng.check("unbench", {"box": 1, "box_slot": 1}, state).startswith("cap_unknown")
     off = engine(env, box, level_cap={"enabled": False})

@@ -860,7 +860,7 @@ def test_boss_exp_bounds_the_whole_team_for_every_member(env):
     eng, _ = _seaglass_catch(env, 0)
     eng.ledger.battle_kind = None                                     # before the boss battle
     eng._exp_up_to = lambda m, f, state, cap, bag, trainer=False: 900
-    eng.cap = lambda badges: 33
+    eng.cap = lambda badges, owned=None: 33
     near, at, over, dead = (mon(1, 1, level=32, nick="Near"), mon(2, 1, level=33, nick="At"),
                             mon(3, 1, level=34, nick="Over"), mon(4, 1, level=20, hp=0, nick="Dead"))
     near.exp, at.exp, over.exp, dead.exp = 33 ** 3 - 100, 34 ** 3 - 100, 34 ** 3, 20 ** 3
@@ -874,7 +874,7 @@ def test_boss_exp_bounds_the_whole_team_for_every_member(env):
     assert r["over_cap"] == [{"name": "Over", "level": 34, "cap": 33}] and "Over (Lv 34)" in r["note"]
     assert "over_cap" not in eng.boss_exp(st(party=[near, at]), foes, double=False)
     assert "both" in eng.boss_exp(s, foes, double=True)["note"]
-    eng.cap = lambda badges: None
+    eng.cap = lambda badges, owned=None: None
     assert eng.boss_exp(s, foes, double=False) is None
 
 
@@ -882,7 +882,7 @@ def test_boss_exp_counts_the_trainer_factor_even_in_a_wild_battle(env):
     """Gen 6: the trainer x1.5 applies to a boss's foes whatever the ledger's battle kind."""
     eng, _ = _seaglass_catch(env, 0)
     eng._profile["mechanics"]["gen"] = 6
-    eng.cap = lambda badges: 33
+    eng.cap = lambda badges, owned=None: 33
     m = mon(1, 1, level=20, nick="Low")
     m.exp, m.held_item, m.ot_id, m.friendship = 20 ** 3, 0, 7, 70
     s, foes = st(party=[m]), [mon(9, 30, level=20)]
@@ -896,7 +896,7 @@ def test_boss_exp_counts_the_trainer_factor_even_in_a_wild_battle(env):
 
 def test_boss_exp_never_sums_part_of_the_team(env):
     eng, _ = _seaglass_catch(env, 0)
-    eng.cap = lambda badges: 33
+    eng.cap = lambda badges, owned=None: 33
     eng._exp_up_to = lambda m, f, state, cap, bag, trainer=False: 900 if f.species == 30 else None
     m = mon(1, 1, level=33, nick="At")
     m.exp = 34 ** 3 - 10_000
@@ -909,7 +909,7 @@ def test_boss_exp_never_sums_part_of_the_team(env):
 def test_boss_exp_with_unread_exp_takes_it_at_the_top_of_its_level(env):
     """Lv 30 (medium_fast), exp unread, 10000 from the team: from 31**3 - 1 that is past Lv 33."""
     eng, _ = _seaglass_catch(env, 0)
-    eng.cap = lambda badges: 33
+    eng.cap = lambda badges, owned=None: 33
     eng._exp_up_to = lambda m, f, state, cap, bag, trainer=False: 5000
     m = mon(1, 1, level=30, nick="Far")
     m.exp = None

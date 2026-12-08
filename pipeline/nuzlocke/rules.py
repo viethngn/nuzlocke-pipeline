@@ -125,6 +125,20 @@ def _league_end(segments: list) -> int:
     return next((k for k in range(nb, len(segments)) if segments[k].get("kind", "badge") == "badge"), len(segments))
 
 
+def unbeaten_low(segments: list, i: int | None, badges: int | None, owned) -> int | None:
+    """D-539, option C: at a badge segment, the badge segment with the lowest cap among those not owned in its run of
+    badges (before the league, or after it), since the game may leave their order free; `i` when all are owned."""
+    # shortcut: a count alone, unread badges, a list not matching the guarded count or segments without badge numbers
+    # keep the count's segment (badge-flag order); upgrade if a caller with only a count needs the free order
+    if i is None or not isinstance(owned, (list, tuple, set, frozenset)) or len(owned) != badges \
+            or segments[i].get("kind", "badge") != "badge" or segments[i].get("badge") is None:
+        return i
+    nb, end = _league_at(segments), _league_end(segments)
+    left = [k for k in (range(nb) if i < nb else range(end, len(segments)))
+            if segments[k].get("badge") not in owned and segments[k].get("cap") is not None]
+    return min(left, key=lambda k: segments[k]["cap"], default=i)
+
+
 def segment_index(segments: list, badges: int | None, bosses=None, battles=None) -> int | None:
     """The current segment. Up to the badge the league follows it is the badge count; in the league (Elite Four,
     Champion) it moves one segment per later boss the run has beaten, by the run's own won trainer battles (`battles`:
@@ -261,15 +275,15 @@ def league_victory(segments: list, bosses, begun) -> tuple[dict, dict, bool] | N
 
 
 def level_cap(segments: list, rules: "Rules | None", badges: int | None, bosses=None, battles=None,
-              begun=None) -> int | None:
+              begun=None, owned=None) -> int | None:
     """The one level-cap computation (engine, state.json and lookups share it, all with `badge_count`'s guarded
     count). None = no cap, lifted (cap_lifted), or unknown when the segment cannot be told (see segment_index; never
-    segment 0 by default)."""
+    segment 0 by default). `owned`: the owned badge numbers (state.badges), for a free gym order (D-539)."""
     if rules is not None and not rules.level_cap_enabled:
         return None
     if cap_lifted(segments, rules, badges, bosses, begun):
         return None
     if _past_badges(segments, rules, badges, bosses, begun) is not None:   # one cap for the league run (D-338, D-339)
         return _champion_cap(segments)
-    i = segment_index(segments, badges, bosses, battles)
+    i = unbeaten_low(segments, segment_index(segments, badges, bosses, battles), badges, owned)
     return None if i is None else segments[i].get("cap")
