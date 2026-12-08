@@ -144,6 +144,10 @@ def _fix(command: str) -> tuple:
     return run_extract, (words[2], words[4:] or None)
 
 
+SETUP_ASK = ("This step asks no question and presses keys itself only once the game is in the state above. Get the "
+             "game into that state, stop there with nothing else pressed, then answer ready")
+
+
 def phase_doctor(ctx: Ctx) -> bool:
     """Run doctor; while a play tool is not ready, run the discover steps it names (two attempts each, the agent
     answering with the state the step needs) and its extract/tables fixes (once each). `dev_` tools are test cheats:
@@ -172,9 +176,21 @@ def phase_doctor(ctx: Ctx) -> bool:
             ctx.state.save()        # a resume continues the count
             ran = True
             try:
-                discover(ctx.rom_id, ask=agent_ask(ctx, step, s["when"]), only={step})
+                asked: list[str] = []
+                base = agent_ask(ctx, step, s["when"])
+
+                def ask(q: str, base=base, asked=asked) -> str:
+                    asked.append(q)
+                    return base(q)
+                discover(ctx.rom_id, ask=ask, only={step})
                 # discovery.json holds only this run's steps: a step that returned pending/skipped found nothing
                 entry = next((e for e in _progress(ctx.rom_id).get("steps", []) if e.get("name") == step), {})
+                if entry.get("status") != "done" and not asked and s["when"]:
+                    # a step that asks nothing (it checks the state itself) found the game elsewhere: the agent sets
+                    # the state up, then the step runs again in the same attempt (D-549)
+                    base(SETUP_ASK)
+                    discover(ctx.rom_id, ask=ask, only={step})
+                    entry = next((e for e in _progress(ctx.rom_id).get("steps", []) if e.get("name") == step), {})
                 if entry.get("status") == "done":
                     ctx.state.notes.append(f"doctor: discover --only {step}: done (attempt {ctx.state.attempts[key]})")
                 else:

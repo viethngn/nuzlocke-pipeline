@@ -5015,3 +5015,17 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** pret Emerald has three `sMenu` (0x0203A124 and 0x0203BCAC are 4-byte pointers in other files; 0x0203CD90 is the 12-byte struct). All were skipped, and the dialogue step found no cursor candidate on vanilla twice. The second `--auto` run (D-546 rules) then stopped at 36/64 with sMenu blocking 26 tools.
 - **Cost if wrong / revisit when:** the dialogue step's cursor miss on vanilla is still not explained; hacks without symbols still depend on it (it worked on Seaglass). A hack built with a different struct Menu size has no pret file anyway.
 - **Refs:** pipeline/rom/symbols.py (PRET_SIZES, _parse), tests/test_symbols.py, D-361, D-546.
+### D-548 · 2026-12-08 · learn_move waits for the field forget question to print before its A
+- **By:** Claude (fix from the third vanilla Emerald `--auto` run)
+- **Scope:** milestone M6, general / rom:emerald-us-f3ae0881
+- **Decision:** in the field path of `_forget_screen`, once the YES/NO box has closed the step waits for "Which move should be forgotten?" to finish printing (`dialogue._wait_printed`), then presses its one A. Still one A only.
+- **Why:** both learn_move attempts stopped with "callback2 did not leave the prompt's screen after Yes". Live, the game sat on the printed question in the party menu (callback2 0x081B01B1). The step's A came about 60 frames after Yes, while the text still printed, and only finished the text. One A on the printed question opened the forget screen (callback2 0x081BFAB5), checked live on the same save.
+- **Cost if wrong / revisit when:** `_wait_printed` gives up after 300 frames; a slower text speed than the default could need more.
+- **Refs:** pipeline/rom/discover/learn_move.py, tests/test_discover_learn_move.py (PrintingSim), D-057.
+### D-549 · 2026-12-08 · A doctor step that asks nothing gets its state set up by the agent
+- **By:** Claude (fix from the third vanilla Emerald `--auto` run)
+- **Scope:** milestone M6, general
+- **Decision:** `phase_doctor` notes whether a step called `ask`. If it asked nothing, found nothing, and its doctor row has a `when`, the agent gets `SETUP_ASK` (reach the row's state, stop, answer ready) and the step runs once more in the same attempt. A step that asked is not run again: the agent already reached its state for the question.
+- **Why:** mart, pc_storage and naming_screen check the state in RAM and return without a question. In the third run no agent call was made for them, so both attempts ran wherever the game happened to be (a route, after a double battle) and stopped with "not a mart / not a pc / keyboard not open". 53/64 tools were ready; these three blocked 10 of the 11 left.
+- **Cost if wrong / revisit when:** one extra agent call per silent step that misses. A silent step that fails for another reason (not the state) also costs that call.
+- **Refs:** pipeline/autoboard/driver.py (SETUP_ASK, phase_doctor), tests/test_autoboard_doctor.py, README `--auto`.

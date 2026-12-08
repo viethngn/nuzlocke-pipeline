@@ -124,6 +124,35 @@ def test_step_that_found_nothing_is_noted_with_its_reason(tmp_path, monkeypatch)
                      for n in (1, 2)]
 
 
+def test_a_step_that_asks_nothing_gets_the_state_set_up_then_runs_again(tmp_path, monkeypatch):
+    mart = {"command": f"nuz discover {ROM_ID} --only mart", "when": "in front of a Mart clerk, facing them"}
+    fake_diagnose(monkeypatch, [rep([tool("buy", False, [{"need": "mode:mart_list", "fix": mart}])], [mart]),
+                                rep([tool("buy", True)])])
+    runs = []
+
+    def discover(rom_id, ask, only):        # pends (wrong place, asks nothing) until the agent has set the state up
+        prog = Progress(paths.rom_dir(rom_id) / "discovery.json", rom_id)
+        runs.append(only)
+        if len(runs) == 1:
+            prog.pending("mart", "the faced tile is not a mart; pressed nothing")
+        else:
+            prog.done("mart", SimpleNamespace(symbols={}), SimpleNamespace(symbols={}))
+    monkeypatch.setattr(driver, "discover", discover)
+    c = ctx(fake_agent(tmp_path, "ready"))
+    assert driver.phase_doctor(c) is True
+    assert runs == [{"mart"}, {"mart"}] and c.state.attempts == {"doctor:mart": 1}
+    assert "doctor: discover --only mart: done (attempt 1)" in c.state.notes
+    sent = next((tmp_path / "roms" / ROM_ID / "onboarding" / "calls").glob("*-discover.txt")).read_text()
+    assert "Mart clerk" in sent and "asks no question" in sent
+
+
+def test_a_step_that_asked_is_not_run_again_in_the_attempt(tmp_path, monkeypatch):
+    fake_diagnose(monkeypatch, [rep([tool("bag", False, [{"need": "layout:Bag", "fix": STEP}])], [STEP])])
+    got = fake_discover(monkeypatch, pending="no pocket changed")
+    assert driver.phase_doctor(ctx(fake_agent(tmp_path))) is False
+    assert len(got) == 2                     # one run per attempt: the agent already set the state for its question
+
+
 def test_unverified_items_never_block(tmp_path, monkeypatch):
     State(ROM_ID, done=["static", "launch", "intro", "discover", "story_order"]).save()
     monkeypatch.setattr(driver, "identify", lambda p: None)
