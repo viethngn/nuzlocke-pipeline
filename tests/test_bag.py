@@ -212,6 +212,33 @@ def test_table_gives_every_pocket_exact_and_names_the_rest():
     assert pocket_flags(prof)["Key Items"] and not pocket_flags(prof)["Items"]
 
 
+def test_a_known_table_needs_only_one_pocket_seen_by_contents():
+    # vanilla Emerald after the intro: only Poke Balls in the bag, gBagPockets from the pret symbol file (D-552)
+    z = [E_] * 13
+    z[6] = (1, 5)
+    fake = Fake(bag_bytes(z))
+    fake.set_table(TABLE)
+    out = found_from(profile())
+    out.symbols["sb1.bagPokeBalls"] = Symbol(BALLS_OFF + 24, 4, ["t"])
+    out.symbols["gBagPockets"] = Symbol(TBL, 40, ["pret symbols"])
+    assert step_bag_pockets(fake, out, ITEMS_S)
+    pk = out.layouts["Bag"]["pockets"]
+    assert {n: (r["index"], r["offset"] - BALLS_OFF) for n, r in pk.items()} == {
+        "Items": (0, 0), "Poké Balls": (1, 24), "TM/HM": (2, 36), "Berries": (3, 44), "Key Items": (4, 16)}
+    assert pk["Poké Balls"]["named_by"] == "contents" and pk["Items"]["named_by"] == "enum order"
+
+
+def test_an_unknown_table_still_needs_two_pockets_seen():
+    z = [E_] * 13
+    z[6] = (1, 5)
+    fake = Fake(bag_bytes(z))
+    fake.set_table(TABLE)
+    out = found_from(profile())
+    out.symbols["sb1.bagPokeBalls"] = Symbol(BALLS_OFF + 24, 4, ["t"])
+    assert step_bag_pockets(fake, out, ITEMS_S)
+    assert "index" not in out.layouts["Bag"]["pockets"]["Poké Balls"] and "gBagPockets" in out.pending
+
+
 def test_enum_order_disagreement_leaves_pockets_unnamed():
     table = [TABLE[1], TABLE[0]] + TABLE[2:]            # Balls first: the confirmed entries disagree with the enum
     fake = Fake(bag_bytes(table_zone()))

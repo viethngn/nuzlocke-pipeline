@@ -455,6 +455,13 @@ def test_pick_prefers_unique_or_dominant_near_prior():
     assert _pick([0x1000, 0x1200], 0x1100) is None
 
 
+def test_pick_lone_candidate_must_share_the_prior_region():
+    """Live run 3: a lone sMenu at IWRAM 0x03000B7C was kept against the EWRAM prior; every later dialogue step crashed.
+    Seaglass's sMenu (0x02018AD4) is far from the prior but in EWRAM: still kept."""
+    assert _pick([0x03000B7C], 0x0203CD90) is None
+    assert _pick([0x02018AD4], 0x0203CD90) == 0x02018AD4
+
+
 class PcClient:
     """Fake emulator for the bedroom PC: A -> message, A -> menu, Down/Up move, B closes."""
 

@@ -75,7 +75,8 @@ later base cheaper: once a base's code exists, its ROMs onboard by themselves.
    answer, the story-order evidence, and the agent and model used. Each AI call's transcript is kept in the run folder.
 
 **The agent setting:** one command template, set in a git-ignored local config or an environment variable, with
-presets for Claude Code and Codex. The driver gives the agent a prompt (the onboarding brief plus the question) and the
+presets for Claude Code and Codex. The Claude Code preset uses Sonnet (the user's call, D-503); the model is part
+of the command, so a user can change it. The driver gives the agent a prompt (the onboarding brief plus the question) and the
 `nuz` MCP server for this ROM (its `NUZ_ROM_ID`) without editing the tracked `.mcp.json`. The agent's last line is its
 answer. The brief (how to use the tools, the test-run rules) lives in the repo as a tracked file, shared by every agent.
 
@@ -102,7 +103,7 @@ answer. The brief (how to use the tools, the test-run rules) lives in the repo a
 ## Done when
 1. `nuz onboard --auto` on vanilla Emerald (a copy under a new rom id) and on Heart & Soul (once expansion 1.15 support exists) each end with every doctor
    tool ready and a report, with no human input, using Claude Code as the agent.
-2. The same run's agent step works with a second agent CLI (Codex) on at least the intro and one discover step.
+2. The agent setting works as a full command template, not only the preset: checked with a different Claude model on the intro and one discover step (the user chose this over installing Codex, 2026-12-07).
 3. A FireRed ROM stops at step 1 with a clear "base not supported yet" report.
 4. Stopping mid-run and running again continues, not restarts.
 5. The existing suite passes (`uv run pytest -q`), and Seaglass extraction is byte-identical.

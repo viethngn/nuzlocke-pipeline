@@ -68,12 +68,20 @@ def test_apply_never_overwrites_a_different_symbol():
 
 
 def test_apply_skips_a_name_repeated_at_different_addresses(emerald):
-    out = load_and_apply(emerald)  # sMenu is not used by the profile or the tools: never filled
-    assert "sMenu" not in emerald.symbols and "sMenu" not in out
-    emerald.symbols["sMenu"] = Symbol(addr=0x0203A124, size=4, evidence=["x"])
-    out = load_and_apply(emerald)  # in use: reported as skipped, value and evidence untouched
-    assert any(line.startswith("skipped sMenu:") for line in out)
-    assert emerald.symbols["sMenu"].addr == 0x0203A124 and emerald.symbols["sMenu"].evidence == ["x"]
+    emerald.symbols["gX"] = Symbol(addr=0x0203A124, size=4, evidence=["x"])
+    out = apply_symbols(emerald, {"gX": 0x0203BCAC}, repeated={"gX"})  # reported as skipped, value and evidence kept
+    assert any(line.startswith("skipped gX:") for line in out)
+    assert emerald.symbols["gX"].addr == 0x0203A124 and emerald.symbols["gX"].evidence == ["x"]
+
+
+def test_a_repeated_local_takes_the_one_copy_of_its_struct_size(emerald):
+    addrs, sizes, rep = symbols._parse("0203a124 l 00000004 sMenu\n0203bcac l 00000004 sMenu\n"
+                                       "0203cd90 l 0000000c sMenu\n")
+    assert addrs["sMenu"] == 0x0203CD90 and sizes["sMenu"] == 12 and "sMenu" not in rep
+    _, _, rep = symbols._parse("02000000 l 0000000c sMenu\n02000100 l 0000000c sMenu\n")
+    assert "sMenu" in rep                          # two of that size: discovery decides
+    out = load_and_apply(emerald)                  # the real Emerald .sym: menu.c's 12-byte struct Menu
+    assert "sMenu" in out and emerald.symbols["sMenu"].addr == 0x0203CD90
 
 
 @pytest.fixture

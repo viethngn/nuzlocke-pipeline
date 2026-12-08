@@ -39,7 +39,7 @@ def test_discover_without_a_sym_file_adds_nothing(env, monkeypatch):
 
 @pytest.mark.parametrize("pend, status, reason", [({"x": "why"}, "pending", "why"), ({}, "skipped", None)])
 def test_step_returning_false_is_pending_only_with_a_recorded_reason(tmp_path, monkeypatch, pend, status, reason):
-    def step(c, ask, out, sig):
+    def step(c, ask, out, sig, item_flags):
         out.pending.update(pend)
         return False
     monkeypatch.setattr(runner, "step_flags", step)
@@ -50,7 +50,7 @@ def test_step_returning_false_is_pending_only_with_a_recorded_reason(tmp_path, m
 
 
 def test_unchanged_old_pending_entry_does_not_make_a_false_step_pending(tmp_path, monkeypatch):
-    monkeypatch.setattr(runner, "step_flags", lambda c, ask, out, sig: False)
+    monkeypatch.setattr(runner, "step_flags", lambda c, ask, out, sig, item_flags: False)
     out = Found()
     out.pending["x"] = "old"
     path = tmp_path / "discovery.json"

@@ -94,9 +94,10 @@ def find_windows(s_open: Snapshot, s_closed: Snapshot, wid: int) -> list[int]:
 
 def _pick(cands: list[int], prior: int) -> int | None:
     """The only candidate, or the nearest to ``prior`` if within PICK_NEAR of it and clearly
-    separated from the runner-up; otherwise None (ambiguous)."""
+    separated from the runner-up; otherwise None (ambiguous). A lone candidate must lie in the prior's memory region
+    (EWRAM 0x02..., IWRAM 0x03...): hacks move a symbol within its region (Seaglass sMenu), never across it."""
     if len(cands) == 1:
-        return cands[0]
+        return cands[0] if cands[0] >> 24 == prior >> 24 else None
     ranked = sorted(cands, key=lambda a: abs(a - prior))
     if (len(ranked) > 1 and abs(ranked[0] - prior) <= PICK_NEAR
             and abs(ranked[1] - prior) > abs(ranked[0] - prior) + PICK_NEAR):

@@ -16,8 +16,9 @@ REAL_FIRST_ROWS = mart._bag_first_rows
 class Shop:
     """Client and driver in one: a scripted clerk. Messages land ``delay`` frames after the A that causes them."""
 
-    def __init__(self, important=False, one_held=False, delay=0, offer=50):
+    def __init__(self, important=False, one_held=False, delay=0, offer=50, window=0):
         self.important, self.one_held, self.delay, self.offer = important, one_held, delay, offer
+        self.window = window        # frames from the quantity question to its window (which overwrites gStringVar4)
         self.presses, self.frame, self.due = [], 0, None
         self.screen, self.state, self.text = "clerk", "list", "May I help you?"
         self.bought = self.sold = False
@@ -27,6 +28,9 @@ class Shop:
         self.frame += n
         if self.due and self.frame >= self.due[0]:
             self.text, self.state, self.due = self.due[1], self.due[2], None
+            if self.state == "qty":     # the question prints; then the window opens and writes x01 over it
+                self.due = (self.frame + self.window, "\u00d701", "qty_open")
+                self.advance(0)
 
     # driver
     def msg(self):
@@ -58,18 +62,20 @@ class Shop:
 
     def tap(self, key, wait=0):
         self.presses.append(key)
-        if key == "A" and not self.due:
+        if key == "A" and (not self.due or self.state == "qty"):
             if self.state == "yesno":
                 self.bought, self.sold = self.screen == "buy" or self.bought, self.screen == "sell" or self.sold
             elif self.screen == "buy" and self.state == "list":
                 self.later("You wanted POTION? That'll be ¥200. Will that be okay?" if self.important
                            else "POTION? Certainly. How many would you like?", "yesno" if self.important else "qty")
-            elif self.screen == "buy" and self.state == "qty":
+            elif self.state == "qty":
+                pass                    # A while the question prints only finishes the text
+            elif self.screen == "buy" and self.state == "qty_open":
                 self.later("POTION? And you wanted 1? That will be ¥200.", "yesno")
             elif self.screen == "sell" and self.state == "list":
                 self.later(f"I can pay ¥{self.offer}. Would that be okay?" if self.one_held
                            else "POTION? How many would you like to sell?", "yesno" if self.one_held else "qty")
-            elif self.screen == "sell" and self.state == "qty":
+            elif self.screen == "sell" and self.state == "qty_open":
                 self.later(f"I can pay ¥{self.offer}. Would that be okay?", "yesno")
         self.advance(wait)
 
@@ -128,6 +134,13 @@ def test_a_late_message_is_waited_for_without_pressing(drive):
     g = Shop(one_held=True, delay=150)
     ok, _ = drive(g)
     assert ok and g.presses.count("A") == 3 and not g.sold
+
+
+def test_the_quantity_a_waits_for_the_window_to_overwrite_the_question(drive):
+    g = Shop(window=150)        # vanilla Emerald: an A while "How many would you like?" prints is spent on the text
+    ok, out = drive(g)
+    assert ok and out.layouts["Mart"]["sell_divisor"] == 4
+    assert g.presses == ["A", "A", "B", "A", "A"] and not g.bought and not g.sold
 
 
 # -- the real _bag_first_rows: only the first row of the pocket shown counts --------------------------------------------
