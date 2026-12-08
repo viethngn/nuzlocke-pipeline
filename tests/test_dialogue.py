@@ -773,6 +773,56 @@ def test_step_keeps_pressing_b_after_the_loop_until_the_lock_reads_zero():
     assert [p for p in c.presses if p[0] == "A" and p[1] == "menu"] == []
 
 
+class SecondMessageClient(PcClient):
+    """Vanilla Emerald: the A after "booted up the PC" prints "What would you like to do?" for ~60 frames, then the
+    menu opens. Each printing frame writes a fresh EWRAM byte (a glyph)."""
+
+    GLYPHS_AT = 0x30000
+
+    def __init__(self):
+        self.left, self.drawn = 0, 0
+        super().__init__()
+
+    def _sync(self):
+        if self.phase == "printing":
+            self.phase = "msg"
+            super()._sync()
+            self.phase = "printing"
+            self.ew[MENU - EWRAM[0] + 2] = 0xFF          # no menu yet: its cursor byte is stale
+        else:
+            super()._sync()
+
+    def press(self, seq):
+        k = seq[0].keys[0]
+        if k == "A" and self.phase == "msg":
+            self.presses.append((k, self.phase))
+            self.phase, self.left = "printing", 60
+            return self._sync()
+        if self.phase == "printing":
+            self.presses.append((k, self.phase))          # ignored while it prints
+            return None
+        return super().press(seq)
+
+    def advance(self, n):
+        if self.phase == "printing":
+            for _ in range(n):
+                self.ew[self.GLYPHS_AT + self.drawn] = 1
+                self.drawn += 1
+            self.left -= n
+            if self.left <= 0:
+                self.phase = "menu"
+            self._sync()
+
+
+def test_step_dialogue_waits_for_the_second_message_before_the_menu_keys():
+    """Live D-554: the menu opens only once "What would you like to do?" has printed; Down/Up before it found no cursor."""
+    from pipeline.rom.discover import step_dialogue
+    c, out = SecondMessageClient(), _found()
+    assert step_dialogue(c, lambda q: "", out), out.pending
+    assert out.symbols["sMenu"].addr == MENU
+    assert not [p for p in c.presses if p[0] in ("Down", "Up") and p[1] != "menu"]
+
+
 def test_wait_printed_cost_on_a_full_ewram():           # informational: prints the timing with -s
     import time
     from pipeline.rom.discover.dialogue import PRINT_POLLS, _wait_printed

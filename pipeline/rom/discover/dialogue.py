@@ -187,6 +187,7 @@ def step_dialogue(c: EmuClient, ask: Ask, out: Found) -> bool:
     s1 = snapshot(c)
     # The message is up (proof above); this one A closes it and opens the menu. No other A.
     tap("A", 30)
+    _wait_printed(c)            # vanilla prints "What would you like to do?" first; the menu opens after it (D-554)
     s2 = snapshot(c)
     tap("Down", 10)
     s3 = snapshot(c)

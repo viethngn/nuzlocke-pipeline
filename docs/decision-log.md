@@ -5066,3 +5066,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** run 5 reached 62/64 tools from scratch; `learn_move` stayed blocked on `battle_sig:yes_no`. Both attempts the agent opened the field prompt (the old text, "at a learn-move prompt", allowed it), the step finished done on the field path and recorded no battle controller.
 - **Cost if wrong / revisit when:** the agent must set up a battle (a cheat-set level plus one wild battle), slower than a Rare Candy. Fine: only this row asks for it.
 - **Refs:** pipeline/rom/doctor.py (PRODUCERS), tests/test_doctor.py, D-057, D-550.
+
+### D-554 · 2026-12-09 · The dialogue step waits for the PC's second message before its menu keys
+- **By:** Claude (fix, user asked to fix the dialogue miss after PR 15)
+- **Scope:** milestone M6, rom:emerald (vanilla Emerald base)
+- **Decision:** `step_dialogue` waits for printing to finish (`_wait_printed`) after the A that closes "X booted up the PC.", then takes the menu-open snapshot and presses Down/Up.
+- **Why:** reproduced live on vanilla Emerald (bedroom PC, run autoboard-1). That A prints "What would you like to do?", and the menu opens only after it (about 60 frames). The step snapshotted 30 frames after the A and pressed Down/Up before the menu existed: no sMenu cursor candidate, so no gWindows, and Mart, PC, egg hatch and naming waited (D-547 hid it on vanilla by taking sMenu from pret). With the wait, run live without pret help, the step found sLockFieldControls, gStringVar4, sMenu and gWindows, each at pret's address.
+- **Cost if wrong / revisit when:** a hack whose menu animates for longer than `_wait_printed`'s 300 frames still misses it; the step then stays pending as before.
+- **Refs:** pipeline/rom/discover/dialogue.py, tests/test_dialogue.py, D-361, D-547.
