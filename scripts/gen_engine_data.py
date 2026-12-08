@@ -37,7 +37,8 @@ STUBS = ("string.h", "stdlib.h", "map_groups.h", "constants/map_groups.h", "cons
 HEADERS = ("global.h", "pokemon.h", "move.h", "item.h", "data.h", "wild_encounter.h", "battle.h", "battle_main.h",
            "battle_message.h", "fpmath.h", "constants/expansion.h", "constants/flags.h", "constants/rtc.h",
            "constants/battle_string_ids.h", "constants/battle_script_commands.h", "constants/battle_move_effects.h",
-           "constants/hold_effects.h", "constants/item.h", "constants/difficulty.h")
+           "constants/hold_effects.h", "constants/item.h", "constants/difficulty.h", "field_move.h",
+           "constants/metatile_behaviors.h", "fieldmap.h")
 
 
 def _sz(st: str, f: str) -> str:
@@ -102,6 +103,8 @@ STRUCTS: dict[str, tuple[str, dict[str, str], dict[str, str]]] = {
     "trade": ("InGameTrade", {"nickname": "nickname", "species": "species", "ot_id": "otId",
                               "requested_species": "requestedSpecies"},
               {"nickname_len": _sz("InGameTrade", "nickname")}),
+    "field_move_info": ("FieldMoveInfo", {"is_unlocked_func": "isUnlockedFunc", "move": "moveID"},
+                        {"count": "FIELD_MOVES_COUNT"}),
     "save_block1": ("SaveBlock1", {
         "pos": "pos", "location": "location", "player_party_count": "playerPartyCount",
         "player_party": "playerParty", "money": "money", "bag": "bag", "flags": "flags", "vars": "vars"}, {}),
@@ -112,9 +115,25 @@ MECHANICS = {"badge01_flag": "FLAG_BADGE01_GET", "num_badges": "NUM_BADGES",
              "combine_bag_pockets": "I_COMBINE_BAG_POCKETS", "time_of_day_encounters": "OW_TIME_OF_DAY_ENCOUNTERS",
              "time_of_day_fallback": "OW_TIME_OF_DAY_FALLBACK",
              "level_cap_type": "B_LEVEL_CAP_TYPE", "mach_bike": "MACH_BIKE", "acro_bike": "ACRO_BIKE",
-             "standard_bike": "STANDARD_BIKE"}
+             "standard_bike": "STANDARD_BIKE",
+             # include/constants/rtc.h, by OW_TIMES_OF_DAY: the hours each time of day begins and ends
+             **{f"{t.lower()}_hour_{e.lower()}": f"{t}_HOUR_{e}" for t in ("MORNING", "DAY", "EVENING", "NIGHT")
+                for e in ("BEGIN", "END")}}
 # enum Item members read as mechanics (the bike items: one field-use function, the bike kind in secondaryId)
 ITEM_MECHANICS = {"item_bicycle": "ITEM_BICYCLE", "item_mach_bike": "ITEM_MACH_BIKE", "item_acro_bike": "ITEM_ACRO_BIKE"}
+# include/config/battle.h B_* generation configs pipeline.battle.mechanics models (GEN_CONFIGS, BALL_CONFIGS), written as
+# generation numbers (GEN_N + 1: GEN_1 is 0 in include/config/general.h)
+BATTLE_CONFIGS = ("B_CRIT_CHANCE", "B_CRIT_MULTIPLIER", "B_PARALYSIS_SPEED", "B_CONFUSION_SELF_DMG_CHANCE",
+                  "B_BURN_FACADE_DMG", "B_GHOSTS_ESCAPE", "B_PARALYZE_ELECTRIC", "B_POWDER_GRASS",
+                  "B_PRANKSTER_DARK_TYPES", "B_RECOIL_IF_MISS_DMG", "B_TOXIC_NEVER_MISS", "B_GALE_WINGS",
+                  "B_SHADOW_TAG_ESCAPE", "B_ILLUMINATE_EFFECT", "B_NET_BALL_MODIFIER", "B_NEST_BALL_MODIFIER",
+                  "B_REPEAT_BALL_MODIFIER", "B_TIMER_BALL_MODIFIER", "B_DUSK_BALL_MODIFIER", "B_QUICK_BALL_MODIFIER",
+                  "B_LURE_BALL_MODIFIER", "B_HEAVY_BALL_MODIFIER", "B_DREAM_BALL_MODIFIER", "B_SPORT_BALL_MODIFIER",
+                  "B_SAFARI_BALL_MODIFIER", "B_BURN_DAMAGE", "B_MULTIPLE_TARGETS_DMG", "B_INCAPACITATED_CATCH_BONUS",
+                  "B_LOW_LEVEL_CATCH_BONUS", "B_MISSING_BADGE_CATCH_MALUS", "B_BADGE_BOOST")
+# the flag each Gen 3 badge stat boost needs (include/config/battle.h; B_BADGE_BOOST at GEN_3 or lower), as flag ids
+BADGE_BOOST_FLAGS = ("B_FLAG_BADGE_BOOST_ATTACK", "B_FLAG_BADGE_BOOST_DEFENSE", "B_FLAG_BADGE_BOOST_SPEED",
+                     "B_FLAG_BADGE_BOOST_SPATK", "B_FLAG_BADGE_BOOST_SPDEF")
 # data file name -> (top-level key, C enum name)
 ENUM_FILES = {"move_effects": ("effects", "BattleMoveEffects"), "move_effect_ids": ("ids", "MoveEffect"),
               "evolution_methods": ("methods", "EvolutionMethods"),
@@ -196,7 +215,9 @@ class Probe:
                 continue
             for part in _split(decl, ","):   # `u8 a:3, b:5;` declares two members
                 head, _c, width = _split_top(part, ":")
-                name = re.search(r"(\w+)\s*(?:\[[^\]]*\]\s*)*$", head.strip()).group(1)
+                # a function pointer `bool32 (*name)(void)` is named inside its first parentheses
+                name = (re.search(r"\(\s*\*\s*(\w+)\s*\)", head)
+                        or re.search(r"(\w+)\s*(?:\[[^\]]*\]\s*)*$", head.strip())).group(1)
                 out[name] = width.strip()
         return out
 
@@ -213,13 +234,14 @@ class Probe:
         return {k: out[k] for k in keys}
 
     def enum(self, name: str) -> list[str]:
-        """Members of a named enum, without *COUNT sentinels and `A = B` aliases."""
+        """Members of a named enum, without `A = B` aliases and a *COUNT sentinel after the last member
+        (IF_BAG_ITEM_COUNT, before CONDITIONS_END, is a member)."""
         names = []
         for item in _split(self.body("enum", name), ","):
             m = re.match(r"\s*(\w+)\s*(?:=\s*(.*))?$", item, re.S)
-            if m and not m.group(1).endswith("COUNT") and not re.fullmatch(r"\s*[A-Za-z_]\w*\s*", m.group(2) or "0"):
+            if m and not re.fullmatch(r"\s*[A-Za-z_]\w*\s*", m.group(2) or "0"):
                 names.append(m.group(1))
-        return names
+        return names[:-1] if names and names[-1].endswith("COUNT") else names
 
     def enum_values(self, name: str) -> dict[str, int]:
         return self.values({n: n for n in self.enum(name)})
@@ -378,6 +400,7 @@ def generate(src: Path, game: str) -> tuple[str, str, dict, dict[str, dict]]:
                                      **p.fields("BattlePokemon", {_snake(n): n for n in bp})}
         structs["volatiles"] = {"size": p.values({"s": "sizeof(struct Volatiles)"})["s"],
                                 **p.fields("Volatiles", {n: n for n in p.members("Volatiles")})}
+        structs["map_layout"] = map_layout(p, (src / "src/fieldmap.c").read_text())
         # a config switch the tree does not have (upstream has no I_COMBINE_BAG_POCKETS) is left out
         mechanics = p.values({k: n for k, n in MECHANICS.items() if n in p.defines})
         items = set(p.enum("Item"))
@@ -405,11 +428,53 @@ def generate(src: Path, game: str) -> tuple[str, str, dict, dict[str, dict]]:
             "placeholders": {"B_" + k[len("B_TXT_"):]: v for k, v in p.values({n: n for n in txt}).items()}}
         for name, (key, enum) in ENUM_FILES.items():
             data[name] = {"source": src_line(f"enum {enum}"), key: p.enum_values(enum)}
+        # MB_UNUSED_* are left out: a fork fills those slots (a patch only adds keys)
+        mbs = dict.fromkeys(re.findall(r"\b(MB_\w+)\b", (src / "include/constants/metatile_behaviors.h").read_text()))
+        data["metatile_behaviors"] = {"source": src_line("include/constants/metatile_behaviors.h, MB_UNUSED_* left out"),
+                                      "ids": p.values({n: n for n in mbs if not n.startswith("MB_UNUSED")})}
+        data["battle_config"] = {"source": src_line("include/config/battle.h B_* generation configs, as generation "
+                                                    "numbers (GEN_N + 1); gen_latest is GEN_LATEST's"),
+                                 **p.values({"gen_latest": "GEN_LATEST + 1"}),
+                                 "configs": p.values({n: f"{n} + 1" for n in BATTLE_CONFIGS}),
+                                 "badge_boost_flags": p.values({n: n for n in BADGE_BOOST_FLAGS})}
     layout = {"name": f"pokeemerald-expansion {version}",
               "note": f"Generated from {tree} by scripts/gen_engine_data.py: offsets are struct-relative, decimal, "
                       "compiled from the tree's own headers; a bitfield is [byte, bit, width].",
               "structs": structs, "mechanics": mechanics}
     return version, tree, layout, {k: data[k] for k in sorted(data)}
+
+
+# the byte after secondaryTileset that says how a layout's tilesets are read: upstream `bool8 isFrlg`, a fork may widen
+# it to a version number (H&S `u8 layoutVersion`, enum at include/global.fieldmap.h:59-63)
+LAYOUT_VERSION_MEMBERS = ("isFrlg", "layoutVersion")
+
+
+def map_layout(p: Probe, fieldmap_c: str) -> dict:
+    """struct MapLayout offsets, and from src/fieldmap.c: primary metatiles per layout version (GetNumMetatilesInPrimary:
+    a ternary on isFrlg or a switch on the version; `primary_metatiles` by version, else `primary_metatiles_default`)
+    and the version whose attributes are u32 FRLG ones (ExtractMetatileAttribute's `if`)."""
+    mem = p.members("MapLayout")
+    ver = next((m for m in LAYOUT_VERSION_MEMBERS if m in mem), None)
+    out = {"size": p.values({"s": "sizeof(struct MapLayout)"})["s"],
+           **p.fields("MapLayout", {"primary_tileset": "primaryTileset", "secondary_tileset": "secondaryTileset",
+                                    **({"version": ver} if ver else {})})}
+    fn = lambda name: re.search(rf"^\w[\w ]*\b{name}\([^)]*\)\s*\{{(.*?)^\}}", fieldmap_c, re.S | re.M)  # noqa: E731
+    if ver is None or not (body := fn("GetNumMetatilesInPrimary")):
+        return out
+    b = body.group(1)
+    if t := re.search(r"->\w+\s*\?\s*(\w+)\s*:\s*(\w+)", b):           # isFrlg ? FRLG : EMERALD
+        cases, default = [("1", t.group(1))], t.group(2)
+    else:
+        cases = re.findall(r"case\s+(\w+)\s*:\s*return\s+(\w+)\s*;", b)
+        default = re.search(r"default\s*:\s*return\s+(\w+)\s*;", b).group(1)
+    v = p.values({f"k{i}": k for i, (k, _) in enumerate(cases)} | {f"n{i}": n for i, (_, n) in enumerate(cases)}
+                 | {"d": default})
+    out["primary_metatiles"] = {str(v[f"k{i}"]): v[f"n{i}"] for i in range(len(cases))}
+    out["primary_metatiles_default"] = v["d"]
+    if (body := fn("ExtractMetatileAttribute")) and (m := re.search(
+            r"if\s*\((\w+)(?:\s*==\s*(\w+))?\)\s*return\s*\(attributes\s*&\s*sMetatileAttrMasks\[", body.group(1))):
+        out["u32_attributes_version"] = p.values({"v": m.group(2)})["v"] if m.group(2) else 1
+    return out
 
 
 def _snake(name: str) -> str:

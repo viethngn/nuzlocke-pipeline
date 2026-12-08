@@ -25,11 +25,11 @@ def test_statuses_in_order_and_found(tmp_path, monkeypatch):
         seen.append(("position", _read(path)["steps"][0]["status"]))
         return [1], [2]
 
-    def sb1(c, xs, ys, out):
+    def sb1(c, xs, ys, out, pos_prior=None):
         out.add("gSaveBlock1Ptr", 0x03005D8C, 4, "found via pos")
 
     _patch(monkeypatch, step_position=pos, step_saveblock1=sb1,
-           step_location=lambda c, ask, out: None)
+           step_location=lambda c, ask, out, prior=None: None)
     prog = Progress(path, "rom1")
     assert _read(path)["steps"] == []
     runner.run_discovery(None, lambda q: "", "expansion", Found(),

@@ -31,8 +31,7 @@ ANCHORS_ENUM = {
     "Earthquake": "TARGET_FOES_AND_ALLY", "Spikes": "TARGET_OPPONENTS_FIELD", "Helping Hand": "TARGET_ALLY",
     "Haze": "TARGET_FIELD",
 }
-# the kind for an enum target: seats.MOVE_TARGET's bits do not read it (Task 9 adds its reader), so it is no
-# MOVE_TARGET_KINDS member and the doubles preview refuses it until then
+# the kind for an enum target: seats reads it by name (mechanics.target_of), a MOVE_TARGET_KINDS member
 ENUM_KIND = "enum"
 MIN_ANCHORS = 6
 

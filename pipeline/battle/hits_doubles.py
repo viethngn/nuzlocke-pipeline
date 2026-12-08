@@ -18,7 +18,8 @@ from pipeline.battle.conditions import FOE_PREFIXES, YOU_PREFIXES
 from pipeline.battle.field import normalize
 from pipeline.battle.hits import HitTracker, _ask, _names, by_own_move, self_kind, side_of
 from pipeline.rom.tables import TYPE_NAMES
-from pipeline.battle.seats import BATTLER, MOVE_TARGET, POSITIONS as BATTLER_POS, hits
+from pipeline.battle.mechanics import target_of
+from pipeline.battle.seats import BATTLER, POSITIONS as BATTLER_POS, hits, spread
 
 SIDE_POS = {"you": ("left", "right"), "foe": ("foe_left", "foe_right")}
 PREFIXES = sorted(FOE_PREFIXES + YOU_PREFIXES, key=len, reverse=True)
@@ -215,8 +216,8 @@ class FieldHitTracker(HitTracker):
         if v is None or v["turn"] != self.turn or v["source"] != "move" or not v["attacker_pos"] \
                 or v["attacker_pos"] == pos or not (_hp(self._move_before, pos) or 0) > 0 or pos in self._spared:
             return None
-        bits = getattr(_ask(self._move_row, v["move"]), "target", None) or 0
-        if not bits & (MOVE_TARGET["both"] | MOVE_TARGET["foes_and_ally"]) or \
+        bits = target_of(_ask(self._move_row, v["move"]))
+        if not spread(bits) or \
                 BATTLER[pos] not in hits(bits, BATTLER[v["attacker_pos"]], set(range(4))):
             return None
         tgt = snap.get(pos) or {}

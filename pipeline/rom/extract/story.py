@@ -61,9 +61,38 @@ def _first_segment(level: int | None, segments: list[dict]) -> int:
     return next((s["index"] for s in segments if s["cap"] >= level), segments[-1]["index"])
 
 
+def time_of_day(prof) -> dict | None:
+    """`Extracted.time_of_day` for a profile (None: untimed). A broken profile or layout raises: never summed chances."""
+    from pipeline.rom.layout import load_layout
+    from pipeline.rom.tables import from_layout
+    if prof is None or not from_layout(prof):
+        return None
+    L = load_layout(prof)
+    mech, ids = L.mechanics, L.structs["wild_header"]["time_names"]
+    names = {v: k.removeprefix("TIME_").lower() for k, v in ids.items()}
+    times = [names[v] for v in sorted(names)]
+    if not mech.get("time_of_day_encounters"):
+        return None
+    return {"times": times, "fallback": names.get(mech.get("time_of_day_fallback")),
+            "hours": {t: [mech.get(f"{t}_hour_begin"), mech.get(f"{t}_hour_end")] for t in times}}
+
+
+def _time_tables(slots: list, tod: dict | None) -> dict[str, list] | None:
+    """{time: the slots the game uses then} for a timed table: the time's own slots, else the fallback time's, else
+    none (hns src/wild_encounter.c GetTimeOfDayForEncounters: a NULL table falls back to OW_TIME_OF_DAY_FALLBACK, and
+    an empty fallback has no encounter). None for untimed slots."""
+    if not tod or not any("time" in x for x in slots):
+        return None
+    own: dict[str, list] = {}
+    for x in slots:
+        own.setdefault(x.get("time"), []).append(x)
+    return {t: own.get(t) or own.get(tod["fallback"]) or [] for t in tod["times"]}
+
+
 def build_areas(maps, encounters: dict, events: list[dict], confirmed_order: list[str] | None = None,
                 trainers: list[dict] | None = None, segments: list[dict] | None = None,
-                report=None, boss_maps: set[str] | None = None, hm_badges: dict[str, int] | None = None) -> dict:
+                report=None, boss_maps: set[str] | None = None, hm_badges: dict[str, int] | None = None,
+                tod: dict | None = None) -> dict:
     """Group maps by map section. Returns {"order_confirmed", "areas"}.
 
     Each area gets `first_segment` (D-085): the first segment whose cap reaches the highest trainer
@@ -121,17 +150,25 @@ def build_areas(maps, encounters: dict, events: list[dict], confirmed_order: lis
                 for method, info in methods.items():
                     by_map[k].setdefault(method, {"slots": info["slots"]})   # a later variant's table counts too
                     bucket = merged.setdefault(method, {})
+                    # 1.15.2: each time a species appears at, its own table's or the fallback's (_time_tables)
+                    when: dict[int, list] = {}
+                    for t, sl in (_time_tables(info["slots"], tod) or {}).items():
+                        for x in sl:
+                            if t not in when.setdefault(x["species"], []):
+                                when[x["species"]].append(t)
                     for s in info["slots"]:
                         levels += [s["min"], s["max"]]
                         method_min[method] = min(method_min.get(method, 100), s["min"])
                         method_max[method] = max(method_max.get(method, 0), s["max"])
                         cur = bucket.get(s["species"])
                         if cur is None:
-                            bucket[s["species"]] = {"species": s["species"], "species_name": s["species_name"],
-                                                    "min": s["min"], "max": s["max"]}
+                            cur = bucket[s["species"]] = {"species": s["species"], "species_name": s["species_name"],
+                                                          "min": s["min"], "max": s["max"]}
                         else:
                             cur["min"] = min(cur["min"], s["min"])
                             cur["max"] = max(cur["max"], s["max"])
+                        if s["species"] in when:
+                            cur["times"] = sorted({*cur.get("times", ()), *when[s["species"]]}, key=tod["times"].index)
         evs = [e for k in keys for e in ev_by_map.get(k, [])]
         gifts = [e for e in evs if e["type"] == "gift_mon"]
         statics = [e for e in evs if e["type"] == "static_mon"]
@@ -587,7 +624,8 @@ def step_story(ctx) -> None:
     areas = build_areas(ctx.data["maps"], ctx.data["encounters"], ev,
                         prev.get("order") if confirmed else None,
                         trainers=ctx.data["trainers"], segments=out["segments"], report=ctx.report,
-                        boss_maps={k for b in out["bosses"] for k in b["maps"]}, hm_badges=field_move_badges(prof))
+                        boss_maps={k for b in out["bosses"] for k in b["maps"]}, hm_badges=field_move_badges(prof),
+                        tod=time_of_day(prof))
     write_json(ctx.rom_id, "areas", areas)
     ctx.data["areas"] = areas
     if not confirmed:
@@ -607,7 +645,7 @@ def step_story(ctx) -> None:
                          + ": each segment's cap equals its boss's highest level in trainers.json")
     elif table is None and _level_cap_type(prof) == 0:
         ctx.report.not_applicable(
-            "caps vs ROM", "Task 10 (play side: the run's cap rule)",
+            "caps vs ROM", "the run's rules (rules.level_cap over the segments below, D-534)",
             "the engine has no level cap: B_LEVEL_CAP_TYPE is LEVEL_CAP_NONE (engine data mechanics.level_cap_type 0), "
             "so sLevelCapFlagMap is compiled out; a hack's own caps (e.g. a New Game challenge option's tables) are "
             "not extracted")

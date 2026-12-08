@@ -2,6 +2,33 @@
  "source": "Release-v2.0.6 (167aa6d537b109bb229c231ddce4616974c4da71), -DPOKEMON_HNS minus the base expansion/1.15.2 (6798f72e037d4af6d1a797835f3f3f11591f8c1c), -DEMERALD; generated with: python scripts/gen_engine_data.py <src> --game POKEMON_HNS --base <base src> --out <dir>",
  "engine": "pokeemerald-expansion 1.15.2",
  "data": {
+  "battle_config": {
+   "configs": {
+    "B_CRIT_MULTIPLIER": 3,
+    "B_PARALYSIS_SPEED": 3,
+    "B_CONFUSION_SELF_DMG_CHANCE": 3,
+    "B_PARALYZE_ELECTRIC": 3,
+    "B_TOXIC_NEVER_MISS": 3,
+    "B_NEST_BALL_MODIFIER": 3,
+    "B_TIMER_BALL_MODIFIER": 3,
+    "B_DUSK_BALL_MODIFIER": 3,
+    "B_QUICK_BALL_MODIFIER": 3,
+    "B_LURE_BALL_MODIFIER": 3,
+    "B_HEAVY_BALL_MODIFIER": 3,
+    "B_SPORT_BALL_MODIFIER": 3,
+    "B_SAFARI_BALL_MODIFIER": 3,
+    "B_BURN_DAMAGE": 3,
+    "B_MULTIPLE_TARGETS_DMG": 3,
+    "B_BADGE_BOOST": 3
+   },
+   "badge_boost_flags": {
+    "B_FLAG_BADGE_BOOST_ATTACK": 2176,
+    "B_FLAG_BADGE_BOOST_DEFENSE": 2181,
+    "B_FLAG_BADGE_BOOST_SPEED": 2178,
+    "B_FLAG_BADGE_BOOST_SPATK": 2182,
+    "B_FLAG_BADGE_BOOST_SPDEF": 2182
+   }
+  },
   "battle_string_ids": {
    "ids": {
     "STRINGID_WILDPKMNDROPPEDITEM": 696,
@@ -9,6 +36,18 @@
    },
    "placeholders": {
     "B_RIVAL_NAME": 72
+   }
+  },
+  "metatile_behaviors": {
+   "ids": {
+    "MB_BOOKSHELF_GREEN": 129,
+    "MB_SHOP_SHELF_DEPARTMENT": 130,
+    "MB_SHOP_SHELF_DEPARTMENT_FORWARD": 159,
+    "MB_TALL_GRASS_IMPASSABLE_NORTH": 215,
+    "MB_CAVE_IMPASSABLE_NORTH": 216,
+    "MB_HEADBUTT_TREE": 240,
+    "MB_WATER_NORTH_ARROW_WARP": 241,
+    "MB_BRIDGE_OVER_ICE": 242
    }
   },
   "script_cmds": {
@@ -175,6 +214,11 @@
      "slots": 92
     }
    }
+  },
+  "map_layout": {
+   "primary_metatiles": {
+    "2": 640
+   }
   }
  },
  "mechanics": {
@@ -183,6 +227,10 @@
   "system_flags": 2192,
   "combine_bag_pockets": 1,
   "time_of_day_encounters": 1,
-  "time_of_day_fallback": 1
+  "time_of_day_fallback": 1,
+  "day_hour_end": 18,
+  "evening_hour_begin": 18,
+  "evening_hour_end": 19,
+  "night_hour_begin": 19
  }
 }

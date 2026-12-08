@@ -24,7 +24,7 @@ from pipeline.exec.navigator import (_DIRS, COSTLY_TRIGGERS, DELTA, _cond, doubl
                                      trigger_view)
 from pipeline.exec.result import GRASS_HINT, goal_result
 from pipeline.names import norm_words
-from pipeline.rom.field_moves import field_move_badges, field_move_rule
+from pipeline.rom.field_moves import field_move_badges, field_move_rule, field_moves
 from pipeline.run.route import observe_route, plan_route
 from pipeline.state.reader import MAP_OFFSET, Obj
 from pipeline.world import behaviors as B
@@ -38,6 +38,7 @@ from pipeline.world.reach import MACH_BIKE
 GATE_MOVE = {"surf": "Surf", "cut": "Cut", "rock_smash": "Rock Smash", "waterfall": "Waterfall", "dive": "Dive"}
 # gates that need a field-move prompt on the way through
 FIELD_GATES = tuple(GATE_MOVE)
+FIELD_MOVE_POLLS, FIELD_MOVE_CHUNK = 12, 10      # up to 120 frames for a promptless move's object to go
 # what a leg says about the avatar bits (FieldMixin._confirm_surf_bit, _surf_contradiction, walk_to's underwater note):
 # copied to the trip's result
 SURF_KEYS = ("surf_bit_confirmed", "surf_bit_unconfirmed", "surf_bit_unsaved", "surf_bit_contradiction",
@@ -219,6 +220,7 @@ class GateView:
     var: object = lambda n: None                     # game variable n or None when unread (map_var: no temporary one)
     hm_badges: dict[str, int] = field(default_factory=lambda: field_move_badges(None))
     rule: str | None = "hm_in_bag"
+    rules: dict[str, str | None] = field(default_factory=dict)     # per move when the scripts differ (field_moves)
     party_knows: dict[str, bool | None] = field(default_factory=dict)
     party_can: dict[str, bool | None] = field(default_factory=dict)
     trainer_beaten: object = lambda tid: None        # GameState.trainer_beaten: None when not readable
@@ -325,20 +327,21 @@ class GateView:
             return False, f"{move}: badges unknown (profile has no badge flags), not guessing"
         if need not in self.badges:
             return False, f"{move} needs badge {need} (you have {len(self.badges)})"
-        if self.rule != "party_knows":
+        rule = self.rules.get(move, self.rule) if self.rule != "hm_can_learn" else self.rule
+        if rule != "party_knows":
             have = self.hm.get(move)
             if have is None:
                 return False, f"{move}: the TM/HM pocket is unverified or not discovered, so the HM is unknown (not guessing)"
             if not have:
                 return False, f"{move} needs its HM in the bag (not there)"
-        if self.rule == "hm_can_learn":
+        if rule == "hm_can_learn":
             can = self.party_can.get(move)
             if can is None:
                 return False, (f"{move}: the party or extracted/learnsets.json is unread, so whether a member can learn "
                                "it is unknown (not guessing)")
             if not can:
                 return False, f"{move} needs a party member that can learn it (none in the party can)"
-        elif self.rule != "hm_in_bag":
+        elif rule != "hm_in_bag":
             knows = self.party_knows.get(move)
             if knows is None:
                 return False, f"{move}: the party is unread, so whether a member knows it is unknown (not guessing)"
@@ -807,16 +810,18 @@ class TravelMixin:
         from (notes "layouts"). walk_to still steps on the live grid."""
         from pipeline.rom.extract.maps import list_maps
         from pipeline.world.graph import layout_table, map_source
+        from pipeline.world.mapdata import map_format
 
         if self._map_infos is None:
             self._map_infos = list_maps(self.rom, self.profile)
         info = next(m for m in self._map_infos if f"{m.group}.{m.num}" == key)
         lid = self._nav().graph.notes.get("layouts", {}).get(key)
+        fmt = map_format(self.profile)
         if lid is None:
-            return map_source(self.rom, info)
+            return map_source(self.rom, info, fmt=fmt)
         if self._layout_table is None:
-            self._layout_table = layout_table(self.rom, [map_source(self.rom, m) for m in self._map_infos])
-        return map_source(self.rom, info, lid, self._layout_table)
+            self._layout_table = layout_table(self.rom, [map_source(self.rom, m, fmt=fmt) for m in self._map_infos])
+        return map_source(self.rom, info, lid, self._layout_table, fmt)
 
     def _map_world(self, key: str):
         """World of map `key` from the ROM grid: for planning walks on a map the player is not on."""
@@ -877,7 +882,8 @@ class TravelMixin:
             live = None
         return GateView(badges, hm, lambda n: state.flag(n) if read > n // 8 else None, self._nav().flag_setters, keys,
                         {it["id"]: it["name"] for it in items.values() if "id" in it and it.get("name")}, unread,
-                        var=map_var(state), hm_badges=hm_badges, rule=rule, party_knows=knows,
+                        var=map_var(state), hm_badges=hm_badges, rule=rule,
+                        rules=field_moves(self.profile).get("rules") or {}, party_knows=knows,
                         party_can=can,
                         trainer_beaten=state.trainer_beaten, trainer_name=self._trainer_where, live_warps=live)
 
@@ -1624,6 +1630,12 @@ class TravelMixin:
             if gate == "waterfall" and d != "up":
                 # only a surfer facing north is offered Waterfall; any other way onto it, it carries him down
                 return self._cross(nav, edge, s, world, avoid_grass, grass, leg, steps, fight, confirm, detour)
+            if gate == "rock_smash" and d != "present-gone" and not self._no_table(s, "rock_smash"):
+                # a smashed rock may start this map's rock_smash encounter (RockSmashWildEncounter)
+                why = self._encounter_why(s, confirm, "rock_smash")
+                if why and why.startswith("encounter_at_risk"):
+                    return {"status": "interrupted", "reason": "encounter_at_risk", "steps": steps,
+                            "hint": why.partition(":")[2].strip()}
             if d != "present-gone":
                 r = self._field_move(GATE_MOVE[gate], d)
                 r["steps"] = r.get("steps", 0) + steps
@@ -1770,7 +1782,9 @@ class TravelMixin:
 
     def _field_move(self, move: str, direction: str, button: str = "A") -> dict:
         """Face the obstacle, press ``button`` and answer the move's prompt: A on a yes/no only when its text names the
-        move."""
+        move. With no prompt (the move ran at once), done when the move took effect."""
+        s0 = self._state()
+        ahead = (s0.x + DELTA[direction][0], s0.y + DELTA[direction][1]) if direction else None
         r = self.interact(direction, button=button)
         if r["reason"] == "choice_prompt":
             st = self._state()
@@ -1786,6 +1800,18 @@ class TravelMixin:
                     "hint": text or None}
         if r["status"] != "done":
             return r
+        # no prompt: a ROM may run the move at once (H&S data/scripts/field_move_scripts_hns.inc:11, :77, :393). It ran
+        # when the faced object is gone, or Waterfall moved the player
+        for _ in range(FIELD_MOVE_POLLS if direction else 0):     # Dive (on its tile) still asks on every ROM
+            st = self._state()
+            if st.mode == "battle":
+                return {"status": "interrupted", "reason": "battle", "steps": r.get("steps", 0),
+                        "hint": f"{move} ran with no prompt and a wild battle started"}
+            if (st.x, st.y) != (s0.x, s0.y) if move == "Waterfall" else \
+                    not any((o.x, o.y) == ahead for o in st.objects):
+                return {"status": "done", "reason": "field_move", "steps": r.get("steps", 0),
+                        "hint": f"{move} ran with no prompt"}
+            self.client.advance(FIELD_MOVE_CHUNK)
         text = r.get("hint") or ""
         return {"status": "failed", "reason": "field_move_refused", "steps": r.get("steps", 0),
                 "hint": f"no {move} prompt appeared: {text}" if text else f"no {move} prompt appeared"}
