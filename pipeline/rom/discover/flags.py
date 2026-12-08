@@ -94,15 +94,20 @@ def step_flags(c: EmuClient, ask: Ask, out: Found, signature: dict | None,
     sets, clears = list(signature["set"]), list(signature.get("clear", []))
     offs = find_flag_array(blob, sets, clears)
     pickup = ""
-    named = ask(f"The flag signature matches {len(offs)} places in memory. First stand on the same map as an "
-                "item ball lying on the ground (a Poké Ball item not picked up yet), then pick it up with no battle, "
-                "warp or other event in between, then type the item's name as the game showed it "
-                "(or type skip)").strip() if len(offs) > 1 and item_flags else "skip"
+    ready = ask(f"The flag signature matches {len(offs)} places in memory. Stand next to an item ball lying on the "
+                "ground (a Poké Ball item not picked up yet), facing it, on the overworld with no battle, menu or "
+                "text open. Do not pick it up yet. Type ready (or skip)").strip() \
+        if len(offs) > 1 and item_flags else "skip"
+    named = "skip"
+    if ready.lower() not in ("skip", ""):
+        before = _sb1(c, out)       # read now, at the ball: nothing the player did earlier counts as the pickup
+        named = ask("Now pick up that item ball (press A, then close its text) with nothing else in between, "
+                    "then type the item's name as the game showed it (or type skip)").strip()
     if named.lower() not in ("skip", ""):
         after = _sb1(c, out)
         loc = out.symbols.get("sb1.location")
         here = f"{after[loc.addr]}.{after[loc.addr + 1]}" if loc is not None and loc.addr + 1 < len(after) else None
-        hit = pickup_match(blob, after, offs, sets, clears, item_flags, named, here)
+        hit = pickup_match(before, after, offs, sets, clears, item_flags, named, here)
         pickup = (f"of {len(offs)} signature matches, picking up {named!r}" + (f" on map {here}" if here else "")
                   + " set that ball's flag and nothing else at "
                   + (", ".join(f"+0x{o:X} (flag {n})" for o, n in hit.items()) or "none"))
