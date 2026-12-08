@@ -50,6 +50,11 @@ after an hour. A second run resumes from `roms/<id>/onboarding/state.json`: fini
 - **Unsupported base** (for example FireRed): it stops in the `static` phase with "base not supported yet" and
   still writes the report. An Emerald-based engine whose table sizes match no layout file stops there too, with
   "engine not supported: no layout matches" and the sizes it measured.
+- **Expansion version from the header:** a ROM whose RHH header names an expansion version with files in
+  `pipeline/rom/data` (1.9.3, 1.15.2) takes that version's layout, not a size guess. A hack that changes that
+  version's structs (Heart & Soul: SpeciesInfo is 268 bytes) needs `roms/<id>/engine_patch.json` (and
+  `anchors.json` where its extraction asks for one) before `--auto`, made from its source with
+  `scripts/gen_engine_data.py --base`. Without it `nuz tables` misses a table and the stop note says so.
 - **A ROM dir it did not make:** if `roms/<id>/` already has a profile with data (tables or symbols) and no
   `onboarding/state.json`, `--auto` refuses (exit 2) before any phase, so a hand-onboarded ROM such as
   `roms/emerald-us-f3ae0881/` is never rewritten. `--layout` does not go with `--auto` (it picks the layout).

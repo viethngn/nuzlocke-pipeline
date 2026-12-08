@@ -27,7 +27,8 @@ from pipeline.rom.discover import discover
 from pipeline.rom.engine import DATA_DIR
 from pipeline.rom.extract import run_extract
 from pipeline.rom.identify import identify
-from pipeline.rom.layout import LAYOUT_FILES, LayoutSpec
+from pipeline.rom.engine import EXPANSION_LAYOUTS, engine_version
+from pipeline.rom.layout import LAYOUT_FILES, LayoutSpec, engine_of
 from pipeline.rom.onboard import onboard, rom_id_for
 from pipeline.rom.profile import ProfileError, load_profile, save_profile
 from pipeline.rom.tables import discover_tables
@@ -90,7 +91,10 @@ def phase_static(ctx: Ctx) -> bool:
         ctx.state.notes.append(f"static: base not supported yet: {base}")
         return False
     measured: dict = {}
-    picked = pick_layout(RomImage(ctx.rom_path), measured)
+    with open(ctx.rom_path, "rb") as f:
+        eng = engine_of(f.read(0x1000))
+    # the RHH header names the expansion version: its layout, not a stride guess (1.15.2's structs differ from 1.9.3's)
+    picked = (eng[0], EXPANSION_LAYOUTS[engine_version(eng[1])]) if eng else pick_layout(RomImage(ctx.rom_path), measured)
     if picked is None:
         ctx.state.notes.append(f"static: engine not supported: no layout matches (strides found per layout: "
                                f"{measured})")
@@ -104,13 +108,17 @@ def phase_static(ctx: Ctx) -> bool:
         ctx.state.notes.append(f"static: profile layout {prof.layout} differs from the picked {picked[0]}: remove "
                                f"roms/{ctx.rom_id}/profile.json or fix the layout")
         return False
-    ctx.state.notes.append(f"static: layout {picked[0]} ({picked[1]})")
+    ctx.state.notes.append(f"static: layout {picked[0]} ({picked[1]})" + (f", engine {eng[1]} from the ROM header"
+                                                                          if eng else ""))
     for name, fn, args in (("nuz onboard", _onboard, (ctx.rom_path, picked[0])),
                            ("nuz tables", cmd_tables, (argparse.Namespace(rom_id=ctx.rom_id, json=False),)),
                            ("nuz extract", run_extract, (ctx.rom_id, None))):
         code, out = _quiet(fn, *args)
         if code != 0:
-            ctx.state.notes.append(f"static: {name} exited {code}:\n{out}")
+            hint = (f"\n(this ROM is built on {eng[1]}: a hack that changes its structs needs "
+                    f"roms/{ctx.rom_id}/engine_patch.json first, made from its source by scripts/gen_engine_data.py "
+                    "--base)" if eng and not (paths.rom_dir(ctx.rom_id) / "engine_patch.json").exists() else "")
+            ctx.state.notes.append(f"static: {name} exited {code}:\n{out}{hint}")
             return False
     return True
 
