@@ -29,6 +29,7 @@ from pipeline.emu.client import EmuClient
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.discover.battle import UI_WAIT, _byte, _cands, _cycle, _is_rom, _tap
 from pipeline.rom.discover.core import Ask, Found
+from pipeline.rom.discover.dialogue import _wait_printed
 
 ENTER_POLLS = 12
 FORGET_SYMBOL = "gMoveForgetCursor"
@@ -186,8 +187,9 @@ def _forget_screen(c: EmuClient, out: Found, gm, over, bat, *, field: bool) -> b
                 out.pending["move_forget"] = "'Stop trying to teach' came up after the first A; nothing more pressed"
                 return False
             if _field_yes_no(c, out) is None:                      # the YES/NO closed: "Which move should be forgotten?" (a
-                pressed = True                                     # ROM string, not in gStringVar4) waits for A: once
-                _tap(c, "A", 90)
+                pressed = True                                     # ROM string, not in gStringVar4) waits for A: once,
+                _wait_printed(c)                                   # after it has printed (an A while it prints is spent
+                _tap(c, "A", 90)                                   # on the text, live vanilla Emerald, D-548)
         c.advance(UI_WAIT)
     if forget is None:
         out.pending["move_forget"] = "callback2 did not leave the prompt's screen after Yes; nothing more pressed"

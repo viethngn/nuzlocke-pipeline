@@ -39,7 +39,8 @@ One command takes a ROM to play-ready. Python does the steps. An AI agent CLI an
 It runs these phases in order: `static` (base check, layout pick, `onboard`, `tables`, `extract`), `launch`
 (starts mGBA on the test run), `intro` (the agent plays to the overworld), `discover`, `story_order` (the agent
 orders the areas from `roms/<id>/docs/`), `doctor` (runs the steps doctor names until the play tools are ready,
-two attempts each; a step that found nothing is noted with its reason) and `report`. Each agent call times out
+two attempts each; a step that found nothing is noted with its reason; a step that asks nothing and finds the
+game elsewhere has the agent set its state up, then runs again in the same attempt) and `report`. Each agent call times out
 after an hour. A second run resumes from `roms/<id>/onboarding/state.json`: finished phases are not redone.
 
 - **Test run only.** It plays on run `autoboard-1`, story `pipeline-tests`. Cheats are allowed only there. If a

@@ -277,7 +277,8 @@ current: update it at the end of each play session or fix round.
   `not_discovered` screen may be got through with `press_buttons`; leave no unrelated prompt open, D-515).
   Each agent call's transcript: `roms/<id>/onboarding/calls/<n>-<kind>.txt`. `phase_doctor` (driver.py) loops
   `doctor.diagnose` until every play tool is ready (`dev_*` tools and `unverified` items never block): each named
-  discover step runs `--only` with the agent told the row's `when`, two attempts per step (`State.attempts`
+  discover step runs `--only` with the agent told the row's `when` (a step that asks nothing and finds nothing gets
+  `SETUP_ASK`, then one more run in the same attempt, D-549), two attempts per step (`State.attempts`
   `doctor:<step>`; a step that returns without finding anything, status pending or skipped in `discovery.json`, is
   noted "attempt N found nothing: <reason>", not "done", D-515), and each `nuz extract`/`nuz tables` fix runs once (D-509); a tool missing only what no step
   fills (`doctor.NO_STEP` except `mechanics:engine`, `report.needs_person`) is not waited on (D-513). `report.py`: `write_report` writes the
