@@ -578,7 +578,7 @@ def test_lookups_use_the_shared_rules_engine(monkeypatch, tmp_path):
     monkeypatch.setattr(engine_mod, "RulesEngine", lambda *a: pytest.fail("folded the event log afresh"))
     shared = NS(ledger="L", rules="R")
     monkeypatch.setattr(mcp_server, "_recorder", lambda: NS(engine=shared))
-    _, ledger, state, rules, _, _ = mcp_server._lookup_env()
+    _, ledger, state, rules, *_ = mcp_server._lookup_env()
     assert (ledger, rules, state) == ("L", "R", None)
 
 

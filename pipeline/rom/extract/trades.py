@@ -11,6 +11,7 @@ from __future__ import annotations
 import struct
 
 from pipeline.rom.extract.vars import POOL_REACH, special_vars_table
+from pipeline.rom.tables import from_layout
 
 INGAME_TRADE_SIZE = 60
 NICKNAME_BYTES = 13
@@ -24,13 +25,14 @@ _EXP_TRADE = {"size": INGAME_TRADE_SIZE, "nickname_len": NICKNAME_BYTES, "specie
               "requested_species": REQUESTED_OFF}
 
 
-def _entries(rom, t: int, n_species: int, L: dict = _EXP_TRADE) -> list[dict]:
-    """The valid entries from t on: both species ids in 1..n_species - 1, a terminated nickname, an OT id that is not 0."""
+def _entries(rom, t: int, n_species: int, L: dict = _EXP_TRADE, gifts: bool = False) -> list[dict]:
+    """The valid entries from t on: both species ids in 1..n_species - 1, a terminated nickname, an OT id that is not 0.
+    `gifts` (1.15.2 on): a requested species 0 is valid too (H&S gives entries 12-15 with SPECIES_NONE requested)."""
     out = []
     while len(out) < MAX_TRADES and rom.contains(t, L["size"]):
         species, requested = rom.u16(t + L["species"]), rom.u16(t + L["requested_species"])
         ot_id = rom.u32(t + L["ot_id"])
-        if not (0 < species < n_species and 0 < requested < n_species and ot_id
+        if not (0 < species < n_species and (gifts or 0 < requested) and requested < n_species and ot_id
                 and 0xFF in rom.bytes_at(t, L["nickname_len"])):
             break
         out.append({"index": len(out), "species": species, "ot_id": ot_id, "requested_species": requested})
@@ -91,7 +93,7 @@ def find_ingame_trades(rom, profile) -> dict:
             for q in range(max(0, pos - POOL_REACH), min(len(data) - 3, pos + POOL_REACH + 4), 4):
                 t = rom.u32(0x08000000 + q)
                 if t % 4 == 0 and rom.contains(t, INGAME_TRADE_SIZE) and t not in found \
-                        and (got := _entries(rom, t, n_species)):
+                        and (got := _entries(rom, t, n_species, gifts=from_layout(profile))):
                     found[t] = got
         pos = data.find(needle, pos + 1)
     if len(found) != 1:
@@ -111,6 +113,12 @@ def step_trades(ctx) -> None:
     vanilla = ctx.profile.layout == "vanilla"
     got = (find_ingame_trades_vanilla if vanilla else find_ingame_trades)(ctx.rom, ctx.profile)
     ok = "not_found" not in got
+    if not ok and "gSaveBlock1Ptr" not in ctx.profile.symbols and not vanilla:
+        ctx.report.not_applicable("in-game trade table from GetInGameTradeSpeciesInfo's pool",
+                                  "live discover: `nuz discover <rom-id> --only saveblock` (gSaveBlock1Ptr)",
+                                  f"{got['not_found']} (live discovery); a trade is judged as before (a loan)")
+        write_json(ctx.rom_id, "trades", got)
+        return
     ctx.report.check("in-game trade table " + ("sIngameTrades" if vanilla else "from GetInGameTradeSpeciesInfo's pool"), ok,
                      "; ".join(got["evidence"]) if ok else f"{got['not_found']}; a trade is judged as before (a loan)")
     write_json(ctx.rom_id, "trades", got)

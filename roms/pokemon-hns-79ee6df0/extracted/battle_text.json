@@ -1,0 +1,479 @@
+{
+ "table": {
+  "addr": "0x08477838",
+  "start": 0,
+  "count": 698
+ },
+ "strings": {
+  "STRINGID_PKMNGAINEDEXP": "{B_BUFF1} gained{B_BUFF2} {B_BUFF3} Exp. Points!\\p",
+  "STRINGID_PKMNGREWTOLV": "{B_BUFF1} grew to Lv. {B_BUFF2}!\\p",
+  "STRINGID_TRYTOLEARNMOVE1": "{B_BUFF1} wants to learn the move {B_BUFF2}.\\p",
+  "STRINGID_TRYTOLEARNMOVE3": "Should another move be forgotten and replaced with {B_BUFF2}?",
+  "STRINGID_STOPLEARNINGMOVE": "Do you want to give up on having {B_BUFF1} learn {B_BUFF2}?",
+  "STRINGID_USENEXTPKMN": "Use next Pokémon?",
+  "STRINGID_ENEMYABOUTTOSWITCHPKMN": "{B_TRAINER1_NAME_WITH_CLASS} is about to send out {B_BUFF2}.\\pWill you switch your Pokémon?",
+  "STRINGID_GIVENICKNAMECAPTURED": "Would you like to give {B_DEF_NAME} a nickname?",
+  "STRINGID_PKMNDATAADDEDTODEX": "{B_DEF_NAME}'s data has been added to the Pokédex!\\p",
+  "STRINGID_NOPPLEFT": "There's no PP left for this move!\\p",
+  "STRINGID_BUTNOPPLEFT": "But there was no PP left for the move!",
+  "STRINGID_PKMNHASNOMOVESLEFT": "{B_ATK_NAME_WITH_PREFIX} has no moves left that it can use!\\p",
+  "STRINGID_PKMNMOVEISDISABLED": "{B_ATK_NAME_WITH_PREFIX}'s {B_CURRENT_MOVE} is disabled!\\p",
+  "STRINGID_PKMNCANTUSEMOVETORMENT": "{B_ATK_NAME_WITH_PREFIX} can't use the same move twice in a row due to the torment!\\p",
+  "STRINGID_PKMNCANTUSEMOVETAUNT": "{B_ATK_NAME_WITH_PREFIX} can't use {B_CURRENT_MOVE} after the taunt!\\p",
+  "STRINGID_PKMNCANTUSEMOVESEALED": "{B_ATK_NAME_WITH_PREFIX} can't use its sealed {B_CURRENT_MOVE}!\\p",
+  "STRINGID_GRAVITYPREVENTSUSAGE": "{B_ATK_NAME_WITH_PREFIX} can't use {B_CURRENT_MOVE} because of gravity!\\p",
+  "STRINGID_PKMNCANTUSEMOVETHROATCHOP": "The effects of Throat Chop prevent {B_ATK_NAME_WITH_PREFIX2} from using certain moves!\\p",
+  "STRINGID_BUTPOKEMONCANTUSETHEMOVE": "But {B_ATK_NAME_WITH_PREFIX2} can't use the move!",
+  "STRINGID_BUTHOOPACANTUSEIT": "But {B_ATK_NAME_WITH_PREFIX2} can't use it the way it is now!",
+  "STRINGID_POKEMONCANNOTUSEMOVE": "{B_ATK_NAME_WITH_PREFIX} cannot use {B_CURRENT_MOVE}!",
+  "STRINGID_BELCHCANTSELECT": "{B_ATK_NAME_WITH_PREFIX} hasn't eaten any held Berries, so it can't possibly belch!\\p",
+  "STRINGID_CURRENTMOVECANTSELECT": "{B_BUFF1} cannot be used!\\p",
+  "STRINGID_PKMNGOTENCORE": "{B_DEF_NAME_WITH_PREFIX} must do an encore!",
+  "STRINGID_PKMNENCOREENDED": "{B_SCR_ACTIVE_NAME_WITH_PREFIX} ended its encore!",
+  "STRINGID_PLAYERWHITEOUT": "You have no more Pokémon that can fight!\\p",
+  "STRINGID_GOTAWAYSAFELY": "You got away safely!\\p",
+  "STRINGID_WILDPKMNFLED": "The wild {B_BUFF1} fled!",
+  "STRINGID_PKMNFLEDFROMBATTLE": "{B_ATK_NAME_WITH_PREFIX} fled from battle!",
+  "STRINGID_PKMNFLEDUSINGITS": "{B_ATK_NAME_WITH_PREFIX} fled using its {B_LAST_ITEM}!\\p",
+  "STRINGID_PKMNFLEDUSING": "{B_ATK_NAME_WITH_PREFIX} fled using {B_ATK_ABILITY}!\\p",
+  "STRINGID_PLAYERDEFEATEDTRAINER1": "You defeated {B_TRAINER1_NAME_WITH_CLASS}!\\p",
+  "STRINGID_TWOENEMIESDEFEATED": "You defeated {B_TRAINER1_NAME_WITH_CLASS} and {B_TRAINER2_NAME_WITH_CLASS}!\\p",
+  "STRINGID_DEFEATEDOPPONENTBYREFEREE": "{B_PLAYER_MON1_NAME} defeated the opponent {B_OPPONENT_MON1_NAME} in a REFEREE's decision!",
+  "STRINGID_PLAYERGOTMONEY": "You got ¥{B_BUFF1} for winning!\\p",
+  "STRINGID_SUPEREFFECTIVE": "It's super effective!",
+  "STRINGID_PKMNABSORBEDNUTRIENTS": "{B_ATK_NAME_WITH_PREFIX} absorbed nutrients with its roots!",
+  "STRINGID_AQUARINGHEAL": "A veil of water restored {B_ATK_NAME_WITH_PREFIX2}'s HP!",
+  "STRINGID_PKMNSITEMRESTOREDHPALITTLE": "{B_SCR_ACTIVE_NAME_WITH_PREFIX} restored a little HP using its {B_LAST_ITEM}!",
+  "STRINGID_PKMNSXRESTOREDHPALITTLE2": "{B_ATK_NAME_WITH_PREFIX}'s {B_ATK_ABILITY} restored its HP a little!",
+  "STRINGID_PKMNRESTOREDHPUSING": "{B_SCR_ACTIVE_NAME_WITH_PREFIX} restored HP using its {B_SCR_ACTIVE_ABILITY}!",
+  "STRINGID_PKMNSITEMRESTOREDHEALTH": "{B_SCR_ACTIVE_NAME_WITH_PREFIX} restored its health using its {B_LAST_ITEM}!",
+  "STRINGID_PKMNLOAFING": "{B_ATK_NAME_WITH_PREFIX} is loafing around!",
+  "STRINGID_PKMNMUSTRECHARGE": "{B_ATK_NAME_WITH_PREFIX} must recharge!",
+  "STRINGID_PKMNREGAINEDHEALTH": "{B_DEF_NAME_WITH_PREFIX}'s HP was restored.",
+  "STRINGID_PKMNSLEPTHEALTHY": "{B_ATK_NAME_WITH_PREFIX} slept and restored its HP!",
+  "STRINGID_ATTACKERFAINTED": "{B_SCR_ACTIVE_NAME_WITH_PREFIX} fainted!\\p",
+  "STRINGID_TARGETFAINTED": "{B_SCR_ACTIVE_NAME_WITH_PREFIX} fainted!\\p",
+  "STRINGID_PLAYERWHITEOUT2": "You panicked and dropped ¥{B_BUFF1}…",
+  "STRINGID_PLAYERPAIDPRIZEMONEY": "You gave ¥{B_BUFF1} to the winner…",
+  "STRINGID_PLAYERLOSTTOENEMYTRAINER": null
+ },
+ "other": {
+  "pool.0x084759DD": {
+   "addr": "0x084759DD",
+   "template": "a move"
+  },
+  "pool.0x08476684": {
+   "addr": "0x08476684",
+   "template": "The GHOST appeared!\\pDarn!\nThe GHOST can't be ID'd!\\p"
+  },
+  "pool.0x084766B8": {
+   "addr": "0x084766B8",
+   "template": "{B_TRAINER1_NAME_WITH_CLASS} sent out {B_OPPONENT_MON1_NAME}!\\p{B_TRAINER2_NAME_WITH_CLASS} sent out {B_OPPONENT_MON2_NAME}!"
+  },
+  "pool.0x084766D8": {
+   "addr": "0x084766D8",
+   "template": "{B_TRAINER1_NAME_WITH_CLASS} withdrew {B_BUFF1}!"
+  },
+  "pool.0x084766E8": {
+   "addr": "0x084766E8",
+   "template": "{B_LINK_OPPONENT1_NAME} sent out {B_BUFF1}!"
+  },
+  "pool.0x084766F8": {
+   "addr": "0x084766F8",
+   "template": "{B_ATK_NAME_WITH_PREFIX} used {B_BUFF3}!"
+  },
+  "pool.0x08476704": {
+   "addr": "0x08476704",
+   "template": "You defeated {B_LINK_OPPONENT1_NAME} and {B_LINK_OPPONENT2_NAME}!"
+  },
+  "pool.0x0847671C": {
+   "addr": "0x0847671C",
+   "template": "You are challenged by {B_TRAINER1_NAME_WITH_CLASS}!\\p"
+  },
+  "pool.0x08476738": {
+   "addr": "0x08476738",
+   "template": "You are challenged by {B_LINK_OPPONENT1_NAME}!\\p"
+  },
+  "pool.0x08476754": {
+   "addr": "0x08476754",
+   "template": "{B_PARTNER_NAME_WITH_CLASS} sent out {B_PLAYER_MON2_NAME}!"
+  },
+  "pool.0x08476764": {
+   "addr": "0x08476764",
+   "template": "{B_BUFF1}, come back!"
+  },
+  "pool.0x08476774": {
+   "addr": "0x08476774",
+   "template": "{B_TRAINER1_NAME_WITH_CLASS} sent out {B_OPPONENT_MON1_NAME}!"
+  },
+  "pool.0x08476784": {
+   "addr": "0x08476784",
+   "template": "You are challenged by {B_LINK_OPPONENT1_NAME} and {B_LINK_OPPONENT2_NAME}!\\p"
+  },
+  "pool.0x084767A8": {
+   "addr": "0x084767A8",
+   "template": "{B_TRAINER2_NAME_WITH_CLASS} sent out {B_BUFF1}!"
+  },
+  "pool.0x084767B8": {
+   "addr": "0x084767B8",
+   "template": "You are challenged by {B_LINK_OPPONENT1_NAME}!"
+  },
+  "pool.0x084767D4": {
+   "addr": "0x084767D4",
+   "template": "{B_LINK_PARTNER_NAME} sent out {B_LINK_PLAYER_MON1_NAME}!"
+  },
+  "pool.0x084767E4": {
+   "addr": "0x084767E4",
+   "template": "You are challenged by {B_LINK_OPPONENT1_NAME} and {B_LINK_OPPONENT2_NAME}!"
+  },
+  "pool.0x08476808": {
+   "addr": "0x08476808",
+   "template": "You encountered a wild {B_OPPONENT_MON1_NAME}!\\p"
+  },
+  "pool.0x08476824": {
+   "addr": "0x08476824",
+   "template": "Wild {B_OPPONENT_MON1_NAME} appeared!\nRun? Press .\\p"
+  },
+  "pool.0x08476848": {
+   "addr": "0x08476848",
+   "template": "Wild {B_OPPONENT_MON1_NAME} appeared!\nRun? ++\\p"
+  },
+  "pool.0x0847686C": {
+   "addr": "0x0847686C",
+   "template": "You encountered a wild {B_OPPONENT_MON1_NAME}!"
+  },
+  "pool.0x0847688C": {
+   "addr": "0x0847688C",
+   "template": "Oh! A wild {B_OPPONENT_MON1_NAME} and {B_OPPONENT_MON2_NAME} appeared!\\p"
+  },
+  "pool.0x084768AC": {
+   "addr": "0x084768AC",
+   "template": "You encountered a wild {B_OPPONENT_MON1_NAME}!\\p"
+  },
+  "pool.0x084768C8": {
+   "addr": "0x084768C8",
+   "template": "The GHOST appeared!\\p"
+  },
+  "pool.0x084768E0": {
+   "addr": "0x084768E0",
+   "template": "Go! {B_PLAYER_MON1_NAME}!"
+  },
+  "pool.0x084768E8": {
+   "addr": "0x084768E8",
+   "template": "Go! {B_BUFF1}!"
+  },
+  "pool.0x084768F0": {
+   "addr": "0x084768F0",
+   "template": "{B_LINK_OPPONENT1_NAME} sent out {B_LINK_OPPONENT_MON1_NAME}! {B_LINK_OPPONENT2_NAME} sent out {B_LINK_OPPONENT_MON2_NAME}!"
+  },
+  "pool.0x08476910": {
+   "addr": "0x08476910",
+   "template": "{B_LINK_OPPONENT1_NAME} sent out {B_OPPONENT_MON1_NAME} and {B_OPPONENT_MON2_NAME}!"
+  },
+  "pool.0x08476928": {
+   "addr": "0x08476928",
+   "template": "{B_TRAINER1_NAME_WITH_CLASS} sent out {B_OPPONENT_MON1_NAME} and {B_OPPONENT_MON2_NAME}!"
+  },
+  "pool.0x08476940": {
+   "addr": "0x08476940",
+   "template": "{B_LINK_OPPONENT1_NAME} fled!"
+  },
+  "pool.0x08476950": {
+   "addr": "0x08476950",
+   "template": "{B_PARTNER_NAME_WITH_CLASS} sent out {B_PLAYER_MON1_NAME}! Go, {B_PLAYER_MON2_NAME}!"
+  },
+  "pool.0x08476968": {
+   "addr": "0x08476968",
+   "template": "{B_LINK_PARTNER_NAME} sent out {B_LINK_PLAYER_MON2_NAME}! Go! {B_LINK_PLAYER_MON1_NAME}!"
+  },
+  "pool.0x08476980": {
+   "addr": "0x08476980",
+   "template": "{B_PARTNER_NAME_WITH_CLASS} sent out {B_PLAYER_MON2_NAME}! Go, {B_PLAYER_MON1_NAME}!"
+  },
+  "pool.0x08476998": {
+   "addr": "0x08476998",
+   "template": "Go! {B_PLAYER_MON1_NAME} and {B_PLAYER_MON2_NAME}!"
+  },
+  "pool.0x084769A8": {
+   "addr": "0x084769A8",
+   "template": "{B_LINK_PARTNER_NAME} sent out {B_LINK_PLAYER_MON1_NAME}! Go! {B_LINK_PLAYER_MON2_NAME}!"
+  },
+  "pool.0x084769C0": {
+   "addr": "0x084769C0",
+   "template": "{B_LINK_OPPONENT1_NAME} sent out {B_OPPONENT_MON1_NAME}!"
+  },
+  "pool.0x084769D0": {
+   "addr": "0x084769D0",
+   "template": "{B_LINK_OPPONENT1_NAME} withdrew {B_BUFF1}!"
+  },
+  "pool.0x084769FC": {
+   "addr": "0x084769FC",
+   "template": "{B_PARTNER_NAME_WITH_CLASS} withdrew {B_PLAYER_MON1_NAME}!"
+  },
+  "pool.0x08476A0C": {
+   "addr": "0x08476A0C",
+   "template": "{B_LINK_OPPONENT2_NAME} withdrew {B_BUFF1}!"
+  },
+  "pool.0x08476A1C": {
+   "addr": "0x08476A1C",
+   "template": "{B_LINK_PARTNER_NAME} withdrew {B_LINK_PLAYER_MON2_NAME}!"
+  },
+  "pool.0x08476A2C": {
+   "addr": "0x08476A2C",
+   "template": "OK, {B_BUFF1}! Come back!"
+  },
+  "pool.0x08476A40": {
+   "addr": "0x08476A40",
+   "template": "Good job, {B_BUFF1}! Come back!"
+  },
+  "pool.0x08476A5C": {
+   "addr": "0x08476A5C",
+   "template": "{B_BUFF1}, that's enough! Come back!"
+  },
+  "pool.0x08476A7C": {
+   "addr": "0x08476A7C",
+   "template": "You are challenged by {B_TRAINER1_NAME_WITH_CLASS} and {B_TRAINER2_NAME_WITH_CLASS}!\\p"
+  },
+  "pool.0x08476AA0": {
+   "addr": "0x08476AA0",
+   "template": "You're in charge, {B_BUFF1}!"
+  },
+  "pool.0x08476AB8": {
+   "addr": "0x08476AB8",
+   "template": "You lost to {B_LINK_OPPONENT1_NAME} and {B_LINK_OPPONENT2_NAME}!"
+  },
+  "pool.0x08476AD0": {
+   "addr": "0x08476AD0",
+   "template": "You battled to a draw against {B_LINK_OPPONENT1_NAME} and {B_LINK_OPPONENT2_NAME}!"
+  },
+  "pool.0x08476B18": {
+   "addr": "0x08476B18",
+   "template": "{B_LINK_PARTNER_NAME} withdrew {B_LINK_PLAYER_MON1_NAME}!"
+  },
+  "pool.0x08476B28": {
+   "addr": "0x08476B28",
+   "template": "{B_TRAINER1_NAME_WITH_CLASS} sent out {B_BUFF1}!"
+  },
+  "pool.0x08476B38": {
+   "addr": "0x08476B38",
+   "template": "{B_LINK_OPPONENT1_NAME} and {B_LINK_OPPONENT2_NAME} fled!"
+  },
+  "pool.0x08476B4C": {
+   "addr": "0x08476B4C",
+   "template": "{B_TRAINER2_NAME_WITH_CLASS} withdrew {B_BUFF1}!"
+  },
+  "pool.0x08476B5C": {
+   "addr": "0x08476B5C",
+   "template": "{B_PARTNER_NAME_WITH_CLASS} withdrew {B_PLAYER_MON2_NAME}!"
+  },
+  "pool.0x08476B6C": {
+   "addr": "0x08476B6C",
+   "template": "{B_PARTNER_NAME_WITH_CLASS} sent out {B_PLAYER_MON1_NAME}!"
+  },
+  "pool.0x08476B7C": {
+   "addr": "0x08476B7C",
+   "template": "{B_LINK_OPPONENT2_NAME} sent out {B_OPPONENT_MON2_NAME}!"
+  },
+  "pool.0x08476B80": {
+   "addr": "0x08476B80",
+   "template": "ent out {B_OPPONENT_MON2_NAME}!"
+  },
+  "pool.0x08476B8C": {
+   "addr": "0x08476B8C",
+   "template": "{B_LINK_PARTNER_NAME} sent out {B_LINK_PLAYER_MON2_NAME}!"
+  },
+  "pool.0x08476B9C": {
+   "addr": "0x08476B9C",
+   "template": "Go for it, {B_BUFF1}!"
+  },
+  "pool.0x08476BAC": {
+   "addr": "0x08476BAC",
+   "template": "Your opponent's weak! Get 'em, {B_BUFF1}!"
+  }
+ },
+ "phrase_check": {
+  "field.weather_start.it started to rain": true,
+  "field.weather_start.a downpour started": true,
+  "field.weather_start.made it rain": true,
+  "field.weather_start.sunlight got bright": false,
+  "field.weather_start.a sandstorm brewed": false,
+  "field.weather_start.a sandstorm kicked up": true,
+  "field.weather_start.started to hail": true,
+  "field.weather_start.started to snow": true,
+  "field.weather_start.sunlight turned extremely harsh": false,
+  "field.weather_start.heavy rain began to fall": true,
+  "field.weather_start.mysterious air current is protecting": false,
+  "field.weather_continue.rain continues to fall": true,
+  "field.weather_continue.the downpour continues": true,
+  "field.weather_continue.the sunlight is strong": true,
+  "field.weather_continue.the sandstorm rages": false,
+  "field.weather_continue.it is raining": false,
+  "field.weather_continue.sandstorm is raging": false,
+  "field.weather_continue.hail continues to fall": false,
+  "field.weather_continue.snow continues to fall": true,
+  "field.weather_suppressed.the effects of weather disappeared": false,
+  "field.weather_end.the rain stopped": true,
+  "field.weather_end.the sunlight faded": true,
+  "field.weather_end.the sandstorm subsided": true,
+  "field.weather_end.the hail stopped": true,
+  "field.weather_end.the snow stopped": true,
+  "field.weather_end.extreme sunlight faded": false,
+  "field.weather_end.heavy rain has lifted": true,
+  "field.weather_end.strong winds have dissipated": false,
+  "field.terrain_start.electric current runs across": false,
+  "field.terrain_start.grass grew to cover": false,
+  "field.terrain_start.mist swirled about": false,
+  "field.terrain_start.the battlefield got weird": true,
+  "field.terrain_end.the electricity disappeared": false,
+  "field.terrain_end.the grass disappeared": false,
+  "field.terrain_end.the mist disappeared": false,
+  "field.terrain_end.the weirdness disappeared": false,
+  "field.terrain_end.the terrain returned to normal": false,
+  "field.screen_start.reflect": false,
+  "field.screen_start.light screen": false,
+  "field.screen_start.party is covered by a veil": false,
+  "field.screen_start.shrouded in mist": false,
+  "field.screen_start.tailwind blew from behind": false,
+  "field.screen_end.no longer protected by safeguard": false,
+  "field.screen_end.tailwind petered out": false,
+  "field.screen_end.wore off": true,
+  "field.screen_end.stopped working": false,
+  "field.clear_screens.all screens on the field were cleansed": false,
+  "field.trick_start.twisted the dimensions": false,
+  "field.trick_start.the dimensions were twisted": false,
+  "field.trick_end.twisted dimensions returned to normal": false,
+  "conditions.leech_seed.was seeded!": true,
+  "conditions.leech_seed.health is sapped by leech seed": false,
+  "conditions.taunt.fell for the taunt!": false,
+  "conditions.encore.got an encore!": false,
+  "conditions.torment.was subjected to torment!": true,
+  "conditions.torment.is tormented!": true,
+  "conditions.infatuation.fell in love!": true,
+  "conditions.infatuation.is in love with": false,
+  "conditions.infatuation.fell in love from the": false,
+  "conditions.confusion.became confused!": false,
+  "conditions.confusion.became confused due to fatigue": false,
+  "conditions.confusion.is confused!": false,
+  "conditions.uproar.caused an uproar!": false,
+  "conditions.uproar.is making an uproar!": false,
+  "conditions.drowsy.drowsy!": true,
+  "conditions.cant_escape.can't escape now!": false,
+  "conditions.octolock.can no longer escape because of": false,
+  "conditions.cant_escape.can no longer escape because of": false,
+  "conditions.no_retreat.can no longer escape because it used": false,
+  "conditions.bound.was squeezed by": true,
+  "conditions.bound.got trapped by a snap trap": false,
+  "conditions.bound.was trapped in the vortex": false,
+  "conditions.bound.was trapped by sand tomb": false,
+  "conditions.bound.was wrapped by": false,
+  "conditions.bound.clamped": false,
+  "conditions.bound.has been afflicted with an infestation": false,
+  "conditions.bound.became trapped by swirling magma": false,
+  "conditions.curse.laid a curse on": false,
+  "conditions.curse.is afflicted by the curse!": false,
+  "conditions.nightmare.fell into a nightmare!": false,
+  "conditions.nightmare.is locked in a nightmare!": false,
+  "conditions.substitute.made a substitute!": false,
+  "conditions.substitute.already has a substitute!": false,
+  "conditions.ingrain.planted its roots!": true,
+  "conditions.ingrain.absorbed nutrients with its roots": false,
+  "conditions.aqua_ring.veil of water!": true,
+  "conditions.salt_cure.is being salt cured!": true,
+  "conditions.syrup_bomb.got covered in sticky syrup!": false,
+  "conditions.focus_energy.is getting pumped!": false,
+  "conditions.gastro_acid.ability was suppressed!": false,
+  "conditions.smack_down.fell straight down!": false,
+  "conditions.magnet_rise.levitated on electromagnetism!": false,
+  "conditions.telekinesis.was hurled into the air!": false,
+  "conditions.heal_block.was prevented from healing!": true,
+  "conditions.embargo.can't use items anymore!": false,
+  "conditions.charge.began charging power!": false,
+  "conditions.laser_focus.concentrated intensely!": true,
+  "conditions.throat_chop.due to throat chop!": false,
+  "conditions.power_trick.switched its attack and defense!": false,
+  "conditions.imprison.sealed the opponent's move(s)!": false,
+  "conditions.bide.is storing energy!": false,
+  "conditions.destiny_bond.is trying to take its foe with it!": false,
+  "conditions.tar_shot.became weaker to fire!": true,
+  "conditions.transformed.transformed into": false,
+  "conditions.foresight.was identified!": false,
+  "conditions.foresight.identified": false,
+  "conditions.taunt.shook off the taunt!": false,
+  "conditions.taunt.wore off": true,
+  "conditions.encore.encore ended!": false,
+  "conditions.encore.wore off": true,
+  "conditions.disable.is disabled no more!": false,
+  "conditions.torment.tormented no more!": false,
+  "conditions.infatuation.got over its infatuation!": true,
+  "conditions.confusion.snapped out of confusion!": false,
+  "conditions.uproar.calmed down.": true,
+  "conditions.heal_block.cured of its heal block!": true,
+  "conditions.heal_block.wore off": true,
+  "conditions.embargo.can use items again!": true,
+  "conditions.throat_chop.can use sound-based moves again!": true,
+  "conditions.telekinesis.freed from the telekinesis!": true,
+  "conditions.magnet_rise.wore off": true,
+  "conditions.bound.was freed from": false,
+  "conditions.bound.got free of": true,
+  "conditions.leech_seed.shed leech seed!": false,
+  "conditions.leech_seed.got free of": true,
+  "conditions.substitute.substitute faded!": false,
+  "conditions.bide.unleashed energy!": false,
+  "conditions.drowsy.fell asleep!": true,
+  "conditions.drowsy.went to sleep!": false,
+  "conditions.nightmare.woke up!": true,
+  "conditions.spikes.spikes were scattered all around": false,
+  "conditions.toxic_spikes.poison spikes were scattered": false,
+  "conditions.stealth_rock.pointed stones float in the air": true,
+  "conditions.sticky_web.a sticky web spreads out": false,
+  "conditions.steelsurge.sharp-pointed steel floats": false,
+  "conditions.spikes.spikes disappeared from the ground": false,
+  "conditions.toxic_spikes.poison spikes disappeared": true,
+  "conditions.stealth_rock.pointed stones disappeared": true,
+  "conditions.sticky_web.sticky web has disappeared": true,
+  "conditions.steelsurge.sharp steel disappeared": false,
+  "conditions.spikes.blew away spikes!": false,
+  "conditions.toxic_spikes.blew away toxic spikes!": false,
+  "conditions.sticky_web.blew away sticky web!": false,
+  "conditions.stealth_rock.blew away stealth rock!": false,
+  "conditions.steelsurge.blew away sharp steel!": false,
+  "conditions.lucky_chant.from critical hits!": true,
+  "conditions.lucky_chant.lucky chant wore off!": false,
+  "conditions.rainbow.a rainbow appeared in the sky": true,
+  "conditions.rainbow.rainbow on": true,
+  "conditions.sea_of_fire.a sea of fire enveloped": true,
+  "conditions.sea_of_fire.sea of fire around": true,
+  "conditions.swamp.a swamp enveloped": true,
+  "conditions.swamp.swamp around": true,
+  "conditions.gmax_vine_lash.team got trapped with vines!": false,
+  "conditions.gmax_cannonade.caught in a vortex of water!": false,
+  "conditions.gmax_wildfire.team was surrounded by flames!": false,
+  "conditions.gmax_volcalith.team was surrounded by rocks!": false,
+  "conditions.gravity.gravity intensified!": true,
+  "conditions.gravity.gravity returned to normal!": true,
+  "conditions.wonder_room.defense and sp. def stats are swapped": false,
+  "conditions.wonder_room.wonder room wore off": true,
+  "conditions.magic_room.held items lose their effects": true,
+  "conditions.magic_room.hold items lost their effects": false,
+  "conditions.magic_room.magic room wore off": true,
+  "conditions.ion_deluge.a deluge of ions showers the battlefield!": true,
+  "conditions.fairy_lock.no one will be able to run away during the next turn!": true,
+  "conditions.water_sport.fire's power was weakened!": false,
+  "conditions.water_sport.the effects of water sport have faded.": true,
+  "conditions.mud_sport.electricity's power was weakened!": false,
+  "conditions.mud_sport.the effects of mud sport have faded.": true,
+  "conditions.underground.dug a hole!": false,
+  "conditions.air.flew up high!": false,
+  "conditions.air.sprang up!": true,
+  "conditions.underwater.hid underwater!": false,
+  "conditions.vanished.vanished instantly!": false,
+  "conditions.switch_in.sent out": false,
+  "conditions.switch_in.go for it,": true,
+  "conditions.switch_in.get 'em,": true,
+  "conditions.switch_out.withdrew": true,
+  "conditions.switch_out.come back!": true,
+  "conditions.dragged_in.was dragged out": false,
+  "loaf": false,
+  "recharge": false
+ }
+}

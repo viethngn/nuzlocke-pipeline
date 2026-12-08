@@ -1,0 +1,3266 @@
+[
+ {
+  "group": 0,
+  "num": 0,
+  "mapsec": 63,
+  "mapsec_name": "New Bark Town"
+ },
+ {
+  "group": 0,
+  "num": 1,
+  "mapsec": 64,
+  "mapsec_name": "Cherrygrove City"
+ },
+ {
+  "group": 0,
+  "num": 2,
+  "mapsec": 65,
+  "mapsec_name": "Violet City"
+ },
+ {
+  "group": 0,
+  "num": 3,
+  "mapsec": 66,
+  "mapsec_name": "Azalea Town"
+ },
+ {
+  "group": 0,
+  "num": 4,
+  "mapsec": 67,
+  "mapsec_name": "Goldenrod City"
+ },
+ {
+  "group": 0,
+  "num": 5,
+  "mapsec": 68,
+  "mapsec_name": "Ecruteak City"
+ },
+ {
+  "group": 0,
+  "num": 6,
+  "mapsec": 69,
+  "mapsec_name": "Olivine City"
+ },
+ {
+  "group": 0,
+  "num": 7,
+  "mapsec": 70,
+  "mapsec_name": "Cianwood City"
+ },
+ {
+  "group": 0,
+  "num": 8,
+  "mapsec": 117,
+  "mapsec_name": "Safari Zone Gate"
+ },
+ {
+  "group": 0,
+  "num": 9,
+  "mapsec": 71,
+  "mapsec_name": "Mahogany Town"
+ },
+ {
+  "group": 0,
+  "num": 10,
+  "mapsec": 72,
+  "mapsec_name": "Blackthorn City"
+ },
+ {
+  "group": 0,
+  "num": 11,
+  "mapsec": 76,
+  "mapsec_name": "Route 29"
+ },
+ {
+  "group": 0,
+  "num": 12,
+  "mapsec": 77,
+  "mapsec_name": "Route 30"
+ },
+ {
+  "group": 0,
+  "num": 13,
+  "mapsec": 78,
+  "mapsec_name": "Route 31"
+ },
+ {
+  "group": 0,
+  "num": 14,
+  "mapsec": 79,
+  "mapsec_name": "Route 32"
+ },
+ {
+  "group": 0,
+  "num": 15,
+  "mapsec": 80,
+  "mapsec_name": "Route 33"
+ },
+ {
+  "group": 0,
+  "num": 16,
+  "mapsec": 81,
+  "mapsec_name": "Route 34"
+ },
+ {
+  "group": 0,
+  "num": 17,
+  "mapsec": 82,
+  "mapsec_name": "Route 35"
+ },
+ {
+  "group": 0,
+  "num": 18,
+  "mapsec": 83,
+  "mapsec_name": "Route 36"
+ },
+ {
+  "group": 0,
+  "num": 19,
+  "mapsec": 84,
+  "mapsec_name": "Route 37"
+ },
+ {
+  "group": 0,
+  "num": 20,
+  "mapsec": 85,
+  "mapsec_name": "Route 38"
+ },
+ {
+  "group": 0,
+  "num": 21,
+  "mapsec": 86,
+  "mapsec_name": "Route 39"
+ },
+ {
+  "group": 0,
+  "num": 22,
+  "mapsec": 87,
+  "mapsec_name": "Route 40"
+ },
+ {
+  "group": 0,
+  "num": 23,
+  "mapsec": 88,
+  "mapsec_name": "Route 41"
+ },
+ {
+  "group": 0,
+  "num": 24,
+  "mapsec": 89,
+  "mapsec_name": "Route 42"
+ },
+ {
+  "group": 0,
+  "num": 25,
+  "mapsec": 90,
+  "mapsec_name": "Route 43"
+ },
+ {
+  "group": 0,
+  "num": 26,
+  "mapsec": 91,
+  "mapsec_name": "Route 44"
+ },
+ {
+  "group": 0,
+  "num": 27,
+  "mapsec": 92,
+  "mapsec_name": "Route 45"
+ },
+ {
+  "group": 0,
+  "num": 28,
+  "mapsec": 93,
+  "mapsec_name": "Route 46"
+ },
+ {
+  "group": 0,
+  "num": 29,
+  "mapsec": 94,
+  "mapsec_name": "Route 47"
+ },
+ {
+  "group": 0,
+  "num": 30,
+  "mapsec": 95,
+  "mapsec_name": "Route 48"
+ },
+ {
+  "group": 0,
+  "num": 31,
+  "mapsec": 20,
+  "mapsec_name": "Pallet Town"
+ },
+ {
+  "group": 0,
+  "num": 32,
+  "mapsec": 21,
+  "mapsec_name": "Viridian City"
+ },
+ {
+  "group": 0,
+  "num": 33,
+  "mapsec": 22,
+  "mapsec_name": "Pewter City"
+ },
+ {
+  "group": 0,
+  "num": 34,
+  "mapsec": 23,
+  "mapsec_name": "Cerulean City"
+ },
+ {
+  "group": 0,
+  "num": 35,
+  "mapsec": 25,
+  "mapsec_name": "Vermilion City"
+ },
+ {
+  "group": 0,
+  "num": 36,
+  "mapsec": 24,
+  "mapsec_name": "Lavender Town"
+ },
+ {
+  "group": 0,
+  "num": 37,
+  "mapsec": 26,
+  "mapsec_name": "Celadon City"
+ },
+ {
+  "group": 0,
+  "num": 38,
+  "mapsec": 30,
+  "mapsec_name": "Saffron City"
+ },
+ {
+  "group": 0,
+  "num": 39,
+  "mapsec": 27,
+  "mapsec_name": "Fuchsia City"
+ },
+ {
+  "group": 0,
+  "num": 40,
+  "mapsec": 28,
+  "mapsec_name": "Cinnabar Island"
+ },
+ {
+  "group": 0,
+  "num": 41,
+  "mapsec": 31,
+  "mapsec_name": "Route 1"
+ },
+ {
+  "group": 0,
+  "num": 42,
+  "mapsec": 32,
+  "mapsec_name": "Route 2"
+ },
+ {
+  "group": 0,
+  "num": 43,
+  "mapsec": 33,
+  "mapsec_name": "Route 3"
+ },
+ {
+  "group": 0,
+  "num": 44,
+  "mapsec": 34,
+  "mapsec_name": "Route 4"
+ },
+ {
+  "group": 0,
+  "num": 45,
+  "mapsec": 35,
+  "mapsec_name": "Route 5"
+ },
+ {
+  "group": 0,
+  "num": 46,
+  "mapsec": 36,
+  "mapsec_name": "Route 6"
+ },
+ {
+  "group": 0,
+  "num": 47,
+  "mapsec": 37,
+  "mapsec_name": "Route 7"
+ },
+ {
+  "group": 0,
+  "num": 48,
+  "mapsec": 38,
+  "mapsec_name": "Route 8"
+ },
+ {
+  "group": 0,
+  "num": 49,
+  "mapsec": 39,
+  "mapsec_name": "Route 9"
+ },
+ {
+  "group": 0,
+  "num": 50,
+  "mapsec": 40,
+  "mapsec_name": "Route 10"
+ },
+ {
+  "group": 0,
+  "num": 51,
+  "mapsec": 41,
+  "mapsec_name": "Route 11"
+ },
+ {
+  "group": 0,
+  "num": 52,
+  "mapsec": 42,
+  "mapsec_name": "Route 12"
+ },
+ {
+  "group": 0,
+  "num": 53,
+  "mapsec": 43,
+  "mapsec_name": "Route 13"
+ },
+ {
+  "group": 0,
+  "num": 54,
+  "mapsec": 44,
+  "mapsec_name": "Route 14"
+ },
+ {
+  "group": 0,
+  "num": 55,
+  "mapsec": 45,
+  "mapsec_name": "Route 15"
+ },
+ {
+  "group": 0,
+  "num": 56,
+  "mapsec": 46,
+  "mapsec_name": "Route 16"
+ },
+ {
+  "group": 0,
+  "num": 57,
+  "mapsec": 47,
+  "mapsec_name": "Route 17"
+ },
+ {
+  "group": 0,
+  "num": 58,
+  "mapsec": 48,
+  "mapsec_name": "Route 18"
+ },
+ {
+  "group": 0,
+  "num": 59,
+  "mapsec": 49,
+  "mapsec_name": "Route 19"
+ },
+ {
+  "group": 0,
+  "num": 60,
+  "mapsec": 50,
+  "mapsec_name": "Route 20"
+ },
+ {
+  "group": 0,
+  "num": 61,
+  "mapsec": 51,
+  "mapsec_name": "Route 21"
+ },
+ {
+  "group": 0,
+  "num": 62,
+  "mapsec": 52,
+  "mapsec_name": "Route 22"
+ },
+ {
+  "group": 0,
+  "num": 63,
+  "mapsec": 29,
+  "mapsec_name": "Indigo Plateau"
+ },
+ {
+  "group": 0,
+  "num": 64,
+  "mapsec": 29,
+  "mapsec_name": "Indigo Plateau"
+ },
+ {
+  "group": 0,
+  "num": 65,
+  "mapsec": 53,
+  "mapsec_name": "Route 24"
+ },
+ {
+  "group": 0,
+  "num": 66,
+  "mapsec": 54,
+  "mapsec_name": "Route 25"
+ },
+ {
+  "group": 0,
+  "num": 67,
+  "mapsec": 73,
+  "mapsec_name": "Route 26"
+ },
+ {
+  "group": 0,
+  "num": 68,
+  "mapsec": 73,
+  "mapsec_name": "Route 26"
+ },
+ {
+  "group": 0,
+  "num": 69,
+  "mapsec": 74,
+  "mapsec_name": "Route 27"
+ },
+ {
+  "group": 0,
+  "num": 70,
+  "mapsec": 75,
+  "mapsec_name": "Route 28"
+ },
+ {
+  "group": 1,
+  "num": 0,
+  "mapsec": 63,
+  "mapsec_name": "New Bark Town"
+ },
+ {
+  "group": 1,
+  "num": 1,
+  "mapsec": 63,
+  "mapsec_name": "New Bark Town"
+ },
+ {
+  "group": 1,
+  "num": 2,
+  "mapsec": 63,
+  "mapsec_name": "New Bark Town"
+ },
+ {
+  "group": 1,
+  "num": 3,
+  "mapsec": 63,
+  "mapsec_name": "New Bark Town"
+ },
+ {
+  "group": 1,
+  "num": 4,
+  "mapsec": 63,
+  "mapsec_name": "New Bark Town"
+ },
+ {
+  "group": 2,
+  "num": 0,
+  "mapsec": 64,
+  "mapsec_name": "Cherrygrove City"
+ },
+ {
+  "group": 2,
+  "num": 1,
+  "mapsec": 64,
+  "mapsec_name": "Cherrygrove City"
+ },
+ {
+  "group": 2,
+  "num": 2,
+  "mapsec": 64,
+  "mapsec_name": "Cherrygrove City"
+ },
+ {
+  "group": 2,
+  "num": 3,
+  "mapsec": 64,
+  "mapsec_name": "Cherrygrove City"
+ },
+ {
+  "group": 2,
+  "num": 4,
+  "mapsec": 64,
+  "mapsec_name": "Cherrygrove City"
+ },
+ {
+  "group": 3,
+  "num": 0,
+  "mapsec": 65,
+  "mapsec_name": "Violet City"
+ },
+ {
+  "group": 3,
+  "num": 1,
+  "mapsec": 65,
+  "mapsec_name": "Violet City"
+ },
+ {
+  "group": 3,
+  "num": 2,
+  "mapsec": 65,
+  "mapsec_name": "Violet City"
+ },
+ {
+  "group": 3,
+  "num": 3,
+  "mapsec": 65,
+  "mapsec_name": "Violet City"
+ },
+ {
+  "group": 3,
+  "num": 4,
+  "mapsec": 65,
+  "mapsec_name": "Violet City"
+ },
+ {
+  "group": 3,
+  "num": 5,
+  "mapsec": 65,
+  "mapsec_name": "Violet City"
+ },
+ {
+  "group": 4,
+  "num": 0,
+  "mapsec": 66,
+  "mapsec_name": "Azalea Town"
+ },
+ {
+  "group": 4,
+  "num": 1,
+  "mapsec": 66,
+  "mapsec_name": "Azalea Town"
+ },
+ {
+  "group": 4,
+  "num": 2,
+  "mapsec": 66,
+  "mapsec_name": "Azalea Town"
+ },
+ {
+  "group": 4,
+  "num": 3,
+  "mapsec": 66,
+  "mapsec_name": "Azalea Town"
+ },
+ {
+  "group": 4,
+  "num": 4,
+  "mapsec": 66,
+  "mapsec_name": "Azalea Town"
+ },
+ {
+  "group": 5,
+  "num": 0,
+  "mapsec": 67,
+  "mapsec_name": "Goldenrod City"
+ },
+ {
+  "group": 5,
+  "num": 1,
+  "mapsec": 67,
+  "mapsec_name": "Goldenrod City"
+ },
+ {
+  "group": 5,
+  "num": 2,
+  "mapsec": 67,
+  "mapsec_name": "Goldenrod City"
+ },
+ {
+  "group": 5,
+  "num": 3,
+  "mapsec": 67,
+  "mapsec_name": "Goldenrod City"
+ },
+ {
+  "group": 5,
+  "num": 4,
+  "mapsec": 67,
+  "mapsec_name": "Goldenrod City"
+ },
+ {
+  "group": 5,
+  "num": 5,
+  "mapsec": 67,
+  "mapsec_name": "Goldenrod City"
+ },
+ {
+  "group": 5,
+  "num": 6,
+  "mapsec": 67,
+  "mapsec_name": "Goldenrod City"
+ },
+ {
+  "group": 5,
+  "num": 7,
+  "mapsec": 67,
+  "mapsec_name": "Goldenrod City"
+ },
+ {
+  "group": 5,
+  "num": 8,
+  "mapsec": 67,
+  "mapsec_name": "Goldenrod City"
+ },
+ {
+  "group": 5,
+  "num": 9,
+  "mapsec": 67,
+  "mapsec_name": "Goldenrod City"
+ },
+ {
+  "group": 5,
+  "num": 10,
+  "mapsec": 67,
+  "mapsec_name": "Goldenrod City"
+ },
+ {
+  "group": 5,
+  "num": 11,
+  "mapsec": 67,
+  "mapsec_name": "Goldenrod City"
+ },
+ {
+  "group": 5,
+  "num": 12,
+  "mapsec": 67,
+  "mapsec_name": "Goldenrod City"
+ },
+ {
+  "group": 5,
+  "num": 13,
+  "mapsec": 67,
+  "mapsec_name": "Goldenrod City"
+ },
+ {
+  "group": 5,
+  "num": 14,
+  "mapsec": 67,
+  "mapsec_name": "Goldenrod City"
+ },
+ {
+  "group": 5,
+  "num": 15,
+  "mapsec": 67,
+  "mapsec_name": "Goldenrod City"
+ },
+ {
+  "group": 5,
+  "num": 16,
+  "mapsec": 67,
+  "mapsec_name": "Goldenrod City"
+ },
+ {
+  "group": 5,
+  "num": 17,
+  "mapsec": 67,
+  "mapsec_name": "Goldenrod City"
+ },
+ {
+  "group": 5,
+  "num": 18,
+  "mapsec": 67,
+  "mapsec_name": "Goldenrod City"
+ },
+ {
+  "group": 5,
+  "num": 19,
+  "mapsec": 67,
+  "mapsec_name": "Goldenrod City"
+ },
+ {
+  "group": 5,
+  "num": 20,
+  "mapsec": 67,
+  "mapsec_name": "Goldenrod City"
+ },
+ {
+  "group": 5,
+  "num": 21,
+  "mapsec": 67,
+  "mapsec_name": "Goldenrod City"
+ },
+ {
+  "group": 5,
+  "num": 22,
+  "mapsec": 67,
+  "mapsec_name": "Goldenrod City"
+ },
+ {
+  "group": 5,
+  "num": 23,
+  "mapsec": 67,
+  "mapsec_name": "Goldenrod City"
+ },
+ {
+  "group": 5,
+  "num": 24,
+  "mapsec": 67,
+  "mapsec_name": "Goldenrod City"
+ },
+ {
+  "group": 5,
+  "num": 25,
+  "mapsec": 67,
+  "mapsec_name": "Goldenrod City"
+ },
+ {
+  "group": 5,
+  "num": 26,
+  "mapsec": 67,
+  "mapsec_name": "Goldenrod City"
+ },
+ {
+  "group": 5,
+  "num": 27,
+  "mapsec": 67,
+  "mapsec_name": "Goldenrod City"
+ },
+ {
+  "group": 5,
+  "num": 28,
+  "mapsec": 67,
+  "mapsec_name": "Goldenrod City"
+ },
+ {
+  "group": 6,
+  "num": 0,
+  "mapsec": 68,
+  "mapsec_name": "Ecruteak City"
+ },
+ {
+  "group": 6,
+  "num": 1,
+  "mapsec": 68,
+  "mapsec_name": "Ecruteak City"
+ },
+ {
+  "group": 6,
+  "num": 2,
+  "mapsec": 68,
+  "mapsec_name": "Ecruteak City"
+ },
+ {
+  "group": 6,
+  "num": 3,
+  "mapsec": 68,
+  "mapsec_name": "Ecruteak City"
+ },
+ {
+  "group": 6,
+  "num": 4,
+  "mapsec": 68,
+  "mapsec_name": "Ecruteak City"
+ },
+ {
+  "group": 6,
+  "num": 5,
+  "mapsec": 68,
+  "mapsec_name": "Ecruteak City"
+ },
+ {
+  "group": 6,
+  "num": 6,
+  "mapsec": 68,
+  "mapsec_name": "Ecruteak City"
+ },
+ {
+  "group": 6,
+  "num": 7,
+  "mapsec": 68,
+  "mapsec_name": "Ecruteak City"
+ },
+ {
+  "group": 6,
+  "num": 8,
+  "mapsec": 68,
+  "mapsec_name": "Ecruteak City"
+ },
+ {
+  "group": 7,
+  "num": 0,
+  "mapsec": 69,
+  "mapsec_name": "Olivine City"
+ },
+ {
+  "group": 7,
+  "num": 1,
+  "mapsec": 69,
+  "mapsec_name": "Olivine City"
+ },
+ {
+  "group": 7,
+  "num": 2,
+  "mapsec": 69,
+  "mapsec_name": "Olivine City"
+ },
+ {
+  "group": 7,
+  "num": 3,
+  "mapsec": 69,
+  "mapsec_name": "Olivine City"
+ },
+ {
+  "group": 7,
+  "num": 4,
+  "mapsec": 69,
+  "mapsec_name": "Olivine City"
+ },
+ {
+  "group": 7,
+  "num": 5,
+  "mapsec": 69,
+  "mapsec_name": "Olivine City"
+ },
+ {
+  "group": 7,
+  "num": 6,
+  "mapsec": 69,
+  "mapsec_name": "Olivine City"
+ },
+ {
+  "group": 7,
+  "num": 7,
+  "mapsec": 69,
+  "mapsec_name": "Olivine City"
+ },
+ {
+  "group": 7,
+  "num": 8,
+  "mapsec": 69,
+  "mapsec_name": "Olivine City"
+ },
+ {
+  "group": 7,
+  "num": 9,
+  "mapsec": 115,
+  "mapsec_name": "Olivine Lighthouse"
+ },
+ {
+  "group": 8,
+  "num": 0,
+  "mapsec": 70,
+  "mapsec_name": "Cianwood City"
+ },
+ {
+  "group": 8,
+  "num": 1,
+  "mapsec": 70,
+  "mapsec_name": "Cianwood City"
+ },
+ {
+  "group": 8,
+  "num": 2,
+  "mapsec": 70,
+  "mapsec_name": "Cianwood City"
+ },
+ {
+  "group": 8,
+  "num": 3,
+  "mapsec": 70,
+  "mapsec_name": "Cianwood City"
+ },
+ {
+  "group": 8,
+  "num": 4,
+  "mapsec": 70,
+  "mapsec_name": "Cianwood City"
+ },
+ {
+  "group": 8,
+  "num": 5,
+  "mapsec": 70,
+  "mapsec_name": "Cianwood City"
+ },
+ {
+  "group": 9,
+  "num": 0,
+  "mapsec": 71,
+  "mapsec_name": "Mahogany Town"
+ },
+ {
+  "group": 9,
+  "num": 1,
+  "mapsec": 71,
+  "mapsec_name": "Mahogany Town"
+ },
+ {
+  "group": 9,
+  "num": 2,
+  "mapsec": 71,
+  "mapsec_name": "Mahogany Town"
+ },
+ {
+  "group": 9,
+  "num": 3,
+  "mapsec": 71,
+  "mapsec_name": "Mahogany Town"
+ },
+ {
+  "group": 9,
+  "num": 4,
+  "mapsec": 103,
+  "mapsec_name": "Lake Of Rage"
+ },
+ {
+  "group": 9,
+  "num": 5,
+  "mapsec": 103,
+  "mapsec_name": "Lake Of Rage"
+ },
+ {
+  "group": 10,
+  "num": 0,
+  "mapsec": 72,
+  "mapsec_name": "Blackthorn City"
+ },
+ {
+  "group": 10,
+  "num": 1,
+  "mapsec": 72,
+  "mapsec_name": "Blackthorn City"
+ },
+ {
+  "group": 10,
+  "num": 2,
+  "mapsec": 72,
+  "mapsec_name": "Blackthorn City"
+ },
+ {
+  "group": 10,
+  "num": 3,
+  "mapsec": 72,
+  "mapsec_name": "Blackthorn City"
+ },
+ {
+  "group": 10,
+  "num": 4,
+  "mapsec": 72,
+  "mapsec_name": "Blackthorn City"
+ },
+ {
+  "group": 10,
+  "num": 5,
+  "mapsec": 72,
+  "mapsec_name": "Blackthorn City"
+ },
+ {
+  "group": 11,
+  "num": 0,
+  "mapsec": 20,
+  "mapsec_name": "Pallet Town"
+ },
+ {
+  "group": 11,
+  "num": 1,
+  "mapsec": 20,
+  "mapsec_name": "Pallet Town"
+ },
+ {
+  "group": 11,
+  "num": 2,
+  "mapsec": 20,
+  "mapsec_name": "Pallet Town"
+ },
+ {
+  "group": 11,
+  "num": 3,
+  "mapsec": 20,
+  "mapsec_name": "Pallet Town"
+ },
+ {
+  "group": 11,
+  "num": 4,
+  "mapsec": 20,
+  "mapsec_name": "Pallet Town"
+ },
+ {
+  "group": 12,
+  "num": 0,
+  "mapsec": 21,
+  "mapsec_name": "Viridian City"
+ },
+ {
+  "group": 12,
+  "num": 1,
+  "mapsec": 21,
+  "mapsec_name": "Viridian City"
+ },
+ {
+  "group": 12,
+  "num": 2,
+  "mapsec": 21,
+  "mapsec_name": "Viridian City"
+ },
+ {
+  "group": 12,
+  "num": 3,
+  "mapsec": 21,
+  "mapsec_name": "Viridian City"
+ },
+ {
+  "group": 12,
+  "num": 4,
+  "mapsec": 21,
+  "mapsec_name": "Viridian City"
+ },
+ {
+  "group": 13,
+  "num": 0,
+  "mapsec": 22,
+  "mapsec_name": "Pewter City"
+ },
+ {
+  "group": 13,
+  "num": 1,
+  "mapsec": 22,
+  "mapsec_name": "Pewter City"
+ },
+ {
+  "group": 13,
+  "num": 2,
+  "mapsec": 22,
+  "mapsec_name": "Pewter City"
+ },
+ {
+  "group": 13,
+  "num": 3,
+  "mapsec": 22,
+  "mapsec_name": "Pewter City"
+ },
+ {
+  "group": 13,
+  "num": 4,
+  "mapsec": 22,
+  "mapsec_name": "Pewter City"
+ },
+ {
+  "group": 13,
+  "num": 5,
+  "mapsec": 22,
+  "mapsec_name": "Pewter City"
+ },
+ {
+  "group": 13,
+  "num": 6,
+  "mapsec": 22,
+  "mapsec_name": "Pewter City"
+ },
+ {
+  "group": 14,
+  "num": 0,
+  "mapsec": 23,
+  "mapsec_name": "Cerulean City"
+ },
+ {
+  "group": 14,
+  "num": 1,
+  "mapsec": 23,
+  "mapsec_name": "Cerulean City"
+ },
+ {
+  "group": 14,
+  "num": 2,
+  "mapsec": 23,
+  "mapsec_name": "Cerulean City"
+ },
+ {
+  "group": 14,
+  "num": 3,
+  "mapsec": 23,
+  "mapsec_name": "Cerulean City"
+ },
+ {
+  "group": 14,
+  "num": 4,
+  "mapsec": 23,
+  "mapsec_name": "Cerulean City"
+ },
+ {
+  "group": 14,
+  "num": 5,
+  "mapsec": 23,
+  "mapsec_name": "Cerulean City"
+ },
+ {
+  "group": 15,
+  "num": 0,
+  "mapsec": 25,
+  "mapsec_name": "Vermilion City"
+ },
+ {
+  "group": 15,
+  "num": 1,
+  "mapsec": 25,
+  "mapsec_name": "Vermilion City"
+ },
+ {
+  "group": 15,
+  "num": 2,
+  "mapsec": 25,
+  "mapsec_name": "Vermilion City"
+ },
+ {
+  "group": 15,
+  "num": 3,
+  "mapsec": 25,
+  "mapsec_name": "Vermilion City"
+ },
+ {
+  "group": 15,
+  "num": 4,
+  "mapsec": 25,
+  "mapsec_name": "Vermilion City"
+ },
+ {
+  "group": 15,
+  "num": 5,
+  "mapsec": 25,
+  "mapsec_name": "Vermilion City"
+ },
+ {
+  "group": 15,
+  "num": 6,
+  "mapsec": 25,
+  "mapsec_name": "Vermilion City"
+ },
+ {
+  "group": 15,
+  "num": 7,
+  "mapsec": 25,
+  "mapsec_name": "Vermilion City"
+ },
+ {
+  "group": 15,
+  "num": 8,
+  "mapsec": 25,
+  "mapsec_name": "Vermilion City"
+ },
+ {
+  "group": 16,
+  "num": 0,
+  "mapsec": 24,
+  "mapsec_name": "Lavender Town"
+ },
+ {
+  "group": 16,
+  "num": 1,
+  "mapsec": 24,
+  "mapsec_name": "Lavender Town"
+ },
+ {
+  "group": 16,
+  "num": 2,
+  "mapsec": 24,
+  "mapsec_name": "Lavender Town"
+ },
+ {
+  "group": 16,
+  "num": 3,
+  "mapsec": 24,
+  "mapsec_name": "Lavender Town"
+ },
+ {
+  "group": 16,
+  "num": 4,
+  "mapsec": 24,
+  "mapsec_name": "Lavender Town"
+ },
+ {
+  "group": 16,
+  "num": 5,
+  "mapsec": 24,
+  "mapsec_name": "Lavender Town"
+ },
+ {
+  "group": 16,
+  "num": 6,
+  "mapsec": 24,
+  "mapsec_name": "Lavender Town"
+ },
+ {
+  "group": 17,
+  "num": 0,
+  "mapsec": 26,
+  "mapsec_name": "Celadon City"
+ },
+ {
+  "group": 17,
+  "num": 1,
+  "mapsec": 26,
+  "mapsec_name": "Celadon City"
+ },
+ {
+  "group": 17,
+  "num": 2,
+  "mapsec": 26,
+  "mapsec_name": "Celadon City"
+ },
+ {
+  "group": 17,
+  "num": 3,
+  "mapsec": 26,
+  "mapsec_name": "Celadon City"
+ },
+ {
+  "group": 17,
+  "num": 4,
+  "mapsec": 26,
+  "mapsec_name": "Celadon City"
+ },
+ {
+  "group": 17,
+  "num": 5,
+  "mapsec": 26,
+  "mapsec_name": "Celadon City"
+ },
+ {
+  "group": 17,
+  "num": 6,
+  "mapsec": 26,
+  "mapsec_name": "Celadon City"
+ },
+ {
+  "group": 17,
+  "num": 7,
+  "mapsec": 26,
+  "mapsec_name": "Celadon City"
+ },
+ {
+  "group": 17,
+  "num": 8,
+  "mapsec": 26,
+  "mapsec_name": "Celadon City"
+ },
+ {
+  "group": 17,
+  "num": 9,
+  "mapsec": 26,
+  "mapsec_name": "Celadon City"
+ },
+ {
+  "group": 17,
+  "num": 10,
+  "mapsec": 26,
+  "mapsec_name": "Celadon City"
+ },
+ {
+  "group": 17,
+  "num": 11,
+  "mapsec": 26,
+  "mapsec_name": "Celadon City"
+ },
+ {
+  "group": 17,
+  "num": 12,
+  "mapsec": 26,
+  "mapsec_name": "Celadon City"
+ },
+ {
+  "group": 17,
+  "num": 13,
+  "mapsec": 26,
+  "mapsec_name": "Celadon City"
+ },
+ {
+  "group": 17,
+  "num": 14,
+  "mapsec": 26,
+  "mapsec_name": "Celadon City"
+ },
+ {
+  "group": 17,
+  "num": 15,
+  "mapsec": 26,
+  "mapsec_name": "Celadon City"
+ },
+ {
+  "group": 17,
+  "num": 16,
+  "mapsec": 26,
+  "mapsec_name": "Celadon City"
+ },
+ {
+  "group": 17,
+  "num": 17,
+  "mapsec": 26,
+  "mapsec_name": "Celadon City"
+ },
+ {
+  "group": 18,
+  "num": 0,
+  "mapsec": 30,
+  "mapsec_name": "Saffron City"
+ },
+ {
+  "group": 18,
+  "num": 1,
+  "mapsec": 30,
+  "mapsec_name": "Saffron City"
+ },
+ {
+  "group": 18,
+  "num": 2,
+  "mapsec": 30,
+  "mapsec_name": "Saffron City"
+ },
+ {
+  "group": 18,
+  "num": 3,
+  "mapsec": 30,
+  "mapsec_name": "Saffron City"
+ },
+ {
+  "group": 18,
+  "num": 4,
+  "mapsec": 30,
+  "mapsec_name": "Saffron City"
+ },
+ {
+  "group": 18,
+  "num": 5,
+  "mapsec": 30,
+  "mapsec_name": "Saffron City"
+ },
+ {
+  "group": 18,
+  "num": 6,
+  "mapsec": 30,
+  "mapsec_name": "Saffron City"
+ },
+ {
+  "group": 18,
+  "num": 7,
+  "mapsec": 30,
+  "mapsec_name": "Saffron City"
+ },
+ {
+  "group": 18,
+  "num": 8,
+  "mapsec": 30,
+  "mapsec_name": "Saffron City"
+ },
+ {
+  "group": 18,
+  "num": 9,
+  "mapsec": 30,
+  "mapsec_name": "Saffron City"
+ },
+ {
+  "group": 19,
+  "num": 0,
+  "mapsec": 27,
+  "mapsec_name": "Fuchsia City"
+ },
+ {
+  "group": 19,
+  "num": 1,
+  "mapsec": 27,
+  "mapsec_name": "Fuchsia City"
+ },
+ {
+  "group": 19,
+  "num": 2,
+  "mapsec": 27,
+  "mapsec_name": "Fuchsia City"
+ },
+ {
+  "group": 19,
+  "num": 3,
+  "mapsec": 27,
+  "mapsec_name": "Fuchsia City"
+ },
+ {
+  "group": 19,
+  "num": 4,
+  "mapsec": 27,
+  "mapsec_name": "Fuchsia City"
+ },
+ {
+  "group": 19,
+  "num": 5,
+  "mapsec": 27,
+  "mapsec_name": "Fuchsia City"
+ },
+ {
+  "group": 19,
+  "num": 6,
+  "mapsec": 27,
+  "mapsec_name": "Fuchsia City"
+ },
+ {
+  "group": 20,
+  "num": 0,
+  "mapsec": 28,
+  "mapsec_name": "Cinnabar Island"
+ },
+ {
+  "group": 21,
+  "num": 0,
+  "mapsec": 29,
+  "mapsec_name": "Indigo Plateau"
+ },
+ {
+  "group": 21,
+  "num": 1,
+  "mapsec": 29,
+  "mapsec_name": "Indigo Plateau"
+ },
+ {
+  "group": 21,
+  "num": 2,
+  "mapsec": 29,
+  "mapsec_name": "Indigo Plateau"
+ },
+ {
+  "group": 21,
+  "num": 3,
+  "mapsec": 29,
+  "mapsec_name": "Indigo Plateau"
+ },
+ {
+  "group": 21,
+  "num": 4,
+  "mapsec": 29,
+  "mapsec_name": "Indigo Plateau"
+ },
+ {
+  "group": 21,
+  "num": 5,
+  "mapsec": 29,
+  "mapsec_name": "Indigo Plateau"
+ },
+ {
+  "group": 21,
+  "num": 6,
+  "mapsec": 29,
+  "mapsec_name": "Indigo Plateau"
+ },
+ {
+  "group": 22,
+  "num": 0,
+  "mapsec": 76,
+  "mapsec_name": "Route 29"
+ },
+ {
+  "group": 22,
+  "num": 1,
+  "mapsec": 78,
+  "mapsec_name": "Route 31"
+ },
+ {
+  "group": 22,
+  "num": 2,
+  "mapsec": 79,
+  "mapsec_name": "Route 32"
+ },
+ {
+  "group": 22,
+  "num": 3,
+  "mapsec": 83,
+  "mapsec_name": "Route 36"
+ },
+ {
+  "group": 22,
+  "num": 4,
+  "mapsec": 66,
+  "mapsec_name": "Azalea Town"
+ },
+ {
+  "group": 22,
+  "num": 5,
+  "mapsec": 81,
+  "mapsec_name": "Route 34"
+ },
+ {
+  "group": 22,
+  "num": 6,
+  "mapsec": 82,
+  "mapsec_name": "Route 35"
+ },
+ {
+  "group": 22,
+  "num": 7,
+  "mapsec": 114,
+  "mapsec_name": "National Park"
+ },
+ {
+  "group": 22,
+  "num": 8,
+  "mapsec": 85,
+  "mapsec_name": "Route 38"
+ },
+ {
+  "group": 22,
+  "num": 9,
+  "mapsec": 89,
+  "mapsec_name": "Route 42"
+ },
+ {
+  "group": 22,
+  "num": 10,
+  "mapsec": 90,
+  "mapsec_name": "Route 43"
+ },
+ {
+  "group": 22,
+  "num": 11,
+  "mapsec": 90,
+  "mapsec_name": "Route 43"
+ },
+ {
+  "group": 22,
+  "num": 12,
+  "mapsec": 87,
+  "mapsec_name": "Route 40"
+ },
+ {
+  "group": 22,
+  "num": 13,
+  "mapsec": 8,
+  "mapsec_name": "Trainer Hill"
+ },
+ {
+  "group": 22,
+  "num": 14,
+  "mapsec": 8,
+  "mapsec_name": "Trainer Hill"
+ },
+ {
+  "group": 22,
+  "num": 15,
+  "mapsec": 8,
+  "mapsec_name": "Trainer Hill"
+ },
+ {
+  "group": 22,
+  "num": 16,
+  "mapsec": 8,
+  "mapsec_name": "Trainer Hill"
+ },
+ {
+  "group": 22,
+  "num": 17,
+  "mapsec": 8,
+  "mapsec_name": "Trainer Hill"
+ },
+ {
+  "group": 22,
+  "num": 18,
+  "mapsec": 8,
+  "mapsec_name": "Trainer Hill"
+ },
+ {
+  "group": 22,
+  "num": 19,
+  "mapsec": 8,
+  "mapsec_name": "Trainer Hill"
+ },
+ {
+  "group": 22,
+  "num": 20,
+  "mapsec": 8,
+  "mapsec_name": "Trainer Hill"
+ },
+ {
+  "group": 22,
+  "num": 21,
+  "mapsec": 8,
+  "mapsec_name": "Trainer Hill"
+ },
+ {
+  "group": 22,
+  "num": 22,
+  "mapsec": 106,
+  "mapsec_name": "Victory Road"
+ },
+ {
+  "group": 22,
+  "num": 23,
+  "mapsec": 86,
+  "mapsec_name": "Route 39"
+ },
+ {
+  "group": 22,
+  "num": 24,
+  "mapsec": 86,
+  "mapsec_name": "Route 39"
+ },
+ {
+  "group": 22,
+  "num": 25,
+  "mapsec": 77,
+  "mapsec_name": "Route 30"
+ },
+ {
+  "group": 22,
+  "num": 26,
+  "mapsec": 77,
+  "mapsec_name": "Route 30"
+ },
+ {
+  "group": 22,
+  "num": 27,
+  "mapsec": 79,
+  "mapsec_name": "Route 32"
+ },
+ {
+  "group": 22,
+  "num": 28,
+  "mapsec": 116,
+  "mapsec_name": "Ruins Of Alph"
+ },
+ {
+  "group": 22,
+  "num": 29,
+  "mapsec": 81,
+  "mapsec_name": "Route 34"
+ },
+ {
+  "group": 22,
+  "num": 30,
+  "mapsec": 107,
+  "mapsec_name": "Mt. Silver"
+ },
+ {
+  "group": 22,
+  "num": 31,
+  "mapsec": 117,
+  "mapsec_name": "Safari Zone Gate"
+ },
+ {
+  "group": 22,
+  "num": 32,
+  "mapsec": 117,
+  "mapsec_name": "Safari Zone Gate"
+ },
+ {
+  "group": 22,
+  "num": 33,
+  "mapsec": 74,
+  "mapsec_name": "Route 27"
+ },
+ {
+  "group": 22,
+  "num": 34,
+  "mapsec": 107,
+  "mapsec_name": "Mt. Silver"
+ },
+ {
+  "group": 23,
+  "num": 0,
+  "mapsec": 73,
+  "mapsec_name": "Route 26"
+ },
+ {
+  "group": 23,
+  "num": 1,
+  "mapsec": 73,
+  "mapsec_name": "Route 26"
+ },
+ {
+  "group": 23,
+  "num": 2,
+  "mapsec": 32,
+  "mapsec_name": "Route 2"
+ },
+ {
+  "group": 23,
+  "num": 3,
+  "mapsec": 32,
+  "mapsec_name": "Route 2"
+ },
+ {
+  "group": 23,
+  "num": 4,
+  "mapsec": 32,
+  "mapsec_name": "Route 2"
+ },
+ {
+  "group": 23,
+  "num": 5,
+  "mapsec": 32,
+  "mapsec_name": "Route 2"
+ },
+ {
+  "group": 23,
+  "num": 6,
+  "mapsec": 56,
+  "mapsec_name": "Mt. Moon"
+ },
+ {
+  "group": 23,
+  "num": 7,
+  "mapsec": 23,
+  "mapsec_name": "Cerulean City"
+ },
+ {
+  "group": 23,
+  "num": 8,
+  "mapsec": 35,
+  "mapsec_name": "Route 5"
+ },
+ {
+  "group": 23,
+  "num": 9,
+  "mapsec": 35,
+  "mapsec_name": "Route 5"
+ },
+ {
+  "group": 23,
+  "num": 10,
+  "mapsec": 35,
+  "mapsec_name": "Route 5"
+ },
+ {
+  "group": 23,
+  "num": 11,
+  "mapsec": 35,
+  "mapsec_name": "Route 5"
+ },
+ {
+  "group": 23,
+  "num": 12,
+  "mapsec": 36,
+  "mapsec_name": "Route 6"
+ },
+ {
+  "group": 23,
+  "num": 13,
+  "mapsec": 36,
+  "mapsec_name": "Route 6"
+ },
+ {
+  "group": 23,
+  "num": 14,
+  "mapsec": 37,
+  "mapsec_name": "Route 7"
+ },
+ {
+  "group": 23,
+  "num": 15,
+  "mapsec": 37,
+  "mapsec_name": "Route 7"
+ },
+ {
+  "group": 23,
+  "num": 16,
+  "mapsec": 37,
+  "mapsec_name": "Route 7"
+ },
+ {
+  "group": 23,
+  "num": 17,
+  "mapsec": 38,
+  "mapsec_name": "Route 8"
+ },
+ {
+  "group": 23,
+  "num": 18,
+  "mapsec": 38,
+  "mapsec_name": "Route 8"
+ },
+ {
+  "group": 23,
+  "num": 19,
+  "mapsec": 39,
+  "mapsec_name": "Route 9"
+ },
+ {
+  "group": 23,
+  "num": 20,
+  "mapsec": 62,
+  "mapsec_name": "Power Plant"
+ },
+ {
+  "group": 23,
+  "num": 21,
+  "mapsec": 62,
+  "mapsec_name": "Power Plant"
+ },
+ {
+  "group": 23,
+  "num": 22,
+  "mapsec": 46,
+  "mapsec_name": "Route 16"
+ },
+ {
+  "group": 23,
+  "num": 23,
+  "mapsec": 46,
+  "mapsec_name": "Route 16"
+ },
+ {
+  "group": 23,
+  "num": 24,
+  "mapsec": 46,
+  "mapsec_name": "Route 16"
+ },
+ {
+  "group": 23,
+  "num": 25,
+  "mapsec": 42,
+  "mapsec_name": "Route 12"
+ },
+ {
+  "group": 23,
+  "num": 26,
+  "mapsec": 34,
+  "mapsec_name": "Route 4"
+ },
+ {
+  "group": 23,
+  "num": 27,
+  "mapsec": 54,
+  "mapsec_name": "Route 25"
+ },
+ {
+  "group": 24,
+  "num": 0,
+  "mapsec": 98,
+  "mapsec_name": "Dark Cave"
+ },
+ {
+  "group": 24,
+  "num": 1,
+  "mapsec": 98,
+  "mapsec_name": "Dark Cave"
+ },
+ {
+  "group": 24,
+  "num": 2,
+  "mapsec": 119,
+  "mapsec_name": "Sprout Tower"
+ },
+ {
+  "group": 24,
+  "num": 3,
+  "mapsec": 119,
+  "mapsec_name": "Sprout Tower"
+ },
+ {
+  "group": 24,
+  "num": 4,
+  "mapsec": 119,
+  "mapsec_name": "Sprout Tower"
+ },
+ {
+  "group": 24,
+  "num": 5,
+  "mapsec": 116,
+  "mapsec_name": "Ruins Of Alph"
+ },
+ {
+  "group": 24,
+  "num": 6,
+  "mapsec": 116,
+  "mapsec_name": "Ruins Of Alph"
+ },
+ {
+  "group": 24,
+  "num": 7,
+  "mapsec": 116,
+  "mapsec_name": "Ruins Of Alph"
+ },
+ {
+  "group": 24,
+  "num": 8,
+  "mapsec": 123,
+  "mapsec_name": "Union Cave"
+ },
+ {
+  "group": 24,
+  "num": 9,
+  "mapsec": 123,
+  "mapsec_name": "Union Cave"
+ },
+ {
+  "group": 24,
+  "num": 10,
+  "mapsec": 123,
+  "mapsec_name": "Union Cave"
+ },
+ {
+  "group": 24,
+  "num": 11,
+  "mapsec": 118,
+  "mapsec_name": "Slowpoke Well"
+ },
+ {
+  "group": 24,
+  "num": 12,
+  "mapsec": 118,
+  "mapsec_name": "Slowpoke Well"
+ },
+ {
+  "group": 24,
+  "num": 13,
+  "mapsec": 102,
+  "mapsec_name": "Ilex Forest"
+ },
+ {
+  "group": 24,
+  "num": 14,
+  "mapsec": 114,
+  "mapsec_name": "National Park"
+ },
+ {
+  "group": 24,
+  "num": 15,
+  "mapsec": 114,
+  "mapsec_name": "National Park"
+ },
+ {
+  "group": 24,
+  "num": 16,
+  "mapsec": 96,
+  "mapsec_name": "Burned Tower"
+ },
+ {
+  "group": 24,
+  "num": 17,
+  "mapsec": 96,
+  "mapsec_name": "Burned Tower"
+ },
+ {
+  "group": 24,
+  "num": 18,
+  "mapsec": 97,
+  "mapsec_name": "Cliff Cave"
+ },
+ {
+  "group": 24,
+  "num": 19,
+  "mapsec": 104,
+  "mapsec_name": "Mt. Mortar"
+ },
+ {
+  "group": 24,
+  "num": 20,
+  "mapsec": 104,
+  "mapsec_name": "Mt. Mortar"
+ },
+ {
+  "group": 24,
+  "num": 21,
+  "mapsec": 104,
+  "mapsec_name": "Mt. Mortar"
+ },
+ {
+  "group": 24,
+  "num": 22,
+  "mapsec": 104,
+  "mapsec_name": "Mt. Mortar"
+ },
+ {
+  "group": 24,
+  "num": 23,
+  "mapsec": 103,
+  "mapsec_name": "Lake Of Rage"
+ },
+ {
+  "group": 24,
+  "num": 24,
+  "mapsec": 103,
+  "mapsec_name": "Lake Of Rage"
+ },
+ {
+  "group": 24,
+  "num": 25,
+  "mapsec": 101,
+  "mapsec_name": "Ice Path"
+ },
+ {
+  "group": 24,
+  "num": 26,
+  "mapsec": 101,
+  "mapsec_name": "Ice Path"
+ },
+ {
+  "group": 24,
+  "num": 27,
+  "mapsec": 101,
+  "mapsec_name": "Ice Path"
+ },
+ {
+  "group": 24,
+  "num": 28,
+  "mapsec": 101,
+  "mapsec_name": "Ice Path"
+ },
+ {
+  "group": 24,
+  "num": 29,
+  "mapsec": 101,
+  "mapsec_name": "Ice Path"
+ },
+ {
+  "group": 24,
+  "num": 30,
+  "mapsec": 99,
+  "mapsec_name": "Dragon'S Den"
+ },
+ {
+  "group": 24,
+  "num": 31,
+  "mapsec": 99,
+  "mapsec_name": "Dragon'S Den"
+ },
+ {
+  "group": 24,
+  "num": 32,
+  "mapsec": 99,
+  "mapsec_name": "Dragon'S Den"
+ },
+ {
+  "group": 24,
+  "num": 33,
+  "mapsec": 124,
+  "mapsec_name": "Whirl Islands"
+ },
+ {
+  "group": 24,
+  "num": 34,
+  "mapsec": 124,
+  "mapsec_name": "Whirl Islands"
+ },
+ {
+  "group": 24,
+  "num": 35,
+  "mapsec": 124,
+  "mapsec_name": "Whirl Islands"
+ },
+ {
+  "group": 24,
+  "num": 36,
+  "mapsec": 124,
+  "mapsec_name": "Whirl Islands"
+ },
+ {
+  "group": 24,
+  "num": 37,
+  "mapsec": 124,
+  "mapsec_name": "Whirl Islands"
+ },
+ {
+  "group": 24,
+  "num": 38,
+  "mapsec": 124,
+  "mapsec_name": "Whirl Islands"
+ },
+ {
+  "group": 24,
+  "num": 39,
+  "mapsec": 124,
+  "mapsec_name": "Whirl Islands"
+ },
+ {
+  "group": 24,
+  "num": 40,
+  "mapsec": 121,
+  "mapsec_name": "Tin Tower"
+ },
+ {
+  "group": 24,
+  "num": 41,
+  "mapsec": 121,
+  "mapsec_name": "Tin Tower"
+ },
+ {
+  "group": 24,
+  "num": 42,
+  "mapsec": 121,
+  "mapsec_name": "Tin Tower"
+ },
+ {
+  "group": 24,
+  "num": 43,
+  "mapsec": 121,
+  "mapsec_name": "Tin Tower"
+ },
+ {
+  "group": 24,
+  "num": 44,
+  "mapsec": 121,
+  "mapsec_name": "Tin Tower"
+ },
+ {
+  "group": 24,
+  "num": 45,
+  "mapsec": 121,
+  "mapsec_name": "Tin Tower"
+ },
+ {
+  "group": 24,
+  "num": 46,
+  "mapsec": 121,
+  "mapsec_name": "Tin Tower"
+ },
+ {
+  "group": 24,
+  "num": 47,
+  "mapsec": 121,
+  "mapsec_name": "Tin Tower"
+ },
+ {
+  "group": 24,
+  "num": 48,
+  "mapsec": 121,
+  "mapsec_name": "Tin Tower"
+ },
+ {
+  "group": 24,
+  "num": 49,
+  "mapsec": 121,
+  "mapsec_name": "Tin Tower"
+ },
+ {
+  "group": 24,
+  "num": 50,
+  "mapsec": 121,
+  "mapsec_name": "Tin Tower"
+ },
+ {
+  "group": 24,
+  "num": 51,
+  "mapsec": 122,
+  "mapsec_name": "Tohjo Falls"
+ },
+ {
+  "group": 24,
+  "num": 52,
+  "mapsec": 122,
+  "mapsec_name": "Tohjo Falls"
+ },
+ {
+  "group": 24,
+  "num": 53,
+  "mapsec": 106,
+  "mapsec_name": "Victory Road"
+ },
+ {
+  "group": 24,
+  "num": 54,
+  "mapsec": 106,
+  "mapsec_name": "Victory Road"
+ },
+ {
+  "group": 24,
+  "num": 55,
+  "mapsec": 106,
+  "mapsec_name": "Victory Road"
+ },
+ {
+  "group": 24,
+  "num": 56,
+  "mapsec": 55,
+  "mapsec_name": "Viridian Forest"
+ },
+ {
+  "group": 24,
+  "num": 57,
+  "mapsec": 56,
+  "mapsec_name": "Mt. Moon"
+ },
+ {
+  "group": 24,
+  "num": 58,
+  "mapsec": 56,
+  "mapsec_name": "Mt. Moon"
+ },
+ {
+  "group": 24,
+  "num": 59,
+  "mapsec": 59,
+  "mapsec_name": "Rock Tunnel"
+ },
+ {
+  "group": 24,
+  "num": 60,
+  "mapsec": 59,
+  "mapsec_name": "Rock Tunnel"
+ },
+ {
+  "group": 24,
+  "num": 61,
+  "mapsec": 61,
+  "mapsec_name": "Cerulean Cave"
+ },
+ {
+  "group": 24,
+  "num": 62,
+  "mapsec": 61,
+  "mapsec_name": "Cerulean Cave"
+ },
+ {
+  "group": 24,
+  "num": 63,
+  "mapsec": 61,
+  "mapsec_name": "Cerulean Cave"
+ },
+ {
+  "group": 24,
+  "num": 64,
+  "mapsec": 57,
+  "mapsec_name": "Diglett'S Cave"
+ },
+ {
+  "group": 24,
+  "num": 65,
+  "mapsec": 57,
+  "mapsec_name": "Diglett'S Cave"
+ },
+ {
+  "group": 24,
+  "num": 66,
+  "mapsec": 57,
+  "mapsec_name": "Diglett'S Cave"
+ },
+ {
+  "group": 24,
+  "num": 67,
+  "mapsec": 60,
+  "mapsec_name": "Seafoam Islands"
+ },
+ {
+  "group": 24,
+  "num": 68,
+  "mapsec": 60,
+  "mapsec_name": "Seafoam Islands"
+ },
+ {
+  "group": 24,
+  "num": 69,
+  "mapsec": 60,
+  "mapsec_name": "Seafoam Islands"
+ },
+ {
+  "group": 24,
+  "num": 70,
+  "mapsec": 60,
+  "mapsec_name": "Seafoam Islands"
+ },
+ {
+  "group": 24,
+  "num": 71,
+  "mapsec": 107,
+  "mapsec_name": "Mt. Silver"
+ },
+ {
+  "group": 24,
+  "num": 72,
+  "mapsec": 107,
+  "mapsec_name": "Mt. Silver"
+ },
+ {
+  "group": 24,
+  "num": 73,
+  "mapsec": 107,
+  "mapsec_name": "Mt. Silver"
+ },
+ {
+  "group": 24,
+  "num": 74,
+  "mapsec": 107,
+  "mapsec_name": "Mt. Silver"
+ },
+ {
+  "group": 24,
+  "num": 75,
+  "mapsec": 107,
+  "mapsec_name": "Mt. Silver"
+ },
+ {
+  "group": 24,
+  "num": 76,
+  "mapsec": 107,
+  "mapsec_name": "Mt. Silver"
+ },
+ {
+  "group": 24,
+  "num": 77,
+  "mapsec": 107,
+  "mapsec_name": "Mt. Silver"
+ },
+ {
+  "group": 24,
+  "num": 78,
+  "mapsec": 107,
+  "mapsec_name": "Mt. Silver"
+ },
+ {
+  "group": 24,
+  "num": 79,
+  "mapsec": 107,
+  "mapsec_name": "Mt. Silver"
+ },
+ {
+  "group": 24,
+  "num": 80,
+  "mapsec": 107,
+  "mapsec_name": "Mt. Silver"
+ },
+ {
+  "group": 24,
+  "num": 81,
+  "mapsec": 97,
+  "mapsec_name": "Cliff Cave"
+ },
+ {
+  "group": 24,
+  "num": 82,
+  "mapsec": 100,
+  "mapsec_name": "Embedded Tower"
+ },
+ {
+  "group": 24,
+  "num": 83,
+  "mapsec": 105,
+  "mapsec_name": "Rocket Hideout"
+ },
+ {
+  "group": 24,
+  "num": 84,
+  "mapsec": 105,
+  "mapsec_name": "Rocket Hideout"
+ },
+ {
+  "group": 24,
+  "num": 85,
+  "mapsec": 105,
+  "mapsec_name": "Rocket Hideout"
+ },
+ {
+  "group": 24,
+  "num": 86,
+  "mapsec": 116,
+  "mapsec_name": "Ruins Of Alph"
+ },
+ {
+  "group": 24,
+  "num": 87,
+  "mapsec": 116,
+  "mapsec_name": "Ruins Of Alph"
+ },
+ {
+  "group": 24,
+  "num": 88,
+  "mapsec": 116,
+  "mapsec_name": "Ruins Of Alph"
+ },
+ {
+  "group": 24,
+  "num": 89,
+  "mapsec": 116,
+  "mapsec_name": "Ruins Of Alph"
+ },
+ {
+  "group": 24,
+  "num": 90,
+  "mapsec": 49,
+  "mapsec_name": "Route 19"
+ },
+ {
+  "group": 25,
+  "num": 0,
+  "mapsec": 12,
+  "mapsec_name": "Poni Isle"
+ },
+ {
+  "group": 25,
+  "num": 1,
+  "mapsec": 10,
+  "mapsec_name": "Akala Isle"
+ },
+ {
+  "group": 25,
+  "num": 2,
+  "mapsec": 9,
+  "mapsec_name": "Melemele Isle"
+ },
+ {
+  "group": 25,
+  "num": 3,
+  "mapsec": 13,
+  "mapsec_name": "Melemele Sea"
+ },
+ {
+  "group": 25,
+  "num": 4,
+  "mapsec": 11,
+  "mapsec_name": "Ula'Ula Isle"
+ },
+ {
+  "group": 26,
+  "num": 0,
+  "mapsec": 9,
+  "mapsec_name": "Melemele Isle"
+ },
+ {
+  "group": 26,
+  "num": 1,
+  "mapsec": 9,
+  "mapsec_name": "Melemele Isle"
+ },
+ {
+  "group": 26,
+  "num": 2,
+  "mapsec": 9,
+  "mapsec_name": "Melemele Isle"
+ },
+ {
+  "group": 26,
+  "num": 3,
+  "mapsec": 9,
+  "mapsec_name": "Melemele Isle"
+ },
+ {
+  "group": 26,
+  "num": 4,
+  "mapsec": 9,
+  "mapsec_name": "Melemele Isle"
+ },
+ {
+  "group": 26,
+  "num": 5,
+  "mapsec": 9,
+  "mapsec_name": "Melemele Isle"
+ },
+ {
+  "group": 26,
+  "num": 6,
+  "mapsec": 9,
+  "mapsec_name": "Melemele Isle"
+ },
+ {
+  "group": 26,
+  "num": 7,
+  "mapsec": 10,
+  "mapsec_name": "Akala Isle"
+ },
+ {
+  "group": 26,
+  "num": 8,
+  "mapsec": 11,
+  "mapsec_name": "Ula'Ula Isle"
+ },
+ {
+  "group": 26,
+  "num": 9,
+  "mapsec": 16,
+  "mapsec_name": "Poni Cave"
+ },
+ {
+  "group": 26,
+  "num": 10,
+  "mapsec": 15,
+  "mapsec_name": "Akala Forest"
+ },
+ {
+  "group": 26,
+  "num": 11,
+  "mapsec": 17,
+  "mapsec_name": "Mt. Lanikala"
+ },
+ {
+  "group": 26,
+  "num": 12,
+  "mapsec": 11,
+  "mapsec_name": "Ula'Ula Isle"
+ },
+ {
+  "group": 26,
+  "num": 13,
+  "mapsec": 18,
+  "mapsec_name": "Ula'Ula Cave"
+ },
+ {
+  "group": 26,
+  "num": 14,
+  "mapsec": 14,
+  "mapsec_name": "Akala Cave"
+ },
+ {
+  "group": 27,
+  "num": 0,
+  "mapsec": 0,
+  "mapsec_name": ""
+ },
+ {
+  "group": 28,
+  "num": 0,
+  "mapsec": 109,
+  "mapsec_name": "Snowswept Cavern"
+ },
+ {
+  "group": 28,
+  "num": 1,
+  "mapsec": 112,
+  "mapsec_name": "New Sinjoh"
+ },
+ {
+  "group": 28,
+  "num": 2,
+  "mapsec": 110,
+  "mapsec_name": "Route 49"
+ },
+ {
+  "group": 28,
+  "num": 3,
+  "mapsec": 111,
+  "mapsec_name": "Route 50"
+ },
+ {
+  "group": 28,
+  "num": 4,
+  "mapsec": 112,
+  "mapsec_name": "New Sinjoh"
+ },
+ {
+  "group": 28,
+  "num": 5,
+  "mapsec": 113,
+  "mapsec_name": "Sinjoh Ruins"
+ },
+ {
+  "group": 29,
+  "num": 0,
+  "mapsec": 112,
+  "mapsec_name": "New Sinjoh"
+ },
+ {
+  "group": 29,
+  "num": 1,
+  "mapsec": 113,
+  "mapsec_name": "Sinjoh Ruins"
+ },
+ {
+  "group": 29,
+  "num": 2,
+  "mapsec": 113,
+  "mapsec_name": "Sinjoh Ruins"
+ },
+ {
+  "group": 29,
+  "num": 3,
+  "mapsec": 113,
+  "mapsec_name": "Sinjoh Ruins"
+ },
+ {
+  "group": 29,
+  "num": 4,
+  "mapsec": 113,
+  "mapsec_name": "Sinjoh Ruins"
+ },
+ {
+  "group": 29,
+  "num": 5,
+  "mapsec": 113,
+  "mapsec_name": "Sinjoh Ruins"
+ },
+ {
+  "group": 29,
+  "num": 6,
+  "mapsec": 113,
+  "mapsec_name": "Sinjoh Ruins"
+ },
+ {
+  "group": 29,
+  "num": 7,
+  "mapsec": 113,
+  "mapsec_name": "Sinjoh Ruins"
+ },
+ {
+  "group": 29,
+  "num": 8,
+  "mapsec": 113,
+  "mapsec_name": "Sinjoh Ruins"
+ },
+ {
+  "group": 29,
+  "num": 9,
+  "mapsec": 112,
+  "mapsec_name": "New Sinjoh"
+ },
+ {
+  "group": 29,
+  "num": 10,
+  "mapsec": 112,
+  "mapsec_name": "New Sinjoh"
+ },
+ {
+  "group": 29,
+  "num": 11,
+  "mapsec": 112,
+  "mapsec_name": "New Sinjoh"
+ },
+ {
+  "group": 29,
+  "num": 12,
+  "mapsec": 112,
+  "mapsec_name": "New Sinjoh"
+ },
+ {
+  "group": 29,
+  "num": 13,
+  "mapsec": 112,
+  "mapsec_name": "New Sinjoh"
+ },
+ {
+  "group": 29,
+  "num": 14,
+  "mapsec": 113,
+  "mapsec_name": "Sinjoh Ruins"
+ },
+ {
+  "group": 30,
+  "num": 0,
+  "mapsec": 8,
+  "mapsec_name": "Trainer Hill"
+ },
+ {
+  "group": 30,
+  "num": 1,
+  "mapsec": 8,
+  "mapsec_name": "Trainer Hill"
+ },
+ {
+  "group": 30,
+  "num": 2,
+  "mapsec": 8,
+  "mapsec_name": "Trainer Hill"
+ },
+ {
+  "group": 30,
+  "num": 3,
+  "mapsec": 8,
+  "mapsec_name": "Trainer Hill"
+ },
+ {
+  "group": 30,
+  "num": 4,
+  "mapsec": 8,
+  "mapsec_name": "Trainer Hill"
+ },
+ {
+  "group": 30,
+  "num": 5,
+  "mapsec": 8,
+  "mapsec_name": "Trainer Hill"
+ },
+ {
+  "group": 30,
+  "num": 6,
+  "mapsec": 8,
+  "mapsec_name": "Trainer Hill"
+ },
+ {
+  "group": 30,
+  "num": 7,
+  "mapsec": 8,
+  "mapsec_name": "Trainer Hill"
+ },
+ {
+  "group": 30,
+  "num": 8,
+  "mapsec": 120,
+  "mapsec_name": "S.S. Aqua"
+ },
+ {
+  "group": 30,
+  "num": 9,
+  "mapsec": 120,
+  "mapsec_name": "S.S. Aqua"
+ },
+ {
+  "group": 30,
+  "num": 10,
+  "mapsec": 120,
+  "mapsec_name": "S.S. Aqua"
+ },
+ {
+  "group": 30,
+  "num": 11,
+  "mapsec": 120,
+  "mapsec_name": "S.S. Aqua"
+ },
+ {
+  "group": 30,
+  "num": 12,
+  "mapsec": 120,
+  "mapsec_name": "S.S. Aqua"
+ },
+ {
+  "group": 30,
+  "num": 13,
+  "mapsec": 120,
+  "mapsec_name": "S.S. Aqua"
+ },
+ {
+  "group": 30,
+  "num": 14,
+  "mapsec": 120,
+  "mapsec_name": "S.S. Aqua"
+ },
+ {
+  "group": 30,
+  "num": 15,
+  "mapsec": 120,
+  "mapsec_name": "S.S. Aqua"
+ },
+ {
+  "group": 30,
+  "num": 16,
+  "mapsec": 120,
+  "mapsec_name": "S.S. Aqua"
+ },
+ {
+  "group": 30,
+  "num": 17,
+  "mapsec": 120,
+  "mapsec_name": "S.S. Aqua"
+ },
+ {
+  "group": 30,
+  "num": 18,
+  "mapsec": 120,
+  "mapsec_name": "S.S. Aqua"
+ },
+ {
+  "group": 30,
+  "num": 19,
+  "mapsec": 117,
+  "mapsec_name": "Safari Zone Gate"
+ },
+ {
+  "group": 30,
+  "num": 20,
+  "mapsec": 117,
+  "mapsec_name": "Safari Zone Gate"
+ },
+ {
+  "group": 30,
+  "num": 21,
+  "mapsec": 117,
+  "mapsec_name": "Safari Zone Gate"
+ },
+ {
+  "group": 30,
+  "num": 22,
+  "mapsec": 117,
+  "mapsec_name": "Safari Zone Gate"
+ },
+ {
+  "group": 30,
+  "num": 23,
+  "mapsec": 117,
+  "mapsec_name": "Safari Zone Gate"
+ },
+ {
+  "group": 30,
+  "num": 24,
+  "mapsec": 117,
+  "mapsec_name": "Safari Zone Gate"
+ },
+ {
+  "group": 30,
+  "num": 25,
+  "mapsec": 117,
+  "mapsec_name": "Safari Zone Gate"
+ },
+ {
+  "group": 30,
+  "num": 26,
+  "mapsec": 1,
+  "mapsec_name": "Abandoned Ship"
+ },
+ {
+  "group": 30,
+  "num": 27,
+  "mapsec": 63,
+  "mapsec_name": "New Bark Town"
+ },
+ {
+  "group": 30,
+  "num": 28,
+  "mapsec": 63,
+  "mapsec_name": "New Bark Town"
+ },
+ {
+  "group": 30,
+  "num": 29,
+  "mapsec": 117,
+  "mapsec_name": "Safari Zone Gate"
+ },
+ {
+  "group": 30,
+  "num": 30,
+  "mapsec": 117,
+  "mapsec_name": "Safari Zone Gate"
+ },
+ {
+  "group": 30,
+  "num": 31,
+  "mapsec": 117,
+  "mapsec_name": "Safari Zone Gate"
+ },
+ {
+  "group": 30,
+  "num": 32,
+  "mapsec": 117,
+  "mapsec_name": "Safari Zone Gate"
+ },
+ {
+  "group": 30,
+  "num": 33,
+  "mapsec": 1,
+  "mapsec_name": "Abandoned Ship"
+ },
+ {
+  "group": 30,
+  "num": 34,
+  "mapsec": 7,
+  "mapsec_name": "Southern Island"
+ },
+ {
+  "group": 30,
+  "num": 35,
+  "mapsec": 7,
+  "mapsec_name": "Southern Island"
+ },
+ {
+  "group": 30,
+  "num": 36,
+  "mapsec": 4,
+  "mapsec_name": "Faraway Island"
+ },
+ {
+  "group": 30,
+  "num": 37,
+  "mapsec": 4,
+  "mapsec_name": "Faraway Island"
+ },
+ {
+  "group": 30,
+  "num": 38,
+  "mapsec": 3,
+  "mapsec_name": "Birth Island"
+ },
+ {
+  "group": 30,
+  "num": 39,
+  "mapsec": 3,
+  "mapsec_name": "Birth Island"
+ },
+ {
+  "group": 30,
+  "num": 40,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 41,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 42,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 43,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 44,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 45,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 46,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 47,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 48,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 49,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 50,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 51,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 52,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 53,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 54,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 55,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 56,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 57,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 58,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 59,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 60,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 61,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 62,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 63,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 64,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 65,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 66,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 67,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 68,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 69,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 70,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 71,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 72,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 73,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 74,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 75,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 76,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 77,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 78,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 79,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 80,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 81,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 82,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 83,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 84,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 85,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 86,
+  "mapsec": 2,
+  "mapsec_name": "Battle Frontier"
+ },
+ {
+  "group": 30,
+  "num": 87,
+  "mapsec": 0,
+  "mapsec_name": ""
+ },
+ {
+  "group": 30,
+  "num": 88,
+  "mapsec": 0,
+  "mapsec_name": ""
+ },
+ {
+  "group": 30,
+  "num": 89,
+  "mapsec": 0,
+  "mapsec_name": ""
+ },
+ {
+  "group": 30,
+  "num": 90,
+  "mapsec": 0,
+  "mapsec_name": ""
+ },
+ {
+  "group": 30,
+  "num": 91,
+  "mapsec": 0,
+  "mapsec_name": ""
+ },
+ {
+  "group": 30,
+  "num": 92,
+  "mapsec": 0,
+  "mapsec_name": ""
+ },
+ {
+  "group": 30,
+  "num": 93,
+  "mapsec": 21,
+  "mapsec_name": "Viridian City"
+ },
+ {
+  "group": 30,
+  "num": 94,
+  "mapsec": 21,
+  "mapsec_name": "Viridian City"
+ },
+ {
+  "group": 30,
+  "num": 95,
+  "mapsec": 0,
+  "mapsec_name": ""
+ },
+ {
+  "group": 30,
+  "num": 96,
+  "mapsec": 0,
+  "mapsec_name": ""
+ },
+ {
+  "group": 30,
+  "num": 97,
+  "mapsec": 0,
+  "mapsec_name": ""
+ },
+ {
+  "group": 30,
+  "num": 98,
+  "mapsec": 0,
+  "mapsec_name": ""
+ },
+ {
+  "group": 30,
+  "num": 99,
+  "mapsec": 0,
+  "mapsec_name": ""
+ },
+ {
+  "group": 30,
+  "num": 100,
+  "mapsec": 0,
+  "mapsec_name": ""
+ },
+ {
+  "group": 30,
+  "num": 101,
+  "mapsec": 0,
+  "mapsec_name": ""
+ },
+ {
+  "group": 30,
+  "num": 102,
+  "mapsec": 0,
+  "mapsec_name": ""
+ },
+ {
+  "group": 30,
+  "num": 103,
+  "mapsec": 27,
+  "mapsec_name": "Fuchsia City"
+ },
+ {
+  "group": 30,
+  "num": 104,
+  "mapsec": 27,
+  "mapsec_name": "Fuchsia City"
+ },
+ {
+  "group": 30,
+  "num": 105,
+  "mapsec": 27,
+  "mapsec_name": "Fuchsia City"
+ },
+ {
+  "group": 30,
+  "num": 106,
+  "mapsec": 27,
+  "mapsec_name": "Fuchsia City"
+ },
+ {
+  "group": 30,
+  "num": 107,
+  "mapsec": 27,
+  "mapsec_name": "Fuchsia City"
+ }
+]

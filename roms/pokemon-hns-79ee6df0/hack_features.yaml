@@ -1,0 +1,94 @@
+# Pokémon Heart & Soul v2.0.6 feature survey (from documents and source only; nothing checked in game yet).
+# Engine: pokeemerald-expansion 1.15.2 (not 1.9.3 like Seaglass) - SRC include/constants/expansion.h:5-7.
+# Sources (see docs/SOURCES.md):
+# D1 = docs/features.md (official docs, Features page), D2 = docs/faq.md, D3 = docs/index.md,
+# D4 = docs/items.md, D5 = docs/release-notes.md (GitHub release notes), D6 = docs/repo-FEATURES.md (repo copy,
+# includes the "Customization Options" list), D7 = docs/download.md, D8 = docs/pokeblocks.md, D9 = docs/completion.md.
+# SRC = the game's source at tag Release-v2.0.6, cloned in .scratch/pokehns-expansion/ (cited as SRC <path>:<line>).
+# Most mechanics are New Game choices in the challenge menu (Professor's speech), and many can be changed later from the
+# Pokémon Center PC (SRC data/scripts/pc.inc:85); some only toward easier (SRC src/challenge_menu.c:172-224).
+# "confirmed" flips to true only after the user (or an in-game check) confirms the value.
+mechanics_gen:
+  value: modern (pokeemerald-expansion 1.15.2; Gen 9 abilities; several mechanics are Gen 3 vs modern toggles in the challenge menu)
+  source: D1 "Rebuilt the game and all features on pokeemerald-expansion"; D1 "Abilities up to Gen 9"; SRC include/constants/expansion.h:5-7
+  confirmed: false
+phys_spec_split:
+  value: toggle (challenge menu, Gamemode tab; Gen 1-3 type-based or Gen 4+ split; the Recommended preset turns the split ON)
+  source: D6 Customization Options "Choose between Gen 1-3 pre-split mechanics or Gen 4+ split mechanics"; SRC src/challenge_menu.c:1365 (preset ON)
+  confirmed: false
+fairy:
+  value: toggle (challenge menu, Gamemode tab; applies to Pokémon and move types; the Recommended preset turns it ON)
+  source: D1 "Fairy type is toggleable"; D5 v2.0.0 "Fairy type setting now applies to move types"; SRC src/challenge_menu.c:1360
+  confirmed: false
+level_caps:
+  value:
+    present: true
+    kind: hard     # at the cap a Pokémon gains 0 EXP, and EXP is clipped so it stops exactly at the cap
+    scope: Easy = next gym's highest level, Hard = next gym's lowest level; after the Johto league 70, after the Kanto league none
+    toggle: true   # Off / Easy / Hard; can be lowered mid-game, not raised (one-way)
+    where: challenge menu, Difficulty tab (New Game, and later the Pokémon Center PC)
+    rare_candy: refused at or over the cap while the level cap setting is on; Exp. Candies clip at the cap
+    table: "Easy by badges 0-8: 11,16,21,25,31,36,38,45,56; Hard: 8,15,20,23,29,33,37,42,54"
+  source: D6 "Easy (cap set to next Gym's highest level)" and "Hard (cap set to next Gym's lowest level)"; SRC src/caps.c:19-87 (tables, 70 after Johto champion, max after Kanto champion); SRC src/battle_script_commands.c:4300-4310 (EXP zeroed/clipped at cap); SRC src/party_menu.c:5874 (Rare Candy); SRC src/pokemon.c:6126 (Exp. Candy). D2 says caps after badge 8 follow Champion Lance's party; source gives a flat 56 (Easy) until the Johto league is beaten - prefer the source
+  confirmed: false
+exp_share:
+  value: Gen 6 style key item Exp. Share in the bag from New Game; switched ON by the script when you return to Elm's lab after the egg errand and the theft; toggleable from the bag. While ON every healthy party member gets about 28% and the fighters split 2/3; held Exp. Share S only matters when the key item is OFF. Lucky Egg (x1.5) on Route 47. Separate "Exp. Multiplier" setting (x1, x1.5, x2, x0), changeable any time at the PC
+  source: SRC data/scripts/new_game.inc:455 (additem ITEM_EXP_SHARE); SRC data/maps/NewBarkTown_Lab_hns/scripts.inc:430 (setflag FLAG_EXP_SHARE_ENABLED); SRC src/item_use.c:269 (toggle); D2 "every other healthy party member earns 28% of it"; D6 Exp. Multiplier; D5 v2.0.4
+  confirmed: false
+field_poison:
+  value: toggle "Survive Poison" (Gen 3 faint from walking poison, or survive at 1 HP); the Recommended preset turns survive ON. Engine default OW_POISON_DAMAGE is GEN_3 (poison still ticks)
+  source: D6 "faint like in Gen 3 or to survive at 1hp"; SRC include/config/overworld.h:9; SRC src/challenge_menu.c:1364
+  confirmed: false
+tms_reusable:
+  value: toggle "Reusable TMs" (finite or infinite; the Recommended preset turns infinite ON). Engine default I_REUSABLE_TMS is FALSE, the setting overrides it
+  source: D6 "Choose between finite or infinite TMs"; D3 "optional infinite TMs"; SRC src/challenge_menu.c:1362; SRC include/config/item.h:26
+  confirmed: false
+hm_system:
+  value: a Pokémon that can learn an HM uses its field move without knowing it; in some Nuzlocke/randomizer setups the first party Pokémon can use extra field moves to avoid softlocks
+  source: D1 "Pokémon that can learn an HM do not need to have learned it"; D2 "the first party Pokemon can use more field moves to prevent softlocks"
+  confirmed: false
+difficulty_modes:
+  value: "challenge menu Difficulty tab: Party Limit (1-6), Level Cap (Off/Easy/Hard), Exp. Multiplier (x1/x1.5/x2/x0), Player Items in battle on/off, Trainer Items on/off, Player IVs, Trainer IVs (Off/Scale/Hard), Player EVs on/off, Trainer EVs (Off/Scale/Hard), Less Escapes (hard to run from wild battles), Escape Rope/Dig on/off. Challenges tab: no Pokémon Center, shop price x1-x50, Evolution Limits, One Type Only, BST Equalizer, Mirror Mode. The docs say the game is not balanced around these"
+  source: D6 Customization Options, Difficulty and Challenges sections; D1 "It is not a difficulty hack"
+  confirmed: false
+battle_style_option:
+  value: START > OPTION, Main tab has Battle Style (Shift, or Set = "No free switch after fainting the enemies Pokémon")
+  source: SRC src/option_menu.c:44, 277-280, 385
+  confirmed: false
+builtin_nuzlocke:
+  value: "yes, challenge menu Nuzlocke tab: Off / Easy (permadeath) / Normal (adds catch limits) / Hard (deletes the save on a wipe); Dupes Clause, Shiny Clause, forced Nicknames, fainted go to a PC Cemetery or are released, Infinite Rare Candy in the PC (Nuzlocke only). Starts once you return to Elm's lab after the egg errand. Rules are off in the Bug Contest and Safari Zones; fainted Pokémon cannot be withdrawn"
+  source: D6 "Off, Easy (add permadeath), Normal (adds catch limits), or Hard (deletes save if you wipe)"; D2 Bug Contest/Safari answer; D5 v2.0.5 notes; SRC data/maps/NewBarkTown_Lab_hns/scripts.inc:429 (FLAG_START_NUZLOCKE); SRC src/challenge_menu.c:913
+  confirmed: false
+randomizer:
+  value: "optional, challenge menu Randomizer tab: starters, wild (per-map seeded or not), trainers, statics, balancing, legendaries, types, moves, abilities, evolutions, evo lines, type chart, items, Chaos Mode; Gen 1-3 or Gen 1-9 pool (default Gen 1-3). Can only be turned off mid-game, not on. Random moves disable the move relearner"
+  source: D6 Randomizer section; D5 v2.0.4 "Defaults to gen1-3"; D2 relearner answer; SRC src/challenge_menu.c:186-199 (one-way locks); SRC include/config/randomizer.h:4,10
+  confirmed: false
+cheats_and_codes:
+  value: none built in; Emerald GameShark codes do not work; the only concession is the Nuzlocke Infinite Rare Candy option
+  source: D2 "Cheats and save editors go against the design philosophy of the game"
+  confirmed: false
+extra_info_screens:
+  value: [type effectiveness indicator in battle (shown even for unseen foes), in-game Pokédex with locations, evolutions, stats, learnsets and abilities, roamer location in the Pokédex, PokéGear (radio, rematch calls, Condition menu), clock on the start menu, shiny markers]
+  source: D3 "In-game Pokédex showing all Pokémon locations, evolutions, stats, move learnsets and abilities"; D5 v2.0.4; D1 2.0 Features; D2 roamer answer
+  confirmed: false
+minigames:
+  value: [Bug Catching Contest, two Safari Zones (Pokéblock feeders set ability/IVs/nature of catches), Voltorb Flip, Battle Frontier, Trainer Hill, Trainer Tents, Ruins of Alph puzzles, Kurt's berry balls, Mom's savings, postgame Teleporter/Isles/Sinjoh areas]
+  source: D1 Features and 2.0 Features; D3 "Kurts Balls, Ruins of Alph, Bug Catching Contest"; D8 intro
+  confirmed: false
+docs:
+  value:
+    - https://pokemonhns-development.github.io/pokehns-expansion-documentation/
+    - https://github.com/PokemonHnS-Development/pokehns-expansion
+    - https://www.hackdex.app/hack/pokemon-heart-and-soul
+    - https://discord.gg/KmuvXJrS9M
+  source: docs/SOURCES.md (fetched 2026-12-07)
+  confirmed: false
+# Also noted (docs/source, unchecked):
+# - Running: Mom sets the Running Shoes flag in the player's house (SRC data/maps/NewBarkTown_PlayersHouse_1F_hns/scripts.inc:264);
+#   AutoRun and AutoRun-on-Surf are options (SRC src/option_menu.c:50-51); quick run from wild battles with a button combo (D1).
+# - Shiny rate is a New Game setting: 1/8192 (default), 1/4096, 1/2048, 1/1024 or 1/512 (D6); Shiny Charm exists (D1).
+# - Item Drops option: defeated wild Pokémon drop their held item (D6). Nature Mints after badge 3 or after the game (D6).
+# - Day/night encounters: day 6am-6:59pm, night 7pm-5:59am (D2); clock is real RTC or fake 1 day per hour (D6).
+# - Trade evolutions also happen by level-up while holding the trade item (D2). Emerald RNG is fixed (D2).
+# - Roster: Gen 1-3 families plus their later evolutions; regional forms in postgame areas (D1, D2).
+# - The walkthrough page is for an older version; not used here.

@@ -4,18 +4,20 @@ Seaglass ships no symbol file, so each table is located from name strings
 (see D-054 / the M3 plan, Task 2). Struct layouts come from pokeemerald-expansion
 expansion/1.9.3 (`SpeciesInfo`, `MoveInfo`, `AbilityInfo`, `ItemInfo`); the MoveInfo
 flag-word offsets below were confirmed against Seaglass anchor moves and differ from
-the header comments (see MOVE_* constants).
+the header comments (see MOVE_* constants). An expansion ROM on a later version with its own files (1.15.2,
+`from_layout`) is read through its LayoutSpec and engine data instead (D-525).
 """
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 import struct
 from dataclasses import dataclass, field
 
 from pipeline.rom.charmap import REPLACEMENT, decode_text, encode_text
-from pipeline.rom.engine import engine_data
+from pipeline.rom.engine import ENGINE, engine_data, has_engine_files, load_engine_data
 from pipeline.rom.evo_methods import EVO_LEVEL, EVO_NONE
 from pipeline.rom.layout import LayoutSpec, load_layout
 from pipeline.rom.profile import Profile
@@ -82,6 +84,14 @@ ITEM_NAME_LEN = 44           # ItemInfo.name; pad bytes are zero
 ITEM_DESC_OFF = -0x08        # ItemInfo.description ptr, relative to the NAME anchor (D-084); confirmed on Potion/Poke Ball
 DESC_MAX = 400               # longest description read
 POCKET_NAMES = {1: "Items", 2: "Poké Balls", 3: "TM/HM", 4: "Berries", 5: "Key Items"}
+_POCKET_ENUMS = ("POCKET_ITEMS", "POCKET_POKE_BALLS", "POCKET_TM_HM", "POCKET_BERRIES", "POCKET_KEY_ITEMS")
+
+
+def layout_pocket_names(pockets: dict[str, int]) -> dict[int, str]:
+    """POCKET_* enum (layout item.pockets, patch merged) -> the names above; another pocket gets its enum name in
+    title case (POCKET_MEDICINE -> Medicine)."""
+    named = dict(zip(_POCKET_ENUMS, POCKET_NAMES.values()))
+    return {v: named.get(k, k.removeprefix("POCKET_").replace("_", " ").title()) for k, v in pockets.items()}
 
 # MoveInfo (stride is discovered; 0x38 on Seaglass). Offsets confirmed on Seaglass anchors.
 MOVE_EFFECT_OFF = 0x08       # u16
@@ -100,6 +110,42 @@ W1_FLAGS = {
 # of bit 10 for double damage (checked on Seaglass: Earthquake, Surf, Thunder, Gust)
 W2_FLAGS = {"dance": 0, "wind": 1, "slicing": 2, "healing": 3, "damages_underground": 7, "damages_underwater": 8,
             "damages_airborne": 9, "damages_airborne_double": 10, "thaws_user": 12, "ignores_substitute": 13}
+# layout move flag (MoveInfo field name) -> the pipeline's flag name (W1_FLAGS / W2_FLAGS)
+LAYOUT_MOVE_FLAGS = {
+    "alwaysCriticalHit": "always_crit", "makesContact": "contact", "ignoresProtect": "ignores_protect",
+    "magicCoatAffected": "magic_coat", "punchingMove": "punching", "bitingMove": "biting", "pulseMove": "pulse",
+    "soundMove": "sound", "ballisticMove": "ballistic", "powderMove": "powder", "danceMove": "dance",
+    "windMove": "wind", "slicingMove": "slicing", "healingMove": "healing", "damagesUnderground": "damages_underground",
+    "damagesUnderwater": "damages_underwater", "damagesAirborne": "damages_airborne",
+    "damagesAirborneDoubleDamage": "damages_airborne_double", "thawsUser": "thaws_user",
+    "ignoresSubstitute": "ignores_substitute",
+}
+# 1.15.2 merged effects the play code keys on by their 1.9.3 names (preview, mechanics, hits): the 1.9.3 name from
+# MoveInfo.argument (hns include/move.h:159-193, src/data/moves_info.h); any other argument keeps the 1.15.2 name
+NON_VOLATILE_EFFECTS = {"MOVE_EFFECT_SLEEP": "EFFECT_SLEEP", "MOVE_EFFECT_POISON": "EFFECT_POISON",
+                        "MOVE_EFFECT_TOXIC": "EFFECT_TOXIC", "MOVE_EFFECT_PARALYSIS": "EFFECT_PARALYZE",
+                        "MOVE_EFFECT_BURN": "EFFECT_WILL_O_WISP"}
+# reflectDamage {damagePercent:12, damageCategories:4} -> name; categories bit 0 physical, bit 1 special
+REFLECT_EFFECTS = {(200, 1): "EFFECT_COUNTER", (200, 2): "EFFECT_MIRROR_COAT", (150, 3): "EFFECT_METAL_BURST"}
+
+
+def play_effect(name: str, arg: int, explosion: bool, status_ids: dict) -> str:
+    """A 1.15.2 effect name as the play code knows it (the 1.9.3 name it replaced), from the move's argument word."""
+    if name == "EFFECT_NON_VOLATILE_STATUS":
+        return NON_VOLATILE_EFFECTS.get(next((k for k, v in status_ids.items() if v == arg), ""), name)
+    if name == "EFFECT_FIXED_PERCENT_DAMAGE" and arg == 50:      # Super Fang, Nature's Madness, Ruination
+        return "EFFECT_SUPER_FANG"
+    if name == "EFFECT_REFLECT_DAMAGE":
+        return REFLECT_EFFECTS.get((arg & 0xFFF, arg >> 12 & 0xF), name)
+    if name == "EFFECT_HIT" and explosion:                       # Self-Destruct, Explosion
+        return "EFFECT_EXPLOSION"
+    return "EFFECT_RECOIL_HP_25" if name == "EFFECT_STRUGGLE" else name
+
+
+MAX_EVOLUTIONS = 128         # read cap of a 1.15.2 evolutions list (no engine max; Milcery has dozens of Alcremie forms)
+ITEM_TEXT_MAX = 32           # longest item name read through ItemInfo.name (a pointer from 1.15.2 on)
+# profile.rom_tables species field name -> its layout key
+_LAYOUT_SPECIES_FIELDS = {"levelUpLearnset": "level_up_learnset", "teachableLearnset": "teachable_learnset"}
 
 # gTypeEffectivenessTable at Gen 9 settings (B_UPDATED_TYPE_MATCHUPS >= GEN_6), indexed
 # [attacker][defender] over type ids 0..20 (None, Normal, Fighting, Flying, Poison, Ground,
@@ -282,6 +328,7 @@ class Move:
     secondary: list = field(default_factory=list)
     description: str = ""
     type_name: str = ""          # set where the type id is not expansion's (vanilla): mechanics.norm_move reads it
+    target_name: str = ""        # 1.15.2 on: the MOVE_TARGET enum name of `target` (the layout's move.targets)
 
 
 @dataclass
@@ -310,13 +357,31 @@ def _display(name: str) -> str:
     return name if any("a" <= c <= "z" for c in name) else name.title()
 
 
-def _load_effect_names(layout: str | None = None) -> dict[int, str]:
-    eff = json.loads(engine_data("move_effects", layout).read_text())["effects"]
+def _load_effect_names(profile_or_layout=None) -> dict[int, str]:
+    eff = load_engine_data("move_effects", profile_or_layout)["effects"]
     return {v: k for k, v in eff.items()}
 
 
 def _addr(v) -> int:
     return int(v, 0) if isinstance(v, str) else int(v)
+
+
+UNREAD_TARGET = "TARGET_UNREAD"     # a move target value outside the layout's MoveTarget enum (seats: unknown)
+
+
+def from_layout(profile) -> bool:
+    """An expansion ROM on a version with its own files past ENGINE (1.15.2): offsets from its LayoutSpec, ids from
+    its engine data. ENGINE, an unrecorded engine and a version without files keep the constants here (Seaglass;
+    `nuz doctor` reports a version without files)."""
+    engine = (getattr(profile, "mechanics", None) or {}).get("engine") or ENGINE
+    return getattr(profile, "layout", None) == "expansion" and engine != ENGINE \
+        and has_engine_files(engine)
+
+
+def _bf(rom: RomImage, a: int, f) -> int:
+    """The layout bitfield f = [byte, bit, width] of the struct at a."""
+    byte, bit, width = f
+    return int.from_bytes(rom.bytes_at(a + byte, (bit + width + 7) // 8), "little") >> bit & ((1 << width) - 1)
 
 
 # -- accessor --------------------------------------------------------------------------
@@ -332,8 +397,10 @@ class RomTables:
         self._item_ids: dict[str, int] | None = None
         self._move_ids: dict[str, int] | None = None
         self.vanilla = getattr(profile, "layout", None) == "vanilla"
-        self._L = load_layout(profile).structs if self.vanilla else None
+        self.from_layout = from_layout(profile)
+        self._L = load_layout(profile).structs if self.vanilla or self.from_layout else None
         self.type_names = VANILLA_TYPE_NAMES if self.vanilla else TYPE_NAMES
+        self.pocket_names = layout_pocket_names(self._L["item"]["pockets"]) if self.from_layout else POCKET_NAMES
 
     def _t(self, name: str) -> tuple[int, int, int]:
         t = self.profile.rom_tables.get(name)
@@ -444,9 +511,86 @@ class RomTables:
                 chart[VANILLA_TYPE_NAMES[atk]][VANILLA_TYPE_NAMES[dfn]] = mult / T["one_x"]
         return chart
 
+    # -- expansion 1.15.2 on: offsets from the LayoutSpec, ids from load_engine_data(name, profile)
+
+    def _x_species(self, id_: int) -> Species:
+        S, r = self._L["species"], self.rom
+        a, _ = self._check("species", id_)
+        t, ab, w = a + S["types"], a + S["abilities"], S["abilities_width"]
+        named = any(r.bytes_at(a + S["name"], S["name_len"]))
+        return Species(id_, self._text(a + S["name"], S["name_len"]) if named else "",
+                       dict(zip(("hp", "atk", "def", "spe", "spa", "spd"), r.bytes_at(a + S["base_stats"], 6))),
+                       (r.u8(t), r.u8(t + 1)),
+                       tuple(int.from_bytes(r.bytes_at(ab + k * w, w), "little") for k in range(S["abilities_count"])),
+                       r.u8(a + S["catch_rate"]), r.u8(a + S["gender_ratio"]))
+
+    def _status_ids(self) -> dict:
+        """The engine's MOVE_EFFECT ids (play_effect's argument names), read once."""
+        if getattr(self, "_move_effect_ids", None) is None:
+            self._move_effect_ids = load_engine_data("move_effect_ids", self.profile)["ids"]
+        return self._move_effect_ids
+
+    def _x_move(self, id_: int) -> Move:
+        M, X, r = self._L["move"], self._L["additional_effect"], self.rom
+        a, _ = self._check("moves", id_)
+        if self._effects is None:
+            self._effects = _load_effect_names(self.profile)
+        prio = _bf(r, a, M["priority"])
+        prio -= 16 if prio >= 8 else 0                    # s4
+        flags = {n for f, n in LAYOUT_MOVE_FLAGS.items() if _bf(r, a, M["flags"][f])}
+        secondary, ptr = [], r.u32(a + M["additional_effects"])
+        if ROM_BASE <= ptr < ROM_BASE + len(r):
+            for k in range(_bf(r, a, M["num_additional_effects"])):
+                e = ptr + k * X["size"]
+                if eff := r.u8(e + X["move_effect"]):    # MOVE_EFFECT 0 is "no effect"
+                    secondary.append({"effect": eff, "chance": r.u8(e + X["chance"]), "self": bool(_bf(r, e, X["self"]))})
+        effect, target = r.u16(a + M["effect"]), _bf(r, a, M["target"])
+        ename = play_effect(self._effects.get(effect, f"EFFECT_{effect}"), r.u32(a + M["argument"]),
+                            bool(_bf(r, a, M["flags"]["explosion"])), self._status_ids())
+        return Move(id_, _display(decode_text(r.bytes_at(r.u32(a + M["name_ptr"]), 24))), _bf(r, a, M["type"]),
+                    _bf(r, a, M["category"]), _bf(r, a, M["power"]), _bf(r, a, M["accuracy"]), r.u8(a + M["pp"]),
+                    effect, ename, prio, target,
+                    _bf(r, a, M["strike_count"]), _bf(r, a, M["crit_stage"]), flags, secondary,
+                    self._described(r.u32(a + M["description"])),
+                    target_name={v: k for k, v in M["targets"].items()}.get(target, UNREAD_TARGET))
+
+    def _x_item(self, id_: int) -> Item:
+        I, r = self._L["item"], self.rom
+        a, _ = self._check("items", id_)
+        p = r.u32(a + I["name_ptr"])
+        name = _display(decode_text(r.bytes_at(p, ITEM_TEXT_MAX))) if ROM_BASE <= p < ROM_BASE + len(r) else ""
+        return Item(id_, name, self._described(r.u32(a + I["description"])), pocket=_bf(r, a, I["pocket"]),
+                    price=r.u32(a + I["price"]), hold_effect=r.u8(a + I["hold_effect"]),
+                    hold_param=r.u8(a + I["hold_param"]), battle_usage=r.u8(a + I["battle_usage"]),
+                    field_use=r.u8(a + I["type"]), importance=_bf(r, a, I["importance"]),
+                    fling_power=r.u8(a + I["fling_power"]), field_use_func=r.u32(a + I["field_use_func"]))
+
+    def _x_evolutions(self, species_id: int) -> list[dict]:
+        """12-byte entries ended by end_method; each with its EvolutionParam conditions by name."""
+        E, P, r = self._L["evolution"], self._L["evolution_param"], self.rom
+        evo_none = load_engine_data("evolution_methods", self.profile)["methods"]["EVO_NONE"]
+        cond = {v: k for k, v in load_engine_data("evolution_conditions", self.profile)["conditions"].items()}
+        ok = lambda q: ROM_BASE <= q < ROM_BASE + len(r)          # noqa: E731
+        p, out = self._ptr(species_id, "evolutions"), []
+        while p is not None and len(out) < MAX_EVOLUTIONS:
+            if (method := r.u16(p + E["method"])) == E["end_method"]:
+                break
+            if method != evo_none:
+                q, conds = r.u32(p + E["params"]), []
+                while ok(q) and len(conds) < 16 and (c := r.u16(q + P["condition"])) != P["end"]:
+                    conds.append({"condition": cond.get(c, f"IF_{c}"),
+                                  "args": [r.u16(q + P[k]) for k in ("arg1", "arg2", "arg3")]})
+                    q += P["size"]
+                out.append({"method": method, "param": r.u16(p + E["param"]), "target": r.u16(p + E["target"]),
+                            "conditions": conds})
+            p += E["size"]
+        return out
+
     def species(self, id_: int) -> Species:
         if self.vanilla:
             return self._cached(("species", id_), lambda: self._v_species(id_))
+        if self.from_layout:
+            return self._cached(("species", id_), lambda: self._x_species(id_))
 
         def make():
             a, _ = self._check("species", id_)
@@ -464,6 +608,8 @@ class RomTables:
     def move(self, id_: int) -> Move:
         if self.vanilla:
             return self._cached(("moves", id_), lambda: self._v_move(id_))
+        if self.from_layout:
+            return self._cached(("moves", id_), lambda: self._x_move(id_))
 
         def make():
             a, _ = self._check("moves", id_)
@@ -508,6 +654,8 @@ class RomTables:
         if off is None:
             raise TablesError(f"no species field {name} in profile {self.profile.rom_id}; "
                               "run `nuz tables`")
+        if self.from_layout:      # recorded only once its structure check held; the offset is the layout's
+            return int(self._L["species"][_LAYOUT_SPECIES_FIELDS.get(name, name)])
         return int(off)
 
     def _ptr(self, id_: int, field_name: str) -> int | None:
@@ -533,9 +681,12 @@ class RomTables:
         return list(self._cached(("learnset", species_id), make))
 
     def evolutions(self, species_id: int) -> list[dict]:
-        """[{method, param, target}]; 8-byte entries ended by method 0xFFFF (vanilla: 5 slots, empty = method 0)."""
+        """[{method, param, target}]; 8-byte entries ended by method 0xFFFF (vanilla: 5 slots, empty = method 0).
+        1.15.2 on: the layout's entries, each with "conditions" [{condition: IF_* name, args}]."""
         if self.vanilla:
             return [dict(e) for e in self._cached(("evolutions", species_id), lambda: self._v_evolutions(species_id))]
+        if self.from_layout:
+            return [dict(e) for e in self._cached(("evolutions", species_id), lambda: self._x_evolutions(species_id))]
 
         def make():
             p = self._ptr(species_id, "evolutions")
@@ -555,12 +706,17 @@ class RomTables:
             a, _ = self._check("abilities", id_)
             if self.vanilla:
                 return Ability(id_, decode_text(self.rom.bytes_at(a, self._L["ability_name"]["name_len"])))
+            if self.from_layout:
+                N = self._L["ability_name"]
+                return Ability(id_, self._text(a + N["name"], N["name_len"]))
             return Ability(id_, self._text(a, ABILITY_NAME_LEN))
         return self._cached(("abilities", id_), make)
 
     def item(self, id_: int) -> Item:
         if self.vanilla:
             return self._cached(("items", id_), lambda: self._v_item(id_))
+        if self.from_layout:
+            return self._cached(("items", id_), lambda: self._x_item(id_))
 
         def make():
             a, _ = self._check("items", id_)
@@ -662,7 +818,7 @@ def tables_json(rom: RomImage, profile: Profile) -> dict:
             continue
         pocket = it.pocket   # read at fields["pocket"] or the D-084 offset, as pocket_off does
         mv = tms.get(i)
-        items.append({"id": i, "name": it.name, "pocket": POCKET_NAMES.get(pocket, str(pocket)),
+        items.append({"id": i, "name": it.name, "pocket": t.pocket_names.get(pocket, str(pocket)),
                       "tm_move": t.move(mv).name if mv else None, "description": it.description})
     out["items"] = items
     out["abilities"] = [{"id": a.id, "name": a.name}
@@ -837,13 +993,22 @@ def _discover_vanilla(rom: RomImage, layout: LayoutSpec, symbols: dict[str, int]
     return out
 
 
-def discover_tables(rom: RomImage, layout: LayoutSpec | None = None, symbols: dict[str, int] | None = None) -> dict:
+def discover_tables(rom: RomImage, layout: LayoutSpec | None = None, symbols: dict[str, int] | None = None,
+                    profile: Profile | None = None) -> dict:
     """Find every table by its anchors; returns the `rom_tables` dict for the profile.
-    A vanilla (pokeemerald) layout takes pret `symbols` (name -> address) first; None keeps the expansion finders."""
+    A vanilla (pokeemerald) layout takes pret `symbols` (name -> address) first; None keeps the expansion finders.
+    A `profile` on an engine past ENGINE (`from_layout`) reads offsets and sizes from its LayoutSpec; each stride
+    must equal the layout's struct size."""
     if layout is not None and layout.name == "pokeemerald":
         return _discover_vanilla(rom, layout, symbols)
     out: dict[str, dict] = {}
     data = _rom_bytes(rom)
+    L = load_layout(profile).structs if profile is not None and from_layout(profile) else None
+    sp_off, sp_len = (L["species"]["name"], L["species"]["name_len"]) if L else (SPECIES_NAME_OFF, SPECIES_NAME_LEN)
+    ab_len = L["ability_name"]["name_len"] if L else ABILITY_NAME_LEN
+
+    def sized(key: str, stride: int) -> bool:
+        return L is None or stride == L[key]["size"]
 
     def count_inline(first_entry: int, stride: int, name_off: int, name_len: int, limit: int) -> int:
         n = 0
@@ -885,22 +1050,22 @@ def discover_tables(rom: RomImage, layout: LayoutSpec | None = None, symbols: di
         return n
 
     def count_species(first_entry: int, stride: int) -> int:
-        return count_gapped(first_entry, stride, SPECIES_NAME_OFF, SPECIES_NAME_LEN)
+        return count_gapped(first_entry, stride, sp_off, sp_len)
 
-    r = find_name_table(rom, "BULBASAUR", "IVYSAUR", SPECIES_NAME_LEN)
-    if r:
+    r = find_name_table(rom, "BULBASAUR", "IVYSAUR", sp_len)
+    if r and sized("species", r[1]):
         first_name, stride = r
-        e0 = first_name - SPECIES_NAME_OFF - stride
+        e0 = first_name - sp_off - stride
         n_sp = count_species(e0 + stride, stride) + 1
-        named = count_named(e0, stride, SPECIES_NAME_OFF, SPECIES_NAME_LEN, n_sp)
+        named = count_named(e0, stride, sp_off, sp_len, n_sp)
         out["species"] = {"addr": f"0x{e0:08X}", "stride": stride,
                           "count": n_sp, "named": named,
                           "evidence": [f"BULBASAUR@{first_name:#010x} IVYSAUR@+{stride:#x}; "
-                                       f"entry = name - {SPECIES_NAME_OFF:#x}; id 0 = entry - stride",
+                                       f"entry = name - {sp_off:#x}; id 0 = entry - stride",
                                        f"table size {n_sp} (highest id + 1), {named} named species; "
                                        "blank names are unused ids"]}
     r = find_pointer_table(rom, "POUND", "KARATE CHOP", "DOUBLE SLAP")
-    if r:
+    if r and sized("move", r[1]):
         slot, stride = r
         e0 = slot - stride
         n = 1
@@ -916,15 +1081,16 @@ def discover_tables(rom: RomImage, layout: LayoutSpec | None = None, symbols: di
         out["moves"] = {"addr": f"0x{e0:08X}", "stride": stride, "count": n,
                         "evidence": [f"name pointers to POUND/KARATE CHOP/DOUBLE SLAP at "
                                      f"{slot:#010x} stride {stride:#x}; id 0 = entry - stride"]}
-    r = find_name_table(rom, "STENCH", "DRIZZLE", ABILITY_NAME_LEN)
-    if r:
+    r = find_name_table(rom, "STENCH", "DRIZZLE", ab_len)
+    if r and sized("ability_name", r[1]):
         first_name, stride = r
         e0 = first_name - stride
         out["abilities"] = {"addr": f"0x{e0:08X}", "stride": stride,
-                            "count": count_inline(e0 + stride, stride, 0, ABILITY_NAME_LEN, 1024) + 1,
+                            "count": count_inline(e0 + stride, stride, 0, ab_len, 1024) + 1,
                             "evidence": [f"STENCH@{first_name:#010x} DRIZZLE@+{stride:#x}"]}
-    r = find_name_table(rom, "POKé BALL", "GREAT BALL", ITEM_NAME_LEN)
-    if r:
+    if L:
+        out.update(_layout_items(rom, data, L["item"]))
+    elif r := find_name_table(rom, "POKé BALL", "GREAT BALL", ITEM_NAME_LEN):
         first_name, stride = r
         zero = first_name - stride
         z = rom.bytes_at(zero, ITEM_NAME_LEN)
@@ -939,7 +1105,9 @@ def discover_tables(rom: RomImage, layout: LayoutSpec | None = None, symbols: di
                                          "(blank names are gaps, PK/MN glyphs are text)",
                                          f"table size {n_it} (highest id + 1), {named_it} named items; "
                                          "blank names are unused ids"]}
-    if "species" in out and "moves" in out:
+    if L and "species" in out and "moves" in out:
+        _layout_species_fields(rom, out, profile)
+    elif "species" in out and "moves" in out:
         fields = _find_species_fields(rom, out)
         if fields:
             out["species"]["fields"] = fields
@@ -952,4 +1120,126 @@ def discover_tables(rom: RomImage, layout: LayoutSpec | None = None, symbols: di
         out["type_chart"] = {"addr": f"0x{chart:08X}", "stride": 84, "count": 21,
                              "evidence": ["21x21 u32 block matching the Gen 9 chart in >=18 rows; "
                                           "Normal->Ghost 0, Fighting->Normal 0x2000"]}
+    if L and "items" in out and "moves" in out:
+        out.update(_layout_tm_moves(rom, data, out, profile))
+        if "tm_moves" not in out:
+            _tm_failed(out)
     return out
+
+
+def _layout_items(rom: RomImage, data: bytes, I: dict) -> dict:
+    """ItemInfo by its name pointer (1.15.2: `const u8 *name` at I["name_ptr"]): POKé BALL, GREAT BALL, ULTRA BALL
+    pointers at the layout's stride; id 0 is "????????"; the table ends at the first entry without a valid name."""
+    r = find_pointer_table(rom, "POKé BALL", "GREAT BALL", "ULTRA BALL")
+    if not r or r[1] != I["size"]:
+        return {}
+    slot, stride = r
+    e0 = slot - I["name_ptr"] - stride
+
+    def name(i: int) -> bytes | None:
+        o = e0 - ROM_BASE + i * stride + I["name_ptr"]
+        p = struct.unpack_from("<I", data, o)[0] if o + 4 <= len(data) else 0
+        b = data[p - ROM_BASE:p - ROM_BASE + ITEM_TEXT_MAX] if ROM_BASE <= p < ROM_BASE + len(data) else b""
+        return b if _valid_name(b) else None
+
+    if name(0) is None or decode_text(name(0)) != "????????":
+        return {}
+    n = 1
+    while name(n) is not None:
+        n += 1
+    return {"items": {"addr": f"0x{e0:08X}", "stride": stride, "count": n, "named": n - 1,
+                      "anchors": {"POKé BALL": 1, "GREAT BALL": 2},
+                      "evidence": [f"name pointers to POKé BALL/GREAT BALL/ULTRA BALL at {slot:#010x} stride "
+                                   f"{stride:#x} (layout size); entry = slot - {I['name_ptr']:#x}; id 0 '????????'",
+                                   f"table size {n}: entries up to the first without a valid name pointer"]}}
+
+
+def _layout_species_fields(rom: RomImage, found: dict, profile: Profile) -> None:
+    """Checks the layout's levelUpLearnset and evolutions offsets on structure, over every named species: a valid
+    pointer to (move, level) pairs ended by 0xFFFF within the layout's max; a null or valid pointer to layout-sized
+    evolutions ended by end_method, with targets inside the table; Bulbasaur's first is EVO_LEVEL (the engine data
+    file) 16 into species 2. Records `fields` on found["species"] when every check holds, else a failed evidence line."""
+    L = load_layout(profile).structs
+    S, LS, E = L["species"], L["learnset"], L["evolution"]
+    sp, n_moves = found["species"], int(found["moves"]["count"])
+    addr, stride, count = _addr(sp["addr"]), int(sp["stride"]), int(sp["count"])
+    evo_level = load_engine_data("evolution_methods", profile)["methods"]["EVO_LEVEL"]
+    ok = lambda p: ROM_BASE <= p < ROM_BASE + len(rom) - 16          # noqa: E731
+
+    def learnset_ok(p: int) -> bool:
+        for k in range(LS["max"] + 1):
+            move, level = rom.u16(p + 4 * k + LS["move"]), rom.u16(p + 4 * k + LS["level"])
+            if move == LS["end"]:
+                return True
+            if not (0 < move < n_moves and level <= 100):
+                return False
+        return False
+
+    def evos_ok(p: int) -> bool:
+        for k in range(MAX_EVOLUTIONS):
+            e = p + k * E["size"]
+            if rom.u16(e + E["method"]) == E["end_method"]:
+                return True
+            q = rom.u32(e + E["params"])
+            if rom.u16(e + E["target"]) >= count or (q and not ok(q)):
+                return False
+        return False
+
+    bad, named = [], 0
+    for i in range(1, count):
+        a = addr + i * stride
+        if not any(rom.bytes_at(a + S["name"], S["name_len"])):
+            continue
+        named += 1
+        lp, ep = rom.u32(a + S["level_up_learnset"]), rom.u32(a + S["evolutions"])
+        if not (ok(lp) and learnset_ok(lp)) or not (ep == 0 or (ok(ep) and evos_ok(ep))):
+            bad.append(i)
+    ep = rom.u32(addr + stride + S["evolutions"])
+    bulba = ok(ep) and (rom.u16(ep + E["method"]), rom.u16(ep + E["param"]), rom.u16(ep + E["target"])) \
+        == (evo_level, 16, 2)
+    line = (f"levelUpLearnset @{S['level_up_learnset']:#x}, evolutions @{S['evolutions']:#x} (layout): {named} named "
+            f"species, {len(bad)} failing the learnset / evolution structure check"
+            f"{' ' + str(bad[:10]) if bad else ''}; Bulbasaur evolves EVO_LEVEL {evo_level} at 16 into 2: {bulba}")
+    if bad or not bulba:
+        sp["evidence"].append("FAILED " + line)
+        sp["fields"] = {"levelUpLearnset": None, "evolutions": None}     # None drops a stale recorded offset
+        return
+    sp["fields"] = {"levelUpLearnset": S["level_up_learnset"], "evolutions": S["evolutions"]}
+    sp["evidence"].append(line)
+
+
+def _layout_tm_moves(rom: RomImage, data: bytes, found: dict, profile: Profile) -> dict:
+    """gTMHMItemMoveIds ({item, move} pairs, entry 0 the {0, 0} failsafe): entry 1 is TM01's item id with a valid
+    move, entry 2 TM02's; the table runs while the item is in the TM/HM pocket and the move valid."""
+    T = load_layout(profile).structs["tm_moves"]
+    t = RomTables(rom, dataclasses.replace(profile, rom_tables=found))
+    tm01, tm02, n_moves = t.item_id("TM01"), t.item_id("TM02"), int(found["moves"]["count"])
+    tm_pocket = t._L["item"]["pockets"]["POCKET_TM_HM"]
+    if tm01 is None or tm02 is None:
+        return {}
+
+    def entry(a: int) -> tuple[int, int]:
+        return rom.u16(a + T["item"]), rom.u16(a + T["move"])
+
+    for q in _occurrences(data, bytes(T["size"]) + struct.pack("<H", tm01)):
+        e0 = ROM_BASE + q
+        if q % 4 or not (0 < entry(e0 + T["size"])[1] < n_moves) or entry(e0 + 2 * T["size"])[0] != tm02:
+            continue
+        n = 1
+        while True:
+            item, move = entry(e0 + n * T["size"])
+            if not (0 < item < t._t("items")[2] and t.item(item).pocket == tm_pocket and 0 < move < n_moves):
+                break
+            n += 1
+        return {"tm_moves": {"addr": f"0x{e0:08X}", "stride": T["size"], "count": n,
+                             "evidence": [f"entry 0 {{0, 0}}, entry 1 TM01 (item {tm01}) -> move "
+                                          f"{entry(e0 + T['size'])[1]} ({t.move(entry(e0 + T['size'])[1]).name}), "
+                                          f"entry 2 TM02 (item {tm02}); {n - 1} machines (item in the TM/HM "
+                                          f"pocket {tm_pocket}, valid move)"]}}
+    return {}
+
+
+def _tm_failed(found: dict) -> None:
+    """No gTMHMItemMoveIds match: the items table says so (TMs would teach nothing); `nuz tables` reports it missing."""
+    found["items"]["evidence"].append("FAILED tm_moves: no {0, 0} entry followed by TM01's item id with a valid move "
+                                      "and TM02's item id")

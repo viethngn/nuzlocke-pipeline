@@ -39,12 +39,12 @@ from __future__ import annotations
 from collections import Counter, defaultdict, deque
 from dataclasses import dataclass, field
 
-from pipeline.exec.navigator import _DIRS, STILL_TYPES, enter_elevation, ledge_landing
+from pipeline.exec.navigator import _DIRS, STILL_TYPES, enter_elevation, ledge_landing, stairs_landing
 from pipeline.rom.extract.script import decode_at, cmds_for, walk
 from pipeline.rom.tables import _addr
 from pipeline.state.reader import MAP_OFFSET
 from pipeline.world import behaviors as B
-from pipeline.world.mapdata import MAP_TYPE_UNDERWATER, MapData, decode_map_header, read_grid
+from pipeline.world.mapdata import MAP_TYPE_UNDERWATER, MapData, decode_map_header, map_format, read_grid
 from pipeline.world.rom_image import ROM_BASE, RomImage
 from pipeline.world.world import World
 
@@ -135,6 +135,11 @@ def obstacle_script_map(rom: RomImage, profile, counts: Counter) -> tuple[dict[i
             break
         w = walk(rom, sc, cmds, std)
         flags = {c.args[0] for c in w.cmds if c.name == "checkflag" and c.args[0] in badge_of}
+        # another flag the script requires (`goto_if_unset`: checkflag, then goto_if FALSE), e.g. H&S's received-HM flag;
+        # a `goto_if_set` bypass (FLAG_SYS_USE_STRENGTH) is not a requirement
+        at = {c.addr: c for c in w.cmds}
+        other = sorted({c.args[0] for c in w.cmds if c.name == "checkflag" and c.args[0] not in badge_of
+                        and (nx := at.get(c.addr + c.length)) is not None and nx.name == "goto_if" and nx.args[0] == 0})
         items = {c.args[0]: hm[c.args[0]] for c in w.cmds if c.name == "checkitem" and c.args[0] in hm}
         knows = {move_name(c.args[0]) for c in w.cmds if c.name == "checkpartymove"}
         moves = set(items.values()) | knows
@@ -149,7 +154,8 @@ def obstacle_script_map(rom: RomImage, profile, counts: Counter) -> tuple[dict[i
         evidence["scripts"].append({"script": f"0x{sc:08X}", "gate": GATE_BY_MOVE[move], "objects": n,
                                     "badge_flag": f"0x{flag:03X}", "badge": badge_of[flag], "move": move,
                                     "check": "+".join(k for k, v in (("checkitem", items), ("checkpartymove", knows)) if v),
-                                    **({"hm_item": next(iter(items))} if items else {})})
+                                    **({"hm_item": next(iter(items))} if items else {}),
+                                    **({"other_flags": [f"0x{f:03X}" for f in other]} if other else {})})
     return found, evidence
 
 
@@ -319,9 +325,14 @@ class _Regions:
                 t, e = st
                 for dx, dy, bname in _DIRS.values():
                     b = (t[0] + dx, t[1] + dy)
-                    if self.kind.get(b) != self.kind[t] or B.directionally_blocked(self.beh(*t), self.beh(*b), bname):
+                    stairs = None if e == -1 else stairs_landing(self.world, *t, dx, dy, bname, e)
+                    if stairs is not None:      # a diagonal step on sideways stairs: lands off the tile pressed to
+                        if stairs is False or self.kind.get(stairs[:2]) != "land":
+                            continue
+                        b, nb = stairs[:2], (stairs[:2], stairs[2])
+                    elif self.kind.get(b) != self.kind[t] or B.directionally_blocked(self.beh(*t), self.beh(*b), bname):
                         continue
-                    if e == -1:     # water: a one-way current step is no link (it becomes a `current` gate edge)
+                    elif e == -1:     # water: a one-way current step is no link (it becomes a `current` gate edge)
                         if not (self.step_ok(t, bname) and self.step_ok(b, _OPP[bname])):
                             continue
                         nb = (b, -1)
@@ -647,7 +658,9 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
                     continue
                 if B.directionally_blocked(r.beh(x, y), r.beh(*b), bname):
                     continue
-                if elev == 3 or (elev == 15 and _dismount_over_bridge(r, (x, y), li, (3,))):
+                # fast water: "the current is too fast" to Surf onto (exp1152 field_control_avatar.c
+                # GetInteractedWaterScript, EventScript_CurrentTooFast); a surfer may still move onto it
+                if r.beh(*b) != B.MB_FAST_WATER and (elev == 3 or (elev == 15 and _dismount_over_bridge(r, (x, y), li, (3,)))):
                     edges.add(nid(li), nid(lb), "gate", "surf", (x, y), s.key)
                 if r.step_ok(b, _OPP[bname]) and (elev != 15 or _dismount_over_bridge(r, (x, y), li)):
                     edges.add(nid(lb), nid(li), "gate", None, b, s.key)
@@ -1020,13 +1033,12 @@ def _retile_trainer(rom: RomImage, trail, j: int, std: int | None) -> list[dict]
     the path, a `trainerbattle` (won: its trainers beaten) or a checktrainerflag branch whose side is known, as
     [{"trainer": id, "beaten": b}]; None when there is none. shortcut: only the nearest trainer check counts, other
     checks of the path (flags, variables) are not read; upgrade if a ROM puts a door behind both."""
-    from pipeline.rom.extract.script import TB_TWO_TRAINERS
+    from pipeline.rom.extract.script import tb_trainers
 
     for i in range(j - 1, -1, -1):
         c = trail[i]
         if c.name == "trainerbattle":
-            ids = [c.args[1], c.args[3]] if c.args[0] == TB_TWO_TRAINERS else [c.args[1]]
-            return [{"trainer": t, "beaten": True} for t in ids]
+            return [{"trainer": t, "beaten": True} for t in tb_trainers(c)]
         if c.name in _BRANCH_CMDS and i and trail[i - 1].name == "checktrainerflag":
             try:
                 target = c.args[-1] if c.name in ("goto_if", "call_if") else rom.u32(std + 4 * c.args[1])
@@ -1233,7 +1245,8 @@ def _keep_cond(old, new):
     return "var"
 
 
-def map_source(rom: RomImage, info, lid: int | None = None, table: int | None = None) -> MapSource:
+def map_source(rom: RomImage, info, lid: int | None = None, table: int | None = None,
+               fmt=None) -> MapSource:
     """MapSource of map `info` (a MapInfo) from the ROM; with `lid`, built from layout lid of gMapLayouts at `table`
     in place of its header's own (as setmaplayoutindex loads it: pointer and id)."""
     from pipeline.world.mapdata import MAP_HEADER_SIZE
@@ -1242,7 +1255,7 @@ def map_source(rom: RomImage, info, lid: int | None = None, table: int | None = 
     if lid is not None:
         head[0:4] = rom.u32(table + 4 * (lid - 1)).to_bytes(4, "little")
         head[0x12:0x14] = lid.to_bytes(2, "little")
-    md = decode_map_header(rom, bytes(head))
+    md = decode_map_header(rom, bytes(head), fmt)
     return MapSource(f"{info.group}.{info.num}", md, read_grid(rom, md), info.mapsec_name)
 
 
@@ -1341,7 +1354,7 @@ def retiled_tiles(rom: RomImage, profile, maps, sources: list[MapSource] | None 
         if table is None or src is None or key not in infos or lid < 1 or not rom.contains(table + 4 * (lid - 1), 4):
             continue
         try:
-            sw = map_source(rom, infos[key], lid, table)
+            sw = map_source(rom, infos[key], lid, table, map_format(profile))
             md, grid = sw.md, sw.grid
         except Exception:  # noqa: BLE001 - an unreadable layout opens nothing
             continue
@@ -1418,7 +1431,8 @@ def extra_edges(path) -> list[dict]:
 
 def build_graph(rom: RomImage, profile, maps, extra: list[dict] | None = None) -> Graph:
     """The world graph of a ROM. `maps` is `extract.maps.list_maps(...)`; `extra`: the ROM's extra_edges records."""
-    sources = [map_source(rom, m) for m in maps]
+    fmt = map_format(profile)
+    sources = [map_source(rom, m, fmt=fmt) for m in maps]
     # a map whose scripts load another layout on every entry is built from it (the base layout is never seen)
     layouts = always_layouts(rom, profile, maps)
     table = layout_table(rom, sources) if layouts else None
@@ -1429,7 +1443,7 @@ def build_graph(rom: RomImage, profile, maps, extra: list[dict] | None = None) -
         lid = layouts[key]
         if table is not None and lid >= 1 and rom.contains(table + 4 * (lid - 1), 4):
             try:
-                sources[i] = map_source(rom, m, lid, table)
+                sources[i] = map_source(rom, m, lid, table, fmt)
                 continue
             except Exception:  # noqa: BLE001 - an unreadable layout keeps the base one
                 pass

@@ -11,6 +11,7 @@
 *.7z
 *.rar
 roms/*/rom/
+roms/*/docs/html/
 
 # Emulator saves and states
 *.sav

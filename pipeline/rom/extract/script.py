@@ -189,9 +189,10 @@ def generate_cmds(event_inc: str, table_inc: str | None = None) -> dict:
 
 
 def cmds_for(profile) -> dict[int, dict]:
-    """The opcode table of the profile layout's engine (layout "vanilla" -> pret pokeemerald's)."""
-    from pipeline.rom.engine import engine_data
-    return load_cmds(engine_data("script_cmds", getattr(profile, "layout", None)))
+    """The opcode table of the profile's engine with its ROM's patch (layout "vanilla" -> pret pokeemerald's)."""
+    from pipeline.rom.engine import load_engine_data
+    d = load_engine_data("script_cmds", profile if hasattr(profile, "layout") else None)
+    return {int(k, 16): v for k, v in d["cmds"].items()}
 
 
 def load_cmds(path: Path = CMDS_JSON) -> dict[int, dict]:
@@ -201,17 +202,38 @@ def load_cmds(path: Path = CMDS_JSON) -> dict[int, dict]:
 
 # -- decoding --------------------------------------------------------------------------
 
-_WIDTH = {"byte": 1, "half": 2, "var": 2, "word": 4, "ptr": 4}
+_WIDTH = {"byte": 1, "half": 2, "var": 2, "word": 4, "ptr": 4, "tptr": 4}
+# "tptr": a native pointer that may carry 1.15.2's +ROM_SIZE "requests effects" tag (asm/macros/event.inc callnative)
+ROM_SIZE_TAG = 0x02000000
+
+
+def untag(p: int) -> int:
+    """A ROM pointer without 1.15.2's +ROM_SIZE tag (0x0A...... -> 0x08......)."""
+    return p - ROM_SIZE_TAG if ROM_BASE + ROM_SIZE_TAG <= p < ROM_BASE + 2 * ROM_SIZE_TAG else p
 
 
 def _read(rom: RomImage, addr: int, width: int) -> int:
     return {1: rom.u8, 2: rom.u16, 4: rom.u32}[width](addr)
 
 
+TB_FIXED_ARGS = 14   # 1.15.2's fixed 41-byte trainerbattle: flags, localIdA, trainerA, introA, defeatA, eventA,
+#                     localIdB, trainerB, introB, defeatB, eventB, victory, cannotBattle, rivalBattleFlags
+
+
+def tb_trainers(cmd: Cmd) -> list[int]:
+    """The trainer ids a trainerbattle fights: 1.15.2's fixed form (trainer B when not TRAINER_NONE 0), else 1.9.3's
+    by type (TWO_TRAINERS: two)."""
+    if len(cmd.args) == TB_FIXED_ARGS:
+        return [cmd.args[2]] + ([cmd.args[7]] if cmd.args[7] else [])
+    return [cmd.args[1], cmd.args[3]] if cmd.args[0] == TB_TWO_TRAINERS else [cmd.args[1]]
+
+
 def script_ptrs(cmd: Cmd) -> list[int]:
     """Pointers in `cmd` that point at event scripts (only trainerbattle carries any)."""
     if cmd.name != "trainerbattle":
         return []
+    if len(cmd.args) == TB_FIXED_ARGS:     # eventA, eventB (NULL when none)
+        return [p for p in (cmd.args[5], cmd.args[10]) if p]
     t = cmd.args[0]
     if t in TRAINER_BATTLE_PTRS:
         _n, script_idx = TRAINER_BATTLE_PTRS[t]
@@ -233,7 +255,8 @@ def decode_at(rom: RomImage, addr: int, cmds: dict[int, dict]) -> Cmd | None:
         pos = addr + 1
         for t in argspec:
             w = _WIDTH[t]
-            args.append(_read(rom, pos, w))
+            v = _read(rom, pos, w)
+            args.append(untag(v) if t == "tptr" else v)
             pos += w
         return Cmd(addr, op, name, args, pos - addr)
     except RomError:
@@ -267,11 +290,12 @@ def _decode_special(rom: RomImage, addr: int, op: int, name: str) -> Cmd | None:
 def createmon_extra_len(rom: RomImage, addr: int) -> int:
     """Length of the inline data that follows `callnative ScrCmd_createmon` (givemon/createmon).
 
-    Layout: side:1 slot:1 species:2 level:2 flags:4, then one u16 per set bit (24 bits) of flags.
+    Layout: side:1 slot:1 species:2 level:2 flags:4, then one u16 per set bit of flags (24 bits; 1.15.2 adds bit 24,
+    dmaxLevel, and always sets the nature and gender bits 2 and 4: asm/macros/event.inc givemon).
     `addr` is the first byte after the 5-byte callnative command.
     """
     flags = rom.u32(addr + 6)
-    return 10 + 2 * bin(flags & 0xFFFFFF).count("1")
+    return 10 + 2 * bin(flags & 0x1FFFFFF).count("1")
 
 
 # -- walking ---------------------------------------------------------------------------
@@ -373,10 +397,15 @@ _STD_SIGNATURE = {
     5: ["message", "waitmessage", "yesnobox", "return"],
 }
 _STD_COUNT = 11
+# 1.15.2 (data/event_scripts.s gStdScripts, data/scripts/std_msgbox.inc:10-18): 13 entries; Std_MsgboxSign sets and
+# clears FLAG_SAFE_FOLLOWER_MOVEMENT around its body
+STD_1_15 = (13, _STD_SIGNATURE | {3: ["setflag", "lockall", "message", "waitmessage", "waitbuttonpress",
+                                      "releaseall", "clearflag", "return"]})
 
 
-def find_std_scripts(rom: RomImage, cmds: dict[int, dict] | None = None) -> dict | None:
-    """Locate gStdScripts by the shape of its msgbox entries (indexes 2-5).
+def find_std_scripts(rom: RomImage, cmds: dict[int, dict] | None = None,
+                     shape: tuple[int, dict] = (_STD_COUNT, _STD_SIGNATURE)) -> dict | None:
+    """Locate gStdScripts (`shape` = (entry count, signatures)) by the shape of its msgbox entries (indexes 2-5).
 
     Returns a rom_tables-style entry `{"addr", "count", "evidence"}` or None. Not registered
     anywhere here; the caller stores it.
@@ -391,17 +420,18 @@ def find_std_scripts(rom: RomImage, cmds: dict[int, dict] | None = None) -> dict
     def names(p: int) -> list[str]:
         return [c.name for c in walk(rom, p, cmds).cmds]
 
+    count, signature = shape
     lock = next(op for op, v in cmds.items() if v["name"] == "lock")
-    for i in range(n - _STD_COUNT):
+    for i in range(n - count):
         w = words[i + 2]
         if not (ROM_BASE <= w < lim) or rom.u8(w) != lock:
             continue
-        if not all(ROM_BASE <= words[i + k] < lim for k in range(_STD_COUNT)):
+        if not all(ROM_BASE <= words[i + k] < lim for k in range(count)):
             continue
-        if all(names(words[i + k]) == sig for k, sig in _STD_SIGNATURE.items()):
+        if all(names(words[i + k]) == sig for k, sig in signature.items()):
             addr = ROM_BASE + 4 * i
-            return {"addr": f"0x{addr:08X}", "count": _STD_COUNT,
-                    "evidence": [f"{_STD_COUNT} script pointers at {addr:#010x}; entries 2-5 decode "
+            return {"addr": f"0x{addr:08X}", "count": count,
+                    "evidence": [f"{count} script pointers at {addr:#010x}; entries 2-5 decode "
                                  f"to the std msgbox NPC/Sign/Default/YesNo scripts"]}
     return None
 

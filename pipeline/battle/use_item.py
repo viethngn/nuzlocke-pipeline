@@ -69,7 +69,7 @@ class ItemMixin:
         miss = self._item_missing(party_target)
         if miss:
             return ("not_discovered", f"items in battle need {', '.join(miss)} in the profile; nothing was pressed"), None
-        pocket = POCKET_NAMES.get(it.pocket)
+        pocket = getattr(self.tables, "pocket_names", POCKET_NAMES).get(it.pocket)   # the engine's pocket ids
         tab = (((self.profile.layouts.get("Bag") or {}).get("pockets") or {}).get(pocket) or {}).get("index")
         rows = read_bag(self.client, self.profile, {}).get(pocket)
         if tab is None or not isinstance(rows, list):

@@ -7,7 +7,7 @@ from pipeline.emu.client import EmuClient
 from pipeline.rom.profile import Profile, require
 from pipeline.state.reader import MAP_OFFSET
 from pipeline.world import behaviors as B
-from pipeline.world.mapdata import MAP_HEADER_SIZE, MapData, decode_map_header
+from pipeline.world.mapdata import MAP_HEADER_SIZE, MapData, decode_map_header, map_format
 from pipeline.world.rom_image import RomImage
 
 
@@ -111,7 +111,7 @@ class WorldCache:
 
         md = self._maps.get((*gk, lptr))
         if md is None:
-            md = decode_map_header(rom, header)
+            md = decode_map_header(rom, header, map_format(p))
             self._maps[(*gk, lptr)] = md
         cells = (md.width + 2 * MAP_OFFSET + 1) * (md.height + 2 * MAP_OFFSET)
         if guess and len(res) > 2 and guess[:3] == (lptr, md.width, md.height) and guess[3] == mptr \
