@@ -55,6 +55,9 @@ after an hour. A second run resumes from `roms/<id>/onboarding/state.json`: fini
   version's structs (Heart & Soul: SpeciesInfo is 268 bytes) needs `roms/<id>/engine_patch.json` (and
   `anchors.json` where its extraction asks for one) before `--auto`, made from its source with
   `scripts/gen_engine_data.py --base`. Without it `nuz tables` misses a table and the stop note says so.
+- **Guide addresses:** `roms/<id>/guide.sym` (pret .sym format, RAM lines) holds a hack's symbols built from its
+  source when the build is near but not identical to the release. Discovery uses it only to break a tie: the
+  candidate within 0x100 of the guide address, when every other one is farther by more than that (D-545).
 - **A ROM dir it did not make:** if `roms/<id>/` already has a profile with data (tables or symbols) and no
   `onboarding/state.json`, `--auto` refuses (exit 2) before any phase, so a hand-onboarded ROM such as
   `roms/emerald-us-f3ae0881/` is never rewritten. `--layout` does not go with `--auto` (it picks the layout).
