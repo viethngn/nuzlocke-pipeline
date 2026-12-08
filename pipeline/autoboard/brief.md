@@ -7,6 +7,13 @@ Tools:
 - The `nuz` MCP tools (`get_state`, `walk_to`, `advance_dialog`, `bag`, ...) once the game can be read.
 - The `dev_*` cheat tools (`dev_give_item`, `dev_warp`, `dev_add_party_mon`, ...) to get the game into a state
   quickly. They work only on this test run.
+- Cheat first, play last: reach a state with the `dev_*` tools whenever one can, instead of walking, battling or
+  grinding there. E.g. `dev_warp` to a Mart, a Pokémon Center or a Day Care; `dev_give_item` and `dev_set_money`
+  for items and money; `dev_set_party_mon` for a level, moves or HP (one level short of a new move, then one
+  battle); `dev_add_party_mon` for a second party member; `dev_set_flag`, `dev_set_var` and `dev_set_badges` for
+  story progress. Play only the part no cheat can do, and keep that short.
+- A cheat refused because something is not discovered yet: get there by playing, and say which cheat was refused in
+  your answer.
 - If the game is on the title screen, choose CONTINUE (the intro saved the game).
 - Before the game's memory can be read (the tools say so), use `screenshot` to look and `press_buttons` to play.
 - Never use `press_buttons` to get around a rule refusal (`rule_blocked`, `not_counted`, `encounter_at_risk`,

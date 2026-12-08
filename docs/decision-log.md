@@ -5029,3 +5029,10 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** mart, pc_storage and naming_screen check the state in RAM and return without a question. In the third run no agent call was made for them, so both attempts ran wherever the game happened to be (a route, after a double battle) and stopped with "not a mart / not a pc / keyboard not open". 53/64 tools were ready; these three blocked 10 of the 11 left.
 - **Cost if wrong / revisit when:** one extra agent call per silent step that misses. A silent step that fails for another reason (not the state) also costs that call.
 - **Refs:** pipeline/autoboard/driver.py (SETUP_ASK, phase_doctor), tests/test_autoboard_doctor.py, README `--auto`.
+### D-550 · 2026-12-08 · The onboarding agent reaches states with cheats first
+- **By:** user (Claude wrote it)
+- **Scope:** milestone M6, general
+- **Decision:** the onboarding brief (`pipeline/autoboard/brief.md`) tells the agent to reach the state a question or a silent step needs with the `dev_*` cheats first (warp to a Mart, Center or Day Care; give items and money; set a level, moves or HP; copy a party member; set flags, vars and badges) and to play only what no cheat does, kept short. A cheat refused because something is not discovered yet: play there, and name the refused cheat in the answer.
+- **Why:** live `--auto` runs spend most of their time with the agent walking and battling to a state. The user asked for cheats to cut that time. The onboarding run is a test run (D-546), so cheats are allowed there.
+- **Cost if wrong / revisit when:** a state set by cheats can differ from the played one (e.g. a warp skips a map script), so a step could pass on a cheated state and still fail in a real run. `dev_warp` needs map numbers, which the agent must find itself. Revisit if a step passes in onboarding and fails in play.
+- **Refs:** pipeline/autoboard/brief.md, docs/handover.md, D-546, D-549.
