@@ -215,3 +215,9 @@ def test_the_clock_step_is_named_for_time_now_on_timed_encounters():
     assert "symbol:gLocalTime" not in sg["tools"][0]["missing_optional"]
     out = run_discovery(None, lambda q: "", "expansion", Found(), only={"clock"})
     assert out.pending["clock"] == CLOCK_PENDING
+
+
+def test_the_battle_yes_no_row_asks_for_a_battle_prompt():
+    from pipeline.rom.doctor import PRODUCERS
+    step, when = PRODUCERS["battle_sig:yes_no"]
+    assert step == "learn_move" and when.startswith("in a battle") and "not the field" in when

@@ -5050,3 +5050,10 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** after the intro the bag held only Poké Balls, so `find_pocket_table` (which needs two confirmed pockets) found nothing, the pockets got no index, and the Mart step's sell side could not name any bag row ("no pocket of the sell bag has a sellable item"). The pret address held the right table live (Items 0x560, Balls 0x650, TM/HM 0x690, Berries 0x790, Key Items 0x5D8). With the fix: all five pockets indexed, then mart done, doctor 63/64 ready.
 - **Cost if wrong / revisit when:** a wrong symbol address that still passes the checks would name pockets wrongly; the checks (pointers into SaveBlock1, tiling, the seen pocket's offset) make that unlikely.
 - **Refs:** pipeline/rom/discover/bag.py, tests/test_bag.py, README Pockets, D-547.
+### D-553 · 2026-12-08 · The doctor asks for a battle prompt when the battle YES/NO signature is missing
+- **By:** Claude (fix from the fifth vanilla Emerald `--auto` run)
+- **Scope:** milestone M6, general
+- **Decision:** the doctor's state for `battle_sig:yes_no` (made by `learn_move`) now says: in a battle, at its YES/NO prompt "Delete a move to make room for X?" or "Give a nickname to the captured X?", not the field prompt of a TM or Rare Candy.
+- **Why:** run 5 reached 62/64 tools from scratch; `learn_move` stayed blocked on `battle_sig:yes_no`. Both attempts the agent opened the field prompt (the old text, "at a learn-move prompt", allowed it), the step finished done on the field path and recorded no battle controller.
+- **Cost if wrong / revisit when:** the agent must set up a battle (a cheat-set level plus one wild battle), slower than a Rare Candy. Fine: only this row asks for it.
+- **Refs:** pipeline/rom/doctor.py (PRODUCERS), tests/test_doctor.py, D-057, D-550.
