@@ -12,7 +12,7 @@ import zlib
 from pipeline.battle.state import NATURES
 from pipeline.rom.charmap import decode_text, encode_text
 from pipeline.rom.symbols import rom_symbols
-from pipeline.rom.tables import _display, _occurrences, _rom_bytes, find_name_table
+from pipeline.rom.tables import _bf, _display, _occurrences, _rom_bytes, find_name_table, from_layout
 from pipeline.world.rom_image import ROM_BASE, RomImage
 
 # Trainer entry, 36 bytes. Same field order as 1.9.3 (aiFlags is u32 here, partySize last), but
@@ -214,6 +214,66 @@ def find_trainer_class_names_vanilla(rom: RomImage, layout, trainers: dict | Non
     return hit | {"count": V_CLASS_COUNT, "evidence": ev + hit["evidence"]}
 
 
+# -- expansion 1.15.2 on (from_layout): gTrainers[DIFFICULTY_COUNT][TRAINERS_COUNT], struct sizes from the layout ----
+# row names by enum DifficultyLevel (1.15.2 include/constants/difficulty.h: EASY, NORMAL, HARD)
+DIFFICULTY_NAMES = ("easy", "normal", "hard")
+
+
+def _layout_entry_ok(rom: RomImage, a: int, T: dict, msize: int, filled: bool) -> bool:
+    """A Trainer entry: party size 0..6, a party pointer 0 with no party, else aligned with the mons in ROM."""
+    n, ptr = rom.u8(a + T["party_size"]), rom.u32(a + T["party"])
+    if n > MAX_PARTY:
+        return False
+    if not ptr:
+        return not filled
+    return ptr % 4 == 0 and rom.contains(ptr, max(n, 1) * msize) and (n > 0 or not filled)
+
+
+def find_trainers_layout(rom: RomImage, layout, anchor: dict) -> dict | None:
+    """The Normal row of gTrainers. Anchor (anchors.json): a trainer's name and id. Every entry of every difficulty
+    row must pass the shape check (party size 0..6, party pointer 0 or in ROM), id 0 of the Normal row is empty."""
+    T, msize = layout.structs["trainer"], layout.structs["party_mon"]["size"]
+    st, count, rows, norm = T["size"], T["count"], T["difficulty_rows"], T["difficulty_default"]
+    name, tid = anchor["name"], int(anchor["id"])
+    data, needle = _rom_bytes(rom), encode_text(name)
+    for occ in _occurrences(data, needle):
+        a = ROM_BASE + occ - T["name"]
+        base = a - tid * st                       # the Normal row
+        top = base - norm * count * st
+        if top < ROM_BASE or not rom.contains(top, rows * count * st) or rom.u32(base + T["party"]) \
+                or not _layout_entry_ok(rom, a, T, msize, True) or not rom.u8(a + T["party_size"]):
+            continue
+        if not all(_layout_entry_ok(rom, top + i * st, T, msize, False) for i in range(rows * count)):
+            continue
+        return {"addr": base, "stride": st, "count": count, "evidence": [
+            f"{name}@{ROM_BASE + occ:#010x} = trainer {tid} of the Normal row (anchors.json); "
+            f"row = entry - {tid} x {st}",
+            f"gTrainers[{rows}][{count}] at {top:#010x} (layout: Trainer {st} bytes, TRAINERS_COUNT {count}, "
+            f"Normal = row {norm}); all {rows * count} entries have party size 0..6 and a party pointer 0 or in ROM; "
+            f"party mon {msize} bytes"]}
+    return None
+
+
+def find_trainer_class_names_layout(rom: RomImage, layout, anchor: dict, trainers: dict | None = None) -> dict | None:
+    """gTrainerClasses (TrainerClass from the layout: inline name, money, ball). Anchor: the anchor trainer's class
+    id names anchor["class"]; entries 0..TRAINER_CLASS_COUNT-1 all hold a clean name."""
+    C = layout.structs["trainer_class"]
+    t = trainers or find_trainers_layout(rom, layout, anchor)
+    if t is None or "class" not in anchor:
+        return None
+    entry = int(str(t["addr"]), 0) + int(anchor["id"]) * int(t["stride"])
+    cls = rom.u8(entry + layout.structs["trainer"]["trainer_class"])
+    data, st, n = _rom_bytes(rom), C["size"], C["count"]
+    for occ in _occurrences(data, encode_text(anchor["class"])):
+        base = occ - cls * st
+        if base >= 0 and base + n * st <= len(data) and \
+                all(_name_ok_class(data[base + i * st:base + i * st + C["name_len"]]) for i in range(n)):
+            return {"addr": ROM_BASE + base, "stride": st, "count": n, "evidence": [
+                f"{anchor['class']}@{ROM_BASE + occ:#010x} = class {cls} of {anchor['name']} (anchors.json); "
+                f"TrainerClass {st} bytes x TRAINER_CLASS_COUNT {n} (layout), every name inline and 0xFF terminated"]}
+    return None
+
+
 # -- decoding -------------------------------------------------------------------------------
 
 class _Lookup:
@@ -262,19 +322,25 @@ def default_moves(learnset: list[tuple[int, int]], level: int) -> list[int]:
     return moves
 
 
-def _decode_mon(ctx, lk: _Lookup, a: int) -> dict | None:
-    rom = ctx.rom
+_M_LAYOUT = {"nickname": M_NICK, "evs": M_EVS, "ivs": M_IVS, "moves": M_MOVES, "species": M_SPECIES,
+             "held_item": M_ITEM, "ability": M_ABILITY, "level": M_LEVEL, "nature": [M_NATURE, 0, 5]}
+
+
+def _decode_mon(ctx, lk: _Lookup, a: int, P: dict | None = None) -> dict | None:
+    """One TrainerMon at a: offsets from the layout's party_mon P when given, else 1.9.3's (the M_* constants)."""
+    rom, layout, o = ctx.rom, P is not None, P or _M_LAYOUT
     b = rom.bytes_at(a, M_STRIDE)
-    nick, evs, ivw = struct.unpack_from("<III", b, 0)
-    moves = [m for m in struct.unpack_from("<4H", b, M_MOVES) if m]
-    sp, item, ability = struct.unpack_from("<3H", b, M_SPECIES)
-    level = b[M_LEVEL]
+    nick, evs, ivw = (struct.unpack_from("<I", b, o[k])[0] for k in ("nickname", "evs", "ivs"))
+    moves = [m for m in struct.unpack_from("<4H", b, o["moves"]) if m]
+    sp, item, ability = (struct.unpack_from("<H", b, o[k])[0] for k in ("species", "held_item", "ability"))
+    level = b[o["level"]]
     sname = lk.species_name(sp)
     if sname is None or not 1 <= level <= 100:
         ctx.report.undecoded("trainer_mon", a, f"species {sp} level {level}: not a valid party mon")
         return None
-    nature = b[M_NATURE] & NATURE_BITS
-    if nick or evs or any(b[i] for i in M_TAIL if i != M_NATURE) or b[M_NATURE] & ~NATURE_BITS \
+    nature = _bf(rom, a, o["nature"])
+    # 1.15.2 fills ball, friendship, gender, tera and dynamax level by default (not decoded): only 1.9.3 checks them
+    if nick or evs or (not layout and (any(b[i] for i in M_TAIL if i != M_NATURE) or b[M_NATURE] & ~NATURE_BITS)) \
             or nature >= len(NATURES):
         ctx.report.undecoded("trainer_mon_fields", a, "nickname/EV pointer, tail byte or nature out of range set: "
                              + b.hex(" "))
@@ -349,31 +415,26 @@ def decode_trainers(ctx) -> list[dict]:
          "count": int(prof["trainers"]["count"])}
     classes = prof.get("trainer_class_names")
     lk = _Lookup(ctx)
-    vanilla = ctx.profile.layout == "vanilla"
-    if vanilla:
+    vanilla, layout = ctx.profile.layout == "vanilla", from_layout(ctx.profile)
+    if vanilla or layout:
         from pipeline.rom.layout import load_layout
         L = load_layout(ctx.profile).structs
         T, P = L["trainer"], L["party_mon"]
     else:
         T = _EXP_TRAINER
-    out = []
-    for i in range(t["count"]):
-        a = t["addr"] + i * t["stride"]
-        b = rom.bytes_at(a, t["stride"])
+    row = t["count"] * t["stride"]
+
+    def party_of(i: int, b: bytes, a: int) -> tuple[list[dict], int]:
         n = b[T["party_size"]]
         ptr = struct.unpack_from("<I", b, T["party"])[0]
-        cls = b[T["trainer_class"]]
+        flags = None
         if vanilla:
             flags = b[T["party_flags"]]
             msize = P["size"].get(str(flags), 0)
             decode = lambda q: _decode_vanilla_mon(ctx, lk, q, flags, P)     # noqa: E731
         else:
-            msize, decode = M_STRIDE, (lambda q: _decode_mon(ctx, lk, q))   # noqa: E731
-        cname = None
-        if classes and cls < int(classes["count"]):
-            ca, cs = int(str(classes["addr"]), 0), int(classes["stride"])
-            cname = _display(decode_text(rom.bytes_at(ca + cls * cs, min(cs, CLASS_NAME_LEN))))
-        items = [x for x in struct.unpack_from("<4H", b, T["items"]) if x]
+            msize = P["size"] if layout else M_STRIDE      # 1.15.2: 36 bytes, the first 32 as 1.9.3's (tags after)
+            decode = lambda q: _decode_mon(ctx, lk, q, P if layout else None)     # noqa: E731
         party: list[dict] = []
         if n and (not msize or ptr % 4 or not rom.contains(ptr, n * msize)):
             ctx.report.undecoded("trainer_party", a + T["party"],
@@ -384,15 +445,41 @@ def decode_trainers(ctx) -> list[dict]:
                 mon = decode(ptr + k * msize)
                 if mon:
                     party.append(mon)
+        return party, ptr
+
+    out = []
+    for i in range(t["count"]):
+        a = t["addr"] + i * t["stride"]
+        b = rom.bytes_at(a, t["stride"])
+        n = b[T["party_size"]]
+        cls = b[T["trainer_class"]]
+        cname = None
+        if classes and cls < int(classes["count"]):
+            ca, cs = int(str(classes["addr"]), 0), int(classes["stride"])
+            cname = _display(decode_text(rom.bytes_at(ca + cls * cs, min(cs, CLASS_NAME_LEN))))
+        items = [x for x in struct.unpack_from("<4H", b, T["items"]) if x]
+        party, ptr = party_of(i, b, a)
         name = _display(decode_text(b[T["name"]:T["name"] + T["name_len"]])).strip()
+        if layout:      # bitfields [byte, bit, width]; battleType 1 = TRAINER_BATTLE_TYPE_DOUBLES (data.h:88)
+            female, double = _bf(rom, a, T["gender"]) == 1, _bf(rom, a, T["battle_type"]) == 1
+            ai = struct.unpack_from("<Q", b, T["ai_flags"])[0]
+        else:
+            female, double = bool(b[T["music_gender"]] & F_TRAINER_FEMALE), bool(b[T["double_battle"]] & 1)
+            ai = struct.unpack_from("<I", b, T["ai_flags"])[0]
         tr = {"id": i, "class": cls, "class_name": cname, "name": name,
-              "gender": "female" if b[T["music_gender"]] & F_TRAINER_FEMALE else "male",
-              "double": bool(b[T["double_battle"]] & 1),
-              "ai_flags": struct.unpack_from("<I", b, T["ai_flags"])[0],
+              "gender": "female" if female else "male",
+              "double": double,
+              "ai_flags": ai,
               "items": [{"item": x, "item_name": lk.named("item", x)} for x in items],
               "party": party, "party_ptr": f"0x{ptr:08X}" if ptr else None, "maps": []}
         if i and n == 0:
             tr["placeholder"] = True          # party size 0: an unused slot inside the table, not a decode failure
+        if layout:      # other difficulty rows: the game uses one only when its party pointer is set, else Normal
+            for r, dname in enumerate(DIFFICULTY_NAMES[:T["difficulty_rows"]]):
+                ra = a + (r - T["difficulty_default"]) * row
+                rb = rom.bytes_at(ra, t["stride"])
+                if r != T["difficulty_default"] and struct.unpack_from("<I", rb, T["party"])[0]:
+                    tr.setdefault("difficulty", {})[dname] = {"party": party_of(i, rb, ra)[0]}
         out.append(tr)
     return out
 
@@ -405,9 +492,12 @@ def run_trainers_step(ctx) -> None:
     t = ctx.profile.rom_tables["trainers"]
     ctx.report.table("trainers", {"count": len(trainers), "stride": t["stride"],
                                   "evidence": t.get("evidence", [])})
-    leader = next((x for x in trainers if x["name"].lower() == "roxanne"), None)
-    ctx.report.check("trainer anchor Roxanne is a Leader with a party",
-                     bool(leader and leader["class_name"] == "Leader" and leader["party"]))
+    from pipeline.rom.profile import load_anchors
+    a = load_anchors(ctx.rom_id).get("trainer") or {"name": "ROXANNE", "class": "LEADER"}
+    name, cls = _display(a["name"]), _display(a["class"])
+    leader = next((x for x in trainers if x["name"].lower() == name.lower()), None)
+    ctx.report.check(f"trainer anchor {name} is a {cls} with a party",
+                     bool(leader and leader["class_name"] == cls and leader["party"]))
     empty = sum(1 for x in trainers[1:] if not x["party"] and not x.get("placeholder"))
     ctx.report.check("every trainer after id 0 has a party", empty == 0, f"{empty} without")
     holes = [x["id"] for x in trainers if x.get("placeholder")]

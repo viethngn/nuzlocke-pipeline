@@ -3,6 +3,15 @@ from __future__ import annotations
 
 from pipeline.rom.evo_methods import EVO_LEVEL_SHEDINJA
 
+# species.json method names of the Shedinja edge: 1.9.3 / pret EVO_LEVEL_SHEDINJA, 1.15.2 EVO_SPLIT_FROM_EVO ("a clone
+# is generated and evolved when another evolution happens", exp1152 include/constants/pokemon.h:341)
+_SPLIT = ("LEVEL_SHEDINJA", "SPLIT_FROM_EVO")
+
+
+def _split(e: dict) -> bool:
+    """The Nincada->Shedinja kind of edge: by `method_name` when the record has one (species.json), else the 1.9.3 id."""
+    return e["method_name"] in _SPLIT if "method_name" in e else e["method"] == EVO_LEVEL_SHEDINJA
+
 
 def families(evolutions: dict[int, list[dict]], shedinja_separate: bool = False,
              names: dict[int, str] | None = None) -> dict[int, int]:
@@ -17,7 +26,7 @@ def families(evolutions: dict[int, list[dict]], shedinja_separate: bool = False,
     nodes.update(names or {})
     for src, evos in evolutions.items():
         for e in evos:
-            if shedinja_separate and e["method"] == EVO_LEVEL_SHEDINJA:
+            if shedinja_separate and _split(e):
                 continue
             if e["target"] and e["target"] != src:
                 edges.append((src, e["target"]))
@@ -59,4 +68,4 @@ def shedinja_species(species: dict) -> frozenset[int]:
     """The targets of EVO_LEVEL_SHEDINJA in species.json-shaped data: the species CreateShedinja makes as a copy of
     the evolving mon (same personality), so it needs its own id (see ledger.mon_key)."""
     return frozenset(e["target"] for v in species.values() for e in v.get("evolutions") or []
-                     if e.get("method") == EVO_LEVEL_SHEDINJA)
+                     if _split(e))

@@ -9,6 +9,8 @@
 
 from __future__ import annotations
 
+import math
+
 from pipeline.battle.condition_rules import ground_changes
 from pipeline.battle.mechanics import MINIMIZE_MOVES, _n, norm_move
 from pipeline.calc.service import CalcError
@@ -134,10 +136,72 @@ def calc_field(f: dict | None, attacker_side: str, cond=None, mons: dict | None 
     return out
 
 
+# HP a scaled number can fall short of the game's, from the 1.15.2 damage formula's rounding (hns
+# src/battle_util.c:7754-7806 DoMoveDamageCalcVars, ApplyModifiersAfterDmgRoll; include/fpmath.h:70 every modifier
+# rounds half down). The top roll (100) is exact, and a whole modifier (x2, x4) is exact; each other one (STAB x1.5
+# :7422, type x0.5, the GetOtherModifiers chain :7714) rounds by up to 0.5 HP, then grows by the modifiers after it.
+# Crit (:7474, applied at :7772 before the roll): the calc's x1.5 step loses up to 0.5 HP, x4/3 later and through the
+# post-roll product P, so the shortfall is (2/3)P + (7/3)R, R the post-roll rounding (0.5 per step times the product
+# after it). Spread x0.5 (:7406-7411, applied at :7769) rounds down in the game, so only 1.5R is left.
+# shortcut: CRIT_SLACK_HP / SPREAD_SLACK_HP take STAB <= 2, type <= 4 and no other-chain multiplier on the attacker's
+# side: P <= 6 with STAB x1.5 (R = 0.5 * 4 = 2) gives 8.67 HP for a crit and 3 HP for spread. Where one can apply
+# (other_chain) the WIDE bounds take that chain <= x2 (the Metronome item's top): P = 12, R = 0.5 * 8 + 0.5 = 4.5 give
+# 18.5 HP for a crit and 6.75 HP for spread, written as could_be_up_to (not as read). Stacked chain multipliers past x2
+# (the Metronome item with Sniper) are outside even that; read the row's own modifiers to tighten it. A whole x2 the
+# pipeline applies after the calc (Minimize, Dig / Dive / Fly, Tar Shot) doubles the bounds with the row.
+# the numbers a whole x2 doubles: the bounds with the row, else upper_pct reads a stale half-size bound
+DOUBLED_KEYS = ("minPct", "maxPct", "critMaxPct", "could_be_up_to", "crit_could_be_up_to")
+CRIT_SLACK_HP = 9
+SPREAD_SLACK_HP = 3
+WIDE_CRIT_SLACK_HP = 19
+WIDE_SPREAD_SLACK_HP = 7
+# What can multiply past the envelope, from the hns source (src/battle_util.c), on the attacker's side:
+# GetAttackerAbilitiesModifier :7558-7578 (case labels), GetCollisionCourseElectroDriftModifier :7551-7556 (the move
+# effect), GetAttackerItemsModifier :7656-7680 (Metronome, Expert Belt, Life Orb: any held item takes the wide path),
+# GetOtherModifiers :7714-7745 chains them; GetGlaiveRushModifier :7481-7486 is a pre-roll x2 (:7773) on a target in
+# Glaive Rush. On the defender's side only GetDefenderAbilitiesModifier :7604-7609 raises (Fluffy, x2 against a
+# non-contact Fire move); Multiscale, Filter, Punk Rock, Ice Scales (:7587-7628), Friend Guard (:7640-7654), resist
+# berries (:7682-7701) and screens (:7527) are <= x1. tests/test_play_1_15.py parses these sets from the source.
+OTHER_CHAIN_DEFENDER_ABILITIES = frozenset({"fluffy"})
+OTHER_CHAIN_ABILITIES = frozenset({"neuroforce", "sniper", "tintedlens"})
+OTHER_CHAIN_EFFECTS = frozenset({"EFFECT_COLLISION_COURSE"})
+
+
+def other_chain(attacker, target, effect: str | None) -> bool:
+    """Whether an other-modifier multiplier (or Glaive Rush's x2) can apply to this hit, so the narrow slack is no
+    bound: the attacker holds an item or its item reads empty (unread), its ability is unread or in
+    OTHER_CHAIN_ABILITIES, the target's is unread or in OTHER_CHAIN_DEFENDER_ABILITIES, the move's effect is in
+    OTHER_CHAIN_EFFECTS, or the target is in Glaive Rush."""
+    ab, tab = (_n(getattr(m, "ability", "") or "") for m in (attacker, target))
+    return (getattr(attacker, "item", None) is not None or not ab or ab in OTHER_CHAIN_ABILITIES
+            or not tab or tab in OTHER_CHAIN_DEFENDER_ABILITIES
+            or effect in OTHER_CHAIN_EFFECTS or bool((getattr(target, "volatile", None) or {}).get("glaive_rush")))
+
+
+def slack_pct(hp: float, max_hp: int) -> float:
+    """`hp` of slack as a percent of the target's max HP."""
+    return 100 * hp / max(1, max_hp)
+
+
+def crit_pct(pct: float, k: float, max_hp: int, slack: float = CRIT_SLACK_HP) -> float:
+    """The calc's crit maxPct at this ROM's crit multiplier (`k`: mechanics.crit_ratio) plus `slack` HP of the
+    target's `max_hp`, rounded up: an upper bound on the game's crit (no other-chain multiplier: other_chain)."""
+    return pct if k == 1 else math.ceil(round((pct * k + slack_pct(slack, max_hp)) * 10, 6)) / 10
+
+
+def crit_into(row: dict, pct: float, k: float, target, wide: bool) -> None:
+    """Write the row's critMaxPct (crit_pct); where `wide` (other_chain) also `crit_could_be_up_to` at
+    WIDE_CRIT_SLACK_HP, which _kills and grind.one_shot judge by."""
+    row["critMaxPct"] = crit_pct(pct, k, target.max_hp)
+    if k != 1 and wide:
+        row["crit_could_be_up_to"] = max(row.get("crit_could_be_up_to", 0),
+                                         crit_pct(pct, k, target.max_hp, WIDE_CRIT_SLACK_HP))
+
+
 def row_adjust(row: dict, side: str, target, mv: dict, cm: dict, specs: dict, other: str, calc, cfield,
-               fld: dict, errored: bool = False) -> None:
+               fld: dict, errored: bool = False, crit_k: float = 1.0, wide: bool = False) -> None:
     """Condition effects the calc does not model, applied to one damage row. `errored`: the calc refused
-    the move."""
+    the move. `crit_k`, `wide`: crit_into's scale and other_chain."""
     mtype, name = norm_move(mv)["type"], _n(mv["name"])
     if mtype == "Ground" and ("minPct" in row or errored):
         immune, gone = ground_changes(target, fld)
@@ -161,19 +225,20 @@ def row_adjust(row: dict, side: str, target, mv: dict, cm: dict, specs: dict, ot
                 row.pop("error", None)
                 row.pop("no_effect", None)
                 row.update(minPct=res["minPct"], maxPct=res["maxPct"], ko=ko_text(res.get("koChance")),
-                           critMaxPct=crit["maxPct"], grounded=f"grounded by {', '.join(gone)}: Ground hits")
+                           grounded=f"grounded by {', '.join(gone)}: Ground hits")
+                crit_into(row, crit["maxPct"], crit_k, target, wide)
                 if res.get("hits"):
                     row["hit_count"] = res["hits"]
             except CalcError:
                 pass
     if (target.volatile or {}).get("minimize") and name in MINIMIZE_MOVES and "minPct" in row:
-        for k in ("minPct", "maxPct", "critMaxPct"):
+        for k in DOUBLED_KEYS:
             if k in row:
                 row[k] = round(row[k] * 2, 2)
         row["ko"] = None
         row["minimize"] = "Minimize: double damage, never misses"
     if (target.volatile or {}).get("tar_shot") and mtype == "Fire" and "minPct" in row:
-        for k in ("minPct", "maxPct", "critMaxPct"):
+        for k in DOUBLED_KEYS:
             if k in row:
                 row[k] = round(row[k] * 2, 2)
         row["ko"] = None

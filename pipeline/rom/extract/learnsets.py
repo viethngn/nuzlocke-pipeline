@@ -112,6 +112,8 @@ def decode_learnsets(ctx) -> dict:
         sp.setdefault("fields", {})["teachableLearnset"] = off
         sp.setdefault("evidence", []).append(
             f"teachableLearnset @{off:#x}: Torchic pointer to a 0xFFFF-ended move list mostly of TM/HM moves")
+    if getattr(t, "from_layout", False):     # the ROM-found offset must be the engine layout's
+        ctx.report.check(f"teachableLearnset @{off:#x} is the layout's", off == t._L["species"]["teachable_learnset"])
     base, stride, _ = t._t("species")
     count = int(sp.get("count", 0))
     out: dict = {}

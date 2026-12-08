@@ -13,12 +13,23 @@ import struct
 
 NOT_DISCOVERED = "not_discovered"
 POCKETS = ("Items", "Poké Balls", "TM/HM", "Berries", "Key Items")
-# pokeemerald-expansion's enum order of gBagPockets (a prior, not the bag screen's tab order)
+# pokeemerald-expansion's enum order of gBagPockets (a prior, not the bag screen's tab order); pocket_order per engine
 ENUM_ORDER = ("Items", "Poké Balls", "TM/HM", "Berries", "Key Items")
 ENTRY = 8                    # struct BagPocket { struct ItemSlot *itemSlots; u8 capacity; } with padding
 SB1_SPAN = 0x10000
 MAX_QTY = 999
 MAX_WINDOW = 0x1000          # bytes read around the anchor while looking for the bag zone
+
+
+def pocket_order(profile) -> tuple[str, ...]:
+    """gBagPockets' order in items.json pocket names: the layout's enum Pocket (with the ROM's patch) on 1.15.2 on
+    (H&S: Items, Medicine, Poké Balls, TM/HM, Berries, Key Items), else ENUM_ORDER."""
+    from pipeline.rom.layout import load_layout
+    from pipeline.rom.tables import from_layout, layout_pocket_names
+    if profile is None or not from_layout(profile):
+        return ENUM_ORDER
+    names = layout_pocket_names(load_layout(profile).structs["item"]["pockets"])
+    return tuple(names[v] for v in sorted(names))
 
 
 def _items(items: dict) -> dict[int, dict]:
@@ -40,7 +51,7 @@ def _slot_ok(item: int, qty: int, items: dict[int, dict]) -> bool:
     return item in items and 1 <= qty <= MAX_QTY
 
 
-def find_pockets(sb1: bytes, key16: int, items: dict, anchor: int) -> dict[str, dict]:
+def find_pockets(sb1: bytes, key16: int, items: dict, anchor: int, names=POCKETS) -> dict[str, dict]:
     """Pockets confirmed in ``sb1`` (SaveBlock1 bytes from offset 0), anchored on the known balls
     offset ``anchor``: {pocket name: {offset, slots, evidence}}.
 
@@ -75,7 +86,7 @@ def find_pockets(sb1: bytes, key16: int, items: dict, anchor: int) -> dict[str, 
     clean: list[tuple[str, int, int]] = []
     for s, e in runs:
         pockets = {items[slots[k][0]].get("pocket") for k in range(s, e)}
-        if len(pockets) == 1 and next(iter(pockets)) in POCKETS:
+        if len(pockets) == 1 and next(iter(pockets)) in names:
             clean.append((next(iter(pockets)), s, e))
     names = [n for n, _, _ in clean]
     clean = [c for c in clean if names.count(c[0]) == 1]
@@ -105,15 +116,16 @@ def pocket_flags(profile) -> dict[str, bool]:
 
 
 def read_bag(client, profile, items: dict) -> dict[str, list[dict] | str]:
-    """{pocket name: [{id, name, qty}] or "not_discovered"}: the five known names always, plus any
+    """{pocket name: [{id, name, qty}] or "not_discovered"}: the engine's pocket names (pocket_order) always, plus any
     ``pocket_<i>``. SaveBlock pointers, the key and (when the profile has ``gBagPockets``) every
     pocket's pointer are read on every call: they move between sessions. Pockets named only by the
     table's enum order are reported normally; ``pocket_flags`` says which are unverified."""
     sy = profile.symbols
     pockets = (profile.layouts.get("Bag") or {}).get("pockets") or {}
     need = ("gSaveBlock1Ptr", "gSaveBlock2Ptr", "sb2.encryptionKey")
+    known = pocket_order(profile)
     if not pockets or any(n not in sy for n in need):
-        return {p: NOT_DISCOVERED for p in POCKETS}
+        return {p: NOT_DISCOVERED for p in known}
     items = _items(items)
     reads = [(sy["gSaveBlock1Ptr"].addr, 4), (sy["gSaveBlock2Ptr"].addr, 4)]
     tbl = sy.get("gBagPockets")
@@ -133,7 +145,7 @@ def read_bag(client, profile, items: dict) -> dict[str, list[dict] | str]:
     blobs = client.read_many([(sb1 + where[n][0], 4 * where[n][1]) for n in names]
                              + [(sb2 + sy["sb2.encryptionKey"].addr, 4)])
     key16 = struct.unpack("<I", blobs[-1])[0] & 0xFFFF
-    out: dict[str, list[dict] | str] = {p: NOT_DISCOVERED for p in POCKETS}
+    out: dict[str, list[dict] | str] = {p: NOT_DISCOVERED for p in known}
     for n in names:
         rows = []
         for item, qty in decode_slots(blobs[names.index(n)], key16):
@@ -178,18 +190,18 @@ def find_pocket_table(snap: dict[int, bytes], sb1: int, content: dict[str, int])
     return out
 
 
-def name_pockets(table: list[tuple[int, int]], content: dict[str, int]) -> list[dict]:
+def name_pockets(table: list[tuple[int, int]], content: dict[str, int], order=ENUM_ORDER) -> list[dict]:
     """One record per table entry: {index, name, offset, slots, named_by}. Pockets seen by contents
-    keep their name; the rest take the enum-order name when the confirmed ones agree with it."""
+    keep their name; the rest take the enum-order name (`order`: pocket_order) when the confirmed ones agree with it."""
     by_off = {o: n for n, o in content.items()}
-    agree = all(i < len(ENUM_ORDER) and ENUM_ORDER[i] == by_off[o]
+    agree = all(i < len(order) and order[i] == by_off[o]
                 for i, (o, _) in enumerate(table) if o in by_off)
     out = []
     for i, (o, n) in enumerate(table):
         if o in by_off:
             name, how = by_off[o], "contents"
-        elif agree and i < len(ENUM_ORDER) and ENUM_ORDER[i] not in content:
-            name, how = ENUM_ORDER[i], "enum order"
+        elif agree and i < len(order) and order[i] not in content:
+            name, how = order[i], "enum order"
         else:
             name, how = f"pocket_{i}", "unnamed"
         out.append({"index": i, "name": name, "offset": o, "slots": n, "named_by": how})

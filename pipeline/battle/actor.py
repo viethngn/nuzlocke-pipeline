@@ -17,17 +17,19 @@ Rules this module keeps:
 
 from __future__ import annotations
 
+import copy
 import re
 import struct
 from dataclasses import dataclass, field, replace
 
 from pipeline.battle.catch import CatchMixin
+from pipeline.state.reader import badges_readable, read_badges
 from pipeline.battle.condition_rules import choice_lock, move_lock
-from pipeline.battle.condition_discovery import WINDOW_AFTER, WINDOW_BEFORE, DiscoveryQueue
+from pipeline.battle.condition_discovery import WINDOW_AFTER, WINDOW_BEFORE, DiscoveryQueue, gone, wanted
 from pipeline.battle.conditions import FOE_PREFIXES, MOVE_RE, RESTORE_NOTE, ConditionsTracker, status2_confirmed
 from pipeline.battle.doubles import DoublesMixin
 from pipeline.battle.field import FieldTracker, normalize, weather_from_ram
-from pipeline.battle.hits import SPLIT, HitTracker
+from pipeline.battle.hits import SPLIT, HitTracker, wrap_id
 from pipeline.battle.hits_doubles import FieldHitTracker, snap_row
 from pipeline.battle.learn import LearnMixin, learn_discovered
 from pipeline.battle.orders import LOCKED, _check_slot, fielded, switch_refusal
@@ -187,8 +189,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                                             phrase_check=self.texts.phrase_check)
         self.discovery = DiscoveryQueue(run_dir)              # snapshot pairs for `--only conditions`
         self._snap_before: bytes | None = None
-        self._snap_ok = (not {"gStatuses3", "gBattleWeather"} <= set(profile.symbols)
-                         and "gBattleMons" in profile.symbols)
+        wanted = {"gBattleWeather"} | (set() if gone(profile, "gStatuses3") else {"gStatuses3"})
+        self._snap_ok = not wanted <= set(profile.symbols) and "gBattleMons" in profile.symbols
         self.discovery_error: str | None = None
         self._evo: dict | None = None
         self._battle_lines: list[str] = []      # this battle's text across calls (reset where conditions reset)
@@ -196,6 +198,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self.hits = HitTracker(self._hit_snap, self._move_effect, self._is_item, move_row)
         self.hits.texts = self.texts
         self.field_hits = FieldHitTracker(self._field_snap, self._move_effect, self._is_item, move_row)   # double and partner battles
+        self.hits.wrap = self.field_hits.wrap = wrap_id(profile)
         self._pending_learn: dict | None = None
         self._learn_ctx: dict | None = None
         self._turn_open = False                  # a move/run/switch/ball was committed and its turn not yet counted
@@ -359,7 +362,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
     def _ram_traps(self, st) -> None:
         """The traps that stop RUN and live outside status2 (expansion 1.9.3 include/constants/battle.h:
         gStatuses3 ROOTED 1 << 10, SKY_DROPPED 1 << 31; gFieldStatuses FAIRY_LOCK 1 << 11), read when the profile
-        has the symbol (memory over text). Neither memory nor text (a restart lost the battle's lines): None, unknown."""
+        has the symbol (memory over text). Neither memory nor text (a restart lost the battle's lines): None, unknown.
+        1.15.2 has no gStatuses3: the BattlePokemon read already gave ingrain and sky_dropped (state.VOLATILES_FIELDS)."""
         for sym, bits, put in (
                 ("gStatuses3", {"ingrain": 1 << 10, "sky_dropped": 1 << 31},
                  lambda k, v: st.player.volatile.__setitem__(k, v)),
@@ -372,6 +376,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             for k, b in bits.items():
                 if word is not None:
                     put(k, bool(word & b))
+                elif k in getattr(st.player, "volatile", {}) and sym == "gStatuses3":
+                    pass            # the BattlePokemon read gave it (1.15.2 Volatiles): never unknown over RAM
                 elif self._items_unread and not (k in self.conditions.vol["you"] or k in self.conditions.fld):
                     put(k, None)
         if s := self.profile.symbols.get("gBattleTypeFlags"):   # BATTLE_TYPE_FIRST_BATTLE 1 << 4: no running at all
@@ -518,10 +524,18 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
     def _preview_of(self, st) -> dict:
         player, evs = self._party_facts(st.player)
         st = replace(st, player=player)
+        if rules_for(self.profile).get("badge_boost"):      # which badges raise our stats (Gen 3 badge boosts)
+            try:
+                st = replace(st, badges=read_badges(self.client, self.profile))
+            except Exception:  # noqa: BLE001 - an unreadable flag read: badges stay None, the boost a bound
+                pass
         try:
             ledger = self.run_ledger() if self.run_ledger else None
         except Exception:  # noqa: BLE001 - an unreadable run log: the catch rows note what is unknown
             ledger = None
+        if ledger is not None and not badges_readable(self.profile):
+            ledger = copy.copy(ledger)      # the ledger counts from 0; with the badge flags unread the count is unread
+            ledger.badges = None
         out = dict(battle_preview(st, self.tables, self.calc, player_evs=evs,
                                   bench=self._bench((st.player.personality, st.player.species_id)),
                                   balls=self._balls(st), ledger=ledger, run_tries=self._run_tries))
@@ -1300,7 +1314,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
     def _queue_discovery(self, raw: str) -> None:
         """Pair the snapshot before this text with the one now when the text announced a condition whose RAM
         home is unknown."""
-        events = [e for e in self.conditions.start_events if e["kind"] != "confirm_status2"]
+        events = [e for e in self.conditions.start_events
+                  if e["kind"] != "confirm_status2" and wanted(self.profile, e)]
         self.conditions.start_events.clear()
         if not self._snap_ok:
             return

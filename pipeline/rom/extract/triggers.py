@@ -32,7 +32,7 @@ from collections import Counter
 
 from pipeline.rom.extract.flags import COND_TRUE, VAR_RESULT, _cmp
 from pipeline.rom.extract.output import write_json
-from pipeline.rom.extract.script import TB_TWO_TRAINERS, decode_at, cmds_for, script_ptrs, walk
+from pipeline.rom.extract.script import decode_at, tb_trainers, cmds_for, script_ptrs, walk
 from pipeline.rom.tables import _addr
 
 WARP_CMDS = {"warp", "warpsilent", "warpdoor", "warpteleport", "warpspinenter", "warpmossdeepgym", "warpwhitefade"}
@@ -225,7 +225,7 @@ def branch_facts(trail, var: int, value: int, why, rom=None) -> dict:
     for c in trail:
         n = c.name
         if n == "trainerbattle":
-            trainers += [c.args[1], c.args[3]] if c.args[0] == TB_TWO_TRAINERS else [c.args[1]]
+            trainers += tb_trainers(c)
         elif n == "setwildbattle":
             wild.append(c.args[0])
         elif n == "dowildbattle" and not wild:

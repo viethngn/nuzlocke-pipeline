@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from pipeline.battle.mechanics import WEATHER_BITS
+from pipeline.battle.mechanics import weather_bits
 
 # Side words in the rendered text. The ROM builds side names from placeholders ("Ally"/"Foe",
 # "Your team"/"The foe's"), so both wordings are accepted.
@@ -322,12 +322,12 @@ class FieldTracker:
 
 def weather_from_ram(client, profile) -> str | None:
     """The battle weather in gBattleWeather, by the profile's `weather_bits` (only the weathers verified on that ROM)
-    or the expansion's layout; None when the profile has no such symbol, the word is 0 or its set bit is not in the
+    or the engine's (mechanics.weather_bits); None when the profile has no such symbol, the word is 0 or its set bit is not in the
     profile's map: None leaves the text's weather as it is, never "no weather"."""
     sym = profile.symbols.get("gBattleWeather") if profile is not None else None
     if sym is None or not sym.evidence:
         return None
     word = int.from_bytes(client.read(sym.addr, sym.size), "little")
     bits = profile.mechanics.get("weather_bits")
-    names = {int(b): n for b, n in bits.items()} if bits else WEATHER_BITS
+    names = {int(b): n for b, n in bits.items()} if bits else weather_bits(profile)
     return next((names[b] for b in sorted(names) if word >> b & 1), None)

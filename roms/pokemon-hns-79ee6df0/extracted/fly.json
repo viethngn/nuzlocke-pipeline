@@ -1,0 +1,384 @@
+{
+ "destinations": [
+  {
+   "name": "Pallet Town",
+   "mapsec": 20,
+   "map": "0.31",
+   "heal_location": 53,
+   "visited_flag": 2304,
+   "square": [
+    4,
+    11
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Viridian City",
+   "mapsec": 21,
+   "map": "0.32",
+   "heal_location": 54,
+   "visited_flag": 2305,
+   "square": [
+    4,
+    8
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Pewter City",
+   "mapsec": 22,
+   "map": "0.33",
+   "heal_location": 55,
+   "visited_flag": 2306,
+   "square": [
+    4,
+    4
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Cerulean City",
+   "mapsec": 23,
+   "map": "0.34",
+   "heal_location": 56,
+   "visited_flag": 2307,
+   "square": [
+    14,
+    3
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Lavender Town",
+   "mapsec": 24,
+   "map": "0.36",
+   "heal_location": 58,
+   "visited_flag": 2309,
+   "square": [
+    18,
+    6
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Vermilion City",
+   "mapsec": 25,
+   "map": "0.35",
+   "heal_location": 57,
+   "visited_flag": 2308,
+   "square": [
+    14,
+    9
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Celadon City",
+   "mapsec": 26,
+   "map": "0.37",
+   "heal_location": 59,
+   "visited_flag": 2310,
+   "square": [
+    11,
+    6
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Fuchsia City",
+   "mapsec": 27,
+   "map": "0.39",
+   "heal_location": 61,
+   "visited_flag": 2312,
+   "square": [
+    12,
+    12
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Cinnabar Island",
+   "mapsec": 28,
+   "map": "0.40",
+   "heal_location": 62,
+   "visited_flag": 2313,
+   "square": [
+    4,
+    14
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Indigo Plateau",
+   "mapsec": 29,
+   "map": "0.64",
+   "heal_location": 65,
+   "visited_flag": 2299,
+   "square": [
+    24,
+    3
+   ],
+   "size": [
+    1,
+    2
+   ]
+  },
+  {
+   "name": "Saffron City",
+   "mapsec": 30,
+   "map": "0.38",
+   "heal_location": 60,
+   "visited_flag": 2311,
+   "square": [
+    14,
+    6
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "New Bark Town",
+   "mapsec": 63,
+   "map": "0.0",
+   "heal_location": 43,
+   "visited_flag": 2288,
+   "square": [
+    19,
+    10
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Cherrygrove City",
+   "mapsec": 64,
+   "map": "0.1",
+   "heal_location": 44,
+   "visited_flag": 2289,
+   "square": [
+    14,
+    10
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Violet City",
+   "mapsec": 65,
+   "map": "0.2",
+   "heal_location": 45,
+   "visited_flag": 2290,
+   "square": [
+    12,
+    4
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Azalea Town",
+   "mapsec": 66,
+   "map": "0.3",
+   "heal_location": 46,
+   "visited_flag": 2291,
+   "square": [
+    10,
+    13
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Goldenrod City",
+   "mapsec": 67,
+   "map": "0.4",
+   "heal_location": 47,
+   "visited_flag": 2292,
+   "square": [
+    8,
+    8
+   ],
+   "size": [
+    1,
+    2
+   ]
+  },
+  {
+   "name": "Ecruteak City",
+   "mapsec": 68,
+   "map": "0.5",
+   "heal_location": 48,
+   "visited_flag": 2293,
+   "square": [
+    10,
+    2
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Olivine City",
+   "mapsec": 69,
+   "map": "0.6",
+   "heal_location": 49,
+   "visited_flag": 2294,
+   "square": [
+    6,
+    4
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Cianwood City",
+   "mapsec": 70,
+   "map": "0.7",
+   "heal_location": 50,
+   "visited_flag": 2295,
+   "square": [
+    4,
+    11
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Mahogany Town",
+   "mapsec": 71,
+   "map": "0.9",
+   "heal_location": 51,
+   "visited_flag": 2296,
+   "square": [
+    15,
+    2
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Blackthorn City",
+   "mapsec": 72,
+   "map": "0.10",
+   "heal_location": 52,
+   "visited_flag": 2298,
+   "square": [
+    18,
+    2
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Route 26",
+   "mapsec": 73,
+   "map": "0.67",
+   "heal_location": 69,
+   "visited_flag": 2301,
+   "square": [
+    24,
+    6
+   ],
+   "size": [
+    1,
+    5
+   ]
+  },
+  {
+   "name": "Lake Of Rage",
+   "mapsec": 103,
+   "map": "24.23",
+   "heal_location": 64,
+   "visited_flag": 2297,
+   "square": [
+    15,
+    0
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Mt. Silver",
+   "mapsec": 107,
+   "map": "24.71",
+   "heal_location": 63,
+   "visited_flag": 2300,
+   "square": [
+    20,
+    5
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Safari Zone Gate",
+   "mapsec": 117,
+   "map": "0.8",
+   "heal_location": 66,
+   "visited_flag": 2302,
+   "square": [
+    2,
+    9
+   ],
+   "size": [
+    1,
+    1
+   ]
+  }
+ ],
+ "evidence": [
+  "sMapHealLocations at 0x08d4d1cc: 125 u8[3] {group, num, heal location} entries, entry i's map has mapsec i (maps.json); the 25 with a heal location are the towns",
+  "visited flags from sFlyLocations at 0x08d4d020 (42 {regionMapType, flag, mapsec} entries, the first entry per mapsec; expansion 1.15.2 src/region_map.c FlyLocation); heal entries with no fly location (not destinations): mapsec 2, 9, 112",
+  "square/size: gRegionMapEntries at 0x08D55DEC {x, y, width, height}, from the Fly map grid's top-left square (expansion 1.9.3 region_map.c GetMapSecIdAt)"
+ ]
+}

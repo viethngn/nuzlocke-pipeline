@@ -489,7 +489,8 @@ def set_var(client, profile, var: int, value: int) -> dict:
 
 def set_badges(client, profile, count: int) -> dict:
     """Own the first ``count`` badges and none of the rest (mechanics.badge_flags, in badge order)."""
-    bf = (profile.mechanics or {}).get("badge_flags")
+    from pipeline.state.reader import _engine_badge_flags
+    bf = (profile.mechanics or {}).get("badge_flags") or _engine_badge_flags(profile)
     if not bf:
         raise DevError("badge flags are not discovered (nuz discover --only flags)")
     if not 0 <= count <= len(bf):
@@ -570,13 +571,13 @@ def map_size(rom_id: str, profile, map_group: int, map_num: int) -> tuple[int, i
     """(width, height) of a map from the ROM's map header, or None when the map is not in the ROM."""
     from pipeline.launch.launch import find_rom
     from pipeline.rom.extract.maps import list_maps
-    from pipeline.world.mapdata import MAP_HEADER_SIZE, decode_map_header
+    from pipeline.world.mapdata import MAP_HEADER_SIZE, decode_map_header, map_format
     from pipeline.world.rom_image import RomImage
     rom = RomImage(find_rom(rom_id))
     info = next((m for m in list_maps(rom, profile) if (m.group, m.num) == (map_group, map_num)), None)
     if info is None:
         return None
-    md = decode_map_header(rom, rom.bytes_at(info.header_addr, MAP_HEADER_SIZE))
+    md = decode_map_header(rom, rom.bytes_at(info.header_addr, MAP_HEADER_SIZE), map_format(profile))
     return md.width, md.height
 
 
