@@ -117,12 +117,17 @@ def _flip(c, at, n):
     c.mem[SB1] = bytes(b)
 
 
-def _tie_run(changes, answer="Poke Ball"):
-    """Signature matches +0x300 (real) and +0x700; `changes` are (offset, flag) bits turned on during the pickup."""
+def _tie_run(changes, answer="Poke Ball", earlier=()):
+    """Signature matches +0x300 (real) and +0x700; `changes` are (offset, flag) bits turned on during the pickup,
+    `earlier` bits the player turned on before standing at the ball (a battle won on the way)."""
     c, out = Fake(_twice(_blob(), 0x700)), _out()
 
     def ask(q):
-        if "item ball" in q:
+        if "Type ready" in q:
+            for at, n in earlier:
+                _flip(c, at, n)
+            return "ready"
+        if "pick up that item ball" in q:
             for at, n in changes:
                 _flip(c, at, n)
             return answer
@@ -168,8 +173,24 @@ def test_step_flags_a_ball_on_another_map_is_not_the_pickup():
     b = bytearray(c.mem[SB1]); b[4:6] = bytes([3, 1]); c.mem[SB1] = bytes(b)      # map 3.1; the balls are on 0.0
 
     def ask(q):
-        if "item ball" in q:
+        if "Type ready" in q:
+            return "ready"
+        if "pick up that item ball" in q:
             _flip(c, 0x300, 1040)
             return "Poke Ball"
         return "3556"
     assert not step_flags(c, ask, out, SIG, ITEM_FLAGS) and "sb1.flags" in out.pending
+
+
+def test_step_flags_bits_set_before_standing_at_the_ball_do_not_count():
+    """Live run 3: the before-read came mid-battle and the battle's flag counted as a second bit. The before-read is
+    taken at "ready", so a flag set on the way there is not part of the pickup."""
+    ok, out = _tie_run([(0x300, 1040)], earlier=[(0x300, 1100)])
+    assert ok and out.symbols["sb1.flags"].addr == 0x300
+
+
+def test_step_flags_skip_at_ready_asks_no_pickup():
+    asked = []
+    c, out = Fake(_twice(_blob(), 0x700)), _out()
+    step_flags(c, lambda q: asked.append(q) or ("skip" if "Type ready" in q else "3556"), out, SIG, ITEM_FLAGS)
+    assert not any("pick up that item ball" in q for q in asked) and "sb1.flags" in out.pending

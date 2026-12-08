@@ -346,7 +346,7 @@ current: update it at the end of each play session or fix round.
   extraction are the guards.
 - **Onboarding a vanilla ROM** (what slice 1 found): a new game has no Poké Balls until the first rival battle, so
   `battle_bag`, `bag` and `mart` run after it; `flags` needs `roms/<rom-id>/flag_signature.json` (hand-written, or `--auto`'s; when it matches several places
-  the step asks for one item-ball pickup and keeps the place where an item-ball flag turned on, D-518);
+  the step asks the player to stand at an unpicked item ball, reads memory, then asks for the pickup and the item's name, and keeps the place where only that ball's flag turned on, D-519/D-540); a lone candidate outside its vanilla prior's memory region (EWRAM/IWRAM) stays pending (D-541);
   `naming_screen` takes about 13 minutes and needs a freshly opened keyboard; `field_menus` needs open ground (the
   player must turn in place). Playing agents run on Sonnet (the user's call).
 - **Onboarding a new ROM now** starts with `nuz onboard --auto` (README "Adding a ROM"). Read
