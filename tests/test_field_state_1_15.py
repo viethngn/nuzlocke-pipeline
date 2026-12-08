@@ -359,6 +359,15 @@ def test_unread_or_mismatched_badges_fall_back_to_the_count(hns_bosses):
     assert level_cap(segs, Rules(), 5, bosses, None, None, 5) == caps["badge-6"]                # a count, not a set
     assert level_cap(segs, Rules(), 4, bosses, None, None, [1, 2, 3, 4, 7]) == caps["badge-5"]  # guarded count below
     assert level_cap(segs, Rules(), None, bosses, None, None, [1, 2, 3, 4, 7]) is None
+    assert level_cap(segs, Rules(), 4, bosses, None, None, list(range(1, 17))) == caps["badge-5"]  # a stale all-flags read
+
+
+def test_an_unconfirmed_badge_never_shows_a_beaten_leaders_higher_cap(hns_bosses):
+    segs, bosses = hns_bosses
+    caps = {s["id"]: s["cap"] for s in segs}
+    read = list(range(1, 9)) + [10, 11]                       # Surge beaten after Misty, the ledger still at 9
+    assert level_cap(segs, Rules(), 9, bosses, None, None, read) == caps["badge-12"]    # Erika 62, never Misty's 63
+    assert level_cap(segs, Rules(), 10, bosses, None, None, read) == caps["badge-12"]   # confirmed: the same
 
 
 def test_engine_state_and_next_boss_use_the_owned_badges(hns_bosses, tmp_path):
