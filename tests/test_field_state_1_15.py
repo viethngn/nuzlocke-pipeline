@@ -310,3 +310,81 @@ def test_engine_badge_flags_are_cached(hns, monkeypatch):
     _engine_badge_flags(hns)
     monkeypatch.setattr(scan, "badge_flags", lambda p: pytest.fail("layout reloaded"))
     assert _engine_badge_flags(hns) == list(range(0x880, 0x890))
+
+
+# -- free gym order (D-539, option C) --------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("rom", ["seaglass-3.0-b9f4d332", "emerald-us-f3ae0881"])
+def test_lowest_unbeaten_cap_equals_the_count_on_ordered_roms(rom):
+    b = json.loads((ROOT / "roms" / rom / "extracted" / "bosses.json").read_text())
+    segs, bosses = b["segments"], b["bosses"]
+    for rules in (Rules(), Rules(league_cap="champion")):
+        for n in range(len(segs) + 1):
+            in_order = list(range(1, n + 1))
+            assert level_cap(segs, rules, n, bosses, []) == level_cap(segs, rules, n, bosses, [], None, in_order)
+
+
+def test_pryce_beaten_early_is_never_the_cap(hns_bosses):
+    segs, bosses = hns_bosses
+    caps = {s["id"]: s["cap"] for s in segs}
+    for rules in (Rules(), Rules(league_cap="champion")):
+        owned = [1, 2, 3, 4, 7]                                                      # Pryce 5th
+        assert level_cap(segs, rules, 5, bosses, None, None, owned) == caps["badge-5"]          # Chuck 31
+        assert level_cap(segs, rules, 6, bosses, None, None, owned + [5]) == caps["badge-6"]    # Jasmine, not Pryce
+        assert level_cap(segs, rules, 6, bosses, None, None, owned + [6]) == caps["badge-5"]
+
+
+def test_kanto_out_of_order_takes_the_lowest_unbeaten_cap(hns_bosses):
+    segs, bosses = hns_bosses
+    caps = {s["id"]: s["cap"] for s in segs}
+    owned = list(range(1, 9)) + [10]                                                  # Misty before Brock
+    assert level_cap(segs, Rules(), 9, bosses, None, None, owned) == caps["badge-11"]   # Lt. Surge 60, not Misty 63
+    owned += [11, 12]
+    assert level_cap(segs, Rules(), 11, bosses, None, None, owned) == caps["badge-14"]  # Janine 64
+    assert level_cap(segs, Rules(), 16, bosses, None, None, list(range(1, 17))) == 69   # after the last badge: open
+    names = ["ELITE FOUR WILL", "ELITE FOUR KOGA", "ELITE FOUR BRUNO", "ELITE FOUR KAREN", "CHAMPION LANCE"]
+    battles = [(8, n, "won", None) for n in names]
+    begun = [{"badges": 8, "trainer": n, "outcome": "won"} for n in names]
+    for rules in (Rules(), Rules(league_cap="champion")):                            # the league beaten: C on Kanto
+        assert level_cap(segs, rules, 8, bosses, battles, begun, list(range(1, 9))) == caps["badge-11"]
+    champ = Rules(league_cap="champion")
+    assert level_cap(segs, champ, 8, bosses, None, None, list(range(1, 9))) == caps["champion"]   # league unchanged
+    assert level_cap(segs, champ, 8, bosses, None, begun[:1], list(range(1, 9))) is None
+
+
+def test_unread_or_mismatched_badges_fall_back_to_the_count(hns_bosses):
+    segs, bosses = hns_bosses
+    caps = {s["id"]: s["cap"] for s in segs}
+    assert level_cap(segs, Rules(), 5, bosses, None, None, None) == caps["badge-6"]
+    assert level_cap(segs, Rules(), 5, bosses, None, None, 5) == caps["badge-6"]                # a count, not a set
+    assert level_cap(segs, Rules(), 4, bosses, None, None, [1, 2, 3, 4, 7]) == caps["badge-5"]  # guarded count below
+    assert level_cap(segs, Rules(), None, bosses, None, None, [1, 2, 3, 4, 7]) is None
+    assert level_cap(segs, Rules(), 4, bosses, None, None, list(range(1, 17))) == caps["badge-5"]  # a stale all-flags read
+
+
+def test_an_unconfirmed_badge_never_shows_a_beaten_leaders_higher_cap(hns_bosses):
+    segs, bosses = hns_bosses
+    caps = {s["id"]: s["cap"] for s in segs}
+    read = list(range(1, 9)) + [10, 11]                       # Surge beaten after Misty, the ledger still at 9
+    assert level_cap(segs, Rules(), 9, bosses, None, None, read) == caps["badge-12"]    # Erika 62, never Misty's 63
+    assert level_cap(segs, Rules(), 10, bosses, None, None, read) == caps["badge-12"]   # confirmed: the same
+
+
+def test_engine_state_and_next_boss_use_the_owned_badges(hns_bosses, tmp_path):
+    from pipeline.run.state import snapshot_from
+    segs, bosses = hns_bosses
+    st = NS(badges=[1, 2, 3, 4, 7], map_group=0, map_num=0, frame=0, mode="overworld", x=0, y=0, party=[], money=0)
+    snap = snapshot_from(st, None, None, {"bosses": {"segments": segs, "bosses": bosses}}, None, 0, rules=Rules())
+    assert snap["level_cap"] == 31
+    ext = tmp_path / "extracted"
+    ext.mkdir()
+    shutil.copy(HNS_DIR / "extracted" / "bosses.json", ext / "bosses.json")
+    nb = L.next_boss(L.Extracted(ext), None, st, Rules())
+    assert (nb["segment"], nb["cap"]) == ("badge-5", 31)
+    from pipeline.nuzlocke.engine import RulesEngine
+    from pipeline.nuzlocke.rules import load_rules
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / "events.jsonl").write_text(json.dumps({"id": "e1", "type": "badge", "data": {"badge": 5}}) + "\n")
+    eng = RulesEngine(run, load_rules(run), ext)
+    assert (eng.state_cap(st), eng.cap(5)) == (31, 36)
