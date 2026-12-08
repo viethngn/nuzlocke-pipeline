@@ -43,7 +43,9 @@ two attempts each; a step that found nothing is noted with its reason) and `repo
 after an hour. A second run resumes from `roms/<id>/onboarding/state.json`: finished phases are not redone.
 
 - **Test run only.** It plays on run `autoboard-1`, story `pipeline-tests`. Cheats are allowed only there. If a
-  real run is active, `--auto` refuses before it presses a key.
+  real run is active, `--auto` refuses before it presses a key. Its `rules.yaml` is relaxed at every launch (D-546):
+  no per-area encounter limit, no dupes clause, gifts never use an area, no level cap, nicknames optional, and a
+  white-out does not end the run. It tests the tools, not a Nuzlocke.
 - **Ready** means every play tool is ready in `nuz doctor` (`dev_*` cheat tools excluded). Unverified items never
   block. A tool that misses only what no discover step fills (for example `symbol:gTextPrinters` on a ROM without
   pret symbols) is not waited on: the report lists it under "Needs a person". `mechanics:engine` still blocks.

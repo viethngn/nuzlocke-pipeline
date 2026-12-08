@@ -128,6 +128,22 @@ def test_launch_creates_the_test_run_then_starts(monkeypatch):
     assert live.phase_launch(ctx()) is True          # the run exists and is active: reused
 
 
+def test_launch_relaxes_the_test_run_rules(monkeypatch):
+    import yaml
+    from pipeline.nuzlocke.rules import load_rules
+    from pipeline.run.context import rules_hash
+    monkeypatch.setattr(live, "start", lambda *a, **k: None)
+    assert live.phase_launch(ctx()) is True
+    run = paths.ROMS / ROM_ID / "runs" / "autoboard-1"
+    r = yaml.safe_load((run / "rules.yaml").read_text())
+    assert r["whiteout"] == "continue_with_penalty" and r["level_cap"]["enabled"] is False
+    assert r["encounters"]["static_and_gift_count"] is False and r["encounters"]["first_per_area"] is False
+    assert r["encounters"]["shiny_clause"] is True and r["nicknames"]["unique"] is True   # the rest is kept
+    assert json.loads((run / "run.json").read_text())["rules_hash"] == rules_hash(run)
+    rules = load_rules(run)                         # what the rules engine reads
+    assert not rules.static_and_gift_count and not rules.first_per_area and rules.whiteout == "continue_with_penalty"
+
+
 def test_intro_answer_ready_or_stuck(tmp_path):
     assert live.phase_intro(ctx(fake_agent(tmp_path, "print('ANSWER: ready')\n"))) is True
     c = ctx(fake_agent(tmp_path, "print('ANSWER: stuck: no title screen')\n"))

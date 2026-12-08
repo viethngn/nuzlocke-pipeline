@@ -266,7 +266,8 @@ current: update it at the end of each play session or fix round.
   `codex`, `agent_command` picks `--agent`, `NUZ_AGENT`, `.nuz/agent.json`, `claude`; `ask_agent` reads the last
   `ANSWER:` line (backticks, `**`, `>` around it allowed), one retry with a format reminder; the agent runs in its
   own process group, killed on timeout (default 3600 s, D-515); D-504, D-506, D-510, D-513). `live.py` has the live phases: `launch` (test
-  run `autoboard-1`, story `pipeline-tests`, mGBA via the launcher; a relaunch loads the run's newest save state),
+  run `autoboard-1`, story `pipeline-tests`, relaxed rules written into its rules.yaml by `relax_rules` (D-546), mGBA via
+  the launcher; a relaunch loads the run's newest save state),
   `intro` (the agent plays to the overworld and saves in game), `discover` (`discover()` with `agent_ask`
   answering, one retry) and `flag_signature` (D-507). `story_order.py`: the agent orders the areas from
   `roms/<id>/docs/`, the driver checks the ids, writes a confirmed `area_order` (`by: agent`, `evidence`: the
