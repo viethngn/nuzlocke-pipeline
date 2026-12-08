@@ -6,6 +6,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import yaml
+
 from pipeline import paths
 from pipeline.autoboard.agent import ask_agent
 from pipeline.dev import TEST_STORY
@@ -14,10 +16,14 @@ from pipeline.launch.launch import _read_session, port_in_use, start
 from pipeline.rom.discover import discover
 from pipeline.rom.onboard import new_run
 from pipeline.rom.profile import ProfileError, load_profile
-from pipeline.run.context import load_run_json
+from pipeline.run.context import _write_run_json, load_run_json, rules_hash
 from pipeline.run.saves import newest_state
 
 RUN_ID = "autoboard-1"
+# The onboarding run tests tools, not a Nuzlocke: a gift after its area is used must not lock the battle tools (D-546).
+RELAXED = {"whiteout": "continue_with_penalty",
+           "encounters": {"first_per_area": False, "dupes_clause": False, "static_and_gift_count": False},
+           "level_cap": {"enabled": False}, "nicknames": {"required": False}}
 BRIEF = Path(__file__).with_name("brief.md")
 INTRO = ("Play from the title screen to the overworld: start a New Game, get at least one Pokémon in the party and at "
          "least one Poké Ball in the bag (once the party can be read, `dev_give_item` may give the balls). Stop on "
@@ -31,6 +37,18 @@ class AgentFailed(Exception):
 
 def _prompt(task: str) -> str:
     return f"{BRIEF.read_text()}\n# Your task\n\n{task}\n"
+
+
+def relax_rules(run: Path) -> None:
+    """Write RELAXED into the test run's rules.yaml (every launch: an older autoboard run gets it too) and keep
+    run.json's rules_hash in step."""
+    rules = yaml.safe_load((run / "rules.yaml").read_text()) or {}
+    for k, v in RELAXED.items():
+        rules[k] = {**(rules.get(k) or {}), **v} if isinstance(v, dict) else v
+    (run / "rules.yaml").write_text(yaml.safe_dump(rules, sort_keys=False))
+    info = load_run_json(run)
+    info["rules_hash"] = rules_hash(run)
+    _write_run_json(run, info)
 
 
 def phase_launch(ctx) -> bool:
@@ -48,6 +66,7 @@ def phase_launch(ctx) -> bool:
             return False
     else:
         new_run(ctx.rom_id, RUN_ID, story=TEST_STORY)
+    relax_rules(run)
     s = _read_session()
     if (s.get("rom_id"), s.get("run_id")) == (ctx.rom_id, RUN_ID) and s.get("port") and port_in_use(s["port"]):
         return True                                      # resumed: this run's mGBA is still up
