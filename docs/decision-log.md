@@ -5036,3 +5036,17 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** live `--auto` runs spend most of their time with the agent walking and battling to a state. The user asked for cheats to cut that time. The onboarding run is a test run (D-546), so cheats are allowed there.
 - **Cost if wrong / revisit when:** a state set by cheats can differ from the played one (e.g. a warp skips a map script), so a step could pass on a cheated state and still fail in a real run. `dev_warp` needs map numbers, which the agent must find itself. Revisit if a step passes in onboarding and fails in play.
 - **Refs:** pipeline/autoboard/brief.md, docs/handover.md, D-546, D-549.
+### D-551 · 2026-12-08 · The Mart step presses its quantity A only once the quantity window is up
+- **By:** Claude (fix from the fourth vanilla Emerald `--auto` run, reproduced with cheats)
+- **Scope:** milestone M6, general / rom:emerald-us-f3ae0881
+- **Decision:** before the second A on the buy side and the sell side, `mart._quantity_a` waits (up to 200 frames) until gStringVar4 no longer holds the printed "How many" question, which the quantity window overwrites (buy: `×01`, sell: its price), then presses its one A.
+- **Why:** both mart attempts stopped with "the price prompt reads '×01'". Reproduced live (`dev warp` to the Oldale Mart clerk, the step run with its messages logged): the A came while "POKé BALL? Certainly. How many would you like?" still printed, only finished the text, and the step then waited for a price prompt that never came. With the wait, live: buy reads "That will be ¥200", sell "I can pay ¥100" (divisor 2). Same cause as D-548.
+- **Cost if wrong / revisit when:** a hack whose quantity window writes nothing to gStringVar4 waits the full 200 frames, then presses as before.
+- **Refs:** pipeline/rom/discover/mart.py, tests/test_discover_mart.py (Shop `window`), D-548.
+### D-552 · 2026-12-08 · The bag step reads a known gBagPockets table when only one pocket holds items
+- **By:** Claude (found while checking D-551 live)
+- **Scope:** milestone M6, general / rom:emerald-us-f3ae0881
+- **Decision:** when the RAM search does not find exactly one pocket table and the profile already has `gBagPockets` (e.g. from the pret symbol file), the `bag` step reads the table at that address. It takes it when the entries point into SaveBlock1, tile one block and hold every pocket confirmed by contents, one being enough. The other pockets are named by enum order as before (unverified).
+- **Why:** after the intro the bag held only Poké Balls, so `find_pocket_table` (which needs two confirmed pockets) found nothing, the pockets got no index, and the Mart step's sell side could not name any bag row ("no pocket of the sell bag has a sellable item"). The pret address held the right table live (Items 0x560, Balls 0x650, TM/HM 0x690, Berries 0x790, Key Items 0x5D8). With the fix: all five pockets indexed, then mart done, doctor 63/64 ready.
+- **Cost if wrong / revisit when:** a wrong symbol address that still passes the checks would name pockets wrongly; the checks (pointers into SaveBlock1, tiling, the seen pocket's offset) make that unlikely.
+- **Refs:** pipeline/rom/discover/bag.py, tests/test_bag.py, README Pockets, D-547.

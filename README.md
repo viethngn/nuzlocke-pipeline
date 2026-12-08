@@ -332,7 +332,8 @@ without it):
 `item_info` and `find_item` add `in_bag` (the quantity carried, 0 when none) from the same bag read.
 
 **Pockets.** The bag is read from SaveBlock1 through the game's pocket table (`gBagPockets`, one pointer plus capacity per
-pocket), which the `bag` discovery step finds. A pocket is named by what it holds; a pocket that has never held an item is
+pocket), which the `bag` discovery step finds (it searches RAM when two pockets hold items; with a symbol file that names
+`gBagPockets` it reads the table there, and one pocket that holds an item is enough). A pocket is named by what it holds; a pocket that has never held an item is
 named from the table's enum order and is stored with `named_by: enum order` and `unverified: true`, and `bag()` repeats
 that flag per pocket. Put an item in it and re-run `nuz discover <rom-id> --only bag` to confirm the name.
 

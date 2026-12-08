@@ -11,7 +11,7 @@ import struct
 from pipeline.emu.client import EmuClient
 from pipeline.rom.discover.core import Found
 from pipeline.rom.discover.core import EWRAM_IWRAM, snapshot
-from pipeline.state.bag import ENTRY, MAX_WINDOW, find_pocket_table, find_pockets, name_pockets, pocket_order
+from pipeline.state.bag import ENTRY, MAX_WINDOW, SB1_SPAN, _tiles, find_pocket_table, find_pockets, name_pockets, pocket_order
 
 BAG_PENDING = "layouts.Bag.pockets"
 
@@ -42,6 +42,15 @@ def step_bag_pockets(c: EmuClient, out: Found, items: dict | None, profile=None)
     bag = out.layouts.setdefault("Bag", {})
     content = {n: r["offset"] for n, r in found.items()}
     tables = find_pocket_table(snapshot(c, EWRAM_IWRAM), sb1, content)
+    known = sy.get("gBagPockets")
+    if known is not None and len(tables) != 1:
+        # a symbol file names the table: read it there, one pocket seen by contents is enough (the search needs two, D-552)
+        raw = c.read(known.addr, known.size)
+        table = [(p - sb1, n) for p, n in (struct.unpack_from("<IB", raw, o)
+                                           for o in range(0, known.size - ENTRY + 1, ENTRY))]
+        if (all(0 <= o < SB1_SPAN and o % 4 == 0 and n for o, n in table) and _tiles(table)
+                and set(content.values()) <= {o for o, _ in table}):
+            tables = [(known.addr, table)]
     if len(tables) != 1:
         out.pending["gBagPockets"] = (f"{len(tables)} candidate table(s) of SaveBlock1 pocket pointers holding "
                                       f"{', '.join(f'{n}@+0x{o:X}' for n, o in content.items())}; pockets kept "
