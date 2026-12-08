@@ -127,16 +127,20 @@ def _league_end(segments: list) -> int:
 
 def unbeaten_low(segments: list, i: int | None, badges: int | None, owned) -> int | None:
     """D-539, option C: at a badge segment, the badge segment with the lowest cap among those not owned in its run of
-    badges (before the league, or after it), since the game may leave their order free; `i` when all are owned."""
-    # shortcut: a count alone, unread badges, a list not matching the guarded count or segments without badge numbers
+    badges (before the league, or after it), since the game may leave their order free; `i` when all are owned. A list
+    longer than the guarded count (a rise not yet confirmed): the lower cap of the count's segment and that one."""
+    # shortcut: a count alone, unread badges, a list shorter than the guarded count or segments without badge numbers
     # keep the count's segment (badge-flag order); upgrade if a caller with only a count needs the free order
-    if i is None or not isinstance(owned, (list, tuple, set, frozenset)) or len(owned) != badges \
+    if i is None or not isinstance(owned, (list, tuple, set, frozenset)) or len(owned) < badges \
             or segments[i].get("kind", "badge") != "badge" or segments[i].get("badge") is None:
         return i
     nb, end = _league_at(segments), _league_end(segments)
     left = [k for k in (range(nb) if i < nb else range(end, len(segments)))
             if segments[k].get("badge") not in owned and segments[k].get("cap") is not None]
-    return min(left, key=lambda k: segments[k]["cap"], default=i)
+    c = min(left, key=lambda k: segments[k]["cap"], default=i)
+    if len(owned) == badges or segments[i].get("cap") is None:
+        return c
+    return c if segments[c]["cap"] < segments[i]["cap"] else i
 
 
 def segment_index(segments: list, badges: int | None, bosses=None, battles=None) -> int | None:
