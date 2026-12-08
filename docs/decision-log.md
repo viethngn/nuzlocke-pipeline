@@ -5008,3 +5008,10 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** on vanilla Emerald (pret symbols) the doctor stopped at 32/64. A second TORCHIC gift came on Route 101 after the area was used, so it was unusable (D-177), and every battle tool was then rule_blocked until it was boxed (D-209). The agent had no PC tool yet, so learn_move, load_map, flags, dialogue attempt 2 and battle_doubles all ended "stuck". Onboarding checks that tools read and press right; Nuzlocke refusals only get in its way.
 - **Cost if wrong / revisit when:** rule refusals (encounter_at_risk, rule_blocked on unusable mons, cap_unknown) are not exercised by `--auto`; the live checks on rules-on test runs still cover them. If a step must see a refusal, give that step its own run.
 - **Refs:** pipeline/autoboard/live.py (RELAXED, relax_rules), tests/test_autoboard_live.py, README "Test run only", D-177, D-209.
+### D-547 · 2026-12-08 · A repeated pret local is taken by its struct size (sMenu)
+- **By:** Claude (ruling while fixing the vanilla Emerald `--auto` run)
+- **Scope:** milestone M6, general / rom:emerald-us-f3ae0881
+- **Decision:** `symbols.PRET_SIZES` maps a local name pret repeats across files to the size of the struct the tools read (`sMenu`: 12, struct Menu in menu.c). When exactly one copy has that size, `_parse` takes it and the name is no longer "repeated", so onboarding applies it. Two or more copies of that size stay repeated: discovery decides, as before.
+- **Why:** pret Emerald has three `sMenu` (0x0203A124 and 0x0203BCAC are 4-byte pointers in other files; 0x0203CD90 is the 12-byte struct). All were skipped, and the dialogue step found no cursor candidate on vanilla twice. The second `--auto` run (D-546 rules) then stopped at 36/64 with sMenu blocking 26 tools.
+- **Cost if wrong / revisit when:** the dialogue step's cursor miss on vanilla is still not explained; hacks without symbols still depend on it (it worked on Seaglass). A hack built with a different struct Menu size has no pret file anyway.
+- **Refs:** pipeline/rom/symbols.py (PRET_SIZES, _parse), tests/test_symbols.py, D-361, D-546.

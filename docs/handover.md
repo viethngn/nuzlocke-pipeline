@@ -289,7 +289,7 @@ current: update it at the end of each play session or fix round.
   `cast.json`, `saves/` and `shots/` git-ignored).
 - `roms/emerald-us-f3ae0881/`: vanilla Emerald, fully onboarded (M6 slice 1); runs can start on it.
 - `pipeline/rom/layout.py` + `pipeline/rom/data/layout_{expansion_1_9_3,pokeemerald}.json`: struct offsets per base.
-  `pipeline/rom/symbols.py`: pret symbols, `PRET_ALIASES`, `pret_tiebreak`. Engine data files per layout:
+  `pipeline/rom/symbols.py`: pret symbols, `PRET_ALIASES`, `PRET_SIZES` (a repeated local taken by its struct size, D-547), `pret_tiebreak`. Engine data files per layout:
   `engine_data(name, layout)` in `pipeline/rom/engine.py`.
 - `pipeline/rom/engine.py`: engines and their data. `EXPANSION_LAYOUTS` lists each expansion version with files.
   `engine_data` names the base data file; `load_engine_data(name, profile)` reads it with the ROM's patch merged in.

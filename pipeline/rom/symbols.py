@@ -14,11 +14,17 @@ from pipeline.rom.profile import Profile, Symbol
 SYMBOLS_DIR = Path(__file__).resolve().parent / "data" / "symbols"
 
 
+# A local name pret repeats across files -> the size of the struct the tools read: the one copy of that size is theirs.
+PRET_SIZES = {"sMenu": 12}      # struct Menu (menu.c); the other sMenu are 4-byte pointers elsewhere
+
+
 def _parse(text: str) -> tuple[dict[str, int], dict[str, int], set[str]]:
-    """name -> addr, name -> size (first line wins), and the names that repeat at another address."""
+    """name -> addr, name -> size (first line wins), and the names that repeat at another address. A repeated
+    PRET_SIZES name with exactly one copy of its size takes that copy and is not repeated."""
     addrs: dict[str, int] = {}
     sizes: dict[str, int] = {}
     repeated: set[str] = set()
+    sized: dict[str, set[int]] = {}
     for line in text.splitlines():
         parts = line.split()
         if len(parts) != 4 or parts[1] not in ("l", "g"):
@@ -28,11 +34,16 @@ def _parse(text: str) -> tuple[dict[str, int], dict[str, int], set[str]]:
         except ValueError:
             continue
         name = parts[3]
+        if PRET_SIZES.get(name) == size:
+            sized.setdefault(name, set()).add(addr)
         if name in addrs:
             if addrs[name] != addr:
                 repeated.add(name)
             continue
         addrs[name], sizes[name] = addr, size
+    for name in repeated & {n for n, a in sized.items() if len(a) == 1}:
+        addrs[name], sizes[name] = next(iter(sized[name])), PRET_SIZES[name]
+        repeated.discard(name)
     return addrs, sizes, repeated
 
 
