@@ -13,6 +13,7 @@ from pipeline.rom.profile import load_profile
 GBA = Path.home() / "Documents" / "Games" / "GBA"
 EMERALD = GBA / "1986 - Pokemon Emerald (U)(TrashMan).gba"
 FIRERED = GBA / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
+HNS = GBA / "Pokémon Heart and Soul (v2.0.6).gba"
 
 
 def need(rom: Path) -> Path:
@@ -34,6 +35,30 @@ def test_emerald_picks_vanilla_and_extracts():
     rom_id = rom_id_for(identify(rom))
     assert load_profile(rom_id).layout == "vanilla"
     assert (paths.ROMS / rom_id / "extracted" / "trainers.json").exists()
+
+
+def test_hns_takes_the_engine_from_the_header(monkeypatch):
+    """Heart & Soul (expansion 1.15.2): the RHH header picks the 1.15.2 layout; strides against 1.9.3 would not match."""
+    rom = need(HNS)
+    monkeypatch.setattr(driver, "run_extract", lambda rom_id, only: 0)
+    d = paths.ROMS / rom_id_for(identify(rom))
+    d.mkdir(parents=True)          # the hack's struct changes (SpeciesInfo 268 bytes): a per-ROM file, as by hand
+    (d / "engine_patch.json").write_text((paths.REPO / "roms" / d.name / "engine_patch.json").read_text())
+    assert driver.run(rom, until="static") == 0
+    from pipeline.autoboard.state import State
+    rom_id = rom_id_for(identify(rom))
+    prof = load_profile(rom_id)
+    assert prof.layout == "expansion" and prof.mechanics.get("engine") == "pokeemerald-expansion 1.15.2"
+    assert "engine pokeemerald-expansion 1.15.2 from the ROM header" in "\n".join(State.load(rom_id).notes)
+
+
+def test_hns_without_its_engine_patch_stops_and_says_why(monkeypatch):
+    rom = need(HNS)
+    monkeypatch.setattr(driver, "run_extract", lambda rom_id, only: 0)
+    assert driver.run(rom, until="static") == 1
+    from pipeline.autoboard.state import State
+    notes = "\n".join(State.load(rom_id_for(identify(rom))).notes)
+    assert "NOT FOUND: species" in notes and "engine_patch.json first" in notes
 
 
 def test_firered_stops_engine_not_supported():

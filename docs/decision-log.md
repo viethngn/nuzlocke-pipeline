@@ -4980,3 +4980,17 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Decision:** #13 (expansion 1.15.2 play) was merged into #12's branch, then #12 into main with `gh pr merge --merge --admin`, because main's rule needs an approving review and the PRs' author cannot approve them. `claude/auto-onboarding` merged main (7716d036): the decision log and handover kept both sides; the next free id on this branch stays D-540 and up. D-539 (the cap order) had not landed in #13 before the merge; its session was told to raise it as a new PR.
 - **Why:** the user asked to merge both, and to merge #12 only together with #13 (H&S map data needs #13's 640-metatile fix, D-536).
 - **Refs:** https://github.com/viethngn/nuzlocke-pipeline/pull/12, https://github.com/viethngn/nuzlocke-pipeline/pull/13, D-536.
+### D-543 · 2026-12-08 · No Heart & Soul symbols built from source for now
+- **By:** user (chose "Skip H&S symbols")
+- **Scope:** milestone M6, rom:pokemon-hns-79ee6df0
+- **Decision:** Heart & Soul's memory map is not built from its source (tag Release-v2.0.6). This Mac's ARM compiler (Homebrew arm-none-eabi-gcc) has no C library (`string.h` missing), and the host C++ headers are missing (`cstdlib`, so `tools/jsonproc` fails). Both fixes need a download: a Docker devkitARM image, or ARM's toolchain plus reinstalled Command Line Tools. Heart & Soul's `--auto` relies on discovery alone.
+- **Why:** the user's call.
+- **Cost if wrong / revisit when:** steps that tie without symbols (trainer, battle_ram, field_menus on the Emerald copy, D-540/D-541 context) may stay pending on Heart & Soul. Revisit with a toolchain, or with per-step tie-breaks (option 2 of the live-run-3 report).
+- **Refs:** .scratch/pokehns-expansion (git-ignored clone), D-541.
+### D-544 · 2026-12-08 · `--auto` static takes the expansion version from the ROM header
+- **By:** claude (Task 9 integration after D-542; option 1 approved by the user)
+- **Scope:** milestone M6, general
+- **Decision:** `phase_static` reads the RHH header first (`layout.engine_of`). A version with files in `pipeline/rom/data` picks layout "expansion" with that version's layout file, and the note says "engine <version> from the ROM header". Without a header it keeps the stride pick (`pick_layout`). When a static command fails on a header-named engine and `roms/<id>/engine_patch.json` is absent, the note adds that a hack changing the version's structs needs that file first (`scripts/gen_engine_data.py --base`). `nuz tables` still records `mechanics.engine` from the header (`_record_engine`).
+- **Why:** the stride pick only knows one expansion layout (1.9.3). 1.15.2's SpeciesInfo differs, so Heart & Soul matched no layout. Checked on Heart & Soul v2.0.6: header gives 1.15.2. With its `engine_patch.json` the static phase passes (extract stubbed in the test). Without it `nuz tables` finds no species (268-byte SpeciesInfo is a hack change, D-520), and the stop says why.
+- **Cost if wrong / revisit when:** a hack with no source cannot get an engine patch. Then its changed tables need hand work. A header naming a version without files falls back to the stride pick.
+- **Refs:** pipeline/autoboard/driver.py, tests/test_autoboard_static.py, README "Adding a ROM", D-520, D-536.
