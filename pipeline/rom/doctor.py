@@ -268,7 +268,10 @@ for _k in ("symbol:gMultiUsePlayerCursor", "battle_sig:target_picker", "battle_s
 PRODUCERS["mode:egg_hatch"] = ("egg_hatch", "on a test run, at an Egg's hatch stopped on 'Would you like to nickname the newly "
                                             "hatched X?' with YES/NO showing; the step presses nothing")
 PRODUCERS["mode:load_map"] = ("load_map", "on the overworld, facing a warp one step away; name its direction when asked")
-PRODUCERS["battle_sig:yes_no"] = ("learn_move", "at a learn-move prompt (\"Delete a move?\")")
+# the battle's YES/NO controller: a field prompt (TM, Rare Candy) never gives it (D-553)
+PRODUCERS["battle_sig:yes_no"] = ("learn_move", "in a battle, at its YES/NO prompt \"Delete a move to make room for X?\" "
+                                                "(4 moves known) or \"Give a nickname to the captured X?\"; not the field "
+                                                "prompt of a TM or Rare Candy")
 for _k in ("layout:AutoRun",):         # the byte itself: symbol sb2.autoRun / sb1.autoRun / autoRun
     PRODUCERS[_k] =("run_state", "test run only, in the overworld on an open outdoor tile with no grass or trainer around; "
                                   "the step takes one-tile steps out and back and taps the run key four times, reading and "
