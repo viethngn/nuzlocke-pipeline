@@ -272,6 +272,7 @@ class NamingMixin:
         if mon and name.strip().casefold() in self.taken_names():
             return goal_result("failed", goal, "name_taken", 0, s, f"{name!r} is already a nickname in the party or the PC; nothing pressed")
         presses0, full, sent = d.presses, len(s.party) == 6, False
+        foes = self._foes()       # read now: the battle's end zeroes gEnemyParty while a full party's PC message shows
 
         def res(status, reason, st=None, hint=None, **kw):
             out = goal_result(status, goal, reason, d.presses - presses0, st or s, hint)
@@ -311,17 +312,17 @@ class NamingMixin:
                 break
             self.client.advance(30)
         if not found:
-            return self._battle_goes_on(res("done", "named_unverified", self._state(),
+            return self._battle_goes_on(foes, res("done", "named_unverified", self._state(),
                        f"the keyboard closed after OK but no party/PC Pokémon reads {name!r} yet"
                        + ("; the keyboard's kind could not be read: this may be the player's or a box's name" if what is None else ""),
                        what=what))
         found_mon, where, a, b = found
         ev = {"type": "nickname", "personality": found_mon.personality, "name": name, "species": found_mon.species,
               "where": where, **({"party_slot": a} if where == "party" else {"box": a, "box_slot": b})}
-        return self._battle_goes_on(res("done", "named", self._state(), nickname_event=ev, name=name, where=where,
+        return self._battle_goes_on(foes, res("done", "named", self._state(), nickname_event=ev, name=name, where=where,
                                         what="pokemon"))
 
-    def _battle_goes_on(self, out: dict) -> dict:
+    def _battle_goes_on(self, foes: set | None, out: dict) -> dict:
         """A catch's keyboard (the battle actor stopped at it): naming does not end the battle. Off the field the actor
         drives on as battle_turn would, so an evolution after the battle stops at interrupted/evolution with its packet
         (issues 385/386); the naming's keys ride on its result, `named` keeping the naming's reason."""
@@ -332,16 +333,16 @@ class NamingMixin:
         if self._state().mode in ("overworld", "dialogue"):
             return out
         p = (out.get("nickname_event") or {}).get("personality")
-        if p is not None and not self._a_foe(p):
+        if p is not None and foes is not None and p not in foes:
             return out                            # a stale flag (keyboard left by press_buttons): an Egg's or a gift's
         r = b.after_naming()
         hint = "\n".join(h for h in (out.get("hint"), r.get("hint")) if h)
         keep = {k: out[k] for k in ("goal", "nickname_event", "name", "where", "what", "sent_to_pc") if k in out}
         return {**r, **keep, "named": out["reason"], **({"hint": hint} if hint else {})}
 
-    def _a_foe(self, personality: int) -> bool:
-        """Whether ``personality`` is in gEnemyParty: a catch's Pokémon stays there until the next battle starts; an
-        Egg's, a gift's or a renamed one is not. True when unreadable (naming_open alone decides)."""
+    def _foes(self) -> set | None:
+        """The personalities in gEnemyParty, read while the keyboard is open: a catch's Pokémon is there, an Egg's, a
+        gift's or a renamed one is not. None when unreadable (naming_open alone decides)."""
         from pipeline.state.reader import PARTY_BYTES, _decode_slots, _optional
 
         sym = _optional(self.profile, "gEnemyParty")
@@ -349,4 +350,4 @@ class NamingMixin:
             raw = self.client.read(sym.addr, PARTY_BYTES) if sym is not None else None
         except Exception:  # noqa: BLE001 - unreadable: the flag decides
             raw = None
-        return raw is None or any(m.personality == personality for m in _decode_slots(raw, 6, self.profile.layout))
+        return None if raw is None else {m.personality for m in _decode_slots(raw, 6, self.profile.layout)}

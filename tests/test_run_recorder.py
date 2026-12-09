@@ -899,6 +899,38 @@ def test_the_intro_text_names_a_trainer_battle_no_party_settles(tmp_path):
     assert (bs["trainer"], bs["trainer_basis"]) == ("YOUNGSTER CALVIN", "text") and "trainer_id" not in bs
 
 
+def _two_trainer_battle(tmp_path, rows, foe):
+    from pipeline.nuzlocke.ledger import RunLedger
+    rec, d = make(tmp_path, [st(), *[st("battle", enemy=foe)] * 6])
+    rec.extracted["trainers"] = rows
+    rec._screen = lambda c, p: NS(is_trainer=True)
+    rec.around("walk_to", {}, lambda: {"status": "interrupted", "reason": "battle", "hint": "battle started: x"})
+    return next(e for e in events(d) if e["type"] == "battle_start")["data"], RunLedger.from_events(events(d))
+
+
+def _slotted(slot, species, level):
+    m = mon(slot + 9, species, level=level)
+    m.slot = slot
+    return m
+
+
+def test_a_two_trainer_battle_names_both_from_each_half_of_the_party(tmp_path):
+    """D-563 (note 618): the second trainer's party starts at enemy slot 3; each half matches one trainer."""
+    foe = [_slotted(0, 311, 14), _slotted(1, 312, 14), _slotted(3, 312, 14), _slotted(4, 311, 14)]
+    bs, led = _two_trainer_battle(tmp_path, [_trainer_row(302, "Pokéfan", "Isabel", [(311, 14), (312, 14)]),
+                                             _trainer_row(699, "Pokéfan", "Kaleb", [(312, 14), (311, 14)])], foe)
+    assert (bs["trainer"], bs["trainers"], bs["trainer_ids"], bs["trainer_basis"]) == (
+        "Pokéfan Isabel and Pokéfan Kaleb", ["Pokéfan Isabel", "Pokéfan Kaleb"], [302, 699], "party"), bs
+    assert "trainer_id" not in bs and "unknown" not in bs
+    assert led.last_battle["trainer"] == "Pokéfan Isabel and Pokéfan Kaleb"
+
+
+def test_a_two_trainer_battle_with_one_half_unmatched_names_neither(tmp_path):
+    foe = [_slotted(0, 63, 15), _slotted(3, 25, 15)]
+    bs, _ = _two_trainer_battle(tmp_path, [_trainer_row(232, "Psychic", "Edward", [(63, 15)])], foe)
+    assert "trainer" not in bs and "trainers" not in bs
+
+
 # -- slots and boxes in the log count from 0, like the tools (round 2 live fault 11) ----------------------------
 def _of(d, t):
     return [e["data"] for e in events(d) if e["type"] == t]

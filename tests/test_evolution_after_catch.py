@@ -9,7 +9,7 @@ from tests.test_actor import FADE, OVER, tables
 from tests.test_actor_learn import mkc
 from tests.test_cast import ev as cast_ev
 from tests.test_naming import Keyboard, make_exec
-from tests.test_rules_wiring import _drive, _enter_battle
+from tests.test_rules_wiring import _drive, _enter_battle, wild_state
 from tests.test_run_recorder import events, make, mon, st
 from pipeline.battle.actor import BattleActor
 from pipeline.rom.profile import Symbol
@@ -265,3 +265,95 @@ def test_one_battle_end_when_an_evolution_follows_the_catchs_nickname(tmp_path):
     ends = [e["data"] for e in events(d) if e["type"] == "battle_end"]
     assert len(ends) == 1 and ends[0]["outcome"] == "caught", ends
     assert len(_evos(d)) == 1
+
+
+# -- D-561 (notes 604, 608): a catch named with a full party ---------------------------------------------------
+def test_a_full_party_catch_hands_over_though_the_battle_end_cleared_the_enemy_party():
+    from tests.test_naming import _full_party_catch
+    kb, ex = _full_party_catch(6)
+    actor = StubActor(EVO)
+    ex._battle = actor
+    orig_read = ex._read
+    ex._read = lambda c, p: dataclasses.replace(orig_read(c, p), mode="battle")
+    _enemy_party(kb, ex, 99)                     # the caught Pokémon (pers 99), while the keyboard is open
+    pc = ex._read_pc
+
+    def pc_after_the_battle_end():               # the sent-to-PC message took long: the battle ended, gEnemyParty zeroed
+        if not kb.open:                          # (taken_names reads the PC before typing too)
+            addr = ex.profile.symbols["gEnemyParty"].addr - EW
+            kb.ew[addr:addr + PARTY_BYTES] = bytes(PARTY_BYTES)
+        return pc()
+    ex._read_pc = pc_after_the_battle_end
+    r = ex.nickname("Pebble")
+    assert actor.calls == 1, r
+    assert (r["status"], r["reason"], r["named"], r["where"], r["sent_to_pc"]) == (
+        "interrupted", "evolution", "named", "box", True), r
+
+
+def _set(cur, rec):
+    return lambda s, tool="press_buttons", new_events=(): (cur.__setitem__("s", s), _call(rec, tool, new_events))
+
+
+def test_an_evolution_that_plays_between_calls_is_logged_once_back_on_the_field(tmp_path):
+    rec, d = make(tmp_path, [st(party=[mon(7, 258)])])
+    cur = {"s": st(party=[mon(7, 258)])}
+    rec._reader = lambda c, p: cur["s"]
+    call = _set(cur, rec)
+    call(st(party=[mon(7, 258)]))                        # nickname ends; the scene then plays between calls
+    call(st("unknown", party=[mon(7, 259)]))             # walk_to / advance_dialog refused on the scene
+    call(st("unknown", party=[mon(7, 259)]))
+    assert _evos(d) == []                                # the scene is still on: not judged yet
+    call(st(party=[mon(7, 259)]))                        # back on the field
+    call(st(party=[mon(7, 259)]))
+    assert [(e["personality"], e["to_species"], e["decision"]) for e in _evos(d)] == [(7, 259, None)]
+
+
+def test_the_tools_own_evolution_after_a_scene_call_is_not_doubled(tmp_path):
+    rec, d = make(tmp_path, [st(party=[mon(7, 258)])])
+    cur = {"s": st(party=[mon(7, 258)])}
+    rec._reader = lambda c, p: cur["s"]
+    call = _set(cur, rec)
+    call(st(party=[mon(7, 258)]))
+    call(st("evolution", party=[mon(7, 259)]))           # a look at the scene: the species already changed
+    call(st(party=[mon(7, 259)]), "battle_turn", [{"type": "evolution", "decision": "allow", "from": "S258",
+                                                   "to": "S259", "to_species": 259, "personality": 7}])
+    assert [(e["personality"], e["decision"]) for e in _evos(d)] == [(7, "allow")]
+
+
+def test_a_pc_catch_named_in_an_earlier_call_keeps_its_name_when_a_later_call_closes_the_battle(tmp_path):
+    """run-live-checks-9: full party, the catch goes to the PC, `nickname` hands over to the evolution, and the
+    battle_end (and the catch event) only comes with `learn_move`. The name is in the ledger, not the party."""
+    full = [mon(i) for i in range(1, 7)]
+    rec, d, eng, cur = _drive(tmp_path)
+    rec._trainer = False
+    cur["s"] = st(map_=(0, 16), party=full)                     # the party is full before the battle, as live
+    _enter_battle(rec, cur, wild_state(party=full))
+    rec.around("catch", {"ball": "Poke Ball"}, lambda: {
+        "status": "interrupted", "reason": "choice_prompt", "prompt_kind": "nickname",
+        "hint": "Gotcha!\nPoochyena was caught!"})
+    rec.around("answer_prompt", {"answer": "yes"}, lambda: {"status": "interrupted", "reason": "naming_keyboard"})
+
+    def name():
+        cur["s"] = st("evolution", map_=(0, 16), party=full)
+        return {"status": "interrupted", "reason": "evolution", "named": "named", "sent_to_pc": True, "nickname_event": {
+            "type": "nickname", "personality": 77, "name": "Tiresias", "species": 261, "where": "box", "box": 0,
+            "box_slot": 8}}
+    rec.around("nickname", {"name": "Tiresias"}, name)
+
+    def allow():
+        cur["s"] = st("battle", map_=(0, 16), party=full)       # the move-learn prompt, still in the battle
+        return {"status": "interrupted", "reason": "choice_prompt", "new_events": [
+            {"type": "evolution", "decision": "allow", "from": "S280", "to": "S281", "to_species": 281,
+             "personality": 1}]}
+    rec.around("battle_turn", {"evolution": "allow"}, allow)
+
+    def skip():
+        cur["s"] = st(map_=(0, 16), party=full)                 # 77 is in the PC: not in the party
+        return {"status": "done", "reason": "caught", "new_events": [{"type": "battle_end", "outcome": "caught"}]}
+    rec.around("learn_move", {"move": None}, skip)
+    ev = events(d)
+    assert [e["data"]["nickname"] for e in ev if e["type"] == "catch"] == ["Tiresias"]
+    assert not [e for e in ev if e["type"] == "rule_note" and e["data"]["note"] == "nickname_missing"]
+    assert 77 not in eng.ledger.unnamed
+    mem = fold_cast({}, ev, None)
+    assert [m["nickname"] for m in mem.values() if m.get("species") == 261] == ["Tiresias"], mem

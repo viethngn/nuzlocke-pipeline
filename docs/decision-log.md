@@ -5075,6 +5075,68 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** a hack whose menu animates for longer than `_wait_printed`'s 300 frames still misses it; the step then stays pending as before.
 - **Refs:** pipeline/rom/discover/dialogue.py, tests/test_dialogue.py, D-361, D-547.
 
+### D-561 · 2026-12-09 · A catch's nickname checks the foe party read before typing (604, 608)
+- **By:** claude (fix asked for by the user through the run's supervising session)
+- **Scope:** general
+- **Decision:** `nickname` reads gEnemyParty's personalities once, before typing, and `_battle_goes_on` hands over
+  to the battle actor when the named Pokémon was among them (supersedes the read after naming in D-236's review
+  round, `_a_foe`). The rest of D-236 stands: an evolution scene then stops at `interrupted/evolution`, and with no
+  scene the actor drives to the battle's end, so the result's state is read on the field.
+- **Why:** odyssey-02: with a full party the game shows the sent-to-PC message, `finish_sent_to_pc` presses through
+  it and the box read-back polls; by then the battle had ended and gEnemyParty read empty (608's "battle" state with
+  an empty enemy). The check took the catch for a stale flag and returned done/named: no handover, the evolution
+  went unlogged (604) and the result's state was the battle's last frame (608).
+- **Cost if wrong / revisit when:** an Egg or gift keyboard left open with a stale flag while gEnemyParty still holds
+  the same personality would hand over (as before). Live check: a wild catch with a full party, with an Exp. Share
+  holder due to evolve, then `nickname`.
+- **Refs:** pipeline/exec/naming.py, tests/test_evolution_after_catch.py; notes 604, 608
+
+### D-562 · 2026-12-09 · The evolution net judges back on the field, from the last field state (604)
+- **By:** claude (fix asked for by the user through the run's supervising session)
+- **Scope:** general
+- **Decision:** the recorder's safety net (D-236: a party species change no tool logged is an `evolution` with
+  `decision: None`) runs only on a call that ends on the field (overworld or dialogue) and compares with the last
+  field state it judged, not with the call's own state before. Until then the tools' own evolution events land
+  first, so the net never doubles one.
+- **Why:** odyssey-02: the emulator runs between calls, so the evolution scene changed Penelope's species between
+  two calls; no call's before/after spanned it and nothing was logged (cast.json kept Cascoon, `cast_out_of_step`).
+- **Cost if wrong / revisit when:** an evolution logged only once the player is back on the field (its event comes
+  later than the scene). A run that ends inside a scene logs it at the next session's first field call.
+- **Refs:** pipeline/run/recorder.py, tests/test_evolution_after_catch.py; note 604
+
+### D-563 · 2026-12-09 · A two-trainer battle's battle_start names both trainers from the party
+- **By:** claude (fix asked for by the user through the run's supervising session)
+- **Scope:** general
+- **Decision:** when no one trainer's party matches the foe party, the recorder matches each half (enemy slots 0-2
+  and 3-5, as `trainer_items(two=True)` splits it). When each half has one name, battle_start carries `trainer`
+  ("Class A and Class B", as the text basis joins them), `trainers` (both), `trainer_ids` (both; None for a
+  rematch row) and `trainer_basis: "party"`. If a half has no match or more than one, nothing changes: the intro text
+  names them in a later `battle_info`, as before.
+- **Why:** odyssey-02 e003482, e003635: battle_start had only `format: double`; the names came only in a later
+  battle_info from the intro text, which the story writer missed. Single trainers already get `trainer` from the party.
+- **Cost if wrong / revisit when:** a hack that builds a two-trainer party in another slot layout gets no party
+  names (the text still names them).
+- **Refs:** pipeline/run/recorder.py, tests/test_run_recorder.py; note 618
+
+### D-564 · 2026-12-09 · A catch closed by a later call takes its nickname from the ledger (633)
+- **By:** claude (fix asked for by the user through the run's supervising session)
+- **Scope:** general
+- **Decision:** when the engine writes a `catch` event (`_on_battle_end`), its nickname comes from the current
+  call's `nickname` event for that personality, else from the name the ledger already folded for that personality
+  (`party_mons[key].nickname`, set by an earlier call's `nickname` event), else from the party Pokémon (as before).
+  The D-561 hand-over and the D-562 evolution net are unchanged.
+- **Why:** run-live-checks-9 (PR 17 live check): a full party sent the catch to the PC, `nickname` logged
+  "Tiresias" and handed over to the evolution (D-561), and the battle_end came two calls later with `learn_move`.
+  The engine looked only in that call's events and in the party, so the catch event had `nickname: null`, a
+  `nickname_missing` rule_note followed, and the cast kept the catch unnamed (live-run note 633 on
+  claude/odyssey-02-start). The ledger is rebuilt by folding events.jsonl in order, and the nickname event comes
+  before the catch there too, so a replay gives the same name. A catch into a non-full party gets the same name
+  from the ledger as from the party. The test's setup now starts with the full party before the battle (as live);
+  with a one-mon battle_start party the recorder closed the battle at `answer_prompt`, before the name existed.
+- **Cost if wrong / revisit when:** a nickname event for a personality the ledger already owns under another name
+  (never for a fresh catch) would name the catch with it.
+- **Refs:** pipeline/nuzlocke/engine.py, tests/test_evolution_after_catch.py; note 633
+
 ### D-565 · 2026-12-09 · `fish` answers a bite it could not read with one A after the cast window
 - **By:** Claude (fix; user asked for it: "the bite timing varies, wait the max time, then press A")
 - **Scope:** general
