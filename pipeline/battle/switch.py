@@ -210,8 +210,7 @@ class SwitchMixin:
             if scr.mode != "party_menu":
                 break
             self._tap(call, "B")
-            self._wait(call, 30)
-            scr = self._screen()
+            scr = self._await(call, lambda s: s.mode != "party_menu", 90) or self._screen()   # wait out the fade
         return self._res(call, "failed", "trapped", self._basic(None, scr),
                          f"the game refused the switch: {msg!r}"
                          + (f"; the party menu is still open after {TRAPPED_B_PRESSES} B presses"
