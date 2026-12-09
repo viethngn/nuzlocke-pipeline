@@ -5082,3 +5082,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the user counts the Odyssey run as lost (odyssey-01 lost at Tate & Liza; -01-5 and -01-6 were revived continuations) and wants a clean attempt with the latest tools, telling the same story with the same cast.
 - **Cost if wrong / revisit when:** Seaglass encounters are random, so the cast will drift; if Sonnet-high plays no better than odyssey-01's Sonnet-medium, compare stretch notes before changing the guide.
 - **Refs:** roms/seaglass-3.0-b9f4d332/runs/odyssey-02/ (git-ignored run folder), D-270, D-304, D-327.
+
+### D-556 · 2026-12-09 · rom:seaglass: odyssey-02 plays with text speed fastest, battle scene off, battle style Set
+- **By:** user
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** In odyssey-02 the player sets the game options at the start: text speed at the fastest, battle animations (Battle Scene) off, battle style Set. Relayed to the stretch 1 player mid-stretch; later stretch prompts check they still hold.
+- **Why:** faster text and no animations cut waiting per tool call; Set matches the rules (no free switch when a foe faints).
+- **Cost if wrong / revisit when:** if a tool misreads battle text at the fastest speed or without animations, note it as a bug (tools must read state truthfully), not a reason to slow the game. If every run should do this, move it into the pipeline's guide.
+- **Refs:** docs/live-run-notes.md (odyssey-02 stretch 1), D-555.
