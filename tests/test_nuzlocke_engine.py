@@ -2991,3 +2991,13 @@ def test_find_encounter_on_an_exempt_map_without_balls_says_nothing_can_be_caugh
     msg = eng.check("find_encounter", {"method": "land"}, here)
     assert msg.startswith("encounter_at_risk: this map is exempt (Scuba Safari") and "nothing can be caught" in msg
     assert eng.check("find_encounter", {"method": "land", "confirm": True}, here) is None
+
+
+def test_a_battle_after_fish_is_the_rod_but_one_started_by_advance_dialog_is_unknown(env):
+    """Live note 622: a bite answered by hand (press_buttons, advance_dialog) logged the encounter as method unknown."""
+    eng, s = make_engine(env), Sink()
+    wild(eng, s, tool="fish", args={"rod": "rod"}, map_=(0, 17))
+    assert s.of("encounter")[0][1]["method"] == "rod"
+    end(eng, s, "won", map_=(0, 17))
+    wild(eng, s, tool="advance_dialog", args={}, map_=(0, 17))
+    assert s.of("encounter")[1][1]["method"] == "unknown"

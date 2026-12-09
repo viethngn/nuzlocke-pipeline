@@ -24,6 +24,7 @@ WINDOW_BYTES = 12
 SETTLE_FRAMES = 90
 SENT_OUT_POLLS = 150        # x IDLE_STEP = 1500 frames, a hard cap for the new battler to show in gBattleMons
 IDLE_STEP = 10
+TRAPPED_B_PRESSES = 3      # B presses that close the party list after a refusal
 REFUSAL_TEXTS = tuple(KEYS[k][1] for k in SWITCH_REFUSALS)    # party-menu strings: always the fallback literals
 NEEDS_SYMBOLS = ("gPartyMenuCursor", "sPartyMenuInternal", "sMenu", "gWindows")
 
@@ -197,13 +198,31 @@ class SwitchMixin:
         msg = " ".join(self._screen().all_text.split())
         return msg if self.texts.any(SWITCH_REFUSALS, msg.lower()) else None
 
+    def _my_action_menu(self, s, seat: int | None) -> bool:
+        """The action menu that `battle_turn` takes: singles by the screen, doubles by `seat`'s controller."""
+        if not s.double:
+            return s.mode == "battle" and s.phase == "action_menu"
+        f = self._fscreen()
+        return f.mode == "battle" and f.phase == "action_menu" and seat in (None, f.chooser)
+
     def _trapped(self, call, msg: str):
         """The game refused the switch (a trapping move or ability). One A, only while the refusal text is still on
-        screen; nothing else is pressed, whatever follows. Reported as failed/trapped."""
+        screen, then B only while the party menu reads open (the game drops back to the list, notes 627/637), up to
+        TRAPPED_B_PRESSES, each followed by a wait for the action menu (a fading screen is no reason for another B).
+        Reported as failed/trapped from the screen after that."""
         if self._refusal():
             self._tap(call, "A")
             self._wait(call, 30)
         scr = self._screen()
+        seat = self._fscreen().selecting if scr.double else None     # doubles: the refused battler's own menu
+        for _ in range(TRAPPED_B_PRESSES):
+            if scr.mode != "party_menu":
+                break
+            self._tap(call, "B")
+            # the fade reads mode None between the party menu and the action menu: wait for the menu itself (D-568)
+            self._await(call, lambda s: self._my_action_menu(s, seat), 300)
+            scr = self._screen()
         return self._res(call, "failed", "trapped", self._basic(None, scr),
-                         f"the game refused the switch: {msg!r}; nothing further was pressed"
-                         + ("; the party menu is still open: close it with press_buttons B" if scr.mode == "party_menu" else ""))
+                         f"the game refused the switch: {msg!r}"
+                         + (f"; the party menu is still open after {TRAPPED_B_PRESSES} B presses"
+                            if scr.mode == "party_menu" else "; the party menu was closed, pick another action"))

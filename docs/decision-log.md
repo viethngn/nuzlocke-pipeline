@@ -5122,3 +5122,97 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** odyssey-02 stretch 1's prompt carried only the board lines up to Petalburg; the controller's trimming risks dropping a general lesson that sits on the ROM board. Repeats are pruned in the board itself, not per prompt.
 - **Cost if wrong / revisit when:** the board grows long (~300 lines); when it does, fold its general lines into help("strategy") instead of trimming prompts.
 - **Refs:** docs/handover.md section 3, D-347, D-214, docs/live-run-notes.md (odyssey-02 stretch 1).
+
+### D-561 · 2026-12-09 · A catch's nickname checks the foe party read before typing (604, 608)
+- **By:** claude (fix asked for by the user through the run's supervising session)
+- **Scope:** general
+- **Decision:** `nickname` reads gEnemyParty's personalities once, before typing, and `_battle_goes_on` hands over
+  to the battle actor when the named Pokémon was among them (supersedes the read after naming in D-236's review
+  round, `_a_foe`). The rest of D-236 stands: an evolution scene then stops at `interrupted/evolution`, and with no
+  scene the actor drives to the battle's end, so the result's state is read on the field.
+- **Why:** odyssey-02: with a full party the game shows the sent-to-PC message, `finish_sent_to_pc` presses through
+  it and the box read-back polls; by then the battle had ended and gEnemyParty read empty (608's "battle" state with
+  an empty enemy). The check took the catch for a stale flag and returned done/named: no handover, the evolution
+  went unlogged (604) and the result's state was the battle's last frame (608).
+- **Cost if wrong / revisit when:** an Egg or gift keyboard left open with a stale flag while gEnemyParty still holds
+  the same personality would hand over (as before). Live check: a wild catch with a full party, with an Exp. Share
+  holder due to evolve, then `nickname`.
+- **Refs:** pipeline/exec/naming.py, tests/test_evolution_after_catch.py; notes 604, 608
+
+### D-562 · 2026-12-09 · The evolution net judges back on the field, from the last field state (604)
+- **By:** claude (fix asked for by the user through the run's supervising session)
+- **Scope:** general
+- **Decision:** the recorder's safety net (D-236: a party species change no tool logged is an `evolution` with
+  `decision: None`) runs only on a call that ends on the field (overworld or dialogue) and compares with the last
+  field state it judged, not with the call's own state before. Until then the tools' own evolution events land
+  first, so the net never doubles one.
+- **Why:** odyssey-02: the emulator runs between calls, so the evolution scene changed Penelope's species between
+  two calls; no call's before/after spanned it and nothing was logged (cast.json kept Cascoon, `cast_out_of_step`).
+- **Cost if wrong / revisit when:** an evolution logged only once the player is back on the field (its event comes
+  later than the scene). A run that ends inside a scene logs it at the next session's first field call.
+- **Refs:** pipeline/run/recorder.py, tests/test_evolution_after_catch.py; note 604
+
+### D-563 · 2026-12-09 · A two-trainer battle's battle_start names both trainers from the party
+- **By:** claude (fix asked for by the user through the run's supervising session)
+- **Scope:** general
+- **Decision:** when no one trainer's party matches the foe party, the recorder matches each half (enemy slots 0-2
+  and 3-5, as `trainer_items(two=True)` splits it). When each half has one name, battle_start carries `trainer`
+  ("Class A and Class B", as the text basis joins them), `trainers` (both), `trainer_ids` (both; None for a
+  rematch row) and `trainer_basis: "party"`. If a half has no match or more than one, nothing changes: the intro text
+  names them in a later `battle_info`, as before.
+- **Why:** odyssey-02 e003482, e003635: battle_start had only `format: double`; the names came only in a later
+  battle_info from the intro text, which the story writer missed. Single trainers already get `trainer` from the party.
+- **Cost if wrong / revisit when:** a hack that builds a two-trainer party in another slot layout gets no party
+  names (the text still names them).
+- **Refs:** pipeline/run/recorder.py, tests/test_run_recorder.py; note 618
+
+### D-564 · 2026-12-09 · A catch closed by a later call takes its nickname from the ledger (633)
+- **By:** claude (fix asked for by the user through the run's supervising session)
+- **Scope:** general
+- **Decision:** when the engine writes a `catch` event (`_on_battle_end`), its nickname comes from the current
+  call's `nickname` event for that personality, else from the name the ledger already folded for that personality
+  (`party_mons[key].nickname`, set by an earlier call's `nickname` event), else from the party Pokémon (as before).
+  The D-561 hand-over and the D-562 evolution net are unchanged.
+- **Why:** run-live-checks-9 (PR 17 live check): a full party sent the catch to the PC, `nickname` logged
+  "Tiresias" and handed over to the evolution (D-561), and the battle_end came two calls later with `learn_move`.
+  The engine looked only in that call's events and in the party, so the catch event had `nickname: null`, a
+  `nickname_missing` rule_note followed, and the cast kept the catch unnamed (live-run note 633 on
+  claude/odyssey-02-start). The ledger is rebuilt by folding events.jsonl in order, and the nickname event comes
+  before the catch there too, so a replay gives the same name. A catch into a non-full party gets the same name
+  from the ledger as from the party. The test's setup now starts with the full party before the battle (as live);
+  with a one-mon battle_start party the recorder closed the battle at `answer_prompt`, before the name existed.
+- **Cost if wrong / revisit when:** a nickname event for a personality the ledger already owns under another name
+  (never for a fresh catch) would name the catch with it.
+- **Refs:** pipeline/nuzlocke/engine.py, tests/test_evolution_after_catch.py; note 633
+
+### D-565 · 2026-12-09 · `fish` answers a bite it could not read with one A after the cast window
+- **By:** Claude (fix; user asked for it: "the bite timing varies, wait the max time, then press A")
+- **Scope:** general
+- **Decision:** when the cast window (CAST_FRAMES) ends with no battle and no end text while a message still holds the controls (`screen() != "overworld"`, the check `_end_cast` uses), `fish` presses A once and waits for the battle; a battle returns done/battle with `bite=True`. With the controls free it presses nothing (an A facing water opens the Surf question); with no battle it stays an honest timeout.
+- **Why:** in odyssey-02 (Seaglass) `fish` timed out twice with "Oh! A bite!" on screen; `_cast_text` (gTextPrinters diff, gStringVar4 fallback) did not read it, and the bite was still answerable long after the window (live notes 622, 629). The battle then came from `advance_dialog`, so the engine logged the encounter's method "unknown" (`_method` credits the rod only to `fish`/`find_encounter`).
+- **Cost if wrong / revisit when:** a locked message that is not a bite gets one A and `fish` still says timeout. Why `_cast_text` misses this ROM's bite text is not fixed: revisit if a rod hack shows a short bite window.
+- **Refs:** pipeline/exec/fishing.py, tests/test_fishing.py, tests/test_nuzlocke_engine.py.
+
+### D-566 · 2026-12-09 · `travel_to` plans the player's own map on the live grid
+- **By:** Claude (fix; user's rule: every movement tool uses the latest map whenever it is used)
+- **Scope:** general
+- **Decision:** on the player's map, `travel_to` checks the target, picks the goal region and decides the in-map leg on the live grid (`_live_label`, the reader `walk_to` uses, split out of `_live_nodes`). A tile a script opened maps to the stored nodes its live region shares tiles with. When the stored graph already has a way to the goal (a gated one included) that way goes first; a live split the ROM graph does not have returns `no_path` with no presses. Maps not loaded on a cross-map route and the graph between maps stay ROM-based.
+- **Why:** Mauville Gym's floor switch (setmetatile) opens x=6, y=8..11; walk_to and step passed, but travel_to refused (6,9) bad_target and later gave no_path / not_on_graph inside the gym (live notes 623, 630, 638). heal_at_center, buy/sell and Pokémon Center walks reach the same code.
+- **Cost if wrong / revisit when:** with no stored way at all, a direct live walk could pass a script gate the ROM graph does not model; a live-only split now fails without trying walk_to. Revisit on the first puzzle room that misplans.
+- **Refs:** pipeline/exec/travel.py, tests/test_travel.py.
+
+### D-567 · 2026-12-09 · A trapped-switch refusal closes the party menu itself
+- **By:** Claude (fix; user approved)
+- **Scope:** general
+- **Decision:** after the A on "can't be switched out!", `_trapped` presses B while the screen reads party_menu (at most 3, re-reading each time), then reports the screen it lands on; the press-B hint is gone (an honest hint stays if the menu is still open). Singles and doubles both reach `_trapped`.
+- **Why:** the game drops back to the party list after the refusal; the tool returned with it open and a "press B" hint, and the next read was mode unknown (Wattson's Volbeat Infestation, live notes 627, 637).
+- **Cost if wrong / revisit when:** a misread party menu costs up to 3 B presses. Not yet checked live whether one B with a 30-frame wait closes it on every ROM.
+- **Refs:** pipeline/battle/switch.py, tests/test_actor_switch.py.
+
+### D-568 · 2026-12-09 · The trapped refusal waits for the action menu, not just for the party menu to go
+- **By:** Claude (fix from the PR 18 live check)
+- **Scope:** general
+- **Decision:** after each B, `_trapped` waits (up to 300 frames, never pressing) for the action menu `battle_turn` takes: singles mode battle / phase action_menu; doubles the field screen's action menu, for the battler whose party menu was open at the refusal. Another B follows only if the screen still reads party_menu; a null or fading screen is no reason to press. If the menu never comes, the screen is reported as it is. Supersedes D-567's "wait out the fade".
+- **Why:** run-live-checks-11 (Seaglass): Wynaut Shadow Tag x2 and Chingling Wrap each left state_summary mode null and an immediate battle_turn refused not_my_turn; the wait ended on the fade (mode None / phase None) and the action menu came 1-2 s later.
+- **Cost if wrong / revisit when:** a trapped refusal that lands somewhere other than the action menu waits the full 300 frames before reporting. Revisit if a ROM's fade runs longer than that.
+- **Refs:** pipeline/battle/switch.py, tests/test_actor_switch.py, D-567.
