@@ -195,12 +195,15 @@ class FishingMixin:
             if i % 4 == 3 and self._state().mode == "battle":
                 return res("done", "battle", self._battle_state(), "a wild battle started", bite=True, **extra)
             self.client.advance(1)
-        if d.screen() != "overworld":                   # a bite the reader missed still holds the controls: answer it once
-            self._tap("A", 2, 1)                        # (never on a free overworld: A facing water opens the Surf question)
-            for _ in range(16):
-                self.client.advance(20)
-                if self._state().mode == "battle":
-                    return res("done", "battle", self._battle_state(), "a wild battle started", bite=True, **extra)
+        for i in range(7):                              # a bite the reader missed holds the controls: A it, then A
+            if self._state().mode == "battle":          # "on the hook" (and a Good/Super Rod's second bite)
+                return res("done", "battle", self._battle_state(), "a wild battle started", bite=True, **extra)
+            if d.screen() == "overworld":               # never A on a free overworld: facing water opens the Surf question
+                break
+            if i == 6:                                  # the 7th pass only looks for the battle after the 6th A
+                break
+            self._tap("A", 2, 1)
+            self.client.advance(25)
         return res("interrupted", "timeout", self._state(), f"no bite text and no battle after {CAST_FRAMES} frames", **extra)
 
     def _end_cast(self, d) -> bool:

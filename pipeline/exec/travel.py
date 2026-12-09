@@ -1266,7 +1266,7 @@ class TravelMixin:
                 if not same and here in goal_nodes and (s.x, s.y) in live_label:     # off the label: walk_to decides
                     return res("failed", "no_path", hint=f"on the live grid of map {s.map_group}.{s.map_num} the "
                                f"player's region does not reach {tile} (a script closed the way the ROM layout leaves "
-                               "open); nothing was pressed")
+                               "open); nothing " + ("more " if legs else "") + "was pressed")
                 if same and here is not None and here not in goal_nodes:   # the stored graph's way (a door, a gate) goes first
                     p = nav.plan(here, goal_nodes, gates)
                     same = bool(p.get("no_path")) and not p["closed"]
