@@ -5074,3 +5074,27 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** reproduced live on vanilla Emerald (bedroom PC, run autoboard-1). That A prints "What would you like to do?", and the menu opens only after it (about 60 frames). The step snapshotted 30 frames after the A and pressed Down/Up before the menu existed: no sMenu cursor candidate, so no gWindows, and Mart, PC, egg hatch and naming waited (D-547 hid it on vanilla by taking sMenu from pret). With the wait, run live without pret help, the step found sLockFieldControls, gStringVar4, sMenu and gWindows, each at pret's address.
 - **Cost if wrong / revisit when:** a hack whose menu animates for longer than `_wait_printed`'s 300 frames still misses it; the step then stays pending as before.
 - **Refs:** pipeline/rom/discover/dialogue.py, tests/test_dialogue.py, D-361, D-547.
+
+### D-565 · 2026-12-09 · `fish` answers a bite it could not read with one A after the cast window
+- **By:** Claude (fix; user asked for it: "the bite timing varies, wait the max time, then press A")
+- **Scope:** general
+- **Decision:** when the cast window (CAST_FRAMES) ends with no battle and no end text while a message still holds the controls (`screen() != "overworld"`, the check `_end_cast` uses), `fish` presses A once and waits for the battle; a battle returns done/battle with `bite=True`. With the controls free it presses nothing (an A facing water opens the Surf question); with no battle it stays an honest timeout.
+- **Why:** in odyssey-02 (Seaglass) `fish` timed out twice with "Oh! A bite!" on screen; `_cast_text` (gTextPrinters diff, gStringVar4 fallback) did not read it, and the bite was still answerable long after the window (live notes 622, 629). The battle then came from `advance_dialog`, so the engine logged the encounter's method "unknown" (`_method` credits the rod only to `fish`/`find_encounter`).
+- **Cost if wrong / revisit when:** a locked message that is not a bite gets one A and `fish` still says timeout. Why `_cast_text` misses this ROM's bite text is not fixed: revisit if a rod hack shows a short bite window.
+- **Refs:** pipeline/exec/fishing.py, tests/test_fishing.py, tests/test_nuzlocke_engine.py.
+
+### D-566 · 2026-12-09 · `travel_to` plans the player's own map on the live grid
+- **By:** Claude (fix; user's rule: every movement tool uses the latest map whenever it is used)
+- **Scope:** general
+- **Decision:** on the player's map, `travel_to` checks the target, picks the goal region and decides the in-map leg on the live grid (`_live_label`, the reader `walk_to` uses, split out of `_live_nodes`). A tile a script opened maps to the stored nodes its live region shares tiles with. When the stored graph already has a way to the goal (a gated one included) that way goes first; a live split the ROM graph does not have returns `no_path` with no presses. Maps not loaded on a cross-map route and the graph between maps stay ROM-based.
+- **Why:** Mauville Gym's floor switch (setmetatile) opens x=6, y=8..11; walk_to and step passed, but travel_to refused (6,9) bad_target and later gave no_path / not_on_graph inside the gym (live notes 623, 630, 638). heal_at_center, buy/sell and Pokémon Center walks reach the same code.
+- **Cost if wrong / revisit when:** with no stored way at all, a direct live walk could pass a script gate the ROM graph does not model; a live-only split now fails without trying walk_to. Revisit on the first puzzle room that misplans.
+- **Refs:** pipeline/exec/travel.py, tests/test_travel.py.
+
+### D-567 · 2026-12-09 · A trapped-switch refusal closes the party menu itself
+- **By:** Claude (fix; user approved)
+- **Scope:** general
+- **Decision:** after the A on "can't be switched out!", `_trapped` presses B while the screen reads party_menu (at most 3, re-reading each time), then reports the screen it lands on; the press-B hint is gone (an honest hint stays if the menu is still open). Singles and doubles both reach `_trapped`.
+- **Why:** the game drops back to the party list after the refusal; the tool returned with it open and a "press B" hint, and the next read was mode unknown (Wattson's Volbeat Infestation, live notes 627, 637).
+- **Cost if wrong / revisit when:** a misread party menu costs up to 3 B presses. Not yet checked live whether one B with a 30-frame wait closes it on every ROM.
+- **Refs:** pipeline/battle/switch.py, tests/test_actor_switch.py.
