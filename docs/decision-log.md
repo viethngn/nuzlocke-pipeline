@@ -5098,3 +5098,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the comic writer must read odyssey-01 → -01-5 → -01-6 → -02 as one story, and the retry needs a reason in the story for starting over.
 - **Cost if wrong / revisit when:** if the user picks another frame, add an entry and change `story_frame`; the narration already logged stays as it was.
 - **Refs:** roms/seaglass-3.0-b9f4d332/runs/odyssey-02/run.json (git-ignored), D-555, D-305.
+
+### D-558 · 2026-12-09 · rom:seaglass: odyssey-02 is volume 2, "second draft" told by Brito (supersedes D-557's frame)
+- **By:** user (D-557's Phaeacian frame is off; ask the comic writer), comic session (the frame and the voice, a proposal for the user to confirm)
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** Supersedes D-557's story frame and its `continues`. odyssey-02's run.json now has `continues: odyssey-01-5`: the comic's canon is odyssey-01 to Tate & Liza plus odyssey-01-5 to the Maxie wipe (volume 1); odyssey-01-6 is not canon. Frame "second draft": Brito refuses the wipe as the ending, calls it a first draft and starts again as the same cat in the same Littleroot house with the same cast list; only he remembers the first edition, so each returning name is a fresh Pokémon he names the same anyway. The player narrates as Brito (first person, posh understatement, epic captions undercut in the same line, at most one "the first one" callback per scene, no trainer name, no myth plot, no rules talk, no despair). Narration only: no rule or code change.
+- **Why:** the Phaeacian frame made Odysseus the teller and laid a myth over the run, against the comic brief (Brito tells the run as it happened).
+- **Cost if wrong / revisit when:** the comic session marked it a proposal; if the user changes it, add an entry and update `story_frame`. Narration logged before the change (plain, and a few lines in the D-557 frame) stays.
+- **Refs:** roms/seaglass-3.0-b9f4d332/runs/odyssey-02/run.json (git-ignored), D-557, D-305.
