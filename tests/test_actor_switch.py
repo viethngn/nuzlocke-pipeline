@@ -124,6 +124,21 @@ def test_trapped_refusal_closes_the_party_menu_and_reports_the_battle_truthfully
     assert "press_buttons B" not in r["hint"] and "still open" not in r["hint"], r["hint"]
 
 
+def test_trapped_refusal_waits_out_the_party_menu_fade_and_presses_one_b():
+    """The party menu fades out for a while after the B that closed it and still reads party_menu: a second B would land
+    on the action menu (in doubles it cancels the partner's chosen action)."""
+    n = pm_nodes()
+    n["sub"]["on"]["A"] = lambda f: "trap"
+    n["trap"] = {"cb2": "party", "text": "", "vartext": "Pebble can't be switched out!", "on": {"A": "pm_back"}}
+    n["pm_back"] = {"cb2": "party", "text": "Choose a POKéMON.", "on": {"B": "fade"}}
+    n["fade"] = {"cb2": "party", "text": "", "auto": (60, "act"), "on": {"B": "act"}}      # a 2nd B would reach the action menu
+    n["act"] = act(None, text="What will\nHOTWINGS do?")
+    f, a, r = run(n, player=bmon(hp=0, personality=HOT))
+    assert r["status"] == "failed" and r["reason"] == "trapped", r
+    assert f.keys().count("B") == 1 and f.cur == "act", (f.cur, f.keys())
+    assert r["state_summary"]["mode"] == "battle" and r["state_summary"]["phase"] == "action_menu", r
+
+
 def test_refusal_text_after_the_menu_closed_is_not_a_success():
     n = pm_nodes()
     n["sub"]["on"]["A"] = lambda f: "late"
