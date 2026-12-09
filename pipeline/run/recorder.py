@@ -217,6 +217,7 @@ class Recorder:
         self._open_battle: str | None = None   # id of the battle_start with no battle_end yet
         # (personality, to_species) of every evolution logged: the party-diff net never logs one twice (None: unnamed)
         self._evos_logged: set = set()
+        self._evo_base = None      # the last field state the evolution net judged: a scene can play between calls (604)
         self._kos = 0                          # foe `ko` events logged in the open battle
         self._ball_caught = False              # a logged turn of the open battle showed the "Gotcha! X was caught!" text
         self._start_foes: set = set()          # foe personalities of the latest battle_start
@@ -594,7 +595,19 @@ class Recorder:
 
     def _trainer_by_party(self, foes) -> dict:
         """{trainer, trainer_id, trainer_basis: "party"} when the ROM's trainer data has one name for this foe party
-        (preview.match_trainers, as trainer_items matches it), else {}: two trainers sharing it are never guessed."""
+        (preview.match_trainers, as trainer_items matches it), else {}: two trainers sharing it are never guessed.
+        A two-trainer battle (the second's party starts at enemy slot 3, as the game builds it): {trainer: "A and B",
+        trainers, trainer_ids, trainer_basis: "party"} when each half has one name, as trainer_items(two=True) splits it."""
+        if (one := self._one_trainer(foes)) or not foes or any(getattr(m, "slot", None) is None for m in foes):
+            return one
+        halves = [self._one_trainer([m for m in foes if (m.slot >= 3) == second]) for second in (False, True)]
+        if not all(halves):
+            return {}
+        names = [h["trainer"] for h in halves]
+        return {"trainer": " and ".join(names), "trainers": names, "trainer_ids": [h["trainer_id"] for h in halves],
+                "trainer_basis": "party"}
+
+    def _one_trainer(self, foes) -> dict:
         try:
             hits = match_trainers(foes, self.extracted.get("trainers") or [])
         except Exception:  # noqa: BLE001 - an unread party or no trainer data: the intro text may still name it
@@ -1110,8 +1123,12 @@ class Recorder:
         partner = "partner" in (getattr(before, "battle_format", None), getattr(after, "battle_format", None))
         if before is not None and after is not None and not partner:
             shed = getattr(self.engine, "shed", frozenset())
-            # an evolution no tool logged (a scene played under press_buttons): the party shows it, the choice is unknown
-            for p, was, now in sorted(_species_changes(before, after, shed)):
+            # an evolution no tool logged (a scene played under press_buttons, or between calls): the party shows it,
+            # the choice is unknown. Judged back on the field, from the last field state: by then the tools' own
+            # evolution events are in, and an in-battle form change has reverted
+            settled = getattr(after, "mode", None) in ("overworld", "dialogue")
+            base, self._evo_base = self._evo_base or before, after if settled else self._evo_base or before
+            for p, was, now in sorted(_species_changes(base, after, shed) if settled else ()):
                 if now not in {e["target"] for e in self.tables.evolutions(was)}:
                     continue    # an in-battle form change (Mega, Castform, Aegislash, Zen Mode...) or its revert
                 if (None, now) in self._evos_logged:
@@ -1344,7 +1361,7 @@ class Recorder:
             data["party_unreadable"] = True
         if named:
             data |= named
-            if named["trainer_id"] is None:
+            if "trainer_id" in named and named["trainer_id"] is None:
                 data["unknown"] = ["trainer_id"]
         elif trainer:
             data |= {"trainer": trainer, "trainer_basis": "text"}
