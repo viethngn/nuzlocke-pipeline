@@ -120,7 +120,7 @@ def test_trapped_refusal_closes_the_party_menu_and_reports_the_battle_truthfully
     f, a, r = run(n, player=bmon(hp=0, personality=HOT))
     assert r["status"] == "failed" and r["reason"] == "trapped", r
     assert f.cur == "act" and f.keys()[-1] == "B", (f.cur, f.keys())            # B pressed until the action menu is back
-    assert r["mode"] == "battle" and r["phase"] == "action_menu", r
+    assert r["state_summary"]["mode"] == "battle" and r["state_summary"]["phase"] == "action_menu", r
     assert "press_buttons B" not in r["hint"] and "still open" not in r["hint"], r["hint"]
 
 
