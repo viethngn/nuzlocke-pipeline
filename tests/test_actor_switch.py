@@ -110,6 +110,20 @@ def test_trapped_mon_gets_one_a_on_the_refusal_text_and_a_clear_failure():
     assert f.cur == "act2"
 
 
+def test_trapped_refusal_closes_the_party_menu_and_reports_the_battle_truthfully():
+    """Notes 627/637: after "can't be switched out!" the game drops back to the party list; the tool closes it itself."""
+    n = pm_nodes()
+    n["sub"]["on"]["A"] = lambda f: "trap"
+    n["trap"] = {"cb2": "party", "text": "", "vartext": "Pebble can't be switched out!", "on": {"A": "pm_back"}}
+    n["pm_back"] = {"cb2": "party", "text": "Choose a POKéMON.", "on": {"B": "act"}}      # the list again, menu open
+    n["act"] = act(None, text="What will\nHOTWINGS do?")
+    f, a, r = run(n, player=bmon(hp=0, personality=HOT))
+    assert r["status"] == "failed" and r["reason"] == "trapped", r
+    assert f.cur == "act" and f.keys()[-1] == "B", (f.cur, f.keys())            # B pressed until the action menu is back
+    assert r["mode"] == "battle" and r["phase"] == "action_menu", r
+    assert "press_buttons B" not in r["hint"] and "still open" not in r["hint"], r["hint"]
+
+
 def test_refusal_text_after_the_menu_closed_is_not_a_success():
     n = pm_nodes()
     n["sub"]["on"]["A"] = lambda f: "late"
