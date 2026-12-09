@@ -306,3 +306,21 @@ def test_no_extra_a_when_the_controls_are_free_after_the_window():
     c = Unreadable(lambda t, a: ("", False))
     r = c.fish("old_rod")
     assert r["reason"] == "timeout" and c.taps == [], r
+
+
+def test_an_unread_bite_whose_answer_shows_the_on_the_hook_text_gets_a_second_a_for_the_battle():
+    """This ROM: the A on "Oh! A bite!" leads to "A POKéMON's on the hook!", which also waits for A."""
+    def script(t, a):
+        n = len(a)
+        return ("Oh! A bite!", False) if n == 0 else ("A POKéMON's on the hook!", False) if n == 1 else ("", True)
+
+    c = Unreadable(script)
+    r = c.fish("old_rod")
+    assert (r["status"], r["reason"]) == ("done", "battle"), r
+    assert r["bite"] is True and c.taps == ["A", "A"], c.taps
+
+
+def test_no_further_a_when_the_controls_come_free_after_the_answering_a():
+    c = Unreadable(lambda t, a: ("Oh! A bite!", False) if not a else ("", False))
+    r = c.fish("old_rod")
+    assert r["reason"] == "timeout" and c.taps == ["A"], r

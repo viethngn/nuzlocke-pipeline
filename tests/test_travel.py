@@ -2255,3 +2255,14 @@ def test_travel_to_does_not_plan_through_a_tile_the_live_grid_closed_but_the_rom
     sim = _live_map_sim((2, 3), [], ROW)
     r = sim.travel_to([0, 6, 2, 2])                      # the closed tile itself is no target either
     assert (r["status"], r["reason"]) == ("failed", "bad_target") and sim.walks == [], r
+
+
+def test_travel_to_follows_the_stored_edge_between_two_regions_the_live_grid_joins_not_a_direct_walk():
+    """The stored graph has its own way between the ROM's two regions (a gate, a door): the live grid being open there does
+    not replace it with a direct walk_to (the `same` rule: a plan on the stored graph goes first)."""
+    sim = _live_map_sim((2, 3), ROW, [])                 # the ROM row splits the room in two; the live row is open
+    sim._travel_nav = Nav(Graph(nodes=GYM.nodes, edges=GYM.edges + [edge("0.6:1", "0.6:0", "gate", None, at=(4, 4))]),
+                          map_names=NAMES, areas=AREAS)
+    r = sim.travel_to([0, 6, 2, 0])
+    assert (r["status"], r["reason"]) == ("done", "reached"), r
+    assert sim.walks[0][:2] == (4, 4) and r["legs"][0]["kind"] == "gate", (sim.walks, r["legs"])
