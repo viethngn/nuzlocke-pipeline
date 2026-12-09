@@ -1557,9 +1557,11 @@ class RulesEngine:
             readable = slots is not None and all(hasattr(m, "personality") for m in slots)
             in_party = (pers in {m.personality for m in slots}) if readable and pers is not None else None
             # the naming keyboard closes the battle: its nickname event is already in the log, before this catch;
-            # a battle closed by a later call finds the name on the party Pokémon instead
+            # a battle closed by a later call finds the name the ledger folded from that call's nickname event (a PC
+            # catch, D-564), then on the party Pokémon
             name = next(((e.get("data") or {}).get("name") for e in events if e.get("type") == "nickname"
                          and pers is not None and (e.get("data") or {}).get("personality") == pers), None) \
+                or (led.party_mons.get(led.key(oe)) or {}).get("nickname") \
                 or self._party_nickname(after, pers, oe["species"])
             put("catch", {"encounter": oe["id"], "species": oe["species"], "family": oe["family"],
                           "personality": pers, "nickname": name, "level": oe["level"], "in_party": in_party,
