@@ -5090,3 +5090,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** faster text and no animations cut waiting per tool call; Set matches the rules (no free switch when a foe faints).
 - **Cost if wrong / revisit when:** if a tool misreads battle text at the fastest speed or without animations, note it as a bug (tools must read state truthfully), not a reason to slow the game. If every run should do this, move it into the pipeline's guide.
 - **Refs:** docs/live-run-notes.md (odyssey-02 stretch 1), D-555.
+
+### D-557 · 2026-12-09 · rom:seaglass: odyssey-02 is a continuation (retry) of odyssey-01 for the story
+- **By:** user (treat the second run as a continuation/retry of the first so the story can be aligned), claude (the frame)
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** odyssey-02's run.json carries `continues: odyssey-01-6`, a `note` and a `story_frame`, as odyssey-01-5 and -01-6 did (D-304, D-305, D-327). Unlike those, the retry starts from NEW GAME, so nothing carries over in play: rules, encounters and deaths are counted afresh. Story frame (claude's pick, the user may change it): Odysseus retells his voyage at the Phaeacian court (Odyssey books 9-12), the same journey from the start with the same crew where the encounters allow. The player narrates in that frame. Metadata and narration only: no rule or code change.
+- **Why:** the comic writer must read odyssey-01 → -01-5 → -01-6 → -02 as one story, and the retry needs a reason in the story for starting over.
+- **Cost if wrong / revisit when:** if the user picks another frame, add an entry and change `story_frame`; the narration already logged stays as it was.
+- **Refs:** roms/seaglass-3.0-b9f4d332/runs/odyssey-02/run.json (git-ignored), D-555, D-305.
