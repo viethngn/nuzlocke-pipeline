@@ -215,5 +215,4 @@ class SwitchMixin:
         return self._res(call, "failed", "trapped", self._basic(None, scr),
                          f"the game refused the switch: {msg!r}"
                          + (f"; the party menu is still open after {TRAPPED_B_PRESSES} B presses"
-                            if scr.mode == "party_menu" else "; the party menu was closed, pick another action"),
-                         mode=scr.mode, phase=scr.phase)     # top level too: the screen the player is left on
+                            if scr.mode == "party_menu" else "; the party menu was closed, pick another action"))
