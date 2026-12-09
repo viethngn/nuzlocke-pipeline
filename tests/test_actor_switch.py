@@ -139,6 +139,21 @@ def test_trapped_refusal_waits_out_the_party_menu_fade_and_presses_one_b():
     assert r["state_summary"]["mode"] == "battle" and r["state_summary"]["phase"] == "action_menu", r
 
 
+def test_trapped_refusal_waits_for_the_action_menu_after_the_null_screen_fade():
+    """Live (D-567 check, Shadow Tag and Wrap): after the B the screen reads mode None / phase None for a moment before
+    the action menu; ending the wait there left battle_turn refused not_my_turn (screen: None/None)."""
+    n = pm_nodes()
+    n["sub"]["on"]["A"] = lambda f: "trap"
+    n["trap"] = {"cb2": "party", "text": "", "vartext": "Pebble can't be switched out!", "on": {"A": "pm_back"}}
+    n["pm_back"] = {"cb2": "party", "text": "Choose a POKéMON.", "on": {"B": "null"}}
+    n["null"] = {"cb2": "mystery", "text": "", "auto": (40, "act"), "on": {"B": "act"}}      # neither party menu nor battle
+    n["act"] = act(None, text="What will\nHOTWINGS do?")
+    f, a, r = run(n, player=bmon(hp=0, personality=HOT))
+    assert r["status"] == "failed" and r["reason"] == "trapped", r
+    assert f.keys().count("B") == 1, f.keys()
+    assert r["state_summary"]["mode"] == "battle" and r["state_summary"]["phase"] == "action_menu", r
+
+
 def test_refusal_text_after_the_menu_closed_is_not_a_success():
     n = pm_nodes()
     n["sub"]["on"]["A"] = lambda f: "late"
