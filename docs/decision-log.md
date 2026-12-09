@@ -5106,3 +5106,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the Phaeacian frame made Odysseus the teller and laid a myth over the run, against the comic brief (Brito tells the run as it happened).
 - **Cost if wrong / revisit when:** the comic session marked it a proposal; if the user changes it, add an entry and update `story_frame`. Narration logged before the change (plain, and a few lines in the D-557 frame) stays.
 - **Refs:** roms/seaglass-3.0-b9f4d332/runs/odyssey-02/run.json (git-ignored), D-557, D-305.
+
+### D-559 · 2026-12-09 · rom:seaglass: odyssey-02 names follow the species; the log stays exact for the story
+- **By:** user
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** Supersedes D-555's area-based name preference. In odyssey-02 a catch of a species (family) the first Odyssey attempt had reuses that Pokémon's name, whatever the area; a new species gets a new Odyssey name, unique in the run. Never a reason to bend an encounter rule. And the run log must be as exact as possible: every `narrate` line true to what happened (species, nickname, move, level, place, outcome, order), nothing invented, guessed or told ahead; a wrong line gets a short correction line.
+- **Why:** the log is the comic writer's source; the "second draft" frame (D-558) needs the same names on the same Pokémon.
+- **Cost if wrong / revisit when:** a species caught twice (Tentacool had Ajax and Nereus) takes the first name, then the second.
+- **Refs:** D-555, D-558.
