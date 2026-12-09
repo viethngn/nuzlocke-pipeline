@@ -326,6 +326,7 @@ def test_a_pc_catch_named_in_an_earlier_call_keeps_its_name_when_a_later_call_cl
     full = [mon(i) for i in range(1, 7)]
     rec, d, eng, cur = _drive(tmp_path)
     rec._trainer = False
+    cur["s"] = st(map_=(0, 16), party=full)                     # the party is full before the battle, as live
     _enter_battle(rec, cur, wild_state(party=full))
     rec.around("catch", {"ball": "Poke Ball"}, lambda: {
         "status": "interrupted", "reason": "choice_prompt", "prompt_kind": "nickname",
