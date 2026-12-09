@@ -24,6 +24,7 @@ WINDOW_BYTES = 12
 SETTLE_FRAMES = 90
 SENT_OUT_POLLS = 150        # x IDLE_STEP = 1500 frames, a hard cap for the new battler to show in gBattleMons
 IDLE_STEP = 10
+TRAPPED_B_PRESSES = 3      # B presses that close the party list after a refusal
 REFUSAL_TEXTS = tuple(KEYS[k][1] for k in SWITCH_REFUSALS)    # party-menu strings: always the fallback literals
 NEEDS_SYMBOLS = ("gPartyMenuCursor", "sPartyMenuInternal", "sMenu", "gWindows")
 
@@ -199,11 +200,20 @@ class SwitchMixin:
 
     def _trapped(self, call, msg: str):
         """The game refused the switch (a trapping move or ability). One A, only while the refusal text is still on
-        screen; nothing else is pressed, whatever follows. Reported as failed/trapped."""
+        screen, then B only while the party menu reads open (the game drops back to the list, notes 627/637), up to
+        TRAPPED_B_PRESSES. Reported as failed/trapped from the screen after that."""
         if self._refusal():
             self._tap(call, "A")
             self._wait(call, 30)
         scr = self._screen()
+        for _ in range(TRAPPED_B_PRESSES):
+            if scr.mode != "party_menu":
+                break
+            self._tap(call, "B")
+            self._wait(call, 30)
+            scr = self._screen()
         return self._res(call, "failed", "trapped", self._basic(None, scr),
-                         f"the game refused the switch: {msg!r}; nothing further was pressed"
-                         + ("; the party menu is still open: close it with press_buttons B" if scr.mode == "party_menu" else ""))
+                         f"the game refused the switch: {msg!r}"
+                         + (f"; the party menu is still open after {TRAPPED_B_PRESSES} B presses"
+                            if scr.mode == "party_menu" else "; the party menu was closed, pick another action"),
+                         mode=scr.mode, phase=scr.phase)     # top level too: the screen the player is left on
