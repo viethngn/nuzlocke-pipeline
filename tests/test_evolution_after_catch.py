@@ -265,3 +265,56 @@ def test_one_battle_end_when_an_evolution_follows_the_catchs_nickname(tmp_path):
     ends = [e["data"] for e in events(d) if e["type"] == "battle_end"]
     assert len(ends) == 1 and ends[0]["outcome"] == "caught", ends
     assert len(_evos(d)) == 1
+
+
+# -- D-561 (notes 604, 608): a catch named with a full party ---------------------------------------------------
+def test_a_full_party_catch_hands_over_though_the_battle_end_cleared_the_enemy_party():
+    from tests.test_naming import _full_party_catch
+    kb, ex = _full_party_catch(6)
+    actor = StubActor(EVO)
+    ex._battle = actor
+    orig_read = ex._read
+    ex._read = lambda c, p: dataclasses.replace(orig_read(c, p), mode="battle")
+    _enemy_party(kb, ex, 99)                     # the caught Pokémon (pers 99), while the keyboard is open
+    pc = ex._read_pc
+
+    def pc_after_the_battle_end():               # the sent-to-PC message took long: the battle ended, gEnemyParty zeroed
+        if not kb.open:                          # (taken_names reads the PC before typing too)
+            addr = ex.profile.symbols["gEnemyParty"].addr - EW
+            kb.ew[addr:addr + PARTY_BYTES] = bytes(PARTY_BYTES)
+        return pc()
+    ex._read_pc = pc_after_the_battle_end
+    r = ex.nickname("Pebble")
+    assert actor.calls == 1, r
+    assert (r["status"], r["reason"], r["named"], r["where"], r["sent_to_pc"]) == (
+        "interrupted", "evolution", "named", "box", True), r
+
+
+def _set(cur, rec):
+    return lambda s, tool="press_buttons", new_events=(): (cur.__setitem__("s", s), _call(rec, tool, new_events))
+
+
+def test_an_evolution_that_plays_between_calls_is_logged_once_back_on_the_field(tmp_path):
+    rec, d = make(tmp_path, [st(party=[mon(7, 258)])])
+    cur = {"s": st(party=[mon(7, 258)])}
+    rec._reader = lambda c, p: cur["s"]
+    call = _set(cur, rec)
+    call(st(party=[mon(7, 258)]))                        # nickname ends; the scene then plays between calls
+    call(st("unknown", party=[mon(7, 259)]))             # walk_to / advance_dialog refused on the scene
+    call(st("unknown", party=[mon(7, 259)]))
+    assert _evos(d) == []                                # the scene is still on: not judged yet
+    call(st(party=[mon(7, 259)]))                        # back on the field
+    call(st(party=[mon(7, 259)]))
+    assert [(e["personality"], e["to_species"], e["decision"]) for e in _evos(d)] == [(7, 259, None)]
+
+
+def test_the_tools_own_evolution_after_a_scene_call_is_not_doubled(tmp_path):
+    rec, d = make(tmp_path, [st(party=[mon(7, 258)])])
+    cur = {"s": st(party=[mon(7, 258)])}
+    rec._reader = lambda c, p: cur["s"]
+    call = _set(cur, rec)
+    call(st(party=[mon(7, 258)]))
+    call(st("evolution", party=[mon(7, 259)]))           # a look at the scene: the species already changed
+    call(st(party=[mon(7, 259)]), "battle_turn", [{"type": "evolution", "decision": "allow", "from": "S258",
+                                                   "to": "S259", "to_species": 259, "personality": 7}])
+    assert [(e["personality"], e["decision"]) for e in _evos(d)] == [(7, "allow")]
