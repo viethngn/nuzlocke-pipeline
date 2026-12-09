@@ -2203,3 +2203,55 @@ def test_rock_smash_checks_the_encounter_and_a_promptless_smash_is_done():
     sim._no_table = lambda s, m: True          # no table: no check; the rock stays (no badge): refused as before
     sim._encounter_why = lambda *a: pytest.fail("checked a map with no rock_smash table")
     assert sim.travel_to([0, 0, 6, 5])["reason"] == "field_move_refused"
+
+
+# -- movement plans on the live grid of the map the player is on (Mauville Gym floor switch, notes 623/630/638)
+def _live_map_sim(pos, rom_walls, live_walls):
+    """Gym 0.6 (5x5, exit warp (2,4)) with the REAL region lookup: `_source_for` is the ROM grid (`rom_walls` are walls
+    in it), the world in memory is the live grid (`live_walls`; a script's setmetatile made them differ)."""
+    from pipeline.state.reader import MAP_OFFSET
+    from pipeline.world.graph import MapSource
+
+    sim = _gym_sim(pos, {}, walls=live_walls)
+    rom_grid = [(1 << 10) if (x, y) in rom_walls else 0 for y in range(5) for x in range(5)]
+    sim._source_for = lambda key: MapSource(key, sim.world.map, rom_grid)
+    sim._regions = lambda key: TravelMixin._regions(sim, key)
+    sim._script_events = []
+    sim.world.grid[:] = [0] * len(sim.world.grid)        # the live grid: only `live_walls` are walls
+    for x, y in live_walls:
+        sim.world.grid[(y + MAP_OFFSET) * sim.world.grid_width + x + MAP_OFFSET] = 1 << 10
+    return sim
+
+
+ROW = [(x, 2) for x in range(5)]
+SWITCHED = [(x, 2) for x in range(5) if x != 2]      # the switch opened (2, 2): the ROM row is a full barrier
+
+
+def test_travel_to_a_tile_a_script_opened_is_not_a_bad_target():
+    sim = _live_map_sim((2, 3), ROW, SWITCHED)
+    r = sim.travel_to([0, 6, 2, 2])
+    assert r["reason"] != "bad_target", r.get("hint")
+    assert (r["status"], r["reason"]) == ("done", "reached") and sim.walks[-1][:2] == (2, 2)
+
+
+def test_travel_to_through_a_tile_a_script_opened_plans_and_walks_it():
+    sim = _live_map_sim((2, 3), ROW, SWITCHED)
+    r = sim.travel_to([0, 6, 2, 0])
+    assert r["reason"] not in ("bad_target", "no_path", "not_on_graph"), r.get("hint")
+    assert (r["status"], r["reason"]) == ("done", "reached") and sim.walks[-1][:2] == (2, 0)
+
+
+def test_travel_to_from_the_opened_tile_itself_is_located_not_off_the_graph():
+    sim = _live_map_sim((2, 2), ROW, SWITCHED)           # standing on the tile the ROM layout walls
+    r = sim.travel_to([0, 6, 2, 0])
+    assert r["reason"] not in ("bad_target", "no_path", "not_on_graph"), r.get("hint")
+    assert (r["status"], r["reason"]) == ("done", "reached") and sim.walks[-1][:2] == (2, 0)
+
+
+def test_travel_to_does_not_plan_through_a_tile_the_live_grid_closed_but_the_rom_left_open():
+    sim = _live_map_sim((2, 3), [], ROW)
+    r = sim.travel_to([0, 6, 2, 0])
+    assert r["status"] == "failed" and sim.walks == [], r
+    sim = _live_map_sim((2, 3), [], ROW)
+    r = sim.travel_to([0, 6, 2, 2])                      # the closed tile itself is no target either
+    assert (r["status"], r["reason"]) == ("failed", "bad_target") and sim.walks == [], r
