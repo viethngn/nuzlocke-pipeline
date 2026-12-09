@@ -963,17 +963,24 @@ class TravelMixin:
         live = self._live_nodes(state, world)
         return node_id(i) if live == {node_id(i)} else None      # an unread room (None) places nothing
 
-    def _live_nodes(self, s, world) -> set[str] | None:
-        """The stored graph's nodes of this map that share tiles with the player's region on the LIVE grid (a script may
-        have opened or closed tiles since the ROM layout the graph was built from). None when the live grid can't be read."""
-        key = f"{s.map_group}.{s.map_num}"
+    def _live_label(self, s, world) -> dict | None:
+        """The player's map's regions on the LIVE grid (the grid walk_to steps on), labelled as the graph labels the
+        ROM grid; None when the live grid can't be read."""
         nav = self._nav()
         try:
             gw = world.grid_width
             grid = [world.grid[(y + MAP_OFFSET) * gw + x + MAP_OFFSET] for y in range(world.height) for x in range(world.width)]
-            live, _ = map_regions(MapSource(key, world.map, grid), nav.obstacles, nav.ignore,
+            live, _ = map_regions(MapSource(f"{s.map_group}.{s.map_num}", world.map, grid), nav.obstacles, nav.ignore,
                                   nav.graph.notes.get("objects moved by scripts"), nav.graph.notes.get("step trigger gates"))
         except Exception:  # noqa: BLE001 - no live grid to read: the live view adds nothing
+            return None
+        return live
+
+    def _live_nodes(self, s, world) -> set[str] | None:
+        """The stored graph's nodes of this map that share tiles with the player's region on the LIVE grid (a script may
+        have opened or closed tiles since the ROM layout the graph was built from). None when the live grid can't be read."""
+        key = f"{s.map_group}.{s.map_num}"
+        if (live := self._live_label(s, world)) is None:
             return None
         mine = _region_at(live, (s.x, s.y), s.elevation)
         label, node_id = self._regions(key)
@@ -1163,6 +1170,9 @@ class TravelMixin:
         if tile is not None:
             (key,) = tgt["maps"]
             label, node_id = self._regions(key)
+            rom = label
+            if f"{s.map_group}.{s.map_num}" == key and (live := self._live_label(s, world)) is not None:
+                label = live        # the player's own map: the live grid, as a script left it, says what is walkable
             if tile not in label:
                 here = (s.x, s.y, s.elevation) if f"{s.map_group}.{s.map_num}" == key else None
                 pick = self._pickup_hint(key, tile, here, s.flag if s.flags else None)
@@ -1176,7 +1186,11 @@ class TravelMixin:
                 return res("failed", "bad_target", hint=f"{err}; nothing was pressed: name a tile one can stand on",
                            error=err, **({"nearest": list(near)} if near else {}),
                            **({"face": pick[1][1]} if pick and pick[1] else {}))
-            goal_nodes = {node_id(i) for i in regions_of(label, tile)}     # a bridge tile: either level is a goal
+            if tile in rom:     # a bridge tile: either level is a goal
+                goal_nodes = {node_id(i) for i in regions_of(rom, tile)}
+            else:               # a tile a script opened: the stored nodes its live region shares tiles with
+                mine = regions_of(label, tile)
+                goal_nodes = {node_id(region_at(rom, t, e)) for t, e, i in label_states(label) if i in mine and t in rom}
         gates = self._gate_view(s)
 
         def reached(st) -> bool:
@@ -1244,9 +1258,22 @@ class TravelMixin:
                 live = self._live_nodes(s, world)
                 if live is not None and len(live) == 1:      # the ROM layout walls this tile off; the live room joins it to one node
                     (here,) = live
-            if here in goal_nodes or (tile is None and reached(s)):
+            # on the target's map the live grid decides whether the player's region holds the tile (a script may
+            # have opened or closed tiles since the ROM layout the stored graph was built from)
+            same = None
+            if tile is not None and reached(s) and (live_label := self._live_label(s, world)) is not None:
+                same = _region_at(live_label, (s.x, s.y), s.elevation) in regions_of(live_label, tile)
+                if not same and here in goal_nodes and (s.x, s.y) in live_label:     # off the label: walk_to decides
+                    return res("failed", "no_path", hint=f"on the live grid of map {s.map_group}.{s.map_num} the "
+                               f"player's region does not reach {tile} (a script closed the way the ROM layout leaves "
+                               "open); nothing " + ("more " if legs else "") + "was pressed")
+                if same and here is not None and here not in goal_nodes:   # the stored graph's way (a door, a gate) goes first
+                    p = nav.plan(here, goal_nodes, gates)
+                    same = bool(p.get("no_path")) and not p["closed"]
+            if same or here in goal_nodes or (tile is None and reached(s)):
                 if tile is not None and (s.x, s.y) != tile:
-                    r = self.walk_to(*tile, avoid_grass=avoid_grass, swim=nav.nodes[here]["kind"] == "water",
+                    swim = here is not None and nav.nodes[here]["kind"] == "water"
+                    r = self.walk_to(*tile, avoid_grass=avoid_grass, swim=swim,
                                      fight_trainers=fight_trainers, confirm=confirm, detour_limit=detour_limit)
                     legs.append({"kind": "walk", "map": f"{s.map_group}.{s.map_num}", "at": list(tile),
                                  "leg": len(legs) + 1, "result": f"{r['status']}/{r['reason']}"})
