@@ -5098,3 +5098,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the game drops back to the party list after the refusal; the tool returned with it open and a "press B" hint, and the next read was mode unknown (Wattson's Volbeat Infestation, live notes 627, 637).
 - **Cost if wrong / revisit when:** a misread party menu costs up to 3 B presses. Not yet checked live whether one B with a 30-frame wait closes it on every ROM.
 - **Refs:** pipeline/battle/switch.py, tests/test_actor_switch.py.
+
+### D-568 · 2026-12-09 · The trapped refusal waits for the action menu, not just for the party menu to go
+- **By:** Claude (fix from the PR 18 live check)
+- **Scope:** general
+- **Decision:** after each B, `_trapped` waits (up to 300 frames, never pressing) for the action menu `battle_turn` takes: singles mode battle / phase action_menu; doubles the field screen's action menu, for the battler whose party menu was open at the refusal. Another B follows only if the screen still reads party_menu; a null or fading screen is no reason to press. If the menu never comes, the screen is reported as it is. Supersedes D-567's "wait out the fade".
+- **Why:** run-live-checks-11 (Seaglass): Wynaut Shadow Tag x2 and Chingling Wrap each left state_summary mode null and an immediate battle_turn refused not_my_turn; the wait ended on the fade (mode None / phase None) and the action menu came 1-2 s later.
+- **Cost if wrong / revisit when:** a trapped refusal that lands somewhere other than the action menu waits the full 300 frames before reporting. Revisit if a ROM's fade runs longer than that.
+- **Refs:** pipeline/battle/switch.py, tests/test_actor_switch.py, D-567.
