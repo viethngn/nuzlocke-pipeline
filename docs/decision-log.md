@@ -5117,3 +5117,22 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** a hack that builds a two-trainer party in another slot layout gets no party
   names (the text still names them).
 - **Refs:** pipeline/run/recorder.py, tests/test_run_recorder.py; note 618
+
+### D-564 · 2026-12-09 · A catch closed by a later call takes its nickname from the ledger (633)
+- **By:** claude (fix asked for by the user through the run's supervising session)
+- **Scope:** general
+- **Decision:** when the engine writes a `catch` event (`_on_battle_end`), its nickname comes from the current
+  call's `nickname` event for that personality, else from the name the ledger already folded for that personality
+  (`party_mons[key].nickname`, set by an earlier call's `nickname` event), else from the party Pokémon (as before).
+  The D-561 hand-over and the D-562 evolution net are unchanged.
+- **Why:** run-live-checks-9 (PR 17 live check): a full party sent the catch to the PC, `nickname` logged
+  "Tiresias" and handed over to the evolution (D-561), and the battle_end came two calls later with `learn_move`.
+  The engine looked only in that call's events and in the party, so the catch event had `nickname: null`, a
+  `nickname_missing` rule_note followed, and the cast kept the catch unnamed (live-run note 633 on
+  claude/odyssey-02-start). The ledger is rebuilt by folding events.jsonl in order, and the nickname event comes
+  before the catch there too, so a replay gives the same name. A catch into a non-full party gets the same name
+  from the ledger as from the party. The test's setup now starts with the full party before the battle (as live);
+  with a one-mon battle_start party the recorder closed the battle at `answer_prompt`, before the name existed.
+- **Cost if wrong / revisit when:** a nickname event for a personality the ledger already owns under another name
+  (never for a fresh catch) would name the catch with it.
+- **Refs:** pipeline/nuzlocke/engine.py, tests/test_evolution_after_catch.py; note 633
