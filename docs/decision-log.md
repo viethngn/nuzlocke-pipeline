@@ -5114,3 +5114,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the log is the comic writer's source; the "second draft" frame (D-558) needs the same names on the same Pokémon.
 - **Cost if wrong / revisit when:** a species caught twice (Tentacool had Ajax and Nereus) takes the first name, then the second.
 - **Refs:** D-555, D-558.
+
+### D-560 · 2026-12-09 · Every stretch prompt carries all play knowledge: the guide plus the whole lessons board
+- **By:** user
+- **Scope:** general
+- **Decision:** The player always starts from all play knowledge: it reads help("rules") and help("strategy") (the pipeline's guide of best practices and folded-in lessons, D-347) at the start of every stretch, and the stretch prompt carries the ROM's whole `player-lessons.md`, never a subset picked by the controller for the stretch's areas.
+- **Why:** odyssey-02 stretch 1's prompt carried only the board lines up to Petalburg; the controller's trimming risks dropping a general lesson that sits on the ROM board. Repeats are pruned in the board itself, not per prompt.
+- **Cost if wrong / revisit when:** the board grows long (~300 lines); when it does, fold its general lines into help("strategy") instead of trimming prompts.
+- **Refs:** docs/handover.md section 3, D-347, D-214, docs/live-run-notes.md (odyssey-02 stretch 1).
