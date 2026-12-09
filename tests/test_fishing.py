@@ -276,3 +276,51 @@ def test_the_cast_text_is_the_string_of_the_printer_that_moved_last():
     assert "bite" in f._cast_text(None)
     struct.pack_into("<I", ram, 0, ROM_BASE + 0x12F)
     assert "nibble" in f._cast_text(None)
+
+
+# -- a bite the text reader missed (live notes 622/629): "Oh! A bite!" stayed on screen, A still answered it
+class Unreadable(Cast):
+    """The screen shows the bite text (so the dialogue is open) but `_cast_text` never reads it."""
+
+    def _cast_text(self, d):
+        return ""
+
+
+def late_bite(t, a):
+    """The bite text sits on the screen; the battle starts once A is pressed (however late)."""
+    return ("Oh! A bite!", any(x >= 30 for x in a))
+
+
+def test_an_unread_bite_is_answered_with_one_a_after_the_window_and_the_battle_is_a_bite():
+    from pipeline.exec.fishing import CAST_FRAMES
+
+    c = Unreadable(late_bite)
+    r = c.fish("old_rod")
+    assert (r["status"], r["reason"]) == ("done", "battle"), r
+    assert r["bite"] is True and r["method"] == "old_rod"
+    assert c.taps == ["A"] and c.a_frames[0] - c.t0 >= CAST_FRAMES      # the full window first, then one press
+
+
+def test_no_extra_a_when_the_controls_are_free_after_the_window():
+    """Nothing on screen (the overworld is free): an A facing the water would open the Surf question, so none is pressed."""
+    c = Unreadable(lambda t, a: ("", False))
+    r = c.fish("old_rod")
+    assert r["reason"] == "timeout" and c.taps == [], r
+
+
+def test_an_unread_bite_whose_answer_shows_the_on_the_hook_text_gets_a_second_a_for_the_battle():
+    """This ROM: the A on "Oh! A bite!" leads to "A POKéMON's on the hook!", which also waits for A."""
+    def script(t, a):
+        n = len(a)
+        return ("Oh! A bite!", False) if n == 0 else ("A POKéMON's on the hook!", False) if n == 1 else ("", True)
+
+    c = Unreadable(script)
+    r = c.fish("old_rod")
+    assert (r["status"], r["reason"]) == ("done", "battle"), r
+    assert r["bite"] is True and c.taps == ["A", "A"], c.taps
+
+
+def test_no_further_a_when_the_controls_come_free_after_the_answering_a():
+    c = Unreadable(lambda t, a: ("Oh! A bite!", False) if not a else ("", False))
+    r = c.fish("old_rod")
+    assert r["reason"] == "timeout" and c.taps == ["A"], r

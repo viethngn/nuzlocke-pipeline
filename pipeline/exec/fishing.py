@@ -1,7 +1,8 @@
 """fish: use a rod from the Key Items pocket (bag path, USE), face water first, handle the bite by its text.
 
-Texts (expansion's fishing task): "Oh! A bite!" must be answered with A within a short window, so the wait
-polls the message buffer every frame; "Landed a Pokémon!" leads into the battle; "Not even a nibble..." and
+Texts (expansion's fishing task): "Oh! A bite!" is answered with A as soon as it is read; the bite delay varies and
+the text stays answerable (live 622/629), so a bite the reader missed gets one A after the full cast window while a
+message still holds the controls; "Landed a Pokémon!" leads into the battle; "Not even a nibble..." and
 "It got away..." end the cast (A only to advance that plain text). A rod is never assumed to be registered.
 Marked live_verified: false in `nuz doctor` until a real rod has been used once (the save has no rod yet).
 """
@@ -194,6 +195,15 @@ class FishingMixin:
             if i % 4 == 3 and self._state().mode == "battle":
                 return res("done", "battle", self._battle_state(), "a wild battle started", bite=True, **extra)
             self.client.advance(1)
+        for i in range(7):                              # a bite the reader missed holds the controls: A it, then A
+            if self._state().mode == "battle":          # "on the hook" (and a Good/Super Rod's second bite)
+                return res("done", "battle", self._battle_state(), "a wild battle started", bite=True, **extra)
+            if d.screen() == "overworld":               # never A on a free overworld: facing water opens the Surf question
+                break
+            if i == 6:                                  # the 7th pass only looks for the battle after the 6th A
+                break
+            self._tap("A", 2, 1)
+            self.client.advance(25)
         return res("interrupted", "timeout", self._state(), f"no bite text and no battle after {CAST_FRAMES} frames", **extra)
 
     def _end_cast(self, d) -> bool:
