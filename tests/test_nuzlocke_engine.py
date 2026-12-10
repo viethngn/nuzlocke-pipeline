@@ -677,7 +677,8 @@ def test_over_cap_and_warning(env):
     r = eng.after("battle_turn", {}, {}, st("battle", party=party), st("battle", party=party), [], s)
     assert r["cap"] == 15 and r["over_cap"] == ["Big"]
     assert any("Near" in w for w in r["warnings"])
-    assert [w for w in r["warnings"] if "Big" in w] == [w for w in r["warnings"] if w.startswith("Big is over the level cap (16 > 15)")] != []   # note 668
+    (big,) = [w for w in r["warnings"] if "Big" in w]                          # note 668: one warning names Big,
+    assert big.startswith("Big is over the level cap (16 > 15)")                 # and it is the over-cap one
     r2 = eng.after("walk_to", {}, {}, st(party=party), st(party=party), [], s)
     assert len(r2["warnings"]) == 1 and r2["warnings"][0].startswith("Big is over the level cap (16 > 15)")   # note 668
 
