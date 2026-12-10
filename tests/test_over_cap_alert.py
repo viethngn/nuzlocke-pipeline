@@ -33,11 +33,12 @@ def test_over_cap_member_is_warned_out_of_battle(env):
     assert over_warnings(r, "Low") == []
 
 
-def test_over_cap_warning_is_on_every_tool_in_and_out_of_battle(env):
+def test_over_cap_warning_is_on_every_action_tool_in_and_out_of_battle(env):
+    """Look tools (get_state, team, bag, pc) never go through `after` on the live server: action tools carry it."""
     eng, s = make_engine(env), Sink()
     party = _party()
     _own(eng, party)
-    for tool in ("get_state", "team", "bag", "heal_at_center", "walk_to", "pc"):
+    for tool in ("walk_to", "heal_at_center", "travel_to", "advance_dialog"):
         _assert_one(eng.after(tool, {}, {}, st(party=party), st(party=party), [], s), "Big", 16)
     b = st("battle", party=party, enemy=[mon(9, 10, level=3)])
     _assert_one(eng.after("battle_turn", {}, {}, b, b, [], s), "Big", 16)
@@ -154,3 +155,59 @@ def test_over_cap_warning_in_a_later_segments_boss_battle(env):
     _own(eng, party)
     b = _trainer_battle(eng, s, party, "LEADER BRAWLY", 2)
     _assert_one(eng.after("battle_turn", {"move": 1}, {}, b, b, [], s), "Big", 16)
+
+
+def _won_boss(eng, s, party, before_level, after_level):
+    """Roxanne's battle, Big at `before_level`, levels to `after_level` inside it, then the won battle_end (no badge yet)."""
+    party[0].level = before_level
+    b = _trainer_battle(eng, s, party, "LEADER ROXANNE", 1)
+    party[0].level = after_level
+    end = {"id": "e2", "type": "battle_end", "data": {"outcome": "won"}}
+    return eng.after("battle_turn", {"move": 1}, {}, b, st(party=party), [end], s)
+
+
+def test_no_over_cap_warning_on_the_boss_winning_call_before_the_badge(env):
+    """Seaglass: the badge comes one call after battle_end. That call's battle is closed but the cap is still the boss's:
+    a level gained inside the capped boss battle is fine (D-569), so no warning and no rule_note over_cap."""
+    eng, s = _boss_env(env), Sink()
+    party = [mon(1, 1, level=15, nick="Big"), mon(2, 10, level=12, nick="Low")]
+    _own(eng, party)
+    r = _won_boss(eng, s, party, 15, 16)
+    assert over_warnings(r, "Big") == []
+    assert [c for c in s.of("rule_note") if c[1].get("note") == "over_cap"] == []
+    r = eng.after("advance_dialog", {}, {}, st(party=party), st(party=party, badges=1), [], s)   # the badge: cap 19
+    assert r["cap"] == 19 and r["over_cap"] == [] and over_warnings(r, "Big") == []
+
+
+def test_over_cap_warning_returns_when_still_over_the_new_cap_after_the_badge(env):
+    eng, s = _boss_env(env), Sink()
+    party = [mon(1, 1, level=15, nick="Big"), mon(2, 10, level=12, nick="Low")]
+    _own(eng, party)
+    _won_boss(eng, s, party, 15, 20)
+    r = eng.after("advance_dialog", {}, {}, st(party=party), st(party=party, badges=1), [], s)
+    assert r["cap"] == 19
+    _assert_one(r, "Big", 20, cap=19)
+
+
+def test_over_cap_warning_stays_when_a_plain_trainer_battle_ends(env):
+    """A won battle against a plain trainer that left someone over the cap: the warning and the rule_note stand."""
+    eng, s = _boss_env(env), Sink()
+    party = [mon(1, 1, level=15, nick="Big"), mon(2, 10, level=12, nick="Low")]
+    _own(eng, party)
+    b = _trainer_battle(eng, s, party, "YOUNGSTER JOEY", 50)
+    party[0].level = 16
+    end = {"id": "e2", "type": "battle_end", "data": {"outcome": "won"}}
+    r = eng.after("battle_turn", {"move": 1}, {}, b, st(party=party), [end], s)
+    _assert_one(r, "Big", 16)
+    assert [c for c in s.of("rule_note") if c[1].get("note") == "over_cap"] != []
+
+
+# -- the warning follows the run's rule (Rules.over_cap) -----------------------------------------------------------
+def test_over_cap_warning_follows_a_rule_other_than_bench(env):
+    eng, s = make_engine(env, level_cap={"over_cap": "warn"}), Sink()
+    assert eng.rules.over_cap == "warn"
+    party = _party()
+    _own(eng, party)
+    r = eng.after("walk_to", {}, {}, st(party=party), st(party=party), [], s)
+    assert r["over_cap"] == ["Big"]
+    assert not any("`bench`" in w or "bench it" in w for w in r["warnings"])
