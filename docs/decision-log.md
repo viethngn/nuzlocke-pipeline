@@ -5216,3 +5216,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** run-live-checks-11 (Seaglass): Wynaut Shadow Tag x2 and Chingling Wrap each left state_summary mode null and an immediate battle_turn refused not_my_turn; the wait ended on the fade (mode None / phase None) and the action menu came 1-2 s later.
 - **Cost if wrong / revisit when:** a trapped refusal that lands somewhere other than the action menu waits the full 300 frames before reporting. Revisit if a ROM's fade runs longer than that.
 - **Refs:** pipeline/battle/switch.py, tests/test_actor_switch.py, D-567.
+
+### D-569 · 2026-12-10 · The level cap applies before a boss battle, not during it
+- **By:** user
+- **Scope:** general
+- **Decision:** the level cap is checked before the boss battle starts. A Pokémon that goes over the cap during that boss battle (from its own KOs or shares) is fine: it fights on, and nothing is benched for it. Outside the capped boss battle the rule is unchanged: over the cap means `bench`.
+- **Why:** odyssey-02 stretch 16: Aeolus went 42 → 43 mid-battle against Tate & Liza (cap 42) and the rules did not say whether that counted (note 696). The user ruled it allowed.
+- **Cost if wrong / revisit when:** none for the tools as they are (they never stopped it). A future hard stop on over-cap levels (note 668) must exempt the capped boss battle itself.
+- **Refs:** docs/live-run-notes.md notes 696 and 717.
