@@ -5224,3 +5224,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** odyssey-02 stretch 16: Aeolus went 42 → 43 mid-battle against Tate & Liza (cap 42) and the rules did not say whether that counted (note 696). The user ruled it allowed.
 - **Cost if wrong / revisit when:** none for the tools as they are (they never stopped it). A future hard stop on over-cap levels (note 668) must exempt the capped boss battle itself.
 - **Refs:** docs/live-run-notes.md notes 696 and 717.
+
+### D-570 · 2026-12-10 · Trainer names that arrive one call late are left as they are
+- **By:** user
+- **Scope:** general
+- **Decision:** no fix for note 654. When two trainers share a party, battle_start may carry no name; battle_info names the trainer one call later from the battle text, and that is enough.
+- **Why:** the name always arrives (six cases in odyssey-02, every one named by battle_info); the user ruled the gap harmless.
+- **Cost if wrong / revisit when:** a reader that uses battle_start alone (a story skill, check-log) shows an unnamed trainer; revisit if one of them needs the name there.
+- **Refs:** docs/live-run-notes.md notes 654, 664, 686, 692, 702, 724; pipeline/run/recorder.py `_trainer_by_party`.
