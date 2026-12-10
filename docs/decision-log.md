@@ -5168,3 +5168,12 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** run-live-checks-11 (Seaglass): Wynaut Shadow Tag x2 and Chingling Wrap each left state_summary mode null and an immediate battle_turn refused not_my_turn; the wait ended on the fade (mode None / phase None) and the action menu came 1-2 s later.
 - **Cost if wrong / revisit when:** a trapped refusal that lands somewhere other than the action menu waits the full 300 frames before reporting. Revisit if a ROM's fade runs longer than that.
 - **Refs:** pipeline/battle/switch.py, tests/test_actor_switch.py, D-567.
+
+### D-572 · 2026-12-10 · Nuz tools refuse an argument they do not declare
+- **By:** user (approved the fix, 2026-12-10)
+- **Scope:** general
+- **Decision:** at registration (`_compact_tool`), every nuz MCP tool's SDK argument model is replaced by a subclass with a before-validator that refuses any key not in the tool function's signature, naming the unknown key(s) and the real parameters (e.g. `buy(quantity=8)`: "unknown argument(s) quantity; buy takes: item, qty, ..."). The SDK turns it into a ToolError before the body runs. Known-argument calls are unchanged.
+- **Why:** odyssey-02 note 674: `buy(item=..., quantity=8)` bought 1, because the SDK's arg model leaves pydantic `extra` at "ignore" and dropped `quantity` silently.
+- **Alternatives:** `extra="forbid"` on the model (its error does not list the real parameter names); a check in the compact wrapper (it only sees already-validated arguments).
+- **Cost if wrong / revisit when:** relies on SDK internals (`_tool_manager.get_tool`, `fn_metadata.arg_model`, present in both `mcp.server.fastmcp` and `mcp.server.mcpserver`); an SDK upgrade that changes them fails at import rather than skipping the check. Revisit on such an upgrade.
+- **Refs:** pipeline/mcp_server.py (`_refuse_unknown_args`), tests/test_mcp_unknown_args.py, live-run note 674.
