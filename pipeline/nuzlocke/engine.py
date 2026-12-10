@@ -176,8 +176,11 @@ class RulesEngine:
         return self.cap(self._badges(state), getattr(state, "badges", None))
 
     def _capped_boss_battle(self, state) -> bool:
-        """The open trainer battle is the boss of the segment whose cap is the current one (D-569)."""
-        battle, b = self.ledger.open_trainer, self._badges(state)
+        """The open trainer battle, or the last one if won (the badge can come a call later), is the boss of the segment
+        whose cap is the current one (D-569, D-571)."""
+        led, b = self.ledger, self._badges(state)
+        battle = led.open_trainer or (led.trainer_begun[-1] if led.trainer_begun
+                                      and led.trainer_begun[-1].get("outcome") == "won" else None)
         i = unbeaten_low(self.segments, segment_index(self.segments, b, self.bosses, self.ledger.trainer_battles), b,
                          getattr(state, "badges", None)) if battle else None
         boss = next((x for x in self.bosses or [] if x.get("id") == self.segments[i].get("boss")), None) \
@@ -960,8 +963,10 @@ class RulesEngine:
                 passing = self.exp_cap_note(after, cap=cap) if in_battle(after) else None
                 if passing:
                     warnings.append(passing["note"])
-        if over and not self._capped_boss_battle(after):   # soft: a warning on every tool, never a refusal (D-571)
-            warnings = [f"{self._name(m)} is over the level cap ({m.level} > {cap}): `bench` it until the cap rises"
+        boss_exempt = bool(over) and self._capped_boss_battle(after)
+        if over and not boss_exempt:   # soft: a warning on every action tool, never a refusal (D-571)
+            do = "`bench` it until the cap rises" if rules.over_cap == "bench" else f"rule: {rules.over_cap}"
+            warnings = [f"{self._name(m)} is over the level cap ({m.level} > {cap}): {do}"
                         for m in party if m.level > cap and not self._is_dead(m)] + warnings
         warnings += gift_warnings
         if why := self._league_entry_warning(after):
@@ -971,7 +976,7 @@ class RulesEngine:
             warnings.append(why)
         warnings += [f"{self._name(m)} is dead but shows {m.hp} HP (healed after it fell): it stays dead; bury it"
                      for m in party if m.hp > 0 and led.key(m) in led.dead]
-        if over and had_battle_end:
+        if over and had_battle_end and not boss_exempt:
             put("rule_note", {"note": "over_cap", "over_cap": over, "cap": cap}, state=after)
         candy = self._exp_candy(args.get("item"))
         unknown_cap = self.cap_unread(self._badges(after)) and (str(args.get("item", "")).lower() == "rare candy"
