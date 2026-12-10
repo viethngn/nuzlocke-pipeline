@@ -12,7 +12,9 @@ import threading
 from pathlib import Path
 
 import functools
+import inspect
 
+import pydantic
 import pydantic_core
 
 try:
@@ -54,8 +56,28 @@ def _compact_tool():
                     out = fn(*args, **kwargs)
             return pydantic_core.to_json(out, fallback=str).decode() if isinstance(out, dict) else out
         _register(structured_output=False)(compact)
+        _refuse_unknown_args(fn)
         return fn
     return deco
+
+
+def _refuse_unknown_args(fn):
+    """The SDK's argument model ignores a key the tool does not declare (note 674: buy(quantity=8) bought one): give
+    the registered tool a model that refuses one, naming the real parameters, before the tool body runs."""
+    tool = mcp._tool_manager.get_tool(fn.__name__)  # an SDK without this fails at import, never skips the check
+    known = list(inspect.signature(fn).parameters)
+
+    class Strict(tool.fn_metadata.arg_model):
+        @pydantic.model_validator(mode="before")
+        @classmethod
+        def _known_only(cls, data):
+            unknown = [k for k in data if k not in known] if isinstance(data, dict) else []
+            if unknown:
+                raise ValueError(f"unknown argument(s) {', '.join(unknown)}; {fn.__name__} takes: "
+                                 f"{', '.join(known) or 'no arguments'}")
+            return data
+
+    tool.fn_metadata.arg_model = Strict
 
 
 mcp.tool = _compact_tool
