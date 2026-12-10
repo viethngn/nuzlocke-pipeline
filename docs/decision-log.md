@@ -5233,6 +5233,24 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** a reader that uses battle_start alone (a story skill, check-log) shows an unnamed trainer; revisit if one of them needs the name there.
 - **Refs:** docs/live-run-notes.md notes 654, 664, 686, 692, 702, 724; pipeline/run/recorder.py `_trainer_by_party`.
 
+### D-571 · 2026-12-10 · Over the cap is a warning on every tool result, never a refusal
+- **By:** user (soft enforcement, 2026-12-10)
+- **Scope:** general
+- **Decision:** while a living party member is over the level cap, every action tool result carries one warning per such member ("<Name> is over the level cap (<lvl> > <cap>): `bench` it until the cap rises" when Rules.over_cap is "bench", else "...: rule: <over_cap>"). Look tools never pass through `after`, so they carry none. No tool is refused. No warning when the cap is unknown, for the dead, once the run is over, or while the capped boss battle is open: the open trainer battle verified (league_match) as the boss of the segment the current cap comes from. The same exemption covers the boss win before the badge: the last trainer battle, won, still matching that boss (the badge can come a call after battle_end); that call writes no rule_note over_cap either. Once the badge is read the segment moves on and the warning returns for anyone over the new cap.
+- **Why:** odyssey-02 note 668: Argus stayed in the party at 34 > 33 for a stretch; the over_cap list alone went unnoticed.
+- **Alternatives:** a hard refusal of every tool until the member is benched: rejected by the user.
+- **Cost if wrong / revisit when:** a player that ignores warnings can still play on over the cap. Revisit if warnings keep being ignored in live runs, or if a boss battle matched only by D-339's lead evidence warns wrongly.
+- **Refs:** pipeline/nuzlocke/engine.py (`_capped_boss_battle`, the level-cap section of `after`), tests/test_over_cap_alert.py, D-569 (the boss-battle exemption).
+
+### D-572 · 2026-12-10 · Nuz tools refuse an argument they do not declare
+- **By:** user (approved the fix, 2026-12-10)
+- **Scope:** general
+- **Decision:** at registration (`_compact_tool`), every nuz MCP tool's SDK argument model is replaced by a subclass with a before-validator that refuses any key not in the tool function's signature, naming the unknown key(s) and the real parameters (e.g. `buy(quantity=8)`: "unknown argument(s) quantity; buy takes: item, qty, ..."). The SDK turns it into a ToolError before the body runs. Known-argument calls are unchanged.
+- **Why:** odyssey-02 note 674: `buy(item=..., quantity=8)` bought 1, because the SDK's arg model leaves pydantic `extra` at "ignore" and dropped `quantity` silently.
+- **Alternatives:** `extra="forbid"` on the model (its error does not list the real parameter names); a check in the compact wrapper (it only sees already-validated arguments).
+- **Cost if wrong / revisit when:** relies on SDK internals (`_tool_manager.get_tool`, `fn_metadata.arg_model`, present in both `mcp.server.fastmcp` and `mcp.server.mcpserver`); an SDK upgrade that changes them fails at import rather than skipping the check. Revisit on such an upgrade.
+- **Refs:** pipeline/mcp_server.py (`_refuse_unknown_args`), tests/test_mcp_unknown_args.py, live-run note 674.
+
 ### D-573 · 2026-12-10 · KO labels do not hedge for a trainer's healing items
 - **By:** user
 - **Scope:** general
