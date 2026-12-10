@@ -676,9 +676,10 @@ def test_over_cap_and_warning(env):
     _own(eng, party)                      # caught earlier: no gift (and no gift warning) on the walk below
     r = eng.after("battle_turn", {}, {}, st("battle", party=party), st("battle", party=party), [], s)
     assert r["cap"] == 15 and r["over_cap"] == ["Big"]
-    assert any("Near" in w for w in r["warnings"]) and not any("Big" in w for w in r["warnings"])
+    assert any("Near" in w for w in r["warnings"])
+    assert [w for w in r["warnings"] if "Big" in w] == [w for w in r["warnings"] if w.startswith("Big is over the level cap (16 > 15)")] != []   # note 668
     r2 = eng.after("walk_to", {}, {}, st(party=party), st(party=party), [], s)
-    assert r2["warnings"] == []
+    assert len(r2["warnings"]) == 1 and r2["warnings"][0].startswith("Big is over the level cap (16 > 15)")   # note 668
 
 
 def test_cap_warning_says_at_the_cap_and_names_a_party_exp_share(env):
