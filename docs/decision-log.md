@@ -5169,6 +5169,15 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** a trapped refusal that lands somewhere other than the action menu waits the full 300 frames before reporting. Revisit if a ROM's fade runs longer than that.
 - **Refs:** pipeline/battle/switch.py, tests/test_actor_switch.py, D-567.
 
+### D-571 · 2026-12-10 · Over the cap is a warning on every tool result, never a refusal
+- **By:** user (soft enforcement, 2026-12-10)
+- **Scope:** general
+- **Decision:** while a living party member is over the level cap, every action tool result carries one warning per such member ("<Name> is over the level cap (<lvl> > <cap>): `bench` it until the cap rises" when Rules.over_cap is "bench", else "...: rule: <over_cap>"). Look tools never pass through `after`, so they carry none. No tool is refused. No warning when the cap is unknown, for the dead, once the run is over, or while the capped boss battle is open: the open trainer battle verified (league_match) as the boss of the segment the current cap comes from. The same exemption covers the boss win before the badge: the last trainer battle, won, still matching that boss (the badge can come a call after battle_end); that call writes no rule_note over_cap either. Once the badge is read the segment moves on and the warning returns for anyone over the new cap.
+- **Why:** odyssey-02 note 668: Argus stayed in the party at 34 > 33 for a stretch; the over_cap list alone went unnoticed.
+- **Alternatives:** a hard refusal of every tool until the member is benched: rejected by the user.
+- **Cost if wrong / revisit when:** a player that ignores warnings can still play on over the cap. Revisit if warnings keep being ignored in live runs, or if a boss battle matched only by D-339's lead evidence warns wrongly.
+- **Refs:** pipeline/nuzlocke/engine.py (`_capped_boss_battle`, the level-cap section of `after`), tests/test_over_cap_alert.py, D-569 (the boss-battle exemption).
+
 ### D-572 · 2026-12-10 · Nuz tools refuse an argument they do not declare
 - **By:** user (approved the fix, 2026-12-10)
 - **Scope:** general
