@@ -5232,3 +5232,12 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the name always arrives (six cases in odyssey-02, every one named by battle_info); the user ruled the gap harmless.
 - **Cost if wrong / revisit when:** a reader that uses battle_start alone (a story skill, check-log) shows an unnamed trainer; revisit if one of them needs the name there.
 - **Refs:** docs/live-run-notes.md notes 654, 664, 686, 692, 702, 724; pipeline/run/recorder.py `_trainer_by_party`.
+
+### D-573 · 2026-12-10 · KO labels do not hedge for a trainer's healing items
+- **By:** user
+- **Scope:** general
+- **Decision:** battle_preview's `ko` labels stay pure damage numbers. They do not hedge for a trainer that may heal first; `trainer_items` already lists the items, and weighing them is the player's judgement (play and game knowledge), not tool logic.
+- **Why:** odyssey-02 note 725: Archie's Super Potion went before a "guaranteed OHKO" Discharge on a 33 HP Breloom. Whether a trainer heals is known only in hindsight.
+- **Alternatives:** a "unless the trainer heals first" hedge on KO labels while trainer_items lists healing (rejected by the user).
+- **Cost if wrong / revisit when:** players keep committing to a KO a trainer heals out of; the answer is a board lesson, not code.
+- **Refs:** docs/live-run-notes.md notes 715, 725, 726; tools-rom-independent-no-logic.
