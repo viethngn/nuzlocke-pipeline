@@ -5168,3 +5168,12 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** run-live-checks-11 (Seaglass): Wynaut Shadow Tag x2 and Chingling Wrap each left state_summary mode null and an immediate battle_turn refused not_my_turn; the wait ended on the fade (mode None / phase None) and the action menu came 1-2 s later.
 - **Cost if wrong / revisit when:** a trapped refusal that lands somewhere other than the action menu waits the full 300 frames before reporting. Revisit if a ROM's fade runs longer than that.
 - **Refs:** pipeline/battle/switch.py, tests/test_actor_switch.py, D-567.
+
+### D-571 · 2026-12-10 · Over the cap is a warning on every tool result, never a refusal
+- **By:** user (soft enforcement, 2026-12-10)
+- **Scope:** general
+- **Decision:** while a living party member is over the level cap, every tool result carries one warning per such member ("<Name> is over the level cap (<lvl> > <cap>): `bench` it until the cap rises"). No tool is refused. No warning when the cap is unknown, for the dead, once the run is over, or while the capped boss battle is open: the open trainer battle verified (league_match) as the boss of the segment the current cap comes from.
+- **Why:** odyssey-02 note 668: Argus stayed in the party at 34 > 33 for a stretch; the over_cap list alone went unnoticed.
+- **Alternatives:** a hard refusal of every tool until the member is benched: rejected by the user.
+- **Cost if wrong / revisit when:** a player that ignores warnings can still play on over the cap. Revisit if warnings keep being ignored in live runs, or if a boss battle matched only by D-339's lead evidence warns wrongly.
+- **Refs:** pipeline/nuzlocke/engine.py (`_capped_boss_battle`, the level-cap section of `after`), tests/test_over_cap_alert.py, D-569 (the boss-battle exemption).

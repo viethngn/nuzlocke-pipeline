@@ -12,7 +12,8 @@ from pipeline.nuzlocke.candies import candies, exp_ceiling
 from pipeline.nuzlocke.families import families as build_families, shedinja_species
 from pipeline.nuzlocke.ledger import EXEMPT_CATCH, UNUSABLE_GIFT, RunLedger, mon_key
 from pipeline.nuzlocke.rules import (Rules, _champion_cap, _league_badges, badge_count, cap_lifted, league_bosses,
-                                     league_entry, league_match, league_victory, level_cap)
+                                     league_entry, league_match, league_victory, level_cap, segment_index,
+                                     unbeaten_low)
 from pipeline.run import context
 from pipeline.run.events import EventLog
 from pipeline.state.storage import box_index
@@ -173,6 +174,15 @@ class RulesEngine:
     def state_cap(self, state) -> int | None:
         """`cap` at the state's guarded count and owned badges (D-539)."""
         return self.cap(self._badges(state), getattr(state, "badges", None))
+
+    def _capped_boss_battle(self, state) -> bool:
+        """The open trainer battle is the boss of the segment whose cap is the current one (D-569)."""
+        battle, b = self.ledger.open_trainer, self._badges(state)
+        i = unbeaten_low(self.segments, segment_index(self.segments, b, self.bosses, self.ledger.trainer_battles), b,
+                         getattr(state, "badges", None)) if battle else None
+        boss = next((x for x in self.bosses or [] if x.get("id") == self.segments[i].get("boss")), None) \
+            if i is not None else None
+        return boss is not None and league_match(boss, battle) == "verified"
 
     def _lifted(self) -> bool:
         return cap_lifted(self.segments, self.rules, None, self.bosses, self.ledger.trainer_begun)
@@ -950,6 +960,9 @@ class RulesEngine:
                 passing = self.exp_cap_note(after, cap=cap) if in_battle(after) else None
                 if passing:
                     warnings.append(passing["note"])
+        if over and not self._capped_boss_battle(after):   # soft: a warning on every tool, never a refusal (D-571)
+            warnings = [f"{self._name(m)} is over the level cap ({m.level} > {cap}): `bench` it until the cap rises"
+                        for m in party if m.level > cap and not self._is_dead(m)] + warnings
         warnings += gift_warnings
         if why := self._league_entry_warning(after):
             warnings.append(why)
