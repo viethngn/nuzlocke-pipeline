@@ -5177,3 +5177,12 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** a hard refusal of every tool until the member is benched: rejected by the user.
 - **Cost if wrong / revisit when:** a player that ignores warnings can still play on over the cap. Revisit if warnings keep being ignored in live runs, or if a boss battle matched only by D-339's lead evidence warns wrongly.
 - **Refs:** pipeline/nuzlocke/engine.py (`_capped_boss_battle`, the level-cap section of `after`), tests/test_over_cap_alert.py, D-569 (the boss-battle exemption).
+
+### D-572 · 2026-12-10 · Nuz tools refuse an argument they do not declare
+- **By:** user (approved the fix, 2026-12-10)
+- **Scope:** general
+- **Decision:** at registration (`_compact_tool`), every nuz MCP tool's SDK argument model is replaced by a subclass with a before-validator that refuses any key not in the tool function's signature, naming the unknown key(s) and the real parameters (e.g. `buy(quantity=8)`: "unknown argument(s) quantity; buy takes: item, qty, ..."). The SDK turns it into a ToolError before the body runs. Known-argument calls are unchanged.
+- **Why:** odyssey-02 note 674: `buy(item=..., quantity=8)` bought 1, because the SDK's arg model leaves pydantic `extra` at "ignore" and dropped `quantity` silently.
+- **Alternatives:** `extra="forbid"` on the model (its error does not list the real parameter names); a check in the compact wrapper (it only sees already-validated arguments).
+- **Cost if wrong / revisit when:** relies on SDK internals (`_tool_manager.get_tool`, `fn_metadata.arg_model`, present in both `mcp.server.fastmcp` and `mcp.server.mcpserver`); an SDK upgrade that changes them fails at import rather than skipping the check. Revisit on such an upgrade.
+- **Refs:** pipeline/mcp_server.py (`_refuse_unknown_args`), tests/test_mcp_unknown_args.py, live-run note 674.
