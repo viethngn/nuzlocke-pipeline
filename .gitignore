@@ -71,3 +71,9 @@ docs/stories/odyssey/
 
 # Comic social posting skill: local only, never commit (public repo)
 .claude/skills/comic-social-post/
+
+# Story- and run-specific material stays local: the repo is public (user, 2026-12-12)
+roms/*/runs/
+roms/*/stories.yaml
+docs/stories/*/
+docs/live-run-notes.md

@@ -5259,3 +5259,12 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** a "unless the trainer heals first" hedge on KO labels while trainer_items lists healing (rejected by the user).
 - **Cost if wrong / revisit when:** players keep committing to a KO a trainer heals out of; the answer is a board lesson, not code.
 - **Refs:** docs/live-run-notes.md notes 715, 725, 726; tools-rom-independent-no-logic.
+
+### D-581 · 2026-12-12 · Story and run material stays out of git
+- **By:** user (relayed by the comic-posting session: "nothing story- or run-specific on git, the repo is public"); claude (the exact list)
+- **Scope:** general
+- **Decision:** `.gitignore` adds `roms/*/runs/`, `roms/*/stories.yaml`, `docs/stories/*/` and `docs/live-run-notes.md`. The 74 tracked paths under them (run-001, the run-m5* and vanilla-live-1 test runs, both `stories.yaml`) leave the index with `git rm --cached` and stay on disk. Tracked: code, tests (`tests/fixtures/story/` is fixture data, matched only from the root), the story skills, `docs/stories/README.md`, ROM profiles, extracted data and the ROM wikis.
+- **Why:** run logs and stories are personal play material, not pipeline data. No code or test reads the tracked runs or `stories.yaml` from the repo (tests build their own in tmp dirs).
+- **Alternatives:** keep the test runs tracked as examples: rejected, they are runs like any other.
+- **Cost if wrong / revisit when:** a fresh clone has no run or `stories.yaml` until one is made (`nuz new-run` writes both). User, same day: `docs/live-run-notes.md` is untracked too (ignored), and the odyssey comic rulings D-574 to D-580 moved out of this log into the local-only `docs/stories/odyssey/decisions.md`, where the comic's decisions are kept from now on (the ids D-574 to D-580 stay taken). The files leave the index going forward; they stay in git history.
+- **Refs:** .gitignore, docs/stories/README.md.
