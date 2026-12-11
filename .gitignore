@@ -68,3 +68,6 @@ roms/*/onboarding/
 .nuz/agent.json
 # Odyssey comic: local only, not tracked (D-401)
 docs/stories/odyssey/
+
+# Comic social posting skill: local only, never commit (public repo)
+.claude/skills/comic-social-post/
