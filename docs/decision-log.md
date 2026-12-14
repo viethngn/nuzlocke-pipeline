@@ -5075,6 +5075,54 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** a hack whose menu animates for longer than `_wait_printed`'s 300 frames still misses it; the step then stays pending as before.
 - **Refs:** pipeline/rom/discover/dialogue.py, tests/test_dialogue.py, D-361, D-547.
 
+### D-555 · 2026-12-09 · rom:seaglass: odyssey-02, a fresh attempt with a Sonnet (high effort) player, keeping the odyssey-01 cast where it can
+- **By:** user (restart the Odyssey run from a new game on the latest code, Sonnet at high effort, members and names kept as close as possible), claude (the setup)
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** New real run `odyssey-02` (story `odyssey`, attempt 4 as counted by `new-run`), from NEW GAME. Rules are the defaults plus the Odyssey naming theme of D-270 and `level_cap.league: champion` (D-338, D-339); the graveyard is the default last box. The player is a Sonnet subagent at high effort (D-270 used medium), sent one stretch at a time by the controller as in handover section 3. Each stretch prompt carries odyssey-01's roster (area, species, nickname); where an area still offers the same species the player is asked to take it and reuse the name, otherwise it picks a fitting Odyssey name. That is a preference, never a reason to bend an encounter rule.
+- **Why:** the user counts the Odyssey run as lost (odyssey-01 lost at Tate & Liza; -01-5 and -01-6 were revived continuations) and wants a clean attempt with the latest tools, telling the same story with the same cast.
+- **Cost if wrong / revisit when:** Seaglass encounters are random, so the cast will drift; if Sonnet-high plays no better than odyssey-01's Sonnet-medium, compare stretch notes before changing the guide.
+- **Refs:** roms/seaglass-3.0-b9f4d332/runs/odyssey-02/ (git-ignored run folder), D-270, D-304, D-327.
+
+### D-556 · 2026-12-09 · rom:seaglass: odyssey-02 plays with text speed fastest, battle scene off, battle style Set
+- **By:** user
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** In odyssey-02 the player sets the game options at the start: text speed at the fastest, battle animations (Battle Scene) off, battle style Set. Relayed to the stretch 1 player mid-stretch; later stretch prompts check they still hold.
+- **Why:** faster text and no animations cut waiting per tool call; Set matches the rules (no free switch when a foe faints).
+- **Cost if wrong / revisit when:** if a tool misreads battle text at the fastest speed or without animations, note it as a bug (tools must read state truthfully), not a reason to slow the game. If every run should do this, move it into the pipeline's guide.
+- **Refs:** docs/live-run-notes.md (odyssey-02 stretch 1), D-555.
+
+### D-557 · 2026-12-09 · rom:seaglass: odyssey-02 is a continuation (retry) of odyssey-01 for the story
+- **By:** user (treat the second run as a continuation/retry of the first so the story can be aligned), claude (the frame)
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** odyssey-02's run.json carries `continues: odyssey-01-6`, a `note` and a `story_frame`, as odyssey-01-5 and -01-6 did (D-304, D-305, D-327). Unlike those, the retry starts from NEW GAME, so nothing carries over in play: rules, encounters and deaths are counted afresh. Story frame (claude's pick, the user may change it): Odysseus retells his voyage at the Phaeacian court (Odyssey books 9-12), the same journey from the start with the same crew where the encounters allow. The player narrates in that frame. Metadata and narration only: no rule or code change.
+- **Why:** the comic writer must read odyssey-01 → -01-5 → -01-6 → -02 as one story, and the retry needs a reason in the story for starting over.
+- **Cost if wrong / revisit when:** if the user picks another frame, add an entry and change `story_frame`; the narration already logged stays as it was.
+- **Refs:** roms/seaglass-3.0-b9f4d332/runs/odyssey-02/run.json (git-ignored), D-555, D-305.
+
+### D-558 · 2026-12-09 · rom:seaglass: odyssey-02 is volume 2, "second draft" told by Brito (supersedes D-557's frame)
+- **By:** user (D-557's Phaeacian frame is off; ask the comic writer), comic session (the frame and the voice, a proposal for the user to confirm)
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** Supersedes D-557's story frame and its `continues`. odyssey-02's run.json now has `continues: odyssey-01-5`: the comic's canon is odyssey-01 to Tate & Liza plus odyssey-01-5 to the Maxie wipe (volume 1); odyssey-01-6 is not canon. Frame "second draft": Brito refuses the wipe as the ending, calls it a first draft and starts again as the same cat in the same Littleroot house with the same cast list; only he remembers the first edition, so each returning name is a fresh Pokémon he names the same anyway. The player narrates as Brito (first person, posh understatement, epic captions undercut in the same line, at most one "the first one" callback per scene, no trainer name, no myth plot, no rules talk, no despair). Narration only: no rule or code change.
+- **Why:** the Phaeacian frame made Odysseus the teller and laid a myth over the run, against the comic brief (Brito tells the run as it happened).
+- **Cost if wrong / revisit when:** the comic session marked it a proposal; if the user changes it, add an entry and update `story_frame`. Narration logged before the change (plain, and a few lines in the D-557 frame) stays.
+- **Refs:** roms/seaglass-3.0-b9f4d332/runs/odyssey-02/run.json (git-ignored), D-557, D-305.
+
+### D-559 · 2026-12-09 · rom:seaglass: odyssey-02 names follow the species; the log stays exact for the story
+- **By:** user
+- **Scope:** rom:seaglass-3.0-b9f4d332
+- **Decision:** Supersedes D-555's area-based name preference. In odyssey-02 a catch of a species (family) the first Odyssey attempt had reuses that Pokémon's name, whatever the area; a new species gets a new Odyssey name, unique in the run. Never a reason to bend an encounter rule. And the run log must be as exact as possible: every `narrate` line true to what happened (species, nickname, move, level, place, outcome, order), nothing invented, guessed or told ahead; a wrong line gets a short correction line.
+- **Why:** the log is the comic writer's source; the "second draft" frame (D-558) needs the same names on the same Pokémon.
+- **Cost if wrong / revisit when:** a species caught twice (Tentacool had Ajax and Nereus) takes the first name, then the second.
+- **Refs:** D-555, D-558.
+
+### D-560 · 2026-12-09 · Every stretch prompt carries all play knowledge: the guide plus the whole lessons board
+- **By:** user
+- **Scope:** general
+- **Decision:** The player always starts from all play knowledge: it reads help("rules") and help("strategy") (the pipeline's guide of best practices and folded-in lessons, D-347) at the start of every stretch, and the stretch prompt carries the ROM's whole `player-lessons.md`, never a subset picked by the controller for the stretch's areas.
+- **Why:** odyssey-02 stretch 1's prompt carried only the board lines up to Petalburg; the controller's trimming risks dropping a general lesson that sits on the ROM board. Repeats are pruned in the board itself, not per prompt.
+- **Cost if wrong / revisit when:** the board grows long (~300 lines); when it does, fold its general lines into help("strategy") instead of trimming prompts.
+- **Refs:** docs/handover.md section 3, D-347, D-214, docs/live-run-notes.md (odyssey-02 stretch 1).
+
 ### D-561 · 2026-12-09 · A catch's nickname checks the foe party read before typing (604, 608)
 - **By:** claude (fix asked for by the user through the run's supervising session)
 - **Scope:** general
@@ -5169,6 +5217,22 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** a trapped refusal that lands somewhere other than the action menu waits the full 300 frames before reporting. Revisit if a ROM's fade runs longer than that.
 - **Refs:** pipeline/battle/switch.py, tests/test_actor_switch.py, D-567.
 
+### D-569 · 2026-12-10 · The level cap applies before a boss battle, not during it
+- **By:** user
+- **Scope:** general
+- **Decision:** the level cap is checked before the boss battle starts. A Pokémon that goes over the cap during that boss battle (from its own KOs or shares) is fine: it fights on, and nothing is benched for it. Outside the capped boss battle the rule is unchanged: over the cap means `bench`.
+- **Why:** odyssey-02 stretch 16: Aeolus went 42 → 43 mid-battle against Tate & Liza (cap 42) and the rules did not say whether that counted (note 696). The user ruled it allowed.
+- **Cost if wrong / revisit when:** none for the tools as they are (they never stopped it). A future hard stop on over-cap levels (note 668) must exempt the capped boss battle itself.
+- **Refs:** docs/live-run-notes.md notes 696 and 717.
+
+### D-570 · 2026-12-10 · Trainer names that arrive one call late are left as they are
+- **By:** user
+- **Scope:** general
+- **Decision:** no fix for note 654. When two trainers share a party, battle_start may carry no name; battle_info names the trainer one call later from the battle text, and that is enough.
+- **Why:** the name always arrives (six cases in odyssey-02, every one named by battle_info); the user ruled the gap harmless.
+- **Cost if wrong / revisit when:** a reader that uses battle_start alone (a story skill, check-log) shows an unnamed trainer; revisit if one of them needs the name there.
+- **Refs:** docs/live-run-notes.md notes 654, 664, 686, 692, 702, 724; pipeline/run/recorder.py `_trainer_by_party`.
+
 ### D-571 · 2026-12-10 · Over the cap is a warning on every tool result, never a refusal
 - **By:** user (soft enforcement, 2026-12-10)
 - **Scope:** general
@@ -5186,3 +5250,21 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** `extra="forbid"` on the model (its error does not list the real parameter names); a check in the compact wrapper (it only sees already-validated arguments).
 - **Cost if wrong / revisit when:** relies on SDK internals (`_tool_manager.get_tool`, `fn_metadata.arg_model`, present in both `mcp.server.fastmcp` and `mcp.server.mcpserver`); an SDK upgrade that changes them fails at import rather than skipping the check. Revisit on such an upgrade.
 - **Refs:** pipeline/mcp_server.py (`_refuse_unknown_args`), tests/test_mcp_unknown_args.py, live-run note 674.
+
+### D-573 · 2026-12-10 · KO labels do not hedge for a trainer's healing items
+- **By:** user
+- **Scope:** general
+- **Decision:** battle_preview's `ko` labels stay pure damage numbers. They do not hedge for a trainer that may heal first; `trainer_items` already lists the items, and weighing them is the player's judgement (play and game knowledge), not tool logic.
+- **Why:** odyssey-02 note 725: Archie's Super Potion went before a "guaranteed OHKO" Discharge on a 33 HP Breloom. Whether a trainer heals is known only in hindsight.
+- **Alternatives:** a "unless the trainer heals first" hedge on KO labels while trainer_items lists healing (rejected by the user).
+- **Cost if wrong / revisit when:** players keep committing to a KO a trainer heals out of; the answer is a board lesson, not code.
+- **Refs:** docs/live-run-notes.md notes 715, 725, 726; tools-rom-independent-no-logic.
+
+### D-581 · 2026-12-12 · Story and run material stays out of git
+- **By:** user (relayed by the comic-posting session: "nothing story- or run-specific on git, the repo is public"); claude (the exact list)
+- **Scope:** general
+- **Decision:** `.gitignore` adds `roms/*/runs/`, `roms/*/stories.yaml`, `docs/stories/*/` and `docs/live-run-notes.md`. The 74 tracked paths under them (run-001, the run-m5* and vanilla-live-1 test runs, both `stories.yaml`) leave the index with `git rm --cached` and stay on disk. Tracked: code, tests (`tests/fixtures/story/` is fixture data, matched only from the root), the story skills, `docs/stories/README.md`, ROM profiles, extracted data and the ROM wikis.
+- **Why:** run logs and stories are personal play material, not pipeline data. No code or test reads the tracked runs or `stories.yaml` from the repo (tests build their own in tmp dirs).
+- **Alternatives:** keep the test runs tracked as examples: rejected, they are runs like any other.
+- **Cost if wrong / revisit when:** a fresh clone has no run or `stories.yaml` until one is made (`nuz new-run` writes both). User, same day: `docs/live-run-notes.md` is untracked too (ignored), and the odyssey comic rulings D-574 to D-580 moved out of this log into the local-only `docs/stories/odyssey/decisions.md`, where the comic's decisions are kept from now on (the ids D-574 to D-580 stay taken). The files leave the index going forward; they stay in git history.
+- **Refs:** .gitignore, docs/stories/README.md.

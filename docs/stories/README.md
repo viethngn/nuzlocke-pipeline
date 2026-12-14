@@ -1,7 +1,7 @@
 # Stories
 
-Each story the story skills write lives in its own folder, `docs/stories/<story-id>/`. Story folders are authored
-text, so they are tracked in git (ROMs, saves and states stay out, as everywhere).
+Each story the story skills write lives in its own folder, `docs/stories/<story-id>/`. Story folders stay local:
+they are git-ignored (the repo is public; D-581), as are run folders and each ROM's `stories.yaml`.
 
 A story folder holds:
 - `brief.md`: the author's brief. Start from `.claude/skills/story-beats/resources/brief-template.md`; a made-up
