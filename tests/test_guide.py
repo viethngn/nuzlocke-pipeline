@@ -385,3 +385,7 @@ def test_strategy_does_not_restate_a_cap_rule_the_briefing_contradicts():
 def test_removed_running_habit_leaves_set_running_in_the_field_details():
     assert not any("set_running" in h for h in guide.HABITS)
     assert "set_running" in str(guide.TOPICS["field"])
+
+
+def test_habits_ask_for_an_episode_goodbye():
+    assert any("badge" in h and "`narrate`" in h and "next stream" in h for h in guide.HABITS)
