@@ -3,13 +3,22 @@ name = "nuzlocke-pipeline"
 version = "0.1.0"
 description = "Python + Lua pipeline for Claude playing Pokemon GBA ROM hacks in mGBA"
 requires-python = ">=3.12"
-dependencies = ["mcp", "pyyaml"]
+dependencies = [
+    "fastapi>=0.168.1",
+    "mcp",
+    "obsws-python>=1.8.1",
+    "pyyaml",
+    "uvicorn>=0.54.0",
+]
 
 [project.scripts]
 nuz = "pipeline.cli:main"
 
 [dependency-groups]
-dev = ["pytest"]
+dev = [
+    "httpx>=0.29.0",
+    "pytest",
+]
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14.0"]
