@@ -5295,3 +5295,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** manual stop only; one stream per play session; the overlay following the story's next run.
 - **Cost if wrong / revisit when:** a misread badge would stop a stream early (badge events come from the rules engine's flag reads); short segments may be paired later.
 - **Refs:** docs/superpowers/specs/2026-12-15-m7-p1-twitch-overlay-design.md
+
+### D-585 · 2026-12-15 · M7 P1 build rulings
+- **By:** claude (while executing the plan)
+- **Scope:** milestone M7
+- **Decision:** (1) While an episode trigger waits for its goodbye, a `goal_start` of any tool but `advance_dialog` shows the end card at once with no goodbye (play moved on); the next `goal_start` hides it. (2) The area card keys the current area on the event's top-level `town` (map_enter names inside caves, e.g. "<cave>: building (door at x,y)", miss the encounter's area name; 11 of 439 encounters on the last won run). (3) The goal line shows a target only when it is a string with a letter, never a map id. (4) The reducers keep private memory under `_pids` / `_keep`; the server strips every `_` key before sending. (5) `websockets` is a dependency: plain uvicorn answers WebSocket upgrades with 404 without it (TestClient does not show this). (6) A failed OBS stop is not retried for the same card (one log line). (7) The goodbye habit fits the guide's 12,000-character budget by trimming wording in six other habit lines; each still says what its tool's result holds.
+- **Why:** (1)-(3) found by replaying real logs: old runs have no goodbye, so "the next narration" could be the next episode's. (5) found by a real socket in the server check.
+- **Cost if wrong / revisit when:** a player that narrates after a heal would get a card without its goodbye; doubles show one action line and no damage rows (a `shortcut:` in card.py).
+- **Refs:** pipeline/ui/, pipeline/guide.py

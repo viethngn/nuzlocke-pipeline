@@ -9,6 +9,7 @@ dependencies = [
     "obsws-python>=1.8.1",
     "pyyaml",
     "uvicorn>=0.54.0",
+    "websockets>=17.4",
 ]
 
 [project.scripts]
