@@ -192,3 +192,36 @@ def test_broken_state_json_keeps_last_view(tree):
         with c.websocket_connect("/ws") as ws:
             view = _recv_until(ws, lambda v: v["last_id"] == "e000016")
     assert [m["nickname"] for m in view["team"]] == ["Pebble", "Gust"]
+
+
+def test_bad_event_is_skipped_and_overlay_keeps_going(tree, capsys):
+    from pipeline.ui import card
+    from pipeline.ui.view import species_lookup
+    bad = {"id": "e900001", "type": "encounter", "data": None, "stream_safe": True}
+    with pytest.raises(Exception):  # the reducer really does raise on this event
+        card.update({}, bad, species_lookup(FIX / "sprites.json"))
+    _, run, _ = tree
+    app = _app(tree)
+    with TestClient(app) as c:
+        _ready(app)
+        with c.websocket_connect("/ws") as ws:
+            ws.receive_json()
+            _append(run, bad)
+            _append(run, _narration("e900002", "Still going."))
+            view = _recv_until(ws, lambda v: v["last_id"] == "e900002")
+    assert view["feed"][-1]["text"] == "Still going."
+    assert "e900001" in capsys.readouterr().out
+
+
+def test_bad_state_party_is_skipped(tree, capsys):
+    _, run, _ = tree
+    app = _app(tree)
+    with TestClient(app) as c:
+        _ready(app)
+        (run / "state.json").write_text('{"party": null}')
+        time.sleep(0.05)  # a few polls over the bad state
+        _append(run, _narration("e000016", "Still here."))
+        with c.websocket_connect("/ws") as ws:
+            view = _recv_until(ws, lambda v: v["last_id"] == "e000016")
+    assert [m["nickname"] for m in view["team"]] == ["Pebble", "Gust"]
+    assert "state.json" in capsys.readouterr().out

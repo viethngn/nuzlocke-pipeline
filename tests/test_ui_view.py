@@ -137,3 +137,10 @@ def test_apply_returns_new_dict_and_keeps_card_and_end():
     after = apply(view, events()[2], SP)
     assert view["team"] == [] and after is not view
     assert after["card"] == view["card"] and after["end"] is None
+
+
+def test_goal_area_slug_reads_as_words():
+    for target, shown in (("route-121", "Route 121"), ("mossdeep-city", "Mossdeep City"),
+                          ("Dewford Town", "Dewford Town")):
+        view = apply(fresh(), ev("goal_start", {"tool": "travel_to", "args": {"place": target}}), SP)
+        assert view["header"]["goal"] == f"travel to {shown}"

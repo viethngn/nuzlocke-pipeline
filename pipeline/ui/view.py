@@ -1,6 +1,7 @@
 """Overlay view reducer: run events (and live state.json) -> the small view the page draws (M7 P1)."""
 import copy
 import json
+import re
 from pathlib import Path
 from typing import Callable
 
@@ -90,6 +91,8 @@ def apply(view: dict, event: dict, species: Species) -> dict:
         if tool in GOAL_TOOLS:
             target = next((v for k in ("place", "target", "town", "item")  # a map id like "16.4" is no target
                            if isinstance(v := args.get(k), str) and any(c.isalpha() for c in v)), None)
+            if target and re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", target):  # area slug -> "Route 121"
+                target = " ".join(w.capitalize() for w in target.split("-"))
             head["goal"] = f"{tool.replace('_', ' ')} {target}" if target else tool.replace("_", " ")
     elif kind == "catch":
         head["caught"] += 1

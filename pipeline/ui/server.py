@@ -47,9 +47,18 @@ def create_app(rom_id: str, run_id: str, *, replay: bool = False, speed: float =
     def reduce(ev: dict, now: float, live_started: bool) -> None:
         if ev.get("stream_safe") is False:
             return
-        v = apply(s["view"], ev, sp)
-        v["card"] = card.update(v["card"], ev, sp)
-        s["ep"], s["view"] = episode.on_event(s["ep"], v, ev, now, sp, live_started)
+        try:  # one malformed event must not kill the background task
+            v = apply(s["view"], ev, sp)
+            v["card"] = card.update(v["card"], ev, sp)
+            s["ep"], s["view"] = episode.on_event(s["ep"], v, ev, now, sp, live_started)
+        except Exception as e:
+            print(f'overlay: skipped {ev.get("id") if isinstance(ev, dict) else "event"} ({type(e).__name__})')
+
+    def merge_state(state: dict) -> None:
+        try:
+            s["view"] = with_state(s["view"], state, sp)
+        except Exception as e:
+            print(f"overlay: skipped state.json ({type(e).__name__})")
 
     async def broadcast() -> None:
         out = _public(s["view"])
@@ -69,13 +78,13 @@ def create_app(rom_id: str, run_id: str, *, replay: bool = False, speed: float =
             reduce(ev, clock(), live_started=False)
         state = tail.read_state()
         if state is not None:
-            s["view"] = with_state(s["view"], state, sp)
+            merge_state(state)
         while True:
             for ev in tail.read_new():
                 reduce(ev, clock(), live_started=True)
             state = tail.read_state()
             if state is not None:
-                s["view"] = with_state(s["view"], state, sp)
+                merge_state(state)
             s["ep"], s["view"] = episode.tick(s["ep"], s["view"], clock())
             if stopper is not None:
                 stopper.check(episode.card_shown_at(s["ep"]), clock())
