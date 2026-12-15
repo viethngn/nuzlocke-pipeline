@@ -5268,3 +5268,30 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** keep the test runs tracked as examples: rejected, they are runs like any other.
 - **Cost if wrong / revisit when:** a fresh clone has no run or `stories.yaml` until one is made (`nuz new-run` writes both). User, same day: `docs/live-run-notes.md` is untracked too (ignored), and the odyssey comic rulings D-574 to D-580 moved out of this log into the local-only `docs/stories/odyssey/decisions.md`, where the comic's decisions are kept from now on (the ids D-574 to D-580 stay taken). The files leave the index going forward; they stay in git history.
 - **Refs:** .gitignore, docs/stories/README.md.
+
+### D-582 · 2026-12-15 · Stream on Twitch first; the overlay only shows, it does not talk to Twitch
+- **By:** user
+- **Scope:** milestone M7
+- **Decision:** M7 P1 targets Twitch. YouTube comes later as a second OBS output (a multistream plugin or Restream), with the same overlay. P1 has no Twitch integration: no chat bot, no title updates, no clips, no Twitch keys.
+- **Why:** the audience for AI-plays-Pokémon streams is on Twitch; Twitch allows simulcasting, so YouTube costs no rework. Chat commands wait until real streams show what viewers ask for.
+- **Alternatives:** YouTube first (better discovery and archive); simulcast from day one; chat commands and title updates in P1.
+- **Cost if wrong / revisit when:** adding YouTube is an OBS setting; a chat bot is a separate step.
+- **Refs:** docs/superpowers/specs/2026-12-15-m7-p1-twitch-overlay-design.md
+
+### D-583 · 2026-12-15 · M7 P1 overlay: server builds the view, Svelte only draws
+- **By:** claude (user approved the design)
+- **Scope:** milestone M7
+- **Decision:** `uv run nuz ui <rom> <run> [--auto-stop] [--replay [--speed]]`: a FastAPI server reads the run's `events.jsonl`, `state.json` and `run.json`, reduces them to a small view (run header, team bar, decision card, reasoning feed, end card) and pushes the whole view over one WebSocket; a Svelte page draws it over the OBS capture of mGBA. Replay builds the team from the log's party snapshots, since `state.json` holds only the latest state. The decision card shows only the foe now out, never a trainer's listed team. The feed keeps narration, reasoned decisions except battle turns (they go on the card) and the busy kinds (step, interact, party_order, press_buttons, advance_dialog, answer_prompt), and catch, evolution, badge, death and run_end lines. Events with `stream_safe: false` never reach the page.
+- **Why:** event logic stays in Python and is tested with pytest; the view is small, so no diffs; a reconnect gets the full view. A full run has ~1,450 reasoned decisions, too many to read on stream.
+- **Alternatives:** forward raw events to the page (logic untested in TypeScript); plain HTML without a build (D-071 chose Svelte).
+- **Cost if wrong / revisit when:** a feed too quiet or too busy on real streams: change the kept kinds.
+- **Refs:** docs/superpowers/specs/2026-12-15-m7-p1-twitch-overlay-design.md
+
+### D-584 · 2026-12-15 · One stream per badge, ended with a goodbye and an automatic stop
+- **By:** user (one stream per gym; a proper goodbye; auto stop); claude (the end card, 60 s fallback, 45 s hold)
+- **Scope:** milestone M7, general
+- **Decision:** a stream covers one badge segment. A `badge` or `run_end` event ends the episode: the play guide asks the agent to narrate a sign-off (the episode, who carried it, who fell, what is next, see you next stream) and stop for the episode; the overlay shows a full-screen end card once that narration arrives (or 60 s after the trigger); with `--auto-stop` the server stops the OBS stream 45 s later through obs-websocket, with the password from `OBS_WS_PASSWORD` (never stored). Live mode shows the card only for a trigger that arrives while it runs; replay shows each card for 10 s and never stops a stream.
+- **Why:** the agent plays for hours unattended; a stream must not end abruptly or run on idle. The last won Seaglass run's segments took 0.9-4.0 h of play each, a good stream length and under YouTube's 12 h archive limit.
+- **Alternatives:** manual stop only; one stream per play session; the overlay following the story's next run.
+- **Cost if wrong / revisit when:** a misread badge would stop a stream early (badge events come from the rules engine's flag reads); short segments may be paired later.
+- **Refs:** docs/superpowers/specs/2026-12-15-m7-p1-twitch-overlay-design.md
