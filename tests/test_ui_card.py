@@ -84,22 +84,58 @@ def test_reason_from_preceding_battle_turn_decision():
     assert card["reason"] is None
 
 
-def test_foe_from_decision_enemy():
-    card = run([trainer_start(), bt_decision(), turn({"move": 0})])
-    assert card["foe"]["species"] == "Magikarp" and card["foe"]["level"] == 7 and card["foe"]["hp_pct"] == 100
-    assert card["ours"]["nickname"] == "Kestrel" and card["ours"]["hp"] == 30 and card["ours"]["max_hp"] == 41
+def party_start(party=None, opponent=None):
+    return ev("battle_start", {"kind": "trainer",
+                               "party": party or [{"personality": 111, "species": 258, "level": 10, "hp": 30,
+                                                   "max_hp": 30}],
+                               "opponent": opponent or [{"species": 252, "level": 9}, {"species": 263, "level": 11}]})
+
+
+HP = {"you": "21/30", "foe": "9/18"}
+
+
+def mon_turn(hits, active=111, hp=HP, action=None):
+    return turn(action or {"move": 0}, preview={**PREVIEW, "hp": hp}, active=active, hits=hits)
+
+
+def test_trainer_turn_foe_and_hp_from_turn():
+    card = run([party_start(), mon_turn([{"side": "you", "attacker": "Pebble", "target": "Treecko"}])])
+    assert card["ours"]["nickname"] == "Pebble" and card["ours"]["hp"] == 21 and card["ours"]["max_hp"] == 30
+    assert card["foe"]["species"] == "Treecko" and card["foe"]["level"] == 9 and card["foe"]["hp_pct"] == 50
+    shown = json.dumps({k: v for k, v in card.items() if k != "_keep"})
+    assert "Zigzagoon" not in shown and "/263." not in shown
+
+
+def test_foe_switch_shows_new_foe_once_named():
+    card = run([party_start(), mon_turn([{"side": "you", "attacker": "Pebble", "target": "Treecko"}]),
+                mon_turn([{"side": "foe", "attacker": "Foe Zigzagoon", "target": "Pebble"}], hp={"you": "15/30",
+                                                                                                  "foe": "20/20"})])
+    assert card["foe"]["species"] == "Zigzagoon" and card["foe"]["level"] == 11 and card["foe"]["hp_pct"] == 100
+    assert card["ours"]["nickname"] == "Pebble" and card["ours"]["hp"] == 15
+
+
+def test_turn_without_foe_name_keeps_previous_foe():
+    card = run([party_start(), mon_turn([{"side": "you", "attacker": "Pebble", "target": "Treecko"}]),
+                mon_turn([], hp={"you": "21/30", "foe": "6/18"})])
+    assert card["foe"]["species"] == "Treecko" and card["foe"]["level"] == 9 and card["foe"]["hp_pct"] == 33
+    assert card["ours"]["nickname"] == "Pebble"
 
 
 def test_non_move_actions_are_one_line():
-    start = [trainer_start(), bt_decision()]
+    start = [party_start([{"personality": 111, "species": 258, "level": 9, "hp": 30, "max_hp": 41},
+                          {"personality": 222, "species": 263, "level": 8, "hp": 25, "max_hp": 25}]),
+             bt_decision()]
+    out = [{"side": "you", "attacker": "Kestrel", "target": "Treecko"}]
     cases = [({"switch": 1}, "switch to Bramble"), ({"run": True}, "ran"),
              ({"ball": "Poké Ball"}, "threw Poké Ball"), ({"item": "Potion"}, "used Potion")]
     for action, text in cases:
-        card = run(start + [turn(action)])
+        card = run(start + [mon_turn(out, action=action)])
         assert card["action"] == text
         assert [r["move"] for r in card["rows"]] == ["Tackle", "Water Gun"]
         assert not any(r["chosen"] for r in card["rows"])
-    assert run(start + [turn({"switch": 1})])["ours"]["nickname"] == "Bramble"
+    switched = mon_turn([{"side": "foe", "attacker": "Foe Treecko", "target": "Bramble"}], active=222,
+                        action={"switch": 1})
+    assert run(start + [switched])["ours"]["nickname"] == "Bramble"
 
 
 def test_battle_end_back_to_area():
