@@ -6,6 +6,7 @@
     {"nickname": "Gust", "species": "Taillow", "icon": null, "level": 18, "hp": 20, "max_hp": 47, "status": "par"},
     {"nickname": "Driftwood", "species": "Lotad", "icon": null, "level": 17, "hp": 7, "max_hp": 44, "status": null},
     {"nickname": "Tide", "species": "Wingull", "icon": null, "level": 16, "hp": 39, "max_hp": 39, "status": null},
+    {"nickname": "Moss", "species": "Shroomish", "icon": null, "level": 14, "hp": null, "max_hp": null, "status": null},
     {"nickname": "Kelp", "species": "Zigzagoon", "icon": null, "level": 15, "hp": 0, "max_hp": 42, "status": null}
   ],
   "card": {

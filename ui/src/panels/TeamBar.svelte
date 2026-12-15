@@ -7,13 +7,15 @@
 
 <section class="panel">
   {#each team.slice(0, 6) as m (m.nickname)}
-    <div class="slot" class:fainted={m.hp <= 0}>
+    <div class="slot" class:fainted={m.hp != null && m.hp <= 0}>
       <Sprite icon={m.icon} size={64} alt={m.species} />
       <div class="info">
         <div class="name">{m.nickname}</div>
         <div class="label sub">Lv {m.level}{#if m.status}<span class="status">{m.status}</span>{/if}</div>
-        <HpBar hp={m.hp} max={m.max_hp} />
-        <div class="label hp">{m.hp}/{m.max_hp}</div>
+        {#if m.hp != null && m.max_hp != null}
+          <HpBar hp={m.hp} max={m.max_hp} />
+          <div class="label hp">{m.hp}/{m.max_hp}</div>
+        {/if}
       </div>
     </div>
   {/each}

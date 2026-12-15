@@ -14,7 +14,7 @@
         <div class="side">
           <Sprite icon={card.ours.icon} size={56} alt={card.ours.species} />
           <div><div class="name">{card.ours.nickname}</div><div class="label sub">Lv {card.ours.level}</div>
-            <HpBar hp={card.ours.hp} max={card.ours.max_hp} /></div>
+            {#if card.ours.hp != null && card.ours.max_hp != null}<HpBar hp={card.ours.hp} max={card.ours.max_hp} />{/if}</div>
         </div>
       {/if}
       {#if card.foe}

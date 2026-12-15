@@ -27,7 +27,7 @@
 </section>
 
 <style>
-  section { position: absolute; inset: 0; background: #0b1020; display: flex; flex-direction: column;
+  section { position: absolute; inset: 0; background: #0b1020; z-index: 10; display: flex; flex-direction: column;
     align-items: center; justify-content: center; gap: 24px; text-align: center; font-size: 24px; }
   .ep { font-size: 32px; color: #8fd3ff; }
   .result { font-size: 64px; }

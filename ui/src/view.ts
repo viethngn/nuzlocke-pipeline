@@ -3,8 +3,8 @@ export interface Member {
   species: string;
   icon: string | null;
   level: number;
-  hp: number;
-  max_hp: number;
+  hp: number | null;
+  max_hp: number | null;
   status: string | null;
 }
 
