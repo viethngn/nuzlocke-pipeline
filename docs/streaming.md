@@ -3,12 +3,15 @@
 One stream per gym badge. The agent plays in mGBA, `nuz ui` draws the overlay, OBS puts both on Twitch.
 
 ## OBS scene
-1. Add a **macOS Screen Capture** source in window mode, pick the mGBA window. Size 1440×960, position 0,0. Set the scale filter to **Point** (keeps pixels sharp).
+1. Add a **macOS Screen Capture** source with method **Window**, and pick the mGBA game window (title starts "mGBA - "), not the app or the display: app capture shows every mGBA window, including the Scripting console. Set the scale filter to **Point** (keeps pixels sharp).
+   - Scale it into the 1440×960 game area: Edit Transform, bounding box 1440×960, position 0,0, scale to inner bounds. Crop the window title bar (56 px on a Retina screen, 28 on others); that leaves exactly 3:2.
+   - Keep the mGBA window uncovered while live (on its own screen or desktop, or at least on top). macOS lets mGBA stop redrawing a fully covered window, and OBS then shows a frozen frame while the game runs on.
+   - After each mGBA restart, pick the window again in the source's properties (the window id changes).
 2. Add a **Browser** source on top: URL `http://localhost:8765/overlay`, width 1920, height 1080.
 3. Add an **Application Audio Capture** source for mGBA (game sound).
 
 ## Twitch output
-Settings → Output → Advanced: encoder **Apple VT H.264**, rate control **CBR**, bitrate about **6000 kbps**, keyframe interval **2 s**. Video: 1920×1080 at 60 fps.
+Settings → Output → Advanced: encoder **Apple VT H.264**, rate control **CBR**, bitrate about **6000 kbps**, keyframe interval **2 s**. Video: 1920×1080 at 60 fps. Set both the canvas and the output resolution to 1920×1080 (Settings → Video).
 
 ## Start order
 First time only: `npm --prefix ui ci && npm --prefix ui run build`
@@ -29,6 +32,9 @@ Lets the pipeline stop the stream for you, 45 seconds after the end card shows.
 3. Start the overlay with `uv run nuz ui <rom> <run> --auto-stop`.
 
 If OBS cannot be reached, it says why and does nothing else. Without `--auto-stop`, wait for the end card and the goodbye, leave it up about 30 seconds, then press Stop Streaming.
+
+## Test without going live
+Press **Start Recording** instead of Start Streaming. The overlay works the same. `--auto-stop` only stops a stream, not a recording.
 
 ## Rehearse
 `uv run nuz ui <rom> <run> --replay` plays a finished run back through the overlay (each end card shows 10 seconds), with no game running. Use it to check the scene before going live.

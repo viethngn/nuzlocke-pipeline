@@ -47,13 +47,18 @@ def _say(view: dict, event: dict, kind: str, text: str, mood=None) -> None:
     view["feed"] = (view["feed"] + [{"id": event["id"], "kind": kind, "text": text, "mood": mood}])[-FEED_MAX:]
 
 
+def _no_map(src: dict, xy_key: str) -> bool:
+    # shortcut: map 0.0 at tile 0,0 means no map loaded yet, upgrade if a hack lets the player stand there
+    return list(src.get("map") or []) == [0, 0] and list(src.get(xy_key) or []) == [0, 0]
+
+
 def apply(view: dict, event: dict, species: Species) -> dict:
     if event.get("stream_safe") is False:
         return view
     view = copy.deepcopy(view)
     view["last_id"] = event.get("id")
     head, data, kind = view["header"], event.get("data") or {}, event.get("type")
-    if event.get("town") or event.get("map_name"):
+    if (event.get("town") or event.get("map_name")) and not _no_map(event, "xy"):
         head["area"] = event.get("town") or event.get("map_name")
 
     if kind == "narration":
@@ -128,6 +133,6 @@ def with_state(view: dict, state: dict, species: Species) -> dict:
     if "level_cap" in state:
         head["cap"] = state["level_cap"]
     head["cap_lifted"] = bool(state.get("level_cap_lifted"))
-    if state.get("area_name"):
+    if state.get("area_name") and not _no_map(state, "pos"):
         head["area"] = state["area_name"]
     return view

@@ -144,3 +144,21 @@ def test_goal_area_slug_reads_as_words():
                           ("Dewford Town", "Dewford Town")):
         view = apply(fresh(), ev("goal_start", {"tool": "travel_to", "args": {"place": target}}), SP)
         assert view["header"]["goal"] == f"travel to {shown}"
+
+
+def test_no_area_before_a_map_loads():
+    view = apply(fresh(), ev("narration", {"text": "hi"}, map=[0, 0], xy=[0, 0], map_name="Seaside Town"), SP)
+    assert view["header"]["area"] is None
+    view = apply(view, ev("narration", {"text": "hi"}, i=2, map=[1, 4], xy=[6, 5], town="Seaside Town"), SP)
+    assert view["header"]["area"] == "Seaside Town"
+
+
+def test_map_zero_elsewhere_is_a_real_area():
+    view = apply(fresh(), ev("narration", {"text": "hi"}, map=[0, 0], xy=[10, 12], map_name="Seaside Town"), SP)
+    assert view["header"]["area"] == "Seaside Town"
+
+
+def test_state_before_a_map_loads_keeps_no_area():
+    state = {"map": [0, 0], "pos": [0, 0], "area_name": "Seaside Town"}
+    assert with_state(fresh(), state, SP)["header"]["area"] is None
+    assert with_state(fresh(), {**state, "pos": [3, 4]}, SP)["header"]["area"] == "Seaside Town"

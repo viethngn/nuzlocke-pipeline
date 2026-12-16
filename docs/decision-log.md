@@ -5303,3 +5303,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** (1)-(3) found by replaying real logs: old runs have no goodbye, so "the next narration" could be the next episode's. (5) found by a real socket in the server check.
 - **Cost if wrong / revisit when:** a player that narrates after a heal would get a card without its goodbye; doubles show one action line and no damage rows (a `shortcut:` in card.py).
 - **Refs:** pipeline/ui/, pipeline/guide.py
+
+### D-586 · 2026-12-17 · Overlay header shows no area before a map loads; streaming setup rules
+- **By:** claude (from a real OBS test on macOS)
+- **Scope:** general
+- **Decision:** (1) The header takes an event's `town`/`map_name`, or `state.json`'s `area_name`, only when the map is loaded: map `[0, 0]` at tile `[0, 0]` means none (memory reads zero before a save loads, and map 0.0 is a real town, so the map alone is no test). (2) Streaming setup: capture the mGBA game window with macOS Screen Capture method Window (not the app: it shows the Scripting console), crop the title bar (56 px Retina, 28 otherwise) to leave 3:2 and scale it into the 1440×960 game area, keep the window uncovered while live (a covered window stops redrawing and OBS freezes), pick the window again after each mGBA restart, canvas and output 1920×1080, and test with Start Recording.
+- **Why:** title screen and new-game intro showed a town name before any game was loaded; the other rules were found in the OBS test.
+- **Cost if wrong / revisit when:** a hack that lets the player stand on tile 0,0 of map 0.0 would hide the area there (a `shortcut:` in view.py).
+- **Refs:** pipeline/ui/view.py, docs/streaming.md
