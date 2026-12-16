@@ -1,0 +1,6 @@
+{"frame": 9000, "mode": "overworld", "map": [0, 17], "area": "0.17", "area_name": "Route 102",
+ "party": [
+  {"species": 258, "species_name": "Mudkip", "nickname": "Pebble", "level": 14, "hp": 30, "max_hp": 41, "status": 0},
+  {"species": 263, "species_name": "Zigzagoon", "nickname": "Gust", "level": 12, "hp": 33, "max_hp": 33, "status": 0}
+ ],
+ "badges": 1, "level_cap": 21, "level_cap_lifted": true, "last_event_id": "e000015"}

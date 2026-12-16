@@ -1,0 +1,150 @@
+"""Decision card reducer: the battle card (our mon, the foe out now, the turn's numbers, the reason) and the area card."""
+from __future__ import annotations
+
+from typing import Callable
+
+Species = Callable[[int], tuple[str, str | None]]
+
+# Plain view keys, plus "_keep": reducer memory the page ignores (encounters by area, last party, the pending decision).
+_SKIP_ACTIONS = ("advance", "answer", "evolution")  # dialogue turns: nothing decided, card unchanged
+
+
+def update(card: dict, event: dict, species: Species) -> dict:
+    keep = dict(card.get("_keep") or {"encounters": {}, "party": [], "next": None})
+    kind, data = event.get("type"), event.get("data") or {}
+    if kind == "battle_start":
+        foe = None
+        if data.get("kind") == "wild" and data.get("opponent"):  # a trainer's list is its whole team: never shown
+            o = data["opponent"][0]
+            foe = _mon(species, o.get("species"), level=o.get("level"), hp_pct=None)
+        # the trainer's opponent list stays in "_keep" (stripped before sending): only the mon now out is shown
+        return {"mode": "battle", "ours": None, "foe": foe, "rows": [], "action": None, "foe_max": None,
+                "reason": None, "_keep": {**keep, "next": None, "party_start": data.get("party") or [],
+                                          "opponent": data.get("opponent") or [], "active": None, "nicks": {}}}
+    if kind == "battle_end":
+        return _area_card(keep.get("area"), keep)
+    if kind == "map_enter":
+        keep["area"] = event.get("town") or data.get("name")
+        return card if card.get("mode") == "battle" else _area_card(keep["area"], keep)
+    if kind in ("encounter", "encounter_end", "catch"):
+        keep["encounters"] = _encounters(keep["encounters"], event, species)
+        if kind == "encounter":
+            keep["area"] = event.get("town") or data.get("area_name") or keep.get("area")
+        if card.get("mode") == "battle":
+            return {**card, "_keep": keep}
+        return _area_card(keep.get("area"), keep)
+    if card.get("mode") != "battle":
+        return card
+    if kind == "decision" and data.get("kind") == "battle_turn":
+        state = (data.get("context") or {}).get("state") or {}
+        keep["party"] = state.get("party") or keep["party"]
+        keep["next"] = {"reason": data.get("reason")}
+        return {**card, "_keep": keep}
+    if kind == "turn":
+        return _turn(card, data, keep, species)
+    return card
+
+
+def _turn(card: dict, data: dict, keep: dict, species: Species) -> dict:
+    action = data.get("action") or {}
+    if any(k in action for k in _SKIP_ACTIONS):
+        return card
+    nxt, keep["next"] = keep.get("next") or {}, None
+    party = keep.get("party") or []
+    preview = data.get("preview") or {}
+    mine, picks = preview.get("mine") or [], []
+    if not isinstance(mine, list):  # shortcut: doubles (mine/theirs by seat) show only the ordered moves, no rows
+        for o in action.get("orders") or []:
+            seat = mine.get(o.get("pos")) or []
+            if isinstance(o.get("move"), int) and o["move"] < len(seat):
+                picks.append(seat[o["move"]].get("move"))
+        mine = []
+    rows = [{"move": r.get("move"), "min": None if r.get("status") else r.get("minPct"),
+             "max": None if r.get("status") else r.get("maxPct"), "ko": r.get("ko"), "chosen": i == action.get("move")}
+            for i, r in enumerate(mine)]
+    theirs = preview.get("theirs") if isinstance(preview.get("theirs"), list) else []
+    maxes = [r["maxPct"] for r in theirs if r.get("maxPct") is not None]
+    hp = preview.get("hp") or {}
+    pid = data.get("active") or keep.get("active")
+    nicks = keep["nicks"] = dict(keep.get("nicks") or {})
+    ours_nick, foe_name, target = None, None, None
+    for h in data.get("hits") or []:  # last hit wins: who is out after the turn
+        mine_name, theirs_name = (h.get("attacker"), h.get("target")) if h.get("side") == "you" else \
+            (h.get("target"), h.get("attacker")) if h.get("side") == "foe" else (None, None)
+        if mine_name and theirs_name and mine_name != theirs_name:  # skip self-targeted moves
+            ours_nick, foe_name = mine_name, theirs_name
+    text = None
+    if "switch" in action:
+        i = action["switch"]
+        target = party[i].get("nick") if isinstance(i, int) and 0 <= i < len(party) else None
+        target = target or (ours_nick if data.get("active") else None)
+        text = f"switch to {target}" if target else "switch"
+    elif "run" in action:
+        text = "ran"
+    elif "ball" in action:
+        text = f"threw {action['ball']}"
+    elif "item" in action:
+        text = f"used {action['item']}"
+    elif "orders" in action:
+        text = " / ".join(m for m in picks if m) or None
+    elif "forget" in action:
+        text = f"forgot {action['forget']}" if action["forget"] else "kept its moves"
+    starts = keep.get("party_start") or []
+    p = next((m for m in starts if m.get("personality") == pid), None) or (starts[0] if starts and not pid else None)
+    ours = card.get("ours")
+    if p:
+        keep["active"] = pid = p.get("personality")
+        if ours_nick:
+            nicks[str(pid)] = ours_nick
+        name, icon = species(p.get("species"))
+        ours = {"nickname": nicks.get(str(pid)) or name, "species": name, "icon": icon, "level": p.get("level"),
+                "hp": p.get("hp"), "max_hp": p.get("max_hp")}
+    if ours:
+        a, b = _hp(hp.get("you"))
+        ours = {**ours, "hp": a, "max_hp": b} if b else ours
+    foe = card.get("foe")
+    if foe_name:
+        bare = foe_name.removeprefix("Foe ").removeprefix("Wild ")
+        o = next((o for o in keep.get("opponent") or [] if species(o.get("species"))[0] == bare), None)
+        if o:
+            foe = _mon(species, o.get("species"), level=o.get("level"), hp_pct=None)
+    if foe:
+        a, b = _hp(hp.get("foe"))
+        foe = {**foe, "hp_pct": round(100 * a / b)} if b else foe
+    return {"mode": "battle", "ours": ours, "foe": foe, "rows": rows, "action": text,
+            "foe_max": max(maxes) if maxes else None, "reason": nxt.get("reason"), "_keep": keep}
+
+
+def _encounters(encs: dict, event: dict, species: Species) -> dict:
+    encs, data = dict(encs), event["data"]
+    if event["type"] == "encounter":
+        name, icon = species(data.get("species"))
+        encs[data.get("area_id")] = {"id": event.get("id"), "area": event.get("town") or data.get("area_name"), "species": name,
+                                     "icon": icon, "outcome": "open", "nickname": None}
+        return encs
+    for aid, e in encs.items():
+        if e["id"] == data.get("encounter"):
+            if event["type"] == "catch":
+                encs[aid] = {**e, "outcome": "caught", "nickname": data.get("nickname")}
+            elif e["outcome"] != "caught":
+                encs[aid] = {**e, "outcome": data.get("outcome")}
+    return encs
+
+
+def _area_card(area: str | None, keep: dict) -> dict:
+    enc = next((e for e in keep["encounters"].values() if e["area"] == area), None)
+    shown = {k: enc[k] for k in ("species", "icon", "outcome", "nickname")} if enc else None
+    return {"mode": "area", "area": area, "encounter": shown, "_keep": {**keep, "area": area}}
+
+
+def _mon(species: Species, sid, **extra) -> dict:
+    name, icon = species(sid) if sid is not None else (None, None)
+    return {"species": name, "icon": icon, **extra}
+
+
+def _hp(text) -> tuple[int | None, int | None]:
+    try:
+        a, b = str(text).split("/")
+        return int(a), int(b)
+    except (ValueError, AttributeError):
+        return None, None

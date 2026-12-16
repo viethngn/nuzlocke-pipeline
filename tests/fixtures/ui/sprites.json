@@ -1,0 +1,5 @@
+{"pokemon": {
+  "258": {"name": "Mudkip", "icon": ["icons/mudkip/icon-0.png"]},
+  "263": {"name": "Zigzagoon", "icon": ["icons/zigzagoon/icon-0.png"]},
+  "252": {"name": "Treecko", "icon": ["icons/treecko/icon-0.png"]}
+}}
