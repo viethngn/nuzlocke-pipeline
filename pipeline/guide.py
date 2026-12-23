@@ -722,7 +722,7 @@ TOPICS: dict[str, dict] = {
                               "reachable tile in front of her; an `interact` refusal at the nurse (door_ahead, "
                               "facing_unknown, tiles_unread) or interrupted/moved comes back as itself with its hint; "
                               "failed/no_heal_prompt: talking to her opened no choice "
-                              "prompt (`text_seen`). Refused (rule_blocked, nothing pressed) while a dead Pokemon is in the"
+                              "prompt (`text_seen`) and healed no hurt member. Refused (rule_blocked, nothing pressed) while a dead Pokemon is in the"
                               " party, since the nurse would revive it. After done/healed it saves: `saved: true`, or"
                               " `saved: false` with `save: {status, reason, hint}` (a failed save never fails the "
                               "heal). failed/nurse_blocked: an object stands on every reachable tile in front of the "

@@ -139,13 +139,16 @@ VOL_END: tuple[CP, ...] = (
 SIDE: tuple[CP, ...] = (
     P("side_start", "spikes", "spikes were scattered all around", "Spikes were scattered all around",
       who="line", not_=("poison",)),
+    P("side_start", "spikes", "spikes were scattered on the ground", None, who="line", not_=("poison",)),
     P("side_start", "toxic_spikes", "poison spikes were scattered", "Poison Spikes were scattered all",
       who="line"),
     P("side_start", "stealth_rock", "pointed stones float in the air", "Pointed stones float in the air",
       who="line"),
     P("side_start", "sticky_web", "a sticky web spreads out", "A sticky web spreads out on the",
       who="line"),
+    P("side_start", "sticky_web", "a sticky web has been laid out", None, who="line"),
     P("side_start", "steelsurge", "sharp-pointed steel floats", "Sharp-pointed steel floats", who="line"),
+    P("side_start", "steelsurge", "sharp-pointed pieces of steel started floating", None, who="line"),
     P("side_end", "spikes", "spikes disappeared from the ground", "spikes disappeared from\\nthe ground",
       who="line", not_=("poison",)),
     P("side_end", "toxic_spikes", "poison spikes disappeared", "poison spikes disappeared", who="line"),
@@ -153,6 +156,7 @@ SIDE: tuple[CP, ...] = (
     P("side_end", "sticky_web", "sticky web has disappeared", "sticky web has disappeared from",
       who="line"),
     P("side_end", "steelsurge", "sharp steel disappeared", "sharp steel disappeared from", who="line"),
+    P("side_end", "steelsurge", "pieces of steel surrounding", None, who="line", also=("disappeared",)),
     P("clear_hazard", "spikes", "blew away spikes!", "blew away\\nspikes!", who="fo"),
     P("clear_hazard", "toxic_spikes", "blew away toxic spikes!", "blew away\\nToxic Spikes!", who="fo"),
     P("clear_hazard", "sticky_web", "blew away sticky web!", "blew away\\nSticky Web!", who="fo"),
@@ -172,12 +176,15 @@ SIDE: tuple[CP, ...] = (
     P("side_end", "swamp", "swamp around", "The swamp around", who="line", also=("disappeared",)),
     P("side_start", "gmax_vine_lash", "team got trapped with vines!", "team got trapped\\nwith vines!",
       who="line", turns=4),
+    P("side_start", "gmax_vine_lash", "pokémon got trapped with vines!", None, who="line", turns=4),
     P("side_start", "gmax_cannonade", "caught in a vortex of water!", "caught\\nin a vortex of water!",
       who="line", turns=4),
     P("side_start", "gmax_wildfire", "team was surrounded by flames!", "team was surrounded\\nby flames!",
       who="line", turns=4),
+    P("side_start", "gmax_wildfire", "pokémon were surrounded by fire!", None, who="line", turns=4),
     P("side_start", "gmax_volcalith", "team was surrounded by rocks!", "team was surrounded\\nby rocks!",
       who="line", turns=4),
+    P("side_start", "gmax_volcalith", "pokémon became surrounded by rocks!", None, who="line", turns=4),
 )
 
 # -- field-wide
@@ -208,6 +215,7 @@ FIELD: tuple[CP, ...] = (
 # state; the ROM gives every such move one effect (EFFECT_SEMI_INVULNERABLE), so only this line tells them apart.
 HIDDEN: tuple[CP, ...] = (
     P("hidden", "underground", "dug a hole!", "dug a hole!"),
+    P("hidden", "underground", "burrowed its way under the ground!", None),
     P("hidden", "air", "flew up high!", "flew\\nup high!"),
     P("hidden", "air", "sprang up!", "sprang up!"),
     P("hidden", "underwater", "hid underwater!", "hid\\nunderwater!"),
