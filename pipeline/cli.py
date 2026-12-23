@@ -307,7 +307,11 @@ def cmd_tables(args: argparse.Namespace) -> int:
                             *(("tm_moves",) if from_layout(prof) else ())) if n not in found]
     # keep what `extract` added to a table (items.fields, teachableLearnset, evidence) that a fresh find lacks
     prof.rom_tables = {**prof.rom_tables, **{n: _merge_table(prof.rom_tables.get(n), t) for n, t in found.items()}}
+    from pipeline.rom.fishing_task import record_fishing
+    no_fishing = record_fishing(prof, rom)
     save_profile(prof)
+    if no_fishing:
+        print(f"fishing messages (sFirstTextPrinter, gTasks) pending: {no_fishing}", file=sys.stderr)
     for name, t in found.items():
         named = f" ({t['named']} named)" if "named" in t else ""
         print(f"{name}: addr {t['addr']} stride {t['stride']} count {t['count']}{named}")

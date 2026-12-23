@@ -11,6 +11,7 @@ from __future__ import annotations
 from pipeline.exec.menus import BRIDGE_ERRORS, MenuError
 from pipeline.exec.navigator import _DIRS
 from pipeline.exec.result import goal_result
+from pipeline.state.reader import EWRAM_END, EWRAM_START
 from pipeline.world import behaviors as B
 
 RODS = {"old_rod": "Old Rod", "good_rod": "Good Rod", "super_rod": "Super Rod"}
@@ -19,7 +20,7 @@ BITE, ON_HOOK = "a bite", ("on the hook", "landed a")
 NO_BITE = (("not even a nibble", "no_nibble"), ("got away", "got_away"))
 CAST_FRAMES = 900                  # polls (one emulator frame each) between USE and the end of a cast
 TURN_HOLD, TURN_RELEASE = 2, 8
-PRINTERS, PRINTER_SIZE = 32, 0x24   # gTextPrinters: one entry per window
+PRINTERS, PRINTER_SIZE = 32, 0x24   # gTextPrinters: one entry per window; the most printers followed in a list
 
 
 def rod_key(name: str | None) -> str | None:
@@ -51,9 +52,32 @@ class FishingMixin:
         import struct
         sym = self.profile.symbols.get("gTextPrinters")
         if sym is None:
-            return None
+            return self._listed_printers()
         raw = self.client.read(sym.addr, PRINTERS * PRINTER_SIZE)
         return tuple(struct.unpack_from("<I", raw, i * PRINTER_SIZE)[0] for i in range(PRINTERS))
+
+    def _listed_printers(self):
+        """``_printer_ptrs`` where the printers are a linked list (1.15.2 on: ``sFirstTextPrinter``): the ones alive now in
+        list order, then zeros. The game frees a printer when its message ends, so its text goes with it."""
+        head, tp = self.profile.symbols.get("sFirstTextPrinter"), self.profile.layouts.get("TextPrinter")
+        if head is None or not tp:
+            return None
+        out, at = [], int.from_bytes(self.client.read(head.addr, 4), "little")
+        while len(out) < PRINTERS and at % 4 == 0 and EWRAM_START <= at <= EWRAM_END - tp["next"] - 4:
+            raw = self.client.read(at, tp["next"] + 4)
+            out.append(int.from_bytes(raw[tp["current_char"]:tp["current_char"] + 4], "little"))
+            at = int.from_bytes(raw[tp["next"]:tp["next"] + 4], "little")
+        return tuple(out + [0] * (PRINTERS - len(out)))
+
+    def _bite_waits(self) -> bool:
+        """The fishing task is at a step that waits for A on "Oh! A bite!" (profile layouts.Fishing; rom/fishing_task.py)."""
+        f, tasks = self.profile.layouts.get("Fishing"), self.profile.symbols.get("gTasks")
+        if not f or tasks is None:
+            return False
+        raw, size = self.client.read(tasks.addr, f["tasks"] * f["task_size"]), f["task_size"]
+        return any(int.from_bytes(t[:4], "little") == f["task_func"] and t[f["active"]]
+                   and int.from_bytes(t[f["step"]:f["step"] + 2], "little") in f["bite_steps"]
+                   for t in (raw[i:i + size] for i in range(0, len(raw), size)))
 
     def _rom_string(self, ptr: int) -> str | None:
         from pipeline.rom.charmap import decode_text
@@ -83,10 +107,13 @@ class FishingMixin:
         reach gStringVar4): ``gTextPrinters`` (stride 0x24) holds each window's current-character pointer into the string.
         The printers keep their last text after it is gone, so only the pointer(s) that CHANGED since the cast began count:
         the message is the string of the printer that moved last. A move to a non-ROM string (the dots, built in RAM)
-        clears it, so each later "Oh! A bite!" reads as new. gStringVar4 is the fallback (dialogue uses it)."""
+        clears it, so each later "Oh! A bite!" reads as new. gStringVar4 is the fallback (dialogue uses it).
+        With listed printers the bite text has none (it is drawn at once, from the stack): the fishing task's step says it."""
         cur = self._printer_ptrs()
         if cur is None:
             return d.message()
+        if "gTextPrinters" not in self.profile.symbols and self._bite_waits():
+            return "oh! a bite!"
         prev = getattr(self, "_pp", None) or cur
         if cur != prev:
             self._pt = " ".join(t for i in range(PRINTERS) if cur[i] != prev[i] and (t := self._rom_string(cur[i])))
@@ -187,10 +214,12 @@ class FishingMixin:
             else:
                 for text, why in NO_BITE:
                     if text in msg:
+                        # a string right after other data in the ROM reads with that data before it
+                        said = msg[max(msg.find("it got away"), msg.find("not even a nibble"), 0):]
                         end = self._end_cast(d)
                         if not end and self._state().mode == "battle":       # a later bite replaced the end text
                             return res("done", "battle", self._battle_state(), "a wild battle started", bite=True, **extra)
-                        return res("done", "no_bite", self._state(), msg, cast=why, bite=bitten, **extra) if end else \
+                        return res("done", "no_bite", self._state(), said, cast=why, bite=bitten, **extra) if end else \
                             res("interrupted", "menu_desync", self._state(), "the end text did not close", **extra)
             if i % 4 == 3 and self._state().mode == "battle":
                 return res("done", "battle", self._battle_state(), "a wild battle started", bite=True, **extra)
