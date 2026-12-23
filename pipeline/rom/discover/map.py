@@ -165,13 +165,16 @@ def step_objects(c: EmuClient, out: Found, pos: tuple[int, int] | None = None) -
     px, py = pos if pos is not None else _player_pos_from_symbols(c, out)
     ew = snapshot(c, (EWRAM,))[EWRAM[0]]
     players = find_player_object(ew, px, py)
-    if len(players) != 1:
+    arrays = {find_object_events(ew, q): q for q in players}   # array -> its player object
+    if len(players) > 1:   # the player's own struct read 4 bytes late can pass too: keep those in a slot array
+        arrays.pop(None, None)
+    if len(arrays) != 1:
         for name in OBJECT_SYMBOLS:
             out.pending[name] = (f"player-object candidates for ({px},{py}) "
-                                 f"{[hex(a) for a in players]}")
+                                 f"{[hex(q) for q in players]}"
+                                 + (f"; 16-slot arrays around them {[hex(b) for b in arrays]}" if players else ""))
         return False
-    p = players[0]
-    a = find_object_events(ew, p)
+    (a, p), = arrays.items()
     if a is None:
         for name in OBJECT_SYMBOLS:
             out.pending[name] = (f"player object at 0x{p:08X} found but no unique 16-slot "
