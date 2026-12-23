@@ -5385,3 +5385,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the linker moves statics and drops their literals, 1.15.2 clears only part of a removed object, and Heart & Soul rewords its prompts.
 - **Cost if wrong / revisit when:** the slot check is slightly looser on every ROM (the array must still be unique); the PC step takes four more memory snapshots.
 - **Refs:** pipeline/rom/discover/map.py, field_menus.py, pc_storage.py, learn_move.py.
+
+### D-596 · 2026-12-24 · The onboarding brief: the screen a question is about stays open
+- **By:** claude (from the live Heart & Soul onboarding)
+- **Scope:** milestone M6, general
+- **Decision:** the brief says that a step asks several questions in a row, each to a fresh agent, and that the screen a question is about must still be open when it is answered.
+- **Why:** at "Is the bag showing the POKé BALLS pocket right now?" the agent looked, answered yes and closed the bag, following the rule to leave no menu open. The step then read an empty screen and found nothing.
+- **Cost if wrong / revisit when:** an agent may now leave a menu open that a question did not mean; the step then refuses and says so.
+- **Refs:** pipeline/autoboard/brief.md, pipeline/rom/discover/battle.py (step_bag).

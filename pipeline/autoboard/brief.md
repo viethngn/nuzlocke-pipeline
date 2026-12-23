@@ -26,6 +26,9 @@ Tools:
   ...?", cancel the learn).
 - Before answering, leave the game as the question asks, with no unrelated prompt or menu open (finish or close any
   battle prompt you started).
+- One step asks several questions in a row, each to a fresh agent, and presses keys itself in between. A screen the
+  question is about (e.g. "Is the bag showing ...?") must still be open when you answer: look with `screenshot`, change
+  only what the question says, never close or reopen it.
 
 New Game settings (difficulty, options, randomizers): take the hack's defaults or its "recommended" preset, and list
 every choice you made in your answer.
