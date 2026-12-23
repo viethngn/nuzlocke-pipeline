@@ -142,7 +142,7 @@ def test_flags_step_in_progress_and_signature_passed(tmp_path, monkeypatch):
     path = tmp_path / "discovery.json"
     seen = {}
 
-    def flags(c, ask, out, sig, item_flags):
+    def flags(c, ask, out, sig, item_flags, profile=None):
         seen["sig"], seen["items"] = sig, item_flags
         out.add("sb1.flags", 0x13C0, 300, "sig")
         return True
