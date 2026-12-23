@@ -153,6 +153,27 @@ def test_a_step_that_asked_is_not_run_again_in_the_attempt(tmp_path, monkeypatch
     assert len(got) == 2                     # one run per attempt: the agent already set the state for its question
 
 
+@pytest.mark.parametrize("prereq", ["party", "saveblock2"])
+@pytest.mark.parametrize("how", [{"pending": "nothing there"}, {"fail": "the bridge went away"}])
+def test_a_failed_prerequisite_stops_the_pass(tmp_path, monkeypatch, prereq, how):
+    steps = [{"command": f"nuz discover {ROM_ID} --only {s}", "when": "in the overworld"} for s in (prereq, "flags")]
+    fake_diagnose(monkeypatch, [rep([tool("bag", False)], steps)])
+    got = fake_discover(monkeypatch, **how)
+    c = ctx(fake_agent(tmp_path))
+    assert driver.phase_doctor(c) is False
+    assert [only for only, _ in got] == [{prereq}] * 2 and c.state.attempts == {f"doctor:{prereq}": 2}
+    assert c.state.notes[-1].startswith(f"doctor: stopped, `{prereq}` has no attempts left")
+
+
+def test_steps_after_the_prerequisites_run_once_those_are_done(tmp_path, monkeypatch):
+    names = ["party", "saveblock2", "flags"]
+    steps = [{"command": f"nuz discover {ROM_ID} --only {s}", "when": "in the overworld"} for s in names]
+    fake_diagnose(monkeypatch, [rep([tool("bag", False)], steps), rep([tool("bag", True)])])
+    got = fake_discover(monkeypatch)
+    assert driver.phase_doctor(ctx(fake_agent(tmp_path))) is True
+    assert [only for only, _ in got] == [{n} for n in names]
+
+
 def test_unverified_items_never_block(tmp_path, monkeypatch):
     State(ROM_ID, done=["static", "launch", "intro", "discover", "story_order"]).save()
     monkeypatch.setattr(driver, "identify", lambda p: None)

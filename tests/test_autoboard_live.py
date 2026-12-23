@@ -95,6 +95,26 @@ def test_flag_signature_from_profile_bases():
     assert json.loads((paths.rom_dir(ROM_ID) / "flag_signature.json").read_text()) == sig
 
 
+def test_flag_signature_from_the_engine_data_unless_the_profile_has_ids():
+    engine = "pokeemerald-expansion 1.15.2"
+    (paths.rom_dir(ROM_ID) / "engine_patch.json").write_text(json.dumps(
+        {"engine": engine, "mechanics": {"system_flags": 0x900, "badge01_flag": 0x880, "num_badges": 16}}))
+    own = {"flag_bases": {"system_flags": 0x700, "trainer_flags_start": 0x500}, "badge_flags": [0x701, 0x702]}
+    for mechanics, got, badges in (({}, 0x900, list(range(0x880, 0x890))), (own, 0x700, [0x701, 0x702])):
+        save_profile(Profile(rom_id=ROM_ID, sha1="0" * 40, base="E", layout="expansion",
+                             mechanics={"engine": engine, **mechanics}))
+        sig = live.flag_signature(ROM_ID)
+        assert (sig["set"], sig["clear"], sig["badge_flags"]) == ([got], badges, badges)
+        (paths.rom_dir(ROM_ID) / "flag_signature.json").unlink()
+
+
+@pytest.mark.parametrize("engine", ["pokeemerald-expansion 1.9.3", "pokeemerald-expansion 1.12.0"])
+def test_flag_signature_never_guesses_ids_for_an_engine_without_them(engine):
+    save_profile(Profile(rom_id=ROM_ID, sha1="0" * 40, base="E", layout="expansion",
+                         mechanics={"engine": engine, "badge_flags": [0x867]}))      # the badges alone do not do
+    assert live.flag_signature(ROM_ID) is None
+
+
 def test_flag_signature_unknown_ids_is_none():
     save_profile(Profile(rom_id=ROM_ID, sha1="0" * 40, base="E", layout="vanilla"))
     assert live.flag_signature(ROM_ID) is None
