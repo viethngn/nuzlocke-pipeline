@@ -262,7 +262,8 @@ def _addr(off: int) -> int:
     return EWRAM[0] + off if off < EWRAM[1] else 0x03000000 + off - EWRAM[1]
 
 
-def step_pc_storage(c: EmuClient, out: Found, rom: RomImage | None, places: list | None = None) -> bool:
+def step_pc_storage(c: EmuClient, out: Found, rom: RomImage | None, places: list | None = None,
+                    profile=None) -> bool:
     missing = [n for n in NEEDS if n not in out.symbols]
     if "overworld" not in out.mode_signatures:
         missing.append("mode_signatures.overworld")
@@ -289,7 +290,7 @@ def step_pc_storage(c: EmuClient, out: Found, rom: RomImage | None, places: list
     data = rom.bytes_at(ROM_BASE, len(rom))
     notes: dict = {}
     try:
-        ok = _drive(c, out, d, data, notes)
+        ok = _drive(c, out, d, data, notes, profile)
     finally:
         back = _back_out(d)
     if not back:
@@ -337,7 +338,7 @@ def _select(d: _Drv, entries: list[str], text: str, what: str) -> bool:
     return True
 
 
-def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, notes: dict) -> bool:
+def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, notes: dict, profile=None) -> bool:
     lay: dict = out.layouts.setdefault("PCStorage", {})
     # 1. the PC and its menu --------------------------------------------------------------------------
     d.tap("A", 60)
@@ -401,7 +402,7 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, notes: dict) -> bool:
     horiz, vert = d.cycle("Right", "Left", 1), d.cycle("Down", "Up", 6)
     both = sorted(horiz & vert)
     # the real malloc heap (its block headers: gHeap sits at EWRAM start on vanilla, elsewhere on an expansion ROM)
-    heads = heap_headers(snapshot(c, EWRAM_IWRAM)[EWRAM[0]])
+    heads = heap_headers(snapshot(c, EWRAM_IWRAM)[EWRAM[0]], profile)
     heap = (min(heads), max(h + 16 + size for h, (_, size) in heads.items())) if heads else (0, 0)
     pos_cands = [_addr(a) for a in both if not heap[0] <= _addr(a) < heap[1]]    # a static, not a heap struct copy
     tie: tuple[str, ...] = ()
@@ -413,29 +414,32 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, notes: dict) -> bool:
                                              + ", ".join(f"0x{_addr(a):08X}" for a in both[:8]))
         return False
     pos = pos_cands[0]
-    area = pos - 1
-    if c.read(area, 2) != bytes((0, 0)) or d.menu()["n"] < 1:
-        out.pending["sBoxCursorArea"] = f"the byte before the position (0x{area:08X}) is not 0 in the box (area 0, position 0 expected)"
+    if c.read(pos, 1)[0] != 0:
+        out.pending["sBoxCursorArea"] = f"the position (0x{pos:08X}) is not 0 at the box's first slot"
         return False
+    in_box = d.snap()
     d.tap("Up", STABLE_WAIT)
-    on_title = c.read(area, 2)
+    title = d.snap()
     d.tap("Right", STABLE_WAIT)
-    box1 = d.cur_box()
+    title1, box1 = d.snap(), d.cur_box()
     d.tap("Left", STABLE_WAIT)
     box0 = d.cur_box()
     d.tap("Down", STABLE_WAIT)
-    back = c.read(area, 1)[0]
-    if on_title[0] != 2 or back != 0 or box1 != box0 + 1:
+    back = d.snap()
+    # the area by what it does (0 in the box, 2 on the title, 0 back); beside the position as pret declares it when it is
+    # there, else (1.15.2: the linker moves statics) settled below by the party list's 1
+    areas = [_addr(i) for i, v in enumerate(zip(in_box, title, title1, back)) if v == (0, 2, 2, 0)]
+    areas = [pos - 1] if pos - 1 in areas else [a for a in areas if not heap[0] <= a < heap[1]]
+    if not areas or box1 != box0 + 1:
         out.pending["sBoxCursorArea"] = (f"Up from the first row did not give area 2 on the title, or the displayed box "
-                                         f"did not follow Right on it (area {on_title[0]}, back {back}, box {box0}->{box1})")
+                                         f"did not follow Right on it ({len(areas)} area byte(s), box {box0}->{box1})")
         return False
-    out.add("sBoxCursorArea", area, 1, f"byte before the position: 0 in the box, {on_title[0]} on the box title (Up from row 1)")
     out.add("sBoxCursorPosition", pos, 1, "follows Right/Left by 1 and Down/Up by 6 over "
             f"{CYCLES} cycles, steady when idle: 1 candidate (a cursor in the box)", *tie)
-    lay["areas"] = {"box": 0, "title": on_title[0]}
+    lay["areas"] = {"box": 0, "title": 2}
     lay["cols"] = 6
-    notes["cursor"] = (f"0x{area:08X} area, 0x{pos:08X} position: position +1 on Right, +6 on Down; area 0 in the box and "
-                       f"{on_title[0]} on the title; on the title Right/Left move the displayed box (storage struct byte 0: "
+    notes["cursor"] = (f"0x{pos:08X} position: +1 on Right, +6 on Down; area (sBoxCursorArea) 0 in the box and "
+                       f"2 on the title; on the title Right/Left move the displayed box (storage struct byte 0: "
                        f"{box0} -> {box1} -> {box0})")
     # 4. back to the main menu, then DEPOSIT POKéMON ------------------------------------------------------
     for _ in range(3):
@@ -452,11 +456,18 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, notes: dict) -> bool:
         out.pending["pc_storage"] = "DEPOSIT POKéMON did not open the box screen"
         return False
     c.advance(150)
-    a, p0 = c.read(area, 1)[0], c.read(pos, 1)[0]
-    if (a, p0) != (1, 0):
-        out.pending["pc_storage"] = f"deposit mode starts with area/position {a}/{p0}, expected 1/0 (the party list, slot 1)"
+    now, p0 = {a: c.read(a, 1)[0] for a in areas}, c.read(pos, 1)[0]
+    areas = [a for a in areas if now[a] == 1]
+    pret = pret_tiebreak(out.sha1, "sBoxCursorArea", areas)
+    areas, tie = ([pret[0]], (pret[1],)) if pret else (areas, ())
+    if len(areas) != 1 or p0 != 0:
+        out.pending["sBoxCursorArea"] = (f"deposit mode starts at the party list's slot 1 (area 1, position 0): position {p0}, "
+                                         f"{len(areas)} of {len(now)} area byte(s) read 1: "
+                                         + ", ".join(f"0x{a:08X}={v}" for a, v in list(now.items())[:8]))
         return False
-    lay["areas"]["party"] = a
+    out.add("sBoxCursorArea", areas[0], 1, f"0 in the box, 2 on the box title (Up from row 1), 0 back, 1 in deposit mode's party "
+            f"list; {len(now)} byte(s) did so before deposit mode", *tie)
+    lay["areas"]["party"] = 1
     # 5. the Pokémon menu on party slot 1 and its entry list -----------------------------------------------
     d.tap("A", 70)
     m = d.menu()

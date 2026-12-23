@@ -146,12 +146,12 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
     def s_pc_storage():     # self-driving at a Center PC: A on text-verified entries only, otherwise B
         if only is None:
             return False
-        return step_pc_storage(c, out, RomImage(rom_path) if rom_path is not None else None, places)
+        return step_pc_storage(c, out, RomImage(rom_path) if rom_path is not None else None, places, profile)
 
     def s_naming_screen():  # run with the keyboard open: moves, SELECT, one typed character per page; never confirms
         if only is None:
             return False
-        return step_naming_screen(c, out, RomImage(rom_path) if rom_path is not None else None)
+        return step_naming_screen(c, out, RomImage(rom_path) if rom_path is not None else None, profile)
 
     def s_mart():           # self-driving in front of a clerk: A on text-verified entries and the first item, never a YES
         if only is None:
