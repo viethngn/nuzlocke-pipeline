@@ -781,3 +781,18 @@ def test_condition_priors_are_the_expansion_header_bits():
     assert STATUS3_PRIORS["laser_focus"] == 1 << 29 and 1 << 31 not in STATUS3_PRIORS.values()
     assert STATUS3_PRIORS["leech_seed"] == 1 << 2 and STATUS3_PRIORS["aqua_ring"] == 1 << 28
     assert SIDE_PRIORS["spikes"] == 1 << 4
+
+
+@pytest.mark.parametrize("rom_id, size", [("t", 0x1C), ("pokemon-hns-79ee6df0", 0x20)])
+def test_step_bag_position_size_follows_the_engines_pockets(rom_id, size):
+    """1.15.2 has 5 pockets, Heart & Soul's patch of it 6 (Medicine)."""
+    out, tables = Found(), ItemTables()
+    tables.profile = Profile(rom_id=rom_id, sha1="", base="x", layout="expansion",
+                             mechanics={"engine": "pokeemerald-expansion 1.15.2"})
+    out.symbols["gSaveBlock1Ptr"] = Symbol(IW + 0x5D8C, 4, ["t"])
+    out.symbols["gSaveBlock2Ptr"] = Symbol(IW + 0x5D90, 4, ["t"])
+    out.symbols["gActionSelectionCursor"] = Symbol(ACT_CUR, 1, ["t"])
+    out.symbols["gMain"] = Symbol(BAG_GMAIN, 0x400, ["t"])
+    ask = lambda q: "y" if "POKé BALLS pocket" in q else (str(BALLS) if "POKé BALLs" in q else "")
+    assert step_bag(BagSim(), ask, tables, out), out.pending
+    assert out.symbols["gBagPosition"].size == size

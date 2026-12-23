@@ -4,7 +4,7 @@ import struct
 from pipeline.rom.charmap import encode_text
 from pipeline.rom.discover import EWRAM, IWRAM, Found
 from pipeline.rom.discover.field_menus import (
-    find_action_lists, find_player_avatar, step_field_menus, table_bases,
+    find_action_lists, find_player_avatar, step_avatar, step_field_menus, table_bases,
 )
 from pipeline.rom.profile import Symbol
 from pipeline.world.rom_image import ROM_BASE, RomImage
@@ -448,3 +448,40 @@ def test_avatar_without_a_turn_flash_says_to_retry_in_open_ground():
     msg = out.pending["gPlayerAvatar"]
     assert "0 candidates" in msg or "no candidate" in msg or "retry in open ground" in msg
     assert "free to turn in place" in msg and "retry in open ground" in msg
+
+
+# -- expansion 1.15.2: no literal names the start-menu list (section anchors); an avatar tie ------------------------
+def _exit_menu(literal: bool, copy: bool):
+    """The start menu ends with EXIT; ``literal``: the ROM names START_LIST; ``copy``: the same ids lie elsewhere too."""
+    texts = [t if t != "OPTION" else "EXIT" for t in START_TEXTS]
+    data = bytearray(make_rom(texts).bytes_at(ROM_BASE, 0x4000))
+    if not literal:
+        struct.pack_into("<I", data, LITERALS + 8, 0)
+    c, out = Sim(), found()
+    if copy:
+        c.ew[0x900:0x907] = bytes(c.start_ids)
+    step_field_menus(c, out, RomImage.from_bytes(bytes(data)))
+    return out
+
+
+def test_start_menu_list_is_pinned_by_exit_only_without_a_literal():
+    assert _exit_menu(literal=False, copy=False).symbols["sStartMenuActions"].addr == START_LIST
+    assert _exit_menu(literal=True, copy=True).symbols["sStartMenuActions"].addr == START_LIST     # the literal rule first
+    out = _exit_menu(literal=False, copy=True)
+    assert "sStartMenuActions" not in out.symbols and "2 candidate" in out.pending["sStartMenuActions"]
+
+
+FAR = EW + 0x30000
+
+
+class TwoAvatars(Sim):
+    def sync(self):
+        super().sync()
+        self.ew[FAR - EW:FAR - EW + 3] = self.ew[AVATAR - EW:AVATAR - EW + 3]
+
+
+@pytest.mark.parametrize("far, near, want", [(3, 1, FAR), (1, 3, AVATAR), (1, 1, AVATAR), (0, 0, AVATAR)])
+def test_avatar_tie_goes_to_the_rom_literals_then_to_the_one_after_the_objects(far, near, want):
+    c, out = TwoAvatars(), found()
+    assert step_avatar(c, out, struct.pack(f"<{far + near}I", *[FAR] * far, *[AVATAR] * near)), out.pending
+    assert out.symbols["gPlayerAvatar"].addr == want and "2 candidate(s)" in out.symbols["gPlayerAvatar"].evidence[0]

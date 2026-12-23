@@ -1,4 +1,7 @@
 import struct
+from types import SimpleNamespace
+
+import pytest
 
 from pipeline.rom.discover import Found
 from pipeline.rom.discover.flags import find_flag_array, find_money, step_flags
@@ -194,3 +197,19 @@ def test_step_flags_skip_at_ready_asks_no_pickup():
     c, out = Fake(_twice(_blob(), 0x700)), _out()
     step_flags(c, lambda q: asked.append(q) or ("skip" if "Type ready" in q else "3556"), out, SIG, ITEM_FLAGS)
     assert not any("pick up that item ball" in q for q in asked) and "sb1.flags" in out.pending
+
+
+@pytest.mark.parametrize("flags_at, asked, kept", [(0x198C, False, 0x198C), (0x300, True, None)])
+def test_step_flags_tie_goes_to_the_layouts_offset_when_it_matches(flags_at, asked, kept):
+    """Heart & Soul's SaveBlock1.flags is +0x198C, 304 bytes; a tie without it still asks for a pickup."""
+    prof = SimpleNamespace(rom_id="pokemon-hns-79ee6df0", layout="expansion",
+                           mechanics={"engine": "pokeemerald-expansion 1.15.2"})
+    out, qs = _out(), []
+    step_flags(Fake(_twice(_blob(flags_at), 0x700)), lambda q: qs.append(q) or ("skip" if "Type ready" in q else "3556"),
+               out, SIG, ITEM_FLAGS, prof)
+    assert any("Type ready" in q for q in qs) == asked
+    if kept is None:
+        assert "sb1.flags" not in out.symbols and "sb1.flags" in out.pending
+    else:
+        f = out.symbols["sb1.flags"]
+        assert (f.addr, f.size) == (kept, 304) and "sb1.flags" not in out.pending

@@ -153,8 +153,9 @@ PK_ADDR, BP_ADDR = 0x02000905, 0x02000900
 class BagShop(Shop):
     """Shop + a bag whose shown pocket (gBagPosition.pocket) moves on Right; ``pockets`` = {index: [item ids]}."""
 
-    def __init__(self, pockets, shown, cursor=None, scroll=None, **kw):
+    def __init__(self, pockets, shown, cursor=None, scroll=None, n=5, **kw):
         super().__init__(one_held=True, **kw)
+        self.n = n
         self.pockets, self.pocket, self.cursor, self.scroll = pockets, shown, cursor or {}, scroll or {}
 
     @property
@@ -162,16 +163,16 @@ class BagShop(Shop):
         return self.presses[self.presses.index("B") + 1:]
 
     def read(self, addr, n):
-        assert (addr, n) == (BP_ADDR, 0x1C), (hex(addr), n)       # struct BagPosition: pocket +5, cursor[5] +8, scroll[5] +18
-        raw = bytearray(0x1C)
+        assert (addr, n) == (BP_ADDR, 8 + 4 * self.n), (hex(addr), n)     # struct BagPosition: pocket +5, cursor[n] +8, scroll[n]
+        raw = bytearray(n)
         raw[5] = self.pocket
-        for k in range(5):
-            raw[8 + 2 * k], raw[18 + 2 * k] = self.cursor.get(k, 0), self.scroll.get(k, 0)
+        for k in range(self.n):
+            raw[8 + 2 * k], raw[8 + 2 * self.n + 2 * k] = self.cursor.get(k, 0), self.scroll.get(k, 0)
         return bytes(raw)
 
     def tap(self, key, wait=0):
         if key == "Right":
-            self.pocket = (self.pocket + 1) % 5
+            self.pocket = (self.pocket + 1) % self.n
         super().tap(key, wait)
 
 
@@ -183,6 +184,8 @@ def bag_drive(drive, monkeypatch):
     def run(g, pocket_symbol=True, bp_size=0x1C):
         import pipeline.state.bag as sbag
         names = {0: "Items", 1: "Poké Balls", 2: "TM/HM", 3: "Berries", 4: "Key Items"}
+        if g.n == 6:
+            names[5] = "Medicine"
         monkeypatch.setattr(sbag, "read_bag", lambda c, prof, items: {n: [{"id": i} for i in g.pockets.get(k, [])]
                                                                       for k, n in names.items()})
         out = Found()
@@ -254,3 +257,12 @@ def test_unreadable_cursor_is_pending_and_presses_nothing(bag_drive):
     g = BagShop({0: [3, 4]}, shown=0, offer=100)
     ok, out = bag_drive(g, bp_size=8)
     assert not ok and "too small" in out.pending["Mart.sell_divisor"] and g.sell_presses == []
+
+
+def test_six_pockets_read_the_last_pockets_row_and_all_are_tried(bag_drive):
+    g = BagShop({5: [3, 3, 4]}, shown=5, cursor={5: 1}, scroll={5: 1}, offer=100, n=6)     # row 2: ANTIDOTE 200 / 100
+    ok, out = bag_drive(g, bp_size=0x20)
+    assert ok and out.layouts["Mart"]["sell_divisor"] == 2 and g.sell_presses[0] == "A"
+    g = BagShop({}, shown=0, n=6)
+    ok, out = bag_drive(g, bp_size=0x20)
+    assert not ok and g.sell_presses == ["Right"] * 6
