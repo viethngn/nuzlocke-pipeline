@@ -141,7 +141,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
         return step_storage(c, out, layout)
 
     def s_field_menus():    # self-driving: START/B/Up/Down and A on text-matched entries only
-        return step_field_menus(c, out, RomImage(rom_path) if rom_path is not None else None)
+        return step_field_menus(c, out, RomImage(rom_path) if rom_path is not None else None, profile)
 
     def s_pc_storage():     # self-driving at a Center PC: A on text-verified entries only, otherwise B
         if only is None:
