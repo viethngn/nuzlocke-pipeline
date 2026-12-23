@@ -26,7 +26,7 @@ from pipeline.emu.client import EmuClient, KeyPress
 from pipeline.rom.charmap import decode_text, encode_text
 from pipeline.rom.discover.battle import UI_WAIT, _byte, _cands, _cycle, _tap
 from pipeline.rom.discover.core import (
-    EWRAM, IDLE_FRAMES, ROM_RANGE, Found, Snapshot, snapshot,
+    EWRAM, IDLE_FRAMES, ROM_RANGE, Found, Snapshot, literal_offsets, snapshot,
 )
 from pipeline.rom.discover.map import OBJ_SIZE, OBJ_SLOTS
 from pipeline.rom.symbols import pret_addrs, pret_tiebreak
@@ -130,13 +130,7 @@ def _ramp(d: bytes, i: int, n: int) -> bool:
 
 def _literal_refs(data: bytes, value: int) -> bool:
     """True if some 4-aligned u32 in the ROM equals ``value`` (a code literal-pool reference)."""
-    pat = struct.pack("<I", value)
-    i = data.find(pat)
-    while i != -1:
-        if i % 4 == 0:
-            return True
-        i = data.find(pat, i + 1)
-    return False
+    return next(literal_offsets(data, value), None) is not None
 
 
 def referenced_table_bases(data: bytes, text: str) -> list[int]:

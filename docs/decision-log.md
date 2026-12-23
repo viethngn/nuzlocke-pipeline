@@ -5327,3 +5327,37 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the intro runs before anything is discovered, so `dev_give_item` is always refused there. On Heart & Soul the first balls come after a long errand (two routes and a rival battle), and the agent stopped as stuck. No first-pass discover step (position to dialogue, field menus) needs balls; `battle_bag`, `bag` and `mart` do, and they run from the doctor loop, when the walk tools can read the game.
 - **Cost if wrong / revisit when:** on a ROM that gives balls at once this only moves the pickup later. If the agent still stops at the ball question, give the errand its own phase.
 - **Refs:** pipeline/autoboard/live.py (INTRO), pipeline/autoboard/brief.md, D-507, D-550.
+
+### D-589 · 2026-12-24 · `nuz sprites` on expansion 1.15.2: smol pics, plain palettes, offsets from the layout
+- **By:** claude
+- **Scope:** engine expansion 1.15.x, rom:pokemon-hns-79ee6df0
+- **Decision:** `decompress_at` picks LZ77 or smol by the header's mode nibble, as the engine's `DecompressDataWithHeaderWram` does. On a `from_layout` ROM, palettes are 16 plain colours, and the species, item and trainer pic offsets come from the layout plus the ROM's engine patch. The trainer pic table is still found by structure; its recorded address is the first entry's `frontPic`. A smol bitstream may end before the last symbol's state bits. 1.9.3 ROMs keep their finders and output.
+- **Why:** 1.15.2 stores pics as `.4bpp.smol` and palettes as raw `.gbapal`. Heart & Soul adds a field to `SpeciesInfo` that moves the icon and female fields by 4, and 11 of its 210 trainer pics end without the last state bits.
+- **Cost if wrong / revisit when:** a hack that changes these structs without an engine patch gets wrong sprites; an expansion version between 1.9.3 and 1.15.2 needs its palette format checked.
+- **Refs:** pipeline/rom/sprites/, scripts/gen_engine_data.py, roms/pokemon-hns-79ee6df0/engine_patch.json.
+
+### D-590 · 2026-12-24 · Guide text for a run with no items in battle
+- **By:** user (the rule: no item in battle; held items, and items before or after a fight, are fine; prepare more carefully and collect items), claude (wording)
+- **Scope:** general
+- **Decision:** with `battle.items_allowed: false` the briefing says what is still fine (`catch`, held items, items outside battle), that only moves, abilities and held items heal mid-fight, and to prepare before each trainer and collect items. The strategy lines are worded to hold under both settings. To stay inside the 12,000-character instructions budget, a few lines said elsewhere were trimmed; "Set is the game's own option" is now a first-time setup step only.
+- **Why:** the engine already refused the item, but the guide still told the player to keep potions for a boss fight.
+- **Alternatives:** a separate strategy topic per rule set (more text to keep in step).
+- **Cost if wrong / revisit when:** such a run has about 90 characters of budget left for a longer naming theme.
+- **Refs:** pipeline/guide.py.
+
+### D-591 · 2026-12-24 · Discovery finds the save pointer, party count and enemy party by what the ROM's code names
+- **By:** claude (from the live Heart & Soul onboarding)
+- **Scope:** general, engine expansion 1.15.x
+- **Decision:** (1) `gSaveBlock2Ptr` is tried at `gSaveBlock1Ptr` +4, then -4; the one whose name matches is kept. (2) With no count at party-3, the party is the valid struct with the most ROM literals (at least 1.5 times the next), and the count is a byte that a ROM function writes while naming only it and the party. (3) `gEnemyParty` also goes by ROM literals, no longer by distance from the party. Without a clear winner the step stays pending.
+- **Why:** 1.15.2 links these variables apart. +4 is `gPokemonStoragePtr` there, and the distance rule had recorded a stale struct as the enemy party.
+- **Alternatives:** any byte that shares a literal pool with the party (other battle variables share more pools than the count does); `guide.sym` (8 bytes off here, and a hint only, D-545).
+- **Cost if wrong / revisit when:** a build that inlines the counting function stays pending; `gEnemyParty` needs `gPlayerParty` first.
+- **Refs:** pipeline/rom/discover/m1.py, core.py, D-545.
+
+### D-592 · 2026-12-24 · Onboarding: nothing found is pending, a failed prerequisite ends the pass, flag ids come from engine data
+- **By:** claude (from the live Heart & Soul onboarding)
+- **Scope:** milestone M6, general
+- **Decision:** `party`, `saveblock2` and `battle` report pending with a reason when they find nothing. A doctor pass ends when `party` or `saveblock2` fails, and no agent call is spent on the steps after it. `flag_signature` takes the "Pokémon received" and badge flags from the engine data plus the ROM's patch on ROMs with their own engine files.
+- **Why:** "done" hid the failure, and about 15 agent calls went to steps that could not work. Only the vanilla seed filled the profile keys the signature read.
+- **Cost if wrong / revisit when:** a step that needs neither prerequisite waits too. One set flag is a weak signature (800 matches on Heart & Soul), so the agent still has to pick up an item ball.
+- **Refs:** pipeline/autoboard/driver.py, live.py, pipeline/rom/discover/runner.py.

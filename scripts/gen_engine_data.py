@@ -52,7 +52,11 @@ STRUCTS: dict[str, tuple[str, dict[str, str], dict[str, str]]] = {
         "base_stats": "baseHP", "types": "types", "catch_rate": "catchRate", "exp_yield": "expYield",
         "gender_ratio": "genderRatio", "growth_rate": "growthRate", "abilities": "abilities", "name": "speciesName",
         "level_up_learnset": "levelUpLearnset", "teachable_learnset": "teachableLearnset",
-        "evolutions": "evolutions"},
+        "evolutions": "evolutions", "front_pic": "frontPic", "back_pic": "backPic", "palette": "palette",
+        "shiny_palette": "shinyPalette", "icon_sprite": "iconSprite", "front_pic_female": "frontPicFemale",
+        "back_pic_female": "backPicFemale", "palette_female": "paletteFemale",
+        "shiny_palette_female": "shinyPaletteFemale", "icon_sprite_female": "iconSpriteFemale",
+        "icon_pal_index": "iconPalIndex"},
         {"abilities_count": "NUM_ABILITY_SLOTS", "abilities_width": _sz("SpeciesInfo", "abilities[0]"),
          "name_len": _sz("SpeciesInfo", "speciesName")}),
     "move": ("MoveInfo", {

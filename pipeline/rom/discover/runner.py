@@ -87,16 +87,18 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
     def s_saveblock2():
         if not have_sb1():
             return False
-        step_saveblock2(c, ask, out)
+        return step_saveblock2(c, ask, out) is not None
 
     def s_party():
-        st["party"] = step_party(c, ask, layout, out)
+        st["party"] = step_party(c, ask, layout, out, RomImage(rom_path) if rom_path is not None else None)
+        return st["party"] is not None
 
     def s_battle():
         party = st["party"]
         if "party" not in want and "gPlayerParty" in out.symbols:
             party = out.symbols["gPlayerParty"].addr
-        step_battle(c, ask, layout, party, out)
+        step_battle(c, ask, layout, party, out, RomImage(rom_path) if rom_path is not None else None)
+        return not out.pending.keys() & {"gMain", "gEnemyParty"}
 
     def s_map():
         if rom_path is None:

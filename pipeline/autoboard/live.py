@@ -14,8 +14,10 @@ from pipeline.dev import TEST_STORY
 from pipeline.emu.client import EmuClient
 from pipeline.launch.launch import _read_session, port_in_use, start
 from pipeline.rom.discover import discover
+from pipeline.rom.extract.scan import badge_flags, flag_bases
 from pipeline.rom.onboard import new_run
 from pipeline.rom.profile import ProfileError, load_profile
+from pipeline.rom.tables import from_layout
 from pipeline.run.context import _write_run_json, load_run_json, rules_hash
 from pipeline.run.saves import newest_state
 
@@ -131,20 +133,24 @@ def agent_ask(ctx, step: str, when: str | None = None):
 
 
 def flag_signature(rom_id: str) -> dict | None:
-    """roms/<id>/flag_signature.json, written from the profile's flag ids when absent: set the "Pokémon received"
+    """roms/<id>/flag_signature.json, written from the profile's flag ids (1.15.2 on: the engine data's, with the ROM's
+    patch, when the profile has none) when absent: set the "Pokémon received"
     system flag (SYSTEM_FLAGS + 0, set before the starter), clear every badge flag. None when those ids are unknown."""
     f = paths.rom_dir(rom_id) / "flag_signature.json"
     if f.exists():
         return json.loads(f.read_text())
     try:
-        m = load_profile(rom_id).mechanics or {}
+        prof = load_profile(rom_id)
     except ProfileError:
         return None
-    got, badges = (m.get("flag_bases") or {}).get("system_flags"), m.get("badge_flags")
+    m, engine = prof.mechanics or {}, from_layout(prof)     # else scan's fallback is vanilla's ids: a guess
+    got = (flag_bases(prof) if engine else m.get("flag_bases") or {}).get("system_flags")
+    badges = badge_flags(prof) if engine else m.get("badge_flags")
     if got is None or not badges:       # step_flags needs a set flag: no signature, the doctor loop says so
         return None
-    sig = {"note": "written by nuz onboard --auto from the profile: mechanics.flag_bases.system_flags (the Pokémon "
-                   "received flag) set, mechanics.badge_flags clear (a save after the intro, before any badge)",
+    sig = {"note": "written by nuz onboard --auto from the profile"
+                   + (" and its engine data" if engine else "") + ": flag_bases.system_flags (the Pokémon "
+                   "received flag) set, badge_flags clear (a save after the intro, before any badge)",
            "set": [got], "clear": list(badges), "badge_flags": list(badges)}
     f.write_text(json.dumps(sig, indent=1) + "\n")
     return sig
