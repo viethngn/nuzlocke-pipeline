@@ -108,8 +108,6 @@ def test_a_fragment_stored_with_a_space_for_its_line_break_is_found():
     assert out["conditions.encore.got an encore!"] is False and out["field.weather_start.it started to rain"] is False
 
 
-@pytest.mark.xfail(strict=True, reason="FINDING: 'identified\\n' loses its break when folded and the phrase's not_ is not "
-                                       "read: Foresight's other line is confirmed by 'was identified!' alone")
 def test_a_phrase_is_not_confirmed_by_a_line_its_tracker_rejects():
     out = read_battle_text(make_rom({100: ph(ATK) + encode_text(" was\nidentified!")}))["phrase_check"]
     assert out["conditions.foresight.was identified!"] is True and out["conditions.foresight.identified"] is False

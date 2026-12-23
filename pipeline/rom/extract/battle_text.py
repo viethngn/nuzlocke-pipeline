@@ -281,8 +281,10 @@ def read_battle_text(rom, profile=None) -> dict:
     other |= {f"pool.0x{a:08X}": {"addr": f"0x{a:08X}", "template": s} for a, s in sorted(pool.items())}
     # a build breaks its lines anywhere, or not at all (1.15.2 wraps them when it prints: Heart & Soul stores spaces)
     lines, rows = [_fold(s) for s in list(table.values()) + [o["template"] for o in other.values()]], _phrases()
-    # confirmed: the fragment is in a line, or the words the tracker itself looks for are (the fragment's rest differs)
-    check = {k: any(_fold(f) in s or k in rows and all(w in s for w in (rows[k].match, *rows[k].also)) for s in lines)
+    # confirmed: the fragment is in a line, or the words the tracker itself looks for are (the fragment's rest differs);
+    # never by a line whose words make the tracker reject it
+    check = {k: any((_fold(f) in s or k in rows and all(w in s for w in (rows[k].match, *rows[k].also)))
+                    and not any(w in s for w in getattr(rows.get(k), "not_", ())) for s in lines)
              for k, f in frags.items()}
     if vanilla:
         # pret's table holds every field message (weather, screens) a vanilla build prints, so a field phrase it lacks

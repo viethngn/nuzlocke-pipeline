@@ -5425,3 +5425,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** a second byte outside the keyboard changed with it. A one-Pokémon run had recorded a sprite's animation number as the party cursor and looked for an entry the menu does not have.
 - **Cost if wrong / revisit when:** a hack that resizes `actions[8]` stays pending on a tie.
 - **Refs:** pipeline/rom/discover/naming_screen.py, field_menus.py.
+
+### D-601 · 2026-12-24 · Prompt matching: names with "!" or "?", a silent nurse with an unread party, and rejected lines
+- **By:** claude (faults found by the tests of D-597 to D-599)
+- **Scope:** general; adds to D-597, D-598 and D-599
+- **Decision:** (1) a name placeholder accepts "!" or "?" inside a name or at its end, but not one followed by a space and more words. (2) After a nurse that asks nothing, a party that reads empty or shorter than before is `healed_unverified`, and nothing is saved. (3) A line that holds one of a phrase's `not_` words does not confirm that phrase.
+- **Why:** a Pokémon named "ZAP!" could not decline a move; an empty party read as "nobody is hurt"; "was identified!" confirmed another Foresight line. Heart & Soul has 44 of 183 phrases truly missing (113 before D-599).
+- **Cost if wrong / revisit when:** a nickname with "!" and a space in the middle is read as its last part.
+- **Refs:** pipeline/battle/texts.py, pipeline/exec/field.py, pipeline/rom/extract/battle_text.py.
