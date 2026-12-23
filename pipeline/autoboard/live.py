@@ -25,10 +25,12 @@ RELAXED = {"whiteout": "continue_with_penalty",
            "encounters": {"first_per_area": False, "dupes_clause": False, "static_and_gift_count": False},
            "level_cap": {"enabled": False}, "nicknames": {"required": False}}
 BRIEF = Path(__file__).with_name("brief.md")
-INTRO = ("Play from the title screen to the overworld: start a New Game, get at least one Pokémon in the party and at "
-         "least one Poké Ball in the bag (once the party can be read, `dev_give_item` may give the balls). Stop on "
-         "the overworld with no text box open, then save the game (START > SAVE) so a restart keeps it, and answer "
-         "`ready` (then your New Game choices, if any), or `stuck: <why>`.")
+INTRO = (
+    "Play from the title screen to the overworld: start a New Game and get at least one Pokémon in the party "
+    "(if the game is already past that, go on from where it is). Poké Balls are not needed yet: a later question "
+    "asks for them, once the walking tools work. Stop on the overworld with no text box open, then save the game "
+    "(START > SAVE) so a restart keeps it, and answer `ready` (then your New Game choices, if any), or "
+    "`stuck: <why>`.")
 
 
 class AgentFailed(Exception):
@@ -104,7 +106,6 @@ def phase_intro(ctx) -> bool:
     if not reply.answer.lower().startswith("ready"):
         ctx.state.notes.append(f"intro: agent answered {reply.answer!r} (transcript {reply.transcript})")
         return False
-    # shortcut: the Poké Balls are taken on the agent's word, read the bag here once the doctor loop needs it
     party = _party_size(ctx.rom_id)
     if party == 0:
         ctx.state.notes.append(f"intro: agent answered ready but the party read from RAM is empty "

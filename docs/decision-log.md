@@ -5311,3 +5311,19 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** title screen and new-game intro showed a town name before any game was loaded; the other rules were found in the OBS test.
 - **Cost if wrong / revisit when:** a hack that lets the player stand on tile 0,0 of map 0.0 would hide the area there (a `shortcut:` in view.py).
 - **Refs:** pipeline/ui/view.py, docs/streaming.md
+
+### D-587 · 2026-12-24 · rom:pokemon-hns-79ee6df0: live onboarding with `--auto`; the hand-made profile is moved aside
+- **By:** user (go-ahead to onboard live), claude (how)
+- **Scope:** rom:pokemon-hns-79ee6df0
+- **Decision:** `roms/pokemon-hns-79ee6df0/profile.json` (made by hand in the 1.15.2 slice) was removed so that `nuz onboard --auto` accepts the ROM; its static phase wrote it again from the ROM. `engine_patch.json`, `anchors.json` and `guide.sym` stay in place, the static phase needs them.
+- **Why:** `--auto` refuses a ROM dir whose profile it did not write (D-513), and its message names this way out.
+- **Cost if wrong / revisit when:** a hand-set fact that lived only in the old profile would be lost; compare with git before the new profile is committed.
+- **Refs:** pipeline/autoboard/driver.py, D-513, D-520.
+
+### D-588 · 2026-12-24 · The onboarding intro needs a Pokémon and a save, not Poké Balls
+- **By:** claude (from the first live Heart & Soul `--auto` run)
+- **Scope:** milestone M6, general
+- **Decision:** the intro prompt no longer asks for a Poké Ball. The brief says `stuck` is only for what cannot be done, and that a question needing balls means playing on until the game gives or sells some.
+- **Why:** the intro runs before anything is discovered, so `dev_give_item` is always refused there. On Heart & Soul the first balls come after a long errand (two routes and a rival battle), and the agent stopped as stuck. No first-pass discover step (position to dialogue, field menus) needs balls; `battle_bag`, `bag` and `mart` do, and they run from the doctor loop, when the walk tools can read the game.
+- **Cost if wrong / revisit when:** on a ROM that gives balls at once this only moves the pickup later. If the agent still stops at the ball question, give the errand its own phase.
+- **Refs:** pipeline/autoboard/live.py (INTRO), pipeline/autoboard/brief.md, D-507, D-550.
