@@ -619,3 +619,27 @@ def test_relearner_no_is_refused_with_nothing_pressed():
     ex._menus_cache = d = RelearnDrv(ex)
     r = ex.field_learn_move(None)
     assert r["status"] == "failed" and r["reason"] == "not_supported" and d.log == []
+
+
+@pytest.mark.parametrize("text, move", [("m0 did not learn the move rock tomb.", "Rock Tomb"), ("m0 did not learn it.", None)])
+def test_a_field_decline_the_game_does_not_ask_to_confirm_is_a_skip_with_no_a(monkeypatch, text, move):
+    """P_ASK_MOVE_CONFIRMATION FALSE: B at the YES/NO prints "did not learn" at once. No A may follow the B; a text naming
+    no move is marked unknown, not guessed."""
+    ex = Ex([])
+    ex.battle = NS(tables=TABLES)
+    ex.profile.symbols["gPartyMenuCursor"] = NS(addr=0)
+    monkeypatch.setitem(globals(), "Q", ROCK_TOMB_Q)
+    ex._menus_cache = d = PagedDrv(ex, msg=ROCK_TOMB_Q)
+    orig = d.tap
+
+    def tap(k, n):
+        asked = d.st == "question"
+        orig(k, n)
+        if asked and d.st == "stop":
+            d.st, d.msg = "didnot", text
+    d.tap = tap
+    r = ex.field_learn_move(None)
+    assert (r["status"], r["reason"], r["learned"]) == ("done", "skipped", False), r
+    assert "A" not in d.log[d.log.index("B"):] and ex.party[0].moves == [1, 2, 3, 4]
+    assert r["new_events"] == [{"type": "move_skipped", "move": move, "slot": 1, "personality": 11,
+                                **({} if move else {"unknown": ["move"]})}], r

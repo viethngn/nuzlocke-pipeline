@@ -1049,3 +1049,37 @@ def test_heal_passes_on_the_still_object_that_blocks_the_way():
                                      "hint": "the way is blocked by May at (27, 7)", "blocked_by": by}
     r = sim.heal_at_center()
     assert r["reason"] == "no_path" and r["blocked_by"] == by
+
+
+# -- a hack's nurse: a regular's question, or a heal with no question at all
+def test_heal_says_yes_to_the_nurses_question_to_a_regular():
+    sim = center_sim()
+    sim.dialog = ("I'm delighted to see you, A! You want the usual, am I right?", True)
+    assert sim.heal_at_center()["reason"] == "healed" and sim.chooses == [0]
+
+
+def _silent_nurse(before, after):
+    sim = center_sim()
+    sim.s.party = before
+    sim.interact = lambda direction=None: (setattr(sim.s, "party", after), {
+        "status": "done", "reason": "closed", "steps": 2, "hint": "We hope to see you again!"})[-1]
+    return sim
+
+
+def test_a_nurse_that_heals_without_asking_counts_only_when_a_hurt_party_is_now_full():
+    sim = _silent_nurse([mon(3), mon(0)], [mon(20), mon(20)])
+    r = sim.heal_at_center()
+    assert (r["status"], r["reason"], r["healed"]) == ("done", "healed", True) and sim.chooses == [] and sim.saves == 1
+    slept = NS(**{**vars(mon(20)), "status": 3})
+    assert _silent_nurse([slept], [mon(20)]).heal_at_center()["reason"] == "healed"
+    for before, after in (([mon(20), mon(20)], [mon(20), mon(20)]),              # healthy already: it proves nothing
+                          ([mon(3), mon(0)], [mon(20), mon(19)]), ([mon(3)], [slept]),
+                          ([mon(3), mon(0)], [mon(20), {"bad_checksum": True}])):
+        sim = _silent_nurse(before, after)
+        r = sim.heal_at_center()
+        assert (r["status"], r["reason"], r["healed"]) == ("failed", "no_heal_prompt", False) and sim.saves == 0, r
+
+
+@pytest.mark.xfail(strict=True, reason="FINDING: an empty party read after the nurse has nobody hurt, so it reports healed")
+def test_a_silent_nurse_with_the_party_unread_after_her_is_not_a_heal():
+    assert _silent_nurse([mon(3)], []).heal_at_center().get("healed") is not True

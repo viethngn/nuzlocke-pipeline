@@ -5393,3 +5393,35 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** at "Is the bag showing the POKé BALLS pocket right now?" the agent looked, answered yes and closed the bag, following the rule to leave no menu open. The step then read an empty screen and found nothing.
 - **Cost if wrong / revisit when:** an agent may now leave a menu open that a question did not mean; the step then refuses and says so.
 - **Refs:** pipeline/autoboard/brief.md, pipeline/rom/discover/battle.py (step_bag).
+
+### D-597 · 2026-12-24 · Learn prompts are matched by the ROM's own strings, and a skip may have no stop question
+- **By:** claude (from the tests of the second discovery batch)
+- **Scope:** general, rom:pokemon-hns-79ee6df0
+- **Decision:** the learn code in battle, in the evolution scene and in the `battle_text_wait` discover step uses `texts.py` keys, with the old literals as fallback. After No it accepts either the stop question or "did not learn" at once. A is pressed only when the question it answers is open.
+- **Why:** Heart & Soul rewords the prompts and is built with `P_ASK_MOVE_CONFIRMATION FALSE`: declining a move ends there. The tools would have waited for a question that never comes. YES keeps its vanilla meaning.
+- **Cost if wrong / revisit when:** "did not learn" is still a fixed phrase; a hack that rewords it stops the skip with an error and no wrong press.
+- **Refs:** pipeline/battle/learn.py, actor.py, texts.py, pipeline/exec/items.py, pipeline/rom/discover/text_wait.py.
+
+### D-598 · 2026-12-24 · Battle and nurse texts outside the extracted strings accept a second wording
+- **By:** claude
+- **Scope:** general, rom:pokemon-hns-79ee6df0
+- **Decision:** extra rows for reworded weather, terrain, screen, hazard and Dig lines, a "You are challenged by" intro, and wider nurse wording. A nurse that asks nothing counts as a heal only when a hurt party is now healthy.
+- **Why:** the smallest change that leaves other ROMs' rules in place.
+- **Cost if wrong / revisit when:** the rows come from the hack's source, not from ROM bytes. Aurora Veil still reads as Safeguard: the text alone cannot tell them apart.
+- **Refs:** pipeline/battle/field.py, hits.py, condition_phrases.py, pipeline/exec/field.py.
+
+### D-599 · 2026-12-24 · `phrase_check` compares a phrase the way the live trackers read a line
+- **By:** claude
+- **Scope:** general
+- **Decision:** ignore case and read every line, scroll or page break as one space. A phrase is confirmed when its stored fragment, or the words the tracker searches for, are in a battle string.
+- **Why:** 1.15.2 stores its strings mostly unwrapped, so fragments with Seaglass's line breaks gave 71 false "missing" results on Heart & Soul.
+- **Cost if wrong / revisit when:** a ROM whose string table is not found still gets the byte-for-byte search.
+- **Refs:** pipeline/rom/extract/battle_text.py.
+
+### D-600 · 2026-12-24 · Naming buffer and party menu searches use the heap block and the party size
+- **By:** claude (from the live Heart & Soul onboarding)
+- **Scope:** general
+- **Decision:** the name buffer is the typed byte inside a live keyboard heap block, and field searches stop at that block's size. With one Pokémon the party cursor is the byte that moves by 7 (CANCEL) and SWITCH is not required; several hits for the submenu are settled by an allocated heap block plus the entry count after the 8 action ids.
+- **Why:** a second byte outside the keyboard changed with it. A one-Pokémon run had recorded a sprite's animation number as the party cursor and looked for an entry the menu does not have.
+- **Cost if wrong / revisit when:** a hack that resizes `actions[8]` stays pending on a tie.
+- **Refs:** pipeline/rom/discover/naming_screen.py, field_menus.py.

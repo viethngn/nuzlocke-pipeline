@@ -47,7 +47,8 @@ ITEMS = ("life orb", "rocky helmet", "sticky barb", "black sludge", "jaboca", "r
 SELF_EFFECTS = {"EFFECT_EXPLOSION": "sacrifice", "EFFECT_MEMENTO": "sacrifice", "EFFECT_HEALING_WISH": "sacrifice",
                 "EFFECT_FINAL_GAMBIT": "sacrifice", "EFFECT_MIND_BLOWN": "hp_cost", "EFFECT_MAX_HP_50_RECOIL": "hp_cost",
                 "EFFECT_RECOIL_HP_25": "recoil"}
-SELF_TEXT = (("kept going and crashed", "crash"), ("cut its own hp and laid a curse", "hp_cost"))
+SELF_TEXT = (("kept going and crashed", "crash"), ("cut its own hp and laid a curse", "hp_cost"),
+             ("cut its own hp and put a curse", "hp_cost"))
 # A binding move (Wrap, Bind, Sand Tomb, Whirlpool, Infestation...) is EFFECT_HIT with this secondary MOVE_EFFECT
 # (the engine's data file: 14 in expansion 1.9.3; every binding move's live preview row reads "100% effect 14"; 13 on
 # 1.15.2, hns include/constants/battle.h:477: `wrap_id`, which the actor sets on its trackers)

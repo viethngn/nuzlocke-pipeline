@@ -886,3 +886,14 @@ def test_an_evolution_after_a_win_names_the_prompt_and_counts_the_battle():   # 
         assert (r["status"], r["reason"], r["battles"]) == ("interrupted", "evolution", 1)
         assert says in r["hint"] and 'battle_turn({"evolution": "allow"})' in r["hint"] and '{"evolution": "cancel"}' in r["hint"]
         assert {x: r[x] for x in extra} == extra
+
+
+def test_a_trainer_battle_with_the_other_intro_wording_stops_the_grind():
+    for hint, stops in (("You are challenged by Lass Ann!", True), ("You are challenged by Lass Ann and Sailor Ned!", True),
+                        ("You encountered a wild Kelpie!", False)):
+        g = Sim([mon(1)])
+        turn = g.battle_turn
+        g.battle_turn = lambda a, turn=turn, hint=hint: turn(a) | ({"hint": hint} if a.get("advance") else {})
+        r = g.grind(move=2, target_level=12, cap=15)
+        assert (r["reason"] == "trainer_battle") is stops, (hint, r)
+        assert ("move" in g.names()) is not stops

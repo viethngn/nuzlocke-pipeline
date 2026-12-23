@@ -485,3 +485,45 @@ def test_avatar_tie_goes_to_the_rom_literals_then_to_the_one_after_the_objects(f
     c, out = TwoAvatars(), found()
     assert step_avatar(c, out, struct.pack(f"<{far + near}I", *[FAR] * far, *[AVATAR] * near)), out.pending
     assert out.symbols["gPlayerAvatar"].addr == want and "2 candidate(s)" in out.symbols["gPlayerAvatar"].evidence[0]
+
+
+# -- a party of one; several pointer hits settled by the heap block and numActions ----------------------------------
+SPRITE = PARTY_CUR + 0x200
+
+
+class OneMon(Sim):
+    """One Pokémon: Down goes 0 -> 7 (CANCEL), and the CANCEL ball sprite's animation number goes 0 -> 1 with it."""
+
+    def sync(self):
+        super().sync()
+        self.ew[SPRITE - EW] = 1 if self.pcur == 7 else 0
+
+
+def test_party_of_one_takes_the_byte_that_goes_to_cancel_and_needs_no_switch():
+    c, out = OneMon(party=1, sub_ids=(0, 3, 5)), found()
+    assert step_field_menus(c, out, make_rom()), out.pending
+    assert out.symbols["gPartyMenuCursor"].addr == PARTY_CUR and "reads [0, 7, 0]" in out.symbols["gPartyMenuCursor"].evidence[0]
+    assert out.layouts["FieldMenus"]["party_submenu_entries"] == ["SUMMARY", "ITEM", "CANCEL"] and c.bad == []
+
+
+def test_party_of_two_still_needs_switch_in_the_submenu():
+    c, out = Sim(party=2, sub_ids=(0, 3, 5)), found()
+    assert not step_field_menus(c, out, make_rom())
+    assert out.symbols["gPartyMenuCursor"].addr == PARTY_CUR and "u8 +1 on Down" in out.symbols["gPartyMenuCursor"].evidence[0]
+    assert "sPartySubmenuActions" not in out.symbols and "SWITCH" in out.pending["sPartySubmenuActions"]
+
+
+@pytest.mark.parametrize("flag, count, settled", [(None, 4, True), (0, 4, True), (1, 5, True), (1, 4, False)],
+                         ids=["no_block", "freed", "wrong_count", "both_fit"])
+def test_two_pointer_hits_are_settled_by_an_allocated_block_and_the_action_count(flag, count, settled):
+    decoy = EW + 0x2780 + 15
+    c, out = _with_decoys(Sim(), [decoy], extra_ptr=decoy - 15), found()
+    for a, alloc, n in ((SUB_LIST, 1, 4), (decoy, flag, count)):
+        if alloc is not None:                               # MemBlock {allocated, magic, size, prev, next} before the struct
+            struct.pack_into("<HHIII", c.ew, a - 15 - 16 - EW, alloc, 0xA3A3, 0x100, EW, EW)
+        c.ew[a + 8 - EW] = n                                # numActions follows actions[8]
+    assert step_field_menus(c, out, make_rom()) is settled, out.pending
+    if settled:
+        assert out.symbols["sPartySubmenuActions"].addr == SUB_LIST
+    else:
+        assert "sPartySubmenuActions" not in out.symbols and "2 candidate" in out.pending["sPartySubmenuActions"]

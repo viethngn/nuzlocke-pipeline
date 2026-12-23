@@ -292,10 +292,16 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, pages: dict, lay: dic
     again = d.snap()
     typed = [i for i in range(len(before)) if before[i] == 0xFF and after[i] not in (0xFF, 0) and again[i] == 0xFF
              and after[i + 1:i + 2] == b"\xff"]
-    if len(typed) != 1:
-        out.pending["sNamingScreen"] = f"{len(typed)} bytes went 0xFF -> a character -> 0xFF when A then B were pressed under the cursor" + FRESH
+    # the buffer is a field of the keyboard's heap block; an animated sprite offset (s16 -1 -> -4 -> -1) can read the same
+    sn = snapshot(c, EWRAM_IWRAM)
+    blocks, heads = keyboard_blocks(sn, data, profile), heap_headers(sn[EWRAM[0]], profile)
+    ends = {v: v + min(heads[v - 16][1], BUF_SPAN) for v in blocks}
+    held = [i for i in typed if any(v <= _addr(i) < ends[v] for v in blocks)]
+    if len(held) != 1:
+        out.pending["sNamingScreen"] = (f"{len(typed)} bytes went 0xFF -> a character -> 0xFF when A then B were pressed under the "
+                                        f"cursor, {len(held)} of them inside a live keyboard heap block (need one)") + FRESH
         return False
-    buf = _addr(typed[0])
+    buf = _addr(held[0])
     # saved only now: the screen typed a character into a name buffer and deleted it (later runs require this value)
     out.mode_signatures["naming_screen"] = sig
     notes["naming_screen"] = (f"callback2 0x{sig:08X}, not a known screen, with the ROM keyboard grids found, a live heap block "
@@ -303,8 +309,7 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, pages: dict, lay: dic
     # the heap struct: the data start of a live keyboard heap block a little below the buffer (offsets are relative to
     # it, as the runtime finds the block again by its heap header; any other RAM word pointing near the buffer can be
     # an incidental copy that dies with the emulator session)
-    blocks = keyboard_blocks(snapshot(c, EWRAM_IWRAM), data, profile)
-    structs = sorted((v for v in blocks if 0 <= buf - v < BUF_SPAN), reverse=True)
+    structs = sorted((v for v in blocks if v <= buf < ends[v]), reverse=True)
     say("name buffer found; cycling Select to find the page byte")
     # the page byte: three distinct steady values over the three Select presses, back to the first
     series = []
@@ -320,7 +325,7 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, pages: dict, lay: dic
                   and len({series[0][0][i], series[1][0][i], series[2][0][i]}) == 3 and series[3][0][i] == series[0][0][i]]
     best = None
     for v in structs:
-        inside = [_addr(i) for i in page_cands if v <= _addr(i) < v + BUF_SPAN]
+        inside = [_addr(i) for i in page_cands if v <= _addr(i) < ends[v]]
         if len(inside) == 1:
             best = (v, inside[0])
             break
@@ -337,7 +342,7 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, pages: dict, lay: dic
             f"A then B; the page byte +0x{page - p0:X} cycled over Select")
     lay["buffer_off"], lay["page_off"] = buf - p0, page - p0
     # the max length: a ROM template struct pointed to from the heap struct: {copyExisting, maxChars, ...}
-    raw = c.read(p0, BUF_SPAN)
+    raw = c.read(p0, ends[p0] - p0)
     tmpl = []
     for i in range(0, len(raw) - 3, 4):
         m = template_max_chars(data, struct.unpack_from("<I", raw, i)[0])

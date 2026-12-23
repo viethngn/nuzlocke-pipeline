@@ -102,6 +102,19 @@ def test_a_fragments_line_break_matches_a_scroll_or_page_break():
     assert read_battle_text(make_rom({100: ph(ATK) + encode_text(" ")[:-1] + loaf}))["phrase_check"]["loaf"] is True
 
 
+def test_a_fragment_stored_with_a_space_for_its_line_break_is_found():
+    out = read_battle_text(make_rom({100: ph(ATK) + encode_text(" fell for the Taunt!")}))["phrase_check"]
+    assert out["conditions.taunt.fell for the taunt!"] is True
+    assert out["conditions.encore.got an encore!"] is False and out["field.weather_start.it started to rain"] is False
+
+
+@pytest.mark.xfail(strict=True, reason="FINDING: 'identified\\n' loses its break when folded and the phrase's not_ is not "
+                                       "read: Foresight's other line is confirmed by 'was identified!' alone")
+def test_a_phrase_is_not_confirmed_by_a_line_its_tracker_rejects():
+    out = read_battle_text(make_rom({100: ph(ATK) + encode_text(" was\nidentified!")}))["phrase_check"]
+    assert out["conditions.foresight.was identified!"] is True and out["conditions.foresight.identified"] is False
+
+
 def test_without_a_table_the_check_reads_the_whole_rom():
     out = read_battle_text(make_rom({}, code=False, extra=encode_text(RECHARGE[1].replace("\\n", "\n"))))
     assert out["table"] is None and out["strings"] == {} and out["other"] == {}

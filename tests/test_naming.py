@@ -636,3 +636,45 @@ def test_a_page_whose_switch_is_always_dropped_ends_pending_after_the_retry_limi
     assert not step_naming_screen(kb, out, make_rom())
     assert "need lower, upper and symbols" in out.pending["NamingScreen.pages"]
     assert kb.dropped <= 8 * 4            # at most 4 re-plans per target page (route = up to 2 Selects), then it moves on
+
+
+# -- the name buffer and the struct's fields are looked for inside the keyboard's heap block only --------------------
+END = STRUCT + 0x2000                     # the block's real end, still below STRUCT + BUF_SPAN
+
+
+def _also(kb, extra):
+    """``extra(kb)`` writes more RAM after every sync."""
+    orig = kb.sync
+    kb.sync = lambda: (orig(), extra(kb))[0]
+    kb.sync()
+    return kb
+
+
+def _typed_at(*addrs):
+    """Bytes that go 0xFF -> a character -> 0xFF with the name buffer."""
+    def extra(kb):
+        for a in addrs:
+            kb.ew[a - EW:a - EW + 2] = bytes([0xFC if kb.buf else 0xFF, 0xFF])
+    return extra
+
+
+def test_discovery_ignores_a_typed_byte_and_field_look_alikes_past_the_blocks_end():
+    from pipeline.rom.discover.naming_screen import step_naming_screen
+
+    def fields(kb):                                                          # a second page byte and template pointer
+        kb.ew[END + 0x20 - EW] = PAGE_VAL[kb.page]
+        struct.pack_into("<I", kb.ew, END + 0x24 - EW, ROM_BASE + 0x300)
+    kb, out = _also(_also(Keyboard(), _typed_at(END + 0x10)), fields), _step_found()
+    assert step_naming_screen(kb, out, make_rom()), out.pending
+    lay = out.layouts["NamingScreen"]
+    assert (lay["buffer_off"], lay["page_off"], lay["template_off"]) == (BUF, PAGE, TMPL)
+
+
+@pytest.mark.parametrize("inside", [2, 0])
+def test_discovery_stays_pending_unless_one_typed_byte_is_inside_the_block(inside):
+    from pipeline.rom.discover.naming_screen import step_naming_screen
+    kb, out = _also(Keyboard(), _typed_at(STRUCT + 0x100 if inside else END + 0x10)), _step_found()
+    if not inside:                                                           # only the byte past the end follows A and B
+        _also(kb, lambda k: k.ew.__setitem__(STRUCT - EW + BUF, 0xFF))
+    assert not step_naming_screen(kb, out, make_rom())
+    assert f"{inside} of them inside" in out.pending["sNamingScreen"] and "naming_screen" not in out.mode_signatures

@@ -1661,9 +1661,11 @@ def test_a_battle_met_on_its_intro_with_no_log_is_no_restart_and_a_failed_run_be
     A failed RUN whose foe turn ends in a faint (choose_switch) still counts its try."""
     f, a = mk(simple_turn(), vals={"act": 3})
     a.log_battle = lambda: None
-    a._screen = lambda: NS(mode="battle", text="Wild Kelpie appeared!")
-    a._restore_turn()
-    assert a._run_tries == 0 and not a._items_unread
+    for intro in ("Wild Kelpie appeared!", "You encountered a\nwild Kelpie!", "You are challenged by\nLass Ann!",
+                  "You are challenged by Lass Ann and\nSailor Ned!"):
+        a._screen, a._turn_restored = lambda: NS(mode="battle", text=intro), False
+        a._restore_turn()
+        assert a._run_tries == 0 and not a._items_unread, intro
     call = actor_mod.Call(goal={"run": True})
     call.lines = ["Can't escape!", "Wild Kelpie used Double Slap!", "Pichu fainted!"]
     a._run_try(call, {"status": "interrupted", "reason": "choose_switch"})

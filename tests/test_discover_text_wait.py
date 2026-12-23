@@ -199,3 +199,16 @@ def test_run_discovery_passes_the_profile_to_the_step(monkeypatch):
     prof = script_profile()
     runner.run_discovery(None, lambda q: "", "vanilla", Found(), only={"battle_text_wait"}, profile=prof)
     assert got == [prof] and got[0] is prof
+
+
+def test_a_box_in_the_roms_own_wording_is_a_known_prompt():
+    """Heart & Soul's strings: known by the ROM's extracted file only, and its other questions stay unknown."""
+    from dataclasses import replace
+    hns = replace(script_profile(), rom_id="pokemon-hns-79ee6df0")
+    for shown in ("Would you like to give Lotad a\nnickname?", "Should another move be forgotten and\nreplaced with Ember?",
+                  "Do you want to give up on having\nKELPIE learn Ember?"):
+        box = (*IDLE_BOX[:2], shown, IDLE_BOX[3])
+        assert run_script(box=box, profile=hns)[0], shown
+        ok, out = run_script(box=box)
+        assert not ok and "battle_text_wait" not in out.mechanics, shown
+    assert not run_script(box=(*IDLE_BOX[:2], "Would you like to give up?", IDLE_BOX[3]), profile=hns)[0]
