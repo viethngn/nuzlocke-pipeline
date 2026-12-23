@@ -86,7 +86,7 @@ class NamingDriver(MenuDriver):
             off, (lo, _) = self.lay["template_off"], EWRAM
             ew = snapshot(self.c, (EWRAM,))[lo]
             data = self.rom.bytes_at(ROM_BASE, len(self.rom))
-            live = [h + 16 for h, (alloc, size) in heap_headers(ew).items()
+            live = [h + 16 for h, (alloc, size) in heap_headers(ew, self.p).items()
                     if alloc and size >= off + 4 and h - lo + 16 + off + 4 <= len(ew)
                     and template_max_chars(data, struct.unpack_from("<I", ew, h - lo + 16 + off)[0])]
             if len(live) != 1:

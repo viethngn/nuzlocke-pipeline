@@ -104,6 +104,7 @@ def drive(monkeypatch):
         out.mode_signatures = {"overworld": 0, "bag": BAG}
         out.layouts = {"FieldMenus": {"field_bag_callback": FIELD_CB}}
         out.symbols["gStringVar4"] = Symbol(0x02000800, 4, ["t"])
+        out.symbols["gBagPosition"] = Symbol(BP_ADDR, 0x1C, ["t"])
         ok = mart._drive(g, out, g, b"", ITEMS, {})
         return ok, out
     return run

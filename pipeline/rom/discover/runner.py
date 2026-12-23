@@ -97,7 +97,9 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
         party = st["party"]
         if "party" not in want and "gPlayerParty" in out.symbols:
             party = out.symbols["gPlayerParty"].addr
-        step_battle(c, ask, layout, party, out, RomImage(rom_path) if rom_path is not None else None)
+        old = profile.symbols.get("gMain") if profile is not None else None
+        step_battle(c, ask, layout, party, out, RomImage(rom_path) if rom_path is not None else None,
+                    old.addr if old else None)
         return not out.pending.keys() & {"gMain", "gEnemyParty"}
 
     def s_map():
@@ -144,12 +146,12 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
     def s_pc_storage():     # self-driving at a Center PC: A on text-verified entries only, otherwise B
         if only is None:
             return False
-        return step_pc_storage(c, out, RomImage(rom_path) if rom_path is not None else None, places)
+        return step_pc_storage(c, out, RomImage(rom_path) if rom_path is not None else None, places, profile)
 
     def s_naming_screen():  # run with the keyboard open: moves, SELECT, one typed character per page; never confirms
         if only is None:
             return False
-        return step_naming_screen(c, out, RomImage(rom_path) if rom_path is not None else None)
+        return step_naming_screen(c, out, RomImage(rom_path) if rom_path is not None else None, profile)
 
     def s_mart():           # self-driving in front of a clerk: A on text-verified entries and the first item, never a YES
         if only is None:
@@ -232,7 +234,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
     def s_flags():
         if only is None:
             return False
-        return step_flags(c, ask, out, flag_signature, item_flags)
+        return step_flags(c, ask, out, flag_signature, item_flags, profile)
 
     def s_clock():      # shortcut: a declared stub (D-538); build it to find gLocalTime when time_now is needed live
         out.pending["clock"] = CLOCK_PENDING

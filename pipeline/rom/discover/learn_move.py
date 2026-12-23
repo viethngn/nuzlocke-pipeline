@@ -25,6 +25,7 @@ from __future__ import annotations
 import struct
 
 from pipeline.battle.screen import flat
+from pipeline.battle.texts import load_texts
 from pipeline.emu.client import EmuClient
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.discover.battle import UI_WAIT, _byte, _cands, _cycle, _is_rom, _tap
@@ -60,19 +61,21 @@ def step_learn_move(c: EmuClient, ask: Ask, out: Found, profile=None) -> bool:
         return False
     ask("Open one of these prompts and leave it unanswered, then press Enter: a battle's 'Delete a move to make room for X?' "
         "(4 moves known), a battle's 'Give a nickname to the captured X?', or the field's 'Should a move be deleted and "
-        "replaced with X?' (a TM or Rare Candy on a Pokémon with 4 moves)")
+        "replaced with X?' (a TM or Rare Candy on a Pokémon with 4 moves); the ROM may word them differently")
     shown = flat(decode_text(c.read(text.addr, 0x100)))
+    texts = load_texts(getattr(profile, "rom_id", None))     # the ROM's own wording; Emerald's literals as the fallback
+    learn, nickname = bool(texts.match("delete_a_move", shown)), bool(texts.match("give_a_nickname", shown))
     shown_var = _var_text(c, out)
     cb = _u32(c, gm.addr + 4)
     # both text buffers keep their last string after the prompt closes: the text alone never earns a press
-    if "should a move be deleted" in shown_var and "delete a move" not in shown:
+    if "should a move be deleted" in shown_var and not learn:
         if cb in (over, bat) or _field_yes_no(c, out) != 0:
             out.pending["learn_move"] = (f"field text {shown_var[:50]!r} but no YES/NO box with the cursor on YES is open "
                                          f"off the overworld (callback2 0x{cb:08X}): stale text, or the question still "
                                          "paging; press A through its pages until YES/NO shows, then run again. Pressed nothing")
             return False
         return _forget_screen(c, out, gm, over, bat, field=True)
-    if "delete a move" not in shown and "give a nickname" not in shown:
+    if not learn and not nickname:
         out.pending["learn_move"] = (f"no learn-move or nickname prompt is showing (battle text {shown[:50]!r}, field text "
                                      f"{shown_var[:50]!r}); pressed nothing")
         return False
@@ -80,7 +83,7 @@ def step_learn_move(c: EmuClient, ask: Ask, out: Found, profile=None) -> bool:
         out.pending["learn_move"] = (f"battle text {shown[:50]!r} but callback2 0x{cb:08X} is not the battle's: stale text; "
                                      "pressed nothing")
         return False
-    want = "learn_move" if "delete a move" in shown else "nickname"
+    want = "learn_move" if learn else "nickname"
     box = _script_box(c, profile)
     if box not in ("unread", want):     # the text stays after the box closes; the idle controller proves nothing
         out.pending["learn_move"] = (f"battle text {shown[:50]!r} but the battle script has no {want} box open "
@@ -88,11 +91,11 @@ def step_learn_move(c: EmuClient, ask: Ask, out: Found, profile=None) -> bool:
         return False
     had = out.battle_signatures.get("yes_no")
     yes_no = _record_yes_no(c, out, ctrl)
-    if yes_no is None or "delete a move" not in shown:
+    if yes_no is None or not learn:
         return yes_no is not None                                   # the nickname prompt stays unanswered
     if had is None:     # first sight: the controller is known only by being unrecorded, not enough for Up+A
         out.pending["learn_move"] = (f"recorded the battle yes/no controller 0x{yes_no:08X} on first sight (callback2 battle, "
-                                     "'delete a move' in the battle text, a Thumb pointer distinct from the menu signatures); "
+                                     "the learn-move question in the battle text, a Thumb pointer distinct from the menu signatures); "
                                      "pressed nothing. Run --only learn_move again at the prompt to go on")
         return False
     _tap(c, "Up", 40)            # the battle YES/NO cursor is not a discovered symbol: Up puts it on YES and never answers

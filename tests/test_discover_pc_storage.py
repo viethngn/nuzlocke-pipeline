@@ -301,18 +301,22 @@ SEAGLASS = dict(heap=(0x0201D810, [0x100, 0x1C000 - 0x120]), static=0x0201A175, 
 
 class _BoxDrv:
     """Scripted driver for _drive up to the end of step 6: cycle() answers are popped from ``sets`` (Right/Left, Down/Up,
-    then the chooser); area reads are scripted to the box -> title -> box -> party sequence."""
+    then the chooser); the area byte is scripted to the box -> title -> box (snap) -> party (read) sequence."""
     over = 0
 
     def __init__(self, sets, area_addr):
         self.taps, self.last, self.sets, self.chooser, self.boxes = 0, "", list(sets), False, iter([1, 0])
         self.reads, self.area_addr = [], area_addr
-        self.areas = iter([b"\0\0", b"\2\0", b"\0", b"\1"])
+        self.areas = iter([0, 2, 2, 0])
         self.c = SimpleNamespace(advance=lambda f: None, read=self.read)
 
     def read(self, addr, n):
         self.reads.append(addr)
-        return next(self.areas) if addr == self.area_addr else b"\0"
+        return b"\1" if addr == self.area_addr else b"\0"
+    def snap(self):
+        ram, v = bytearray(EWRAM[1]), next(self.areas)
+        ram[self.area_addr - EWRAM[0]] = v
+        return bytes(ram)
     def tap(self, key, wait=0): self.taps, self.last = self.taps + 1, key
     def lock(self): return 1
     def cb2(self): return self.over if self.last == "B" else 1

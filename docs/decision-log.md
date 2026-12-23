@@ -5361,3 +5361,27 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** "done" hid the failure, and about 15 agent calls went to steps that could not work. Only the vanilla seed filled the profile keys the signature read.
 - **Cost if wrong / revisit when:** a step that needs neither prerequisite waits too. One set flag is a weak signature (800 matches on Heart & Soul), so the agent still has to pick up an item ball.
 - **Refs:** pipeline/autoboard/driver.py, live.py, pipeline/rom/discover/runner.py.
+
+### D-593 · 2026-12-24 · Discovery ranks look-alike RAM structs by how often the ROM's code names them
+- **By:** claude (from the live Heart & Soul onboarding)
+- **Scope:** general
+- **Decision:** `gMain` is the match with a clear lead in ROM literals, otherwise pending, and a match with fewer literals than the recorded address never replaces it. Without a ROM the closest-to-vanilla rule stays. A `gPlayerAvatar` tie uses the same count, then the old position rule. Several player-object candidates are settled by the one that has a well-formed 16-slot array around it.
+- **Why:** a second `battle` run replaced the right `gMain` with a struct the code never names, and with it the overworld and battle signatures. The player's own object read 4 bytes late also passed as a player.
+- **Cost if wrong / revisit when:** a tie now needs a re-run instead of giving a guess.
+- **Refs:** pipeline/rom/discover/m1.py, map.py, field_menus.py, D-591.
+
+### D-594 · 2026-12-24 · Discovery takes engine-dependent sizes and formats from the profile's engine layout
+- **By:** claude
+- **Scope:** engine expansion 1.15.x
+- **Decision:** the packed heap header (allocated bit, 18-bit size), the `BagPosition` size (8 + 4 x pockets), and the flags array's size and offset come from the engine layout. The flags offset is taken only when it is among the signature matches; then no item pickup is asked.
+- **Why:** 1.15.2 packs a source location into the heap header; Heart & Soul has 6 pockets and 304 flag bytes, and its early-save signature fits 172 places.
+- **Cost if wrong / revisit when:** a wrong layout or engine patch would mislead these steps; an older engine that adopts the packed header is still read the old way.
+- **Refs:** pipeline/rom/discover/naming_screen.py, battle.py, mart.py, flags.py, D-592.
+
+### D-595 · 2026-12-24 · Discovery accepts what 1.15.2 changes in memory order, leftovers and wording
+- **By:** claude
+- **Scope:** engine expansion 1.15.x, rom:pokemon-hns-79ee6df0
+- **Decision:** a removed object (inactive, graphicsId 0, leftover id and coordinates) is a valid slot. The start-menu list falls back to "ends with EXIT" when no literal names it. The PC area byte is found by what it does (0 in the box, 2 on the title, 1 in the party list), with the byte before the position preferred. The learn-move and nickname prompts are matched by the ROM's extracted strings, Emerald's as fallback.
+- **Why:** the linker moves statics and drops their literals, 1.15.2 clears only part of a removed object, and Heart & Soul rewords its prompts.
+- **Cost if wrong / revisit when:** the slot check is slightly looser on every ROM (the array must still be unique); the PC step takes four more memory snapshots.
+- **Refs:** pipeline/rom/discover/map.py, field_menus.py, pc_storage.py, learn_move.py.

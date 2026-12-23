@@ -33,6 +33,7 @@ from bisect import bisect_left
 from pipeline.emu.client import EmuClient, KeyPress
 from pipeline.rom.charmap import REPLACEMENT, decode_text, encode_text
 from pipeline.rom.discover.core import EWRAM, EWRAM_IWRAM, ROM_RANGE, Found, snapshot
+from pipeline.rom.tables import from_layout
 from pipeline.world.rom_image import ROM_BASE, RomImage
 
 PRODUCES = ("mode:naming_screen", "symbol:sNamingScreen", "symbol:sNamingCursor", "layout:NamingScreen")
@@ -193,7 +194,7 @@ def _addr(off: int) -> int:
     return EWRAM[0] + off if off < EWRAM[1] else 0x03000000 + off - EWRAM[1]
 
 
-def step_naming_screen(c: EmuClient, out: Found, rom: RomImage | None) -> bool:
+def step_naming_screen(c: EmuClient, out: Found, rom: RomImage | None, profile=None) -> bool:
     missing = [n for n in NEEDS if n not in out.symbols]
     if "overworld" not in out.mode_signatures:
         missing.append("mode_signatures.overworld")
@@ -214,7 +215,7 @@ def step_naming_screen(c: EmuClient, out: Found, rom: RomImage | None) -> bool:
             f"grids were not found ({sorted(pages)}); open it (answer yes to a nickname prompt) and run again; pressed nothing")
         return False
     # positive evidence before any press: an unknown callback2 alone could be the Fly map, where A flies the player
-    if not keyboard_blocks(snapshot(c, EWRAM_IWRAM), data):
+    if not keyboard_blocks(snapshot(c, EWRAM_IWRAM), data, profile):
         out.pending["naming_screen"] = (f"callback2 0x{cb2:08X} is unknown but no static RAM pointer reaches an allocated heap "
                                         "block holding a naming-screen template (ROM {copyExisting<=1, maxChars 1-16, "
                                         "initialPage<=2, title text}) inside it (true only while the keyboard is live): not the keyboard; pressed nothing")
@@ -223,7 +224,7 @@ def step_naming_screen(c: EmuClient, out: Found, rom: RomImage | None) -> bool:
     say("keyboard found; discovering the cursor (x,y) cells")
     notes: dict = {}
     lay = out.layouts.setdefault("NamingScreen", {})
-    ok = _drive(c, out, d, data, pages, lay, notes)
+    ok = _drive(c, out, d, data, pages, lay, notes, profile)
     lay["evidence"] = notes
     return ok
 
@@ -257,7 +258,7 @@ def _park(d: _Drv, attempt: int) -> None:
         d.tap(key, 40)
 
 
-def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, pages: dict, lay: dict, notes: dict) -> bool:
+def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, pages: dict, lay: dict, notes: dict, profile=None) -> bool:
     sig = d.cb2()
     grids = {n: grid_at(data, a) for n, a in pages.items()}
     lay["grids"] = {n: ["".join(r) for r in g] for n, g in grids.items()}
@@ -302,7 +303,7 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, pages: dict, lay: dic
     # the heap struct: the data start of a live keyboard heap block a little below the buffer (offsets are relative to
     # it, as the runtime finds the block again by its heap header; any other RAM word pointing near the buffer can be
     # an incidental copy that dies with the emulator session)
-    blocks = keyboard_blocks(snapshot(c, EWRAM_IWRAM), data)
+    blocks = keyboard_blocks(snapshot(c, EWRAM_IWRAM), data, profile)
     structs = sorted((v for v in blocks if 0 <= buf - v < BUF_SPAN), reverse=True)
     say("name buffer found; cycling Select to find the page byte")
     # the page byte: three distinct steady values over the three Select presses, back to the first
@@ -429,27 +430,31 @@ def template_max_chars(data: bytes, ptr: int) -> int | None:
 MALLOC_MAGIC = 0xA3A3     # gflib malloc: MemBlock {u16 allocated, u16 magic, u32 size, prev, next} before each block
 
 
-def heap_headers(ew: bytes) -> dict[int, tuple[int, int]]:
-    """{header address: (allocated, size)} of the heap's MemBlock headers in the EWRAM image."""
+def heap_headers(ew: bytes, profile=None) -> dict[int, tuple[int, int]]:
+    """{header address: (allocated, size)} of the heap's MemBlock headers in the EWRAM image. From 1.15.2 on (the
+    ``profile``'s engine) they are packed: {u16 allocated:1, unused:4, location:11; u16 magic; u32 size:18, location:14}."""
     lo, n = EWRAM
+    packed = profile is not None and from_layout(profile)
     out, i = {}, ew.find(b"\xa3\xa3")
     while i != -1:
         k = i - 2
         if k % 4 == 0 and k + 16 <= len(ew):
             flag, _, size, prev, nxt = struct.unpack_from("<HHIII", ew, k)
+            if packed:      # the unused bits are never written: whatever RAM held
+                flag, size = flag & 1, size & 0x3FFFF
             if flag <= 1 and size < n and all(lo <= p < lo + n and p % 4 == 0 for p in (prev, nxt)):
                 out[lo + k] = (flag, size)
         i = ew.find(b"\xa3\xa3", i + 1)
     return out
 
 
-def keyboard_blocks(sn: dict, data: bytes) -> dict[int, list[int]]:
+def keyboard_blocks(sn: dict, data: bytes, profile=None) -> dict[int, list[int]]:
     """{block data address: [static RAM pointer variables holding it]}: allocated heap blocks that hold a ROM
     naming-screen template pointer inside them and are reached from a static RAM pointer variable (outside the heap):
     true only while the keyboard is live. A freed block from an earlier visit keeps its template, but sNamingScreen is
     nulled and only the heap's own links (or heap data) still reach it."""
     ew = sn[EWRAM[0]]
-    heads = heap_headers(ew)
+    heads = heap_headers(ew, profile)
     if not heads:
         return {}                 # no heap headers found: a static pointer cannot be told from heap data
     heap_lo = min(heads)

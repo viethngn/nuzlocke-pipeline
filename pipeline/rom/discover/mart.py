@@ -140,10 +140,15 @@ def _leave(d: _MartDrv) -> bool:
     return d.in_overworld()
 
 
+def _pocket_count(bp) -> int:
+    """The pockets struct BagPosition holds, from its recorded size (battle_bag takes it from the engine's pockets)."""
+    return (bp.size - 8) // 4
+
+
 def _bag_first_rows(c: EmuClient, out: Found, items: dict) -> list[dict] | None:
     """[items.json record of the item under the cursor of the pocket on screen] when it has a price, else []; None when
     the cursor cannot be read. A in the sell bag sells scroll + cursor of the shown pocket, not row 0: the game keeps
-    cursorPosition[5] at +8 and scrollPosition[5] at +18 of struct BagPosition (as exec/menus.bag_pos). The sell bag opens
+    cursorPosition[n] at +8, then scrollPosition[n], of struct BagPosition (as exec/menus.bag_pos). The sell bag opens
     on the last-viewed pocket, so the pocket byte says which one is shown (a cursor past the last row is CLOSE BAG)."""
     from types import SimpleNamespace
     from pipeline.state.bag import read_bag
@@ -152,12 +157,12 @@ def _bag_first_rows(c: EmuClient, out: Found, items: dict) -> list[dict] | None:
     off = psym.addr - bp.addr if psym else 5
     if bp.size < 8 + 4 * 5 or not 0 <= off < bp.size:
         return None
-    raw = c.read(bp.addr, bp.size)
+    raw, n = c.read(bp.addr, bp.size), _pocket_count(bp)
     pk = raw[off]
     name = next((n for n, r in out.layouts["Bag"]["pockets"].items() if r.get("index") == pk), None)
-    if name is None or pk >= 5:
+    if name is None or pk >= n:
         return []
-    row = struct.unpack_from("<H", raw, 18 + 2 * pk)[0] + struct.unpack_from("<H", raw, 8 + 2 * pk)[0]
+    row = struct.unpack_from("<H", raw, 8 + 2 * n + 2 * pk)[0] + struct.unpack_from("<H", raw, 8 + 2 * pk)[0]
     rows = read_bag(c, SimpleNamespace(symbols=out.symbols, layouts=out.layouts), items).get(name)
     rec = items.get(str(rows[row]["id"])) if isinstance(rows, list) and row < len(rows) else None
     return [rec] if rec and rec.get("price") else []
@@ -257,7 +262,7 @@ def _drive(c: EmuClient, out: Found, d: _MartDrv, data: bytes, items: dict, note
         return False
     lay["sell_bag_callback"] = d.bag_cb()
     c.advance(60)
-    for _ in range(5):                    # the remembered pocket may hold nothing sellable: Right to the next one
+    for _ in range(max(5, _pocket_count(out.symbols["gBagPosition"]))):     # the remembered pocket may hold nothing sellable: Right to the next one
         cands = _bag_first_rows(c, out, items)
         if cands is None:
             out.pending["Mart.sell_divisor"] = ("gBagPosition is too small to hold the per-pocket cursor and scroll: the sold "

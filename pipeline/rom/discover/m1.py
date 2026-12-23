@@ -200,21 +200,21 @@ def step_party(c: EmuClient, ask: Ask, layout: str, out: Found, rom=None) -> int
 
 
 # -- battle --------------------------------------------------------------------
-def pick_gmain(over: Snapshot, battle: Snapshot, prior: int) -> tuple[int, int, int] | None:
-    """Return (gMain addr, overworld callback2, battle callback2) or None.
+def gmain_matches(over: Snapshot, battle: Snapshot) -> dict[int, tuple[int, int]]:
+    """{address: (overworld callback2, battle callback2)} of the IWRAM structs shaped like gMain.
 
     struct Main (pokeemerald/expansion): callback1 @0, callback2 @4, savedCallback @8,
     vblankCallback @0xC, ..., vblankCounter2 @0x24. Requires callback2 and vblankCallback to
     be ROM pointers, callback2 to differ between the snapshots, and vblankCounter2 to have
     advanced (the battle snapshot is taken later). This rejects look-alike structs such as a
-    window at gMain+4, whose "callback2" is really savedCallback. Closest to the prior wins.
+    window at gMain+4, whose "callback2" is really savedCallback.
     """
     iw_o, iw_b = over[IWRAM[0]], battle[IWRAM[0]]
 
     def is_rom(v: int) -> bool:
         return ROM_RANGE[0] <= v < ROM_RANGE[1]
 
-    best: tuple[int, int, int] | None = None
+    out: dict[int, tuple[int, int]] = {}
     for off in range(0, len(iw_o) - 0x28, 4):
         c1o, c2o, _, vbo = struct.unpack_from("<4I", iw_o, off)
         c1b, c2b, _, vbb = struct.unpack_from("<4I", iw_b, off)
@@ -228,26 +228,42 @@ def pick_gmain(over: Snapshot, battle: Snapshot, prior: int) -> tuple[int, int, 
         n_b = struct.unpack_from("<I", iw_b, off + 0x24)[0]
         if not 0 < n_b - n_o < 60 * 60 * 30:   # advanced, by under 30 minutes of frames
             continue
-        addr = IWRAM[0] + off
-        if best is None or abs(addr - prior) < abs(best[0] - prior):
-            best = (addr, c2o, c2b)
-    return best
+        out[IWRAM[0] + off] = (c2o, c2b)
+    return out
 
 
-def step_battle(c: EmuClient, ask: Ask, layout: str, player_party: int | None, out: Found, rom=None):
+def pick_gmain(over: Snapshot, battle: Snapshot, prior: int) -> tuple[int, int, int] | None:
+    """(gMain addr, overworld callback2, battle callback2) of the match closest to ``prior``, or None: the rule when
+    there is no ROM to count literals in."""
+    fits = gmain_matches(over, battle)
+    return min(((a, *cbs) for a, cbs in fits.items()), key=lambda g: abs(g[0] - prior), default=None)
+
+
+def step_battle(c: EmuClient, ask: Ask, layout: str, player_party: int | None, out: Found, rom=None,
+                recorded: int | None = None):
+    """`recorded`: the profile's gMain; a match the code names less often does not replace it."""
     over = snapshot(c)
     ask("Start a wild battle now; wait until the FIGHT/BAG menu shows, then press Enter")
     bat1 = snapshot(c)
-    g = pick_gmain(over, bat1, _vanilla("gMain") or IWRAM[0])
+    if rom is None:
+        g, why = pick_gmain(over, bat1, _vanilla("gMain") or IWRAM[0]), "closest to the vanilla address"
+    else:
+        fits = gmain_matches(over, bat1)
+        uses = _rom_uses(rom.bytes_at(ROM_BASE, len(rom)), sorted({*fits, *([recorded] if fits and recorded else [])}))
+        a = clear_winner(uses)
+        g, why = (a, *fits[a]) if a in fits else None, f"most ROM literals of the matches: {uses_text(uses)}"
     if g:
         addr, cb_over, cb_bat = g
         out.add(
             "gMain", addr, 1084,
             f"callback1/2 + vblankCallback(+0xC) are ROM pointers and vblankCounter2(+0x24) advances at 0x{addr:08X}; callback2 "
-            f"0x{cb_over:08X} (overworld) -> 0x{cb_bat:08X} (battle)",
+            f"0x{cb_over:08X} (overworld) -> 0x{cb_bat:08X} (battle)", why,
         )
         out.mode_signatures["overworld"] = cb_over
         out.mode_signatures["battle"] = cb_bat
+    elif rom is not None and fits:
+        out.pending["gMain"] = (f"no gMain-shaped struct leads in ROM literals: {uses_text(uses)}"
+                                + (f"; kept the recorded 0x{recorded:08X}" if recorded else ""))
     else:
         out.pending["gMain"] = "no IWRAM struct changed its callback2 between the overworld and the battle"
     # enemy party: many structs decode in a battle (save-block copy, backups), the code names the real one
