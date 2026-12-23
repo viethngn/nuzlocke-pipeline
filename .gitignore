@@ -32,6 +32,8 @@ __pycache__/
 *.pyc
 .venv/
 node_modules/
+ui/node_modules/
+ui/dist/
 
 # OS
 .DS_Store

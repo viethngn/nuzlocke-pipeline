@@ -1,0 +1,38 @@
+{
+  "header": {"story": "Salt Road", "attempt": 1, "episode": 3, "badges": 2, "cap": 21, "cap_lifted": false,
+             "deaths": 1, "caught": 7, "goal": "travel to Harbor Town", "area": "Route 4"},
+  "team": [
+    {"nickname": "Pebble", "species": "Mudkip", "icon": null, "level": 19, "hp": 48, "max_hp": 55, "status": null},
+    {"nickname": "Gust", "species": "Taillow", "icon": null, "level": 18, "hp": 20, "max_hp": 47, "status": "par"},
+    {"nickname": "Driftwood", "species": "Lotad", "icon": null, "level": 17, "hp": 7, "max_hp": 44, "status": null},
+    {"nickname": "Tide", "species": "Wingull", "icon": null, "level": 16, "hp": 39, "max_hp": 39, "status": null},
+    {"nickname": "Moss", "species": "Shroomish", "icon": null, "level": 14, "hp": null, "max_hp": null, "status": null},
+    {"nickname": "Kelp", "species": "Zigzagoon", "icon": null, "level": 15, "hp": 0, "max_hp": 42, "status": null}
+  ],
+  "card": {
+    "mode": "battle",
+    "ours": {"nickname": "Pebble", "species": "Mudkip", "icon": null, "level": 19, "hp": 48, "max_hp": 55},
+    "foe": {"species": "Machop", "icon": null, "level": 18, "hp_pct": 62},
+    "rows": [
+      {"move": "Water Gun", "min": 38.0, "max": 45.2, "ko": "3HKO", "chosen": true},
+      {"move": "Mud Shot", "min": 30.5, "max": 36.1, "ko": null, "chosen": false},
+      {"move": "Growl", "min": null, "max": null, "ko": null, "chosen": false},
+      {"move": "Tackle", "min": 18.0, "max": 21.4, "ko": null, "chosen": false}
+    ],
+    "action": null,
+    "foe_max": 36.0,
+    "reason": "Water Gun outdamages anything it can throw back; Pebble survives two hits."
+  },
+  "feed": [
+    {"id": "e000101", "kind": "narration", "text": "The fog lifts off the pier. Time to cross.", "mood": "calm"},
+    {"id": "e000102", "kind": "catch", "text": "Caught Tide the Wingull.", "mood": null},
+    {"id": "e000103", "kind": "decision", "text": "learn move: Mud Shot slows the fast birds ahead.", "mood": null},
+    {"id": "e000104", "kind": "death", "text": "Shell the Wurmple has fallen.", "mood": "grim"},
+    {"id": "e000105", "kind": "narration", "text": "No time to mourn. The tide waits for no one.", "mood": "somber"},
+    {"id": "e000106", "kind": "badge", "text": "Badge 2 won. Level cap now 21.", "mood": null},
+    {"id": "e000107", "kind": "evolution", "text": "Pebble is growing restless.", "mood": null},
+    {"id": "e000108", "kind": "decision", "text": "party order: Pebble leads into the fighting dojo.", "mood": null}
+  ],
+  "end": null,
+  "last_id": "e000108"
+}

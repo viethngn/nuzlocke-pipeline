@@ -350,6 +350,28 @@ def cmd_wiki(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_ui(args: argparse.Namespace) -> int:
+    from pipeline.paths import REPO
+
+    dist = REPO / "ui" / "dist"
+    if not (dist / "index.html").exists():
+        print("build the overlay first: npm --prefix ui ci && npm --prefix ui run build")
+        return 2
+    run_dir = rom_dir(args.rom_id) / "runs" / args.run_id
+    if not run_dir.is_dir():
+        print(f"no run folder: {run_dir}")
+        return 2
+    import uvicorn
+
+    from pipeline.ui.server import create_app
+
+    app = create_app(args.rom_id, args.run_id, replay=args.replay, speed=args.speed, auto_stop=args.auto_stop,
+                     dist=dist)
+    print(f"overlay: http://127.0.0.1:{args.port}/overlay")
+    uvicorn.run(app, host="127.0.0.1", port=args.port)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="nuz")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -425,6 +447,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--state", default=None, help="state file: a path (relative to the current directory), or a name in the run's saves/ (default: the newest in saves/)")
     p.add_argument("--reason", required=True, help="why; written to the run's recovery event")
     p.set_defaults(func=cmd_recover)
+
+    p = sub.add_parser("ui", help="serve the stream overlay (OBS browser source) for a run, live or as a replay")
+    p.add_argument("rom_id")
+    p.add_argument("run_id")
+    p.add_argument("--port", type=int, default=8765)
+    p.add_argument("--replay", action="store_true", help="replay the finished log instead of tailing it live")
+    p.add_argument("--speed", type=float, default=10, help="replay speed-up (gaps capped at 5 s)")
+    p.add_argument("--auto-stop", action="store_true", help="stop the OBS stream 45 s after an end card (live only)")
+    p.set_defaults(func=cmd_ui)
 
     p = sub.add_parser("check-log", help="is the run's event log complete for the comic writer? (exit 1 on gaps)")
     p.add_argument("rom_id", nargs="?", default=None, help="needed only when several ROMs have this run id")
