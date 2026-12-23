@@ -20,6 +20,9 @@ KEYS: dict[str, tuple[str | None, str]] = {
     "delete_a_move": ("STRINGID_TRYTOLEARNMOVE3", "delete a move"),
     "make_room_for": ("STRINGID_TRYTOLEARNMOVE3", "make room for"),
     "stop_learning": ("STRINGID_STOPLEARNINGMOVE", "stop learning"),
+    # the same two questions, for the move they name (move_in)
+    "learn_which": ("STRINGID_TRYTOLEARNMOVE3", r"make room for (.+?)\?"),
+    "stop_which": ("STRINGID_STOPLEARNINGMOVE", r"stop learning (.+?)\?"),
     "use_next": ("STRINGID_USENEXTPKMN", "use next pok"),
     "change_pokemon": ("STRINGID_ENEMYABOUTTOSWITCHPKMN", "change pok"),
     "give_a_nickname": ("STRINGID_GIVENICKNAMECAPTURED", "give a nickname"),
@@ -30,9 +33,11 @@ KEYS: dict[str, tuple[str | None, str]] = {
     "trying_to_learn": ("STRINGID_TRYTOLEARNMOVE1", r"([^.!?…]+?) is trying to learn"),
     "evolving": (None, "is evolving"),          # the evolution scene's string is outside the battle strings
     # intros
-    "appeared": (None, "appeared!"),            # the wild intros are pool strings named only by their address
+    # the wild intros are pool strings named only by their address: both wordings
+    "appeared": (None, "appeared!|you encountered a wild "),
     "trainer_intro": ("trainer_intro", r"(?:^|\s)would like to battle"),
     "two_trainers_intro": ("two_trainers_intro", r"(?:^|\s)want to battle"),
+    "challenged_by": (None, r"you\s+are\s+challenged\s+by\s+([^!]+)!"),     # an intro naming one or both trainers last
     # move refusals (the game's answer to a move it will not take)
     "no_pp": ("STRINGID_NOPPLEFT", "no pp"),
     "no_moves": ("STRINGID_PKMNHASNOMOVESLEFT", "no move"),
@@ -98,7 +103,7 @@ SELF_HEALS = ("heal_move", "heal_rest")
 
 # keys whose fallback literal was never wrong: a name with "!" or "?" (the naming keyboard has both) breaks the ROM
 # rule's placeholder, so either rule matches
-EITHER = frozenset(("grew_to", "dex_added", "got_away", *LOST, *WON, *(k for k, _ in PROMPTS)))
+EITHER = frozenset(("learn_which", "stop_which", "grew_to", "dex_added", "got_away", *LOST, *WON, *(k for k, _ in PROMPTS)))
 
 _PART = re.compile(r"\{B_\w+\}")
 _BREAK = re.compile(r"\n|\\[lp]")
@@ -143,6 +148,12 @@ class Texts:
     def match(self, key: str, line: str) -> re.Match | None:
         line = line or ""
         return self._rules[key].search(line) or (self._either[key].search(line) if key in self._either else None)
+
+    def move_in(self, key: str, line: str) -> str | None:
+        """The move a learn question names (`learn_which`, `stop_which`): its last name, a template may put the
+        Pokémon before it."""
+        m = self.match(key, line)
+        return m[m.lastindex].strip() if m else None
 
     def any(self, keys, line: str) -> bool:
         return any(self.match(k, line) for k in keys)

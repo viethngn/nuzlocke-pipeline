@@ -12,6 +12,7 @@ import re
 
 from pipeline.battle.learn import calibrate_cursor, learn_discovered
 from pipeline.battle.screen import flat, read_screen
+from pipeline.battle.texts import load_texts
 from pipeline.exec.menus import BRIDGE_ERRORS, MenuDriver, MenuError
 from pipeline.emu.client import KeyPress
 from pipeline.exec.result import goal_result
@@ -23,7 +24,8 @@ LEARN_WORDS = ("delete a move", "make room for", "trying to learn", "stop learni
 SWAP_WORDS = ("swap", "switch the two", "already holding", "would you like", "make it hold")
 ASK_WORDS = ("should a move be deleted", "make room for")   # the TM/level-up question; a tutor's or relearner's
 LEARN_TEXTS = ("poof", "forgot", "learned", "1, 2")  # post-forget lines: "1, 2 and... Poof!", "forgot X", "learned Y"
-SCENE_LEARN_WORDS = ("trying to learn", "delete a move", "make room", "stop learning", "can't learn more")
+SCENE_LEARN_WORDS = ("trying to learn", "delete a move", "make room", "stop learning", "can't learn more", "already knows four")
+SCENE_LEARN_KEYS = ("trying_to_learn", "delete_a_move", "stop_learning")   # the same pages in the ROM's own words
 FINISH_POLLS = 40
 PAGE_FRAMES = 360   # one message page at slow text: ~45 chars x 8 frames
 SCENE_HINTS = {
@@ -326,6 +328,7 @@ class ItemsMixin:
         trying to learn, delete a move?, stop learning?) to gDisplayedStringBattle (expansion evolution_scene.c), so
         the congratulations text stays in gStringVar4: A goes to it only while the battle buffer still holds what it
         held when the scene opened (nothing newer is on screen)."""
+        texts = load_texts(getattr(self.profile, "rom_id", None))
         base, tried = None, False                               # the battle buffer before any scene page: stale
         for _ in range(limit):
             d.c.advance(30)
@@ -343,7 +346,7 @@ class ItemsMixin:
                     return "scene_unreadable", msg
                 base = bt if base is None else base
                 new = bt if bt != base else ""
-                if any(w in new for w in SCENE_LEARN_WORDS):
+                if any(w in new for w in SCENE_LEARN_WORDS) or texts.any(SCENE_LEARN_KEYS, new):
                     return "evolution_learn_move", new
                 if "is evolving" in msg and not allow_evolution:
                     d.tap("B", 40)                              # the one B allowed at an evolution: told not to evolve
@@ -599,7 +602,7 @@ class ItemsMixin:
         """The field's learn-a-move question (a TM, Rare Candy, tutor or relearner on a Pokémon that knows four moves): "Should
         a move be deleted and replaced with X?" or "...make room for X?" is open, or "Which move should be forgotten?". ``forget`` 0-3 answers YES, goes through "Which move should be
         forgotten?" to the forget screen, puts the cursor (the summary screen's byte, calibrated with Down, Down, Up, Up and read back
-        after every press) on that move and presses A; ``None`` answers No and then YES to "Stop trying to teach X?". Presses nothing when
+        after every press) on that move and presses A; ``None`` answers No and then YES to "Stop trying to teach X?", where the game asks it. Presses nothing when
         that question is not open."""
         goal = {"type": "learn_move", "forget": forget, "field": True}
         s = self._state()
@@ -707,22 +710,26 @@ class ItemsMixin:
             if forget is None:
                 who = self._learner(d)
                 # No, or B on the forget screen (twice at most: the first may only close "HM moves can't be
-                # forgotten"): both lead to "Stop trying to teach X?"
+                # forgotten"): both lead to "Stop trying to teach X?", or straight
+                # to "<mon> did not learn the move X." where the game asks no confirmation (P_ASK_MOVE_CONFIRMATION)
                 for _ in range(2 if on_forget else 1):
                     d.tap("B", 80)
                     if d.wait(lambda: d._snap().cb2 != sig, 6):
                         break
-                if not d.wait(d.yes_no, 12) or d.sel_cursor() != 0 or "stop trying to teach" not in d.message():
+                declined = lambda: "did not learn" in d.message()   # noqa: E731
+                if not d.wait(lambda: declined() or d.yes_no(), 12) or not declined() and (
+                        d.sel_cursor() != 0 or "stop trying to teach" not in d.message()):
                     raise MenuError("menu_desync", "'Stop trying to teach' is not open with the cursor on YES")
-                asked = re.fullmatch(r"stop trying to teach (.+)\?", d.message())
-                skip = {"type": "move_skipped", "move": tm["move"] if tm else asked and self._move_named(asked[1]),
+                asked = re.search(r"^stop trying to teach (.+)\?$|did not learn the move (.+?)\.", d.message())
+                skip = {"type": "move_skipped", "move": tm["move"] if tm else asked and self._move_named(asked[asked.lastindex]),
                         "slot": who and who[0] + 1, "personality": who and getattr(who[1], "personality", None),
                         **({"item": tm["item"]} if tm else {})}
                 if unknown := [k for k in ("move", "slot", "personality") if skip[k] is None]:
                     skip["unknown"] = unknown
-                d.tap("A", 90)
+                if not declined():
+                    d.tap("A", 90)
                 # as the battle learn: the skip is logged only once the game says "<mon> did not learn <move>."
-                if not d.wait(lambda: "did not learn" in d.message(), 12):
+                if not d.wait(declined, 12):
                     return finish("not_verified", "pressed A on 'Stop trying to teach?' but 'did not learn' never showed: "
                                   "the skip is not confirmed and not logged; check `team`",
                                   lambda: {"learned": False, "new_events": []})

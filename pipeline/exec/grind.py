@@ -425,7 +425,7 @@ class GrindMixin(StatusMixin):
                 return (r["status"], r["reason"], r.get("hint"), {x: v for x, v in r.items() if x not in RESULT_KEYS})
             st, pv = self._state(), self.battle_preview()
             back = {"preview": pv}
-            if turn == 0 and (load_texts(self.profile.rom_id).match("trainer_intro", r.get("hint") or "")
+            if turn == 0 and (load_texts(self.profile.rom_id).any(("trainer_intro", "challenged_by"), r.get("hint") or "")
                               or self._is_trainer()):
                 return ("interrupted", "trainer_battle", "a trainer battle started" + YOURS, back)
             if turn == 0 and getattr((getattr(st, "enemy_party", None) or [None])[0], "shiny", False):

@@ -558,6 +558,8 @@ class Recorder:
         only one of two), from at most two lines before it. From the ROM's template: the fewest lines, ending on this
         one, that the whole template matches, its class and name placeholders giving each trainer."""
         lines = _lines(out.get("text") or out.get("hint"))
+        if m := self.texts.match("challenged_by", " ".join(lines)):     # "You are challenged by X and Y!"
+            return [n.strip() for n in m[1].split(" and ")]
         for k, ln in enumerate(lines):
             for key in ("trainer_intro", "two_trainers_intro"):
                 if self.texts.basis(key) == "rom" and (names := self._intro_rom(key, lines[max(0, k - 2):k + 1])):

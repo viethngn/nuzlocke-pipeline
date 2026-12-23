@@ -258,7 +258,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                 scr = self._screen()
                 in_battle = scr.mode == "battle"
                 # still on its intro: no turn played yet (a grind's battle, whose start the log gets after the call)
-                fresh = self.texts.any(("appeared", "trainer_intro"), flat(scr.text or ""))
+                fresh = self.texts.any(("appeared", "trainer_intro", "challenged_by"), flat(scr.text or ""))
             except Exception:  # noqa: BLE001 - unreadable: assume a battle may be open
                 in_battle, fresh = True, False
             if in_battle and not fresh:      # an open battle and nothing to replay: a chain under way cannot be counted
@@ -1296,7 +1296,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             if len(gone) == 1:
                 return gone[0], why
         said = next((f.group(1).strip() for line in reversed(self._battle_lines)
-                     if (f := re.search(rf"{re.escape(mon)} forgot (.+?)\.", line, re.I))), None)
+                     if (f := re.search(rf"{re.escape(mon)} forgot (.+?)[.…]", line, re.I))), None)
         return said or (ctx["forgot"] if ctx else None), why
 
     def _learned_where(self, mon: str | None, learned: str | None) -> dict:
@@ -1338,8 +1338,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
 
     def _learn_prompt(self, call: Call, scr: Screen) -> dict:
         raw = " ".join(scr.text.split())
-        mm = re.search(r"make room for (.+?)\?", raw, re.I)
-        move_name = mm.group(1).strip() if mm else None
+        move_name = self.texts.move_in("learn_which", raw)
         mon_name = None
         for line in reversed(call.lines):
             m = self.texts.match("trying_to_learn", line) or self.texts.match("grew_to", line)
@@ -1430,7 +1429,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             return True
         # all_text can hold a stale battle line: on the menus or the overworld the question is the field's
         return bool(scr.mode not in FIELD_SCENE_EXITS and pend.get("evo") and prompt_kind(scr.all_text, self.texts) == "learn_move" and pend.get("move")
-                    and flat(f"make room for {pend['move']}?") in flat(scr.all_text))
+                    and any(flat(self.texts.move_in("learn_which", flat(t)) or "") == flat(pend["move"])
+                            for t in (scr.text, scr.vartext)))
 
     def adopt_field_evolution(self, personality: int) -> dict:
         """use_item stopped at the learn-move texts of a field evolution scene (stone, Rare Candy) the agent allowed:
