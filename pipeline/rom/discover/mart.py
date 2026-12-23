@@ -245,7 +245,7 @@ def _drive(c: EmuClient, out: Found, d: _MartDrv, data: bytes, items: dict, note
     parsed = parse_buy_prompt(d.msg())
     name = (items.get(str(ids[0])) or {}).get("name")
     price = (items.get(str(ids[0])) or {}).get("price")
-    if parsed != (name, 1, price):
+    if parsed is None or parsed[0].casefold() != str(name).casefold() or parsed[1:] != (1, price):  # the ROM may print capitals
         out.pending["mart"] = f"the price prompt reads {d.msg()!r}: expected {name!r} x 1 for {price}"
         return False
     notes["buy_prompt"] = (f"A on item 1 opens the quantity window (it overwrites gStringVar4 with its own text); A again: {d.msg()!r}: "
