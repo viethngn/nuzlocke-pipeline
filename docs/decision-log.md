@@ -5433,3 +5433,27 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** a Pokémon named "ZAP!" could not decline a move; an empty party read as "nobody is hurt"; "was identified!" confirmed another Foresight line. Heart & Soul has 44 of 183 phrases truly missing (113 before D-599).
 - **Cost if wrong / revisit when:** a nickname with "!" and a space in the middle is read as its last part.
 - **Refs:** pipeline/battle/texts.py, pipeline/exec/field.py, pipeline/rom/extract/battle_text.py.
+
+### D-602 · 2026-12-24 · The shop step compares the item name without case
+- **By:** claude (from the live Heart & Soul onboarding)
+- **Scope:** general, rom:pokemon-hns-79ee6df0
+- **Decision:** the `mart` discover step ignores case when it compares the price prompt's item with items.json, as `buy` already did. Quantity and price stay exact.
+- **Why:** Heart & Soul prints "POKé BALL" where its item table reads "Poké Ball" after decoding.
+- **Cost if wrong / revisit when:** none known; a name that differs by more than case is still refused.
+- **Refs:** pipeline/rom/discover/mart.py.
+
+### D-603 · 2026-12-24 · A tie for the doubles target cursor is settled by the picker's own code
+- **By:** claude (from the live Heart & Soul onboarding)
+- **Scope:** general
+- **Decision:** when several bytes follow the target picker, `battle_doubles` keeps the one that the picker controller's function loads as a ROM literal. If not exactly one is named, it stays pending.
+- **Why:** on expansion 1.15.2 a second byte moves with the cursor. The rule also picks the recorded address on Emerald and Seaglass.
+- **Cost if wrong / revisit when:** a build that reaches the cursor through a base address plus an offset would not name it and stays pending.
+- **Refs:** pipeline/rom/discover/doubles.py.
+
+### D-604 · 2026-12-24 · Heart & Soul live data committed; what stays unread
+- **By:** claude
+- **Scope:** rom:pokemon-hns-79ee6df0
+- **Decision:** the profile found by the live onboarding is committed with the extracted data and sprites. 62 of 64 tools are ready. Left open: the clock (no step, D-538), the run toggle (no `mechanics.run`), the egg hatch screen (no Egg early in the game).
+- **Why:** none of the three stops a run: encounters list day and night together, auto-run is a game option, and an Egg can be checked when one exists.
+- **Cost if wrong / revisit when:** at the first Egg of a run, look at the hatch screen by hand. `profile.verified` is still false: a person sets it.
+- **Refs:** roms/pokemon-hns-79ee6df0/.
