@@ -26,7 +26,7 @@ from pipeline.emu.client import EmuClient, KeyPress
 from pipeline.rom.charmap import decode_text, encode_text
 from pipeline.rom.discover.battle import UI_WAIT, _byte, _cands, _cycle, _tap
 from pipeline.rom.discover.core import (
-    EWRAM, IDLE_FRAMES, ROM_RANGE, Found, Snapshot, literal_offsets, snapshot,
+    EWRAM, IDLE_FRAMES, ROM_RANGE, Found, Snapshot, clear_winner, literal_offsets, snapshot, uses_text,
 )
 from pipeline.rom.discover.map import OBJ_SIZE, OBJ_SLOTS
 from pipeline.rom.symbols import pret_addrs, pret_tiebreak
@@ -214,7 +214,7 @@ def _player_object(c: EmuClient, objs: int) -> tuple[int, int, int] | None:
     return None
 
 
-def step_avatar(c: EmuClient, out: Found) -> bool:
+def step_avatar(c: EmuClient, out: Found, data: bytes) -> bool:
     objs = out.symbols["gObjectEvents"]
     me = _player_object(c, objs.addr)
     if me is None or me[1] not in FACING_KEY:
@@ -245,7 +245,11 @@ def step_avatar(c: EmuClient, out: Found) -> bool:
     cands = find_player_avatar(idle, frames, final)
     end = objs.addr + OBJ_SLOTS * OBJ_SIZE
     near = [a for a in cands if end <= a < end + 0x100]
-    pick = cands[0] if len(cands) == 1 else (near[0] if len(near) == 1 else None)
+    uses = {a: sum(1 for _ in literal_offsets(data, a)) for a in cands} if len(cands) > 1 else {}
+    pick = cands[0] if len(cands) == 1 else clear_winner(uses)
+    why = f", taken the one with most ROM literals: {uses_text(uses)}" if uses else ""
+    if pick is None and len(near) == 1:
+        pick, why = near[0], f", taken the one right after gObjectEvents (0x{end:08X}), vanilla order prior"
     if pick is None:
         out.pending["gPlayerAvatar"] = ("flags byte (on foot + controllable) with runningState +2 going 0 -> 1 -> 0 "
                                         f"across a turn; {_cands(cands)}"
@@ -259,7 +263,7 @@ def step_avatar(c: EmuClient, out: Found) -> bool:
             f"turn in place (pressed {key}, facing {face} -> {after[1]}, position unchanged): "
             f"byte +0 reads 0x{flags:02X} (on foot + controllable, no bike/surf/underwater bit) throughout, byte +2 "
             f"(runningState) 0 -> 1 -> 0; {len(cands)} candidate(s)"
-            + ("" if len(cands) == 1 else f", taken the one right after gObjectEvents (0x{end:08X}), vanilla order prior")
+            + why
             + f". Player object is slot {slot} and its sprite is 0, so spriteId/objectEventId read 0 and do not discriminate")
     out.layouts["PlayerAvatar"] = {"flags_off": 0, "running_state_off": 2, "surf_bit": SURF_BIT_PRIOR,
                                    "surf_bit_confirmed": False}
@@ -307,9 +311,12 @@ def back_to_overworld(c: EmuClient, out: Found) -> bool:
 
 
 def _entries(c: EmuClient, out: Found, rom: bytes, required: tuple[str, ...], n: int,
-             sym: str, what: str, resolve=None, **kw) -> tuple[list[str], int] | None:
+             sym: str, what: str, resolve=None, fallback: dict | None = None, **kw) -> tuple[list[str], int] | None:
+    """``fallback``: find_action_lists options tried when ``kw`` find no list."""
     ew = snapshot(c, (EWRAM,))[EWRAM[0]]
     cands = find_action_lists(ew, rom, n, required, **kw)
+    if not cands and fallback:
+        cands = find_action_lists(ew, rom, n, required, **fallback)
     pret = pret_tiebreak(out.sha1, sym, [a for a, _, _ in cands])
     if pret is not None:
         cands = [x for x in cands if x[0] == pret[0]]
@@ -469,11 +476,11 @@ def step_field_menus(c: EmuClient, out: Found, rom: RomImage | None) -> bool:
                                       "sLockFieldControls is set: a dialogue/script/menu is up); pressed nothing")
         return False
     out.pending.pop("field_menus", None)
-    ok = step_avatar(c, out)
+    data = _rom_bytes(rom)
+    ok = step_avatar(c, out, data)
     if not _overworld_idle(c, out):
         out.pending["field_menus"] = "the overworld was not stable after the avatar turn; menus not opened"
         return False
-    data = _rom_bytes(rom)
     gm, over = out.symbols["gMain"].addr + 4, out.mode_signatures["overworld"]
     smenu = out.symbols["sMenu"].addr
     notes: dict[str, str] = {}
@@ -502,7 +509,9 @@ def _drive_menus(c: EmuClient, out: Found, data: bytes, gm: int, over: int, smen
         out.pending["start_menu"] = "START did not open a menu (sLockFieldControls stayed 0 or the menu window is closed)"
         return False
     n = m["max"] - m["min"] + 1
-    got = _entries(c, out, data, ("POKéMON", "BAG"), n, "sStartMenuActions", "start menu", static=True)
+    # 1.15.2's code reaches the list from a neighbour's address (section anchors): no literal, so its last entry pins it
+    got = _entries(c, out, data, ("POKéMON", "BAG"), n, "sStartMenuActions", "start menu", static=True,
+                   fallback={"last": "EXIT"})
     if got is None:
         return False
     texts, base = got
