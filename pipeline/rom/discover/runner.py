@@ -97,7 +97,9 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
         party = st["party"]
         if "party" not in want and "gPlayerParty" in out.symbols:
             party = out.symbols["gPlayerParty"].addr
-        step_battle(c, ask, layout, party, out, RomImage(rom_path) if rom_path is not None else None)
+        old = profile.symbols.get("gMain") if profile is not None else None
+        step_battle(c, ask, layout, party, out, RomImage(rom_path) if rom_path is not None else None,
+                    old.addr if old else None)
         return not out.pending.keys() & {"gMain", "gEnemyParty"}
 
     def s_map():
