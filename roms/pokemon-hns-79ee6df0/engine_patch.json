@@ -150,7 +150,18 @@
    "size": 268,
    "level_up_learnset": 152,
    "teachable_learnset": 156,
-   "evolutions": 164
+   "evolutions": 164,
+   "icon_sprite": 108,
+   "front_pic_female": 112,
+   "back_pic_female": 116,
+   "palette_female": 120,
+   "shiny_palette_female": 124,
+   "icon_sprite_female": 128,
+   "icon_pal_index": [
+    142,
+    0,
+    3
+   ]
   },
   "move": {
    "flags": {
