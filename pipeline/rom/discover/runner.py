@@ -234,7 +234,7 @@ def run_discovery(c: EmuClient, ask: Ask, layout: str, out: Found | None = None,
     def s_flags():
         if only is None:
             return False
-        return step_flags(c, ask, out, flag_signature, item_flags)
+        return step_flags(c, ask, out, flag_signature, item_flags, profile)
 
     def s_clock():      # shortcut: a declared stub (D-538); build it to find gLocalTime when time_now is needed live
         out.pending["clock"] = CLOCK_PENDING

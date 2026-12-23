@@ -6,7 +6,8 @@ in SaveBlock1 where every set bit is 1 and every clear bit is 0 is the array. Mo
 SaveBlock1 XOR'd with the u32 SaveBlock2 ``encryptionKey``; the offset whose decrypted value
 equals the amount on the trainer card is money. When the signature matches several offsets and the ROM's item-ball
 flags are known (extracted script_events), the player picks up one item ball: the offset where one of those flags
-turned from 0 to 1 across the pickup is the array.
+turned from 0 to 1 across the pickup is the array. No pickup when the engine's layout gives SaveBlock1.flags (1.15.2 on)
+and that offset is one of the matches.
 """
 
 from __future__ import annotations
@@ -16,9 +17,10 @@ import unicodedata
 
 from pipeline.emu.client import EmuClient
 from pipeline.rom.discover.core import Ask, Found
+from pipeline.rom.discover.m1 import save_block1_priors
 
 SB1_SCAN = 0x3000     # bytes of SaveBlock1 searched (vanilla SaveBlock1 is 0x3D68, flags < 0x1500)
-FLAGS_BYTES = 300     # vanilla FLAGS_COUNT; the symbol size, read whole by read_state
+FLAGS_BYTES = 300     # vanilla NUM_FLAG_BYTES, where the layout has none; the symbol size, read whole by read_state
 
 
 def _bit(b: bytes, off: int, n: int) -> bool:
@@ -53,12 +55,18 @@ def _norm(name) -> str:
     return "".join(ch for ch in unicodedata.normalize("NFKD", str(name).lower()) if ch.isascii() and ch.isalnum())
 
 
+def flag_bytes(prior: dict) -> int:
+    """The flags array's size: SaveBlock1's vars follow it in the layout."""
+    return prior["vars"] - prior["flags"] if "flags" in prior and "vars" in prior else FLAGS_BYTES
+
+
 def pickup_match(before: bytes, after: bytes, offs: list[int], sets: list[int], clears: list[int],
-                 balls: dict[int, dict], named: str, here: str | None) -> dict[int, int]:
+                 balls: dict[int, dict], named: str, here: str | None,
+                 size: int = FLAGS_BYTES) -> dict[int, int]:
     """Offset -> the item-ball flag a pickup set there: the signature still holds after, the ONLY bit that turned 0->1
     in the flag bytes is that one ball's flag, the ball holds the ``named`` item and (``here`` known) lies on this map.
     Bits that cleared (temporary flags at a map change) are allowed."""
-    span = max([FLAGS_BYTES] + [n // 8 + 1 for n in balls])
+    span = max([size] + [n // 8 + 1 for n in balls])
     out = {}
     for o in offs:
         if not _sig(after, o, sets, clears):
@@ -80,9 +88,9 @@ def _sig(b: bytes, o: int, sets: list[int], clears: list[int]) -> bool:
 
 
 def step_flags(c: EmuClient, ask: Ask, out: Found, signature: dict | None,
-               item_flags: dict[int, dict] | None = None) -> bool:
+               item_flags: dict[int, dict] | None = None, profile=None) -> bool:
     """Record ``sb1.flags`` (needs ``signature``; ``item_flags``, flag -> its item ball's {map, item_name}, break a
-    tie by a pickup) and
+    tie by a pickup; the ``profile``'s layout offset, when it has one, settles it first) and
     ``sb1.money`` (asks for the trainer-card amount); ``mechanics.badge_flags`` holds the badge flag numbers for the
     reader."""
     if "gSaveBlock1Ptr" not in out.symbols:
@@ -94,6 +102,12 @@ def step_flags(c: EmuClient, ask: Ask, out: Found, signature: dict | None,
     sets, clears = list(signature["set"]), list(signature.get("clear", []))
     offs = find_flag_array(blob, sets, clears)
     pickup = ""
+    prior = save_block1_priors(profile)
+    size = flag_bytes(prior)
+    if len(offs) > 1 and prior.get("flags") in offs:
+        pickup = (f"of {len(offs)} signature matches, the one at the engine layout's SaveBlock1.flags "
+                  f"({profile.mechanics['engine']})")
+        offs = [prior["flags"]]
     ready = ask(f"The flag signature matches {len(offs)} places in memory. Stand next to an item ball lying on the "
                 "ground (a Poké Ball item not picked up yet), facing it, on the overworld with no battle, menu or "
                 "text open. Do not pick it up yet. Type ready (or skip)").strip() \
@@ -107,7 +121,7 @@ def step_flags(c: EmuClient, ask: Ask, out: Found, signature: dict | None,
         after = _sb1(c, out)
         loc = out.symbols.get("sb1.location")
         here = f"{after[loc.addr]}.{after[loc.addr + 1]}" if loc is not None and loc.addr + 1 < len(after) else None
-        hit = pickup_match(before, after, offs, sets, clears, item_flags, named, here)
+        hit = pickup_match(before, after, offs, sets, clears, item_flags, named, here, size)
         pickup = (f"of {len(offs)} signature matches, picking up {named!r}" + (f" on map {here}" if here else "")
                   + " set that ball's flag and nothing else at "
                   + (", ".join(f"+0x{o:X} (flag {n})" for o, n in hit.items()) or "none"))
@@ -116,7 +130,7 @@ def step_flags(c: EmuClient, ask: Ask, out: Found, signature: dict | None,
     if len(offs) == 1:
         out.pending.pop("sb1.flags", None)
         how = pickup or f"the only match in the first 0x{SB1_SCAN:X} bytes"
-        out.add("sb1.flags", offs[0], max([FLAGS_BYTES] + [n // 8 + 1 for n in signature.get("badge_flags") or []]),
+        out.add("sb1.flags", offs[0], max([size] + [n // 8 + 1 for n in signature.get("badge_flags") or []]),
                 f"bit signature at SaveBlock1+0x{offs[0]:X}: {len(sets)} set flag(s) {sets} are 1, "
                 f"{len(clears)} clear flag(s) {clears} are 0; {how}",
                 signature.get("note", ""))
