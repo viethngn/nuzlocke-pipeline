@@ -1066,6 +1066,14 @@ def test_battle_item_rules_items_allowed_banned_and_dead_target(env):
     assert off.check("battle_turn", {"action": {"move": 0}}, state) is None
 
 
+def test_no_items_in_battle_still_allows_a_catch(env):
+    """A ball is thrown by `catch`, not by a battle item order: battle.items_allowed: false leaves it alone."""
+    eng, s = make_engine(env, battle={"items_allowed": False}), Sink()
+    wild(eng, s)
+    assert eng.check("catch", {"ball": "Poké Ball"}, st("battle")) is None
+    assert "items_allowed" in eng.check("battle_turn", {"action": {"item": "Poké Ball"}}, st("battle"))
+
+
 def test_heal_at_center_refused_while_a_dead_pokemon_is_in_the_party(env):
     """tides-04: the nurse revived a dead Wingull. Refused before any press until it is buried; revives stay refused."""
     eng, s = make_engine(env), Sink()
