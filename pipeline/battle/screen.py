@@ -11,7 +11,7 @@ import struct
 from dataclasses import dataclass
 
 from pipeline.battle.state import BATTLE_TYPE_TRAINER, TEXT_BYTES
-from pipeline.battle.texts import FALLBACK, KEYS, PROMPTS, Texts
+from pipeline.battle.texts import FALLBACK, PROMPTS, Texts
 from pipeline.emu.client import EmuClient
 from pipeline.rom.charmap import (_EXT_ARGS, EXT_CTRL, NEWLINE, ONE_ARG_SINGLES, PLACEHOLDER, PROMPT_CLEAR, PROMPT_SCROLL,
                                   TERMINATOR, decode_text)
@@ -38,11 +38,8 @@ def flat(text: str) -> str:
     return " ".join(text.lower().split())
 
 
-# Battle prompt texts (texts.PROMPTS: the ROM's strings, these literals as the fallback), matched on flat text. They
-# are the only prompt test: the yes_no controller signature idles on text pages too.
-PROMPT_KINDS = tuple((KEYS[k][1], kind) for k, kind in PROMPTS)
-
-
+# Battle prompt texts (texts.PROMPTS: the ROM's strings, literals as the fallback), matched on flat text. They are the
+# only prompt test: the yes_no controller signature idles on text pages too.
 def prompt_kind(text: str, texts: Texts = FALLBACK, script: str | None = None) -> str:
     """The prompt's kind from its text; `script` (Screen.script_kind), when read, decides it, the text naming only
     which plain yes/no box it is (use_next, shift)."""

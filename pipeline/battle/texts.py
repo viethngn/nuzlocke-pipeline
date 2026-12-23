@@ -16,7 +16,7 @@ import re
 # our key -> (the STRINGID_* name in `strings` or the `other` key of battle_text.json, None when the ROM's string is
 # not carried; the fallback regex: today's literal, searched in the text each site searches)
 KEYS: dict[str, tuple[str | None, str]] = {
-    # the battle's questions (screen.PROMPT_KINDS)
+    # the battle's questions (PROMPTS)
     "delete_a_move": ("STRINGID_TRYTOLEARNMOVE3", "delete a move"),
     "make_room_for": ("STRINGID_TRYTOLEARNMOVE3", "make room for"),
     "stop_learning": ("STRINGID_STOPLEARNINGMOVE", "stop learning"),
