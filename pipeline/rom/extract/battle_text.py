@@ -211,12 +211,23 @@ def _pool_strings(rom, reader: int, skip: set[int], placeholders: dict[int, str]
     return out
 
 
+def _phrases() -> dict:
+    """phrase_check key -> the field or condition phrase, of every one that has a `rom` fragment."""
+    from pipeline.battle import condition_phrases as cp
+    from pipeline.battle.field import PHRASES
+    return {f"field.{p.kind}.{p.match}": p for p in PHRASES if p.rom} | \
+        {f"conditions.{p.name}.{p.match}": p for p in cp.ALL if p.rom}
+
+
+def _fold(s: str) -> str:
+    """As the live trackers read a line: lowercase, any line, scroll or page break one space."""
+    return " ".join(s.replace("\\l", " ").replace("\\p", " ").lower().split())
+
+
 def _fragments() -> dict[str, str]:
     """phrase_check key -> the `rom` fragment (\\n a line break) of every hand phrase that has one."""
     from pipeline.battle import condition_phrases as cp
-    from pipeline.battle.field import PHRASES
-    frags = {f"field.{p.kind}.{p.match}": p.rom for p in PHRASES if p.rom}
-    frags |= {f"conditions.{p.name}.{p.match}": p.rom for p in cp.ALL if p.rom}
+    frags = {k: p.rom for k, p in _phrases().items()}
     for kind, rows in (("switch_in", cp.SWITCH_IN), ("switch_out", cp.SWITCH_OUT)):
         frags |= {f"conditions.{kind}.{m}": r for m, _, r in rows if r}
     frags |= {f"conditions.dragged_in.{cp.DRAGGED_IN[0]}": cp.DRAGGED_IN[1], "loaf": cp.LOAF[1],
@@ -268,16 +279,15 @@ def read_battle_text(rom, profile=None) -> dict:
         if len(hits) == 1:
             other[key] = {"addr": f"0x{hits[0]:08X}", "template": pool.pop(hits[0])}
     other |= {f"pool.0x{a:08X}": {"addr": f"0x{a:08X}", "template": s} for a, s in sorted(pool.items())}
-    # a fragment's \n stands for any break: a build may break its line with 0xFA or 0xFB
-    flat = [s.replace("\\l", "\n").replace("\\p", "\n")
-            for s in list(table.values()) + [o["template"] for o in other.values()]]
-    check = {k: any(f in s for s in flat) for k, f in frags.items()}
+    # a build breaks its lines anywhere, or not at all (1.15.2 wraps them when it prints: Heart & Soul stores spaces)
+    lines, rows = [_fold(s) for s in list(table.values()) + [o["template"] for o in other.values()]], _phrases()
+    # confirmed: the fragment is in a line, or the words the tracker itself looks for are (the fragment's rest differs)
+    check = {k: any(_fold(f) in s or k in rows and all(w in s for w in (rows[k].match, *rows[k].also)) for s in lines)
+             for k, f in frags.items()}
     if vanilla:
-        # vanilla CAPS its names ("SAFEGUARD") and the live matcher lowercases; pret's table holds every field message
-        # (weather, screens) a vanilla build prints, so a field phrase it lacks is absent (None), not worded otherwise
-        low = [s.lower() for s in flat]
-        check = {k: ok or any(frags[k].lower() in s for s in low) or (None if k.startswith("field.") else False)
-                 for k, ok in check.items()}
+        # pret's table holds every field message (weather, screens) a vanilla build prints, so a field phrase it lacks
+        # is absent (None), not worded otherwise
+        check = {k: ok or (None if k.startswith("field.") else False) for k, ok in check.items()}
     return {"table": {"addr": f"0x{t:08X}", "start": start, "count": count},
             "strings": strings, "other": other,
             "phrase_check": check,
