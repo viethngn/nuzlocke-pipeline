@@ -87,7 +87,6 @@ HABITS: list[str] = [
     "Call `battle_preview` before each turn: goes_first is the worst case for you over the other side's usable moves; unknown damage is never safe; could_be_up_to is a bound; in a wild battle run is the chance to flee or what blocks it.",
     "Before a switch read switch_ins in `battle_preview`: hp after entry hazards and the foe's moves against each bench Pokémon; a warning means it faints on entry, one hit can KO it or a damage is unknown.",
     "Before a team, training, an encounter or a boss: help(\"strategy\") (`help`).",
-    "In battle an item is a `battle_turn` order and spends the turn (`use_item` is field only).",
     "Use `travel_to` across maps, `walk_to` inside one. `step` moves exactly one tile per count. With `press_buttons`, the first tap in a new direction only turns.",
     "Walks avoid unbeaten trainers' sight. A trainer_ahead stop: check `team`, then another way or fight_trainers=True; double: true is a double battle (battle_turn orders). A two_trainers stop: one double battle against both, crossed with fight_trainers=True only when no other way exists.",
     "A long detour stops (detour: true, detour_steps): take the short way (fight_trainers=True) or the long one (detour_limit=None) on `walk_to`, `travel_to` or `heal_at_center`.",
@@ -1427,19 +1426,19 @@ TOPICS: dict[str, dict] = {
                    "When the Exp. Share feeds the whole party (`exp_share` tells), every party member gains exp from a KO, the one at the cap included: deposit capped Pokemon before training; moving them off the lead is not enough. In doubles the first two slots go out: put uncapped Pokemon there.",
                    "`exp_over_cap` is an upper bound: check the real exp to the next level in `team`.",
                    "Trainer fights give more exp than wild ones (a bonus and higher levels). A one-shot lead with the Exp. Share on levels the bench; low-level trainees sit in the back, never lead.",
-                   "While training, heal at a Pokemon Center (it also restores PP), not with healing items: those are for bosses. Don't grind with a statused lead or one a likely wild foe can KO from its HP."],
+                   "While training, heal at a Pokemon Center (it also restores PP), not with healing items: save those for boss fights (before one, and in it where the rules allow items). Don't grind with a statused lead or one a likely wild foe can KO from its HP."],
                   "encounters": [
                    "Before an area's one encounter: lead healthy, 8-15 balls, a plan to weaken without a KO (sleep moves can miss and sleep can last one turn). Roar/Whirlwind or a flee ends the chance; running from a wild battle does not keep an unused area."],
                   "boss fights": [
                    "`boss_info(name, vs_party=True)` before the fight, then read the first preview's `field` block (terrain or weather can stop a plan).",
-                   "Plan for the crit every turn: if a foe move's crit max reaches a Pokemon's HP, switch or heal first. Crits ignore screens, the attacker's stat drops and the defender's boosts. Trust the preview's KO % over your own sums.",
+                   "Plan for the crit every turn: if a foe move's crit max reaches a Pokemon's HP, switch or heal first (a move, or an item where the rules allow it). Crits ignore screens, the attacker's stat drops and the defender's boosts. Trust the preview's KO % over your own sums.",
                    "A gamble with a life on it is not worth a few percent when a safer line exists (a 4% crit killed a Pokemon in the League).",
-                   "The AI picks the move that KOs: never leave a low-HP Pokemon in front of it. Items act first in the turn.",
+                   "The AI picks the move that KOs: never leave a low-HP Pokemon in front of it. Items used in battle (a foe trainer's too) act first in the turn.",
                    "Kill setup sweepers (Dragon Dance, Calm Mind, Bulk Up) before they boost twice; bring Haze/Roar, priority or a sure super-effective hit. Double-switch to drain a nuke's PP.",
                    "Before a switch, check the switch-in against every foe move and read the whole warning; in doubles a switch gives both foes a free hit.",
-                   "Never take a statused key attacker into a boss; carry cures. Asleep or confused, even at 75% HP, a crit plus a self-hit can kill.",
+                   "Never take a statused key attacker into a boss: carry cures and use them before the fight. Asleep or confused, even at 75% HP, a crit plus a self-hit can kill.",
                    "Mechanics that cost lives (where the game has them): Bide (don't hit it unless your HP is well over twice what it stored), Counter/Mirror Coat (alternate physical and special), Truant (heal or set up on its active turn), Pursuit (switching out is not free), Fake Out (turn-1 flinch), Sucker Punch fails into status moves, Lightning Rod pulls Electric moves, Wide Guard blocks spread moves, Surf hits your partner.",
-                   "Stock enough healing for the boss (8+ good potions for a four-Pokemon leader)."],
+                   "Stock enough healing for the boss: 8+ good potions for a four-Pokemon leader where the rules allow items in battle; where they do not, enough to start at full HP and PP with no status, and healing moves and held items for the fight."],
                   "gauntlets (Elite Four and Champion)": [
                    "Usually no PC, shop or Center inside: build the six and the bag against every sheet of all members before the first door, with PP restores.",
                    "Between fights heal everyone to full and cure status, put the best lead for the next opponent first (`party_order`), and save."],
@@ -1508,7 +1507,7 @@ def rules_briefing(data: dict | None = None, label: str | None = None) -> list[s
         out.append("- `find_encounter`, `fish`, and `walk_to` / `step` / `travel_to` / `heal_at_center` / `buy` / `sell` / PC "
                    "tools when their way crosses an "
                    "unused area's land encounter tiles or surfed water (even with avoid_grass=False), stop once with encounter_at_risk (no balls, a dead lead or one below half HP, or one "
-                   "Pokemon alive while another waits in the PC): fix it, or call again with confirm=True. `grind` battles only on used areas.")
+                   "Pokemon alive while another waits in the PC): fix it, or call again with confirm=True.")
         if r.dupes_clause:
             out.append("- Dupes clause: a Pokemon whose family you already caught does not use the area; keep looking "
                        "(`area_info` lists dupes).")
@@ -1539,8 +1538,8 @@ def rules_briefing(data: dict | None = None, label: str | None = None) -> list[s
         out.append(f"- Level cap: {src} (`next_boss` shows it)."
                    + (" A Pokemon over the cap is benched (`bench`; `unbench` when the cap rises)." if r.over_cap == "bench"
                       else f" Over the cap: {r.over_cap}.")
-                   + " A catch gives exp as a KO does (`battle_preview`'s `catch_level_cap` names who it could take over;"
-                   " its `exp_over_cap` names who one KO could take over in any battle, trainers' and doubles' included)."
+                   + " A catch gives exp as a KO does (`battle_preview`: `catch_level_cap` names who it could take over,"
+                   " `exp_over_cap` who one KO could, in any battle)."
                    + (" `grind`, Rare Candy and Exp. Candies stop at the cap." if r.grinding == "up_to_cap" else ""))
     else:
         out.append("- No level cap.")
@@ -1550,21 +1549,25 @@ def rules_briefing(data: dict | None = None, label: str | None = None) -> list[s
         out.append("- Repels are forbidden.")
     battle = d.get("battle") or {}
     if battle.get("style") == "set":
-        out.append("- Battle style Set: no free switch when a foe faints (the game option).")
+        out.append("- Battle style Set: no free switch when a foe faints.")
     if battle.get("items_allowed") is False:
-        out.append("- No items in battle.")
+        out.append("- No items in battle: yours to keep even if a tool or `press_buttons` would allow one. Still fine: "
+                   "`catch` in a wild battle, held items given beforehand, bag items before and after a fight. Foe "
+                   "trainers may use theirs.")
+        out.append("- Mid-fight only moves, abilities and held items heal, so before each trainer or boss: full HP and PP, "
+                   "no status, held items and lead set on purpose. Collect items to prepare with (item balls, gifts, "
+                   "berries, shops, held items).")
     else:
         out.append("- Items are allowed in battle: `battle_turn({\"item\": name, \"target\": nickname})` (it spends the turn).")
     if d.get("cheats_and_codes") == "forbidden":
         out.append("- No cheats or codes.")
-    out.append("- An Egg in the party: hatch it as soon as possible by walking back and forth where no encounter is at "
-               "stake (a town or a used area; `team` shows about how many steps are left). Until it hatches it takes a "
-               "party slot and never fights (it is never the lead). When it hatches (\"Oh?\" or \"Huh?\") the walk stops with "
-               "egg_hatching: call `advance_dialog` (it waits to the nickname question), then "
+    out.append("- An Egg in the party: hatch it at once by walking back and forth in a town or a used area (`team` "
+               "shows about how many steps are left). Until then it takes a party slot and never fights or leads. When it "
+               "hatches the walk stops with egg_hatching: `advance_dialog` (to the nickname question), then "
                "`answer_prompt(\"yes\")` and `nickname`.")
     out.append("- The tools refuse what breaks a rule (rule_blocked, not_counted, encounter_at_risk, cap_unknown): a refusal "
                "is the rule working, not a bug; never work around it with `press_buttons`. The rest is your judgement: "
-               "when to take an encounter, how to weaken, when to heal; `ask_user` on a rules doubt.")
+               "when to take an encounter, how to weaken, when to heal.")
     return out
 
 
