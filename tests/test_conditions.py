@@ -595,3 +595,19 @@ def test_a_semi_invulnerable_move_hides_its_user_until_its_move_lands_or_it_leav
     assert not feed(t, "Hotwings, come back!").has("you", "semi_invulnerable")
     feed(t, "Foe RATTATA dug a hole!")
     assert not feed(t, "Foe RATTATA\nfainted!").has("foe", "semi_invulnerable")
+
+
+def test_the_other_wording_of_hazards_and_dig_sets_the_same_state():
+    c = feed(tracker(), "Spikes were scattered on the ground all around your team!",
+             "Poison spikes were scattered on the ground all around the opposing team!",
+             "A sticky web has been laid out on the ground around the opposing team!",
+             "Sharp-pointed pieces of steel started floating around the opposing team!")
+    assert c.hazards("you") == {"spikes": 1}
+    assert c.hazards("foe") == {"toxic_spikes": 1, "sticky_web": 1, "steelsurge": 1}
+    t = tracker()
+    feed(t, "Sharp-pointed pieces of steel started floating around your team!")
+    assert feed(t, "The pieces of steel surrounding your team disappeared!").hazards("you") == {}
+    c = feed(tracker(), "Your Pokémon got trapped with vines!", "The opposing Pokémon were surrounded by fire!",
+             "The opposing Pokémon became surrounded by rocks!", "Hotwings burrowed its way under the ground!")
+    assert set(c.side["you"]) == {"gmax_vine_lash"} and set(c.side["foe"]) == {"gmax_wildfire", "gmax_volcalith"}
+    assert c.get("you", "semi_invulnerable").state == "underground"

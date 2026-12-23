@@ -2,6 +2,8 @@
 import struct
 from types import SimpleNamespace as NS
 
+import pytest
+
 import pipeline.battle.actor as actor_mod
 from pipeline.battle.actor import BattleActor
 from pipeline.exec.executor import Executor
@@ -884,3 +886,43 @@ def test_a_goal_refused_outside_the_overworld_keeps_the_open_learn_questions_all
     assert ex.party_order(1, 2)["reason"] == "not_in_overworld"
     r = _mcp(monkeypatch, g, ex).learn_move(0, "x")
     assert r["status"] == "done" and g.party[0]["species"] == 255, r
+
+
+class RewordedEvoGame(UseGame):
+    """The evolution scene's learn pages as Heart & Soul words them; `asks`: a No is asked to be confirmed."""
+    WORDS = {"M0 is trying to learn Ember.": "M0 wants to learn the move Ember.",
+             "But, M0 can't learn more than four moves.": "However, M0 already knows four moves.",
+             "Delete a move to make room for Ember?": "Should another move be forgotten and replaced with Ember?",
+             "Stop learning Ember?": "Do you want to give up on having M0 learn Ember?"}
+    asks = True
+
+    def sync(self):
+        super().sync()
+        if hasattr(self, "btext"):
+            self.ew[BTEXT - EW:BTEXT - EW + 200] = encode_text(self.WORDS.get(self.btext, self.btext)).ljust(200, b"\xff")
+
+    def on_evo(self, k):
+        super().on_evo(k)
+        if not self.asks and self.btext == "Stop learning Ember?":
+            self.btext = "M0 did not learn Ember."
+
+
+@pytest.mark.parametrize("asks", [True, False])
+@pytest.mark.parametrize("forget", [3, None])
+def test_an_evolutions_reworded_learn_question_is_handed_over_and_answered(monkeypatch, asks, forget):
+    import pipeline.exec.items as items_mod
+    from pipeline.battle.texts import load_texts
+    for m in (actor_mod, items_mod):
+        monkeypatch.setattr(m, "load_texts", lambda rom_id: load_texts("pokemon-hns-79ee6df0"))
+    monkeypatch.setattr(actor_mod, "move_learn_packet", lambda *a, **k: {"packet": "L"})
+    g = RewordedEvoGame(bag={0: [211]})
+    g.asks = asks
+    g.party[0].update(moves=[33, 45, 10, 22], pp=[5, 5, 5, 5])
+    g.cfg.update(evo_learn=True, answer=True)
+    ex = make_exec(g)
+    r = ex.use_item("Fire Stone", 1)
+    assert (r["reason"], r["move"]) == ("evolution_learn_move", "Ember") and keys(g, "evo") == ["A", "A", "A"], r
+    r = _mcp(monkeypatch, g, ex).learn_move(forget, "x")
+    assert (r["status"], r["reason"]) == ("done", "skipped" if forget is None else "replaced"), r
+    assert g.party[0]["moves"] == [33, 45, 10, 22 if forget is None else 52] and g.screen == "over" and g.bad == []
+    assert [e["type"] for e in r["new_events"]] == ["move_skipped" if forget is None else "move_learned"]

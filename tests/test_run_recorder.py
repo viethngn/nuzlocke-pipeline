@@ -1185,3 +1185,12 @@ def test_a_field_evolution_is_unchanged(tmp_path):
                                             "personality": 7}, before=266, after=267, args={"item": "Rare Candy", "slot": 1})
     assert (evo["from"], evo["to"], evo["to_species"], evo["personality"]) == ("Silcoon", "Beautifly", 267, 7), evo
     assert "decision" not in evo, evo
+
+
+def test_an_intro_that_names_the_trainers_last(tmp_path):
+    rec, _ = make(tmp_path, [st()])
+    for text, names in (("Kelpie♂\nYou are challenged by\nBug Catcher Al!\nBug Catcher Al sent out Kelpie!", ["Bug Catcher Al"]),
+                        ("You are challenged by Lass Ann and\nSailor Sandy!", ["Lass Ann", "Sailor Sandy"]),
+                        ("You are challenged by\nYoung Couple Thom & Kae!", ["Young Couple Thom & Kae"]),
+                        ("You encountered a wild Kelpie!", [])):
+        assert rec._intro_names({"text": text}) == names, text
