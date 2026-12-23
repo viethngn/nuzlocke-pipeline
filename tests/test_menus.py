@@ -647,3 +647,14 @@ def test_mark_start_menu_leaves_a_multichoice_prompt_as_dialogue():
     out = st.summary()
     assert out["mode"] == "dialogue" and out["prompt_open"] is True and "menu" not in out   # choose/answer_prompt see a prompt
     assert mark_start_menu(st, NS(menus=on_field_list(7)[1])).screen == "start_menu"     # the same read on the real menu
+
+
+@pytest.mark.parametrize("n", [5, 6])
+def test_bag_pos_reads_the_scroll_after_the_engines_pocket_count(n):
+    """struct BagPosition: cursorPosition[n] at +8, then scrollPosition[n]; its size gives n."""
+    g, prof = Game(), make_profile()
+    prof.symbols["gBagPosition"] = sym(BAGPOS, 8 + 4 * n)
+    g.ew[BAGPOS - EW + 5] = n - 1
+    struct.pack_into(f"<{2 * n}H", g.ew, BAGPOS - EW + 8, *range(1, n + 1), *range(100, 100 * n + 1, 100))
+    d = MenuDriver(g, prof, make_rom())
+    assert [d.bag_pos(k) for k in range(n)] == [(n - 1, 101 * (k + 1), n) for k in range(n)]

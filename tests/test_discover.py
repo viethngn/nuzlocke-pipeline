@@ -507,3 +507,92 @@ def test_step_battle_takes_the_enemy_party_the_code_names():
         out = Found()
         step_battle(c, lambda q: "", "expansion", party, out, r)
         assert "gEnemyParty" not in out.symbols and out.pending["gEnemyParty"]
+
+
+def _objects(*removed, graphics=0):
+    """_world with the numbered slots left as 1.15.2's RemoveObjectEvent does: active and graphicsId cleared, the other
+    flags, the localId and the coordinates kept."""
+    ew = bytearray(_world()[1].mem[EW])
+    for k in removed:
+        o = 0x37350 + k * 0x24
+        struct.pack_into("<IH", ew, o, 1 << 8, graphics)
+        ew[o + 8:o + 11] = bytes([k + 1, 3, 1])
+        struct.pack_into("<hh", ew, o + 0x10, 20, 11)
+    return ew
+
+
+def _step_objects(ew):
+    out = Found()
+    return step_objects(MemClient({EW: bytes(ew)}), out, (12, 9)), out
+
+
+def test_step_objects_accepts_a_removed_slot_only_without_graphics():
+    ok, out = _step_objects(_objects(0, 5))
+    assert ok and out.symbols["gObjectEvents"].addr == EW + 0x37350
+    ok, out = _step_objects(_objects(5, graphics=7))
+    assert not ok and "gObjectEvents" in out.pending
+
+
+def test_step_objects_settles_several_players_by_the_slot_array():
+    ew = _objects()
+    _obj(ew, 0x100, 12, 9)                                         # a second player struct, no array around it
+    ok, out = _step_objects(ew)
+    assert ok and out.symbols["gObjectEvents"].addr == EW + 0x37350
+    array = ew[0x37350:0x37350 + 0x240]
+    ew[0x1000:0x1000 + 0x240] = array                              # a whole copy: two arrays
+    ok, out = _step_objects(ew)
+    assert not ok and not out.symbols and "arrays" in out.pending["gObjectEvents"]
+    ew = bytearray(0x40000)
+    _obj(ew, 0x100, 12, 9)
+    _obj(ew, 0x800, 12, 9)                                         # two players, no array
+    ok, out = _step_objects(ew)
+    assert not ok and not out.symbols and "gObjectEvents" in out.pending
+
+
+NEAR, REAL = IW + 0x22C0, IW + 0x14B4        # NEAR is vanilla's gMain address
+
+
+def _battle_client(*mains):
+    """(client, ask): each address holds a gMain-shaped struct whose callback2 changes when the battle prompt is answered."""
+    over, bat = bytearray(0x8000), bytearray(0x8000)
+    for i, a in enumerate(mains):
+        _main(over, a - IW, 0, 0x08001001 + 0x100 * i, 0, 0x08003001, 100)
+        _main(bat, a - IW, 0, 0x08002001 + 0x100 * i, 0, 0x08003001, 400)
+    c = MemClient({EW: bytes(0x40000), IW: bytes(over)})
+
+    def ask(q):
+        c.mem[IW] = bytes(bat)
+        return ""
+    return c, ask
+
+
+@pytest.mark.parametrize("rom, want", [
+    (None, NEAR),                                                   # no ROM: closest to the vanilla address
+    (_code(literals=[REAL] * 4 + [NEAR]), REAL),
+    (_code(literals=[REAL, NEAR]), None),
+    (_code(), None),
+])
+def test_step_battle_gmain_is_the_match_the_code_names_most(rom, want):
+    c, ask = _battle_client(NEAR, REAL)
+    out = Found()
+    step_battle(c, ask, "expansion", None, out, rom)
+    if want is None:
+        assert "gMain" not in out.symbols and not out.mode_signatures and "ROM literals" in out.pending["gMain"]
+    else:
+        i = (NEAR, REAL).index(want)
+        assert out.symbols["gMain"].addr == want and "gMain" not in out.pending
+        assert out.mode_signatures == {"overworld": 0x08001001 + 0x100 * i, "battle": 0x08002001 + 0x100 * i}
+
+
+def test_battle_rerun_with_a_weaker_match_keeps_the_recorded_gmain(tmp_path):
+    from pipeline.rom.discover import run_discovery
+    rom = tmp_path / "t.gba"
+    lits = [REAL] * 4 + [NEAR]
+    rom.write_bytes(struct.pack(f"<{len(lits)}I", *lits).ljust(0x200, b"\0"))
+    sym, sigs = Symbol(REAL, 1084, ["t"]), {"overworld": 0x0800A001, "battle": 0x0800B001}
+    prof = Profile(rom_id="t", sha1="", base="x", layout="expansion", symbols={"gMain": sym}, mode_signatures=dict(sigs))
+    out = Found(symbols={"gMain": sym}, mode_signatures=dict(sigs))
+    c, ask = _battle_client(NEAR)                                   # only the weaker struct matches this time
+    run_discovery(c, ask, "expansion", out, rom_path=rom, only={"battle"}, profile=prof)
+    assert out.symbols["gMain"].addr == REAL and out.mode_signatures == sigs
+    assert f"kept the recorded 0x{REAL:08X}" in out.pending["gMain"]
