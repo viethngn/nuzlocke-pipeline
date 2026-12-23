@@ -66,13 +66,16 @@ def find_player_object(ewram: bytes, px: int, py: int) -> list[int]:
 
 
 def _slot_ok(ewram: bytes, off: int) -> str | None:
-    """'active' / 'cleared' if the 0x24-byte slot at ``off`` is well-formed, else None."""
+    """'active' / 'cleared' / 'removed' if the 0x24-byte slot at ``off`` is well-formed, else None."""
     flags = struct.unpack_from("<I", ewram, off)[0]
     if flags & 1:   # active bit; flags is a little-endian u32 (live player bytes c1 80 01 00)
         x, y = struct.unpack_from("<hh", ewram, off + 0x10)
         return "active" if 0 <= x < 0x200 and 0 <= y < 0x200 else None
     if flags == 0 and ewram[off + 8: off + 11] == b"\xff\xff\xff":
         return "cleared"   # ClearObjectEvent: localId 0xFF, mapNum/mapGroup MAP_UNDEFINED
+    if struct.unpack_from("<H", ewram, off + 4)[0] == 0 and ewram[off + 8]:     # 1.15.2 RemoveObjectEvent: the active bit
+        x, y = struct.unpack_from("<hh", ewram, off + 0x10)     # and graphicsId cleared, localId and coords left behind
+        return "removed" if 0 <= x < 0x200 and 0 <= y < 0x200 and (x or y) else None
     return None
 
 
@@ -80,7 +83,7 @@ def find_object_events(ewram: bytes, player_obj: int) -> int | None:
     """Locate gObjectEvents given the player's ObjectEvent address.
 
     The player's slot index i is unknown: A = P - i*0x24 is accepted iff all 16 slots are
-    well-formed (active with plausible coords, or cleared). Returns the unique A, else None.
+    well-formed (active or removed with plausible coords, or cleared). Returns the unique A, else None.
     """
     base = EWRAM[0]
     found: list[int] = []
