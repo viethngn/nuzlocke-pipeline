@@ -1,7 +1,7 @@
 """Battle text rules built from the ROM's own battle strings (`extracted/battle_text.json`, `nuz extract --only
 battle_text`), today's English literals only as the fallback.
 
-A key's template is turned into a regex: each placeholder `{B_*}` is a lazy group that never crosses a "!" or "?"
+A key's template is turned into a regex: each placeholder `{B_*}` is a lazy group that never crosses the end of a sentence
 (a name at the start also takes the "Foe " / "Wild " prefix the ROM renders before it), a line or page break
 (`\\n`, `\\l`, `\\p`) is any whitespace, case is ignored, and a template that starts with a placeholder starts at the
 line's start or after a sentence's end. A key with no template on this ROM (no file, an old extraction, a string the
@@ -107,7 +107,8 @@ EITHER = frozenset(("learn_which", "stop_which", "grew_to", "dex_added", "got_aw
 
 _PART = re.compile(r"\{B_\w+\}")
 _BREAK = re.compile(r"\n|\\[lp]")
-NAME = r"([^!?]+?)"
+# a name may hold "!" or "?" inside it or at its end ("ZAP!"), but one before a space and more words ends a sentence
+NAME = r"((?:[^!?]|[!?](?=\S))+?[!?]*)"
 OWNER = r"([^!?]+)"         # a placeholder before "'s" takes the last one: "Sam's Cove's Leftovers"
 
 
@@ -153,7 +154,8 @@ class Texts:
         """The move a learn question names (`learn_which`, `stop_which`): its last name, a template may put the
         Pokémon before it."""
         m = self.match(key, line)
-        return m[m.lastindex].strip() if m else None
+        # "having X learn Y": a nickname may itself hold " learn ", no move does
+        return re.split(r"(?:^|\s)learn\s", m[m.lastindex], flags=re.I)[-1].strip() if m else None
 
     def any(self, keys, line: str) -> bool:
         return any(self.match(k, line) for k in keys)

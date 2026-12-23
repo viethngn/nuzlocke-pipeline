@@ -1080,6 +1080,5 @@ def test_a_nurse_that_heals_without_asking_counts_only_when_a_hurt_party_is_now_
         assert (r["status"], r["reason"], r["healed"]) == ("failed", "no_heal_prompt", False) and sim.saves == 0, r
 
 
-@pytest.mark.xfail(strict=True, reason="FINDING: an empty party read after the nurse has nobody hurt, so it reports healed")
 def test_a_silent_nurse_with_the_party_unread_after_her_is_not_a_heal():
     assert _silent_nurse([mon(3)], []).heal_at_center().get("healed") is not True

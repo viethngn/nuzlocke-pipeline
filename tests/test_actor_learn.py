@@ -1056,8 +1056,6 @@ def test_a_no_followed_by_an_unknown_text_logs_no_skip_and_presses_no_a(monkeypa
     assert r["reason"] == "menu_desync" and _skipped(r) == [] and f.presses[n0:] == [("prompt", "B")], r
 
 
-@pytest.mark.xfail(strict=True, reason="FINDING: the reworded stop question names the Pokémon, a placeholder never holds "
-                                       "'!' or '?', and the fallback 'stop learning' is not in it: the question is not seen")
 def test_reworded_stop_question_of_a_nickname_with_a_bang_is_answered(monkeypatch):
     f, a, n0 = hns_prompt(monkeypatch, True, nick="ZAP!")
     r = a.learn_move(None, "keep")

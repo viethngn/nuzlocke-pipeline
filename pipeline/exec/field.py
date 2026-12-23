@@ -618,6 +618,9 @@ class FieldMixin(StatusMixin):
         if r["status"] == "done" and hurt(s) and st.mode == "overworld" and not hurt(st) \
                 and all(hasattr(m, "hp") for m in st.party or []):
             # a hack's nurse option heals with no question; an unhurt party would prove nothing
+            if len(st.party or []) < len(s.party):
+                return res("done", "healed_unverified", st, "the nurse asked nothing and the party reads shorter "
+                           "after her, so the heal is not confirmed")
             return res("done", "healed", st, r.get("hint"), healed=True, **self._save_after_heal())
         if r["reason"] != "choice_prompt":
             return res("failed", "no_heal_prompt", st, text or None,
