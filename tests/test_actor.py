@@ -1845,3 +1845,149 @@ def test_a_loss_text_with_our_member_still_standing_logs_no_faint():
     f, a = mk(n, player=bmon(255, hp=9), party=[dict(PARTY4[0], hp=9)])
     r = a.battle_turn({"move": 0})
     assert r["reason"] == "battle_lost" and [e["type"] for e in r["new_events"]] == ["battle_end", "hits"], r
+
+
+# -- the foe's "fainted!" page was never read (fast text): RAM's 0 HP after a hit is the KO ----------------
+USED, CRIT = "HOTWINGS used Tackle!", "A critical hit!"
+TWO = [PARTY4[0], PARTY4[2]]
+
+
+class Paged(FakeBattle):
+    """Each page is (text, the foe's HP in its RAM; None: the read fails); `cut`: the first press there breaks the call."""
+    cut = None
+
+    def press(self, seq):
+        if self.cur == self.cut:
+            from pipeline.emu.client import BridgeTimeout
+            self.cut = None
+            raise BridgeTimeout("paused")
+        return super().press(seq)
+
+
+def paged(pages, *, after=TWO, cut=None, **kw):
+    """The actor at the action menu of a battle whose first move plays `pages` (a third value: our HP from that page
+    on), then the overworld (party `after`)."""
+    def to(i):
+        def go(f):
+            if i < len(pages) and pages[i][1] is not None:
+                f.foe = bmon(263, hp=pages[i][1], name="Wurmple", personality=0xF0E)
+            if i < len(pages) and len(pages[i]) > 2:
+                f.player = bmon(255, moves=FOUR, pp=(10,) * 4, hp=pages[i][2])
+            return f"p{i}" if i < len(pages) else "fade"
+        return go
+    n = simple_turn({"move": move_menu(to(0)), "over": {**OVER, "party": after}}
+                    | {f"p{i}": text(t, to(i + 1), blind=hp is None) for i, (t, hp, *_) in enumerate(pages)})
+    f = Paged(n, "act", party=TWO, player=bmon(255, moves=FOUR, pp=(10,) * 4), foe=bmon(263, name="Wurmple", personality=0xF0E), **kw)
+    f.cut = cut
+    t = forced_out_tables()
+    row = t.move
+    t.move_names |= {120: "Explosion"}
+    t.move = lambda i: NS(**{**vars(row(i)), "effect_name": "EFFECT_EXPLOSION"}) if i == 120 else row(i)
+    a = BattleActor(f, make_profile(("over", "battle")), t, reader=f.reader)
+    snap = a._hit_snap
+    a._hit_snap = a.hits._sides = lambda: None if f.node.get("blind") else snap()
+    return a
+
+
+def unread(pages, *, cut=None, **kw):
+    """Play `paged` to its end, over two calls with `cut` -> (reason, event types, the kos)."""
+    a = paged(pages, cut=cut, **kw)
+    r = a.battle_turn({"move": 0})
+    evs = r["new_events"]
+    if cut:
+        assert r["reason"] == "bridge_error", r
+        r = a.battle_turn({"advance": True})
+        evs = evs + r["new_events"]
+    evs = [e for e in evs if e["type"] != "hits"]
+    return r["reason"], [e["type"] for e in evs], [e for e in evs if e["type"] == "ko"]
+
+
+EXP = [("HOTWINGS gained 21 Exp. Points!", 0), ("HOTWINGS grew to Lv. 6!", 0)]
+RECOIL = ("HOTWINGS is hit with recoil!", 0)
+
+
+@pytest.mark.parametrize("pages,kw,cause", [
+    ([(USED, 20), (CRIT, 0)], {}, ("you", "Tackle", "move")),
+    ([(USED, 20), *EXP], {}, ("you", "Tackle", "move")),
+    ([(USED, 20), RECOIL, EXP[0]], {}, ("you", "Tackle", "move")),
+    ([("The wild Wurmple was hurt by its poisoning!", 0)], {}, ("unknown", None, "poison")),
+    ([(USED, 20), *EXP], {"cut": "p1"}, ("you", "Tackle", "move")),
+    ([("The wild Wurmple used Explosion!", 20), ("It's not very effective…", 0)], {}, ("foe", "Explosion", "self")),
+    ([("HOTWINGS used Whirlwind!", 20), (CRIT, 0)], {}, ("you", "Whirlwind", "move")),     # as a Dragon Tail that KOs
+    ([(USED, 20), ("You defeated RED!", 0)], {"trainer": True}, ("you", "Tackle", "move")),
+], ids=["plain", "exp", "recoil", "poison", "split", "own-move", "forcing-move", "trainer"])
+def test_the_foes_unread_faint_is_a_logged_ko_and_a_win(pages, kw, cause):
+    reason, types, kos = unread(pages, **kw)
+    assert reason == "battle_won" and types[-2:] == ["ko", "battle_end"] and len(kos) == 1, types
+    k, h = kos[0], kos[0]["hit"]
+    assert (k["basis"], k["personality"], k["target"]["nickname"]) == ("hp", 0xF0E, "Wurmple")
+    assert (h["side"], h["move"] and h["move"].title(), h["source"], h["hp_after"]) == (*cause, 0), h
+
+
+@pytest.mark.parametrize("pages,cut", [
+    ([(USED, 20), RECOIL, *EXP], "p2"),
+    ([(USED, 20), RECOIL, ("HOTWINGS was hurt by its Life Orb!", 0), *EXP], None),
+    ([(USED, 20), RECOIL, ("HOTWINGS fainted!", 0), ("BENCHED gained 21 Exp. Points!", 0)], None),
+], ids=["recoil-split", "recoil-life-orb", "recoil-took-ours-too"])
+def test_the_foes_unread_faint_is_a_ko_whatever_our_side_took_after_it(pages, cut):
+    reason, types, kos = unread(pages, cut=cut)
+    assert (reason, len(kos)) == ("battle_won", 1), types
+
+
+@pytest.mark.parametrize("read", [(), ("Wild Wurmple fainted!",), ("HOTWINGS fainted!",)], ids=["none", "foes", "ours"])
+@pytest.mark.parametrize("own,source", [([(USED, 20), (*RECOIL, 0)], "recoil"),
+                                        ([("HOTWINGS used Explosion!", 20), (CRIT, 0, 0)], "self")], ids=["recoil", "explosion"])
+@pytest.mark.parametrize("after,want", [(TWO[1:], "battle_won"), ([dict(m, hp=0) for m in TWO], "battle_lost")], ids=["won", "lost"])
+def test_a_move_that_takes_both_logs_each_faint_once(read, own, source, after, want):
+    """Our faint is a death: logged too when only the foe's page, or neither, was read."""
+    a = paged([*own, *((t, 0) for t in read), ("BENCHED gained 21 Exp. Points!", 0)], after=[TWO[0] | {"hp": 0}, after[-1]])
+    r = a.battle_turn({"move": 0})
+    evs = {e["type"]: e for e in r["new_events"]}
+    assert r["reason"] == want and sorted(e["type"] for e in r["new_events"]) == ["battle_end", "faint", "hits", "ko"]
+    f, k, move = evs["faint"], evs["ko"], own[0][0].split()[-1][:-1]
+    assert (f["personality"], f["hit"]["side"], f["hit"]["move"], f["hit"]["source"]) == (0x12345603, "you", move, source), f
+    assert (k["personality"], k["hit"]["side"], k["hit"]["move"], k["hit"]["damage"]) == (0xF0E, "you", move, 20), k
+
+
+def test_the_unread_kos_move_after_a_recoil_page_keeps_the_roms_spelling():
+    assert unread([(USED, 20), RECOIL, EXP[0]])[2][0]["hit"]["move"] == "Tackle"
+
+
+@pytest.mark.parametrize("hp", [0, None])
+@pytest.mark.parametrize("trainer", [False, True])
+def test_a_read_faint_page_is_the_only_ko(hp, trainer):
+    faint = ("Foe Wurmple fainted!" if trainer else "Wild Wurmple fainted!", hp)
+    reason, types, kos = unread([(USED, 20), (CRIT, 0), faint, *EXP], trainer=trainer)
+    assert (reason, len(kos), types[-1]) == ("battle_won", 1, "battle_end") and "basis" not in kos[0], types
+
+
+BAD_SLOT = dict(PARTY4[2], checksum_override=0xBEEF)
+
+
+@pytest.mark.parametrize("pages,kw,want", [
+    ([(USED, 20), (CRIT, 3)], {}, "outcome_unknown"),
+    ([(USED, 20), ("The wild Wurmple fled from battle!", 3)], {}, "foe_fled"),
+    ([("HOTWINGS used Whirlwind!", 20)], {}, "ran"),
+    ([("The wild Wurmple used Whirlwind!", 20)], {}, "foe_fled"),
+    ([("Gotcha! Wurmple was caught!", 5)], {}, "caught"),
+    ([("A wild Wurmple appeared!", 0), ("HOTWINGS used Growl!", 20)], {}, "outcome_unknown"),
+    ([("A wild Wurmple appeared!", 0), ("Go! HOTWINGS!", 0)], {}, "outcome_unknown"),
+    ([(USED, 20), (CRIT, 0)], {"after": []}, "outcome_unknown"),
+    ([(USED, 20), (CRIT, 0)], {"after": [PARTY4[0], BAD_SLOT]}, "outcome_unknown"),
+], ids=["alive", "fled", "we-forced-it-out", "it-forced-us-out", "caught", "stale-then-alive", "stale-only",
+        "boxed", "unreadable-slot"])
+def test_no_ko_is_read_from_hp_when_the_foe_did_not_fall_or_the_party_cannot_say(pages, kw, want):
+    reason, types, kos = unread(pages, **kw)
+    assert reason == want and types[-1] == "battle_end" and not kos, (reason, types)
+
+
+def test_a_wild_double_with_a_survivor_is_not_won_from_hp():
+    """No wild double is played by the actor (it is refused): the end is judged as a battle it only watched."""
+    f, a = mk(simple_turn(), double=True, foe=bmon(263, name="Wurmple", hp=0), ally=bmon(256, name="SIDEKICK"),
+              foe2=bmon(265, name="Silcoon", hp=9), party=TWO)
+    a._format = "double"
+    for t in (a.hits, a.field_hits):
+        t.feed(USED, a._hit_snap() if t is a.hits else a._field_snap())
+    call = a._begin({})
+    f.cur, a._battle_lines = "over", [USED]
+    assert a._ended(call)["reason"] == "outcome_unknown" and not [e for e in call.events if e["type"] == "ko"]

@@ -221,6 +221,22 @@ def test_battle_end_and_encounter_end_written_by_a_call_that_finds_the_battle_ov
     assert [e["type"] for e in events(d)].count("battle_end") == 1
 
 
+def test_a_foe_whose_faint_page_was_not_read_ends_its_encounter_as_fainted(tmp_path):
+    from tests.test_actor import CRIT, USED, paged
+    rec, d, eng, cur = _drive(tmp_path)
+    _enter_battle(rec, cur)
+    actor = paged([(USED, 20), (CRIT, 0)])
+
+    def turn():
+        r = actor.battle_turn({"move": 0})
+        cur["s"] = st(map_=(0, 16))
+        return r
+    rec.around("battle_turn", {"action": {"move": 0}}, turn)
+    ev = [e for e in events(d) if e["type"] in ("ko", "battle_end", "encounter_end")]
+    assert [e["type"] for e in ev] == ["ko", "battle_end", "encounter_end"]
+    assert (ev[0]["data"]["basis"], ev[1]["data"]["outcome"], ev[2]["data"]["outcome"]) == ("hp", "won", "fainted")
+
+
 def test_battle_end_outcome_is_unknown_without_evidence(tmp_path):
     rec, d, eng, cur = _drive(tmp_path)
     _enter_battle(rec, cur)

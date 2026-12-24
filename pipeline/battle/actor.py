@@ -1670,6 +1670,9 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                 tx.basis(k) == "fallback" or (not self._trainer and self._foe_named(m)))
                for p in lines for k in FAINTED) or tx.any(WON, t):
             return "won"
+        # fast text can skip the faint page: the foe read at 0 HP after a hit is the same KO (one foe: not in doubles)
+        if party and not unreadable and not self._doubles() and self.hits.fell_unread("foe"):
+            return "won"
         # gBattleMons is cleared before the overworld returns, so only the kind seen during the battle is left: no
         # running from or Roar out of a trainer battle, so one ending without loss text and with a live party was won.
         # A wild battle ended by Roar/Whirlwind/Dragon Tail/Circle Throw prints no end text: the last move line tells.
@@ -1690,8 +1693,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                   "foe_fled": "foe_fled", "unknown": "outcome_unknown"}[outcome]
         loss = (self._format == "partner" and outcome == "unknown"
                 and self.texts.any(LOST, flat(" ".join(self._battle_lines or call.lines))))
-        if outcome == "lost" and not self._doubles():
-            call.events += self.hits.unread_faint()
+        if outcome in ("won", "lost") and not self._doubles():
+            call.events += self.hits.unread_faint("you") + self.hits.unread_faint("foe")
         extra = ({"partner_loss_text": True} if loss else {}) | ({"ended_by": self._ended_by} if self._ended_by else {})
         call.events.append({"type": "battle_end", "outcome": outcome, "reason": reason}
                            | ({"unknown": ["outcome"]} if outcome == "unknown" else {}) | extra)

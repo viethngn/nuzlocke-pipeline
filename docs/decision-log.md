@@ -5626,3 +5626,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the `turn` event is logged when the turn has played, a median of 16 s after the decision, so the numbers came late and a battle's last turn showed for about 0.1 s. In 4,529 of 4,529 logged pairs both events hold the same preview. A starter was named by its species until the party first changed. Most logged encounters are `area_used` and each one hid the area's catch.
 - **Cost if wrong / revisit when:** between turns the HP is that of the last decision until the next one. In doubles the decision can show the other of the two foes than its turn does, or our mon that is about to leave. After our faint, our mon is hidden until the replacement's turn. Over 79 local logs no singles decision showed another foe than its turn.
 - **Refs:** pipeline/ui/card.py
+
+### D-615 · 2026-12-24 · A faint page the text skipped is read from HP, for both sides
+- **By:** claude (first stretch of a real Heart & Soul run: three clean wild KOs ended `outcome_unknown`)
+- **Scope:** general
+- **Decision:** when a single battle ends and the last page's RAM shows a battler at 0 HP after a hit this turn (or by its own move), its missing `ko` / `faint` event is logged with `basis: "hp"`; a wild foe that fell so makes the outcome `won`. Off in doubles and with an unreadable party slot. The tracker keeps the last closed hit per target side, so our recoil or Life Orb page no longer hides the KO.
+- **Why:** fast battles with instant text go straight from the hit to the exp page. An unlogged faint of ours would be an unlogged death. The exp text is no evidence: a catch prints it too.
+- **Cost if wrong / revisit when:** with no page read after the hit the outcome stays unknown. When both faints are unread, ours is logged first whatever the game's order. Our unread faint is not added when the battle ends as ran, fled or caught.
+- **Refs:** pipeline/battle/hits.py, actor.py, tests/test_actor.py, tests/test_rules_wiring.py
