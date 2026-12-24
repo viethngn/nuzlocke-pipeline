@@ -5328,3 +5328,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** (1) Seaglass icons are 32×32 with small art; the designer's fixed 16×16 centre crop would have cut the feet of most (art ends at row 27 on 415 of 502; 77 are over 16 px). Trimming needs no per-ROM setting. (2) The feed said "evolved" for evolutions the player cancelled.
 - **Cost if wrong / revisit when:** trimmed icons are cached until the server restarts, so re-extracted sprites need a restart.
 - **Refs:** pipeline/ui/icons.py, pipeline/ui/reduce.py, pipeline/ui/view.py
+
+### D-622 · 2026-12-24 · Shorts timeline rules
+- **By:** claude
+- **Scope:** milestone M7
+- **Decision:** a Short's frames come from replaying the whole log through the overlay's reducers at the events' own times, with one frame per visible change. A death or badge banner holds 8 s and wins over the end card. A clock that steps back is clamped, so frames never reorder. The recording's start is its `creation_time` (or OBS's file name); `--offset` corrects drift.
+- **Why:** state at a mid-battle start is only right when everything before it was replayed (3-5 s for a 17-27 thousand event log). On a real log a badge banner and the end card came 2.5 s apart and the card left 2 s later, a flicker in a short clip. On the 12-minute December recording the overlay lines sat 0.2-0.4 s from their logged times at five points.
+- **Cost if wrong / revisit when:** drift over hours is unmeasured. Benched HP comes from the log's party snapshots and can lag (the live page also reads `state.json`).
+- **Refs:** pipeline/shorts/timeline.py
