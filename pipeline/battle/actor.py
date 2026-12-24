@@ -1097,7 +1097,11 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                              f"the game refused the move: {' '.join(scr.all_text.split())!r}; nothing was retried")
         played = call.text_after_move and (call.move_slot is None or any(" used " in flat(ln) for ln in call.lines))
         if played:            # the turn played and a stray A on the next FIGHT opened this menu: its B is the back
-            back = self._to_action_menu(call, scr)
+            back, menu = self._to_action_menu(call, scr), " ".join(scr.text.split())
+            while menu and call.lines and call.lines[-1] == menu:
+                call.lines.pop()        # the menu's own text ("TYPE/ROCK"), read as a page while it opened or closed
+            if menu and self._battle_lines and self._battle_lines[-1] == menu:
+                self._battle_lines.pop()
             if back is not None:
                 return self._turn_done(call, back)
             why = "the turn played (read `hits`), then the move menu was open and B did not bring back the action menu; " \

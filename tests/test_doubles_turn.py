@@ -391,6 +391,17 @@ def test_item_no_effect_backs_out_of_the_bag():
     assert f.presses[-2:] == [("pmno", "A"), ("bag", "B")] and f.cur == "act" and r["held"] == []
 
 
+def test_item_refused_in_other_words_backs_out_of_the_bag():
+    n = nodes()
+    n["bagsub"]["on"]["A"] = "said"
+    n["said"] = {"cb2": "bag", "vartext": "Items cannot be used\nright now!", "on": {"A": "bag"}}
+    f, a = mk(n, items=[(28, 3)])
+    r = a.battle_turn({"orders": [POTION_L, TACKLE_R]})
+    assert (r["status"], r["reason"]) == ("failed", "refused_by_game"), r
+    assert "Items cannot be used right now!" in r["hint"] and "did not come back" not in r["hint"]
+    assert f.presses[-2:] == [("said", "A"), ("bag", "B")] and f.cur == "act" and r["held"] == [] and not f.unexpected
+
+
 # -- what stays refused ------------------------------------------------------------------------------------------
 
 def test_partner_refused_while_unsupported():

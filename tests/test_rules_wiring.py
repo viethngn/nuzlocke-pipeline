@@ -379,6 +379,17 @@ def test_late_close_caught_to_the_pc_from_the_ball_text(tmp_path):
             assert not catches
 
 
+def test_a_ball_the_game_refused_logs_no_throw_and_keeps_the_encounter_open(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    rec._trainer = False
+    _enter_battle(rec, cur)
+    n, enc = len(events(d)), eng.ledger.open_encounter
+    rec.around("catch", {"ball": "Poke Ball"}, lambda: {
+        "status": "failed", "reason": "refused_by_game", "hint": "the game's response: 'The BOX is full.'", "new_events": []})
+    assert {e["type"] for e in events(d)[n:]} <= {"goal_start", "decision", "goal_end"}
+    assert enc and eng.ledger.open_encounter == enc and eng.check("catch", {}, cur["s"]) is None
+
+
 def test_late_close_found_by_a_call_that_starts_in_the_overworld_takes_a_gift_as_a_gift(tmp_path):
     rec, d, eng, cur = _drive(tmp_path)
     rec._trainer = False

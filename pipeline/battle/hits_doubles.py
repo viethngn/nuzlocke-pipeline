@@ -177,8 +177,13 @@ class FieldHitTracker(HitTracker):
             if not o["residual"] and not r["missed"] and r["effectiveness"] != "immune":
                 self.memory.hit(h["move"], h["side"], m.get("personality") if m else None)
             out.append(r)
+            self._note_on(tp, r, o, (m or {}).get("personality"))
             if tp:
                 self._last[tp] = r
+            elif not r["missed"] and r["effectiveness"] != "immune" and self._hurts(r, o):
+                for p, x in b.items():         # it hurt no one we saw: its drop may be inside an earlier record
+                    if x and p != h["attacker_pos"] and (p, x.get("personality")) not in self._fainted:
+                        self._blur(p, x.get("personality"), x.get("hp"))
             if o.get("sap"):
                 seat = next(iter(s)) if len(s := self._seeders.get(h["side"], ())) == 1 else None
                 out.append(self._sap(r, o, tp, seat, SIDE_POS.get(h["side"], ())))

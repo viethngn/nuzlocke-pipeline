@@ -210,6 +210,7 @@ class HitTracker:
         self._binders: dict[tuple[str, str], tuple] = {}   # (side, binding move) -> (its user's name, its position)
         self._blocked: set[int] = set()      # personalities under Heal Block: Leech Seed heals them 0
         self._hp: dict = {}                  # `_hp_key` -> its HP when last read alive (`alive`)
+        self._on: dict = {}                  # seat -> the last record on it: (hit, personality, HP a page between read)
         self._snap: dict = {}                # the last page's readable snap
         self._fell: set[int] = set()         # personalities whose faint was logged
         self._passing: dict = {}             # seat -> a heal-blocked battler that used Baton Pass there (it passes the block)
@@ -274,6 +275,50 @@ class HitTracker:
                 and (hp := self._hp.get(self._hp_key(s, m.get("personality"))))}
         return {**snap, **late} if late else snap
 
+    def _note_on(self, seat: str | None, r: dict, o: dict, pid) -> None:
+        """Keep `r`, closed now, as the last record on `seat`. A drop that should be `r`'s but was already inside the
+        record before it (pages read late) makes that one's damage inferred."""
+        if seat is None or pid is None:
+            return
+        if "hp" in r["unknown"] and r["hp_before"] == r["hp_after"] and not o["heal"] \
+                and o["after"] is not o["before"] and self._hurts(r, o):
+            self._blur(seat, pid, r["hp_after"])
+        m = (o.get("was") or {}).get(seat) or {}
+        self._on[seat] = (r, pid, m.get("hp") if m.get("personality") == pid else None)
+
+    def _hurts(self, r: dict, o: dict) -> bool:
+        """The record is of something that takes HP: a residual or a damaging move, not a status move."""
+        return o["residual"] or r["source"] != "move" or bool(getattr(_ask(self._move_row, r["move"]), "power", 0))
+
+    def _last_on(self, seat: str | None, pid) -> tuple[dict, int | None] | None:
+        """(record, HP between) of the last record on `seat` this turn, while it can still be corrected."""
+        r, p, mid = self._on.get(seat) or (None, None, None)
+        return (r, mid) if r and p == pid and r["turn"] == self.turn and any(x is r for x in self._closed) else None
+
+    def _blur(self, seat: str, pid, hp: int | None) -> None:
+        last = self._last_on(seat, pid)
+        if last and last[0]["damage"] and last[0]["hp_after"] == hp and "damage" not in last[0]["unknown"]:
+            last[0]["unknown"].append("damage")
+
+    def _survived(self, seat: str | None, snap: dict, split: bool = False) -> None:
+        """The battler on `seat` moves or is hurt again now, so the last hit on it did not leave it at 0 HP: this page
+        was read after a later drop too. The HP a page between read (inferred), else unknown. `split`: the coming
+        residual's known amount can still tell the two apart (`_settle_open`)."""
+        pid = ((snap.get(seat) or {}) if seat else {}).get("personality")
+        if (last := self._last_on(seat, pid)) is None or last[0]["hp_after"] != 0:
+            return
+        r, hp = last
+        none = r["missed"] or r["effectiveness"] == "immune"
+        hp = r["hp_before"] if none else hp if hp and hp < (r["hp_before"] or 0) else None
+        if hp is None and split:
+            return
+        r["hp_after"] = hp
+        self._settle(r)
+        if hp:
+            self._hp[self._hp_key(seat, pid)] = hp
+            if not none and "damage" not in r["unknown"]:
+                r["unknown"].append("damage")
+
     def unread_faint(self) -> list[dict]:
         """The battle is over: the faint of ours whose "fainted!" page was not read (the engine can go straight on to
         the loss text), when RAM has it at 0 HP and the last hit on it, or its own last move, can be the cause."""
@@ -306,8 +351,8 @@ class HitTracker:
         if (rows := self._on_field(snap)) is not None:
             self.memory.seen(rows, self.turn)
             self._blocked &= {p for _, p in rows}     # a battler that left the field left its Heal Block
-        if self._open is not None:           # this page is printed after the open hit's damage: HP has settled
-            self._open["after"] = snap
+        if (o := self._open) is not None:    # this page is printed after the open hit's damage: HP has settled
+            o["was"], o["after"] = o["after"] if "was" in o else {}, snap     # was: a page between the hit's and this
         events: list[dict] = []
         for name in {str(m[k]) for m in snap.values() if m for k in ("nickname", "species")
                      if m.get(k) and ". " in str(m[k])}:      # "Mr. Mime" is one name, not two sentences
@@ -351,6 +396,7 @@ class HitTracker:
             self._volley = []
             name, self._confused = self._confused, None
             tside = side_of(name, snap) if name else "unknown"
+            self._survived(self._seat_named(snap, name), snap)
             self._begin(snap, s, side=tside, attacker=name, move=None, source="confusion", target=name,
                         unknown=[] if tside != "unknown" else ["side"] + ([] if name else ["target"]),
                         **self._seats(snap, name or "", tside, True))
@@ -370,6 +416,7 @@ class HitTracker:
                 self._passing.pop(seat, None)
                 if move.casefold() == "baton pass" and pid in self._blocked:
                     self._passing[seat] = pid
+            self._survived(seat, snap)
             row = _ask(self._move_row, move)
             if _binding(row, self.wrap):       # two users of one binding move on a side: its damage names neither
                 user, key = (m.group(1), seats.get("apos")), (side, move.casefold())
@@ -397,6 +444,8 @@ class HitTracker:
             side, att, move, seats = "unknown", None, None, self._seats(snap, name, tside, True)
             unknown = [] if tside != "unknown" else ["side"]
             hurt, sap = HURT_RE.match(s), bool(SAPPED_RE.match(s))
+            if not sap:
+                self._survived(self._seat_named(snap, name), snap, split=bool(d))
             # Leech Seed's sap: the seeder's side is the other one (its battler may have left: attacker stays null)
             if sap:
                 side = _other(tside) or "unknown"
@@ -614,6 +663,7 @@ class HitTracker:
             h["unknown"].append("multi_hit_split")      # one record for the whole volley: HP is not seen per hit
         self._settle_open(h, o, o["after"].get(o["tside"]) if o["tside"] else None)
         h["hp_before"] = h["hp_before"] or None      # 0: read after the KO, never the HP before it
+        self._note_on(o["tside"], h, o, o["tpid"])
         self._closed.append(h)
         if h["hp_after"] == 0:
             self._hp.pop(self._hp_key(o["tside"], o["tpid"]), None)    # this record has the KO: no later one counts the same HP again

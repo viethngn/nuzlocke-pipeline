@@ -91,9 +91,14 @@ class CatchMixin:
             return self._res(call, "failed", "no_ball", self._basic(st, scr), f"no {ball} in the bag ({have})")
         cap = self._exp_cap_note([st.player.personality])   # before the throw: the exp it gives changes the party
         rows = lambda: [{"id": i, "name": self.tables.item(i).name} for i, _ in self._ball_slots()]   # noqa: E731
-        fail, retries, _ = self._bag_use(call, st, ball, int(self.profile.layouts["Bag"]["balls_pocket"]), rows, item)
+        fail, retries, s = self._bag_use(call, st, ball, int(self.profile.layouts["Bag"]["balls_pocket"]), rows, item)
         if fail:
             return fail
+        if text := self._bag_refusal(s):
+            r = self._no_effect(call, st, text, lambda: self._bag_refusal(self._screen()) == text)
+            r["hint"] += ("; no ball was thrown. You can still KO it for EXP or run; throw again only when the reason in "
+                          "that text has passed or is fixed")
+            return r
         call.expect_leave = True
         self._turn_open = True
         r = self._drive(call)
@@ -107,7 +112,7 @@ class CatchMixin:
         """From the action menu: BAG, item ``iid``'s row in bag tab ``pocket`` (found in ``rows()`` after the bag opened,
         the row read back: MenuDriver.bag_to_item), A, then USE on the item menu that names ``name``. Returns (failed
         result or None, retries, the last screen read): None once callback2 left the bag after USE, or while the bag
-        shows the game's refusal (ItemUseInBattle_BagMenu: "It won't have any effect."), which the caller handles."""
+        shows the game's refusal (`_bag_refusal`), which the caller handles."""
         err = self._grid_to(call, "action", 1, {0, 1, 2, 3})        # BAG
         if err:
             return self._catch_desync(call, st), [], None
@@ -161,9 +166,9 @@ class CatchMixin:
                 self._wait(call, POLL)
                 waited += POLL
                 s = self._screen()
-                if s.cb2 != bag_cb2 or waited >= USE_LEAVE_FRAMES or NO_EFFECT in flat(s.all_text):
-                    break
-            if s.cb2 != bag_cb2 or NO_EFFECT in flat(s.all_text):
+                if s.cb2 != bag_cb2 or waited >= USE_LEAVE_FRAMES:
+                    break       # never on a text alone: the game writes "won't have any effect" for a used X item too
+            if s.cb2 != bag_cb2 or self._bag_refusal(s):
                 break
             if not in_menu(s):
                 return self._catch_desync(call, st, "unknown bag screen after USE" + self._retry_note(retries)), retries, s
@@ -172,6 +177,13 @@ class CatchMixin:
                                           + self._retry_note(retries)), retries, s
             retries.append("USE A repeated (dropped)")
         return None, retries, s
+
+    def _bag_refusal(self, s) -> str:
+        """The message the open bag shows instead of its item menu once USE was pressed (the game refused the item), on
+        one line; "" when the bag closed, shows no new text, or asks a question (A would answer it)."""
+        text = " ".join(s.vartext.split())
+        shown = s.cb2 == self.profile.mode_signatures["bag"] and "is selected" not in flat(text) and "?" not in text
+        return text if shown else ""
 
     def _catch_desync(self, call, st, why: str = "cursor did not match after a press") -> dict:
         return self._res(call, "failed", "menu_desync", self._basic(st, self._screen()),

@@ -78,6 +78,7 @@ function buildMove(spec, attacker, hits) {
   for (const k of ['basePower', 'type', 'category', 'target']) if (o[k] !== undefined) ov[k] = o[k];
   // Gen 1-3: a damaging move's category is its type's (the calc's own rule); a type the generation lacks keeps the ROM's
   if (gen.num < 4 && ov.category && ov.category !== 'Status' && ov.type && nativeType(toID(ov.type))) delete ov.category;
+  if (spec.isCrit === false) ov.willCrit = false;  // surely no crit (Lucky Chant), whatever the calc's own move data says
   if (ov.type) checkTypes([ov.type]);
   const opts = Object.keys(ov).length ? { overrides: ov } : {};
   if (spec.isCrit) opts.isCrit = true;
@@ -303,6 +304,7 @@ function handle(line) {
       desc: result.desc(),
       koChance,
       recoil: recoilHP(attacker, defender, move, min, max),
+      recoilMost: recoilHP(attacker, defender, move, defender.curHP(), defender.curHP())[1],  // a hit for all it has left
       // the 16 rolls of a one-hit move; a multi-hit sum per roll index is not the game's roll spread
       ...(Array.isArray(result.damage) && !Array.isArray(result.damage[0]) ? { rolls: damage } : {}),
       ...extra,

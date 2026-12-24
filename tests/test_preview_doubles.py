@@ -562,3 +562,26 @@ def test_our_seat_with_no_moves_read_says_unread():
     assert out["mine"]["right"] == []
     assert "your Knot's moves read none (unread): battle_turn refuses its order until they read (re-read on the next call)" in out["warnings"]
     assert not any("Gale's moves read none" in w for w in out["warnings"])
+
+
+def test_a_sure_crit_is_the_row_s_own_numbers_in_doubles():
+    fs = field_state()
+    for b in fs.battlers:
+        if b is not None:
+            b.volatile = {**(b.volatile or {}), "laser_focus": True}
+    out = doubles_preview(fs, TB, SpreadCalc(), screens={"picker", "show_targets"})
+    rows = [r for side in ("mine", "theirs") for rs in out[side].values() for m in rs for r in m["vs"].values()
+            if "critMaxPct" in r and "no_effect" not in r]
+    assert rows and all(r["crit_chance"] == 1.0 and r["maxPct"] == r["critMaxPct"] for r in rows)
+
+
+def test_a_self_ko_warning_names_the_move_once_for_both_foes(monkeypatch):
+    monkeypatch.setitem(MOVES, 7, Move(7, "Double-Edge", NORMAL, PHYS, 120, 100, 15, effect_name="EFFECT_RECOIL",
+                                       target=T["selected"]))
+
+    class Recoil(SpreadCalc):
+        def calc(self, a, d, m, field=None):
+            return {**super().calc(a, d, m, field), "recoil": [1, 2], "recoilMost": 2}
+    out = doubles_preview(field_state(left=mon("Gale", (7,), hp=1)), TB, Recoil(), screens={"picker", "show_targets"})
+    warns = [w for w in out["warnings"] if "can faint it" in w]
+    assert len(warns) == 1 and "own Double-Edge" in warns[0], out["warnings"]
