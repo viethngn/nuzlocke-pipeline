@@ -155,6 +155,18 @@ def test_clip_starting_mid_battle():
     assert frames[1]["view"]["card"]["mode"] == "area"
 
 
+def test_decision_makes_its_own_frame_before_its_turn():
+    preview = {"mine": [{"move": "Splashdown", "minPct": 40, "maxPct": 50}], "theirs": [], "hp": {"you": "22/30", "foe": "10/20"}}
+    frames = clip(
+        ev(2, "battle_start", kind="wild", party=[{"personality": 11, "species": 7, "level": 9, "hp": 30, "max_hp": 30}],
+           opponent=[{"species": 8, "level": 8}]),
+        ev(5, "decision", n=2, kind="battle_turn", chosen={"action": {"move": 0}}, reason="now", context={"preview": preview}),
+        ev(9, "turn", n=3, active=11, action={"move": 0}, preview=preview, hits=[]))
+    assert starts(frames)[:3] == pytest.approx([0, 2, 5])
+    card = frames[2]["view"]["card"]
+    assert card["rows"][0]["chosen"] and card["reason"] == "now" and card["foe"]["hp_pct"] == 50
+
+
 def test_empty_log_gives_one_opening_frame():
     frames = clip()
     assert starts(frames) == pytest.approx([0])
