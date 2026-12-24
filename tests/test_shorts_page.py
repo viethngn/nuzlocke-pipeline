@@ -205,6 +205,12 @@ def test_states_under_a_tenth_apart_do_not_flicker():
     assert [(p[2], text(p[4]).split()[-1]) for p in voice] == [(0, "zero"), (5, "three"), (9, "four")]
 
 
+def test_a_state_in_the_last_tenth_is_left_out():
+    html = draw(clip(say(-1, "zero"), say(29.8, "one"), say(29.95, "two")))
+    voice = parts(html, "voice")
+    assert [(p[2], p[3], text(p[4]).split()[-1]) for p in voice] == [(0, 29.8, "zero"), (29.8, 30, "one")]
+
+
 def test_index_holds_the_footage_with_sound():
     html = index(12.5)
     video = re.search(r"<video[^>]*>", html)[0]

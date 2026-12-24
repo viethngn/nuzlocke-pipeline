@@ -102,6 +102,9 @@ describe("cutText", () => {
     expect(cut).toBe("No. The long road…");
     expect(cut.length).toBeLessThanOrEqual(26);
   });
+  it("does not add its ellipsis to one that is there", () => {
+    expect(cutText("It took a turn to win and then... we left town", upTo(36))).toBe("It took a turn to win and then…");
+  });
   it("does not end a sentence inside a number", () => {
     expect(cutText("It took 3.5 turns to win and then we left town", upTo(36))).toBe("It took 3.5 turns to win and then…");
   });

@@ -142,6 +142,19 @@ def test_existing_project_is_untouched(fake):
     assert _files(fake) == before and (project / "index.html").read_text() == "mine"
 
 
+@pytest.mark.parametrize("stories, shown, cls", [
+    ("stories:\n  - id: testsea\n    title: The Long Way Home\n", "The Long Way Home", "story long"),
+    ("stories:\n  - id: testsea\n    title: Salt Road\n", "Salt Road", "story"),
+    ("stories:\n  - id: other\n    title: Salt Road\n", "testsea", "story"),
+    (None, "testsea", "story"),
+])
+def test_run_line_shows_the_story_title_else_its_id(fake, stories, shown, cls):
+    if stories:
+        (fake / "roms" / "rom" / "stories.yaml").write_text(stories)
+    html = (_make(fake) / "compositions" / "overlay.html").read_text()
+    assert re.search(r'id="run-1".*?<span class="([^"]*)"[^>]*>([^<]*)</span>', html).groups() == (cls, shown)
+
+
 # clock
 
 def test_offset_moves_the_overlay_later(fake):

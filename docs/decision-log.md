@@ -5574,3 +5574,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** a person can stop by hand while the end card is up and start the next file before the 45 s are over; that file would have been cut. A recording that runs too long can be trimmed, a cut one cannot be recovered. A pause shifts file time against the run log, so every later Short would be out of step.
 - **Cost if wrong / revisit when:** only tried with a fake client; check once in a real OBS.
 - **Refs:** pipeline/ui/obs.py
+
+### D-627 · 2026-12-24 · The battle card works out which two mons a turn is about
+- **By:** claude
+- **Scope:** general
+- **Decision:** the card names a foe by matching the end of the logged name with the opponent list's species, whatever the ROM puts before it and in any case. A turn's preview belongs to the two who were out when the last turn ended, so the foe is taken from the hit at the preview's HP, then from who was out, then from the hits; fallen mons and mons seen with another max HP are ruled out, and no match shows no foe. In doubles the preview's seats decide. After our mon faints the preview is still the old one, so the foe's HP comes from our last hit, or is hidden.
+- **Why:** Heart & Soul writes "The opposing HOOTHOOT" where Seaglass writes "Foe Hoothoot", so no trainer's mon was shown there. The preview holds HP but not the foe's name. Over all local logs, forked runs included, 61 trainer turns showed a wrong foe and 245 a wrong own name; now none by the logs' own data. A separate check by another method: 0 wrong foes in 6,127 singles and 841 doubles trainer turns.
+- **Cost if wrong / revisit when:** a switch logged as failed that did happen shows the old mon (1 turn found); Roar right after a switch names the mon it dragged in. A field in the turn event naming both mons would replace this inference.
+- **Refs:** pipeline/ui/card.py

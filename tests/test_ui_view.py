@@ -225,3 +225,10 @@ def test_the_dead_stay_dead_through_later_snapshots():
 def test_recovery_clears_the_dead():
     view = apply(fallen(), ev("recovery", {"reason": "test", "state": "a"}, i=51), SP)
     assert hps(apply(view, events()[8], SP))["Pebble"] == 12
+
+
+def test_goal_leaves_out_a_buildings_door():
+    for target, shown in (("Seaside Town: building (door at 32,14)", "travel to Seaside Town"),
+                          ("building (door at 32,14)", None)):
+        view = apply(fresh(), ev("goal_start", {"tool": "travel_to", "args": {"place": target}}), SP)
+        assert view["header"]["goal"] == shown
