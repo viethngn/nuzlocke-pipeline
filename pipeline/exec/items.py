@@ -15,7 +15,7 @@ from pipeline.battle.learn import calibrate_cursor, learn_discovered
 from pipeline.battle.screen import flat, read_screen
 from pipeline.battle.texts import load_texts
 from pipeline.exec.fishing import RODS
-from pipeline.exec.menus import BRIDGE_ERRORS, MenuDriver, MenuError
+from pipeline.exec.menus import BRIDGE_ERRORS, POLL_FRAMES, MenuDriver, MenuError
 from pipeline.emu.client import KeyPress
 from pipeline.exec.result import goal_result
 from pipeline.exec.travel import BIKE_UNVERIFIED, MACH_BIKE
@@ -30,6 +30,7 @@ SCENE_LEARN_WORDS = ("trying to learn", "delete a move", "make room", "stop lear
 SCENE_LEARN_KEYS = ("trying_to_learn", "delete_a_move", "stop_learning")   # the same pages in the ROM's own words
 FINISH_POLLS = 40
 PARTY_USES, BAG_MENU_USE = (1, 5), 4   # ItemInfo.type (items.h ITEM_USE_*): PARTY_MENU, PARTY_MENU_MOVES; BAG_MENU
+PAGE_BREAKS = (0xFA, 0xFB)   # \l and \p in the game's text: the printer waits for a press
 PAGE_FRAMES = 360   # one message page at slow text: ~45 chars x 8 frames
 SCENE_HINTS = {
     "evolution_learn_move": "the evolution scene asks to learn a move (`packet`, `move`); nothing was pressed on the "
@@ -367,6 +368,8 @@ class ItemsMixin:
                         notes.append("evolution could not be stopped (allow_evolution=False): B does not stop this item's evolution")
                         tried = False
                     d.tap("A", 40)                              # past the result text only
+            elif sc == "start_menu":
+                d.close_start()
             else:
                 d.tap("B", 60)
         raise MenuError("menu_desync", "the menus did not close with B")
@@ -649,6 +652,13 @@ class ItemsMixin:
             else:
                 d.c.advance(30)
 
+    def _page_waits(self) -> bool:
+        """A text printer stopped at a page break of gStringVar4: the last character it took is \\p or \\l, and it takes
+        no other before a press (text.c RenderText). False when the printers cannot be read."""
+        var = self.profile.symbols.get("gStringVar4")
+        return var is not None and any(var.addr < p < var.addr + var.size and self.client.read(p - 1, 1)[0] in PAGE_BREAKS
+                                       for p in self._printer_ptrs() or ())
+
     def field_learn_move(self, forget: int | None) -> dict:
         """The field's learn-a-move question (a TM, Rare Candy, tutor or relearner on a Pokémon that knows four moves): "Should
         a move be deleted and replaced with X?" or "...make room for X?" is open, or "Which move should be forgotten?". ``forget`` 0-3 answers YES, goes through "Which move should be
@@ -748,9 +758,9 @@ class ItemsMixin:
                 return res("failed", "forget_refused", hm)
             if paging:
                 for _ in range(2):
-                    # shortcut: a fixed wait for the page to finish printing (an A while it prints only speeds it up),
-                    # sized for slow text; read gTextPrinters if a ROM's pages turn out longer
-                    d.c.advance(PAGE_FRAMES)
+                    # until the page has printed and waits for its A; the whole of PAGE_FRAMES (sized for slow text)
+                    # where the printers are not in the profile (an A while it prints only speeds it up)
+                    d.wait(lambda: d.yes_no() or self._page_waits(), PAGE_FRAMES // POLL_FRAMES + 1)
                     if d.yes_no() or d.message() != q or d.screen() != sc:
                         break
                     d.tap("A", 30)                                      # a page turn of that same question
