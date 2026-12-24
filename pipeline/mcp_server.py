@@ -395,7 +395,8 @@ def _box_in(box):
     and storage.box_index do); a box name is unchanged."""
     if isinstance(box, int) and not isinstance(box, bool):
         return box + 1
-    if isinstance(box, str) and box.strip().isdigit():
+    from pipeline.state.slots import is_number
+    if is_number(box):
         return int(box) + 1
     return box
 
@@ -455,7 +456,10 @@ def _battle_names(action):
             refs.append((d, "switch", f"{pos}switch to "))
         if "item" in d and "target" in d:
             refs.append((d, "target", f"{pos}{d['item']} on "))
-    if any(isinstance(d[k], int) and not isinstance(d[k], bool) for d, k, _ in refs) and _party_order() == "menu":
+    from pipeline.state.slots import as_index
+    mons = _party_mons() or [] if any(isinstance(d[k], str) for d, k, _ in refs) else []
+    if any(isinstance(as_index(d[k], mons), int) and not isinstance(d[k], bool) for d, k, _ in refs) \
+            and _party_order() == "menu":
         return action, [], {"status": "failed", "reason": "slot_order_unknown",
                             "hint": "the party menu is open and the team order could not be read back, so a slot "
                                     "number is ambiguous: pass the nickname instead; nothing was pressed"}
@@ -1130,7 +1134,7 @@ def running() -> dict:
 
 
 @mcp.tool()
-def pc(box: str | None = None) -> dict:
+def pc(box: int | str | None = None) -> dict:
     """[look] PC storage: the current box, every box (`box`, counted from 0) with its name and Pokémon (`slot`), which box is the graveyard (rules `pc.graveyard_box`, default the last box) and counts. `box` (number counted from 0 or name) returns that box with every field `team` has; a boxed Pokémon at 0 HP counts as dead. Needs the emulator. Read-only. Details: help("field")"""
     return _lookup("pc", live="pc", box=box)
 

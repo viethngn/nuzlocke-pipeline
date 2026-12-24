@@ -21,10 +21,12 @@ from pipeline.nuzlocke.ledger import EXEMPT_CATCH, RUN_OVER, UNUSABLE_GIFT
 from pipeline.nuzlocke.rules import LIFTED, NO_TRAINER_ITEMS, Rules, _beat, badge_count, cap_lifted, league_victory
 from pipeline.nuzlocke.rules import level_cap as _level_cap
 from pipeline.nuzlocke.rules import segment_index, unbeaten_low
+from pipeline.rom.extract.encounters import real_tables
 from pipeline.rom.extract.story import METHOD_HM, METHOD_ROD, _time_tables, old_slug, slug, time_of_day
 from pipeline.rom.field_moves import field_move_badges
 from pipeline.run.ask import TEST_TAG
 from pipeline.run.context import active_run
+from pipeline.state.slots import is_number
 
 EVENT_ONLY = "event-only: not reachable in normal play"
 METHODS = ("land", "water", "hidden", "old_rod", "good_rod", "super_rod", "rock_smash")
@@ -45,7 +47,8 @@ class Extracted:
     def _load(self, name):
         if name not in self._c:
             try:
-                self._c[name] = json.loads((self.dir / f"{name}.json").read_text())
+                doc = json.loads((self.dir / f"{name}.json").read_text())
+                self._c[name] = real_tables(doc) if name in ("areas", "encounters") else doc
             except (OSError, ValueError):
                 self._c[name] = None
         return self._c[name]
@@ -1282,7 +1285,7 @@ def graveyard_index(rules: Rules | None, names: list[str]) -> int | None:
     if not names:
         return None
     want = getattr(rules, "graveyard_box", "last") if rules is not None else "last"
-    if isinstance(want, int) or (isinstance(want, str) and want.strip().isdigit()):
+    if isinstance(want, int) or is_number(want):
         i = int(want) - 1
         return i if 0 <= i < len(names) else len(names) - 1
     if isinstance(want, str) and _norm(want) != "last":
@@ -1308,7 +1311,7 @@ def pc(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, box=N
     heals = (ex.mechanics.get("pc_heals_on_withdraw") or {}).get("heals") is True
     pick = None
     if box is not None:
-        if isinstance(box, int) or str(box).strip().isdigit():
+        if isinstance(box, int) or is_number(box):
             pick = int(box)
             if not 0 <= pick < len(boxes):
                 return _unknown("box", box, [f"0..{len(boxes) - 1} (counted from 0)"])

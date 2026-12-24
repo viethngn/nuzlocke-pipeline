@@ -1054,6 +1054,11 @@ def test_unread_badges_put_the_boost_in_the_bound():
     assert any("badges unread" in n for n in out["notes"])
 
 
+@pytest.mark.parametrize("badges,shown", [([], False), (None, True), ([1], True), ([3], True)])
+def test_the_badge_boost_note_is_hidden_only_when_no_badge_is_owned(badges, shown):
+    assert (mechanics.BADGE_BOOST_SAFE_SIDE in (_boost_preview(badges).get("notes") or [])) is shown
+
+
 def test_read_badges_reads_the_engine_badge_flags():
     """H&S badge flags 0x880.. (16): the flags byte window from sb1.flags; badges 1 and 7 set. No sb1.flags: None."""
     from pipeline.state.reader import read_badges

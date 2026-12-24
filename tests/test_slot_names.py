@@ -41,6 +41,25 @@ def test_resolver():
     assert describe(9, TEAM, 0) is None
 
 
+# clients that send every argument as text: digits that are nobody's nickname are the index
+DIGITS = [NS(nickname=n) for n in ("Tidewind", "0", "Knot", "2")]
+NOT_AN_INDEX = ["6", "99", "-1", "1.5", "", " ", "\u00b2", "\uff13"]
+
+
+@pytest.mark.parametrize("value,mons,index", [("0", TEAM, 0), (" 5 ", TEAM, 5), ("0", DIGITS, 1), ("2", DIGITS, 3),
+                                              ("1", DIGITS, 1), ("3", DIGITS, 3), (2, DIGITS, 2)])
+@pytest.mark.parametrize("base", [0, 1])
+def test_an_index_as_text_is_the_index_unless_it_is_a_nickname(value, mons, index, base):
+    assert resolve_slot(value, mons, base, "slot") == (index + base, None)
+
+
+@pytest.mark.parametrize("value", NOT_AN_INDEX)
+def test_text_that_is_no_index_is_refused(value):
+    n, why = resolve_slot(value, TEAM, 0, "slot")
+    assert n is None and "5 Harpoon" in why and "nothing was pressed" in why
+    assert value not in ("6", "99") or "out of range" in why
+
+
 def _battle(monkeypatch):
     f = FakeBattle(nodes(), "act", party=[dict(m) for m in PARTY4], player=bmon(personality=HOT), items=list(ITEMS))
     prof = make_profile(KNOWN, bag=True, items=True, party_menu=True)
@@ -63,6 +82,20 @@ def test_a_number_is_named_back(monkeypatch):
     _battle(monkeypatch)
     r = mcp_server.battle_turn({"item": "Potion", "target": 2})
     assert r["resolved"] == ["Potion on BENCHED (party slot 2)"], r
+
+
+def test_battle_slots_as_text(monkeypatch):
+    f = _battle(monkeypatch)
+    r = mcp_server.battle_turn({"item": "Potion", "target": str(len(PARTY4))})
+    assert (r["status"], r["reason"]) == ("failed", "bad_slot") and f.presses == [], r
+    seen = []
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, None, NS(battle_turn=lambda a: seen.append(a) or {})))
+    monkeypatch.setattr(mcp_server, "read_state", lambda c, p: NS(party=DIGITS))
+    mcp_server.battle_turn({"switch": "3"})
+    mcp_server.battle_turn({"switch": "2"})                              # the nickname "2" is at index 3
+    mcp_server.battle_turn({"orders": [{"pos": "left", "switch": "1"}, {"pos": "right", "item": "Potion", "target": "0"}]})
+    assert [a.get("switch") for a in seen] == [3, 3, None]
+    assert [seen[2]["orders"][0]["switch"], seen[2]["orders"][1]["target"]] == [1, 1]
 
 
 def test_battle_index_past_the_party_is_refused_with_the_list(monkeypatch):
@@ -161,6 +194,28 @@ def test_the_old_last_slot_is_refused_with_the_party_by_index(monkeypatch, tool,
     r = call(len(TEAM))
     assert not seen and (r["status"], r["reason"]) == ("failed", "bad_slot"), r
     assert "count from 0" in r["hint"] and "0 Tidewind" in r["hint"] and "5 Harpoon" in r["hint"]
+
+
+@pytest.mark.parametrize("tool,call", PARTY_CALLS, ids=[t for t, _ in PARTY_CALLS])
+def test_party_tools_take_an_index_as_text(monkeypatch, tool, call):
+    seen = _field(monkeypatch, tool)
+    assert call("4")["resolved"] == call(4)["resolved"] and len(seen) == 2 and seen[0] == seen[1], seen
+    for bad in ("6", "-1", "\u00b2"):
+        assert call(bad)["status"] == "failed" and len(seen) == 2, bad
+
+
+@pytest.mark.parametrize("tool,call", [("pc_withdraw", lambda i: mcp_server.pc_withdraw(0, i)),
+                                       ("unbench", lambda i: mcp_server.unbench(0, i)),
+                                       ("pc_move", lambda i: mcp_server.pc_move(0, i, 1))])
+def test_box_slots_take_an_index_as_text(monkeypatch, tool, call):
+    seen = _field(monkeypatch, tool)
+    assert call("2")["resolved"] == ["Cowrie (box slot 2)"] and seen[0][1] == 3
+    assert call("30")["reason"] == "bad_slot" and call("1.5")["status"] == "failed" and len(seen) == 1
+
+
+def test_a_box_that_is_no_number_does_not_crash(monkeypatch):
+    _field(monkeypatch, "pc_withdraw")
+    mcp_server.pc_withdraw("\u00b2", 2)
 
 
 @pytest.mark.parametrize("call", [lambda: mcp_server.pc_withdraw(0, 30), lambda: mcp_server.unbench(0, 30),

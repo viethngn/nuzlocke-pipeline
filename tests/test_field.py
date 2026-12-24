@@ -942,6 +942,27 @@ def test_the_no_table_refusal_trusts_the_encounter_data_over_older_area_data(tmp
     assert r["reason"] == "no_encounter_tiles" and sim.walks == []
 
 
+@pytest.mark.parametrize("species,reason", [([0, 0], "no_encounter_tiles"), ([0, 7], "battle")])
+def test_a_land_table_of_species_0_is_no_table(tmp_path, monkeypatch, species, reason):
+    import json
+    from pipeline.exec.travel import Nav
+    from pipeline.world.graph import Graph
+    ext = tmp_path / "rom-x" / "extracted"
+    ext.mkdir(parents=True)
+    monkeypatch.setattr("pipeline.rom.profile.rom_dir", lambda rom_id: tmp_path / rom_id)
+    tabs = {"land": {"slots": [{"species": s, "min": 2, "max": 3} for s in species]}}
+    (ext / "world_graph.json").write_text(json.dumps(Graph(nodes=[], edges=[]).to_json()))
+    (ext / "areas.json").write_text(json.dumps({"areas": [{"id": "town", "name": "Town", "maps": ["0.0"],
+                                                           "by_map": {"0.0": tabs}}]}))
+    for enc in ({"0.0": {"methods": tabs}}, None):          # the encounters; without them the areas decide
+        (ext / "encounters.json").write_text(json.dumps(enc))
+        sim = Sim(make_world({(x, y): B.MB_CAVE for x in range(W) for y in range(H)}))
+        sim.profile = NS(rom_id="rom-x", layouts={})
+        sim._nav = lambda: Nav.load(ext)
+        sim.battle_after = 1
+        assert sim.find_encounter("land")["reason"] == reason, enc
+
+
 def test_a_map_whose_area_data_has_no_table_for_the_method_is_refused_before_pacing():
     """Review of 0455389: a cave map with no table paced for the whole step budget."""
     cave = {(x, y): B.MB_CAVE for x in range(W) for y in range(H)}

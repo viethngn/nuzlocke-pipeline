@@ -424,6 +424,18 @@ def _area_with_trainers(tmp_path):
     return L.Extracted(tmp_path)
 
 
+def test_area_info_shows_no_land_for_a_table_of_species_0_and_keeps_water_and_rods(tmp_path):
+    import json
+    tab = lambda *sp: {"slots": [{"species": s, "species_name": f"S{s}", "min": 2, "max": 3, "chance": 50} for s in sp]}  # noqa: E731
+    tabs = {"land": tab(0, 0), "water": tab(7, 7), "old_rod": tab(7, 0)}
+    (tmp_path / "areas.json").write_text(json.dumps({"areas": [
+        {"id": "route-9", "name": "Route 9", "maps": ["0.9"], "encounters": tabs, "by_map": {"0.9": tabs}}]}))
+    (tmp_path / "species.json").write_text(json.dumps({"7": {"name": "S7", "family": 7, "evolutions": []}}))
+    m = L.area_info(L.Extracted(tmp_path), RunLedger(), None, Rules(), area="route-9")["by_map"][0]["methods"]
+    assert sorted(m) == ["old_rod", "water"]
+    assert [f["family_name"] for f in m["old_rod"]["families"]] == ["S7"]
+
+
 def test_area_info_lists_trainers_and_which_are_beaten(tmp_path):
     ex = _area_with_trainers(tmp_path)
     flags = bytearray(0x700 // 8)

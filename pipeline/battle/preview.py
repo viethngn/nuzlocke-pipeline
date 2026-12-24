@@ -21,7 +21,7 @@ from pipeline.battle.condition_rules import (choice_lock, end_of_turn, field_ove
                                              overlay, warnings)
 from pipeline.battle.conditions import SIDES, conditions_from_state
 from pipeline.battle.hits import SELF_EFFECTS
-from pipeline.battle.mechanics import (_MOLD, FIRST_TURN_ONLY, FOE_WORST_RAISE, MOVE_EFFECT_NAMES, _ab,
+from pipeline.battle.mechanics import (_MOLD, BADGE_BOOST_SAFE_SIDE, FIRST_TURN_ONLY, FOE_WORST_RAISE, MOVE_EFFECT_NAMES, _ab,
                                        _item, act_chance, crit_chance, effect_names, effective_speed, first_chance,
                                        flinch_chance, hidden_reach, hit_chance, misses_hidden, move_priority,
                                        crit_ratio, norm_move, priority_blocked, raised, rules_for, run_odds, setup_stages,
@@ -1337,7 +1337,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     cnotes = condition_notes(cond) + ([f"your {getattr(state.player, 'nickname', '') or state.player.name} is "
                                        f"{_where(hidden['you'])}: the foe's {', '.join(unreached)} cannot reach it "
                                        "before it lands but is shown hitting (the safe side)"] if unreached else [])
-    cnotes += rules.get("not_modelled") or []
+    # with no badge owned (read, not unread) there is no boost to leave out
+    cnotes += [n for n in rules.get("not_modelled") or [] if n != BADGE_BOOST_SAFE_SIDE or owned is None or owned]
     if unread_boost:
         cnotes.append("badges unread: your Attack / Sp. Atk may carry a Gen 3 badge boost (x1.1); your rows' "
                       "could_be_up_to include it")

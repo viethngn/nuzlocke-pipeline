@@ -24,6 +24,7 @@ from pipeline.exec.navigator import (_DIRS, COSTLY_TRIGGERS, DELTA, _cond, doubl
                                      trigger_view)
 from pipeline.exec.result import GRASS_HINT, goal_result
 from pipeline.names import norm_words
+from pipeline.rom.extract.encounters import real_tables
 from pipeline.rom.field_moves import field_move_badges, field_move_rule, field_moves
 from pipeline.run.route import observe_route, plan_route
 from pipeline.state.reader import MAP_OFFSET, Obj
@@ -509,7 +510,7 @@ class Nav:
         from pipeline.world.place_names import load as load_names
 
         named = load_names(d)       # an indoor map's derived name ("Rustboro City: Gym"), else its section name
-        areas = (load("areas", {}) or {}).get("areas", [])
+        areas = real_tables(load("areas", {})).get("areas") or []
         places = (load("places", {}) or {}).get("places", [])
         nav = cls(g, obstacles, ignore, {k: v["name"] for k, v in named.items()}, {a["id"]: a for a in areas}, places,
                   load("flag_setters", {}))

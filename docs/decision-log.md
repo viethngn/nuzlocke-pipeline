@@ -5634,3 +5634,14 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** fast battles with instant text go straight from the hit to the exp page. An unlogged faint of ours would be an unlogged death. The exp text is no evidence: a catch prints it too.
 - **Cost if wrong / revisit when:** with no page read after the hit the outcome stays unknown. When both faints are unread, ours is logged first whatever the game's order. Our unread faint is not added when the battle ends as ran, fled or caught.
 - **Refs:** pipeline/battle/hits.py, actor.py, tests/test_actor.py, tests/test_rules_wiring.py
+
+### D-616 · 2026-12-24 · Numbers sent as text, empty encounter slots and a badge note the player cannot need
+- **By:** claude (first two stretches of a real Heart & Soul run)
+- **Scope:** general
+- **Decision:**
+  - A digits-only text (0-9) that is nobody's nickname is the index it writes, wherever a tool takes an index or a name.
+  - A species 0 slot is no encounter. The tools drop such slots when they load the tables; the extracted files keep them. Where a map has no table for a method, no encounter is at stake: no `encounter_at_risk` stop. A method the rules do not know keeps the stop, and every rod name counts as `rod`.
+  - The note on unmodelled Gen 3 badge boosts is hidden when the badges are read and none is owned.
+- **Why:** `use_item(slot=0)` was refused twice because the number came as "0". Towns listed "??????????" as an open encounter. The filter is not in the extraction, since areas are ordered by wild levels, these fake ones included.
+- **Cost if wrong / revisit when:** a wrongly missing table would drop the stop that protects an area's one encounter; a test checks every real table of three ROMs. With 1 or 2 badges the badge note still shows, though it covers only later badges.
+- **Refs:** pipeline/state/slots.py, pipeline/nuzlocke/engine.py, pipeline/rom/extract/encounters.py, pipeline/battle/preview.py

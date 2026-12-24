@@ -19,6 +19,7 @@ from pipeline.nuzlocke.families import shedinja_species
 from pipeline.nuzlocke.ledger import mon_key
 from pipeline.nuzlocke.lookups import Extracted
 from pipeline.rom.profile import ProfileError
+from pipeline.state.slots import is_number
 from pipeline.state.storage import exp_for_level, level_from_exp
 
 MAX_TURNS = 30
@@ -312,6 +313,8 @@ class GrindMixin(StatusMixin):
         if lead0 is None:
             return goal_result("failed", goal, "no_party", 0, s, "no Pokémon to train")
         slot = self._move_slot(lead0, move) if isinstance(move, str) else move
+        if slot is None and is_number(move):
+            slot = int(move)        # a slot sent as text
         mid = lead0.moves[slot] if type(slot) is int and 0 <= slot < len(lead0.moves) else 0
         try:
             status_move = bool(mid) and self._move_category(mid) == 2

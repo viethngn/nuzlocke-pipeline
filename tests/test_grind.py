@@ -3,6 +3,8 @@ from copy import deepcopy
 from fractions import Fraction
 from types import SimpleNamespace as NS
 
+import pytest
+
 from pipeline.exec.grind import GrindMixin, exp_bonus, exp_estimate
 from tests.test_nuzlocke_engine import env, make_engine, st  # noqa: F401 - env is a fixture
 
@@ -540,6 +542,18 @@ def test_the_engine_is_asked_again_before_every_battle(env):
         return real(tool, a)
     r = g.grind(move=2, target_level=12, cap=15, check=check)
     assert r["reason"] == "fainted_member" and r["battles"] == 1 and "Wingull (slot 1)" in r["hint"]
+
+
+def test_the_move_slot_may_be_text():
+    g = Sim([mon(1, level=9, exp=729)])
+    assert g.grind(move="1", target_level=10, cap=15)["reason"] == "target_reached"
+    assert {a["move"] for a in g.actions() if "move" in a} == {1}
+
+
+@pytest.mark.parametrize("move", ["0", "4", "99", "-1", "1.5", "", "\u00b2", "\uff11"])
+def test_a_bad_move_slot_as_text_is_refused_before_any_battle(move):
+    g = Sim([mon(1, level=9, exp=729)])                    # slot 0 holds no damaging move
+    assert g.grind(move=move, target_level=10, cap=15)["reason"] == "bad_move" and g.calls == []
 
 
 def test_battles_on_an_unused_area_are_refused_before_any_press(env):

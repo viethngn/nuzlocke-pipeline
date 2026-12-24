@@ -292,7 +292,9 @@ def test_choose_switch_rows_say_order_menu_when_the_team_order_is_unknown(menu_o
     assert all(x["order"] == "menu" for x in rows)
 
 
-@pytest.mark.parametrize("action", [{"switch": 4}, {"item": "Potion", "target": 4}], ids=["switch", "item_target"])
+@pytest.mark.parametrize("action", [{"switch": 4}, {"item": "Potion", "target": 4}, {"switch": "4"},
+                                    {"item": "Potion", "target": "4"}],
+                         ids=["switch", "item_target", "switch_text", "item_target_text"])
 def test_a_slot_number_is_refused_when_the_team_order_is_unknown(menu_open, action):
     f, _ = menu_open
     r = mcp_server.battle_turn(action)
@@ -308,8 +310,8 @@ def test_by_nickname_the_switch_still_sends_the_named_pokemon_when_the_team_orde
     assert f.keys()[:6] == ["Down"] * 5 + ["A"]               # Calypso's on-screen row (5)
 
 
-@pytest.mark.parametrize("order", [{"pos": "right", "switch": 4}, {"pos": "left", "item": "Potion", "target": 4}],
-                         ids=["switch", "item_target"])
+@pytest.mark.parametrize("order", [{"pos": "right", "switch": 4}, {"pos": "left", "item": "Potion", "target": 4},
+                                   {"pos": "right", "switch": "4"}], ids=["switch", "item_target", "switch_text"])
 def test_doubles_slot_numbers_are_refused_when_the_team_order_is_unknown(menu_open, monkeypatch, order):
     f, _ = menu_open
     seen = []
@@ -319,6 +321,17 @@ def test_doubles_slot_numbers_are_refused_when_the_team_order_is_unknown(menu_op
     assert (r["status"], r["reason"]) == ("failed", "slot_order_unknown") and seen == [], r
     mcp_server.battle_turn({"orders": [{"pos": "left", "move": 1, "target": "foe_right"}]})   # no slot: goes on
     assert seen == [{"orders": [{"pos": "left", "move": 1, "target": "foe_right"}]}]
+
+
+def test_the_order_guard_as_text_lets_a_digit_nickname_go_and_stops_an_unread_party(menu_open, monkeypatch):
+    seen = []
+    c, p, _ = mcp_server._get_ctx()
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (c, p, NS(battle_turn=lambda act: seen.append(act) or {})))
+    monkeypatch.setattr(mcp_server, "_party_mons", lambda: [NS(nickname="Ajax"), NS(nickname="0")])
+    mcp_server.battle_turn({"switch": "0"})
+    assert seen == [{"switch": 1}]
+    monkeypatch.setattr(mcp_server, "_party_mons", lambda: None)
+    assert mcp_server.battle_turn({"switch": "0"})["status"] == "failed" and len(seen) == 1
 
 
 def test_a_slot_number_goes_through_when_the_team_order_is_known(menu_open, monkeypatch):

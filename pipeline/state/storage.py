@@ -13,6 +13,7 @@ from dataclasses import replace
 
 from pipeline.rom.charmap import REPLACEMENT, decode_text
 from pipeline.state.pokemon import Mon, decode_party_mon
+from pipeline.state.slots import is_number
 
 NOT_DISCOVERED = "not_discovered"
 NAME_LEN = 9                         # boxNames[i]: 8 characters + terminator
@@ -257,7 +258,7 @@ def box_index(storage: dict, box) -> int | None:
     boxes = storage["boxes"]
     if isinstance(box, bool):
         return None
-    if isinstance(box, int) or (isinstance(box, str) and box.strip().isdigit()):
+    if isinstance(box, int) or is_number(box):
         i = int(box) - 1
         return i if 0 <= i < len(boxes) else None
     want = " ".join(str(box).lower().split())

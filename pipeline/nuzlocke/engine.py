@@ -8,12 +8,14 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from pipeline.battle.seats import PARTNER_SLOTS
+from pipeline.exec.fishing import rod_key
 from pipeline.nuzlocke.candies import candies, exp_ceiling
 from pipeline.nuzlocke.families import families as build_families, shedinja_species
 from pipeline.nuzlocke.ledger import EXEMPT_CATCH, UNUSABLE_GIFT, RunLedger, mon_key
 from pipeline.nuzlocke.rules import (Rules, _champion_cap, _league_badges, badge_count, cap_lifted, league_bosses,
                                      league_entry, league_match, league_victory, level_cap, segment_index,
                                      unbeaten_low)
+from pipeline.rom.extract.encounters import real_tables
 from pipeline.run import context
 from pipeline.run.events import EventLog
 from pipeline.state.storage import box_index
@@ -61,7 +63,7 @@ def party_whole(state) -> bool:
 class RulesEngine:
     def __init__(self, run_dir, rules: Rules, extracted_dir):
         self.run_dir, self.rules, self.extracted_dir = Path(run_dir), rules, Path(extracted_dir)
-        areas = (_load(self.extracted_dir / "areas.json") or {}).get("areas") or []
+        areas = real_tables(_load(self.extracted_dir / "areas.json")).get("areas") or []
         self.areas = {a["id"]: a for a in areas}
         self.map_area = {m: a["id"] for a in areas for m in a.get("maps") or []}
         bosses = _load(self.extracted_dir / "bosses.json") or {}
@@ -465,7 +467,8 @@ class RulesEngine:
                          else "Use find_encounter(purpose=\"grind\")" if args.get("item") else "Pass purpose=\"grind\"")
                 return (f"rule_blocked: this area's encounter is already used ({name}); a wild battle here cannot "
                         f"be caught. {grind} to look for battles for experience")
-            risk = [] if key is None or args.get("confirm") else self._encounter_risk(state)
+            risk = [] if key is None or args.get("confirm") or self._no_table(map_, self._method(tool, args)) \
+                else self._encounter_risk(state)
             if risk:
                 return (f"encounter_at_risk: this is {name}'s one encounter: if it faints, flees or you run, the area "
                         f"is spent. At risk: {'; '.join(risk)}. Nothing was pressed: heal or get Poké Balls first, "
@@ -767,7 +770,7 @@ class RulesEngine:
                 if why.startswith("encounter_at_risk") else None
         map_ = [state.map_group, state.map_num]
         key = self.area_key(map_, method)
-        if not self.rules.first_per_area or key is None or self._exempt_map(map_) or (
+        if not self.rules.first_per_area or key is None or self._exempt_map(map_) or self._no_table(map_, method) or (
                 self.rules.count_from == "first_balls" and self._balls_received(lambda *a, **k: None, state) is False):
             return None
         name = (self.areas.get(self.area_of(map_)) or {}).get("name") or key
@@ -1508,14 +1511,22 @@ class RulesEngine:
                 method == "unknown" and any(k.startswith(f"{area}:") for k in used_keys))
         return used
 
+    def _no_table(self, map_, method: str) -> bool:
+        """No wild table for `method` on `map_` (or a map in no area, when the areas data loaded: missing data is not
+        "no table"): no wild battle can start that way, so no encounter is at stake. A method this does not know
+        (or "unknown") is not "no table": False."""
+        if method not in ("land", "water", "rock_smash", "rod"):
+            return False
+        area = self.areas.get(self.area_of(map_)) or {}
+        return (area == {} and bool(self.areas)) or ("by_map" in area and not any(
+            t == method or (method == "rod" and t.endswith("_rod"))
+            for t in area["by_map"].get(f"{map_[0]}.{map_[1]}") or []))
+
     def _grind_unused(self, map_, method: str) -> str | None:
         """rule_blocked when the encounter slot `method` on `map_` is still unused: a battle for experience there
         would spend it (grind_battles and find_encounter(purpose="grind") alike). A map with no wild table for the
-        method (or in no area, when the areas data loaded: missing data is not "no table") has nothing to spend: None."""
-        area = self.areas.get(self.area_of(map_)) or {}
-        if (area == {} and self.areas) or ("by_map" in area and not any(
-                t == method or (method == "rod" and t.endswith("_rod"))
-                for t in area["by_map"].get(f"{map_[0]}.{map_[1]}") or [])):
+        method (_no_table) has nothing to spend: None."""
+        if self._no_table(map_, method):
             return None
         key = self.area_key(map_, method)
         if key is None or self._slot_used(map_, method):
@@ -1531,7 +1542,7 @@ class RulesEngine:
             return "static"
         if tool in ("fish", "find_encounter", "grind"):     # the tool says how it found the battle (grind: land)
             method = str(args.get("rod") or args.get("method") or "land").lower().replace(" ", "_")
-            return "rod" if method in ("old_rod", "good_rod", "super_rod", "fishing", "fish") else method
+            return "rod" if rod_key(method) else method         # every rod name the fish tool takes
         if tool in WALK_TOOLS or tool == "use_item" and self._lures(args.get("item")):
             try:
                 surfing = self.surf_reader() if self.surf_reader is not None else None

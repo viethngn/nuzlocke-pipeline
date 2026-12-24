@@ -3263,3 +3263,80 @@ def test_a_living_member_the_player_boxed_never_dies_from_a_0_hp_box_read(env):
     eng.pc_reader = lambda: _pc(_hp(B, 0))
     _walk(eng, s, [A], before=[A, poisoned], tool="press_buttons")
     assert _dead(s) == [200]
+
+
+# -- a table of species 0 is no encounter; anything real or unknown still stops ----------------------------------------
+def _tabs(**species):
+    return {m: {"slots": [{"species": s, "min": 2, "max": 3} for s in sp]} for m, sp in species.items()}
+
+
+def _risk_engine(env, by_map):
+    ext, _ = env
+    area = {"id": "route-101", "name": "Route 101", "maps": ["0.16", "0.18"]} | ({} if by_map is None else {"by_map": by_map})
+    (ext / "areas.json").write_text(json.dumps({"areas": [area]}))
+    eng = make_engine(env)
+    eng.bag_reader = lambda: BALLS
+    return eng
+
+
+HURT, WELL = [_hurt(1, 3), mon(2, 30)], [mon(1, 10), mon(2, 30)]
+
+
+def test_a_land_table_of_species_0_stops_no_walk_and_notes_nothing_but_water_and_rods_still_stop(env):
+    eng = _risk_engine(env, {"0.16": _tabs(land=[0, 0], water=[7], old_rod=[0, 7]), "0.18": _tabs(land=[10])})
+    assert eng.check("find_encounter", {"method": "land"}, st(party=HURT)) is None
+    assert eng.walk_encounter(st(party=HURT)) is None and eng.walk_encounter(st(party=WELL)) is None
+    assert eng.walk_encounter(st(party=HURT), method="water").startswith("encounter_at_risk")
+    assert "still unused" in eng.walk_encounter(st(party=WELL), method="water")
+    for tool, args in (("find_encounter", {"method": "water"}), ("find_encounter", {"method": "old_rod"}),
+                       ("fish", {"rod": "rod"}), ("fish", {"rod": "Old Rod"})):
+        assert eng.check(tool, args, st(party=HURT)).startswith("encounter_at_risk"), (tool, args)
+    assert eng.walk_encounter(st(map_=(0, 18), party=HURT)).startswith("encounter_at_risk")    # the area's other map
+
+
+@pytest.mark.parametrize("by_map", [None, {"0.16": _tabs(land=[10])}, {"0.16": _tabs(land=[0, 0, 10])}],
+                         ids=["no_by_map", "real", "one_real_slot"])
+def test_a_real_or_unknown_land_table_still_stops(env, by_map):
+    eng = _risk_engine(env, by_map)
+    assert eng.check("find_encounter", {}, st(party=HURT)).startswith("encounter_at_risk")
+    assert eng.walk_encounter(st(party=HURT)).startswith("encounter_at_risk")
+    assert "still unused" in eng.walk_encounter(st(party=WELL))
+
+
+@pytest.mark.parametrize("areas", [None, "", "{}", '{"areas": []}', '{"areas": null}'])
+def test_with_no_areas_data_the_risk_stop_stays(env, areas):
+    ext, _ = env
+    (ext / "areas.json").unlink() if areas is None else (ext / "areas.json").write_text(areas)
+    eng = make_engine(env)
+    assert eng.check("find_encounter", {}, st(party=HURT)).startswith("encounter_at_risk")
+    assert eng.walk_encounter(st(party=HURT)).startswith("encounter_at_risk")
+
+
+@pytest.mark.parametrize("rod", ["best", "any", "super", "good", "old", "old-rod", "Old Rod", "rod"])
+def test_every_rod_name_the_fish_tool_takes_still_stops(env, rod):
+    from pipeline.exec.fishing import rod_key
+    assert rod_key(rod)                                     # the fish tool casts with it
+    eng = _risk_engine(env, {"0.16": _tabs(old_rod=[7], super_rod=[7])})
+    assert (eng.check("fish", {"rod": rod}, st(party=HURT)) or "").startswith("encounter_at_risk")
+
+
+def test_a_method_it_does_not_know_is_not_no_table(env):
+    eng = _risk_engine(env, {"0.16": _tabs(land=[7])})
+    assert eng._no_table([0, 16], "water") and not eng._no_table([0, 16], "unknown")
+    assert eng.check("find_encounter", {"method": "x"}, st(party=HURT)).startswith("encounter_at_risk")
+    assert eng._grind_unused([0, 16], "x").startswith("rule_blocked")
+
+
+@pytest.mark.parametrize("rom_id", ["seaglass-3.0-b9f4d332", "emerald-us-f3ae0881", "pokemon-hns-79ee6df0"])
+def test_every_map_with_a_real_table_of_a_rom_still_stops(tmp_path, rom_id):
+    from pipeline.paths import rom_dir
+    ext = rom_dir(rom_id) / "extracted"
+    if not (ext / "encounters.json").exists() or not (ext / "areas.json").exists():
+        pytest.skip("extracted json not present")
+    eng = RulesEngine(tmp_path, load_rules(tmp_path), ext)
+    real = [(k, m) for k, r in json.loads((ext / "encounters.json").read_text()).items()
+            for m, t in r["methods"].items() if m != "hidden" and any(s["species"] for s in t["slots"])]
+    assert real
+    for k, m in real:
+        why = eng.check("find_encounter", {"method": m}, st(map_=tuple(map(int, k.split("."))), party=HURT))
+        assert why and why.startswith("encounter_at_risk"), (k, m)

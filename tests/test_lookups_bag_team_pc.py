@@ -172,6 +172,18 @@ def test_pc_graveyard_from_rules_and_box_detail(ex):
     assert "error" in L.pc(ex, None, None, rules, storage={"current_box": "not_discovered", "boxes": "not_discovered"})
 
 
+def test_pc_box_goes_through_the_server_as_a_number_or_text(ex, monkeypatch):
+    import asyncio
+
+    from pipeline import mcp_server
+    monkeypatch.setattr(mcp_server, "_lookup", lambda name, live=None, box=None: L.pc(
+        ex, None, None, Rules(), box=box, storage=storage(ex)))
+    for box, want in ((0, 0), ("0", 0), ("BOX14", 13), (14, None), ("14", None), ("-1", None), ("1.5", None),
+                      ("\u00b2", None), ("\uff11", None)):
+        out = json.loads(asyncio.run(mcp_server.mcp.call_tool("pc", {"box": box})).content[0].text)
+        assert [b["box"] for b in out["boxes"]] == [want] if want is not None else "error" in out, (box, out)
+
+
 def test_rules_template_has_graveyard():
     assert Rules.from_dict({}).graveyard_box == "last"
 

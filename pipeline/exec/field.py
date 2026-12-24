@@ -18,6 +18,7 @@ from pipeline.exec.result import goal_result
 from pipeline.exec.travel import PLACE_RE, STALE_HINT, _norm, door_stop_hint, match_towns, said_for, trip_stop, \
     wild_kw
 from pipeline.rom import profile as profile_io
+from pipeline.rom.extract.encounters import real_tables
 from pipeline.exec.status import StatusMixin, status_name, status_word
 from pipeline.world import behaviors as B
 from pipeline.world.graph import label_states, region_at, regions_of
@@ -260,7 +261,8 @@ class FieldMixin(StatusMixin):
         give this map no `method` table; False when they give one or neither can be read (the tiles decide)."""
         here = f"{s.map_group}.{s.map_num}"
         try:
-            enc = json.loads((profile_io.rom_dir(self.profile.rom_id) / "extracted" / "encounters.json").read_text())
+            enc = real_tables(json.loads((profile_io.rom_dir(self.profile.rom_id) / "extracted" / "encounters.json")
+                                         .read_text()))
         except Exception:  # noqa: BLE001 - unreadable: the areas decide
             enc = None
         if isinstance(enc, dict) and enc:

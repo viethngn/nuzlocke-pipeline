@@ -1,3 +1,4 @@
+import json
 import struct
 from types import SimpleNamespace
 
@@ -112,6 +113,32 @@ def test_find_wild_headers_none():
 
 
 @needs_rom
+def _tab(*species):
+    return {"rate": 10, "slots": [{"species": s, "min": 2, "max": 3} for s in species]}
+
+
+def test_real_tables_drops_species_0_slots_and_emptied_tables_everywhere():
+    row = {"methods": {"land": _tab(0, 0), "water": _tab(0, 7)}, "variants": [{"methods": {"land": _tab(0), "old_rod": _tab(5)}}]}
+    assert enc.real_tables({"0.1": row}) == {"0.1": {"methods": {"water": _tab(7)}, "variants": [{"methods": {"old_rod": _tab(5)}}]}}
+    area = {"id": "a", "encounters": {"land": _tab(0), "water": _tab(7)},
+            "by_map": {"0.1": {"land": _tab(0)}, "0.2": {"land": _tab(3), "super_rod": _tab(0)}}}
+    assert enc.real_tables({"areas": [area]})["areas"] == [
+        {"id": "a", "encounters": {"water": _tab(7)}, "by_map": {"0.1": {}, "0.2": {"land": _tab(3)}}}]
+    assert enc.real_tables(None) == {}
+
+
+@pytest.mark.parametrize("rom_id", ["seaglass-3.0-b9f4d332", "emerald-us-f3ae0881", "pokemon-hns-79ee6df0"])
+def test_real_tables_keep_every_real_slot_of_a_rom(rom_id):
+    path = rom_dir(rom_id) / "extracted" / "encounters.json"
+    if not path.exists():
+        pytest.skip("extracted json not present")
+    raw = json.loads(path.read_text())
+    want = {(k, m): real for k, r in raw.items() for m, t in r["methods"].items()
+            if (real := [s for s in t["slots"] if s["species"]])}
+    got = {(k, m): t["slots"] for k, r in enc.real_tables(raw).items() for m, t in r["methods"].items()}
+    assert want and got == want
+
+
 def test_seaglass_route101():
     from pipeline.rom.extract.maps import list_maps
     from pipeline.rom.profile import load_profile
