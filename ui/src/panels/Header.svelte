@@ -16,7 +16,9 @@
 
 <style>
   section { left: 1440px; top: 0; width: 480px; height: 120px; padding: 10px 16px; }
-  .top { display: flex; justify-content: space-between; font-size: 22px; color: #8fd3ff; }
+  .top { display: flex; justify-content: space-between; font-size: 17px; color: #8fd3ff; }
+  .top span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .top span:last-child { flex-shrink: 0; margin-left: 12px; }
   .stats { display: flex; justify-content: space-between; margin-top: 8px; font-size: 15px; }
   .dead { color: #ff6b6b; }
   .goal { margin-top: 8px; font-size: 16px; color: #c3cbe0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -5465,3 +5465,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** 1.15.2 has no printer array, and "Oh! A bite!" is drawn from the stack, so no printer ever holds it. A six-round Super Rod cast can show its last bite near frame 1390. Checked live with the Old Rod in both reel modes.
 - **Cost if wrong / revisit when:** a hack that rewords the four fishing texts or changes the steps leaves the entries pending; `fish` stays missing and onboarding stops at its doctor phase.
 - **Refs:** pipeline/exec/fishing.py, pipeline/rom/fishing_task.py, pipeline/cli.py, scripts/gen_engine_data.py.
+
+### D-606 · 2026-12-24 · The overlay header shows the story's title
+- **By:** claude
+- **Scope:** general
+- **Decision:** the header shows the `title` from the ROM's `stories.yaml`, else the story id. Its first line is 17 px (22 before), and a longer title ends in "…".
+- **Why:** viewers should read the story's name, not its id. A 23-character title was cut at 22 px and fits at 17 px (measured in the browser).
+- **Cost if wrong / revisit when:** titles over about 25 characters are cut.
+- **Refs:** pipeline/run/context.py, pipeline/ui/, ui/src/panels/Header.svelte.
