@@ -7,6 +7,8 @@ from pathlib import Path
 
 import yaml
 
+from pipeline.names import norm_words
+
 TEMPLATE = Path(__file__).resolve().parent.parent / "rom" / "templates" / "rules.yaml"
 NO_TRAINER_ITEMS = "trainers use no bag items in this run (rules.yaml battle.trainer_items: false)"
 
@@ -16,6 +18,14 @@ def _merge(base: dict, over: dict) -> dict:
     for k, v in (over or {}).items():
         out[k] = _merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
     return out
+
+
+class ItemNames(tuple):
+    """Item names from rules.yaml: `in` ignores case and accents, so a ban on "Poke Ball" holds for "Poké Ball"."""
+
+    def __contains__(self, name) -> bool:
+        want = norm_words(str(name))
+        return want != "" and any(norm_words(x) == want for x in self)
 
 
 @dataclass(frozen=True)
@@ -76,7 +86,7 @@ class Rules:
             nicknames_required=bool(nick.get("required", True)),
             nicknames_unique=bool(nick.get("unique", True)),
             repel_manipulation=str(enc.get("repel_manipulation", "allowed")),
-            banned_items=tuple(str(x).lower() for x in (d.get("banned_items") or [])),
+            banned_items=ItemNames(str(x).lower() for x in (d.get("banned_items") or [])),
             battle_items=bool((d.get("battle") or {}).get("items_allowed", True)),
             trainer_evs=_trainer_evs((d.get("battle") or {}).get("trainer_evs_by_badges")),
             trainer_items=_trainer_items((d.get("battle") or {}).get("trainer_items", True)),

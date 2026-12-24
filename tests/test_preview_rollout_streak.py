@@ -218,9 +218,119 @@ def test_a_foes_rollout_is_not_understated(streak, volatile, least):
     assert battle_preview(st, T, FakeCalc())["theirs"][0]["maxPct"] >= 60 * least
 
 
+def test_our_rollout_after_an_unread_miss_is_never_shown_above_what_is_known():
+    """e000340: two Rollouts, then "Atlas's attack missed!" with no "used" page of its own: the next one hit at x2."""
+    c = tracked(["Atlas used DEFENSE CURL!"], ["Atlas used ROLLOUT!", "Atlas used ROLLOUT!", "The opposing SPEAROW used FURY ATTACK!",
+                                              "Atlas's attack missed!"])
+    assert c.streak["you"] == ("rollout", 0)
+
+    class Inferred(type(T)):
+        profile = NS(symbols={"gBattleMons": NS(evidence=["inferred status2 (zero at discovery)"])},
+                     mechanics={"gen": 9, "move_fields": {"kind": "verified"}})
+    for conds in (c, Conditions(streak={"you": ("rollout", 2), "foe": ("", 0)})):      # e000332: no miss page either
+        conds.vol["you"]["defense_curl"] = Entry()
+        st = state(bmon(1, moves=(15,), multiple_turns=False), bmon(2))
+        st.conditions = conds
+        row = battle_preview(st, Inferred(), FakeCalc())["mine"][0]
+        assert row["maxPct"] == 120 and row["power_assumed"].startswith("x2")
+    assert "not known" in row["power_assumed"] and "next_hit" not in row
+
+
+def test_the_engines_own_layout_confirms_an_inferred_status2():
+    from pipeline.battle.conditions import status2_confirmed
+    from pipeline.rom.layout import load_layout
+    p = NS(rom_id="t", layout="expansion", mechanics={"engine": "pokeemerald-expansion 1.15.2"},
+           symbols={"gBattleMons": NS(evidence=["inferred (zero at discovery): item, status1, status2"])})
+    s = load_layout(p).structs["battle_pokemon"]
+    lay = {"personality": s["personality"], "status1": s["status1"], "status2": s["volatiles"], "otId": s["ot_id"]}
+    p.layouts = {"BattlePokemon": lay}
+    assert status2_confirmed(p)
+    p.layouts = {"BattlePokemon": {**lay, "otId": lay["otId"] - 4}}
+    assert not status2_confirmed(p)
+
+
 def test_a_foes_rollout_keeps_the_texts_chain_while_status2_is_not_confirmed():
     class Inferred(type(T)):
         profile = NS(symbols={"gBattleMons": NS(evidence=["inferred status2 (zero at discovery)"])}, mechanics={})
     st = state(bmon(1), bmon(2, moves=(15,), multiple_turns=False))
     st.conditions = Conditions(streak={"you": ("", 0), "foe": ("rollout", 3)})
     assert battle_preview(st, Inferred(), FakeCalc())["theirs"][0]["power_assumed"].startswith("x8")
+
+
+# -- status2 on 1.15.2, and what the two ROMs without that layout do -------------------------------------------------
+class NotConfirmed(type(T)):
+    profile = NS(symbols={"gBattleMons": NS(evidence=["inferred status2 (zero at discovery)"])},
+                 mechanics={"gen": 9, "move_fields": {"kind": "verified"}})
+
+
+@pytest.mark.parametrize("rom_id, confirmed", [
+    ("pokemon-hns-79ee6df0", True), ("seaglass-3.0-b9f4d332", None), ("emerald-us-f3ae0881", None)])
+def test_only_a_rom_with_the_engines_layout_has_its_status2_confirmed_by_it(rom_id, confirmed):
+    from pipeline.battle.conditions import status2_confirmed
+    from pipeline.rom.profile import load_profile
+    p = load_profile(rom_id)
+    inferred = any(str(e).startswith("inferred") and "status2" in str(e) for e in p.symbols["gBattleMons"].evidence)
+    assert status2_confirmed(p) is (confirmed if confirmed is not None else not inferred)
+
+
+@pytest.mark.parametrize("hexed, on", [
+    # nuzmode-test-4 milestone-ko-e000333: Atlas after Defense Curl (e000325) and Rollouts, one of them missed
+    ("00000000100000000000000000000000000000000000000000000000000000000000000000c0000000000000", {"defense_curl"}),
+    # milestone-ko-e000371: Smintheus, two moves used, nothing on it
+    ("0000000000000000000000000000000000000000000000000000000000020000000000002001000000000000", set())])
+def test_volatiles_of_real_heart_and_soul_saves_decode_to_what_the_log_says(hexed, on):
+    from pipeline.battle.state import decode_volatile
+    from pipeline.rom.layout import load_layout
+    from pipeline.rom.profile import load_profile
+    spec = load_layout(load_profile("pokemon-hns-79ee6df0")).structs["volatiles"]
+    v = decode_volatile(int.from_bytes(bytes.fromhex(hexed), "little"), spec=spec)
+    assert len(hexed) == 2 * spec["size"] and {k for k, x in v.items() if x} == on
+
+
+@pytest.mark.parametrize("side", ["you", "foe"])
+@pytest.mark.parametrize("text", [("rollout", 1), ("", 0), None], ids=["page-unread", "none-read", "unknown"])
+def test_the_games_own_rollout_count_is_used_over_the_texts(side, text):
+    """1.15.2 rolloutTimer: two landed uses, whatever the pages told: the next one is x4."""
+    from pipeline.battle.state import decode_volatile
+    from pipeline.rom.layout import load_layout
+    from pipeline.rom.profile import load_profile
+    spec = load_layout(load_profile("pokemon-hns-79ee6df0")).structs["volatiles"]
+    raw = sum(n << 8 * spec[k][0] + spec[k][1] for k, n in (("multipleTurns", 1), ("rolloutTimer", 2)))
+    vol = {s: decode_volatile(raw, spec=spec) if s == side else {} for s in ("you", "foe")}
+    st = state(bmon(1, moves=(15,), **vol["you"]), bmon(2, moves=(15,), **vol["foe"]))
+    st.conditions = Conditions(streak={"you": ("", 0), "foe": ("", 0), side: text})
+    row = battle_preview(st, T, FakeCalc())["mine" if side == "you" else "theirs"][0]
+    assert row["maxPct"] == 240 and row["power_assumed"].startswith("x4")
+
+
+@pytest.mark.parametrize("name", ["Rollout", "Ice Ball"])
+@pytest.mark.parametrize("side", ["you", "foe"])
+def test_ice_ball_follows_rollouts_rule_while_status2_is_not_confirmed(name, side):
+    class Named(NotConfirmed):
+        def move(self, i):
+            m = super().move(i)
+            return replace(m, name=name) if m.name == "Rollout" else m
+    st = state(bmon(1, moves=(15,)), bmon(2, moves=(15,)))
+    st.player.moves[0]["name"] = st.foe.moves[0]["name"] = name
+    st.conditions = Conditions(streak={s: (name.lower(), 2) for s in ("you", "foe")})
+    row = battle_preview(st, Named(), FakeCalc())["mine" if side == "you" else "theirs"][0]
+    assert row["move"] == name and row["maxPct"] == 60 * (1 if side == "you" else 4)      # ours at least, the foe's at most
+
+
+ROLL = "The opposing SANDSHREW used ROLLOUT!"
+
+
+@pytest.mark.parametrize("ours, pages, you, foe", [
+    ("Atlas", ["Atlas's attack missed!"], 0, 2), ("Atlas", ["Atlas used TACKLE!", "But it failed!"], 0, 2),
+    ("Atlas", ["Atlas avoided the attack!"], 0, 0), ("Atlas", ["Atlas protected itself!"], 0, 0),
+    ("SANDSHREW", ["SANDSHREW used ROLLOUT!", "SANDSHREW's attack missed!"], 0, 2),
+    ("SANDSHREW", ["SANDSHREW used ROLLOUT!", "The opposing SANDSHREW's attack missed!"], 1, 0),
+    ("Atlas", ["The opposing SANDSHREW avoided the attack!"], 0, 2),
+    ("Atlas", ["But it failed!"], 0, 2)],
+    ids=["our-miss", "our-fail", "its-miss", "our-protect", "same-name-ours", "same-name-its", "target-named", "fail-unread"])
+def test_a_miss_page_ends_only_the_chain_of_the_side_that_missed(ours, pages, you, foe):
+    t = ConditionsTracker(ram_confirmed=False)
+    t.set_names(you=ours, foe="SANDSHREW")
+    for ln in (ROLL, ROLL, *pages):
+        t.feed(ln)
+    assert (t.streak["you"][1], t.streak["foe"][1]) == (you, foe)

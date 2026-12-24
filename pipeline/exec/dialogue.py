@@ -11,7 +11,7 @@ from pipeline.world import behaviors as B
 from pipeline.world.world import warps
 from pipeline.exec.menus import START_MENU_HINT
 from pipeline.exec.result import goal_result
-from pipeline.state.reader import CALL_UNREAD, GameState
+from pipeline.state.reader import CALL_UNREAD, SCREEN_NOTES, GameState
 
 CHUNK = 10
 LOCK_WAIT_FRAMES = 60
@@ -26,10 +26,11 @@ MAX_UNKNOWN_POLLS = 6
 MAX_UNKNOWN_POLLS_AFTER_TEXT = 60
 # mode unknown: a full-screen scene with its own callback2 (title, intro, wall clock, starter bag), not a field dialogue
 UNKNOWN_SCREEN_HINT = ("the screen is not a field dialogue this tool knows (mode unknown): call `look` to see it; "
-                       "at the start of a new game see help(\"new_game\")")
+                       "in a menu (the PokéNav, a list) press_buttons A picks or pages and B backs out; at the start of a new game see help(\"new_game\")")
 # a script's "choose a Pokémon" (a move tutor's or relearner's, a trade's) opens the party screen: mode unknown, but named
 PARTY_SCREEN_HINT = ("the party screen is open (a script asks for a Pokémon): pick with press_buttons Up/Down, `look` "
                      "after each, then A")
+SCREEN_HINTS = {**SCREEN_NOTES, "party_menu": PARTY_SCREEN_HINT}
 HATCH_PROMPT_HINT = ("an Egg hatched and the game asks to nickname it (YES/NO): answer_prompt(\"yes\") opens the naming "
                      "keyboard, then nickname(name); the run's rules require a nickname")
 INTERACT_REFUSALS = ("door_ahead", "facing_unknown", "tiles_unread")   # interact's refusals: nothing was pressed
@@ -174,7 +175,7 @@ class DialogueMixin:
                 unknown += 1
                 if unknown > (MAX_UNKNOWN_POLLS_AFTER_TEXT if lines else MAX_UNKNOWN_POLLS):
                     return goal_result("interrupted", goal, "script_lock", steps + presses, s, "\n".join(
-                        lines + [PARTY_SCREEN_HINT if s.screen == "party_menu" else UNKNOWN_SCREEN_HINT]))
+                        lines + [SCREEN_HINTS.get(s.screen, UNKNOWN_SCREEN_HINT)]))
                 self.client.advance(CHUNK)
 
     def hatch_answer(self, answer: str, s: GameState) -> dict:
@@ -302,7 +303,7 @@ class DialogueMixin:
         s = self._state()
         if s.mode != "dialogue" or not s.prompt_open:
             return goal_result("failed", goal, "no_prompt", 0, s,
-                               UNKNOWN_SCREEN_HINT if s.mode == "unknown" else None)
+                               SCREEN_HINTS.get(s.screen, UNKNOWN_SCREEN_HINT) if s.mode == "unknown" else None)
         if option < 0:
             return goal_result("failed", goal, "bad_option", 0, s)
         steps = 0

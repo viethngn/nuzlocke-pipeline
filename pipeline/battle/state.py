@@ -107,7 +107,7 @@ VANILLA_STATUS2_FIELDS = (
     ("destiny_bond", 25, 1), ("cant_escape", 26, 1), ("nightmare", 27, 1), ("cursed", 28, 1), ("foresight", 29, 1),
     ("defense_curl", 30, 1), ("torment", 31, 1),
 )
-STATUS2_COUNTERS = {"confusion_turns", "uproar_turns", "bide_turns", "lock_confuse_turns", "perish_timer"}
+STATUS2_COUNTERS = {"rollout_timer", "confusion_turns", "uproar_turns", "bide_turns", "lock_confuse_turns", "perish_timer"}
 # 1.15.2 replaced status2 with struct Volatiles (exp1152 and hns include/pokemon.h:327, include/constants/battle.h:178):
 # decode_volatile key -> its member, whose [byte, bit, width] is in the layout's `volatiles`. recharge and charge are
 # timers there (> 0 = on: hns src/battle_util.c:396, 6635). The 1.9.3 gStatuses3 facts (condition_discovery
@@ -118,7 +118,8 @@ STATE_SKY_DROP = 5
 VOLATILES_FIELDS = (
     ("confusion_turns", "confusionTurns"), ("flinched", "flinched"), ("uproar_turns", "uproarTurns"),
     ("torment", "torment"), ("bide_turns", "bideTurns"), ("lock_confuse_turns", "rampageTurns"),
-    ("multiple_turns", "multipleTurns"), ("wrapped", "wrapped"), ("powder", "powder"), ("infatuated", "infatuation"),
+    # rollout_timer: its landed uses in a row (hns src/battle_move_resolution.c:3968 SetSameMoveTurnValues)
+    ("rollout_timer", "rolloutTimer"), ("multiple_turns", "multipleTurns"), ("wrapped", "wrapped"), ("powder", "powder"), ("infatuated", "infatuation"),
     ("defense_curl", "defenseCurl"), ("transformed", "transformed"), ("recharge", "rechargeTimer"), ("rage", "rage"),
     ("substitute", "substitute"), ("destiny_bond", "destinyBond"), ("cant_escape", "escapePrevention"),
     ("nightmare", "nightmare"), ("cursed", "cursed"), ("foresight", "foresight"), ("dragon_cheer", "dragonCheer"),

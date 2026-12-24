@@ -907,6 +907,92 @@ def test_an_unread_exp_page_is_read_from_the_exp_after_a_ko(env):
     assert [c[1]["stops"] for c in s.of("rule_note")] == [True, False]
 
 
+def test_a_member_at_the_cap_the_exp_share_gives_nothing_ends_the_warning(env):
+    """Arcas (at the cap, 4096 exp, never sent out) stayed there through KOs that paid the rest of the team."""
+    from copy import deepcopy
+
+    def says(share=True, fought=(3,), bench=30, capped=0, hp=20, hits=None):
+        eng, b = _cap_fight(env)
+        eng.exp_share_reader = lambda: {"have": True, "on": share, "kind": "party"}
+        lead = mon(3, 1, level=5, nick="Atlas")
+        lead.exp, lead.held_item, lead.ot_id, lead.friendship = 125, 0, 7, 70
+        b.party[0].exp, b.party[0].hp = 4096 - 10, hp
+        b.party.insert(0, lead)
+        eng.ledger.fought = None if fought is None else set(fought)
+        a = deepcopy(b)
+        for m, n in zip(a.party, (60, capped, bench)):
+            m.exp += n
+        ko = {"side": "you", "attacker": "Atlas", "target": "POLIWAG", "hp_before": 2, "hp_after": 0}
+        return bool(_cap_warnings(eng.after("battle_turn", {}, {"reason": "turn"}, b, a,
+                                            [_cap_turn(hits=[ko] if hits is None else hits)], Sink())))
+
+    assert not says()
+    assert says(share=False) and says(bench=0) and says(capped=5) and says(hp=0) and says(hits=[])
+    assert says(fought=None) and says(fought=(3, 2))        # Low may have fought: its EXP is no Exp. Share's
+
+
+def test_the_ledger_keeps_who_may_have_fought():
+    led = RunLedger()
+    p = [{"personality": i, "hp": hp} for i, hp in ((1, 0), (2, 9), (3, 9), (4, 9))]
+    led.apply({"id": "e1", "type": "battle_start", "data": {"kind": "wild", "party": p}})
+    led.apply({"id": "e2", "type": "turn", "data": {"action": {"move": 0}, "active": 4}})
+    assert led.fought == {2, 3, 4}
+    led.apply({"id": "e3", "type": "turn", "data": {"action": {"switch": 1}, "active": None}})
+    assert led.fought is None
+
+
+def _share_fight(env, action, active, share="party", **capped):
+    """A logged battle: Atlas leads, Idle is second, Capped (at the cap) and Low are on the bench; Atlas's KO pays all but
+    Capped. (engine, state after, whether the cap warning stands, the events in log order)"""
+    from copy import deepcopy
+    eng, b = _cap_fight(env)
+    eng.exp_share_reader = lambda: {"have": True, "on": True, "kind": share}
+    for k, v in ({"exp": 4096 - 10} | capped).items():
+        setattr(b.party[0], k, v)
+    for pers, nick in ((4, "Idle"), (3, "Atlas")):
+        m = deepcopy(b.party[-1])
+        m.personality, m.nickname = pers, nick
+        b.party.insert(0, m)
+    start = {"id": "e000001", "type": "battle_start", "data": {"kind": "trainer", "opponent": [], "party": [
+        {"personality": m.personality, "species": m.species, "level": m.level, "hp": m.hp} for m in b.party]}}
+    came = {"id": "e000002", "type": "turn", "data": {"tool": "battle_turn", "action": action, "active": active, "hits": []}}
+    for e in (start, came):
+        eng.ledger.apply(e)
+    a = deepcopy(b)
+    for m in a.party:
+        m.exp += 0 if m.nickname == "Capped" else 30
+    ko = _cap_turn(hits=[{"side": "you", "attacker": "Atlas", "target": "POLIWAG", "hp_before": 2, "hp_after": 0}])
+    s = Sink()
+    stands = bool(_cap_warnings(eng.after("battle_turn", {}, {"reason": "turn"}, b, a, [ko], s)))
+    log = [start, came, ko] + [{"id": "n", "type": t, "data": d} for t, d, *_ in s.calls]
+    return eng, a, stands, log
+
+
+@pytest.mark.parametrize("action, active, kw, stands", [
+    ({"move": 0}, 3, {}, False), ({"switch": 3}, 2, {}, True), ({"switch": 3}, None, {}, True),
+    ({"move": 0}, 3, {"is_egg": True}, True), ({"move": 0}, 3, {"share": "held"}, True),
+    ({"switch": 3}, 3, {}, True)],
+    ids=["live-case", "sent-out", "sent-out-unread", "egg", "held-exp-share", "sent-out-then-dragged-back"])
+def test_the_exp_share_evidence_needs_a_paid_member_that_never_fought(env, action, active, kw, stands):
+    assert _share_fight(env, action, active, **kw)[2] is stands
+
+
+def test_the_exp_share_evidence_is_the_same_after_a_refold_and_a_later_gain_withdraws_it(env):
+    from copy import deepcopy
+    eng, a, stands, log = _share_fight(env, {"move": 0}, 3)
+    (env[1] / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in log))
+    again = _cap_fight(env)[0]
+    turn = lambda e, x, y, s: bool(_cap_warnings(e.after("battle_turn", {}, {"reason": "turn"}, x, y, [_cap_turn()], s)))  # noqa: E731
+    assert not stands and again.ledger.fought == eng.ledger.fought == {3, 4}
+    assert not turn(again, a, a, Sink())
+    paid = deepcopy(a)
+    next(m for m in paid.party if m.nickname == "Capped").exp += 5
+    for e in (eng, again):
+        s = Sink()
+        assert turn(e, a, paid, s) and [c[1]["stops"] for c in s.of("rule_note")] == [False]
+        assert turn(e, paid, paid, Sink())
+
+
 def test_exp_over_cap_in_a_double_battle_lists_both_battlers(env):
     eng, b = _seaglass_catch(env, 16 ** 3 - 10)
     eng.ledger.battle_kind = "trainer"

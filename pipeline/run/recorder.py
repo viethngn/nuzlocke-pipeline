@@ -52,8 +52,8 @@ PROGRESS_TYPES = ("badge", "catch", "gift", "flag_set", *MOVE_EVENTS, "grind_ses
 WATCHDOG_DEFAULT = 25
 WATCHDOG_RECENT = 5   # goals the watchdog block names back to the player
 TEMP_FLAGS = 0x20  # flags below this are temporary (cleared on map change)
-POKENAV_OPEN = ("pokenav_open: the PokéNav is open: no tool drives it; use press_buttons (B backs out; Match Call -> "
-                "contact -> Switch Off ends a call); nothing was pressed")
+POKENAV_OPEN = ("pokenav_open: the PokéNav is open: no tool drives it; use press_buttons (B backs out; A turns a "
+                "call's pages and ends it after the last one); nothing was pressed")
 # the start menu reads as a text box with a prompt (note 344): no tool but press_buttons acts on it
 MENU_OPEN = "menu_open: the start menu is open: press_buttons([\"B\"]) closes it, then call again; nothing was pressed"
 # set while a play tool runs: part(tool, args, result, preview) logs one inner call of it now (grind's battles)
@@ -157,14 +157,14 @@ def _said(tool, out) -> list[str]:
     """The game's own lines in a call's text or hint, for its `dialogue` event: the tool's own messages never are
     (the naming keyboard's, the hatch and unknown-screen advice, the battle hint, a walk's stop hint around what it
     quotes from the screen)."""
-    from pipeline.exec.dialogue import HATCH_PROMPT_HINT, PARTY_SCREEN_HINT, UNKNOWN_SCREEN_HINT
+    from pipeline.exec.dialogue import HATCH_PROMPT_HINT, SCREEN_HINTS, UNKNOWN_SCREEN_HINT
     from pipeline.exec.hatch import HAND_STEPS
     from pipeline.state.reader import CALL_UNREAD
     # the naming keyboard's hint is the tool's alone: only the pages it read (`text`)
     raw = out.get("text") or ("" if out.get("reason") == "naming_keyboard" else out.get("hint")) or ""
     if tool in WALK_TOOLS and (m := WALK_SAID.search(raw)):
         raw = m.group(1)
-    own = (HATCH_PROMPT_HINT, UNKNOWN_SCREEN_HINT, PARTY_SCREEN_HINT, HAND_STEPS, CALL_UNREAD, "the hatch scene did not reach its nickname question",
+    own = (HATCH_PROMPT_HINT, UNKNOWN_SCREEN_HINT, *SCREEN_HINTS.values(), HAND_STEPS, CALL_UNREAD, "the hatch scene did not reach its nickname question",
            "this looks like an Egg hatching")
     return [ln for ln in _lines(raw) if not ln.startswith((BATTLE_HINT_PREFIX, "entered map"))
             and not any(o in ln for o in own)]
@@ -1156,6 +1156,34 @@ class Recorder:
                                             "removed": self._mons(before, removed, shed),
                                             "reordered": not added and not removed,
                                             "party": self._mons(after, a, shed)}, after, ids=ids)
+                if tool not in PC_TOOLS:
+                    self._boxed_by_game(before, after, removed, shed, evs, ids)
+
+    def _boxed_by_game(self, before, after, removed, shed, evs, ids) -> None:
+        """`pc_deposit` for a living member that left the party with no PC tool and is in a box now: the one a full party
+        sends away for a catch (or a deposit by hand). Not found there, or the boxes unread: nothing is claimed. One that
+        fell is not logged here: a game's own Nuzlocke mode boxes it, and the rules judge that death."""
+        reader = getattr(self.engine, "pc_reader", None)
+        fell = {e.get("personality") for e in evs if e.get("type") == "faint"}
+        left = {m.personality: (i, m) for i, m in enumerate(before.party) if hasattr(m, "personality")
+                and mon_key(m.personality, m.species, shed) in removed and m.hp > 0 and m.personality not in fell}
+        if reader is None or not left:
+            return
+        try:
+            boxes = reader()["boxes"]
+        except Exception:  # noqa: BLE001 - boxes unread: the party_change stands alone
+            return
+        if not isinstance(boxes, list):     # NOT_DISCOVERED: this ROM's boxes are not known
+            return
+        for b in boxes:
+            for x in b["mons"]:
+                i, m = left.get(getattr(x["mon"], "personality", None), (None, None))
+                if m is None or x["mon"].species != m.species or getattr(x["mon"], "hp", None) == 0:
+                    continue
+                self._emit("pc_deposit", {"personality": m.personality, "species": m.species, "nickname": m.nickname,
+                                          "box": b["index"], "box_name": b["name"], "slot": x["slot"], "party_slot": i,
+                                          "why": "the game stored it (no PC tool): a catch took its place, or by hand",
+                                          "slots_from": 0}, after, ids=ids)
 
     def _progress_events(self, before, after, ids) -> None:
         """`flag_set` for story flags newly set across the call, and `badge` when no rules engine writes it (the engine

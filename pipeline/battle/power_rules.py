@@ -73,6 +73,10 @@ def shown_power(mv: dict, side: str, streak: tuple[str, int] | None, *, curled: 
         if not steps:
             return power, {"grows": f"x2 {cond}"}
         nxt = chain_power(mv, streak or ("", 0), curled=curled)[0]
+        if streak is None:
+            return nxt, {"grows": f"x{'/x'.join(map(str, steps[1:]))} on each use in a row",
+                         "power_assumed": f"x{nxt // power}: the least its next use can have; how many times in a row it "
+                                          f"has been used is not known ({unknown_why or 'reason not recorded'})"}
         return nxt, {"grows": f"x{'/x'.join(map(str, steps[1:]))} on each use in a row",
                      **({"power_assumed": f"x{nxt // power}: its next use in a row"
                          + (", Defense Curl counted" if curled and eff in CURL_DOUBLES else "")} if nxt != power else {})}

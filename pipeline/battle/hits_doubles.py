@@ -114,6 +114,11 @@ class FieldHitTracker(HitTracker):
     def _seat_named(snap: dict, name: str | None) -> str | None:
         return position_of(name, snap, side_of(name, snap)) if name else None
 
+    def _lost_miss(self, s: str, snap: dict) -> None:
+        """No record: which seat's move it was, and at whom, is not known in a field."""
+        self._close()
+        self._volley = []
+
     def _named(self, o: dict, s: str, snap: dict) -> None:
         for rx in TARGET_TEXT:          # the line that names who was not hurt (miss / immune / Protect)
             if (t := rx.search(s)) and o["text_pos"] is None:
@@ -128,7 +133,7 @@ class FieldHitTracker(HitTracker):
         prev, before = self._last.get(fixed) if fixed else None, self._before(snap, text)
         if not residual and hit["source"] == "move":
             self._move_before, self._spared = before, set()
-        self._open = {"hit": hit, "before": before, "after": snap, "multi": None, "fixed": fixed,
+        self._open = {"hit": hit, "page": text, "before": before, "after": snap, "multi": None, "fixed": fixed,
                       "residual": residual or hit["source"] != "move", "text_pos": None, "said": None, "heal": heal, "d": d,
                       "prev": prev if prev and prev["turn"] == self.turn else None}
 

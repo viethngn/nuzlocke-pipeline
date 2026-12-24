@@ -316,10 +316,31 @@ def _play(tool: str, args: dict, fn, *, operator: bool = False):
             rec = _recorder()
             token = _goal_recorder.set(rec)
             try:
-                return rec.around(tool, args, fn)
+                return _with_level_cap(rec.around(tool, args, fn))
             finally:
                 _goal_recorder.reset(token)
     return _guard(run)
+
+
+def _with_level_cap(out):
+    """A move-learn `packet` with the run's level cap in `upcoming`: it is built without the rules."""
+    packet = out.get("packet") if isinstance(out, dict) else None
+    up = packet.get("upcoming") if isinstance(packet, dict) else None
+    eng = getattr(_ctx.get("recorder"), "engine", None)
+    if not isinstance(up, dict) or eng is None:
+        return out
+    from pipeline.nuzlocke.lookups import _put_cap
+    try:
+        st = read_state(*_get_ctx()[:2])
+        cap = eng.state_cap(st)
+        _put_cap(up, cap, eng.rules, st, eng, eng.ledger)
+    except Exception:  # noqa: BLE001 - unread: said so, the packet stands
+        up["unknown"] = ["level_cap"]
+        return out
+    for e in up.get("evolutions") or []:
+        if cap is not None and "level" in e:
+            e["within_level_cap"] = e["level"] <= cap
+    return out
 
 
 def _guard(fn):
@@ -363,6 +384,18 @@ def _box_mons(box):
         return mons
     except Exception:  # noqa: BLE001
         return None
+
+
+def _item_name(name):
+    """A typed item name as the ROM writes it ("poke ball" -> "Poké Ball"), before the rules engine, the log and the
+    tool see it, so that they all judge the same name; unchanged when no single item is meant or none can be read."""
+    if not isinstance(name, str):
+        return name
+    from pipeline.names import match_name
+    try:
+        return match_name(name, [v.get("name") for v in _get_ctx()[2]._item_table().values()]) or name
+    except Exception:  # noqa: BLE001 - no item table: the tool's own checks
+        return name
 
 
 def _by_name(pairs, read, where="party slot"):
@@ -451,6 +484,8 @@ def _battle_names(action):
     many = isinstance(orders, list)
     refs = []
     for d in ([o for o in orders if isinstance(o, dict)] if many else [act]):
+        if "item" in d:
+            d["item"] = _item_name(d["item"])
         pos = f"{d.get('pos')}: " if many else ""
         if "switch" in d:
             refs.append((d, "switch", f"{pos}switch to "))
@@ -526,7 +561,7 @@ def get_state(detail: bool | str = False) -> dict:
         out.pop("flags", None)   # raw SaveBlock1 bytes: not JSON, and no use to the player (badges are decoded already)
         if not st.prompt_open:
             out.pop("cursor", None)   # a menu cursor only means something with a prompt open
-        out.update(st.dialogue_notes())
+        out.update(st.notes())
         for side in ("party", "enemy_party"):
             if out.get(side):
                 out[side] = [_lean(m, _MON_DEFAULTS) if "personality" in m else m for m in out[side]]
@@ -713,6 +748,7 @@ def party_order(slot_a: int | str, slot_b: int | str, reason: str | None = None)
 @mcp.tool()
 def give_item(slot: int | str, item: str, reason: str | None = None) -> dict:
     """[act] Give a bag item to the party Pokémon in `slot` (nickname or party index counted from 0) to hold. Verified in RAM (done/given). Refused with nothing pressed for a dead Pokémon (rule_blocked), an item not in the bag or unknown, or one already held. `resolved` names who `slot` went to. `reason` is logged. Details: help("field")"""
+    item = _item_name(item)
     vals, notes, bad = _by_name([("slot", slot, 1, f"{item} to ")], _party_mons)
     if bad:
         return bad
@@ -736,6 +772,7 @@ def take_item(slot: int | str, reason: str | None = None) -> dict:
 def use_item(item: str, slot: int | str | None = None, move: int | None = None, allow_evolution: bool = True,
              allow_over_cap: bool = False, reason: str | None = None, confirm: bool = False, count: int = 1) -> dict:
     """[act] Field only (in battle: battle_turn's item form). Use a bag item on the party Pokémon `slot` (nickname or party index counted from 0): medicine, candies, stones, PP items (`move`: the move slot), TMs/HMs. No party target: `bag_changes`. `confirm`: for Honey, as find_encounter. Checked in RAM: done/used with `new_events` (level_up, evolution, tm_taught) and `qty`; failed/no_effect. A move-learn prompt is not answered (interrupted/learn_move). `allow_evolution=False` stops a Rare Candy's evolution. `count`: up to that many uses on `slot`; `used`, `stopped` (why). A candy past the level cap is refused (rule_blocked, cap_unknown) unless `allow_over_cap=True`. Refused: a dead Pokémon, an Egg, a banned item, one not in the bag. `resolved` names who `slot` went to. `reason` is logged. Details: help("field")"""
+    item = _item_name(item)
     vals, notes, bad = _by_name([("slot", slot, 1, f"{item} on ")] if slot is not None else [], _party_mons)
     if bad:
         return bad
@@ -788,6 +825,7 @@ def _use_many(once, count: int) -> dict:
 @mcp.tool()
 def use_repel(item: str | None = None, reason: str | None = None) -> dict:
     """[act] Use a Repel, Super Repel or Max Repel from the bag (`item`, else the first found). done/used records `repel_used`; failed/no_effect with the game's message. Refused (rule_blocked, nothing pressed) when the run's rules forbid repels or ban the item. `reason` is logged. Details: help("field")"""
+    item = _item_name(item)
     args = {"item": item, "reason": reason}
     return _play("use_repel", args, lambda: _guard(lambda: _get_ctx()[2].use_repel(item)))
 
@@ -959,6 +997,7 @@ def _without_hits(out):
 def buy(item: str, qty: int = 1, town: str | None = None, confirm: bool = False, reason: str | None = None,
         on_wild: str = "stop") -> dict:
     """[act] Buy `qty` (1-99) of `item` at a Pokémon Mart: in a Mart it buys there; else it travels to the nearest Mart that sells it, or to the one in `town` (a town, "<town> mart" or its map "g.n"). done/bought with `money`, `qty_in_bag` and `shop`; a `bought` event. failed/not_sold_here or no_path (not on foot) lists `sold_at`. The walk has travel_to's stops (`confirm=True` past encounter_at_risk) and `on_wild`; no fight_trainers or detour_limit. Refused with nothing pressed for an unknown, banned or unaffordable item or a bad quantity. `reason` is logged. Details: help("field")"""
+    item = _item_name(item)
     args = {"item": item, "qty": qty, "town": town, "confirm": confirm, "reason": reason, "on_wild": on_wild}
     return _play("buy", args, lambda: _guard(lambda: _get_ctx()[2].buy(item, qty, town=town, confirm=confirm,
                                                                       **wild_kw(on_wild))))
@@ -967,6 +1006,7 @@ def buy(item: str, qty: int = 1, town: str | None = None, confirm: bool = False,
 @mcp.tool()
 def sell(item: str, qty: int = 1, confirm: bool = False, reason: str | None = None, on_wild: str = "stop") -> dict:
     """[act] Sell `qty` of `item` from the bag to a Mart clerk (outside a Mart it travels to the nearest). YES only when the offer is qty x the sell price. done/sold with the money and bag read back; a `sold` event. Refused with nothing pressed for key items, HMs, items without a price, or more than the bag holds. The walk has travel_to's stops (`confirm=True` past encounter_at_risk) and `on_wild`. `reason` is logged. Details: help("field")"""
+    item = _item_name(item)
     args = {"item": item, "qty": qty, "confirm": confirm, "reason": reason, "on_wild": on_wild}
     return _play("sell", args, lambda: _guard(lambda: _get_ctx()[2].sell(item, qty, confirm=confirm, **wild_kw(on_wild))))
 
@@ -1018,6 +1058,7 @@ def battle_turn(action: dict, reason: str | None = None) -> dict:
 @mcp.tool()
 def catch(ball: str, reason: str | None = None) -> dict:
     """[act] Throw `ball` (its in-game name, e.g. "Poké Ball") at the wild Pokémon from the action menu of a wild battle. Stops like battle_turn: done/caught, done/turn when it broke free, interrupted/choice_prompt for the nickname prompt (answer_prompt), or interrupted/naming_keyboard when the game asks no question (call nickname). Refused with nothing pressed in a trainer battle (illegal_action) and by the rules (rule_blocked: area used, a dupe, not counted, a banned ball; rule_check_failed); `rules` says what was decided. `level_cap` notes when the catch could take a member past the cap (never a refusal). `reason` is logged. Details: help("battle")"""
+    ball = _item_name(ball)
     return _play("catch", {"ball": ball, "reason": reason}, lambda: _guard(lambda: _get_ctx()[2].catch(ball)))
 
 
@@ -1398,7 +1439,7 @@ def dev_set_party_mon(slot: int, level: int | None = None, exp: int | None = Non
                       held_item: str | None = None, friendship: int | None = None) -> dict:
     """[dev] Test runs only: rewrite party slot `slot` (0..5); only the given fields change. Details: help("dev")"""
     return _dev("set-party-mon", {"slot": slot, "level": level, "exp": exp, "exp_to_next": exp_to_next, "hp": hp,
-                                  "status": status, "move": moves, "item": held_item, "friendship": friendship})
+                                  "status": status, "move": moves, "item": _item_name(held_item), "friendship": friendship})
 
 
 @mcp.tool()

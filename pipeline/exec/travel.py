@@ -21,7 +21,7 @@ from itertools import count
 from pipeline.emu.client import MAX_HOLD, KeyPress
 from pipeline.exec.navigator import (_DIRS, COSTLY_TRIGGERS, DELTA, _cond, double_walls, fires, live_triggers,
                                      map_var, plan_path, ride_frames, ride_lines, still_objects, trigger_costs,
-                                     trigger_view)
+                                     trigger_views)
 from pipeline.exec.result import GRASS_HINT, goal_result
 from pipeline.names import norm_words
 from pipeline.rom.extract.encounters import real_tables
@@ -936,21 +936,20 @@ class TravelMixin:
             rs = [r for r in recs.get(tuple(t), ()) if fires(r, elevation)]
             if any(fit(r) for r in rs):
                 rs.sort(key=lambda r: (not fit(r), r["kind"] not in COSTLY_TRIGGERS))
-                v = trigger_view(rs[0], self._item_name)
-                for r in rs[1:]:
-                    v["what"] += "; also " + trigger_view(r, self._item_name)["what"]
+                v, *others = trigger_views(rs, self._item_name)
+                for o in others:
+                    v["what"] += "; also " + o["what"]
                 return v
         return None
 
     def _triggers_crossed(self, recs: dict, crossed) -> list[dict]:
-        """trigger_view of each costed step trigger (COSTLY_TRIGGERS kinds) a planned way enters at its elevation
+        """trigger_views of the costed step trigger (COSTLY_TRIGGERS kinds) a planned way enters at its elevation
         ((x, y, elevation) per tile), every record on a tile."""
         out: dict = {}
         for x, y, el in crossed:
-            for i, r in enumerate(recs.get((x, y), ())):
-                if fires(r, el) and r["kind"] in COSTLY_TRIGGERS:
-                    out.setdefault((x, y, i), trigger_view(r, self._item_name))
-        return list(out.values())
+            rs = out.setdefault((x, y), [])
+            rs += [r for r in recs.get((x, y), ()) if fires(r, el) and r["kind"] in COSTLY_TRIGGERS and r not in rs]
+        return [v for rs in out.values() for v in trigger_views(rs, self._item_name)]
 
     # -- locating
     def _locate(self, state, world) -> str | None:

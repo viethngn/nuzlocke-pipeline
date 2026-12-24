@@ -19,6 +19,8 @@ from dataclasses import field as dfield
 
 from pipeline.battle import condition_phrases as cph
 from pipeline.battle.field import FieldTracker, line_side, normalize
+from pipeline.rom.layout import load_layout
+from pipeline.rom.tables import from_layout
 
 SIDES = ("you", "foe")
 COUNTED = {"spikes", "toxic_spikes", "perish"}
@@ -46,6 +48,8 @@ def prefix_side(who: str, ours, foes, line: bool = False) -> str | None:
     return "you" if mine > theirs else "foe" if theirs > mine else "unknown"
 
 
+TARGET_MISS_RE = re.compile(r"(?:^|[.!?…] )([^.!?…]+?) (?:avoided the attack|protected itself|is unaffected)")
+OWN_MISS_RE = re.compile(r"(?:^|[.!?…] )([^.!?…]+?)'s attack missed")
 MAX_LAYERS = {"spikes": 3, "toxic_spikes": 2}
 
 # status2-backed names: the RAM is authoritative for these (see `apply_ram`).
@@ -339,6 +343,12 @@ class ConditionsTracker:
         if not any(w in low for w in ("missed", "avoided", "protected itself", "doesn't affect", "unaffected",
                                       "had no effect", "but it failed")):
             return
+        if m := OWN_MISS_RE.search(low):       # it names whose chain ends, also when that move's "used" line was not read
+            mover = self._first_side(m.group(1) + " ", line=False) or mover
+            key = _battler_key(m.group(1), self._prefix_side(m.group(1), line=False))
+        elif not self.ram_confirmed and mover == "foe" and self._mover is None and ("but it failed" in low or (m := TARGET_MISS_RE.search(low)) and
+                                                         self._first_side(m.group(1) + " ", line=False) == mover):
+            return        # it can be of our move whose "used" line was not read: the foe's chain is never shown less
         if mover and self.streak[mover] is not None:
             self.streak[mover] = (self.streak[mover][0], 0)
         if key in self.by_name:
@@ -603,6 +613,13 @@ def conditions_from_state(state) -> Conditions:
 
 
 def status2_confirmed(profile) -> bool:
-    """False while the profile only infers the status2 offset ("inferred (zero at discovery)")."""
+    """False while the profile only infers the status2 offset ("inferred (zero at discovery)"). On an engine with its own
+    layout file (1.15.2) an inferred offset stands when the fields found by value on both sides of the block (personality,
+    otId) and the block itself are where the engine's struct has them."""
     sym = getattr(profile, "symbols", {}).get("gBattleMons")
+    if from_layout(profile):
+        lay, eng = (getattr(profile, "layouts", None) or {}).get("BattlePokemon") or {}, load_layout(profile).structs["battle_pokemon"]
+        if all(lay.get(k) == eng[e] for k, e in (("personality", "personality"), ("status1", "status1"),
+                                                 ("status2", "volatiles"), ("otId", "ot_id"))):
+            return True
     return not any(str(e).startswith("inferred") and "status2" in str(e) for e in (sym.evidence if sym else []))

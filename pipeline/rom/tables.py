@@ -16,6 +16,7 @@ import json
 import struct
 from dataclasses import dataclass, field
 
+from pipeline.names import norm_words
 from pipeline.rom.charmap import REPLACEMENT, decode_text, encode_text
 from pipeline.rom.engine import ENGINE, engine_data, has_engine_files, load_engine_data
 from pipeline.rom.evo_methods import EVO_LEVEL, EVO_NONE
@@ -736,7 +737,7 @@ class RomTables:
         return self._item_ids.get(name.lower())
 
     def move_id(self, name: str) -> int | None:
-        """Move id by display name (case-insensitive); reads only the name pointers."""
+        """Move id by display name (in any case, with or without its accents); reads only the name pointers."""
         if self._move_ids is None:
             a0, stride, count = self._t("moves")
             ids: dict[str, int] = {}
@@ -747,8 +748,10 @@ class RomTables:
                 ptr = self.rom.u32(a0 + i * stride)
                 if ROM_BASE <= ptr < ROM_BASE + len(self.rom) - 24:
                     ids.setdefault(_display(decode_text(self.rom.bytes_at(ptr, 24))).lower(), i)
+            for n, i in list(ids.items()):
+                ids.setdefault(norm_words(n), i)
             self._move_ids = ids
-        return self._move_ids.get(name.lower())
+        return self._move_ids.get(name.lower(), self._move_ids.get(norm_words(name) or None))
 
     def type_chart(self) -> dict[str, dict[str, float]]:
         """{attacker: {defender: multiplier}} over the named types (TYPE_NAMES)."""

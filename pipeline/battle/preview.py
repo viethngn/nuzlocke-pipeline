@@ -990,10 +990,17 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         # Rollout's count lives only while its user is locked in (a miss or the fifth hit ends both): RAM over the text,
         # whose miss page can be skipped
         why_not = cond.streak_why.get(side)
-        if mv.get("effect_name") == "EFFECT_ROLLOUT" and status2_confirmed(getattr(tables, "profile", None)):
+        sure_lock = status2_confirmed(getattr(tables, "profile", None))
+        if mv.get("effect_name") == "EFFECT_ROLLOUT" and not sure_lock and side != "foe" \
+                and streak and streak[1] and _id(streak[0]) == _id(raw["name"]):
+            streak, why_not = None, "a miss that ended its run may not have been read, and the game's lock is not " \
+                                    "confirmed on this ROM"
+        elif mv.get("effect_name") == "EFFECT_ROLLOUT" and sure_lock:
             on = (mons[side].volatile or {}).get("multiple_turns")
             if on is False:
                 streak = ("", 0)
+            elif (n := (mons[side].volatile or {}).get("rollout_timer")) is not None:      # 1.15.2: the game's own count
+                streak = (raw["name"], n)
             elif on and side == "foe" and streak and not (streak[1] and _id(streak[0]) == _id(raw["name"])):
                 streak, why_not = None, "the game has it locked in, but no hit of it was read"
         rule = shown_power(mv, side, streak, curled=curled, unknown_why=why_not) \

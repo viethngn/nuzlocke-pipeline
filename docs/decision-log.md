@@ -5702,3 +5702,30 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** a screen about a second late took a second press: a candy went to the wrong Pokémon, a No became a Yes, and in battle the wrong move could be forgotten.
 - **Cost if wrong / revisit when:** a menu that is late on every press now fails instead of guessing. `field_learn_move(None)` on an open forget screen can still press B twice, about 180 frames apart; nothing is lost there. The palette settles stay fixed waits.
 - **Refs:** pipeline/exec/menus.py, items.py, pc.py, naming.py, pipeline/battle/learn.py, pipeline/mcp_server.py
+
+### D-632 · 2026-12-25 · RAM says whether a turn was played, whether Rollout is locked, and what a status move did
+- **By:** claude (live check of D-615 to D-631 on a Heart & Soul test run, then a separate tester)
+- **Scope:** general; `status2` confirmed by layout and `rolloutTimer` are for engines with their own layout file (expansion 1.15.2)
+- **Decision:**
+  - A turn counts as played when a "used" page was read, or when PP fell or HP or a battler changed since the action menu. An open move menu is then closed with B; its text is never battle text and never gets an A.
+  - An inferred `status2` offset is confirmed when personality, status1, status2 and otId all sit where the engine's struct has them. Seaglass and Emerald stay unconfirmed.
+  - `rolloutTimer` gives the chain count. Without it a foe's locked Rollout counts one more use, and ours shows its lowest power.
+  - Status moves carry `result` landed / failed. It is left out when anything else in that turn can explain the change; in doubles RAM alone gives none. A "But it failed!" that two moves could own goes to neither.
+  - Evidence for `exp_stops_at_cap` is also a KO with the team Exp. Share on, where a member at the cap kept its EXP and one that never fought gained some. The ledger tracks who may have fought; unknown means no evidence.
+- **Why:** a played turn came back as `menu_desync` with no hits, and the preview promised a sure KO with Rollout at x8 when the hit was x2.
+- **Cost if wrong / revisit when:** no save had confusion, wrap, Substitute or a Rollout lock active; those bits rest on compiling the header. Page checks for abilities and items are English only.
+- **Refs:** pipeline/battle/actor.py, hits.py, state.py, conditions.py, preview.py, pipeline/nuzlocke/engine.py, ledger.py
+
+### D-633 · 2026-12-25 · Item names are made canonical at the tool boundary, and a party in motion says so
+- **By:** claude (same live check)
+- **Scope:** general
+- **Decision:**
+  - A typed item becomes the ROM's own name before the rules, the log and the tool see it: accents, case and spaces are ignored, and two possible items are never guessed between. Bans compare the same way. Nickname uniqueness stays exact.
+  - Filled party slots past the game's count belong to the party when their trainer id is the player's. A gap, or a member that cannot be told from a partner's, gives `party_note`.
+  - A living member the game itself puts in a box is logged as `pc_deposit`, with a `why`.
+  - The learn packet is built from the read at the question, and carries the level cap.
+  - The PokéNav / Pokégear and a shop's BUY list are named screens with a note. No tool reads a call made from the Pokégear: its window stays open after the call.
+  - D-177: the help text was wrong, not the code. `find_encounter` and `fish` refuse only when the unusable gift leads.
+- **Why:** "Poke Ball" was unknown, half the party vanished for a moment in a swap, and the one sent away was never logged as boxed.
+- **Cost if wrong / revisit when:** 6478 save states read the same party as before; a swap in progress is only tested with fakes. With a count of 3 or less a traded member and a partner's Pokémon look the same, and nothing is said.
+- **Refs:** pipeline/names.py, pipeline/mcp_server.py, pipeline/state/reader.py, pipeline/run/recorder.py, pipeline/nuzlocke/rules.py, pipeline/guide.py

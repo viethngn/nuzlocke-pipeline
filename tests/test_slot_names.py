@@ -13,6 +13,7 @@ from pipeline.state.slots import LOG_FROM_ONE, describe, resolve_slot, slot0, to
 from tests.helpers.fake_battle import FakeBattle, bmon, make_profile
 from tests.test_actor import PARTY4
 from tests.test_actor_items import HOT, ITEMS, KNOWN, nodes, tables
+from tests.test_nuzlocke_engine import env, make_engine, st as est  # noqa: F401
 
 TEAM = [NS(nickname=n) for n in ("Tidewind", "Gull", "Knot", "Shoal", "Buoybell", "Harpoon")]
 
@@ -340,3 +341,104 @@ def test_every_field_and_pc_tool_the_mcp_shows_from_0_is_logged_from_0():
     # but counts from 0 (its `move` is a move slot from 0, its events carry no party slot)
     assert shown == set(LOG_FROM_ONE)
     assert "grind" not in LOG_FROM_ONE and "battle_turn" not in LOG_FROM_ONE
+
+
+def test_a_typed_name_needs_no_accent_and_the_rules_see_the_roms_name(monkeypatch):
+    seen, logged = [], []
+    ex = NS(_item_table=lambda: {4: {"id": 4, "name": "Pok\u00e9 Ball"}, 17: {"id": 17, "name": "Potion"}},
+            buy=lambda *a, **k: seen.append(a), catch=lambda *a: seen.append(a))
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, None, ex))
+    monkeypatch.setattr(mcp_server, "_play", lambda tool, args, fn: logged.append(args) or fn())
+    mcp_server.buy("poke ball", 2)
+    mcp_server.catch("POKE BALL")
+    mcp_server.buy("Nope")
+    assert [a[0] for a in seen] == ["Pok\u00e9 Ball", "Pok\u00e9 Ball", "Nope"]
+    assert logged[0]["item"] == logged[1]["ball"] == "Pok\u00e9 Ball"
+    from pipeline.names import match_name
+    assert match_name("nidoran", ["Nidoran\u2640", "Nidoran\u2642"]) is match_name("", ["", "?"]) is None
+    assert match_name("A-B", ["A B", "A.B"]) is None                     # two different names: never a guess
+    two = [NS(nickname="Z\u00e9"), NS(nickname="Ze")]
+    assert resolve_slot("Ze", two, 0, "slot") == (1, None) and resolve_slot("ze", two[:1], 0, "slot") == (0, None)
+
+
+def test_a_learn_packet_gets_the_runs_level_cap(monkeypatch):
+    eng = NS(state_cap=lambda st: 15, rules=None, ledger=None)
+    monkeypatch.setitem(mcp_server._ctx, "recorder", NS(engine=eng))
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, None, None))
+    monkeypatch.setattr(mcp_server, "read_state", lambda c, p: NS())
+    up = {"level_cap": None, "evolutions": [{"level": 14}, {"level": 16}, {"item": "Moon Stone"}]}
+    mcp_server._with_level_cap({"packet": {"upcoming": up}})
+    assert up == {"level_cap": 15, "evolutions": [{"level": 14, "within_level_cap": True},
+                                                  {"level": 16, "within_level_cap": False}, {"item": "Moon Stone"}]}
+
+
+_BALL = {4: {"name": "Pok\u00e9 Ball"}, 17: {"name": "Potion"}, 18: {"name": "Zinc"}, 19: {"name": "Z\u00ednc"}}
+
+
+def _named(monkeypatch, check=lambda tool, args: None):
+    """Every item tool as called: {tool: the item its rules check and the tool itself got}, nothing else run."""
+    got = {}
+
+    def play(tool, args, fn, **k):
+        refusal = check(tool, args)
+        got[tool] = refusal or (args.get("action") or args).get("ball", (args.get("action") or args).get("item"))
+        return {"reason": refusal} if refusal else {}
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, None, NS(_item_table=lambda: _BALL)))
+    monkeypatch.setattr(mcp_server, "_play", play)
+    monkeypatch.setattr(mcp_server, "_party_mons", lambda: TEAM)
+    return got
+
+
+def _call_all(name):
+    for f in (mcp_server.buy, mcp_server.sell, mcp_server.use_item, mcp_server.use_repel, mcp_server.catch):
+        f(name)
+    mcp_server.give_item(0, name)
+    mcp_server.battle_turn({"item": name, "target": 0})
+
+
+@pytest.mark.parametrize("typed, want", [
+    ("poke ball", "Pok\u00e9 Ball"), ("  POKE   ball ", "Pok\u00e9 Ball"), ("Poke\u0301 Ball", "Pok\u00e9 Ball"),
+    ("zinc", "Zinc"), ("Z\u00cdNC", "Z\u00ednc"), ("z\u00efnc", "z\u00efnc"),      # two differ by accent only: never guessed
+    ("4", "4"), ("pokeball", "pokeball"), ("", "")])                         # a number is no name, nor is a near miss
+def test_every_item_tool_gets_the_same_name(monkeypatch, typed, want):
+    got = _named(monkeypatch)
+    _call_all(typed)
+    assert got == dict.fromkeys(("buy", "sell", "use_item", "use_repel", "catch", "give_item", "battle_turn"), want)
+
+
+def test_doubles_orders_name_their_items_and_the_callers_action_is_untouched(monkeypatch):
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, None, NS(_item_table=lambda: _BALL)))
+    monkeypatch.setattr(mcp_server, "_party_mons", lambda: TEAM)
+    act = {"orders": [{"pos": "left", "item": "poke ball"}, {"pos": "right", "item": 4}]}
+    assert [o["item"] for o in mcp_server._battle_names(act)[0]["orders"]] == ["Pok\u00e9 Ball", 4]
+    assert act["orders"][0]["item"] == "poke ball"
+
+
+@pytest.mark.parametrize("banned", ["Pok\u00e9 Ball", "Poke Ball"])
+def test_a_ban_holds_however_the_item_is_typed(monkeypatch, env, banned):
+    eng = make_engine(env, banned_items=[banned])
+    got = _named(monkeypatch, lambda tool, args: eng.check(tool, args, est(party=[])) if tool in ("buy", "catch") else None)
+    for typed in ("poke ball", " POK\u00c9 BALL"):
+        mcp_server.buy(typed)
+        mcp_server.catch(typed)
+        assert all("banned" in str(got[t]) for t in ("buy", "catch")), got
+
+
+def test_a_lifted_or_unread_cap_never_marks_an_evolution(monkeypatch):
+    def packet(eng, read=lambda c, p: NS(badges=None)):
+        monkeypatch.setitem(mcp_server._ctx, "recorder", NS(engine=eng))
+        monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, None, None))
+        monkeypatch.setattr(mcp_server, "read_state", read)
+        up = {"level_cap": None, "evolutions": [{"level": 16}]}
+        assert mcp_server._with_level_cap({"packet": {"upcoming": up}, "status": "x"})["status"] == "x"
+        return up
+
+    def boom(*a):
+        raise OSError("bridge down")
+    eng = NS(state_cap=lambda st: None, rules=NS(level_cap_enabled=True), segments=[{"cap": 9}], bosses=[],
+             ledger=NS(badges=0, trainer_begun=[]))
+    for up in (packet(eng), packet(eng, boom)):
+        assert up == {"level_cap": None, "unknown": ["level_cap"], "evolutions": [{"level": 16}]}
+    assert packet(None) == {"level_cap": None, "evolutions": [{"level": 16}]}
+    for out in (None, "x", {"packet": None}, {"packet": {"options": []}}):
+        assert mcp_server._with_level_cap(out) is out

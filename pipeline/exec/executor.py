@@ -21,7 +21,7 @@ from pipeline.exec.travel import TravelMixin, _template_objs
 from pipeline.nuzlocke.rules import NO_TRAINER_ITEMS
 from pipeline.rom.profile import Profile
 from pipeline.run.route import observe_blocker, observe_route, plan_route
-from pipeline.state.reader import GameState, read_state
+from pipeline.state.reader import SCREEN_NOTES, GameState, read_state
 from pipeline.world import behaviors as B
 from pipeline.world.graph import DYNAMIC_MAP, WARP_ID_NONE
 from pipeline.world.gates import GATE_STATES, GateRoom, GateSearchLimit, solid
@@ -537,7 +537,10 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                     " \"allow\"|\"cancel\"}), or learn_move at its learn-move question; nothing walked")
         if s.mode == "dialogue":
             what = f"a message is open ({s.text!r}): advance_dialog, or choose at a question" if s.text else \
+                "a list is open: choose(n) picks an entry, `look` shows it" if s.prompt_open else \
                 "the field is locked by a script with no message (a cutscene): look"
+        elif s.screen in SCREEN_NOTES:
+            return "failed", "not_in_overworld", s, SCREEN_NOTES[s.screen] + "; nothing pressed"
         elif s.mode == "overworld":
             what = "the field was locked a moment (a fade or a script) and is free now: call again"
         else:

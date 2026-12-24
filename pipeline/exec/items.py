@@ -73,7 +73,7 @@ class ItemsMixin:
     def _find_item(self, name: str) -> tuple[dict | None, list[str]]:
         items = self._item_table()
         by = {v["name"].lower(): v for v in items.values() if v.get("name")}
-        rec = by.get((name or "").lower())      # exact, as the rules engine and RomTables.item_id match: a padded name fails closed
+        rec = by.get((name or "").lower())      # exact, as the rules engine and RomTables.item_id match: the MCP boundary turns a typed name into this one first
         return rec, ([] if rec else difflib.get_close_matches((name or "").lower(), list(by), n=3))
 
     def _read_bag(self):
@@ -380,8 +380,8 @@ class ItemsMixin:
         raise MenuError("menu_desync", "the menus did not close with B")
 
     def _field_learn_packet(self, mon, move: str | None, text: str) -> dict:
-        """The battle learn prompt's `packet` and `move` for a field learn prompt: `mon` as read before the use (its
-        moves now), `move` the TM's, else read from the question; `packet_note` says why there is none."""
+        """The battle learn prompt's `packet` and `move` for a field learn prompt: `mon` as read at the
+        question (a candy has raised its level), `move` the TM's, else read from the question; `packet_note` says why there is none."""
         from pipeline.battle.preview import move_learn_packet
         t = self.battle.tables
         if move is None and (m := re.search(r"(?:learn the move|make room for) (.+?)[.?!]", text, re.I)):
@@ -525,7 +525,8 @@ class ItemsMixin:
             if hand:
                 handoff.append(hand)
                 if hand[0] == "learn_move":
-                    extra = {**extra, **self._field_learn_packet(mon, rec.get("tm_move_name") if tm else None, hand[1])}
+                    extra = {**extra, **self._field_learn_packet(self._at(got["st"].party, slot - 1, mon.personality) or mon,
+                                                                 rec.get("tm_move_name") if tm else None, hand[1])}
                     self._learn_allow_evo = allow_evolution   # learn_move answers it and plays what follows
                     # the game spends the TM only after the learn: field_learn_move reads the count again
                     self._tm_pending = ({"item": name, "item_id": iid, "qty_before": qty0,

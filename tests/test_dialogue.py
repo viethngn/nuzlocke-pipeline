@@ -364,6 +364,15 @@ def test_advance_script_lock_on_unknown_screen_points_to_look():
     assert "`look`" in r["hint"] and "new_game" in r["hint"]
 
 
+def test_a_shops_buy_list_points_to_buy_not_to_a_new_game():
+    sim = Sim([])
+    sim.read = lambda c, p: GameState(frame=0, mode="unknown", map_group=0, map_num=0, x=0, y=0, screen="mart_list")
+    for r in (ex(sim).advance_dialog(), ex(sim).choose(0)):
+        assert "buy(item, qty)" in r["hint"] and "new_game" not in r["hint"] and sim.presses == [], r
+    said = ex(sim)._not_walkable(sim.read(None, None))[3]
+    assert "buy(item, qty)" in said and "new_game" not in said
+
+
 def test_a_script_that_opens_the_party_screen_says_so():
     """odyssey-01-6 e023379: the relearner's "Which POKéMON needs tutoring?" opens the party screen (mode unknown)."""
     sim = Sim([])

@@ -30,13 +30,14 @@ from pipeline.battle.condition_discovery import WINDOW_AFTER, WINDOW_BEFORE, Dis
 from pipeline.battle.conditions import MOVE_RE, RESTORE_NOTE, ConditionsTracker, prefix_side, status2_confirmed
 from pipeline.battle.doubles import DoublesMixin
 from pipeline.battle.field import FieldTracker, normalize, weather_from_ram
-from pipeline.battle.hits import HURT_RE, NO_TARGET, SPLIT, HitTracker, wrap_id
+from pipeline.battle.hits import (CURE_EFFECTS, FAILED, HURT_RE, NO_TARGET, SPEED_ABILITIES, SPLIT, STATUS_ABILITIES,
+                                  STATUS_ITEMS, STATUS_PAGE, HitTracker, status_result, wrap_id)
 from pipeline.battle.hits_doubles import FieldHitTracker, snap_row
 from pipeline.battle.learn import LearnMixin, learn_discovered
 from pipeline.battle.orders import LOCKED, _check_slot, fielded, switch_refusal
 from pipeline.battle.power_rules import CALLS_A_MOVE
 from pipeline.battle.condition_rules import end_of_turn
-from pipeline.battle.mechanics import _n, rules_for, target_of
+from pipeline.battle.mechanics import EFFECT_MAP, _n, rules_for, setup_stages, target_of
 from pipeline.battle.preview import (battle_preview, compact_turn, evolution_packet, mechanics_field, move_learn_packet,
                                      trainer_items, upper_pct, wild_run)
 from pipeline.battle.screen import STABLE_FRAMES, Screen, flat, prompt_kind, read_screen, stable_overworld
@@ -77,6 +78,12 @@ GRID_KEYS = (("Right", lambda s: s + 1, lambda s: s % 2 == 0), ("Left", lambda s
              ("Down", lambda s: s + 2, lambda s: s < 2), ("Up", lambda s: s - 2, lambda s: s >= 2))
 FORCE_OUT_EFFECTS = frozenset({"EFFECT_ROAR", "EFFECT_HIT_SWITCH_TARGET"})   # in a wild battle they end it (D-178)
 # moves whose type is not (only) their ROM row's, or that hit without one: the type chart cannot say how effective
+# status moves that change nobody's HP when they are used (mechanics.EFFECT_MAP), but for raises paid in HP or a Berry
+NO_HP_KINDS = {"status", "drop", "confuse", "attract", "raise"}
+RAISE_COSTS_HP = {"EFFECT_BELLY_DRUM", "EFFECT_FILLET_AWAY", "EFFECT_CLANGOROUS_SOUL", "EFFECT_CURSE", "EFFECT_STUFF_CHEEKS"}
+# what the menus print themselves (the action menu's question, the move menu's type box): no battle news, and an A on it
+# while the menu opens chooses in the menu
+MENU_TEXT = ("what will", "type/")
 TAKES_PP = {"spite", "eerie spell"}         # moves that lower the PP of their target's last move
 NO_CHART = frozenset("EFFECT_" + e for e in (
     "HIDDEN_POWER", "WEATHER_BALL", "NATURAL_GIFT", "CHANGE_TYPE_ON_ITEM", "TERRAIN_PULSE", "REVELATION_DANCE",
@@ -223,8 +230,12 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._turn_restored = False              # the log's turn count was taken (once per actor)
         self._call: Call | None = None           # the call in progress: every turn page it reads is observed
         self._pp_base: dict = {}                 # side -> (personality, {move: PP}, HP) read at the last action menu
+        self._pp_rows: dict = {}                 # that menu's snap rows
+        self._drowsy: set[str] = set()           # the sides whose battler Yawn had made drowsy there
         self._pp_turn, self._pp_line = 1, 0      # that menu's turn and the length of _battle_lines there
         self._turn_hits: list[dict] = []         # the hit records since that menu, across calls
+        self._turn_starts: list[tuple[str, str]] = []    # (condition that began, its page) since that menu
+        self._seen = None                        # both battlers as last read since it, kept from the first one at 0 HP
         self._shown: dict | None = None          # the last single preview's foe and own damage rows (_doubt_crits)
         self._items_used: list[dict] = []        # this battle's battle_item events (user, item) from the hit log
         self._item_watch: list[dict] = []        # bag items used this call: their target read page by page (use_item.py)
@@ -461,6 +472,12 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             return None
         if st is None:
             return None
+        if self._seen is None or self._seen.player.hp and self._seen.foe.hp:
+            self._seen = st
+        return self._snap_rows(st)
+
+    @staticmethod
+    def _snap_rows(st) -> dict:
         return {k: {"personality": m.personality, "species": m.name, "species_id": m.species_id, "nickname": m.nickname, "level": m.level,
                     "hp": m.hp, "max_hp": m.max_hp, "status": m.status.get("name"), "stages": dict(m.boosts),
                     "item": m.item, "ability": m.ability or None}
@@ -495,7 +512,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         if hint:
             out["hint"] = hint
         if unread := [self._unread_line(h) for h in hits
-                      if h["missed"] is None or h.get("move_source") and not h["text"]]:
+                      if h["missed"] is None or h.get("move_source") and (not h["text"] or "result" in h)]:
             out["unread"] = unread
         if call.lines and hint != self._log(call):
             out["lines"] = list(call.lines)          # the pages read, when the hint is not them: the log keeps them
@@ -1137,11 +1154,12 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         """Still (or back) at the move menu after A on a move. A refusal text is reported and never retried; a drop
         (nothing changed, no text) gets ONE more A, only with the cursor still on the move and no battle text paged since
         the press (text means the turn played and a later A reopened the menu); then it stops."""
-        text = flat(scr.all_text)
-        if self.texts.any(MOVE_REFUSALS, text):
+        text, ran = flat(scr.all_text), call.move_slot is not None and self._changed_since_menu()
+        if not ran and self.texts.any(MOVE_REFUSALS, text):
             return self._res(call, "failed", "move_refused", self._basic(None, scr),
                              f"the game refused the move: {' '.join(scr.all_text.split())!r}; nothing was retried")
-        played = call.text_after_move and (call.move_slot is None or any(" used " in flat(ln) for ln in call.lines))
+        # PP, HP or a battler that changed (RAM) says so too: with instant text no "used" page may be read
+        played = ran or call.text_after_move and (call.move_slot is None or any(" used " in flat(ln) for ln in call.lines))
         if played:            # the turn played and a stray A on the next FIGHT opened this menu: its B is the back
             back, menu = self._to_action_menu(call, scr), " ".join(scr.text.split())
             while menu and call.lines and call.lines[-1] == menu:
@@ -1150,6 +1168,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                 self._battle_lines.pop()
             if back is not None:
                 return self._turn_done(call, back)
+            call.text_after_move = True
+            self._take_hits(call, True)
             why = "the turn played (read `hits`), then the move menu was open and B did not bring back the action menu; " \
                   "nothing further was pressed"
         if played or call.move_slot is None or call.move_retries >= 1 or call.text_after_move \
@@ -1159,6 +1179,16 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         call.seen_busy, call.leave_polls = False, 0
         self._tap(call, "A")
         return None
+
+    def _changed_since_menu(self) -> bool:
+        """The turn ran: a battler's PP went down, or its HP or the battler itself changed, since the action menu."""
+        try:
+            st = read_battle(self.client, self.profile, self.tables, was_in_battle=True) if self._pp_base else None
+        except Exception:  # noqa: BLE001 - no RAM, no evidence
+            st = None
+        return st is not None and any(
+            b[0] != m.personality or b[2] != m.hp or any(mv["pp"] < b[1].get(mv["name"], 0) for mv in m.moves)
+            for b, m in ((self._pp_base["you"], st.player), (self._pp_base["foe"], st.foe)))
 
     # -- the loop -----------------------------------------------------------------------------
     def _drive(self, call: Call) -> dict:
@@ -1225,7 +1255,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         call.seen_busy = True
         # "What will X do?" is printed one controller function before the action menu takes input
         # (HandleChooseActionAfterDma3): an A there lands on FIGHT and opens the move menu
-        if not raw or raw.lower().startswith("what will"):
+        if not raw or raw.lower().startswith(MENU_TEXT):
             self._wait(call, IDLE_STEP)
             return None
         call.text_after_move = True
@@ -1248,6 +1278,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
 
     def _turn_done(self, call: Call, scr: Screen, note: str | None = None) -> dict:
         self._sync_turns(call)
+        played = self._turn_open
         if self._turn_open:                         # once per committed action, however many calls the turn took
             self._turn_open = False
             # without the game's counter: a refused RUN plays no turn (_run_try)
@@ -1255,6 +1286,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                 self.conditions.end_turn()
         self._take_hits(call, True)        # before the preview: an unread move corrects the trackers it reads
         st = self._battle_state()
+        if played and st is not None:
+            self._unread_lock(st)
         self._pp_mark(st)
         return self._res(call, "done", "turn", self._turn_summary(st, scr), note or self._log(call))
 
@@ -1263,7 +1296,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         raw = " ".join(text.split())
         if not raw or (call.lines and call.lines[-1] == raw):
             return
-        if raw.lower().startswith("what will"):      # the menu prompt is not battle news
+        if raw.lower().startswith(MENU_TEXT):        # a menu's own text is not battle news
             self._last_page = raw
             return
         call.quiet_frames = call.idle_frames = 0      # past the dedup above: a new line is appended below
@@ -1271,7 +1304,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             call.lines.append(raw)                    # a bridge error, a stale prompt): shown again, logged once
             return
         self._last_page = raw
-        self.conditions.feed(raw)
+        self._turn_starts += [(c, raw) for c in self.conditions.feed(raw) or []]
         self._queue_discovery(raw)
         if self._doubles():
             self.field_hits.turn = self.conditions.turn
@@ -1305,6 +1338,10 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._pp_base = {} if st is None else {
             k: (m.personality, {mv["name"]: mv["pp"] for mv in m.moves}, m.hp, m.item)
             for k, m in (("you", st.player), ("foe", st.foe))}
+        self._pp_rows = {} if st is None else self._snap_rows(st)
+        self._seen, self._turn_starts, self.hits.fails = None, [], []
+        self._drowsy = {s for s in ("you", "foe") if "drowsy" in self.conditions.vol[s]}
+        self.hits.settled(self._pp_rows)
         self._pp_turn, self._pp_line, self._turn_hits = self.conditions.turn, len(self._battle_lines), []
 
     def _pp_drop(self, side: str, mon) -> list[str]:
@@ -1331,36 +1368,53 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         but a plain hit can cost or heal HP: Substitute, recoil, a drain), Life Orb, or an end-of-turn effect."""
         def plain(name: str) -> bool:
             mv = self.tables.move(mid) if (mid := self.tables.move_id(name)) else None
+            effect = getattr(mv, "effect_name", None)
+            if mv and not mv.power and effect not in RAISE_COSTS_HP and EFFECT_MAP.get(effect or "", ("",))[0] in NO_HP_KINDS:
+                return True
             return bool(mv and mv.power) and getattr(mv, "effect_name", None) in (None, "", "EFFECT_HIT")
         mon, opp = (st.player, st.foe) if side == "you" else (st.foe, st.player)
         return not all(map(plain, acted)) \
             or _n(mon.item or "") == "lifeorb" or bool(end_of_turn(
                 side, mon, opp, self.conditions.export(), mechanics_field(st.field), rules_for(self.profile))["lines"])
 
-    def _take_hits(self, call: Call, unread: bool) -> list[dict]:
-        """A single battle's hit records of this call; `unread`: with one for each move whose page was not read."""
+    def _take_hits(self, call: Call, unread: bool, over: bool = False) -> list[dict]:
+        """A single battle's hit records of this call; `unread`: with one for each move whose page was not read. `over`:
+        the battle ended, its battlers may be gone from RAM."""
+        seen = self._seen
         new = self.hits.take_hits()
+        if over:                           # that read may be of a battle already cleared
+            self._seen = seen
         self._doubt_crits(new)
         self._turn_hits += new
         if unread:
-            more = self._unread_moves()
+            more = self._unread_moves(over)
             self._turn_hits += more
             new += more
+        self._doubt_results(new)
         for h in new:
             if h["side"] == "you" and h["missed"] is None and self.conditions.streak["you"] is not None:
                 self.conditions.streak["you"] = (normalize(h["move"]), 0)    # not known to have hit: our chain shows less
         call.hits += new
         return call.hits
 
-    def _unread_moves(self) -> list[dict]:
+    def _unread_moves(self, over: bool = False) -> list[dict]:
         """Hit records of the moves used since the last action menu that no page told (with instant text a "used" page can
-        be skipped, a miss page with it): the one move whose PP went down (RAM), and the target's HP then and now."""
+        be skipped, a miss page with it): the one move whose PP went down (RAM), and the target's HP and status then and
+        now. After a faint the battlers are the ones read at it (`_seen`): the next one, or none, is in RAM now."""
+        seen = self._seen
+        fell = seen is not None and not (seen.player.hp and seen.foe.hp)
         try:
-            st = read_battle(self.client, self.profile, self.tables, was_in_battle=True) if self._pp_base else None
+            st = seen if over or fell else read_battle(
+                self.client, self.profile, self.tables, was_in_battle=True) if self._pp_base else None
         except Exception:  # noqa: BLE001 - no RAM, no evidence
             st = None
+        old = over or fell                 # not read at the turn's end: an HP that is the same proves nothing
         if st is None:
             return []
+        if not self._pp_base:
+            return []
+        lost = {h["side"]: h for h in self._turn_hits if h["missed"] and h["move"] is None}    # a miss page alone
+        rows = self._snap_rows(st)
         told = {h["side"] for h in self._turn_hits if h.get("move_source")}       # a KO's move, named by its PP
         used = self._told_moves()
         told |= {s for s, ms in used.items() if ms}
@@ -1369,7 +1423,14 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         used = {s: used[s] | {normalize(n) for n in drops[s]} for s in used}
         for side, other in (("you", "foe"), ("foe", "you")):
             mon, tgt = mons[side], mons[other]
-            if side in told or len(moves := drops[side]) != 1 or TAKES_PP & used[other]:
+            if len(moves := drops[side]) != 1 or TAKES_PP & used[other] or side in told and side not in lost:
+                continue
+            c, mv = self.conditions, normalize(moves[0])
+            c.last_move[side], c.first_move[side] = mv, c.first_move[side] or mv
+            if side in lost:               # also after a "used" page: a second move would have taken PP too
+                lost[side].update(move=moves[0], move_source="pp", unknown=[k for k in lost[side]["unknown"] if k != "move"])
+                if c.streak[side] is not None:
+                    c.streak[side] = (mv, 0)
                 continue
             row = self.tables.move(self.tables.move_id(moves[0]))
             on_foe, name = target_of(row) not in NO_TARGET, tgt.nickname or tgt.name
@@ -1381,26 +1442,119 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             # another record on the target, or another cause: whose change its HP shows is not known
             if row.power and on_foe and base and base[0] == tgt.personality and not any(
                     str(r["target"]).casefold().endswith(name.casefold()) for r in self._turn_hits) \
-                    and not self._other_loss(other, st, used[other]):
+                    and not self._other_loss(other, st, used[other]) and (not old or tgt.hp < base[2]):
                 # its berry is gone: the change is the net of the hit and the berry's heal, never the damage
                 eaten = str(base[3] or "").casefold().endswith("berry") and not tgt.item
                 h.update(hp_before=base[2], hp_after=None if eaten else tgt.hp)
                 if tgt.hp < base[2]:
                     h.update(damage=None if eaten else base[2] - tgt.hp, missed=False)
                     h["unknown"] += [] if eaten else ["damage"]          # inferred: the drop since the menu
-            h["unknown"] += [k for k, gone in (("missed", h["missed"] is None), ("hp", h["damage"] is None)) if gone]
+            if not row.power:
+                self._status_landed(h, row, mv, self._pp_rows.get(other), rows[other], used[other])
             out.append(h)
-            c, mv = self.conditions, normalize(moves[0])
+        # a "But it failed!" page of no move read: this turn's one unread move that did nothing we know of
+        idle = [h for h in out if not h["damage"] and h.get("result") != "landed"]
+        if len(self.hits.fails) == 1 and len(idle) == 1:
+            idle[0].update(result="failed", missed=False, damage=0, text=self.hits.fails[0],
+                           unknown=[k for k in idle[0]["unknown"] if k != "text"])
+        for h in out:
+            h["unknown"] += [k for k, gone in (("missed", h["missed"] is None), ("hp", h["damage"] is None)) if gone]
+            c, side, mv = self.conditions, h["side"], normalize(h["move"])
             if (chain := c.streak[side]) is not None:
-                c.streak[side] = (mv, chain[1] + 1 if chain[0] == mv else 1)
-            c.last_move[side], c.first_move[side] = mv, c.first_move[side] or mv
+                n = chain[1] + 1 if chain[0] == mv else 1
+                c.streak[side] = (mv, 0 if h.get("result") == "failed" else n)
         return out
+
+    def _unread_lock(self, st) -> None:
+        """A foe in a Rollout chain that showed no move this turn, by page or PP: a locked use takes no PP and its page can
+        be skipped. Counted as one more use, the most it can be (the preview takes the game's own count where it is read)."""
+        chain, base = self.conditions.streak["foe"], self._pp_base.get("foe")
+        if chain and chain[1] and base and base[0] == st.foe.personality and self._move_effect(chain[0]) == "EFFECT_ROLLOUT" \
+                and not self._told_moves()["foe"] and not self._pp_drop("foe", st.foe) \
+                and not any(h["side"] == "foe" and h["source"] == "move" for h in self._turn_hits):
+            self.conditions.streak["foe"] = (chain[0], chain[1] + 1)
+
+    def _doubt_results(self, hits: list[dict]) -> None:
+        """Take back a status move's `result` that another cause of the same turn can explain: a status or stat drop that
+        may be the target's own work or an ability's, a "But it failed!" page the other side's unread move may own."""
+        used = self._told_moves()
+        rows = self._snap_rows(self._seen) if self._seen else self._pp_rows
+        for h in hits:
+            if h["source"] != "move" or "result" not in h or h["side"] not in ("you", "foe"):
+                continue
+            other = "foe" if h["side"] == "you" else "you"
+            unread = [x for x in self._turn_hits if x["side"] == other and x.get("move_source") == "pp"]
+            if h["result"] == "failed":
+                if h.get("move_source") or FAILED not in h["text"].lower() or not any(
+                        x["missed"] is None and not x["damage"] for x in unread):
+                    continue
+                h["text"] = " ".join(s for s in SPLIT.split(h["text"]) if FAILED not in s.lower())
+                h["damage"] = None
+                h["unknown"].append("hp")
+            else:
+                spec = EFFECT_MAP.get(self._move_effect(h["move"]) or "")
+                moves = used[other] | {normalize(x["move"]) for x in unread if x["move"]}
+                if not spec or spec[0] not in ("status", "drop") or h.get("move_source") and h["text"] \
+                        or not self._other_cause(spec, h["side"], other, rows, moves):
+                    continue
+                if len(SPLIT.split(h["text"])) > 1:        # its own page came after it: only what RAM adds is in doubt
+                    del h["result"]
+                    continue
+            del h["result"]
+            h["missed"] = None
+            h["unknown"].append("missed")
+
+    def _other_cause(self, spec: tuple, side: str, other: str, rows: dict, moves: set[str]) -> bool:
+        """Something but the status move of `side` can have put `spec` (EFFECT_MAP) on `other`, which used `moves`."""
+        ability = _n((rows.get(side) or {}).get("ability") or "")
+        effects = {n: self._move_effect(n) for n in moves}
+        if spec[0] == "status":
+            return bool(moves) and spec[1] in STATUS_ABILITIES.get(ability, ()) \
+                or STATUS_ITEMS.get(_n((self._pp_rows.get(other) or {}).get("item") or "")) == spec[1] \
+                or spec[1] == "slp" and (other in self._drowsy or "EFFECT_REST" in effects.values()) \
+                or any(EFFECT_MAP.get(e or "", ("",))[0] == "status" for e in effects.values()) \
+                or any(STATUS_PAGE.search(ln) for ln in self._battle_lines[self._pp_line:])
+        if moves and spec[1] == "spe" and ability in SPEED_ABILITIES:
+            return True
+        for n, e in effects.items():       # the target's own move may lower its stats: Close Combat, Shell Smash
+            mv = self.tables.move(mid) if (mid := self.tables.move_id(n)) else None
+            sec = getattr(mv, "secondary", None)
+            if mv is None or (sec is None or any(x.get("self") for x in sec) if mv.power
+                              else min(setup_stages().get(e or "", {"": 0}).values()) < 0):
+                return True
+        return False
+
+    def _status_landed(self, h: dict, row, mv: str, was: dict | None, now: dict, theirs: set[str]) -> None:
+        """Put `result` on the record of a status move whose page was not read: the page of the condition it starts, or
+        its target's status or stat in RAM. Not when the other side used the same move."""
+        name = mv.replace(" ", "_")
+        page = next((p for c, p in self._turn_starts if c.split()[-1:] == [name]), None) if mv not in theirs else None
+        worked = True if page else status_result(getattr(row, "effect_name", None), was, now)
+        if worked is False and any(self._move_effect(n) in CURE_EFFECTS for n in theirs):
+            worked = None
+        if worked is not None:
+            h["result"] = "landed" if worked else "failed"
+        if worked:
+            h["missed"] = False
+        if page:
+            h["text"], h["unknown"] = page, [k for k in h["unknown"] if k != "text"]
 
     def _unread_line(self, h: dict) -> str:
         """What is known of a record whose own page, or whose result, was not read."""
         mid = self.tables.move_id(h["move"]) if h["move"] else None
         same = h["hp_before"] is not None and h["hp_before"] == h["hp_after"] \
             and bool(mid and self.tables.move(mid).power)       # a status move takes no HP: that says nothing
+        if "result" in h:
+            row = {}
+            if h["result"] == "failed" and (p := self._shown) and p["turn"] == h["turn"]:
+                row = next((r for r in p["mine" if h["side"] == "you" else "theirs"]
+                            if str(r.get("move")).casefold() == h["move"].casefold()), {})
+            said = (f"it {'worked' if h['result'] == 'landed' else 'failed'} (page: {h['text']!r})" if h["text"] and h.get("move_source")
+                    else f"it worked: {h['target']}'s status or stat changed" if h["result"] == "landed"
+                    else f"{h['target']}'s status did not change (a miss, a block or no effect)"
+                    + (f"; the preview said: {row['why']}" if row.get("works") is False and row.get("why") else ""))
+            return f"{h['attacker']} used {h['move']}" \
+                + (" (its PP went down)" if h.get("move_source") else "") + ": " + said
         return (f"{h['attacker']} used {h['move']}" + ("" if h["text"] else " (page not read; its PP went down)") + ": "
                 + (f"{h['target']} lost {h['damage']} HP" if h["damage"] else
                    f"{h['target']} lost no HP and no page said why (a miss, a block or no effect)" if same
@@ -1879,6 +2033,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         extra = ({"partner_loss_text": True} if loss else {}) | ({"ended_by": self._ended_by} if self._ended_by else {})
         call.events.append({"type": "battle_end", "outcome": outcome, "reason": reason}
                            | ({"unknown": ["outcome"]} if outcome == "unknown" else {}) | extra)
+        if not self._doubles():
+            self._take_hits(call, True, over=True)
         gs = self._reader(self.client, self.profile)
         hint = self._log(call)
         if loss:
@@ -1894,6 +2050,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self.conditions.reset()
         self._battle_lines = []
         self._pp_base, self._pp_line, self._turn_hits, self._shown = {}, 0, [], None
+        self._pp_rows, self._turn_starts, self._seen = {}, [], None
         self.hits.reset()
         self.field_hits.reset()
         self._format = None

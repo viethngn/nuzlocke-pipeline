@@ -537,6 +537,17 @@ def test_tm_on_four_moves_hands_over_on_page_one(monkeypatch):
     assert r["packet"] == {"options": [{"option": "skip"}]} and r["move"] == "Roar" and seen[0][1] == 46, r
 
 
+def test_a_candys_learn_packet_reads_the_pokemon_after_its_level_up(monkeypatch):
+    import pipeline.battle.preview as pv
+    g = UseGame(bag={0: [102]})
+    g.learn, was, seen = True, g.party[0]["level"], []
+    ex = make_exec(g)
+    ex.battle.tables.move_names[52] = "Ember"
+    monkeypatch.setattr(pv, "move_learn_packet", lambda mon, mid, t: seen.append((mon.level, mid)) or {"options": []})
+    r = ex.use_item("Rare Candy", 1)
+    assert r["reason"] == "learn_move" and seen == [(was + 1, 52)], (r, seen)
+
+
 def ctx_game(pocket, cur=0):
     """The bag with ``pocket``'s item menu open (item 28 stands in for the item; its list is the pocket's)."""
     g = UseGame()

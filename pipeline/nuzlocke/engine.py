@@ -997,13 +997,7 @@ class RulesEngine:
                 passing = self.exp_cap_note(after, cap=cap) if in_battle(after) else None
                 # `passing` says it once for all; and nothing to warn of where the game was read to stop EXP itself
                 at_cap = [] if passing or self._exp_stops.get(cap) else [m for m in party if m.level == cap]
-                share = False
-                if at_cap and self.exp_share_reader:
-                    try:
-                        es = self.exp_share_reader() or {}
-                    except Exception:  # noqa: BLE001 - an unreadable Exp. Share leaves the clause out
-                        es = {}
-                    share = es.get("kind") == "party" and es.get("on") is True
+                share = bool(at_cap) and self._team_share()
                 # grind's estimate is for a live wild foe; anywhere else there is none and it is left out
                 foe = (getattr(after, "enemy_party", None) or [None])[0] \
                     if share and in_battle(after) and led.battle_kind == "wild" else None
@@ -1085,7 +1079,8 @@ class RulesEngine:
     def _exp_stop_seen(self, cap: int, before, after, events, settled: bool) -> bool | None:
         """Whether this call read the game itself stopping EXP at level ``cap``: True when a member at it before and
         after gained 0 by its own page, or took a KO that raised another member's EXP and not its own (without that
-        rise the battle may give no EXP at all); False when one's EXP rose; None when neither was read. ``settled``:
+        rise the battle may give no EXP at all), or got none, alive, from a KO by which the Exp. Share raised a member
+        that never fought in this battle; False when one's EXP rose; None when neither was read. ``settled``:
         the call ended past the KO's EXP. A cap that rose in the call, a name two members share, or a
         known soft cap (it only cuts EXP: a small gain may round to 0) is no evidence."""
         soft = ((self._profile.get("mechanics") or {}).get("exp_cap") or {}).get("kind") == "soft"
@@ -1104,7 +1099,21 @@ class RulesEngine:
                     at.setdefault(self._name(b).casefold(), []).append(b.personality)
         names = [self._name(m).casefold() for m in getattr(after, "party", None) or [] if hasattr(m, "personality")]
         at = {n: ks[0] for n, ks in at.items() if names.count(n) == 1}
-        for d in (e.get("data") or {} for e in events or [] if e.get("type") == "turn"):
+        turns = [e.get("data") or {} for e in events or [] if e.get("type") == "turn"]
+        hits = [h for d in turns for h in d.get("hits") or []]
+        ko = any(e.get("type") == "ko" for e in events or []) or any(
+            h.get("side") == "you" and h.get("hp_after") == 0 and h.get("hp_before") for h in hits)
+        kinds = [e.get("type") for e in events or []]
+        second = "battle_end" in kinds and "battle_start" in kinds[kinds.index("battle_end"):]    # `fought` is the next battle's
+        if ko and settled and not second and self.ledger.fought is not None:
+            hit = {str(h.get("attacker") or "").casefold() for h in hits if h.get("side") == "you"}
+            benched = any(a.personality in rose - self.ledger.fought and self._name(a).casefold() not in hit for _, a in pairs)
+            stayed = any(b.level == a.level == cap and b.hp > 0 and a.hp > 0 and not getattr(a, "is_egg", False)
+                         and isinstance(exp[a.personality][0], int) and exp[a.personality][0] == exp[a.personality][1]
+                         for b, a in pairs)
+            if benched and stayed and self._team_share():
+                return True
+        for d in turns:
             page = "\n".join([str(d.get("text") or ""), *map(str, d.get("lines") or [])])
             if any(n.casefold() in at for n in GAINED_NO_EXP.findall(page)):
                 return True
@@ -1114,6 +1123,14 @@ class RulesEngine:
                         and None not in exp[k] and exp[k][0] == exp[k][1]:
                     return True
         return None
+
+    def _team_share(self) -> bool:
+        """An Exp. Share for the whole party is read as on (unreadable: False)."""
+        try:
+            es = (self.exp_share_reader() if self.exp_share_reader else None) or {}
+        except Exception:  # noqa: BLE001 - an unreadable Exp. Share is no evidence
+            es = {}
+        return es.get("kind") == "party" and es.get("on") is True
 
     def _bag(self):
         try:

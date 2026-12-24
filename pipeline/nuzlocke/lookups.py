@@ -1237,6 +1237,8 @@ def _mon_view(ex, mon, ledger, rules, cap, state, tables, detail: bool = True) -
             area = got.get("area_key")
             standing["obtained"] = {"via": got.get("via"),
                                     "area": (ex.areas.get(area) or {}).get("name", area) if area else None}
+            if "via" not in got and ledger.battle_open:
+                standing["obtained"]["note"] = "just caught: the log takes the catch when its battle ends"
     if cap is not None and mon.level and not mon.is_egg:
         standing["over_cap"] = mon.level > cap
         standing["level_cap"] = cap
@@ -1259,6 +1261,9 @@ def team(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, tab
     party = [dict(slot=i, **_mon_view(ex, m, ledger, rules, cap, state, tables))
              for i, m in enumerate(state.party)]
     out: dict = {"party": party}
+    if getattr(state, "party_gap", False):
+        from pipeline.state.reader import PARTY_GAP
+        out["party_note"] = PARTY_GAP
     if warnings := unusable_warnings(ex, ledger, state, rules):
         out["warnings"] = warnings
     if getattr(ledger, "run_over", False):

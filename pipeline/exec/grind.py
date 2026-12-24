@@ -15,6 +15,7 @@ from pipeline.battle.preview import upper_pct
 from pipeline.battle.texts import load_texts
 from pipeline.exec.result import goal_result
 from pipeline.exec.status import BAD_STATUS, StatusMixin, status_name
+from pipeline.names import match_name
 from pipeline.nuzlocke.families import shedinja_species
 from pipeline.nuzlocke.ledger import mon_key
 from pipeline.nuzlocke.lookups import Extracted
@@ -244,7 +245,7 @@ class GrindMixin(StatusMixin):
         """The slot (0-3) of the lead's move called ``name``, by move id against the live party moves; None if unknown."""
         if not name:
             return None
-        hits = [i for i, mid in enumerate(getattr(lead, "moves", None) or []) if mid and (self._move_name(mid) or "").casefold() == name.casefold()]
+        hits = [i for i, mid in enumerate(getattr(lead, "moves", None) or []) if mid and match_name(name, [self._move_name(mid)])]
         return hits[0] if len(hits) == 1 else None
 
     @staticmethod

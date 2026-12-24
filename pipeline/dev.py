@@ -14,6 +14,7 @@ import json
 import struct
 
 from pipeline import paths
+from pipeline.names import match_name
 from pipeline.run import context
 from pipeline.run.context import load_run_json
 from pipeline.run.events import EventLog
@@ -69,13 +70,18 @@ def _pocket_region(client, profile, sb1: int, pocket: str) -> tuple[int, int]:
     return sb1 + rec["offset"], rec["slots"]
 
 
-def give_item(client, profile, items: dict, name: str, qty: int = 1) -> dict:
-    """Add ``qty`` of the item called ``name`` to the bag (an existing stack grows, else the first empty slot)."""
+def _item(items: dict, name: str) -> dict:
+    """The items.json record a typed name means, or DevError with close names."""
     by = {v["name"].lower(): v for v in items.values() if v.get("name")}
-    rec = by.get(name.strip().lower())
-    if rec is None:
+    if (hit := match_name(name.strip(), [v["name"] for v in by.values()])) is None:
         import difflib
         raise DevError(f"unknown item {name!r}; close: {difflib.get_close_matches(name.lower(), list(by), n=3)}")
+    return by[hit.lower()]
+
+
+def give_item(client, profile, items: dict, name: str, qty: int = 1) -> dict:
+    """Add ``qty`` of the item called ``name`` to the bag (an existing stack grows, else the first empty slot)."""
+    rec = _item(items, name)
     if not 1 <= qty <= MAX_QTY:
         raise DevError(f"quantity is 1..{MAX_QTY}")
     _outside_battle(client, profile)
@@ -105,11 +111,7 @@ def remove_item(client, profile, items: dict, name: str, qty: int | None = None)
     """Take ``qty`` (all when None) of the item called ``name`` out of the bag. An emptied slot becomes id 0, qty 0
     (under the key), the form the game's RemoveBagItem leaves; nothing is compacted (the game compacts when the bag
     opens)."""
-    by = {v["name"].lower(): v for v in items.values() if v.get("name")}
-    rec = by.get(name.strip().lower())
-    if rec is None:
-        import difflib
-        raise DevError(f"unknown item {name!r}; close: {difflib.get_close_matches(name.lower(), list(by), n=3)}")
+    rec = _item(items, name)
     if qty is not None and qty < 1:      # no 999 cap: two slots can hold more
         raise DevError("quantity is at least 1")
     _outside_battle(client, profile)

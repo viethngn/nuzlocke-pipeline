@@ -33,6 +33,8 @@ BOX_BYTES = 0x1000       # cap on the read of window 0's pixel buffer (Emerald's
 # 1.9.3 src/match_call.c sMatchCallTextWindow: bg 0, left 1, top 15, 28x4, palette 15, baseBlock 0x200: the whole
 # 8-byte template a gWindows entry copies (four other templates share the geometry; this one is in the ROM once)
 MATCH_CALL_WINDOW = bytes([0, 1, 15, 28, 4, 15]) + (0x200).to_bytes(2, "little")
+# pokenav_match_call_gfx.c sCallMsgBoxWindowTemplate, the same way: the PokéNav's Match Call page, from its first call on
+POKENAV_CALL_WINDOW = bytes([1, 1, 12, 28, 4, 1]) + (10).to_bytes(2, "little")
 CALL_UNREAD = "a phone call is open and its text cannot be read here: `look` shows it"
 NO_BOX_NOTE = ("no message text is on screen: the game holds the controls (a door, a fade, a script); `look` shows the "
                "screen")
@@ -43,6 +45,16 @@ TASK_SIZE, TASK_ACTIVE, TASK_DATA = 40, 4, 8
 LIST_NAMES = 32          # entries whose names are read
 LIST_NAME_BYTES = 48
 MATCH_CALL_FILL = 8      # the call clears its window with PIXEL_FILL(8), not 1: a glyph pixel is any colour but 0 and 8
+
+
+SCREEN_NOTES = {
+    "pokenav": "the PokéNav (Pokégear) is open: no tool reads or drives it, a call made from it included. `look` shows it; "
+               "press_buttons A turns a call's pages and ends it after the last one, B backs out",
+    "mart_list": "a shop's BUY list is open: buy(item, qty) buys from here too (it closes the list first); "
+                 "press_buttons B leaves it",
+}
+PARTY_GAP = ("the game is moving a Pokémon in or out of the party right now: this list is incomplete. Whoever is missing is "
+             "not known to be gone: read it again once the screen has settled")
 
 
 @dataclass
@@ -114,7 +126,7 @@ class GameState:
     player_gender: str | None = None   # "male" / "female" from SaveBlock2 playerGender; None unread or not 0/1
     box_sig: int | None = None     # hash of window 0's pixels (a new page of the message changes it); None when unread
     screen: str | None = None      # "match_call" while a PokéNav call's window is up (field locked); "title" / "main_menu"
-                                   # / "pokenav" / "party_menu" when the profile's signatures name the screen (mode unknown;
+                                   # / "pokenav" / "party_menu" / "mart_list" when the profile's signatures name the screen (mode unknown;
                                    # the party menu inside a battle is mode battle when the profile has gMain.inBattle);
                                    # "start_menu" (mode dialogue: the menu locks the field) set by menus.mark_start_menu
     call_waits: bool = False       # that call's page waits for A (its printer pages, or its message has printed)
@@ -127,7 +139,13 @@ class GameState:
     choices = 0                    # prompt_open: how many entries the open list has (0: not read)
     options = None                 # prompt_open: the entries' names, top first; None when they cannot be read
     list_menu = False              # that list is a ListMenu (a script's scrolling list), not sMenu's: never the start menu
+    party_gap = False              # an empty slot before a filled one, or a member past the count left out: the game is changing the party (PARTY_GAP)
     call_unread = False            # a call's window is up and this profile has nothing that tells what it prints
+
+    def notes(self) -> dict:
+        """What a state read must say beside its fields: dialogue_notes, a named screen no tool reads, a moving party."""
+        out = {"note": SCREEN_NOTES[self.screen]} if self.screen in SCREEN_NOTES else self.dialogue_notes()
+        return {**out, "party_note": PARTY_GAP} if self.party_gap else out
 
     def dialogue_notes(self) -> dict:
         """`options` or `note` for a dialogue read whose text and cursor alone would mislead: a list, a call without
@@ -184,7 +202,7 @@ class GameState:
             out["prompt_open"] = self.prompt_open
             if self.prompt_open:
                 out["cursor"] = self.cursor
-            out.update(self.dialogue_notes())
+        out.update(self.notes())
         return start_menu_view(out)
 
 
@@ -384,10 +402,20 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     if count > 6:
         count = 0
         mode = "unknown"
+    # The count can lag the slots: a catch swapped into slot 2 of a full party sets it to 3 (GiveMonToPlayer) until the
+    # game counts again. A Pokémon past it with the OT of one before it is the player's (a tag partner's never is).
+    slots = _decode_slots(party_raw, 6, p.layout) if 0 < count < 6 else []
+    ots = {getattr(m, "ot_id", None) for m in slots if getattr(m, "slot", 6) < count} - {None}
+    if any(getattr(m, "slot", 0) >= count and m.ot_id in ots for m in slots):
+        count = 6
+    left_out = any(getattr(m, "slot", 0) >= count for m in slots)    # another OT's: a traded member, or a tag partner's
     # The mode stays unknown there: every caller already presses nothing on unknown and never takes its party as real.
     # The party menu is named; inside a battle its mode is battle only through gMain.inBattle (above): without that
     # symbol it stays unknown (gBattleTypeFlags outlives a battle; only expansion clears gBattleMons)
-    screen = next((n for n in ("title", "main_menu", "pokenav", "party_menu") if p.mode_signatures.get(n) == callback2), None)
+    screen = next((n for n in ("title", "main_menu", "pokenav", "party_menu", "mart_list") if p.mode_signatures.get(n) == callback2), None)
+    if mode == "unknown" and screen is None and POKENAV_CALL_WINDOW in (
+            wins[i: i + 8] for i in range(0, len(wins), WINDOW_BYTES)):
+        screen = "pokenav"      # a profile without its signature still knows it by the call window
 
     if not EWRAM_START <= sb1_base <= EWRAM_END - 8:
         # Garbage SaveBlock1 pointer (title screen / mid-load): nothing pointer-relative is valid.
@@ -481,6 +509,8 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
         prompt_open, (cursor, choices, options) = True, listing
     shown = box_idx >= 0 and any(b & 0xEE for b in res2[box_idx])   # some 4bpp pixel >= 2
     text = decode_text(res2[text_idx]) if shown else ""
+    if player and text.casefold().replace("’", "'") == f"{player}'s PC".casefold():
+        text = ""       # the PC list builds its own entry in gStringVar4 (CreatePCMultichoice): not the question on screen
     box_sig = hash(res2[box_idx]) if box_idx >= 0 else None
     call_waits = False
     if call_idx >= 0 and not shown:
@@ -499,6 +529,9 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
         call_waits = drawn and (waits or (reads_msg and printed))
 
     raw_mons = _decode_slots(party_raw, count, p.layout)
+    # before team_order below: it renumbers these same Mons
+    party_gap = any(getattr(m, "slot", i) != i and (i == 0 or m.ot_id in {getattr(x, "ot_id", None) for x in raw_mons[:i]})
+                    for i, m in enumerate(raw_mons))
     mons = team_order(raw_mons, battle_menu_open(p, callback2, res[-1][0] if inbattle_sym else None), in_battle)
     party_order = "team" if mons is not None else "menu"
     mons = raw_mons if mons is None else mons
@@ -534,6 +567,9 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     )
     st.vars = res2[vars_idx] if vars_idx >= 0 else b""
     st.choices, st.options, st.list_menu, st.call_unread = choices, options, listing is not None, call_unread
+    # a tag partner's start at slot 3, after at most three of ours: past a higher count, or in a battle without a partner,
+    # it is a traded member. shortcut: with 3 or fewer outside such a battle the two look alike and nothing is said
+    st.party_gap = party_gap or left_out and (count > 3 or st.battle_format in ("single", "double"))
     st.trainer_flags_start = p.mechanics.get("flag_bases", {}).get("trainer_flags_start")
     return st
 

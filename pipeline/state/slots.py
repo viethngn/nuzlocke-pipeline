@@ -7,6 +7,8 @@ and PC tools, whose drivers mirror the game's 1-based screens) once, before the 
 
 from __future__ import annotations
 
+from pipeline.names import norm_words
+
 
 def _key(m) -> str | None:
     n = getattr(m, "nickname", None)
@@ -34,7 +36,7 @@ def as_index(value, mons: list):
 def resolve_slot(value, mons: list, base: int, arg: str, where: str = "party slot"):
     """(number, None): the tool's own number for ``value``, or (None, refusal hint). ``value`` is the player's index,
     counted from 0 (``mons[i]`` is index ``i``; None for an empty slot; as text too, see as_index), or a nickname
-    (matched after trimming and case-folding); the number is ``i + base``. An index out of range is refused with the
+    (matched after trimming and case-folding, else without its accents); the number is ``i + base``. An index out of range is refused with the
     list, never clamped (an index equal to the party size is the old count-from-1 last slot). Anything else (a bool,
     None) is handed back unchanged for the tool's own checks."""
     value = as_index(value, mons)
@@ -46,7 +48,8 @@ def resolve_slot(value, mons: list, base: int, arg: str, where: str = "party slo
     if not isinstance(value, str):
         return value, None
     want = value.strip().casefold()
-    hits = [i for i, m in enumerate(mons) if _key(m) == want]
+    hits = [i for i, m in enumerate(mons) if _key(m) == want] or \
+        [i for i, m in enumerate(mons) if _key(m) and norm_words(_key(m)) == norm_words(want) != ""]
     if len(hits) == 1:
         return hits[0] + base, None
     why = "names more than one Pokémon" if hits else "names no Pokémon"

@@ -1213,3 +1213,74 @@ def test_a_call_with_no_readable_text_logs_no_dialogue_of_the_tools_own(tmp_path
     assert not [e for e in events(d) if e["type"] == "dialogue"]
     rec.around("advance_dialog", {}, lambda: {**out, "hint": "MOM: Hello!\n" + out["hint"]})
     assert [e["data"]["lines"] for e in events(d) if e["type"] == "dialogue"] == [["MOM: Hello!"]]
+
+
+def test_a_member_the_game_boxes_for_a_catch_is_logged_as_deposited(tmp_path):
+    from pipeline.nuzlocke.engine import RulesEngine
+    from pipeline.nuzlocke.rules import load_rules
+    states = [st(party=[mon(1), mon(2)]), st(party=[mon(1), mon(3, 25)])]
+    boxes = {"boxes": [{"index": 0, "name": "BOX1", "mons": [{"slot": 4, "mon": NS(personality=2, species=280)}]}]}
+    for name, pc, want in (("boxed", lambda: boxes, 1), ("unread", lambda: {}, 0), ("absent", lambda: {"boxes": []}, 0)):
+        rec, d = make(tmp_path / name, states)
+        d.mkdir(parents=True, exist_ok=True)
+        rec.engine = RulesEngine(d, load_rules(d), tmp_path)
+        rec.engine.pc_reader = pc
+        rec.around("advance_dialog", {}, lambda: {"status": "done", "reason": "x"})
+        got = [e["data"] for e in events(d) if e["type"] == "pc_deposit"]
+        assert len(got) == want and "death" not in types(d) and "record_error" not in types(d), (name, types(d))
+        if want:
+            assert (got[0]["personality"], got[0]["box"], got[0]["slot"], got[0]["party_slot"]) == (2, 0, 4, 1)
+            assert 2 in rec.engine.ledger.boxed and not rec.engine.ledger.dead
+
+
+def _boxes(*mons):
+    return {"boxes": [{"index": 0, "name": "BOX1", "mons": [{"slot": i, "mon": m} for i, m in enumerate(mons)]}]}
+
+
+def _leaves(tmp_path, tool="press_buttons", gone=None, out=None, after=None, pc=None):
+    """Member 2 is gone from the party over one call; the pc_deposit events, and the engine."""
+    from pipeline.nuzlocke.engine import RulesEngine
+    from pipeline.nuzlocke.rules import load_rules
+    gone = gone or mon(2)
+    rec, d = make(tmp_path, [st(party=[mon(1), gone]), st(party=[mon(1)]) if after is None else after])
+    d.mkdir(parents=True, exist_ok=True)
+    rec.engine = RulesEngine(d, load_rules(d), tmp_path)
+    rec.engine.pc_reader = pc or (lambda: _boxes(mon(2)))
+    rec.engine.check = lambda *a, **k: None
+    said = rec.around(tool, {}, lambda: out or {"status": "done", "reason": "x"})
+    assert "record_error" not in said, said["record_error"]
+    return [e["data"] for e in events(d) if e["type"] == "pc_deposit"], rec.engine, d
+
+
+@pytest.mark.parametrize("why", ["bury", "bench", "manual"])
+def test_a_pc_tools_deposit_is_logged_once(tmp_path, why):
+    tool = why if why != "manual" else "pc_deposit"
+    ev = {"type": "pc_deposit", "personality": 2, "species": 280, "box": 1, "slot": 1, "party_slot": 2, "why": why}
+    got, *_ = _leaves(tmp_path, tool, out={"status": "done", "reason": "deposited", "pc_event": ev})
+    assert [(e["why"], e["box"]) for e in got] == [(why, 0)]
+
+
+@pytest.mark.parametrize("case", ["fell", "at 0 HP", "traded", "party unread", "box slot unread", "box HP 0"])
+def test_a_member_gone_for_another_reason_logs_no_deposit(tmp_path, case):
+    faint = {"type": "faint", "personality": 2, "hit": {}, "target": {"species_id": 280}}
+    kw = {"fell": {"tool": "battle_turn", "out": {"status": "done", "reason": "turn", "new_events": [faint]}},
+          "at 0 HP": {"gone": mon(2, hp=0)},
+          "traded": {"pc": lambda: _boxes(mon(9)), "after": st(party=[mon(1), mon(8, 30)])},
+          "party unread": {"after": st(party=[mon(1), {"bad_checksum": True}]), "pc": lambda: _boxes()},
+          "box slot unread": {"pc": lambda: _boxes({"bad_checksum": True})},
+          "box HP 0": {"pc": lambda: _boxes(mon(2, hp=0))}}[case]
+    assert _leaves(tmp_path, **kw)[0] == []
+
+
+def test_the_ledger_folds_a_deposit_by_the_game_as_it_lived_it(tmp_path):
+    from pipeline.nuzlocke.engine import RulesEngine
+    from pipeline.nuzlocke.rules import load_rules
+    got, eng, d = _leaves(tmp_path)
+    again = RulesEngine(d, load_rules(d), tmp_path).ledger
+    assert len(got) == 1 and again.boxed == eng.ledger.boxed == {2}
+    assert (again.dead, again.party_mons, again.temporary) == (eng.ledger.dead, eng.ledger.party_mons, eng.ledger.temporary)
+
+
+def test_undiscovered_boxes_are_unread_boxes(tmp_path):
+    from pipeline.state.storage import NOT_DISCOVERED
+    assert _leaves(tmp_path, pc=lambda: {"current_box": NOT_DISCOVERED, "boxes": NOT_DISCOVERED})[0] == []

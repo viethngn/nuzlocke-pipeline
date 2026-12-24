@@ -171,9 +171,47 @@ def _cond(c: dict, item_name) -> str:
     return f"while its {c['check']} check is {'true' if c['taken'] else 'false'}"
 
 
-def trigger_view(rec: dict, item_name) -> dict:
+_NOT = {"==": "!=", "!=": "==", "<": ">=", ">=": "<", ">": "<=", "<=": ">"}
+
+
+def _negated(c: dict) -> dict:
+    k = next((k for k in ("held", "set", "taken") if k in c), None)
+    return {**c, k: not c[k]} if k else {**c, "op": _NOT.get(c.get("op"))}
+
+
+def _any_of(paths: list[list[dict]], item_name) -> str:
+    """"unless ..." or "while ..." for a script that does it on any of `paths` (each: conditions that all hold), "" when
+    it always does. A check that only says an earlier branch was not taken is left out: A or (not A and B) is A or B."""
+    paths = [list(p) for p in paths]
+    while cut := next(((p, c) for p in paths for c in p if [_negated(c)] in paths), None):
+        cut[0].remove(cut[1])
+    if [] in paths:
+        return ""
+    paths = [p for i, p in enumerate(paths) if p not in paths[:i] and not any(q != p and all(c in p for c in q) for q in paths)]
+    if len(paths) == 1:
+        return " and ".join(_cond(c, item_name) for c in paths[0])
+    if all(len(p) == 1 and _cond(p[0], item_name).startswith("unless ") for p in paths):
+        return "unless " + " and ".join(_cond(p[0], item_name).removeprefix("unless ") for p in paths)
+
+    def holds(c: dict) -> str:
+        said = _cond(c, item_name)
+        return said.removeprefix("while ") if said.startswith("while ") else \
+            said.removeprefix("unless ").replace(" is set", " is not set").replace(" is in the bag", " is not in the bag")
+    return " or ".join("while " + " and ".join(map(holds, p)) for p in paths)
+
+
+def trigger_views(recs, item_name) -> list[dict]:
+    """trigger_view of each of `recs` (one tile's), those that differ only in their variable's value as one."""
+    groups: list[list[dict]] = []
+    for r in recs:
+        g = next((g for g in groups if {**g[0], "value": None} == {**r, "value": None}), None)
+        g.append(r) if g else groups.append([r])
+    return [trigger_view(g[0], item_name, [r["value"] for r in g]) for g in groups]
+
+
+def trigger_view(rec: dict, item_name, values: list | None = None) -> dict:
     """A triggers.json record as a result shows it: {at, kind, what (plain words), item (its name)?}. `item_name`:
-    item id -> name. Says what the tile's script does when it runs, never that it ran."""
+    item id -> name; `values`: every value of its variable it runs at (default the record's own). Says what the tile's script does when it runs, never that it ran."""
     x, y = rec["at"]
     out = {"at": [x, y], "kind": rec["kind"]}
     if int(rec["script"], 16) == 0:         # no script: a weather change (var = the weather)
@@ -189,13 +227,14 @@ def trigger_view(rec: dict, item_name) -> dict:
             out["item"] = item_name(rec["item"])
             what += f" unless item {out['item']} is in the bag"
         else:
-            whens = [" and ".join(_cond(c, item_name) for c in b["when"]) for b in rec["branches"]
-                     if "push_back" in b["classes"]]
-            if whens and all(whens):
-                what += " " + " or ".join(dict.fromkeys(whens))
+            whens = [b["when"] for b in rec["branches"] if "push_back" in b["classes"]]
+            if whens and (when := _any_of(whens, item_name)):
+                what += " " + when
     if warps and rec["kind"] != "unknown_effect":           # a push-back (or any kind) with a branch that warps
         what += f"; a branch of it warps you to map {' or '.join(warps)}"
-    what += f"; it runs only while variable {rec['var']:#x} is {rec['value']}" if rec["var"] else "; it runs on every step"
+    vals = [str(v) for v in values or [rec["value"]]]
+    vals = " or ".join(filter(None, [", ".join(vals[:-1]), vals[-1]]))
+    what += f"; it runs only while variable {rec['var']:#x} is {vals}" if rec["var"] else "; it runs on every step"
     return {**out, "what": what}
 
 

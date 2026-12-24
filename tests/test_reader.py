@@ -544,3 +544,86 @@ def test_an_open_pokenav_is_named_by_its_signature_and_the_mode_stays_unknown():
     st = read_state(Fake(cb2=0x081C4F21), p)
     assert (st.mode, st.screen, st.summary()["screen"]) == ("unknown", "pokenav", "pokenav")
     assert read_state(Fake(cb2=0x081C4F21), make_profile()).screen is None
+
+
+# -- live check on expansion 1.15 -------------------------------------------------------------------------------------
+def test_a_party_read_while_a_catch_is_swapped_in_is_whole_or_says_it_is_not():
+    team = [build_party_mon(personality=100 + i) for i in range(6)]
+    st = read_state(Fake(count=3, party=b"".join(team)), make_profile())        # the count lags at the new one's slot
+    assert [m.personality for m in st.party] == list(range(100, 106)) and "party_note" not in st.summary()
+    team[2] = bytes(100)                                                        # its slot is empty for a moment
+    st = read_state(Fake(count=6, party=b"".join(team)), make_profile())
+    assert st.party_gap and "incomplete" in st.summary()["party_note"]
+    partner = team[:2] + [bytes(100)] + [build_party_mon(personality=9, ot_id=77)]
+    st = read_state(Fake(count=2, party=b"".join(partner)), make_profile())     # a tag partner's is not the player's
+    assert len(st.party) == 2 and not st.party_gap
+
+
+def test_the_pokenav_and_the_buy_list_are_named_with_what_drives_them():
+    from pipeline.state.reader import POKENAV_CALL_WINDOW
+    from tests.test_dialogue import WIN, Mem, profile
+    p = profile()
+    p.mode_signatures["mart_list"] = 0x08005001
+    st = read_state(Mem(cb2=0x08005001), p)
+    assert (st.mode, st.screen) == ("unknown", "mart_list") and "buy(item, qty)" in st.summary()["note"]
+    m = Mem(cb2=0x08006001)
+    assert read_state(m, p).screen is None
+    wins = bytearray(m.mem[WIN])
+    wins[12:20] = POKENAV_CALL_WINDOW
+    m.mem[WIN] = bytes(wins)
+    st = read_state(m, p)
+    assert (st.mode, st.screen) == ("unknown", "pokenav") and "press_buttons A" in st.summary()["note"]
+
+
+def test_the_pc_lists_own_entry_is_not_the_question_on_screen():
+    from tests.test_dialogue import Mem, profile
+    st = read_state(Mem(lock=1, bg=1, text="ABC's PC", n=3, shape=(11, 6)), profile())
+    assert st.prompt_open and st.text == "" and "3 options" in st.summary()["note"]
+    assert read_state(Mem(lock=1, text="ABC's PC"), profile()).text == ""       # nor is it once the list has closed
+    assert read_state(Mem(lock=1, text="ABC's PC is on.", n=3, shape=(11, 6)), profile()).text == "ABC's PC is on."
+
+
+def _party_state(slots, count, **kw):
+    return read_state(Fake(count=count, party=b"".join(s or bytes(100) for s in slots), **kw), make_profile())
+
+
+def test_a_slot_past_the_count_is_only_ever_the_players_own():
+    a, b, c = (build_party_mon(personality=p) for p in (1, 2, 3))
+    mate = [build_party_mon(personality=p, ot_id=77) for p in (7, 8, 9)]
+    bad = build_party_mon(personality=5, checksum_override=0x1234)
+    for slots, count, want in (
+            ([a, b], 3, [1, 2]),                            # the count lags behind a slot the game emptied
+            ([a, b, None, *mate], 2, [1, 2]), ([a, b, c, *mate], 3, [1, 2, 3]),     # a tag partner's three
+            ([a, b, bad], 2, [1, 2]),                       # bytes that are no Pokémon
+            ([a], 0, []),                                   # no party counted yet (a new game, a wipe)
+            ([a, b, None, c], 2, [1, 2, 3])):
+        st = _party_state(slots, count)
+        assert [m.personality for m in st.party] == want, (count, want)
+        assert st.party_gap == (want == [1, 2, 3] and slots[2] is None), (count, want)
+
+
+def test_a_traded_member_past_a_lagging_count_is_read_or_said_to_be_missing():
+    team = [build_party_mon(personality=i, ot_id=77 if i == 5 else 0x10002) for i in range(1, 6)]
+    st = _party_state(team, 4)                              # a catch was just swapped into slot 4 of a party of five
+    assert len(st.party) == 5 or st.party_gap
+    flags = make_profile(symbols={"gBattleTypeFlags": sym(0x03000600)})      # three and one: only the battle's kind tells
+    for kind, gap in ((0, True), (1 << 22, False)):
+        f = Fake(count=3, cb2=BATTLE, party=b"".join(team[1:]))
+        f.mem[0x03000600] = struct.pack("<I", kind)
+        assert read_state(f, flags).party_gap is gap, kind
+
+
+def test_a_battles_party_menu_in_battle_order_is_no_moving_party():
+    from tests.test_battle_flag import PARTY
+    a, b, c = (build_party_mon(personality=p) for p in (1, 2, 3))
+    p = make_profile(symbols={"gMain.inBattle": Symbol(addr=0x03000539, size=1, evidence=["t"], mask=2)})
+    p.mode_signatures["party_menu"] = PARTY
+
+    def read(cb2, *slots):
+        f = Fake(count=3, cb2=cb2, party=b"".join(slots))
+        f.mem[0x03000539] = b"\x02"
+        return read_state(f, p)
+    read(OVER, a, b, c)
+    st = read(PARTY, b, a, c)                               # the one sent out is listed first
+    assert [m.personality for m in st.party] == [1, 2, 3] and st.party_order == "team"
+    assert not st.party_gap and "party_note" not in st.summary()
