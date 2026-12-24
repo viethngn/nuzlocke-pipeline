@@ -293,8 +293,9 @@ def map_areas(areas) -> dict[str, tuple[str, int | None]]:
 
 
 def build_sources(events: list[dict], areas) -> dict[int, list[dict]]:
-    """item id -> [{type, map, map_name, area_id, x, y, segment, flag?, quantity?}] from script events.
-    A map outside every area gets area_id and segment None."""
+    """item id -> [{type, map, map_name, area_id, x, y, segment, flag?, quantity?, badges_needed?}] from
+    script events. A map outside every area gets area_id and segment None. `badges_needed`: the fewest badges a shop with
+    stock by badge count (`badges`) sells it at, when not 0."""
     where = map_areas(areas) if areas else {}
     out: dict[int, list[dict]] = {}
     for e in events:
@@ -310,8 +311,13 @@ def build_sources(events: list[dict], areas) -> dict[int, list[dict]]:
             if e["type"] in ("item_ball", "gift_item") and e.get("quantity", 1) != 1:
                 src["quantity"] = e["quantity"]
             lst = out.setdefault(item, [])
-            if src not in lst:
-                lst.append(src)
+            need = e.get("badges", 0)
+            old = next((x for x in lst if {k: v for k, v in x.items() if k != "badges_needed"} == src), None)
+            if old is None:
+                lst.append({**src, **({"badges_needed": need} if need else {})})
+            elif need < old.get("badges_needed", 0):
+                old.pop("badges_needed")
+                old.update({"badges_needed": need} if need else {})
     return out
 
 

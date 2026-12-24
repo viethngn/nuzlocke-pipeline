@@ -31,6 +31,7 @@ from pipeline.exec.navigator import DELTA, map_var
 from pipeline.exec.travel import (PLACE_RE, STALE_HINT, _norm, _when_text, door_stop_hint, match_towns, said_for,
                                   trip_stop, when_holds, wild_kw)
 from pipeline.rom.charmap import decode_text
+from pipeline.rom.extract.scan import MART_LEVELS
 from pipeline.rom.discover.mart import money, parse_buy_prompt, parse_sell_prompt
 
 MAX_QTY = 99
@@ -56,7 +57,10 @@ def buy_prompt(text: str) -> tuple[str, int, int] | None:
 
 
 def _shut_now(rec: dict, s) -> bool:
-    # a place's or shop variant's `when` reads failing now; an unread check shuts nothing
+    # a place's or shop variant's `when` or badge count reads failing now; an unread check shuts nothing
+    held = getattr(s, "badges", None)
+    if "badges" in rec and held is not None and min(len(held), MART_LEVELS - 1) != rec["badges"]:
+        return True
     flag = lambda n: s.flag(n) if len(s.flags or b"") > n // 8 else None  # noqa: E731
     return bool(rec.get("when")) and when_holds(rec["when"], map_var(s), flag, lambda i: None) is False
 
@@ -251,8 +255,13 @@ class MartMixin:
             if k in shut:
                 out += self._closed_marts({k: shut[k]})
             elif all(_shut_now(e, s) for e in es):
-                out.append({"map": k[0], "town": clerks[k].get("town"),
-                            "opens": _when_text([p for e in es for p in e["when"]], lambda i: f"item {i}")})
+                paths = [p for e in es if "badges" not in e for p in e["when"]]
+                opens = [_when_text(paths, lambda i: f"item {i}")] if paths else []
+                if by_count := [e for e in es if "badges" in e]:    # each count's stock holds the one's before: the fewest
+                    e = min(by_count, key=lambda e: e["badges"])
+                    opens.append(" ".join(([f"with {e['badges']} or more badges"] if e["badges"] else [])
+                                          + ([_when_text(e["when"], lambda i: f"item {i}")] if e.get("when") else [])))
+                out.append({"map": k[0], "town": clerks[k].get("town"), "opens": " or ".join(opens)})
         return out
 
     @staticmethod

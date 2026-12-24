@@ -5657,3 +5657,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** two super effective hits were logged as normal, a swap ended in `menu_desync`, and Cherrygrove's clerk was said not to sell Poké Balls while he did.
 - **Cost if wrong / revisit when:** a type changed in battle can be inferred wrong. A save setting picks the shop table and is not read, so four items are left out. The swap is not checked live.
 - **Refs:** pipeline/battle/hits.py, pipeline/exec/items.py, pipeline/exec/mart.py, pipeline/rom/extract/scan.py
+
+### D-618 · 2026-12-24 · Badge-count shops count the badges held, and a doubtful table claims nothing
+- **By:** claude (tests of D-617; supersedes its flag-based shop conditions)
+- **Scope:** general
+- **Decision:** a shop event of a badge-count table carries `badges: n` (8 means 8 or more), compared with the number of badges held; `when` keeps only the script's own checks. A pointer row longer than nine is a table only when the ROM points to exactly one possible start, else no table is claimed. `find_item` shows `badges_needed`.
+- **Why:** the game counts badges in any order; written as flag checks, a run that skips a gym got too small a stock. One more pointer in front would have shifted every level.
+- **Cost if wrong / revisit when:** a row of exactly nine is accepted without checking that code points to it.
+- **Refs:** pipeline/rom/extract/scan.py, items.py, pipeline/exec/mart.py, pipeline/nuzlocke/lookups.py

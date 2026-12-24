@@ -1127,7 +1127,7 @@ def badge_mart():
         ex._nav = lambda: NS(places=[{"map": "0.0", "kind": "mart", "town": "Violet City", "object": {"local_id": 2}}], map_names={})
         ex._shops = lambda: shops
         base = g.state
-        ex._state = lambda: dataclasses.replace(base(), flags=flags_with(*BADGES[:n]))
+        ex._state = lambda: dataclasses.replace(base(), flags=flags_with(*BADGES[:n]), badges=list(range(1, n + 1)))
         return ex, went, g
     return at, shops
 
@@ -1143,7 +1143,8 @@ def test_a_badge_count_mart_sells_what_the_badges_open(n, sold, later):
         ex, went, g = at(n)
         r = ex.buy(f"Item{i}", 1)
         assert (r["reason"], r["sold_at"], went, g.log) == ("not_sold_here", [], [], []), i
-        assert [c["map"] for c in r.get("closed_marts", [])] == (["0.0"] if i in later else []), i
+        assert [(c["map"], c["opens"]) for c in r.get("closed_marts", [])] == (
+            [("0.0", f"with {i - 2} or more badges")] if i in later else []), i
     ex, went, _ = at(n)
     ex.sell("Potion", 1)
     assert went == ["mart"]                                          # the clerk buys at any badge count
@@ -1156,3 +1157,4 @@ def test_find_item_names_a_badge_count_mart_once_and_only_for_items_every_table_
     ex = NS(dir=tmp_path, areas={}, items={i: {"name": f"Item{i}", "sources": src.get(i, [])} for i in range(1, 12)})
     assert {i: len(find_item(ex, name=f"Item{i}")["shops"]) for i in ex.items} == {
         i: 0 if i in (2, 11) else 1 for i in range(1, 12)}
+    assert {i: find_item(ex, name=f"Item{i}")["shops"][0].get("badges_needed") for i in (1, 3, 10)} == {1: None, 3: 1, 10: 8}

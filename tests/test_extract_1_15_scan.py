@@ -323,7 +323,7 @@ def test_the_badge_count_marts_get_nine_stocks_without_the_items_of_one_table_on
     # hns src/shop.c: sShopInventories[0..8]; sShopInventories_PC (a challenge setting) adds Ether, Elixir and the Max ones
     clerks: dict = {}
     for e in ext.events:
-        if e["type"] == "shop" and any(c.get("flag") == 0x880 for p in e.get("when", []) for c in p):
+        if e["type"] == "shop" and "badges" in e:
             clerks.setdefault((e["map"], e["object_id"]), []).append([i["item_name"] for i in e["items"]])
     assert clerks and all([len(s) for s in c] == [9, 11, 12, 13, 13, 16, 17, 19, 20] for c in clerks.values())
     assert not {"Ether", "Max Ether", "Elixir", "Max Elixir"} & {n for c in clerks.values() for s in c for n in s}

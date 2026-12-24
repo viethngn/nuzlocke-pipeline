@@ -555,10 +555,10 @@ def mart_ctx(*tables, ptr=0, gated=False):
 
 
 def stock_at(events, *badges):
-    """The item ids of the one shop event open with these badges (1..8) and flag 0x110 set."""
-    from pipeline.exec.travel import when_holds
-    on = {0x110} | {BADGES[i - 1] for i in badges}
-    (e,) = [e for e in events if when_holds(e.get("when", [[]]), None, lambda f: f in on, None)]
+    """The item ids of the one shop event open with these badges held and flag 0x110 set."""
+    from pipeline.exec.mart import _shut_now
+    s = SimpleNamespace(badges=list(badges), flags=bytes(64), flag=lambda f: f == 0x110)
+    (e,) = [e for e in events if not _shut_now(e, s)]
     return [i["item"] for i in e["items"]]
 
 
@@ -569,15 +569,16 @@ def test_a_null_mart_has_one_stock_per_badge_count_with_the_items_every_table_se
     for n in range(9):
         assert stock_at(one, *range(1, n + 1)) == STOCK[n]
         assert stock_at(two, *range(1, n + 1)) == [1, *range(3, n + 3)]        # not 2 or 11: the setting is not read
-    assert all((GATED in p) == gated for e in one for p in e["when"])
+    assert all(e.get("when") == ([[GATED]] if gated else None) for e in one)
 
 
 GATED = {"flag": 0x110, "set": True}
 
 
-@pytest.mark.xfail(strict=True, reason="the stock is by the badge's order, not by how many are held")
 def test_a_null_mart_counts_badges_taken_out_of_order():
-    assert stock_at(of(mart_ctx(STOCK), "shop"), 1, 2, 3, 4, 6) == STOCK[5]    # H&S: Chuck, Jasmine, Pryce in any order
+    one = of(mart_ctx(STOCK), "shop")
+    assert stock_at(one, 1, 2, 3, 4, 6) == STOCK[5]                 # H&S: Chuck, Jasmine, Pryce in any order
+    assert stock_at(one, *range(1, 17)) == STOCK[8]                 # H&S has 16 badges: the game stops counting at 8
 
 
 NOT_STOCK = {
@@ -603,11 +604,14 @@ def test_no_stock_table_through_a_word_that_is_no_pointer_or_a_list_with_no_end(
         assert S.find_badge_marts(b.rom(), set(range(1, 12))) == []
 
 
-@pytest.mark.xfail(strict=True, reason="a smaller list's pointer right before the table shifts every badge count by one")
 def test_a_pointer_before_the_table_does_not_shift_the_badge_counts():
     b = B()
     put_stock(b, 0x3000, [[1, 2], *STOCK])
-    assert S.find_badge_marts(b.rom(), set(range(1, 12))) in ([], [(a(0x3004), STOCK)])
+    assert S.find_badge_marts(b.rom(), set(range(1, 12))) == []     # nothing says where the table starts
+    b.put(0x2000, struct.pack("<I", a(0x3004)))                     # code points to it
+    assert S.find_badge_marts(b.rom(), set(range(1, 12))) == [(a(0x3004), STOCK)]
+    b.put(0x2004, struct.pack("<I", a(0x3000)))                     # and to the one before: not settled
+    assert S.find_badge_marts(b.rom(), set(range(1, 12))) == []
 
 
 @pytest.mark.parametrize("ptr", (0x0F000000, 0x00000004))

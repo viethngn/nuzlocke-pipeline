@@ -966,7 +966,8 @@ def find_item(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
     dst = {"shop": "shops", "item_ball": "item_balls", "hidden_item": "hidden", "gift_item": "gifts"}
     mn = _map_names(ex)
     for s in it.get("sources") or []:
-        row = {k: s.get(k) for k in ("area_id", "map_name", "x", "y", "segment", "flag", "condition", "badge", "quantity")
+        row = {k: s.get(k) for k in ("area_id", "map_name", "x", "y", "segment", "flag", "condition", "badge", "badges_needed",
+                                 "quantity")
                if s.get(k) is not None}
         if mn.get(s.get("map")):        # the name travel_to takes ("Rustboro City: Mart"), not only the town's
             row["map_name"] = mn[s["map"]]

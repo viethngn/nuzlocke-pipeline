@@ -200,7 +200,9 @@ def _all(data: bytes, pat: bytes):
 def find_badge_marts(rom: RomImage, priced: set[int]) -> list[tuple[int, list[list[int]]]]:
     """[(table, its stock lists)] for `pokemart` with a NULL list, which some hacks fill in code by the number of badges:
     MART_LEVELS pointers in a row to 0-terminated lists of distinct `priced` items, each holding all of the list before
-    it, the last more than the first."""
+    it, the last more than the first. A longer row is a table with other pointers beside it: the table starts at the one
+    address in the row that the ROM points to; when that does not settle it nothing at all is claimed ([]), as the game
+    may use that table."""
     data = rom.bytes_at(ROM_BASE, len(rom))
     words = struct.unpack(f"<{len(data) // 4}I", data[:len(data) // 4 * 4])
     end = ROM_BASE + len(data) - 2 * MART_MAX
@@ -218,12 +220,21 @@ def find_badge_marts(rom: RomImage, priced: set[int]) -> list[tuple[int, list[li
         return None
 
     out, run = [], []
-    for i, w in enumerate(words):
+    for i, w in enumerate((*words, 0)):
         ids = stock(w)
-        run = [] if ids is None else run + [ids] if run and set(run[-1]) <= set(ids) else [ids]
-        if len(run) == MART_LEVELS and len(run[-1]) > len(run[0]):
-            out.append((ROM_BASE + 4 * (i - MART_LEVELS + 1), run))
-            run = []
+        if ids is not None and run and set(run[-1]) <= set(ids):
+            run.append(ids)
+            continue
+        if len(run) >= MART_LEVELS and len(run[-1]) > len(run[0]):
+            at = ROM_BASE + 4 * (i - len(run))
+            starts = range(len(run) - MART_LEVELS + 1)
+            if len(starts) > 1:
+                starts = [k for k in starts if at + 4 * k in words]
+            if len(starts) != 1:
+                return []
+            k = starts[0]
+            out.append((at + 4 * k, run[k:k + MART_LEVELS]))
+        run = [] if ids is None else [ids]
     return out
 
 
@@ -562,9 +573,10 @@ class Scanner:
         return {"when": when} if when and all(when) else {}
 
     def _null_mart(self, m, origin: dict, entry: int, c: Cmd) -> None:
-        """`pokemart NULL`: one shop event per badge count (badges taken in order, as a script's own badge checks read),
-        with the items every table found sells then (a game setting may pick the table: not read). No table: one event
-        with no items, so the clerk's shop is known to be open there and its stock is not claimed."""
+        """`pokemart NULL`: one shop event per number of badges held (`badges`, whichever they are; the last: that many or
+        more), with the items every table found sells then (a game setting may pick the table: not read). `when` is the
+        script's own checks only. No table: one event with no items, so the clerk's shop is known to be open there and its
+        stock is not claimed."""
         if self._badge_marts is None:
             count = self.ctx.profile.rom_tables["items"]["count"]
             self._badge_marts = find_badge_marts(self.rom, {i for i in range(1, count) if self.ctx.tables.item(i).price})
@@ -573,13 +585,9 @@ class Scanner:
             self._bad(m, "pokemart NULL (stock chosen in code, no badge-count table found): list", 0)
             self._emit(m, origin, "shop", (c.addr,), items=[], **when)
             return
-        flags = list(self.badge_of)
         for n, first in enumerate(self._badge_marts[0][1]):
             ids = [i for i in first if all(i in lists[n] for _, lists in self._badge_marts)]
-            need = [{"flag": f, "set": True} for f in flags[:n]] + \
-                   [{"flag": f, "set": False} for f in flags[n:n + 1] if n < MART_LEVELS - 1]
-            self._emit(m, origin, "shop", (c.addr, n), items=[self._item(i) for i in ids],
-                       when=[p + need for p in when.get("when", [[]])])
+            self._emit(m, origin, "shop", (c.addr, n), items=[self._item(i) for i in ids], badges=n, **when)
 
     def _mart(self, m, ptr: int) -> list[int] | None:
         if not self.rom.contains(ptr, 2):
