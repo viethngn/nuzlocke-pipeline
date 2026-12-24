@@ -1795,3 +1795,53 @@ def test_a_battle_that_left_none_of_ours_in_the_party_is_never_won():
             n = simple_turn({"t2": text(page, "fade"), "over": {**OVER, "party": party}})
             f, a = mk(n, party=[PARTY4[0]], trainer=trainer)
             assert a.battle_turn({"move": 0})["reason"] == want, (trainer, party)
+
+
+NEW_FAINT = {"STRINGID_TARGETFAINTED": "{B_SCR_ACTIVE_NAME_WITH_PREFIX} fainted!\\p"}      # expansion 1.15
+
+
+def test_the_wild_foes_faint_wins_the_battle_after_one_of_ours_fell(tmp_path, monkeypatch):
+    """nuzmode-test-1 e000172: a fallen member leaves the party at the battle's end (the game's Nuzlocke mode)."""
+    _rom_texts(tmp_path, monkeypatch, NEW_FAINT)
+    n = simple_turn({"t1": text("HOTWINGS used TACKLE!", "t2"), "t2": text("The wild Wurmple fainted!", "t3"),
+                     "t3": text("HOTWINGS gained 21 Exp. Points!", "fade"),
+                     "over": {**OVER, "party": [PARTY4[0], PARTY4[2]]}})
+    f, a = mk(n, party=PARTY4)
+    r = a.battle_turn({"move": 0})
+    assert (r["reason"], [e["type"] for e in r["new_events"]]) == ("battle_won", ["ko", "battle_end", "hits"]), r
+
+
+def test_the_wild_foes_move_is_not_a_second_turn_of_ours():
+    n = simple_turn({"t1": text("HOTWINGS used TACKLE!", "t2"), "t2": text("The wild Wurmple used PECK!", "act2")})
+    f, a = mk(n)
+    r = a.battle_turn({"move": 0})
+    assert r["reason"] == "turn" and "turns_note" not in r
+
+
+def test_the_last_members_faint_is_logged_when_the_game_skips_to_the_loss_text():
+    """nuzmode-test-1 e000478: no "fainted!" page was read before the loss text; RAM has it at 0 HP."""
+    def ko(f):
+        f.player = bmon(255, hp=0)
+        return "t3"
+    n = simple_turn({"t1": text("HOTWINGS used STRING SHOT!", "t2"), "t2": text("The wild Wurmple used VINE WHIP!", ko),
+                     "t3": text("It's not very effective…", "t4"),
+                     "t4": text("You have no more Pokémon that can fight!", "t5"),
+                     "t5": text("You were overwhelmed by your defeat!", "fade"),
+                     "over": {**OVER, "party": [dict(PARTY4[0], hp=0)]}})
+    f, a = mk(n, player=bmon(255, hp=1), party=[dict(PARTY4[0], hp=1)])
+    r = a.battle_turn({"move": 0})
+    assert r["reason"] == "battle_lost" and [e["type"] for e in r["new_events"]] == ["faint", "battle_end", "hits"], r
+    e = r["new_events"][0]
+    h = e["hit"]
+    assert (h["side"], h["move"], h["hp_before"], h["hp_after"], h["effectiveness"]) == ("foe", "VINE WHIP", 1, 0, "not_very")
+    assert e["attacker"]["nickname"] == "Wurmple" and e["personality"] == 0x12345603 and e["basis"] == "hp"
+
+
+def test_a_loss_text_with_our_member_still_standing_logs_no_faint():
+    """A script can end a battle as lost: nothing fell."""
+    n = simple_turn({"t1": text("HOTWINGS used STRING SHOT!", "t2"), "t2": text("The wild Wurmple used VINE WHIP!", "t3"),
+                     "t3": text("RED is out of usable Pokémon!", "fade"),
+                     "over": {**OVER, "party": [dict(PARTY4[0], hp=9)]}})
+    f, a = mk(n, player=bmon(255, hp=9), party=[dict(PARTY4[0], hp=9)])
+    r = a.battle_turn({"move": 0})
+    assert r["reason"] == "battle_lost" and [e["type"] for e in r["new_events"]] == ["battle_end", "hits"], r

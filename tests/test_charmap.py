@@ -48,3 +48,13 @@ def test_pkmn_ligature_glyphs_decode():
 
 def test_encode_pkmn_spells_letters():
     assert encode_text("PKMN") == bytes([0xCA, 0xC5, 0xC7, 0xC8, 0xFF])
+
+
+def test_nbsp_decodes_as_a_space_and_is_never_encoded():
+    # expansion 1.15 battle_message.c: the spaces of a name it puts into battle text become CHAR_NBSP (0x39)
+    assert decode_text(encode_text("DEFENSE CURL").replace(b"\x00", b"\x39")) == "DEFENSE CURL"
+    assert encode_text(" ") == b"\x00\xff"
+
+
+def test_direction_arrows_decode():
+    assert decode_text(bytes([0x79, 0x7A, 0x7B, 0x7C, 0xFF])) == "↑↓←→"

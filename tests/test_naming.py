@@ -327,6 +327,49 @@ def test_a_pokemon_name_says_what_it_named():
     assert r["reason"] == "named" and r["what"] == "pokemon"
 
 
+def test_a_named_result_waits_for_the_field_to_unlock():
+    kb = Keyboard()
+    ex, closed = make_exec(kb, read_back=True), []
+    read, advance = ex._state, kb.advance
+
+    def state():
+        s = read()
+        s.mode = "dialogue" if kb.open or len(closed) < 3 else "overworld"     # locked, no text: the fade back in
+        return s
+
+    kb.advance = lambda n: (None if kb.open else closed.append(n), advance(n))[1]
+    ex._state = state
+    r = ex.nickname("Pebble")
+    assert r["reason"] == "named" and r["state_summary"]["mode"] == "overworld"
+
+
+def test_the_wait_for_the_field_ends_at_a_text_and_is_bounded():
+    for text, waits in (("Take good care of it!", False), ("", True)):
+        kb = Keyboard()
+        ex, closed = make_exec(kb, read_back=True), []
+        read, advance = ex._state, kb.advance
+
+        def state():
+            s = read()
+            s.text = text
+            return s
+        kb.advance = lambda n: (None if kb.open else closed.append(n), advance(n))[1]
+        ex._state = state
+        r = ex.nickname("Pebble")
+        keys = len(kb.log)
+        assert r["reason"] == "named" and r["state_summary"]["mode"] == "dialogue"
+        n = len(closed)
+        ex._field_unlocked()
+        assert len(closed) - n == (10 if waits else 0) and len(kb.log) == keys          # nothing pressed
+
+
+def test_every_text_says_the_nickname_question_may_not_come():
+    from pipeline import guide, mcp_server
+    assert "naming_keyboard when the game asks no question" in mcp_server.catch.__doc__
+    assert "if the game asks" in mcp_server.nickname.__doc__
+    assert "no yes/no question" in str(guide.help_info("field"))
+
+
 def _full_party_catch(n_party):
     kb = Keyboard()
     kb.pc_message = True

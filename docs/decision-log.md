@@ -5489,3 +5489,27 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the tools assumed the dead stay in the party until `bury`. That could miss a death, log a living boxed Pokémon as dead, and read a loss as a win or a catch. It is decided from the party, the boxes and the log, never from a ROM name, so runs without such a mode are unchanged.
 - **Cost if wrong / revisit when:** a box's HP is computed and can read low, so it counts only in those three cases. Not checked live yet. If the faint text is missed and the PC cannot be read when the whole party falls, the white-out is not logged.
 - **Refs:** pipeline/nuzlocke/engine.py, pipeline/run/recorder.py, pipeline/exec/grind.py, pipeline/battle/actor.py.
+
+### D-609 · 2026-12-24 · A weather wording the ROM replaced is absent, not a change that may go unseen
+- **By:** claude (Heart & Soul live test: every preview counted a sandstorm that was not there)
+- **Scope:** general
+- **Decision:** `phrase_check` writes null for a weather or terrain wording when the tracker reads every line the ROM prints for that event (by string id) and the old bytes are nowhere in the ROM; otherwise it stays false and the preview says it is uncertain. The tracker also reads the 1.15 lines for sun and terrain already up at battle start.
+- **Why:** false means "may happen unseen". Expansion 1.15 rewords eleven lines we already read, so every preview doubted the weather, KO texts counted hail and `grind` refused to begin.
+- **Cost if wrong / revisit when:** a hack prints weather from outside the string table. An event line whose id the engine lacks is skipped without a word.
+- **Refs:** pipeline/rom/extract/battle_text.py, pipeline/battle/field.py.
+
+### D-610 · 2026-12-24 · "The wild X" is a foe, byte 0x39 is a space, and a KO never starts at 0 HP
+- **By:** claude (same live test)
+- **Scope:** general; expansion 1.15
+- **Decision:** "the wild " is a foe prefix, but one of our nicknames that only reads like a prefix stays ours, and a name that fits both sides is unknown in the hit records. 0x39 (the non-breaking space 1.15 puts in names in battle text) decodes to a space and is never encoded; the sign arrows decode too. A KO first read at 0 HP takes the HP last read alive, marked inferred, or null. In a single battle that was lost, the unread faint of our last member is logged when a hit or move we read explains it (`basis: "hp"`).
+- **Why:** wild wins were logged as unknown, wild hits had no side, two-word moves and thrown balls were read as hits, and the last death had no cause.
+- **Cost if wrong / revisit when:** doubles losses with a skipped faint page stay as before.
+- **Refs:** pipeline/battle/conditions.py, hits.py, hits_doubles.py, actor.py, pipeline/rom/charmap.py.
+
+### D-611 · 2026-12-24 · `use_item` takes the need for a party slot from the ROM's item type
+- **By:** claude (same live test: the Rarecandy Box asked for a slot, then read as a desync)
+- **Scope:** general
+- **Decision:** an item with no party target needs no slot and reports the bag before and after; an unchanged bag is `used_unverified`. Rods are refused and point to `fish`. An item that starts a wild battle (Honey, found by its item data) goes through `find_encounter`'s check, with `confirm` as its way out. `nickname` waits for the field to unlock before it reports the state. A game that forces nicknames opens the keyboard with no question; only the tool texts changed.
+- **Why:** a tool must say what really happened, and a new way to start a battle must not skip the encounter rules.
+- **Cost if wrong / revisit when:** Honey is known by its description, so a hack that rewords it is missed. The Black and White Flutes still ask for a slot.
+- **Refs:** pipeline/exec/items.py, pipeline/exec/naming.py, pipeline/nuzlocke/engine.py.

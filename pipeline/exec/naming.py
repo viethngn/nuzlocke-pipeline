@@ -311,16 +311,30 @@ class NamingMixin:
             if found:
                 break
             self.client.advance(30)
+        st = self._field_unlocked()
         if not found:
-            return self._battle_goes_on(foes, res("done", "named_unverified", self._state(),
+            return self._battle_goes_on(foes, res("done", "named_unverified", st,
                        f"the keyboard closed after OK but no party/PC Pokémon reads {name!r} yet"
                        + ("; the keyboard's kind could not be read: this may be the player's or a box's name" if what is None else ""),
                        what=what))
         found_mon, where, a, b = found
         ev = {"type": "nickname", "personality": found_mon.personality, "name": name, "species": found_mon.species,
               "where": where, **({"party_slot": a} if where == "party" else {"box": a, "box_slot": b})}
-        return self._battle_goes_on(foes, res("done", "named", self._state(), nickname_event=ev, name=name, where=where,
+        return self._battle_goes_on(foes, res("done", "named", st, nickname_event=ev, name=name, where=where,
                                         what="pokemon"))
+
+    def _field_unlocked(self):
+        """The state once the field is back: the return from the keyboard (or a catch's battle) loads the map (unknown),
+        then keeps the field locked with no text while it fades in, which reads as an empty dialogue. An unknown screen
+        with a catch's battle still open is after_naming's to read. Bounded, nothing pressed."""
+        in_battle = getattr(getattr(self, "_battle", None), "naming_open", False)
+        s = self._state()
+        for _ in range(READ_POLLS):
+            if not (s.mode == "dialogue" and not s.text and not s.prompt_open or s.mode == "unknown" and not in_battle):
+                break
+            self.client.advance(30)
+            s = self._state()
+        return s
 
     def _battle_goes_on(self, foes: set | None, out: dict) -> dict:
         """A catch's keyboard (the battle actor stopped at it): naming does not end the battle. Off the field the actor

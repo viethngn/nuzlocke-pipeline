@@ -102,3 +102,65 @@ def test_check_log_tells_a_self_faint_but_not_an_unknown_one(tmp_path):
     assert "moment_unattributed" not in _log(tmp_path, {k: v for k, v in ev[0].items() if k != "type"})
     ev, _ = run(FieldHitTracker, [("Driftwood used Tackle!", drift(3)), ("Driftwood fainted!", drift(0))])
     assert "moment_unattributed" in _log(tmp_path, {k: v for k, v in ev[0].items() if k != "type"})
+
+
+def test_a_fatal_recoil_or_poison_first_read_at_0_hp_counts_from_the_last_read():
+    """1.15.2 writes the HP before it prints the recoil line: every fatal recoil reads 0 on its own page."""
+    for line in ("HOTWINGS is hit with recoil!", "HOTWINGS was hurt by its poisoning!"):
+        ev, hits = run(HitTracker, [("HOTWINGS used DOUBLE-EDGE!", snap(you_hp=4)), (line, snap(you_hp=0, foe_hp=8)),
+                                    ("HOTWINGS fainted!", snap(you_hp=0, foe_hp=8))])
+        h = ev[0]["hit"]
+        assert (h["hp_before"], h["damage"], h["unknown"]) == (4, 4, ["damage"]) and hits[0]["damage"] == 12, line
+        ev, _ = run(HitTracker, [(line, snap(you_hp=0)), ("HOTWINGS fainted!", snap(you_hp=0))])
+        assert (ev[0]["hit"]["hp_before"], ev[0]["hit"]["damage"]) == (None, None), line      # never read alive
+        ev, _ = run(FieldHitTracker, [("Driftwood used DOUBLE-EDGE!", drift(4)),
+                                      (line.replace("HOTWINGS", "Driftwood"), drift(0)), ("Driftwood fainted!", drift(0))])
+        h = ev[0]["hit"]
+        assert (h["hp_before"], h["damage"], h["unknown"]) == (4, 4, ["damage"]), line
+
+
+def test_a_self_ko_first_read_at_0_hp_counts_from_the_last_read():
+    ev, _ = run(HitTracker, [("Go! HOTWINGS!", snap(you_hp=18)), ("HOTWINGS used EXPLOSION!", snap(you_hp=0)),
+                             ("HOTWINGS fainted!", snap(you_hp=0))])
+    h = ev[0]["hit"]
+    assert ev[0]["self_kind"] == "sacrifice" and (h["hp_before"], h["damage"], h["unknown"]) == (18, 18, ["damage"])
+    ev, _ = run(FieldHitTracker, [("Go! Driftwood!", drift(28)), ("Driftwood used Memento!", drift(0)),
+                                  ("Driftwood fainted!", drift(0))])
+    h = ev[0]["hit"]
+    assert ev[0]["self_kind"] == "sacrifice" and (h["hp_before"], h["damage"], h["unknown"]) == (28, 28, ["damage"])
+
+
+def test_a_ko_in_doubles_first_read_at_0_hp_keeps_its_move_and_attacker():
+    ev, hits = run(FieldHitTracker, [("Go! Driftwood!", drift(5)), ("Foe Lotad used Tackle!", drift(0)),
+                                     ("Driftwood fainted!", drift(0))])
+    h = ev[0]["hit"]
+    assert (h["move"], h["attacker_pos"], h["target_pos"], h["hp_before"], h["damage"], h["unknown"]) == \
+        ("Tackle", "foe_right", "right", 5, 5, ["damage"])
+    assert ev[0]["attacker"]["nickname"] == "Lotad" and len(hits) == 1 and hits[0] is h
+
+
+def test_the_unread_faint_of_a_self_ko_or_of_a_hit_an_earlier_call_closed():
+    lost = ("You have no more Pokémon that can fight!", snap(you_hp=0))
+    t = HitTracker(effect=EFFECTS.get)
+    t.feed("HOTWINGS used EXPLOSION!", snap(you_hp=18))
+    t.feed(*lost)
+    (e,) = t.unread_faint()
+    assert (e["type"], e["basis"], e["self_kind"], e["hit"]["move"], e["hit"]["damage"]) == \
+        ("faint", "hp", "sacrifice", "EXPLOSION", 18)
+    assert t.unread_faint() == []                            # logged once
+    t = HitTracker(effect=EFFECTS.get)
+    t.feed("Wild WURMPLE used TACKLE!", snap(you_hp=3))
+    t.take_hits()                                            # the call ended here
+    t.feed(*lost)
+    (e,) = t.unread_faint()
+    assert (e["hit"]["move"], e["hit"]["damage"], e["attacker"]["nickname"]) == ("TACKLE", 3, "WURMPLE")
+    t = HitTracker(effect=EFFECTS.get)                       # its page was read in the earlier call
+    t.feed("Wild WURMPLE used TACKLE!", snap(you_hp=3))
+    t.feed("HOTWINGS fainted!", snap(you_hp=0))
+    t.take_hits()
+    t.feed(*lost)
+    assert t.unread_faint() == []
+    t = HitTracker(effect=EFFECTS.get)                       # nothing read can be the cause: no guess
+    t.feed("HOTWINGS used TACKLE!", snap(you_hp=3))
+    t.feed(*lost)
+    assert t.unread_faint() == []

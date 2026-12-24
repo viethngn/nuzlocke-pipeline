@@ -32,7 +32,7 @@ LASTS = {"reflect": "5 or 8", "light_screen": "5 or 8", "aurora_veil": "5 or 8",
 @dataclass(frozen=True)
 class Phrase:
     kind: str          # weather_start | weather_continue | weather_suppressed | weather_end | terrain_start
-    #                    | terrain_end | screen_start | screen_end | trick_start | trick_end | clear_screens
+    #                    | terrain_continue | terrain_end | screen_start | screen_end | trick_start | trick_end | clear_screens
     match: str         # lowercase substring of the whitespace-normalised line
     value: str | None  # weather / terrain / screen name
     lasts: str | None  # "5", "5 or 8", "4" or "permanent"
@@ -79,6 +79,7 @@ PHRASES: tuple[Phrase, ...] = (
     P("weather_continue", "it's hailing", "hail", None, None),
     P("weather_continue", "it's snowing", "snow", None, None),
     P("weather_continue", "hail is crashing down", "hail", None, None),
+    P("weather_continue", "the sunlight is harsh", "sun", None, None),
     # -- Cloud Nine / Air Lock: the weather stays up but has no effect while the holder is in
     P("weather_suppressed", "the effects of weather disappeared", None, None,
       "The effects of weather\\ndisappeared."),
@@ -102,6 +103,11 @@ PHRASES: tuple[Phrase, ...] = (
     P("terrain_start", "mist swirled about", "misty", "5 or 8", "Mist swirled about\\nthe battlefield!"),
     P("terrain_start", "mist swirled around", "misty", "5 or 8", None),
     P("terrain_start", "the battlefield got weird", "psychic", "5 or 8", "The battlefield got weird!"),
+    # -- terrain already up at battle start (1.15.2)
+    P("terrain_continue", "electric current is running across", "electric", None, None),
+    P("terrain_continue", "the battlefield is covered with grass", "grassy", None, None),
+    P("terrain_continue", "mist swirls around the battlefield", "misty", None, None),
+    P("terrain_continue", "the battlefield seems weird", "psychic", None, None),
     P("terrain_end", "the electricity disappeared", "electric", None,
       "The electricity disappeared\\nfrom the battlefield."),
     P("terrain_end", "the grass disappeared", "grassy", None, "The grass disappeared\\nfrom the battlefield."),
@@ -158,7 +164,7 @@ def line_side(t: str) -> str | None:
 class FieldTracker:
     def __init__(self, phrase_check: dict | None = None) -> None:
         # battle_text.json's phrase_check: a phrase whose `rom` fragment is false there may print otherwise on this
-        # ROM, so its weather / terrain change can go unseen; null there (vanilla) = the ROM never prints it.
+        # ROM, so its weather / terrain change can go unseen; null there = the ROM never prints it.
         # None (no file): every phrase counts as confirmed
         self.phrase_check = phrase_check or {}
         self.reset()
@@ -252,6 +258,12 @@ class FieldTracker:
             self.terrain = p.value
             self.counters["terrain"] = self._counter(p.lasts)
             return f"terrain {p.value}"
+        if k == "terrain_continue":
+            if self.terrain != p.value:
+                self.terrain = p.value
+                self.counters["terrain"] = self._counter(None, None)   # start unseen
+                return f"terrain {p.value} (already up)"
+            return None
         if k == "terrain_end":
             if p.value is not None and self.terrain not in (None, p.value):
                 return None

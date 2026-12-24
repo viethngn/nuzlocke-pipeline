@@ -33,6 +33,10 @@ _EN.update(
         0x2D: "&", 0x2E: "+", 0x35: "=", 0x36: ";", 0x5B: "%",
         0x5C: "(", 0x5D: ")", 0x85: "<", 0x86: ">", 0xEF: "▶",
         0x51: "¿", 0x52: "¡",
+        # expansion 1.15's NBSP: the spaces of a name put into battle text (vanilla and 1.9.3 have no 0x39); after 0x00,
+        # so " " still encodes as 0x00, the byte ROM strings hold
+        0x39: " ",
+        0x79: "↑", 0x7A: "↓", 0x7B: "←", 0x7C: "→",      # signs: "→ ROUTE 121"
         # ligature glyphs (charmap PK = 53, PKMN = 53 54, POKEBLOCK = 55..59); never encoded
         0x53: "PK", 0x54: "MN", 0x55: "Po", 0x56: "ké", 0x57: "Bl", 0x58: "oc", 0x59: "k",
         0x01: "À", 0x02: "Á", 0x03: "Â", 0x04: "Ç",

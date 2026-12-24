@@ -1945,6 +1945,25 @@ def test_grind_and_fish_cannot_slip_past_the_unused_area_gate(env):
     assert used.startswith("rule_blocked") and "already used" in used and "purpose=\"grind\"" in used
 
 
+@pytest.mark.parametrize("surfing, method", [(False, "land"), (True, "water"), (None, "unknown")])
+def test_honey_goes_through_find_encounters_check_and_logs_its_method(env, surfing, method):
+    honey = {"name": "Honey", "field_use": 2, "description": "Sweet honey that\nattracts wild\nPokémon when used."}
+    (env[0] / "items.json").write_text(json.dumps({"153": honey, "28": {"name": "Potion", "field_use": 1}}))
+    eng, s = make_engine(env), Sink()
+    eng.surf_reader = lambda: surfing
+    eng.ledger.apply({"id": "e1", "type": "balls_received", "data": {}})
+    eng.bag_reader = lambda: NO_BALLS
+    hurt, use = st(party=[_hurt(1, 3), mon(2, 30)]), {"item": "Honey"}
+    risk = eng.check("use_item", use, hurt)
+    assert risk.startswith("encounter_at_risk") and risk == eng.check("find_encounter", {"method": method}, hurt)
+    assert eng.check("use_item", {**use, "confirm": True}, hurt) is None
+    assert eng.check("use_item", {"item": "Potion", "slot": 1}, hurt) is None
+    wild(eng, s, tool="use_item", args=use)
+    assert s.of("encounter")[0][1]["method"] == method
+    used = eng.check("use_item", {**use, "confirm": True}, hurt)
+    assert used.startswith("rule_blocked") and "already used" in used and "find_encounter(purpose" in used
+
+
 # A12: a battle_end in the log that was never judged (the process died, or after() raised, before the rules' events) ----
 def _unjudged(env, whiteout="run_ends", outcome="lost", encounter=False):
     """A log that ends at a battle_end the rules never judged; a fresh engine re-folds it."""

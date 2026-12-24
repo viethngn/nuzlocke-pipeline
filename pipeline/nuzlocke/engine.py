@@ -402,6 +402,9 @@ class RulesEngine:
         if tool == "nickname":
             return self._nickname_check(args, state)
         # take_item stays open: a fallen Pokémon's held item comes back before the burial
+        if tool == "use_item" and self._lures(args.get("item")):     # a wild battle started on purpose
+            args = {"method": self._method(tool, args), "confirm": args.get("confirm"), "item": args.get("item")}
+            tool = "find_encounter"
         if tool == "give_item" and state is not None:
             slot, party = args.get("slot"), getattr(state, "party", None) or []
             if isinstance(slot, int) and 1 <= slot <= len(party):
@@ -459,7 +462,7 @@ class RulesEngine:
                         "get Poké Balls first, or call again with confirm=True to go ahead")
             if key is not None and self._slot_used(map_, self._method(tool, args)):
                 grind = ("Use find_encounter(method=\"rod\", purpose=\"grind\")" if tool == "fish"
-                         else "Pass purpose=\"grind\"")
+                         else "Use find_encounter(purpose=\"grind\")" if args.get("item") else "Pass purpose=\"grind\"")
                 return (f"rule_blocked: this area's encounter is already used ({name}); a wild battle here cannot "
                         f"be caught. {grind} to look for battles for experience")
             risk = [] if key is None or args.get("confirm") else self._encounter_risk(state)
@@ -515,6 +518,14 @@ class RulesEngine:
         if over or unknown:
             put("rule_note", {"note": "league_entry", "battle_start": battle.get("battle_start"), "cap": cap,
                               "over_cap": over, **({"unknown": unknown} if unknown else {})})
+
+    def _lures(self, name) -> bool:
+        """The item starts a wild battle where the player stands (Honey): the ROM's item data gives it a use on the field
+        (type 2) and a description about wild Pokémon. The rods, the same by that, are `fish`'s."""
+        n = str(name or "").lower()
+        return "rod" not in n and any(
+            v.get("field_use") == 2 and "wild" in (v.get("description") or "").lower()
+            for v in self._items.values() if (v.get("name") or "").lower() == n)
 
     def _exp_candy(self, name) -> tuple | None:
         """(record, exp: None when this ROM's table is unknown) of the Exp. Candy called ``name``, else None."""
@@ -1521,7 +1532,7 @@ class RulesEngine:
         if tool in ("fish", "find_encounter", "grind"):     # the tool says how it found the battle (grind: land)
             method = str(args.get("rod") or args.get("method") or "land").lower().replace(" ", "_")
             return "rod" if method in ("old_rod", "good_rod", "super_rod", "fishing", "fish") else method
-        if tool in WALK_TOOLS:
+        if tool in WALK_TOOLS or tool == "use_item" and self._lures(args.get("item")):
             try:
                 surfing = self.surf_reader() if self.surf_reader is not None else None
             except Exception:  # noqa: BLE001 - unreadable: the method stays unknown

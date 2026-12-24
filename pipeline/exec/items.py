@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import difflib
 import re
+from collections import Counter
 
 from pipeline.battle.learn import calibrate_cursor, learn_discovered
 from pipeline.battle.screen import flat, read_screen
 from pipeline.battle.texts import load_texts
+from pipeline.exec.fishing import RODS
 from pipeline.exec.menus import BRIDGE_ERRORS, MenuDriver, MenuError
 from pipeline.emu.client import KeyPress
 from pipeline.exec.result import goal_result
@@ -27,6 +29,7 @@ LEARN_TEXTS = ("poof", "forgot", "learned", "1, 2")  # post-forget lines: "1, 2 
 SCENE_LEARN_WORDS = ("trying to learn", "delete a move", "make room", "stop learning", "can't learn more", "already knows four")
 SCENE_LEARN_KEYS = ("trying_to_learn", "delete_a_move", "stop_learning")   # the same pages in the ROM's own words
 FINISH_POLLS = 40
+PARTY_USES, BAG_MENU_USE = (1, 5), 4   # ItemInfo.type (items.h ITEM_USE_*): PARTY_MENU, PARTY_MENU_MOVES; BAG_MENU
 PAGE_FRAMES = 360   # one message page at slow text: ~45 chars x 8 frames
 SCENE_HINTS = {
     "evolution_learn_move": "the evolution scene asks to learn a move (`packet`, `move`); nothing was pressed on the "
@@ -432,12 +435,16 @@ class ItemsMixin:
         name, iid = rec["name"], rec["id"]
         if "repel" in name.lower():
             return goal_result("failed", goal, "use_repel", 0, s, "repels have their own tool: use_repel")
+        if name.lower() in {v.lower() for v in RODS.values()}:
+            return goal_result("failed", goal, "use_fish", 0, s, f"{name} has its own tool: fish (nothing pressed)")
         tm = rec.get("pocket") == "TM/HM"
-        if not rec.get("field_use") and not tm:
+        if not tm and (not rec.get("field_use") or self._cannot_use(rec)):
             return goal_result("failed", goal, "not_usable", 0, s, f"{name} has no field use (nothing pressed)")
-        if name == MACH_BIKE and slot is None:
+        if name == MACH_BIKE:
             bs = self._bike_state()
             return self._use_bike(not bs["mach"] if bs else True)
+        if not tm and rec["field_use"] not in PARTY_USES:
+            return self._use_no_target(goal, s, rec, slot)
         mon = self._slot(s, slot) if slot is not None else None
         if mon is None:
             return goal_result("failed", goal, "needs_slot" if slot is None else "bad_slot", 0, s,
@@ -530,6 +537,50 @@ class ItemsMixin:
                       **got, **extra)
             out["steps"] += steps
             return out
+
+        return self._menu_run(goal, s, body, item=name)
+
+    def _cannot_use(self, rec: dict) -> bool:
+        """The item has no field function (a ball), or the game's "can't use that here" one: the function most bag-menu
+        items share (item_use.c ItemUseOutOfBattle_CannotUse)."""
+        fn = rec.get("field_use_func", "")
+        if fn is None:
+            return True
+        funcs = Counter(r.get("field_use_func") for r in self._item_table().values() if r.get("field_use") == BAG_MENU_USE)
+        return bool(fn and funcs) and fn == funcs.most_common(1)[0][0]
+
+    def _bag_counts(self) -> dict[str, int]:
+        out = Counter()
+        for rows in self._read_bag().values():
+            for r in rows if isinstance(rows, list) else ():
+                out[r["name"]] += r["qty"]
+        return out
+
+    def _use_no_target(self, goal: dict, s, rec: dict, slot: int | None) -> dict:
+        """USE on an item the ROM's item data gives no party target: what it did is the bag before and after and the
+        game's text. Only B follows USE, so nothing it asks is answered yes."""
+        name = rec["name"]
+        if self._bag_qty(rec) < 1:
+            return goal_result("failed", goal, "not_in_bag", 0, s, f"{name} is not in the bag (nothing pressed)")
+        bag0 = self._bag_counts()
+        notes = [f"{name} is not used on a party Pokémon: slot ignored"] if slot is not None else []
+
+        def body(d, res):
+            self._open_item_menu(d, rec, name, f"use {name}")
+            d.wait(lambda: self._bag_counts() != bag0, 12)
+            text = d.message()
+            closed = d.back_to_overworld()
+            bag1 = self._bag_counts()
+            diff = {n: {"before": bag0[n], "after": bag1[n]} for n in sorted({*bag0, *bag1}) if bag0[n] != bag1[n]}
+            hint = f"the game's response: {text!r}" + ("" if diff else "; the bag did not change, so read the response "
+                                                       "for whether it worked")
+            event = {"item_event": {"type": "item_used", "item": name, "item_id": rec["id"], "bag_changes": diff}} if diff else {}
+            if not closed and self._state().mode == "battle":     # Honey: the MCP layer adds the battle_turn hint
+                return res("interrupted", "battle", self._state(), notes=notes, bag_changes=diff, **event)
+            if not closed:
+                return res("failed", "not_closed", self._state(), f"{hint}. The screen after USE did not close with B: "
+                           "close it by hand", notes=notes, bag_changes=diff, **event)
+            return res("done", "used" if diff else "used_unverified", self._state(), hint, notes=notes, bag_changes=diff, **event)
 
         return self._menu_run(goal, s, body, item=name)
 

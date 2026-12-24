@@ -337,3 +337,15 @@ def test_names_and_moves_with_the_new_wordings_words_set_nothing():
     out = feed(FieldTracker(), "Your Kelpie used Reflect!", "The opposing Reflect made a substitute!", "Mist is confused!",
                "The opposing Kelpie used Light Screen!", "Snowing used Mist!", "You encountered a wild Hail!")
     assert out["weather"] is None and out["terrain"] is None and out["side"] == {"you": {}, "foe": {}}
+
+
+def test_a_terrain_already_up_replaces_another_and_keeps_its_own_count():
+    t = FieldTracker()
+    assert feed(t, "Grass grew to cover the battlefield!")["terrain"] == "grassy"
+    t.end_turn()
+    out = feed(t, "The battlefield is covered with grass!")
+    assert (out["terrain"], out["counters"]["terrain"]) == ("grassy", {"elapsed": 1, "lasts": "5 or 8"})
+    out = feed(t, "Mist swirls around the battlefield!")
+    assert (out["terrain"], out["counters"]["terrain"]) == ("misty", {"elapsed": None, "lasts": "unknown"})
+    assert feed(t, "The grass disappeared from the battlefield.")["terrain"] == "misty"      # the old one's end
+    assert feed(t, "The mist disappeared from the battlefield.")["terrain"] is None

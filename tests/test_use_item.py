@@ -356,6 +356,90 @@ def test_potion_on_slot_heals_and_ends_in_overworld():
     assert keys(g, "ctx").count("A") == 1 and keys(g, "puse").count("A") == 1       # USE once, one party slot once
 
 
+@pytest.mark.parametrize("slot", [None, 1])
+def test_an_item_with_no_party_target_needs_no_slot_and_reports_the_bag_change(monkeypatch, slot):
+    monkeypatch.setitem(ITEMS, 880, {"id": 880, "name": "Gift Box", "pocket": "Items", "field_use": 4, "field_use_func": "0x1"})
+    for i in (900, 901):                                    # the game's shared "can't use that here" function
+        monkeypatch.setitem(ITEMS, i, {"id": i, "name": f"Fossil {i}", "pocket": "Items", "field_use": 4, "field_use_func": "0x2"})
+    g = UseGame(bag={0: [28, 880, 900]})
+    g.use_up = lambda: g.bag[0].append(102)                 # USE keeps the box and gives a candy
+    ex = make_exec(g)
+    r = ex.use_item("Gift Box", slot)
+    assert (r["status"], r["reason"]) == ("done", "used") and g.screen == "over" and not g.bad, r
+    assert r["bag_changes"] == {"Rare Candy": {"before": 0, "after": 1}} == r["item_event"]["bag_changes"]
+    assert "used the repel" in r["hint"] and "puse" not in {s for _, s in g.log}
+    g.use_up = lambda: None                                 # nothing in the bag moves: never claimed as used
+    r = ex.use_item("Gift Box", slot)
+    assert r["reason"] == "used_unverified" and r["bag_changes"] == {} and "item_event" not in r
+    n = len(g.log)
+    assert ex.use_item("Fossil 900", slot)["reason"] == "not_usable" and len(g.log) == n
+
+
+def _own_function(monkeypatch, **kw):
+    monkeypatch.setitem(ITEMS, 880, {"id": 880, "name": "Honey", "pocket": "Items", "field_use_func": "0x1", **kw})
+    for i in (900, 901):
+        monkeypatch.setitem(ITEMS, i, {"id": i, "name": f"Fossil {i}", "pocket": "Items", "field_use": 4, "field_use_func": "0x2"})
+    g = UseGame(bag={0: [28, 880]})
+    return g, make_exec(g)
+
+
+@pytest.mark.parametrize("use,func,reason", [(1, "0x1", "needs_slot"), (5, "0x1", "needs_slot"), (1, "0x2", "not_usable"),
+                                             (4, None, "not_usable"), (None, "0x1", "not_usable")])
+def test_an_item_that_needs_a_slot_or_has_no_use_presses_nothing(monkeypatch, use, func, reason):
+    g, ex = _own_function(monkeypatch, field_use=use, field_use_func=func)
+    r = ex.use_item("Honey")
+    assert (r["status"], r["reason"]) == ("failed", reason) and g.log == []
+
+
+def test_an_unknown_field_type_is_used_without_a_target_and_not_claimed(monkeypatch):
+    g, ex = _own_function(monkeypatch, field_use=9)
+    r = ex.use_item("Honey")
+    assert (r["status"], r["reason"], r["bag_changes"]) == ("done", "used_unverified", {}) and "item_event" not in r
+    assert keys(g, "puse") == ["B"] and g.screen == "over" and not g.bad      # a party screen it opens is only closed
+
+
+def test_an_item_that_starts_a_battle_is_interrupted_with_the_item_logged_and_no_b(monkeypatch):
+    g, ex = _own_function(monkeypatch, field_use=2)
+    on_ctx, read = g.on_ctx, ex._state
+
+    def use(k):
+        if k != "A":
+            return on_ctx(k)
+        g.use_up()
+        g.screen, g.msg = "evo", "RED used the Honey."            # a callback the menus do not know: the battle's
+
+    def state():
+        s = read()
+        s.mode = "battle" if g.screen == "evo" else s.mode
+        return s
+    g.on_ctx, ex._state = use, state
+    r = ex.use_item("Honey")
+    assert (r["status"], r["reason"], r["state_summary"]["mode"]) == ("interrupted", "battle", "battle")
+    assert r["item_event"]["bag_changes"] == {"Honey": {"before": 1, "after": 0}} and keys(g, "evo") == []
+
+
+@pytest.mark.parametrize("rom,no,yes", [
+    ("pokemon-hns-79ee6df0", ("Radio", "Squirtbottle", "Vs. Seeker", "Helix Fossil", "Nugget", "Persim Berry", "Strange Ball"),
+     ("Town Map", "Coin Case", "Honey", "Escape Rope", "Lure", "Potion", "Poké Flute", "Rarecandy Box", "Exp. Share")),
+    ("seaglass-3.0-b9f4d332", ("Vs. Seeker", "Nugget", "Great Ball"), ("Honey", "Escape Rope", "Lure", "Coin Case", "Potion")),
+    ("emerald-us-f3ae0881", ("DEVON SCOPE", "NUGGET", "ULTRA BALL", "RED FLUTE"),
+     ("ESCAPE ROPE", "COIN CASE", "POTION", "BLACK FLUTE", "ITEMFINDER"))])
+def test_the_games_cannot_use_function_is_told_apart_in_each_roms_item_table(rom, no, yes):
+    from pipeline import paths
+    from pipeline.nuzlocke.lookups import Extracted
+    ex = make_exec(UseGame())
+    ex._items_cache = Extracted(paths.rom_dir(rom) / "extracted").items
+    got = {n: ex._cannot_use(ex._find_item(n)[0]) for n in no + yes}
+    assert got == {**dict.fromkeys(no, True), **dict.fromkeys(yes, False)}
+
+
+def test_a_rod_is_refused_before_any_press_and_points_to_fish(monkeypatch):
+    monkeypatch.setitem(ITEMS, 262, {"id": 262, "name": "OLD ROD", "pocket": "Items", "field_use": 2, "field_use_func": "0x3"})
+    g = UseGame(bag={0: [262]})
+    r = make_exec(g).use_item("Old Rod")
+    assert (r["status"], r["reason"]) == ("failed", "use_fish") and "fish" in r["hint"] and not g.log
+
+
 def test_status_cure_antidote():
     g = UseGame(bag={0: [43]})
     g.party[1]["status"] = 8

@@ -1123,6 +1123,12 @@ TOPICS: dict[str, dict] = {
                         "The Mach Bike with no slot gets on or off (SELECT when registered, else the bag's USE): "
                         "done/got_on or got_off read back from the bike bit; failed/bike_refused with the game's words; "
                         "failed/bike_state_unverified while the bit is not measured on this ROM (nothing pressed)."
+                        " Any other item the ROM gives no party target (most key items) needs no slot: done/used with "
+                        "`bag_changes` {item: {before, after}}; done/used_unverified when the bag did not change (the "
+                        "game's text in the hint says whether it worked); failed/not_closed when B did not close what "
+                        "it opened; failed/not_usable (nothing pressed) when the ROM gives it no field use."
+                        " A rod is refused (use_fish): call fish. An item that starts a wild battle (Honey) has "
+                        "find_encounter's rules: encounter_at_risk unless confirm=True, rule_blocked on a used area."
                         " An `evolution` event gives `from` and `to` as species names and `to_species` as the species id."
                         " A move-learn prompt (Rare Candy level-up, TM with four moves) is NOT answered: "
                         "interrupted/learn_move with the prompt text. An evolution that then asks to learn a move: "
@@ -1283,7 +1289,8 @@ TOPICS: dict[str, dict] = {
                     "without a price), not_in_bag (more than the bag holds). interrupted/menu_desync when the bag "
                     "cursor is not on that item (nothing sold, the shop closed with B): check `bag`, then call again;"
                     " interrupted/price_mismatch when the offer differs. Other failures as buy.",
-            "nickname": "The keyboard's character grids come from the ROM; every cursor move is read back from RAM (a"
+            "nickname": "A game whose own rules force nicknames opens the keyboard with no yes/no question: the tool "
+                        "before it stops at interrupted/naming_keyboard. The keyboard's character grids come from the ROM; every cursor move is read back from RAM (a"
                         " dropped press is re-planned), A is pressed only on the target cell, and the name buffer is "
                         "checked after every letter (a wrong one is deleted and retyped); then START and A on OK. "
                         "Refused before pressing: failed/not_on_keyboard, unsupported_character (the result lists the"
@@ -1526,7 +1533,7 @@ def rules_briefing(data: dict | None = None, label: str | None = None) -> list[s
     if r.nicknames_required or r.nicknames_unique:
         theme = (d.get("nicknames") or {}).get("theme")
         out.append("- " + " ".join(filter(None, [
-            "Every catch and gift gets a nickname: answer yes (`answer_prompt`, or `choose` out of battle), then `nickname`."
+            "Every catch and gift gets a nickname: answer yes (`answer_prompt`, or `choose` out of battle), then `nickname` (not asked: just `nickname`)."
             if r.nicknames_required else None,
             "No two Pokemon in the run share a name (the fallen included)." if r.nicknames_unique else None,
             f"Naming theme: {str(theme).strip()}" if theme else "No naming theme: pick a name that suits the Pokemon."])))

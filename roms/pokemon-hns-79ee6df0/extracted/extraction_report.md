@@ -13,17 +13,17 @@
 
 - battle_text: no single pool string of the table's reader has trainer_intro's placeholders ('B_TRAINER1_CLASS', 'B_TRAINER1_NAME'): its rule keeps the fallback
 - battle_text: no single pool string of the table's reader has two_trainers_intro's placeholders ('B_TRAINER1_CLASS', 'B_TRAINER1_NAME', 'B_TRAINER2_CLASS', 'B_TRAINER2_NAME'): its rule keeps the fallback
-- phrase field.weather_start.sunlight got bright 'The sunlight got bright!' is in no battle string of this ROM; nowhere in the ROM
-- phrase field.weather_start.a sandstorm brewed 'A sandstorm brewed!' is in no battle string of this ROM; nowhere in the ROM
-- phrase field.weather_start.mysterious air current is protecting 'A mysterious air current is\nprotecting Flying-type Pokémon!' is in no battle string of this ROM; nowhere in the ROM
-- phrase field.weather_continue.the sandstorm rages 'The sandstorm rages.' is in no battle string of this ROM; nowhere in the ROM
-- phrase field.weather_continue.it is raining 'It is raining.' is in no battle string of this ROM; nowhere in the ROM
-- phrase field.weather_continue.hail continues to fall 'Hail continues to fall.' is in no battle string of this ROM; nowhere in the ROM
-- phrase field.weather_suppressed.the effects of weather disappeared 'The effects of weather\ndisappeared.' is in no battle string of this ROM; nowhere in the ROM
-- phrase field.weather_end.extreme sunlight faded 'The extreme sunlight faded.' is in no battle string of this ROM; nowhere in the ROM
-- phrase field.terrain_start.electric current runs across 'An electric current runs across\nthe battlefield!' is in no battle string of this ROM; nowhere in the ROM
-- phrase field.terrain_start.mist swirled about 'Mist swirled about\nthe battlefield!' is in no battle string of this ROM; nowhere in the ROM
-- phrase field.terrain_end.the terrain returned to normal 'The terrain returned to\nnormal!' is in no battle string of this ROM; nowhere in the ROM
+- phrase field.weather_start.sunlight got bright: this ROM words it otherwise, in lines the field tracker reads
+- phrase field.weather_start.a sandstorm brewed: this ROM words it otherwise, in lines the field tracker reads
+- phrase field.weather_start.mysterious air current is protecting: this ROM words it otherwise, in lines the field tracker reads
+- phrase field.weather_continue.the sandstorm rages: this ROM words it otherwise, in lines the field tracker reads
+- phrase field.weather_continue.it is raining: this ROM words it otherwise, in lines the field tracker reads
+- phrase field.weather_continue.hail continues to fall: this ROM words it otherwise, in lines the field tracker reads
+- phrase field.weather_suppressed.the effects of weather disappeared: this ROM words it otherwise, in lines the field tracker reads
+- phrase field.weather_end.extreme sunlight faded: this ROM words it otherwise, in lines the field tracker reads
+- phrase field.terrain_start.electric current runs across: this ROM words it otherwise, in lines the field tracker reads
+- phrase field.terrain_start.mist swirled about: this ROM words it otherwise, in lines the field tracker reads
+- phrase field.terrain_end.the terrain returned to normal: this ROM words it otherwise, in lines the field tracker reads
 - phrase field.screen_start.reflect 'raised DEFENSE!' is in no battle string of this ROM; nowhere in the ROM
 - phrase field.screen_start.light screen 'raised SP. DEF!' is in no battle string of this ROM; nowhere in the ROM
 - phrase field.screen_start.party is covered by a veil 'party is covered\nby a veil!' is in no battle string of this ROM; nowhere in the ROM
