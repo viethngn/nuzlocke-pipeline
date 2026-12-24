@@ -734,16 +734,54 @@ def take_item(slot: int | str, reason: str | None = None) -> dict:
 
 @mcp.tool()
 def use_item(item: str, slot: int | str | None = None, move: int | None = None, allow_evolution: bool = True,
-             allow_over_cap: bool = False, reason: str | None = None, confirm: bool = False) -> dict:
-    """[act] Field only (in battle: battle_turn's item form). Use a bag item on the party Pokémon `slot` (nickname or party index counted from 0): medicine, candies, stones, PP items (`move`: the move slot), TMs/HMs. No party target: no `slot`, see `bag_changes`. `confirm`: for Honey, as find_encounter. Checked in RAM: done/used with `new_events` (level_up, evolution, tm_taught) and `qty`; failed/no_effect with the game's text. A move-learn prompt is not answered (interrupted/learn_move). `allow_evolution=False` stops a Rare Candy's evolution. A candy past the level cap is refused (rule_blocked; cap_unknown when the cap is unread) unless `allow_over_cap=True`. Refused for a dead Pokémon, an Egg, a banned item or one not in the bag. `resolved` names who `slot` went to. `reason` is logged. Details: help("field")"""
+             allow_over_cap: bool = False, reason: str | None = None, confirm: bool = False, count: int = 1) -> dict:
+    """[act] Field only (in battle: battle_turn's item form). Use a bag item on the party Pokémon `slot` (nickname or party index counted from 0): medicine, candies, stones, PP items (`move`: the move slot), TMs/HMs. No party target: `bag_changes`. `confirm`: for Honey, as find_encounter. Checked in RAM: done/used with `new_events` (level_up, evolution, tm_taught) and `qty`; failed/no_effect. A move-learn prompt is not answered (interrupted/learn_move). `allow_evolution=False` stops a Rare Candy's evolution. `count`: up to that many uses on `slot`; `used`, `stopped` (why). A candy past the level cap is refused (rule_blocked, cap_unknown) unless `allow_over_cap=True`. Refused: a dead Pokémon, an Egg, a banned item, one not in the bag. `resolved` names who `slot` went to. `reason` is logged. Details: help("field")"""
     vals, notes, bad = _by_name([("slot", slot, 1, f"{item} on ")] if slot is not None else [], _party_mons)
     if bad:
         return bad
     slot = vals[0] if vals else slot
+    if count < 1 or count > 1 and slot is None:
+        return {"status": "failed", "reason": "bad_count",
+                "hint": "count is 1 or more, and above 1 needs `slot` (an item used on one Pokémon); nothing pressed"}
     args = {"item": item, "slot": slot, "move": move, "allow_evolution": allow_evolution,
             "allow_over_cap": allow_over_cap, "reason": reason, "confirm": confirm}
-    return _noted(_shown(_play("use_item", args, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].use_item(
-        item, slot, move, allow_evolution=allow_evolution, allow_over_cap=allow_over_cap))))), notes)
+
+    def once() -> dict:
+        return _shown(_play("use_item", args, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].use_item(
+            item, slot, move, allow_evolution=allow_evolution, allow_over_cap=allow_over_cap)))))
+    return _noted(once() if count == 1 else _use_many(once, count), notes)
+
+
+def _use_many(once, count: int) -> dict:
+    """Up to ``count`` calls of ``once``, each a whole use_item goal (rules check, RAM checks and events of its own),
+    until one does not end done/used, evolves the Pokémon, uses up the item or could not be logged. The last result,
+    with every use's events, notes and steps, `qty` over all of them, `used` and `stopped` (None: all used)."""
+    used, steps, first, last, lists = 0, 0, None, None, {"new_events": [], "notes": [], "event_ids": []}
+    while True:
+        out = once()
+        q, ok = out.get("qty") or {}, (out.get("status"), out.get("reason")) == ("done", "used")
+        spent = bool(q) and q["after"] < q["before"]
+        used += ok or spent
+        steps += out.get("steps") or 0
+        first, last = first or q, q or last
+        for k, v in lists.items():
+            v += [x for x in out.get(k) or [] if k != "notes" or x not in v]
+        stopped = (out.get("reason") or "error" if not ok else None if used >= count
+                   else "evolution" if any(e.get("type") == "evolution" for e in out.get("new_events") or [])
+                   else "no_party_target" if not q else "item_gone" if q["after"] < 1
+                   else "record_error" if out.get("record_error") else "")
+        if stopped != "":
+            break
+    res = {**out, **lists, "steps": steps, "used": used, "count": count, "stopped": stopped}
+    if first:
+        res["qty"] = {"before": first["before"], "after": last["after"]}
+    if used > 1:
+        res.pop("item_event", None)          # one use's effect; every use has its own item_used in the log
+    if used and not ok and not spent:        # the uses before this one stand: its hint is about the next one alone
+        res["hint"] = f"used {used} of {count}, then the next use: {out.get('hint') or out.get('error') or stopped}"
+        if out.get("status") == "failed":
+            res["status"] = "interrupted"
+    return res
 
 
 @mcp.tool()

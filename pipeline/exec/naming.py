@@ -133,9 +133,13 @@ class NamingDriver(MenuDriver):
             if keys is None:
                 raise MenuError("menu_desync", f"{what}: no known path from cell {here} to {goal}")
             for k in keys:
-                self.tap(k, 30)
+                want = g.get(here, {}).get(k)
+                if k == SELECT:            # the page swap is animated and drops keys: the full wait
+                    self.tap(k, 30)
+                else:
+                    self.tap_until(k, lambda want=want: self.state() == want, 30)
                 nxt = self.state()
-                if nxt != g.get(here, {}).get(k):
+                if nxt != want:
                     break                      # a dropped press (or an unexpected jump): re-plan from where we are
                 here = nxt
         if self.state() != goal:

@@ -269,6 +269,12 @@ class MenuDriver:
                 self.c.advance(POLL_FRAMES)
         return False
 
+    def tap_until(self, key: str, pred, frames: int) -> None:
+        """``tap``, but the wait after the press ends as soon as ``pred`` reads true (at least ``frames`` when it never
+        does, so a press is not called dropped, and pressed again, any sooner than after ``tap``)."""
+        self.tap(key, 0)
+        self.wait(pred, -(-frames // POLL_FRAMES) + 1)
+
     def press_expect(self, key: str, pred, what: str, *, retry: bool = True) -> None:
         """Press ``key`` and wait for ``pred``; one retry if it was not reached (a dropped press)."""
         for attempt in range(2 if retry else 1):
@@ -344,8 +350,8 @@ class MenuDriver:
         for _ in range(n + 3):
             if cur == idx:
                 return
-            before = cur
-            self.tap("Down", 20)           # Down walks slots, CANCEL, then wraps to slot 1
+            before = cur                   # Down walks slots, CANCEL, then wraps to slot 1
+            self.tap_until("Down", lambda: self.c.read(addr, 1)[0] != before, 20)
             cur = self.c.read(addr, 1)[0]
             if cur == before:
                 self.tap("Down", 20)
@@ -373,6 +379,11 @@ class MenuDriver:
         """The screen name back_to_overworld reads ("overworld", "other" or a screen B closes)."""
         return self.screen()
 
+    def close_start(self) -> None:
+        """B on the start menu: it closes straight to the overworld, which reads at once. (What B opens from the other
+        screens still fades in after it reads, so those presses keep the fixed wait.)"""
+        self.tap_until("B", lambda: self.back_screen() == "overworld", self.BACK_FRAMES)
+
     def back_to_overworld(self) -> bool:
         """B (only B) until the overworld is unlocked and stable. B is never pressed on a screen this driver does
         not know (an evolution scene, say: B there cancels it); the loop waits for it to end instead."""
@@ -389,7 +400,7 @@ class MenuDriver:
                 if waited > 40:
                     return False
             elif i < self.BACK_LIMIT:
-                self.tap("B", self.BACK_FRAMES)
+                self.close_start() if sc == "start_menu" else self.tap("B", self.BACK_FRAMES)
             else:
                 return False
         return False
@@ -574,7 +585,7 @@ class MenuDriver:
             if pos == index:
                 return
             key = "Down" if pos < index else "Up"
-            self.tap(key, 20)
+            self.tap_until(key, lambda: self.bag_pos(pocket)[1] != pos, 20)
             if self.bag_pos(pocket)[1] == pos:
                 self.tap(key, 20)
                 if self.bag_pos(pocket)[1] == pos:

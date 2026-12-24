@@ -1147,6 +1147,8 @@ TOPICS: dict[str, dict] = {
                         " A rod is refused (use_fish): call fish. An item that starts a wild battle (Honey) has "
                         "find_encounter's rules: encounter_at_risk unless confirm=True, rule_blocked on a used area."
                         " An `evolution` event gives `from` and `to` as species names and `to_species` as the species id."
+                        " `count` uses up to that many on one Pokemon and stops at the first learn question, evolution, refusal "
+                        "or empty bag: `used` says how many, `stopped` why (null when all were used)."
                         " A move-learn prompt (Rare Candy level-up, TM with four moves) is NOT answered: "
                         "interrupted/learn_move with the prompt text. An evolution that then asks to learn a move: "
                         "interrupted/evolution_learn_move with `packet` and `move` (call learn_move), or "
