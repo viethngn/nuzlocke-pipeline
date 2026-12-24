@@ -12,7 +12,7 @@
         "pipeline.mcp_server"
       ],
       "env": {
-        "NUZ_ROM_ID": "seaglass-3.0-b9f4d332"
+        "NUZ_ROM_ID": "pokemon-hns-79ee6df0"
       }
     }
   }

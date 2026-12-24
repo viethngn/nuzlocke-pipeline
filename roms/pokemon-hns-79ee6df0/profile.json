@@ -32,8 +32,7 @@
       "evidence": [
         "BULBASAUR@0x087e667c IVYSAUR@+0x10c; entry = name - 0x2c; id 0 = entry - stride",
         "table size 1524 (highest id + 1), 1427 named species; blank names are unused ids",
-        "levelUpLearnset @0x98, evolutions @0xa4 (layout): 1427 named species, 0 failing the learnset / evolution structure check; Bulbasaur evolves EVO_LEVEL 1 at 16 into 2: True",
-        "teachableLearnset @0x9c: Torchic pointer to a 0xFFFF-ended move list mostly of TM/HM moves"
+        "levelUpLearnset @0x98, evolutions @0xa4 (layout): 1427 named species, 0 failing the learnset / evolution structure check; Bulbasaur evolves EVO_LEVEL 1 at 16 into 2: True"
       ],
       "fields": {
         "levelUpLearnset": 152,
@@ -1236,6 +1235,27 @@
       },
       "sell_bag_callback": 136385461,
       "sell_divisor": 2
+    },
+    "TextPrinter": {
+      "current_char": 0,
+      "next": 44,
+      "evidence": [
+        "engine layout text_printer"
+      ]
+    },
+    "Fishing": {
+      "task_func": 135601001,
+      "task_size": 40,
+      "tasks": 16,
+      "active": 4,
+      "step": 8,
+      "bite_steps": [
+        8,
+        9
+      ],
+      "evidence": [
+        "sFishingStateFuncs 0x08609580: its steps [6, 11, 13, 14] load the texts ['Oh! A bite!', \"A POK\u00e9MON's on the hook!\", 'Not even a nibble', 'It got away']"
+      ]
     }
   },
   "battle_signatures": {
@@ -1859,6 +1879,20 @@
       "size": 1,
       "evidence": [
         "u8 battler ids [1, 2, 3] over Right, Right (Right steps forward), the only one of 2 candidate(s): 0x020003AC, 0x03002FE1 its code names in the target picker of Body Slam (controller 0x0805BB79); 1.9.3 cursor order (0, 2, 3, 1) over the reachable battlers [2, 3, 1], starting on battler 1; 1 candidate(s): 0x03002FE1"
+      ]
+    },
+    "sFirstTextPrinter": {
+      "addr": "0x0203BFC0",
+      "size": 4,
+      "evidence": [
+        "a function the last fishing step 0x081520E1 calls loads it and follows nextPrinter (+0x2C)"
+      ]
+    },
+    "gTasks": {
+      "addr": "0x03006140",
+      "size": 640,
+      "evidence": [
+        "in the literal pools of Task_Fishing 0x08151B69 and of the code that starts it"
       ]
     }
   },

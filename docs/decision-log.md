@@ -5457,3 +5457,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** none of the three stops a run: encounters list day and night together, auto-run is a game option, and an Egg can be checked when one exists.
 - **Cost if wrong / revisit when:** at the first Egg of a run, look at the hatch screen by hand. `profile.verified` is still false: a person sets it.
 - **Refs:** roms/pokemon-hns-79ee6df0/.
+
+### D-605 · 2026-12-24 · Fishing on engines without `gTextPrinters` reads the fishing task and the live printers
+- **By:** claude (from the live Heart & Soul onboarding)
+- **Scope:** general, rom:pokemon-hns-79ee6df0
+- **Decision:** on an engine with listed text printers (expansion 1.15.2 on), `fish` reads the bite from the fishing task's step and the other messages from the printers in `sFirstTextPrinter`. `nuz tables` finds both in the ROM, all or nothing. Offsets and step numbers come from the generated engine layout. The cast window is 1500 polls (900 before).
+- **Why:** 1.15.2 has no printer array, and "Oh! A bite!" is drawn from the stack, so no printer ever holds it. A six-round Super Rod cast can show its last bite near frame 1390. Checked live with the Old Rod in both reel modes.
+- **Cost if wrong / revisit when:** a hack that rewords the four fishing texts or changes the steps leaves the entries pending; `fish` stays missing and onboarding stops at its doctor phase.
+- **Refs:** pipeline/exec/fishing.py, pipeline/rom/fishing_task.py, pipeline/cli.py, scripts/gen_engine_data.py.
