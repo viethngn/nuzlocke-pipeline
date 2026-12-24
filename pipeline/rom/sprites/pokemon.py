@@ -6,6 +6,7 @@ Seaglass `SpeciesInfo` (stride 0xD0) sprite pointers, found on the Torchic entry
   +0x68 palette   +0x6c paletteFemale   +0x70 shinyPalette  +0x74 shinyPaletteFemale (LZ77, 32 bytes)
   +0x78 iconSprite +0x7c iconSpriteFemale (uncompressed 4bpp, 32x64 = two 32x32 frames)
   +0x86 iconPalIndex (low 3 bits) -> shared icon palette table (0x50 is bodyColor, not the icon palette).
+expansion 1.15.2 (`tables.from_layout`): the offsets are the layout's, pics are smol and palettes plain u16s.
 The icon palette table is the `SpritePalette {ptr, tag}` array with tags 0xDAC0..0xDAC5.
 """
 from __future__ import annotations
@@ -28,6 +29,11 @@ ICON_TAG0 = 0xDAC0
 _LAYOUT = {"frontPic": 0, "frontPicFemale": 4, "backPic": 8, "backPicFemale": 12, "palette": 16,
            "paletteFemale": 20, "shinyPalette": 24, "shinyPaletteFemale": 28, "iconSprite": 32,
            "iconSpriteFemale": 36}
+# the same fields -> layout species key
+_LAYOUT_KEYS = {"frontPic": "front_pic", "frontPicFemale": "front_pic_female", "backPic": "back_pic",
+                "backPicFemale": "back_pic_female", "palette": "palette", "paletteFemale": "palette_female",
+                "shinyPalette": "shiny_palette", "shinyPaletteFemale": "shiny_palette_female",
+                "iconSprite": "icon_sprite", "iconSpriteFemale": "icon_sprite_female"}
 
 
 def _lz(rom, p: int):
@@ -163,13 +169,18 @@ def export_pokemon(rom, tables, out_dir: Path) -> dict:
         if ip:
             rt["icon_palettes"] = ip
     pal_addrs = (rt.get("icon_palettes") or {}).get("palettes", [])
-    if "frontPic" not in (sp.get("fields") or {}):
+    from_layout = getattr(tables, "from_layout", False)
+    if not from_layout and "frontPic" not in (sp.get("fields") or {}):
         found = find_sprite_fields(rom, tables, len(pal_addrs) or None,
                                    (rt.get("icon_palettes") or {}).get("addr"))
         if found:
             sp.setdefault("fields", {}).update(found["fields"])
             sp.setdefault("evidence", []).extend(found["evidence"])
     f = sp.get("fields") or {}
+    if from_layout:
+        S = tables._L["species"]
+        f = {name: S[key] for name, key in _LAYOUT_KEYS.items()}
+        f["iconPalIndex"] = S["icon_pal_index"][0]      # iconPalIndex:3 starts its byte (include/pokemon.h)
     addr, stride, count = tables._t("species")
     icon_pals = []
     for p in pal_addrs:
@@ -202,7 +213,10 @@ def export_pokemon(rom, tables, out_dir: Path) -> dict:
             p = ptr(field)
             if not p:
                 return None
-            d = _lz(rom, p)
+            try:
+                d = gfx.palette_bytes_at(rom, p, from_layout)
+            except ValueError:
+                d = None
             if d is None or len(d) < 32:
                 bad(part, f"palette at 0x{p:08X} did not decompress to 32 bytes")
                 return None
@@ -214,7 +228,7 @@ def export_pokemon(rom, tables, out_dir: Path) -> dict:
                 return None
             d = _lz(rom, p)
             if d is None:
-                bad(part, f"pointer 0x{p:08X} is not a decodable LZ77 block")
+                bad(part, f"pointer 0x{p:08X} is not a decodable compressed block")
                 return None
             if len(d) == 0 or len(d) % FRAME_BYTES:
                 bad(part, f"{len(d)} bytes is not a whole number of 64x64 frames")

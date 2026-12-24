@@ -1,0 +1,42 @@
+{
+ "note": "written by nuz onboard --auto from the profile and its engine data: flag_bases.system_flags (the Pok\u00e9mon received flag) set, badge_flags clear (a save after the intro, before any badge)",
+ "set": [
+  2192
+ ],
+ "clear": [
+  2176,
+  2177,
+  2178,
+  2179,
+  2180,
+  2181,
+  2182,
+  2183,
+  2184,
+  2185,
+  2186,
+  2187,
+  2188,
+  2189,
+  2190,
+  2191
+ ],
+ "badge_flags": [
+  2176,
+  2177,
+  2178,
+  2179,
+  2180,
+  2181,
+  2182,
+  2183,
+  2184,
+  2185,
+  2186,
+  2187,
+  2188,
+  2189,
+  2190,
+  2191
+ ]
+}

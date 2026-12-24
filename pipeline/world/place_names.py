@@ -25,12 +25,12 @@ HUB_MIN = 3        # a town map with no map connections (Sootopolis) is the one 
 # building's door is as near (a tie names none); a town or route sign is left out by its name (sign_name)
 SIGN_REACH = 6
 SIGN_WORDS = 4     # a name is a few words; a longer first line is a sentence
-SENTENCE_MARKS = set("!?,;:\"“”")
+SENTENCE_MARKS = set("!?,;:\"“”↑↓←→")     # an arrow points at another place
 
 
 def sign_name(text: str, sections: set[str]) -> str | None:
     """A sign's first line as a building name, or None when it does not read like one: more than SIGN_WORDS words, a
-    sentence mark or quote, a lower-case start (the rest of a sentence), an undecodable character, or a map section's
+    sentence mark, quote or arrow, a lower-case start (the rest of a sentence), an undecodable character, or a map section's
     name (a town or route sign), or one that names a section past its start (a direction: "TO ROUTE 105"; "<Town>
     Game Corner" stays). A word in capitals is title-cased ("POKéMON" -> "Pokémon"); other words stay."""
     words = text.split()

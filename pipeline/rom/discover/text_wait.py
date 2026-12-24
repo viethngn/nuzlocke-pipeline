@@ -20,8 +20,9 @@ from __future__ import annotations
 
 import struct
 
-from pipeline.battle.screen import (PRINTER_ACTIVE, PRINTER_SIZE, PRINTER_STATE, PRINTER_WINDOW, PROMPT_KINDS, TEXT_WAIT,
-                                    flat, printer_paging)
+from pipeline.battle.screen import (PRINTER_ACTIVE, PRINTER_SIZE, PRINTER_STATE, PRINTER_WINDOW, TEXT_WAIT, flat,
+                                    printer_paging)
+from pipeline.battle.texts import PROMPTS, load_texts
 from pipeline.emu.client import EmuClient
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.discover.core import Ask, Found
@@ -88,7 +89,7 @@ def step_battle_text_wait(c: EmuClient, ask: Ask, out: Found, rom: RomImage | No
         proof = f"'Yes/No' printed to window {box[0][PRINTER_WINDOW]}" if box else None
     else:
         proof = f"battle script {kind} box open" if kind else None
-    known = any(pat in shown for pat, _ in PROMPT_KINDS)
+    known = load_texts(getattr(profile, "rom_id", None)).any([k for k, _ in PROMPTS], shown)
     if cb != bat or fn != yes_no or not known or proof is None:
         out.pending[TEXT_WAIT] = (f"yes/no box not proven open: callback2 0x{cb:08X}, controller 0x{fn:08X}, text "
                                   f"{shown[:50]!r}, battle script box {kind!r}, printers {[_desc(p) for p in ps]}; "

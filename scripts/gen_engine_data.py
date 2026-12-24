@@ -38,7 +38,7 @@ HEADERS = ("global.h", "pokemon.h", "move.h", "item.h", "data.h", "wild_encounte
            "battle_message.h", "fpmath.h", "constants/expansion.h", "constants/flags.h", "constants/rtc.h",
            "constants/battle_string_ids.h", "constants/battle_script_commands.h", "constants/battle_move_effects.h",
            "constants/hold_effects.h", "constants/item.h", "constants/difficulty.h", "field_move.h",
-           "constants/metatile_behaviors.h", "fieldmap.h")
+           "constants/metatile_behaviors.h", "fieldmap.h", "text.h", "task.h")
 
 
 def _sz(st: str, f: str) -> str:
@@ -52,7 +52,11 @@ STRUCTS: dict[str, tuple[str, dict[str, str], dict[str, str]]] = {
         "base_stats": "baseHP", "types": "types", "catch_rate": "catchRate", "exp_yield": "expYield",
         "gender_ratio": "genderRatio", "growth_rate": "growthRate", "abilities": "abilities", "name": "speciesName",
         "level_up_learnset": "levelUpLearnset", "teachable_learnset": "teachableLearnset",
-        "evolutions": "evolutions"},
+        "evolutions": "evolutions", "front_pic": "frontPic", "back_pic": "backPic", "palette": "palette",
+        "shiny_palette": "shinyPalette", "icon_sprite": "iconSprite", "front_pic_female": "frontPicFemale",
+        "back_pic_female": "backPicFemale", "palette_female": "paletteFemale",
+        "shiny_palette_female": "shinyPaletteFemale", "icon_sprite_female": "iconSpriteFemale",
+        "icon_pal_index": "iconPalIndex"},
         {"abilities_count": "NUM_ABILITY_SLOTS", "abilities_width": _sz("SpeciesInfo", "abilities[0]"),
          "name_len": _sz("SpeciesInfo", "speciesName")}),
     "move": ("MoveInfo", {
@@ -108,6 +112,8 @@ STRUCTS: dict[str, tuple[str, dict[str, str], dict[str, str]]] = {
     "save_block1": ("SaveBlock1", {
         "pos": "pos", "location": "location", "player_party_count": "playerPartyCount",
         "player_party": "playerParty", "money": "money", "bag": "bag", "flags": "flags", "vars": "vars"}, {}),
+    "text_printer": ("TextPrinter", {"current_char": "printerTemplate.currentChar", "next": "nextPrinter"}, {}),
+    "task": ("Task", {"func": "func", "is_active": "isActive", "data": "data"}, {"count": "NUM_TASKS"}),
 }
 # system_flags is FLAG_SYS_POKEMON_GET, as profile.mechanics.flag_bases.system_flags is (set before the starter)
 MECHANICS = {"badge01_flag": "FLAG_BADGE01_GET", "num_badges": "NUM_BADGES",
@@ -401,6 +407,7 @@ def generate(src: Path, game: str) -> tuple[str, str, dict, dict[str, dict]]:
         structs["volatiles"] = {"size": p.values({"s": "sizeof(struct Volatiles)"})["s"],
                                 **p.fields("Volatiles", {n: n for n in p.members("Volatiles")})}
         structs["map_layout"] = map_layout(p, (src / "src/fieldmap.c").read_text())
+        structs["fishing"] = fishing_steps((src / "src/fishing.c").read_text())
         # a config switch the tree does not have (upstream has no I_COMBINE_BAG_POCKETS) is left out
         mechanics = p.values({k: n for k, n in MECHANICS.items() if n in p.defines})
         items = set(p.enum("Item"))
@@ -475,6 +482,16 @@ def map_layout(p: Probe, fieldmap_c: str) -> dict:
             r"if\s*\((\w+)(?:\s*==\s*(\w+))?\)\s*return\s*\(attributes\s*&\s*sMetatileAttrMasks\[", body.group(1))):
         out["u32_attributes_version"] = p.values({"v": m.group(2)})["v"] if m.group(2) else 1
     return out
+
+
+# src/fishing.c task steps the pipeline reads: the ones that print a message, the two that wait for A on the bite, the last
+FISHING_STEPS = ("got_bite", "wait_for_a", "a_press_no_minigame", "mon_on_hook", "not_even_nibble", "got_away", "end_no_mon")
+
+
+def fishing_steps(fishing_c: str) -> dict:
+    """{step: its number in src/fishing.c's unnamed step enum (the index into sFishingStateFuncs)}."""
+    names = re.findall(r"FISHING_(\w+)", re.search(r"enum\s*\{\s*(FISHING_INIT\b.*?)\}", fishing_c, re.S).group(1))
+    return {s: names.index(s.upper()) for s in FISHING_STEPS}
 
 
 def _snake(name: str) -> str:

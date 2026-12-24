@@ -13,7 +13,7 @@ import traceback
 from contextvars import ContextVar
 
 from pipeline.nuzlocke.engine import BATTLE_TOOLS, PC_TOOLS, _mons, party_whole
-from pipeline.nuzlocke.ledger import mon_key
+from pipeline.nuzlocke.ledger import SHED_BIT, mon_key
 from pipeline.nuzlocke.rules import badge_count
 from pipeline.run.cast import CAST_TYPES, fold_cast, write_cast
 from pipeline.run.events import EventLog
@@ -558,6 +558,8 @@ class Recorder:
         only one of two), from at most two lines before it. From the ROM's template: the fewest lines, ending on this
         one, that the whole template matches, its class and name placeholders giving each trainer."""
         lines = _lines(out.get("text") or out.get("hint"))
+        if m := self.texts.match("challenged_by", " ".join(lines)):     # "You are challenged by X and Y!"
+            return [n.strip() for n in m[1].split(" and ")]
         for k, ln in enumerate(lines):
             for key in ("trainer_intro", "two_trainers_intro"):
                 if self.texts.basis(key) == "rom" and (names := self._intro_rom(key, lines[max(0, k - 2):k + 1])):
@@ -1257,14 +1259,21 @@ class Recorder:
         text = "" if before.mode in field and (ended or after.mode == "battle") else self._last_text().lower()
         # an unreadable slot (now, or at the start) may be alive or be the "new" mon: lost/caught need the whole party
         whole = party_whole(end) and not bd.get("party_unreadable")
-        if not partner and whole and party and all(m.hp <= 0 for m in party):
+        # a game with its own Nuzlocke mode boxes the fallen as the battle ends, and after a loss puts another in the party
+        gone = known - {m.personality for m in party}
+        none_left = bool(gone) and not any(
+            m.personality in known and m.hp > 0 and not getattr(m, "is_egg", False) for m in party)
+        emptied = none_left and self.engine is not None and gone <= {m.personality for m in self.engine.boxed_fallen()} | {k & (SHED_BIT - 1) for k in self.engine.ledger.dead}
+        if not partner and whole and (emptied or (party and all(m.hp <= 0 for m in party))):
             outcome = "lost"
-        elif not partner and whole and any(m.personality not in known for m in party) and known:
+        elif not partner and whole and not none_left and any(m.personality not in known for m in party) and known:
             outcome = "caught"
         elif self._ball_caught:
             outcome = "caught"   # the ball worked: a full party sends it to the PC, so no new party member shows it
         elif self.texts.any(LOST, text):
             outcome = None if partner else "lost"
+        elif not partner and whole and none_left:
+            outcome = None       # the boxes do not show them fallen (or are unread): the new one is no proof of a catch
         elif self.texts.match("got_away", text):
             outcome = "ran"
         elif self._kos and (bd.get("kind") == "wild" or (bd.get("opponent") and self._kos >= len(bd["opponent"]))

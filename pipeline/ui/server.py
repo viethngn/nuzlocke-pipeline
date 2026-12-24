@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from pipeline.paths import REPO, ROMS
+from pipeline.run.context import story_title
 from pipeline.ui import episode
 from pipeline.ui.icons import trim_icon
 from pipeline.ui.obs import AutoStop
@@ -62,7 +63,8 @@ def create_app(rom_id: str, run_id: str, *, replay: bool = False, speed: float =
     run_json = json.loads((run_dir / "run.json").read_text()) if (run_dir / "run.json").exists() else {}
     stopper = (stopper or AutoStop()) if auto_stop and not replay else None  # never in replay
 
-    s = {"view": new_view(run_json, sp), "ep": episode.new_episode(), "sent": None}
+    title = story_title(rom, run_json.get("story", ""))
+    s = {"view": new_view(run_json, sp, title), "ep": episode.new_episode(), "sent": None}
     clients: set[WebSocket] = set()
 
     def reduce(ev: dict, now: float, live_started: bool) -> None:

@@ -317,3 +317,35 @@ def test_the_reads_weather_holds_whichever_tracker_exports_first():
     t.ram_weather("rain", True)
     c.export()                                       # ConditionsTracker.export exports the field too
     assert t.export()["weather_may_be"] == []
+
+
+def test_the_other_wording_of_weather_terrain_and_screens_sets_the_same_state():
+    for line, weather in (("It's raining!", "rain"), ("It's hailing!", "hail"), ("It's snowing!", "snow"),
+                          ("The hail is crashing down!", "hail"),
+                          ("Mysterious strong winds are protecting Flying-type Pokémon!", "strong_winds")):
+        assert feed(FieldTracker(), line)["weather"] == weather, line
+    assert feed(FieldTracker(), "Mist swirled around the battlefield!")["terrain"] == "misty"
+    assert feed(FieldTracker(), "The effects of the weather disappeared.")["weather_suppressed"]
+    out = feed(FieldTracker(), "Reflect made your team stronger against physical moves!",
+               "Light Screen made the opposing team stronger against special moves!",
+               "The opposing team cloaked itself in a mystical veil!")
+    assert out["side"] == {"you": {"reflect": True}, "foe": {"light_screen": True, "safeguard": True}}
+    assert out["counters"]["side"]["you"]["reflect"] == {"elapsed": 0, "lasts": "5 or 8"}
+
+
+def test_names_and_moves_with_the_new_wordings_words_set_nothing():
+    out = feed(FieldTracker(), "Your Kelpie used Reflect!", "The opposing Reflect made a substitute!", "Mist is confused!",
+               "The opposing Kelpie used Light Screen!", "Snowing used Mist!", "You encountered a wild Hail!")
+    assert out["weather"] is None and out["terrain"] is None and out["side"] == {"you": {}, "foe": {}}
+
+
+def test_a_terrain_already_up_replaces_another_and_keeps_its_own_count():
+    t = FieldTracker()
+    assert feed(t, "Grass grew to cover the battlefield!")["terrain"] == "grassy"
+    t.end_turn()
+    out = feed(t, "The battlefield is covered with grass!")
+    assert (out["terrain"], out["counters"]["terrain"]) == ("grassy", {"elapsed": 1, "lasts": "5 or 8"})
+    out = feed(t, "Mist swirls around the battlefield!")
+    assert (out["terrain"], out["counters"]["terrain"]) == ("misty", {"elapsed": None, "lasts": "unknown"})
+    assert feed(t, "The grass disappeared from the battlefield.")["terrain"] == "misty"      # the old one's end
+    assert feed(t, "The mist disappeared from the battlefield.")["terrain"] is None

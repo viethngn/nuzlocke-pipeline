@@ -1,4 +1,4 @@
-"""GBA graphics primitives: LZ77, 4bpp tiles, BGR555 palettes, PNG writing."""
+"""GBA graphics primitives: LZ77 and smol decompression, 4bpp tiles, BGR555 palettes, PNG writing."""
 from __future__ import annotations
 
 import struct
@@ -42,15 +42,130 @@ def lz77_decompress(data: bytes) -> bytes:
     return bytes(out[:size])
 
 
+def _tans_table(freqs: bytes) -> list[tuple[int, int, int, int]]:
+    """64 states -> (symbol, next state base, bits to read, their mask) from 12 bytes of packed symbol frequencies
+    (src/decompress.c UnpackFrequencies, sYkTemplate, BuildDecompressionTable)."""
+    words = struct.unpack("<3I", freqs)
+    f = [w >> (6 * i) & 0x3F for w in words for i in range(5)]
+    f.append(sum((w >> 30) << (2 * i) for i, w in enumerate(words)))
+    if sum(f) != 64:
+        raise ValueError("smol symbol frequencies do not fill the 64 states")
+    out = []
+    for sym, n in enumerate(f):
+        for x in range(n, 2 * n):
+            k = 7 - x.bit_length()
+            out.append((sym, (x << k) - 64, k, (1 << k) - 1))
+    return out
+
+
+def smol_decompress(data: bytes) -> bytes:
+    """Decompress a pokeemerald-expansion "smol" block (1.15.2 include/decompress.h struct SmolHeader; the encoder is
+    tools/compresSmol). Raises ValueError if malformed.
+
+    Header: mode:4 imageSize:14 (in 4-byte units) symSize:14 | initialState:6 bitstreamSize:13 (words) loSize:13.
+    Then the tANS frequencies (12 bytes per coded stream, lo first), the bitstream both coded streams share, and
+    whichever stream is stored plain (symbols first). `lo` holds the copy instructions, `sym` the u16 literals.
+    """
+    if len(data) < 8:
+        raise ValueError("smol data truncated")
+    w0, w1 = struct.unpack_from("<II", data)
+    mode, size, n_sym = w0 & 15, (w0 >> 4 & 0x3FFF) * 4, w0 >> 18
+    state, n_bits, n_lo = w1 & 63, (w1 >> 6 & 0x1FFF) * 4, w1 >> 19
+    if not 1 <= mode <= 6 or not n_sym or not n_lo:
+        raise ValueError("not a smol block")
+    lo_coded, sym_coded, delta = mode in (4, 5, 6), mode in (2, 3, 5, 6), mode in (3, 6)
+    bits_at = 8 + 12 * (lo_coded + sym_coded)
+    plain_at = bits_at + (n_bits if mode != 1 else 0)
+    if len(data) < plain_at + (0 if sym_coded else 2 * n_sym) + (0 if lo_coded else n_lo):
+        raise ValueError("smol data truncated")
+    bits = have = 0
+
+    def coded(freqs_at: int, n_bytes: int, delta: bool) -> bytes:
+        """The next `n_bytes` of the bitstream, low nibble first; the state and bit position run on between streams."""
+        nonlocal state, bits, have, bits_at
+        table = _tans_table(data[freqs_at:freqs_at + 12])
+        nibbles, prev = bytearray(), 0
+        for _ in range(2 * n_bytes):
+            sym, base, k, mask = table[state]
+            if have < k:
+                bits |= int.from_bytes(data[bits_at:bits_at + 4], "little") << have
+                have += 32
+                bits_at += 4
+            state = base + (bits & mask)
+            bits >>= k
+            have -= k
+            if delta:
+                sym = prev = (prev + sym) & 15
+            nibbles.append(sym)
+        # the state after the very last symbol is never used, so the encoder may leave its bits out
+        if 8 * bits_at - have - k > 8 * plain_at:
+            raise ValueError("smol bitstream truncated")
+        return bytes(a | b << 4 for a, b in zip(nibbles[::2], nibbles[1::2]))
+
+    lo = coded(8, n_lo, False) if lo_coded else None
+    sym = coded(20 if lo_coded else 8, 2 * n_sym, delta) if sym_coded else None
+    if sym is None:
+        sym = data[plain_at:plain_at + 2 * n_sym]
+        plain_at += 2 * n_sym
+    if lo is None:
+        lo = data[plain_at:plain_at + n_lo]
+
+    # DecodeInstructions: (length, offset) pairs, each one byte or two (bit 7 of the first: the second holds bits 7+)
+    out, pos, at = bytearray(), 0, 0
+
+    def number() -> int:
+        nonlocal pos
+        n = 2 if pos < n_lo and lo[pos] & 0x80 else 1
+        if pos + n > n_lo:
+            raise ValueError("smol instructions truncated")
+        v = lo[pos] & 0x7F | (lo[pos + 1] << 7 if n == 2 else 0)
+        pos += n
+        return v
+
+    while pos < n_lo:
+        length, offset = number(), number()
+        lits = 2 * (1 if length else offset)      # no length: `offset` literals; else one literal, then the copy
+        if at + lits > len(sym):
+            raise ValueError("smol literals truncated")
+        out += sym[at:at + lits]
+        at += lits
+        if length:
+            if not 0 < 2 * offset <= len(out):
+                raise ValueError("smol back-reference before start of output")
+            run = out[-2 * offset:]
+            out += (run * (length // offset + 1))[:2 * length]
+        if len(out) > size:
+            break
+    if len(out) != size:
+        raise ValueError("smol data does not fill its image size")
+    return bytes(out)
+
+
 def decompress_at(rom: RomImage, addr: int) -> bytes:
-    """Decompress the LZ77 block at bus address `addr`. Raises ValueError on any failure."""
+    """Decompress the block at bus address `addr`: LZ77, or smol by the header's mode nibble as the engine does
+    (src/decompress.c DecompressDataWithHeaderWram). Raises ValueError on any failure."""
     try:
         head = rom.bytes_at(addr, 4)
+        if 1 <= head[0] & 15 <= 6:
+            w0, w1 = struct.unpack("<II", rom.bytes_at(addr, 8))
+            # at most: header, both frequency tables, the bitstream and both streams plain
+            want = 32 + 4 * (w1 >> 6 & 0x1FFF) + 2 * (w0 >> 18) + (w1 >> 19)
+            return smol_decompress(rom.bytes_at(addr, min(want, len(rom) - (addr - ROM_BASE))))
         size = head[1] | (head[2] << 8) | (head[3] << 16)
         # worst case: every byte literal plus one flag byte per 8 items
         want = 4 + size + (size + 7) // 8 + 1
         avail = len(rom) - (addr - ROM_BASE)
         return lz77_decompress(rom.bytes_at(addr, min(want, avail)))
+    except RomError as e:
+        raise ValueError(str(e)) from e
+
+
+def palette_bytes_at(rom: RomImage, addr: int, raw: bool) -> bytes:
+    """The palette's bytes at `addr`: compressed, or (`raw`) 16 plain colours. Raises ValueError on any failure."""
+    if not raw:
+        return decompress_at(rom, addr)
+    try:
+        return rom.bytes_at(addr, 32)
     except RomError as e:
         raise ValueError(str(e)) from e
 

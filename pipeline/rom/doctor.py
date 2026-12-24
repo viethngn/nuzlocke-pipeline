@@ -15,6 +15,7 @@ from pipeline import paths
 from pipeline.battle.catch import BAG_SYMBOLS
 from pipeline.battle.switch import NEEDS_SYMBOLS as SWITCH_SYMBOLS
 from pipeline.rom.engine import play_mismatch
+from pipeline.rom.fishing_task import printer_list
 from pipeline.rom.profile import load_profile
 
 CORE = ["symbol:gSaveBlock1Ptr", "symbol:sb1.pos", "symbol:sb1.location", "symbol:gPlayerParty",
@@ -49,7 +50,9 @@ MART_NEED = ["mode:mart_list", "mode:bag", "symbol:sMartInfo.itemList", "layout:
              "symbol:sb1.money", "symbol:sb2.encryptionKey", "layout:FieldMenus.field_bag_callback"] + [
     f"layout:Mart.{k}" for k in ("menu_table", "menu", "sell_bag_callback", "sell_divisor")]   # what MartDriver.check requires
 NAMING_NEED = ["mode:naming_screen", "symbol:sNamingCursor", "layout:NamingScreen"]
-# fish reads the bite text only from gTextPrinters (D-124: recorded by hand, no discover step yet)
+# fish reads the bite text only from gTextPrinters (D-124: recorded by hand, no discover step yet), or, on an engine whose
+# printers are a linked list, from what `nuz tables` finds in the ROM (LISTED_PRINTERS, rom/fishing_task.py)
+LISTED_PRINTERS = ["symbol:sFirstTextPrinter", "layout:TextPrinter", "symbol:gTasks", "layout:Fishing"]
 FISH_NEED = (CORE + MAP + DIALOGUE + MENUS + ["symbol:gStringVar4", "symbol:gBagPosition", "symbol:gBagPosition.pocket",
                                               "mode:field_bag", "layout:Bag", "extracted:items", "symbol:gSaveBlock2Ptr",
                                               "symbol:sb2.encryptionKey", "symbol:gTextPrinters"])
@@ -182,7 +185,8 @@ LIVE_PARTIAL = {
     "battle_turn": "moves, switches, run and advance verified live; {\"item\": ...} (bag, in-battle party menu, the refusal "
                    "text via gTextPrinters) is unit-tested only",
     "fish": "verified live with an Old Rod at the Route 102 pond (no_bite twice, a bite -> A on 'A POKéMON's on the hook!' -> wild Magikarp/Goldeen "
-            "with the encounter method 'rod'); the text comes from the text printers (gTextPrinters), recorded by hand; Good/Super Rod untested",
+            "with the encounter method 'rod'); the text comes from the text printers (gTextPrinters), recorded by hand; Good/Super Rod untested; "
+            "on a ROM with listed printers (sFirstTextPrinter) no cast ran live yet",
     "use_repel": "verified live (Repel: bag 1 -> 0, repel_used event); the repel step counter in RAM was not located",
     "learn_move": "the field's TM / Rare Candy question verified live (Facade replaced Growl via field_learn_move, forget cursor read back); "
                   "the battle's 'Delete a move?' path verified live (Bite replaced Growl after a grind)",
@@ -345,7 +349,7 @@ def diagnose(rom_id: str, tools: list[str] | None = None) -> dict:
                 step = step_writing(key.split(":", 1)[1])
                 r["fix"] = {"command": f"nuz extract {rom_id}" + (f" --only {step}" if step else ""),
                             "when": "anytime (reads the ROM)"}
-            elif key.startswith("table:"):
+            elif key.startswith("table:") or key in LISTED_PRINTERS:
                 r["fix"] = {"command": f"nuz tables {rom_id}", "when": "anytime (reads the ROM)"}
             elif key in PRODUCERS:
                 step, when = PRODUCERS[key]
@@ -355,9 +359,13 @@ def diagnose(rom_id: str, tools: list[str] | None = None) -> dict:
 
     from pipeline.rom.extract.story import time_of_day
     timed = time_of_day(profile) is not None
+    listed = "gTextPrinters" not in profile.symbols and ("sFirstTextPrinter" in profile.symbols or printer_list(profile))
     for t in names:
         req, opt = TOOL_NEEDS.get(t, ([], []))
         opt = opt + ["symbol:gLocalTime"] if timed and t in CLOCK_TOOLS else opt
+        if listed and t in ("fish", "find_encounter"):
+            req, opt = ([n for k in ks for n in (LISTED_PRINTERS if k == "symbol:gTextPrinters" else [k])]
+                        for ks in (req, opt))
         rrows, orows = [row(k) for k in dict.fromkeys(req)], [row(k) for k in dict.fromkeys(opt)]
         miss = [r["need"] for r in rrows if not r["present"]]
         status = "ready" if not miss else "missing"

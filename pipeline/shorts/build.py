@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from pipeline.paths import REPO, ROMS
+from pipeline.run.context import story_title
 from pipeline.shorts import page
 from pipeline.shorts.timeline import clip_frames
 from pipeline.ui.icons import trim_icon
@@ -122,8 +123,9 @@ def make_short(rom_id: str, run_id: str, recording: Path, start: float, length: 
     sjson = extracted / "sprites" / "sprites.json"
     species = species_lookup(sjson) if sjson.exists() else (lambda sid: (f"#{sid}", None))
     run_json = run_dir / "run.json"
-    frames = clip_frames(events, json.loads(run_json.read_text()) if run_json.exists() else {}, species,
-                         clock + start, length)
+    run = json.loads(run_json.read_text()) if run_json.exists() else {}
+    run["story"] = story_title(rom, run.get("story", "")) or run.get("story", "")
+    frames = clip_frames(events, run, species, clock + start, length)
 
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=f".{name}-", dir=out) as tmp:

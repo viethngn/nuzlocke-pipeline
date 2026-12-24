@@ -1,11 +1,15 @@
 """`--only battle_doubles` against the scripted four-battler fake (never the emulator)."""
 
+import struct
 from types import SimpleNamespace as NS
+
+import pytest
 
 from pipeline.battle.seats import MOVE_TARGET as T
 from pipeline.rom import doctor
 from pipeline.rom.discover.core import Found
 from pipeline.rom.discover.doubles import find_target_cursor, step_battle_doubles
+from pipeline.world.rom_image import ROM_BASE, RomImage
 from tests.helpers.fake_battle import (
     ACURS, PSEL, SHOW, SHOWF, TCUR, TGT, FakeBattle, FakeTables, bmon, make_profile,
 )
@@ -59,15 +63,35 @@ def nodes(moves, **over):
     return n
 
 
-def run(moves=(TACKLE, GROWL, HAZE), *, start="act", double=True, **over):
+COPY = TCUR + 0x100
+
+
+class CopyFake(SnapFake):
+    """A second byte that follows the picker's cursor."""
+
+    def _mem(self):
+        return {**super()._mem(), COPY: bytes([self.vals["tgt"]])}
+
+
+def picker_rom(*named):
+    """The picker controller at TGT: one `ldr r0, =<address>` per name, then bx lr."""
+    rom, at = bytearray(0x60000), (TGT & ~1) - ROM_BASE
+    for i, a in enumerate(named):
+        struct.pack_into("<H", rom, at + 2 * i, 0x4800 | (0x20 + 4 * i - (2 * i + 4 & ~3)) // 4)
+        struct.pack_into("<I", rom, at + 0x20 + 4 * i, a)
+    struct.pack_into("<HH", rom, at + 2 * len(named), 0x4770, 0xB500)
+    return RomImage.from_bytes(bytes(rom))
+
+
+def run(moves=(TACKLE, GROWL, HAZE), *, start="act", double=True, fake=SnapFake, tables=None, **over):
     p = make_profile(known=("over", "battle", "party"))
     out = Found(symbols=dict(p.symbols), mode_signatures=dict(p.mode_signatures), layouts=dict(p.layouts),
                 battle_signatures=dict(p.battle_signatures))
-    f = SnapFake(nodes(list(moves), **over), start, trainer=True, double=double,
+    f = fake(nodes(list(moves), **over), start, trainer=True, double=double,
                  player=bmon(moves=tuple(moves) + (0,) * (4 - len(moves)), pp=(10,) * len(moves) + (0,) * (4 - len(moves))),
                  ally=bmon(personality=0x22), foe2=bmon(263, name="Foe2", personality=0x33))
     asked = []
-    ok = step_battle_doubles(f, lambda q: asked.append(q) or "", out, Tables())
+    ok = step_battle_doubles(f, lambda q: asked.append(q) or "", out, tables or Tables())
     assert asked
     return ok, out, f
 
@@ -129,6 +153,26 @@ def test_find_target_cursor():
     snaps = [{0x100: bytes([9, 1, 1])}, {0x100: bytes([9, 2, 3])}, {0x100: bytes([9, 3, 2])}]
     assert find_target_cursor(snaps, [1, 2, 3]) == [0x101]
     assert find_target_cursor(snaps, [1, 3, 2]) == [0x102]
+
+
+@pytest.mark.parametrize("named, kept", [((TCUR,), TCUR), ((COPY,), COPY), ((TCUR, COPY), None), ((), None)])
+def test_a_cursor_tie_is_settled_only_by_the_one_address_the_pickers_code_names(named, kept):
+    t = Tables()
+    t.rom = picker_rom(*named)
+    ok, out, _ = run(fake=CopyFake, tables=t)
+    if kept:
+        assert ok and out.symbols["gMultiUsePlayerCursor"].addr == kept
+        assert "its code names" in out.symbols["gMultiUsePlayerCursor"].evidence[0]
+    else:
+        assert not ok and "gMultiUsePlayerCursor" not in out.symbols
+        assert "2 candidate(s)" in out.pending["gMultiUsePlayerCursor"]
+
+
+def test_a_single_cursor_candidate_is_kept_without_reading_the_rom():
+    t = Tables()
+    t.rom = None                                   # any read raises
+    ok, out, _ = run(tables=t)
+    assert ok and out.symbols["gMultiUsePlayerCursor"].addr == TCUR
 
 
 def test_doctor_names_new_needs():

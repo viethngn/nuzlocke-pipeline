@@ -113,6 +113,30 @@ def find_pointers_to(snap: Snapshot, target_range: tuple[int, int]) -> list[int]
     return sorted(out)
 
 
+def literal_offsets(data: bytes, value: int):
+    """ROM offsets of the 4-aligned u32s that equal ``value`` (code literal-pool references), in order."""
+    pat = struct.pack("<I", value)
+    i = data.find(pat)
+    while i != -1:
+        if i % 4 == 0:
+            yield i
+        i = data.find(pat, i + 1)
+
+
+CLEAR_LEAD = 1.5    # the most used address must have this many times the runner-up's uses
+
+
+def clear_winner(uses: dict[int, int]) -> int | None:
+    """The address used most, or None when none is used or the runner-up comes close."""
+    best, *rest = sorted(uses, key=uses.get, reverse=True) or [None]
+    ok = best is not None and uses[best] and (not rest or uses[best] >= CLEAR_LEAD * uses[rest[0]])
+    return best if ok else None
+
+
+def uses_text(uses: dict[int, int]) -> str:
+    return ", ".join(f"0x{a:08X} x{n}" for a, n in sorted(uses.items(), key=lambda t: -t[1])[:8]) or "none"
+
+
 # -- discovery state ----------------------------------------------------------
 @dataclass
 class Found:

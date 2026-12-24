@@ -66,13 +66,16 @@ def find_player_object(ewram: bytes, px: int, py: int) -> list[int]:
 
 
 def _slot_ok(ewram: bytes, off: int) -> str | None:
-    """'active' / 'cleared' if the 0x24-byte slot at ``off`` is well-formed, else None."""
+    """'active' / 'cleared' / 'removed' if the 0x24-byte slot at ``off`` is well-formed, else None."""
     flags = struct.unpack_from("<I", ewram, off)[0]
     if flags & 1:   # active bit; flags is a little-endian u32 (live player bytes c1 80 01 00)
         x, y = struct.unpack_from("<hh", ewram, off + 0x10)
         return "active" if 0 <= x < 0x200 and 0 <= y < 0x200 else None
     if flags == 0 and ewram[off + 8: off + 11] == b"\xff\xff\xff":
         return "cleared"   # ClearObjectEvent: localId 0xFF, mapNum/mapGroup MAP_UNDEFINED
+    if struct.unpack_from("<H", ewram, off + 4)[0] == 0 and ewram[off + 8]:     # 1.15.2 RemoveObjectEvent: the active bit
+        x, y = struct.unpack_from("<hh", ewram, off + 0x10)     # and graphicsId cleared, localId and coords left behind
+        return "removed" if 0 <= x < 0x200 and 0 <= y < 0x200 and (x or y) else None
     return None
 
 
@@ -80,7 +83,7 @@ def find_object_events(ewram: bytes, player_obj: int) -> int | None:
     """Locate gObjectEvents given the player's ObjectEvent address.
 
     The player's slot index i is unknown: A = P - i*0x24 is accepted iff all 16 slots are
-    well-formed (active with plausible coords, or cleared). Returns the unique A, else None.
+    well-formed (active or removed with plausible coords, or cleared). Returns the unique A, else None.
     """
     base = EWRAM[0]
     found: list[int] = []
@@ -165,13 +168,16 @@ def step_objects(c: EmuClient, out: Found, pos: tuple[int, int] | None = None) -
     px, py = pos if pos is not None else _player_pos_from_symbols(c, out)
     ew = snapshot(c, (EWRAM,))[EWRAM[0]]
     players = find_player_object(ew, px, py)
-    if len(players) != 1:
+    arrays = {find_object_events(ew, q): q for q in players}   # array -> its player object
+    if len(players) > 1:   # the player's own struct read 4 bytes late can pass too: keep those in a slot array
+        arrays.pop(None, None)
+    if len(arrays) != 1:
         for name in OBJECT_SYMBOLS:
             out.pending[name] = (f"player-object candidates for ({px},{py}) "
-                                 f"{[hex(a) for a in players]}")
+                                 f"{[hex(q) for q in players]}"
+                                 + (f"; 16-slot arrays around them {[hex(b) for b in arrays]}" if players else ""))
         return False
-    p = players[0]
-    a = find_object_events(ew, p)
+    (a, p), = arrays.items()
     if a is None:
         for name in OBJECT_SYMBOLS:
             out.pending[name] = (f"player object at 0x{p:08X} found but no unique 16-slot "

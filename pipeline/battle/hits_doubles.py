@@ -47,8 +47,8 @@ def position_of(name: str, snap: dict, side: str, *, fainted: bool = False) -> s
     """The position on `side` a text name means; a tie is broken by HP (at 0 for a faint, above 0 otherwise)."""
     if side not in SIDE_POS:
         return None
-    n = _strip(name)
-    cands = [p for p in SIDE_POS[side] if snap.get(p) and n in _names(snap[p])]
+    want = {_strip(name), normalize(name)}      # whole too: a nickname may read like a prefix ("Wild Crab")
+    cands = [p for p in SIDE_POS[side] if snap.get(p) and want & _names(snap[p])]
     if len(cands) > 1:
         cands = [p for p in cands if (snap[p].get("hp") == 0) == fainted]
     return cands[0] if len(cands) == 1 else None
@@ -92,6 +92,10 @@ class FieldHitTracker(HitTracker):
 
     # -- format hooks ---------------------------------------------------------------------------
     @staticmethod
+    def _hp_key(seat: str, pid: int):
+        return seat, pid                       # two trainers' copies can share a personality
+
+    @staticmethod
     def _on_field(snap: dict) -> list[tuple[str, int]] | None:
         return [("you" if p in SIDE_POS["you"] else "foe", m["personality"]) for p, m in snap.items()
                 if m and m.get("personality") is not None] if snap else None
@@ -121,10 +125,10 @@ class FieldHitTracker(HitTracker):
                "target": target, "damage": None, "hp_before": None, "hp_after": None, "crit": False,
                "effectiveness": "normal", "missed": False, "multi_hit_index": None, "source": kw.pop("source"),
                "text": text, "unknown": list(unknown), "attacker_pos": apos, "target_pos": None}
-        prev = self._last.get(fixed) if fixed else None
+        prev, before = self._last.get(fixed) if fixed else None, self._before(snap, text)
         if not residual and hit["source"] == "move":
-            self._move_before, self._spared = snap, set()
-        self._open = {"hit": hit, "before": snap, "after": snap, "multi": None, "fixed": fixed,
+            self._move_before, self._spared = before, set()
+        self._open = {"hit": hit, "before": before, "after": snap, "multi": None, "fixed": fixed,
                       "residual": residual or hit["source"] != "move", "text_pos": None, "said": None, "heal": heal, "d": d,
                       "prev": prev if prev and prev["turn"] == self.turn else None}
 
@@ -144,7 +148,8 @@ class FieldHitTracker(HitTracker):
             tps = [] if o.get("self_move") else dropped + left or [o["text_pos"] or self._aimed(h, b)]
             if (ap := h["attacker_pos"]):
                 self._last.pop(ap, None)       # it moved after any earlier hit: that hit did not faint it
-                self._own[ap] = (h, self_kind(self._effect, h["move"], o["said"]), _hp(b, ap),
+                self._own[ap] = (h, self_kind(self._effect, h["move"], o["said"]),
+                                 None if (b.get(ap) or {}).get("late") else _hp(b, ap),
                                  (b.get(ap) or {}).get("personality"))
                 if not h["missed"] and h["effectiveness"] != "immune" and \
                         _ask(self._effect, h["move"]) == "EFFECT_LEECH_SEED":
@@ -159,11 +164,16 @@ class FieldHitTracker(HitTracker):
                 r["unknown"].append("target")
             r["hp_before"] = _hp(b, tp)
             r["hp_after"] = _hp(a, tp, (m or {}).get("personality"))
+            if (m or {}).get("late"):
+                r["unknown"].append("damage")      # inferred: the HP before was read before this page
             if tp and _left(b, a, tp):
                 r["target_left"] = True        # forced out or switched: hp_after is None, not the new battler's
             if o["multi"]:
                 r["unknown"].append("multi_hit_split")
             self._settle_open(r, o, m)
+            r["hp_before"] = r["hp_before"] or None      # 0: read after the KO, never the HP before it
+            if r["hp_after"] == 0:
+                self._hp.pop(self._hp_key(tp, (m or {}).get("personality")), None)
             if not o["residual"] and not r["missed"] and r["effectiveness"] != "immune":
                 self.memory.hit(h["move"], h["side"], m.get("personality") if m else None)
             out.append(r)
@@ -223,7 +233,8 @@ class FieldHitTracker(HitTracker):
         tgt = snap.get(pos) or {}
         r = {**v, "target": tgt.get("nickname") or tgt.get("species"), "target_pos": pos,
              "hp_before": _hp(self._move_before, pos), "hp_after": 0, "crit": None, "missed": False,
-             "effectiveness": None, "unknown": list(v["unknown"]) + ["effectiveness", "crit"]}
+             "effectiveness": None, "unknown": [k for k in v["unknown"] if k != "damage"] + ["effectiveness", "crit"]
+             + (["damage"] if self._move_before[pos].get("late") else [])}
         r.pop("target_left", None)
         self._settle(r)
         return r
@@ -256,17 +267,20 @@ class FieldHitTracker(HitTracker):
                 by_own_move(hit, own[0])
                 kind = "recoil"
         else:
-            tgt = snap.get(pos) or {}
+            tgt, was = (x.get(pos) or {} for x in (snap, self._before(snap, text)))
             hit = {"turn": self.turn, "side": "unknown", "attacker": None, "move": None,
                    "target": tgt.get("nickname") or tgt.get("species"), "damage": None,
-                   "hp_before": tgt.get("hp"), "hp_after": tgt.get("hp"), "crit": False, "effectiveness": "normal",
+                   "hp_before": was.get("hp") or None, "hp_after": tgt.get("hp"), "crit": False, "effectiveness": "normal",
                    "missed": False, "multi_hit_index": None, "source": "other", "text": text,
-                   "unknown": ["cause"] + (["side"] if side == "unknown" else []) + ([] if pos else ["target"]),
+                   "unknown": ["cause"] + (["side"] if side == "unknown" else []) + ([] if pos else ["target"])
+                   + (["damage"] if was.get("late") else []),
                    "attacker_pos": None, "target_pos": pos}
             if own and own[1]:                 # nothing hit it after its own move, and that move can faint it
                 kind = own[1]
                 by_own_move(hit, own[0])
-                hit.update(source="self", hp_before=own[2])
+                hit["source"] = "self"
+                if own[2]:
+                    hit.update(hp_before=own[2], unknown=[k for k in hit["unknown"] if k != "damage"])
             self._settle(hit)
             self._closed.append(hit)
         target = snap.get(pos) if pos else None

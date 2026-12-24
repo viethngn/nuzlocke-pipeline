@@ -13,6 +13,8 @@ banned_items: []                # item names the agent may not use, give or take
 battle:
   style: set                    # always Set; the game option is set during onboarding
   items_allowed: true
+  trainer_items: true           # false: the game setting that trainers never use bag items is on
+  trainer_evs_by_badges: []     # the game setting that trainers' EVs grow with your badges: the EV at 0, 1, 2... badges (the last value from there on); [] = off
 pc:
   graveyard_box: last           # where fallen Pokémon rest: "last" (the final box), a box number (1-based) or a box name
 hidden_info: wiki_fair          # see agent-decisions doc, section 6

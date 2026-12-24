@@ -24,6 +24,7 @@ from pipeline.rom.discover.dialogue import _pick
 from pipeline.rom.symbols import pret_tiebreak
 from pipeline.rom.layout import load_layout
 from pipeline.rom.tables import TYPE_NAMES
+from pipeline.state.bag import pocket_order
 from pipeline.state.pokemon import PARTY_MON_SIZE, Mon, decode_party_mon
 
 WINDOW = 0x80            # bytes after the species anchor that a BattlePokemon field may sit in
@@ -638,8 +639,9 @@ def step_bag(c: EmuClient, ask: Ask, tables, out: Found) -> bool:
         out.add("gBagPosition.cursor", cu, 2,
                 f"battle bag: byte +/-1 on Down/Up and restored; structural: cursorPosition[pocket] "
                 f"== pocket+3+2*pocket; {counts}")
-        out.add("gBagPosition", pk - 5, 0x1C,
-                f"structural: struct BagPosition base = pocket byte 0x{pk:08X} - 5; {counts}")
+        n = len(pocket_order(getattr(tables, "profile", None)))    # the size is where every reader takes the pocket count
+        out.add("gBagPosition", pk - 5, 8 + 4 * n,
+                f"structural: struct BagPosition base = pocket byte 0x{pk:08X} - 5, {n} pockets; {counts}")
     else:
         for name, got in (("gBagPosition.pocket", pocket), ("gBagPosition.cursor", cursor)):
             out.pending[name] = (f"pocket/cursor bytes cycling on the bag keys with cursor == pocket+3+2*pocket"

@@ -14,6 +14,9 @@ Tools:
   story progress. Play only the part no cheat can do, and keep that short.
 - A cheat refused because something is not discovered yet: get there by playing, and say which cheat was refused in
   your answer.
+- `stuck` is only for what cannot be done. A state that takes a story errand, a trainer battle or a long walk is not
+  stuck: play it with the `nuz` tools that work by now, and `press_buttons` for the rest. E.g. a question that needs
+  Poké Balls when the game has given none yet: play on until it gives or sells some.
 - If the game is on the title screen, choose CONTINUE (the intro saved the game).
 - Before the game's memory can be read (the tools say so), use `screenshot` to look and `press_buttons` to play.
 - Never use `press_buttons` to get around a rule refusal (`rule_blocked`, `not_counted`, `encounter_at_risk`,
@@ -23,6 +26,9 @@ Tools:
   ...?", cancel the learn).
 - Before answering, leave the game as the question asks, with no unrelated prompt or menu open (finish or close any
   battle prompt you started).
+- One step asks several questions in a row, each to a fresh agent, and presses keys itself in between. A screen the
+  question is about (e.g. "Is the bag showing ...?") must still be open when you answer: look with `screenshot`, change
+  only what the question says, never close or reopen it.
 
 New Game settings (difficulty, options, randomizers): take the hack's defaults or its "recommended" preset, and list
 every choice you made in your answer.

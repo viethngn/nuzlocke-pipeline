@@ -27,6 +27,7 @@
          display: flex; gap: 28px; white-space: nowrap; overflow: hidden; }
 .run span { flex: none; }
 .run .story { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.run .story.long { font: 700 28px/36px "Barlow Semi Condensed", sans-serif; }
 .run .dead { color: var(--buoy); }
 
 /* call: battle = the chosen move on the foe's HP scale */

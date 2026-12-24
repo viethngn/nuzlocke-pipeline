@@ -10,6 +10,7 @@ from pipeline.rom.extract.battle_text import MIN_SLOTS, decode_template, find_ba
 from pipeline.world.rom_image import RomImage
 
 ROM = next(iter((Path(__file__).resolve().parent.parent / "roms").glob("seaglass-*/rom/*.gba")), None)
+HNS = next(iter((Path(__file__).resolve().parent.parent / "roms").glob("pokemon-hns-79ee6df0/rom/*.gba")), None)
 TABLE, STRS, CODE, POOL = 0x1000, 0x4000, 0x200, 0x220
 ATK, T1_CLASS, T1_NAME = 0x0F, 0x1C, 0x1D        # B_TXT_* ids (1.9.3 include/battle_message.h)
 
@@ -100,6 +101,64 @@ def test_phrase_check_true_only_for_a_fragment_in_some_template():
 def test_a_fragments_line_break_matches_a_scroll_or_page_break():
     loaf = encode_text(LOAF[1].replace("\\n", "\n")).replace(b"\xfe", b"\xfa")
     assert read_battle_text(make_rom({100: ph(ATK) + encode_text(" ")[:-1] + loaf}))["phrase_check"]["loaf"] is True
+
+
+def test_a_fragment_stored_with_a_space_for_its_line_break_is_found():
+    out = read_battle_text(make_rom({100: ph(ATK) + encode_text(" fell for the Taunt!")}))["phrase_check"]
+    assert out["conditions.taunt.fell for the taunt!"] is True
+    assert out["conditions.encore.got an encore!"] is False and out["field.weather_start.it started to rain"] is False
+
+
+def test_a_phrase_is_not_confirmed_by_a_line_its_tracker_rejects():
+    out = read_battle_text(make_rom({100: ph(ATK) + encode_text(" was\nidentified!")}))["phrase_check"]
+    assert out["conditions.foresight.was identified!"] is True and out["conditions.foresight.identified"] is False
+
+
+def test_a_wording_the_rom_replaced_is_absent_only_when_the_tracker_reads_every_line_of_its_event():
+    key = "field.weather_start.sunlight got bright"
+    turned, rays = encode_text("The sunlight turned harsh!"), encode_text("intensified the sun's rays!")
+    check = lambda slots, **kw: read_battle_text(make_rom(slots, **kw))["phrase_check"][key]      # noqa: E731
+    assert check({240: turned, 331: rays}) is None                                      # SUNLIGHTGOTBRIGHT, Drought
+    assert check({240: encode_text("The sun is blazing!"), 331: rays}) is False         # sun could go unseen
+    assert check({}) is False                                                           # no line of the event known
+    # the old wording's bytes outside the table: something else may print them
+    assert check({240: turned, 331: rays}, extra=encode_text("The sunlight got bright!")) is False
+
+
+def test_a_replaced_wording_stays_unconfirmed_when_its_line_reads_as_another_event():
+    rays = encode_text("intensified the sun's rays!")
+    check = lambda slots: read_battle_text(make_rom(slots))["phrase_check"]      # noqa: E731
+    sun, misty = "field.weather_start.sunlight got bright", "field.terrain_start.mist swirled about"
+    assert check({240: encode_text("It started to rain!"), 331: rays})[sun] is False            # another weather
+    assert check({240: encode_text("The sunlight is harsh!"), 331: rays})[sun] is False         # up already, no start
+    assert check({240: encode_text("The sunlight turned\nextremely harsh!"), 331: rays})[sun] is False
+    assert check({496: encode_text("The battlefield got weird!")})[misty] is False              # another terrain
+    assert check({496: encode_text("Mist swirled around\nthe battlefield!")})[misty] is None
+
+
+@pytest.mark.skipif(HNS is None, reason="Heart & Soul ROM not present")
+def test_heart_and_soul_words_every_weather_and_terrain_line_as_the_tracker_reads_it():
+    from pipeline.battle.field import FieldTracker
+    from pipeline.rom.profile import load_profile
+    check = read_battle_text(RomImage(HNS), load_profile("pokemon-hns-79ee6df0"))["phrase_check"]
+    assert not [k for k, ok in check.items() if ok is False and k.startswith(("field.weather", "field.terrain"))]
+
+    def out(*lines):
+        t = FieldTracker(check)
+        for ln in lines:
+            t.feed(ln)
+        return t.export()
+    calm = out("Wild Pidgey appeared!")
+    assert (calm["weather"], calm["weather_may_be"], calm["terrain_may_be"], calm["source"]) == (None, [], [], "text")
+    # its own lines, the ones shown at battle start included
+    for line, w in (("The sunlight turned harsh!", "sun"), ("The sunlight is harsh!", "sun"), ("It's raining!", "rain"),
+                    ("A sandstorm kicked up!", "sand"), ("The hail is crashing down.", "hail")):
+        assert (out(line)["weather"], out(line)["weather_may_be"]) == (w, []), line
+    for line, t in (("An electric current is running across the battlefield!", "electric"),
+                    ("The battlefield is covered with grass!", "grassy"),
+                    ("Mist swirls around the battlefield!", "misty"), ("The battlefield seems weird!", "psychic")):
+        assert (out(line)["terrain"], out(line)["terrain_may_be"]) == (t, []), line
+        assert out(line)["counters"]["terrain"]["elapsed"] is None      # already up: its start was not seen
 
 
 def test_without_a_table_the_check_reads_the_whole_rom():

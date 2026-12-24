@@ -992,3 +992,71 @@ def test_learn_move_after_the_pending_learn_was_lost_still_logs_the_forgotten_mo
     r = a.learn_move(1, "Baby-Doll Eyes does Growl's job")
     assert r["status"] == "done", r
     assert [(e["forgot"], e["move_slot"]) for e in _learned(r)] == [("Growl", 1)], r
+
+
+# -- a hack's own wording (Heart & Soul's extracted battle_text.json), whose skip may ask no confirmation --------
+def hns_prompt(monkeypatch, asks, nick="HOTWINGS"):
+    from pipeline.battle.texts import load_texts
+    monkeypatch.setattr(actor_mod, "load_texts", lambda rom_id: load_texts("pokemon-hns-79ee6df0"))
+    n = prompt_nodes()
+    n["prompt"]["text"] = "Should another move be forgotten and\nreplaced with Ember?"
+    n["stop"]["text"] = f"Do you want to give up on having\n{nick} learn Ember?"
+    n["didnt"] = text(f"{nick} did not learn\nEmber.", "fade")
+    n["forgot"] = text(f"{nick} forgot\nVine Whip…", "learned")
+    if not asks:
+        n["prompt"]["on"]["B"] = "didnt"
+    party = [dict(PARTY4[0], nickname=nick), *PARTY4[1:]]
+    f, a = mk(n, party=party, player=bmon(255, moves=FOUR, pp=(10, 10, 10, 10)), known=KNOWN, yes_no=True, forget_cursor=True)
+    r = a.battle_turn({"move": 0})
+    assert (r["reason"], r["prompt_kind"], r["move"]) == ("choice_prompt", "learn_move", "Ember"), r
+    return f, a, len(f.presses)
+
+
+@pytest.mark.parametrize("asks", [True, False])
+def test_reworded_learn_prompt_skips_with_or_without_a_stop_question(asks, monkeypatch):
+    f, a, n0 = hns_prompt(monkeypatch, asks)
+    r = a.learn_move(None, "keep")
+    assert r["status"] == "done" and r["reason"] == "battle_won" and f.unexpected == [], r
+    assert f.presses[n0:n0 + 2] == [("prompt", "B"), ("stop", "A") if asks else ("didnt", "A")]
+    assert _skipped(r) == [{"type": "move_skipped", "move": "Ember", "reason": "keep", "personality": 0x11111111}]
+    assert not any(e["type"] == "move_learned" for e in r["new_events"])
+
+
+@pytest.mark.parametrize("asks", [True, False])
+def test_reworded_learn_prompt_forgets_the_chosen_move(asks, monkeypatch):
+    f, a, n0 = hns_prompt(monkeypatch, asks)
+    r = a.learn_move(3, "x")
+    ml = [(e["learned"], e["forgot"]) for e in r["new_events"] if e["type"] == "move_learned"]
+    assert r["status"] == "done" and ml == [("Ember", "Vine Whip")] and _skipped(r) == [] and "stop" not in f.visited, r
+
+
+def test_reworded_open_stop_question_takes_no_slot_and_a_skip_answers_it(monkeypatch):
+    f, a, n0 = hns_prompt(monkeypatch, True)
+    f.cur = "stop"                                          # Yes here gives the new move up: never pressed for a slot
+    assert a.learn_move(1, "x")["reason"] == "not_my_turn" and len(f.presses) == n0
+    r = a.learn_move(None, "keep")
+    assert f.presses[n0] == ("stop", "A") and [e["move"] for e in _skipped(r)] == ["Ember"], r
+
+
+def test_a_skip_without_a_stop_question_stops_at_the_next_learn_question(monkeypatch):
+    f, a, n0 = hns_prompt(monkeypatch, False)
+    f.nodes["didnt"] = text("HOTWINGS did not learn\nEmber.", "lv2")
+    f.nodes["lv2"] = text("HOTWINGS wants to learn the\nmove Surf.", "prompt2")
+    f.nodes["prompt2"] = {"ctrl": "yesno", "text": "Should another move be forgotten and\nreplaced with Surf?", "on": {}}
+    r = a.learn_move(None, "keep")
+    assert (r["status"], r["prompt_kind"], r["move"]) == ("interrupted", "learn_move", "Surf"), r
+    assert [e["move"] for e in _skipped(r)] == ["Ember"] and "prompt2" not in [n for n, _ in f.presses]
+
+
+def test_a_no_followed_by_an_unknown_text_logs_no_skip_and_presses_no_a(monkeypatch):
+    f, a, n0 = hns_prompt(monkeypatch, False)
+    f.nodes["prompt"]["on"]["B"] = "odd"
+    f.nodes["odd"] = text("Something odd\nhappened.", "fade")
+    r = a.learn_move(None, "keep")
+    assert r["reason"] == "menu_desync" and _skipped(r) == [] and f.presses[n0:] == [("prompt", "B")], r
+
+
+def test_reworded_stop_question_of_a_nickname_with_a_bang_is_answered(monkeypatch):
+    f, a, n0 = hns_prompt(monkeypatch, True, nick="ZAP!")
+    r = a.learn_move(None, "keep")
+    assert [e["move"] for e in _skipped(r)] == ["Ember"], r

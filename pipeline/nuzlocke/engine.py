@@ -96,6 +96,7 @@ class RulesEngine:
         # restore would not know them; fold them from partner events if that window ever shows up live
         self._partner_keys: set = set()    # keys of a partner's Pokémon seen in our party slots (never ours)
         self._after_partner_win = False    # a partner battle won with all of ours at 0 HP: no white-out from HP alone
+        self._suspects: set = set()        # keys the game may have boxed as fallen, the party or the PC unread since
         self._forced_unusable = None       # an unusable gift a switch check let through (no other usable member); after ends the run
 
     # -- state ----------------------------------------------------------------------------------
@@ -213,6 +214,7 @@ class RulesEngine:
         """Drop the cached ledger; it is re-folded from events.jsonl on next use."""
         self._ledger = None
         self._whiteout_open = False
+        self._suspects = set()
         self._battle_method, self._battle_surf_unconfirmed = None, False
         self._foe_from_events = False
         self._forced_unusable = None
@@ -400,6 +402,9 @@ class RulesEngine:
         if tool == "nickname":
             return self._nickname_check(args, state)
         # take_item stays open: a fallen Pokémon's held item comes back before the burial
+        if tool == "use_item" and self._lures(args.get("item")):     # a wild battle started on purpose
+            args = {"method": self._method(tool, args), "confirm": args.get("confirm"), "item": args.get("item")}
+            tool = "find_encounter"
         if tool == "give_item" and state is not None:
             slot, party = args.get("slot"), getattr(state, "party", None) or []
             if isinstance(slot, int) and 1 <= slot <= len(party):
@@ -457,7 +462,7 @@ class RulesEngine:
                         "get Poké Balls first, or call again with confirm=True to go ahead")
             if key is not None and self._slot_used(map_, self._method(tool, args)):
                 grind = ("Use find_encounter(method=\"rod\", purpose=\"grind\")" if tool == "fish"
-                         else "Pass purpose=\"grind\"")
+                         else "Use find_encounter(purpose=\"grind\")" if args.get("item") else "Pass purpose=\"grind\"")
                 return (f"rule_blocked: this area's encounter is already used ({name}); a wild battle here cannot "
                         f"be caught. {grind} to look for battles for experience")
             risk = [] if key is None or args.get("confirm") else self._encounter_risk(state)
@@ -513,6 +518,14 @@ class RulesEngine:
         if over or unknown:
             put("rule_note", {"note": "league_entry", "battle_start": battle.get("battle_start"), "cap": cap,
                               "over_cap": over, **({"unknown": unknown} if unknown else {})})
+
+    def _lures(self, name) -> bool:
+        """The item starts a wild battle where the player stands (Honey): the ROM's item data gives it a use on the field
+        (type 2) and a description about wild Pokémon. The rods, the same by that, are `fish`'s."""
+        n = str(name or "").lower()
+        return "rod" not in n and any(
+            v.get("field_use") == 2 and "wild" in (v.get("description") or "").lower()
+            for v in self._items.values() if (v.get("name") or "").lower() == n)
 
     def _exp_candy(self, name) -> tuple | None:
         """(record, exp: None when this ROM's table is unknown) of the Exp. Candy called ``name``, else None."""
@@ -783,6 +796,7 @@ class RulesEngine:
         rules = self.rules
         st = after if after is not None else before
         ours_before = self._ours(before)        # first: learns the partner's keys a partner-battle `before` shows
+        dead_before = set(led.dead)
 
         def put(type_, data, *, state=None, shot=False, milestone=None) -> str:
             eid = emit(type_, data, state=state if state is not None else st, shot=shot, milestone=milestone)
@@ -823,6 +837,22 @@ class RulesEngine:
             self._note_league_entry(put)
         self._judge_late(tool, args, before, after, put)
 
+        lost_battle = any(e.get("type") == "battle_end" and (e.get("data") or {}).get("outcome") == "lost"
+                          for e in events or [])
+
+        def fell(m, faint=None) -> None:
+            cause_event = led.faints.get(led.key(m))     # applied above: this call's faints and earlier ones
+            put("death", {"personality": m.personality, "species": m.species, "nickname": m.nickname,
+                          "level": m.level, "cause": self._cause(led.faint_data.get(led.key(m)) or faint, lost_battle),
+                          "cause_event": cause_event,
+                          **({"unknown": ["cause_event"]} if cause_event is None else {})},
+                state=after, shot=True, milestone="death")
+
+        # first, so no loan or gift is read from its place: a fallen member the game itself put in a box
+        caught = any(e.get("type") == "battle_end" and (e.get("data") or {}).get("outcome") == "caught" for e in events or [])
+        for m in self._taken_fallen(tool, ours_before, before, after, had_battle_end and not late_end, caught):
+            fell(m, None if had_battle_end else {"battle_kind": None})      # on the field (poison): no battle killed it
+
         gift_warnings = []
         # a battle that ended in this call: only a Shedinja-type copy from an evolution can be new (a catch has its own path)
         shed_only = had_battle_end and not late_end
@@ -852,8 +882,6 @@ class RulesEngine:
         # deaths, white-out, run end
         party = self._ours(after)
         whole = party_whole(after)
-        lost_battle = any(e.get("type") == "battle_end" and (e.get("data") or {}).get("outcome") == "lost"
-                          for e in events or [])
         lent = _mons(after)
         if lost_battle and whole and lent and all(led.key(m) in led.temporary for m in lent):   # none of ours fought
             lost_battle = False
@@ -866,18 +894,21 @@ class RulesEngine:
         # faints are deaths whatever HP reads now, and under run_ends a lost battle killed everyone in the party
         fainted = {mon_key(d.get("personality"), (d.get("target") or {}).get("species_id"), led.shed)
                    for e in events or [] if e.get("type") == "faint" for d in [e.get("data") or {}]}
+        # a game with its own Nuzlocke mode empties the lost party and puts a boxed (or made-up) Pokémon in it: that one
+        # did not fight. None: the party that fought is unread (judge_tail's `before` is the state after the battle)
+        was = None if before is None or tool == "judge_tail" else {led.key(m) for m in _mons(before)}
+
+        def newcomer(k) -> bool:
+            return k not in (was or ()) and (k in led.boxed or (was is not None and k not in led.party_mons))
         for m in pool:
-            if (m.hp <= 0 or led.key(m) in fainted or (lost_battle and rules.whiteout == "run_ends")) \
+            if (m.hp <= 0 or led.key(m) in fainted
+                    or (lost_battle and rules.whiteout == "run_ends" and not newcomer(led.key(m)))) \
                     and led.key(m) not in led.dead and not getattr(m, "is_egg", False):
                 cause_event = led.faints.get(led.key(m))     # applied above: this call's faints and earlier ones
                 if cause_event is None and getattr(after, "mode", None) not in ("overworld", "dialogue") and not (
                         had_battle_end or lost_battle or led.run_over or (whole and not any(x.hp > 0 and not getattr(x, "is_egg", False) for x in party))):
                     continue          # the battle goes on and the "fainted!" page is still to come: the death follows the faint
-                put("death", {"personality": m.personality, "species": m.species, "nickname": m.nickname,
-                              "level": m.level, "cause": self._cause(led.faint_data.get(led.key(m)), lost_battle),
-                              "cause_event": cause_event,
-                              **({"unknown": ["cause_event"]} if cause_event is None else {})},
-                    state=after, shot=True, milestone="death")
+                fell(m)
         partner = "partner" in (getattr(before, "battle_format", None), getattr(after, "battle_format", None))
         if partner and any(e.get("type") == "battle_end" and (e.get("data") or {}).get("outcome") == "won"
                            for e in events or []):
@@ -894,9 +925,15 @@ class RulesEngine:
             put("rule_note", {"note": "party_unreadable", "unknown": ["whiteout"],
                               "why": "every readable party slot is at 0 HP but a slot failed its checksum: no white-out "
                                      "is decided until a whole read"}, state=after)
-        if (all_hp0 or lost_battle) and not self._whiteout_open:
+        # every member that was in the party died in this call and the game itself took them all out of it: no 0 HP is
+        # left to see, and one it took from a box may stand in their place
+        now = {led.key(m) for m in _mons(after)}
+        fought = {led.key(m) for m in ours_before if not getattr(m, "is_egg", False)}
+        emptied = after is not None and whole and party_whole(before) and not hold and bool(fought - dead_before) \
+            and fought <= led.dead.keys() and not fought & now
+        if (all_hp0 or lost_battle or emptied) and not self._whiteout_open:
             self._whiteout_open = True
-            why = "all party HP 0" if all_hp0 else "battle lost"
+            why = "all party HP 0" if all_hp0 else "battle lost" if lost_battle else "every party member fell"
             put("whiteout", {"why": why}, state=after)
             if rules.whiteout == "run_ends" and not led.run_over:
                 self._end_run(put, f"white-out: {why}")
@@ -976,6 +1013,12 @@ class RulesEngine:
             warnings.append(why)
         warnings += [f"{self._name(m)} is dead but shows {m.hp} HP (healed after it fell): it stays dead; bury it"
                      for m in party if m.hp > 0 and led.key(m) in led.dead]
+        if after is not None and whole and tool not in PC_TOOLS and not in_battle(after):
+            gone = [self._name(m) for m in ours_before if led.key(m) in led.dead and led.key(m) not in now]
+            if gone:
+                warnings.append(f"{', '.join(gone)}: dead and no longer in the party (a game with its own Nuzlocke mode "
+                                "boxes the fallen itself; see `pc`): nothing to bury, never withdrawn; the party slots "
+                                "after it moved up")
         if over and had_battle_end and not boss_exempt:
             put("rule_note", {"note": "over_cap", "over_cap": over, "cap": cap}, state=after)
         candy = self._exp_candy(args.get("item"))
@@ -1205,6 +1248,38 @@ class RulesEngine:
         except Exception:  # noqa: BLE001 - no emulator, or the PC is not discovered
             return None
         return st if isinstance(st, dict) and isinstance(st.get("boxes"), list) else None
+
+    def boxed_fallen(self) -> list:
+        """The Pokémon at 0 HP in any PC box, Eggs left out; [] when the PC is unread."""
+        return [x["mon"] for b in (self._pc_storage() or {"boxes": []})["boxes"] for x in b["mons"]
+                if hasattr(x["mon"], "personality") and getattr(x["mon"], "hp", None) == 0
+                and not getattr(x["mon"], "is_egg", False)]
+
+    def _taken_fallen(self, tool, ours_before, before, after, ended, caught) -> list:
+        """Members the game itself boxed because they fell. A box's HP is computed and can read 0 for a hurt living one,
+        so it is evidence only for a member that left the party where the game boxes the fallen and the player cannot:
+        as a battle ended in this call (`ended`), on a walk, or poisoned. While the party or the PC is unread they
+        stay suspects for the next calls; one seen in the party, or found alive, is none any more."""
+        from pipeline.exec.status import status_name
+        led = self.ledger
+        self._suspects -= {led.key(m) for m in _mons(before)}
+        if tool in PC_TOOLS:
+            return []
+        whole = after is not None and party_whole(after)
+        # a catch with a full party may swap a living member into a box: the party is then full again
+        swap = caught and len(ours_before) == 6 and not (whole and len(after.party) < 6)
+        self._suspects |= {led.key(m) for m in ours_before if (ended and not swap) or (not ended and (
+            tool in WALK_TOOLS or status_name(m) in ("psn", "tox")))}
+        if not whole or getattr(after, "mode", None) == "battle":
+            return []
+        gone, self._suspects = self._suspects - led.dead.keys() - {led.key(m) for m in _mons(after)}, set()
+        if not gone:
+            return []
+        st = self._pc_storage()
+        boxed = [x["mon"] for b in (st or {"boxes": []})["boxes"] for x in b["mons"]]
+        if st is None or not all(hasattr(m, "personality") for m in boxed):
+            self._suspects = gone - {led.key(m) for m in boxed if hasattr(m, "personality")}
+        return [m for m in self.boxed_fallen() if led.key(m) in gone]
 
     def _is_dead(self, m) -> bool:
         hp = getattr(m, "hp", 1)          # a boxed Pokemon of an unknown species has HP None: not a death
@@ -1457,7 +1532,7 @@ class RulesEngine:
         if tool in ("fish", "find_encounter", "grind"):     # the tool says how it found the battle (grind: land)
             method = str(args.get("rod") or args.get("method") or "land").lower().replace(" ", "_")
             return "rod" if method in ("old_rod", "good_rod", "super_rod", "fishing", "fish") else method
-        if tool in WALK_TOOLS:
+        if tool in WALK_TOOLS or tool == "use_item" and self._lures(args.get("item")):
             try:
                 surfing = self.surf_reader() if self.surf_reader is not None else None
             except Exception:  # noqa: BLE001 - unreadable: the method stays unknown

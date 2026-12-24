@@ -87,7 +87,6 @@ HABITS: list[str] = [
     "Call `battle_preview` before each turn: goes_first is the worst case for you over the other side's usable moves; unknown damage is never safe; could_be_up_to is a bound; in a wild battle run is the chance to flee or what blocks it.",
     "Before a switch read switch_ins in `battle_preview`: hp after entry hazards and the foe's moves against each bench Pokémon; a warning means it faints on entry, one hit can KO it or a damage is unknown.",
     "Before a team, training, an encounter or a boss: help(\"strategy\") (`help`).",
-    "In battle an item is a `battle_turn` order and spends the turn (`use_item` is field only).",
     "Use `travel_to` across maps, `walk_to` inside one. `step` moves exactly one tile per count. With `press_buttons`, the first tap in a new direction only turns.",
     "Walks avoid unbeaten trainers' sight. A trainer_ahead stop: check `team`, then another way or fight_trainers=True; double: true is a double battle (battle_turn orders). A two_trainers stop: one double battle against both, crossed with fight_trainers=True only when no other way exists.",
     "A long detour stops (detour: true, detour_steps): take the short way (fight_trainers=True) or the long one (detour_limit=None) on `walk_to`, `travel_to` or `heal_at_center`.",
@@ -185,6 +184,7 @@ TOPICS: dict[str, dict] = {
                              "ability may have; `may_include_hidden: true` when the ROM data cannot tell the hidden "
                              "slot apart) and `ivs`; `nature` when the ROM gives it, and `ability_basis: \"rule\"` when `ability` "
                              "comes from the engine's rule for an empty ability field (it may be the hidden one). `items`: the trainer's bag (the items it may use; "
+                             "[] with `items_note` when this run's trainers use none; "
                              "\"unknown\" without its trainer data). `at`: a list of {map, map_name, x, y} where the "
                              "boss stands (empty, with `at_unknown: true`, when the data has none). Also `maps`, "
                              "`segment`, `cap`, `kind`, `class`. `notes`: the ROM wiki lines of the boss's areas that"
@@ -215,7 +215,8 @@ TOPICS: dict[str, dict] = {
                              "`may_survive_at_1` when an ability it may have can leave it at 1 HP). `faster`: you, "
                              "foe or tie. `warnings`: the battle preview's warnings, such as a priority move that "
                              "goes first and can KO, and the foe's best hit after one use of a setup move. Each foe "
-                             "is built from the ROM tables: its IVs, EVs 0, full HP, turn 1; your Pokemon at their "
+                             "is built from the ROM tables: its IVs, EVs 0 (or, when `evs` is on its row, the EVs this run's trainers get at "
+                             "your badge count now: a later boss will have more), full HP, turn 1; your Pokemon at their "
                              "current HP and status. A foe whose ability or nature is not known is computed with each"
                              " possible ability and with natures that raise each of its stats; every number is the "
                              "worst for you (nature: \"unknown: worst case shown\"; a known nature is used as it is). "
@@ -387,7 +388,7 @@ TOPICS: dict[str, dict] = {
                        "off the way, walk_to a tile it sees. `on_path` lists every trainer that could see a tile of "
                        "the way, so it can name more than will fight. `trainers`: "
                        "{avoided, on_path: [{trainer, at, team (\"Species Lv (held item)\"), items (the healing and "
-                       "battle items in its bag, from the ROM's trainer data), double?}]} when the map has an "
+                       "battle items in its bag, from the ROM's trainer data; [] with items_note when this run's trainers use none), double?}]} when the map has an "
                        "unbeaten trainer; an unknown trainer shows its name only. A double-battle trainer (its ROM "
                        "flag) is avoided and fought like any: its stop has `double: true` and the hint says to play "
                        "it with battle_turn({\"orders\": [...]}), and, with fewer than two usable Pokemon, that the "
@@ -723,7 +724,7 @@ TOPICS: dict[str, dict] = {
                               "reachable tile in front of her; an `interact` refusal at the nurse (door_ahead, "
                               "facing_unknown, tiles_unread) or interrupted/moved comes back as itself with its hint; "
                               "failed/no_heal_prompt: talking to her opened no choice "
-                              "prompt (`text_seen`). Refused (rule_blocked, nothing pressed) while a dead Pokemon is in the"
+                              "prompt (`text_seen`) and healed no hurt member. Refused (rule_blocked, nothing pressed) while a dead Pokemon is in the"
                               " party, since the nurse would revive it. After done/healed it saves: `saved: true`, or"
                               " `saved: false` with `save: {status, reason, hint}` (a failed save never fails the "
                               "heal). failed/nurse_blocked: an object stands on every reachable tile in front of the "
@@ -856,7 +857,7 @@ TOPICS: dict[str, dict] = {
                               "`items` may list more than it has left, never fewer); {items_unknown: [names]}: "
                               "several trainers have this party with different items; {unknown: why}: the trainer "
                               "could not be matched or read, its items are not known (never read that as \"no items\");"
-                              " no key for a matched trainer with no items or a wild battle. Held items are in "
+                              " {items: [], note}: this run's trainers use none; no key for a matched trainer with no items or a wild battle. Held items are in "
                               "`facts` / `item_notes`. `exp_over_cap` {members: [{name, level, cap, exp_to_next, "
                               "gain_up_to, from (the foe), passes_cap}], note} in any battle (wild or trainer, single"
                               " or double) when one KO of a living foe could take a living member past the level cap:"
@@ -1122,6 +1123,12 @@ TOPICS: dict[str, dict] = {
                         "The Mach Bike with no slot gets on or off (SELECT when registered, else the bag's USE): "
                         "done/got_on or got_off read back from the bike bit; failed/bike_refused with the game's words; "
                         "failed/bike_state_unverified while the bit is not measured on this ROM (nothing pressed)."
+                        " Any other item the ROM gives no party target (most key items) needs no slot: done/used with "
+                        "`bag_changes` {item: {before, after}}; done/used_unverified when the bag did not change (the "
+                        "game's text in the hint says whether it worked); failed/not_closed when B did not close what "
+                        "it opened; failed/not_usable (nothing pressed) when the ROM gives it no field use."
+                        " A rod is refused (use_fish): call fish. An item that starts a wild battle (Honey) has "
+                        "find_encounter's rules: encounter_at_risk unless confirm=True, rule_blocked on a used area."
                         " An `evolution` event gives `from` and `to` as species names and `to_species` as the species id."
                         " A move-learn prompt (Rare Candy level-up, TM with four moves) is NOT answered: "
                         "interrupted/learn_move with the prompt text. An evolution that then asks to learn a move: "
@@ -1282,7 +1289,8 @@ TOPICS: dict[str, dict] = {
                     "without a price), not_in_bag (more than the bag holds). interrupted/menu_desync when the bag "
                     "cursor is not on that item (nothing sold, the shop closed with B): check `bag`, then call again;"
                     " interrupted/price_mismatch when the offer differs. Other failures as buy.",
-            "nickname": "The keyboard's character grids come from the ROM; every cursor move is read back from RAM (a"
+            "nickname": "A game whose own rules force nicknames opens the keyboard with no yes/no question: the tool "
+                        "before it stops at interrupted/naming_keyboard. The keyboard's character grids come from the ROM; every cursor move is read back from RAM (a"
                         " dropped press is re-planned), A is pressed only on the target cell, and the name buffer is "
                         "checked after every letter (a wrong one is deleted and retyped); then START and A on OK. "
                         "Refused before pressing: failed/not_on_keyboard, unsupported_character (the result lists the"
@@ -1329,7 +1337,7 @@ TOPICS: dict[str, dict] = {
                      "name), failed/bad_max_battles (1..100), failed/no_party, failed/cap_unknown (caps on but "
                      "unreadable), failed/rule_blocked (the area's encounter is unused) or rule_check_failed, "
                      "interrupted/party_unreadable, interrupted/no_pp (the chosen move has 0 PP). Between battles: done/target_reached, done/max_battles, "
-                     "interrupted/fainted_member (bury it), interrupted/status (the lead has any status, or another "
+                     "interrupted/fainted_member (bury it; nothing to bury when the hint says it left the party), interrupted/status (the lead has any status, or another "
                      "member gained one during this call; another member's status from before the call is your call), "
                      "interrupted/no_pp (the chosen move ran out of PP: grind never uses another move; heal at a Pokémon Center or "
                      "restore its PP with an item from the bag, then call grind again), interrupted/step_budget (three searches in a row found no "
@@ -1427,19 +1435,19 @@ TOPICS: dict[str, dict] = {
                    "When the Exp. Share feeds the whole party (`exp_share` tells), every party member gains exp from a KO, the one at the cap included: deposit capped Pokemon before training; moving them off the lead is not enough. In doubles the first two slots go out: put uncapped Pokemon there.",
                    "`exp_over_cap` is an upper bound: check the real exp to the next level in `team`.",
                    "Trainer fights give more exp than wild ones (a bonus and higher levels). A one-shot lead with the Exp. Share on levels the bench; low-level trainees sit in the back, never lead.",
-                   "While training, heal at a Pokemon Center (it also restores PP), not with healing items: those are for bosses. Don't grind with a statused lead or one a likely wild foe can KO from its HP."],
+                   "While training, heal at a Pokemon Center (it also restores PP), not with healing items: save those for boss fights (before one, and in it where the rules allow items). Don't grind with a statused lead or one a likely wild foe can KO from its HP."],
                   "encounters": [
                    "Before an area's one encounter: lead healthy, 8-15 balls, a plan to weaken without a KO (sleep moves can miss and sleep can last one turn). Roar/Whirlwind or a flee ends the chance; running from a wild battle does not keep an unused area."],
                   "boss fights": [
                    "`boss_info(name, vs_party=True)` before the fight, then read the first preview's `field` block (terrain or weather can stop a plan).",
-                   "Plan for the crit every turn: if a foe move's crit max reaches a Pokemon's HP, switch or heal first. Crits ignore screens, the attacker's stat drops and the defender's boosts. Trust the preview's KO % over your own sums.",
+                   "Plan for the crit every turn: if a foe move's crit max reaches a Pokemon's HP, switch or heal first (a move, or an item where the rules allow it). Crits ignore screens, the attacker's stat drops and the defender's boosts. Trust the preview's KO % over your own sums.",
                    "A gamble with a life on it is not worth a few percent when a safer line exists (a 4% crit killed a Pokemon in the League).",
-                   "The AI picks the move that KOs: never leave a low-HP Pokemon in front of it. Items act first in the turn.",
+                   "The AI picks the move that KOs: never leave a low-HP Pokemon in front of it. Items used in battle (a foe trainer's too) act first in the turn.",
                    "Kill setup sweepers (Dragon Dance, Calm Mind, Bulk Up) before they boost twice; bring Haze/Roar, priority or a sure super-effective hit. Double-switch to drain a nuke's PP.",
                    "Before a switch, check the switch-in against every foe move and read the whole warning; in doubles a switch gives both foes a free hit.",
-                   "Never take a statused key attacker into a boss; carry cures. Asleep or confused, even at 75% HP, a crit plus a self-hit can kill.",
+                   "Never take a statused key attacker into a boss: carry cures and use them before the fight. Asleep or confused, even at 75% HP, a crit plus a self-hit can kill.",
                    "Mechanics that cost lives (where the game has them): Bide (don't hit it unless your HP is well over twice what it stored), Counter/Mirror Coat (alternate physical and special), Truant (heal or set up on its active turn), Pursuit (switching out is not free), Fake Out (turn-1 flinch), Sucker Punch fails into status moves, Lightning Rod pulls Electric moves, Wide Guard blocks spread moves, Surf hits your partner.",
-                   "Stock enough healing for the boss (8+ good potions for a four-Pokemon leader)."],
+                   "Stock enough healing for the boss: 8+ good potions for a four-Pokemon leader where the rules allow items in battle; where they do not, enough to start at full HP and PP with no status, and healing moves and held items for the fight."],
                   "gauntlets (Elite Four and Champion)": [
                    "Usually no PC, shop or Center inside: build the six and the bag against every sheet of all members before the first door, with PP restores.",
                    "Between fights heal everyone to full and cure status, put the best lead for the next opponent first (`party_order`), and save."],
@@ -1490,7 +1498,8 @@ def rules_briefing(data: dict | None = None, label: str | None = None) -> list[s
     # rules.yaml numbers the box from 1 (the owner's config); the player counts from 0
     gy = "the last PC box" if gy == "last" else f"box {gy - 1}" if isinstance(gy, int) else f"the box {gy!r}"
     out = [f"How this Nuzlocke run works and how to play it ({label or 'this run'}; help(\"rules\") is always current):",
-           f"- A Pokemon that faints is dead: never revived, healed or used again. `bury` it at once (it goes to {gy}).",
+           f"- A Pokemon that faints is dead: never revived, healed or used again. `bury` it at once (it goes to {gy}) "
+           "unless the game itself boxed it.",
            "- " + ("Losing a battle or a white-out (every Pokemon fainted) ends the run."
                    if r.whiteout == "run_ends" else
                    f"A white-out does not end the run ({r.whiteout}), but every fainted Pokemon stays dead.")]
@@ -1508,7 +1517,7 @@ def rules_briefing(data: dict | None = None, label: str | None = None) -> list[s
         out.append("- `find_encounter`, `fish`, and `walk_to` / `step` / `travel_to` / `heal_at_center` / `buy` / `sell` / PC "
                    "tools when their way crosses an "
                    "unused area's land encounter tiles or surfed water (even with avoid_grass=False), stop once with encounter_at_risk (no balls, a dead lead or one below half HP, or one "
-                   "Pokemon alive while another waits in the PC): fix it, or call again with confirm=True. `grind` battles only on used areas.")
+                   "Pokemon alive while another waits in the PC): fix it, or call again with confirm=True.")
         if r.dupes_clause:
             out.append("- Dupes clause: a Pokemon whose family you already caught does not use the area; keep looking "
                        "(`area_info` lists dupes).")
@@ -1524,7 +1533,7 @@ def rules_briefing(data: dict | None = None, label: str | None = None) -> list[s
     if r.nicknames_required or r.nicknames_unique:
         theme = (d.get("nicknames") or {}).get("theme")
         out.append("- " + " ".join(filter(None, [
-            "Every catch and gift gets a nickname: answer yes (`answer_prompt`, or `choose` out of battle), then `nickname`."
+            "Every catch and gift gets a nickname: answer yes (`answer_prompt`, or `choose` out of battle), then `nickname` (not asked: just `nickname`)."
             if r.nicknames_required else None,
             "No two Pokemon in the run share a name (the fallen included)." if r.nicknames_unique else None,
             f"Naming theme: {str(theme).strip()}" if theme else "No naming theme: pick a name that suits the Pokemon."])))
@@ -1539,8 +1548,8 @@ def rules_briefing(data: dict | None = None, label: str | None = None) -> list[s
         out.append(f"- Level cap: {src} (`next_boss` shows it)."
                    + (" A Pokemon over the cap is benched (`bench`; `unbench` when the cap rises)." if r.over_cap == "bench"
                       else f" Over the cap: {r.over_cap}.")
-                   + " A catch gives exp as a KO does (`battle_preview`'s `catch_level_cap` names who it could take over;"
-                   " its `exp_over_cap` names who one KO could take over in any battle, trainers' and doubles' included)."
+                   + " A catch gives exp as a KO does (`battle_preview`: `catch_level_cap` names who it could take over,"
+                   " `exp_over_cap` who one KO could, in any battle)."
                    + (" `grind`, Rare Candy and Exp. Candies stop at the cap." if r.grinding == "up_to_cap" else ""))
     else:
         out.append("- No level cap.")
@@ -1550,21 +1559,27 @@ def rules_briefing(data: dict | None = None, label: str | None = None) -> list[s
         out.append("- Repels are forbidden.")
     battle = d.get("battle") or {}
     if battle.get("style") == "set":
-        out.append("- Battle style Set: no free switch when a foe faints (the game option).")
+        out.append("- Battle style Set: no free switch when a foe faints.")
     if battle.get("items_allowed") is False:
-        out.append("- No items in battle.")
+        out.append("- No items in battle: yours to keep even if a tool or `press_buttons` would allow one. Still fine: "
+                   "`catch` in a wild battle, held items given beforehand, bag items before and after a fight."
+                   + (" Foe trainers may use theirs." if r.trainer_items else ""))
+        out.append("- Mid-fight only moves, abilities and held items heal, so before each trainer or boss: full HP and PP, "
+                   "no status, held items and lead set on purpose. Collect items to prepare with (item balls, gifts, "
+                   "berries, shops, held items).")
     else:
         out.append("- Items are allowed in battle: `battle_turn({\"item\": name, \"target\": nickname})` (it spends the turn).")
+    if not r.trainer_items:
+        out.append("- Foe trainers use no bag items (held items still work).")
     if d.get("cheats_and_codes") == "forbidden":
         out.append("- No cheats or codes.")
-    out.append("- An Egg in the party: hatch it as soon as possible by walking back and forth where no encounter is at "
-               "stake (a town or a used area; `team` shows about how many steps are left). Until it hatches it takes a "
-               "party slot and never fights (it is never the lead). When it hatches (\"Oh?\" or \"Huh?\") the walk stops with "
-               "egg_hatching: call `advance_dialog` (it waits to the nickname question), then "
+    out.append("- An Egg in the party: hatch it at once by walking back and forth in a town or a used area (`team` "
+               "shows about how many steps are left). Until then it takes a party slot and never fights or leads. When it "
+               "hatches the walk stops with egg_hatching: `advance_dialog` (to the nickname question), then "
                "`answer_prompt(\"yes\")` and `nickname`.")
     out.append("- The tools refuse what breaks a rule (rule_blocked, not_counted, encounter_at_risk, cap_unknown): a refusal "
                "is the rule working, not a bug; never work around it with `press_buttons`. The rest is your judgement: "
-               "when to take an encounter, how to weaken, when to heal; `ask_user` on a rules doubt.")
+               "when to take an encounter, how to weaken, when to heal.")
     return out
 
 

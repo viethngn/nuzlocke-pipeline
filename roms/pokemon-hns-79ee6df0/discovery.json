@@ -1,0 +1,16 @@
+{
+ "rom_id": "pokemon-hns-79ee6df0",
+ "started": "2026-12-23T23:52:04+00:00",
+ "updated": "2026-12-23T23:53:25+00:00",
+ "steps": [
+  {
+   "name": "battle_doubles",
+   "status": "done",
+   "found": [],
+   "evidence": [],
+   "started": "2026-12-23T23:52:04+00:00",
+   "ended": "2026-12-23T23:53:25+00:00"
+  }
+ ],
+ "question": null
+}

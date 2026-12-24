@@ -93,6 +93,15 @@ def make(sim, **kw):
     return ex
 
 
+def test_the_battle_actor_gets_the_runs_rules(monkeypatch):
+    from types import SimpleNamespace as NS
+    monkeypatch.setattr("pipeline.rom.tables.RomTables", lambda *a: None)
+    monkeypatch.setattr("pipeline.battle.actor.BattleActor", lambda *a, **kw: NS())
+    ex = make(Sim(make_world()))
+    ex.run_rules = lambda: "rules"
+    assert ex.battle.run_rules is ex.run_rules
+
+
 def test_straight_walk_done():
     sim = Sim(make_world())
     r = make(sim).walk_to(3, 0)

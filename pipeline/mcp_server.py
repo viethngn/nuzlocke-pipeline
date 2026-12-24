@@ -149,6 +149,7 @@ def _load_ctx():
         # the one place the rules hooks are wired: whichever tool runs first, the battle actor gets them when built
         ex.encounter_check, ex.log_battle = _walk_encounter, _log_battle
         ex.run_ledger, ex.catch_refusal, ex.exp_cap_note = _run_ledger, _catch_refusal, _exp_cap_note
+        ex.run_rules = _run_rules
         from pipeline.run.context import active_run
         ex.run_dir = getattr(active_run(), "dir", None)
         _ctx["stamp"] = stamp
@@ -261,6 +262,11 @@ def _run_ledger():
     """The active run's RunLedger (building the recorder if no play tool has yet); None outside a run."""
     eng = _recorder().engine
     return eng.ledger if eng is not None else None
+
+
+def _run_rules():
+    """The active run's Rules; None outside a run."""
+    return getattr(_recorder().engine, "rules", None)
 
 
 def _catch_refusal():
@@ -723,14 +729,14 @@ def take_item(slot: int | str, reason: str | None = None) -> dict:
 
 @mcp.tool()
 def use_item(item: str, slot: int | str | None = None, move: int | None = None, allow_evolution: bool = True,
-             allow_over_cap: bool = False, reason: str | None = None) -> dict:
-    """[act] Field only (in battle: battle_turn's item form). Use a bag item on the party Pokémon `slot` (nickname or party index counted from 0): medicine, candies, stones, PP items (`move`: the move slot), TMs/HMs. Checked in RAM: done/used with `new_events` (level_up, evolution, tm_taught) and `qty`; failed/no_effect with the game's text. A move-learn prompt is not answered (interrupted/learn_move). `allow_evolution=False` stops a Rare Candy's evolution. A candy past the level cap is refused (rule_blocked; cap_unknown when the cap is unread) unless `allow_over_cap=True`. Refused for a dead Pokémon, an Egg, a banned item or one not in the bag. `resolved` names who `slot` went to. `reason` is logged. Details: help("field")"""
+             allow_over_cap: bool = False, reason: str | None = None, confirm: bool = False) -> dict:
+    """[act] Field only (in battle: battle_turn's item form). Use a bag item on the party Pokémon `slot` (nickname or party index counted from 0): medicine, candies, stones, PP items (`move`: the move slot), TMs/HMs. No party target: no `slot`, see `bag_changes`. `confirm`: for Honey, as find_encounter. Checked in RAM: done/used with `new_events` (level_up, evolution, tm_taught) and `qty`; failed/no_effect with the game's text. A move-learn prompt is not answered (interrupted/learn_move). `allow_evolution=False` stops a Rare Candy's evolution. A candy past the level cap is refused (rule_blocked; cap_unknown when the cap is unread) unless `allow_over_cap=True`. Refused for a dead Pokémon, an Egg, a banned item or one not in the bag. `resolved` names who `slot` went to. `reason` is logged. Details: help("field")"""
     vals, notes, bad = _by_name([("slot", slot, 1, f"{item} on ")] if slot is not None else [], _party_mons)
     if bad:
         return bad
     slot = vals[0] if vals else slot
     args = {"item": item, "slot": slot, "move": move, "allow_evolution": allow_evolution,
-            "allow_over_cap": allow_over_cap, "reason": reason}
+            "allow_over_cap": allow_over_cap, "reason": reason, "confirm": confirm}
     return _noted(_shown(_play("use_item", args, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].use_item(
         item, slot, move, allow_evolution=allow_evolution, allow_over_cap=allow_over_cap))))), notes)
 
@@ -923,7 +929,7 @@ def sell(item: str, qty: int = 1, confirm: bool = False, reason: str | None = No
 
 @mcp.tool()
 def nickname(name: str, reason: str | None = None) -> dict:
-    """[act] Type `name` on the open naming keyboard and confirm it (yes to its prompt first: answer_prompt in battle, else choose(0)). Refused before pressing: not on the keyboard, a character the keyboard lacks, too long, or a name already used in the run. done/named records a `nickname` event; the result has `what` (pokemon, player, box) and the run's naming `theme`. `reason` is logged. Details: help("field")"""
+    """[act] Type `name` on the open naming keyboard and confirm it (yes to its prompt first, if the game asks: answer_prompt in battle, else choose(0)). Refused before pressing: not on the keyboard, a character the keyboard lacks, too long, or a name already used in the run. done/named records a `nickname` event; the result has `what` (pokemon, player, box) and the run's naming `theme`. `reason` is logged. Details: help("field")"""
     args = {"name": name, "reason": reason}
     return _shown(_play("nickname", args, lambda: _guard(lambda: _with_theme(_get_ctx()[2].nickname(name)))))
 
@@ -967,7 +973,7 @@ def battle_turn(action: dict, reason: str | None = None) -> dict:
 
 @mcp.tool()
 def catch(ball: str, reason: str | None = None) -> dict:
-    """[act] Throw `ball` (its in-game name, e.g. "Poké Ball") at the wild Pokémon from the action menu of a wild battle. Stops like battle_turn: done/caught, done/turn when it broke free, interrupted/choice_prompt for the nickname prompt (answer_prompt). Refused with nothing pressed in a trainer battle (illegal_action) and by the rules (rule_blocked: area used, a dupe, not counted, a banned ball; rule_check_failed); `rules` says what was decided. `level_cap` notes when the catch could take a member past the cap (never a refusal). `reason` is logged. Details: help("battle")"""
+    """[act] Throw `ball` (its in-game name, e.g. "Poké Ball") at the wild Pokémon from the action menu of a wild battle. Stops like battle_turn: done/caught, done/turn when it broke free, interrupted/choice_prompt for the nickname prompt (answer_prompt), or interrupted/naming_keyboard when the game asks no question (call nickname). Refused with nothing pressed in a trainer battle (illegal_action) and by the rules (rule_blocked: area used, a dupe, not counted, a banned ball; rule_check_failed); `rules` says what was decided. `level_cap` notes when the catch could take a member past the cap (never a refusal). `reason` is logged. Details: help("battle")"""
     return _play("catch", {"ball": ball, "reason": reason}, lambda: _guard(lambda: _get_ctx()[2].catch(ball)))
 
 
@@ -1170,7 +1176,10 @@ def _vs_party(*views: dict) -> list[dict]:
             eng = _recorder().engine
             # our own (no partner's) readable members, dead by the rules (the run ledger) left out
             party = [m for m in (eng._ours(st) if eng else _mons(st)) if not (eng and eng._is_dead(m))]
-            out = {"matchup": matchup.boss_matchup(view, party, exe.battle.tables, exe.battle.calc, rules_for(p))}
+            rules = getattr(eng, "rules", None)
+            ev = rules.trainer_ev(eng._badges(st)) if rules else None
+            out = {"matchup": matchup.boss_matchup(view, party, exe.battle.tables, exe.battle.calc, rules_for(p),
+                                                   **({"trainer_ev": ev} if ev else {}))}
             if eng is None:
                 out["exp"] = {"error": "no active run: no level cap"}
             else:

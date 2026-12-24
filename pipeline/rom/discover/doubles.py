@@ -19,6 +19,7 @@ from pipeline.battle.state import read_field
 from pipeline.emu.client import EmuClient
 from pipeline.rom.discover.battle import _cands, _is_rom, _tap
 from pipeline.rom.discover.core import Ask, Found, Snapshot, snapshot
+from pipeline.rom.extract.battle_script import _handler_reads
 from pipeline.rom.profile import ProfileError
 
 # 1.9.3 battle_controller_player.c sTargetIdentities: the picker cursor's battler order (Right/Down step one way);
@@ -160,6 +161,11 @@ def _picker(c, out: Found, fs, tables) -> bool:
             for a in find_target_cursor(snaps, vals):
                 found.setdefault(a, f"u8 battler ids {vals} over Right, Right ({how})")
     _back(c, out, "move_menu", "action_menu")
+    if len(found) > 1:                             # a copy follows it too: the picker's own code names the real one
+        lits = _handler_reads(tables.rom, v & ~1)[0]
+        named = {a: f"{how}, the only one of {_cands(sorted(found))} its code names"
+                 for a, how in found.items() if a in lits}
+        found = named if len(named) == 1 else found
     if len(found) != 1:
         return _pend(out, ["gMultiUsePlayerCursor"],
                      f"picker of {m['name']} from battler {start} over {ring}: " + _cands(sorted(found)))

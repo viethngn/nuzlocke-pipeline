@@ -1280,6 +1280,34 @@ def test_an_unconfirmed_terrain_phrase_takes_the_worse_of_the_states_it_leaves_o
     assert plain["mine"][0]["works"] is True
 
 
+def test_heart_and_souls_own_phrase_check_leaves_no_phantom_weather_and_counts_a_real_one():
+    """nuzmode-test-1: replaced wordings in the ROM's battle_text.json put a sandstorm in every preview."""
+    from pipeline.battle.conditions import ConditionsTracker
+    from pipeline.battle.texts import load_texts
+    t = ConditionsTracker(phrase_check=load_texts("pokemon-hns-79ee6df0").phrase_check)
+    assert t.phrase_check
+
+    def preview():
+        calc = FakeCalc()
+        st = state(bmon(1, moves=(3, 2), ability=""), bmon(2, moves=(3, 2), ability=""), t.field.export())
+        return battle_preview(st, T, calc, rules=R9), {c[3]["weather"] for c in calc.calls}
+
+    def calm():
+        p, seen = preview()
+        assert seen == {None} and p["end_of_turn"]["you"]["hp_after"] == 40
+        assert not any("weather_uncertain" in r for r in p["theirs"] + p["mine"])
+        assert not any("may also be" in str(r.get("ko")) or "weather" in str(r.get("ko")) for r in p["theirs"] + p["mine"])
+    t.feed("You encountered a wild Pidgey!")
+    calm()
+    t.feed("A sandstorm kicked up!")
+    p, seen = preview()
+    assert seen == {"sand"} and p["end_of_turn"]["you"]["hp_after"] < 40
+    assert not any("weather_uncertain" in r for r in p["theirs"] + p["mine"])
+    t.reset()                                               # the next battle
+    t.feed("You encountered a wild Pidgey!")
+    calm()
+
+
 def test_a_priority_move_fails_for_the_foe_only_in_every_possible_terrain_and_for_us_in_any():
     # Psychic Terrain shown, its end unconfirmed: the foe's Quick Attack may land; ours still fails
     gone = fld(terrain="psychic", terrain_may_be=[None])

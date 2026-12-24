@@ -26,9 +26,9 @@ def species_lookup(sprites_json: Path) -> Species:
     return look
 
 
-def new_view(run_json: dict, species: Species) -> dict:
+def new_view(run_json: dict, species: Species, title: str | None = None) -> dict:
     return {
-        "header": {"story": run_json.get("story", ""), "attempt": run_json.get("attempt", 1), "episode": 1,
+        "header": {"story": title or run_json.get("story", ""), "attempt": run_json.get("attempt", 1), "episode": 1,
                    "badges": 0, "cap": None, "cap_lifted": False, "deaths": 0, "caught": 0,
                    "goal": None, "area": None},
         "team": [], "card": {"mode": "area", "area": None, "encounter": None},

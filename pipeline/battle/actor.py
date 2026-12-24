@@ -26,7 +26,7 @@ from pipeline.battle.catch import CatchMixin
 from pipeline.state.reader import badges_readable, read_badges
 from pipeline.battle.condition_rules import choice_lock, move_lock
 from pipeline.battle.condition_discovery import WINDOW_AFTER, WINDOW_BEFORE, DiscoveryQueue, gone, wanted
-from pipeline.battle.conditions import FOE_PREFIXES, MOVE_RE, RESTORE_NOTE, ConditionsTracker, status2_confirmed
+from pipeline.battle.conditions import MOVE_RE, RESTORE_NOTE, ConditionsTracker, prefix_side, status2_confirmed
 from pipeline.battle.doubles import DoublesMixin
 from pipeline.battle.field import FieldTracker, normalize, weather_from_ram
 from pipeline.battle.hits import SPLIT, HitTracker, wrap_id
@@ -45,6 +45,7 @@ from pipeline.battle.switch import SwitchMixin
 from pipeline.battle.texts import FAINTED, FALLBACK, KEYS, LOST, MOVE_REFUSALS, PLAYER_FLED, WON, load_texts
 from pipeline.battle.use_item import ItemMixin
 from pipeline.emu.client import BridgeError, BridgeTimeout, KeyPress
+from pipeline.nuzlocke.rules import NO_TRAINER_ITEMS
 from pipeline.rom.profile import require
 from pipeline.state.pokemon import PARTY_MON_SIZE, Mon, decode_party_mon
 
@@ -142,11 +143,6 @@ def _said(scr: Screen, key: str, dotted=()) -> frozenset[str]:
     return frozenset(out)
 
 
-def _foe_named(m: re.Match) -> bool:
-    """A text rule's first placeholder (a name with its prefix, as the ROM renders it) names a foe."""
-    return (m.group(1).lower() + " ").startswith(FOE_PREFIXES)
-
-
 def _turn_text(s: Screen) -> bool:
     """Battle text that is turn news (not the action menu's "What will X do?")."""
     raw = " ".join(s.text.split())
@@ -172,6 +168,7 @@ def _no_pp_left(st) -> bool:
 class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
     run_ledger = None          # () -> the active run's RunLedger or None; the MCP server sets it (catch facts)
     catch_refusal = None       # () -> the rules engine's refusal of a catch now, or None; the MCP server sets it
+    run_rules = None           # () -> the active run's Rules or None; the MCP server sets it (trainer_items)
     exp_cap_note = None        # (battler personalities) -> RulesEngine.exp_cap_note or None; the MCP server sets it
     log_battle = None          # () -> the battle open in the run's log (recorder.open_battle_log) or None
     _trainers = None           # extracted/trainers.json rows, loaded on the first trainer preview
@@ -215,6 +212,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._items_ctx: tuple | None = None     # (foe party, player names) read once per battle for trainer_items
         self._run_tries: int | None = 0          # this battle's run actions that reached the escape formula; None: unknown
         self._battle_key: tuple | None = None    # (battle_starts, recoveries) in the run ledger: a rematch keeps the foe ids
+        self._own: list = []                     # our party as this call began (a fallen one may be gone at the end)
         self.naming_open = False                 # the last call ended at this battle's naming keyboard (a catch)
 
     # -- primitives ---------------------------------------------------------------------------
@@ -225,7 +223,9 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._call = Call(goal=goal, turn_ctr=ctr)
         self._sync_turns(self._call)             # turns played between calls (press_buttons) end here
         self.naming_open = False
-        self._party()           # refreshes the team order while the party menu is closed (team_order), for a menu later
+        self._own = self._party()       # refreshes the team order while the party menu is closed (team_order), for a menu later
+        self.conditions.ours = {normalize(m.nickname) for m in self._own if m is not None}
+        self.hits.alive((m.personality, m.hp) for m in self._own if m is not None)
         return self._call
 
     def _sync_turns(self, call: Call) -> bool:
@@ -258,7 +258,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                 scr = self._screen()
                 in_battle = scr.mode == "battle"
                 # still on its intro: no turn played yet (a grind's battle, whose start the log gets after the call)
-                fresh = self.texts.any(("appeared", "trainer_intro"), flat(scr.text or ""))
+                fresh = self.texts.any(("appeared", "trainer_intro", "challenged_by"), flat(scr.text or ""))
             except Exception:  # noqa: BLE001 - unreadable: assume a battle may be open
                 in_battle, fresh = True, False
             if in_battle and not fresh:      # an open battle and nothing to replay: a chain under way cannot be counted
@@ -335,6 +335,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         out = []
         for i in range(min(n[0], 6)):
             m = decode_party_mon(raw[i * PARTY_MON_SIZE:(i + 1) * PARTY_MON_SIZE], self.profile.layout)
+            if m is None:       # empty, not unread: the game boxed a fallen one at the battle's end, its count still the old one
+                break
             out.append(m if isinstance(m, Mon) else None)
         if menu_order:
             return out
@@ -480,13 +482,17 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         out.update(extra)
         return out
 
+    def _foe_named(self, m: re.Match) -> bool:
+        """A text rule's first placeholder (a name with its prefix, as the ROM renders it) names a foe."""
+        return prefix_side(m.group(1), self.conditions.ours, {self.conditions.names["foe"]}) in ("foe", "unknown")
+
     def _our_moves(self, lines: list[str]) -> int:
         """Our "X used <move>!" lines, the move a calling move (Metronome, Sleep Talk...) uses right after it not
         counted again (the ROM's move effect)."""
         n, caller = 0, False
         for ln in lines:
             m = MOVE_RE.match(ln)
-            ours = m is not None and not _foe_named(m) and not self._is_item(m.group(2).strip())
+            ours = m is not None and not self._foe_named(m) and not self._is_item(m.group(2).strip())
             if ours and not caller:
                 n += 1
             caller = ours and not caller and self._move_effect(m.group(2).strip()) in CALLS_A_MOVE
@@ -559,8 +565,12 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
     def _trainer_items(self, two: bool = False) -> dict | None:
         """preview.trainer_items for this battle: a use counts when its line names someone other than the player
         ("You" or the player's name); with the player's name unread such a line's owner is unknown (used_unknown).
+        A run whose trainers use none (rules battle.trainer_items) says so.
         The foe party and the player's name are read once per battle. `two`: two opponents."""
         try:
+            rules = self.run_rules() if self.run_rules else None
+            if rules is not None and not rules.trainer_items:
+                return {"items": [], "note": NO_TRAINER_ITEMS}
             if self._trainers is None:
                 import json
 
@@ -1296,7 +1306,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             if len(gone) == 1:
                 return gone[0], why
         said = next((f.group(1).strip() for line in reversed(self._battle_lines)
-                     if (f := re.search(rf"{re.escape(mon)} forgot (.+?)\.", line, re.I))), None)
+                     if (f := re.search(rf"{re.escape(mon)} forgot (.+?)[.…]", line, re.I))), None)
         return said or (ctx["forgot"] if ctx else None), why
 
     def _learned_where(self, mon: str | None, learned: str | None) -> dict:
@@ -1338,8 +1348,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
 
     def _learn_prompt(self, call: Call, scr: Screen) -> dict:
         raw = " ".join(scr.text.split())
-        mm = re.search(r"make room for (.+?)\?", raw, re.I)
-        move_name = mm.group(1).strip() if mm else None
+        move_name = self.texts.move_in("learn_which", raw)
         mon_name = None
         for line in reversed(call.lines):
             m = self.texts.match("trying_to_learn", line) or self.texts.match("grew_to", line)
@@ -1430,7 +1439,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             return True
         # all_text can hold a stale battle line: on the menus or the overworld the question is the field's
         return bool(scr.mode not in FIELD_SCENE_EXITS and pend.get("evo") and prompt_kind(scr.all_text, self.texts) == "learn_move" and pend.get("move")
-                    and flat(f"make room for {pend['move']}?") in flat(scr.all_text))
+                    and any(flat(self.texts.move_in("learn_which", flat(t)) or "") == flat(pend["move"])
+                            for t in (scr.text, scr.vartext)))
 
     def adopt_field_evolution(self, personality: int) -> dict:
         """use_item stopped at the learn-move texts of a field evolution scene (stone, Rare Candy) the agent allowed:
@@ -1645,12 +1655,15 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         # page, as the faint lines: on the joined text the name runs back over a sentence ending in "."
         fled = [(k, m) for p in lines for k in PLAYER_FLED if (m := tx.match(k, flat(p)))]
         if fled:
-            return "foe_fled" if any(tx.basis(k) == "rom" and _foe_named(m) for k, m in fled) else "ran"
+            return "foe_fled" if any(tx.basis(k) == "rom" and self._foe_named(m) for k, m in fled) else "ran"
+        began = {m.personality for m in self._own if m is not None and not m.is_egg}
+        if not partner and not unreadable and began and not began & {m.personality for m in party}:
+            return "unknown"     # the game took all of ours out of the party (its own Nuzlocke mode boxes the fallen): no win
         # per page ("Wild {name}\nfainted!"): a "." in "Mr. Mime" / "Mime Jr." cannot break it, nor a match span pages;
         # from the ROM's template, a foe-prefixed name in a wild battle; never one of our nicknames ("Wild Crab")
-        ours = tuple(f"{flat(m.nickname)} fainted" for m in party if m is not None)
+        ours = tuple(f"{flat(m.nickname)} fainted" for m in [*self._own, *party] if m is not None)
         if any((m := tx.match(k, flat(p))) and not flat(p).startswith(ours) and (
-                tx.basis(k) == "fallback" or (not self._trainer and _foe_named(m)))
+                tx.basis(k) == "fallback" or (not self._trainer and self._foe_named(m)))
                for p in lines for k in FAINTED) or tx.any(WON, t):
             return "won"
         # gBattleMons is cleared before the overworld returns, so only the kind seen during the battle is left: no
@@ -1664,7 +1677,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             forced = False
         if forced:
             self._ended_by = used[-1].group(2)
-            return "foe_fled" if (used[-1].group(1).lower() + " ").startswith(FOE_PREFIXES) else "ran"
+            return "foe_fled" if self._foe_named(used[-1]) else "ran"
         return "won" if self._trainer and party and not unreadable else "unknown"
 
     def _ended(self, call: Call) -> dict:
@@ -1673,6 +1686,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                   "foe_fled": "foe_fled", "unknown": "outcome_unknown"}[outcome]
         loss = (self._format == "partner" and outcome == "unknown"
                 and self.texts.any(LOST, flat(" ".join(self._battle_lines or call.lines))))
+        if outcome == "lost" and not self._doubles():
+            call.events += self.hits.unread_faint()
         extra = ({"partner_loss_text": True} if loss else {}) | ({"ended_by": self._ended_by} if self._ended_by else {})
         call.events.append({"type": "battle_end", "outcome": outcome, "reason": reason}
                            | ({"unknown": ["outcome"]} if outcome == "unknown" else {}) | extra)

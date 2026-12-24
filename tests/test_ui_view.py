@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+from pipeline.run.context import story_title
 from pipeline.ui.view import apply, new_view, species_lookup, with_state
 
 FIX = Path(__file__).parent / "fixtures" / "ui"
@@ -30,6 +31,14 @@ def replay(evs=None):
 def test_new_view_header_from_run_json():
     head = fresh()["header"]
     assert (head["story"], head["attempt"], head["episode"]) == ("testsea", 2, 1)
+
+
+def test_header_story_is_title_with_id_fallback(tmp_path):
+    run = json.loads((RUN / "run.json").read_text())
+    (tmp_path / "stories.yaml").write_text("stories:\n  - id: testsea\n    title: The Sea Road Story\n")
+    assert new_view(run, SP, story_title(tmp_path, "testsea"))["header"]["story"] == "The Sea Road Story"
+    assert new_view(run, SP, story_title(tmp_path, "other"))["header"]["story"] == "testsea"
+    assert new_view(run, SP, story_title(tmp_path / "none", "testsea"))["header"]["story"] == "testsea"
 
 
 def test_stream_unsafe_event_dropped():

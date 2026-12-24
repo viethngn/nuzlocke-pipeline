@@ -9,9 +9,12 @@ from __future__ import annotations
 
 import difflib
 import re
+from collections import Counter
 
 from pipeline.battle.learn import calibrate_cursor, learn_discovered
 from pipeline.battle.screen import flat, read_screen
+from pipeline.battle.texts import load_texts
+from pipeline.exec.fishing import RODS
 from pipeline.exec.menus import BRIDGE_ERRORS, MenuDriver, MenuError
 from pipeline.emu.client import KeyPress
 from pipeline.exec.result import goal_result
@@ -23,8 +26,10 @@ LEARN_WORDS = ("delete a move", "make room for", "trying to learn", "stop learni
 SWAP_WORDS = ("swap", "switch the two", "already holding", "would you like", "make it hold")
 ASK_WORDS = ("should a move be deleted", "make room for")   # the TM/level-up question; a tutor's or relearner's
 LEARN_TEXTS = ("poof", "forgot", "learned", "1, 2")  # post-forget lines: "1, 2 and... Poof!", "forgot X", "learned Y"
-SCENE_LEARN_WORDS = ("trying to learn", "delete a move", "make room", "stop learning", "can't learn more")
+SCENE_LEARN_WORDS = ("trying to learn", "delete a move", "make room", "stop learning", "can't learn more", "already knows four")
+SCENE_LEARN_KEYS = ("trying_to_learn", "delete_a_move", "stop_learning")   # the same pages in the ROM's own words
 FINISH_POLLS = 40
+PARTY_USES, BAG_MENU_USE = (1, 5), 4   # ItemInfo.type (items.h ITEM_USE_*): PARTY_MENU, PARTY_MENU_MOVES; BAG_MENU
 PAGE_FRAMES = 360   # one message page at slow text: ~45 chars x 8 frames
 SCENE_HINTS = {
     "evolution_learn_move": "the evolution scene asks to learn a move (`packet`, `move`); nothing was pressed on the "
@@ -326,6 +331,7 @@ class ItemsMixin:
         trying to learn, delete a move?, stop learning?) to gDisplayedStringBattle (expansion evolution_scene.c), so
         the congratulations text stays in gStringVar4: A goes to it only while the battle buffer still holds what it
         held when the scene opened (nothing newer is on screen)."""
+        texts = load_texts(getattr(self.profile, "rom_id", None))
         base, tried = None, False                               # the battle buffer before any scene page: stale
         for _ in range(limit):
             d.c.advance(30)
@@ -343,7 +349,7 @@ class ItemsMixin:
                     return "scene_unreadable", msg
                 base = bt if base is None else base
                 new = bt if bt != base else ""
-                if any(w in new for w in SCENE_LEARN_WORDS):
+                if any(w in new for w in SCENE_LEARN_WORDS) or texts.any(SCENE_LEARN_KEYS, new):
                     return "evolution_learn_move", new
                 if "is evolving" in msg and not allow_evolution:
                     d.tap("B", 40)                              # the one B allowed at an evolution: told not to evolve
@@ -429,12 +435,16 @@ class ItemsMixin:
         name, iid = rec["name"], rec["id"]
         if "repel" in name.lower():
             return goal_result("failed", goal, "use_repel", 0, s, "repels have their own tool: use_repel")
+        if name.lower() in {v.lower() for v in RODS.values()}:
+            return goal_result("failed", goal, "use_fish", 0, s, f"{name} has its own tool: fish (nothing pressed)")
         tm = rec.get("pocket") == "TM/HM"
-        if not rec.get("field_use") and not tm:
+        if not tm and (not rec.get("field_use") or self._cannot_use(rec)):
             return goal_result("failed", goal, "not_usable", 0, s, f"{name} has no field use (nothing pressed)")
-        if name == MACH_BIKE and slot is None:
+        if name == MACH_BIKE:
             bs = self._bike_state()
             return self._use_bike(not bs["mach"] if bs else True)
+        if not tm and rec["field_use"] not in PARTY_USES:
+            return self._use_no_target(goal, s, rec, slot)
         mon = self._slot(s, slot) if slot is not None else None
         if mon is None:
             return goal_result("failed", goal, "needs_slot" if slot is None else "bad_slot", 0, s,
@@ -530,6 +540,50 @@ class ItemsMixin:
 
         return self._menu_run(goal, s, body, item=name)
 
+    def _cannot_use(self, rec: dict) -> bool:
+        """The item has no field function (a ball), or the game's "can't use that here" one: the function most bag-menu
+        items share (item_use.c ItemUseOutOfBattle_CannotUse)."""
+        fn = rec.get("field_use_func", "")
+        if fn is None:
+            return True
+        funcs = Counter(r.get("field_use_func") for r in self._item_table().values() if r.get("field_use") == BAG_MENU_USE)
+        return bool(fn and funcs) and fn == funcs.most_common(1)[0][0]
+
+    def _bag_counts(self) -> dict[str, int]:
+        out = Counter()
+        for rows in self._read_bag().values():
+            for r in rows if isinstance(rows, list) else ():
+                out[r["name"]] += r["qty"]
+        return out
+
+    def _use_no_target(self, goal: dict, s, rec: dict, slot: int | None) -> dict:
+        """USE on an item the ROM's item data gives no party target: what it did is the bag before and after and the
+        game's text. Only B follows USE, so nothing it asks is answered yes."""
+        name = rec["name"]
+        if self._bag_qty(rec) < 1:
+            return goal_result("failed", goal, "not_in_bag", 0, s, f"{name} is not in the bag (nothing pressed)")
+        bag0 = self._bag_counts()
+        notes = [f"{name} is not used on a party Pokémon: slot ignored"] if slot is not None else []
+
+        def body(d, res):
+            self._open_item_menu(d, rec, name, f"use {name}")
+            d.wait(lambda: self._bag_counts() != bag0, 12)
+            text = d.message()
+            closed = d.back_to_overworld()
+            bag1 = self._bag_counts()
+            diff = {n: {"before": bag0[n], "after": bag1[n]} for n in sorted({*bag0, *bag1}) if bag0[n] != bag1[n]}
+            hint = f"the game's response: {text!r}" + ("" if diff else "; the bag did not change, so read the response "
+                                                       "for whether it worked")
+            event = {"item_event": {"type": "item_used", "item": name, "item_id": rec["id"], "bag_changes": diff}} if diff else {}
+            if not closed and self._state().mode == "battle":     # Honey: the MCP layer adds the battle_turn hint
+                return res("interrupted", "battle", self._state(), notes=notes, bag_changes=diff, **event)
+            if not closed:
+                return res("failed", "not_closed", self._state(), f"{hint}. The screen after USE did not close with B: "
+                           "close it by hand", notes=notes, bag_changes=diff, **event)
+            return res("done", "used" if diff else "used_unverified", self._state(), hint, notes=notes, bag_changes=diff, **event)
+
+        return self._menu_run(goal, s, body, item=name)
+
     def _use_bike(self, on: bool) -> dict:
         """Get on (`on`) or off the Mach Bike: SELECT when the save reads it registered (profile `sb1.registeredItem`),
         else the bag's USE, WALK while riding (a key item with no party target: item_use.c ItemUseOutOfBattle_Bike
@@ -599,7 +653,7 @@ class ItemsMixin:
         """The field's learn-a-move question (a TM, Rare Candy, tutor or relearner on a Pokémon that knows four moves): "Should
         a move be deleted and replaced with X?" or "...make room for X?" is open, or "Which move should be forgotten?". ``forget`` 0-3 answers YES, goes through "Which move should be
         forgotten?" to the forget screen, puts the cursor (the summary screen's byte, calibrated with Down, Down, Up, Up and read back
-        after every press) on that move and presses A; ``None`` answers No and then YES to "Stop trying to teach X?". Presses nothing when
+        after every press) on that move and presses A; ``None`` answers No and then YES to "Stop trying to teach X?", where the game asks it. Presses nothing when
         that question is not open."""
         goal = {"type": "learn_move", "forget": forget, "field": True}
         s = self._state()
@@ -707,22 +761,26 @@ class ItemsMixin:
             if forget is None:
                 who = self._learner(d)
                 # No, or B on the forget screen (twice at most: the first may only close "HM moves can't be
-                # forgotten"): both lead to "Stop trying to teach X?"
+                # forgotten"): both lead to "Stop trying to teach X?", or straight
+                # to "<mon> did not learn the move X." where the game asks no confirmation (P_ASK_MOVE_CONFIRMATION)
                 for _ in range(2 if on_forget else 1):
                     d.tap("B", 80)
                     if d.wait(lambda: d._snap().cb2 != sig, 6):
                         break
-                if not d.wait(d.yes_no, 12) or d.sel_cursor() != 0 or "stop trying to teach" not in d.message():
+                declined = lambda: "did not learn" in d.message()   # noqa: E731
+                if not d.wait(lambda: declined() or d.yes_no(), 12) or not declined() and (
+                        d.sel_cursor() != 0 or "stop trying to teach" not in d.message()):
                     raise MenuError("menu_desync", "'Stop trying to teach' is not open with the cursor on YES")
-                asked = re.fullmatch(r"stop trying to teach (.+)\?", d.message())
-                skip = {"type": "move_skipped", "move": tm["move"] if tm else asked and self._move_named(asked[1]),
+                asked = re.search(r"^stop trying to teach (.+)\?$|did not learn the move (.+?)\.", d.message())
+                skip = {"type": "move_skipped", "move": tm["move"] if tm else asked and self._move_named(asked[asked.lastindex]),
                         "slot": who and who[0] + 1, "personality": who and getattr(who[1], "personality", None),
                         **({"item": tm["item"]} if tm else {})}
                 if unknown := [k for k in ("move", "slot", "personality") if skip[k] is None]:
                     skip["unknown"] = unknown
-                d.tap("A", 90)
+                if not declined():
+                    d.tap("A", 90)
                 # as the battle learn: the skip is logged only once the game says "<mon> did not learn <move>."
-                if not d.wait(lambda: "did not learn" in d.message(), 12):
+                if not d.wait(declined, 12):
                     return finish("not_verified", "pressed A on 'Stop trying to teach?' but 'did not learn' never showed: "
                                   "the skip is not confirmed and not logged; check `team`",
                                   lambda: {"learned": False, "new_events": []})

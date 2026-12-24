@@ -455,3 +455,60 @@ def test_a_delayed_hits_effectiveness_is_never_the_last_moves():      # review A
                    ("It's super effective!", snap(foe_hp=0))])
     assert hits[0]["move"] == "DOUBLE KICK" and hits[0]["effectiveness"] == "normal"
     assert "super effective" not in hits[0]["text"]
+
+
+def _the_wild(you_hp, foe_hp=15):
+    return {"you": mon("Zephyr", you_hp, 1, "Hoppip", 27), "foe": mon("PIDGEY", foe_hp, 2, "Pidgey", 15)}
+
+
+def test_the_wild_foes_hit_has_its_side_target_and_hp_and_is_the_faints_own():
+    """Expansion 1.15's wild prefix ("The wild "), the pages of nuzmode-test-1 e000154."""
+    ev, hits = run([("Go! Zephyr!", _the_wild(1)), ("The wild PIDGEY used PECK!", _the_wild(1)),
+                    ("It's super effective!", _the_wild(0)), ("Zephyr fainted!", _the_wild(0))])
+    assert len(hits) == 1 and hits[0] is ev[0]["hit"] and ev[0]["type"] == "faint"
+    h = hits[0]
+    assert (h["side"], h["target"], h["hp_before"], h["damage"], h["unknown"]) == ("foe", "Zephyr", 1, 1, [])
+
+
+def test_a_ko_first_read_at_0_hp_never_says_0_was_the_hp_before():
+    faint = ("Zephyr fainted!", _the_wild(0))
+    t = HitTracker()
+    t.alive([(1, 1)])                                       # the party as the call began
+    h = t.feed(*faint)[0]["hit"]
+    assert (h["hp_before"], h["damage"]) == (1, 1) and "damage" in h["unknown"]      # inferred, and said so
+    h = HitTracker().feed(*faint)[0]["hit"]
+    assert (h["hp_before"], h["damage"]) == (None, None) and "hp" in h["unknown"]
+    # a record that already holds the KO: the next one does not count the same HP again
+    ev, hits = run([("The wild PIDGEY used PECK!", _the_wild(1)), ("Zephyr used SPLASH!", _the_wild(0)), faint])
+    assert hits[0]["damage"] == 1 and ev[0]["hit"]["hp_before"] is None
+
+
+def test_the_hp_before_a_late_ko_is_the_last_read_never_an_older_or_another_battles():
+    def ko(t):
+        t.feed("The wild PIDGEY used PECK!", _the_wild(0))
+        return t.feed("Zephyr fainted!", _the_wild(0))[0]["hit"]
+    t = HitTracker()
+    t.alive([(1, 4)])
+    t.alive([(1, 27), (3, 0), (None, 9)])                   # healed since; a fallen or unread member says nothing
+    assert (ko(t)["hp_before"], t.take_hits()[0]["damage"]) == (27, 27)
+    t = HitTracker()
+    t.alive([(1, 4)])
+    t.reset()                                               # another battle
+    assert ko(t)["hp_before"] is None
+
+
+def test_unread_faint_is_only_the_open_hit_that_left_ours_at_0():
+    def lost(*pages):
+        t = HitTracker()
+        for page in pages:
+            t.feed(*page)
+        t.feed("You have no more Pokémon that can fight!", pages[-1][1])
+        return t.unread_faint(), t.take_hits()
+    peck = ("The wild PIDGEY used PECK!", _the_wild(9))
+    assert lost(peck, ("It's super effective!", _the_wild(2)))[0] == []                     # it survived
+    assert lost(peck, ("Zephyr fainted!", _the_wild(0)))[0] == []                           # its page was read
+    other = {**_the_wild(0), "you": mon("Boreas", 0, 3)}
+    assert lost(peck, ("It's super effective!", other))[0] == []                            # another one on the seat
+    ev, hits = lost(("Zephyr was hurt by its poisoning!", _the_wild(2)), ("It's super effective!", _the_wild(0)))
+    assert [(e["type"], e["basis"], e["hit"]["source"], e["attacker"]) for e in ev] == [("faint", "hp", "poison", None)]
+    assert len(hits) == 1 and hits[0] is ev[0]["hit"] and hits[0]["damage"] == 2             # one record

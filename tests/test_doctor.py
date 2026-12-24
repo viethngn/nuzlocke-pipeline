@@ -101,6 +101,24 @@ def test_fish_needs_gTextPrinters_find_encounter_only_optionally(monkeypatch):
     assert "MISSING fish" in out and "needs symbol:gTextPrinters" in out
 
 
+def test_fish_with_listed_printers_needs_all_four_entries_and_never_gTextPrinters(monkeypatch):
+    from pipeline.rom.profile import Symbol, load_profile
+    p = load_profile(ROM)
+    del p.symbols["gTextPrinters"]
+    p.symbols["sFirstTextPrinter"] = Symbol(0x0203BFC0, 4, ["t"])
+    monkeypatch.setattr(doctor, "load_profile", lambda _id: p)
+    has = doctor._has
+    monkeypatch.setattr(doctor, "_has", lambda prof, key, rom_id: key.startswith("extracted:") or has(prof, key, rom_id))
+    fish = doctor.diagnose(ROM, ["fish"])["tools"][0]
+    assert fish["status"] == "missing" and fish["missing"] == ["layout:TextPrinter", "symbol:gTasks", "layout:Fishing"]
+    assert {r["fix"]["command"] for r in fish["requires"] if not r["present"]} == {f"nuz tables {ROM}"}
+    p.symbols["gTasks"] = Symbol(0x03006140, 640, ["t"])
+    p.layouts.update(TextPrinter={"current_char": 0, "next": 44}, Fishing={"task_func": 1})
+    by = {t["tool"]: t for t in doctor.diagnose(ROM, ["fish", "find_encounter"])["tools"]}
+    assert by["fish"]["status"] == "ready"
+    assert "symbol:gTextPrinters" not in by["find_encounter"]["missing_optional"]
+
+
 def test_learn_move_needs_the_yes_no_signature(monkeypatch):
     by = _diag_with(monkeypatch, ["learn_move"], drop_battle_sigs=["yes_no"])
     assert by["learn_move"]["status"] == "missing" and "battle_sig:yes_no" in by["learn_move"]["missing"]

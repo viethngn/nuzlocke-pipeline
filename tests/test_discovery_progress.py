@@ -1,5 +1,6 @@
 """discovery.json: the live progress file written by run_discovery / discover."""
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -141,7 +142,7 @@ def test_flags_step_in_progress_and_signature_passed(tmp_path, monkeypatch):
     path = tmp_path / "discovery.json"
     seen = {}
 
-    def flags(c, ask, out, sig, item_flags):
+    def flags(c, ask, out, sig, item_flags, profile=None):
         seen["sig"], seen["items"] = sig, item_flags
         out.add("sb1.flags", 0x13C0, 300, "sig")
         return True
@@ -168,3 +169,16 @@ def test_a_wrapped_step_that_finds_nothing_is_pending_not_done(tmp_path, monkeyp
     runner.run_discovery(None, lambda q: "", "expansion", Found(), only={"trainer"}, progress=Progress(path, "r"))
     (s,) = _read(path)["steps"]
     assert (s["status"], s["reason"]) == ("pending", "2 candidates")
+
+
+def test_party_saveblock2_and_battle_that_found_nothing_are_pending(tmp_path):
+    """The real steps over blank RAM: each records why, and the runner passes that on."""
+    path = tmp_path / "discovery.json"
+    out = Found()
+    out.add("gSaveBlock1Ptr", 0x03005D8C, 4, "t")
+    blank = SimpleNamespace(read=lambda a, n: bytes(n), read_many=lambda ranges: [bytes(n) for _, n in ranges])
+    runner.run_discovery(blank, lambda q: "", "expansion", out, only={"saveblock2", "party", "battle"},
+                         progress=Progress(path, "r"))
+    steps = _read(path)["steps"]
+    assert [(s["name"], s["status"]) for s in steps] == [(n, "pending") for n in ("saveblock2", "party", "battle")]
+    assert all(s["reason"] for s in steps)

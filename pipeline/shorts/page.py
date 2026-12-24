@@ -201,7 +201,7 @@ def _episodes(frames: list[dict]) -> list[int]:
 def _run(frame: dict, episode: int) -> str:
     head = frame["view"]["header"]
     badges, dead = head["badges"], head["deaths"]
-    return (f'<span class="story" data-layout-allow-overflow>{escape(head["story"])}</span><span>Ep {episode}</span>'
+    return (f'<span class="story{" long" if len(head["story"]) > 11 else ""}" data-layout-allow-overflow>{escape(head["story"])}</span><span>Ep {episode}</span>'
             f'<span>{badges} {"badge" if badges == 1 else "badges"}</span>'
             f'<span class="{"dead" if dead else ""}">{dead} dead</span>')
 

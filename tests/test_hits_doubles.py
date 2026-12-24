@@ -252,3 +252,13 @@ def test_a_multi_hit_kos_late_effectiveness_after_a_contact_ability_is_the_moves
     assert ev[0]["type"] == "ko" and ev[0]["hit"]["effectiveness"] == "super" and ev[0]["hit"]["crit"] is True
     skin = next(h for h in hits if h["source"] != "move")
     assert skin["effectiveness"] == "normal" and "Hit 1" not in skin["text"]
+
+
+def test_the_wild_foes_of_a_double_are_found_on_their_seats():
+    """Expansion 1.15's wild prefix: "The wild "."""
+    names = ("GALE", "KNOT", "WURMPLE", "ZUBAT")
+    ev, hits = run([("The wild ZUBAT used Tackle!", field(names=names)), ("GALE used Tackle!", field(left=12, names=names)),
+                    ("The wild WURMPLE fainted!", field(left=12, fl=0, names=names))])
+    assert [(h["side"], h["attacker_pos"], h["target_pos"], h["damage"]) for h in hits] == [
+        ("foe", "foe_right", "left", 8), ("you", "left", "foe_left", 20)]
+    assert [(e["type"], e["pos"], e["personality"]) for e in ev] == [("ko", "foe_left", 0xB0)]

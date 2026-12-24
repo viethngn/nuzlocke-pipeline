@@ -74,14 +74,14 @@ def _dispatches(rom, data: bytes) -> list[tuple[int, int, int]]:
     return out
 
 
-def _handler_reads(rom, fn: int) -> tuple[set[int], set[tuple[int, int]]]:
-    """(literal words, {(RAM word, k)} of `ldrb rd,[rn,#k]` with rn last loaded from a RAM literal) of the handler
-    at fn, up to the first `push {.., lr}` after a return (`pop {.., pc}` / `bx`): the next function."""
+def _handler_reads(rom, fn: int) -> tuple[set[int], set[tuple[int, int]], set[tuple[int, int]]]:
+    """(literal words, {(RAM word, k)} of `ldrb rd,[rn,#k]` with rn last loaded from a RAM literal, the same of `strb`)
+    of the handler at fn, up to the first `push {.., lr}` after a return (`pop {.., pc}` / `bx`): the next function."""
     # shortcut: registers are followed through literal loads only (any other write forgets them, a call r0-r3);
     # a value moved between registers is lost, so a handler written that way reads as not found; a leaf function
     # (no push) after the handler adds its reads
     regs: dict[int, int | None] = {}
-    lits, reads, a, returned = set(), set(), fn, False
+    lits, reads, writes, a, returned = set(), set(), set(), fn, False
     skip: set[int] = set()
     while a < fn + FN_REACH and rom.contains(a, 2):
         if a in skip:
@@ -98,6 +98,10 @@ def _handler_reads(rom, fn: int) -> tuple[set[int], set[tuple[int, int]]]:
             w = rom.u32(lit) if rom.contains(lit, 4) else None
             lits.add(w)
             regs[h >> 8 & 7] = w if w is not None and _ram(w) else None
+        elif top == 0x0E:                                          # strb rd, [rn, #k]
+            w = regs.get(h >> 3 & 7)
+            if w is not None:
+                writes.add((w, h >> 6 & 31))
         elif top == 0x0F:                                          # ldrb rd, [rn, #k]
             w = regs.get(h >> 3 & 7)
             if w is not None:
@@ -110,7 +114,7 @@ def _handler_reads(rom, fn: int) -> tuple[set[int], set[tuple[int, int]]]:
         elif top <= 0x03 or h >> 10 == 0b010000 or top in (0x0D, 0x11) or h >> 9 in (0x2C, 0x2E, 0x2F, 0x2B):
             regs[h & 7] = None                                     # shifts, add/sub, ALU, ldr imm/sp, ldr(b/h/sh) reg
         a += 2
-    return lits, reads
+    return lits, reads, writes
 
 
 def find_battle_prompt_facts(rom, layout=None) -> dict | None:
@@ -135,7 +139,7 @@ def find_battle_prompt_facts(rom, layout=None) -> dict | None:
     at = [a for t, x, a in hits if (t, x) == (table, curr)]
     handler = {name: rom.u32(table + 4 * op[name]) & ~1 for name in PROMPTS}
     reads = {name: _handler_reads(rom, fn) for name, fn in handler.items()}
-    if any(curr not in lits for lits, _r in reads.values()):
+    if any(curr not in lits for lits, _r, _w in reads.values()):
         return None
     comm = {w for w, k in reads[COMM[0]][1] & reads[COMM[1]][1] if k == 0} - {curr}
     if len(comm) != 1 or (next(iter(comm)), 1) not in reads["yesnobox"][1]:
