@@ -37,12 +37,147 @@
    },
    {
     "type": "shop",
+    "map": "2.1",
+    "map_name": "Cherrygrove City",
+    "area_id": "cherrygrove-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0
+   },
+   {
+    "type": "shop",
+    "map": "3.1",
+    "map_name": "Violet City",
+    "area_id": "violet-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0
+   },
+   {
+    "type": "shop",
+    "map": "4.1",
+    "map_name": "Azalea Town",
+    "area_id": "azalea-town",
+    "x": 2,
+    "y": 3,
+    "segment": 2
+   },
+   {
+    "type": "shop",
     "map": "5.21",
     "map_name": "Goldenrod City",
     "area_id": "goldenrod-city",
     "x": 14,
     "y": 11,
     "segment": 7
+   },
+   {
+    "type": "shop",
+    "map": "6.1",
+    "map_name": "Ecruteak City",
+    "area_id": "ecruteak-city",
+    "x": 2,
+    "y": 3,
+    "segment": 2
+   },
+   {
+    "type": "shop",
+    "map": "7.3",
+    "map_name": "Olivine City",
+    "area_id": "olivine-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0
+   },
+   {
+    "type": "shop",
+    "map": "10.1",
+    "map_name": "Blackthorn City",
+    "area_id": "blackthorn-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0
+   },
+   {
+    "type": "shop",
+    "map": "12.1",
+    "map_name": "Viridian City",
+    "area_id": "viridian-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8
+   },
+   {
+    "type": "shop",
+    "map": "13.1",
+    "map_name": "Pewter City",
+    "area_id": "pewter-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13
+   },
+   {
+    "type": "shop",
+    "map": "14.1",
+    "map_name": "Cerulean City",
+    "area_id": "cerulean-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13
+   },
+   {
+    "type": "shop",
+    "map": "15.1",
+    "map_name": "Vermilion City",
+    "area_id": "vermilion-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8
+   },
+   {
+    "type": "shop",
+    "map": "16.1",
+    "map_name": "Lavender Town",
+    "area_id": "lavender-town",
+    "x": 2,
+    "y": 3,
+    "segment": 20
+   },
+   {
+    "type": "shop",
+    "map": "17.11",
+    "map_name": "Celadon City",
+    "area_id": "celadon-city",
+    "x": 12,
+    "y": 11,
+    "segment": 8
+   },
+   {
+    "type": "shop",
+    "map": "18.1",
+    "map_name": "Saffron City",
+    "area_id": "saffron-city",
+    "x": 2,
+    "y": 3,
+    "segment": 20
+   },
+   {
+    "type": "shop",
+    "map": "19.1",
+    "map_name": "Fuchsia City",
+    "area_id": "fuchsia-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8
+   },
+   {
+    "type": "shop",
+    "map": "30.1",
+    "map_name": "Trainer Hill",
+    "area_id": "trainer-hill",
+    "x": 12,
+    "y": 9,
+    "segment": 20
    }
   ],
   "effect": {},
@@ -85,12 +220,152 @@
    },
    {
     "type": "shop",
+    "map": "2.1",
+    "map_name": "Cherrygrove City",
+    "area_id": "cherrygrove-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 1
+   },
+   {
+    "type": "shop",
+    "map": "3.1",
+    "map_name": "Violet City",
+    "area_id": "violet-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 1
+   },
+   {
+    "type": "shop",
+    "map": "4.1",
+    "map_name": "Azalea Town",
+    "area_id": "azalea-town",
+    "x": 2,
+    "y": 3,
+    "segment": 2,
+    "badges_needed": 1
+   },
+   {
+    "type": "shop",
     "map": "5.21",
     "map_name": "Goldenrod City",
     "area_id": "goldenrod-city",
     "x": 14,
     "y": 11,
     "segment": 7
+   },
+   {
+    "type": "shop",
+    "map": "6.1",
+    "map_name": "Ecruteak City",
+    "area_id": "ecruteak-city",
+    "x": 2,
+    "y": 3,
+    "segment": 2,
+    "badges_needed": 1
+   },
+   {
+    "type": "shop",
+    "map": "7.3",
+    "map_name": "Olivine City",
+    "area_id": "olivine-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 1
+   },
+   {
+    "type": "shop",
+    "map": "10.1",
+    "map_name": "Blackthorn City",
+    "area_id": "blackthorn-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 1
+   },
+   {
+    "type": "shop",
+    "map": "12.1",
+    "map_name": "Viridian City",
+    "area_id": "viridian-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 1
+   },
+   {
+    "type": "shop",
+    "map": "13.1",
+    "map_name": "Pewter City",
+    "area_id": "pewter-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13,
+    "badges_needed": 1
+   },
+   {
+    "type": "shop",
+    "map": "14.1",
+    "map_name": "Cerulean City",
+    "area_id": "cerulean-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13,
+    "badges_needed": 1
+   },
+   {
+    "type": "shop",
+    "map": "15.1",
+    "map_name": "Vermilion City",
+    "area_id": "vermilion-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 1
+   },
+   {
+    "type": "shop",
+    "map": "16.1",
+    "map_name": "Lavender Town",
+    "area_id": "lavender-town",
+    "x": 2,
+    "y": 3,
+    "segment": 20,
+    "badges_needed": 1
+   },
+   {
+    "type": "shop",
+    "map": "17.11",
+    "map_name": "Celadon City",
+    "area_id": "celadon-city",
+    "x": 12,
+    "y": 11,
+    "segment": 8,
+    "badges_needed": 1
+   },
+   {
+    "type": "shop",
+    "map": "18.1",
+    "map_name": "Saffron City",
+    "area_id": "saffron-city",
+    "x": 2,
+    "y": 3,
+    "segment": 20,
+    "badges_needed": 1
+   },
+   {
+    "type": "shop",
+    "map": "19.1",
+    "map_name": "Fuchsia City",
+    "area_id": "fuchsia-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 1
    },
    {
     "type": "item_ball",
@@ -120,6 +395,16 @@
     "x": 40,
     "y": 10,
     "segment": 20
+   },
+   {
+    "type": "shop",
+    "map": "30.1",
+    "map_name": "Trainer Hill",
+    "area_id": "trainer-hill",
+    "x": 12,
+    "y": 9,
+    "segment": 20,
+    "badges_needed": 1
    }
   ],
   "effect": {},
@@ -171,6 +456,36 @@
     "flag": 445
    },
    {
+    "type": "shop",
+    "map": "2.1",
+    "map_name": "Cherrygrove City",
+    "area_id": "cherrygrove-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "3.1",
+    "map_name": "Violet City",
+    "area_id": "violet-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "4.1",
+    "map_name": "Azalea Town",
+    "area_id": "azalea-town",
+    "x": 2,
+    "y": 3,
+    "segment": 2,
+    "badges_needed": 5
+   },
+   {
     "type": "item_ball",
     "map": "5.4",
     "map_name": "Goldenrod City",
@@ -198,6 +513,116 @@
     "x": 14,
     "y": 11,
     "segment": 7
+   },
+   {
+    "type": "shop",
+    "map": "6.1",
+    "map_name": "Ecruteak City",
+    "area_id": "ecruteak-city",
+    "x": 2,
+    "y": 3,
+    "segment": 2,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "7.3",
+    "map_name": "Olivine City",
+    "area_id": "olivine-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "10.1",
+    "map_name": "Blackthorn City",
+    "area_id": "blackthorn-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "12.1",
+    "map_name": "Viridian City",
+    "area_id": "viridian-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "13.1",
+    "map_name": "Pewter City",
+    "area_id": "pewter-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "14.1",
+    "map_name": "Cerulean City",
+    "area_id": "cerulean-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "15.1",
+    "map_name": "Vermilion City",
+    "area_id": "vermilion-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "16.1",
+    "map_name": "Lavender Town",
+    "area_id": "lavender-town",
+    "x": 2,
+    "y": 3,
+    "segment": 20,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "17.11",
+    "map_name": "Celadon City",
+    "area_id": "celadon-city",
+    "x": 12,
+    "y": 11,
+    "segment": 8,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "18.1",
+    "map_name": "Saffron City",
+    "area_id": "saffron-city",
+    "x": 2,
+    "y": 3,
+    "segment": 20,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "19.1",
+    "map_name": "Fuchsia City",
+    "area_id": "fuchsia-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 5
    },
    {
     "type": "shop",
@@ -296,6 +721,16 @@
     "x": 40,
     "y": 10,
     "segment": 20
+   },
+   {
+    "type": "shop",
+    "map": "30.1",
+    "map_name": "Trainer Hill",
+    "area_id": "trainer-hill",
+    "x": 12,
+    "y": 9,
+    "segment": 20,
+    "badges_needed": 5
    },
    {
     "type": "shop",
@@ -990,6 +1425,15 @@
    },
    {
     "type": "shop",
+    "map": "3.1",
+    "map_name": "Violet City",
+    "area_id": "violet-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0
+   },
+   {
+    "type": "shop",
     "map": "4.1",
     "map_name": "Azalea Town",
     "area_id": "azalea-town",
@@ -1080,6 +1524,15 @@
    },
    {
     "type": "shop",
+    "map": "17.11",
+    "map_name": "Celadon City",
+    "area_id": "celadon-city",
+    "x": 12,
+    "y": 11,
+    "segment": 8
+   },
+   {
+    "type": "shop",
     "map": "18.1",
     "map_name": "Saffron City",
     "area_id": "saffron-city",
@@ -1135,6 +1588,15 @@
     "y": 24,
     "segment": 7,
     "flag": 371
+   },
+   {
+    "type": "shop",
+    "map": "30.1",
+    "map_name": "Trainer Hill",
+    "area_id": "trainer-hill",
+    "x": 12,
+    "y": 9,
+    "segment": 20
    }
   ],
   "effect": {
@@ -1180,6 +1642,36 @@
     "flag": 423
    },
    {
+    "type": "shop",
+    "map": "2.1",
+    "map_name": "Cherrygrove City",
+    "area_id": "cherrygrove-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 1
+   },
+   {
+    "type": "shop",
+    "map": "3.1",
+    "map_name": "Violet City",
+    "area_id": "violet-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 1
+   },
+   {
+    "type": "shop",
+    "map": "4.1",
+    "map_name": "Azalea Town",
+    "area_id": "azalea-town",
+    "x": 2,
+    "y": 3,
+    "segment": 2,
+    "badges_needed": 1
+   },
+   {
     "type": "item_ball",
     "map": "5.2",
     "map_name": "Goldenrod City",
@@ -1197,6 +1689,116 @@
     "x": 14,
     "y": 11,
     "segment": 7
+   },
+   {
+    "type": "shop",
+    "map": "6.1",
+    "map_name": "Ecruteak City",
+    "area_id": "ecruteak-city",
+    "x": 2,
+    "y": 3,
+    "segment": 2,
+    "badges_needed": 1
+   },
+   {
+    "type": "shop",
+    "map": "7.3",
+    "map_name": "Olivine City",
+    "area_id": "olivine-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 1
+   },
+   {
+    "type": "shop",
+    "map": "10.1",
+    "map_name": "Blackthorn City",
+    "area_id": "blackthorn-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 1
+   },
+   {
+    "type": "shop",
+    "map": "12.1",
+    "map_name": "Viridian City",
+    "area_id": "viridian-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 1
+   },
+   {
+    "type": "shop",
+    "map": "13.1",
+    "map_name": "Pewter City",
+    "area_id": "pewter-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13,
+    "badges_needed": 1
+   },
+   {
+    "type": "shop",
+    "map": "14.1",
+    "map_name": "Cerulean City",
+    "area_id": "cerulean-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13,
+    "badges_needed": 1
+   },
+   {
+    "type": "shop",
+    "map": "15.1",
+    "map_name": "Vermilion City",
+    "area_id": "vermilion-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 1
+   },
+   {
+    "type": "shop",
+    "map": "16.1",
+    "map_name": "Lavender Town",
+    "area_id": "lavender-town",
+    "x": 2,
+    "y": 3,
+    "segment": 20,
+    "badges_needed": 1
+   },
+   {
+    "type": "shop",
+    "map": "17.11",
+    "map_name": "Celadon City",
+    "area_id": "celadon-city",
+    "x": 12,
+    "y": 11,
+    "segment": 8,
+    "badges_needed": 1
+   },
+   {
+    "type": "shop",
+    "map": "18.1",
+    "map_name": "Saffron City",
+    "area_id": "saffron-city",
+    "x": 2,
+    "y": 3,
+    "segment": 20,
+    "badges_needed": 1
+   },
+   {
+    "type": "shop",
+    "map": "19.1",
+    "map_name": "Fuchsia City",
+    "area_id": "fuchsia-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 1
    },
    {
     "type": "item_ball",
@@ -1227,6 +1829,16 @@
     "y": 48,
     "segment": 1,
     "flag": 252
+   },
+   {
+    "type": "shop",
+    "map": "30.1",
+    "map_name": "Trainer Hill",
+    "area_id": "trainer-hill",
+    "x": 12,
+    "y": 9,
+    "segment": 20,
+    "badges_needed": 1
    }
   ],
   "effect": {
@@ -1263,12 +1875,62 @@
    },
    {
     "type": "shop",
+    "map": "2.1",
+    "map_name": "Cherrygrove City",
+    "area_id": "cherrygrove-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "3.1",
+    "map_name": "Violet City",
+    "area_id": "violet-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "4.1",
+    "map_name": "Azalea Town",
+    "area_id": "azalea-town",
+    "x": 2,
+    "y": 3,
+    "segment": 2,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
     "map": "5.21",
     "map_name": "Goldenrod City",
     "area_id": "goldenrod-city",
     "x": 14,
     "y": 11,
     "segment": 7
+   },
+   {
+    "type": "shop",
+    "map": "6.1",
+    "map_name": "Ecruteak City",
+    "area_id": "ecruteak-city",
+    "x": 2,
+    "y": 3,
+    "segment": 2,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "7.3",
+    "map_name": "Olivine City",
+    "area_id": "olivine-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 5
    },
    {
     "type": "item_ball",
@@ -1279,6 +1941,96 @@
     "y": 14,
     "segment": 3,
     "flag": 296
+   },
+   {
+    "type": "shop",
+    "map": "10.1",
+    "map_name": "Blackthorn City",
+    "area_id": "blackthorn-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "12.1",
+    "map_name": "Viridian City",
+    "area_id": "viridian-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "13.1",
+    "map_name": "Pewter City",
+    "area_id": "pewter-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "14.1",
+    "map_name": "Cerulean City",
+    "area_id": "cerulean-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "15.1",
+    "map_name": "Vermilion City",
+    "area_id": "vermilion-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "16.1",
+    "map_name": "Lavender Town",
+    "area_id": "lavender-town",
+    "x": 2,
+    "y": 3,
+    "segment": 20,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "17.11",
+    "map_name": "Celadon City",
+    "area_id": "celadon-city",
+    "x": 12,
+    "y": 11,
+    "segment": 8,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "18.1",
+    "map_name": "Saffron City",
+    "area_id": "saffron-city",
+    "x": 2,
+    "y": 3,
+    "segment": 20,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "19.1",
+    "map_name": "Fuchsia City",
+    "area_id": "fuchsia-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 5
    },
    {
     "type": "shop",
@@ -1331,6 +2083,16 @@
    },
    {
     "type": "shop",
+    "map": "30.1",
+    "map_name": "Trainer Hill",
+    "area_id": "trainer-hill",
+    "x": 12,
+    "y": 9,
+    "segment": 20,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
     "map": "30.86",
     "map_name": "Battle Frontier",
     "area_id": "battle-frontier",
@@ -1372,6 +2134,36 @@
     "flag": 431
    },
    {
+    "type": "shop",
+    "map": "2.1",
+    "map_name": "Cherrygrove City",
+    "area_id": "cherrygrove-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 7
+   },
+   {
+    "type": "shop",
+    "map": "3.1",
+    "map_name": "Violet City",
+    "area_id": "violet-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 7
+   },
+   {
+    "type": "shop",
+    "map": "4.1",
+    "map_name": "Azalea Town",
+    "area_id": "azalea-town",
+    "x": 2,
+    "y": 3,
+    "segment": 2,
+    "badges_needed": 7
+   },
+   {
     "type": "item_ball",
     "map": "5.3",
     "map_name": "Goldenrod City",
@@ -1389,6 +2181,116 @@
     "x": 14,
     "y": 11,
     "segment": 7
+   },
+   {
+    "type": "shop",
+    "map": "6.1",
+    "map_name": "Ecruteak City",
+    "area_id": "ecruteak-city",
+    "x": 2,
+    "y": 3,
+    "segment": 2,
+    "badges_needed": 7
+   },
+   {
+    "type": "shop",
+    "map": "7.3",
+    "map_name": "Olivine City",
+    "area_id": "olivine-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 7
+   },
+   {
+    "type": "shop",
+    "map": "10.1",
+    "map_name": "Blackthorn City",
+    "area_id": "blackthorn-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 7
+   },
+   {
+    "type": "shop",
+    "map": "12.1",
+    "map_name": "Viridian City",
+    "area_id": "viridian-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 7
+   },
+   {
+    "type": "shop",
+    "map": "13.1",
+    "map_name": "Pewter City",
+    "area_id": "pewter-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13,
+    "badges_needed": 7
+   },
+   {
+    "type": "shop",
+    "map": "14.1",
+    "map_name": "Cerulean City",
+    "area_id": "cerulean-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13,
+    "badges_needed": 7
+   },
+   {
+    "type": "shop",
+    "map": "15.1",
+    "map_name": "Vermilion City",
+    "area_id": "vermilion-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 7
+   },
+   {
+    "type": "shop",
+    "map": "16.1",
+    "map_name": "Lavender Town",
+    "area_id": "lavender-town",
+    "x": 2,
+    "y": 3,
+    "segment": 20,
+    "badges_needed": 7
+   },
+   {
+    "type": "shop",
+    "map": "17.11",
+    "map_name": "Celadon City",
+    "area_id": "celadon-city",
+    "x": 12,
+    "y": 11,
+    "segment": 8,
+    "badges_needed": 7
+   },
+   {
+    "type": "shop",
+    "map": "18.1",
+    "map_name": "Saffron City",
+    "area_id": "saffron-city",
+    "x": 2,
+    "y": 3,
+    "segment": 20,
+    "badges_needed": 7
+   },
+   {
+    "type": "shop",
+    "map": "19.1",
+    "map_name": "Fuchsia City",
+    "area_id": "fuchsia-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 7
    },
    {
     "type": "shop",
@@ -1471,6 +2373,16 @@
    },
    {
     "type": "shop",
+    "map": "30.1",
+    "map_name": "Trainer Hill",
+    "area_id": "trainer-hill",
+    "x": 12,
+    "y": 9,
+    "segment": 20,
+    "badges_needed": 7
+   },
+   {
+    "type": "shop",
     "map": "30.86",
     "map_name": "Battle Frontier",
     "area_id": "battle-frontier",
@@ -1501,6 +2413,146 @@
   "fling_power": 30,
   "field_use_func": "0x0816DF29",
   "sources": [
+   {
+    "type": "shop",
+    "map": "2.1",
+    "map_name": "Cherrygrove City",
+    "area_id": "cherrygrove-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 8
+   },
+   {
+    "type": "shop",
+    "map": "3.1",
+    "map_name": "Violet City",
+    "area_id": "violet-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 8
+   },
+   {
+    "type": "shop",
+    "map": "4.1",
+    "map_name": "Azalea Town",
+    "area_id": "azalea-town",
+    "x": 2,
+    "y": 3,
+    "segment": 2,
+    "badges_needed": 8
+   },
+   {
+    "type": "shop",
+    "map": "6.1",
+    "map_name": "Ecruteak City",
+    "area_id": "ecruteak-city",
+    "x": 2,
+    "y": 3,
+    "segment": 2,
+    "badges_needed": 8
+   },
+   {
+    "type": "shop",
+    "map": "7.3",
+    "map_name": "Olivine City",
+    "area_id": "olivine-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 8
+   },
+   {
+    "type": "shop",
+    "map": "10.1",
+    "map_name": "Blackthorn City",
+    "area_id": "blackthorn-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 8
+   },
+   {
+    "type": "shop",
+    "map": "12.1",
+    "map_name": "Viridian City",
+    "area_id": "viridian-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 8
+   },
+   {
+    "type": "shop",
+    "map": "13.1",
+    "map_name": "Pewter City",
+    "area_id": "pewter-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13,
+    "badges_needed": 8
+   },
+   {
+    "type": "shop",
+    "map": "14.1",
+    "map_name": "Cerulean City",
+    "area_id": "cerulean-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13,
+    "badges_needed": 8
+   },
+   {
+    "type": "shop",
+    "map": "15.1",
+    "map_name": "Vermilion City",
+    "area_id": "vermilion-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 8
+   },
+   {
+    "type": "shop",
+    "map": "16.1",
+    "map_name": "Lavender Town",
+    "area_id": "lavender-town",
+    "x": 2,
+    "y": 3,
+    "segment": 20,
+    "badges_needed": 8
+   },
+   {
+    "type": "shop",
+    "map": "17.11",
+    "map_name": "Celadon City",
+    "area_id": "celadon-city",
+    "x": 12,
+    "y": 11,
+    "segment": 8,
+    "badges_needed": 8
+   },
+   {
+    "type": "shop",
+    "map": "18.1",
+    "map_name": "Saffron City",
+    "area_id": "saffron-city",
+    "x": 2,
+    "y": 3,
+    "segment": 20,
+    "badges_needed": 8
+   },
+   {
+    "type": "shop",
+    "map": "19.1",
+    "map_name": "Fuchsia City",
+    "area_id": "fuchsia-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 8
+   },
    {
     "type": "shop",
     "map": "21.0",
@@ -1592,6 +2644,16 @@
    },
    {
     "type": "shop",
+    "map": "30.1",
+    "map_name": "Trainer Hill",
+    "area_id": "trainer-hill",
+    "x": 12,
+    "y": 9,
+    "segment": 20,
+    "badges_needed": 8
+   },
+   {
+    "type": "shop",
     "map": "30.86",
     "map_name": "Battle Frontier",
     "area_id": "battle-frontier",
@@ -1653,12 +2715,152 @@
    },
    {
     "type": "shop",
+    "map": "2.1",
+    "map_name": "Cherrygrove City",
+    "area_id": "cherrygrove-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "3.1",
+    "map_name": "Violet City",
+    "area_id": "violet-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "4.1",
+    "map_name": "Azalea Town",
+    "area_id": "azalea-town",
+    "x": 2,
+    "y": 3,
+    "segment": 2,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
     "map": "5.21",
     "map_name": "Goldenrod City",
     "area_id": "goldenrod-city",
     "x": 14,
     "y": 11,
     "segment": 7
+   },
+   {
+    "type": "shop",
+    "map": "6.1",
+    "map_name": "Ecruteak City",
+    "area_id": "ecruteak-city",
+    "x": 2,
+    "y": 3,
+    "segment": 2,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "7.3",
+    "map_name": "Olivine City",
+    "area_id": "olivine-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "10.1",
+    "map_name": "Blackthorn City",
+    "area_id": "blackthorn-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "12.1",
+    "map_name": "Viridian City",
+    "area_id": "viridian-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "13.1",
+    "map_name": "Pewter City",
+    "area_id": "pewter-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "14.1",
+    "map_name": "Cerulean City",
+    "area_id": "cerulean-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "15.1",
+    "map_name": "Vermilion City",
+    "area_id": "vermilion-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "16.1",
+    "map_name": "Lavender Town",
+    "area_id": "lavender-town",
+    "x": 2,
+    "y": 3,
+    "segment": 20,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "17.11",
+    "map_name": "Celadon City",
+    "area_id": "celadon-city",
+    "x": 12,
+    "y": 11,
+    "segment": 8,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "18.1",
+    "map_name": "Saffron City",
+    "area_id": "saffron-city",
+    "x": 2,
+    "y": 3,
+    "segment": 20,
+    "badges_needed": 5
+   },
+   {
+    "type": "shop",
+    "map": "19.1",
+    "map_name": "Fuchsia City",
+    "area_id": "fuchsia-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 5
    },
    {
     "type": "shop",
@@ -1728,6 +2930,16 @@
     "y": 13,
     "segment": 4,
     "flag": 343
+   },
+   {
+    "type": "shop",
+    "map": "30.1",
+    "map_name": "Trainer Hill",
+    "area_id": "trainer-hill",
+    "x": 12,
+    "y": 9,
+    "segment": 20,
+    "badges_needed": 5
    },
    {
     "type": "shop",
@@ -2268,6 +3480,15 @@
    },
    {
     "type": "shop",
+    "map": "3.1",
+    "map_name": "Violet City",
+    "area_id": "violet-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0
+   },
+   {
+    "type": "shop",
     "map": "4.1",
     "map_name": "Azalea Town",
     "area_id": "azalea-town",
@@ -2368,6 +3589,15 @@
    },
    {
     "type": "shop",
+    "map": "17.11",
+    "map_name": "Celadon City",
+    "area_id": "celadon-city",
+    "x": 12,
+    "y": 11,
+    "segment": 8
+   },
+   {
+    "type": "shop",
     "map": "18.1",
     "map_name": "Saffron City",
     "area_id": "saffron-city",
@@ -2383,6 +3613,15 @@
     "x": 2,
     "y": 3,
     "segment": 8
+   },
+   {
+    "type": "shop",
+    "map": "30.1",
+    "map_name": "Trainer Hill",
+    "area_id": "trainer-hill",
+    "x": 12,
+    "y": 9,
+    "segment": 20
    }
   ],
   "effect": {
@@ -2420,6 +3659,33 @@
     "flag": 417
    },
    {
+    "type": "shop",
+    "map": "2.1",
+    "map_name": "Cherrygrove City",
+    "area_id": "cherrygrove-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0
+   },
+   {
+    "type": "shop",
+    "map": "3.1",
+    "map_name": "Violet City",
+    "area_id": "violet-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0
+   },
+   {
+    "type": "shop",
+    "map": "4.1",
+    "map_name": "Azalea Town",
+    "area_id": "azalea-town",
+    "x": 2,
+    "y": 3,
+    "segment": 2
+   },
+   {
     "type": "item_ball",
     "map": "5.2",
     "map_name": "Goldenrod City",
@@ -2439,6 +3705,105 @@
     "segment": 7
    },
    {
+    "type": "shop",
+    "map": "6.1",
+    "map_name": "Ecruteak City",
+    "area_id": "ecruteak-city",
+    "x": 2,
+    "y": 3,
+    "segment": 2
+   },
+   {
+    "type": "shop",
+    "map": "7.3",
+    "map_name": "Olivine City",
+    "area_id": "olivine-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0
+   },
+   {
+    "type": "shop",
+    "map": "10.1",
+    "map_name": "Blackthorn City",
+    "area_id": "blackthorn-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0
+   },
+   {
+    "type": "shop",
+    "map": "12.1",
+    "map_name": "Viridian City",
+    "area_id": "viridian-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8
+   },
+   {
+    "type": "shop",
+    "map": "13.1",
+    "map_name": "Pewter City",
+    "area_id": "pewter-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13
+   },
+   {
+    "type": "shop",
+    "map": "14.1",
+    "map_name": "Cerulean City",
+    "area_id": "cerulean-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13
+   },
+   {
+    "type": "shop",
+    "map": "15.1",
+    "map_name": "Vermilion City",
+    "area_id": "vermilion-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8
+   },
+   {
+    "type": "shop",
+    "map": "16.1",
+    "map_name": "Lavender Town",
+    "area_id": "lavender-town",
+    "x": 2,
+    "y": 3,
+    "segment": 20
+   },
+   {
+    "type": "shop",
+    "map": "17.11",
+    "map_name": "Celadon City",
+    "area_id": "celadon-city",
+    "x": 12,
+    "y": 11,
+    "segment": 8
+   },
+   {
+    "type": "shop",
+    "map": "18.1",
+    "map_name": "Saffron City",
+    "area_id": "saffron-city",
+    "x": 2,
+    "y": 3,
+    "segment": 20
+   },
+   {
+    "type": "shop",
+    "map": "19.1",
+    "map_name": "Fuchsia City",
+    "area_id": "fuchsia-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8
+   },
+   {
     "type": "item_ball",
     "map": "24.2",
     "map_name": "Sprout Tower",
@@ -2447,6 +3812,15 @@
     "y": 7,
     "segment": 0,
     "flag": 235
+   },
+   {
+    "type": "shop",
+    "map": "30.1",
+    "map_name": "Trainer Hill",
+    "area_id": "trainer-hill",
+    "x": 12,
+    "y": 9,
+    "segment": 20
    }
   ],
   "effect": {
@@ -2475,12 +3849,147 @@
   "sources": [
    {
     "type": "shop",
+    "map": "2.1",
+    "map_name": "Cherrygrove City",
+    "area_id": "cherrygrove-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0
+   },
+   {
+    "type": "shop",
+    "map": "3.1",
+    "map_name": "Violet City",
+    "area_id": "violet-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0
+   },
+   {
+    "type": "shop",
+    "map": "4.1",
+    "map_name": "Azalea Town",
+    "area_id": "azalea-town",
+    "x": 2,
+    "y": 3,
+    "segment": 2
+   },
+   {
+    "type": "shop",
     "map": "5.21",
     "map_name": "Goldenrod City",
     "area_id": "goldenrod-city",
     "x": 14,
     "y": 11,
     "segment": 7
+   },
+   {
+    "type": "shop",
+    "map": "6.1",
+    "map_name": "Ecruteak City",
+    "area_id": "ecruteak-city",
+    "x": 2,
+    "y": 3,
+    "segment": 2
+   },
+   {
+    "type": "shop",
+    "map": "7.3",
+    "map_name": "Olivine City",
+    "area_id": "olivine-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0
+   },
+   {
+    "type": "shop",
+    "map": "10.1",
+    "map_name": "Blackthorn City",
+    "area_id": "blackthorn-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0
+   },
+   {
+    "type": "shop",
+    "map": "12.1",
+    "map_name": "Viridian City",
+    "area_id": "viridian-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8
+   },
+   {
+    "type": "shop",
+    "map": "13.1",
+    "map_name": "Pewter City",
+    "area_id": "pewter-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13
+   },
+   {
+    "type": "shop",
+    "map": "14.1",
+    "map_name": "Cerulean City",
+    "area_id": "cerulean-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13
+   },
+   {
+    "type": "shop",
+    "map": "15.1",
+    "map_name": "Vermilion City",
+    "area_id": "vermilion-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8
+   },
+   {
+    "type": "shop",
+    "map": "16.1",
+    "map_name": "Lavender Town",
+    "area_id": "lavender-town",
+    "x": 2,
+    "y": 3,
+    "segment": 20
+   },
+   {
+    "type": "shop",
+    "map": "17.11",
+    "map_name": "Celadon City",
+    "area_id": "celadon-city",
+    "x": 12,
+    "y": 11,
+    "segment": 8
+   },
+   {
+    "type": "shop",
+    "map": "18.1",
+    "map_name": "Saffron City",
+    "area_id": "saffron-city",
+    "x": 2,
+    "y": 3,
+    "segment": 20
+   },
+   {
+    "type": "shop",
+    "map": "19.1",
+    "map_name": "Fuchsia City",
+    "area_id": "fuchsia-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8
+   },
+   {
+    "type": "shop",
+    "map": "30.1",
+    "map_name": "Trainer Hill",
+    "area_id": "trainer-hill",
+    "x": 12,
+    "y": 9,
+    "segment": 20
    }
   ],
   "effect": {
@@ -2509,12 +4018,138 @@
   "sources": [
    {
     "type": "shop",
+    "map": "2.1",
+    "map_name": "Cherrygrove City",
+    "area_id": "cherrygrove-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0
+   },
+   {
+    "type": "shop",
+    "map": "3.1",
+    "map_name": "Violet City",
+    "area_id": "violet-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0
+   },
+   {
+    "type": "shop",
+    "map": "4.1",
+    "map_name": "Azalea Town",
+    "area_id": "azalea-town",
+    "x": 2,
+    "y": 3,
+    "segment": 2
+   },
+   {
+    "type": "shop",
     "map": "5.21",
     "map_name": "Goldenrod City",
     "area_id": "goldenrod-city",
     "x": 14,
     "y": 11,
     "segment": 7
+   },
+   {
+    "type": "shop",
+    "map": "6.1",
+    "map_name": "Ecruteak City",
+    "area_id": "ecruteak-city",
+    "x": 2,
+    "y": 3,
+    "segment": 2
+   },
+   {
+    "type": "shop",
+    "map": "7.3",
+    "map_name": "Olivine City",
+    "area_id": "olivine-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0
+   },
+   {
+    "type": "shop",
+    "map": "10.1",
+    "map_name": "Blackthorn City",
+    "area_id": "blackthorn-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0
+   },
+   {
+    "type": "shop",
+    "map": "12.1",
+    "map_name": "Viridian City",
+    "area_id": "viridian-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8
+   },
+   {
+    "type": "shop",
+    "map": "13.1",
+    "map_name": "Pewter City",
+    "area_id": "pewter-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13
+   },
+   {
+    "type": "shop",
+    "map": "14.1",
+    "map_name": "Cerulean City",
+    "area_id": "cerulean-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13
+   },
+   {
+    "type": "shop",
+    "map": "15.1",
+    "map_name": "Vermilion City",
+    "area_id": "vermilion-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8
+   },
+   {
+    "type": "shop",
+    "map": "16.1",
+    "map_name": "Lavender Town",
+    "area_id": "lavender-town",
+    "x": 2,
+    "y": 3,
+    "segment": 20
+   },
+   {
+    "type": "shop",
+    "map": "17.11",
+    "map_name": "Celadon City",
+    "area_id": "celadon-city",
+    "x": 12,
+    "y": 11,
+    "segment": 8
+   },
+   {
+    "type": "shop",
+    "map": "18.1",
+    "map_name": "Saffron City",
+    "area_id": "saffron-city",
+    "x": 2,
+    "y": 3,
+    "segment": 20
+   },
+   {
+    "type": "shop",
+    "map": "19.1",
+    "map_name": "Fuchsia City",
+    "area_id": "fuchsia-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8
    },
    {
     "type": "hidden_item",
@@ -2535,6 +4170,15 @@
     "y": 4,
     "segment": 4,
     "flag": 348
+   },
+   {
+    "type": "shop",
+    "map": "30.1",
+    "map_name": "Trainer Hill",
+    "area_id": "trainer-hill",
+    "x": 12,
+    "y": 9,
+    "segment": 20
    }
   ],
   "effect": {
@@ -2563,12 +4207,138 @@
   "sources": [
    {
     "type": "shop",
+    "map": "2.1",
+    "map_name": "Cherrygrove City",
+    "area_id": "cherrygrove-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0
+   },
+   {
+    "type": "shop",
+    "map": "3.1",
+    "map_name": "Violet City",
+    "area_id": "violet-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0
+   },
+   {
+    "type": "shop",
+    "map": "4.1",
+    "map_name": "Azalea Town",
+    "area_id": "azalea-town",
+    "x": 2,
+    "y": 3,
+    "segment": 2
+   },
+   {
+    "type": "shop",
     "map": "5.21",
     "map_name": "Goldenrod City",
     "area_id": "goldenrod-city",
     "x": 14,
     "y": 11,
     "segment": 7
+   },
+   {
+    "type": "shop",
+    "map": "6.1",
+    "map_name": "Ecruteak City",
+    "area_id": "ecruteak-city",
+    "x": 2,
+    "y": 3,
+    "segment": 2
+   },
+   {
+    "type": "shop",
+    "map": "7.3",
+    "map_name": "Olivine City",
+    "area_id": "olivine-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0
+   },
+   {
+    "type": "shop",
+    "map": "10.1",
+    "map_name": "Blackthorn City",
+    "area_id": "blackthorn-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0
+   },
+   {
+    "type": "shop",
+    "map": "12.1",
+    "map_name": "Viridian City",
+    "area_id": "viridian-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8
+   },
+   {
+    "type": "shop",
+    "map": "13.1",
+    "map_name": "Pewter City",
+    "area_id": "pewter-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13
+   },
+   {
+    "type": "shop",
+    "map": "14.1",
+    "map_name": "Cerulean City",
+    "area_id": "cerulean-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13
+   },
+   {
+    "type": "shop",
+    "map": "15.1",
+    "map_name": "Vermilion City",
+    "area_id": "vermilion-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8
+   },
+   {
+    "type": "shop",
+    "map": "16.1",
+    "map_name": "Lavender Town",
+    "area_id": "lavender-town",
+    "x": 2,
+    "y": 3,
+    "segment": 20
+   },
+   {
+    "type": "shop",
+    "map": "17.11",
+    "map_name": "Celadon City",
+    "area_id": "celadon-city",
+    "x": 12,
+    "y": 11,
+    "segment": 8
+   },
+   {
+    "type": "shop",
+    "map": "18.1",
+    "map_name": "Saffron City",
+    "area_id": "saffron-city",
+    "x": 2,
+    "y": 3,
+    "segment": 20
+   },
+   {
+    "type": "shop",
+    "map": "19.1",
+    "map_name": "Fuchsia City",
+    "area_id": "fuchsia-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8
    },
    {
     "type": "item_ball",
@@ -2579,6 +4349,15 @@
     "y": 18,
     "segment": 4,
     "flag": 254
+   },
+   {
+    "type": "shop",
+    "map": "30.1",
+    "map_name": "Trainer Hill",
+    "area_id": "trainer-hill",
+    "x": 12,
+    "y": 9,
+    "segment": 20
    }
   ],
   "effect": {
@@ -2617,12 +4396,152 @@
    },
    {
     "type": "shop",
+    "map": "2.1",
+    "map_name": "Cherrygrove City",
+    "area_id": "cherrygrove-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 6
+   },
+   {
+    "type": "shop",
+    "map": "3.1",
+    "map_name": "Violet City",
+    "area_id": "violet-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 6
+   },
+   {
+    "type": "shop",
+    "map": "4.1",
+    "map_name": "Azalea Town",
+    "area_id": "azalea-town",
+    "x": 2,
+    "y": 3,
+    "segment": 2,
+    "badges_needed": 6
+   },
+   {
+    "type": "shop",
     "map": "5.21",
     "map_name": "Goldenrod City",
     "area_id": "goldenrod-city",
     "x": 14,
     "y": 11,
     "segment": 7
+   },
+   {
+    "type": "shop",
+    "map": "6.1",
+    "map_name": "Ecruteak City",
+    "area_id": "ecruteak-city",
+    "x": 2,
+    "y": 3,
+    "segment": 2,
+    "badges_needed": 6
+   },
+   {
+    "type": "shop",
+    "map": "7.3",
+    "map_name": "Olivine City",
+    "area_id": "olivine-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 6
+   },
+   {
+    "type": "shop",
+    "map": "10.1",
+    "map_name": "Blackthorn City",
+    "area_id": "blackthorn-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 6
+   },
+   {
+    "type": "shop",
+    "map": "12.1",
+    "map_name": "Viridian City",
+    "area_id": "viridian-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 6
+   },
+   {
+    "type": "shop",
+    "map": "13.1",
+    "map_name": "Pewter City",
+    "area_id": "pewter-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13,
+    "badges_needed": 6
+   },
+   {
+    "type": "shop",
+    "map": "14.1",
+    "map_name": "Cerulean City",
+    "area_id": "cerulean-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13,
+    "badges_needed": 6
+   },
+   {
+    "type": "shop",
+    "map": "15.1",
+    "map_name": "Vermilion City",
+    "area_id": "vermilion-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 6
+   },
+   {
+    "type": "shop",
+    "map": "16.1",
+    "map_name": "Lavender Town",
+    "area_id": "lavender-town",
+    "x": 2,
+    "y": 3,
+    "segment": 20,
+    "badges_needed": 6
+   },
+   {
+    "type": "shop",
+    "map": "17.11",
+    "map_name": "Celadon City",
+    "area_id": "celadon-city",
+    "x": 12,
+    "y": 11,
+    "segment": 8,
+    "badges_needed": 6
+   },
+   {
+    "type": "shop",
+    "map": "18.1",
+    "map_name": "Saffron City",
+    "area_id": "saffron-city",
+    "x": 2,
+    "y": 3,
+    "segment": 20,
+    "badges_needed": 6
+   },
+   {
+    "type": "shop",
+    "map": "19.1",
+    "map_name": "Fuchsia City",
+    "area_id": "fuchsia-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 6
    },
    {
     "type": "shop",
@@ -2692,6 +4611,16 @@
     "y": 16,
     "segment": 4,
     "flag": 345
+   },
+   {
+    "type": "shop",
+    "map": "30.1",
+    "map_name": "Trainer Hill",
+    "area_id": "trainer-hill",
+    "x": 12,
+    "y": 9,
+    "segment": 20,
+    "badges_needed": 6
    },
    {
     "type": "shop",
@@ -5398,6 +7327,33 @@
   "sources": [
    {
     "type": "shop",
+    "map": "2.1",
+    "map_name": "Cherrygrove City",
+    "area_id": "cherrygrove-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0
+   },
+   {
+    "type": "shop",
+    "map": "3.1",
+    "map_name": "Violet City",
+    "area_id": "violet-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0
+   },
+   {
+    "type": "shop",
+    "map": "4.1",
+    "map_name": "Azalea Town",
+    "area_id": "azalea-town",
+    "x": 2,
+    "y": 3,
+    "segment": 2
+   },
+   {
+    "type": "shop",
     "map": "5.21",
     "map_name": "Goldenrod City",
     "area_id": "goldenrod-city",
@@ -5407,12 +7363,120 @@
    },
    {
     "type": "shop",
+    "map": "6.1",
+    "map_name": "Ecruteak City",
+    "area_id": "ecruteak-city",
+    "x": 2,
+    "y": 3,
+    "segment": 2
+   },
+   {
+    "type": "shop",
+    "map": "7.3",
+    "map_name": "Olivine City",
+    "area_id": "olivine-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0
+   },
+   {
+    "type": "shop",
+    "map": "10.1",
+    "map_name": "Blackthorn City",
+    "area_id": "blackthorn-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0
+   },
+   {
+    "type": "shop",
+    "map": "12.1",
+    "map_name": "Viridian City",
+    "area_id": "viridian-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8
+   },
+   {
+    "type": "shop",
+    "map": "13.1",
+    "map_name": "Pewter City",
+    "area_id": "pewter-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13
+   },
+   {
+    "type": "shop",
+    "map": "14.1",
+    "map_name": "Cerulean City",
+    "area_id": "cerulean-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13
+   },
+   {
+    "type": "shop",
+    "map": "15.1",
+    "map_name": "Vermilion City",
+    "area_id": "vermilion-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8
+   },
+   {
+    "type": "shop",
+    "map": "16.1",
+    "map_name": "Lavender Town",
+    "area_id": "lavender-town",
+    "x": 2,
+    "y": 3,
+    "segment": 20
+   },
+   {
+    "type": "shop",
+    "map": "17.11",
+    "map_name": "Celadon City",
+    "area_id": "celadon-city",
+    "x": 12,
+    "y": 11,
+    "segment": 8
+   },
+   {
+    "type": "shop",
+    "map": "18.1",
+    "map_name": "Saffron City",
+    "area_id": "saffron-city",
+    "x": 2,
+    "y": 3,
+    "segment": 20
+   },
+   {
+    "type": "shop",
+    "map": "19.1",
+    "map_name": "Fuchsia City",
+    "area_id": "fuchsia-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8
+   },
+   {
+    "type": "shop",
     "map": "23.6",
     "map_name": "Mt. Moon",
     "area_id": "mt-moon",
     "x": 2,
     "y": 4,
     "segment": 8
+   },
+   {
+    "type": "shop",
+    "map": "30.1",
+    "map_name": "Trainer Hill",
+    "area_id": "trainer-hill",
+    "x": 12,
+    "y": 9,
+    "segment": 20
    }
   ],
   "effect": {},
@@ -5435,12 +7499,162 @@
   "sources": [
    {
     "type": "shop",
+    "map": "2.1",
+    "map_name": "Cherrygrove City",
+    "area_id": "cherrygrove-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 3
+   },
+   {
+    "type": "shop",
+    "map": "3.1",
+    "map_name": "Violet City",
+    "area_id": "violet-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 3
+   },
+   {
+    "type": "shop",
+    "map": "4.1",
+    "map_name": "Azalea Town",
+    "area_id": "azalea-town",
+    "x": 2,
+    "y": 3,
+    "segment": 2,
+    "badges_needed": 3
+   },
+   {
+    "type": "shop",
     "map": "5.21",
     "map_name": "Goldenrod City",
     "area_id": "goldenrod-city",
     "x": 14,
     "y": 11,
     "segment": 7
+   },
+   {
+    "type": "shop",
+    "map": "6.1",
+    "map_name": "Ecruteak City",
+    "area_id": "ecruteak-city",
+    "x": 2,
+    "y": 3,
+    "segment": 2,
+    "badges_needed": 3
+   },
+   {
+    "type": "shop",
+    "map": "7.3",
+    "map_name": "Olivine City",
+    "area_id": "olivine-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 3
+   },
+   {
+    "type": "shop",
+    "map": "10.1",
+    "map_name": "Blackthorn City",
+    "area_id": "blackthorn-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 3
+   },
+   {
+    "type": "shop",
+    "map": "12.1",
+    "map_name": "Viridian City",
+    "area_id": "viridian-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 3
+   },
+   {
+    "type": "shop",
+    "map": "13.1",
+    "map_name": "Pewter City",
+    "area_id": "pewter-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13,
+    "badges_needed": 3
+   },
+   {
+    "type": "shop",
+    "map": "14.1",
+    "map_name": "Cerulean City",
+    "area_id": "cerulean-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13,
+    "badges_needed": 3
+   },
+   {
+    "type": "shop",
+    "map": "15.1",
+    "map_name": "Vermilion City",
+    "area_id": "vermilion-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 3
+   },
+   {
+    "type": "shop",
+    "map": "16.1",
+    "map_name": "Lavender Town",
+    "area_id": "lavender-town",
+    "x": 2,
+    "y": 3,
+    "segment": 20,
+    "badges_needed": 3
+   },
+   {
+    "type": "shop",
+    "map": "17.11",
+    "map_name": "Celadon City",
+    "area_id": "celadon-city",
+    "x": 12,
+    "y": 11,
+    "segment": 8,
+    "badges_needed": 3
+   },
+   {
+    "type": "shop",
+    "map": "18.1",
+    "map_name": "Saffron City",
+    "area_id": "saffron-city",
+    "x": 2,
+    "y": 3,
+    "segment": 20,
+    "badges_needed": 3
+   },
+   {
+    "type": "shop",
+    "map": "19.1",
+    "map_name": "Fuchsia City",
+    "area_id": "fuchsia-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 3
+   },
+   {
+    "type": "shop",
+    "map": "30.1",
+    "map_name": "Trainer Hill",
+    "area_id": "trainer-hill",
+    "x": 12,
+    "y": 9,
+    "segment": 20,
+    "badges_needed": 3
    }
   ],
   "effect": {},
@@ -5473,12 +7687,152 @@
    },
    {
     "type": "shop",
+    "map": "2.1",
+    "map_name": "Cherrygrove City",
+    "area_id": "cherrygrove-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 7
+   },
+   {
+    "type": "shop",
+    "map": "3.1",
+    "map_name": "Violet City",
+    "area_id": "violet-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 7
+   },
+   {
+    "type": "shop",
+    "map": "4.1",
+    "map_name": "Azalea Town",
+    "area_id": "azalea-town",
+    "x": 2,
+    "y": 3,
+    "segment": 2,
+    "badges_needed": 7
+   },
+   {
+    "type": "shop",
     "map": "5.21",
     "map_name": "Goldenrod City",
     "area_id": "goldenrod-city",
     "x": 14,
     "y": 11,
     "segment": 7
+   },
+   {
+    "type": "shop",
+    "map": "6.1",
+    "map_name": "Ecruteak City",
+    "area_id": "ecruteak-city",
+    "x": 2,
+    "y": 3,
+    "segment": 2,
+    "badges_needed": 7
+   },
+   {
+    "type": "shop",
+    "map": "7.3",
+    "map_name": "Olivine City",
+    "area_id": "olivine-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 7
+   },
+   {
+    "type": "shop",
+    "map": "10.1",
+    "map_name": "Blackthorn City",
+    "area_id": "blackthorn-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 7
+   },
+   {
+    "type": "shop",
+    "map": "12.1",
+    "map_name": "Viridian City",
+    "area_id": "viridian-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 7
+   },
+   {
+    "type": "shop",
+    "map": "13.1",
+    "map_name": "Pewter City",
+    "area_id": "pewter-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13,
+    "badges_needed": 7
+   },
+   {
+    "type": "shop",
+    "map": "14.1",
+    "map_name": "Cerulean City",
+    "area_id": "cerulean-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13,
+    "badges_needed": 7
+   },
+   {
+    "type": "shop",
+    "map": "15.1",
+    "map_name": "Vermilion City",
+    "area_id": "vermilion-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 7
+   },
+   {
+    "type": "shop",
+    "map": "16.1",
+    "map_name": "Lavender Town",
+    "area_id": "lavender-town",
+    "x": 2,
+    "y": 3,
+    "segment": 20,
+    "badges_needed": 7
+   },
+   {
+    "type": "shop",
+    "map": "17.11",
+    "map_name": "Celadon City",
+    "area_id": "celadon-city",
+    "x": 12,
+    "y": 11,
+    "segment": 8,
+    "badges_needed": 7
+   },
+   {
+    "type": "shop",
+    "map": "18.1",
+    "map_name": "Saffron City",
+    "area_id": "saffron-city",
+    "x": 2,
+    "y": 3,
+    "segment": 20,
+    "badges_needed": 7
+   },
+   {
+    "type": "shop",
+    "map": "19.1",
+    "map_name": "Fuchsia City",
+    "area_id": "fuchsia-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 7
    },
    {
     "type": "shop",
@@ -5507,6 +7861,16 @@
     "x": 40,
     "y": 10,
     "segment": 20
+   },
+   {
+    "type": "shop",
+    "map": "30.1",
+    "map_name": "Trainer Hill",
+    "area_id": "trainer-hill",
+    "x": 12,
+    "y": 9,
+    "segment": 20,
+    "badges_needed": 7
    },
    {
     "type": "shop",
@@ -5613,12 +7977,138 @@
   "sources": [
    {
     "type": "shop",
+    "map": "2.1",
+    "map_name": "Cherrygrove City",
+    "area_id": "cherrygrove-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0
+   },
+   {
+    "type": "shop",
+    "map": "3.1",
+    "map_name": "Violet City",
+    "area_id": "violet-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0
+   },
+   {
+    "type": "shop",
+    "map": "4.1",
+    "map_name": "Azalea Town",
+    "area_id": "azalea-town",
+    "x": 2,
+    "y": 3,
+    "segment": 2
+   },
+   {
+    "type": "shop",
     "map": "5.21",
     "map_name": "Goldenrod City",
     "area_id": "goldenrod-city",
     "x": 14,
     "y": 11,
     "segment": 7
+   },
+   {
+    "type": "shop",
+    "map": "6.1",
+    "map_name": "Ecruteak City",
+    "area_id": "ecruteak-city",
+    "x": 2,
+    "y": 3,
+    "segment": 2
+   },
+   {
+    "type": "shop",
+    "map": "7.3",
+    "map_name": "Olivine City",
+    "area_id": "olivine-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0
+   },
+   {
+    "type": "shop",
+    "map": "10.1",
+    "map_name": "Blackthorn City",
+    "area_id": "blackthorn-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0
+   },
+   {
+    "type": "shop",
+    "map": "12.1",
+    "map_name": "Viridian City",
+    "area_id": "viridian-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8
+   },
+   {
+    "type": "shop",
+    "map": "13.1",
+    "map_name": "Pewter City",
+    "area_id": "pewter-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13
+   },
+   {
+    "type": "shop",
+    "map": "14.1",
+    "map_name": "Cerulean City",
+    "area_id": "cerulean-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13
+   },
+   {
+    "type": "shop",
+    "map": "15.1",
+    "map_name": "Vermilion City",
+    "area_id": "vermilion-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8
+   },
+   {
+    "type": "shop",
+    "map": "16.1",
+    "map_name": "Lavender Town",
+    "area_id": "lavender-town",
+    "x": 2,
+    "y": 3,
+    "segment": 20
+   },
+   {
+    "type": "shop",
+    "map": "17.11",
+    "map_name": "Celadon City",
+    "area_id": "celadon-city",
+    "x": 12,
+    "y": 11,
+    "segment": 8
+   },
+   {
+    "type": "shop",
+    "map": "18.1",
+    "map_name": "Saffron City",
+    "area_id": "saffron-city",
+    "x": 2,
+    "y": 3,
+    "segment": 20
+   },
+   {
+    "type": "shop",
+    "map": "19.1",
+    "map_name": "Fuchsia City",
+    "area_id": "fuchsia-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8
    },
    {
     "type": "item_ball",
@@ -5659,6 +8149,15 @@
     "y": 17,
     "segment": 7,
     "flag": 284
+   },
+   {
+    "type": "shop",
+    "map": "30.1",
+    "map_name": "Trainer Hill",
+    "area_id": "trainer-hill",
+    "x": 12,
+    "y": 9,
+    "segment": 20
    }
   ],
   "effect": {},
@@ -6085,7 +8584,158 @@
   "importance": 0,
   "fling_power": 30,
   "field_use_func": "0x0816EAA1",
-  "sources": [],
+  "sources": [
+   {
+    "type": "shop",
+    "map": "2.1",
+    "map_name": "Cherrygrove City",
+    "area_id": "cherrygrove-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 2
+   },
+   {
+    "type": "shop",
+    "map": "3.1",
+    "map_name": "Violet City",
+    "area_id": "violet-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 2
+   },
+   {
+    "type": "shop",
+    "map": "4.1",
+    "map_name": "Azalea Town",
+    "area_id": "azalea-town",
+    "x": 2,
+    "y": 3,
+    "segment": 2,
+    "badges_needed": 2
+   },
+   {
+    "type": "shop",
+    "map": "6.1",
+    "map_name": "Ecruteak City",
+    "area_id": "ecruteak-city",
+    "x": 2,
+    "y": 3,
+    "segment": 2,
+    "badges_needed": 2
+   },
+   {
+    "type": "shop",
+    "map": "7.3",
+    "map_name": "Olivine City",
+    "area_id": "olivine-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 2
+   },
+   {
+    "type": "shop",
+    "map": "10.1",
+    "map_name": "Blackthorn City",
+    "area_id": "blackthorn-city",
+    "x": 2,
+    "y": 3,
+    "segment": 0,
+    "badges_needed": 2
+   },
+   {
+    "type": "shop",
+    "map": "12.1",
+    "map_name": "Viridian City",
+    "area_id": "viridian-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 2
+   },
+   {
+    "type": "shop",
+    "map": "13.1",
+    "map_name": "Pewter City",
+    "area_id": "pewter-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13,
+    "badges_needed": 2
+   },
+   {
+    "type": "shop",
+    "map": "14.1",
+    "map_name": "Cerulean City",
+    "area_id": "cerulean-city",
+    "x": 2,
+    "y": 3,
+    "segment": 13,
+    "badges_needed": 2
+   },
+   {
+    "type": "shop",
+    "map": "15.1",
+    "map_name": "Vermilion City",
+    "area_id": "vermilion-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 2
+   },
+   {
+    "type": "shop",
+    "map": "16.1",
+    "map_name": "Lavender Town",
+    "area_id": "lavender-town",
+    "x": 2,
+    "y": 3,
+    "segment": 20,
+    "badges_needed": 2
+   },
+   {
+    "type": "shop",
+    "map": "17.11",
+    "map_name": "Celadon City",
+    "area_id": "celadon-city",
+    "x": 12,
+    "y": 11,
+    "segment": 8,
+    "badges_needed": 2
+   },
+   {
+    "type": "shop",
+    "map": "18.1",
+    "map_name": "Saffron City",
+    "area_id": "saffron-city",
+    "x": 2,
+    "y": 3,
+    "segment": 20,
+    "badges_needed": 2
+   },
+   {
+    "type": "shop",
+    "map": "19.1",
+    "map_name": "Fuchsia City",
+    "area_id": "fuchsia-city",
+    "x": 2,
+    "y": 3,
+    "segment": 8,
+    "badges_needed": 2
+   },
+   {
+    "type": "shop",
+    "map": "30.1",
+    "map_name": "Trainer Hill",
+    "area_id": "trainer-hill",
+    "x": 12,
+    "y": 9,
+    "segment": 20,
+    "badges_needed": 2
+   }
+  ],
   "effect": {},
   "effect_source": {}
  },

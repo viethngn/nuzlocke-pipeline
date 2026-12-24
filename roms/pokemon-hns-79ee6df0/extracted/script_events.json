@@ -5489,6 +5489,724 @@
   ]
  },
  {
+  "type": "shop",
+  "map": "2.1",
+  "map_name": "Cherrygrove City",
+  "x": 2,
+  "y": 3,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 0,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "2.1",
+  "map_name": "Cherrygrove City",
+  "x": 2,
+  "y": 3,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 1,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "2.1",
+  "map_name": "Cherrygrove City",
+  "x": 2,
+  "y": 3,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 2,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "2.1",
+  "map_name": "Cherrygrove City",
+  "x": 2,
+  "y": 3,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 3,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "2.1",
+  "map_name": "Cherrygrove City",
+  "x": 2,
+  "y": 3,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 4,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "2.1",
+  "map_name": "Cherrygrove City",
+  "x": 2,
+  "y": 3,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 5,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "2.1",
+  "map_name": "Cherrygrove City",
+  "x": 2,
+  "y": 3,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 6,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "2.1",
+  "map_name": "Cherrygrove City",
+  "x": 2,
+  "y": 3,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 31,
+    "item_name": "Max Potion"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 116,
+    "item_name": "Max Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 7,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "2.1",
+  "map_name": "Cherrygrove City",
+  "x": 2,
+  "y": 3,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 31,
+    "item_name": "Max Potion"
+   },
+   {
+    "item": 32,
+    "item_name": "Full Restore"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 116,
+    "item_name": "Max Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 8,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
   "type": "gift_item",
   "map": "3.0",
   "map_name": "Violet City",
@@ -5501,6 +6219,643 @@
   "item_name": "Exp. Share S",
   "quantity": 1,
   "flag": 84
+ },
+ {
+  "type": "shop",
+  "map": "3.1",
+  "map_name": "Violet City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AD18B",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 0
+ },
+ {
+  "type": "shop",
+  "map": "3.1",
+  "map_name": "Violet City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AD18B",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 1
+ },
+ {
+  "type": "shop",
+  "map": "3.1",
+  "map_name": "Violet City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AD18B",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 2
+ },
+ {
+  "type": "shop",
+  "map": "3.1",
+  "map_name": "Violet City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AD18B",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 3
+ },
+ {
+  "type": "shop",
+  "map": "3.1",
+  "map_name": "Violet City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AD18B",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 4
+ },
+ {
+  "type": "shop",
+  "map": "3.1",
+  "map_name": "Violet City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AD18B",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 5
+ },
+ {
+  "type": "shop",
+  "map": "3.1",
+  "map_name": "Violet City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AD18B",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 6
+ },
+ {
+  "type": "shop",
+  "map": "3.1",
+  "map_name": "Violet City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AD18B",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 31,
+    "item_name": "Max Potion"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 116,
+    "item_name": "Max Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 7
+ },
+ {
+  "type": "shop",
+  "map": "3.1",
+  "map_name": "Violet City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AD18B",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 31,
+    "item_name": "Max Potion"
+   },
+   {
+    "item": 32,
+    "item_name": "Full Restore"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 116,
+    "item_name": "Max Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 8
  },
  {
   "type": "trainer_battle",
@@ -5589,6 +6944,724 @@
     {
      "var": 16501,
      "op": "<",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "4.1",
+  "map_name": "Azalea Town",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 0,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "4.1",
+  "map_name": "Azalea Town",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 1,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "4.1",
+  "map_name": "Azalea Town",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 2,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "4.1",
+  "map_name": "Azalea Town",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 3,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "4.1",
+  "map_name": "Azalea Town",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 4,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "4.1",
+  "map_name": "Azalea Town",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 5,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "4.1",
+  "map_name": "Azalea Town",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 6,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "4.1",
+  "map_name": "Azalea Town",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 31,
+    "item_name": "Max Potion"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 116,
+    "item_name": "Max Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 7,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "4.1",
+  "map_name": "Azalea Town",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 31,
+    "item_name": "Max Potion"
+   },
+   {
+    "item": 32,
+    "item_name": "Full Restore"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 116,
+    "item_name": "Max Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 8,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
      "value": 5
     }
    ]
@@ -7040,6 +9113,724 @@
   ]
  },
  {
+  "type": "shop",
+  "map": "6.1",
+  "map_name": "Ecruteak City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 0,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "6.1",
+  "map_name": "Ecruteak City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 1,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "6.1",
+  "map_name": "Ecruteak City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 2,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "6.1",
+  "map_name": "Ecruteak City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 3,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "6.1",
+  "map_name": "Ecruteak City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 4,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "6.1",
+  "map_name": "Ecruteak City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 5,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "6.1",
+  "map_name": "Ecruteak City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 6,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "6.1",
+  "map_name": "Ecruteak City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 31,
+    "item_name": "Max Potion"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 116,
+    "item_name": "Max Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 7,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "6.1",
+  "map_name": "Ecruteak City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 31,
+    "item_name": "Max Potion"
+   },
+   {
+    "item": 32,
+    "item_name": "Full Restore"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 116,
+    "item_name": "Max Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 8,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
   "type": "gift_item",
   "map": "6.2",
   "map_name": "Ecruteak City",
@@ -7299,6 +10090,724 @@
     {
      "var": 16501,
      "op": "<",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "7.3",
+  "map_name": "Olivine City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 0,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "7.3",
+  "map_name": "Olivine City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 1,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "7.3",
+  "map_name": "Olivine City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 2,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "7.3",
+  "map_name": "Olivine City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 3,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "7.3",
+  "map_name": "Olivine City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 4,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "7.3",
+  "map_name": "Olivine City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 5,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "7.3",
+  "map_name": "Olivine City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 6,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "7.3",
+  "map_name": "Olivine City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 31,
+    "item_name": "Max Potion"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 116,
+    "item_name": "Max Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 7,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "7.3",
+  "map_name": "Olivine City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 31,
+    "item_name": "Max Potion"
+   },
+   {
+    "item": 32,
+    "item_name": "Full Restore"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 116,
+    "item_name": "Max Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 8,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
      "value": 5
     }
    ]
@@ -8000,6 +11509,724 @@
   ]
  },
  {
+  "type": "shop",
+  "map": "10.1",
+  "map_name": "Blackthorn City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 0,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "10.1",
+  "map_name": "Blackthorn City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 1,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "10.1",
+  "map_name": "Blackthorn City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 2,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "10.1",
+  "map_name": "Blackthorn City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 3,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "10.1",
+  "map_name": "Blackthorn City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 4,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "10.1",
+  "map_name": "Blackthorn City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 5,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "10.1",
+  "map_name": "Blackthorn City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 6,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "10.1",
+  "map_name": "Blackthorn City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 31,
+    "item_name": "Max Potion"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 116,
+    "item_name": "Max Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 7,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "10.1",
+  "map_name": "Blackthorn City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 31,
+    "item_name": "Max Potion"
+   },
+   {
+    "item": 32,
+    "item_name": "Full Restore"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 116,
+    "item_name": "Max Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 8,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
   "type": "trainer_battle",
   "map": "10.2",
   "map_name": "Blackthorn City",
@@ -8101,6 +12328,724 @@
   ]
  },
  {
+  "type": "shop",
+  "map": "12.1",
+  "map_name": "Viridian City",
+  "x": 2,
+  "y": 3,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 0,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "12.1",
+  "map_name": "Viridian City",
+  "x": 2,
+  "y": 3,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 1,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "12.1",
+  "map_name": "Viridian City",
+  "x": 2,
+  "y": 3,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 2,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "12.1",
+  "map_name": "Viridian City",
+  "x": 2,
+  "y": 3,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 3,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "12.1",
+  "map_name": "Viridian City",
+  "x": 2,
+  "y": 3,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 4,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "12.1",
+  "map_name": "Viridian City",
+  "x": 2,
+  "y": 3,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 5,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "12.1",
+  "map_name": "Viridian City",
+  "x": 2,
+  "y": 3,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 6,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "12.1",
+  "map_name": "Viridian City",
+  "x": 2,
+  "y": 3,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 31,
+    "item_name": "Max Potion"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 116,
+    "item_name": "Max Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 7,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "12.1",
+  "map_name": "Viridian City",
+  "x": 2,
+  "y": 3,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 31,
+    "item_name": "Max Potion"
+   },
+   {
+    "item": 32,
+    "item_name": "Full Restore"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 116,
+    "item_name": "Max Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 8,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
   "type": "trainer_battle",
   "map": "12.4",
   "map_name": "Viridian City",
@@ -8164,6 +13109,724 @@
     {
      "var": 16501,
      "op": "<",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "13.1",
+  "map_name": "Pewter City",
+  "x": 2,
+  "y": 3,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 0,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "13.1",
+  "map_name": "Pewter City",
+  "x": 2,
+  "y": 3,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 1,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "13.1",
+  "map_name": "Pewter City",
+  "x": 2,
+  "y": 3,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 2,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "13.1",
+  "map_name": "Pewter City",
+  "x": 2,
+  "y": 3,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 3,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "13.1",
+  "map_name": "Pewter City",
+  "x": 2,
+  "y": 3,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 4,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "13.1",
+  "map_name": "Pewter City",
+  "x": 2,
+  "y": 3,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 5,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "13.1",
+  "map_name": "Pewter City",
+  "x": 2,
+  "y": 3,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 6,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "13.1",
+  "map_name": "Pewter City",
+  "x": 2,
+  "y": 3,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 31,
+    "item_name": "Max Potion"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 116,
+    "item_name": "Max Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 7,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "13.1",
+  "map_name": "Pewter City",
+  "x": 2,
+  "y": 3,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 31,
+    "item_name": "Max Potion"
+   },
+   {
+    "item": 32,
+    "item_name": "Full Restore"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 116,
+    "item_name": "Max Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 8,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
      "value": 5
     }
    ]
@@ -8413,6 +14076,724 @@
   ]
  },
  {
+  "type": "shop",
+  "map": "14.1",
+  "map_name": "Cerulean City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 0,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "14.1",
+  "map_name": "Cerulean City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 1,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "14.1",
+  "map_name": "Cerulean City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 2,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "14.1",
+  "map_name": "Cerulean City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 3,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "14.1",
+  "map_name": "Cerulean City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 4,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "14.1",
+  "map_name": "Cerulean City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 5,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "14.1",
+  "map_name": "Cerulean City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 6,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "14.1",
+  "map_name": "Cerulean City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 31,
+    "item_name": "Max Potion"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 116,
+    "item_name": "Max Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 7,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "14.1",
+  "map_name": "Cerulean City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 31,
+    "item_name": "Max Potion"
+   },
+   {
+    "item": 32,
+    "item_name": "Full Restore"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 116,
+    "item_name": "Max Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 8,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
   "type": "trainer_battle",
   "map": "14.5",
   "map_name": "Cerulean City",
@@ -8538,6 +14919,724 @@
     {
      "var": 16501,
      "op": "<",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "15.1",
+  "map_name": "Vermilion City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 0,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "15.1",
+  "map_name": "Vermilion City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 1,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "15.1",
+  "map_name": "Vermilion City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 2,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "15.1",
+  "map_name": "Vermilion City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 3,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "15.1",
+  "map_name": "Vermilion City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 4,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "15.1",
+  "map_name": "Vermilion City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 5,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "15.1",
+  "map_name": "Vermilion City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 6,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "15.1",
+  "map_name": "Vermilion City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 31,
+    "item_name": "Max Potion"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 116,
+    "item_name": "Max Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 7,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "15.1",
+  "map_name": "Vermilion City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 31,
+    "item_name": "Max Potion"
+   },
+   {
+    "item": 32,
+    "item_name": "Full Restore"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 116,
+    "item_name": "Max Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 8,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
      "value": 5
     }
    ]
@@ -8687,6 +15786,724 @@
   ]
  },
  {
+  "type": "shop",
+  "map": "16.1",
+  "map_name": "Lavender Town",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 0,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "16.1",
+  "map_name": "Lavender Town",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 1,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "16.1",
+  "map_name": "Lavender Town",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 2,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "16.1",
+  "map_name": "Lavender Town",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 3,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "16.1",
+  "map_name": "Lavender Town",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 4,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "16.1",
+  "map_name": "Lavender Town",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 5,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "16.1",
+  "map_name": "Lavender Town",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 6,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "16.1",
+  "map_name": "Lavender Town",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 31,
+    "item_name": "Max Potion"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 116,
+    "item_name": "Max Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 7,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "16.1",
+  "map_name": "Lavender Town",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 31,
+    "item_name": "Max Potion"
+   },
+   {
+    "item": 32,
+    "item_name": "Full Restore"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 116,
+    "item_name": "Max Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 8,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
   "type": "hidden_item",
   "map": "17.1",
   "map_name": "Celadon City",
@@ -8741,6 +16558,643 @@
   "tm_move": 214,
   "tm_move_name": "Sleep Talk",
   "flag": 524
+ },
+ {
+  "type": "shop",
+  "map": "17.11",
+  "map_name": "Celadon City",
+  "x": 12,
+  "y": 11,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AD18B",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 0
+ },
+ {
+  "type": "shop",
+  "map": "17.11",
+  "map_name": "Celadon City",
+  "x": 12,
+  "y": 11,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AD18B",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 1
+ },
+ {
+  "type": "shop",
+  "map": "17.11",
+  "map_name": "Celadon City",
+  "x": 12,
+  "y": 11,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AD18B",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 2
+ },
+ {
+  "type": "shop",
+  "map": "17.11",
+  "map_name": "Celadon City",
+  "x": 12,
+  "y": 11,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AD18B",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 3
+ },
+ {
+  "type": "shop",
+  "map": "17.11",
+  "map_name": "Celadon City",
+  "x": 12,
+  "y": 11,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AD18B",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 4
+ },
+ {
+  "type": "shop",
+  "map": "17.11",
+  "map_name": "Celadon City",
+  "x": 12,
+  "y": 11,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AD18B",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 5
+ },
+ {
+  "type": "shop",
+  "map": "17.11",
+  "map_name": "Celadon City",
+  "x": 12,
+  "y": 11,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AD18B",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 6
+ },
+ {
+  "type": "shop",
+  "map": "17.11",
+  "map_name": "Celadon City",
+  "x": 12,
+  "y": 11,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AD18B",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 31,
+    "item_name": "Max Potion"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 116,
+    "item_name": "Max Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 7
+ },
+ {
+  "type": "shop",
+  "map": "17.11",
+  "map_name": "Celadon City",
+  "x": 12,
+  "y": 11,
+  "object_id": 1,
+  "source": "object",
+  "script": "0x083AD18B",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 31,
+    "item_name": "Max Potion"
+   },
+   {
+    "item": 32,
+    "item_name": "Full Restore"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 116,
+    "item_name": "Max Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 8
  },
  {
   "type": "shop",
@@ -8990,6 +17444,724 @@
     {
      "var": 16501,
      "op": "<",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "18.1",
+  "map_name": "Saffron City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 0,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "18.1",
+  "map_name": "Saffron City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 1,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "18.1",
+  "map_name": "Saffron City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 2,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "18.1",
+  "map_name": "Saffron City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 3,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "18.1",
+  "map_name": "Saffron City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 4,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "18.1",
+  "map_name": "Saffron City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 5,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "18.1",
+  "map_name": "Saffron City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 6,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "18.1",
+  "map_name": "Saffron City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 31,
+    "item_name": "Max Potion"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 116,
+    "item_name": "Max Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 7,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "18.1",
+  "map_name": "Saffron City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 31,
+    "item_name": "Max Potion"
+   },
+   {
+    "item": 32,
+    "item_name": "Full Restore"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 116,
+    "item_name": "Max Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 8,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
      "value": 5
     }
    ]
@@ -9654,6 +18826,724 @@
     {
      "var": 16501,
      "op": "<",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "19.1",
+  "map_name": "Fuchsia City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 0,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "19.1",
+  "map_name": "Fuchsia City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 1,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "19.1",
+  "map_name": "Fuchsia City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 2,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "19.1",
+  "map_name": "Fuchsia City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 3,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "19.1",
+  "map_name": "Fuchsia City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 4,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "19.1",
+  "map_name": "Fuchsia City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 5,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "19.1",
+  "map_name": "Fuchsia City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 6,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "19.1",
+  "map_name": "Fuchsia City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 31,
+    "item_name": "Max Potion"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 116,
+    "item_name": "Max Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 7,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
+     "value": 5
+    }
+   ]
+  ]
+ },
+ {
+  "type": "shop",
+  "map": "19.1",
+  "map_name": "Fuchsia City",
+  "x": 2,
+  "y": 3,
+  "object_id": 3,
+  "source": "object",
+  "script": "0x083AC7FB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 31,
+    "item_name": "Max Potion"
+   },
+   {
+    "item": 32,
+    "item_name": "Full Restore"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 116,
+    "item_name": "Max Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 8,
+  "when": [
+   [
+    {
+     "var": 16501,
+     "op": ">=",
      "value": 5
     }
    ]
@@ -17357,6 +27247,643 @@
     "item_name": "X Accuracy"
    }
   ]
+ },
+ {
+  "type": "shop",
+  "map": "30.1",
+  "map_name": "Trainer Hill",
+  "x": 12,
+  "y": 9,
+  "object_id": 6,
+  "source": "object",
+  "script": "0x083D8ADB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 0
+ },
+ {
+  "type": "shop",
+  "map": "30.1",
+  "map_name": "Trainer Hill",
+  "x": 12,
+  "y": 9,
+  "object_id": 6,
+  "source": "object",
+  "script": "0x083D8ADB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 1
+ },
+ {
+  "type": "shop",
+  "map": "30.1",
+  "map_name": "Trainer Hill",
+  "x": 12,
+  "y": 9,
+  "object_id": 6,
+  "source": "object",
+  "script": "0x083D8ADB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 2
+ },
+ {
+  "type": "shop",
+  "map": "30.1",
+  "map_name": "Trainer Hill",
+  "x": 12,
+  "y": 9,
+  "object_id": 6,
+  "source": "object",
+  "script": "0x083D8ADB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 3
+ },
+ {
+  "type": "shop",
+  "map": "30.1",
+  "map_name": "Trainer Hill",
+  "x": 12,
+  "y": 9,
+  "object_id": 6,
+  "source": "object",
+  "script": "0x083D8ADB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 4
+ },
+ {
+  "type": "shop",
+  "map": "30.1",
+  "map_name": "Trainer Hill",
+  "x": 12,
+  "y": 9,
+  "object_id": 6,
+  "source": "object",
+  "script": "0x083D8ADB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 5
+ },
+ {
+  "type": "shop",
+  "map": "30.1",
+  "map_name": "Trainer Hill",
+  "x": 12,
+  "y": 9,
+  "object_id": 6,
+  "source": "object",
+  "script": "0x083D8ADB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 6
+ },
+ {
+  "type": "shop",
+  "map": "30.1",
+  "map_name": "Trainer Hill",
+  "x": 12,
+  "y": 9,
+  "object_id": 6,
+  "source": "object",
+  "script": "0x083D8ADB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 31,
+    "item_name": "Max Potion"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 116,
+    "item_name": "Max Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 7
+ },
+ {
+  "type": "shop",
+  "map": "30.1",
+  "map_name": "Trainer Hill",
+  "x": 12,
+  "y": 9,
+  "object_id": 6,
+  "source": "object",
+  "script": "0x083D8ADB",
+  "items": [
+   {
+    "item": 1,
+    "item_name": "Poké Ball"
+   },
+   {
+    "item": 2,
+    "item_name": "Great Ball"
+   },
+   {
+    "item": 3,
+    "item_name": "Ultra Ball"
+   },
+   {
+    "item": 28,
+    "item_name": "Potion"
+   },
+   {
+    "item": 29,
+    "item_name": "Super Potion"
+   },
+   {
+    "item": 30,
+    "item_name": "Hyper Potion"
+   },
+   {
+    "item": 31,
+    "item_name": "Max Potion"
+   },
+   {
+    "item": 32,
+    "item_name": "Full Restore"
+   },
+   {
+    "item": 48,
+    "item_name": "Full Heal"
+   },
+   {
+    "item": 43,
+    "item_name": "Antidote"
+   },
+   {
+    "item": 45,
+    "item_name": "Burn Heal"
+   },
+   {
+    "item": 46,
+    "item_name": "Ice Heal"
+   },
+   {
+    "item": 47,
+    "item_name": "Awakening"
+   },
+   {
+    "item": 44,
+    "item_name": "Paralyze Heal"
+   },
+   {
+    "item": 33,
+    "item_name": "Revive"
+   },
+   {
+    "item": 114,
+    "item_name": "Repel"
+   },
+   {
+    "item": 115,
+    "item_name": "Super Repel"
+   },
+   {
+    "item": 116,
+    "item_name": "Max Repel"
+   },
+   {
+    "item": 130,
+    "item_name": "Fluffy Tail"
+   },
+   {
+    "item": 120,
+    "item_name": "Escape Rope"
+   }
+  ],
+  "badges": 8
  },
  {
   "type": "trainer_battle",
