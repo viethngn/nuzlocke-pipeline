@@ -172,6 +172,7 @@ class FieldHitTracker(HitTracker):
                 r["unknown"].append("multi_hit_split")
             self._settle_open(r, o, m)
             r["hp_before"] = r["hp_before"] or None      # 0: read after the KO, never the HP before it
+            self._judge(r, o, m)
             if r["hp_after"] == 0:
                 self._hp.pop(self._hp_key(tp, (m or {}).get("personality")), None)
             if not o["residual"] and not r["missed"] and r["effectiveness"] != "immune":

@@ -47,6 +47,7 @@ SUSPECT_LOOKAHEAD = 4                          # commands after a native that mu
 CODE_DISPATCH_MIN_BRANCHES = 8                   # compare-on-result branches of a code-entry dispatcher
 FLAG_LOOKAHEAD = 12                              # commands after a giveitem searched for setflag
 MART_MAX = 128
+MART_LEVELS = 9                                  # a badge-scaled mart's stock lists: 0..8 badges held
 CREATEMON_RE = re.compile(rb"\x23(....)\x00\x06", re.S)
 
 
@@ -196,6 +197,36 @@ def _all(data: bytes, pat: bytes):
         i = data.find(pat, i + 1)
 
 
+def find_badge_marts(rom: RomImage, priced: set[int]) -> list[tuple[int, list[list[int]]]]:
+    """[(table, its stock lists)] for `pokemart` with a NULL list, which some hacks fill in code by the number of badges:
+    MART_LEVELS pointers in a row to 0-terminated lists of distinct `priced` items, each holding all of the list before
+    it, the last more than the first."""
+    data = rom.bytes_at(ROM_BASE, len(rom))
+    words = struct.unpack(f"<{len(data) // 4}I", data[:len(data) // 4 * 4])
+    end = ROM_BASE + len(data) - 2 * MART_MAX
+
+    def stock(p: int) -> list[int] | None:
+        if p % 2 or not ROM_BASE <= p < end:
+            return None
+        ids: list[int] = []
+        for (v,) in struct.iter_unpack("<H", data[p - ROM_BASE:p - ROM_BASE + 2 * MART_MAX]):
+            if v == 0:
+                return ids if len(ids) > 1 else None
+            if v not in priced or v in ids:
+                return None
+            ids.append(v)
+        return None
+
+    out, run = [], []
+    for i, w in enumerate(words):
+        ids = stock(w)
+        run = [] if ids is None else run + [ids] if run and set(run[-1]) <= set(ids) else [ids]
+        if len(run) == MART_LEVELS and len(run[-1]) > len(run[0]):
+            out.append((ROM_BASE + 4 * (i - MART_LEVELS + 1), run))
+            run = []
+    return out
+
+
 def find_std(rom: RomImage, profile=None) -> dict | None:
     """profile None (the expansion finder call has none) keeps find_std_scripts' expansion table."""
     from pipeline.rom.extract.script import STD_1_15
@@ -230,6 +261,7 @@ class Scanner:
         self.vanilla = getattr(ctx.profile, "layout", None) == "vanilla"
         self.static_addrs: set[int] = set()         # setwildbattle commands the map scan reached
         self.badge_of = {f: i + 1 for i, f in enumerate(badge_flags(ctx.profile))}
+        self._badge_marts: list | None = None       # find_badge_marts, looked for at the first NULL pokemart
         self.pokemon_get = flag_bases(ctx.profile)["system_flags"]   # FLAG_SYS_POKEMON_GET: set before ChooseStarter
         self.trainers = {t["id"]: t for t in ctx.data.get("trainers", [])}
         self.tm = tm_moves(ctx.rom, ctx.tables) if "items" in rt else {}
@@ -482,6 +514,8 @@ class Scanner:
                                 f["flag"] = fl
                             self._emit(m, origin, "gift_item", (c.addr, item, qty),
                                        **self._item(item, qty), **choice, **f, **forb)
+            elif n == "pokemart" and c.args[0] == 0:
+                self._null_mart(m, origin, entry, c)
             elif n == "pokemart":
                 items = self._mart(m, c.args[0])
                 if items is not None:
@@ -526,6 +560,26 @@ class Scanner:
         mine = [(w, trail) for w, trail, _ in paths if any(t.addr == c.addr for t in trail)]
         when = None if over or not mine else _var_when(mine)
         return {"when": when} if when and all(when) else {}
+
+    def _null_mart(self, m, origin: dict, entry: int, c: Cmd) -> None:
+        """`pokemart NULL`: one shop event per badge count (badges taken in order, as a script's own badge checks read),
+        with the items every table found sells then (a game setting may pick the table: not read). No table: one event
+        with no items, so the clerk's shop is known to be open there and its stock is not claimed."""
+        if self._badge_marts is None:
+            count = self.ctx.profile.rom_tables["items"]["count"]
+            self._badge_marts = find_badge_marts(self.rom, {i for i in range(1, count) if self.ctx.tables.item(i).price})
+        when = self._shop_when(entry, c)
+        if not self._badge_marts:
+            self._bad(m, "pokemart NULL (stock chosen in code, no badge-count table found): list", 0)
+            self._emit(m, origin, "shop", (c.addr,), items=[], **when)
+            return
+        flags = list(self.badge_of)
+        for n, first in enumerate(self._badge_marts[0][1]):
+            ids = [i for i in first if all(i in lists[n] for _, lists in self._badge_marts)]
+            need = [{"flag": f, "set": True} for f in flags[:n]] + \
+                   [{"flag": f, "set": False} for f in flags[n:n + 1] if n < MART_LEVELS - 1]
+            self._emit(m, origin, "shop", (c.addr, n), items=[self._item(i) for i in ids],
+                       when=[p + need for p in when.get("when", [[]])])
 
     def _mart(self, m, ptr: int) -> list[int] | None:
         if not self.rom.contains(ptr, 2):
@@ -765,6 +819,12 @@ def step_scripts(ctx) -> None:
                                  "evidence": ["objects, coord/bg events and map-script tables walked "
                                               "with the event-script decoder"]})
     r = ctx.report
+    if sc._badge_marts:
+        some = {i for _, lists in sc._badge_marts for ids in lists for i in ids} - {
+            i for n in range(MART_LEVELS) for i in set.intersection(*(set(lists[n]) for _, lists in sc._badge_marts))}
+        r.note("pokemart NULL: stock by badge count, " + ", ".join(f"{a:#010x}" for a, _ in sc._badge_marts)
+               + (" (which one the game uses is not read; not listed, as not every table sells them: "
+                  + ", ".join(str(sc._name("item", i)) for i in sorted(some)) + ")" if some else ""))
     if counts.get("hidden_item"):
         r.note(f"hidden_item flags are FLAG_HIDDEN_ITEMS_START ({FLAG_HIDDEN_ITEMS_START:#x}, a 1.9.3 prior, not anchored "
                "in this ROM) + the bg event's id: marked flag_basis \"prior\"")

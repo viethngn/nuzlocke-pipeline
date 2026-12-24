@@ -271,11 +271,16 @@ class ItemsMixin:
                         answered = True
                         d.wait(lambda: self._held(mon.personality) == iid, 6)     # let the swap play out
                         continue
+                    if not answered:
+                        d.tap("A", 40)          # "...one Potion." waits for a key (\\p) before the page with the YES/NO
+                        d.wait(d.yes_no)
+                        continue
                 elif i >= 6 and d.screen() in ("bag", "field_bag"):
                     raise MenuError("unknown_screen", "the bag is still open after A (an item menu may be showing); nothing more pressed")
                 d.c.advance(30)
             else:
-                raise MenuError("menu_desync", f"{mon.nickname} does not hold {name} after the give")
+                raise MenuError("menu_desync", f"{mon.nickname} does not hold {name} after the give"
+                                + (f": it held {old}; take_item first, then give again" if old else ""))
             if not d.back_to_overworld():
                 return res("failed", "not_closed", hint="given, but the menu did not close with B")
             if self._held(mon.personality) != iid:

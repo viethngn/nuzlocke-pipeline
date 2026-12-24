@@ -523,3 +523,116 @@ def test_scan_shop_with_an_unchecked_path_has_no_when():
     b.events(objs=[obj(2, 4, 4, 0x300)])
     (e,) = of(ctx_for(b, [mi(events=EV)]), "shop")
     assert "when" not in e                                            # a free path is never turned into a gate
+
+
+# -- `pokemart NULL`: the stock is one of nine lists, picked in code by the number of badges ---------------------------
+STOCK = [list(range(1, n + 3)) for n in range(S.MART_LEVELS)]               # [1, 2] .. [1..10]
+STOCK_B = [[1, 11, *range(3, n + 3)] for n in range(S.MART_LEVELS)]         # never sells 2; only this one sells 11
+BADGES = [300 + i for i in range(8)]
+
+
+def put_stock(b, table, lists):
+    """A pointer table at `table`, its lists after it."""
+    at = table + 4 * len(lists) + 4
+    for i, ids in enumerate(lists):
+        b.put(table + 4 * i, struct.pack("<I", a(at)))
+        b.put(at, struct.pack(f"<{len(ids) + 1}H", *ids, 0))
+        at += 2 * len(ids) + 2
+
+
+def mart_ctx(*tables, ptr=0, gated=False):
+    """A clerk (object 2 of map 0.0) whose script runs `pokemart ptr`, in a ROM with these stock tables."""
+    b = B()
+    _shop_script(b, 0x300, gated)
+    b.put(0x401, struct.pack("<I", ptr))
+    b.events(objs=[obj(2, 4, 4, 0x300)])
+    for i, lists in enumerate(tables):
+        put_stock(b, 0x3000 + 0x800 * i, lists)
+    ctx = ctx_for(b, [mi(events=EV)], mechanics={
+        "badge_flags": BADGES, "flag_bases": {"trainer_flags_start": 0x600, "system_flags": 0x900}})
+    ctx.tables.item = lambda i: SimpleNamespace(name=f"Item{i}", price=0 if i == 0 else 100)
+    return ctx
+
+
+def stock_at(events, *badges):
+    """The item ids of the one shop event open with these badges (1..8) and flag 0x110 set."""
+    from pipeline.exec.travel import when_holds
+    on = {0x110} | {BADGES[i - 1] for i in badges}
+    (e,) = [e for e in events if when_holds(e.get("when", [[]]), None, lambda f: f in on, None)]
+    return [i["item"] for i in e["items"]]
+
+
+@pytest.mark.parametrize("gated", (False, True))
+def test_a_null_mart_has_one_stock_per_badge_count_with_the_items_every_table_sells(gated):
+    one, two = (of(mart_ctx(*t, gated=gated), "shop") for t in ((STOCK,), (STOCK, STOCK_B)))
+    assert len(one) == len(two) == 9
+    for n in range(9):
+        assert stock_at(one, *range(1, n + 1)) == STOCK[n]
+        assert stock_at(two, *range(1, n + 1)) == [1, *range(3, n + 3)]        # not 2 or 11: the setting is not read
+    assert all((GATED in p) == gated for e in one for p in e["when"])
+
+
+GATED = {"flag": 0x110, "set": True}
+
+
+@pytest.mark.xfail(strict=True, reason="the stock is by the badge's order, not by how many are held")
+def test_a_null_mart_counts_badges_taken_out_of_order():
+    assert stock_at(of(mart_ctx(STOCK), "shop"), 1, 2, 3, 4, 6) == STOCK[5]    # H&S: Chuck, Jasmine, Pryce in any order
+
+
+NOT_STOCK = {
+    "eight": STOCK[:8], "never grows": [STOCK[3]] * 9, "loses an item": [*STOCK[:4], [1, 3, 4, 5, 6, 7], *STOCK[5:]],
+    "shrinks": STOCK[::-1], "an id with no price": [[*ids, 12] for ids in STOCK], "an item twice": [[*ids, 1] for ids in STOCK],
+    "an empty list": [[], *STOCK[1:]]}
+
+
+@pytest.mark.parametrize("lists", NOT_STOCK.values(), ids=NOT_STOCK)
+def test_no_stock_is_claimed_without_a_badge_count_table(lists):
+    ctx = mart_ctx(lists)
+    sc = S.Scanner(ctx)
+    sc.scan_map(ctx.data["maps"][0])
+    assert S.find_badge_marts(ctx.rom, set(range(1, 12))) == []
+    assert [e["items"] for e in sc.events if e["type"] == "shop"] in ([], [[]]) and len(sc.bad_ptrs) == 1
+
+
+def test_no_stock_table_through_a_word_that_is_no_pointer_or_a_list_with_no_end():
+    for off, word in ((0x3000 + 16, 7), (0x3000 + 16, 0x0F000000), (0x3000 + 16, a(0x3101))):
+        b = B()
+        put_stock(b, 0x3000, STOCK)
+        b.put(off, struct.pack("<I", word))
+        assert S.find_badge_marts(b.rom(), set(range(1, 12))) == []
+
+
+@pytest.mark.xfail(strict=True, reason="a smaller list's pointer right before the table shifts every badge count by one")
+def test_a_pointer_before_the_table_does_not_shift_the_badge_counts():
+    b = B()
+    put_stock(b, 0x3000, [[1, 2], *STOCK])
+    assert S.find_badge_marts(b.rom(), set(range(1, 12))) in ([], [(a(0x3004), STOCK)])
+
+
+@pytest.mark.parametrize("ptr", (0x0F000000, 0x00000004))
+def test_a_wrong_pokemart_pointer_that_is_not_null_is_reported(ptr):
+    ctx = mart_ctx(STOCK, ptr=ptr)
+    sc = S.Scanner(ctx)
+    sc.scan_map(ctx.data["maps"][0])
+    assert not [e for e in sc.events if e["type"] == "shop"]
+    (bad,) = sc.bad_ptrs
+    assert "pokemart item list" in str(bad) and "NULL" not in str(bad)
+
+
+@pytest.mark.parametrize("rom_id, tables", [("emerald-us-f3ae0881", 0), (SEAGLASS, 0), ("pokemon-hns-79ee6df0", 2)])
+def test_badge_count_tables_in_the_real_roms(rom_id, tables):
+    from pipeline.rom.profile import load_profile
+    from pipeline.rom.tables import RomTables
+    files = sorted((rom_dir(rom_id) / "rom").glob("*.gba"))
+    if not files:
+        pytest.skip(f"{rom_id} ROM not present")
+    rom, p = RomImage(files[0]), load_profile(rom_id)
+    t = RomTables(rom, p)
+    got = S.find_badge_marts(rom, {i for i in range(1, p.rom_tables["items"]["count"]) if t.item(i).price})
+    assert len(got) == tables
+    if tables:      # hns src/shop.c sShopInventories, then sShopInventories_PC (a challenge setting picks it)
+        first, pc = ([t.item(i).name for i in lists[0]] for _, lists in got)
+        assert first == ["Poké Ball", "Potion", "Antidote", "Burn Heal", "Ice Heal", "Awakening", "Paralyze Heal",
+                         "Repel", "Escape Rope"] and pc == [*first[:2], "Ether", *first[2:]]
+        assert [len(ids) for ids in got[0][1]] == [9, 11, 12, 13, 13, 16, 17, 19, 20]

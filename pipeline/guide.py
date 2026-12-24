@@ -1107,7 +1107,7 @@ TOPICS: dict[str, dict] = {
                            "party (bad_slot) is refused with the party by index in the hint, nothing pressed; "
                            "`resolved` names who the slot went to.",
             "give_item": "Party menu, ITEM, GIVE, the item in its pocket. A \"swap items?\" prompt is answered yes only"
-                         " when its text names both the held item and the new one; any other prompt stops it "
+                         " when its text names the held item (it then goes back to the bag); any other prompt stops it "
                          "(interrupted/unexpected_prompt) and presses No. done/given once the held item reads back. "
                          "Refused with nothing pressed: rule_blocked (a dead Pokemon), not_in_bag, unknown_item, or "
                          "the item already held. interrupted/menu_desync when the bag cursor is not on that item "
@@ -1270,7 +1270,7 @@ TOPICS: dict[str, dict] = {
                    "across the counter). done/bought with `money`, "
                    "`qty_in_bag` {before, after}, `shop` {map, town, steps} and a `bought` event. Refused before "
                    "pressing: unknown_item, bad_quantity, not_enough_money, rule_blocked (a banned item), "
-                   "not_sold_here (no Mart, or none in `town`, sells it in any shop variant; no clerk of this Mart "
+                   "not_sold_here (no known stock list of a Mart, or of one in `town`, has it; no clerk of this Mart "
                    "sells it; or it is not in the live list); failed/no_path when Marts sell it but no walking path "
                    "reaches any of them from here (a boat or other scripted ride, or a closed gate, comes first; "
                    "`sold_at` names them). Every not_sold_here lists `sold_at` [{map, map_name, town}] (up to 5, nearest first): call again"

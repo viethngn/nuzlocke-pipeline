@@ -1,6 +1,8 @@
 """HitTracker against scripted (text, snapshot) pages."""
 from types import SimpleNamespace
 
+import pytest
+
 from pipeline.battle.hits import HitTracker
 
 
@@ -524,3 +526,42 @@ def test_the_last_hit_keeps_its_ko_when_an_earlier_one_was_survived():
         assert (tackle["hp_before"], tackle["hp_after"], tackle["damage"]) == (15, 3, 12), late
         assert ev[0]["type"] == "faint" and ev[0]["hit"] is last and last["source"] == "poison"
         assert (last["hp_before"], last["hp_after"], last["damage"]) == (3, 0, 3), late
+
+
+# -- effectiveness when its page was not read (instant text): the ROM chart's word is inferred, never stated as read --
+SUPER, IMMUNE = "It's super effective!", "It doesn't affect Wild WURMPLE..."
+UNREAD = [          # chart multiplier (None: it cannot tell), the foe's HP after (of 20), pages, effectiveness, marked
+    (2, 5, [], "super", True), (0.25, 15, [], "not_very", True), (1, 15, [], "normal", False),
+    (None, 15, [], None, True),
+    (0, 20, [], None, True), (2, 20, [], None, True),                      # no damage seen: maybe an immunity
+    (0.5, 5, [SUPER], "super", False), (0, 20, [IMMUNE], "immune", False),    # the page wins over the chart
+    (2, 20, ["HOTWINGS's attack missed!"], "normal", False)]
+POWER = {n: SimpleNamespace(target=0, secondary=[], power=p) for n, p in (("EMBER", 40), ("GROWL", 0))}
+
+
+def judged(x, *pages, move="EMBER", settled=None):
+    """HitTracker with a chart that knows only `move` on the foe's species (7): any other question raises."""
+    def sp(s):
+        return {"you": {**s["you"], "species_id": 8}, "foe": {**s["foe"], "species_id": 7}}
+    t = HitTracker(lambda: settled and sp(settled), move_row=POWER.get, matchup=lambda m, sid: {(move, 7): x}[m, sid])
+    ev = [e for text, s in ((f"HOTWINGS used {move}!", snap()), *pages) for e in t.feed(text, sp(s))]
+    (h,) = t.take_hits()
+    return h, ev
+
+
+@pytest.mark.parametrize("x, hp, pages, want, marked", UNREAD)
+def test_an_unread_effectiveness_is_marked_unless_neutral(x, hp, pages, want, marked):
+    h, _ = judged(x, *((p, snap(foe_hp=hp)) for p in pages), settled=snap(foe_hp=hp))
+    assert (h["effectiveness"], h["unknown"].count("effectiveness")) == (want, int(marked))
+
+
+@pytest.mark.parametrize("x", (2, 0.5, None))
+def test_an_effectiveness_page_read_after_the_faint_removes_the_mark(x):
+    fell = ("Wild WURMPLE fainted!", snap(foe_hp=0))
+    assert "effectiveness" in judged(x, fell)[0]["unknown"]
+    h, ev = judged(x, fell, (SUPER, snap(foe_hp=0)))
+    assert (h["effectiveness"], h["unknown"]) == ("super", []) and ev[0]["hit"] is h
+
+
+def test_a_status_move_is_not_judged():
+    assert "effectiveness" not in judged(2, move="GROWL", settled=snap())[0]["unknown"]

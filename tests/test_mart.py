@@ -1110,3 +1110,49 @@ def test_a_town_with_no_shut_mart_names_none():
     assert r["reason"] == "not_sold_here" and "closed_marts" not in r and "story step" not in r["hint"]
     r = ex.buy("Potion", 1)                                          # no town: every shut seller
     assert r["reason"] == "not_sold_here" and [c["map"] for c in r["closed_marts"]] == ["1.1", "2.2"]
+
+
+# -- a badge-count mart (`pokemart NULL`): what buy, sell and find_item say at 0, 1 and 8 badges ----------------------
+def badge_mart():
+    """(executor factory by badge count, shop events): the events as the extractor writes them from a synthetic ROM."""
+    from tests.test_extract_scan import BADGES, STOCK, STOCK_B, mart_ctx, of
+    shops = of(mart_ctx(STOCK, STOCK_B), "shop")
+
+    def at(n):
+        g = MartGame(money=1000)
+        ex, went = shop_exec(g, set())
+        del ex._clerks
+        ex._items_cache = {28: ITEMS[28], **{i: {"id": i, "name": f"Item{i}", "pocket": "Items", "price": 100, "importance": 0}
+                                             for i in range(1, 12)}}
+        ex._nav = lambda: NS(places=[{"map": "0.0", "kind": "mart", "town": "Violet City", "object": {"local_id": 2}}], map_names={})
+        ex._shops = lambda: shops
+        base = g.state
+        ex._state = lambda: dataclasses.replace(base(), flags=flags_with(*BADGES[:n]))
+        return ex, went, g
+    return at, shops
+
+
+@pytest.mark.parametrize("n, sold, later", [(0, [1], [3, 10]), (1, [1, 3], [4, 10]), (8, [1, 3, 10], [])])
+def test_a_badge_count_mart_sells_what_the_badges_open(n, sold, later):
+    at, _ = badge_mart()
+    for i in sold:
+        ex, went, _ = at(n)
+        ex.buy(f"Item{i}", 1)
+        assert went == ["0.0"], i
+    for i in later + [2, 11]:                                        # 2 and 11: in only one of the two tables
+        ex, went, g = at(n)
+        r = ex.buy(f"Item{i}", 1)
+        assert (r["reason"], r["sold_at"], went, g.log) == ("not_sold_here", [], [], []), i
+        assert [c["map"] for c in r.get("closed_marts", [])] == (["0.0"] if i in later else []), i
+    ex, went, _ = at(n)
+    ex.sell("Potion", 1)
+    assert went == ["mart"]                                          # the clerk buys at any badge count
+
+
+def test_find_item_names_a_badge_count_mart_once_and_only_for_items_every_table_sells(tmp_path):
+    from pipeline.nuzlocke.lookups import find_item
+    from pipeline.rom.extract.items import build_sources
+    src = build_sources(badge_mart()[1], None)
+    ex = NS(dir=tmp_path, areas={}, items={i: {"name": f"Item{i}", "sources": src.get(i, [])} for i in range(1, 12)})
+    assert {i: len(find_item(ex, name=f"Item{i}")["shops"]) for i in ex.items} == {
+        i: 0 if i in (2, 11) else 1 for i in range(1, 12)}

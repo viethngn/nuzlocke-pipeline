@@ -5645,3 +5645,15 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** `use_item(slot=0)` was refused twice because the number came as "0". Towns listed "??????????" as an open encounter. The filter is not in the extraction, since areas are ordered by wild levels, these fake ones included.
 - **Cost if wrong / revisit when:** a wrongly missing table would drop the stop that protects an area's one encounter; a test checks every real table of three ROMs. With 1 or 2 badges the badge note still shows, though it covers only later badges.
 - **Refs:** pipeline/state/slots.py, pipeline/nuzlocke/engine.py, pipeline/rom/extract/encounters.py, pipeline/battle/preview.py
+
+### D-617 · 2026-12-24 · What a hit's missing page leaves open, held item swaps, and shops stocked by badge count
+- **By:** claude (third stretch of the real Heart & Soul run)
+- **Scope:** general; the shop part is for ROMs whose clerks run `pokemart NULL` (rom:pokemon-hns-79ee6df0)
+- **Decision:**
+  - When no effectiveness page was read, "normal" is logged only where the ROM's type chart says 1x too. Otherwise the chart's word, or null, with "effectiveness" in `unknown`.
+  - `give_item` to a holder turns the "already holding" page and answers the swap question yes; the old item goes to the bag.
+  - The extraction finds the stock tables by badge count by their shape and lists one shop per badge count, with only the items every found table sells.
+  - A `not_sold_here` answer says that the known stock lists do not have the item, and that stock can change with the story.
+- **Why:** two super effective hits were logged as normal, a swap ended in `menu_desync`, and Cherrygrove's clerk was said not to sell Poké Balls while he did.
+- **Cost if wrong / revisit when:** a type changed in battle can be inferred wrong. A save setting picks the shop table and is not read, so four items are left out. The swap is not checked live.
+- **Refs:** pipeline/battle/hits.py, pipeline/exec/items.py, pipeline/exec/mart.py, pipeline/rom/extract/scan.py

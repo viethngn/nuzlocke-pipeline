@@ -1,8 +1,10 @@
 """FieldHitTracker: hits and faints by position and HP change (plan Review Focus 4)."""
 from types import SimpleNamespace
 
+import pytest
+
 from pipeline.battle.hits_doubles import FieldHitTracker, position_of
-from tests.test_hits import MOVES
+from tests.test_hits import MOVES, POWER, UNREAD
 
 SEAT = {"left": "you", "right": "you", "foe_left": "foe", "foe_right": "foe"}
 BATTLER = {"left": 0, "foe_left": 1, "right": 2, "foe_right": 3}
@@ -275,3 +277,29 @@ def test_two_foes_on_one_of_ours_the_second_page_read_late_leaves_the_split_infe
     ev, hits = run([(a, field(names=names)), (b, field(right=12, names=names)), ("KNOT fainted!", field(right=0, names=names))])
     assert [(h["attacker_pos"], h["damage"], h["hp_after"], h["unknown"]) for h in hits] == [
         ("foe_left", 8, 12, []), ("foe_right", 12, 0, [])] and ev[0]["hit"] is hits[1]
+
+
+@pytest.mark.parametrize("x, hp, pages, want, marked", UNREAD)
+def test_an_unread_effectiveness_is_marked_unless_neutral(x, hp, pages, want, marked):
+    t = FieldHitTracker(lambda: field(fr=hp), move_row=POWER.get, matchup=lambda m, sid: {("EMBER", 1): x}[m, sid])
+    t.aims = {"left": (t.turn, "foe_right")}
+    t.feed("GALE used EMBER!", field())
+    for p in pages:
+        t.feed(p.replace("Wild WURMPLE", "the opposing LOTAD").replace("HOTWINGS", "GALE"), field(fr=hp))
+    (h,) = t.take_hits()
+    assert (h["target_pos"], h["effectiveness"], h["unknown"].count("effectiveness")) == ("foe_right", want, int(marked))
+
+
+def test_each_target_of_a_spread_is_judged_by_its_own_species_and_a_late_page_wins():
+    s, after = field(), field(fl=10, fr=0)
+    for f in (s, after):
+        f["foe_right"]["species_id"] = 2
+    t = FieldHitTracker(lambda: after, move_row=POWER.get, matchup=lambda m, sid: {1: 1, 2: 2}[sid])
+    t.feed("GALE used EMBER!", s)
+    assert {h["target_pos"]: (h["effectiveness"], h["unknown"]) for h in t.take_hits()} == {
+        "foe_left": ("normal", []), "foe_right": ("super", ["effectiveness"])}
+    t.feed("GALE used EMBER!", field())
+    (ko,) = t.feed("The opposing LOTAD fainted!", field(fl=0))
+    assert ko["hit"]["unknown"] == [] and ko["hit"]["effectiveness"] == "normal"       # species 1: 1x
+    t.feed("It's not very effective...", field(fl=0))
+    assert ko["hit"]["effectiveness"] == "not_very" and "effectiveness" not in ko["hit"]["unknown"]

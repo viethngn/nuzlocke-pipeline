@@ -1991,3 +1991,25 @@ def test_a_wild_double_with_a_survivor_is_not_won_from_hp():
     call = a._begin({})
     f.cur, a._battle_lines = "over", [USED]
     assert a._ended(call)["reason"] == "outcome_unknown" and not [e for e in call.events if e["type"] == "ko"]
+
+
+@pytest.mark.parametrize("types, move, want, marked", [
+    ((7, 7), {}, "super", True),
+    ((12, 7), {}, "normal", False), ((12, 12), {}, "not_very", True), ((1, 1), {}, "normal", False),
+    ((7, 7), {"effect_name": "EFFECT_HIDDEN_POWER"}, None, True),     # its type is not its row's
+    ((7, 7), {"power": 1}, None, True)])                              # fixed damage: the page may never come
+@pytest.mark.parametrize("name", ("hits", "field_hits"))
+def test_an_unread_effectiveness_is_inferred_from_the_roms_type_chart(name, types, move, want, marked):
+    class Chart(FakeTables):
+        move_names = NAMES
+        def species(self, i): return NS(**vars(super().species(i)), types=types)
+        def move(self, i): return NS(**{**vars(super().move(i)), "effect_name": "EFFECT_HIT", "target": 0, "secondary": [], **move})
+        def type_chart(self): return {"Fire": {"Bug": 2.0, "Water": 0.5}}
+    f, _ = mk(simple_turn(), double=True, foe=bmon(263, name="Wurmple", hp=9), ally=bmon(256, name="SIDEKICK"),
+              foe2=bmon(265, name="Silcoon"), party=TWO)
+    a = BattleActor(f, make_profile(("over", "battle")), Chart(), reader=f.reader)
+    a._format = "double"
+    t, s, foe = (a.hits, a._hit_snap(), "foe") if name == "hits" else (a.field_hits, a._field_snap(), "foe_left")
+    t.feed("HOTWINGS used Ember!", {**s, foe: {**s[foe], "hp": 15}})
+    (h,) = t.take_hits()
+    assert (h["damage"], h["effectiveness"], "effectiveness" in h["unknown"]) == (6, want, marked)

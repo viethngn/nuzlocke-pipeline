@@ -47,6 +47,7 @@ from pipeline.battle.use_item import ItemMixin
 from pipeline.emu.client import BridgeError, BridgeTimeout, KeyPress
 from pipeline.nuzlocke.rules import NO_TRAINER_ITEMS
 from pipeline.rom.profile import require
+from pipeline.rom.tables import type_list, type_name
 from pipeline.state.pokemon import PARTY_MON_SIZE, Mon, decode_party_mon
 
 A_HOLD, A_RELEASE = 4, 20
@@ -73,6 +74,11 @@ BACKS = {"move_menu": 1, "bag": 2}   # Bs per sub-menu: the bag's item menu (USE
 GRID_KEYS = (("Right", lambda s: s + 1, lambda s: s % 2 == 0), ("Left", lambda s: s - 1, lambda s: s % 2 == 1),
              ("Down", lambda s: s + 2, lambda s: s < 2), ("Up", lambda s: s - 2, lambda s: s >= 2))
 FORCE_OUT_EFFECTS = frozenset({"EFFECT_ROAR", "EFFECT_HIT_SWITCH_TARGET"})   # in a wild battle they end it (D-178)
+# moves whose type is not (only) their ROM row's, or that hit without one: the type chart cannot say how effective
+NO_CHART = frozenset("EFFECT_" + e for e in (
+    "HIDDEN_POWER", "WEATHER_BALL", "NATURAL_GIFT", "CHANGE_TYPE_ON_ITEM", "TERRAIN_PULSE", "REVELATION_DANCE",
+    "RAGING_BULL", "IVY_CUDGEL", "AURA_WHEEL", "TERA_BLAST", "TERA_STARSTORM", "TWO_TYPED_MOVE", "SUPER_EFFECTIVE_ON_ARG",
+    "STRUGGLE", "RECOIL_HP_25", "BEAT_UP", "FUTURE_SIGHT"))
 ANSWERABLE_PROMPTS = ("use_next", "nickname", "shift")
 NO_COUNTER_NOTE = ("this call played more than one of your turns (a locked move: Rollout, Outrage, a recharge...); "
                    "the profile has no battle turn counter, so turns are labelled by counting action menus and the "
@@ -192,9 +198,10 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._evo: dict | None = None
         self._battle_lines: list[str] = []      # this battle's text across calls (reset where conditions reset)
         move_row = lambda n: (mid := self.tables.move_id(n)) and self.tables.move(mid)   # noqa: E731
-        self.hits = HitTracker(self._hit_snap, self._move_effect, self._is_item, move_row)
+        self.hits = HitTracker(self._hit_snap, self._move_effect, self._is_item, move_row, self._matchup)
         self.hits.texts = self.texts
-        self.field_hits = FieldHitTracker(self._field_snap, self._move_effect, self._is_item, move_row)   # double and partner battles
+        self.field_hits = FieldHitTracker(self._field_snap, self._move_effect, self._is_item, move_row,
+                                          self._matchup)   # double and partner battles
         self.hits.wrap = self.field_hits.wrap = wrap_id(profile)
         self._pending_learn: dict | None = None
         self._learn_ctx: dict | None = None
@@ -413,6 +420,18 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         """The ROM's EFFECT_* name of a move the battle text names (a self-fainting move for the hit trackers)."""
         mid = self.tables.move_id(name)
         return getattr(self.tables.move(mid), "effect_name", None) if mid else None
+
+    def _matchup(self, name: str, species_id: int) -> float | None:
+        """Move `name`'s type multiplier on the species' own types (ROM type chart); None: the chart cannot tell."""
+        # shortcut: a type changed in battle (Soak, Protean, Pixilate, Terastal) is not seen; read gBattleMons' types and
+        # the user's ability here if a log shows one wrong
+        mv = self.tables.move(self.tables.move_id(name))
+        if mv.effect_name in NO_CHART:
+            return None
+        row, x = self.tables.type_chart().get(type_name(self.tables, mv.type), {}), 1.0
+        for t in dict.fromkeys(type_list(self.tables, self.tables.species(species_id).types)):
+            x *= row.get(t, 1.0)
+        return x if x == 1 or mv.power > 1 else None     # power 1: fixed or computed damage, the page may never come
 
     def _is_item(self, name: str) -> bool:
         """A name the battle text "used" is an item, not a move (ROM tables); False when the tables cannot say."""

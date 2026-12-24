@@ -658,3 +658,74 @@ def test_bag_pos_reads_the_scroll_after_the_engines_pocket_count(n):
     struct.pack_into(f"<{2 * n}H", g.ew, BAGPOS - EW + 8, *range(1, n + 1), *range(100, 100 * n + 1, 100))
     d = MenuDriver(g, prof, make_rom())
     assert [d.bag_pos(k) for k in range(n)] == [(n - 1, 101 * (k + 1), n) for k in range(n)]
+
+
+# -- give_item to a holder: the question is on a second page, after a key ---------------------------------------------
+class PagedGame(Game):
+    """"X is already holding one Potion." waits for a key; the YES/NO comes with the next page, `slow` frames later. YES
+    puts the held item in the bag and takes the new one. `stuck`: no key turns the page; `other`: another question."""
+    page, slow, stuck, other = None, 0, False, None
+
+    def __init__(self, held=1, **kw):
+        super().__init__(held=(held, 0), bag={0: [2], 1: [3]})
+        self.__dict__.update(kw)
+
+    def advance(self, n):
+        if self.page and self.page[0] == "print":
+            left = self.page[1] - n
+            self.page = ("print", left) if left > 0 else None
+            if left <= 0:
+                self.pending = self.new
+            self.sync()
+        return 0
+
+    def press(self, seq):
+        k = seq[0].keys[0]
+        if self.page:
+            self.log.append((k, self.page[0]))
+            if self.page[0] == "key" and not self.stuck and k in ("A", "B"):
+                self.page, self.msg = ("print", self.slow), self.other or self.msg
+        elif self.pending is not None:
+            self.log.append((k, "question"))
+            if k == "A" and self.yn == 0 and not self.other:
+                old, self.party[self.pcur]["held"] = self.party[self.pcur]["held"], self.new
+                self.bag[0][self.bag[0].index(self.new)] = old
+            elif k == "A":
+                self.bad.append("another question answered")
+            self.pending, self.msg = None, ""
+        else:
+            super().press(seq)
+            if self.pending is not None:
+                self.new, self.pending, self.page, self.screen, self.gives = self.pending, None, ("key", 0), "party", False
+        self.sync()
+        return 0
+
+
+@pytest.mark.parametrize("held, pressed", [(1, ["bag", "key", "question"]), (0, ["bag"])])
+def test_give_item_presses_one_a_per_page(held, pressed):
+    g = PagedGame(held)
+    r = make_exec(g).give_item(1, "Antidote")
+    assert r["status"] == "done" and r["item_event"].get("replaced") == ("Potion" if held else None), r
+    assert (g.party[0]["held"], g.party[1]["held"], g.screen, g.bad) == (2, 0, "over", [])
+    assert not held or g.bag[0] == [1]
+    a = a_presses(g)
+    assert a[a.index("bag"):] == pressed
+
+
+@pytest.mark.parametrize("kw, reason", [
+    ({"slow": 400}, None), ({"yn": 1}, "unexpected_prompt"), ({"yn": 1, "slow": 400}, "unexpected_prompt"),
+    ({"other": "Would you like to use the Antidote now?"}, "unexpected_prompt"), ({"stuck": True}, "menu_desync")])
+def test_give_item_to_a_holder_answers_only_the_swap_question(kw, reason):
+    g = PagedGame(**kw)
+    r = make_exec(g).give_item(1, "Antidote")
+    assert g.bad == [] and a_presses(g).count("question") == (0 if reason else 1)
+    assert (g.party[0]["held"], g.bag[0]) == ((1, [2]) if reason else (2, [1]))
+    if reason:
+        assert (r["status"], r["reason"]) == ("interrupted", reason) and "potion" in r["hint"].lower()
+    else:
+        assert r["status"] == "done" and g.screen == "over"
+
+
+def test_give_item_already_held_presses_nothing():
+    g = PagedGame(held=2)
+    assert make_exec(g).give_item(1, "Antidote")["reason"] == "already_holding" and g.log == []

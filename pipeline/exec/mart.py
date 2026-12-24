@@ -37,6 +37,7 @@ MAX_QTY = 99
 GOAL_BACK = 14
 POLLS = 12
 SOLD_AT_LISTED = 5
+STOCK_MAY_CHANGE = " (stock can change with the story: a clerk's own BUY list is the truth)"
 TEXT_POLLS = 48                    # x 15 frames: a shop question printing at slow text speed (8 frames a letter)
 QTY_RE = re.compile(r"^×(\d+)$")
 YEN_RE = re.compile(r"¥([\d,]+)$")
@@ -326,8 +327,8 @@ class MartMixin:
             if not sellers:
                 shut_here = self._shut_for(iid, s, shut, in_town if town else marts)
                 return res("failed", "not_sold_here", hint=f"no shop the map data (places.json) marks as a mart"
-                           f"{f' in {town}' if town else ''} sells this item in any shop variant (script_events.json)"
-                           f"{' that is open now (`closed_marts`: shut until a story step)' if shut_here else ''}; "
+                           f"{f' in {town}' if town else ''} has this item in a known stock list (script_events.json)"
+                           f"{' and is open now (`closed_marts`: shut until a story step)' if shut_here else ''}{STOCK_MAY_CHANGE}; "
                            "nothing was pressed", **({"closed_marts": shut_here} if shut_here else {}))
             if key not in sellers and getattr(self, "_graph_stale", bool)():
                 return res("failed", "world_graph_stale", hint=STALE_HINT)
@@ -386,8 +387,9 @@ class MartMixin:
         clerks = self._open_clerks(key, iid, shut, s)
         if not clerks:
             here = closed.get("closed_marts", []) if iid is None else self._shut_for(iid, s, shut, {key})
-            return res("failed", "not_sold_here", s, hint=f"no clerk in this mart ({key}) sells that item in any shop variant "
-                       "(script_events.json)" + (" that is open now (`closed_marts`)" if here else "") + ": another mart may",
+            return res("failed", "not_sold_here", s, hint=f"no known stock list (script_events.json) of a clerk in this mart ({key}) "
+                       "has this item" + (" and is open now (`closed_marts`)" if here else "") + STOCK_MAY_CHANGE
+                       + "; another mart may sell it",
                        **({"closed_marts": here} if here else {}))
         world = self.world_cache.get(self.client, self.profile, self.rom, s)
         spot, held = None, []

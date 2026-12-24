@@ -191,11 +191,12 @@ class HitTracker:
     texts = FALLBACK                         # the battle text rules (texts.py); the actor sets the ROM's on its own
     wrap = MOVE_EFFECT_WRAP                  # the engine's MOVE_EFFECT_WRAP (wrap_id); the actor sets the ROM's
 
-    def __init__(self, sides=None, effect=None, is_item=None, move_row=None):
+    def __init__(self, sides=None, effect=None, is_item=None, move_row=None, matchup=None):
         self._sides = sides                  # () -> snap: the settled state, read when a call ends
         self._effect = effect                # move name -> its EFFECT_* name (ROM data), or None
         self._is_item = is_item              # name -> True for an item, not a move (ROM tables)
         self._move_row = move_row            # move name -> its ROM move row (`target`, `secondary`), or None
+        self._matchup = matchup              # (move name, target species id) -> its type multiplier (ROM chart), or None
         self.turn = 1
         self.memory = HitMemory()
         self.reset()
@@ -285,6 +286,18 @@ class HitTracker:
             self._blur(seat, pid, r["hp_after"])
         m = (o.get("was") or {}).get(seat) or {}
         self._on[seat] = (r, pid, m.get("hp") if m.get("personality") == pid else None)
+
+    def _judge(self, r: dict, o: dict, mon: dict | None) -> None:
+        """No page said how effective the damaging move of `r`, closed now, was on `mon`: with instant text the page can
+        be skipped, so "normal" stands only when the ROM's type chart says 1x too. Else the chart's word when it did
+        damage, null when that is not known; both name "effectiveness" in `unknown` (inferred, or not read)."""
+        if self._matchup is None or r["effectiveness"] != "normal" or r["missed"] or r["source"] != "move" \
+                or o["residual"] or not self._hurts(r, o):
+            return
+        x = _ask(lambda move: self._matchup(move, (mon or {}).get("species_id")), r["move"])
+        if x != 1:
+            r["effectiveness"] = ("super" if x > 1 else "not_very") if x and r["damage"] else None
+            r["unknown"].append("effectiveness")
 
     def _hurts(self, r: dict, o: dict) -> bool:
         """The record is of something that takes HP: a residual or a damaging move, not a status move."""
@@ -474,7 +487,7 @@ class HitTracker:
             # the hit caused (Rough Skin): those pages are the move's, never a residual's
             for r in late:
                 if eff := _effectiveness(low, self.texts):
-                    r["effectiveness"] = eff
+                    r["effectiveness"], r["unknown"] = eff, [k for k in r["unknown"] if k != "effectiveness"]
                 elif "multi_hit_split" not in r["unknown"]:
                     r["unknown"].append("multi_hit_split")
                 r["text"] += " " + s
@@ -672,6 +685,7 @@ class HitTracker:
             h["unknown"].append("multi_hit_split")      # one record for the whole volley: HP is not seen per hit
         self._settle_open(h, o, o["after"].get(o["tside"]) if o["tside"] else None)
         h["hp_before"] = h["hp_before"] or None      # 0: read after the KO, never the HP before it
+        self._judge(h, o, o["before"].get(o["tside"]) if o["tside"] else None)
         self._note_on(o["tside"], h, o, o["tpid"])
         self._closed.append(h)
         if h["hp_after"] == 0:
