@@ -372,6 +372,21 @@ def cmd_ui(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_short(args: argparse.Namespace) -> int:
+    from pipeline.shorts.build import ShortError, make_short, parse_time
+
+    try:
+        project = make_short(args.rom_id, args.run_id, args.recording, parse_time(args.start), args.length, args.name,
+                             hook=args.hook, out=args.out, offset=args.offset)
+    except ShortError as e:
+        print(f"refused: {e}", file=sys.stderr)
+        return 2
+    print(f"project: {project}")
+    print(f'check:   hyperframes check "{project}"')
+    print(f'render:  hyperframes render "{project}" -o "{project / "renders" / args.name}.mp4"')
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="nuz")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -456,6 +471,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--speed", type=float, default=10, help="replay speed-up (gaps capped at 5 s)")
     p.add_argument("--auto-stop", action="store_true", help="stop the OBS recording 45 s after an end card (live only)")
     p.set_defaults(func=cmd_ui)
+
+    p = sub.add_parser("short", help="cut one moment of a recording into a HyperFrames project for a YouTube Short")
+    p.add_argument("rom_id")
+    p.add_argument("run_id")
+    p.add_argument("recording", type=Path, help="the 1920x1080 OBS recording (only read)")
+    p.add_argument("--start", required=True, help="where the clip starts in the recording: SS, MM:SS or H:MM:SS")
+    p.add_argument("--length", type=float, required=True, help="seconds, at most 180")
+    p.add_argument("--name", required=True, help="project folder name: letters, digits, - and _")
+    p.add_argument("--hook", help="headline, at most 48 characters (default: from what happens in the clip)")
+    p.add_argument("--out", type=Path, help="folder for the project (default: projects/ beside the recording's folder)")
+    p.add_argument("--offset", type=float, default=0.0, help="seconds to show the overlay later (negative: earlier)")
+    p.set_defaults(func=cmd_short)
 
     p = sub.add_parser("check-log", help="is the run's event log complete for the comic writer? (exit 1 on gaps)")
     p.add_argument("rom_id", nargs="?", default=None, help="needed only when several ROMs have this run id")

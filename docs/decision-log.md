@@ -5336,3 +5336,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** state at a mid-battle start is only right when everything before it was replayed (3-5 s for a 17-27 thousand event log). On a real log a badge banner and the end card came 2.5 s apart and the card left 2 s later, a flicker in a short clip. On the 12-minute December recording the overlay lines sat 0.2-0.4 s from their logged times at five points.
 - **Cost if wrong / revisit when:** drift over hours is unmeasured. Benched HP comes from the log's party snapshots and can lag (the live page also reads `state.json`).
 - **Refs:** pipeline/shorts/timeline.py
+
+### D-623 · 2026-12-24 · `nuz short` builds an editable project, not a video
+- **By:** user (one command that builds a HyperFrames project), claude (details)
+- **Scope:** milestone M7
+- **Decision:** the command writes a HyperFrames project into the video folder (cropped clip with sound, timed overlay, fonts, trimmed icons) and never renders or publishes; the generated project has no "share" script. It is built in a temporary folder and renamed, never overwrites a project, and only reads the recording. A state shorter than 0.1 s is merged into the next. The run line keeps the finished episode's number until play moves on; a long story name shortens so the counts always show. A silent recording gets a silent track.
+- **Why:** moments are picked and edited in HyperFrames, so parts must stay editable. One turn logs several events within milliseconds, which flashed for one or two frames. HyperFrames refuses to render a video marked as having sound without a track.
+- **Cost if wrong / revisit when:** a recording with a wrong `creation_time` that still overlaps the run gives a shifted overlay with no warning; `--offset` corrects it. Pages are pinned to HyperFrames 0.10.63 and GSAP 3.15.0.
+- **Refs:** pipeline/shorts/build.py, pipeline/shorts/page.py
