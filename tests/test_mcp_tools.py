@@ -271,6 +271,39 @@ def test_boss_info_vs_party_without_a_run_skips_a_bad_slot_and_says_why_no_exp(m
     assert out["exp"] == {"error": "no active run: no level cap"}
 
 
+def test_boss_info_vs_party_builds_the_foes_with_the_runs_trainer_evs(monkeypatch, tmp_path):
+    """rules.yaml -> the engine's badge count -> the real boss_matchup: Makuhita Lv 100 with IVs 0 has Speed 55, 58 with
+    12 EVs and 87 with 128, against our 70."""
+    from types import SimpleNamespace as NS
+
+    from pipeline.battle import matchup
+    from pipeline.nuzlocke.engine import RulesEngine
+    from pipeline.nuzlocke.rules import load_rules
+    from tests.test_matchup import IV0, FakeCalc, Tables, foe, member
+    real = matchup.boss_matchup
+    st = NS(party=[member(51, "Tern", [12], spe=70)])
+    eng = NS(ledger=NS(badges=2), _ours=lambda s: s.party, _is_dead=lambda m: False, boss_exp=lambda *a: {})
+    eng._badges = lambda s: RulesEngine._badges(eng, s)
+    _vs_party_env(monkeypatch, st, eng)
+    monkeypatch.setattr(matchup, "boss_matchup", real)
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, {"gen": 9}, NS(battle=NS(tables=Tables(), calc=FakeCalc()))))
+    sheet = {"id": "x", "team": [foe("Makuhita", ["Tackle"], level=100, ivs=IV0, nature="Hardy")]}
+    monkeypatch.setattr(mcp_server, "_lookup", lambda fn, **kw: dict(sheet))
+
+    def row(badges, rules):
+        st.badges = badges
+        (tmp_path / "rules.yaml").write_text(rules)
+        eng.rules = load_rules(tmp_path)
+        r = mcp_server.boss_info("x", vs_party=True)["matchup"][0]
+        return r.get("evs"), r["vs"][0]["faster"]
+    on = "battle:\n  trainer_evs_by_badges: [0, 12, 128]\n"
+    where = "in HP, Speed, its higher attack and higher defense"
+    assert row([1, 2], "") == (None, "you")
+    assert row([1], on) == (f"12 {where} (badges owned: 1)", "you")
+    assert row([1, 2], on) == (f"128 {where} (badges owned: 2)", "foe")
+    assert row(None, on) == (f"128 {where} (badges unread: the highest value)", "foe")
+
+
 def test_get_state_grid_and_object_rows(monkeypatch):
     from types import SimpleNamespace as NS
 
@@ -508,6 +541,7 @@ def test_profile_rewrite_reloads_ctx_and_keeps_recorder(monkeypatch, tmp_path):
     assert mcp_server._ctx["recorder"] is rec and rec.engine == "run state" and rec.profile == p2
     assert ex2.run_ledger is mcp_server._run_ledger and "lookup_tables" not in mcp_server._ctx
     assert ex2.catch_refusal is mcp_server._catch_refusal and ex2.exp_cap_note is mcp_server._exp_cap_note
+    assert ex2.run_rules is mcp_server._run_rules
     mcp_server._get_ctx()
     assert closed == [ex1]
 

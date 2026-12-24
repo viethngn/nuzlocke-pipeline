@@ -38,12 +38,15 @@ def _species_ids(tables) -> dict[str, list[int]]:
     return ids
 
 
-def _foe(t: dict, sid: int, ability: str, nature: str, tables) -> tuple[BattleMon, list[str]]:
-    """(the boss foe at full HP: its IVs (31 when unread: the foe's safe side), EVs 0, `nature`, no stages;
-    its move names the tables do not know)."""
+def _foe(t: dict, sid: int, ability: str, nature: str, tables, ev: int = 0) -> tuple[BattleMon, list[str]]:
+    """(the boss foe at full HP: its IVs (31 when unread: the foe's safe side), EVs 0 or `ev` in HP, Speed, its higher
+    attack and its higher defense, `nature`, no stages; its move names the tables do not know)."""
     sp = tables.species(sid)
     ivs = t.get("ivs") or {k: 31 for k in ("hp", "atk", "def", "spe", "spa", "spd")}
     st = calc_stats(sp.base, t["level"], ivs, {}, nature)
+    if ev:       # picked on the stats before these EVs; a tie goes to the special side, as the game does it
+        up = ("hp", "spe", "atk" if st["atk"] > st["spa"] else "spa", "def" if st["def"] > st["spd"] else "spd")
+        st = calc_stats(sp.base, t["level"], ivs, dict.fromkeys(up, ev), nature)
     moves, unread = [], []
     for name in t.get("moves") or []:
         mid = tables.move_id(name)
@@ -169,11 +172,12 @@ def _fresh(st: BattleState) -> BattleState:
     return st
 
 
-def boss_matchup(boss: dict, party: list, tables, calc, rules: dict) -> list[dict]:
+def boss_matchup(boss: dict, party: list, tables, calc, rules: dict,
+                 trainer_ev: tuple[int, str] | None = None) -> list[dict]:
     """Per boss foe {foe, level, item, ability or ability_one_of, vs}: for each party member in `party`, the foe's
     best hit on it and its best hit on the foe, and who is faster. The caller passes only the living members (dead
     by the rules: the run ledger); eggs are skipped. `boss` is boss_info's dict. Each foe is built from the ROM
-    tables (base stats, its IVs, EVs 0, its level, moves and item); our members are taken at their current HP and
+    tables (base stats, its IVs, its level, moves and item; EVs 0, or `trainer_ev`: Rules.trainer_ev's (EV, why), said in `evs`); our members are taken at their current HP and
     status (heal first for full-HP numbers). battle_preview runs on a fresh state: no conditions, turn 1, as a
     single battle (in a double battle spread moves do less: the numbers do not show it), with no weather or terrain
     except one the foe's ability sets on entry (_ENTRY_FIELD: then both with and without it). A foe's Intimidate
@@ -188,7 +192,9 @@ def boss_matchup(boss: dict, party: list, tables, calc, rules: dict) -> list[dic
         row = {"foe": t["species"], "level": t["level"], "item": t.get("item"),
                **({"ability": t["ability"]} if "ability" in t else
                   {k: t[k] for k in ("ability_one_of", "may_include_hidden") if k in t}),
-               "nature": t.get("nature") or "unknown: worst case shown"}
+               "nature": t.get("nature") or "unknown: worst case shown",
+               **({"evs": f"{trainer_ev[0]} in HP, Speed, its higher attack and higher defense ({trainer_ev[1]})"}
+                  if trainer_ev else {})}
         out.append(row)
         sid = t.get("species_id")
         if sid is None:
@@ -200,7 +206,7 @@ def boss_matchup(boss: dict, party: list, tables, calc, rules: dict) -> list[dic
             sid = ids[0]
         abilities = [t["ability"]] if "ability" in t else (t.get("ability_one_of") or [""])
         natures = [t["nature"]] if t.get("nature") else _WORST_NATURES
-        foes = [_foe(t, sid, a, n, tables) for a in abilities for n in natures]
+        foes = [_foe(t, sid, a, n, tables, trainer_ev[0] if trainer_ev else 0) for a in abilities for n in natures]
         if entry := [f"{v} may be up (foe's {a})" for a in abilities if (v := _ENTRY_FIELD.get(_id(a)))]:
             row["field"] = "; ".join(entry)
         over = ([f"abilities {', '.join(abilities)}"] if len(abilities) > 1 else

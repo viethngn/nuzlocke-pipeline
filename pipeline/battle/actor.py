@@ -45,6 +45,7 @@ from pipeline.battle.switch import SwitchMixin
 from pipeline.battle.texts import FAINTED, FALLBACK, KEYS, LOST, MOVE_REFUSALS, PLAYER_FLED, WON, load_texts
 from pipeline.battle.use_item import ItemMixin
 from pipeline.emu.client import BridgeError, BridgeTimeout, KeyPress
+from pipeline.nuzlocke.rules import NO_TRAINER_ITEMS
 from pipeline.rom.profile import require
 from pipeline.state.pokemon import PARTY_MON_SIZE, Mon, decode_party_mon
 
@@ -172,6 +173,7 @@ def _no_pp_left(st) -> bool:
 class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
     run_ledger = None          # () -> the active run's RunLedger or None; the MCP server sets it (catch facts)
     catch_refusal = None       # () -> the rules engine's refusal of a catch now, or None; the MCP server sets it
+    run_rules = None           # () -> the active run's Rules or None; the MCP server sets it (trainer_items)
     exp_cap_note = None        # (battler personalities) -> RulesEngine.exp_cap_note or None; the MCP server sets it
     log_battle = None          # () -> the battle open in the run's log (recorder.open_battle_log) or None
     _trainers = None           # extracted/trainers.json rows, loaded on the first trainer preview
@@ -215,6 +217,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._items_ctx: tuple | None = None     # (foe party, player names) read once per battle for trainer_items
         self._run_tries: int | None = 0          # this battle's run actions that reached the escape formula; None: unknown
         self._battle_key: tuple | None = None    # (battle_starts, recoveries) in the run ledger: a rematch keeps the foe ids
+        self._own: list = []                     # our party as this call began (a fallen one may be gone at the end)
         self.naming_open = False                 # the last call ended at this battle's naming keyboard (a catch)
 
     # -- primitives ---------------------------------------------------------------------------
@@ -225,7 +228,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._call = Call(goal=goal, turn_ctr=ctr)
         self._sync_turns(self._call)             # turns played between calls (press_buttons) end here
         self.naming_open = False
-        self._party()           # refreshes the team order while the party menu is closed (team_order), for a menu later
+        self._own = self._party()       # refreshes the team order while the party menu is closed (team_order), for a menu later
         return self._call
 
     def _sync_turns(self, call: Call) -> bool:
@@ -335,6 +338,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         out = []
         for i in range(min(n[0], 6)):
             m = decode_party_mon(raw[i * PARTY_MON_SIZE:(i + 1) * PARTY_MON_SIZE], self.profile.layout)
+            if m is None:       # empty, not unread: the game boxed a fallen one at the battle's end, its count still the old one
+                break
             out.append(m if isinstance(m, Mon) else None)
         if menu_order:
             return out
@@ -559,8 +564,12 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
     def _trainer_items(self, two: bool = False) -> dict | None:
         """preview.trainer_items for this battle: a use counts when its line names someone other than the player
         ("You" or the player's name); with the player's name unread such a line's owner is unknown (used_unknown).
+        A run whose trainers use none (rules battle.trainer_items) says so.
         The foe party and the player's name are read once per battle. `two`: two opponents."""
         try:
+            rules = self.run_rules() if self.run_rules else None
+            if rules is not None and not rules.trainer_items:
+                return {"items": [], "note": NO_TRAINER_ITEMS}
             if self._trainers is None:
                 import json
 
@@ -1646,9 +1655,12 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         fled = [(k, m) for p in lines for k in PLAYER_FLED if (m := tx.match(k, flat(p)))]
         if fled:
             return "foe_fled" if any(tx.basis(k) == "rom" and _foe_named(m) for k, m in fled) else "ran"
+        began = {m.personality for m in self._own if m is not None and not m.is_egg}
+        if not partner and not unreadable and began and not began & {m.personality for m in party}:
+            return "unknown"     # the game took all of ours out of the party (its own Nuzlocke mode boxes the fallen): no win
         # per page ("Wild {name}\nfainted!"): a "." in "Mr. Mime" / "Mime Jr." cannot break it, nor a match span pages;
         # from the ROM's template, a foe-prefixed name in a wild battle; never one of our nicknames ("Wild Crab")
-        ours = tuple(f"{flat(m.nickname)} fainted" for m in party if m is not None)
+        ours = tuple(f"{flat(m.nickname)} fainted" for m in [*self._own, *party] if m is not None)
         if any((m := tx.match(k, flat(p))) and not flat(p).startswith(ours) and (
                 tx.basis(k) == "fallback" or (not self._trainer and _foe_named(m)))
                for p in lines for k in FAINTED) or tx.any(WON, t):

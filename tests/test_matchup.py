@@ -2,8 +2,11 @@ import json
 
 from types import SimpleNamespace as NS
 
-from pipeline.battle.matchup import boss_matchup
+import pytest
+
+from pipeline.battle.matchup import _foe, boss_matchup
 from pipeline.battle.mechanics import rules_for
+from pipeline.nuzlocke.rules import Rules
 from pipeline.rom.tables import Move, Species
 from pipeline.state.pokemon import Mon
 from tests.test_preview import MOVES, SPECIES, FakeCalc, FakeTables
@@ -243,3 +246,54 @@ def test_a_growing_move_ranks_by_its_top_and_keeps_its_highest_top(monkeypatch):
     best = boss_matchup(boss, [member(51, "Tern", [12])], Tables(), FakeCalc(), R9)[0]["vs"][0]["foe_best"]
     assert best["move"] == "Rollout" and best["maxPct"] == 18.0 and best["grows_to"] == 250.0
     assert best["power_assumed"] and best["fallback"] is True
+
+
+# -- trainer EVs by badges (rules.yaml battle.trainer_evs_by_badges) ---------------------------
+# Lv 100, IVs 0: a stat is 2 * base + EV // 4 + 5, HP 2 * base + EV // 4 + 110; 128 EVs are +32
+IV0 = dict.fromkeys(("hp", "atk", "def", "spe", "spa", "spd"), 0)
+
+
+@pytest.mark.parametrize("sid, nature, hp, stats", [
+    # Makuhita 72/60/30/25/20/30: Atk 125 > SpA 45; Def 65 = SpD 65, the tie goes to SpD
+    (50, "Hardy", 286, {"atk": 157, "def": 65, "spe": 87, "spa": 45, "spd": 97}),
+    # Spinda, 60 in all: both ties go to the special side
+    (52, "Hardy", 262, {"atk": 125, "def": 125, "spe": 157, "spa": 157, "spd": 157}),
+    # Impish (+Def, -SpA) breaks both ties before the EVs: Atk 125 > 112, Def 137 > 125; then Def 157 * 1.1
+    (52, "Impish", 262, {"atk": 157, "def": 172, "spe": 157, "spa": 112, "spd": 125}),
+    # Wingull 40/30/30/85/55/30: SpA 115 > Atk 65
+    (51, "Hardy", 222, {"atk": 65, "def": 65, "spe": 207, "spa": 147, "spd": 97}),
+])
+def test_trainer_evs_go_where_the_game_puts_them(sid, nature, hp, stats):
+    """CreateNPCTrainerPartyFromTrainer (tx_Challenges_TrainerScalingEVs): HP, Speed, Atk if Atk > SpA else SpA, Def if
+    Def > SpD else SpD, compared on the stats before these EVs."""
+    mon, _ = _foe({"level": 100, "ivs": IV0, "moves": []}, sid, "", nature, Tables(), 128)
+    assert (mon.max_hp, mon.hp, mon.stats) == (hp, hp, stats)
+
+
+def test_trainer_ev_by_badges():
+    ev = Rules.from_dict({"battle": {"trainer_evs_by_badges": [0, 200, 128]}}).trainer_ev
+    assert ev(0) == (0, "badges owned: 0") and ev(1)[0] == 200 and ev(2)[0] == 128
+    assert ev(8) == (128, "badges owned: 8")                       # past the end: the last value
+    assert ev(None)[0] == 200 and "unread" in ev(None)[1]          # the highest, not the last
+    for off in ({}, {"battle": {"trainer_evs_by_badges": []}}, {"battle": {"trainer_evs_by_badges": None}}):
+        assert Rules.from_dict(off).trainer_ev(3) is None
+
+
+@pytest.mark.parametrize("bad", [128, "128", [12, "24"], [12.5], [True], [-1], [253], {0: 12}])
+def test_bad_trainer_evs_name_the_key(bad):
+    with pytest.raises(ValueError, match="battle.trainer_evs_by_badges"):
+        Rules.from_dict({"battle": {"trainer_evs_by_badges": bad}})
+
+
+@pytest.mark.parametrize("bad", [None, "false", "no", 0, []])
+def test_bad_trainer_items_names_the_key(bad):
+    with pytest.raises(ValueError, match="battle.trainer_items"):
+        Rules.from_dict({"battle": {"trainer_items": bad}})
+
+
+def test_matchup_says_the_evs_only_when_given():
+    boss, gull = {"team": [foe("Makuhita", ["Tackle"], level=100, ivs=IV0, nature="Hardy")]}, member(51, "Tern", [12])
+    row = lambda *ev: boss_matchup(boss, [gull], Tables(), FakeCalc(), R9, *ev)[0]  # noqa: E731
+    off, zero = row(), row((0, "badges owned: 0"))
+    assert "evs" not in off and row(None) == off
+    assert zero.pop("evs").startswith("0 in HP") and zero == off      # an EV of 0: said, the same numbers

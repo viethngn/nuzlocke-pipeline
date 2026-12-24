@@ -149,6 +149,7 @@ def _load_ctx():
         # the one place the rules hooks are wired: whichever tool runs first, the battle actor gets them when built
         ex.encounter_check, ex.log_battle = _walk_encounter, _log_battle
         ex.run_ledger, ex.catch_refusal, ex.exp_cap_note = _run_ledger, _catch_refusal, _exp_cap_note
+        ex.run_rules = _run_rules
         from pipeline.run.context import active_run
         ex.run_dir = getattr(active_run(), "dir", None)
         _ctx["stamp"] = stamp
@@ -261,6 +262,11 @@ def _run_ledger():
     """The active run's RunLedger (building the recorder if no play tool has yet); None outside a run."""
     eng = _recorder().engine
     return eng.ledger if eng is not None else None
+
+
+def _run_rules():
+    """The active run's Rules; None outside a run."""
+    return getattr(_recorder().engine, "rules", None)
 
 
 def _catch_refusal():
@@ -1170,7 +1176,10 @@ def _vs_party(*views: dict) -> list[dict]:
             eng = _recorder().engine
             # our own (no partner's) readable members, dead by the rules (the run ledger) left out
             party = [m for m in (eng._ours(st) if eng else _mons(st)) if not (eng and eng._is_dead(m))]
-            out = {"matchup": matchup.boss_matchup(view, party, exe.battle.tables, exe.battle.calc, rules_for(p))}
+            rules = getattr(eng, "rules", None)
+            ev = rules.trainer_ev(eng._badges(st)) if rules else None
+            out = {"matchup": matchup.boss_matchup(view, party, exe.battle.tables, exe.battle.calc, rules_for(p),
+                                                   **({"trainer_ev": ev} if ev else {}))}
             if eng is None:
                 out["exp"] = {"error": "no active run: no level cap"}
             else:

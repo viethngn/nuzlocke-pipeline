@@ -5,7 +5,7 @@ import pytest
 
 import pipeline.battle.actor as actor_mod
 from pipeline.battle.actor import BattleActor
-from tests.helpers.fake_battle import (CB2, FakeBattle, FakeTables, act, bmon, make_profile, move_menu,
+from tests.helpers.fake_battle import (CB2, COUNT, PARTY, FakeBattle, FakeTables, act, bmon, make_profile, move_menu,
                                        text)
 
 FOUR = (33, 45, 10, 22)
@@ -1621,8 +1621,21 @@ def test_restart_replay_does_not_count_an_item_line_still_on_screen(monkeypatch)
     assert a.preview()["trainer_items"] == {"trainer": "Leader Norman", "items": ["Hyper Potion"]}
 
 
+def test_preview_trainer_items_follow_the_runs_rule(monkeypatch):
+    from pipeline.nuzlocke.rules import Rules
+    a = _items_actor(monkeypatch, "MAY used Hyper Potion!")
+    full = {"trainer": "Leader Norman", "items": ["Hyper Potion", "Hyper Potion"]}
+    for rules in (None, Rules()):                        # no run, or the rule left out: as before
+        a.run_rules = lambda: rules
+        assert a.preview()["trainer_items"] == full
+    a.run_rules = lambda: Rules(trainer_items=False)
+    out = a.preview()["trainer_items"]
+    assert out["items"] == [] and "no bag items" in out["note"] and "trainer" not in out
+
+
 def test_preview_has_no_trainer_items_in_a_wild_battle(monkeypatch):
     a = _items_actor(monkeypatch, "Wild Wurmple used Tackle!", trainer=False)
+    a.run_rules = lambda: NS(trainer_items=False)
     assert "trainer_items" not in a.preview()
 
 
@@ -1744,3 +1757,41 @@ def test_the_roms_faint_line_wins_a_wild_battle_only_for_a_foe(tmp_path, monkeyp
     n["t2"] = text("Wild Crab\nfainted!", "fade")
     f, a = mk(n, party=party)
     assert a.battle_turn({"move": 0})["reason"] == "outcome_unknown"
+
+
+def _stale_count(f, n):
+    """gPlayerPartyCount still holds ``n`` after the game emptied slots."""
+    mem = f._mem
+    f._mem = lambda: {**mem(), COUNT: bytes([n])}
+
+
+def test_slots_the_game_emptied_at_the_battles_end_are_not_unreadable():
+    n = simple_turn({"t2": text("HOTWINGS fainted!", "fade"), "over": {**OVER, "party": [PARTY4[2]]}})
+    f, a = mk(n, party=[PARTY4[0], PARTY4[2]], trainer=True)
+    _stale_count(f, 2)
+    r = a.battle_turn({"move": 0})
+    assert [m.nickname for m in a._party()] == ["BENCHED"]
+    assert (r["status"], r["reason"]) == ("done", "battle_won"), r      # a None slot would make it outcome_unknown
+    f.party = [dict(PARTY4[2]), dict(PARTY4[0])]
+    raw = f._mem
+    f._mem = lambda: {**raw(), PARTY: bytes([raw()[PARTY][0]]) + bytes([raw()[PARTY][1] ^ 1]) + raw()[PARTY][2:]}
+    assert None in a._party()                                          # a slot that fails its checksum still is
+
+
+def test_the_faint_of_our_own_boxed_pokemon_is_never_the_foes(tmp_path, monkeypatch):
+    _rom_texts(tmp_path, monkeypatch, {"STRINGID_TARGETFAINTED": "{B_DEF_NAME_WITH_PREFIX}\nfainted!\\p"})
+    crab = dict(PARTY4[0], nickname="WILD CRAB")
+    for name, want in (("Wild Crab", "outcome_unknown"), ("Wild Wurmple", "battle_won")):
+        n = simple_turn({"t2": text(f"{name}\nfainted!", "fade"), "over": {**OVER, "party": [PARTY4[2]]}})
+        f, a = mk(n, party=[crab, PARTY4[2]])
+        _stale_count(f, 2)
+        assert a.battle_turn({"move": 0})["reason"] == want, name
+
+
+def test_a_battle_that_left_none_of_ours_in_the_party_is_never_won():
+    newcomer = dict(PARTY4[2])
+    for trainer, page in ((True, "HOTWINGS fainted!"), (False, "Wild Wurmple fainted!")):
+        for party, want in (([newcomer], "outcome_unknown"), ([], "outcome_unknown"), ([PARTY4[0]], "battle_won")):
+            n = simple_turn({"t2": text(page, "fade"), "over": {**OVER, "party": party}})
+            f, a = mk(n, party=[PARTY4[0]], trainer=trainer)
+            assert a.battle_turn({"move": 0})["reason"] == want, (trainer, party)

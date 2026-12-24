@@ -5473,3 +5473,19 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** viewers should read the story's name, not its id. A 23-character title was cut at 22 px and fits at 17 px (measured in the browser).
 - **Cost if wrong / revisit when:** titles over about 25 characters are cut.
 - **Refs:** pipeline/run/context.py, pipeline/ui/, ui/src/panels/Header.svelte.
+
+### D-607 · 2026-12-24 · Trainer settings chosen at New Game live in the run's rules
+- **By:** claude; user wanted the game's own settings supported without changing other games
+- **Scope:** general
+- **Decision:** two optional keys in `rules.yaml`, off by default. `battle.trainer_evs_by_badges` gives boss foes in `boss_info(vs_party=True)` the EV for the badges owned: HP, Speed, the higher attack and the higher defense, a tie going to the special side; with badges unread, the highest value. `battle.trainer_items: false` makes `boss_info`, `next_boss`, `battle_preview`, the trainer rows of a walk and the rules briefing say trainers use no bag items. A bad value in either key is refused.
+- **Why:** these are choices of a run, not of a ROM, and the ROM's trainer data does not hold them. Without them the matchup made bosses look weaker than they are. In battle the preview already works out a foe's EVs from its real stats.
+- **Cost if wrong / revisit when:** the EV follows the badges owned now, so a boss several badges ahead is still understated. Scaled trainer IVs and EVs on a trainer's own team sheet are not modelled.
+- **Refs:** pipeline/nuzlocke/rules.py, pipeline/battle/matchup.py, pipeline/nuzlocke/lookups.py.
+
+### D-608 · 2026-12-24 · A fallen Pokémon the game itself boxes is one death and needs no bury
+- **By:** claude (read from the source of a game with its own Nuzlocke mode)
+- **Scope:** general
+- **Decision:** a member that leaves the party as a battle ends, on a walk or while poisoned, and lies at 0 HP in a PC box, is logged dead once. A PC tool never makes a death. A party emptied this way is a white-out, and a Pokémon the game then puts in the party is neither a catch nor a casualty. `grind` stops when a member was removed. With no original member left, a battle is never read as won or, without the ball text, as a catch.
+- **Why:** the tools assumed the dead stay in the party until `bury`. That could miss a death, log a living boxed Pokémon as dead, and read a loss as a win or a catch. It is decided from the party, the boxes and the log, never from a ROM name, so runs without such a mode are unchanged.
+- **Cost if wrong / revisit when:** a box's HP is computed and can read low, so it counts only in those three cases. Not checked live yet. If the faint text is missed and the PC cannot be read when the whole party falls, the white-out is not logged.
+- **Refs:** pipeline/nuzlocke/engine.py, pipeline/run/recorder.py, pipeline/exec/grind.py, pipeline/battle/actor.py.

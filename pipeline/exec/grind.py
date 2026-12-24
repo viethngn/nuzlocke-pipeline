@@ -363,6 +363,10 @@ class GrindMixin(StatusMixin):
             dead = [m for m in party if m.hp == 0 and not getattr(m, "is_egg", False)]
             if dead:
                 return finish("interrupted", "fainted_member", f"{dead[0].nickname} has fainted: bury it, then call grind again")
+            here = {key(m) for m in party}
+            if gone := [m.nickname for m in s.party if key(m) not in here]:    # a game that boxes the fallen itself
+                return finish("interrupted", "fainted_member", f"{', '.join(gone)} left the party in the last battle (a game with "
+                              "its own Nuzlocke mode boxes the fallen itself; see `pc`): nothing to bury; check `team`, then call grind again")
             lead = next((m for m in party if key(m) == k), lead0)
             if lead.level >= target:
                 if not n["battles"] and cap is not None and lead.level >= cap:

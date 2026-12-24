@@ -18,7 +18,7 @@ from pipeline.exec.navigator import beaten_unknown
 from pipeline.names import norm_words
 from pipeline.nuzlocke.families import families as build_families
 from pipeline.nuzlocke.ledger import EXEMPT_CATCH, RUN_OVER, UNUSABLE_GIFT
-from pipeline.nuzlocke.rules import LIFTED, Rules, _beat, badge_count, cap_lifted, league_victory
+from pipeline.nuzlocke.rules import LIFTED, NO_TRAINER_ITEMS, Rules, _beat, badge_count, cap_lifted, league_victory
 from pipeline.nuzlocke.rules import level_cap as _level_cap
 from pipeline.nuzlocke.rules import segment_index, unbeaten_low
 from pipeline.rom.extract.story import METHOD_HM, METHOD_ROD, _time_tables, old_slug, slug, time_of_day
@@ -787,14 +787,16 @@ TEAM_NOTE = ("`team` is the trainer's party list (its team sheet), not the order
              "battle the first two are not necessarily the two leads")
 
 
-def _boss_view(ex, b, cap_only=False) -> dict:
+def _boss_view(ex, b, rules=None) -> dict:
     mn = _map_names(ex)
     tr = next((t for t in ex._load("trainers") or [] if t.get("id") == b.get("trainer")), None)
+    no_items = rules is not None and not rules.trainer_items
     out = {"id": b["id"], "name": b["name"], "class": b.get("class_name"), "kind": b.get("kind"),
            "segment": b.get("segment"), "cap": b.get("cap"),
            "maps": [mn.get(m) or m for m in b.get("maps") or []],
            "at": (at := _boss_at(ex, b.get("trainer"), mn)), **({} if at else {"at_unknown": True}),
-           "items": [i["item_name"] for i in tr.get("items") or [] if i.get("item_name")] if tr else "unknown",
+           **({"items": [], "items_note": NO_TRAINER_ITEMS} if no_items else
+              {"items": [i["item_name"] for i in tr.get("items") or [] if i.get("item_name")] if tr else "unknown"}),
            "team": [{"species": t["species_name"], "species_id": t.get("species"), "level": t["level"], "moves": t.get("move_names"),
                      "item": t.get("item_name"),
                      **({"ability": t["ability_name"]} if t.get("ability_name")
@@ -814,19 +816,19 @@ def _fight_key(b) -> tuple:
     return _norm(b["name"]), b.get("segment"), tuple(sorted(b.get("maps") or []))
 
 
-def _fight_view(ex, sheets, rest=()) -> dict:
+def _fight_view(ex, sheets, rest=(), rules=None) -> dict:
     """One fight (D-289): a single sheet flat as boss_info always gave it, several in `sheets`; `rest` (the name's
     other entries) as compact `other_ids`. Which variant applies is the player's call: no pick by the run's starter."""
     other = {"other_ids": [{"id": b["id"], "segment": b.get("segment")} for b in rest]} if rest else {}
     if len(sheets) == 1:
-        return {**_boss_view(ex, sheets[0]), **other}
+        return {**_boss_view(ex, sheets[0], rules), **other}
     return {"name": sheets[0]["name"], "segment": sheets[0].get("segment"),
-            "sheets": [_boss_view(ex, b) for b in sheets],
+            "sheets": [_boss_view(ex, b, rules) for b in sheets],
             "note": "several team sheets for this one fight (variants, e.g. by the player's starter): which one "
                     "you face is the player's call", **other}
 
 
-def _upcoming_fight(ex, ledger, state, hits) -> dict:
+def _upcoming_fight(ex, ledger, state, hits, rules=None) -> dict:
     """A name's upcoming fight (D-289), the name's fights in segment order, then bosses.json order within a segment
     (the order the story reaches them). With a run's battle log: the (k+1)-th, k = the won battles naming the boss
     at any badge count (a rival's extracted segment need not match the badge count it is fought at). No log: the
@@ -848,7 +850,7 @@ def _upcoming_fight(ex, ledger, state, hits) -> dict:
         cur = min(badges, len(segs)) if cur is None else cur
         keys = [key for key in keys if order.get(key[1], len(segs)) >= cur]
     if keys:
-        return _fight_view(ex, fights[keys[0]], [b for b in hits if b not in fights[keys[0]]])
+        return _fight_view(ex, fights[keys[0]], [b for b in hits if b not in fights[keys[0]]], rules)
     return {"name": hits[0]["name"], "note": f"every fight of {hits[0]['name']} is behind the run (beaten or an "
                                              "earlier segment): open one by id",
             "other_ids": [{"id": b["id"], "segment": b.get("segment")} for b in hits]}
@@ -860,17 +862,17 @@ def boss_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
     by_id = {b["id"]: b for b in bosses}
     name_or_id = name_or_id if name_or_id in by_id else ex.old_ids.get(name_or_id, name_or_id)
     if name_or_id in by_id:
-        return _boss_view(ex, by_id[name_or_id])
+        return _boss_view(ex, by_id[name_or_id], rules)
     q = _norm(name_or_id)
     same_id = [b for b in bosses if _norm(b["id"]) == q]     # "MAY-529", "may 529": an id in another spelling
     if len(same_id) == 1:
-        return _boss_view(ex, same_id[0])
+        return _boss_view(ex, same_id[0], rules)
     hits = [b for b in bosses if _norm(b["name"]) == q or _norm(b["id"]) == q]
     # every fight of that name stays (no starter or gender picks one): which one applies is the player's call
     if any(b.get("segment") for b in hits):
-        return _upcoming_fight(ex, ledger, state, hits)
+        return _upcoming_fight(ex, ledger, state, hits, rules)
     if len(hits) == 1:
-        return _boss_view(ex, hits[0])
+        return _boss_view(ex, hits[0], rules)
     if len(hits) > 1:
         mn = _map_names(ex)
         return {"error": f"{name_or_id!r} matches several bosses; pass an id",
@@ -887,7 +889,7 @@ def boss_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
         t = trs[picks[0]]
         return {**_boss_view(ex, {"id": picks[0], "kind": "trainer", "trainer": t["id"], "name": t["name"],
                                   "class_name": t.get("class_name"), "maps": t.get("maps") or [], "segment": None,
-                                  "cap": None, "team": t["party"]}), "boss": False}
+                                  "cap": None, "team": t["party"]}, rules), "boss": False}
     if picks:
         mn = _map_names(ex)
         return {"error": f"{name_or_id!r} matches several trainers; pass an id", "did_you_mean": picks,
@@ -933,7 +935,7 @@ def next_boss(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
         out["assumed_badges"] = 0
     if boss is None:
         return {**out, "error": f"segment {seg.get('id')} has no boss", "did_you_mean": []}
-    out["boss"] = _fight_view(ex, [b for b in ex.bosses if b is boss or _fight_key(b) == _fight_key(boss)])
+    out["boss"] = _fight_view(ex, [b for b in ex.bosses if b is boss or _fight_key(b) == _fight_key(boss)], rules=rules)
     return out
 
 

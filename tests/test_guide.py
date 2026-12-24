@@ -204,6 +204,15 @@ def test_briefing_for_a_run_without_items_in_battle():
     assert order in allowed and order not in off
 
 
+def test_briefing_says_whether_foe_trainers_use_items():
+    theirs, none = "Foe trainers may use theirs", "Foe trainers use no bag items"
+    off = _text({"battle": {"items_allowed": False}})
+    assert theirs in off and none not in off and none not in _text()
+    for ours in (True, False):
+        t = _text({"battle": {"items_allowed": ours, "trainer_items": False}})
+        assert none in t and theirs not in t
+
+
 def test_briefing_without_a_run_uses_the_defaults(monkeypatch):
     from pipeline.run import context
     monkeypatch.setattr(context, "active_run", lambda: None)

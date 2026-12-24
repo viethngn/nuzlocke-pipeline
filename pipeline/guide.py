@@ -184,6 +184,7 @@ TOPICS: dict[str, dict] = {
                              "ability may have; `may_include_hidden: true` when the ROM data cannot tell the hidden "
                              "slot apart) and `ivs`; `nature` when the ROM gives it, and `ability_basis: \"rule\"` when `ability` "
                              "comes from the engine's rule for an empty ability field (it may be the hidden one). `items`: the trainer's bag (the items it may use; "
+                             "[] with `items_note` when this run's trainers use none; "
                              "\"unknown\" without its trainer data). `at`: a list of {map, map_name, x, y} where the "
                              "boss stands (empty, with `at_unknown: true`, when the data has none). Also `maps`, "
                              "`segment`, `cap`, `kind`, `class`. `notes`: the ROM wiki lines of the boss's areas that"
@@ -214,7 +215,8 @@ TOPICS: dict[str, dict] = {
                              "`may_survive_at_1` when an ability it may have can leave it at 1 HP). `faster`: you, "
                              "foe or tie. `warnings`: the battle preview's warnings, such as a priority move that "
                              "goes first and can KO, and the foe's best hit after one use of a setup move. Each foe "
-                             "is built from the ROM tables: its IVs, EVs 0, full HP, turn 1; your Pokemon at their "
+                             "is built from the ROM tables: its IVs, EVs 0 (or, when `evs` is on its row, the EVs this run's trainers get at "
+                             "your badge count now: a later boss will have more), full HP, turn 1; your Pokemon at their "
                              "current HP and status. A foe whose ability or nature is not known is computed with each"
                              " possible ability and with natures that raise each of its stats; every number is the "
                              "worst for you (nature: \"unknown: worst case shown\"; a known nature is used as it is). "
@@ -386,7 +388,7 @@ TOPICS: dict[str, dict] = {
                        "off the way, walk_to a tile it sees. `on_path` lists every trainer that could see a tile of "
                        "the way, so it can name more than will fight. `trainers`: "
                        "{avoided, on_path: [{trainer, at, team (\"Species Lv (held item)\"), items (the healing and "
-                       "battle items in its bag, from the ROM's trainer data), double?}]} when the map has an "
+                       "battle items in its bag, from the ROM's trainer data; [] with items_note when this run's trainers use none), double?}]} when the map has an "
                        "unbeaten trainer; an unknown trainer shows its name only. A double-battle trainer (its ROM "
                        "flag) is avoided and fought like any: its stop has `double: true` and the hint says to play "
                        "it with battle_turn({\"orders\": [...]}), and, with fewer than two usable Pokemon, that the "
@@ -855,7 +857,7 @@ TOPICS: dict[str, dict] = {
                               "`items` may list more than it has left, never fewer); {items_unknown: [names]}: "
                               "several trainers have this party with different items; {unknown: why}: the trainer "
                               "could not be matched or read, its items are not known (never read that as \"no items\");"
-                              " no key for a matched trainer with no items or a wild battle. Held items are in "
+                              " {items: [], note}: this run's trainers use none; no key for a matched trainer with no items or a wild battle. Held items are in "
                               "`facts` / `item_notes`. `exp_over_cap` {members: [{name, level, cap, exp_to_next, "
                               "gain_up_to, from (the foe), passes_cap}], note} in any battle (wild or trainer, single"
                               " or double) when one KO of a living foe could take a living member past the level cap:"
@@ -1328,7 +1330,7 @@ TOPICS: dict[str, dict] = {
                      "name), failed/bad_max_battles (1..100), failed/no_party, failed/cap_unknown (caps on but "
                      "unreadable), failed/rule_blocked (the area's encounter is unused) or rule_check_failed, "
                      "interrupted/party_unreadable, interrupted/no_pp (the chosen move has 0 PP). Between battles: done/target_reached, done/max_battles, "
-                     "interrupted/fainted_member (bury it), interrupted/status (the lead has any status, or another "
+                     "interrupted/fainted_member (bury it; nothing to bury when the hint says it left the party), interrupted/status (the lead has any status, or another "
                      "member gained one during this call; another member's status from before the call is your call), "
                      "interrupted/no_pp (the chosen move ran out of PP: grind never uses another move; heal at a Pokémon Center or "
                      "restore its PP with an item from the bag, then call grind again), interrupted/step_budget (three searches in a row found no "
@@ -1489,7 +1491,8 @@ def rules_briefing(data: dict | None = None, label: str | None = None) -> list[s
     # rules.yaml numbers the box from 1 (the owner's config); the player counts from 0
     gy = "the last PC box" if gy == "last" else f"box {gy - 1}" if isinstance(gy, int) else f"the box {gy!r}"
     out = [f"How this Nuzlocke run works and how to play it ({label or 'this run'}; help(\"rules\") is always current):",
-           f"- A Pokemon that faints is dead: never revived, healed or used again. `bury` it at once (it goes to {gy}).",
+           f"- A Pokemon that faints is dead: never revived, healed or used again. `bury` it at once (it goes to {gy}) "
+           "unless the game itself boxed it.",
            "- " + ("Losing a battle or a white-out (every Pokemon fainted) ends the run."
                    if r.whiteout == "run_ends" else
                    f"A white-out does not end the run ({r.whiteout}), but every fainted Pokemon stays dead.")]
@@ -1552,13 +1555,15 @@ def rules_briefing(data: dict | None = None, label: str | None = None) -> list[s
         out.append("- Battle style Set: no free switch when a foe faints.")
     if battle.get("items_allowed") is False:
         out.append("- No items in battle: yours to keep even if a tool or `press_buttons` would allow one. Still fine: "
-                   "`catch` in a wild battle, held items given beforehand, bag items before and after a fight. Foe "
-                   "trainers may use theirs.")
+                   "`catch` in a wild battle, held items given beforehand, bag items before and after a fight."
+                   + (" Foe trainers may use theirs." if r.trainer_items else ""))
         out.append("- Mid-fight only moves, abilities and held items heal, so before each trainer or boss: full HP and PP, "
                    "no status, held items and lead set on purpose. Collect items to prepare with (item balls, gifts, "
                    "berries, shops, held items).")
     else:
         out.append("- Items are allowed in battle: `battle_turn({\"item\": name, \"target\": nickname})` (it spends the turn).")
+    if not r.trainer_items:
+        out.append("- Foe trainers use no bag items (held items still work).")
     if d.get("cheats_and_codes") == "forbidden":
         out.append("- No cheats or codes.")
     out.append("- An Egg in the party: hatch it at once by walking back and forth in a town or a used area (`team` "

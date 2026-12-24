@@ -18,6 +18,7 @@ from pipeline.exec.pc import PcMixin
 from pipeline.exec.result import GRASS_HINT, goal_result
 from pipeline.exec.save import SaveMixin
 from pipeline.exec.travel import TravelMixin, _template_objs
+from pipeline.nuzlocke.rules import NO_TRAINER_ITEMS
 from pipeline.rom.profile import Profile
 from pipeline.run.route import observe_blocker, observe_route, plan_route
 from pipeline.state.reader import GameState, read_state
@@ -180,6 +181,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         self.log_battle = None        # () -> the battle open in the run's log (open_battle_log), wired by the MCP server
         self.run_ledger = None        # () -> the run's RunLedger, wired by the MCP server (handed to the battle actor)
         self.catch_refusal = None     # () -> the rules' refusal of a catch now, wired by the MCP server (likewise)
+        self.run_rules = None         # () -> the run's Rules, wired by the MCP server (likewise)
         self.exp_cap_note = None      # (battler personalities) -> RulesEngine.exp_cap_note, wired by the MCP server (likewise)
         self.run_dir = None           # the active run's folder, wired by the MCP server (the battle actor's discovery queue)
         self.hold_run = False         # hold_b ROMs: the player's set_running choice, honoured by every walked step
@@ -205,7 +207,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                                        run_dir=self.run_dir)
             self._battle.log_battle = self.log_battle
             self._battle.run_ledger, self._battle.catch_refusal = self.run_ledger, self.catch_refusal
-            self._battle.exp_cap_note = self.exp_cap_note
+            self._battle.exp_cap_note, self._battle.run_rules = self.exp_cap_note, self.run_rules
         return self._battle
 
     def battle_turn(self, action: dict) -> dict:
@@ -586,11 +588,13 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         t = self._trainers.get(tid)
         if t is None:
             return {"trainer": f"trainer {tid}" if tid is not None else "a trainer"}
+        items = [i["item_name"] for i in t.get("items") or [] if i.get("item_name")]
+        rules = self.run_rules() if items and getattr(self, "run_rules", None) else None
+        no_items = rules is not None and not rules.trainer_items
         return {"trainer": " ".join(x for x in (t.get("class_name"), t.get("name")) if x),
                 "team": [f"{m['species_name']} Lv{m['level']}" + (f" @ {m['item_name']}" if m.get("item_name") else "")
                          for m in t.get("party", [])],
-                **({"items": items} if (items := [i["item_name"] for i in t.get("items") or [] if i.get("item_name")])
-                   else {}),
+                **({"items": [], "items_note": NO_TRAINER_ITEMS} if no_items else {"items": items} if items else {}),
                 **({"double": True} if t.get("double") else {})}
 
     def _watchers(self, s: GameState, world: World, objects=None) -> list[dict]:

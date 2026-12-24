@@ -3,6 +3,7 @@ import pytest
 
 from pipeline.exec.executor import LAND_WAIT
 from pipeline.exec.navigator import sight_tiles
+from pipeline.nuzlocke.rules import Rules
 from pipeline.state.reader import Obj
 from pipeline.world.mapdata import ObjectEvent
 from pipeline.world.rom_image import RomImage
@@ -310,6 +311,12 @@ def test_trainer_ahead_shows_its_held_items_and_bag():
     assert seen["items"] == ["Hyper Potion"]
     assert seen["team"] == ["Vigoroth Lv23 @ Sitrus Berry", "Geodude Lv21"]
     assert "Hiker Ed (Vigoroth Lv23 @ Sitrus Berry, Geodude Lv21)" in r["hint"]
+    ex.run_rules = lambda: Rules()
+    assert ex.walk_to(7, 2)["trainers"]["on_path"][0] == seen
+    ex.run_rules = lambda: Rules(trainer_items=False)      # the run's trainers use none; held items stay
+    none = ex.walk_to(7, 2)["trainers"]["on_path"][0]
+    assert none.pop("items") == [] and "no bag items" in none.pop("items_note")
+    assert none == {k: v for k, v in seen.items() if k != "items"}
 
 
 # -- arrivals: the next map's trainers (Task 21, items 238-240)
