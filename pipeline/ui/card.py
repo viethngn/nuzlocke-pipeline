@@ -105,7 +105,8 @@ def _turn(card: dict, data: dict, keep: dict, species: Species) -> dict:
             if not _says(theirs_name, mine_name):  # else the foe's move on itself ("Wild Tauros" on "Tauros")
                 ours_nick = mine_name
             foes.append((theirs_name, h.get("target_pos") if h["side"] == "you" else h.get("attacker_pos"),
-                         *((h.get("hp_before"), h.get("hp_after")) if h["side"] == "you" else (None, None))))
+                         *((h.get("hp_before"), "?" if h.get("hp_after") is None else h["hp_after"])
+                           if h["side"] == "you" else (None, None))))
     named = names.get(str(pid))
     # the hit may name the partner (doubles) or the one who came in during the turn
     if doubles or data.get("active") not in (None, pid) or (named and any(
@@ -220,10 +221,11 @@ def _foe_out(foes: list[tuple], hp: dict, keep: dict, species: Species, switch: 
         return None
     about, left = keep.get("about"), None
     if switch and about and about[1] == hp:  # both HP unchanged: after our faint the preview is still the last turn's
-        if about[0] != k:
+        left = about[2] if about[0] == k else "?"  # the same foe, as our last hit left it
+        if left == "?":
             top = None
-        elif about[2] is not None:  # the same foe, as our hits left it
-            now = left = about[2]
+        elif left is not None:
+            now = left
     keep["about"] = (k, hp, next((after for j, _, after in reversed(said) if j == k and after is not None), left))
     if top:
         seen[k] = top

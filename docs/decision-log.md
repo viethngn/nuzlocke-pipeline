@@ -5582,3 +5582,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** Heart & Soul writes "The opposing HOOTHOOT" where Seaglass writes "Foe Hoothoot", so no trainer's mon was shown there. The preview holds HP but not the foe's name. Over all local logs, forked runs included, 61 trainer turns showed a wrong foe and 245 a wrong own name; now none by the logs' own data. A separate check by another method: 0 wrong foes in 6,127 singles and 841 doubles trainer turns.
 - **Cost if wrong / revisit when:** a switch logged as failed that did happen shows the old mon (1 turn found); Roar right after a switch names the mon it dragged in. A field in the turn event naming both mons would replace this inference.
 - **Refs:** pipeline/ui/card.py
+
+### D-628 · 2026-12-24 · A foe's HP after an unreadable hit is hidden
+- **By:** claude
+- **Scope:** general
+- **Decision:** when our mon faints and the same foe stays in, a last hit with no `hp_after` hides the foe's HP on the next card. With no hit on it, the preview's HP stays.
+- **Why:** the hit log leaves `hp_after` empty when a drop cannot be split between hits; the old value would have looked current.
+- **Cost if wrong / revisit when:** a voluntary switch where both sides are back at exactly the HP of the last preview is read as one after a faint; never seen in 22,636 logged turns. Tying it to the `death` event would settle it.
+- **Refs:** pipeline/ui/card.py

@@ -333,9 +333,9 @@ def fell(sid, pid):
     return ev("ko", {"target": {"species_id": sid, "personality": pid}})
 
 
-def fight(hits=(), foe="9/18", text="", action=None, active=111, you="21/30", **extra):
-    preview = {**PREVIEW, "hp": {"you": you, "foe": foe}, **extra}
-    return turn(action or {"move": 0}, preview=preview, active=active, hits=list(hits), text=text)
+def fight(hits=(), foe="9/18", text="", action=None, active=111, you="21/30", switch_ins=None, **extra):
+    preview = {**PREVIEW, "hp": {"you": you, "foe": foe}, "switch_ins": switch_ins}
+    return turn(action or {"move": 0}, preview=preview, active=active, hits=list(hits), text=text, **extra)
 
 
 def foe(card):
@@ -433,3 +433,42 @@ def test_stale_preview_after_our_faint_hides_a_new_foes_hp():
 
 def test_stale_preview_after_our_faint_hides_the_same_foes_hp():
     assert foe(after_our_faint()) in (("Treecko", 9, None), ("Treecko", 9, 11))  # it was hit to 2/18, not 9/18
+
+
+HIT_BACK = {"side": "foe", "attacker": "Foe Treecko", "target": "Kestrel", "hp_before": 21}
+
+
+def switch_after(hits, fainted=True):
+    """The same foe stays in when Bramble comes in; after a faint the preview is unchanged, else our HP moved on."""
+    if fainted:
+        last = fight([*hits, {**HIT_BACK, "hp_after": 0}], text="Kestrel fainted!", status="interrupted")
+        end = [ev("faint", {"target": {"personality": 111, "species_id": 258, "hp": 0}}),
+               ev("death", {"personality": 111, "species": 258, "nickname": "Kestrel", "level": 9})]
+    else:
+        last, end = fight(hits, status="done"), []
+    bench = [{"slot": 1, "name": "Bramble", "hp": "25/25"}]
+    return run([NAMED, party_start(PAIR, THREE), last, *end,
+                fight(action={"switch": 1}, active=222, switch_ins=bench, you="21/30" if fainted else "15/30")])
+
+
+@pytest.mark.parametrize("left, pct", [([None], None), ([5, None], None), ([5, 2], 11), ([], 50)])
+def test_same_foes_hp_after_our_faint(left, pct):
+    assert foe(switch_after([{**struck("Treecko"), "hp_after": n} for n in left])) == ("Treecko", 9, pct)
+
+
+def test_foe_healed_back_before_a_voluntary_switch_keeps_its_hp():
+    heal = {"side": "unknown", "attacker": None, "target": "Foe Treecko", "hp_before": 2, "hp_after": 9}
+    card = switch_after([{**struck("Treecko"), "hp_after": 2}, heal], fainted=False)
+    assert foe(card) == ("Treecko", 9, 50)
+
+
+def test_refused_turn_leaves_the_card_unchanged():
+    before = run([NAMED, party_start(PAIR, THREE), fight([struck("Treecko")])])
+    refused = fight(foe="18/18", you="1/30", action={"move": 1}, status="failed", reason="refused_by_game")
+    assert run([refused], before) == before
+
+
+def test_hit_with_damage_but_no_hp_before_does_not_crash():
+    hits = [{**struck("Treecko", None), "damage": 7, "hp_after": 2},
+            {**HIT_BACK, "hp_before": None, "damage": 5, "hp_after": None}]
+    assert foe(run([NAMED, party_start(PAIR, THREE), fight(hits)])) == ("Treecko", 9, 50)
