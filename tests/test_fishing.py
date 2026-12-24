@@ -1,6 +1,8 @@
 """fish and rod / water find_encounter against a scripted cast."""
 from types import SimpleNamespace as NS
 
+import pytest
+
 from pipeline.exec.fishing import FishingMixin, rod_key
 from pipeline.exec.field import FieldMixin
 from pipeline.exec.menus import MenuError
@@ -324,3 +326,152 @@ def test_no_further_a_when_the_controls_come_free_after_the_answering_a():
     c = Unreadable(lambda t, a: ("Oh! A bite!", False) if not a else ("", False))
     r = c.fish("old_rod")
     assert r["reason"] == "timeout" and c.taps == ["A"], r
+
+
+# -- expansion 1.15.2: a linked list of text printers (sFirstTextPrinter), the bite read from the fishing task's step
+HOOK, NIBBLE, AWAY = "A POKéMON's on the hook!", "Not even a nibble…", "It got away…"
+HEAD, TASKS, NODE, NEXT = 0x02001000, 0x03006140, 0x02020000, 0x2C
+TASK_FN, OTHER_FN = 0x08151B69, 0x08100001
+
+
+def _texts_rom():
+    """(ROM, {text: address}). As on Heart & Soul, "It got away" follows 80 bytes of other data with no 0xFF before it."""
+    from pipeline.rom.charmap import encode_text
+    from pipeline.world.rom_image import ROM_BASE, RomImage
+    rom, at = bytearray(b"\xff" * 0x10 + b"\x08" * 80), {}
+    for t in (AWAY, NIBBLE, HOOK):
+        at[t] = ROM_BASE + len(rom)
+        rom += encode_text(t)
+    return RomImage.from_bytes(bytes(rom) + bytes(0x100)), at
+
+
+ROM_IMG, AT = _texts_rom()
+
+
+class Listed(Cast):
+    """A cast seen only through RAM: the end texts have a live printer, the bite only the task's step. gTasks also holds
+    another active task whose data reads as a bite step, and a dead slot with the last cast's Task_Fishing."""
+
+    def __init__(self, script=None, stale=0, per_read=0, **kw):
+        super().__init__(script, **kw)
+        self.rom, self.stale, self.per_read = ROM_IMG, stale, per_read      # stale: polls an older printer outlives USE
+        self.client.read = self._read
+        self.menus_obj.message = lambda: "gstringvar4 is never the source here"
+        self.profile.symbols.update(sFirstTextPrinter=Symbol(HEAD, 4, ["t"]), gTasks=Symbol(TASKS, 640, ["t"]))
+        self.profile.layouts.update(TextPrinter={"current_char": 0, "next": NEXT}, Fishing={
+            "task_func": TASK_FN, "task_size": 40, "tasks": 16, "active": 4, "step": 8, "bite_steps": [8, 9]})
+
+    def _read(self, addr, n):
+        import struct
+        text = self.msg_text()
+        ptrs = [AT[AWAY] + 3] * (self.t0 is None or self.f - self.t0 < self.stale) + [AT[t] + 5 for t in AT if t == text]
+        self.f += self.per_read                                             # live, the game runs on between two reads
+        if addr == HEAD:
+            return struct.pack("<I", NODE if ptrs else 0)
+        if addr == TASKS:
+            step = 8 if "bite" in text else 4
+            return b"".join(struct.pack("<IBBBBH30x", *t) for t in (
+                (OTHER_FN, 1, 0, 0, 0, 8), (TASK_FN, 0, 0, 0, 0, 8), (TASK_FN, bool(text), 0, 0, 0, step))) + bytes(13 * 40)
+        i = (addr - NODE) // 0x30
+        if i >= len(ptrs):                                                  # freed between the two reads
+            return bytes(n)
+        return struct.pack("<I40xI", ptrs[i], NODE + 0x30 * (i + 1) if i + 1 < len(ptrs) else 0)
+
+
+def task_cast(*dots, prompt=True, first=62):
+    """fishing.c's cast: ``first`` frames, then per round its dots (an A cancels) and 30 frames of "Oh! A bite!" for A,
+    then the hook text until A. ``prompt=False``: Heart & Soul's default option, dots that ignore A, then the hook."""
+    def script(t, a):
+        def end(at):
+            return ("", False) if any(at < x < t for x in a) else (AWAY, False)
+        lo = first
+        for d in dots if prompt else ():
+            bite = lo + d
+            if (bad := [x for x in a if lo <= x < bite]):
+                return end(bad[0])
+            ans = next((x for x in a if bite <= x < bite + 30), None)
+            if ans is None and t >= bite + 30:
+                return end(bite + 30)
+            if t < bite or ans is None or t <= ans:
+                return ("···" if t < bite else "Oh! A bite!", False)
+            lo = ans + 1
+        lo += 0 if prompt else sum(dots)
+        if t < lo:
+            return "···", False
+        return ("", True) if any(lo <= x < t for x in a) else (HOOK, False)
+    return script
+
+
+def test_listed_printers_every_bite_round_gets_one_a_then_the_hook_text_one():
+    for per_read in (0, 1):
+        c = Listed(task_cast(80, 40, 60), stale=5, per_read=per_read, rods=("Super Rod",))
+        r = c.fish("super_rod")
+        assert (r["status"], r["reason"], r["bite"]) == ("done", "battle", True), r
+        assert c.taps == ["A"] * 4                                          # none for the stale "It got away"
+
+
+def test_listed_printers_a_cast_without_a_bite_prompt_goes_from_the_dots_to_the_hook():
+    c = Listed(task_cast(100, prompt=False))
+    r = c.fish("old_rod")
+    assert r["reason"] == "battle" and c.taps == ["A"] and c.a_frames[0] - c.t0 >= 162, r
+
+
+def test_listed_printers_end_texts_are_told_apart_and_hinted_without_the_data_before_them():
+    for text, why in ((NIBBLE, "no_nibble"), (AWAY, "got_away")):
+        c = Listed(lambda t, a: ("···", False) if t < 40 else (text, False) if not a else ("", False))
+        r = c.fish("old_rod")
+        assert (r["reason"], r["cast"], r["bite"]) == ("no_bite", why, False) and c.taps == ["A"], r
+        assert r["hint"] == text.lower()
+
+
+class Printers(FishingMixin):
+    """The reader alone, over a hand-made list: ``ptrs`` alive now, or ``mem`` raw words by address."""
+
+    def __init__(self, *ptrs):
+        c = Listed()
+        self.profile, self.rom, self.client, self.ptrs, self.mem, self.reads = c.profile, ROM_IMG, self, ptrs, None, 0
+
+    def read(self, addr, n):
+        import struct
+        self.reads += 1
+        mem = self.mem or {HEAD: NODE if self.ptrs else 0, **{
+            NODE + 0x30 * i + k: v for i, p in enumerate(self.ptrs)
+            for k, v in ((0, p), (NEXT, NODE + 0x30 * (i + 1) if i + 1 < len(self.ptrs) else 0))}}
+        return b"".join(struct.pack("<I", mem.get(addr + k, 0)) for k in range(0, n, 4))
+
+
+def test_a_freed_printer_neither_loses_nor_repeats_a_message():
+    p, seen = Printers(AT[AWAY]), []
+    p._cast_reset()                                                         # a printer from before the cast
+    for ptrs in ((AT[AWAY],), (AT[AWAY], AT[HOOK]), (AT[HOOK] + 1,), (), (), (AT[NIBBLE],), (AT[NIBBLE],), ()):
+        p.ptrs = ptrs
+        seen.append(p._cast_text(None))
+    hook, nibble = HOOK.lower(), NIBBLE.lower()
+    assert seen == ["", hook, hook, "", "", nibble, nibble, ""]
+
+
+def test_a_looped_or_garbage_printer_list_ends():
+    p = Printers()
+    p.mem = {HEAD: NODE, NODE: AT[HOOK], NODE + NEXT: NODE}
+    assert p._printer_ptrs() == (AT[HOOK],) * 32 and p.reads == 33
+    for bad in (0xFFFFFFFF, NODE + 2, 0x08000000, 0x02040000 - 4):
+        p.mem, p.reads = {HEAD: bad}, 0
+        assert p._printer_ptrs() == (0,) * 32 and p.reads == 1
+
+
+def test_an_engine_with_gTextPrinters_never_reads_the_list_or_the_task():
+    p = Printers()
+    p.profile.symbols["gTextPrinters"] = Symbol(0x02005000, 0x480, ["t"])
+    p.mem = {HEAD: NODE, NODE: AT[HOOK], TASKS: TASK_FN, TASKS + 4: 1, TASKS + 8: 8}
+    p._cast_reset()
+    assert p._cast_text(None) == "" and p.reads == 2                        # one array read each
+    p.mem[0x02005000 + 0x24] = AT[NIBBLE]
+    assert p._cast_text(None) == NIBBLE.lower()
+
+
+@pytest.mark.xfail(strict=True, reason="FINDING: CAST_FRAMES (900) is shorter than a long Super Rod cast (6 rounds, up to "
+                                       "about 1390 frames); the A presses after it cancel the cast in its dots")
+def test_a_six_round_super_rod_cast_longer_than_the_window_is_not_cancelled():
+    c = Cast(task_cast(*[160] * 6), rods=("Super Rod",))
+    r = c.fish("super_rod")
+    assert r["reason"] == "battle", (r, [x - c.t0 for x in c.a_frames])

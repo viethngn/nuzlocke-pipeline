@@ -144,6 +144,15 @@ def test_the_quantity_a_waits_for_the_window_to_overwrite_the_question(drive):
     assert g.presses == ["A", "A", "B", "A", "A"] and not g.bought and not g.sold
 
 
+@pytest.mark.parametrize("name, ok", [("Potion", True), ("SUPER POTION", False), (None, False)])
+def test_the_price_prompts_item_matches_items_json_but_for_its_case(drive, monkeypatch, name, ok):
+    monkeypatch.setitem(ITEMS, "17", {"name": name, "price": 200})
+    g = Shop()
+    got, out = drive(g)                                              # the clerk says "POTION? And you wanted 1? ..."
+    assert got is ok and not g.bought
+    assert ok or f"expected {name!r} x 1 for 200" in out.pending["mart"]
+
+
 # -- the real _bag_first_rows: only the first row of the pocket shown counts --------------------------------------------
 BALL, POTION_300 = {"name": "POKE BALL", "price": 200}, {"name": "POTION", "price": 300}
 BAG_ITEMS = {**ITEMS, "1": BALL, "2": POTION_300, "3": {"name": "RARE CANDY", "price": 400}, "4": {"name": "ANTIDOTE", "price": 200}}
