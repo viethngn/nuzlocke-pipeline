@@ -768,7 +768,11 @@ class ItemsMixin:
                     d.wait(lambda: d.yes_no() or self._page_waits(), PAGE_FRAMES // POLL_FRAMES + 1)
                     if d.yes_no() or d.message() != q or d.screen() != sc:
                         break
+                    at = self._printer_ptrs() if self._page_waits() else None
                     d.tap("A", 30)                                      # a page turn of that same question
+                    # a page that turns late would take a second A too, and that one would answer the YES/NO
+                    if at is not None and not d.wait(lambda: self._printer_ptrs() != at, PAGE_FRAMES // POLL_FRAMES + 1):
+                        break
                 if not d.wait(d.yes_no, 12) or d.message() != q:
                     self._tm_pending = None
                     return res("interrupted", "menu_desync", "turned the question's pages with A but its YES/NO did not "

@@ -173,6 +173,49 @@ def test_stale_prompt_text_after_answering_is_not_reported_again():
     assert r["status"] == "done", r
 
 
+def _late(f, late, slow):
+    """The keys ``slow(node, key)`` names act ``late`` frames after they go down, on whatever is open by then."""
+    key, time, queue = f._key, f._time, []
+
+    def tick(n):
+        for _ in range(n):
+            time(1)
+            while queue and queue[0][0] <= f.frame:
+                key(queue.pop(0)[1])
+    f._time = tick
+    f._key = lambda k: queue.append((f.frame + late, k)) if slow(f.cur, k) else key(k)
+
+
+@pytest.mark.parametrize("late", [60, 100, 200])
+@pytest.mark.parametrize("slot", [1, 2, 3])
+def test_a_forget_cursor_that_moves_late_never_forgets_another_move(late, slot):
+    f, a, n0 = at_prompt()
+    seen = []
+    _late(f, late, lambda node, k: node == "forget" and k in ("Up", "Down") and (seen.append(k) or len(seen) > 4))
+    r = a.learn_move(slot, "x")                                      # late only after the calibration's four keys
+    f.advance(500)
+    if late < 120:                                                   # the whole wait: one press per row
+        assert r["status"] == "done" and ("forget", "A") in f.presses and f.vals["forget"] == slot, r
+        assert len(seen) == 4 + slot
+    else:
+        assert (r["status"], r["reason"]) == ("failed", "menu_desync") and f.cur == "forget", r
+        assert ("forget", "A") not in f.presses
+
+
+@pytest.mark.parametrize("late", [60, 100, 200])
+@pytest.mark.parametrize("question", ["prompt", "stop"])
+def test_a_yes_no_that_closes_late_never_answers_the_next_question(late, question):
+    f, a, n0 = at_prompt()
+    _late(f, late, lambda node, k: node == question)
+    r = a.learn_move(None, "x")
+    f.advance(500)
+    assert "forget" not in f.visited, (r, f.visited)
+    if late == 200 and question == "prompt":                         # the second No closes 'Stop learning?': said, not claimed
+        assert (r["status"], r["reason"]) == ("failed", "menu_desync") and _skipped(r) == [], r
+    else:
+        assert r["status"] == "done" and len(_skipped(r)) == 1, r
+
+
 # -- catch --------------------------------------------------------------------------------------
 def selected(f):
     """The item menu's "<item> is selected." for the item at scroll + cursor of the ball pocket."""

@@ -155,11 +155,9 @@ class PcDriver(MenuDriver):
 
     # -- pressing --------------------------------------------------------------------------
     def press_until(self, key: str, read, want, what: str) -> None:
-        """Press ``key`` until ``read()`` is ``want``; a press that changed nothing is repeated once."""
-        for _ in range(2):
-            self.tap(key, 20)
-            if self.wait(lambda: read() == want, polls=9):
-                return
+        """Press ``key`` until ``read()`` is ``want``; a press that changed nothing is repeated once (``press_once``)."""
+        if self.press_once(key, lambda: read() == want, 20, 9):
+            return
         raise MenuError("menu_desync", f"{what}: pressed {key} twice and the expected value {want} never showed "
                         f"(read {read()})", self.pc_screen())
 
@@ -228,12 +226,8 @@ class PcDriver(MenuDriver):
                 return
             if area != box:
                 raise MenuError("menu_desync", f"the cursor is in area {area}, not the box", self.pc_screen())
-            self.tap("Up", 20)
-            self.wait(lambda: self.pc_cursor() != (area, pos), polls=8)
-            if self.pc_cursor() == (area, pos):
-                self.tap("Up", 20)
-                if not self.wait(lambda: self.pc_cursor() != (area, pos), polls=8):
-                    raise MenuError("menu_desync", f"the cursor is stuck at {pos}", self.pc_screen())
+            if not self.press_once("Up", lambda: self.pc_cursor() != (area, pos), 20):
+                raise MenuError("menu_desync", f"the cursor is stuck at {pos}", self.pc_screen())
         if self.pc_cursor()[0] != title:
             raise MenuError("menu_desync", "the cursor never reached the box title", self.pc_screen())
 

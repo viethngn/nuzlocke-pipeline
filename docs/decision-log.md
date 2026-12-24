@@ -5691,3 +5691,14 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** a choice was reported as the START menu with the advice to press B, a catch lost its nickname in the log, a real heal was called a failure, and calls had no text.
 - **Cost if wrong / revisit when:** "Add X" is a fixed English pattern until the extraction carries that string. The offsets come from source and save states and are not checked live.
 - **Refs:** pipeline/exec/menus.py, field.py, naming.py, dialogue.py, pipeline/state/reader.py, pipeline/battle/screen.py, texts.py, pipeline/run/recorder.py
+
+### D-631 · 2026-12-24 · Shorter menu waits, and a second press only after the first can no longer land
+- **By:** claude (candies took 13 minutes of the first recording; a separate tester found the late-screen cases)
+- **Scope:** general
+- **Decision:**
+  - A menu press ends its wait as soon as the screen shows its effect, instead of a fixed number of frames. A text page is turned as soon as its printer waits.
+  - A press is repeated only after the whole wait; after a repeat, the same time passes again before the cursor is read (`press_once`). `pipeline/battle/learn.py` follows the same rule inline, since its presses are counted per call.
+  - `use_item(count=n)` is n single uses in one call: each is checked against the rules and logged on its own, and the first that is not a plain `used` stops it (`used`, `stopped`).
+- **Why:** a screen about a second late took a second press: a candy went to the wrong Pokémon, a No became a Yes, and in battle the wrong move could be forgotten.
+- **Cost if wrong / revisit when:** a menu that is late on every press now fails instead of guessing. `field_learn_move(None)` on an open forget screen can still press B twice, about 180 frames apart; nothing is lost there. The palette settles stay fixed waits.
+- **Refs:** pipeline/exec/menus.py, items.py, pc.py, naming.py, pipeline/battle/learn.py, pipeline/mcp_server.py

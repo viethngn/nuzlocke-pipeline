@@ -250,6 +250,40 @@ def test_a_dropped_a_press_is_pressed_again():
     assert make_exec(kb).nickname("Ab")["status"] == "done" and kb.final == "Ab"
 
 
+class LateKeyboard(Keyboard):
+    """A cursor key moves the cursor ``late`` frames after it goes down; keys pressed meanwhile wait their turn."""
+
+    def __init__(self, late):
+        self.late, self.now, self.queue = late, 0, []
+        super().__init__()
+
+    def advance(self, n):
+        for _ in range(n):
+            self.now += 1
+            while self.queue and self.queue[0][0] <= self.now:
+                getattr(self, "key_" + self.queue.pop(0)[1])()
+                self.sync()
+        return 0
+
+    def press(self, seq):
+        k = seq[0].keys[0]
+        self.log.append((k, self.page, self.x, self.y))
+        self.queue.append((self.now + (self.late if k in ("Up", "Down", "Left", "Right") else 1), k))
+        return self.advance(seq[0].hold + seq[0].release)
+
+
+@pytest.mark.parametrize("late", [1, 30, 52, 60, 100])
+def test_a_cursor_that_moves_late_never_confirms_a_wrong_name(late):
+    kb = LateKeyboard(late)
+    r = make_exec(kb).nickname("Ab-c")
+    kb.advance(300)
+    if late < 54:                                                   # 24 frames of press and at least 30 of waiting
+        assert r["status"] == "done" and kb.final == "Ab-c" and kb.bad == [], r
+        assert len(kb.log) == 20                                    # no key pressed twice, no letter taken back
+    else:
+        assert r["status"] != "done" and kb.final is None and kb.open, r
+
+
 def test_a_blank_cell_types_a_space():
     assert char_cells({"grids": {"upper": ["AB C"]}})[" "] == [("upper", 2, 0)]
     kb = Keyboard()

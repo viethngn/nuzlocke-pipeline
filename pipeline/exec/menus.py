@@ -275,9 +275,25 @@ class MenuDriver:
         self.tap(key, 0)
         self.wait(pred, -(-frames // POLL_FRAMES) + 1)
 
+    def press_once(self, key: str, pred, frames: int = 0, polls: int = POLLS) -> bool:
+        """Press ``key`` until ``pred`` reads true; pressed once more only after the whole wait (a dropped press). The first
+        press may only have been late: its effect ends the second wait while the second press is still under way, so the time
+        between the two passes before ``pred`` is read again. True: it holds, and no press of this call is still to land."""
+        self.tap(key, frames)
+        if self.wait(pred, polls):
+            return True
+        self.tap(key, frames)
+        if not self.wait(pred, polls):
+            return False
+        self.c.advance(TAP_HOLD + TAP_RELEASE + frames + (polls - 1) * POLL_FRAMES)
+        return pred()
+
     def press_expect(self, key: str, pred, what: str, *, retry: bool = True) -> None:
-        """Press ``key`` and wait for ``pred``; one retry if it was not reached (a dropped press)."""
-        for attempt in range(2 if retry else 1):
+        """Press ``key`` and wait for ``pred``; one retry if it was not reached (``press_once``)."""
+        if retry:
+            if self.press_once(key, pred, 30):
+                return
+        else:
             self.tap(key)
             if self.wait(pred):
                 return
@@ -304,13 +320,10 @@ class MenuDriver:
                 got = [(a, self.c.read(a, 1)[0]) for a in addrs]
                 addrs[:] = [a for a, v in got if v == want] or addrs
                 return dict(got)[addrs[0]]
-            self.tap(key, 20)
+            moved = self.press_once(key, lambda: read() != before, 20)
             cur = read()
-            if cur == before:
-                self.tap(key, 20)                         # a dropped press: once more
-                cur = read()
-                if cur == before:
-                    raise MenuError("menu_desync", f"{what}: cursor stuck at {cur} on {key}", self.screen())
+            if not moved:
+                raise MenuError("menu_desync", f"{what}: cursor stuck at {cur} on {key}", self.screen())
         raise MenuError("menu_desync", f"{what}: cursor never reached {target} (at {cur})", self.screen())
 
     # -- navigation ------------------------------------------------------------------------
@@ -351,13 +364,10 @@ class MenuDriver:
             if cur == idx:
                 return
             before = cur                   # Down walks slots, CANCEL, then wraps to slot 1
-            self.tap_until("Down", lambda: self.c.read(addr, 1)[0] != before, 20)
+            moved = self.press_once("Down", lambda: self.c.read(addr, 1)[0] != before)
             cur = self.c.read(addr, 1)[0]
-            if cur == before:
-                self.tap("Down", 20)
-                cur = self.c.read(addr, 1)[0]
-                if cur == before:
-                    raise MenuError("menu_desync", f"party cursor stuck at {cur}", self.screen())
+            if not moved:
+                raise MenuError("menu_desync", f"party cursor stuck at {cur}", self.screen())
         raise MenuError("menu_desync", f"party cursor never reached slot {idx} (counted from 0; at {cur})", self.screen())
 
     def open_submenu(self, idx: int) -> None:
@@ -573,11 +583,8 @@ class MenuDriver:
             cur = self.c.read(pk, 1)[0]
             if cur == pocket:
                 break
-            self.tap("Right", 30)
-            if self.c.read(pk, 1)[0] == cur:
-                self.tap("Right", 30)
-                if self.c.read(pk, 1)[0] == cur:
-                    raise MenuError("menu_desync", f"{what}: pocket stuck at {cur}", self.screen())
+            if not self.press_once("Right", lambda: self.c.read(pk, 1)[0] != cur, 30):
+                raise MenuError("menu_desync", f"{what}: pocket stuck at {cur}", self.screen())
         if self.c.read(pk, 1)[0] != pocket:
             raise MenuError("menu_desync", f"{what}: pocket never reached {pocket}", self.screen())
         for _ in range(abs(index - self.bag_pos(pocket)[1]) + 4):      # pockets run to 80+ slots: bound by distance
@@ -585,11 +592,8 @@ class MenuDriver:
             if pos == index:
                 return
             key = "Down" if pos < index else "Up"
-            self.tap_until(key, lambda: self.bag_pos(pocket)[1] != pos, 20)
-            if self.bag_pos(pocket)[1] == pos:
-                self.tap(key, 20)
-                if self.bag_pos(pocket)[1] == pos:
-                    raise MenuError("menu_desync", f"{what}: bag cursor stuck at {pos}", self.screen())
+            if not self.press_once(key, lambda: self.bag_pos(pocket)[1] != pos):
+                raise MenuError("menu_desync", f"{what}: bag cursor stuck at {pos}", self.screen())
         raise MenuError("menu_desync", f"{what}: bag cursor never reached item {index}", self.screen())
 
     def bag_to_item(self, pocket: int, rows, iid: int, what: str) -> None:

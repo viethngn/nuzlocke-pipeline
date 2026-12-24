@@ -755,18 +755,19 @@ def use_item(item: str, slot: int | str | None = None, move: int | None = None, 
 def _use_many(once, count: int) -> dict:
     """Up to ``count`` calls of ``once``, each a whole use_item goal (rules check, RAM checks and events of its own),
     until one does not end done/used, evolves the Pokémon, uses up the item or could not be logged. The last result,
-    with every use's events, notes and steps, `qty` over all of them, `used` and `stopped` (None: all used)."""
+    with every use's events, notes and steps, `qty` over all of them, `used` (one the game did not confirm counts, and
+    stops as used_unverified) and `stopped` (None: all used)."""
     used, steps, first, last, lists = 0, 0, None, None, {"new_events": [], "notes": [], "event_ids": []}
     while True:
         out = once()
-        q, ok = out.get("qty") or {}, (out.get("status"), out.get("reason")) == ("done", "used")
-        spent = bool(q) and q["after"] < q["before"]
+        q, ok = out.get("qty") or {}, out.get("status") == "done"        # done: used, used_unverified, got_on, got_off
+        spent = bool(q) and q["after"] < q["before"] or bool(out.get("bag_changes"))
         used += ok or spent
         steps += out.get("steps") or 0
         first, last = first or q, q or last
         for k, v in lists.items():
             v += [x for x in out.get(k) or [] if k != "notes" or x not in v]
-        stopped = (out.get("reason") or "error" if not ok else None if used >= count
+        stopped = (out.get("reason") or "error" if not ok or out.get("reason") != "used" else None if used >= count
                    else "evolution" if any(e.get("type") == "evolution" for e in out.get("new_events") or [])
                    else "no_party_target" if not q else "item_gone" if q["after"] < 1
                    else "record_error" if out.get("record_error") else "")
