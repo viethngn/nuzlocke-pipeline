@@ -5566,3 +5566,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the pixel font fits about 12 letters in the header and 9 on a Short's run line.
 - **Cost if wrong / revisit when:** a title of about 30 characters or more is still cut.
 - **Refs:** ui/src/panels/Header.svelte, pipeline/shorts/page.py, pipeline/shorts/build.py
+
+### D-626 · 2026-12-24 · Auto stop checks which recording is running
+- **By:** claude
+- **Scope:** milestone M7
+- **Decision:** before stopping, auto stop reads OBS's record status. It stops only a recording that is active and at least as old as the 45 s delay; otherwise, or when the status cannot be read, it leaves OBS alone and prints one line. The guide says never to pause a recording.
+- **Why:** a person can stop by hand while the end card is up and start the next file before the 45 s are over; that file would have been cut. A recording that runs too long can be trimmed, a cut one cannot be recovered. A pause shifts file time against the run log, so every later Short would be out of step.
+- **Cost if wrong / revisit when:** only tried with a fake client; check once in a real OBS.
+- **Refs:** pipeline/ui/obs.py

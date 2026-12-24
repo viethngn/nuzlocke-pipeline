@@ -12,7 +12,7 @@ OBS records mGBA with the overlay in the picture. That recording is the source o
 
 ## OBS output
 - Settings → Video: canvas and output both 1920×1080, 60 fps.
-- Settings → Output → Recording: path `video-maker/raw videos/`, format **.mov** (H.264, AAC). The file must keep its recording time: `nuz short` reads it, or OBS's own file name (`YYYY-MM-DD HH-MM-SS`), to line the run log up with the picture. Do not rename or re-encode a recording before cutting Shorts from it.
+- Settings → Output → Recording: path `video-maker/raw videos/`, format **.mov** (H.264, AAC). The file must keep its recording time: `nuz short` reads it, or OBS's own file name (`YYYY-MM-DD HH-MM-SS`), to line the run log up with the picture. Do not rename or re-encode a recording before cutting Shorts from it. Do not pause a recording either: every Short after the pause would show the overlay too late. Stop, and start a new one.
 
 ## Start order
 First time, and after an overlay change: `npm --prefix ui ci && npm --prefix ui run build`

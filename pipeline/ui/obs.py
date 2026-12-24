@@ -23,7 +23,15 @@ class AutoStop:
             return False
         self._stopped_for = shown_at  # also on failure: never retry/spam for the same card
         try:
-            self.connect().stop_record()
+            client = self.connect()
+            status = client.get_record_status()
+            if not status.output_active:
+                self.log("OBS auto stop skipped: no recording is running")
+                return False
+            if status.output_duration < self.delay * 1000:  # ms; the user already started the next one by hand
+                self.log("OBS auto stop skipped: this recording started after the end card")
+                return False
+            client.stop_record()
         except Exception as e:
             # type name only: the message may echo connection details
             self.log(f"OBS auto stop failed ({type(e).__name__}); stop the recording by hand")
