@@ -52,3 +52,14 @@ def test_step_does_not_mutate_its_inputs():
 def test_public_drops_private_keys_at_every_depth():
     x = {"a": 1, "_b": 2, "c": {"_d": 3, "e": [{"_f": 4, "g": 5}, [{"_h": 6}], "_text"]}}
     assert public(x) == {"a": 1, "c": {"e": [{"g": 5}, [{}], "_text"]}}
+
+
+def test_a_dead_mon_is_not_alive_on_the_end_card():
+    view, ep = fresh()
+    log = [*EVENTS[:9], {"id": "e1", "type": "death", "data": {"personality": 1001, "species": 258, "nickname": "Pebble"}},
+           EVENTS[8],  # a later snapshot that still has it at 12 HP
+           {"id": "e2", "type": "run_end", "data": {"status": "lost"}}, {"id": "e3", "type": "narration", "data": {"text": "Over."}}]
+    for ev in log:
+        view, ep = step(view, ep, ev, 1.0, SP)
+    assert [d["nickname"] for d in view["end"]["deaths"]] == ["Pebble"]
+    assert {m["nickname"] for m in view["end"]["team"] if m["hp"] != 0} == {"Gust"}

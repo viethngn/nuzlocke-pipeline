@@ -1,13 +1,25 @@
 <script lang="ts">
-  let { icon, size = 64, alt = "" }: { icon: string | null; size?: number; alt?: string } = $props();
+  import { iconScale } from "../view";
+  let { icon, size = 64, alt = "", dead = false }: { icon: string | null; size?: number; alt?: string; dead?: boolean } = $props();
+  let w = $state(0);
+  let h = $state(0);
+  let broken = $state<string | null>(null); // the icon URL that failed to load
+  const scale = $derived(iconScale(w, h, size));
 </script>
 
-{#if icon}
-  <img class="sprite" src={icon} width={size} height={size} {alt} />
-{:else}
-  <div class="blank" style="width:{size}px;height:{size}px"></div>
-{/if}
+<div class="sprite" class:dead style="width:{size}px;height:{size}px">
+  {#if icon && icon !== broken}
+    <!-- 0 px until loaded: the size comes from the trimmed file -->
+    <img src={icon} {alt} style="width:{w * scale}px;height:{h * scale}px"
+      bind:naturalWidth={w} bind:naturalHeight={h} onerror={() => (broken = icon)} />
+  {:else}
+    <div class="blank"></div>
+  {/if}
+</div>
 
 <style>
-  .blank { flex: none; border-radius: 50%; background: rgba(255, 255, 255, 0.08); }
+  .sprite { flex: none; display: flex; align-items: flex-end; justify-content: center; transition: filter 0.6s; }
+  .dead { filter: grayscale(1) brightness(0.7); }
+  img { display: block; flex: none; image-rendering: pixelated; }
+  .blank { width: 100%; height: 100%; background: var(--kelp); }
 </style>

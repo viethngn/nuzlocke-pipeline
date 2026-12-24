@@ -24,6 +24,11 @@ The long overlay had one sensible way: restyle the existing live page.
 
 ### Changes to the layout reference
 - **End card:** the two seats stay empty: no outlines, labels or "The run goes on". They would be recorded into the video.
+- **End card size (from real goodbyes, 82-651 characters):** it spans y 72-1008. Over 230 characters the goodbye is 26/34 with as
+  many lines as fit, cut at a sentence or word end. Sprites are 64 px when both the team and the fallen show.
+- **KO labels:** the server sends "OHKO" when certain, "2HKO?" when not, nothing from 5HKO up. Real logs hold sentences.
+- **Trainer battle before its first turn:** the panel says "Trainer battle".
+- **Voice text:** the new text replaces the old at once and fades in; no cross-fade.
 - **Short:** the game sits at y 104 (not 128), so 32 px separate it from the hook. Nothing else moves.
 - **Sprites:** no 2× centre crop. It would cut the feet off most icons (art ends at row 27 on 415 of 502 Seaglass
   icons; 77 are larger than 16 px). Each icon is trimmed to its own art and drawn at the largest whole-number scale that

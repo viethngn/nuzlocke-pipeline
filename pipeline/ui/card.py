@@ -1,6 +1,7 @@
 """Decision card reducer: the battle card (our mon, the foe out now, the turn's numbers, the reason) and the area card."""
 from __future__ import annotations
 
+import re
 from typing import Callable
 
 Species = Callable[[int], tuple[str, str | None]]
@@ -21,6 +22,10 @@ def update(card: dict, event: dict, species: Species) -> dict:
         return {"mode": "battle", "ours": None, "foe": foe, "rows": [], "action": None, "foe_max": None,
                 "reason": None, "_keep": {**keep, "next": None, "party_start": data.get("party") or [],
                                           "opponent": data.get("opponent") or [], "active": None, "nicks": {}}}
+    if kind == "party_change":
+        keep["names"] = {**(keep.get("names") or {}),
+                         **{str(p.get("personality")): p.get("nickname") for p in data.get("party") or []}}
+        return {**card, "_keep": keep}
     if kind == "battle_end":
         return _area_card(keep.get("area"), keep)
     if kind == "map_enter":
@@ -37,7 +42,7 @@ def update(card: dict, event: dict, species: Species) -> dict:
         return card
     if kind == "decision" and data.get("kind") == "battle_turn":
         state = (data.get("context") or {}).get("state") or {}
-        keep["party"] = state.get("party") or keep["party"]
+        keep["party"] = state.get("party") or []  # never an older decision's: HP and order have moved on
         keep["next"] = {"reason": data.get("reason")}
         return {**card, "_keep": keep}
     if kind == "turn":
@@ -47,7 +52,7 @@ def update(card: dict, event: dict, species: Species) -> dict:
 
 def _turn(card: dict, data: dict, keep: dict, species: Species) -> dict:
     action = data.get("action") or {}
-    if any(k in action for k in _SKIP_ACTIONS):
+    if any(k in action for k in _SKIP_ACTIONS) or ("switch" in action and data.get("status") == "failed"):
         return card
     nxt, keep["next"] = keep.get("next") or {}, None
     party = keep.get("party") or []
@@ -60,7 +65,8 @@ def _turn(card: dict, data: dict, keep: dict, species: Species) -> dict:
                 picks.append(seat[o["move"]].get("move"))
         mine = []
     rows = [{"move": r.get("move"), "min": None if r.get("status") else r.get("minPct"),
-             "max": None if r.get("status") else r.get("maxPct"), "ko": r.get("ko"), "chosen": i == action.get("move")}
+             "max": None if r.get("status") else r.get("maxPct"), "ko": _ko_label(r.get("ko")),
+             "chosen": i == action.get("move")}
             for i, r in enumerate(mine)]
     theirs = preview.get("theirs") if isinstance(preview.get("theirs"), list) else []
     maxes = [r["maxPct"] for r in theirs if r.get("maxPct") is not None]
@@ -76,8 +82,14 @@ def _turn(card: dict, data: dict, keep: dict, species: Species) -> dict:
     text = None
     if "switch" in action:
         i = action["switch"]
-        target = party[i].get("nick") if isinstance(i, int) and 0 <= i < len(party) else None
-        target = target or (ours_nick if data.get("active") else None)
+        nick = (keep.get("names") or {}).get(str(data.get("active")))
+        bench = preview.get("switch_ins") or [{"slot": n, "name": m.get("nick"), "hp": m.get("hp")}
+                                              for n, m in enumerate(party)]
+        # by name when known: after a faint the game reorders the party and the preview's slots are the old ones
+        fits = [b for b in bench if (b.get("name") == nick if nick else b.get("slot") == i)]
+        entry = next((b for b in fits if b.get("slot") == i), fits[0] if fits else {})
+        target = ours_nick = entry.get("name") or nick or (ours_nick if data.get("active") else None)
+        rows, maxes = [], []  # the preview's numbers are those of the mon that left
         text = f"switch to {target}" if target else "switch"
     elif "run" in action:
         text = "ran"
@@ -92,6 +104,8 @@ def _turn(card: dict, data: dict, keep: dict, species: Species) -> dict:
     starts = keep.get("party_start") or []
     p = next((m for m in starts if m.get("personality") == pid), None) or (starts[0] if starts and not pid else None)
     ours = card.get("ours")
+    if "switch" in action and (not data.get("active") or not p):
+        p = ours = None  # who came in is not known (or it fainted at once): never the mon that left
     if p:
         keep["active"] = pid = p.get("personality")
         if ours_nick:
@@ -100,8 +114,8 @@ def _turn(card: dict, data: dict, keep: dict, species: Species) -> dict:
         ours = {"nickname": nicks.get(str(pid)) or name, "species": name, "icon": icon, "level": p.get("level"),
                 "hp": p.get("hp"), "max_hp": p.get("max_hp")}
     if ours:
-        a, b = _hp(hp.get("you"))
-        ours = {**ours, "hp": a, "max_hp": b} if b else ours
+        a, b = _hp(entry.get("hp") if "switch" in action else hp.get("you"))
+        ours = {**ours, "hp": a, "max_hp": b} if b or "switch" in action else ours
     foe = card.get("foe")
     if foe_name:
         bare = foe_name.removeprefix("Foe ").removeprefix("Wild ")
@@ -113,6 +127,16 @@ def _turn(card: dict, data: dict, keep: dict, species: Species) -> dict:
         foe = {**foe, "hp_pct": round(100 * a / b)} if b else foe
     return {"mode": "battle", "ours": ours, "foe": foe, "rows": rows, "action": text,
             "foe_max": max(maxes) if maxes else None, "reason": nxt.get("reason"), "_keep": keep}
+
+
+def _ko_label(text: str | None) -> str | None:
+    """The damage calculator's KO sentence as "OHKO" to "4HKO", with "?" unless it is guaranteed."""
+    text = re.sub(r"^no OHKO:[^;]*(;\s*|$)", "", text or "")
+    m = re.search(r"\b(O|\d+)HKO", text)
+    if not m or (m[1] != "O" and int(m[1]) > 4):
+        return None
+    sure = re.fullmatch(r"(guaranteed )?(O|\d+)HKO( after [^;()]* damage)?", text)
+    return m[0] if sure else f"{m[0]}?"
 
 
 def _encounters(encs: dict, event: dict, species: Species) -> dict:

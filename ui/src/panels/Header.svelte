@@ -3,21 +3,23 @@
   let { header: h }: { header: View["header"] } = $props();
 </script>
 
-<section class="panel">
-  <div class="top label"><span>{h.story}</span><span>Ep {h.episode} · Try {h.attempt}</span></div>
-  <div class="stats label">
-    <span>Badges {h.badges}</span>
-    <span>Cap {h.cap_lifted ? "off" : h.cap}</span>
-    <span>Caught {h.caught}</span>
-    <span class:dead={h.deaths > 0}>Deaths {h.deaths}</span>
+<section>
+  <div class="top px"><span class="story">{h.story}</span><span class="ep">Ep {h.episode}{h.attempt > 1 ? ` try ${h.attempt}` : ""}</span></div>
+  <div class="stats">
+    <div><b class="px">{h.badges}</b><span>{h.badges === 1 ? "badge" : "badges"}</span></div>
+    <div><b class="px">{h.cap_lifted ? "off" : (h.cap ?? "?")}</b><span>level cap</span></div>
+    <div><b class="px">{h.caught}</b><span>caught</span></div>
+    <div class:dead={h.deaths > 0}><b class="px">{h.deaths}</b><span>dead</span></div>
   </div>
-  <div class="goal">{h.goal ?? h.area ?? ""}</div>
 </section>
 
 <style>
-  section { left: 1440px; top: 0; width: 480px; height: 120px; padding: 10px 16px; }
-  .top { display: flex; justify-content: space-between; font-size: 22px; color: #8fd3ff; }
-  .stats { display: flex; justify-content: space-between; margin-top: 8px; font-size: 15px; }
-  .dead { color: #ff6b6b; }
-  .goal { margin-top: 8px; font-size: 16px; color: #c3cbe0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  section { flex: none; height: 136px; padding-top: 12px; border-bottom: 4px solid var(--reef); }
+  .top { display: flex; justify-content: space-between; align-items: baseline; }
+  .story { font-size: 30px; line-height: 36px; font-weight: 700; white-space: nowrap; overflow: hidden; max-width: 300px; }
+  .ep { font-size: 24px; font-weight: 400; color: var(--glass); white-space: nowrap; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 8px; }
+  b { display: block; font-weight: 400; font-size: 30px; line-height: 32px; }
+  .stats span { display: block; font-size: 24px; line-height: 26px; color: var(--mist); }
+  .dead b { color: var(--buoy); }
 </style>

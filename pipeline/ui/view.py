@@ -34,6 +34,7 @@ def new_view(run_json: dict, species: Species) -> dict:
         "team": [], "card": {"mode": "area", "area": None, "encounter": None},
         "feed": [], "end": None, "last_id": None,
         "_pids": {},  # personality (str) -> nickname, to match battle_start's party (no nicknames there)
+        "_dead": [],  # nicknames of the fallen: a Center heals a dead mon that is not boxed yet, the run does not
     }
 
 
@@ -51,6 +52,12 @@ def _say(view: dict, event: dict, kind: str, text: str, mood=None, mon=None) -> 
 def _feed_mon(species: Species, nickname, species_id) -> dict:
     name, icon = species(species_id)
     return {"nickname": nickname or name, "species": name, "icon": icon}
+
+
+def _keep_dead(view: dict) -> None:
+    for m in view["team"]:
+        if m["nickname"] in view["_dead"]:
+            m.update(hp=0, status=None)
 
 
 def _no_map(src: dict, xy_key: str) -> bool:
@@ -104,7 +111,8 @@ def apply(view: dict, event: dict, species: Species) -> dict:
                            if isinstance(v := args.get(k), str) and any(c.isalpha() for c in v)), None)
             if target and re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", target):  # area slug -> "Route 121"
                 target = " ".join(w.capitalize() for w in target.split("-"))
-            head["goal"] = f"{tool.replace('_', ' ')} {target}" if target else tool.replace("_", " ")
+            alone = None if tool in ("walk_to", "travel_to", "catch") else tool.replace("_", " ")
+            head["goal"] = f"{tool.replace('_', ' ')} {target}" if target else alone
     elif kind == "catch":
         head["caught"] += 1
         name, _ = species(data.get("species"))
@@ -129,8 +137,17 @@ def apply(view: dict, event: dict, species: Species) -> dict:
         name, _ = species(data.get("species"))
         _say(view, event, "death", f"{data.get('nickname') or name} the {name} fell",
              mon=_feed_mon(species, data.get("nickname"), data.get("species")))
+        nick = view["_pids"].get(str(data.get("personality"))) or data.get("nickname") or name
+        for m in view["team"]:
+            if m["nickname"] == nick:
+                m.update(hp=0, status=None)
+        if nick != name:  # an unnamed mon shares its name with others of its species
+            view["_dead"].append(nick)
+    elif kind == "recovery":
+        view["_dead"] = []  # an older state was loaded: its party says who lives
     elif kind == "run_end":
         _say(view, event, "run_end", f"Run {data.get('status')}: {data.get('why') or ''}".rstrip(": "))
+    _keep_dead(view)
     return view
 
 
@@ -140,6 +157,7 @@ def with_state(view: dict, state: dict, species: Species) -> dict:
     if "party" in state:
         view["team"] = [_mon(species, p.get("nickname"), p.get("species"), p.get("level"),
                              p.get("hp"), p.get("max_hp"), p.get("status")) for p in state["party"]]
+        _keep_dead(view)
     if isinstance(state.get("badges"), int):
         head["badges"], head["episode"] = state["badges"], state["badges"] + 1
     if "level_cap" in state:

@@ -1,76 +1,99 @@
 <script lang="ts">
-  import type { Card } from "../view";
+  import { isLethal, pct, type Card, type View } from "../view";
   import Sprite from "./Sprite.svelte";
   import HpBar from "./HpBar.svelte";
-  let { card }: { card: Card } = $props();
-  const pct = (n: number | null) => (n == null ? "" : `${Math.round(n)}%`);
+  import DamageBar from "./DamageBar.svelte";
+  let { card, header }: { card: Card; header: View["header"] } = $props();
 </script>
 
-<section class="panel">
-  {#if card.mode === "battle"}
-    <div class="label title">Battle</div>
-    <div class="vs">
-      {#if card.ours}
-        <div class="side">
-          <Sprite icon={card.ours.icon} size={56} alt={card.ours.species} />
-          <div><div class="name">{card.ours.nickname}</div><div class="label sub">Lv {card.ours.level}</div>
-            {#if card.ours.hp != null && card.ours.max_hp != null}<HpBar hp={card.ours.hp} max={card.ours.max_hp} />{/if}</div>
-        </div>
-      {/if}
-      {#if card.foe}
-        <div class="side">
-          <Sprite icon={card.foe.icon} size={56} alt={card.foe.species} />
-          <div><div class="name">{card.foe.species}</div><div class="label sub">Lv {card.foe.level}</div>
-            {#if card.foe.hp_pct != null}<HpBar hp={card.foe.hp_pct} max={100} />{/if}</div>
-        </div>
-      {/if}
+{#snippet side(icon: string | null, species: string, name: string, level: number, hp: number | null, max: number | null,
+  text: string, risk: number | null)}
+  <div class="side">
+    <Sprite {icon} size={64} alt={species} />
+    <div class="who">
+      <div class="top"><span class="name">{name}</span><span class="lv">Lv {level}</span></div>
+      <div class="hp"><HpBar {hp} {max} {risk} /><span class="num">{hp == null || max == null ? "HP ?" : text}</span></div>
     </div>
-    {#if card.action}<div class="action">{card.action}</div>{/if}
-    <table>
-      <tbody>
-        {#each card.rows as r}
-          <tr class:chosen={r.chosen}>
-            <td>{r.chosen ? "▶ " : ""}{r.move}</td>
-            <td class="label num">{r.min == null ? "—" : `${pct(r.min)}-${pct(r.max)}`}</td>
-            <td class="label ko">{r.ko ?? ""}</td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
-    {#if card.foe_max != null}<div class="label threat">Foe hits up to {pct(card.foe_max)}</div>{/if}
-    {#if card.reason}<div class="reason">{card.reason}</div>{/if}
+  </div>
+{/snippet}
+
+<section>
+  {#if card.mode === "battle"}
+    {@const { ours, foe } = card}
+    {@const left = foe?.hp_pct ?? 100}
+    {#if !ours && !foe && !card.rows.length}<div class="px area">Trainer battle</div>{/if}
+    {#if ours}{@render side(ours.icon, ours.species, ours.nickname, ours.level, ours.hp, ours.max_hp,
+      `${ours.hp}/${ours.max_hp}`, card.foe_max)}{/if}
+    {#if foe}{@render side(foe.icon, foe.species, foe.species, foe.level, foe.hp_pct, 100, pct(left), null)}{/if}
+    {#if card.rows.length}
+      <!-- keyed on the turn, so its damage bars grow once and a feed update does not replay them -->
+      {#key JSON.stringify([card.rows, card.reason, left])}
+        <div class="moves">
+          {#each card.rows as r}
+            <div class="move" class:chosen={r.chosen}>
+              <div class="line">
+                <span class="name">{r.move}</span>
+                <span class="px range">{r.min == null || r.max == null ? "no damage" : `${Math.round(r.min)}-${pct(r.max)}`}</span>
+                {#if r.ko}<span class="px ko">{r.ko}</span>{/if}
+              </div>
+              {#if r.min != null && r.max != null}<DamageBar min={r.min} max={r.max} {left} chosen={r.chosen} />{/if}
+            </div>
+          {/each}
+        </div>
+      {/key}
+    {/if}
+    {#if foe && card.foe_max != null}
+      {#if isLethal(ours, card.foe_max)}
+        <div class="threat lethal">{foe.species} can kill this turn: up to {pct(card.foe_max)}</div>
+      {:else}
+        <div class="threat">{foe.species} hits back for up to <b>{pct(card.foe_max)}</b></div>
+      {/if}
+    {/if}
   {:else}
-    <div class="label title">{card.area ?? "Exploring"}</div>
-    {#if card.encounter}
-      <div class="side enc">
-        <Sprite icon={card.encounter.icon} size={96} alt={card.encounter.species} />
-        <div>
-          <div class="name">{card.encounter.nickname ?? card.encounter.species}</div>
-          <div class="label sub outcome {card.encounter.outcome}">{card.encounter.outcome}</div>
+    {@const e = card.encounter}
+    <div class="px area">{card.area ?? header.area ?? "Exploring"}</div>
+    {#if header.goal}<div class="goal">Goal: {header.goal}</div>{/if}
+    {#if e}
+      <div class="enc">
+        <Sprite icon={e.icon} size={96} alt={e.species} />
+        <div class="who">
+          <div class="name">{e.nickname ?? e.species}</div>
+          {#if e.nickname}<div class="species">{e.species}</div>{/if}
+          <span class="px outcome {e.outcome}">{e.outcome === "open" ? "in battle" : e.outcome}</span>
         </div>
       </div>
+    {:else}
+      <div class="none">No encounter here yet.</div>
     {/if}
   {/if}
 </section>
 
 <style>
-  section { left: 1440px; top: 120px; width: 480px; height: 410px; padding: 12px 16px; overflow: hidden; }
-  .title { font-size: 18px; color: #8fd3ff; margin-bottom: 8px; }
-  .vs { display: flex; gap: 12px; }
-  .side { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .side > div { flex: 1; min-width: 0; }
-  .name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .sub { font-size: 13px; color: #c3cbe0; margin-bottom: 4px; }
-  .action { margin-top: 10px; font-weight: 700; color: #f2c230; }
-  table { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 17px; }
-  td { padding: 3px 4px; }
-  .num { text-align: right; font-size: 14px; }
-  .ko { text-align: right; font-size: 13px; color: #ff9f6b; width: 60px; }
-  tr.chosen { background: rgba(143, 211, 255, 0.16); color: #fff; font-weight: 700; }
-  .threat { margin-top: 6px; font-size: 13px; color: #ff9f6b; }
-  .reason { margin-top: 8px; font-style: italic; color: #dfe5f2; }
-  .enc { margin-top: 20px; }
-  .outcome { text-transform: uppercase; font-size: 16px; }
-  .caught { color: #3fd06b; }
-  .fainted, .fled, .ran { color: #ff6b6b; }
+  section { flex: none; padding: 14px 0 12px; }
+  .side { display: flex; gap: 12px; align-items: center; height: 68px; }
+  .side + .side { margin-top: 6px; }
+  .who { flex: 1; min-width: 0; }
+  .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .hp { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+  .num { font-weight: 700; font-size: 24px; line-height: 24px; min-width: 76px; text-align: right; white-space: nowrap; }
+  .moves { margin-top: 12px; }
+  .move { padding: 5px 8px 9px; margin: 0 -8px; }
+  .line { display: flex; align-items: baseline; gap: 10px; }
+  .move .name { flex: 1; min-width: 150px; font-size: 26px; color: var(--mist); }
+  .range, .ko { font-size: 24px; line-height: 30px; white-space: nowrap; }
+  .range { flex: none; font-weight: 400; color: var(--mist); }
+  .ko { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 700; color: var(--sand); }
+  .chosen { background: var(--kelp); box-shadow: inset 6px 0 0 var(--glass); }
+  .chosen .name, .chosen .range { color: var(--foam); }
+  .threat { margin-top: 8px; font-size: 24px; line-height: 30px; color: var(--mist); }
+  .threat b, .lethal { color: var(--buoy); font-weight: 700; }
+  .area { font-weight: 700; font-size: 30px; line-height: 36px; }
+  .goal { color: var(--mist); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .enc { display: flex; gap: 14px; align-items: center; margin-top: 12px; padding: 8px; background: var(--kelp); }
+  .enc .name { font-size: 32px; line-height: 36px; }
+  .species, .none { color: var(--mist); }
+  .none { margin-top: 12px; }
+  .outcome { display: inline-block; font-weight: 700; font-size: 24px; line-height: 30px; padding: 0 8px; background: var(--reef); }
+  .caught { background: var(--good); color: var(--ink); }
+  .fainted, .fled, .ran { background: var(--buoy); color: var(--ink); }
 </style>

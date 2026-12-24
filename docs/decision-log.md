@@ -5344,3 +5344,15 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** moments are picked and edited in HyperFrames, so parts must stay editable. One turn logs several events within milliseconds, which flashed for one or two frames. HyperFrames refuses to render a video marked as having sound without a track.
 - **Cost if wrong / revisit when:** a recording with a wrong `creation_time` that still overlaps the run gives a shifted overlay with no warning; `--offset` corrects it. Pages are pinned to HyperFrames 0.10.63 and GSAP 3.15.0.
 - **Refs:** pipeline/shorts/build.py, pipeline/shorts/page.py
+
+### D-624 · 2026-12-24 · The overlay shows only numbers that belong to the mon on screen
+- **By:** claude
+- **Scope:** general
+- **Decision:** from replays of a finished 9,392-event run:
+  - A switch turn shows the incoming mon with the HP its own preview entry gives (`switch_ins`, matched by nickname), or "HP ?"; the old mon's moves and HP are never shown under the new name.
+  - A death sets HP to 0 at once and holds it through later snapshots, until a `recovery`.
+  - KO text becomes a label: "OHKO" when certain, "2HKO?" when not, nothing from 5HKO up.
+  - The end card fits y 72-1008 with goodbyes of 82-651 characters: smaller type past 230, cut at a sentence or word end.
+- **Why:** made-up sample data hid all of these, and every unit test passed. Real KO texts are sentences that pushed the move name out; the preview before a switch belongs to the mon that leaves; no log event sets a fallen mon's HP; a Center can heal a fallen mon that is not boxed yet. After a faint the game reorders the party, so a slot number can point at the wrong mon.
+- **Cost if wrong / revisit when:** unnamed fallen mons are not held at 0, as they share a name with others of their species. Replay a finished run after any change to the reducers or the page.
+- **Refs:** pipeline/ui/card.py, pipeline/ui/view.py, ui/src/panels/EndCard.svelte

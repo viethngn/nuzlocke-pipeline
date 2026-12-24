@@ -1,28 +1,24 @@
 <script lang="ts">
   import { fly } from "svelte/transition";
   import type { FeedItem } from "../view";
-  let { feed }: { feed: FeedItem[] } = $props();
+  // skip: the item the voice box is saying now
+  let { feed, skip = null }: { feed: FeedItem[]; skip?: string | null } = $props();
 </script>
 
-<section class="panel">
-  {#each feed as f (f.id)}
-    <div class="item {f.kind}" in:fly={{ x: 60, duration: 300 }}>
-      {#if f.kind !== "narration"}<span class="label tag">{f.kind.replace("_", " ")}</span>{/if}
-      {f.text}
-    </div>
+<section>
+  {#each feed.filter((f) => f.id !== skip) as f (f.id)}
+    <div class="item {f.kind}" in:fly={{ x: 60, duration: 300 }}>{f.text}</div>
   {/each}
 </section>
 
 <style>
-  /* newest last, pinned to the bottom; old items scroll off the top */
-  section { left: 1440px; top: 530px; width: 480px; height: 550px; padding: 12px 16px;
-    display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; gap: 8px; }
-  .item { flex: none; padding: 6px 10px; border-left: 4px solid #44506e; background: rgba(255, 255, 255, 0.04); }
-  .narration { border-color: #8fd3ff; font-style: italic; }
-  .tag { display: block; font-size: 12px; color: #8a96b4; text-transform: uppercase; }
-  .catch { border-color: #3fd06b; }
-  .death { border-color: #e5484d; color: #ff8a8a; background: rgba(229, 72, 77, 0.14); }
-  .death .tag { color: #ff6b6b; }
-  .badge, .run_end { border-color: #f2c230; color: #ffd966; background: rgba(242, 194, 48, 0.12); }
-  .badge .tag, .run_end .tag { color: #f2c230; }
+  /* newest last, pinned to the bottom; old items fade out at the top */
+  section { flex: 1; min-height: 0; margin-top: 16px; display: flex; flex-direction: column; justify-content: flex-end;
+    gap: 10px; overflow: hidden; mask-image: linear-gradient(to bottom, transparent 0, #000 40px); }
+  .item { flex: none; padding: 2px 0 2px 14px; border-left: 6px solid var(--reef); color: var(--mist); line-height: 32px;
+    overflow-wrap: anywhere; }
+  .narration { border-color: var(--glass); color: var(--foam); }
+  .catch { border-color: var(--good); }
+  .death { border-color: var(--buoy); color: var(--buoy); font-weight: 700; }
+  .badge, .run_end { border-color: var(--sand); color: var(--sand); font-weight: 700; }
 </style>

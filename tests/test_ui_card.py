@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from pipeline.ui.card import update
 
 NAMES = {263: "Zigzagoon", 258: "Mudkip", 252: "Treecko", 129: "Magikarp", 280: "Ralts", 304: "Aron",
@@ -64,8 +66,7 @@ def test_wild_battle_start_shows_foe_without_hp():
 def test_turn_rows_and_chosen_move():
     card = run([trainer_start(), bt_decision(), turn({"move": 1})])
     assert [r["move"] for r in card["rows"]] == ["Tackle", "Water Gun"]
-    assert card["rows"][1] == {"move": "Water Gun", "min": 60.1, "max": 72.4, "ko": "guaranteed 2HKO",
-                               "chosen": True}
+    assert card["rows"][1] == {"move": "Water Gun", "min": 60.1, "max": 72.4, "ko": "2HKO", "chosen": True}
     assert card["rows"][0]["chosen"] is False
     assert card["foe_max"] == 36.0
 
@@ -131,7 +132,8 @@ def test_non_move_actions_are_one_line():
     for action, text in cases:
         card = run(start + [mon_turn(out, action=action)])
         assert card["action"] == text
-        assert [r["move"] for r in card["rows"]] == ["Tackle", "Water Gun"]
+        # after a switch the numbers would be those of the mon that left
+        assert [r["move"] for r in card["rows"]] == ([] if "switch" in action else ["Tackle", "Water Gun"])
         assert not any(r["chosen"] for r in card["rows"])
     switched = mon_turn([{"side": "foe", "attacker": "Foe Treecko", "target": "Bramble"}], active=222,
                         action={"switch": 1})
@@ -183,3 +185,78 @@ def test_doubles_turn_does_not_crash():
     card = run([trainer_start(), turn(action, preview=preview)])
     assert card["rows"] == []
     assert isinstance(card["action"], str) and "\n" not in card["action"]
+
+
+@pytest.mark.parametrize("text, label", [
+    ("guaranteed OHKO", "OHKO"),
+    ("guaranteed 2HKO", "2HKO"),
+    ("guaranteed 4HKO", "4HKO"),
+    ("guaranteed 2HKO after poison damage", "2HKO"),
+    ("no OHKO: Sturdy leaves it at 1 HP; guaranteed 2HKO", "2HKO"),
+    ("6.3% chance to OHKO", "OHKO?"),
+    ("75% chance to 3HKO", "3HKO?"),
+    ("possible 2HKO", "2HKO?"),
+    ("approx. 0.1% chance to 4HKO", "4HKO?"),
+    ("3.5% chance to 2HKO after poison damage", "2HKO?"),
+    ("50% chance to OHKO (guaranteed OHKO after poison damage)", "OHKO?"),
+    ("at power 150: guaranteed OHKO", "OHKO?"),
+    ("OHKO on 3, 4 or 5 hits (37.5%)", "OHKO?"),
+    ("guaranteed 2HKO at 5 hits; 66.7% chance to 3HKO at 2 hits", "2HKO?"),
+    ("guaranteed 5HKO", None),
+    ("possible 14HKO (guaranteed 20HKO)", None),
+    ("no OHKO: Sturdy leaves it at 1 HP", None),
+    (None, None),
+])
+def test_ko_label(text, label):
+    preview = {"mine": [{"move": "Tackle", "minPct": 10, "maxPct": 20, "ko": text}], "theirs": []}
+    assert run([trainer_start(), turn({"move": 0}, preview=preview)])["rows"][0]["ko"] == label
+
+
+PAIR = [{"personality": 111, "species": 258, "level": 9, "hp": 30, "max_hp": 41},
+        {"personality": 222, "species": 263, "level": 8, "hp": 25, "max_hp": 25}]
+NAMED = ev("party_change", {"party": [{"personality": 111, "nickname": "Kestrel"},
+                                      {"personality": 222, "nickname": "Bramble"}]})
+
+
+def switch(switch_ins, active=222, party=None, before=(NAMED,), **extra):
+    """The card after Kestrel (5/41) attacks and then a switch to slot 1 is made."""
+    events = [*before, party_start(PAIR),
+              mon_turn([{"side": "you", "attacker": "Kestrel", "target": "Treecko"}], hp={"you": "5/41", "foe": "9/18"}),
+              bt_decision(party=party)]
+    preview = {**PREVIEW, "hp": {"you": "5/41", "foe": "9/18"}, "switch_ins": switch_ins}
+    return run([*events, turn({"switch": 1}, preview=preview, active=active, hits=[], **extra)])
+
+
+def ours(card):
+    return card["ours"] and (card["ours"]["nickname"], card["ours"]["species"], card["ours"]["hp"], card["ours"]["max_hp"])
+
+
+def test_switch_shows_the_incoming_mon_with_its_own_hp():
+    card = switch([{"slot": 1, "name": "Bramble", "hp": "19/25"}])
+    assert ours(card) == ("Bramble", "Zigzagoon", 19, 25)
+    assert card["action"] == "switch to Bramble"
+    assert card["rows"] == [] and card["foe_max"] is None  # the numbers of the mon that left
+
+
+def test_switch_goes_by_nickname_when_the_slot_is_wrong():
+    card = switch([{"slot": 1, "name": "Pebble", "hp": "7/33"}, {"slot": 2, "name": "Bramble", "hp": "19/25"}])
+    assert ours(card) == ("Bramble", "Zigzagoon", 19, 25)
+    assert card["action"] == "switch to Bramble"
+
+
+def test_switch_without_switch_ins_uses_the_decision_party():
+    party = [{"nick": "Kestrel", "species": 258, "hp": "5/41"}, {"nick": "Bramble", "species": 263, "hp": "18/25"}]
+    assert ours(switch(None, party=party)) == ("Bramble", "Zigzagoon", 18, 25)
+
+
+def test_switch_hp_is_unknown_rather_than_the_old_mons():
+    assert ours(switch([{"slot": 1, "name": "Pebble", "hp": "7/33"}])) == ("Bramble", "Zigzagoon", None, None)
+    assert ours(switch([{"slot": 1, "name": "Bramble", "hp": None}])) == ("Bramble", "Zigzagoon", None, None)
+    assert switch([{"slot": 1, "name": "Bramble", "hp": "19/25"}], active=None)["ours"] is None
+
+
+def test_failed_switch_leaves_the_card_alone():
+    start = [NAMED, party_start(PAIR), mon_turn([{"side": "you", "attacker": "Kestrel", "target": "Treecko"}])]
+    before = run(start)
+    after = run([turn({"switch": 1}, active=None, status="failed")], before)
+    assert after == before and ours(after)[0] == "Kestrel"

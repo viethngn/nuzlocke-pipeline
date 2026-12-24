@@ -242,7 +242,7 @@ for badge and run won. It is on screen from the first frame with no entrance, be
 
 **Call** (one timed part per view).
 - battle: the chosen move only: name (Barlow 700 40), range (Silkscreen 32), `ko` (Silkscreen 700 32 sand);
-  the damage bar 660×20 with the foe's HP mark; then one line (Barlow 30): "Undertow 41/76, Flaaffy hits for up to
+  the damage bar 660×20 with the foe's HP mark; then one line (Barlow 30): "Pumice 41/76, Flaaffy hits for up to
   14%" (lethal: "…, Flaaffy can kill this turn (N%)" in buoy bold). This line repeats our HP and the foe's
   reach because the game's own HP boxes sit partly outside the safe area. No chosen row: `card.action` as a
   Silkscreen 700 36 line, plus the same line under it.
@@ -346,5 +346,5 @@ Not a field but a type fix: `header.cap` can be `null` (`new_view` starts it as 
 - HyperFrames attribute names and how its check command treats the footage and the team row outside the safe area.
 - The sprite crop on ROMs other than Seaglass, and on Seaglass icons beyond the eight copied here.
 - The mock's death and badge frames are real frames from an unrelated run, so the names in the picture do not
-  match the invented overlay data; the battle frame's own nickname ("Undertow") was reused so picture and overlay agree.
+  match the invented overlay data; the battle frame's own nickname ("Pumice") was reused so picture and overlay agree.
 - Doubles battles and the "action headline" voice box are specified but have no screenshot.

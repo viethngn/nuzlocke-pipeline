@@ -1,38 +1,237 @@
 {
-  "header": {"story": "Salt Road", "attempt": 1, "episode": 3, "badges": 2, "cap": 21, "cap_lifted": false,
-             "deaths": 1, "caught": 7, "goal": "travel to Harbor Town", "area": "Route 4"},
-  "team": [
-    {"nickname": "Pebble", "species": "Mudkip", "icon": null, "level": 19, "hp": 48, "max_hp": 55, "status": null},
-    {"nickname": "Gust", "species": "Taillow", "icon": null, "level": 18, "hp": 20, "max_hp": 47, "status": "par"},
-    {"nickname": "Driftwood", "species": "Lotad", "icon": null, "level": 17, "hp": 7, "max_hp": 44, "status": null},
-    {"nickname": "Tide", "species": "Wingull", "icon": null, "level": 16, "hp": 39, "max_hp": 39, "status": null},
-    {"nickname": "Moss", "species": "Shroomish", "icon": null, "level": 14, "hp": null, "max_hp": null, "status": null},
-    {"nickname": "Kelp", "species": "Zigzagoon", "icon": null, "level": 15, "hp": 0, "max_hp": 42, "status": null}
-  ],
-  "card": {
-    "mode": "battle",
-    "ours": {"nickname": "Pebble", "species": "Mudkip", "icon": null, "level": 19, "hp": 48, "max_hp": 55},
-    "foe": {"species": "Machop", "icon": null, "level": 18, "hp_pct": 62},
-    "rows": [
-      {"move": "Water Gun", "min": 38.0, "max": 45.2, "ko": "3HKO", "chosen": true},
-      {"move": "Mud Shot", "min": 30.5, "max": 36.1, "ko": null, "chosen": false},
-      {"move": "Growl", "min": null, "max": null, "ko": null, "chosen": false},
-      {"move": "Tackle", "min": 18.0, "max": 21.4, "ko": null, "chosen": false}
+  "battle": {
+    "header": {
+      "story": "Salt Road",
+      "attempt": 1,
+      "episode": 3,
+      "badges": 2,
+      "cap": 27,
+      "cap_lifted": false,
+      "deaths": 1,
+      "caught": 7,
+      "goal": "travel to Harbor Town",
+      "area": "Harbor Town Gym"
+    },
+    "team": [
+      { "nickname": "Pumice", "species": "Marshtomp", "icon": "/sprites/icons/marshtomp/icon-0.png", "level": 24, "hp": 41, "max_hp": 76, "status": null },
+      { "nickname": "Gust", "species": "Taillow", "icon": "/sprites/icons/taillow/icon-0.png", "level": 22, "hp": 20, "max_hp": 61, "status": "par" },
+      { "nickname": "Brinewhistle", "species": "Whismur", "icon": "/sprites/icons/whismur/icon-0.png", "level": 23, "hp": 68, "max_hp": 68, "status": null },
+      { "nickname": "Pennant", "species": "Wingull", "icon": "/sprites/icons/wingull/icon-0.png", "level": 21, "hp": 54, "max_hp": 54, "status": null },
+      { "nickname": "Moss", "species": "Shroomish", "icon": "/sprites/icons/shroomish/icon-0.png", "level": 20, "hp": null, "max_hp": null, "status": null }
     ],
-    "action": null,
-    "foe_max": 36.0,
-    "reason": "Water Gun outdamages anything it can throw back; Pebble survives two hits."
+    "card": {
+      "mode": "battle",
+      "ours": { "nickname": "Pumice", "species": "Marshtomp", "icon": "/sprites/icons/marshtomp/icon-0.png", "level": 24, "hp": 41, "max_hp": 76 },
+      "foe": { "species": "Flaaffy", "icon": "/sprites/icons/flaaffy/icon-0.png", "level": 20, "hp_pct": 100 },
+      "rows": [
+        { "move": "Mud Shot", "min": 52.4, "max": 62.1, "ko": "2HKO", "chosen": true },
+        { "move": "Water Gun", "min": 21, "max": 25.3, "ko": null, "chosen": false },
+        { "move": "High Horsepower", "min": 88.4, "max": 104.2, "ko": "OHKO?", "chosen": false },
+        { "move": "Growl", "min": null, "max": null, "ko": null, "chosen": false }
+      ],
+      "action": null,
+      "foe_max": 14,
+      "reason": "Mud Shot is a clean two-hit KO and drops Flaaffy's Speed, so Pumice moves first next turn. Its Electric moves do nothing to a Ground type; the worst it has is Take Down for 14%, far from 41 HP. High Horsepower kills only on a top roll and can miss. Staying in costs 11 HP at most and keeps Brinewhistle fresh for the leader's last one."
+    },
+    "feed": [
+      { "id": "e000101", "kind": "narration", "text": "The fog lifts off the pier. Time to cross.", "mood": "calm", "mon": null },
+      {
+        "id": "e000102",
+        "kind": "catch",
+        "text": "Caught Pennant the Wingull",
+        "mood": null,
+        "mon": { "nickname": "Pennant", "species": "Wingull", "icon": "/sprites/icons/wingull/icon-0.png" }
+      },
+      { "id": "e000103", "kind": "decision", "text": "learn move: Mud Shot slows the fast birds ahead.", "mood": null, "mon": null },
+      {
+        "id": "e000105",
+        "kind": "narration",
+        "text": "Gym next. Pumice leads, Brinewhistle stays back for the last one.",
+        "mood": "tense",
+        "mon": null
+      },
+      { "id": "e000108", "kind": "decision", "text": "party order: Pumice walls every Electric move in this gym.", "mood": null, "mon": null }
+    ],
+    "end": null,
+    "last_id": "e000108"
   },
-  "feed": [
-    {"id": "e000101", "kind": "narration", "text": "The fog lifts off the pier. Time to cross.", "mood": "calm"},
-    {"id": "e000102", "kind": "catch", "text": "Caught Tide the Wingull.", "mood": null},
-    {"id": "e000103", "kind": "decision", "text": "learn move: Mud Shot slows the fast birds ahead.", "mood": null},
-    {"id": "e000104", "kind": "death", "text": "Shell the Wurmple has fallen.", "mood": "grim"},
-    {"id": "e000105", "kind": "narration", "text": "No time to mourn. The tide waits for no one.", "mood": "somber"},
-    {"id": "e000106", "kind": "badge", "text": "Badge 2 won. Level cap now 21.", "mood": null},
-    {"id": "e000107", "kind": "evolution", "text": "Pebble is growing restless.", "mood": null},
-    {"id": "e000108", "kind": "decision", "text": "party order: Pebble leads into the fighting dojo.", "mood": null}
-  ],
-  "end": null,
-  "last_id": "e000108"
+  "area": {
+    "header": { "goal": "find encounter Route 4", "area": "Route 4" },
+    "card": {
+      "mode": "area",
+      "area": "Route 4",
+      "encounter": { "species": "Wingull", "icon": "/sprites/icons/wingull/icon-0.png", "outcome": "caught", "nickname": "Pennant" }
+    },
+    "feed": [
+      { "id": "e000101", "kind": "narration", "text": "The fog lifts off the pier. Time to cross.", "mood": "calm", "mon": null },
+      {
+        "id": "e000102",
+        "kind": "catch",
+        "text": "Caught Pennant the Wingull",
+        "mood": null,
+        "mon": { "nickname": "Pennant", "species": "Wingull", "icon": "/sprites/icons/wingull/icon-0.png" }
+      },
+      { "id": "e000103", "kind": "decision", "text": "learn move: Mud Shot slows the fast birds ahead.", "mood": null, "mon": null },
+      {
+        "id": "e000104",
+        "kind": "narration",
+        "text": "One chance per route, and it's a bird that outruns half the next gym. Pennant joins the team.",
+        "mood": "glad",
+        "mon": null
+      }
+    ]
+  },
+  "start": {
+    "header": { "episode": 1, "badges": 0, "cap": null, "deaths": 0, "caught": 0, "goal": null, "area": "Route 1" },
+    "team": [ { "nickname": "Pumice", "species": "Marshtomp", "icon": "/sprites/icons/marshtomp/icon-0.png", "level": 5, "hp": null, "max_hp": null, "status": null } ],
+    "card": { "mode": "area", "area": "Route 1", "encounter": null },
+    "feed": []
+  },
+  "death": {
+    "header": { "deaths": 2 },
+    "team": [
+      { "nickname": "Pumice", "species": "Marshtomp", "icon": "/sprites/icons/marshtomp/icon-0.png", "level": 24, "hp": 41, "max_hp": 76, "status": null },
+      { "nickname": "Gust", "species": "Taillow", "icon": "/sprites/icons/taillow/icon-0.png", "level": 22, "hp": 20, "max_hp": 61, "status": "par" },
+      { "nickname": "Brinewhistle", "species": "Whismur", "icon": "/sprites/icons/whismur/icon-0.png", "level": 23, "hp": 68, "max_hp": 68, "status": null },
+      { "nickname": "Pennant", "species": "Wingull", "icon": "/sprites/icons/wingull/icon-0.png", "level": 21, "hp": 54, "max_hp": 54, "status": null },
+      { "nickname": "Moss", "species": "Shroomish", "icon": "/sprites/icons/shroomish/icon-0.png", "level": 20, "hp": null, "max_hp": null, "status": null },
+      { "nickname": "Marram", "species": "Zigzagoon", "icon": "/sprites/icons/zigzagoon/icon-0.png", "level": 19, "hp": 0, "max_hp": 52, "status": null }
+    ],
+    "card": {
+      "mode": "battle",
+      "ours": { "nickname": "Marram", "species": "Zigzagoon", "icon": "/sprites/icons/zigzagoon/icon-0.png", "level": 19, "hp": 0, "max_hp": 52, "status": null },
+      "foe": { "species": "Flaaffy", "icon": "/sprites/icons/flaaffy/icon-0.png", "level": 20, "hp_pct": 38 },
+      "rows": [],
+      "action": null,
+      "foe_max": null,
+      "reason": null
+    },
+    "feed": [
+      { "id": "e000101", "kind": "narration", "text": "The fog lifts off the pier. Time to cross.", "mood": "calm", "mon": null },
+      {
+        "id": "e000102",
+        "kind": "catch",
+        "text": "Caught Pennant the Wingull",
+        "mood": null,
+        "mon": { "nickname": "Pennant", "species": "Wingull", "icon": "/sprites/icons/wingull/icon-0.png" }
+      },
+      { "id": "e000103", "kind": "decision", "text": "learn move: Mud Shot slows the fast birds ahead.", "mood": null, "mon": null },
+      {
+        "id": "e000105",
+        "kind": "narration",
+        "text": "Gym next. Pumice leads, Brinewhistle stays back for the last one.",
+        "mood": "tense",
+        "mon": null
+      },
+      { "id": "e000108", "kind": "decision", "text": "party order: Pumice walls every Electric move in this gym.", "mood": null, "mon": null },
+      {
+        "id": "e000140",
+        "kind": "death",
+        "text": "Marram the Zigzagoon fell",
+        "mood": null,
+        "mon": { "nickname": "Marram", "species": "Zigzagoon", "icon": "/sprites/icons/zigzagoon/icon-0.png" }
+      },
+      {
+        "id": "e000141",
+        "kind": "narration",
+        "text": "A crit through Marram's last 9 HP. I had the numbers and took the 1-in-16. That one is on me.",
+        "mood": "grim",
+        "mon": null
+      }
+    ]
+  },
+  "badge": {
+    "header": { "episode": 4, "badges": 3, "cap": 31 },
+    "card": { "mode": "area", "area": "Harbor Town Gym", "encounter": null },
+    "feed": [
+      { "id": "e000101", "kind": "narration", "text": "The fog lifts off the pier. Time to cross.", "mood": "calm", "mon": null },
+      {
+        "id": "e000102",
+        "kind": "catch",
+        "text": "Caught Pennant the Wingull",
+        "mood": null,
+        "mon": { "nickname": "Pennant", "species": "Wingull", "icon": "/sprites/icons/wingull/icon-0.png" }
+      },
+      { "id": "e000103", "kind": "decision", "text": "learn move: Mud Shot slows the fast birds ahead.", "mood": null, "mon": null },
+      {
+        "id": "e000105",
+        "kind": "narration",
+        "text": "Gym next. Pumice leads, Brinewhistle stays back for the last one.",
+        "mood": "tense",
+        "mon": null
+      },
+      { "id": "e000108", "kind": "decision", "text": "party order: Pumice walls every Electric move in this gym.", "mood": null, "mon": null },
+      { "id": "e000160", "kind": "badge", "text": "Badge 3 won", "mood": null, "mon": null },
+      {
+        "id": "e000161",
+        "kind": "narration",
+        "text": "Three badges. Pumice took every hit that gym had and never dropped under half.",
+        "mood": "proud",
+        "mon": null
+      }
+    ]
+  },
+  "end": { "header": { "episode": 4, "badges": 3, "cap": 31 } },
+  "ends": {
+    "badge": {
+      "episode": 3,
+      "result": "badge",
+      "badge": 3,
+      "catches": [ "Pennant", "Brinewhistle", "Samphire", "Isinglass", "Bladderwrack", "Gannet" ],
+      "deaths": [
+        { "nickname": "Marram", "species": "Zigzagoon", "icon": "/sprites/icons/zigzagoon/icon-0.png" },
+        { "nickname": "Dory", "species": "Wingull", "icon": "/sprites/icons/wingull/icon-0.png" },
+        { "nickname": "Gannet", "species": "Taillow", "icon": "/sprites/icons/taillow/icon-0.png" },
+        { "nickname": "Limpet", "species": "Shroomish", "icon": "/sprites/icons/shroomish/icon-0.png" },
+        { "nickname": "Isinglass", "species": "Whismur", "icon": "/sprites/icons/whismur/icon-0.png" },
+        { "nickname": "Bladderwrack", "species": "Zigzagoon", "icon": "/sprites/icons/zigzagoon/icon-0.png" }
+      ],
+      "team": [
+        { "nickname": "Pumice", "species": "Marshtomp", "icon": "/sprites/icons/marshtomp/icon-0.png", "level": 24, "hp": 41, "max_hp": 76, "status": null },
+        { "nickname": "Gust", "species": "Taillow", "icon": "/sprites/icons/taillow/icon-0.png", "level": 22, "hp": 20, "max_hp": 61, "status": null },
+        { "nickname": "Brinewhistle", "species": "Whismur", "icon": "/sprites/icons/whismur/icon-0.png", "level": 23, "hp": 68, "max_hp": 68, "status": null },
+        { "nickname": "Pennant", "species": "Wingull", "icon": "/sprites/icons/wingull/icon-0.png", "level": 21, "hp": 54, "max_hp": 54, "status": null },
+        { "nickname": "Moss", "species": "Shroomish", "icon": "/sprites/icons/shroomish/icon-0.png", "level": 20, "hp": null, "max_hp": null, "status": null },
+        { "nickname": "Samphire", "species": "Flaaffy", "icon": "/sprites/icons/flaaffy/icon-0.png", "level": 22, "hp": 58, "max_hp": 63, "status": null }
+      ],
+      "goodbye": "Three badges down, and this one had a price. Pumice walled every Electric move the gym had, but the road to it was the worst stretch so far: six names stay on the pier. Bladderwrack held the bridge alone for four turns so the rest could heal, and I still think that was the right call. Brinewhistle came in for the leader's last one and finished it with a single hit left in the tank. Next: the long sail east, a level cap of 31, and two empty places in the crew to fill."
+    },
+    "won": {
+      "episode": 3,
+      "result": "won",
+      "badge": 8,
+      "catches": [ "Pennant", "Brinewhistle" ],
+      "deaths": [ { "nickname": "Marram", "species": "Zigzagoon", "icon": "/sprites/icons/zigzagoon/icon-0.png" } ],
+      "team": [
+        { "nickname": "Pumice", "species": "Marshtomp", "icon": "/sprites/icons/marshtomp/icon-0.png", "level": 24, "hp": 41, "max_hp": 76, "status": null },
+        { "nickname": "Gust", "species": "Taillow", "icon": "/sprites/icons/taillow/icon-0.png", "level": 22, "hp": 20, "max_hp": 61, "status": "par" },
+        { "nickname": "Brinewhistle", "species": "Whismur", "icon": "/sprites/icons/whismur/icon-0.png", "level": 23, "hp": 68, "max_hp": 68, "status": null },
+        { "nickname": "Pennant", "species": "Wingull", "icon": "/sprites/icons/wingull/icon-0.png", "level": 21, "hp": 54, "max_hp": 54, "status": null },
+        { "nickname": "Moss", "species": "Shroomish", "icon": "/sprites/icons/shroomish/icon-0.png", "level": 20, "hp": null, "max_hp": null, "status": null }
+      ],
+      "goodbye": "Champion. Five of the six that walked into the league walked out. Salt Road is finished."
+    },
+    "lost": {
+      "episode": 3,
+      "result": "lost",
+      "badge": 8,
+      "catches": [ "Pennant", "Brinewhistle" ],
+      "deaths": [
+        { "nickname": "Gust", "species": "Taillow", "icon": "/sprites/icons/taillow/icon-0.png" },
+        { "nickname": "Brinewhistle", "species": "Whismur", "icon": "/sprites/icons/whismur/icon-0.png" },
+        { "nickname": "Pennant", "species": "Wingull", "icon": "/sprites/icons/wingull/icon-0.png" },
+        { "nickname": "Moss", "species": "Shroomish", "icon": "/sprites/icons/shroomish/icon-0.png" },
+        { "nickname": "Marram", "species": "Zigzagoon", "icon": "/sprites/icons/zigzagoon/icon-0.png" }
+      ],
+      "team": [
+        { "nickname": "Pumice", "species": "Marshtomp", "icon": "/sprites/icons/marshtomp/icon-0.png", "level": 24, "hp": 0, "max_hp": 76, "status": null },
+        { "nickname": "Gust", "species": "Taillow", "icon": "/sprites/icons/taillow/icon-0.png", "level": 22, "hp": 0, "max_hp": 61, "status": "par" },
+        { "nickname": "Brinewhistle", "species": "Whismur", "icon": "/sprites/icons/whismur/icon-0.png", "level": 23, "hp": 0, "max_hp": 68, "status": null },
+        { "nickname": "Pennant", "species": "Wingull", "icon": "/sprites/icons/wingull/icon-0.png", "level": 21, "hp": 0, "max_hp": 54, "status": null },
+        { "nickname": "Moss", "species": "Shroomish", "icon": "/sprites/icons/shroomish/icon-0.png", "level": 20, "hp": 0, "max_hp": 60, "status": null },
+        { "nickname": "Marram", "species": "Zigzagoon", "icon": "/sprites/icons/zigzagoon/icon-0.png", "level": 19, "hp": 0, "max_hp": 52, "status": null }
+      ],
+      "goodbye": "The last one is down, and the road ends in the tide cave. Every call is in the log; the next attempt starts from what went wrong here."
+    }
+  }
 }
