@@ -507,7 +507,7 @@ class DoublesMixin:
         return self._seat_fail(battler, "its action menu did not open after the previous order")
 
     def _bag_back(self, call, battler: int) -> bool:
-        """After the game's "It won't have any effect." the battle bag is open again (the singles path presses no B in a
+        """After the game refused an item with a text the battle bag is open again (the singles path presses no B in a
         double battle): B per bag level, until this seat's action menu reads back."""
         from pipeline.battle.actor import BACKS
         for _ in range(BACKS["bag"]):
@@ -615,8 +615,9 @@ class DoublesMixin:
                 err, info = self._enter_item(call, o, b, fs)
                 if err is None:
                     items.append((o, info))
-                elif NO_EFFECT in flat(err[1]) and self._bag_back(call, b):
-                    err = ("no_effect", err[1].split("; the action menu did not come back")[0])
+                elif "the game's response:" in err[1] and self._bag_back(call, b):
+                    err = ("no_effect" if NO_EFFECT in flat(err[1]) else "refused_by_game",
+                           err[1].split("; the action menu did not come back")[0])
             if err:
                 return self._entry_failed(call, err, entered, o if len(err) > 2 else None)
             entered.append(o)

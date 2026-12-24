@@ -5513,3 +5513,27 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** a tool must say what really happened, and a new way to start a battle must not skip the encounter rules.
 - **Cost if wrong / revisit when:** Honey is known by its description, so a hack that rewords it is missed. The Black and White Flutes still ask for a slot.
 - **Refs:** pipeline/exec/items.py, pipeline/exec/naming.py, pipeline/nuzlocke/engine.py.
+
+### D-612 · 2026-12-24 · A game's own refusal of a ball or battle item is reported in its words
+- **By:** claude (Heart & Soul live test: the game's Nuzlocke mode refused a ball and `catch` read a desync)
+- **Scope:** general
+- **Decision:** a bag still open 90 frames after USE with a new text that is no question is a refusal: `failed/refused_by_game` with the game's words, back at the action menu, nothing logged as thrown. It is never judged from the text alone. The rules engine is unchanged: where a game's own encounter list is stricter than ours (Eggs and shinies on Heart & Soul), the player's notes say so.
+- **Why:** 1.15 leaves "won't have any effect" in the buffer for items that work too, and a game's own rules can refuse what ours allow.
+- **Cost if wrong / revisit when:** at MID or SLOW text the refusal can still be printing, and the answer is then menu_desync with the bag open. A ball whose bag needs over about 130 frames to close would be called not used.
+- **Refs:** pipeline/battle/catch.py, use_item.py, doubles.py.
+
+### D-613 · 2026-12-24 · A sure critical hit is the row's own number, and a move that can kill its user warns
+- **By:** claude (same live test)
+- **Scope:** general
+- **Decision:** with a crit chance of 1 the min, max, expected and KO text are the crit's, for both sides; when a crit cannot happen `critMaxPct` equals `maxPct`. `self_damage_pct` is the most a use can cost its user (crit recoil, HP costs, sacrifice moves, a crash), `battle_preview` warns when it can faint the user, and `grind` stops on the same field.
+- **Why:** a foe's sure crit was understated, and a member at 3 HP got no warning for a 5 HP recoil.
+- **Cost if wrong / revisit when:** where the ROM's crit multiplier is not the calc's (Heart & Soul), `maxPct` is a loose upper bound, so our own KOs read too likely; percent moves (Super Fang) and Final Gambit are overstated on a crit.
+- **Refs:** pipeline/battle/preview.py, preview_conditions.py, pipeline/calc/calc.mjs.
+
+### D-614 · 2026-12-24 · A battler that moves or is hurt again survived the last hit
+- **By:** claude (same live test: Explosion's damage was given to the foe's Tackle)
+- **Scope:** general
+- **Decision:** such a hit never ends at 0 HP. A drop that cannot be split is null; one split by a page in between or by a known residual amount is marked inferred. The move menu's own text is not a battle page.
+- **Why:** with instant text a page is often read after the next drop. In 6000 simulated battles, wrong damage stated as fact fell from 1195 to 189 with late reads, and no KO or faint was lost.
+- **Cost if wrong / revisit when:** a recoil read late can still take a later KO's damage.
+- **Refs:** pipeline/battle/hits.py, hits_doubles.py, actor.py.

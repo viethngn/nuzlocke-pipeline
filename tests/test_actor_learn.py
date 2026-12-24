@@ -302,6 +302,53 @@ def test_catch_item_menu_naming_another_ball_backs_out():
     assert ("bagsub", "A") not in f.presses and f.presses[-1] == ("bagsub", "B") and "throw" not in f.visited
 
 
+@pytest.mark.parametrize("said", ["You already used your\nencounter for this area!", "The BOX is full.",
+                                  "Cannot throw a ball!\nThere's no Pokémon in sight!"])
+def test_catch_refused_by_the_game_goes_back_to_the_action_menu(said):
+    f, a = mkc()
+    f.nodes["bagsub"]["on"]["A"] = "refusal"
+    f.nodes["refusal"] = {"cb2": "bag", "vartext": said, "on": {"A": "bag"}}
+    f.nodes["bag"]["on"]["B"] = "act"
+    r = a.catch("Great Ball")
+    assert (r["status"], r["reason"]) == ("failed", "refused_by_game"), r
+    assert " ".join(said.split()) in r["hint"] and "no ball was thrown" in r["hint"]
+    assert f.presses[-2:] == [("refusal", "A"), ("bag", "B")] and f.cur == "act" and f.unexpected == []
+    assert "throw" not in f.visited and not r["new_events"]
+
+
+@pytest.mark.parametrize("printing", [0, 120])
+def test_a_refused_ball_is_kept_and_the_next_catch_reads_its_own_answer(printing):
+    """The text can still print when the A comes (that A is lost, B closes the text as A does); the same words twice."""
+    f, a = mkc()
+    f.nodes["bagsub"]["on"]["A"] = "refusal"
+    f.nodes["refusal"] = {"cb2": "bag", "vartext": "The BOX is full.", "deaf": printing, "on": {"A": "bag", "B": "bag"}}
+    f.nodes["bag"]["on"]["B"] = "act"
+    for _ in range(2):
+        r = a.catch("Great Ball")
+        assert (r["status"], r["reason"]) == ("failed", "refused_by_game") and f.cur == "act", r
+    assert [p for p in f.presses if p == ("bagsub", "A")] == [("bagsub", "A")] * 2      # one USE a call
+    assert not a._turn_open and "throw" not in f.visited and f.unexpected == []
+    f.nodes["bagsub"]["on"]["A"] = "throw"
+    assert a.catch("Great Ball")["reason"] == "choice_prompt" and "throw" in f.visited
+
+
+def test_a_thrown_ball_whose_bag_fades_with_the_no_effect_text_is_no_refusal():
+    """CannotUseItemsInBattle writes "won't have any effect" to gStringVar4 for a ball it lets through too."""
+    f, a = mkc(after_gotcha="fade")
+    f.nodes["bagsub"]["on"]["A"] = "closing"
+    f.nodes["closing"] = {"cb2": "bag", "vartext": "It won't have any effect.", "auto": (60, "throw"), "on": {}}
+    r = a.catch("Great Ball")
+    assert (r["status"], r["reason"]) == ("done", "caught") and f.unexpected == [], r
+
+
+def test_catch_question_in_the_bag_is_not_answered():
+    f, a = mkc()
+    f.nodes["bagsub"]["on"]["A"] = "ask"
+    f.nodes["ask"] = {"cb2": "bag", "vartext": "Throw it away?", "on": {}}
+    r = a.catch("Great Ball")
+    assert r["reason"] == "menu_desync" and f.cur == "ask" and f.unexpected == []
+
+
 def _late_menu(f, frames, use_target="throw"):
     """The item menu opens only `frames` after the ball is selected; A before that is ignored (unexpected)."""
     f.nodes["bag"]["on"]["A"] = lambda f: "bagpre" if f.vals["pocket"] == 2 else None

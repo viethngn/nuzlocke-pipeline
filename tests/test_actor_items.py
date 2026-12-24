@@ -90,6 +90,16 @@ def test_x_item_no_effect_in_the_bag_backs_out():
     assert f.presses[-2:] == [("bagno", "A"), ("bag", "B")] and f.cur == "act"
 
 
+def test_x_item_used_while_the_bag_fades_with_the_no_effect_text_is_no_refusal():
+    """CannotUseItemsInBattle writes "won't have any effect" to gStringVar4 even when it lets the item through."""
+    n = nodes()
+    n["bagsub"]["on"]["A"] = "fade"
+    n["fade"] = {"cb2": "bag", "vartext": "It won't have any effect.", "auto": (30, "xused"), "on": {}}
+    f, r = run({"item": "X Attack"}, n=n)
+    assert (r["status"], r["reason"]) == ("done", "turn"), r
+    assert ("fade", "A") not in f.presses and not f.unexpected
+
+
 def test_refusals_before_any_press():
     cases = [({"item": "Potion"}, "needs_target"), ({"item": "Potion", "target": 1}, "dead"),
              ({"item": "Potion", "target": 6}, "bad_slot"), ({"item": "X Attack", "target": 0}, "bad_action"),

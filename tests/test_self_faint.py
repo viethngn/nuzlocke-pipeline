@@ -164,3 +164,33 @@ def test_the_unread_faint_of_a_self_ko_or_of_a_hit_an_earlier_call_closed():
     t.feed("HOTWINGS used TACKLE!", snap(you_hp=3))
     t.feed(*lost)
     assert t.unread_faint() == []
+
+
+def test_a_foes_hit_never_takes_the_drop_of_our_later_self_ko():
+    """nuzmode-test-2 e000218: the EXPLOSION page was read at 0 HP, so Tackle was logged as the KO."""
+    def boom(*between):
+        ev, hits = run(HitTracker, [("Wild WURMPLE used TACKLE!", snap(you_hp=15)), *between,
+                                    ("HOTWINGS used EXPLOSION!", snap(you_hp=0)), ("HOTWINGS fainted!", snap(you_hp=0))])
+        assert ev[0]["self_kind"] == "sacrifice" and hits[0]["move"] == "TACKLE"
+        return [(h["hp_before"], h["hp_after"], h["damage"], h["unknown"]) for h in (hits[0], ev[0]["hit"])]
+    unsplit = [(15, None, None, ["hp"]), (None, 0, None, ["hp"])]
+    assert boom() == unsplit
+    assert boom(("It's not very effective…", snap(you_hp=15))) == unsplit                # read before the drop
+    assert boom(("It's not very effective…", snap(you_hp=12))) == [
+        (15, 12, 3, ["damage"]), (12, 0, 12, ["damage"])]                                # a page between split them
+    assert boom(("HOTWINGS avoided the attack!", snap(you_hp=15))) == [(15, 15, 0, []), (15, 0, 15, ["damage"])]
+    ev, _ = run(HitTracker, [("HOTWINGS used EXPLOSION!", snap(you_hp=15)), ("HOTWINGS fainted!", snap(you_hp=0))])
+    assert (ev[0]["hit"]["hp_before"], ev[0]["hit"]["damage"], ev[0]["hit"]["unknown"]) == (15, 15, [])
+    ev, hits = run(FieldHitTracker, [("Foe Lotad used Tackle!", drift(15)), ("Driftwood used Memento!", drift(0)),
+                                     ("Driftwood fainted!", drift(0))])
+    assert (hits[0]["hp_after"], hits[0]["damage"], ev[0]["hit"]["hp_before"]) == (None, None, None)
+
+
+def test_a_hit_that_may_hold_a_later_recoils_drop_is_inferred():
+    pages = [("Wild WURMPLE used TACKLE!", snap(you_hp=15)), ("HOTWINGS used DOUBLE-EDGE!", snap(you_hp=8))]
+    _, hits = run(HitTracker, [*pages, ("HOTWINGS is hit with recoil!", snap(you_hp=8, foe_hp=9)),
+                               ("Go!", snap(you_hp=8, foe_hp=9))])
+    assert (hits[0]["damage"], hits[0]["unknown"]) == (7, ["damage"]) and hits[2]["damage"] is None
+    _, hits = run(HitTracker, [*pages, ("HOTWINGS is hit with recoil!", snap(you_hp=5, foe_hp=9)),
+                               ("Go!", snap(you_hp=5, foe_hp=9))])
+    assert (hits[0]["damage"], hits[0]["unknown"]) == (7, [])
