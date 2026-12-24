@@ -43,8 +43,14 @@ def _mon(species: Species, nickname, species_id, level, hp=None, max_hp=None, st
             "hp": hp, "max_hp": max_hp, "status": decode_status(status)["name"] if status else None}
 
 
-def _say(view: dict, event: dict, kind: str, text: str, mood=None) -> None:
-    view["feed"] = (view["feed"] + [{"id": event["id"], "kind": kind, "text": text, "mood": mood}])[-FEED_MAX:]
+def _say(view: dict, event: dict, kind: str, text: str, mood=None, mon=None) -> None:
+    item = {"id": event["id"], "kind": kind, "text": text, "mood": mood, "mon": mon}
+    view["feed"] = (view["feed"] + [item])[-FEED_MAX:]
+
+
+def _feed_mon(species: Species, nickname, species_id) -> dict:
+    name, icon = species(species_id)
+    return {"nickname": nickname or name, "species": name, "icon": icon}
 
 
 def _no_map(src: dict, xy_key: str) -> bool:
@@ -105,9 +111,14 @@ def apply(view: dict, event: dict, species: Species) -> dict:
         if data.get("personality") is not None and data.get("nickname"):
             view["_pids"][str(data["personality"])] = data["nickname"]
         nick = data.get("nickname")
-        _say(view, event, "catch", f"Caught {nick} the {name}" if nick else f"Caught a {name}")
-    elif kind == "evolution":
-        _say(view, event, "evolution", f"{data.get('from')} evolved into {data.get('to')}")
+        _say(view, event, "catch", f"Caught {nick} the {name}" if nick else f"Caught a {name}",
+             mon=_feed_mon(species, nick, data.get("species")))
+    elif kind == "evolution" and data.get("decision") != "cancel" and data.get("from") and data.get("to"):
+        # a cancelled one is logged too, and old logs have unnamed ones
+        sid = data.get("to_species")
+        nick = view["_pids"].get(str(data.get("personality")))
+        _say(view, event, "evolution", f"{data.get('from')} evolved into {data.get('to')}",
+             mon=_feed_mon(species, nick, sid) if sid is not None else None)
     elif kind == "badge":
         head["badges"] = data.get("badge", head["badges"] + 1)
         head["cap"] = data.get("new_cap", head["cap"])
@@ -116,7 +127,8 @@ def apply(view: dict, event: dict, species: Species) -> dict:
     elif kind == "death":
         head["deaths"] += 1
         name, _ = species(data.get("species"))
-        _say(view, event, "death", f"{data.get('nickname') or name} the {name} fell")
+        _say(view, event, "death", f"{data.get('nickname') or name} the {name} fell",
+             mon=_feed_mon(species, data.get("nickname"), data.get("species")))
     elif kind == "run_end":
         _say(view, event, "run_end", f"Run {data.get('status')}: {data.get('why') or ''}".rstrip(": "))
     return view

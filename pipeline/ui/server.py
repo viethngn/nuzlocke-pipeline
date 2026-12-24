@@ -4,6 +4,9 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import os
+import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -12,22 +15,40 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from pipeline.paths import REPO, ROMS
-from pipeline.ui import card, episode
+from pipeline.ui import episode
+from pipeline.ui.icons import trim_icon
 from pipeline.ui.obs import AutoStop
+from pipeline.ui.reduce import public, step
 from pipeline.ui.source import LiveTail, load_events, replay_schedule
-from pipeline.ui.view import apply, new_view, species_lookup, with_state
+from pipeline.ui.view import new_view, species_lookup, with_state
 
 POLL_S = 0.25
 REPLAY_HOLD_S = 10
 
 
-def _public(x):
-    """Drop private keys ("_pids", "_keep") at every depth before sending."""
-    if isinstance(x, dict):
-        return {k: _public(v) for k, v in x.items() if not k.startswith("_")}
-    if isinstance(x, list):
-        return [_public(v) for v in x]
-    return x
+class _Sprites(StaticFiles):
+    """The sprites folder, with menu icons served trimmed (each trimmed once, into a temp dir)."""
+
+    def __init__(self, directory: Path):
+        super().__init__(directory=directory)
+        self._tmp = tempfile.TemporaryDirectory(prefix="nuz-icons-")
+        self._done: dict[str, str] = {}
+        self._lock = threading.Lock()  # lookups run in worker threads
+
+    def lookup_path(self, path: str):
+        full, st = super().lookup_path(path)  # refuses a path outside the folder
+        if st is None or Path(path).parts[:1] != ("icons",) or not full.endswith(".png"):
+            return full, st
+        with self._lock:
+            if full not in self._done:
+                dst = Path(self._tmp.name) / f"{len(self._done)}.png"
+                try:
+                    trim_icon(Path(full), dst)
+                    self._done[full] = str(dst)
+                except Exception as e:  # unreadable icon: serve it as it is
+                    print(f"overlay: icon {path} not trimmed ({type(e).__name__})")
+                    self._done[full] = full
+            return self._done[full], os.stat(self._done[full])
 
 
 def create_app(rom_id: str, run_id: str, *, replay: bool = False, speed: float = 10, auto_stop: bool = False,
@@ -45,12 +66,8 @@ def create_app(rom_id: str, run_id: str, *, replay: bool = False, speed: float =
     clients: set[WebSocket] = set()
 
     def reduce(ev: dict, now: float, live_started: bool) -> None:
-        if ev.get("stream_safe") is False:
-            return
         try:  # one malformed event must not kill the background task
-            v = apply(s["view"], ev, sp)
-            v["card"] = card.update(v["card"], ev, sp)
-            s["ep"], s["view"] = episode.on_event(s["ep"], v, ev, now, sp, live_started)
+            s["view"], s["ep"] = step(s["view"], s["ep"], ev, now, sp, live_started)
         except Exception as e:
             print(f'overlay: skipped {ev.get("id") if isinstance(ev, dict) else "event"} ({type(e).__name__})')
 
@@ -61,7 +78,7 @@ def create_app(rom_id: str, run_id: str, *, replay: bool = False, speed: float =
             print(f"overlay: skipped state.json ({type(e).__name__})")
 
     async def broadcast() -> None:
-        out = _public(s["view"])
+        out = public(s["view"])
         if out == s["sent"]:
             return
         s["sent"] = out
@@ -122,14 +139,14 @@ def create_app(rom_id: str, run_id: str, *, replay: bool = False, speed: float =
     if (Path(dist) / "assets").is_dir():
         app.mount("/assets", StaticFiles(directory=Path(dist) / "assets"), name="assets")
     if sprites.is_dir():
-        app.mount("/sprites", StaticFiles(directory=sprites), name="sprites")
+        app.mount("/sprites", _Sprites(sprites), name="sprites")
 
     @app.websocket("/ws")
     async def ws_view(ws: WebSocket):
         await ws.accept()
         clients.add(ws)
         try:
-            await ws.send_json({"type": "view", "view": _public(s["view"])})
+            await ws.send_json({"type": "view", "view": public(s["view"])})
             while True:
                 await ws.receive_text()  # keeps the socket open; the page sends nothing
         except WebSocketDisconnect:

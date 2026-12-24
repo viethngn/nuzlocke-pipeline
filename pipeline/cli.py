@@ -448,13 +448,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--reason", required=True, help="why; written to the run's recovery event")
     p.set_defaults(func=cmd_recover)
 
-    p = sub.add_parser("ui", help="serve the stream overlay (OBS browser source) for a run, live or as a replay")
+    p = sub.add_parser("ui", help="serve the video overlay (OBS browser source) for a run, live or as a replay")
     p.add_argument("rom_id")
     p.add_argument("run_id")
     p.add_argument("--port", type=int, default=8765)
     p.add_argument("--replay", action="store_true", help="replay the finished log instead of tailing it live")
     p.add_argument("--speed", type=float, default=10, help="replay speed-up (gaps capped at 5 s)")
-    p.add_argument("--auto-stop", action="store_true", help="stop the OBS stream 45 s after an end card (live only)")
+    p.add_argument("--auto-stop", action="store_true", help="stop the OBS recording 45 s after an end card (live only)")
     p.set_defaults(func=cmd_ui)
 
     p = sub.add_parser("check-log", help="is the run's event log complete for the comic writer? (exit 1 on gaps)")

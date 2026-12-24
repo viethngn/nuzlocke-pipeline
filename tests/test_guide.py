@@ -388,4 +388,4 @@ def test_removed_running_habit_leaves_set_running_in_the_field_details():
 
 
 def test_habits_ask_for_an_episode_goodbye():
-    assert any("badge" in h and "`narrate`" in h and "next stream" in h for h in guide.HABITS)
+    assert any("badge" in h and "`narrate`" in h and "next episode" in h for h in guide.HABITS)

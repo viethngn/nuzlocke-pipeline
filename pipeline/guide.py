@@ -98,7 +98,7 @@ HABITS: list[str] = [
     "Used areas: `travel_to` on_wild=\"run\" flees wild battles; `use_repel` avoids them.",
     "`buy` goes to a Mart whose clerk sells the item (town= picks one). `find_item` says where an item is.",
     "Pass `reason` on act tools for real decisions; `narrate` story moments: plans, reactions, deaths, wins.",
-    "After a gym badge or at the run's end, `narrate` a goodbye (the episode, who carried it, who fell, what is next, see you next stream), then stop the stretch and report.",
+    "After a gym badge or at the run's end, `narrate` a goodbye (the episode, who carried it, who fell, what is next, see you next episode), then stop the stretch and report.",
     "A watchdog block means many calls changed nothing: change approach. Never use `press_buttons` when a goal tool exists.",
     "The start of a new game (title screen and main menu, intro speech, wall clock, starter bag) has no goal tool: there, and only there, use `press_buttons` one press at a time with `look` before and after (help(\"new_game\")).",
     "rule_check_failed or cap_unknown: rules unread, nothing pressed; check `get_state` or `team`, retry or `ask_user`. heal_at_center, find_encounter, fish and grind go ahead and say checks_not_run in rules.warnings (a dead Pokémon the nurse would revive: `bury` it).",

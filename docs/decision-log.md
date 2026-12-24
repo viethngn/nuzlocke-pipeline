@@ -5311,3 +5311,20 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** title screen and new-game intro showed a town name before any game was loaded; the other rules were found in the OBS test.
 - **Cost if wrong / revisit when:** a hack that lets the player stand on tile 0,0 of map 0.0 would hide the area there (a `shortcut:` in view.py).
 - **Refs:** pipeline/ui/view.py, docs/streaming.md
+
+### D-620 · 2026-12-24 · YouTube videos from recordings replace streaming
+- **By:** user (no streaming; long overlay recorded live; Shorts made after recording from the game area; edits in HyperFrames; one-command option); claude (the rest, user approved)
+- **Scope:** milestone M7. Supersedes D-582 and the stream part of D-584.
+- **Decision:** OBS records play with a redesigned 1920×1080 overlay in the picture; the recording is the long video's source. `uv run nuz short` cuts a moment out of a recording (game area only) and builds a HyperFrames project around it, with the run log replayed through the overlay's own reducers. The end card and the goodbye drop "next stream"; `--auto-stop` stops the OBS recording. Picking moments, voice-over, long edits and uploads stay outside this repo.
+- **Why:** the user makes YouTube videos, not streams. The old overlay's 12-18 px text cannot be read on a phone, and it had no vertical form.
+- **Alternatives:** draw the long overlay after recording too (re-render on a layout change, but slow for hours of video); export only a data file for Shorts (each layout rebuilt by hand).
+- **Cost if wrong / revisit when:** the long overlay is baked in, so a layout fix does not reach old recordings. Rendering 1-4 hour videos in HyperFrames is untested.
+- **Refs:** docs/superpowers/specs/2026-12-24-youtube-video-design.md, docs/superpowers/specs/2026-12-24-youtube-layouts.md. Ids D-609 to D-619 are left for a branch in progress that ends at D-608.
+
+### D-621 · 2026-12-24 · Overlay icons are trimmed to their art; only real evolutions show
+- **By:** claude
+- **Scope:** general
+- **Decision:** (1) The overlay serves each menu icon cropped to its non-transparent box, and the page draws it at the largest whole-number scale that fits. (2) A cancelled evolution (`decision: "cancel"`), or one with no `from` or `to`, makes no feed line. (3) Feed items carry `mon` (nickname, species, icon) for deaths, catches and evolutions. (4) The live server and the Shorts builder share `pipeline/ui/reduce.py`.
+- **Why:** (1) Seaglass icons are 32×32 with small art; the designer's fixed 16×16 centre crop would have cut the feet of most (art ends at row 27 on 415 of 502; 77 are over 16 px). Trimming needs no per-ROM setting. (2) The feed said "evolved" for evolutions the player cancelled.
+- **Cost if wrong / revisit when:** trimmed icons are cached until the server restarts, so re-extracted sprites need a restart.
+- **Refs:** pipeline/ui/icons.py, pipeline/ui/reduce.py, pipeline/ui/view.py

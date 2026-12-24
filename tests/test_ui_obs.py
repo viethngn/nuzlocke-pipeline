@@ -5,7 +5,7 @@ class FakeClient:
     def __init__(self):
         self.stops = 0
 
-    def stop_stream(self):
+    def stop_record(self):
         self.stops += 1
 
 
@@ -48,6 +48,7 @@ def test_unreachable_obs_logs_and_returns_false(monkeypatch):
     a = AutoStop(connect=boom, delay=45, log=logs.append)
     assert a.check(100.0, 200.0) is False
     assert len(logs) == 1
+    assert "stop the recording by hand" in logs[0]
     assert "s3cret-sentinel" not in logs[0]
 
 

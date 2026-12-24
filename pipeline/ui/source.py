@@ -53,7 +53,7 @@ def load_events(path: Path) -> list[dict]:
     return _parse_lines(raw[: raw.rfind(b"\n") + 1])
 
 
-def _ts(ev: dict) -> float | None:
+def ts(ev: dict) -> float | None:
     try:
         return datetime.fromisoformat(str(ev["t"]).replace("Z", "+00:00")).timestamp()
     except (KeyError, ValueError):
@@ -64,7 +64,7 @@ def replay_schedule(events: list[dict], speed: float = 10, max_gap: float = 5) -
     """(delay before the event in seconds, event); bad or backwards timestamps give 0."""
     out, prev = [], None
     for ev in events:
-        t = _ts(ev)
+        t = ts(ev)
         gap = 0.0 if t is None or prev is None else max(0.0, t - prev) / speed
         out.append((min(gap, max_gap), ev))
         if t is not None:

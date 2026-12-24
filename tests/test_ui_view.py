@@ -95,12 +95,36 @@ def test_feed_keeps_narration_reasoned_decisions_and_milestones():
     assert view["feed"] == []
 
     feed = replay()["feed"]
-    assert feed[0] == {"id": "e000002", "kind": "narration", "text": "A fresh start by the sea.", "mood": "hopeful"}
+    assert feed[0] == {"id": "e000002", "kind": "narration", "text": "A fresh start by the sea.", "mood": "hopeful",
+                       "mon": None}
     texts = [f["text"] for f in feed]
     assert "learn move: Water Gun beats Tackle" in texts
     assert not any("Tackle to weaken" in t for t in texts)
     assert "Caught Gust the Zigzagoon" in texts
     assert {"catch", "badge", "death", "narration", "decision"} <= {f["kind"] for f in feed}
+
+
+def test_feed_mon_on_death_and_catch_with_species_name_fallback():
+    icon = "/sprites/icons/mudkip/icon-0.png"
+    for kind in ("death", "catch"):
+        for nick, shown in (("Pebble", "Pebble"), (None, "Mudkip")):
+            view = apply(fresh(), ev(kind, {"species": 258, "nickname": nick}), SP)
+            assert view["feed"][-1]["mon"] == {"nickname": shown, "species": "Mudkip", "icon": icon}
+
+
+def test_feed_mon_on_evolution_is_the_new_species():
+    data = {"decision": "allow", "from": "Mudkip", "to": "Treecko", "to_species": 252, "personality": 1001}
+    mon = {"species": "Treecko", "icon": "/sprites/icons/treecko/icon-0.png"}
+    item = apply(fresh(), ev("evolution", data), SP)["feed"][-1]  # nickname not known yet
+    assert item["text"] == "Mudkip evolved into Treecko" and item["mon"] == {"nickname": "Treecko", **mon}
+    item = apply(replay(events()[:3]), ev("evolution", data), SP)["feed"][-1]  # the party names it
+    assert item["mon"] == {"nickname": "Pebble", **mon}
+
+
+def test_cancelled_or_unnamed_evolution_makes_no_feed_item():
+    data = {"from": "Mudkip", "to": "Treecko", "to_species": 252}
+    for change in ({"decision": "cancel"}, {"from": None}, {"to": None}):
+        assert apply(fresh(), ev("evolution", {**data, **change}), SP)["feed"] == []
 
 
 def test_feed_caps_at_30():
