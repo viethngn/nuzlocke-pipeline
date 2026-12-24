@@ -109,6 +109,7 @@ def apply(view: dict, event: dict, species: Species) -> dict:
         if tool in GOAL_TOOLS:
             target = next((v for k in ("place", "target", "town", "item")  # a map id like "16.4" is no target
                            if isinstance(v := args.get(k), str) and any(c.isalpha() for c in v)), None)
+            target = target and re.sub(r"(: )?building \(door [^)]*\)$", "", target)
             if target and re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", target):  # area slug -> "Route 121"
                 target = " ".join(w.capitalize() for w in target.split("-"))
             alone = None if tool in ("walk_to", "travel_to", "catch") else tool.replace("_", " ")

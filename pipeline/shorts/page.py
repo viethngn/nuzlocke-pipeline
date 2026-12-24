@@ -249,6 +249,7 @@ def _clip(id_: str, cls: str, start: float, end: float, lane: int, html: str, ex
 
 def render(frames: list[dict], length: float, hook: str | None, icon: Icon) -> str:
     """compositions/overlay.html; without a `hook` the clip's own strongest moment names it."""
+    frames = [f for f in frames if length - f["start"] >= FLASH_S] or frames[:1]  # nor one that starts as the clip ends
     key = next((f for f in frames if f["view"]["end"]), None) or next((f for f in frames if f["moment"]), frames[0])
     hook = hook or default_hook(key)
     kind = key["view"]["end"]["result"] if key["view"]["end"] else key["moment"]["kind"] if key["moment"] else ""

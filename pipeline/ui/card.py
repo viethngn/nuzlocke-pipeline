@@ -73,22 +73,31 @@ def _turn(card: dict, data: dict, keep: dict, species: Species) -> dict:
     hp = preview.get("hp") or {}
     pid = data.get("active") or keep.get("active")
     nicks = keep["nicks"] = dict(keep.get("nicks") or {})
-    ours_nick, foe_name, target = None, None, None
+    ours_nick, foe_name, foe_pos, target = None, None, None, None
     for h in data.get("hits") or []:  # last hit wins: who is out after the turn
         mine_name, theirs_name = (h.get("attacker"), h.get("target")) if h.get("side") == "you" else \
             (h.get("target"), h.get("attacker")) if h.get("side") == "foe" else (None, None)
         if mine_name and theirs_name and mine_name != theirs_name:  # skip self-targeted moves
             ours_nick, foe_name = mine_name, theirs_name
+            foe_pos = h.get("target_pos") if h["side"] == "you" else h.get("attacker_pos")
+    names, doubles = keep.get("names") or {}, isinstance(preview.get("mine"), dict)
+    if doubles:  # the last hit may be the partner's
+        ours_nick = names.get(str(pid))
     text = None
     if "switch" in action:
         i = action["switch"]
-        nick = (keep.get("names") or {}).get(str(data.get("active")))
         bench = preview.get("switch_ins") or [{"slot": n, "name": m.get("nick"), "hp": m.get("hp")}
                                               for n, m in enumerate(party)]
         # by name when known: after a faint the game reorders the party and the preview's slots are the old ones
-        fits = [b for b in bench if (b.get("name") == nick if nick else b.get("slot") == i)]
-        entry = next((b for b in fits if b.get("slot") == i), fits[0] if fits else {})
-        target = ours_nick = entry.get("name") or nick or (ours_nick if data.get("active") else None)
+        out = [data.get("active"), *(data.get("actives") or {}).values()]  # in doubles either seat may be the new one
+        fits = [(q, b) for q in out for b in bench if q and b.get("name") and b["name"] == names.get(str(q))]
+        pid, entry = next((f for f in fits if f[1].get("slot") == i), fits[0] if fits else (None, {}))
+        if not fits and not doubles:
+            pid = data.get("active")
+        if not fits and not names.get(str(pid)):
+            entry = next((b for b in bench if b.get("slot") == i), {})
+        target = entry.get("name") or names.get(str(pid)) or (ours_nick if pid else None)
+        ours_nick = target
         rows, maxes = [], []  # the preview's numbers are those of the mon that left
         text = f"switch to {target}" if target else "switch"
     elif "run" in action:
@@ -104,7 +113,7 @@ def _turn(card: dict, data: dict, keep: dict, species: Species) -> dict:
     starts = keep.get("party_start") or []
     p = next((m for m in starts if m.get("personality") == pid), None) or (starts[0] if starts and not pid else None)
     ours = card.get("ours")
-    if "switch" in action and (not data.get("active") or not p):
+    if "switch" in action and (not pid or not p):
         p = ours = None  # who came in is not known (or it fainted at once): never the mon that left
     if p:
         keep["active"] = pid = p.get("personality")
@@ -116,13 +125,31 @@ def _turn(card: dict, data: dict, keep: dict, species: Species) -> dict:
     if ours:
         a, b = _hp(entry.get("hp") if "switch" in action else hp.get("you"))
         ours = {**ours, "hp": a, "max_hp": b} if b or "switch" in action else ours
+    seats = (preview.get("seats") or []) if doubles else []
+    if ours and doubles and "switch" not in action:
+        fits = [s for s in seats if s.get("seat") == "you" and s.get("name") == ours["nickname"]]
+        seat = next((s for s in fits if (data.get("actives") or {}).get(s.get("pos")) == pid),
+                    fits[0] if len(fits) == 1 else {})
+        a, b = _hp(seat.get("hp"))
+        ours = {**ours, "level": seat.get("level") or ours["level"], "hp": a, "max_hp": b}
     foe = card.get("foe")
     if foe_name:
         bare = foe_name.removeprefix("Foe ").removeprefix("Wild ")
         o = next((o for o in keep.get("opponent") or [] if species(o.get("species"))[0] == bare), None)
         if o:
             foe = _mon(species, o.get("species"), level=o.get("level"), hp_pct=None)
-    if foe:
+    if foe and doubles:
+        theirs_out = [s for s in seats if s.get("seat") == "foe"]
+        live = [s for s in theirs_out if not s.get("empty")]
+        fits = [s for s in live if s.get("species") == foe["species"]]
+        if not fits and any(s.get("species") == foe["species"] for s in theirs_out):  # it fainted: show who still stands
+            fits = live[:1]
+            o = next((o for o in keep.get("opponent") or [] if fits and species(o.get("species"))[0] == fits[0].get("species")), None)
+            foe = _mon(species, o.get("species")) if o else None
+        seat = next((s for s in fits if s.get("pos") == foe_pos), fits[0] if fits else {})
+        a, b = _hp(seat.get("hp"))
+        foe = foe and {**foe, "level": seat.get("level") or foe.get("level"), "hp_pct": round(100 * a / b) if b else None}
+    elif foe:
         a, b = _hp(hp.get("foe"))
         foe = {**foe, "hp_pct": round(100 * a / b)} if b else foe
     return {"mode": "battle", "ours": ours, "foe": foe, "rows": rows, "action": text,
@@ -135,7 +162,7 @@ def _ko_label(text: str | None) -> str | None:
     m = re.search(r"\b(O|\d+)HKO", text)
     if not m or (m[1] != "O" and int(m[1]) > 4):
         return None
-    sure = re.fullmatch(r"(guaranteed )?(O|\d+)HKO( after [^;()]* damage)?", text)
+    sure = re.fullmatch(r"(guaranteed )?(O|\d+)HKO( after (?!.* at \d)[^;()]+)?", text)
     return m[0] if sure else f"{m[0]}?"
 
 

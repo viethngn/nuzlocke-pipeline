@@ -103,7 +103,7 @@ export function cutText(text: string, fits: (length: number) => boolean): string
   const words = ends(/\S+(?=\s)/g);
   const word = words.at(-2) ?? words.at(-1) ?? 0; // one word less leaves room for the "…"
   const sentence = ends(/[.!?]["')\]]*(?=\s+[^a-z\s])/g).at(-1) ?? 0;
-  return sentence >= word / 2 ? text.slice(0, sentence) : `${text.slice(0, word)}…`;
+  return sentence >= word / 2 ? text.slice(0, sentence) : `${text.slice(0, word).replace(/[.…]+$/, "")}…`;
 }
 
 export function connectUrl(loc: { protocol: string; host: string }): string {
