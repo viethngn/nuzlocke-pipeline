@@ -469,8 +469,6 @@ def test_an_engine_with_gTextPrinters_never_reads_the_list_or_the_task():
     assert p._cast_text(None) == NIBBLE.lower()
 
 
-@pytest.mark.xfail(strict=True, reason="FINDING: CAST_FRAMES (900) is shorter than a long Super Rod cast (6 rounds, up to "
-                                       "about 1390 frames); the A presses after it cancel the cast in its dots")
 def test_a_six_round_super_rod_cast_longer_than_the_window_is_not_cancelled():
     c = Cast(task_cast(*[160] * 6), rods=("Super Rod",))
     r = c.fish("super_rod")

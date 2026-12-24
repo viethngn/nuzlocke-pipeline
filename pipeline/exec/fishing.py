@@ -18,7 +18,7 @@ RODS = {"old_rod": "Old Rod", "good_rod": "Good Rod", "super_rod": "Super Rod"}
 BEST_FIRST = ("super_rod", "good_rod", "old_rod")
 BITE, ON_HOOK = "a bite", ("on the hook", "landed a")
 NO_BITE = (("not even a nibble", "no_nibble"), ("got away", "got_away"))
-CAST_FRAMES = 900                  # polls (one emulator frame each) between USE and the end of a cast
+CAST_FRAMES = 1500                 # polls between USE and the end of a cast; a six-round Super Rod cast bites as late as ~1390
 TURN_HOLD, TURN_RELEASE = 2, 8
 PRINTERS, PRINTER_SIZE = 32, 0x24   # gTextPrinters: one entry per window; the most printers followed in a list
 
