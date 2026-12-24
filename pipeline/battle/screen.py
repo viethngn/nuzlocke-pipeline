@@ -58,6 +58,7 @@ SCRIPT_KINDS = {"yesnobox": "yes_no", "yesnoboxlearnmove": "learn_move", "yesnob
                 "trygivecaughtmonnick": "nickname"}
 SCRIPT_SYMBOLS = (("gBattlescriptCurrInstr", 4), ("gBattleCommunication", 2), ("gBattleScripting.learnMoveState", 1))
 ROM_START, ROM_END = 0x08000000, 0x0A000000
+ADD_TO_PARTY_INPUT = 2      # givecaughtmon's own state (gBattleCommunication[0]) while its yes/no box takes input
 
 
 def script_ranges(p: Profile) -> list[tuple[int, int]] | None:
@@ -227,6 +228,9 @@ def read_screen(c: EmuClient, p: Profile, texts: Texts = FALLBACK) -> Screen:
         elif script and (got := script_prompt(c, p, res[-3:])) is not None:
             # the script decides: a '?' line with no box up (a timed wait, a double's defeat line) is no prompt
             kind, cursor = got
+            # "Add X to your party?" is drawn by givecaughtmon, a command the profile's opcodes do not name
+            if kind is None and res[-2][0] == ADD_TO_PARTY_INPUT and texts.match("add_to_party", flat(text)):
+                kind = "add_to_party"
             # an unread printer would take "busy" as a page to press: a question line waits (a box no command of
             # ours names, or one before it takes input) rather than get an A
             phase, basis = ("prompt", "script") if kind else ("printing" if pstate == "printing" or (

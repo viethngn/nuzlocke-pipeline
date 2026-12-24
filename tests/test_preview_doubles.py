@@ -1,6 +1,8 @@
 from dataclasses import replace
 from types import SimpleNamespace as NS
 
+import pytest
+
 from pipeline.battle.preview_doubles import doubles_preview
 from pipeline.calc.service import CalcError
 from pipeline.battle.seats import MOVE_TARGET as T
@@ -585,3 +587,25 @@ def test_a_self_ko_warning_names_the_move_once_for_both_foes(monkeypatch):
     out = doubles_preview(field_state(left=mon("Gale", (7,), hp=1)), TB, Recoil(), screens={"picker", "show_targets"})
     warns = [w for w in out["warnings"] if "can faint it" in w]
     assert len(warns) == 1 and "own Double-Edge" in warns[0], out["warnings"]
+
+
+@pytest.mark.parametrize("pp, volatile, threat", [
+    (0, {}, False), (5, {}, True), (None, {}, True), (0, {"lock_confuse_turns": 2}, True)])
+def test_a_doubles_foe_move_at_0_pp_is_a_threat_only_while_locked_in(pp, volatile, threat):
+    foe = replace(mon("FoeA", (2, 6)), volatile=volatile)                    # Earthquake 200%, Scratch 44%
+    foe.moves[0]["pp"] = pp
+    out = preview(field_state(left=mon("Gale"), foe_left=foe))
+    assert any("Earthquake" in w for w in out["warnings"]) is threat
+
+
+def test_a_doubles_foe_with_no_pp_left_struggles():
+    MOVES.setdefault(165, Move(165, "Struggle", NORMAL, PHYS, 50, 0, 1, effect_name="EFFECT_RECOIL_HP_25",
+                               target=T["selected"]))
+
+    class Struggles(Tables):
+        def move_id(self, name): return 165 if name.lower() == "struggle" else None
+    foe = mon("FoeA", (2, 6))
+    for m in foe.moves:
+        m["pp"] = 0
+    out = doubles_preview(field_state(left=mon("Gale", hp=4), foe_left=foe), Struggles(), FakeCalc(), screens={"picker"})
+    assert any("Struggle" in w for w in out["warnings"]) or any(r["move"] == "Struggle" for r in out["theirs"]["foe_left"])

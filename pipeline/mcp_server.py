@@ -526,6 +526,7 @@ def get_state(detail: bool | str = False) -> dict:
         out.pop("flags", None)   # raw SaveBlock1 bytes: not JSON, and no use to the player (badges are decoded already)
         if not st.prompt_open:
             out.pop("cursor", None)   # a menu cursor only means something with a prompt open
+        out.update(st.dialogue_notes())
         for side in ("party", "enemy_party"):
             if out.get(side):
                 out[side] = [_lean(m, _MON_DEFAULTS) if "personality" in m else m for m in out[side]]
@@ -1000,7 +1001,7 @@ def learn_move(forget: int | None, reason: str) -> dict:
 
 @mcp.tool()
 def answer_prompt(answer: str, reason: str = "") -> dict:
-    """[act] Answer a battle yes/no prompt that has no tool of its own: "Use next POKéMON?" (use_next), "Give a nickname to the captured X?" (nickname), "Do you want to change POKéMON?" (shift), or an Egg hatch's nickname question. `answer` is "yes" (A) or "no" (B); `reason` is logged. Refused with nothing pressed when no such prompt is open, and for learn-move prompts (learn_move). It then continues like battle_turn (after yes to a nickname: interrupted/naming_keyboard, call nickname). Details: help("battle")"""
+    """[act] Answer a battle yes/no prompt that has no tool of its own: "Use next POKéMON?" (use_next), "Give a nickname to X?" (nickname), "Will you change POKéMON?" (shift), "Add X to your party?" (add_to_party), or an Egg hatch's nickname question. `answer` is "yes" (A) or "no" (B); `reason` is logged. Presses nothing when no such prompt is open, or at a learn-move prompt (learn_move). Then continues like battle_turn (after yes to a nickname: interrupted/naming_keyboard, call nickname). Details: help("battle")"""
     return _play("answer_prompt", {"answer": answer, "reason": reason}, lambda: _guard(lambda: _get_ctx()[2].answer_prompt(answer, reason)))
 
 

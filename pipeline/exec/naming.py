@@ -312,6 +312,11 @@ class NamingMixin:
                 break
             self.client.advance(30)
         st = self._field_unlocked()
+        if not found and (m := self._named_catch(name)):
+            # the battle still asks where a catch goes (a full party): named, in neither the party nor the PC yet
+            ev = {"type": "nickname", "personality": m.personality, "name": name, "species": m.species, "where": None}
+            return self._battle_goes_on(foes, res("done", "named", st, nickname_event=ev, name=name, where=None,
+                                                  what="pokemon"))
         if not found:
             return self._battle_goes_on(foes, res("done", "named_unverified", st,
                        f"the keyboard closed after OK but no party/PC Pokémon reads {name!r} yet"
@@ -354,9 +359,20 @@ class NamingMixin:
         keep = {k: out[k] for k in ("goal", "nickname_event", "name", "where", "what", "sent_to_pc") if k in out}
         return {**r, **keep, "named": out["reason"], **({"hint": hint} if hint else {})}
 
+    def _named_catch(self, name: str):
+        """The Pokémon in gEnemyParty that carries `name`, while the battle that caught it goes on; None otherwise."""
+        if not getattr(getattr(self, "_battle", None), "naming_open", False):
+            return None
+        want = name.casefold()
+        return next((m for m in self._foe_mons() or [] if getattr(m, "nickname", "").strip().casefold() == want), None)
+
     def _foes(self) -> set | None:
         """The personalities in gEnemyParty, read while the keyboard is open: a catch's Pokémon is there, an Egg's, a
         gift's or a renamed one is not. None when unreadable (naming_open alone decides)."""
+        mons = self._foe_mons()
+        return None if mons is None else {m.personality for m in mons}
+
+    def _foe_mons(self) -> list | None:
         from pipeline.state.reader import PARTY_BYTES, _decode_slots, _optional
 
         sym = _optional(self.profile, "gEnemyParty")
@@ -364,4 +380,4 @@ class NamingMixin:
             raw = self.client.read(sym.addr, PARTY_BYTES) if sym is not None else None
         except Exception:  # noqa: BLE001 - unreadable: the flag decides
             raw = None
-        return None if raw is None else {m.personality for m in _decode_slots(raw, 6, self.profile.layout)}
+        return None if raw is None else [m for m in _decode_slots(raw, 6, self.profile.layout) if hasattr(m, "personality")]

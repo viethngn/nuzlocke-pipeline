@@ -81,12 +81,16 @@ def move_block(side: str, mon, move, cond: Conditions | None, opp_mon=None, fiel
         return None
     mv = norm_move(move)
     name = _n(mv["name"])
+    if name == "struggle":          # the game's own pick when every move is ruled out
+        return None
     opp = "foe" if side == "you" else "you"
     lock = choice_lock(mon, cond, side)
     if lock and _n(lock) != name:
         return f"Choice lock: only {lock}"
     enc = cond.get(side, "encore")
-    if enc and enc.move and _n(enc.move) != name:
+    # the game ends an Encore whose move has no PP left at the end of that turn, with no page of its own
+    if enc and enc.move and _n(enc.move) != name and not any(
+            _n(m["name"]) == _n(enc.move) and m.get("pp") == 0 for m in getattr(mon, "moves", None) or []):
         return f"Encore: must use {enc.move}"
     dis = cond.get(side, "disable")
     if dis and dis.move and _n(dis.move) == name:

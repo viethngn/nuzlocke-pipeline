@@ -1194,3 +1194,22 @@ def test_an_intro_that_names_the_trainers_last(tmp_path):
                         ("You are challenged by\nYoung Couple Thom & Kae!", ["Young Couple Thom & Kae"]),
                         ("You encountered a wild Kelpie!", [])):
         assert rec._intro_names({"text": text}) == names, text
+
+
+def test_a_call_with_no_readable_text_logs_no_dialogue_of_the_tools_own(tmp_path):
+    from pipeline.state.reader import GameState
+    from tests.test_dialogue import ex
+    reads = [("dialogue", "")] * 3 + [("overworld", "")]
+
+    def read(c, p):
+        mode, text = reads.pop(0) if len(reads) > 1 else reads[0]
+        s = GameState(frame=0, mode=mode, map_group=0, map_num=9, x=1, y=1, text=text)
+        s.call_unread = mode == "dialogue"
+        return s
+    rec, d = make(tmp_path, [st()] * 3)
+    sim = NS(read=read, press=lambda seq: None, advance=lambda n: None)
+    out = rec.around("advance_dialog", {}, lambda: ex(sim).advance_dialog())
+    assert out["reason"] == "closed" and "phone call" in out["hint"], out
+    assert not [e for e in events(d) if e["type"] == "dialogue"]
+    rec.around("advance_dialog", {}, lambda: {**out, "hint": "MOM: Hello!\n" + out["hint"]})
+    assert [e["data"]["lines"] for e in events(d) if e["type"] == "dialogue"] == [["MOM: Hello!"]]

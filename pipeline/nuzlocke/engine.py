@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -38,6 +39,8 @@ UNCHECKED = {"heal_at_center": "a dead Pokémon in the party would be revived by
              "grind_party": "a dead Pokémon in the party (dead by the rules whatever its HP reads)",
              "grind_battles": "area encounter already used (grind battles only on used areas)"}
 BATTLE_TOOLS = ("battle_turn", "catch", "learn_move", "answer_prompt")
+# "Atlas gained 0 Exp. Points!", also "gained a boosted 0 EXP. Points!" (STRINGID_PKMNGAINEDEXP); not "gained 10 Exp"
+GAINED_NO_EXP = re.compile(r"^\s*(.+?) gained(?: an? \w+)?\s+0 exp\b", re.I | re.M)
 CATCHABLE = ("counts", "shiny", "no_area", "exempt")
 # battle layer outcome (pipeline/battle/actor.py _outcome) -> encounter_end outcome
 OUTCOMES = {"caught": "caught", "foe_fled": "fled", "won": "fainted", "ran": "ran", "lost": "lost", "unknown": "unknown"}
@@ -80,6 +83,8 @@ class RulesEngine:
         self.trades = (_load(self.extracted_dir / "trades.json") or {}).get("trades") or []
         self._traded: dict = {}        # mon key -> in_game_trade data, for the gift judged in this call
         self._ledger: RunLedger | None = None
+        # level -> whether the game itself was read to stop EXP there (_exp_stop_seen); re-folded from the log's notes
+        self._exp_stops: dict[int, bool] = {}
         self._tail_due = False         # the ledger was just folded from the log: judge_tail has its last battle to check
         self._whiteout_open = False
         self.pc_reader = None          # () -> read_storage's result; the PC rules read the boxes through it
@@ -126,6 +131,8 @@ class RulesEngine:
         if self._ledger is None:
             events = EventLog(self.run_dir / "events.jsonl")._events()
             self._ledger = RunLedger.from_events(events, self.area_of, self.families, self.shed)
+            self._exp_stops = {d["level"]: d.get("stops") is True for e in events if e.get("type") == "rule_note"
+                               and (d := e.get("data") or {}).get("note") == "exp_stops_at_cap" and "level" in d}
             if not self._ledger.run_over:
                 status = (_load(self.run_dir / "run.json") or {}).get("status")
                 if status in ("lost", "abandoned"):
@@ -976,9 +983,20 @@ class RulesEngine:
                     exp = getattr(m, "exp", None)
                     return f" ({exp_to_next(m.level, exp, rate)} exp to the next)" if rate and isinstance(exp, int) else ""
 
+                seen = self._exp_stop_seen(cap, before, after, events, had_battle_end
+                                           or (result or {}).get("reason") == "turn")
+                known = self._exp_stops.get(cap)
+                if (seen and known is None) or (seen is False and known):     # logged: a restart folds it back
+                    put("rule_note", {"note": "exp_stops_at_cap", "level": cap, "stops": seen}, state=after)
+                if seen is False or known is None and seen:     # once read to gain there, never "stops" again
+                    self._exp_stops[cap] = seen
                 warnings = [f"{self._name(m)} is within one level of the cap ({cap}){left(m)}"
                             for m in party if m.level == cap - 1]
-                at_cap = [m for m in party if m.level == cap]
+                # every call that ends in a battle (the one it starts in included) carries it, as long as a KO can
+                # pass the cap; the battlers are not known here: every living member counts as if it fought
+                passing = self.exp_cap_note(after, cap=cap) if in_battle(after) else None
+                # `passing` says it once for all; and nothing to warn of where the game was read to stop EXP itself
+                at_cap = [] if passing or self._exp_stops.get(cap) else [m for m in party if m.level == cap]
                 share = False
                 if at_cap and self.exp_share_reader:
                     try:
@@ -998,9 +1016,6 @@ class RulesEngine:
                         if (upto := self._exp_up_to(m, foe, after, cap, bag)) is not None:
                             w += f"; KO-ing or catching this foe is expected to give it up to {upto} exp"
                     warnings.append(w)
-                # every call that ends in a battle (the one it starts in included) carries it, as long as a KO can
-                # pass the cap; the battlers are not known here: every living member counts as if it fought
-                passing = self.exp_cap_note(after, cap=cap) if in_battle(after) else None
                 if passing:
                     warnings.append(passing["note"])
         boss_exempt = bool(over) and self._capped_boss_battle(after)
@@ -1067,6 +1082,39 @@ class RulesEngine:
                                "and this is its only chance; if it faints, flees or you run, the area is spent")
         return res
 
+    def _exp_stop_seen(self, cap: int, before, after, events, settled: bool) -> bool | None:
+        """Whether this call read the game itself stopping EXP at level ``cap``: True when a member at it before and
+        after gained 0 by its own page, or took a KO that raised another member's EXP and not its own (without that
+        rise the battle may give no EXP at all); False when one's EXP rose; None when neither was read. ``settled``:
+        the call ended past the KO's EXP. A cap that rose in the call, a name two members share, or a
+        known soft cap (it only cuts EXP: a small gain may round to 0) is no evidence."""
+        soft = ((self._profile.get("mechanics") or {}).get("exp_cap") or {}).get("kind") == "soft"
+        if before is None or after is None or soft or self.state_cap(before) != cap:
+            return None
+        was = {m.personality: m for m in self._ours(before)}
+        pairs = [(was[m.personality], m) for m in self._ours(after) if m.personality in was]
+        exp = {b.personality: (getattr(b, "exp", None), getattr(a, "exp", None)) for b, a in pairs}
+        rose = {k for k, (x, y) in exp.items() if isinstance(x, int) and isinstance(y, int) and y > x}
+        at = {}
+        for b, a in pairs:
+            if b.level == cap:
+                if b.personality in rose:
+                    return False
+                if a.level == cap:
+                    at.setdefault(self._name(b).casefold(), []).append(b.personality)
+        names = [self._name(m).casefold() for m in getattr(after, "party", None) or [] if hasattr(m, "personality")]
+        at = {n: ks[0] for n, ks in at.items() if names.count(n) == 1}
+        for d in (e.get("data") or {} for e in events or [] if e.get("type") == "turn"):
+            page = "\n".join([str(d.get("text") or ""), *map(str, d.get("lines") or [])])
+            if any(n.casefold() in at for n in GAINED_NO_EXP.findall(page)):
+                return True
+            for h in d.get("hits") or []:
+                k = at.get(str(h.get("attacker") or "").casefold()) if h.get("side") == "you" else None
+                if k is not None and settled and rose and h.get("hp_after") == 0 and h.get("hp_before") \
+                        and None not in exp[k] and exp[k][0] == exp[k][1]:
+                    return True
+        return None
+
     def _bag(self):
         try:
             return self.bag_reader() if self.bag_reader is not None else None
@@ -1095,10 +1143,13 @@ class RulesEngine:
                             exp_cap=(self._profile.get("mechanics") or {}).get("exp_cap"))
 
     def _passes_cap(self, m, gain: int, cap: int) -> tuple[int | None, bool]:
-        """(exp to the next level or None when unread, whether ``gain`` exp takes ``m`` past ``cap``)."""
+        """(exp to the next level or None when unread, whether ``gain`` exp takes ``m`` past ``cap``: not one at a cap where
+        the game was read to stop EXP itself."""
         from pipeline.state.storage import exp_for_level, exp_to_next, level_from_exp
 
         rate = (self.species.get(getattr(m, "species", None)) or {}).get("growth_rate")
+        if m.level == cap and self._exp_stops.get(cap):
+            return (exp_to_next(m.level, m.exp, rate) if rate and isinstance(getattr(m, "exp", None), int) else None), False
         if rate and isinstance(getattr(m, "exp", None), int):
             return exp_to_next(m.level, m.exp, rate), level_from_exp(m.exp + gain, rate) > cap
         if rate:      # exp unread: taken at the top of its level, one short of the next

@@ -33,6 +33,15 @@ BOX_BYTES = 0x1000       # cap on the read of window 0's pixel buffer (Emerald's
 # 1.9.3 src/match_call.c sMatchCallTextWindow: bg 0, left 1, top 15, 28x4, palette 15, baseBlock 0x200: the whole
 # 8-byte template a gWindows entry copies (four other templates share the geometry; this one is in the ROM once)
 MATCH_CALL_WINDOW = bytes([0, 1, 15, 28, 4, 15]) + (0x200).to_bytes(2, "little")
+CALL_UNREAD = "a phone call is open and its text cannot be read here: `look` shows it"
+NO_BOX_NOTE = ("no message text is on screen: the game holds the controls (a door, a fade, a script); `look` shows the "
+               "screen")
+# 1.15.2 (the engines with sFirstTextPrinter): struct TextPrinter in the linked list, and struct ListMenu in a task's data
+LISTED_WINDOW, LISTED_FLAGS, LISTED_STATE = 8, 35, 36   # windowId (its union is word-aligned); the byte of `active`; state
+LISTED_ACTIVE, LISTED_WAITS = 0x40, (1, 2, 3)           # RENDER_STATE_WAIT, _CLEAR, _SCROLL_START: a page waits for A
+TASK_SIZE, TASK_ACTIVE, TASK_DATA = 40, 4, 8
+LIST_NAMES = 32          # entries whose names are read
+LIST_NAME_BYTES = 48
 MATCH_CALL_FILL = 8      # the call clears its window with PIXEL_FILL(8), not 1: a glyph pixel is any colour but 0 and 8
 
 
@@ -115,6 +124,28 @@ class GameState:
     # being no JSON. dataclasses.replace drops them, which reads as unread (None), never as a wrong value.
     vars = b""                     # the SaveBlock1 vars array (u16 from VARS_START), b"" when the profile has no sb1.vars
     trainer_flags_start = None     # profile.mechanics flag_bases.trainer_flags_start; None when absent
+    choices = 0                    # prompt_open: how many entries the open list has (0: not read)
+    options = None                 # prompt_open: the entries' names, top first; None when they cannot be read
+    list_menu = False              # that list is a ListMenu (a script's scrolling list), not sMenu's: never the start menu
+    call_unread = False            # a call's window is up and this profile has nothing that tells what it prints
+
+    def dialogue_notes(self) -> dict:
+        """`options` or `note` for a dialogue read whose text and cursor alone would mislead: a list, a call without
+        text, a held field with no box."""
+        if self.mode != "dialogue" or self.screen == "start_menu":
+            return {}
+        if self.prompt_open:
+            if self.options:
+                return {"options": self.options}
+            return {"note": f"a list of {self.choices} options is open and their names cannot be read: `look` shows "
+                            "them, then choose(n) with 0 for the top one"} if self.choices > 2 else {}
+        if self.text:
+            return {}
+        if self.call_unread:
+            return {"note": CALL_UNREAD}
+        if self.screen == "match_call":
+            return {"note": "a phone call is open: it rings or its page has no text yet"}
+        return {"note": NO_BOX_NOTE}
 
     def flag(self, n: int) -> bool:
         i = n // 8
@@ -153,6 +184,7 @@ class GameState:
             out["prompt_open"] = self.prompt_open
             if self.prompt_open:
                 out["cursor"] = self.cursor
+            out.update(self.dialogue_notes())
         return start_menu_view(out)
 
 
@@ -191,7 +223,7 @@ def start_menu_view(out: dict) -> dict:
     """A state dict read with the start menu open shown as the menu it is (note 344): mode `menu`, `menu` "start", none
     of the text-box fields (its clock window reads as text, its list as a prompt)."""
     if out.get("screen") == "start_menu":
-        for k in ("screen", "text", "prompt_open", "cursor", "box_sig", "call_waits"):
+        for k in ("screen", "text", "prompt_open", "cursor", "box_sig", "call_waits", "options", "note"):
             out.pop(k, None)
         out.update(mode="menu", menu="start")
     return out
@@ -412,18 +444,26 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     # still holds the last field message: its text is current only while that window's printer reads gStringVar4.
     # gTextPrinters[windowId] (gflib text.c AddTextPrinter), counted from the verified printer of window 0 (B_WIN_MSG).
     printers = text_wait_printer(p) if mode == "dialogue" else None
-    call_id = None if printers is None else next(
+    # 1.15.2 keeps its printers in a linked list and frees one when its message has printed
+    head, tp = _optional(p, "sFirstTextPrinter"), p.layouts.get("TextPrinter")
+    listed = head if mode == "dialogue" and tp and tp["next"] > LISTED_STATE else None
+    call_id = None if mode != "dialogue" else next(
         (i for i in range(1, len(wins) // WINDOW_BYTES) if wins[i * WINDOW_BYTES: i * WINDOW_BYTES + 8] ==
          MATCH_CALL_WINDOW), None)
     call_idx = printer_idx = -1
-    if call_id is not None:
+    call_unread = call_id is not None and printers is None and listed is None
+    if call_id is not None and not call_unread:
         w = wins[call_id * WINDOW_BYTES: (call_id + 1) * WINDOW_BYTES]
         call_ptr = struct.unpack_from("<I", w, 8)[0]
         if EWRAM_START <= call_ptr < EWRAM_END:
             call_idx = len(ranges2)
             ranges2.append((call_ptr, min(w[3] * w[4] * 32, BOX_BYTES, EWRAM_END - call_ptr)))
             printer_idx = len(ranges2)
-            ranges2.append((printers + call_id * PRINTER_SIZE, PRINTER_SIZE))
+            ranges2.append((listed.addr, 4) if printers is None else (printers + call_id * PRINTER_SIZE, PRINTER_SIZE))
+    tasks_sym, tasks_idx = _optional(p, "gTasks") if listed else None, -1
+    if tasks_sym:
+        tasks_idx = len(ranges2)
+        ranges2.append((tasks_sym.addr, tasks_sym.size))
     if box_idx >= 0 or call_idx >= 0:
         text_idx = len(ranges2)
         ranges2.append((text_sym.addr, TEXT_BYTES))
@@ -435,6 +475,10 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     player = decode_text(res2[2]) if name_sym else ""
 
     prompt_open = win_idx >= 0 and menu_window_ok(res2[win_idx])
+    choices = menu_raw[4] - menu_raw[3] + 1 if prompt_open else 0
+    options, listing = None, _open_list(c, res2[tasks_idx], wins) if tasks_idx >= 0 else None
+    if listing:         # sMenu is left from an earlier menu then
+        prompt_open, (cursor, choices, options) = True, listing
     shown = box_idx >= 0 and any(b & 0xEE for b in res2[box_idx])   # some 4bpp pixel >= 2
     text = decode_text(res2[text_idx]) if shown else ""
     box_sig = hash(res2[box_idx]) if box_idx >= 0 else None
@@ -442,11 +486,17 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     if call_idx >= 0 and not shown:
         pix, prn = res2[call_idx], res2[printer_idx]
         drawn = any(b & 0xF not in (0, MATCH_CALL_FILL) or b >> 4 not in (0, MATCH_CALL_FILL) for b in pix)
-        reads_msg = text_sym.addr <= struct.unpack_from("<I", prn, 0)[0] < text_sym.addr + TEXT_BYTES
+        waits = printers is not None and printer_state(prn) == "paging"
+        printed = printers is not None and not prn[PRINTER_ACTIVE]
+        if printers is None:
+            prn = _listed_printer(c, struct.unpack("<I", prn)[0], tp["next"], call_id)
+            waits, printed = prn is not None and prn[LISTED_STATE] in LISTED_WAITS, prn is None
+        reads_msg = prn is None or \
+            text_sym.addr <= struct.unpack_from("<I", prn, 0)[0] < text_sym.addr + TEXT_BYTES
         screen, box_sig = "match_call", hash(pix)
         text = decode_text(res2[text_idx]) if drawn and reads_msg else ""
         # A at a \p page (the "……" one too), or once the message has printed (PrintMessage then waits for A or B)
-        call_waits = drawn and (printer_state(prn) == "paging" or (reads_msg and not prn[PRINTER_ACTIVE]))
+        call_waits = drawn and (waits or (reads_msg and printed))
 
     raw_mons = _decode_slots(party_raw, count, p.layout)
     mons = team_order(raw_mons, battle_menu_open(p, callback2, res[-1][0] if inbattle_sym else None), in_battle)
@@ -483,8 +533,44 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
         battle_format=battle_format(struct.unpack("<I", res2[btype_idx])[0]) if btype_idx >= 0 else None,
     )
     st.vars = res2[vars_idx] if vars_idx >= 0 else b""
+    st.choices, st.options, st.list_menu, st.call_unread = choices, options, listing is not None, call_unread
     st.trainer_flags_start = p.mechanics.get("flag_bases", {}).get("trainer_flags_start")
     return st
+
+
+def _open_list(c: EmuClient, tasks: bytes, wins: bytes) -> tuple[int, int, list | None] | None:
+    """(cursor, entries, names or None) of the ListMenu a task holds (list_menu.c: a script's dynamic multichoice), else
+    None. Its task function is unknown, so every field must read as one: code and data pointers, counts, the window."""
+    for i in range(0, len(tasks) - TASK_SIZE + 1, TASK_SIZE):
+        d = tasks[i + TASK_DATA: i + TASK_SIZE]
+        items, move, show, counts = struct.unpack_from("<4I", d, 0)
+        total, rows, win = counts & 0xFFF, counts >> 12 & 0xFFF, d[16]
+        scroll, row = struct.unpack_from("<2H", d, 24)
+        code = lambda a: a & 1 and ROM_BASE < a < ROM_BASE + 0x02000000  # noqa: E731
+        data = lambda a, n: EWRAM_START <= a <= EWRAM_END - n or ROM_BASE < a <= ROM_BASE + 0x02000000 - n  # noqa: E731
+        if tasks[i + TASK_ACTIVE] != 1 or items % 4 or not data(items, 8) or not code(move) or not (show == 0 or code(show)) \
+                or not (0 < rows <= total and row < rows and scroll + rows <= total) \
+                or win >= WINDOW_COUNT or wins[win * WINDOW_BYTES] == 0xFF:
+            continue
+        names = None
+        if total <= LIST_NAMES and not d[23] & 0x80 and data(items, 8 * total):     # 0x80 isDynamic: names not in memory
+            ptrs = [a for a, _id in struct.iter_unpack("<Ii", c.read(items, 8 * total))]
+            if all(data(a, LIST_NAME_BYTES) for a in ptrs):
+                names = [decode_text(t).strip() for t in c.read_many([(a, LIST_NAME_BYTES) for a in ptrs])]
+        return scroll + row, total, names if names and all(names) else None
+    return None
+
+
+def _listed_printer(c: EmuClient, at: int, next_off: int, window: int) -> bytes | None:
+    """The live text printer of `window` in the linked list that starts at `at`; None when none is alive."""
+    for _ in range(WINDOW_COUNT):
+        if at % 4 or not EWRAM_START <= at <= EWRAM_END - next_off - 4:
+            return None
+        raw = c.read(at, next_off + 4)
+        if raw[LISTED_WINDOW] == window and raw[LISTED_FLAGS] & LISTED_ACTIVE:
+            return raw
+        at = struct.unpack_from("<I", raw, next_off)[0]
+    return None
 
 
 def check_rom(c: EmuClient, p: Profile) -> None:

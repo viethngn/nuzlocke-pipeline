@@ -1,8 +1,11 @@
 """Rollout's streak is known unless there is a reason (note 373): per-battler chains in doubles, the reason in the row."""
 from dataclasses import replace
+from types import SimpleNamespace as NS
+
+import pytest
 
 from pipeline.battle.actor import BattleActor
-from pipeline.battle.conditions import Conditions, ConditionsTracker, conditions_from_state
+from pipeline.battle.conditions import Conditions, ConditionsTracker, Entry, conditions_from_state
 from pipeline.battle.matchup import boss_matchup
 from pipeline.battle.preview import battle_preview
 from pipeline.battle.seats import MOVE_TARGET
@@ -180,3 +183,44 @@ def test_two_of_ours_sharing_a_name_count_as_twins():
     a = _actor()
     _read(a, left="Tide", right="Tide", foe_right="Onix")
     assert a.conditions.twins == {("you", "tide")}
+
+
+class PowerCalc(FakeCalc):
+    def calc(self, a, d, m, field=None):
+        return {**super().calc(a, d, m, field), "koChance": {"text": f"KO at {m['overrides']['basePower']}"}}
+
+
+@pytest.mark.parametrize("side", ["you", "foe"])
+@pytest.mark.parametrize("streak, locked, curl, times", [
+    (("", 0), False, False, 1), (("", 0), False, True, 2),
+    (("rollout", 1), True, False, 2), (("rollout", 1), True, True, 4), (("rollout", 4), True, False, 16),
+    (("rollout", 4), True, True, 32),
+    (("rollout", 3), False, False, 1), (("rollout", 3), False, True, 2),       # its miss page was not read
+    (("rollout", 5), False, False, 1), (("rollout", 5), False, True, 2),       # the fifth hit ended it
+    (None, False, False, 1)])
+def test_rollout_numbers_are_those_of_the_very_next_use(side, streak, locked, curl, times):
+    kw = {s: {"multiple_turns": locked} if s == side else {} for s in ("you", "foe")}
+    st = state(bmon(1, moves=(15,), **kw["you"]), bmon(2, moves=(15,), **kw["foe"]))
+    st.conditions = Conditions(streak={"you": ("", 0), "foe": ("", 0), side: streak})
+    if curl:
+        st.conditions.vol[side]["defense_curl"] = Entry()
+    r = battle_preview(st, T, PowerCalc())["mine" if side == "you" else "theirs"][0]
+    assert (r["minPct"], r["maxPct"], r["ko"]) == (51 * times, 60 * times, f"KO at {30 * times}")
+
+
+@pytest.mark.parametrize("streak, volatile, least", [
+    (("rollout", 3), {}, 8), (None, {}, 16), (None, {"multiple_turns": True}, 16),    # RAM says nothing, or locked
+    # locked in, no hit counted: our own miss page, our "used" page lost, ended its chain in the text
+    (("rollout", 0), {"multiple_turns": True}, 2)])
+def test_a_foes_rollout_is_not_understated(streak, volatile, least):
+    st = state(bmon(1), bmon(2, moves=(15,), **volatile))
+    st.conditions = Conditions(streak={"you": ("", 0), "foe": streak})
+    assert battle_preview(st, T, FakeCalc())["theirs"][0]["maxPct"] >= 60 * least
+
+
+def test_a_foes_rollout_keeps_the_texts_chain_while_status2_is_not_confirmed():
+    class Inferred(type(T)):
+        profile = NS(symbols={"gBattleMons": NS(evidence=["inferred status2 (zero at discovery)"])}, mechanics={})
+    st = state(bmon(1), bmon(2, moves=(15,), multiple_turns=False))
+    st.conditions = Conditions(streak={"you": ("", 0), "foe": ("rollout", 3)})
+    assert battle_preview(st, Inferred(), FakeCalc())["theirs"][0]["power_assumed"].startswith("x8")

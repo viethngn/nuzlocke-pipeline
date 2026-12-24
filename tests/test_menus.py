@@ -649,6 +649,44 @@ def test_mark_start_menu_leaves_a_multichoice_prompt_as_dialogue():
     assert mark_start_menu(st, NS(menus=on_field_list(7)[1])).screen == "start_menu"     # the same read on the real menu
 
 
+@pytest.mark.parametrize("n", [7, 8])
+def test_a_script_list_as_long_as_the_start_menu_is_a_list_choose_works_on(n):
+    """The start menu's ids stay in RAM, so a list of its length reads as it: the window's height tells them apart
+    (2 tiles an entry for a script's list, 2 more for the start menu)."""
+    ids, p = [0, 1, 2, 7, 4, 5, 3][:n - 1] + [6], make_profile()
+    p.symbols["sStartMenuActions"] = sym(START_LIST, n)
+    g, d = on_field_list(n, p, ids)
+    height, at = GWIN - EW + 12 * 1 + 4, SMENU - EW + 2
+    g.ew[height] = 2 * n + 2
+    assert d.entries("start", n)[-1] == "OPTION" and d.screen() == "start_menu"
+    g.ew[height] = 2 * n
+    assert d.screen() == "dialogue"
+    keys, open_ = [], [True]
+
+    def press(seq):
+        keys.append(seq[0].keys[0])
+        g.ew[at] += {"Down": 1, "Up": -1}.get(keys[-1], 0)
+        open_[0] = keys[-1] != "A"
+    g.press = press
+    ex = Executor(g, p, make_rom(), reader=lambda c, _: GameState(
+        frame=1, mode="dialogue" if open_[0] else "overworld", map_group=0, map_num=1, x=2, y=3, prompt_open=open_[0],
+        cursor=g.ew[at]))
+    ex._menus_cache = d
+    read = ex._read
+
+    def with_choices(c, prof):
+        st = read(c, prof)
+        st.choices = n
+        return st
+    ex._read = with_choices
+    out = ex.advance_dialog()
+    assert out["reason"] == "choice_prompt" and keys == [], out         # not menu_open, and nothing pressed
+    view = ex._state().summary()
+    assert view["mode"] == "dialogue" and f"{n} options" in view["note"] and "cannot be read" in view["note"]
+    assert "press_buttons" not in str(out) + str(view) and "B" not in view["note"].split()
+    assert ex.choose(4)["status"] == "done" and keys == ["Down"] * 4 + ["A"]
+
+
 @pytest.mark.parametrize("n", [5, 6])
 def test_bag_pos_reads_the_scroll_after_the_engines_pocket_count(n):
     """struct BagPosition: cursorPosition[n] at +8, then scrollPosition[n]; its size gives n."""

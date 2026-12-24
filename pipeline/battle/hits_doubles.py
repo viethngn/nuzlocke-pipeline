@@ -176,7 +176,7 @@ class FieldHitTracker(HitTracker):
             if r["hp_after"] == 0:
                 self._hp.pop(self._hp_key(tp, (m or {}).get("personality")), None)
             if not o["residual"] and not r["missed"] and r["effectiveness"] != "immune":
-                self.memory.hit(h["move"], h["side"], m.get("personality") if m else None)
+                self.memory.hit(h["move"], h["side"], m.get("personality") if m else None, sure=r["missed"] is False)
             out.append(r)
             self._note_on(tp, r, o, (m or {}).get("personality"))
             if tp:

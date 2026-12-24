@@ -2,6 +2,8 @@
 flinch) and our faster Poliwag flinched, while `battle_preview` said `order: you first`, act 1.0 and no warning."""
 from dataclasses import replace
 
+import pytest
+
 from pipeline.battle.conditions import Conditions
 from pipeline.battle.mechanics import first_chance, flinch_chance, rules_for
 from pipeline.battle.preview import battle_preview
@@ -142,12 +144,12 @@ def test_every_row_says_whether_it_goes_first_and_no_move_is_assumed():
         assert "first" not in row and all("goes_first" in r for r in row["theirs"])
 
 
-def test_a_foe_move_shown_at_0_pp_still_counts_for_our_goes_first():
-    """The foe's PP read may be stale: its 0-PP Quick Attack can still go before our Water Gun."""
+def test_a_foe_move_at_0_pp_does_not_count_for_our_goes_first():
+    """The PP is read from RAM: the foe cannot use its 0-PP Quick Attack."""
     foe = bmon(2, moves=(QUICK_ATTACK, BITE), spe=10)
     foe.moves[0]["pp"] = 0
     p = _preview(state(bmon(1, moves=(3,), spe=90), foe))
-    assert "no_pp" in p["theirs"][0] and p["mine"][0]["goes_first"] == 0
+    assert "no_pp" in p["theirs"][0] and p["mine"][0]["goes_first"] == 1
 
 
 def test_a_foe_row_goes_first_against_any_of_our_moves_not_only_our_basis():
@@ -226,3 +228,19 @@ def test_unread_foe_moves_claim_no_flinch_from_our_fake_out():
     assert "30% flinch (only if you move first)" in bite["effects"]
     known = _preview(state(bmon(1, moves=(BITE,), spe=90), bmon(2, moves=(1,), spe=10)))
     assert "30% flinch" in known["mine"][0]["effects"]
+
+
+@pytest.mark.parametrize("mine, theirs, spe, pp, why", [
+    (3, (QUICK_ATTACK, BITE), 10, 10, "the foe's Quick Attack (priority +1)"),
+    (3, (QUICK_ATTACK, EXTREME_SPEED), 10, None, "the foe's Quick Attack (priority +1), Extreme Speed (priority +2)"),
+    (QUICK_ATTACK, (EXTREME_SPEED,), 10, 10, "the foe's Extreme Speed (priority +2)"),
+    (QUICK_ATTACK, (QUICK_ATTACK,), 10, 10, None),               # we are faster in the same bracket
+    (3, (BITE,), 10, 10, None), (3, (QUICK_ATTACK, BITE), 10, 0, None),
+    (3, (QUICK_ATTACK,), 90, 10, None), (3, (QUICK_ATTACK,), 50, 10, None),     # its Speed says it already, or a tie
+    (FOCUS_PUNCH, (BITE,), 10, 10, None), (3, (), 10, 10, None)])
+def test_goes_first_why_only_when_a_priority_move_beats_our_speed(mine, theirs, spe, pp, why):
+    foe = bmon(2, moves=theirs, spe=spe)
+    if theirs:
+        foe.moves[0]["pp"] = pp
+    row = _preview(state(bmon(1, moves=(mine,), spe=50), foe))["mine"][0]
+    assert row.get("goes_first_why") == why and (why is None or row["goes_first"] == 0)

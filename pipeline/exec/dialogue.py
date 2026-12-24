@@ -11,7 +11,7 @@ from pipeline.world import behaviors as B
 from pipeline.world.world import warps
 from pipeline.exec.menus import START_MENU_HINT
 from pipeline.exec.result import goal_result
-from pipeline.state.reader import GameState
+from pipeline.state.reader import CALL_UNREAD, GameState
 
 CHUNK = 10
 LOCK_WAIT_FRAMES = 60
@@ -93,10 +93,11 @@ class DialogueMixin:
         in_scene = 0
         in_call = False         # a Match Call was seen: no A on its screens but a page that waits for one, nor after it
         call_waits = 0
+        call_unread = False     # a call was paged whose text this profile cannot read: the result says so
 
         def res(status, reason, st):
             return goal_result(status, goal, reason, steps + presses, st,
-                               "\n".join(lines) if lines else None)
+                               "\n".join(lines + [CALL_UNREAD] * call_unread) or None)
 
         while True:
             s = self._state()
@@ -123,6 +124,7 @@ class DialogueMixin:
                     continue
                 if s.prompt_open:
                     return res("interrupted", "choice_prompt", s)
+                call_unread = call_unread or getattr(s, "call_unread", False)
                 in_call = in_call or s.screen == "match_call"
                 if in_call and not s.call_waits and (s.screen == "match_call" or not s.text):
                     call_waits += 1             # printing, sliding, hanging up: wait (bounded), press nothing

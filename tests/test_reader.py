@@ -410,6 +410,120 @@ def test_without_a_verified_printer_a_call_reads_as_today():
     assert st.mode == "dialogue" and st.screen is None and st.text == ""
 
 
+# -- expansion 1.15.2: printers in a linked list (sFirstTextPrinter), a script's list in a task (gTasks) ---------------
+LIST_HEAD, NODES, TASKS, ITEMS, NAMES = 0x02001000, 0x02030000, 0x03006140, 0x02031000, 0x02032000
+
+
+def _listed_profile():
+    from tests.test_dialogue import profile
+    p = profile()
+    p.symbols.update(sFirstTextPrinter=sym(LIST_HEAD), gTasks=sym(TASKS, 640))
+    p.layouts["TextPrinter"] = {"current_char": 0, "next": 44}
+    return p
+
+
+def _listed_call(printers, text=CALL_TEXT, drawn=True):
+    """`_call` on that engine; `printers`: (window, currentChar, state) of the live ones, in list order."""
+    from tests.test_dialogue import TEXT
+    m = _call(text=text, drawn=drawn)[1]
+    m.mem[LIST_HEAD] = struct.pack("<I", NODES if printers else 0)
+    m.mem[TASKS] = bytes(640)
+    m.read = m._r
+    for i, (win, char, state) in enumerate(printers):
+        nxt = NODES + 48 * (i + 1) if i + 1 < len(printers) else 0
+        m.mem[NODES + 48 * i] = struct.pack("<I4xB26xBB7xI", char or TEXT + 12, win, 0x40, state, nxt)
+    return read_state(m, _listed_profile())
+
+
+@pytest.mark.parametrize("printers, kw, text, waits", [
+    ([(1, 0, 0)], {}, CALL_TEXT, False),                               # still printing
+    ([(5, 0x08A00000, 1), (1, 0, 1)], {}, CALL_TEXT, True),            # ours comes second; its page waits for A
+    ([], {}, CALL_TEXT, True),                                         # printed: the engine frees the printer
+    ([(1, 0x08A00000, 1)], {"text": STALE}, "", True),                 # the "……" page, from the ROM
+    ([], {"text": STALE, "drawn": False}, "", False),                  # ringing: nothing drawn yet
+])
+def test_a_call_is_read_and_paged_on_the_linked_list_of_printers(printers, kw, text, waits):
+    st = _listed_call(printers, **kw)
+    assert (st.mode, st.screen, st.text, st.call_waits, st.call_unread) == ("dialogue", "match_call", text, waits, False)
+    assert ("note" in st.summary()) is (not text)
+
+
+def test_a_call_no_printer_tells_of_is_said_to_be_unread():
+    st, _ = _call(printer_proof=False)
+    assert st.call_unread and "phone call" in st.summary()["note"] and "look" in st.summary()["note"]
+    assert st.summary()["text"] == ""                                   # never the stale buffer
+
+
+def _list(names, row=0, scroll=0, shown=4, active=1, window=5, dynamic=False):
+    """The field locked, sMenu left from a closed menu (cursor 1), and a list_menu.c task with these entries."""
+    from tests.test_dialogue import MENU, WIN, Mem
+    m = Mem(lock=1, bg=0, text="Which one?")
+    wins = bytearray(m.mem[WIN])
+    wins[window * 12: window * 12 + 5] = bytes((0, 15, 1, 12, 2 * shown))
+    m.mem[WIN] = bytes(wins)
+    m.mem[LIST_HEAD] = bytes(4)
+    other = struct.pack("<IB3x32x", 0x08100001, 1)                      # an ordinary task before it
+    data = struct.pack("<4I", ITEMS, 0x08101001, 0, len(names) | min(shown, len(names)) << 12) + bytes(
+        [window] + [0] * 6 + [0x80 * dynamic]) + struct.pack("<2H4x", scroll, row)
+    m.mem[TASKS] = (other + struct.pack("<IB3x", 0x08102001, active) + data).ljust(640, b"\0")
+    m.mem[ITEMS] = b"".join(struct.pack("<Ii", NAMES + 64 * i, i) for i in range(len(names)))
+    m.mem[NAMES] = b"".join(encode_text(n).ljust(64, b"\xff") for n in names)
+    m.read = m._r
+    assert MENU in m.mem
+    return m
+
+
+FLOORS = ["B1F", "1F", "2F", "3F", "4F", "Exit"]
+
+
+def test_a_scripts_scrolling_list_is_an_open_prompt_with_its_names_and_its_own_cursor():
+    for scroll, row in ((0, 0), (0, 3), (2, 3)):
+        st = read_state(_list(FLOORS, row, scroll), _listed_profile())
+        assert st.prompt_open and st.list_menu and (st.cursor, st.choices) == (scroll + row, 6)
+        out = st.summary()
+        assert out["options"] == FLOORS and out["cursor"] == scroll + row and "note" not in out
+    out = read_state(_list(FLOORS, dynamic=True), _listed_profile()).summary()
+    assert out["prompt_open"] and "options" not in out and "6 options" in out["note"] and "cannot be read" in out["note"]
+
+
+def test_a_finished_list_task_or_a_removed_window_is_no_open_list():
+    from tests.test_dialogue import WIN
+    gone = _list(FLOORS, 2)
+    gone.mem[WIN] = gone.mem[WIN][:60] + b"\xff" + gone.mem[WIN][61:]
+    for m in (_list(FLOORS, 2, active=0), gone, _list(FLOORS, 5), _list(FLOORS, 3, scroll=4)):   # the last two: no such row
+        st = read_state(m, _listed_profile())
+        assert not st.prompt_open and not st.list_menu and "cursor" not in st.summary() and "options" not in st.summary()
+
+
+def test_choose_reaches_an_entry_of_a_scrolled_list():
+    from pipeline.exec.executor import Executor
+    m, pos, keys = _list(FLOORS), [0], []
+
+    def press(seq):
+        key = seq[0].keys[0]
+        keys.append(key)
+        if key == "A":
+            m.mem[0x03000F2C] = b"\0"                                    # the script goes on: controls free
+            m.mem[TASKS] = bytes(640)
+            return
+        pos[0] += 1 if key == "Down" else -1
+        row = min(pos[0], 2)
+        at = 40 + 8 + 24
+        t = m.mem[TASKS]
+        m.mem[TASKS] = t[:at] + struct.pack("<2H", pos[0] - row, row) + t[at + 4:]
+    m.press, m.advance = press, lambda n: None
+    r = Executor(m, _listed_profile(), None).choose(4)
+    assert keys == ["Down"] * 4 + ["A"] and r["status"] == "done", r
+
+
+def test_a_held_field_with_no_message_says_so_and_one_with_a_message_does_not():
+    from tests.test_dialogue import BOX_BYTES, Mem, profile
+    empty = read_state(Mem(lock=1, text=STALE, box=b"\x11" * BOX_BYTES), profile()).summary()
+    assert empty["mode"] == "dialogue" and empty["text"] == "" and "no message" in empty["note"]
+    for m in (Mem(lock=1, text="Hello"), Mem(lock=1, bg=1, n=2, box=None), Mem(lock=0, box=None)):
+        assert "note" not in read_state(m, profile()).summary()          # a message, a yes/no, the open field
+
+
 TITLE, MAIN_MENU = 0x08104311, 0x08106551
 
 

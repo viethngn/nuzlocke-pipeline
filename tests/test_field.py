@@ -1098,8 +1098,35 @@ def test_a_nurse_that_heals_without_asking_counts_only_when_a_hurt_party_is_now_
                           ([mon(3), mon(0)], [mon(20), {"bad_checksum": True}])):
         sim = _silent_nurse(before, after)
         r = sim.heal_at_center()
-        assert (r["status"], r["reason"], r["healed"]) == ("failed", "no_heal_prompt", False) and sim.saves == 0, r
+        assert (r["status"], r["reason"]) == ("failed", "no_heal_prompt") and sim.saves == 0, r
+        assert r["healed"] is (None if before[0].hp == 20 and before == after else False), r     # None: it cannot tell
 
 
 def test_a_silent_nurse_with_the_party_unread_after_her_is_not_a_heal():
     assert _silent_nurse([mon(3)], []).heal_at_center().get("healed") is not True
+
+
+def test_a_silent_nurse_whose_heal_only_the_pp_shows_or_nothing_shows():
+    """A party at full HP: PP that rose is a heal; with nothing to measure her own words make it unverified, and with no
+    words either it is unknown. A member still hurt is a failure whatever she says."""
+    def m(hp, pp):
+        return NS(**vars(mon(hp)), personality=7, moves=[33, 45, 0, 0], pp=[*pp, 0, 0])
+
+    def run(before, after, said="We hope to see you again!"):
+        sim = _silent_nurse([before], [after])
+        silent = sim.interact
+        sim.interact = lambda direction=None: {**silent(direction), "hint": said}
+        r = sim.heal_at_center()
+        assert sim.chooses == [], r
+        return r, (r["status"], r["reason"], r["healed"] if "healed" in r else "-"), sim.saves
+    done = "Your Pokémon have been restored to full health!"
+    for said in (done, "We hope to see you again!"):
+        assert run(m(20, (3, 40)), m(20, (35, 40)), said)[1:] == (("done", "healed", True), 1)
+    r, got, _ = run(m(20, (35, 40)), m(20, (35, 40)), done)
+    assert got[:2] == ("done", "healed_unverified") and got[2] is not True, r
+    r, got, saves = run(m(20, (35, 40)), m(20, (35, 40)))
+    assert got == ("failed", "no_heal_prompt", None) and saves == 0 and "unknown" in r["hint"], r
+    assert "no heal happened" not in r["hint"]
+    for said in (done, "We hope to see you again!"):
+        r, got, saves = run(m(3, (35, 40)), m(3, (35, 40)), said)
+        assert got == ("failed", "no_heal_prompt", False) and saves == 0 and "3/20" in r["hint"], r

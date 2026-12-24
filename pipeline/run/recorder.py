@@ -7,6 +7,7 @@ is called as `checkpoint(event_type, event_id, kind=None)` (kind = wild|trainer 
 
 from __future__ import annotations
 
+import copy
 import json
 import re
 import traceback
@@ -158,11 +159,12 @@ def _said(tool, out) -> list[str]:
     quotes from the screen)."""
     from pipeline.exec.dialogue import HATCH_PROMPT_HINT, PARTY_SCREEN_HINT, UNKNOWN_SCREEN_HINT
     from pipeline.exec.hatch import HAND_STEPS
+    from pipeline.state.reader import CALL_UNREAD
     # the naming keyboard's hint is the tool's alone: only the pages it read (`text`)
     raw = out.get("text") or ("" if out.get("reason") == "naming_keyboard" else out.get("hint")) or ""
     if tool in WALK_TOOLS and (m := WALK_SAID.search(raw)):
         raw = m.group(1)
-    own = (HATCH_PROMPT_HINT, UNKNOWN_SCREEN_HINT, PARTY_SCREEN_HINT, HAND_STEPS, "the hatch scene did not reach its nickname question",
+    own = (HATCH_PROMPT_HINT, UNKNOWN_SCREEN_HINT, PARTY_SCREEN_HINT, HAND_STEPS, CALL_UNREAD, "the hatch scene did not reach its nickname question",
            "this looks like an Egg hatching")
     return [ln for ln in _lines(raw) if not ln.startswith((BATTLE_HINT_PREFIX, "entered map"))
             and not any(o in ln for o in own)]
@@ -992,8 +994,13 @@ class Recorder:
                                               or out.get("reason") == "dialogue"):
             self._emit("dialogue", {"lines": lines}, after, ids=ids)
         # the battle just closed is over (its screen may still be fading): not a late start, unless a new one began
-        if not own and (not closed or (before.mode in ("overworld", "dialogue") and after.mode == "battle")):
-            self._ensure_battle(tool, out, before, after, ids)
+        fresh = closed and before.mode not in ("overworld", "dialogue") and self._new_foe(after, self._ended_foes)
+        if not own and (not closed or fresh or (before.mode in ("overworld", "dialogue") and after.mode == "battle")):
+            start = before
+            if fresh:                      # the new battle's party has the catch, which the state before lacks
+                start = copy.copy(before)
+                start.party = after.party
+            self._ensure_battle(tool, out, start, after, ids)
         bd = self._battle_data or {}
         if self._open_battle and bd.get("kind") == "trainer" and not bd.get("trainer") and (name := self._intro_name(out)):
             info = {"battle_start": self._open_battle, "trainer": name, "trainer_basis": "text"}
@@ -1245,12 +1252,14 @@ class Recorder:
         # beside a partner (owner's ruling): all of ours fainted is no loss, the party the game restores is no catch,
         # and a loss text is raised (unknown), never logged as lost
         partner = bd.get("format") == "partner"
-        # the ball worked and this call brought the catch in (it joined the party, or was named on its way to the
-        # PC): the catch is certain now, though the battle screen may still be fading out (tides-04 e000976)
-        gained = self._ball_caught and not partner and (isinstance(out.get("nickname_event"), dict) or (
-            known and party_whole(after) and not bd.get("party_unreadable")
-            and any(m.personality not in known for m in _mons(after))))
-        if not (gained or after.mode in field or (before.mode in field and after.mode == "battle")):
+        # the ball worked and the naming call is done: the battle is over, though its screen may still be fading out
+        # (tides-04 e000976). Not done, or named with no `where` (the game still asks where it goes): it goes on. A
+        # catch only seen in the party ends nothing: the box message may still show, and the actor ends it after that
+        named = out.get("nickname_event")
+        gained = self._ball_caught and not partner and out.get("status") == "done" \
+            and isinstance(named, dict) and named.get("where") is not None
+        fresh = self._ball_caught and self._new_foe(after, self._start_foes)     # the next battle is on already
+        if not (gained or fresh or after.mode in field or (before.mode in field and after.mode == "battle")):
             return False
         # out of battle when the call began: the battle ended before it, so a mon gained during the call is no catch
         end = before if before.mode in field else after
@@ -1293,6 +1302,12 @@ class Recorder:
         self._preview = None
         self._emit("battle_end", data, after, shot=True, ids=ids)
         return True
+
+    @staticmethod
+    def _new_foe(after, foes: set) -> bool:
+        """`after` is in a battle whose foe is none of `foes` (a closed or caught battle's); False when either is unread."""
+        foe = getattr((getattr(after, "enemy_party", None) or [None])[0], "personality", None)
+        return getattr(after, "mode", None) == "battle" and bool(foes) and foe is not None and foe not in foes
 
     def _last_text(self) -> str:
         """The battle text buffer, which still holds the last page after the battle ("Got away safely!")."""

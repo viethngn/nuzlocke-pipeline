@@ -1,7 +1,8 @@
 """Moves whose power the game changes in battle and the calc does not: by the ROM move's `effect_name`
 (expansion names, checked against `pipeline/rom/data/expansion_1_9_3_move_effects.json`).
 
-A foe's move is shown at the worst power the game allows this turn; ours keep base power with a note."""
+A foe's move is shown at the worst power the game allows this turn; ours at its next use's power when that is known,
+else at base power with a note."""
 from __future__ import annotations
 
 # Power multiplier by consecutive landed use (1st, 2nd, ...). Ice Ball shares EFFECT_ROLLOUT in the expansion.
@@ -58,7 +59,8 @@ def shown_power(mv: dict, side: str, streak: tuple[str, int] | None, *, curled: 
     Curl up.
     Foe chain: the next step (the top one when the streak is unknown or the chain is shared) and `grows_to` = the
     top step's POWER, which the caller replaces with that power's maxPct. Foe x2 group: the doubled power. Foe Rage
-    Fist: the top power. Ours: base power and `grows` in words."""
+    Fist: the top power. Ours: `grows` in words, a chain at its next step (the first one when the streak is unknown),
+    the rest at base power."""
     eff, power = mv.get("effect_name", ""), mv.get("power") or 0
     steps, cond, hits = CHAIN.get(eff), DOUBLES.get(eff), GROWS_WITH_HITS.get(eff)
     if not power or not (steps or cond or hits):
@@ -68,7 +70,12 @@ def shown_power(mv: dict, side: str, streak: tuple[str, int] | None, *, curled: 
             return power, {"grows": f"+x1 for each hit the user has taken, up to x{hits}"}
         if eff in SHARED_CHAIN:
             return power, {"grows": f"x{'/x'.join(map(str, steps[1:]))} on each turn in a row any battler uses it"}
-        return power, {"grows": f"x{'/x'.join(map(str, steps[1:]))} on each use in a row" if steps else f"x2 {cond}"}
+        if not steps:
+            return power, {"grows": f"x2 {cond}"}
+        nxt = chain_power(mv, streak or ("", 0), curled=curled)[0]
+        return nxt, {"grows": f"x{'/x'.join(map(str, steps[1:]))} on each use in a row",
+                     **({"power_assumed": f"x{nxt // power}: its next use in a row"
+                         + (", Defense Curl counted" if curled and eff in CURL_DOUBLES else "")} if nxt != power else {})}
     if cond:
         return power * 2, {"power_assumed": f"x2: {cond}"}
     if hits:

@@ -303,3 +303,13 @@ def test_each_target_of_a_spread_is_judged_by_its_own_species_and_a_late_page_wi
     assert ko["hit"]["unknown"] == [] and ko["hit"]["effectiveness"] == "normal"       # species 1: 1x
     t.feed("It's not very effective...", field(fl=0))
     assert ko["hit"]["effectiveness"] == "not_very" and "effectiveness" not in ko["hit"]["unknown"]
+
+
+@pytest.mark.parametrize("aimed", [True, False])
+def test_a_doubles_move_that_took_no_hp_with_no_page_is_no_hit_and_no_miss(aimed):
+    t = FieldHitTracker(field, move_row=POWER.get)
+    if aimed:
+        t.aims["left"] = (1, "foe_left")
+    t.feed("GALE used EMBER!", field())
+    (h,) = t.take_hits()
+    assert h["missed"] is None and "missed" in h["unknown"], h

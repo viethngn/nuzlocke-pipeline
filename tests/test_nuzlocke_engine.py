@@ -837,6 +837,76 @@ def test_exp_over_cap_in_a_trainer_battle(env):
     assert eng.exp_cap_note(b, battlers=[1]) is None
 
 
+def _cap_fight(env):
+    """Capped, 10 exp short of passing the cap of 15 (gen 9, no known exp cap), and Low against a trainer's two foes."""
+    eng, b = _seaglass_catch(env, 16 ** 3 - 10)
+    del eng._profile["mechanics"]["exp_cap"]
+    eng.ledger.battle_kind = "trainer"
+    b.enemy_party = [mon(9, 30, level=8), mon(10, 30, level=8)]
+    return eng, b
+
+
+def _cap_warnings(r):
+    return [w for w in r["warnings"] if "level cap" in w]
+
+
+def _cap_turn(text="", hits=()):
+    return {"id": "e5", "type": "turn", "data": {"tool": "battle_turn", "text": text, "hits": list(hits)}}
+
+
+def test_the_cap_warning_is_said_once_and_ends_once_the_game_is_read_to_stop_the_exp(env):
+    eng, b = _cap_fight(env)
+    turn = lambda e, text, s, **k: e.after("battle_turn", {}, {"reason": "turn"}, b, b, [_cap_turn(text, **k)], s)  # noqa: E731
+    s = Sink()
+    for text in ("", "Low gained 0 Exp. Points!", "Capped gained 10 Exp. Points!"):     # not a read stop at the cap
+        r = turn(eng, text, s)
+        assert _cap_warnings(r) == [eng.exp_cap_note(b)["note"]] and not s.of("rule_note")   # one line, not two
+    assert not _cap_warnings(turn(eng, "Capped gained\n0 EXP. Points!", s))
+    ((_, note, *_),) = s.of("rule_note")
+    assert note == {"note": "exp_stops_at_cap", "level": 15, "stops": True}
+    assert not _cap_warnings(turn(eng, "", s)) and eng.exp_cap_note(b) is None and len(s.of("rule_note")) == 1
+    assert not _cap_warnings(eng.after("walk_to", {}, {}, st(party=b.party), b, [], s))      # the next battle's start
+
+    # a restart folds the note from the log; the bench rule stays, and another cap needs its own evidence
+    (env[1] / "events.jsonl").write_text(json.dumps({"id": "e000001", "type": "rule_note", "data": note}) + "\n")
+    again = _cap_fight(env)[0]
+    assert not _cap_warnings(turn(again, "", Sink()))
+    b.party.append(mon(3, 1, level=16, nick="Big"))
+    assert [w[:4] for w in _cap_warnings(turn(again, "", Sink()))] == ["Big "]
+    b.party.pop()
+    again.cap = lambda badges, owned=None: 16
+    b.party[0].level = 16
+    assert any(w.startswith("Capped is at the level cap (16)") for w in _cap_warnings(turn(again, "", Sink())))
+
+
+def test_an_unread_exp_page_is_read_from_the_exp_after_a_ko(env):
+    from copy import deepcopy
+    ko = {"side": "you", "attacker": "Capped", "target": "Rattata", "hp_before": 4, "hp_after": 0}
+
+    def says(capped=0, low=0, reason="turn", **hit):
+        """Whether the cap warning stands after a turn in which the two gained this much."""
+        eng, b = _cap_fight(env)
+        a = deepcopy(b)
+        a.party[0].exp += capped
+        a.party[1].exp += low
+        return bool(_cap_warnings(eng.after("battle_turn", {}, {"reason": reason}, b, a, [_cap_turn(hits=[ko | hit])], Sink())))
+
+    assert not says(low=20)                     # the KO paid Low and not Capped, who took it
+    assert says()                               # no one gained: the battle may give no EXP at all
+    assert says(low=20, reason="stuck")         # the EXP may still be to come
+    assert says(low=20, hp_after=3) and says(low=20, attacker="Low")
+    assert says(low=20, capped=5)
+
+    eng, b = _cap_fight(env)                    # a later gain at the cap takes the finding back, for good
+    s, a = Sink(), deepcopy(b)
+    a.party[0].exp += 5
+    page = _cap_turn("Capped gained 0 Exp. Points!")
+    assert not _cap_warnings(eng.after("battle_turn", {}, {}, b, b, [page], s))
+    assert _cap_warnings(eng.after("battle_turn", {}, {}, b, a, [], s))
+    assert _cap_warnings(eng.after("battle_turn", {}, {}, a, a, [page], s))
+    assert [c[1]["stops"] for c in s.of("rule_note")] == [True, False]
+
+
 def test_exp_over_cap_in_a_double_battle_lists_both_battlers(env):
     eng, b = _seaglass_catch(env, 16 ** 3 - 10)
     eng.ledger.battle_kind = "trainer"

@@ -78,7 +78,7 @@ def _spread_row(full: dict, k: float, target, wide: bool = False) -> dict:
 
 
 # a singles row's order against one target misleads with four battlers: doubles has its own `order`
-_SINGLES_ORDER = ("goes_first", "goes_first_range", "goes_first_unknown")
+_SINGLES_ORDER = ("goes_first", "goes_first_range", "goes_first_unknown", "goes_first_why")
 
 
 def _name(m) -> str:
@@ -233,6 +233,11 @@ def doubles_preview(fs, tables, calc, *, screens: set[str], bench: list | None =
     theirs = {POSITIONS[f]: [{"move": m["name"], "pp": m["pp"],
                               "vs": {POSITIONS[o]: row(o, f, i, "theirs") for o in ours}}
                              for i, m in enumerate(fs.battlers[f].moves)] for f in foes}
+    for f in foes:      # a foe that can pick no move: the pair preview's Struggle row, past its own moves
+        vs = {POSITIONS[o]: {k: v for k, v in r.items() if k not in _SINGLES_ORDER}
+              for o in ours for r in pair(o, f)["full"]["theirs"] if r.get("struggle")}
+        if vs:
+            theirs[POSITIONS[f]].append({"move": "Struggle", "pp": None, "struggle": True, "vs": vs})
 
     mf = mechanics_field(fs.field)
     speeds = [(b, effective_speed(fs.battlers[b], "foe" if b & 1 else "you", mf, rules)) for b in alive]

@@ -565,3 +565,37 @@ def test_an_effectiveness_page_read_after_the_faint_removes_the_mark(x):
 
 def test_a_status_move_is_not_judged():
     assert "effectiveness" not in judged(2, move="GROWL", settled=snap())[0]["unknown"]
+
+
+@pytest.mark.parametrize("move, page, foe_hp, want", [
+    ("EMBER", None, 20, (None, None)), ("EMBER", "HOTWINGS's attack missed!", 20, (True, 0)),
+    ("EMBER", "It doesn't affect Wild WURMPLE...", 20, (False, 0)), ("EMBER", None, 12, (False, 8)),
+    ("EMBER", "A critical hit!", 20, (False, None))])
+def test_a_hit_that_took_no_hp_is_unknown_unless_a_page_said_why(move, page, foe_hp, want):
+    h, _ = judged(1, *([(page, snap(foe_hp=foe_hp))] if page else []), move=move, settled=snap(foe_hp=foe_hp))
+    assert ((h["missed"], h["damage"]), "missed" in h["unknown"]) == (want, want[0] is None)
+
+
+HEALED = "Wild WURMPLE's Sitrus Berry restored health!"
+
+
+@pytest.mark.parametrize("pages, end, damage", [
+    ([(HEALED, 8, "Sitrus Berry")], (13, None), 12),                 # the heal seen on its own: exact
+    ([(HEALED, 13, None)], (13, None), None),                        # its page read after the heal: the net is 7
+    ([(HEALED, 13, "Sitrus Berry")], (13, None), None),              # the same, the item not yet cleared
+    ([], (13, None), None), ([], (20, None), None),                  # its page lost; a heal of the whole hit
+    ([], (8, None), None),                                           # Knock Off, Cheri, Occa: nothing wrong is said
+    ([], (8, "Sitrus Berry"), 12),                                   # not eaten
+])
+def test_a_healing_berrys_net_is_never_the_hits_damage(pages, end, damage):
+    def s(hp, item):
+        x = snap(foe_hp=hp)
+        x["foe"]["item"] = item
+        return x
+    t = HitTracker(lambda: s(*end), move_row=POWER.get)
+    t.feed("HOTWINGS used EMBER!", s(20, "Sitrus Berry"))
+    for text, hp, item in pages:
+        t.feed(text, s(hp, item))
+    ember, *heal = t.take_hits()
+    assert ember["damage"] == damage and ("hp" in ember["unknown"]) is (damage is None)
+    assert [h["damage"] for h in heal] == ([-5] if damage and pages else [None] * len(pages))

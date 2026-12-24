@@ -489,6 +489,11 @@ def test_get_state_start_menu_is_a_menu_not_dialogue(monkeypatch, detail):
         assert k not in out, k
     ex.menus.screen = lambda: "dialogue"
     assert mcp_server.get_state(detail)["mode"] == "dialogue"
+    for text, noted in (("", True), ("Hello!", False)):      # a held field with no message says so
+        monkeypatch.setattr(mcp_server, "read_state", lambda c, p, text=text: GameState(
+            frame=1, mode="dialogue", map_group=0, map_num=1, x=2, y=3, party=[], text=text))
+        out = mcp_server.get_state(detail)
+        assert out["mode"] == "dialogue" and ("no message" in out.get("note", "")) is noted, out
 
 
 def _stub_build(monkeypatch, tmp_path):

@@ -30,6 +30,7 @@ ROD_KEYS = ("old_rod", "good_rod", "super_rod")     # encounters.json's fishing 
 SURFING_FLAG = 1 << 3                       # PLAYER_AVATAR_FLAG_SURFING (gPlayerAvatar.flags)
 # a surfer passes under these: the tile alone does not say whether he is on water
 UNDER_BRIDGE = B.BRIDGE_OVER_WATER | {B.MB_REFLECTION_UNDER_BRIDGE}
+HEALED_TEXT = re.compile(r"\brestored\b|\bhealed\b|\bfull health\b|\bfighting fit\b", re.I)    # said once it is done
 HEAL_PROMPT = re.compile(r"\brest(?:ing)?\b|\brestore\b|\bheal\b|\bthe usual\b", re.I)   # the last: a regular's
 TILE_CANDIDATES = 12
 PACE_STEPS = 20
@@ -458,7 +459,7 @@ class FieldMixin(StatusMixin):
         items = self._heal_items_line(s)
         wild_runs: list = []        # travel_to's runs from wild battles (on_wild="run")
 
-        def res(status, reason, st=None, hint=None, **extra):
+        def res(status, reason, st=None, hint=None, note=None, **extra):
             st = st or s
             if status == "done":
                 out = goal_result(status, goal, reason, steps, st, hint)
@@ -466,7 +467,7 @@ class FieldMixin(StatusMixin):
             else:                               # no heal happened: only the HP as it is now
                 hurt = ", ".join(f"{m['nickname'] or m['species']} {m['hp']}/{m['max_hp']}"
                                  for m in party_hp(st) if m["hp"] < m["max_hp"])
-                note = "no heal happened" + (f", the party is still hurt: {hurt}" if hurt else "")
+                note = note or "no heal happened" + (f", the party is still hurt: {hurt}" if hurt else "")
                 out = goal_result(status, goal, reason, steps, st, "; ".join(x for x in (hint, note, items) if x))
                 out["party_hp"] = {"now": party_hp(st)}
                 out["healed"] = False
@@ -617,13 +618,22 @@ class FieldMixin(StatusMixin):
             return res(r["status"], r["reason"], st, r.get("hint"))
         hurt = lambda st: [m for m in st.party or [] if hasattr(m, "hp") and not getattr(m, "is_egg", False)   # noqa: E731
                            and (m.hp != m.max_hp or getattr(m, "status", 0))]
-        if r["status"] == "done" and hurt(s) and st.mode == "overworld" and not hurt(st) \
-                and all(hasattr(m, "hp") for m in st.party or []):
+        pp = {(m.personality, tuple(m.moves)): m.pp for m in s.party or [] if hasattr(m, "pp")}
+        pp_up = any(b > a for m in st.party or [] if hasattr(m, "pp")
+                    for a, b in zip(pp.get((m.personality, tuple(m.moves)), ()), m.pp))
+        unhurt = st.mode == "overworld" and not hurt(st) and bool(st.party) and all(hasattr(m, "hp") for m in st.party)
+        if r["status"] == "done" and (hurt(s) or pp_up) and unhurt:
             # a hack's nurse option heals with no question; an unhurt party would prove nothing
             if len(st.party or []) < len(s.party):
                 return res("done", "healed_unverified", st, "the nurse asked nothing and the party reads shorter "
                            "after her, so the heal is not confirmed")
             return res("done", "healed", st, r.get("hint"), healed=True, **self._save_after_heal())
+        if r["status"] == "done" and unhurt and HEALED_TEXT.search(text):
+            return res("done", "healed_unverified", st, f"{text}\nthe nurse says the party is healed; it was at full HP "
+                       "with no status and no PP rose, so nothing could show it")
+        if r["reason"] != "choice_prompt" and unhurt:
+            return res("failed", "no_heal_prompt", st, text or None, text_seen=text or None, healed=None,
+                       note="whether she healed is unknown: the party was at full HP with no status and no PP rose")
         if r["reason"] != "choice_prompt":
             return res("failed", "no_heal_prompt", st, text or None,
                        text_seen=text or None)

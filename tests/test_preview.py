@@ -731,10 +731,10 @@ def test_grows_to_is_lifted_by_an_unmodelled_foe_ability():
     assert p["theirs"][0]["grows_to"] == 1920
 
 
-def test_our_rollout_keeps_base_power_but_says_how_far_it_grows():
+def test_our_rollout_shows_its_next_use_and_how_far_it_grows():
     p = battle_preview(_rollout_state({"you": ("rollout", 2), "foe": ("", 0)}), T, FakeCalc())
     row = p["mine"][0]
-    assert row["maxPct"] == 60 and "power_assumed" not in row     # our rows are never raised
+    assert row["maxPct"] == 240 and row["power_assumed"] == "x4: its next use in a row"
     assert isinstance(row["grows"], str) and row["grows_to"] == 960
     assert row["next_hit"] == [204.0, 240.0]                       # the third use in a row: x4
     unknown = battle_preview(_rollout_state({"you": None, "foe": None}), T, FakeCalc())["mine"][0]
@@ -1132,11 +1132,11 @@ def test_our_move_with_no_pp_is_blocked_and_never_assumed():
     assert p["order"]["basis"]["you"] == "Tackle"
 
 
-def test_a_foe_move_with_no_pp_keeps_its_numbers_and_is_never_assumed():
+def test_a_foe_move_with_no_pp_keeps_its_numbers_but_is_blocked_and_never_assumed():
     """Item 245: Torkoal's Overheat at 0 PP was the foe's assumed move."""
     p = battle_preview(state(bmon(1), _pp(bmon(3, moves=(6, 1), ability=""), 0, 5)), T, FakeCalc())
     ft = p["theirs"][0]
-    assert ft["no_pp"] is True and ft["maxPct"] == 180 and "blocked" not in ft
+    assert ft["no_pp"] is True and ft["maxPct"] == 180 and ft["blocked"] == "no PP left"
     assert p["order"]["basis"]["foe"] == "Tackle" and "foe_struggle" not in p
 
 
@@ -1640,10 +1640,10 @@ class _NoCritCalc(FakeCalc):
         return super().calc(a, d, {**m, "isCrit": False}, field)
 
 
-def _countered(foe_moves, foe_hp=50, calc=None):
+def _countered(foe_moves, foe_hp=50, calc=None, pp=10):
     from dataclasses import replace
     me = replace(bmon(1, moves=(ROCK_SMASH, 2), hp=90), max_hp=90)
-    foe = replace(bmon(3, moves=foe_moves, hp=foe_hp, ability=""), max_hp=100)
+    foe = _pp(replace(bmon(3, moves=foe_moves, hp=foe_hp, ability=""), max_hp=100), *[pp] * len(foe_moves))
     rows = battle_preview(state(me, foe), T, calc or _NoCritCalc())["mine"]
     return {r["move"]: r.get("countered") for r in rows}
 
@@ -1657,6 +1657,7 @@ def test_our_rows_show_what_a_foe_counter_would_return():
     assert _countered((METAL_BURST,), foe_hp=75) == {"Rock Smash": {"move": "Metal Burst", "maxPct": 63.4},  # 57/90
                                                      "Ember": {"move": "Metal Burst", "maxPct": 124.5}}   # 112/90
     assert _countered((1,)) == {"Rock Smash": None, "Ember": None}
+    assert _countered((21,), pp=0) == {"Rock Smash": None, "Ember": None}        # it cannot use it
     # our critical hit counts: Rock Smash crit 57 HP of the foe's 100 -> 114 back of our 90; Ember's 120 capped at 100
     assert _countered((21, METAL_BURST), foe_hp=100, calc=FakeCalc()) == {
         "Rock Smash": {"move": "Counter", "maxPct": 126.7}, "Ember": {"move": "Metal Burst", "maxPct": 166.7}}
@@ -2254,3 +2255,62 @@ def test_a_move_that_cannot_be_used_gives_no_self_ko_warning():
     me = bmon(1, moves=(90, 1), hp=40)
     me.moves[0]["pp"] = 0
     assert not [w for w in battle_preview(state(me, bmon(3)), T, FakeCalc())["warnings"] if "can faint it" in w]
+
+
+# -- a foe's move at 0 PP -----------------------------------------------------------------------------------------
+def _pp_threat(pps, moves=(6, 1), last=None, hidden=None, tables=T, item=None, first=None, disabled=None, **volatile):
+    """The preview of a foe with `moves` at `pps`, and the danger its rows tell a Pokémon coming in."""
+    st = state(bmon(1), _pp(bmon(3, moves=moves, ability="", item=item, **volatile), *pps))
+    st.conditions = Conditions(last_move={"you": None, "foe": last}, first_move={"you": None, "foe": first})
+    if hidden:
+        st.conditions.vol["foe"]["semi_invulnerable"] = Entry(move=hidden, state="underground")
+    if disabled:
+        st.conditions.vol["foe"]["disable"] = Entry(move=disabled)
+    p = battle_preview(st, tables, BoostCalc())
+    worst = compact_switch_ins([{"slot": 1, "theirs": p["theirs"]}])[0].get("worst_hit", {}).get("move")
+    return p, worst, switch_warning(p["theirs"], "Gull", 40, 40) or ""
+
+
+@pytest.mark.parametrize("pps, kw, threat", [
+    ((0, 5), {}, False), ((1, 5), {}, True), ((None, 5), {}, True), ((None, 0), {}, True),
+    ((0, 5), {"lock_confuse_turns": 2, "last": "flamethrower"}, True),       # its last PP started what it is locked in
+    ((0, 0), {"multiple_turns": True, "last": "Flamethrower"}, True),
+    ((0, 5), {"lock_confuse_turns": 2}, True),                               # which move is not known
+    ((0, 5), {"lock_confuse_turns": 2, "last": "tackle"}, False),
+    ((0, 5), {"lock_confuse_turns": 0, "last": "flamethrower"}, False)])
+def test_a_foe_move_at_0_pp_is_a_threat_only_while_it_is_locked_in(pps, kw, threat):
+    p, worst, warning = _pp_threat(pps, **kw)                                # Flamethrower 180%, Tackle 80%
+    assert (worst == "Flamethrower", "Flamethrower" in warning, p["order"]["basis"]["foe"] == "Flamethrower") == \
+        (threat,) * 3
+    assert "foe_struggle" not in p
+
+
+def test_a_foe_underground_on_its_last_pp_still_lands():
+    p, _, _ = _pp_threat((0, 5), moves=(DIG, 1), hidden="dig")
+    assert p["order"]["basis"]["foe"] == "Dig" and "blocked" not in p["theirs"][0]
+    assert any("Dig lands this turn" in w for w in p["warnings"])
+
+
+def test_a_foes_setup_move_at_0_pp_warns_of_nothing():
+    warned = [any("(setup move)" in w for w in _pp_threat((pp, 5), moves=(19, 12))[0]["warnings"]) for pp in (5, None, 0)]
+    assert warned == [True, True, False]
+
+
+def test_an_encore_whose_move_has_no_pp_left_is_over():
+    st = state(bmon(1), _pp(bmon(3, moves=(6, 1), ability=""), 0, 5))
+    st.conditions = Conditions()
+    st.conditions.vol["foe"]["encore"] = Entry(move="flamethrower")
+    p = battle_preview(st, _Struggles(), BoostCalc())
+    assert "foe_struggle" not in p and [("blocked" in r) for r in p["theirs"]] == [True, False]
+
+
+class _Struggles(FakeTables):
+    def move_id(self, name): return STRUGGLE if name.lower() == "struggle" else None
+
+
+@pytest.mark.parametrize("pps, kw", [
+    ((0, 0), {}), ((0, 5), {"item": "Choice Band", "first": "Flamethrower", "last": "Flamethrower"}),
+    ((0, 5), {"disabled": "tackle"})], ids=["all-at-0", "choice-locked-into-0", "disabled-and-0"])
+def test_a_foe_with_no_move_it_can_use_struggles(pps, kw):
+    p, worst, _ = _pp_threat(pps, tables=_Struggles(), **kw)
+    assert p.get("foe_struggle") is True and worst == p["order"]["basis"]["foe"] == "Struggle"

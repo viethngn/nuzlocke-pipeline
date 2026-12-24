@@ -24,10 +24,10 @@ def test_foe_doubling_move_is_shown_doubled_and_says_why():
     assert power == 120 and keys["power_assumed"].startswith("x2")
 
 
-def test_our_moves_keep_base_power():
+def test_our_growing_move_is_at_its_next_uses_power():
     mv = {"name": "Rollout", "effect_name": "EFFECT_ROLLOUT", "power": 30}
     power, keys = shown_power(mv, "you", ("Rollout", 2))
-    assert power == 30 and set(keys) == {"grows"} and isinstance(keys["grows"], str)
+    assert power == 120 and keys["power_assumed"] == "x4: its next use in a row" and isinstance(keys["grows"], str)
 
 
 def test_other_moves_have_no_rule():

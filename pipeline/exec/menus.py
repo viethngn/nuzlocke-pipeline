@@ -62,7 +62,7 @@ def mark_start_menu(st, ex):
     """`st` (marked in place) with screen "start_menu" when the start menu is open (note 344): it locks the field like
     a text box and its list reads as a prompt, so read_state calls it dialogue. Checked only then (a prompt open); an
     unread menu keeps the plain read."""
-    if st.mode == "dialogue" and st.prompt_open and not st.screen:
+    if st.mode == "dialogue" and st.prompt_open and not st.screen and not getattr(st, "list_menu", False):
         try:
             if ex.menus.screen() == "start_menu":
                 st.screen = "start_menu"
@@ -211,7 +211,10 @@ class MenuDriver:
             # sStartMenuActions is static and never cleared: a field multichoice's first n ids read as POKéMON/BAG too,
             # so the whole list must end with the start menu's last entry as discovery recorded it (none: not the menu)
             last = (fm.get("start_menu_entries") or [None])[-1]
-            if sn.window_open and last is not None and self._lists_as(sn, "start", ("POKéMON", "BAG", last), last=True):
+            # a script's list as long as the start menu passes that too: its window is 2 tiles an entry, the menu's 2 more
+            n = sn.menu["max"] - sn.menu["min"] + 1
+            script_list = 0 < sn.window_height <= 2 * n
+            if sn.window_open and not script_list and last is not None and self._lists_as(sn, "start", ("POKéMON", "BAG", last), last=True):
                 return "start_menu"
             return "dialogue"
         if sn.cb2 == party:

@@ -5665,3 +5665,29 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the game counts badges in any order; written as flag checks, a run that skips a gym got too small a stock. One more pointer in front would have shifted every level.
 - **Cost if wrong / revisit when:** a row of exactly nine is accepted without checking that code points to it.
 - **Refs:** pipeline/rom/extract/scan.py, items.py, pipeline/exec/mart.py, pipeline/nuzlocke/lookups.py
+
+### D-619 · 2026-12-24 · What the battle tools do not know is null, and a move they cannot use is no threat
+- **By:** claude (first gym of the real Heart & Soul run, then a separate tester's ten bugs)
+- **Scope:** general
+- **Decision:**
+  - A move that took no HP with no page that says why has `missed: null`. In singles, a move whose "used" page was lost is recorded from the one move whose PP dropped since the menu (`move_source: "pp"`), and the result tells it in `unread`. After a Spite nothing is named.
+  - A damage number that may hold another change (a berry's heal, the target's own HP cost, Life Orb, end of turn) is null, not a net number. A hit above its preview row's non-crit maximum with no crit page has `crit: null`.
+  - Our Rollout / Ice Ball / Fury Cutter rows show the very next use. RAM's lock decides the chain over the text; a foe that is locked in with no known count is shown at the chain's top.
+  - A foe move at a known 0 PP is `blocked`. A foe with no move left to use gets a Struggle row and `foe_struggle`, in doubles too. `goes_first_why` names the priority move behind it.
+  - The level cap warning comes once per result. It stops for members at the cap once the game was read to give such a member 0 EXP (rule_note `exp_stops_at_cap`, folded back after a restart); a later EXP gain there withdraws it. A soft cap is never evidence.
+- **Why:** misses were logged as hits, a berry's heal was hidden in a net damage, the preview understated Rollout, and a warning the ROM makes pointless came every turn.
+- **Cost if wrong / revisit when:** more nulls than needed: a harmless foe status move also hides our lost move's damage. In doubles a move whose "used" page is lost is still not reported.
+- **Refs:** pipeline/battle/actor.py, hits.py, preview.py, preview_doubles.py, power_rules.py, condition_rules.py, pipeline/nuzlocke/engine.py
+
+### D-630 · 2026-12-24 · Script lists, full-party catches, PP-only heals and phone calls are read as what they are
+- **By:** claude (first gym of the real Heart & Soul run)
+- **Scope:** general; the list and phone reads are for engines with `sFirstTextPrinter` (expansion 1.15)
+- **Decision:**
+  - A script's list is told from the START menu by its window height (2 tiles an entry; the START menu has 2 more). Dynamic lists are read from `gTasks` with their names. A list whose names cannot be read says so.
+  - "Add X to your party?" is the prompt `add_to_party`. After yes the player picks who goes to the PC with `press_buttons`; no tool does it, since one A sends that Pokémon at once.
+  - A catch that is only seen in the party does not end the battle in the log: the battle ends with the actor's own end or on the field. This replaces the earlier rule from the tides-04 case, which stays for a finished `nickname`.
+  - `heal_at_center` counts a PP rise as healed, and says "unknown" where nothing could show a heal.
+  - A phone call's text is read on 1.15's linked-list printers. `dialogue` with no message carries a note.
+- **Why:** a choice was reported as the START menu with the advice to press B, a catch lost its nickname in the log, a real heal was called a failure, and calls had no text.
+- **Cost if wrong / revisit when:** "Add X" is a fixed English pattern until the extraction carries that string. The offsets come from source and save states and are not checked live.
+- **Refs:** pipeline/exec/menus.py, field.py, naming.py, dialogue.py, pipeline/state/reader.py, pipeline/battle/screen.py, texts.py, pipeline/run/recorder.py
