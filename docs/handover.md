@@ -322,8 +322,9 @@ current: update it at the end of each play session or fix round.
   model is in the command, so another model is another command (README "Adding a ROM" has an Opus example). A resume without `--agent` keeps an earlier
   run's `--agent` (`state.agent`).
   Afterwards a person reviews `area_order` (the agent's order and its evidence) and sets `profile.verified` (D-510).
-- Stream overlay: `uv run nuz ui <rom-id> <run-id> [--replay] [--auto-stop]` serves the Twitch overlay on
-  `http://localhost:8765/overlay`; OBS setup, start order and auto stop are in `docs/streaming.md`.
+- YouTube videos (D-620): `uv run nuz ui <rom-id> <run-id> [--replay] [--auto-stop]` serves the overlay on
+  `http://localhost:8765/overlay`, recorded by OBS into the long video; `uv run nuz short` cuts a HyperFrames Shorts
+  project out of a recording. OBS setup, start order, auto stop and Shorts are in `docs/recording.md`.
 - Cheats on a test run: `uv run nuz dev <cmd>` (give-item, set-flag, set-var, set-badges, warp, set-party-mon, ...);
   over MCP the same cheats are `dev_<cmd>` (`dev_give_item`, `dev_warp`, ...), returning `result` done, refused or
   failed.

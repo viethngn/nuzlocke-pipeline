@@ -307,7 +307,11 @@ def cmd_tables(args: argparse.Namespace) -> int:
                             *(("tm_moves",) if from_layout(prof) else ())) if n not in found]
     # keep what `extract` added to a table (items.fields, teachableLearnset, evidence) that a fresh find lacks
     prof.rom_tables = {**prof.rom_tables, **{n: _merge_table(prof.rom_tables.get(n), t) for n, t in found.items()}}
+    from pipeline.rom.fishing_task import record_fishing
+    no_fishing = record_fishing(prof, rom)
     save_profile(prof)
+    if no_fishing:
+        print(f"fishing messages (sFirstTextPrinter, gTasks) pending: {no_fishing}", file=sys.stderr)
     for name, t in found.items():
         named = f" ({t['named']} named)" if "named" in t else ""
         print(f"{name}: addr {t['addr']} stride {t['stride']} count {t['count']}{named}")
@@ -369,6 +373,21 @@ def cmd_ui(args: argparse.Namespace) -> int:
                      dist=dist)
     print(f"overlay: http://127.0.0.1:{args.port}/overlay")
     uvicorn.run(app, host="127.0.0.1", port=args.port)
+    return 0
+
+
+def cmd_short(args: argparse.Namespace) -> int:
+    from pipeline.shorts.build import ShortError, make_short, parse_time
+
+    try:
+        project = make_short(args.rom_id, args.run_id, args.recording, parse_time(args.start), args.length, args.name,
+                             hook=args.hook, out=args.out, offset=args.offset)
+    except ShortError as e:
+        print(f"refused: {e}", file=sys.stderr)
+        return 2
+    print(f"project: {project}")
+    print(f'check:   hyperframes check "{project}"')
+    print(f'render:  hyperframes render "{project}" -o "{project / "renders" / args.name}.mp4"')
     return 0
 
 
@@ -448,14 +467,26 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--reason", required=True, help="why; written to the run's recovery event")
     p.set_defaults(func=cmd_recover)
 
-    p = sub.add_parser("ui", help="serve the stream overlay (OBS browser source) for a run, live or as a replay")
+    p = sub.add_parser("ui", help="serve the video overlay (OBS browser source) for a run, live or as a replay")
     p.add_argument("rom_id")
     p.add_argument("run_id")
     p.add_argument("--port", type=int, default=8765)
     p.add_argument("--replay", action="store_true", help="replay the finished log instead of tailing it live")
     p.add_argument("--speed", type=float, default=10, help="replay speed-up (gaps capped at 5 s)")
-    p.add_argument("--auto-stop", action="store_true", help="stop the OBS stream 45 s after an end card (live only)")
+    p.add_argument("--auto-stop", action="store_true", help="stop the OBS recording 45 s after an end card (live only)")
     p.set_defaults(func=cmd_ui)
+
+    p = sub.add_parser("short", help="cut one moment of a recording into a HyperFrames project for a YouTube Short")
+    p.add_argument("rom_id")
+    p.add_argument("run_id")
+    p.add_argument("recording", type=Path, help="the 1920x1080 OBS recording (only read)")
+    p.add_argument("--start", required=True, help="where the clip starts in the recording: SS, MM:SS or H:MM:SS")
+    p.add_argument("--length", type=float, required=True, help="seconds, at most 180")
+    p.add_argument("--name", required=True, help="project folder name: letters, digits, - and _")
+    p.add_argument("--hook", help="headline, at most 48 characters (default: from what happens in the clip)")
+    p.add_argument("--out", type=Path, help="folder for the project (default: projects/ beside the recording's folder)")
+    p.add_argument("--offset", type=float, default=0.0, help="seconds to show the overlay later (negative: earlier)")
+    p.set_defaults(func=cmd_short)
 
     p = sub.add_parser("check-log", help="is the run's event log complete for the comic writer? (exit 1 on gaps)")
     p.add_argument("rom_id", nargs="?", default=None, help="needed only when several ROMs have this run id")

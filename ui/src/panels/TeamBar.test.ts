@@ -21,4 +21,11 @@ test("null HP: no bar, no text, not fainted; 0 HP: fainted", () => {
   expect(moss.classList.contains("fainted")).toBe(false);
 
   expect(kelp.classList.contains("fainted")).toBe(true);
+  expect(kelp.textContent).toContain("dead");
+  expect(kelp.textContent).not.toContain("0/40");
+});
+
+test("two members with the same nickname both show", () => {
+  const { container } = render(TeamBar, { team: [mon("Moss", 30, 40), mon("Moss", 10, 40)] });
+  expect(container.querySelectorAll(".slot:not(.empty)")).toHaveLength(2);
 });

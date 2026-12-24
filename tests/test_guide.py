@@ -194,6 +194,25 @@ def test_briefing_follows_the_options():
         {"encounters": {"exempt_maps": {"0.57": "Scuba Safari"}}})
 
 
+def test_briefing_for_a_run_without_items_in_battle():
+    allowed, off = _text(), _text({"battle": {"items_allowed": False}})
+    order = 'battle_turn({"item":'
+    lines = ("No items in battle", "`catch` in a wild battle", "held items given beforehand",
+             "bag items before and after a fight", "before each trainer or boss: full HP and PP", "Collect items to prepare with")
+    for want in lines:
+        assert want in off and want not in allowed, want
+    assert order in allowed and order not in off
+
+
+def test_briefing_says_whether_foe_trainers_use_items():
+    theirs, none = "Foe trainers may use theirs", "Foe trainers use no bag items"
+    off = _text({"battle": {"items_allowed": False}})
+    assert theirs in off and none not in off and none not in _text()
+    for ours in (True, False):
+        t = _text({"battle": {"items_allowed": ours, "trainer_items": False}})
+        assert none in t and theirs not in t
+
+
 def test_briefing_without_a_run_uses_the_defaults(monkeypatch):
     from pipeline.run import context
     monkeypatch.setattr(context, "active_run", lambda: None)
@@ -296,6 +315,15 @@ def test_instructions_fit_the_target(monkeypatch, tmp_path):
     assert theme in text and len(text) <= 12_000, len(text)
 
 
+def test_instructions_fit_the_target_without_items_in_battle(monkeypatch, tmp_path):
+    from pipeline.run import context
+    theme = "Greek mythology: gods, titans, heroes, monsters and places"
+    (tmp_path / "rules.yaml").write_text(f'nicknames:\n  theme: "{theme}"\nbattle:\n  items_allowed: false\n')
+    monkeypatch.setattr(context, "active_run", lambda: context.RunRef("rom", "r1", tmp_path))
+    text = guide.instructions()
+    assert theme in text and "No items in battle" in text and len(text) <= 12_000, len(text)
+
+
 def test_guide_names_no_one_hack():
     text = (guide.instructions() + str(guide.TOPICS)).lower()
     for word in ("seaglass", "mossdeep", "steven", "littleroot", "petalburg", "model 1"):
@@ -388,4 +416,4 @@ def test_removed_running_habit_leaves_set_running_in_the_field_details():
 
 
 def test_habits_ask_for_an_episode_goodbye():
-    assert any("badge" in h and "`narrate`" in h and "next stream" in h for h in guide.HABITS)
+    assert any("badge" in h and "`narrate`" in h and "next episode" in h for h in guide.HABITS)

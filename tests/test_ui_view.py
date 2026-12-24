@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+from pipeline.run.context import story_title
 from pipeline.ui.view import apply, new_view, species_lookup, with_state
 
 FIX = Path(__file__).parent / "fixtures" / "ui"
@@ -30,6 +31,14 @@ def replay(evs=None):
 def test_new_view_header_from_run_json():
     head = fresh()["header"]
     assert (head["story"], head["attempt"], head["episode"]) == ("testsea", 2, 1)
+
+
+def test_header_story_is_title_with_id_fallback(tmp_path):
+    run = json.loads((RUN / "run.json").read_text())
+    (tmp_path / "stories.yaml").write_text("stories:\n  - id: testsea\n    title: The Sea Road Story\n")
+    assert new_view(run, SP, story_title(tmp_path, "testsea"))["header"]["story"] == "The Sea Road Story"
+    assert new_view(run, SP, story_title(tmp_path, "other"))["header"]["story"] == "testsea"
+    assert new_view(run, SP, story_title(tmp_path / "none", "testsea"))["header"]["story"] == "testsea"
 
 
 def test_stream_unsafe_event_dropped():
@@ -66,7 +75,7 @@ def test_goal_shows_only_worth_showing_tools():
 
 def test_goal_never_shows_a_map_id():
     view = apply(fresh(), ev("goal_start", {"tool": "travel_to", "args": {"target": "16.4"}}), SP)
-    assert view["header"]["goal"] == "travel to"
+    assert view["header"]["goal"] is None  # "travel to" alone says nothing
 
 
 def test_team_from_party_change_then_decision_hp():
@@ -95,12 +104,36 @@ def test_feed_keeps_narration_reasoned_decisions_and_milestones():
     assert view["feed"] == []
 
     feed = replay()["feed"]
-    assert feed[0] == {"id": "e000002", "kind": "narration", "text": "A fresh start by the sea.", "mood": "hopeful"}
+    assert feed[0] == {"id": "e000002", "kind": "narration", "text": "A fresh start by the sea.", "mood": "hopeful",
+                       "mon": None}
     texts = [f["text"] for f in feed]
     assert "learn move: Water Gun beats Tackle" in texts
     assert not any("Tackle to weaken" in t for t in texts)
     assert "Caught Gust the Zigzagoon" in texts
     assert {"catch", "badge", "death", "narration", "decision"} <= {f["kind"] for f in feed}
+
+
+def test_feed_mon_on_death_and_catch_with_species_name_fallback():
+    icon = "/sprites/icons/mudkip/icon-0.png"
+    for kind in ("death", "catch"):
+        for nick, shown in (("Pebble", "Pebble"), (None, "Mudkip")):
+            view = apply(fresh(), ev(kind, {"species": 258, "nickname": nick}), SP)
+            assert view["feed"][-1]["mon"] == {"nickname": shown, "species": "Mudkip", "icon": icon}
+
+
+def test_feed_mon_on_evolution_is_the_new_species():
+    data = {"decision": "allow", "from": "Mudkip", "to": "Treecko", "to_species": 252, "personality": 1001}
+    mon = {"species": "Treecko", "icon": "/sprites/icons/treecko/icon-0.png"}
+    item = apply(fresh(), ev("evolution", data), SP)["feed"][-1]  # nickname not known yet
+    assert item["text"] == "Mudkip evolved into Treecko" and item["mon"] == {"nickname": "Treecko", **mon}
+    item = apply(replay(events()[:3]), ev("evolution", data), SP)["feed"][-1]  # the party names it
+    assert item["mon"] == {"nickname": "Pebble", **mon}
+
+
+def test_cancelled_or_unnamed_evolution_makes_no_feed_item():
+    data = {"from": "Mudkip", "to": "Treecko", "to_species": 252}
+    for change in ({"decision": "cancel"}, {"from": None}, {"to": None}):
+        assert apply(fresh(), ev("evolution", {**data, **change}), SP)["feed"] == []
 
 
 def test_feed_caps_at_30():
@@ -162,3 +195,40 @@ def test_state_before_a_map_loads_keeps_no_area():
     state = {"map": [0, 0], "pos": [0, 0], "area_name": "Seaside Town"}
     assert with_state(fresh(), state, SP)["header"]["area"] is None
     assert with_state(fresh(), {**state, "pos": [3, 4]}, SP)["header"]["area"] == "Seaside Town"
+
+
+def fallen():
+    """Pebble (12/41, paralysed) and Gust, then Pebble dies."""
+    view = replay(events()[:9])
+    assert [m["hp"] for m in view["team"]][0] == 12
+    return apply(view, ev("death", {"personality": 1001, "species": 258, "nickname": "Pebble"}, i=50), SP)
+
+
+def hps(view):
+    return {m["nickname"]: m["hp"] for m in view["team"]}
+
+
+def test_death_sets_hp_to_zero_at_once():
+    view = fallen()
+    assert view["team"][0]["nickname"] == "Pebble" and view["team"][0]["hp"] == 0 and view["team"][0]["status"] is None
+    assert hps(view)["Gust"] != 0
+
+
+def test_the_dead_stay_dead_through_later_snapshots():
+    snapshot = events()[8]  # a decision whose party still has Pebble at 12/41
+    battle = ev("battle_start", {"party": [{"personality": 1001, "level": 6, "hp": 41, "max_hp": 41}]}, i=51)
+    for view in (apply(fallen(), snapshot, SP), apply(fallen(), battle, SP),
+                 with_state(fallen(), json.loads((RUN / "state.json").read_text()), SP)):
+        assert hps(view)["Pebble"] == 0 and hps(view)["Gust"] != 0
+
+
+def test_recovery_clears_the_dead():
+    view = apply(fallen(), ev("recovery", {"reason": "test", "state": "a"}, i=51), SP)
+    assert hps(apply(view, events()[8], SP))["Pebble"] == 12
+
+
+def test_goal_leaves_out_a_buildings_door():
+    for target, shown in (("Seaside Town: building (door at 32,14)", "travel to Seaside Town"),
+                          ("building (door at 32,14)", None)):
+        view = apply(fresh(), ev("goal_start", {"tool": "travel_to", "args": {"place": target}}), SP)
+        assert view["header"]["goal"] == shown

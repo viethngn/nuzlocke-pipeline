@@ -55,6 +55,40 @@ SUCCESSOR = {
     # exp193 :5607 "lost against <trainer>": exp1152 BattleScript_LocalBattleLost (:4180-4205) prints no such line
     "STRINGID_PLAYERLOSTTOENEMYTRAINER": None,
 }
+# (phrase kind, value) -> the ids that print it (exp193 and hns src/battle_message.c: the weather, terrain and overworld
+# weather id tables; data/battle_scripts_1.s). A name an engine lacks is skipped
+FIELD_LINES = {k: tuple(f"STRINGID_{n}" for n in names.split()) for k, names in {
+    ("weather_start", "rain"): "STARTEDTORAIN DOWNPOURSTARTED PKMNMADEITRAIN",
+    ("weather_start", "sun"): "SUNLIGHTGOTBRIGHT PKMNSXINTENSIFIEDSUN",
+    ("weather_start", "sand"): "SANDSTORMBREWED PKMNSXWHIPPEDUPSANDSTORM ASANDSTORMKICKEDUP",
+    ("weather_start", "hail"): "STARTEDHAIL SNOWWARNINGHAIL",
+    ("weather_start", "snow"): "STARTEDSNOW SNOWWARNINGSNOW",
+    ("weather_start", "harsh_sun"): "EXTREMELYHARSHSUNLIGHT",
+    ("weather_start", "heavy_rain"): "HEAVYRAIN",
+    ("weather_start", "strong_winds"): "MYSTERIOUSAIRCURRENT",
+    ("weather_continue", "rain"): "RAINCONTINUES DOWNPOURCONTINUES ITISRAINING",
+    ("weather_continue", "sun"): "SUNLIGHTSTRONG SUNLIGHTISHARSH",
+    ("weather_continue", "sand"): "SANDSTORMRAGES SANDSTORMISRAGING",
+    ("weather_continue", "hail"): "HAILCONTINUES ITISHAILING",
+    ("weather_continue", "snow"): "SNOWCONTINUES ITISSNOWING",
+    ("weather_suppressed", None): "AIRLOCKACTIVATES",
+    ("weather_end", "rain"): "RAINSTOPPED",
+    ("weather_end", "sun"): "SUNLIGHTFADED",
+    ("weather_end", "sand"): "SANDSTORMSUBSIDED",
+    ("weather_end", "hail"): "HAILSTOPPED",
+    ("weather_end", "snow"): "SNOWSTOPPED",
+    ("weather_end", "harsh_sun"): "EXTREMESUNLIGHTFADED",
+    ("weather_end", "heavy_rain"): "HEAVYRAINLIFTED",
+    ("weather_end", "strong_winds"): "STRONGWINDSDISSIPATED",
+    ("terrain_start", "electric"): "TERRAINBECOMESELECTRIC",
+    ("terrain_start", "grassy"): "TERRAINBECOMESGRASSY",
+    ("terrain_start", "misty"): "TERRAINBECOMESMISTY",
+    ("terrain_start", "psychic"): "TERRAINBECOMESPSYCHIC",
+    ("terrain_end", "electric"): "ELECTRICTERRAINENDS",
+    ("terrain_end", "grassy"): "GRASSYTERRAINENDS",
+    ("terrain_end", "misty"): "MISTYTERRAINENDS",
+    ("terrain_end", "psychic"): "PSYCHICTERRAINENDS",
+}.items()}
 # `other` keys: the reader's pool string whose placeholders are exactly these, in order (1.9.3
 # sText_Trainer1WantsToBattle, sText_TwoTrainersWantToBattle); kept only when one pool string has them
 NAMED = {"trainer_intro": ("B_TRAINER1_CLASS", "B_TRAINER1_NAME"),
@@ -211,12 +245,23 @@ def _pool_strings(rom, reader: int, skip: set[int], placeholders: dict[int, str]
     return out
 
 
+def _phrases() -> dict:
+    """phrase_check key -> the field or condition phrase, of every one that has a `rom` fragment."""
+    from pipeline.battle import condition_phrases as cp
+    from pipeline.battle.field import PHRASES
+    return {f"field.{p.kind}.{p.match}": p for p in PHRASES if p.rom} | \
+        {f"conditions.{p.name}.{p.match}": p for p in cp.ALL if p.rom}
+
+
+def _fold(s: str) -> str:
+    """As the live trackers read a line: lowercase, any line, scroll or page break one space."""
+    return " ".join(s.replace("\\l", " ").replace("\\p", " ").lower().split())
+
+
 def _fragments() -> dict[str, str]:
     """phrase_check key -> the `rom` fragment (\\n a line break) of every hand phrase that has one."""
     from pipeline.battle import condition_phrases as cp
-    from pipeline.battle.field import PHRASES
-    frags = {f"field.{p.kind}.{p.match}": p.rom for p in PHRASES if p.rom}
-    frags |= {f"conditions.{p.name}.{p.match}": p.rom for p in cp.ALL if p.rom}
+    frags = {k: p.rom for k, p in _phrases().items()}
     for kind, rows in (("switch_in", cp.SWITCH_IN), ("switch_out", cp.SWITCH_OUT)):
         frags |= {f"conditions.{kind}.{m}": r for m, _, r in rows if r}
     frags |= {f"conditions.dragged_in.{cp.DRAGGED_IN[0]}": cp.DRAGGED_IN[1], "loaf": cp.LOAF[1],
@@ -231,6 +276,16 @@ def _in_rom(data: bytes, frag: str) -> int | None:
     except ValueError:
         return None
     return 0x08000000 + o if o >= 0 else None
+
+
+def _reworded(p, ids: dict, table: dict) -> bool:
+    """Every line this ROM prints for field phrase `p`'s event (any value for None) is one the tracker reads as that
+    event by another phrase: `p` is a wording the ROM does not use, not a change that can go unseen."""
+    from pipeline.battle.field import PHRASES
+    lines = [(v, _fold(table[ids[n]])) for (kind, v), names in FIELD_LINES.items()
+             if kind == p.kind and p.value in (None, v) for n in names if ids.get(n) in table]
+    return bool(lines) and all(any((q.kind, q.value) == (p.kind, v) and all(w in s for w in (q.match, *q.also))
+                                   for q in PHRASES) for v, s in lines)
 
 
 def read_battle_text(rom, profile=None) -> dict:
@@ -268,15 +323,23 @@ def read_battle_text(rom, profile=None) -> dict:
         if len(hits) == 1:
             other[key] = {"addr": f"0x{hits[0]:08X}", "template": pool.pop(hits[0])}
     other |= {f"pool.0x{a:08X}": {"addr": f"0x{a:08X}", "template": s} for a, s in sorted(pool.items())}
-    # a fragment's \n stands for any break: a build may break its line with 0xFA or 0xFB
-    flat = [s.replace("\\l", "\n").replace("\\p", "\n")
-            for s in list(table.values()) + [o["template"] for o in other.values()]]
-    check = {k: any(f in s for s in flat) for k, f in frags.items()}
+    # a build breaks its lines anywhere, or not at all (1.15.2 wraps them when it prints: Heart & Soul stores spaces)
+    lines, rows = [_fold(s) for s in list(table.values()) + [o["template"] for o in other.values()]], _phrases()
+    # confirmed: the fragment is in a line, or the words the tracker itself looks for are (the fragment's rest differs);
+    # never by a line whose words make the tracker reject it
+    check = {k: any((_fold(f) in s or k in rows and all(w in s for w in (rows[k].match, *rows[k].also)))
+                    and not any(w in s for w in getattr(rows.get(k), "not_", ())) for s in lines)
+             for k, f in frags.items()}
     if vanilla:
-        # vanilla CAPS its names ("SAFEGUARD") and the live matcher lowercases; pret's table holds every field message
-        # (weather, screens) a vanilla build prints, so a field phrase it lacks is absent (None), not worded otherwise
-        low = [s.lower() for s in flat]
-        check = {k: ok or any(frags[k].lower() in s for s in low) or (None if k.startswith("field.") else False)
+        # pret's table holds every field message (weather, screens) a vanilla build prints, so a field phrase it lacks
+        # is absent (None), not worded otherwise
+        check = {k: ok or (None if k.startswith("field.") else False) for k, ok in check.items()}
+    else:
+        # a wording the ROM replaced by one the tracker reads too is absent as well, unless its bytes are elsewhere in
+        # the ROM (Seaglass's "The terrain returned to normal!"): something outside the table may print those
+        data = rom.bytes_at(0x08000000, len(rom))
+        check = {k: None if ok is False and k.startswith("field.") and _reworded(rows[k], ids, table)
+                 and _in_rom(data, frags[k]) is None and _in_rom(data, frags[k].replace("\n", " ")) is None else ok
                  for k, ok in check.items()}
     return {"table": {"addr": f"0x{t:08X}", "start": start, "count": count},
             "strings": strings, "other": other,
@@ -305,7 +368,9 @@ def step_battle_text(ctx) -> None:
     data = ctx.rom.bytes_at(0x08000000, len(ctx.rom))
     frags = _fragments()
     for key, ok in out["phrase_check"].items():
-        if not ok:
+        if ok is None and out["table"] and ctx.profile.layout != "vanilla":
+            ctx.report.note(f"phrase {key}: this ROM words it otherwise, in lines the field tracker reads")
+        elif not ok:
             where = _in_rom(data, frags[key])
             ctx.report.note(f"phrase {key} {frags[key]!r} is in no battle string of this ROM"
                             + (f"; its bytes are at 0x{where:08X}, outside the battle strings" if where

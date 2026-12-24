@@ -886,3 +886,49 @@ def test_an_evolution_after_a_win_names_the_prompt_and_counts_the_battle():   # 
         assert (r["status"], r["reason"], r["battles"]) == ("interrupted", "evolution", 1)
         assert says in r["hint"] and 'battle_turn({"evolution": "allow"})' in r["hint"] and '{"evolution": "cancel"}' in r["hint"]
         assert {x: r[x] for x in extra} == extra
+
+
+def test_a_trainer_battle_with_the_other_intro_wording_stops_the_grind():
+    for hint, stops in (("You are challenged by Lass Ann!", True), ("You are challenged by Lass Ann and Sailor Ned!", True),
+                        ("You encountered a wild Kelpie!", False)):
+        g = Sim([mon(1)])
+        turn = g.battle_turn
+        g.battle_turn = lambda a, turn=turn, hint=hint: turn(a) | ({"hint": hint} if a.get("advance") else {})
+        r = g.grind(move=2, target_level=12, cap=15)
+        assert (r["reason"] == "trainer_battle") is stops, (hint, r)
+        assert ("move" in g.names()) is not stops
+
+
+class OwnMode(Logged):
+    """A game with its own Nuzlocke mode: ``falls`` faints in battle ``falls_in``, which is won, and leaves the party."""
+    falls, falls_in = None, 1
+
+    def battle_turn(self, action):
+        r = super().battle_turn(action)
+        if r["reason"] == "battle_won" and self.no == self.falls_in:
+            self.party = [m for m in self.party if m.personality != self.falls]
+        return r
+
+
+def test_a_member_the_game_boxed_after_a_battle_stops_grind():
+    for falls_in, max_battles in ((1, 5), (2, 5), (2, 2)):                  # also when the budget ends with it
+        g = OwnMode([mon(1, level=9, exp=729), mon(2, nick="Gone"), mon(3)], gain=10)
+        g.falls, g.falls_in = 2, falls_in
+        r = g.grind(move=2, target_level=12, cap=15, max_battles=max_battles)
+        assert (r["status"], r["reason"], r["battles"]) == ("interrupted", "fainted_member", falls_in)
+        assert "Gone" in r["hint"] and "nothing to bury" in r["hint"]
+        assert g.names().count("find_encounter") == falls_in
+        assert [e["type"] for e in r["new_events"]].count("battle_end") == falls_in
+
+
+def test_the_lead_the_game_boxed_stops_grind_and_its_move_slot_is_never_used_by_the_next():
+    g = OwnMode([mon(1, level=9, exp=729, nick="Lead"), mon(2, level=9, exp=729, moves=(10, 52, 10))], gain=10)
+    g.falls = 1
+    r = g.grind(move=2, target_level=12, cap=15)
+    assert (r["status"], r["reason"], r["battles"], r["lead"]["name"]) == ("interrupted", "fainted_member", 1, "Lead")
+    assert "Lead left the party" in r["hint"] and g.names().count("find_encounter") == 1
+    assert sum("move" in a for a in g.actions()) == 2 and g.party[0].pp == [40, 35, 25, 0]
+    # the target already reached by the new lead is no "done" either
+    g = OwnMode([mon(1, level=9, exp=729), mon(2, level=30)], gain=10)
+    g.falls = 1
+    assert g.grind(move=2, target_level=12, cap=40)["reason"] == "fainted_member"

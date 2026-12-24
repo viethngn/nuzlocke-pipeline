@@ -62,7 +62,8 @@ def test_valid_order_is_written_confirmed_and_extract_reruns(tmp_path, isolated)
     assert story_order.phase_story_order(c) is True
     ao = load_profile(ROM_ID).area_order
     assert ao["order"] == order and ao["confirmed"] is True and ao["by"] == "agent"
-    sent = Path(ao["evidence"]).read_text()
+    assert not Path(ao["evidence"]).is_absolute()           # the profile is committed: no home path
+    sent = (tmp_path / "roms" / ROM_ID / "onboarding" / "calls" / Path(ao["evidence"]).name).read_text()
     assert "walkthrough.md" in sent and "ROUTE 101" in sent and "0.16" in sent and "line 3" in sent
     assert isolated == [(ROM_ID, None)]
 

@@ -5311,3 +5311,306 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** title screen and new-game intro showed a town name before any game was loaded; the other rules were found in the OBS test.
 - **Cost if wrong / revisit when:** a hack that lets the player stand on tile 0,0 of map 0.0 would hide the area there (a `shortcut:` in view.py).
 - **Refs:** pipeline/ui/view.py, docs/streaming.md
+
+### D-587 · 2026-12-24 · rom:pokemon-hns-79ee6df0: live onboarding with `--auto`; the hand-made profile is moved aside
+- **By:** user (go-ahead to onboard live), claude (how)
+- **Scope:** rom:pokemon-hns-79ee6df0
+- **Decision:** `roms/pokemon-hns-79ee6df0/profile.json` (made by hand in the 1.15.2 slice) was removed so that `nuz onboard --auto` accepts the ROM; its static phase wrote it again from the ROM. `engine_patch.json`, `anchors.json` and `guide.sym` stay in place, the static phase needs them.
+- **Why:** `--auto` refuses a ROM dir whose profile it did not write (D-513), and its message names this way out.
+- **Cost if wrong / revisit when:** a hand-set fact that lived only in the old profile would be lost; compare with git before the new profile is committed.
+- **Refs:** pipeline/autoboard/driver.py, D-513, D-520.
+
+### D-588 · 2026-12-24 · The onboarding intro needs a Pokémon and a save, not Poké Balls
+- **By:** claude (from the first live Heart & Soul `--auto` run)
+- **Scope:** milestone M6, general
+- **Decision:** the intro prompt no longer asks for a Poké Ball. The brief says `stuck` is only for what cannot be done, and that a question needing balls means playing on until the game gives or sells some.
+- **Why:** the intro runs before anything is discovered, so `dev_give_item` is always refused there. On Heart & Soul the first balls come after a long errand (two routes and a rival battle), and the agent stopped as stuck. No first-pass discover step (position to dialogue, field menus) needs balls; `battle_bag`, `bag` and `mart` do, and they run from the doctor loop, when the walk tools can read the game.
+- **Cost if wrong / revisit when:** on a ROM that gives balls at once this only moves the pickup later. If the agent still stops at the ball question, give the errand its own phase.
+- **Refs:** pipeline/autoboard/live.py (INTRO), pipeline/autoboard/brief.md, D-507, D-550.
+
+### D-589 · 2026-12-24 · `nuz sprites` on expansion 1.15.2: smol pics, plain palettes, offsets from the layout
+- **By:** claude
+- **Scope:** engine expansion 1.15.x, rom:pokemon-hns-79ee6df0
+- **Decision:** `decompress_at` picks LZ77 or smol by the header's mode nibble, as the engine's `DecompressDataWithHeaderWram` does. On a `from_layout` ROM, palettes are 16 plain colours, and the species, item and trainer pic offsets come from the layout plus the ROM's engine patch. The trainer pic table is still found by structure; its recorded address is the first entry's `frontPic`. A smol bitstream may end before the last symbol's state bits. 1.9.3 ROMs keep their finders and output.
+- **Why:** 1.15.2 stores pics as `.4bpp.smol` and palettes as raw `.gbapal`. Heart & Soul adds a field to `SpeciesInfo` that moves the icon and female fields by 4, and 11 of its 210 trainer pics end without the last state bits.
+- **Cost if wrong / revisit when:** a hack that changes these structs without an engine patch gets wrong sprites; an expansion version between 1.9.3 and 1.15.2 needs its palette format checked.
+- **Refs:** pipeline/rom/sprites/, scripts/gen_engine_data.py, roms/pokemon-hns-79ee6df0/engine_patch.json.
+
+### D-590 · 2026-12-24 · Guide text for a run with no items in battle
+- **By:** user (the rule: no item in battle; held items, and items before or after a fight, are fine; prepare more carefully and collect items), claude (wording)
+- **Scope:** general
+- **Decision:** with `battle.items_allowed: false` the briefing says what is still fine (`catch`, held items, items outside battle), that only moves, abilities and held items heal mid-fight, and to prepare before each trainer and collect items. The strategy lines are worded to hold under both settings. To stay inside the 12,000-character instructions budget, a few lines said elsewhere were trimmed; "Set is the game's own option" is now a first-time setup step only.
+- **Why:** the engine already refused the item, but the guide still told the player to keep potions for a boss fight.
+- **Alternatives:** a separate strategy topic per rule set (more text to keep in step).
+- **Cost if wrong / revisit when:** such a run has about 90 characters of budget left for a longer naming theme.
+- **Refs:** pipeline/guide.py.
+
+### D-591 · 2026-12-24 · Discovery finds the save pointer, party count and enemy party by what the ROM's code names
+- **By:** claude (from the live Heart & Soul onboarding)
+- **Scope:** general, engine expansion 1.15.x
+- **Decision:** (1) `gSaveBlock2Ptr` is tried at `gSaveBlock1Ptr` +4, then -4; the one whose name matches is kept. (2) With no count at party-3, the party is the valid struct with the most ROM literals (at least 1.5 times the next), and the count is a byte that a ROM function writes while naming only it and the party. (3) `gEnemyParty` also goes by ROM literals, no longer by distance from the party. Without a clear winner the step stays pending.
+- **Why:** 1.15.2 links these variables apart. +4 is `gPokemonStoragePtr` there, and the distance rule had recorded a stale struct as the enemy party.
+- **Alternatives:** any byte that shares a literal pool with the party (other battle variables share more pools than the count does); `guide.sym` (8 bytes off here, and a hint only, D-545).
+- **Cost if wrong / revisit when:** a build that inlines the counting function stays pending; `gEnemyParty` needs `gPlayerParty` first.
+- **Refs:** pipeline/rom/discover/m1.py, core.py, D-545.
+
+### D-592 · 2026-12-24 · Onboarding: nothing found is pending, a failed prerequisite ends the pass, flag ids come from engine data
+- **By:** claude (from the live Heart & Soul onboarding)
+- **Scope:** milestone M6, general
+- **Decision:** `party`, `saveblock2` and `battle` report pending with a reason when they find nothing. A doctor pass ends when `party` or `saveblock2` fails, and no agent call is spent on the steps after it. `flag_signature` takes the "Pokémon received" and badge flags from the engine data plus the ROM's patch on ROMs with their own engine files.
+- **Why:** "done" hid the failure, and about 15 agent calls went to steps that could not work. Only the vanilla seed filled the profile keys the signature read.
+- **Cost if wrong / revisit when:** a step that needs neither prerequisite waits too. One set flag is a weak signature (800 matches on Heart & Soul), so the agent still has to pick up an item ball.
+- **Refs:** pipeline/autoboard/driver.py, live.py, pipeline/rom/discover/runner.py.
+
+### D-593 · 2026-12-24 · Discovery ranks look-alike RAM structs by how often the ROM's code names them
+- **By:** claude (from the live Heart & Soul onboarding)
+- **Scope:** general
+- **Decision:** `gMain` is the match with a clear lead in ROM literals, otherwise pending, and a match with fewer literals than the recorded address never replaces it. Without a ROM the closest-to-vanilla rule stays. A `gPlayerAvatar` tie uses the same count, then the old position rule. Several player-object candidates are settled by the one that has a well-formed 16-slot array around it.
+- **Why:** a second `battle` run replaced the right `gMain` with a struct the code never names, and with it the overworld and battle signatures. The player's own object read 4 bytes late also passed as a player.
+- **Cost if wrong / revisit when:** a tie now needs a re-run instead of giving a guess.
+- **Refs:** pipeline/rom/discover/m1.py, map.py, field_menus.py, D-591.
+
+### D-594 · 2026-12-24 · Discovery takes engine-dependent sizes and formats from the profile's engine layout
+- **By:** claude
+- **Scope:** engine expansion 1.15.x
+- **Decision:** the packed heap header (allocated bit, 18-bit size), the `BagPosition` size (8 + 4 x pockets), and the flags array's size and offset come from the engine layout. The flags offset is taken only when it is among the signature matches; then no item pickup is asked.
+- **Why:** 1.15.2 packs a source location into the heap header; Heart & Soul has 6 pockets and 304 flag bytes, and its early-save signature fits 172 places.
+- **Cost if wrong / revisit when:** a wrong layout or engine patch would mislead these steps; an older engine that adopts the packed header is still read the old way.
+- **Refs:** pipeline/rom/discover/naming_screen.py, battle.py, mart.py, flags.py, D-592.
+
+### D-595 · 2026-12-24 · Discovery accepts what 1.15.2 changes in memory order, leftovers and wording
+- **By:** claude
+- **Scope:** engine expansion 1.15.x, rom:pokemon-hns-79ee6df0
+- **Decision:** a removed object (inactive, graphicsId 0, leftover id and coordinates) is a valid slot. The start-menu list falls back to "ends with EXIT" when no literal names it. The PC area byte is found by what it does (0 in the box, 2 on the title, 1 in the party list), with the byte before the position preferred. The learn-move and nickname prompts are matched by the ROM's extracted strings, Emerald's as fallback.
+- **Why:** the linker moves statics and drops their literals, 1.15.2 clears only part of a removed object, and Heart & Soul rewords its prompts.
+- **Cost if wrong / revisit when:** the slot check is slightly looser on every ROM (the array must still be unique); the PC step takes four more memory snapshots.
+- **Refs:** pipeline/rom/discover/map.py, field_menus.py, pc_storage.py, learn_move.py.
+
+### D-596 · 2026-12-24 · The onboarding brief: the screen a question is about stays open
+- **By:** claude (from the live Heart & Soul onboarding)
+- **Scope:** milestone M6, general
+- **Decision:** the brief says that a step asks several questions in a row, each to a fresh agent, and that the screen a question is about must still be open when it is answered.
+- **Why:** at "Is the bag showing the POKé BALLS pocket right now?" the agent looked, answered yes and closed the bag, following the rule to leave no menu open. The step then read an empty screen and found nothing.
+- **Cost if wrong / revisit when:** an agent may now leave a menu open that a question did not mean; the step then refuses and says so.
+- **Refs:** pipeline/autoboard/brief.md, pipeline/rom/discover/battle.py (step_bag).
+
+### D-597 · 2026-12-24 · Learn prompts are matched by the ROM's own strings, and a skip may have no stop question
+- **By:** claude (from the tests of the second discovery batch)
+- **Scope:** general, rom:pokemon-hns-79ee6df0
+- **Decision:** the learn code in battle, in the evolution scene and in the `battle_text_wait` discover step uses `texts.py` keys, with the old literals as fallback. After No it accepts either the stop question or "did not learn" at once. A is pressed only when the question it answers is open.
+- **Why:** Heart & Soul rewords the prompts and is built with `P_ASK_MOVE_CONFIRMATION FALSE`: declining a move ends there. The tools would have waited for a question that never comes. YES keeps its vanilla meaning.
+- **Cost if wrong / revisit when:** "did not learn" is still a fixed phrase; a hack that rewords it stops the skip with an error and no wrong press.
+- **Refs:** pipeline/battle/learn.py, actor.py, texts.py, pipeline/exec/items.py, pipeline/rom/discover/text_wait.py.
+
+### D-598 · 2026-12-24 · Battle and nurse texts outside the extracted strings accept a second wording
+- **By:** claude
+- **Scope:** general, rom:pokemon-hns-79ee6df0
+- **Decision:** extra rows for reworded weather, terrain, screen, hazard and Dig lines, a "You are challenged by" intro, and wider nurse wording. A nurse that asks nothing counts as a heal only when a hurt party is now healthy.
+- **Why:** the smallest change that leaves other ROMs' rules in place.
+- **Cost if wrong / revisit when:** the rows come from the hack's source, not from ROM bytes. Aurora Veil still reads as Safeguard: the text alone cannot tell them apart.
+- **Refs:** pipeline/battle/field.py, hits.py, condition_phrases.py, pipeline/exec/field.py.
+
+### D-599 · 2026-12-24 · `phrase_check` compares a phrase the way the live trackers read a line
+- **By:** claude
+- **Scope:** general
+- **Decision:** ignore case and read every line, scroll or page break as one space. A phrase is confirmed when its stored fragment, or the words the tracker searches for, are in a battle string.
+- **Why:** 1.15.2 stores its strings mostly unwrapped, so fragments with Seaglass's line breaks gave 71 false "missing" results on Heart & Soul.
+- **Cost if wrong / revisit when:** a ROM whose string table is not found still gets the byte-for-byte search.
+- **Refs:** pipeline/rom/extract/battle_text.py.
+
+### D-600 · 2026-12-24 · Naming buffer and party menu searches use the heap block and the party size
+- **By:** claude (from the live Heart & Soul onboarding)
+- **Scope:** general
+- **Decision:** the name buffer is the typed byte inside a live keyboard heap block, and field searches stop at that block's size. With one Pokémon the party cursor is the byte that moves by 7 (CANCEL) and SWITCH is not required; several hits for the submenu are settled by an allocated heap block plus the entry count after the 8 action ids.
+- **Why:** a second byte outside the keyboard changed with it. A one-Pokémon run had recorded a sprite's animation number as the party cursor and looked for an entry the menu does not have.
+- **Cost if wrong / revisit when:** a hack that resizes `actions[8]` stays pending on a tie.
+- **Refs:** pipeline/rom/discover/naming_screen.py, field_menus.py.
+
+### D-601 · 2026-12-24 · Prompt matching: names with "!" or "?", a silent nurse with an unread party, and rejected lines
+- **By:** claude (faults found by the tests of D-597 to D-599)
+- **Scope:** general; adds to D-597, D-598 and D-599
+- **Decision:** (1) a name placeholder accepts "!" or "?" inside a name or at its end, but not one followed by a space and more words. (2) After a nurse that asks nothing, a party that reads empty or shorter than before is `healed_unverified`, and nothing is saved. (3) A line that holds one of a phrase's `not_` words does not confirm that phrase.
+- **Why:** a Pokémon named "ZAP!" could not decline a move; an empty party read as "nobody is hurt"; "was identified!" confirmed another Foresight line. Heart & Soul has 44 of 183 phrases truly missing (113 before D-599).
+- **Cost if wrong / revisit when:** a nickname with "!" and a space in the middle is read as its last part.
+- **Refs:** pipeline/battle/texts.py, pipeline/exec/field.py, pipeline/rom/extract/battle_text.py.
+
+### D-602 · 2026-12-24 · The shop step compares the item name without case
+- **By:** claude (from the live Heart & Soul onboarding)
+- **Scope:** general, rom:pokemon-hns-79ee6df0
+- **Decision:** the `mart` discover step ignores case when it compares the price prompt's item with items.json, as `buy` already did. Quantity and price stay exact.
+- **Why:** Heart & Soul prints "POKé BALL" where its item table reads "Poké Ball" after decoding.
+- **Cost if wrong / revisit when:** none known; a name that differs by more than case is still refused.
+- **Refs:** pipeline/rom/discover/mart.py.
+
+### D-603 · 2026-12-24 · A tie for the doubles target cursor is settled by the picker's own code
+- **By:** claude (from the live Heart & Soul onboarding)
+- **Scope:** general
+- **Decision:** when several bytes follow the target picker, `battle_doubles` keeps the one that the picker controller's function loads as a ROM literal. If not exactly one is named, it stays pending.
+- **Why:** on expansion 1.15.2 a second byte moves with the cursor. The rule also picks the recorded address on Emerald and Seaglass.
+- **Cost if wrong / revisit when:** a build that reaches the cursor through a base address plus an offset would not name it and stays pending.
+- **Refs:** pipeline/rom/discover/doubles.py.
+
+### D-604 · 2026-12-24 · Heart & Soul live data committed; what stays unread
+- **By:** claude
+- **Scope:** rom:pokemon-hns-79ee6df0
+- **Decision:** the profile found by the live onboarding is committed with the extracted data and sprites. 62 of 64 tools are ready. Left open: the clock (no step, D-538), the run toggle (no `mechanics.run`), the egg hatch screen (no Egg early in the game).
+- **Why:** none of the three stops a run: encounters list day and night together, auto-run is a game option, and an Egg can be checked when one exists.
+- **Cost if wrong / revisit when:** at the first Egg of a run, look at the hatch screen by hand. `profile.verified` is still false: a person sets it.
+- **Refs:** roms/pokemon-hns-79ee6df0/.
+
+### D-605 · 2026-12-24 · Fishing on engines without `gTextPrinters` reads the fishing task and the live printers
+- **By:** claude (from the live Heart & Soul onboarding)
+- **Scope:** general, rom:pokemon-hns-79ee6df0
+- **Decision:** on an engine with listed text printers (expansion 1.15.2 on), `fish` reads the bite from the fishing task's step and the other messages from the printers in `sFirstTextPrinter`. `nuz tables` finds both in the ROM, all or nothing. Offsets and step numbers come from the generated engine layout. The cast window is 1500 polls (900 before).
+- **Why:** 1.15.2 has no printer array, and "Oh! A bite!" is drawn from the stack, so no printer ever holds it. A six-round Super Rod cast can show its last bite near frame 1390. Checked live with the Old Rod in both reel modes.
+- **Cost if wrong / revisit when:** a hack that rewords the four fishing texts or changes the steps leaves the entries pending; `fish` stays missing and onboarding stops at its doctor phase.
+- **Refs:** pipeline/exec/fishing.py, pipeline/rom/fishing_task.py, pipeline/cli.py, scripts/gen_engine_data.py.
+
+### D-606 · 2026-12-24 · The overlay header shows the story's title
+- **By:** claude
+- **Scope:** general
+- **Decision:** the header shows the `title` from the ROM's `stories.yaml`, else the story id. Its first line is 17 px (22 before), and a longer title ends in "…".
+- **Why:** viewers should read the story's name, not its id. A 23-character title was cut at 22 px and fits at 17 px (measured in the browser).
+- **Cost if wrong / revisit when:** titles over about 25 characters are cut.
+- **Refs:** pipeline/run/context.py, pipeline/ui/, ui/src/panels/Header.svelte.
+
+### D-607 · 2026-12-24 · Trainer settings chosen at New Game live in the run's rules
+- **By:** claude; user wanted the game's own settings supported without changing other games
+- **Scope:** general
+- **Decision:** two optional keys in `rules.yaml`, off by default. `battle.trainer_evs_by_badges` gives boss foes in `boss_info(vs_party=True)` the EV for the badges owned: HP, Speed, the higher attack and the higher defense, a tie going to the special side; with badges unread, the highest value. `battle.trainer_items: false` makes `boss_info`, `next_boss`, `battle_preview`, the trainer rows of a walk and the rules briefing say trainers use no bag items. A bad value in either key is refused.
+- **Why:** these are choices of a run, not of a ROM, and the ROM's trainer data does not hold them. Without them the matchup made bosses look weaker than they are. In battle the preview already works out a foe's EVs from its real stats.
+- **Cost if wrong / revisit when:** the EV follows the badges owned now, so a boss several badges ahead is still understated. Scaled trainer IVs and EVs on a trainer's own team sheet are not modelled.
+- **Refs:** pipeline/nuzlocke/rules.py, pipeline/battle/matchup.py, pipeline/nuzlocke/lookups.py.
+
+### D-608 · 2026-12-24 · A fallen Pokémon the game itself boxes is one death and needs no bury
+- **By:** claude (read from the source of a game with its own Nuzlocke mode)
+- **Scope:** general
+- **Decision:** a member that leaves the party as a battle ends, on a walk or while poisoned, and lies at 0 HP in a PC box, is logged dead once. A PC tool never makes a death. A party emptied this way is a white-out, and a Pokémon the game then puts in the party is neither a catch nor a casualty. `grind` stops when a member was removed. With no original member left, a battle is never read as won or, without the ball text, as a catch.
+- **Why:** the tools assumed the dead stay in the party until `bury`. That could miss a death, log a living boxed Pokémon as dead, and read a loss as a win or a catch. It is decided from the party, the boxes and the log, never from a ROM name, so runs without such a mode are unchanged.
+- **Cost if wrong / revisit when:** a box's HP is computed and can read low, so it counts only in those three cases. Not checked live yet. If the faint text is missed and the PC cannot be read when the whole party falls, the white-out is not logged.
+- **Refs:** pipeline/nuzlocke/engine.py, pipeline/run/recorder.py, pipeline/exec/grind.py, pipeline/battle/actor.py.
+
+### D-609 · 2026-12-24 · A weather wording the ROM replaced is absent, not a change that may go unseen
+- **By:** claude (Heart & Soul live test: every preview counted a sandstorm that was not there)
+- **Scope:** general
+- **Decision:** `phrase_check` writes null for a weather or terrain wording when the tracker reads every line the ROM prints for that event (by string id) and the old bytes are nowhere in the ROM; otherwise it stays false and the preview says it is uncertain. The tracker also reads the 1.15 lines for sun and terrain already up at battle start.
+- **Why:** false means "may happen unseen". Expansion 1.15 rewords eleven lines we already read, so every preview doubted the weather, KO texts counted hail and `grind` refused to begin.
+- **Cost if wrong / revisit when:** a hack prints weather from outside the string table. An event line whose id the engine lacks is skipped without a word.
+- **Refs:** pipeline/rom/extract/battle_text.py, pipeline/battle/field.py.
+
+### D-610 · 2026-12-24 · "The wild X" is a foe, byte 0x39 is a space, and a KO never starts at 0 HP
+- **By:** claude (same live test)
+- **Scope:** general; expansion 1.15
+- **Decision:** "the wild " is a foe prefix, but one of our nicknames that only reads like a prefix stays ours, and a name that fits both sides is unknown in the hit records. 0x39 (the non-breaking space 1.15 puts in names in battle text) decodes to a space and is never encoded; the sign arrows decode too. A KO first read at 0 HP takes the HP last read alive, marked inferred, or null. In a single battle that was lost, the unread faint of our last member is logged when a hit or move we read explains it (`basis: "hp"`).
+- **Why:** wild wins were logged as unknown, wild hits had no side, two-word moves and thrown balls were read as hits, and the last death had no cause.
+- **Cost if wrong / revisit when:** doubles losses with a skipped faint page stay as before.
+- **Refs:** pipeline/battle/conditions.py, hits.py, hits_doubles.py, actor.py, pipeline/rom/charmap.py.
+
+### D-611 · 2026-12-24 · `use_item` takes the need for a party slot from the ROM's item type
+- **By:** claude (same live test: the Rarecandy Box asked for a slot, then read as a desync)
+- **Scope:** general
+- **Decision:** an item with no party target needs no slot and reports the bag before and after; an unchanged bag is `used_unverified`. Rods are refused and point to `fish`. An item that starts a wild battle (Honey, found by its item data) goes through `find_encounter`'s check, with `confirm` as its way out. `nickname` waits for the field to unlock before it reports the state. A game that forces nicknames opens the keyboard with no question; only the tool texts changed.
+- **Why:** a tool must say what really happened, and a new way to start a battle must not skip the encounter rules.
+- **Cost if wrong / revisit when:** Honey is known by its description, so a hack that rewords it is missed. The Black and White Flutes still ask for a slot.
+- **Refs:** pipeline/exec/items.py, pipeline/exec/naming.py, pipeline/nuzlocke/engine.py.
+
+### D-612 · 2026-12-24 · A game's own refusal of a ball or battle item is reported in its words
+- **By:** claude (Heart & Soul live test: the game's Nuzlocke mode refused a ball and `catch` read a desync)
+- **Scope:** general
+- **Decision:** a bag still open 90 frames after USE with a new text that is no question is a refusal: `failed/refused_by_game` with the game's words, back at the action menu, nothing logged as thrown. It is never judged from the text alone. The rules engine is unchanged: where a game's own encounter list is stricter than ours (Eggs and shinies on Heart & Soul), the player's notes say so.
+- **Why:** 1.15 leaves "won't have any effect" in the buffer for items that work too, and a game's own rules can refuse what ours allow.
+- **Cost if wrong / revisit when:** at MID or SLOW text the refusal can still be printing, and the answer is then menu_desync with the bag open. A ball whose bag needs over about 130 frames to close would be called not used.
+- **Refs:** pipeline/battle/catch.py, use_item.py, doubles.py.
+
+### D-613 · 2026-12-24 · A sure critical hit is the row's own number, and a move that can kill its user warns
+- **By:** claude (same live test)
+- **Scope:** general
+- **Decision:** with a crit chance of 1 the min, max, expected and KO text are the crit's, for both sides; when a crit cannot happen `critMaxPct` equals `maxPct`. `self_damage_pct` is the most a use can cost its user (crit recoil, HP costs, sacrifice moves, a crash), `battle_preview` warns when it can faint the user, and `grind` stops on the same field.
+- **Why:** a foe's sure crit was understated, and a member at 3 HP got no warning for a 5 HP recoil.
+- **Cost if wrong / revisit when:** where the ROM's crit multiplier is not the calc's (Heart & Soul), `maxPct` is a loose upper bound, so our own KOs read too likely; percent moves (Super Fang) and Final Gambit are overstated on a crit.
+- **Refs:** pipeline/battle/preview.py, preview_conditions.py, pipeline/calc/calc.mjs.
+
+### D-614 · 2026-12-24 · A battler that moves or is hurt again survived the last hit
+- **By:** claude (same live test: Explosion's damage was given to the foe's Tackle)
+- **Scope:** general
+- **Decision:** such a hit never ends at 0 HP. A drop that cannot be split is null; one split by a page in between or by a known residual amount is marked inferred. The move menu's own text is not a battle page.
+- **Why:** with instant text a page is often read after the next drop. In 6000 simulated battles, wrong damage stated as fact fell from 1195 to 189 with late reads, and no KO or faint was lost.
+- **Cost if wrong / revisit when:** a recoil read late can still take a later KO's damage.
+- **Refs:** pipeline/battle/hits.py, hits_doubles.py, actor.py.
+
+### D-620 · 2026-12-24 · YouTube videos from recordings replace streaming
+- **By:** user (no streaming; long overlay recorded live; Shorts made after recording from the game area; edits in HyperFrames; one-command option); claude (the rest, user approved)
+- **Scope:** milestone M7. Supersedes D-582 and the stream part of D-584.
+- **Decision:** OBS records play with a redesigned 1920×1080 overlay in the picture; the recording is the long video's source. `uv run nuz short` cuts a moment out of a recording (game area only) and builds a HyperFrames project around it, with the run log replayed through the overlay's own reducers. The end card and the goodbye drop "next stream"; `--auto-stop` stops the OBS recording. Picking moments, voice-over, long edits and uploads stay outside this repo.
+- **Why:** the user makes YouTube videos, not streams. The old overlay's 12-18 px text cannot be read on a phone, and it had no vertical form.
+- **Alternatives:** draw the long overlay after recording too (re-render on a layout change, but slow for hours of video); export only a data file for Shorts (each layout rebuilt by hand).
+- **Cost if wrong / revisit when:** the long overlay is baked in, so a layout fix does not reach old recordings. Rendering 1-4 hour videos in HyperFrames is untested.
+- **Refs:** docs/superpowers/specs/2026-12-24-youtube-video-design.md, docs/superpowers/specs/2026-12-24-youtube-layouts.md. Ids D-609 to D-619 are left for a branch in progress that ends at D-608.
+
+### D-621 · 2026-12-24 · Overlay icons are trimmed to their art; only real evolutions show
+- **By:** claude
+- **Scope:** general
+- **Decision:** (1) The overlay serves each menu icon cropped to its non-transparent box, and the page draws it at the largest whole-number scale that fits. (2) A cancelled evolution (`decision: "cancel"`), or one with no `from` or `to`, makes no feed line. (3) Feed items carry `mon` (nickname, species, icon) for deaths, catches and evolutions. (4) The live server and the Shorts builder share `pipeline/ui/reduce.py`.
+- **Why:** (1) Seaglass icons are 32×32 with small art; the designer's fixed 16×16 centre crop would have cut the feet of most (art ends at row 27 on 415 of 502; 77 are over 16 px). Trimming needs no per-ROM setting. (2) The feed said "evolved" for evolutions the player cancelled.
+- **Cost if wrong / revisit when:** trimmed icons are cached until the server restarts, so re-extracted sprites need a restart.
+- **Refs:** pipeline/ui/icons.py, pipeline/ui/reduce.py, pipeline/ui/view.py
+
+### D-622 · 2026-12-24 · Shorts timeline rules
+- **By:** claude
+- **Scope:** milestone M7
+- **Decision:** a Short's frames come from replaying the whole log through the overlay's reducers at the events' own times, with one frame per visible change. A death or badge banner holds 8 s and wins over the end card. A clock that steps back is clamped, so frames never reorder. The recording's start is its `creation_time` (or OBS's file name); `--offset` corrects drift.
+- **Why:** state at a mid-battle start is only right when everything before it was replayed (3-5 s for a 17-27 thousand event log). On a real log a badge banner and the end card came 2.5 s apart and the card left 2 s later, a flicker in a short clip. On the 12-minute December recording the overlay lines sat 0.2-0.4 s from their logged times at five points.
+- **Cost if wrong / revisit when:** drift over hours is unmeasured. Benched HP comes from the log's party snapshots and can lag (the live page also reads `state.json`).
+- **Refs:** pipeline/shorts/timeline.py
+
+### D-623 · 2026-12-24 · `nuz short` builds an editable project, not a video
+- **By:** user (one command that builds a HyperFrames project), claude (details)
+- **Scope:** milestone M7
+- **Decision:** the command writes a HyperFrames project into the video folder (cropped clip with sound, timed overlay, fonts, trimmed icons) and never renders or publishes; the generated project has no "share" script. It is built in a temporary folder and renamed, never overwrites a project, and only reads the recording. A state shorter than 0.1 s is merged into the next. The run line keeps the finished episode's number until play moves on; a long story name shortens so the counts always show. A silent recording gets a silent track.
+- **Why:** moments are picked and edited in HyperFrames, so parts must stay editable. One turn logs several events within milliseconds, which flashed for one or two frames. HyperFrames refuses to render a video marked as having sound without a track.
+- **Cost if wrong / revisit when:** a recording with a wrong `creation_time` that still overlaps the run gives a shifted overlay with no warning; `--offset` corrects it. Pages are pinned to HyperFrames 0.10.63 and GSAP 3.15.0.
+- **Refs:** pipeline/shorts/build.py, pipeline/shorts/page.py
+
+### D-624 · 2026-12-24 · The overlay shows only numbers that belong to the mon on screen
+- **By:** claude
+- **Scope:** general
+- **Decision:** from replays of a finished 9,392-event run:
+  - A switch turn shows the incoming mon with the HP its own preview entry gives (`switch_ins`, matched by nickname), or "HP ?"; the old mon's moves and HP are never shown under the new name.
+  - A death sets HP to 0 at once and holds it through later snapshots, until a `recovery`.
+  - KO text becomes a label: "OHKO" when certain, "2HKO?" when not, nothing from 5HKO up.
+  - The end card fits y 72-1008 with goodbyes of 82-651 characters: smaller type past 230, cut at a sentence or word end.
+- **Why:** made-up sample data hid all of these, and every unit test passed. Real KO texts are sentences that pushed the move name out; the preview before a switch belongs to the mon that leaves; no log event sets a fallen mon's HP; a Center can heal a fallen mon that is not boxed yet. After a faint the game reorders the party, so a slot number can point at the wrong mon.
+- **Cost if wrong / revisit when:** unnamed fallen mons are not held at 0, as they share a name with others of their species. Replay a finished run after any change to the reducers or the page.
+- **Refs:** pipeline/ui/card.py, pipeline/ui/view.py, ui/src/panels/EndCard.svelte
+
+### D-625 · 2026-12-24 · Story titles on the YouTube overlay and Shorts
+- **By:** claude
+- **Scope:** milestone M7
+- **Decision:** the story title (D-606) shows on the new overlay header and on a Short's run line. A name over 11 characters uses the narrow text font there, and an ellipsis when it still does not fit; the counts beside it always show whole.
+- **Why:** the pixel font fits about 12 letters in the header and 9 on a Short's run line.
+- **Cost if wrong / revisit when:** a title of about 30 characters or more is still cut.
+- **Refs:** ui/src/panels/Header.svelte, pipeline/shorts/page.py, pipeline/shorts/build.py
+
+### D-626 · 2026-12-24 · Auto stop checks which recording is running
+- **By:** claude
+- **Scope:** milestone M7
+- **Decision:** before stopping, auto stop reads OBS's record status. It stops only a recording that is active and at least as old as the 45 s delay; otherwise, or when the status cannot be read, it leaves OBS alone and prints one line. The guide says never to pause a recording.
+- **Why:** a person can stop by hand while the end card is up and start the next file before the 45 s are over; that file would have been cut. A recording that runs too long can be trimmed, a cut one cannot be recovered. A pause shifts file time against the run log, so every later Short would be out of step.
+- **Cost if wrong / revisit when:** only tried with a fake client; check once in a real OBS.
+- **Refs:** pipeline/ui/obs.py
+
+### D-627 · 2026-12-24 · The battle card works out which two mons a turn is about
+- **By:** claude
+- **Scope:** general
+- **Decision:** the card names a foe by matching the end of the logged name with the opponent list's species, whatever the ROM puts before it and in any case. A turn's preview belongs to the two who were out when the last turn ended, so the foe is taken from the hit at the preview's HP, then from who was out, then from the hits; fallen mons and mons seen with another max HP are ruled out, and no match shows no foe. In doubles the preview's seats decide. After our mon faints the preview is still the old one, so the foe's HP comes from our last hit, or is hidden.
+- **Why:** Heart & Soul writes "The opposing HOOTHOOT" where Seaglass writes "Foe Hoothoot", so no trainer's mon was shown there. The preview holds HP but not the foe's name. Over all local logs, forked runs included, 61 trainer turns showed a wrong foe and 245 a wrong own name; now none by the logs' own data. A separate check by another method: 0 wrong foes in 6,127 singles and 841 doubles trainer turns.
+- **Cost if wrong / revisit when:** a switch logged as failed that did happen shows the old mon (1 turn found); Roar right after a switch names the mon it dragged in. A field in the turn event naming both mons would replace this inference.
+- **Refs:** pipeline/ui/card.py
+
+### D-628 · 2026-12-24 · A foe's HP after an unreadable hit is hidden
+- **By:** claude
+- **Scope:** general
+- **Decision:** when our mon faints and the same foe stays in, a last hit with no `hp_after` hides the foe's HP on the next card. With no hit on it, the preview's HP stays.
+- **Why:** the hit log leaves `hp_after` empty when a drop cannot be split between hits; the old value would have looked current.
+- **Cost if wrong / revisit when:** a voluntary switch where both sides are back at exactly the HP of the last preview is read as one after a faint; never seen in 22,636 logged turns. Tying it to the `death` event would settle it.
+- **Refs:** pipeline/ui/card.py

@@ -1,0 +1,92 @@
+@font-face { font-family: "Silkscreen"; src: url("assets/fonts/silkscreen-latin-400-normal.woff2") format("woff2"); font-weight: 400; }
+@font-face { font-family: "Silkscreen"; src: url("assets/fonts/silkscreen-latin-700-normal.woff2") format("woff2"); font-weight: 700; }
+@font-face { font-family: "Barlow Semi Condensed"; src: url("assets/fonts/barlow-semi-condensed-latin-500-normal.woff2") format("woff2"); font-weight: 500; }
+@font-face { font-family: "Barlow Semi Condensed"; src: url("assets/fonts/barlow-semi-condensed-latin-700-normal.woff2") format("woff2"); font-weight: 700; }
+
+#root { --abyss: #0c2027; --kelp: #173640; --reef: #2b5560; --glass: #7fd6c2; --foam: #f4f1e1; --ink: #12262d;
+  --mist: #a9c3c4; --buoy: #ff5a4d; --sand: #f3c24f; --good: #5bd37c;
+  position: absolute; inset: 0; font: 500 30px/37px "Barlow Semi Condensed", sans-serif; color: var(--foam); }
+#root * { box-sizing: border-box; margin: 0; }
+.sprite { display: flex; flex: none; align-items: flex-end; justify-content: center; overflow: hidden; }
+.sprite img { display: block; flex: none; image-rendering: pixelated; }
+.sprite.blank { background: var(--kelp); }
+
+/* Every region is absolutely placed and fixed in size: nothing reflows between frames of the render.
+   Must-read text (hook, call, voice) sits in x 120-780, y 288-1248. The game picture and the team row go wider. */
+.hook, .call, .voice, .team, .run { position: absolute; }
+.hook  { left: 120px; top: 776px; width: 660px; height: 92px; display: flex; align-items: center; overflow-wrap: anywhere;
+         font: 700 44px/52px "Silkscreen", monospace; }
+.hook.two { font-size: 34px; line-height: 44px; }
+.hook.death, .hook.lost { color: var(--buoy); }
+.hook.badge, .hook.won { color: var(--sand); }
+.call  { left: 120px; top: 872px; width: 660px; height: 108px; }
+.voice { left: 120px; top: 1034px; width: 660px; height: 214px; background: var(--foam); color: var(--ink); border: 4px solid var(--glass);
+         box-shadow: 0 0 0 4px var(--ink), 0 0 0 6px var(--reef); padding: 12px 18px 0; }
+.team  { left: 126px; top: 1272px; width: 828px; height: 116px; display: flex; }
+.run   { left: 120px; top: 1404px; width: 660px; height: 36px; font: 400 28px/36px "Silkscreen", monospace; color: var(--mist);
+         display: flex; gap: 28px; white-space: nowrap; overflow: hidden; }
+.run span { flex: none; }
+.run .story { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.run .story.long { font: 700 28px/36px "Barlow Semi Condensed", sans-serif; }
+.run .dead { color: var(--buoy); }
+
+/* call: battle = the chosen move on the foe's HP scale */
+.mv .l1 { display: flex; align-items: baseline; gap: 14px; }
+.mv .move { flex: 1; font-weight: 700; font-size: 40px; line-height: 44px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mv .range { font: 400 32px/44px "Silkscreen", monospace; }
+.mv .ko { font: 700 32px/44px "Silkscreen", monospace; color: var(--sand); white-space: nowrap; }
+.dmg { position: relative; height: 20px; margin-top: 4px; background: #0a1a1f; }
+.dmg i { position: absolute; top: 0; bottom: 0; }
+.dmg .fill { position: absolute; inset: 0; transform-origin: left; }
+.dmg .gone { right: 0; background: repeating-linear-gradient(135deg, #24444d 0 6px, #0a1a1f 6px 12px); }
+.dmg .sure { left: 0; background: #4fa596; }
+.dmg .roll { background: var(--glass); }
+.dmg .left { top: -6px; bottom: -6px; width: 6px; margin-left: -3px; background: var(--foam); }
+.mv.kill .dmg .sure, .mv.kill .dmg .roll { background: var(--sand); }
+.threat { margin-top: 6px; font-size: 30px; line-height: 34px; color: var(--mist); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.threat b { color: var(--buoy); }
+.threat.lethal { color: var(--buoy); font-weight: 700; }
+.act { font: 700 36px/52px "Silkscreen", monospace; color: var(--glass); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* call: area = the route's one encounter */
+.enc { display: flex; gap: 20px; align-items: center; height: 108px; }
+.enc .name { font-weight: 700; font-size: 44px; line-height: 48px; white-space: nowrap; }
+.enc .sub { color: var(--mist); display: flex; gap: 14px; align-items: center; margin-top: 6px; }
+.chip { font: 700 28px/36px "Silkscreen", monospace; padding: 0 10px; background: var(--reef); color: var(--foam); }
+.chip.caught { background: var(--good); color: var(--ink); }
+.chip.fainted, .chip.fled, .chip.ran { background: var(--buoy); color: var(--ink); }
+
+/* call: a moment (death, badge) or the end of the episode */
+.slab { display: flex; gap: 18px; align-items: center; height: 108px; padding: 0 16px; }
+.slab.death { background: #000; border-top: 6px solid var(--buoy); border-bottom: 6px solid var(--buoy); }
+.slab.death .sprite { filter: grayscale(1) brightness(0.8); }
+.slab.badge { background: var(--sand); color: var(--ink); }
+.slab .big { font: 700 40px/44px "Silkscreen", monospace; white-space: nowrap; }
+.slab .sub { font-size: 30px; line-height: 36px; white-space: nowrap; }
+.slab.death .sub { color: var(--mist); }
+.fell { display: flex; gap: 8px; align-items: center; height: 108px; }
+.fell .lbl { width: 170px; font-size: 30px; line-height: 34px; color: var(--mist); }
+.fell .sprite { filter: grayscale(1) brightness(0.75); }
+.fell.none .lbl { width: auto; color: var(--good); font-weight: 700; }
+
+/* voice box: a word not yet said is transparent but holds its place, so the lines never re-wrap */
+.voice .tab { position: absolute; left: 12px; top: -30px; font: 700 28px/36px "Silkscreen", monospace; background: var(--glass); color: var(--ink);
+  padding: 0 12px; box-shadow: 0 0 0 4px var(--ink); white-space: nowrap; }
+.voice .page { margin-left: 14px; font-weight: 400; }
+.voice .say { font-size: 30px; line-height: 37px; height: 185px; overflow: hidden; overflow-wrap: anywhere; }
+.voice.big .say { font-size: 36px; line-height: 45px; height: 180px; }
+.voice .say span { opacity: 0; }
+
+/* team row: faces and HP only; the game picture carries the names */
+.slot { width: 138px; }
+.slot .sprite { margin-left: 21px; }
+.slot.active .sprite { box-shadow: 0 0 0 4px var(--glass); }
+.hp { position: relative; height: 12px; margin: 8px 9px 0; background: var(--kelp); outline: 2px solid var(--reef); }
+.hp i { position: absolute; left: 0; top: 0; bottom: 0; transform-origin: left; }
+.hp .good { background: var(--good); }
+.hp .warn { background: var(--sand); }
+.hp .bad { background: var(--buoy); }
+.hp .risk { background: repeating-linear-gradient(135deg, var(--buoy) 0 4px, #5a1f1c 4px 8px); transform-origin: right; }
+.hp.unknown { background: repeating-linear-gradient(135deg, var(--kelp) 0 6px, var(--abyss) 6px 12px); }
+.slot.dead .sprite { filter: grayscale(1) brightness(0.6); }
+.slot.dead .hp { outline-color: var(--buoy); background: repeating-linear-gradient(135deg, var(--buoy) 0 4px, #000 4px 8px); }

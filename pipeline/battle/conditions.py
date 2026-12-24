@@ -22,8 +22,30 @@ from pipeline.battle.field import FieldTracker, line_side, normalize
 
 SIDES = ("you", "foe")
 COUNTED = {"spikes", "toxic_spikes", "perish"}
-FOE_PREFIXES = ("foe ", "wild ", "the foe", "the opposing ", "opposing ", "enemy ")
+FOE_PREFIXES = ("foe ", "wild ", "the wild ", "the foe", "the opposing ", "opposing ", "enemy ")
 YOU_PREFIXES = ("ally ", "your ")
+
+
+def _starts(t: str, name: str) -> bool:
+    return bool(name) and t.startswith(name) and not t[len(name):len(name) + 1].isalnum()
+
+
+def prefix_side(who: str, ours, foes, line: bool = False) -> str | None:
+    """The side of a battler name (`line`: of a text line that starts with one) that carries a foe prefix (None: it carries
+    none). "you" when one of `ours` only reads like a prefix ("The Wild", "Wild Crab"): the longest name that fits
+    wins; "unknown" when a prefixed foe of `foes` fits as well. Names normalised."""
+    t = normalize(who)
+    if not (t + " ").startswith(FOE_PREFIXES):
+        return None
+    mine = max((len(n) for n in ours if (_starts(t, n) if line else t == n)), default=0)
+    if not mine:
+        return "foe"
+    if line and not any(foes):        # the foe's name is not known: "the wild ..." may be either
+        return "unknown"
+    theirs = max((len(n) for p in FOE_PREFIXES for f in foes if f and _starts(t, n := f"{p.strip()} {f}")), default=0)
+    return "you" if mine > theirs else "foe" if theirs > mine else "unknown"
+
+
 MAX_LAYERS = {"spikes": 3, "toxic_spikes": 2}
 
 # status2-backed names: the RAM is authoritative for these (see `apply_ram`).
@@ -173,6 +195,7 @@ class ConditionsTracker:
         # False while the profile's status2 offset is only inferred: RAM may add, never delete text.
         self.ram_confirmed = ram_confirmed
         self.names: dict[str, str | None] = {"you": None, "foe": None}
+        self.ours: set[str] = set()     # our party's nicknames (normalised), set by the actor
         self.max_hp: dict[str, int | None] = {"you": None, "foe": None}
         self.reset()
 
@@ -210,10 +233,13 @@ class ConditionsTracker:
         if foe:
             self.names["foe"] = normalize(foe)
 
-    def _first_side(self, t: str) -> str | None:
+    def _prefix_side(self, t: str, line: bool = True) -> str | None:
+        return prefix_side(t, self.ours | {self.names["you"] or ""}, {self.names["foe"]}, line)
+
+    def _first_side(self, t: str, line: bool = True) -> str | None:
         """Side of the battler named at the start of a rendered line (None = not a known battler)."""
-        if t.startswith(FOE_PREFIXES):
-            return "foe"
+        if side := self._prefix_side(t, line):
+            return None if side == "unknown" else side
         if t.startswith(YOU_PREFIXES):
             return "you"
         for s in SIDES:
@@ -277,10 +303,10 @@ class ConditionsTracker:
         m = MOVE_RE.match(t)
         if not m or " to get pumped" in t or "instructed" in t:
             return
-        who = self._first_side(m.group(1) + " ")
+        who = self._first_side(m.group(1) + " ", line=False)
         move = m.group(2).strip()
         if move:      # per battler, whoever it is (in doubles an ally's line has no prefix and no tracked name)
-            key = _battler_key(m.group(1))
+            key = _battler_key(m.group(1), self._prefix_side(m.group(1), line=False))
             prev, n = self.by_name.get(key, ("", 0))
             self.by_name[key] = (move, n + 1 if prev == move else 1)
             self._mover_key = key
@@ -324,7 +350,7 @@ class ConditionsTracker:
         hit = {side for match, side, _ in cph.SWITCH_IN + cph.SWITCH_OUT
                if (t.startswith(match[1:]) if match.startswith("^") else match in t)}
         if cph.DRAGGED_IN[0] in t:      # only the opponent's name carries a prefix
-            hit.add("foe" if t.startswith(FOE_PREFIXES) else "you")
+            hit.add("foe" if self._prefix_side(t) == "foe" else "you")
         for side in ("foe", "you"):
             if side not in hit:
                 continue
@@ -544,11 +570,10 @@ def _field_entry(counter: dict) -> Entry:
     return Entry(lasts="-".join(str(max(x, 1)) for x in left), approx=True, autodec=False)
 
 
-def _battler_key(who: str) -> tuple[str, str]:
-    """(side, name) of a "used" line's battler text: a foe prefix makes it the foe's, anything else ours."""
-    who = normalize(who)
-    side = "foe" if who.startswith(FOE_PREFIXES) else "you"
-    for p in FOE_PREFIXES + YOU_PREFIXES:
+def _battler_key(who: str, side: str | None) -> tuple[str, str]:
+    """(side, name) of a "used" line's battler text; `side`: its `prefix_side` (None: no foe prefix, ours)."""
+    who, side = normalize(who), side or "you"
+    for p in FOE_PREFIXES if side == "foe" else YOU_PREFIXES:
         if who.startswith(p):
             return side, who[len(p):].strip()
     return side, who

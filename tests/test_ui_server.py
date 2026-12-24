@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from pipeline.rom.sprites.gfx import read_png_indexed, write_png
 from pipeline.ui.server import create_app
 
 FIX = Path(__file__).parent / "fixtures" / "ui"
@@ -129,6 +130,32 @@ def test_sprites_route_serves_icon(tree):
         r = c.get("/sprites/icons/mudkip/icon-0.png")
         assert c.get("/overlay").text == "<html>overlay</html>"
     assert r.status_code == 200 and r.content == PNG
+
+
+def test_sprites_route_trims_indexed_icons_only(tree):
+    sprites = tree[0] / ROM / "extracted" / "sprites"
+    pal = [(i, i, i) for i in range(16)]
+    pixels = [[0, 0, 0, 0], [0, 5, 6, 0], [0, 0, 0, 0]]
+    (sprites / "front").mkdir()
+    for name in ("icons/mudkip/icon-1.png", "front/mudkip.png"):
+        write_png(sprites / name, pixels, pal)
+    got = tree[1] / "got.png"
+    with TestClient(_app(tree)) as c:
+        for _ in range(2):  # the second one comes from the trimmed copy
+            r = c.get("/sprites/icons/mudkip/icon-1.png")
+            assert r.status_code == 200 and r.headers["content-type"] == "image/png"
+            got.write_bytes(r.content)
+            assert read_png_indexed(got) == ([[5, 6]], pal)
+        assert c.get("/sprites/front/mudkip.png").content == (sprites / "front" / "mudkip.png").read_bytes()
+        assert c.get("/sprites/sprites.json").content == (sprites / "sprites.json").read_bytes()
+
+
+def test_sprites_route_refuses_paths_outside_the_folder(tree):
+    extracted = tree[0] / ROM / "extracted"
+    write_png(extracted / "secret.png", [[1, 1]], [(i, i, i) for i in range(16)])
+    with TestClient(_app(tree)) as c:
+        for path in ("%2e%2e/secret.png", "icons/%2e%2e/%2e%2e/secret.png", "icons%2f..%2f..%2fsecret.png"):
+            assert c.get(f"/sprites/{path}").status_code == 404, path
 
 
 def test_missing_dist_message(tmp_path, monkeypatch, capsys):

@@ -3,6 +3,7 @@ from types import SimpleNamespace as NS
 
 from pipeline.battle.actor import BattleActor
 from pipeline.nuzlocke.ledger import RunLedger
+from pipeline.nuzlocke.rules import Rules
 from pipeline.rom.tables import Move
 from tests.helpers.fake_battle import FakeBattle, act, bmon, make_profile, text
 from tests.test_preview import SPECIES, FakeCalc, FakeTables
@@ -206,6 +207,9 @@ def test_preview_double_says_the_trainers_items_and_unknown_when_unmatched():   
     f, a = mk({"n": {"ctrls": {0: "act"}, "text": "What will\nGALE do?"}}, "n", calc=FakeCalc())
     a._trainers = []                                  # no trainer in the ROM's data has this party
     assert a.preview()["trainer_items"]["unknown"]
+    a.run_rules = lambda: Rules(trainer_items=False)  # the run's trainers use none
+    out = a.preview()["trainer_items"]
+    assert out["items"] == [] and "no bag items" in out["note"]
 
 
 NO_MOVES = (0, 0, 0, 0)

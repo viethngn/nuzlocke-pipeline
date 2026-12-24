@@ -780,6 +780,28 @@ def _fights_rom(tmp_path):
     return L.Extracted(tmp_path)
 
 
+def test_boss_views_of_a_run_whose_trainers_use_no_items(tmp_path):
+    import json
+    _fights_rom(tmp_path)
+    (tmp_path / "trainers.json").write_text(json.dumps([
+        {"id": i, "name": n, "items": [{"item": 21, "item_name": "Hyper Potion"}],
+         "party": [{"species": 1, "species_name": "Treecko", "level": 5}]}
+        for i, n in ((1, "Leader"), (10, "Kai"), (11, "Kai"), (30, "Duo"), (31, "Duo"), (99, "Ed"))]))
+    ex = L.Extracted(tmp_path)
+
+    def views(rules):
+        single = L.next_boss(ex, None, NS(badges=0), rules)["boss"]
+        double = L.next_boss(ex, None, NS(badges=1), rules)["boss"]["sheets"]
+        kai = L.boss_info(ex, None, None, rules, name_or_id="Kai")["sheets"]
+        ids = [L.boss_info(ex, None, None, rules, name_or_id=i) for i in ("kai-10", "KAI 10", "Ed")]   # Ed: no boss
+        assert len(double) == len(kai) == 2
+        return [single, *double, *kai, *ids]
+    for rules in (None, Rules()):
+        assert all(v["items"] == ["Hyper Potion"] and "items_note" not in v for v in views(rules))
+    for v in views(Rules.from_dict({"battle": {"trainer_items": False}})):
+        assert v["items"] == [] and "no bag items" in v["items_note"], v["id"]
+
+
 def test_boss_info_name_gives_every_sheet_of_the_upcoming_fight(tmp_path):
     ex = _fights_rom(tmp_path)
     out = L.boss_info(ex, name_or_id="Kai")                     # no run: the earliest fight, both its sheets in full

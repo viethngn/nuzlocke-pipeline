@@ -1,3 +1,3 @@
 {
- "not_found": "gSpecialVars: needs gSaveBlock1Ptr in the profile"
+ "not_found": "2 tables of valid 60-byte trade entries share a literal pool with &gSpecialVar_0x8004 0x0200177A (['0x85f773c', '0x912fa18']), need exactly 1"
 }

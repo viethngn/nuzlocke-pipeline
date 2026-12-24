@@ -1670,7 +1670,7 @@
     8,
     67
    ],
-   "text": "“Three steps � and two steps �"
+   "text": "“Three steps → and two steps ↑"
   },
   {
    "map": "0.25",
@@ -1742,7 +1742,7 @@
     24,
     116
    ],
-   "text": "� TRAINER HILL ENTRANCE"
+   "text": "→ TRAINER HILL ENTRANCE"
   },
   {
    "map": "0.27",
@@ -1958,7 +1958,7 @@
     38,
     88
    ],
-   "text": "� ROUTE 121"
+   "text": "→ ROUTE 121"
   },
   {
    "map": "0.36",
@@ -1982,7 +1982,7 @@
     117,
     10
    ],
-   "text": "� MT. PYRE"
+   "text": "↑ MT. PYRE"
   },
   {
    "map": "0.38",
@@ -1990,7 +1990,7 @@
     10,
     12
    ],
-   "text": "� ROUTE 123"
+   "text": "→ ROUTE 123"
   },
   {
    "map": "0.38",
@@ -3158,7 +3158,7 @@
     24,
     37
    ],
-   "text": "� JAGGED PATH"
+   "text": "↓ JAGGED PATH"
   },
   {
    "map": "24.66",

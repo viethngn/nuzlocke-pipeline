@@ -7,6 +7,7 @@ from pipeline.paths import rom_dir
 from pipeline.rom.profile import Profile
 from pipeline.rom.sprites import pokemon as pk
 from pipeline.world.rom_image import ROM_BASE, RomImage
+from tests.test_sprites_gfx import png_pixels, smol
 
 SEAGLASS = "seaglass-3.0-b9f4d332"
 ROM_FILE = rom_dir(SEAGLASS) / "rom" / "Pokemon Seaglass V3.0.gba"
@@ -142,6 +143,31 @@ def test_find_icon_palettes_synthetic():
     rom, tables, b = make(["", "Foo"], lambda b: None)
     ip = pk.find_icon_palettes(rom)
     assert ip["count"] == 2 and ip["palettes"] == tables.profile.rom_tables["icon_palettes"]["palettes"]
+
+
+def test_from_layout_offsets_smol_pics_and_plain_palettes(tmp_path):
+    def setup(b):
+        full_species(b, 1)
+        set_ptr(b, 1, "backPic", b.put(smol([0x1111], bytes([0x80 | 1023 & 0x7F, 1023 >> 7, 1]), 512)))
+        for f, colour in (("palette", 0x1F), ("shinyPalette", 0x1F << 5), ("paletteFemale", 0x1F << 10)):
+            set_ptr(b, 1, f, b.put(pal_bytes(colour)))
+        set_ptr(b, 1, "frontPicFemale", b.put(lz(bytes([0x31] * 2048))))
+        b.buf[0x1000 + STRIDE + FIELDS["iconPalIndex"]] = 0xF9      # iconPalIndex:3 = 1, the byte's other bits set
+    rom, tables, _ = make(["", "Foo"], setup)
+    # the offsets are only in the layout: the profile has none, and nothing is searched for or saved there
+    del tables.profile.rom_tables["species"]["fields"]
+    tables.from_layout = True
+    tables._L = {"species": {key: FIELDS[f] for f, key in pk._LAYOUT_KEYS.items()}
+                 | {"icon_pal_index": [FIELDS["iconPalIndex"], 0, 3]}}
+    r = pk.export_pokemon(rom, tables, tmp_path)
+    assert r["missing"] == [] and r["undecoded"] == [] and "fields" not in tables.profile.rom_tables["species"]
+    e = r["species"]["1"]
+    px, pal = png_pixels(tmp_path / e["back"])
+    assert px == [[1] * 64] * 64 and pal[1] == (255, 0, 0)
+    assert png_pixels(tmp_path / e["shiny_front"][0])[1][1] == (0, 255, 0)
+    fem, pal = png_pixels(tmp_path / e["female"]["front"][0])
+    assert fem[0][:2] == [1, 3] and pal[1] == (0, 0, 255)
+    assert len(e["icon"]) == 2 and e["icon_palette"] == 1
 
 
 @needs_rom

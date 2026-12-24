@@ -29,7 +29,7 @@ ROD_KEYS = ("old_rod", "good_rod", "super_rod")     # encounters.json's fishing 
 SURFING_FLAG = 1 << 3                       # PLAYER_AVATAR_FLAG_SURFING (gPlayerAvatar.flags)
 # a surfer passes under these: the tile alone does not say whether he is on water
 UNDER_BRIDGE = B.BRIDGE_OVER_WATER | {B.MB_REFLECTION_UNDER_BRIDGE}
-HEAL_PROMPT = re.compile(r"\brest\b|\brestore\b|\bheal\b", re.I)
+HEAL_PROMPT = re.compile(r"\brest(?:ing)?\b|\brestore\b|\bheal\b|\bthe usual\b", re.I)   # the last: a regular's
 TILE_CANDIDATES = 12
 PACE_STEPS = 20
 HELD_WAIT = 300                              # frames waited once (nothing pressed) for a wanderer on a front tile to leave
@@ -613,6 +613,15 @@ class FieldMixin(StatusMixin):
             return res("interrupted", "battle", st)
         if r["status"] == "interrupted" and r["reason"] == "moved" or r["reason"] in INTERACT_REFUSALS:
             return res(r["status"], r["reason"], st, r.get("hint"))
+        hurt = lambda st: [m for m in st.party or [] if hasattr(m, "hp") and not getattr(m, "is_egg", False)   # noqa: E731
+                           and (m.hp != m.max_hp or getattr(m, "status", 0))]
+        if r["status"] == "done" and hurt(s) and st.mode == "overworld" and not hurt(st) \
+                and all(hasattr(m, "hp") for m in st.party or []):
+            # a hack's nurse option heals with no question; an unhurt party would prove nothing
+            if len(st.party or []) < len(s.party):
+                return res("done", "healed_unverified", st, "the nurse asked nothing and the party reads shorter "
+                           "after her, so the heal is not confirmed")
+            return res("done", "healed", st, r.get("hint"), healed=True, **self._save_after_heal())
         if r["reason"] != "choice_prompt":
             return res("failed", "no_heal_prompt", st, text or None,
                        text_seen=text or None)
@@ -635,12 +644,10 @@ class FieldMixin(StatusMixin):
         # the Center revives fainted mons too (deaths are tracked by the rules engine), so full HP and no status for all
         party = st.party or []
         readable = [m for m in party if hasattr(m, "hp")]
-        hurt = [m for m in readable if not getattr(m, "is_egg", False)
-                and (m.hp != m.max_hp or getattr(m, "status", 0))]
-        if hurt:
+        if hurt(st):
             return res("failed", "not_healed", st,
                        "the nurse dialogue ended but these are not healed: "
-                       + ", ".join(f"{getattr(m, 'nickname', '') or m.species} {m.hp}/{m.max_hp}" for m in hurt)
+                       + ", ".join(f"{getattr(m, 'nickname', '') or m.species} {m.hp}/{m.max_hp}" for m in hurt(st))
                        + ". Check the prompt with get_state before calling heal_at_center again.")
         if not readable or len(readable) != len(party):
             return res("done", "healed_unverified", st,

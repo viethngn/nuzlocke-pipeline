@@ -1,4 +1,6 @@
 """FieldHitTracker: hits and faints by position and HP change (plan Review Focus 4)."""
+from types import SimpleNamespace
+
 from pipeline.battle.hits_doubles import FieldHitTracker, position_of
 from tests.test_hits import MOVES
 
@@ -252,3 +254,24 @@ def test_a_multi_hit_kos_late_effectiveness_after_a_contact_ability_is_the_moves
     assert ev[0]["type"] == "ko" and ev[0]["hit"]["effectiveness"] == "super" and ev[0]["hit"]["crit"] is True
     skin = next(h for h in hits if h["source"] != "move")
     assert skin["effectiveness"] == "normal" and "Hit 1" not in skin["text"]
+
+
+def test_the_wild_foes_of_a_double_are_found_on_their_seats():
+    """Expansion 1.15's wild prefix: "The wild "."""
+    names = ("GALE", "KNOT", "WURMPLE", "ZUBAT")
+    ev, hits = run([("The wild ZUBAT used Tackle!", field(names=names)), ("GALE used Tackle!", field(left=12, names=names)),
+                    ("The wild WURMPLE fainted!", field(left=12, fl=0, names=names))])
+    assert [(h["side"], h["attacker_pos"], h["target_pos"], h["damage"]) for h in hits] == [
+        ("foe", "foe_right", "left", 8), ("you", "left", "foe_left", 20)]
+    assert [(e["type"], e["pos"], e["personality"]) for e in ev] == [("ko", "foe_left", 0xB0)]
+
+
+def test_two_foes_on_one_of_ours_the_second_page_read_late_leaves_the_split_inferred(monkeypatch):
+    monkeypatch.setitem(MOVES, "Tackle", SimpleNamespace(target=0, secondary=[], power=40))
+    a, b = "The opposing LOTAD used Tackle!", "The opposing SEEDOT used Tackle!"
+    names = ("GALE", "KNOT", "LOTAD", "SEEDOT")
+    _, hits = run([(a, field(names=names)), (b, field(right=5, names=names))], settled=field(right=5, names=names))
+    assert (hits[0]["damage"], hits[0]["unknown"], hits[1]["damage"]) == (15, ["damage"], None)
+    ev, hits = run([(a, field(names=names)), (b, field(right=12, names=names)), ("KNOT fainted!", field(right=0, names=names))])
+    assert [(h["attacker_pos"], h["damage"], h["hp_after"], h["unknown"]) for h in hits] == [
+        ("foe_left", 8, 12, []), ("foe_right", 12, 0, [])] and ev[0]["hit"] is hits[1]

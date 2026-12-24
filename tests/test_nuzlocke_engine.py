@@ -1066,6 +1066,14 @@ def test_battle_item_rules_items_allowed_banned_and_dead_target(env):
     assert off.check("battle_turn", {"action": {"move": 0}}, state) is None
 
 
+def test_no_items_in_battle_still_allows_a_catch(env):
+    """A ball is thrown by `catch`, not by a battle item order: battle.items_allowed: false leaves it alone."""
+    eng, s = make_engine(env, battle={"items_allowed": False}), Sink()
+    wild(eng, s)
+    assert eng.check("catch", {"ball": "Poké Ball"}, st("battle")) is None
+    assert "items_allowed" in eng.check("battle_turn", {"action": {"item": "Poké Ball"}}, st("battle"))
+
+
 def test_heal_at_center_refused_while_a_dead_pokemon_is_in_the_party(env):
     """tides-04: the nurse revived a dead Wingull. Refused before any press until it is buried; revives stay refused."""
     eng, s = make_engine(env), Sink()
@@ -1935,6 +1943,25 @@ def test_grind_and_fish_cannot_slip_past_the_unused_area_gate(env):
     assert eng.check("find_encounter", {"method": "land", "purpose": "grind"}, hurt) is None
     used = eng.check("fish", {"rod": "old_rod", "confirm": True}, hurt)
     assert used.startswith("rule_blocked") and "already used" in used and "purpose=\"grind\"" in used
+
+
+@pytest.mark.parametrize("surfing, method", [(False, "land"), (True, "water"), (None, "unknown")])
+def test_honey_goes_through_find_encounters_check_and_logs_its_method(env, surfing, method):
+    honey = {"name": "Honey", "field_use": 2, "description": "Sweet honey that\nattracts wild\nPokémon when used."}
+    (env[0] / "items.json").write_text(json.dumps({"153": honey, "28": {"name": "Potion", "field_use": 1}}))
+    eng, s = make_engine(env), Sink()
+    eng.surf_reader = lambda: surfing
+    eng.ledger.apply({"id": "e1", "type": "balls_received", "data": {}})
+    eng.bag_reader = lambda: NO_BALLS
+    hurt, use = st(party=[_hurt(1, 3), mon(2, 30)]), {"item": "Honey"}
+    risk = eng.check("use_item", use, hurt)
+    assert risk.startswith("encounter_at_risk") and risk == eng.check("find_encounter", {"method": method}, hurt)
+    assert eng.check("use_item", {**use, "confirm": True}, hurt) is None
+    assert eng.check("use_item", {"item": "Potion", "slot": 1}, hurt) is None
+    wild(eng, s, tool="use_item", args=use)
+    assert s.of("encounter")[0][1]["method"] == method
+    used = eng.check("use_item", {**use, "confirm": True}, hurt)
+    assert used.startswith("rule_blocked") and "already used" in used and "find_encounter(purpose" in used
 
 
 # A12: a battle_end in the log that was never judged (the process died, or after() raised, before the rules' events) ----
@@ -3003,3 +3030,236 @@ def test_a_battle_after_fish_is_the_rod_but_one_started_by_advance_dialog_is_unk
     end(eng, s, "won", map_=(0, 17))
     wild(eng, s, tool="advance_dialog", args={}, map_=(0, 17))
     assert s.of("encounter")[1][1]["method"] == "unknown"
+
+
+# -- a game with its own Nuzlocke mode boxes the fallen itself as the battle ends --------------------------------------
+A, B, C = mon(100, 1, nick="Tide"), mon(200, 10, nick="Knot"), mon(300, 30, nick="Gull")
+MADE_UP = mon(999, 30, level=1)             # the Lv. 1 Rattata the game creates when no box holds a living one
+
+
+def _hp(m, hp):
+    return NS(**{**vars(m), "hp": hp})
+
+
+def _own_mode(env, *party, **rules):
+    eng, s = make_engine(env, **rules), Sink()
+    _own(eng, party or (A, B))
+    eng.pc_reader = lambda: _pc()
+    return eng, s
+
+
+def _over(outcome):
+    return {"id": "e000090", "type": "battle_end", "data": {"outcome": outcome}}
+
+
+def _dead(s):
+    return [c[1]["personality"] for c in s.of("death")]
+
+
+def _walk(eng, s, party, before=None, tool="walk_to", events=()):
+    """A call out of battle; returns its result."""
+    return eng.after(tool, {}, {}, st(party=party if before is None else before), st(party=party), list(events), s)
+
+
+TRAINER_START = {"id": "e000010", "type": "battle_start", "data": {"kind": "trainer", "trainer": "YOUNGSTER JOEY", "opponent": []}}
+
+
+@pytest.mark.parametrize("same_call", [True, False])
+def test_a_fallen_member_the_game_boxed_is_one_death_with_its_cause(env, same_call):
+    eng, s = _own_mode(env)
+    log = _logged(eng)
+    log += [{"id": "e0", "type": "catch", "data": {"personality": m.personality, "species": m.species}} for m in (A, B)]
+    eng.after("walk_to", {}, {}, st(party=[A, B]), st("battle", party=[A, B]), [TRAINER_START], s)
+    faint = _faint(200, target={"species_id": 10}, battle_kind="trainer", trainer="YOUNGSTER JOEY",
+                   hit={"side": "foe", "attacker": "Foe Rattata", "move": "Tackle", "source": "move"},
+                   attacker={"personality": 8, "species": "Rattata", "species_id": 30})
+    before, events = [A, B], [faint, _over("won")]
+    if not same_call:
+        before, events = [A, _hp(B, 0)], [_over("won")]
+        eng.after("battle_turn", {}, {}, st("battle", party=[A, B]), st("battle", party=before), [faint], s)
+    eng.pc_reader = lambda: _pc(_hp(B, 0))
+    r = eng.after("battle_turn", {}, {}, st("battle", party=before), st(party=[A]), events, s)
+    (d,) = [c[1] for c in s.of("death")]
+    assert (d["personality"], d["nickname"], d["cause_event"]) == (200, "Knot", "e000077")
+    assert (d["cause"]["opponent"], d["cause"]["move"], d["cause"]["trainer"]) == (30, "Tackle", "YOUNGSTER JOEY")
+    assert any("Knot" in w and "nothing to bury" in w for w in r["warnings"])
+    for _ in range(2):
+        assert not any("nothing to bury" in w for w in _walk(eng, s, [A]).get("warnings") or [])
+    assert _dead(s) == [200] and not {"whiteout", "run_end", "gift", "catch"} & set(s.types())
+    _same_as_refold(eng, env, log)
+
+
+@pytest.mark.parametrize("box", ["first", "last"])
+def test_a_missed_faint_is_a_death_from_the_box_at_0_hp(env, box):
+    eng, s = _own_mode(env)
+    eng.after("walk_to", {}, {}, st(party=[A, B]), st("battle", party=[A, B]), [TRAINER_START], s)
+    eng.pc_reader = lambda: _pc(_hp(B, 0)) if box == "first" else _pc(C, graveyard=[_hp(B, 0)])
+    eng.after("battle_turn", {}, {}, st("battle", party=[A, B]), st(party=[A]), [_over("won")], s)
+    _walk(eng, s, [A])
+    (d,) = [c[1] for c in s.of("death")]
+    assert d["personality"] == 200 and d["cause_event"] is None and d["unknown"] == ["cause_event"]
+    assert d["cause"]["trainer"] == "YOUNGSTER JOEY" and set(d["cause"]["unknown"]) == {"opponent", "move"}
+
+
+def test_a_field_poison_faint_the_game_boxed_names_no_battle(env):
+    eng, s = _own_mode(env)
+    eng.after("walk_to", {}, {}, st(party=[A, B]), st("battle", party=[A, B]), [TRAINER_START], s)
+    eng.after("battle_turn", {}, {}, st("battle", party=[A, B]), st(party=[A, B]), [_over("won")], s)
+    eng.pc_reader = lambda: _pc(_hp(B, 0))
+    _walk(eng, s, [A], before=[A, _hp(B, 1)])
+    _walk(eng, s, [A])
+    (d,) = [c[1] for c in s.of("death")]
+    assert d["personality"] == 200 and d["cause"]["battle"] is None and d["cause"]["trainer"] is None
+    assert "battle" in d["cause"]["unknown"] and not s.of("whiteout")
+
+
+BAD_BOX = {"bad_checksum": True}
+
+
+@pytest.mark.parametrize("in_box", [
+    [B],                                    # the player deposited it by hand, alive
+    [_hp(B, 1)],                            # alive, badly hurt
+    [_hp(B, None)],                         # its HP is unknown
+    [],                                     # released
+    [BAD_BOX, A],                           # its slot is unread
+    [_hp(C, 0)],                            # another one, never ours, at 0 HP
+    [NS(**{**vars(_hp(B, 0)), "is_egg": True})],
+], ids=["alive", "hurt", "hp-unknown", "released", "slot-unread", "not-ours", "egg"])
+@pytest.mark.parametrize("ended", [True, False])
+def test_a_member_gone_from_the_party_with_no_0_hp_in_a_box_never_dies(env, in_box, ended):
+    eng, s = _own_mode(env)
+    eng.pc_reader = lambda: _pc(*in_box)
+    before = st("battle", party=[A, B]) if ended else st(party=[A, B])
+    eng.after("press_buttons", {}, {}, before, st(party=[A]), [_over("won")] if ended else [], s)
+    _walk(eng, s, [A])
+    assert not s.of("death") and not s.of("whiteout") and eng._is_dead(B) is False
+
+
+@pytest.mark.parametrize("tool", ["pc_deposit", "bench"])
+def test_a_living_deposit_or_a_borrowed_or_foreign_pokemon_at_0_hp_in_a_box_never_dies(env, tool):
+    eng, s = _own_mode(env)
+    eng.pc_reader = lambda: _pc(B)
+    ev = {"id": "e50", "type": "pc_deposit", "data": {"personality": 200, "species": 10}}
+    _walk(eng, s, [A], before=[A, B], tool=tool, events=[ev])
+    _walk(eng, s, [A, B], before=[A], tool="pc_withdraw", events=[{**ev, "type": "pc_withdraw"}])
+    eng.ledger.temporary.add(300)                       # lent by a script: never ours
+    eng.pc_reader = lambda: _pc(_hp(C, 0), _hp(MADE_UP, 0))
+    eng.after("battle_turn", {}, {}, st("battle", party=[A, B, C]), st(party=[A, B]), [_over("won")], s)
+    assert not s.of("death")
+
+
+def _raises():
+    raise OSError("the PC is unread")
+
+
+@pytest.mark.parametrize("pc", [None, _raises, lambda: None, lambda: _pc(BAD_BOX)], ids=["no-reader", "raises", "none", "slot"])
+def test_a_failed_box_read_is_no_death_and_the_next_whole_read_is_one(env, pc):
+    eng, s = _own_mode(env)
+    eng.pc_reader = pc
+    eng.after("battle_turn", {}, {}, st("battle", party=[A, B]), st(party=[A]), [_over("won")], s)
+    assert not s.of("death")
+    eng.pc_reader = lambda: _pc(_hp(B, 0))
+    _walk(eng, s, [A])
+    _walk(eng, s, [A])
+    assert _dead(s) == [200]
+
+
+def test_an_unread_party_decides_no_death_until_a_whole_read(env):
+    eng, s = _own_mode(env)
+    eng.pc_reader = lambda: _pc(_hp(B, 0))
+    fought = st("battle", party=[A, B])
+    eng.after("battle_turn", {}, {}, fought, None, [_over("won")], s)
+    eng.after("walk_to", {}, {}, None, st(party=[A, BAD_BOX]), [], s)
+    eng.after("walk_to", {}, {}, None, st("battle", party=[A]), [], s)      # in a battle the box is not judged
+    assert not s.of("death") and not s.of("whiteout")
+    eng.after("walk_to", {}, {}, None, st(party=[A]), [], s)
+    assert _dead(s) == [200]
+
+
+@pytest.mark.parametrize("read", [True, False])
+@pytest.mark.parametrize("whiteout", ["run_ends", "continue_with_penalty"])
+def test_the_pokemon_put_in_a_lost_party_is_neither_dead_nor_a_catch(env, whiteout, read):
+    eng, s = _own_mode(env, whiteout=whiteout)
+    eng.ledger.apply({"id": "e1", "type": "catch", "data": {"personality": 300, "species": 30, "in_party": False}})
+    eng.pc_reader = lambda: _pc(_hp(A, 0), _hp(B, 0))
+    faint = [_faint(200, target={"species_id": 10})] if read else []
+    eng.after("battle_turn", {}, {}, st("battle", party=[_hp(A, 0), _hp(B, 3)]), st(party=[C]), faint + [_over("lost")], s)
+    _walk(eng, s, [C])
+    assert sorted(_dead(s)) == [100, 200] and len(s.of("whiteout")) == 1
+    assert len(s.of("run_end")) == (whiteout == "run_ends") and not {"catch", "gift"} & set(s.types())
+    assert eng._is_dead(C) is False
+
+
+@pytest.mark.parametrize("read", [True, False])
+def test_the_pokemon_the_game_makes_up_after_a_loss_is_neither_dead_nor_a_catch(env, read):
+    eng, s = _own_mode(env)
+    eng.pc_reader = lambda: _pc(_hp(A, 0), _hp(B, 0))
+    faint = [_faint(200, target={"species_id": 10})] if read else []
+    eng.after("battle_turn", {}, {}, st("battle", party=[_hp(A, 0), _hp(B, 3)]), st(party=[MADE_UP]), faint + [_over("lost")], s)
+    _walk(eng, s, [MADE_UP])
+    assert sorted(_dead(s)) == [100, 200] and not s.of("catch")
+    assert len(s.of("whiteout")) == len(s.of("run_end")) == 1
+    assert not [c for c in s.of("rule_note") if c[1]["note"] in ("temporary_party", "lost_with_temporary_party")]
+
+
+@pytest.mark.parametrize("newcomer", [None, C, MADE_UP], ids=["empty", "boxed", "made-up"])
+def test_a_whole_party_gone_through_poison_is_one_whiteout(env, newcomer):
+    eng, s = _own_mode(env, A)
+    eng.ledger.apply({"id": "e1", "type": "catch", "data": {"personality": 300, "species": 30, "in_party": False}})
+    eng.pc_reader = lambda: _pc(_hp(A, 0))
+    party = [] if newcomer is None else [newcomer]
+    _walk(eng, s, party, before=[_hp(A, 1)])
+    _walk(eng, s, party)
+    assert _dead(s) == [100] and s.of("death")[0][1]["cause"]["battle"] is None
+    assert len(s.of("whiteout")) == len(s.of("run_end")) == 1 and not s.of("catch")
+
+
+def test_boxed_deaths_beside_a_living_member_are_no_whiteout(env):
+    eng, s = _own_mode(env, A, B, C)
+    eng.pc_reader = lambda: _pc(_hp(A, 0), _hp(B, 0))
+    _walk(eng, s, [C], before=[_hp(A, 1), _hp(B, 1), C])
+    assert sorted(_dead(s)) == [100, 200] and not s.of("whiteout") and not s.of("run_end")
+
+
+def test_a_run_without_such_a_mode_keeps_its_dead_in_the_party_until_the_bury(env):
+    eng, s = _own_mode(env)
+    reads = []
+    eng.pc_reader = lambda: reads.append(1) or _pc()
+    down = [A, _hp(B, 0)]
+    eng.after("battle_turn", {}, {}, st("battle", party=[A, B]), st(party=down),
+              [_faint(200, target={"species_id": 10}), _over("won")], s)
+    r = _walk(eng, s, down)
+    assert _dead(s) == [200] and not reads              # nobody is missing: the boxes are not read for it
+    assert not any("nothing to bury" in w for w in r.get("warnings") or [])
+    eng.pc_reader = lambda: _pc(graveyard=[_hp(B, 0)])
+    r = _walk(eng, s, [A], before=down, tool="bury", events=[
+        {"id": "e60", "type": "pc_deposit", "data": {"personality": 200, "species": 10}}])
+    _walk(eng, s, [A])
+    assert _dead(s) == [200] and not s.of("whiteout") and not s.of("run_end")
+    assert not any("nothing to bury" in w for w in r.get("warnings") or [])
+
+
+def test_a_living_member_the_player_boxed_never_dies_from_a_0_hp_box_read(env):
+    """A box's HP is computed and may read too low: only a battle's end, a walk or poison says the game boxed it."""
+    hurt, caught = _hp(B, 3), mon(400, 30, nick="New")
+    dep = {"id": "e50", "type": "pc_deposit", "data": {"personality": 200, "species": 10}}
+    late = {"id": "e90", "type": "battle_end", "data": {"outcome": "won", "late": True}}
+    for tool, events in (("pc_deposit", [dep]), ("bench", [dep]), ("press_buttons", []), ("press_buttons", [late])):
+        eng, s = _own_mode(env)
+        eng.pc_reader = lambda: _pc(_hp(B, 0))
+        _walk(eng, s, [A], before=[A, hurt], tool=tool, events=events)
+        _walk(eng, s, [A])
+        eng.after("battle_turn", {}, {}, st("battle", party=[A]), st(party=[A]), [_over("won")], s)
+        assert not s.of("death") and not s.of("whiteout"), tool
+    six = [A, hurt, *(mon(500 + i, 1) for i in range(4))]      # a catch swapped into a full party boxes a living one
+    eng, s = _own_mode(env, *six)
+    eng.pc_reader = lambda: _pc(_hp(B, 0))
+    party = [m for m in six if m is not hurt] + [caught]
+    eng.after("catch", {}, {}, st("battle", party=six), st(party=party), [_over("caught")], s)
+    _walk(eng, s, party)
+    assert not s.of("death")
+    poisoned = NS(**{**vars(hurt), "status": 1 << 3})          # poison does say so, whoever pressed the buttons
+    eng, s = _own_mode(env)
+    eng.pc_reader = lambda: _pc(_hp(B, 0))
+    _walk(eng, s, [A], before=[A, poisoned], tool="press_buttons")
+    assert _dead(s) == [200]

@@ -128,10 +128,8 @@ class ItemMixin:
         fail, _, s = self._bag_use(call, st, info["name"], int(info["tab"]), rows, info["id"])
         if fail:
             return fail, None
-        bag_cb2 = self.profile.mode_signatures["bag"]
-        if s.cb2 == bag_cb2:                                  # the bag shows the game's refusal (X items)
-            return self._no_effect(call, st, " ".join(s.all_text.split()),
-                                   lambda: NO_EFFECT in flat(self._screen().all_text)), None
+        if text := self._bag_refusal(s):                      # X items
+            return self._no_effect(call, st, text, lambda: self._bag_refusal(self._screen()) == text), None
         mon = info["mon"]
         info["hp0"], info["status0"] = getattr(mon, "hp", None), getattr(mon, "status", None)
         if info["party_target"]:
@@ -216,7 +214,8 @@ class ItemMixin:
         scr = self._await(call, lambda s: s.mode == back, OPEN_FRAMES) if back else self._screen()
         scr = self._to_action_menu(call, scr) if scr is not None else None
         ok = scr is not None and scr.mode == "battle" and scr.phase == "action_menu"
-        return self._res(call, "failed", "no_effect" if ok else "menu_desync", self._basic(st, scr or self._screen()),
+        reason = "no_effect" if NO_EFFECT in flat(text) else "refused_by_game"
+        return self._res(call, "failed", reason if ok else "menu_desync", self._basic(st, scr or self._screen()),
                          f"the game's response: {text!r}; the item was not used and the turn was not spent"
                          + ("" if ok else "; the action menu did not come back: nothing further was pressed"))
 

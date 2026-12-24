@@ -379,6 +379,17 @@ def test_late_close_caught_to_the_pc_from_the_ball_text(tmp_path):
             assert not catches
 
 
+def test_a_ball_the_game_refused_logs_no_throw_and_keeps_the_encounter_open(tmp_path):
+    rec, d, eng, cur = _drive(tmp_path)
+    rec._trainer = False
+    _enter_battle(rec, cur)
+    n, enc = len(events(d)), eng.ledger.open_encounter
+    rec.around("catch", {"ball": "Poke Ball"}, lambda: {
+        "status": "failed", "reason": "refused_by_game", "hint": "the game's response: 'The BOX is full.'", "new_events": []})
+    assert {e["type"] for e in events(d)[n:]} <= {"goal_start", "decision", "goal_end"}
+    assert enc and eng.ledger.open_encounter == enc and eng.check("catch", {}, cur["s"]) is None
+
+
 def test_late_close_found_by_a_call_that_starts_in_the_overworld_takes_a_gift_as_a_gift(tmp_path):
     rec, d, eng, cur = _drive(tmp_path)
     rec._trainer = False
@@ -1080,3 +1091,61 @@ def test_an_old_logs_open_encounter_with_another_foe_does_not_keep_the_next_batt
     _enter_battle(rec, cur, wild_state_of(90))
     enc = [e["data"] for e in events(d) if e["type"] == "encounter"]
     assert [e["personality"] for e in enc] == [5, 90]
+
+
+# a game with its own Nuzlocke mode boxes the fallen as the battle ends and, after a loss, puts another in the party
+def _boxes(*mons):
+    return lambda: {"boxes": [{"index": 0, "name": "BOX1", "mons": [{"slot": i, "mon": m} for i, m in enumerate(mons)]}]}
+
+
+def _late_end(tmp_path, party, end_party, boxed, dead=()):
+    rec, d, eng, cur = _drive(tmp_path)
+    rec._trainer = False
+    cur["s"] = st(map_=(0, 16), party=party)
+    _enter_battle(rec, cur, wild_state(party=party))
+    for p in dead:
+        eng.ledger.apply({"id": "e0", "type": "death", "data": {"personality": p, "species": 280}})
+    eng.pc_reader = _boxes(*boxed)
+    return _finish_in(rec, cur, st(map_=(0, 16), party=end_party))["outcome"], [e["type"] for e in events(d)], d
+
+
+def test_late_close_is_lost_when_the_game_boxed_the_whole_party(tmp_path):
+    for sub, newcomer in (("empty", []), ("boxed", [mon(5)]), ("made-up", [mon(6, species=19, level=1)])):
+        (tmp_path / sub).mkdir()
+        outcome, t, d = _late_end(tmp_path / sub, [mon(1), mon(2)], newcomer, [mon(1, hp=0), mon(2, hp=0)])
+        assert outcome == "lost" and "catch" not in t, sub
+        assert t.count("whiteout") == t.count("run_end") == 1 and "gift" not in t[t.index("battle_end"):], sub
+        assert [e["data"]["personality"] for e in events(d) if e["type"] == "death"] == [1, 2], sub
+
+
+def test_late_close_is_lost_when_an_earlier_fallen_is_only_in_the_ledger(tmp_path):
+    outcome, t, _ = _late_end(tmp_path, [mon(1), mon(2, hp=0)], [mon(5)], [mon(1, hp=0)], dead=(2,))
+    assert outcome == "lost" and "catch" not in t
+
+
+def test_late_close_beside_a_boxed_fallen_member_still_reads_a_real_catch_and_never_a_loss(tmp_path):
+    for sub, end_party, want in (("caught", [mon(1), mon(77, species=261)], "caught"), ("alone", [mon(1)], "unknown")):
+        (tmp_path / sub).mkdir()
+        outcome, t, d = _late_end(tmp_path / sub, [mon(1), mon(2)], end_party, [mon(2, hp=0)])
+        assert outcome == want and "whiteout" not in t, sub
+        assert [e["data"]["personality"] for e in events(d) if e["type"] == "death"] == [2], sub
+        assert [e["data"]["personality"] for e in events(d) if e["type"] == "catch"] == [77] * (want == "caught"), sub
+
+
+def test_late_close_with_the_party_deposited_alive_is_not_lost(tmp_path):
+    outcome, t, _ = _late_end(tmp_path, [mon(1), mon(2)], [mon(5)], [mon(1), mon(2, hp=0)])
+    assert outcome != "lost" and "whiteout" not in t
+
+
+def test_late_close_with_every_member_gone_and_the_pc_unread_is_unknown_and_no_catch(tmp_path):
+    def unread():
+        raise OSError("the PC is unread")
+    for sub, end_party, want in (("gone", [mon(5)], "unknown"), ("caught", [mon(1), mon(2), mon(77, species=261)], "caught")):
+        (tmp_path / sub).mkdir()
+        rec, d, eng, cur = _drive(tmp_path / sub)
+        rec._trainer = False
+        cur["s"] = st(map_=(0, 16), party=[mon(1), mon(2)])
+        _enter_battle(rec, cur, wild_state(party=[mon(1), mon(2)]))
+        eng.pc_reader = unread
+        assert _finish_in(rec, cur, st(map_=(0, 16), party=end_party))["outcome"] == want
+        assert [e["type"] for e in events(d)].count("catch") == (want == "caught")

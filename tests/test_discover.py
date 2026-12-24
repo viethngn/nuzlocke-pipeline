@@ -1,8 +1,11 @@
 import struct
 
+import pytest
+
+from pipeline.rom.charmap import encode_text
 from pipeline.rom.discover import (
     Found, diff_candidates, find_party, find_pointers_to, merge_profile,
-    pick_gmain, render_report, step_saveblock1, step_saveblock1,
+    pick_gmain, render_report, step_battle, step_party, step_saveblock1, step_saveblock1,
 )
 from pipeline.rom.profile import Profile, Symbol
 from tests.helpers.mon_builder import build_party_mon
@@ -387,3 +390,209 @@ def test_merge_profile_keeps_area_order():
     old = Profile(area_order={"order": ["route-101"], "confirmed": False}, **base)
     new = Profile(**base)
     assert merge_profile(old, new).area_order == {"order": ["route-101"], "confirmed": False}
+
+
+# -- ROMs whose variables are laid out unlike vanilla ---------------------------
+@pytest.mark.parametrize("plus4, minus4, typed, found", [
+    ("HERO", "ASH", "ASH", -4),       # +4 is another pointer, its text is not the name
+    (None, "ASH", "ASH", -4),         # +4 is no pointer at all
+    ("ASH", "ASH", "ASH", 4),         # both match: vanilla's place wins
+    ("HERO", "MAY", "ASH", None),
+    ("", "", "", None),               # a blank answer equals blank text, but names nothing
+    (None, None, "ASH", None),
+])
+def test_step_saveblock2_beside_saveblock1_on_either_side(plus4, minus4, typed, found):
+    from pipeline.rom.discover import step_saveblock2
+    iw, ew = bytearray(0x40), bytearray(0x200)
+    for off, text, at in ((4, plus4, 0), (-4, minus4, 0x100)):
+        if text is not None:
+            struct.pack_into("<I", iw, 0x10 + off, EW + at)
+            ew[at:at + 8] = encode_text(text).ljust(8, b"\xff")[:8]
+    out, asked = Found(), []
+    out.add("gSaveBlock1Ptr", IW + 0x10, 4, "x")
+    got = step_saveblock2(MemClient({IW: bytes(iw), EW: bytes(ew)}),
+                          lambda q: asked.append(q) or (typed if "name" in q else ""), out)
+    assert sum("name" in q for q in asked) == (0 if plus4 is minus4 is None else 1)
+    if found is None:
+        assert got is None and "gSaveBlock2Ptr" not in out.symbols and out.pending["gSaveBlock2Ptr"]
+    else:
+        assert got == EW + (0 if found == 4 else 0x100) and not out.pending
+        assert out.symbols["gSaveBlock2Ptr"].addr == IW + 0x10 + found
+
+
+PARTY, COPY, COUNT, CHANCE = EW + 0x24000, EW + 0x8000, EW + 0x23F00, EW + 0x100
+
+
+def _mons(n):
+    return b"".join(build_party_mon(layout="expansion", species=300 + i, personality=0x1111 * (i + 1))
+                    for i in range(n))
+
+
+def _at(*pairs):
+    """A client over EWRAM and IWRAM, zero but for the (address, bytes) pairs."""
+    ew = bytearray(0x40000)
+    for a, raw in pairs:
+        ew[a - EW:a - EW + len(raw)] = raw
+    return MemClient({EW: bytes(ew), IW: bytes(0x8000)})
+
+
+def _code(*fns, literals=()):
+    """A ROM with one Thumb function per (named, written) pair: it loads every address and stores a byte to the
+    `written` ones; then bare literal words."""
+    rom = bytearray(0x200)
+    for named, written in fns:
+        words = [*named, *written]
+        n = 1 + len(words) + len(written) + 1                   # push, ldr per word, strb per written, pop
+        pool = (2 * n + 3) & ~3
+        code = [0xB500]
+        for i in range(len(words)):
+            code.append(0x4800 | (i % 6 + 1) << 8 | (pool + 4 * i - (2 * len(code) + 4 & ~3)) // 4)
+            if i >= len(named):
+                code.append(0x7000 | (i % 6 + 1) << 3)          # strb r0, [rn, #0]
+        code.append(0xBD00)
+        rom += struct.pack(f"<{n}H", *code).ljust(pool, b"\0") + struct.pack(f"<{len(words)}I", *words)
+    return RomImage.from_bytes(bytes(rom) + struct.pack(f"<{len(literals)}I", *literals))
+
+
+def _party(c, rom, n):
+    out, asked = Found(), []
+
+    def ask(q):
+        asked.append(q)
+        return str(n) if "How many" in q else "y"
+    return step_party(c, ask, "expansion", out, rom), out, asked
+
+
+@pytest.mark.parametrize("n", [1, 6])
+def test_step_party_count_at_party_minus_3_needs_no_rom(n):
+    c = _at((PARTY - 3, bytes([n])), (PARTY, _mons(n)))
+    for rom in (None, _code(literals=[COPY] * 9)):
+        got, out, _ = _party(c, rom, n)
+        assert got == out.symbols["gPlayerParty"].addr == PARTY and not out.pending
+        assert out.symbols["gPlayerPartyCount"].addr == PARTY - 3
+
+
+@pytest.mark.parametrize("n", [2, 6])
+def test_step_party_finds_a_count_kept_elsewhere_by_the_code(n):
+    """A copy of the party decodes too but the code hardly names it; CHANCE holds the count's value by chance and is
+    written beside the party, by a function that names other RAM as well."""
+    c = _at((PARTY, _mons(n)), (COPY, _mons(n)), (COUNT, bytes([n])), (CHANCE, bytes([n])))
+    rom = _code(([PARTY], [COUNT]), ([PARTY, IW + 0x40], [CHANCE]), ([PARTY], []), literals=[COPY])
+    got, out, _ = _party(c, rom, n)
+    assert got == out.symbols["gPlayerParty"].addr == PARTY and not out.pending
+    assert out.symbols["gPlayerPartyCount"].addr == COUNT
+
+
+@pytest.mark.parametrize("rom, why", [
+    (None, "needs the ROM"),
+    (_code(([PARTY], [COUNT]), literals=[COPY]), "no struct leads"),                          # party: a tie
+    (_code(), "no struct leads"),                                                             # party: never named
+    (_code(([PARTY], [COUNT]), ([PARTY], [CHANCE])), "no clear count byte"),                  # count: a tie
+    (_code(([PARTY], [EW + 0x200])), "no clear count byte"),                                  # count: wrong value
+])
+def test_step_party_without_a_clear_winner_is_pending(rom, why):
+    c = _at((PARTY, _mons(2)), (COPY, _mons(2)), (COUNT, b"\2"), (CHANCE, b"\2"))
+    got, out, asked = _party(c, rom, 2)
+    assert got is None and not out.symbols and not asked and why in out.pending["gPlayerParty"]
+
+
+def test_step_battle_takes_the_enemy_party_the_code_names():
+    enemy, stale = EW + 0x25000, PARTY + 0x258
+    c = _at((PARTY, _mons(2)), (stale, _mons(1)), (enemy, _mons(2)))
+    rom = _code(literals=[PARTY] * 9 + [enemy] * 3 + [stale])
+    out = Found()
+    step_battle(c, lambda q: "", "expansion", PARTY, out, rom)
+    assert out.symbols["gEnemyParty"].addr == enemy and "gEnemyParty" not in out.pending
+    for party, r in ((None, rom), (PARTY, None), (PARTY, _code(literals=[PARTY] * 9 + [enemy, stale]))):
+        out = Found()
+        step_battle(c, lambda q: "", "expansion", party, out, r)
+        assert "gEnemyParty" not in out.symbols and out.pending["gEnemyParty"]
+
+
+def _objects(*removed, graphics=0):
+    """_world with the numbered slots left as 1.15.2's RemoveObjectEvent does: active and graphicsId cleared, the other
+    flags, the localId and the coordinates kept."""
+    ew = bytearray(_world()[1].mem[EW])
+    for k in removed:
+        o = 0x37350 + k * 0x24
+        struct.pack_into("<IH", ew, o, 1 << 8, graphics)
+        ew[o + 8:o + 11] = bytes([k + 1, 3, 1])
+        struct.pack_into("<hh", ew, o + 0x10, 20, 11)
+    return ew
+
+
+def _step_objects(ew):
+    out = Found()
+    return step_objects(MemClient({EW: bytes(ew)}), out, (12, 9)), out
+
+
+def test_step_objects_accepts_a_removed_slot_only_without_graphics():
+    ok, out = _step_objects(_objects(0, 5))
+    assert ok and out.symbols["gObjectEvents"].addr == EW + 0x37350
+    ok, out = _step_objects(_objects(5, graphics=7))
+    assert not ok and "gObjectEvents" in out.pending
+
+
+def test_step_objects_settles_several_players_by_the_slot_array():
+    ew = _objects()
+    _obj(ew, 0x100, 12, 9)                                         # a second player struct, no array around it
+    ok, out = _step_objects(ew)
+    assert ok and out.symbols["gObjectEvents"].addr == EW + 0x37350
+    array = ew[0x37350:0x37350 + 0x240]
+    ew[0x1000:0x1000 + 0x240] = array                              # a whole copy: two arrays
+    ok, out = _step_objects(ew)
+    assert not ok and not out.symbols and "arrays" in out.pending["gObjectEvents"]
+    ew = bytearray(0x40000)
+    _obj(ew, 0x100, 12, 9)
+    _obj(ew, 0x800, 12, 9)                                         # two players, no array
+    ok, out = _step_objects(ew)
+    assert not ok and not out.symbols and "gObjectEvents" in out.pending
+
+
+NEAR, REAL = IW + 0x22C0, IW + 0x14B4        # NEAR is vanilla's gMain address
+
+
+def _battle_client(*mains):
+    """(client, ask): each address holds a gMain-shaped struct whose callback2 changes when the battle prompt is answered."""
+    over, bat = bytearray(0x8000), bytearray(0x8000)
+    for i, a in enumerate(mains):
+        _main(over, a - IW, 0, 0x08001001 + 0x100 * i, 0, 0x08003001, 100)
+        _main(bat, a - IW, 0, 0x08002001 + 0x100 * i, 0, 0x08003001, 400)
+    c = MemClient({EW: bytes(0x40000), IW: bytes(over)})
+
+    def ask(q):
+        c.mem[IW] = bytes(bat)
+        return ""
+    return c, ask
+
+
+@pytest.mark.parametrize("rom, want", [
+    (None, NEAR),                                                   # no ROM: closest to the vanilla address
+    (_code(literals=[REAL] * 4 + [NEAR]), REAL),
+    (_code(literals=[REAL, NEAR]), None),
+    (_code(), None),
+])
+def test_step_battle_gmain_is_the_match_the_code_names_most(rom, want):
+    c, ask = _battle_client(NEAR, REAL)
+    out = Found()
+    step_battle(c, ask, "expansion", None, out, rom)
+    if want is None:
+        assert "gMain" not in out.symbols and not out.mode_signatures and "ROM literals" in out.pending["gMain"]
+    else:
+        i = (NEAR, REAL).index(want)
+        assert out.symbols["gMain"].addr == want and "gMain" not in out.pending
+        assert out.mode_signatures == {"overworld": 0x08001001 + 0x100 * i, "battle": 0x08002001 + 0x100 * i}
+
+
+def test_battle_rerun_with_a_weaker_match_keeps_the_recorded_gmain(tmp_path):
+    from pipeline.rom.discover import run_discovery
+    rom = tmp_path / "t.gba"
+    lits = [REAL] * 4 + [NEAR]
+    rom.write_bytes(struct.pack(f"<{len(lits)}I", *lits).ljust(0x200, b"\0"))
+    sym, sigs = Symbol(REAL, 1084, ["t"]), {"overworld": 0x0800A001, "battle": 0x0800B001}
+    prof = Profile(rom_id="t", sha1="", base="x", layout="expansion", symbols={"gMain": sym}, mode_signatures=dict(sigs))
+    out = Found(symbols={"gMain": sym}, mode_signatures=dict(sigs))
+    c, ask = _battle_client(NEAR)                                   # only the weaker struct matches this time
+    run_discovery(c, ask, "expansion", out, rom_path=rom, only={"battle"}, profile=prof)
+    assert out.symbols["gMain"].addr == REAL and out.mode_signatures == sigs
+    assert f"kept the recorded 0x{REAL:08X}" in out.pending["gMain"]

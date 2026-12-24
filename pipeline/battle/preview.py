@@ -20,6 +20,7 @@ from types import SimpleNamespace
 from pipeline.battle.condition_rules import (choice_lock, end_of_turn, field_overlay, hazard_entry, move_block, move_lock,
                                              overlay, warnings)
 from pipeline.battle.conditions import SIDES, conditions_from_state
+from pipeline.battle.hits import SELF_EFFECTS
 from pipeline.battle.mechanics import (_MOLD, FIRST_TURN_ONLY, FOE_WORST_RAISE, MOVE_EFFECT_NAMES, _ab,
                                        _item, act_chance, crit_chance, effect_names, effective_speed, first_chance,
                                        flinch_chance, hidden_reach, hit_chance, misses_hidden, move_priority,
@@ -27,8 +28,9 @@ from pipeline.battle.mechanics import (_MOLD, FIRST_TURN_ONLY, FOE_WORST_RAISE, 
                                        secondary_summary, status_move_check, target_of, turn_order)
 from pipeline.battle.power_rules import CALC_SELF_DOUBLES, CALLS_A_MOVE, POWER_RANGE, chain_power, shown_power
 from pipeline.battle.preview_conditions import (_mem, ability_specs, calc_field,  # noqa: F401
-                                                condition_notes, crit_into, gendered, ko_text,
-                                                DOUBLED_KEYS, other_chain, row_adjust)
+                                                condition_notes, crit_into, crit_pct, gendered, ko_text,
+                                                CRIT_SLACK_HP, DOUBLED_KEYS, WIDE_CRIT_SLACK_HP, other_chain,
+                                                row_adjust)
 from pipeline.battle.state import BOOST_KEYS, NATURES, BattleMon, _gender, decode_status
 from pipeline.calc.service import CalcError
 from pipeline.rom.evo_methods import method_name, method_names
@@ -218,12 +220,25 @@ def _pct_up(hp: float, max_hp: int) -> float:
 
 
 def self_damage(row: dict, recoil: list | None, mv: dict, user, target, rules: dict) -> None:
-    """Our damaging row: `self_damage_pct` (recoil plus contact chip, as % of OUR max HP rounded up) and
-    `self_damage_why`; `recoil` None: the calc gave no numbers, so only the chip is known. A move that crashes on
-    a miss gets `self_damage_on_miss_pct` by the generation's rule (rules `crash_half_max_hp`)."""
-    if _ab(user) == "magicguard":
+    """Our row: `self_damage_pct` (all its HP for a move that faints its user, half its max for a Ghost's Curse; else
+    recoil, a critical hit's counted, plus contact chip; as % of OUR max HP rounded up) and `self_damage_why`;
+    `recoil` None: the calc gave no numbers, so only the chip is known. A move that crashes on a miss gets `self_damage_on_miss_pct` by the generation's rule (rules `crash_half_max_hp`)."""
+    eff = mv.get("effect_name")
+    kind = "sacrifice" if eff == "EFFECT_LUNAR_DANCE" else SELF_EFFECTS.get(eff)
+    if kind == "sacrifice":      # Damp stops an explosion: the move fails and its user stays
+        if not (eff == "EFFECT_EXPLOSION" and "damp" in (_ab(user), _ab(target))
+                and breaks_abilities(user, mv) is False):
+            row.update(self_damage_pct=_pct_up(user.hp, user.max_hp), self_damage_why="it makes its user faint")
+        return
+    if eff == "EFFECT_CURSE" and "Ghost" in user.types:      # a cost, not damage: Magic Guard does not stop it
+        row.update(self_damage_pct=_pct_up(max(1, user.max_hp // 2), user.max_hp),
+                   self_damage_why="a Ghost's Curse costs half its max HP")
+        return
+    if row.get("status") or _ab(user) == "magicguard":
         return
     hp, why = (recoil or [0, 0])[1], []
+    if kind == "hp_cost":        # also on a miss or an immune target, where the calc gives no recoil
+        hp = max(hp, (user.max_hp + 1) // 2)
     if hp:
         why.append(f"recoil up to {hp} HP")
     if ("contact" in (mv.get("flags") or ()) and row.get("maxPct") != 0
@@ -246,6 +261,36 @@ def self_damage(row: dict, recoil: list | None, mv: dict, user, target, rules: d
         else:
             row["self_damage_on_miss_pct"] = None
             row["self_damage_on_miss_why"] = "half the damage it would deal, which is unknown"
+
+
+def recoil_with_crit(crit: dict, k: float, wide: bool) -> list | None:
+    """The calc's recoil [min, max] HP on its crit result (`crit`): the most a use may cost. At this ROM's multiplier
+    (`k`, crit_pct) the max is scaled with half that slack (no recoil is over half the damage), never over
+    `recoilMost`, the recoil of a hit for all the HP the target has left."""
+    r = crit.get("recoil")
+    if not r or k == 1 or not r[1]:
+        return r
+    slack = (WIDE_CRIT_SLACK_HP if wide else CRIT_SLACK_HP) // 2 + 2      # 2: the calc's own rounding down, scaled
+    return [r[0], max(r[1], min(crit.get("recoilMost", r[1]), math.ceil(r[1] * k) + slack))]
+
+
+def self_ko_warnings(rows: list, user, target, label: str, rules: dict) -> list[str]:
+    """Our usable moves whose own cost (`self_damage`) can faint their user at its current HP, and Struggle when no
+    move has PP left (its recoil ignores Rock Head and Magic Guard; Gen 3: a quarter of the damage dealt)."""
+    at = f"{user.hp}/{user.max_hp} HP"
+    out = []
+    for r in rows:
+        if r.keys() & {"blocked", "fails"}:
+            continue
+        for key, why in (("self_damage_pct", r.get("self_damage_why")),
+                         ("self_damage_on_miss_pct", "the crash if it misses or is blocked")):
+            if r.get(key) and r[key] * user.max_hp / 100 >= user.hp - 0.5:
+                out.append(f"{label}'s own {r['move']} can faint it at {at}: {why}")
+                break
+    cost = max(1, (target.hp if rules.get("gen") == 3 else user.max_hp) // 4)
+    if rows and all(r["pp"] == 0 for r in rows) and cost >= user.hp:
+        out.append(f"{label} has no PP left: Struggle's recoil (up to {cost} HP) can faint it at {at}")
+    return out
 
 
 def to_calc_pokemon(mon, tables, *, ivs=None, evs=None, nature=None, known_species=None,
@@ -370,6 +415,11 @@ def floor_ko(row: dict, mv: dict, user, target) -> None:
         row.pop("kills_on_rolls", None)
     elif kills("maxPct"):
         row["ko"] = f"{row.get('ko') or 'possible OHKO'}, unless {why} leaves it at 1 HP"
+
+
+# the calc's own fixed damage (Seismic Toss, Dragon Rage, Sonic Boom): a crit does not change it
+_FIXED_DAMAGE = {"EFFECT_LEVEL_DAMAGE", "EFFECT_FIXED_HP_DAMAGE", "EFFECT_FIXED_DAMAGE_ARG", "EFFECT_SONICBOOM",
+                 "EFFECT_DRAGON_RAGE"}
 
 
 def damage_bound(mv: dict, user, target) -> dict | None:
@@ -915,6 +965,14 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         if cm and "note" in cm:
             row["note"] = cm.pop("note")
         rng = cm.pop("power_range", None) if cm else None
+        # whether this use surely crits (True), surely does not (False: an unread ability may break the armor) or may
+        # (None): a sure crit's numbers are the row's own, so every calc of it below is told
+        lucky = f["side"][other[side]].get("lucky_chant")
+        cc = crit_chance(mons[side], mons[other[side]], mv, rules, f["side"][other[side]])
+        sure = True if cc == 1 else False if cc == 0 and (lucky or breaks_abilities(mons[side], mv) is False) else None
+        k = 1 if sure is False or mv.get("effect_name") in _FIXED_DAMAGE else ck
+        if cm and (sure is not None or "flags" in mv):      # the ROM's flags, not the calc's own always-crit list
+            cm["isCrit"] = bool(sure)
         recoil = plain = None
         streak, curled = cond.streak.get(side), curl or cond.has(side, "defense_curl")
         rule = shown_power(mv, side, streak, curled=curled, unknown_why=cond.streak_why.get(side)) \
@@ -945,7 +1003,6 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         else:
             try:
                 res = plain = calc.calc(sp[side], sp[other[side]], cm, cfield)
-                recoil = res.get("recoil")
                 row.update(minPct=res["minPct"], maxPct=res["maxPct"], ko=ko_text(res.get("koChance")))
                 if rng:      # the true range on either side: min at the low power, max and crit at the high
                     eff = mv.get("effect_name")
@@ -960,15 +1017,17 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                     row["hit_count"] = res["hits"]
                 if res.get("noEffect"):
                     row["no_effect"] = res["noEffect"]
-                crit = calc.calc(sp[side], sp[other[side]], {**cm, "isCrit": True}, cfield)
-                wide = ck != 1 and other_chain(mons[side], mons[other[side]], mv.get("effect_name"))
-                crit_into(row, crit["maxPct"], ck, mons[other[side]], wide)
-                row_adjust(row, side, mons[other[side]], mv, cm, sp, other[side], calc, cfield, f, crit_k=ck,
-                           wide=wide)
+                crit = res if sure is not None else calc.calc(sp[side], sp[other[side]], {**cm, "isCrit": True}, cfield)
+                wide = k != 1 and other_chain(mons[side], mons[other[side]], mv.get("effect_name"))
+                recoil = recoil_with_crit(crit, k, wide)
+                crit_into(row, crit["maxPct"], k, mons[other[side]], wide, sure)
+                row_adjust(row, side, mons[other[side]], mv, cm, sp, other[side], calc, cfield, f, crit_k=k,
+                           wide=wide, sure=sure)
                 for key, power in grows.items():
                     res = calc.calc(sp[side], sp[other[side]],
                                     {**cm, "overrides": {**cm["overrides"], "basePower": power}}, cfield)
-                    row[key] = res["maxPct"] if key == "grows_to" else [res["minPct"], res["maxPct"]]
+                    top = crit_pct(res["maxPct"], k if sure else 1, mons[other[side]].max_hp)
+                    row[key] = top if key == "grows_to" else [res["minPct"], top]
                 if side == "foe" and "grows_to" in row:   # the extra calc skips row_adjust: never below the row
                     row["grows_to"] = max(row["grows_to"], row["maxPct"])
                 # ours is doubled in the order loop, only when we move first (moving second, the foe has surfaced)
@@ -977,13 +1036,13 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             except CalcError as e:
                 row["error"] = str(e)
                 row_adjust(row, side, mons[other[side]], mv, cm, sp, other[side], calc, cfield, f,
-                           errored=True, crit_k=ck,
-                           wide=ck != 1 and other_chain(mons[side], mons[other[side]], mv.get("effect_name")))
+                           errored=True, crit_k=k, sure=sure,
+                           wide=k != 1 and other_chain(mons[side], mons[other[side]], mv.get("effect_name")))
             if "fallback" in cm or "fallback" in sp[side] or "fallback" in sp[other[side]]:
                 row["fallback"] = True
             if items := [s["item_unmodelled"] for s in (sp[side], sp[other[side]]) if s.get("item_unmodelled")]:
                 row["item_unmodelled"] = items      # the damage leaves out these held items' effects
-        if side == "you" and cm is not None and fields_ok and mv.get("effect_name") not in CALLS_A_MOVE:
+        if side == "you" and fields_ok and mv.get("effect_name") not in CALLS_A_MOVE:
             self_damage(row, recoil, mv, mons[side], mons[other[side]], rules)
             row["_recoil"] = recoil     # for the order loop, should the hit be doubled
         ability_rows(row, specs[side], cm["overrides"]["type"] if cm else None, side == "foe")
@@ -1255,6 +1314,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     if my_lock:
         out["lock"] = my_lock
     # doubles warns a bound KO per foe itself (switch_warning reads the bound), so only singles adds it here
+    out["warnings"] += self_ko_warnings(rows["you"], me, foe, labels["you"], rules)
     out["warnings"] += prio["warnings"] + setup_warns + (bound_warns if game_type == "Singles" else [])
     if suppressed:
         out["warnings"].append(f"{fld['weather']} is up but its effects may be off (Cloud Nine / Air Lock): the "

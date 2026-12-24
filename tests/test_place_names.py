@@ -154,6 +154,7 @@ T_GRAPH = {"edges": [_e("1.0", "1.1", "connection"), _e("1.1", "1.0", "connectio
 @pytest.mark.parametrize("sign", [
     {"map": "1.0", "at": [6, 6], "text": "BAKERY"},                         # near two doors
     {"map": "1.0", "at": [21, 6], "text": "ROUTE 121"},                      # a route sign: a section name
+    {"map": "1.0", "at": [21, 6], "text": "→ JAGGED PATH"},                  # an arrow: another place
     {"map": "1.0", "at": [21, 6], "text": "TO ROUTE 121"},                   # a direction: a section past the start
     {"map": "1.0", "at": [21, 6], "text": "Welcome! This is the harbor"},    # reads as a sentence
     {"map": "1.0", "at": [21, 12], "text": "BAKERY"},                        # 7 tiles away

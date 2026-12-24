@@ -144,6 +144,9 @@ def _fix(command: str) -> tuple:
     return run_extract, (words[2], words[4:] or None)
 
 
+# The steps doctor names after these need what they find (reading the state, the dev cheats): no agent call is spent on
+# them before.
+PREREQS = ("party", "saveblock2")
 SETUP_ASK = ("This step asks no question and presses keys itself only once the game is in the state above. Get the "
              "game into that state, stop there with nothing else pressed, then answer ready")
 
@@ -151,14 +154,14 @@ SETUP_ASK = ("This step asks no question and presses keys itself only once the g
 def phase_doctor(ctx: Ctx) -> bool:
     """Run doctor; while a play tool is not ready, run the discover steps it names (two attempts each, the agent
     answering with the state the step needs) and its extract/tables fixes (once each). `dev_` tools are test cheats:
-    reported, never waited on; unverified items never block."""
+    reported, never waited on; unverified items never block. A pass ends at a PREREQS step that found nothing."""
     fixed: set[str] = set()
     while True:
         rep = doctor.diagnose(ctx.rom_id)
         if all(t["status"] == "ready" or report.needs_person(t) for t in rep["tools"]
                if not t["tool"].startswith("dev_")):
             return True
-        ran = False
+        ran, blocked = False, "no step has attempts left"
         fixes = {r["fix"]["command"] for t in rep["tools"] for r in t["requires"]
                  if not r["present"] and r.get("fix") and r["fix"]["command"].split()[1] in ("extract", "tables")}
         for cmd in sorted(fixes - fixed):
@@ -171,10 +174,13 @@ def phase_doctor(ctx: Ctx) -> bool:
             step = s["command"].split("--only ")[1]
             key = f"doctor:{step}"
             if ctx.state.attempts.get(key, 0) >= 2:
+                if step in PREREQS:
+                    blocked = f"`{step}` has no attempts left and the steps after it need what it finds"
+                    break
                 continue
             ctx.state.attempts[key] = ctx.state.attempts.get(key, 0) + 1
             ctx.state.save()        # a resume continues the count
-            ran = True
+            ran, entry = True, {}
             try:
                 asked: list[str] = []
                 base = agent_ask(ctx, step, s["when"])
@@ -200,8 +206,10 @@ def phase_doctor(ctx: Ctx) -> bool:
                 ctx.state.notes.append(f"doctor: discover --only {step}: attempt {ctx.state.attempts[key]} failed: "
                                        f"{type(e).__name__}: {e}\n"       # the last two frames: where it broke
                                        + "".join(traceback.format_exc(limit=-2).splitlines(keepends=True)[1:-1]))
+            if step in PREREQS and entry.get("status") != "done":
+                break
         if not ran:
-            ctx.state.notes.append("doctor: stopped, no step has attempts left: "
+            ctx.state.notes.append(f"doctor: stopped, {blocked}: "
                                    + doctor.render(rep).splitlines()[-1])
             return False
 

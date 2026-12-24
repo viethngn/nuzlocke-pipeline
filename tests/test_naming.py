@@ -327,6 +327,49 @@ def test_a_pokemon_name_says_what_it_named():
     assert r["reason"] == "named" and r["what"] == "pokemon"
 
 
+def test_a_named_result_waits_for_the_field_to_unlock():
+    kb = Keyboard()
+    ex, closed = make_exec(kb, read_back=True), []
+    read, advance = ex._state, kb.advance
+
+    def state():
+        s = read()
+        s.mode = "dialogue" if kb.open or len(closed) < 3 else "overworld"     # locked, no text: the fade back in
+        return s
+
+    kb.advance = lambda n: (None if kb.open else closed.append(n), advance(n))[1]
+    ex._state = state
+    r = ex.nickname("Pebble")
+    assert r["reason"] == "named" and r["state_summary"]["mode"] == "overworld"
+
+
+def test_the_wait_for_the_field_ends_at_a_text_and_is_bounded():
+    for text, waits in (("Take good care of it!", False), ("", True)):
+        kb = Keyboard()
+        ex, closed = make_exec(kb, read_back=True), []
+        read, advance = ex._state, kb.advance
+
+        def state():
+            s = read()
+            s.text = text
+            return s
+        kb.advance = lambda n: (None if kb.open else closed.append(n), advance(n))[1]
+        ex._state = state
+        r = ex.nickname("Pebble")
+        keys = len(kb.log)
+        assert r["reason"] == "named" and r["state_summary"]["mode"] == "dialogue"
+        n = len(closed)
+        ex._field_unlocked()
+        assert len(closed) - n == (10 if waits else 0) and len(kb.log) == keys          # nothing pressed
+
+
+def test_every_text_says_the_nickname_question_may_not_come():
+    from pipeline import guide, mcp_server
+    assert "naming_keyboard when the game asks no question" in mcp_server.catch.__doc__
+    assert "if the game asks" in mcp_server.nickname.__doc__
+    assert "no yes/no question" in str(guide.help_info("field"))
+
+
 def _full_party_catch(n_party):
     kb = Keyboard()
     kb.pc_message = True
@@ -636,3 +679,45 @@ def test_a_page_whose_switch_is_always_dropped_ends_pending_after_the_retry_limi
     assert not step_naming_screen(kb, out, make_rom())
     assert "need lower, upper and symbols" in out.pending["NamingScreen.pages"]
     assert kb.dropped <= 8 * 4            # at most 4 re-plans per target page (route = up to 2 Selects), then it moves on
+
+
+# -- the name buffer and the struct's fields are looked for inside the keyboard's heap block only --------------------
+END = STRUCT + 0x2000                     # the block's real end, still below STRUCT + BUF_SPAN
+
+
+def _also(kb, extra):
+    """``extra(kb)`` writes more RAM after every sync."""
+    orig = kb.sync
+    kb.sync = lambda: (orig(), extra(kb))[0]
+    kb.sync()
+    return kb
+
+
+def _typed_at(*addrs):
+    """Bytes that go 0xFF -> a character -> 0xFF with the name buffer."""
+    def extra(kb):
+        for a in addrs:
+            kb.ew[a - EW:a - EW + 2] = bytes([0xFC if kb.buf else 0xFF, 0xFF])
+    return extra
+
+
+def test_discovery_ignores_a_typed_byte_and_field_look_alikes_past_the_blocks_end():
+    from pipeline.rom.discover.naming_screen import step_naming_screen
+
+    def fields(kb):                                                          # a second page byte and template pointer
+        kb.ew[END + 0x20 - EW] = PAGE_VAL[kb.page]
+        struct.pack_into("<I", kb.ew, END + 0x24 - EW, ROM_BASE + 0x300)
+    kb, out = _also(_also(Keyboard(), _typed_at(END + 0x10)), fields), _step_found()
+    assert step_naming_screen(kb, out, make_rom()), out.pending
+    lay = out.layouts["NamingScreen"]
+    assert (lay["buffer_off"], lay["page_off"], lay["template_off"]) == (BUF, PAGE, TMPL)
+
+
+@pytest.mark.parametrize("inside", [2, 0])
+def test_discovery_stays_pending_unless_one_typed_byte_is_inside_the_block(inside):
+    from pipeline.rom.discover.naming_screen import step_naming_screen
+    kb, out = _also(Keyboard(), _typed_at(STRUCT + 0x100 if inside else END + 0x10)), _step_found()
+    if not inside:                                                           # only the byte past the end follows A and B
+        _also(kb, lambda k: k.ew.__setitem__(STRUCT - EW + BUF, 0xFF))
+    assert not step_naming_screen(kb, out, make_rom())
+    assert f"{inside} of them inside" in out.pending["sNamingScreen"] and "naming_screen" not in out.mode_signatures

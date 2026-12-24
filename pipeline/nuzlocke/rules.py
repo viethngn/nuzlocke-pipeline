@@ -8,6 +8,7 @@ from pathlib import Path
 import yaml
 
 TEMPLATE = Path(__file__).resolve().parent.parent / "rom" / "templates" / "rules.yaml"
+NO_TRAINER_ITEMS = "trainers use no bag items in this run (rules.yaml battle.trainer_items: false)"
 
 
 def _merge(base: dict, over: dict) -> dict:
@@ -36,6 +37,8 @@ class Rules:
     repel_manipulation: str = "allowed"   # "forbidden" refuses use_repel
     banned_items: tuple = ()
     battle_items: bool = True           # battle.items_allowed: False refuses battle_turn({"item": ...})
+    trainer_evs: tuple = ()             # battle.trainer_evs_by_badges: the game setting that gives trainers EVs, by badges owned
+    trainer_items: bool = True          # battle.trainer_items: False = the game setting that trainers never use bag items
     graveyard_box: object = "last"      # "last", a 1-based box number or a box name
     watchdog_goals: int = 25            # goals without progress before the result carries a watchdog block
     exempt_maps: dict = field(default_factory=dict, hash=False)   # "group.num" -> reason: a catch there uses no area (D-330)
@@ -43,6 +46,15 @@ class Rules:
     @property
     def shedinja_separate(self) -> bool:
         return self.shedinja == "standard_encounter"
+
+    def trainer_ev(self, badges: int | None) -> tuple[int, str] | None:
+        """(the EV a trainer's Pokémon get at `badges` owned, why); None without trainer_evs_by_badges. Past the table's
+        end its last value; badges unread (None): its highest, the worst case for us."""
+        if not self.trainer_evs:
+            return None
+        if badges is None:
+            return max(self.trainer_evs), "badges unread: the highest value"
+        return self.trainer_evs[min(badges, len(self.trainer_evs) - 1)], f"badges owned: {badges}"
 
     @classmethod
     def from_dict(cls, data: dict) -> "Rules":
@@ -66,6 +78,8 @@ class Rules:
             repel_manipulation=str(enc.get("repel_manipulation", "allowed")),
             banned_items=tuple(str(x).lower() for x in (d.get("banned_items") or [])),
             battle_items=bool((d.get("battle") or {}).get("items_allowed", True)),
+            trainer_evs=_trainer_evs((d.get("battle") or {}).get("trainer_evs_by_badges")),
+            trainer_items=_trainer_items((d.get("battle") or {}).get("trainer_items", True)),
             graveyard_box=(d.get("pc") or {}).get("graveyard_box", "last") or "last",
             watchdog_goals=int((d.get("watchdog") or {}).get("goals_without_progress", 25)),
             exempt_maps=_exempt_maps(enc.get("exempt_maps")),
@@ -82,6 +96,20 @@ def _exempt_maps(raw) -> dict:
             raise ValueError(f"rules.yaml encounters.exempt_maps: map id {k!r} must be a quoted \"group.num\" "
                              "string with no leading zeros")
     return {k: str(v or "").strip() or "exempt map" for k, v in (raw or {}).items()}
+
+
+def _trainer_evs(v) -> tuple:
+    if v is None:
+        return ()
+    if not isinstance(v, list) or any(type(x) is not int or not 0 <= x <= 252 for x in v):
+        raise ValueError(f"rules.yaml battle.trainer_evs_by_badges must be a list of EVs (0 to 252), not {v!r}")
+    return tuple(v)
+
+
+def _trainer_items(v) -> bool:
+    if not isinstance(v, bool):      # an empty key would read as "trainers use none", the unsafe side
+        raise ValueError(f"rules.yaml battle.trainer_items must be true or false, not {v!r}")
+    return v
 
 
 def _league_cap(v) -> str:

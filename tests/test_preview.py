@@ -1280,6 +1280,34 @@ def test_an_unconfirmed_terrain_phrase_takes_the_worse_of_the_states_it_leaves_o
     assert plain["mine"][0]["works"] is True
 
 
+def test_heart_and_souls_own_phrase_check_leaves_no_phantom_weather_and_counts_a_real_one():
+    """nuzmode-test-1: replaced wordings in the ROM's battle_text.json put a sandstorm in every preview."""
+    from pipeline.battle.conditions import ConditionsTracker
+    from pipeline.battle.texts import load_texts
+    t = ConditionsTracker(phrase_check=load_texts("pokemon-hns-79ee6df0").phrase_check)
+    assert t.phrase_check
+
+    def preview():
+        calc = FakeCalc()
+        st = state(bmon(1, moves=(3, 2), ability=""), bmon(2, moves=(3, 2), ability=""), t.field.export())
+        return battle_preview(st, T, calc, rules=R9), {c[3]["weather"] for c in calc.calls}
+
+    def calm():
+        p, seen = preview()
+        assert seen == {None} and p["end_of_turn"]["you"]["hp_after"] == 40
+        assert not any("weather_uncertain" in r for r in p["theirs"] + p["mine"])
+        assert not any("may also be" in str(r.get("ko")) or "weather" in str(r.get("ko")) for r in p["theirs"] + p["mine"])
+    t.feed("You encountered a wild Pidgey!")
+    calm()
+    t.feed("A sandstorm kicked up!")
+    p, seen = preview()
+    assert seen == {"sand"} and p["end_of_turn"]["you"]["hp_after"] < 40
+    assert not any("weather_uncertain" in r for r in p["theirs"] + p["mine"])
+    t.reset()                                               # the next battle
+    t.feed("You encountered a wild Pidgey!")
+    calm()
+
+
 def test_a_priority_move_fails_for_the_foe_only_in_every_possible_terrain_and_for_us_in_any():
     # Psychic Terrain shown, its end unconfirmed: the foe's Quick Attack may land; ours still fails
     gone = fld(terrain="psychic", terrain_may_be=[None])
@@ -2079,3 +2107,150 @@ def test_item_notes_names_the_hold_effect_in_the_roms_layout(monkeypatch):
     for vanilla, want in ((True, "x: van 0"), (False, "x: exp 0")):
         tables = NS(vanilla=vanilla, item_id=lambda n: 1, item=lambda i: NS(hold_effect=28, hold_param=0))
         assert pv.item_notes(f, tables) == [want]
+
+
+# -- a sure critical hit is the row's own numbers; our own move can faint its user ------------------------------------
+
+MOVES[94] = Move(94, "Frost Breath", 16, SPEC, 60, 90, 10, effect_name="EFFECT_HIT", flags={"always_crit"})
+MOVES[95] = Move(95, "Seismic Toss", 2, PHYS, 1, 100, 20, effect_name="EFFECT_LEVEL_DAMAGE", flags={"contact"})
+
+
+def _hns_crit():
+    return {**R9, "crit_mult": 2.0}
+
+
+def test_a_sure_crit_is_the_row_s_own_numbers_on_both_sides():
+    sure = {"item": "Scope Lens", "focus_energy": True}
+    for side, me, foe in (("mine", bmon(1, moves=(1,), **sure), bmon(3, ability="Blaze")),
+                          ("theirs", bmon(1), bmon(3, moves=(1,), ability="Blaze", **sure))):
+        r = battle_preview(state(me, foe), T, FakeCalc())[side][0]
+        assert r["crit_chance"] == 1.0
+        assert (r["minPct"], r["maxPct"], r["critMaxPct"]) == (pytest.approx(102.0), 120.0, 120.0), side
+        assert r["expected_pct"] == pytest.approx(111.0)
+
+
+def test_a_sure_crit_at_the_rom_s_multiplier_judges_the_ko_on_it():
+    class Tenth(FakeCalc):
+        def calc(self, a, d, m, field=None):
+            r = super().calc(a, d, m, field)
+            return {**r, "minPct": r["minPct"] / 4, "maxPct": r["maxPct"] / 4}
+    foe = bmon(3, moves=(1,), ability="Blaze", laser_focus=True)
+    r = battle_preview(state(bmon(1, hp=20), foe), T, Tenth(), rules=_hns_crit())["theirs"][0]
+    assert r["crit_chance"] == 1.0 and r["minPct"] == pytest.approx(25.5)     # the calc's crit roll: a floor
+    assert r["maxPct"] == r["critMaxPct"] == 62.5                             # 30% x4/3 + 9 of 40 HP
+    assert r["ko"] == "possible OHKO (guaranteed 2HKO)"
+    maybe = battle_preview(state(bmon(1, hp=20), bmon(3, moves=(1,), ability="Blaze")), T, Tenth(),
+                           rules=_hns_crit())["theirs"][0]
+    assert (maybe["maxPct"], maybe["critMaxPct"]) == (20.0, 62.5)
+
+
+def test_armor_and_lucky_chant_leave_no_crit_and_an_unread_breaker_still_may():
+    me = bmon(1, moves=(94,), focus_energy=True)
+    chant = fld(side={"you": {}, "foe": {"lucky_chant": True}})
+    for foe, field in ((bmon(3, ability="Shell Armor"), None), (bmon(3, ability="Blaze"), chant)):
+        r = battle_preview(state(me, foe, field), T, FakeCalc(), rules=_hns_crit())["mine"][0]
+        assert r["crit_chance"] == 0.0 and r["critMaxPct"] == r["maxPct"] == 120.0
+    unread = bmon(3, moves=(1,), ability="")
+    r = battle_preview(state(bmon(1, ability="Shell Armor"), unread), T, FakeCalc())["theirs"][0]
+    assert r["critMaxPct"] > r["maxPct"]
+
+
+def test_switch_ins_take_the_foe_s_sure_crit():
+    from tests.test_conditions_preview import _party_mon
+    foe = bmon(3, moves=(1,), ability="Blaze", laser_focus=True)
+    rows = battle_preview(state(bmon(1), foe), T, FakeCalc(), bench=[(1, _party_mon("BUOY", 40))])["switch_ins"]
+    assert rows[0]["theirs"][0]["maxPct"] == rows[0]["theirs"][0]["critMaxPct"] == 120.0
+
+
+def test_real_calc_sure_crit_always_crit_moves_and_lucky_chant():
+    svc = CalcService()
+    try:
+        def row(move, foe_ability="Blaze", field=None, **kw):
+            return battle_preview(state(bmon(1, moves=(move,), **kw), bmon(3, ability=foe_ability), field), T,
+                                  svc)["mine"][0]
+        plain, sure = row(1), row(1, laser_focus=True)
+        assert (sure["maxPct"], sure["critMaxPct"]) == (plain["critMaxPct"],) * 2 and sure["minPct"] > plain["minPct"]
+        frost, armor = row(94), row(94, "Shell Armor")
+        chant = row(94, field=fld(side={"you": {}, "foe": {"lucky_chant": True}}))
+        assert frost["maxPct"] == frost["critMaxPct"] > armor["maxPct"]
+        toss = battle_preview(state(bmon(1, moves=(95,), laser_focus=True), bmon(3)), T, svc, rules=_hns_crit())["mine"][0]
+        assert toss["minPct"] == toss["maxPct"] == toss["critMaxPct"] > 0      # fixed damage: no crit in it
+        assert armor["maxPct"] == armor["critMaxPct"] == chant["maxPct"] == chant["critMaxPct"]
+    finally:
+        svc.close()
+
+
+MOVES[90] = Move(90, "Explosion", NORMAL, PHYS, 250, 100, 5, effect_name="EFFECT_EXPLOSION")
+MOVES[91] = Move(91, "Memento", 17, STAT, 0, 100, 10, effect_name="EFFECT_MEMENTO")
+MOVES[92] = Move(92, "Steel Beam", 8, SPEC, 140, 95, 5, effect_name="EFFECT_MAX_HP_50_RECOIL")
+MOVES[93] = Move(93, "Curse", 7, STAT, 0, 0, 10, effect_name="EFFECT_CURSE")
+
+
+def _self_ko(move, hp, foe_ability="Blaze", **kw):
+    p = battle_preview(state(bmon(1, moves=(move,), hp=hp, **kw), bmon(3, ability=foe_ability)), T, FakeCalc())
+    return [w for w in p["warnings"] if "can faint it" in w]
+
+
+def test_a_move_whose_own_cost_can_faint_its_user_warns():
+    assert _self_ko(17, 6) == ["your Torchic's own Double-Edge can faint it at 6/40 HP: recoil up to 6 HP"]
+    assert _self_ko(17, 7) == [] == _self_ko(1, 1)
+    assert "crash" in _self_ko(18, 20)[0] and _self_ko(18, 21) == []
+    assert _self_ko(92, 20) and not _self_ko(92, 21) and not _self_ko(92, 1, ability="Magic Guard")
+    assert "makes its user faint" in _self_ko(90, 40)[0] and _self_ko(91, 40)
+    assert not _self_ko(90, 40, "Damp")
+    assert _self_ko(93, 20, types=["Ghost"]) and not _self_ko(93, 20)
+
+
+def test_struggle_with_no_pp_left_warns():
+    me = bmon(1, moves=(1,), hp=10)
+    me.moves[0]["pp"] = 0
+    assert any("Struggle's recoil (up to 10 HP)" in w for w in battle_preview(state(me, bmon(3)), T, FakeCalc())["warnings"])
+
+
+def test_recoil_counts_a_critical_hit_up_to_what_the_target_has_left():
+    from pipeline.battle.preview import recoil_with_crit
+    assert recoil_with_crit({"recoil": [3, 9]}, 1, False) == [3, 9]
+    assert recoil_with_crit({"recoil": [3, 9], "recoilMost": 40}, 4 / 3, False) == [3, 18]
+    assert recoil_with_crit({"recoil": [3, 9], "recoilMost": 11}, 4 / 3, False) == [3, 11]
+    svc = CalcService()
+    try:
+        def cost(**kw):
+            return battle_preview(state(bmon(1, moves=(17,), **kw), bmon(3)), T, svc)["mine"][0].get("self_damage_pct", 0)
+        assert cost() > 0 and cost(ability="Rock Head") == cost(ability="Magic Guard") == 0
+    finally:
+        svc.close()
+
+
+def test_grind_s_danger_check_stops_a_move_that_faints_its_user():
+    from pipeline.exec.grind import danger_hint, one_shot
+    for move, hp, stops in ((90, 40, True), (17, 6, True), (17, 7, False)):
+        p = battle_preview(state(bmon(1, moves=(move,), hp=hp), bmon(3, moves=())), T, FakeCalc())
+        name, m = MOVES[move].name, NS(nickname="Kit", hp=hp, max_hp=40)
+        assert one_shot({**p, "theirs": []}, m, name) is stops, name
+        assert not stops or f"{name}'s self-damage" in danger_hint({**p, "theirs": []}, m, name)
+
+
+def test_real_calc_sure_crit_multi_hit_and_no_effect_at_the_roms_multiplier():
+    """Heart & Soul's x2: a sure crit's KO text is judged on the row's own bounds; a 0% row gets no crit slack."""
+    svc = CalcService()
+    try:
+        def row(foe, **kw):
+            m = {"id": 0, "name": "Double Slap", "pp": 10, "type": "Normal", "category": "Physical", "power": 15,
+                 "accuracy": 85}
+            me = bmon(1, **kw)
+            me.moves = [m]
+            return battle_preview(state(me, foe), T, svc, rules=_hns_crit())["mine"][0]
+        plain, sure = row(bmon(3)), row(bmon(3), laser_focus=True)
+        assert sure["hit_count"] == [2, 5] and sure["minPct"] > plain["minPct"]
+        assert sure["maxPct"] == sure["critMaxPct"] == plain["critMaxPct"] > plain["maxPct"]
+        assert sure["ko"].startswith("possible 2HKO (guaranteed ") and "kills_on_rolls" not in sure
+        none = row(bmon(3, types=["Ghost"]))
+        assert none["no_effect"] and none["maxPct"] == none["critMaxPct"] == 0
+    finally:
+        svc.close()
+
+
+def test_a_move_that_cannot_be_used_gives_no_self_ko_warning():
+    me = bmon(1, moves=(90, 1), hp=40)
+    me.moves[0]["pp"] = 0
+    assert not [w for w in battle_preview(state(me, bmon(3)), T, FakeCalc())["warnings"] if "can faint it" in w]

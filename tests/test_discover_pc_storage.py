@@ -301,18 +301,23 @@ SEAGLASS = dict(heap=(0x0201D810, [0x100, 0x1C000 - 0x120]), static=0x0201A175, 
 
 class _BoxDrv:
     """Scripted driver for _drive up to the end of step 6: cycle() answers are popped from ``sets`` (Right/Left, Down/Up,
-    then the chooser); area reads are scripted to the box -> title -> box -> party sequence."""
+    then the chooser); the area byte (or each of a list) is scripted to the box -> title -> box (snap) -> party (read) sequence."""
     over = 0
 
     def __init__(self, sets, area_addr):
         self.taps, self.last, self.sets, self.chooser, self.boxes = 0, "", list(sets), False, iter([1, 0])
-        self.reads, self.area_addr = [], area_addr
-        self.areas = iter([b"\0\0", b"\2\0", b"\0", b"\1"])
+        self.reads, self.areas_at = [], area_addr if isinstance(area_addr, list) else [area_addr]
+        self.areas = iter([0, 2, 2, 0])
         self.c = SimpleNamespace(advance=lambda f: None, read=self.read)
 
     def read(self, addr, n):
         self.reads.append(addr)
-        return next(self.areas) if addr == self.area_addr else b"\0"
+        return b"\1" if addr in self.areas_at else b"\0"
+    def snap(self):
+        ram, v = bytearray(EWRAM[1]), next(self.areas)
+        for a in self.areas_at:
+            ram[a - EWRAM[0]] = v
+        return bytes(ram)
     def tap(self, key, wait=0): self.taps, self.last = self.taps + 1, key
     def lock(self): return 1
     def cb2(self): return self.over if self.last == "B" else 1
@@ -385,3 +390,29 @@ def test_no_headers_found_leaves_an_empty_range_so_curbox_is_pending_not_silent(
     assert ok is False
     assert "0 heap bytes" in out.pending["sChooseBoxMenu.curBox"]
     assert "sChooseBoxMenu.curBox" not in out.symbols
+
+
+def test_heap_headers_read_the_packed_1_15_2_block_only_for_that_engine():
+    """{u16 allocated:1, unused:4, location:11; magic; u32 size:18, location:14; prev; next}."""
+    ew, end = _heap_image(0x02000000, [0x40, 0x1000])
+    packed = bytearray(ew)
+    for h, alloc, size in ((0, 0, 0x40), (0x50, 1, 0x1000)):
+        struct.pack_into("<HHI", packed, h, alloc | 0x15 << 1 | 0x2AB << 5, 0xA3A3, size | 0x1234 << 18)
+    prof = lambda e: SimpleNamespace(rom_id="t", layout="expansion", mechanics={"engine": f"pokeemerald-expansion {e}"})
+    want = {0x02000000: (0, 0x40), 0x02000050: (1, 0x1000)}
+    assert heap_headers(bytes(packed), prof("1.15.2")) == want
+    for old in (None, prof("1.9.3")):
+        assert heap_headers(ew, old) == want and heap_headers(bytes(packed), old) == {}
+
+
+@pytest.mark.parametrize("areas, want", [
+    ([0x0203A000], 0x0203A000),                             # away from position-1: known by what it does
+    ([0x0203A000, 0x02039D78], 0x02039D78),                 # position-1 behaves too: preferred
+    ([0x0203A000, 0x0203A100], None),
+])
+def test_area_byte_is_found_by_behaviour_with_position_minus_1_first(monkeypatch, areas, want):
+    out, ok, _ = _box_run(monkeypatch, VANILLA["heap"], [0x02039D79], [VANILLA["cur"]], sha1="0" * 40, area=areas)
+    if want is None:
+        assert not ok and "2 of 2 area byte(s)" in out.pending["sBoxCursorArea"] and "sBoxCursorArea" not in out.symbols
+    else:
+        assert ok and out.symbols["sBoxCursorArea"].addr == want

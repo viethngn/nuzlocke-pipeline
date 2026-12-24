@@ -21,14 +21,15 @@ Key sequences (every cursor press is re-read; a mismatch stops before any A):
   forget N at an already open forget screen (an earlier call stopped there):  Down/Up to slot N  ->  A  ->  ...
   skip:      B (No)   ->  "Stop learning X?"  ->  A (Yes)  ->  "did not learn X." (move_skipped)  ->  A through
   skip at an already open "Stop learning X?":  A (Yes)  ->  ...
+  skip where the game asks no confirmation (expansion P_ASK_MOVE_CONFIRMATION FALSE):  B (No)  ->  "did not learn X."
+The questions are matched by the ROM's own strings (texts.py); in either wording Yes is the top entry, and Yes means
+"forget a move" at the first question and "give up the new move" at the second.
 The skip's presses are re-read: while the same question stays on screen the key is pressed again (the box takes
 input a few frames after its text); a different, unrecognised text stops without a press.
 The game's own fifth option (the new move) is never selected.
 """
 
 from __future__ import annotations
-
-import re
 
 from pipeline.battle.screen import flat
 from pipeline.rom.discover.core import EWRAM, snapshot
@@ -100,10 +101,10 @@ def forget_by_hand(name: str | None, slot: int) -> str:
 class LearnMixin:
     """Expects the BattleActor primitives (_screen, _tap, _wait, _await, _res, _drive, ...)."""
 
-    def _prompt_text(self, scr, needle: str) -> str | None:
-        """The buffer that holds the question (battle text, or gStringVar4 outside battle)."""
+    def _prompt_text(self, scr, key: str) -> str | None:
+        """The buffer that holds the question of texts.py's `key` (battle text, or gStringVar4 outside battle)."""
         for t in (scr.text, scr.vartext):
-            if needle in flat(t):
+            if self.texts.match(key, flat(t)):
                 return " ".join(t.split())
         return None
 
@@ -148,8 +149,8 @@ class LearnMixin:
                                  "not discovered yet: " + ", ".join(missing) + ". Nothing was pressed; the forget "
                                  "screen is open: " + forget_by_hand(self._slot_name(pend, forget), forget))
             return self._forget(call, forget, pend.get("move"), reason, pend, opened=True)
-        stop = self._prompt_text(scr, "stop learning")
-        prompt = self._prompt_text(scr, "delete a move")
+        stop = self._prompt_text(scr, "stop_learning")
+        prompt = self._prompt_text(scr, "delete_a_move")
         if stop is not None and (prompt is None or flat(stop) in flat(scr.text)) and self._on_yes_no(scr):
             return self._stop_learning(call, scr, stop, forget, reason)   # battle text beats a stale gStringVar4
         if prompt is None or not self._on_yes_no(scr):
@@ -163,8 +164,7 @@ class LearnMixin:
             return self._res(call, "failed", "not_discovered", self._basic(None, scr),
                              "not discovered yet: " + ", ".join(missing) + ". Nothing was pressed; the prompt "
                              "is still open. Run `nuz discover <rom> --only learn_move` at this prompt (test run)." + hand)
-        mm = re.search(r"make room for (.+?)\?", prompt, re.I)
-        new_move = mm.group(1).strip() if mm else None
+        new_move = self.texts.move_in("learn_which", prompt)
         if forget is None:
             return self._skip(call, scr, new_move, reason)
         if not pend.get("moves"):                 # the pending learn was lost (a battle reset): rebuild it from the screen
@@ -188,35 +188,45 @@ class LearnMixin:
         if missing:
             return self._res(call, "failed", "not_discovered", self._basic(None, scr),
                              "not discovered yet: " + ", ".join(missing) + ". Nothing was pressed.")
-        mm = re.search(r"stop learning (.+?)\?", stop, re.I)
-        return self._say_stop(call, scr, mm.group(1).strip() if mm else None, reason)
+        return self._say_stop(call, scr, self.texts.move_in("stop_which", stop), reason)
 
     def _skip(self, call, scr, new_move: str | None, reason: str) -> dict:
-        s = self._answer(call, scr, "B", "delete a move") and self._await(   # No at "Delete a move?"
-            call, lambda s: self._prompt_text(s, "stop learning") is not None and self._on_yes_no(s), STOP_PROMPT_FRAMES)
+        attr = self._holder(scr, "delete_a_move")
+        declined = lambda s: "did not learn" in flat(getattr(s, attr))   # noqa: E731 - the game asked no confirmation
+        s = self._answer(call, scr, "B", "delete_a_move") and self._await(   # No at "Delete a move?"
+            call, lambda s: declined(s) or (self._prompt_text(s, "stop_learning") is not None and self._on_yes_no(s)),
+            STOP_PROMPT_FRAMES)
         if s is None:
             return self._res(call, "failed", "menu_desync", self._basic(None, self._screen()),
-                             "'Stop learning?' did not appear after No; nothing further was pressed")
-        return self._say_stop(call, s, new_move, reason)
+                             "neither 'Stop learning?' nor 'did not learn' appeared after No; nothing further was pressed")
+        return self._skipped(call, new_move, reason) if declined(s) else self._say_stop(call, s, new_move, reason)
 
     def _say_stop(self, call, scr, move: str | None, reason: str) -> dict:
         """Yes (A) at the open 'Stop learning X?'; move_skipped only once the game says "did not learn"."""
-        s = self._answer(call, scr, "A", "stop learning")
-        if s is None or "did not learn" not in flat(s.text if "stop learning" in flat(scr.text) else s.vartext):
+        s = self._answer(call, scr, "A", "stop_learning")
+        if s is None or "did not learn" not in flat(getattr(s, self._holder(scr, "stop_learning"))):
             return self._res(call, "interrupted", "unexpected_text", self._basic(None, self._screen()),
                              "after Yes (A) at 'Stop learning X?' the screen does not say 'did not learn X': the skip "
                              "is not confirmed and nothing further was pressed")
+        return self._skipped(call, move, reason)
+
+    def _skipped(self, call, move: str | None, reason: str) -> dict:
+        """The game said "did not learn": log the skip and play on."""
         who = (self._pending_learn or {}).get("personality")      # the learner the prompt's packet resolved
         call.events.append({"type": "move_skipped", "move": move, "reason": reason,
                             **({"personality": who} if who is not None else {})})
         self._pending_learn = None
         return self._drive(call)
 
-    def _answer(self, call, scr, key: str, needle: str):
-        """Press `key` at the open question holding `needle` until its text or callback changes. The box takes input
+    def _holder(self, scr, question: str) -> str:
+        """The Screen field that holds the open question: "text" (battle text) or "vartext" (gStringVar4)."""
+        return "text" if self.texts.match(question, flat(scr.text)) else "vartext"
+
+    def _answer(self, call, scr, key: str, question: str):
+        """Press `key` at the open `question` (a texts.py key) until its text or callback changes. The box takes input
         a few frames after its text is printed, so a press can be dropped: it is pressed again (PRESS_TRIES in all)
         only while the same question is re-read on a yes/no screen. The changed screen, or None."""
-        q, attr = self._prompt_text(scr, needle), ("text" if needle in flat(scr.text) else "vartext")
+        q, attr = self._prompt_text(scr, question), self._holder(scr, question)
         call.stale.add(q)
         for _ in range(PRESS_TRIES):
             self._tap(call, key)
@@ -297,8 +307,9 @@ class LearnMixin:
             self._learn_ctx = None
             return self._res(call, "failed", "forget_refused", self._basic(None, self._screen()),
                              f"the forget screen stayed open after {', '.join(pressed)} with the cursor on "
-                             f"{name or f'slot {slot}'} (an HM move can't be forgotten); press_buttons B leaves it for "
-                             "'Stop learning X?': then learn_move(None, reason) stops learning, or press_buttons B "
+                             f"{name or f'slot {slot}'} (an HM move can't be forgotten); learn_move(another slot) "
+                             "picks another here; press_buttons B gives the new move up, at once or after "
+                             "'Stop learning X?': there learn_move(None, reason) stops learning, or press_buttons B "
                              "(No) again back to 'Delete a move?' and learn_move(another slot)", slot=slot)
         r = self._drive(call)                     # may end the battle, which clears self._learn_ctx
         if r["status"] == "failed":               # keep ctx for the call that sees "learned"

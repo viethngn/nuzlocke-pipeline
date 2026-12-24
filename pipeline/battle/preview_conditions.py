@@ -186,22 +186,44 @@ def slack_pct(hp: float, max_hp: int) -> float:
 def crit_pct(pct: float, k: float, max_hp: int, slack: float = CRIT_SLACK_HP) -> float:
     """The calc's crit maxPct at this ROM's crit multiplier (`k`: mechanics.crit_ratio) plus `slack` HP of the
     target's `max_hp`, rounded up: an upper bound on the game's crit (no other-chain multiplier: other_chain)."""
-    return pct if k == 1 else math.ceil(round((pct * k + slack_pct(slack, max_hp)) * 10, 6)) / 10
+    return pct if k == 1 or not pct else math.ceil(round((pct * k + slack_pct(slack, max_hp)) * 10, 6)) / 10
 
 
-def crit_into(row: dict, pct: float, k: float, target, wide: bool) -> None:
+def hits_to_ko(row: dict, target) -> str | None:
+    """The calc's fallback KO text (calc.mjs) from the row's own minPct / maxPct and `target`'s current HP."""
+    if not row["maxPct"]:
+        return None
+    fast, slow = (max(1, math.ceil((target.hp - 0.5) * 100 / (row[k] * target.max_hp))) if row[k] else None
+                  for k in ("maxPct", "minPct"))
+
+    def name(n):
+        return "OHKO" if n == 1 else f"{n}HKO"
+    return f"guaranteed {name(fast)}" if fast == slow else \
+        f"possible {name(fast)}" + (f" (guaranteed {name(slow)})" if slow else "")
+
+
+def crit_into(row: dict, pct: float, k: float, target, wide: bool, sure: bool | None = None) -> None:
     """Write the row's critMaxPct (crit_pct); where `wide` (other_chain) also `crit_could_be_up_to` at
-    WIDE_CRIT_SLACK_HP, which _kills and grind.one_shot judge by."""
+    WIDE_CRIT_SLACK_HP, which _kills and grind.one_shot judge by. `sure`: this use surely crits (True: the row is
+    already the calc's crit) or surely does not (False: `k` is then not applied); None: it may.
+    shortcut: a sure crit at another multiplier keeps the calc's crit roll as minPct (a floor, x1.5 where the ROM has
+    x2) and takes the bound as maxPct; give the calc the ROM's multiplier if the range is too wide to play by."""
+    if sure is False:
+        k = 1
     row["critMaxPct"] = crit_pct(pct, k, target.max_hp)
     if k != 1 and wide:
         row["crit_could_be_up_to"] = max(row.get("crit_could_be_up_to", 0),
                                          crit_pct(pct, k, target.max_hp, WIDE_CRIT_SLACK_HP))
+    if sure and k != 1:
+        row["maxPct"] = row["critMaxPct"]
+        row["ko"] = hits_to_ko(row, target)
 
 
 def row_adjust(row: dict, side: str, target, mv: dict, cm: dict, specs: dict, other: str, calc, cfield,
-               fld: dict, errored: bool = False, crit_k: float = 1.0, wide: bool = False) -> None:
+               fld: dict, errored: bool = False, crit_k: float = 1.0, wide: bool = False,
+               sure: bool | None = None) -> None:
     """Condition effects the calc does not model, applied to one damage row. `errored`: the calc refused
-    the move. `crit_k`, `wide`: crit_into's scale and other_chain."""
+    the move. `crit_k`, `wide`, `sure`: crit_into's scale, other_chain and whether it surely crits."""
     mtype, name = norm_move(mv)["type"], _n(mv["name"])
     if mtype == "Ground" and ("minPct" in row or errored):
         immune, gone = ground_changes(target, fld)
@@ -221,12 +243,12 @@ def row_adjust(row: dict, side: str, target, mv: dict, cm: dict, specs: dict, ot
                 spec.pop("item")
             try:
                 res = calc.calc(specs[side], spec, cm, cfield)
-                crit = calc.calc(specs[side], spec, {**cm, "isCrit": True}, cfield)
+                crit = calc.calc(specs[side], spec, {**cm, "isCrit": sure is not False}, cfield)
                 row.pop("error", None)
                 row.pop("no_effect", None)
                 row.update(minPct=res["minPct"], maxPct=res["maxPct"], ko=ko_text(res.get("koChance")),
                            grounded=f"grounded by {', '.join(gone)}: Ground hits")
-                crit_into(row, crit["maxPct"], crit_k, target, wide)
+                crit_into(row, crit["maxPct"], crit_k, target, wide, sure)
                 if res.get("hits"):
                     row["hit_count"] = res["hits"]
             except CalcError:

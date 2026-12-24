@@ -26,14 +26,15 @@ def species_lookup(sprites_json: Path) -> Species:
     return look
 
 
-def new_view(run_json: dict, species: Species) -> dict:
+def new_view(run_json: dict, species: Species, title: str | None = None) -> dict:
     return {
-        "header": {"story": run_json.get("story", ""), "attempt": run_json.get("attempt", 1), "episode": 1,
+        "header": {"story": title or run_json.get("story", ""), "attempt": run_json.get("attempt", 1), "episode": 1,
                    "badges": 0, "cap": None, "cap_lifted": False, "deaths": 0, "caught": 0,
                    "goal": None, "area": None},
         "team": [], "card": {"mode": "area", "area": None, "encounter": None},
         "feed": [], "end": None, "last_id": None,
         "_pids": {},  # personality (str) -> nickname, to match battle_start's party (no nicknames there)
+        "_dead": [],  # nicknames of the fallen: a Center heals a dead mon that is not boxed yet, the run does not
     }
 
 
@@ -43,8 +44,20 @@ def _mon(species: Species, nickname, species_id, level, hp=None, max_hp=None, st
             "hp": hp, "max_hp": max_hp, "status": decode_status(status)["name"] if status else None}
 
 
-def _say(view: dict, event: dict, kind: str, text: str, mood=None) -> None:
-    view["feed"] = (view["feed"] + [{"id": event["id"], "kind": kind, "text": text, "mood": mood}])[-FEED_MAX:]
+def _say(view: dict, event: dict, kind: str, text: str, mood=None, mon=None) -> None:
+    item = {"id": event["id"], "kind": kind, "text": text, "mood": mood, "mon": mon}
+    view["feed"] = (view["feed"] + [item])[-FEED_MAX:]
+
+
+def _feed_mon(species: Species, nickname, species_id) -> dict:
+    name, icon = species(species_id)
+    return {"nickname": nickname or name, "species": name, "icon": icon}
+
+
+def _keep_dead(view: dict) -> None:
+    for m in view["team"]:
+        if m["nickname"] in view["_dead"]:
+            m.update(hp=0, status=None)
 
 
 def _no_map(src: dict, xy_key: str) -> bool:
@@ -96,18 +109,25 @@ def apply(view: dict, event: dict, species: Species) -> dict:
         if tool in GOAL_TOOLS:
             target = next((v for k in ("place", "target", "town", "item")  # a map id like "16.4" is no target
                            if isinstance(v := args.get(k), str) and any(c.isalpha() for c in v)), None)
+            target = target and re.sub(r"(: )?building \(door [^)]*\)$", "", target)
             if target and re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", target):  # area slug -> "Route 121"
                 target = " ".join(w.capitalize() for w in target.split("-"))
-            head["goal"] = f"{tool.replace('_', ' ')} {target}" if target else tool.replace("_", " ")
+            alone = None if tool in ("walk_to", "travel_to", "catch") else tool.replace("_", " ")
+            head["goal"] = f"{tool.replace('_', ' ')} {target}" if target else alone
     elif kind == "catch":
         head["caught"] += 1
         name, _ = species(data.get("species"))
         if data.get("personality") is not None and data.get("nickname"):
             view["_pids"][str(data["personality"])] = data["nickname"]
         nick = data.get("nickname")
-        _say(view, event, "catch", f"Caught {nick} the {name}" if nick else f"Caught a {name}")
-    elif kind == "evolution":
-        _say(view, event, "evolution", f"{data.get('from')} evolved into {data.get('to')}")
+        _say(view, event, "catch", f"Caught {nick} the {name}" if nick else f"Caught a {name}",
+             mon=_feed_mon(species, nick, data.get("species")))
+    elif kind == "evolution" and data.get("decision") != "cancel" and data.get("from") and data.get("to"):
+        # a cancelled one is logged too, and old logs have unnamed ones
+        sid = data.get("to_species")
+        nick = view["_pids"].get(str(data.get("personality")))
+        _say(view, event, "evolution", f"{data.get('from')} evolved into {data.get('to')}",
+             mon=_feed_mon(species, nick, sid) if sid is not None else None)
     elif kind == "badge":
         head["badges"] = data.get("badge", head["badges"] + 1)
         head["cap"] = data.get("new_cap", head["cap"])
@@ -116,9 +136,19 @@ def apply(view: dict, event: dict, species: Species) -> dict:
     elif kind == "death":
         head["deaths"] += 1
         name, _ = species(data.get("species"))
-        _say(view, event, "death", f"{data.get('nickname') or name} the {name} fell")
+        _say(view, event, "death", f"{data.get('nickname') or name} the {name} fell",
+             mon=_feed_mon(species, data.get("nickname"), data.get("species")))
+        nick = view["_pids"].get(str(data.get("personality"))) or data.get("nickname") or name
+        for m in view["team"]:
+            if m["nickname"] == nick:
+                m.update(hp=0, status=None)
+        if nick != name:  # an unnamed mon shares its name with others of its species
+            view["_dead"].append(nick)
+    elif kind == "recovery":
+        view["_dead"] = []  # an older state was loaded: its party says who lives
     elif kind == "run_end":
         _say(view, event, "run_end", f"Run {data.get('status')}: {data.get('why') or ''}".rstrip(": "))
+    _keep_dead(view)
     return view
 
 
@@ -128,6 +158,7 @@ def with_state(view: dict, state: dict, species: Species) -> dict:
     if "party" in state:
         view["team"] = [_mon(species, p.get("nickname"), p.get("species"), p.get("level"),
                              p.get("hp"), p.get("max_hp"), p.get("status")) for p in state["party"]]
+        _keep_dead(view)
     if isinstance(state.get("badges"), int):
         head["badges"], head["episode"] = state["badges"], state["badges"] + 1
     if "level_cap" in state:

@@ -66,7 +66,7 @@ def phase_story_order(ctx) -> bool:
     if left:
         ctx.state.notes.append(f"story_order: areas the agent left out, appended in map order: {', '.join(left)}")
     prof = load_profile(ctx.rom_id)
-    prof.area_order = {"order": order + left, "confirmed": True, "by": "agent", "evidence": str(reply.transcript)}
+    prof.area_order = {"order": order + left, "confirmed": True, "by": "agent", "evidence": reply.transcript.relative_to(paths.REPO).as_posix() if reply.transcript.is_relative_to(paths.REPO) else reply.transcript.name}
     save_profile(prof)
     code, out = _quiet(run_extract, ctx.rom_id, None)
     if code != 0:               # a stop: areas.json and the segments would still follow the old order

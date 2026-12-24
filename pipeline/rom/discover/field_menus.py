@@ -22,13 +22,15 @@ from __future__ import annotations
 import struct
 
 from pipeline.battle.screen import stable_overworld
+from pipeline.battle.switch import CANCEL_SLOT
 from pipeline.emu.client import EmuClient, KeyPress
 from pipeline.rom.charmap import decode_text, encode_text
 from pipeline.rom.discover.battle import UI_WAIT, _byte, _cands, _cycle, _tap
 from pipeline.rom.discover.core import (
-    EWRAM, IDLE_FRAMES, ROM_RANGE, Found, Snapshot, snapshot,
+    EWRAM, IDLE_FRAMES, ROM_RANGE, Found, Snapshot, clear_winner, literal_offsets, snapshot, uses_text,
 )
 from pipeline.rom.discover.map import OBJ_SIZE, OBJ_SLOTS
+from pipeline.rom.discover.naming_screen import heap_headers
 from pipeline.rom.symbols import pret_addrs, pret_tiebreak
 from pipeline.world.rom_image import ROM_BASE, RomImage
 
@@ -130,13 +132,7 @@ def _ramp(d: bytes, i: int, n: int) -> bool:
 
 def _literal_refs(data: bytes, value: int) -> bool:
     """True if some 4-aligned u32 in the ROM equals ``value`` (a code literal-pool reference)."""
-    pat = struct.pack("<I", value)
-    i = data.find(pat)
-    while i != -1:
-        if i % 4 == 0:
-            return True
-        i = data.find(pat, i + 1)
-    return False
+    return next(literal_offsets(data, value), None) is not None
 
 
 def referenced_table_bases(data: bytes, text: str) -> list[int]:
@@ -220,7 +216,7 @@ def _player_object(c: EmuClient, objs: int) -> tuple[int, int, int] | None:
     return None
 
 
-def step_avatar(c: EmuClient, out: Found) -> bool:
+def step_avatar(c: EmuClient, out: Found, data: bytes) -> bool:
     objs = out.symbols["gObjectEvents"]
     me = _player_object(c, objs.addr)
     if me is None or me[1] not in FACING_KEY:
@@ -251,7 +247,11 @@ def step_avatar(c: EmuClient, out: Found) -> bool:
     cands = find_player_avatar(idle, frames, final)
     end = objs.addr + OBJ_SLOTS * OBJ_SIZE
     near = [a for a in cands if end <= a < end + 0x100]
-    pick = cands[0] if len(cands) == 1 else (near[0] if len(near) == 1 else None)
+    uses = {a: sum(1 for _ in literal_offsets(data, a)) for a in cands} if len(cands) > 1 else {}
+    pick = cands[0] if len(cands) == 1 else clear_winner(uses)
+    why = f", taken the one with most ROM literals: {uses_text(uses)}" if uses else ""
+    if pick is None and len(near) == 1:
+        pick, why = near[0], f", taken the one right after gObjectEvents (0x{end:08X}), vanilla order prior"
     if pick is None:
         out.pending["gPlayerAvatar"] = ("flags byte (on foot + controllable) with runningState +2 going 0 -> 1 -> 0 "
                                         f"across a turn; {_cands(cands)}"
@@ -265,7 +265,7 @@ def step_avatar(c: EmuClient, out: Found) -> bool:
             f"turn in place (pressed {key}, facing {face} -> {after[1]}, position unchanged): "
             f"byte +0 reads 0x{flags:02X} (on foot + controllable, no bike/surf/underwater bit) throughout, byte +2 "
             f"(runningState) 0 -> 1 -> 0; {len(cands)} candidate(s)"
-            + ("" if len(cands) == 1 else f", taken the one right after gObjectEvents (0x{end:08X}), vanilla order prior")
+            + why
             + f". Player object is slot {slot} and its sprite is 0, so spriteId/objectEventId read 0 and do not discriminate")
     out.layouts["PlayerAvatar"] = {"flags_off": 0, "running_state_off": 2, "surf_bit": SURF_BIT_PRIOR,
                                    "surf_bit_confirmed": False}
@@ -313,9 +313,12 @@ def back_to_overworld(c: EmuClient, out: Found) -> bool:
 
 
 def _entries(c: EmuClient, out: Found, rom: bytes, required: tuple[str, ...], n: int,
-             sym: str, what: str, resolve=None, **kw) -> tuple[list[str], int] | None:
+             sym: str, what: str, resolve=None, fallback: dict | None = None, **kw) -> tuple[list[str], int] | None:
+    """``fallback``: find_action_lists options tried when ``kw`` find no list."""
     ew = snapshot(c, (EWRAM,))[EWRAM[0]]
     cands = find_action_lists(ew, rom, n, required, **kw)
+    if not cands and fallback:
+        cands = find_action_lists(ew, rom, n, required, **fallback)
     pret = pret_tiebreak(out.sha1, sym, [a for a, _, _ in cands])
     if pret is not None:
         cands = [x for x in cands if x[0] == pret[0]]
@@ -368,8 +371,10 @@ def _move_to(c: EmuClient, cursor: int, texts: list[str], want: str) -> bool:
 
 def _party_cursor(c: EmuClient, out: Found, count: int) -> int | None:
     """Party-menu slot byte: follows 0..count-1 on Down, reads a value >= count on CANCEL and wraps to 0.
-    Starts and ends on slot 0. Candidates are the bytes +1 on Down, back on Up."""
-    cands = _cycle(c, "Down", "Up", 1, 0)
+    Starts and ends on slot 0. Candidates are the bytes +1 on Down, back on Up; with one Pokémon Down goes straight to
+    CANCEL (+CANCEL_SLOT), and a byte that goes +1 is the CANCEL ball sprite's animation number."""
+    step = CANCEL_SLOT if count == 1 else 1
+    cands = _cycle(c, "Down", "Up", step, 0)
     seq: dict[int, list[int]] = {a: [_byte(c, a)] for a in cands}
     for _ in range(count + 1):                      # slot 0 -> ... -> CANCEL -> slot 0
         _tap(c, "Down", 20)
@@ -384,7 +389,7 @@ def _party_cursor(c: EmuClient, out: Found, count: int) -> int | None:
     a = good[0]
     out.pending.pop("gPartyMenuCursor", None)
     out.add("gPartyMenuCursor", a, 1,
-            f"party menu: u8 +1 on Down and back on Up (2 cycles), reads {seq[a]} over Down x{count + 1} "
+            f"party menu: u8 +{step} on Down and back on Up (2 cycles), reads {seq[a]} over Down x{count + 1} "
             f"(slots 0..{count - 1}, CANCEL, wrap); {len(cands)} cycling candidate(s), the only one that "
             f"leaves 0..{count - 1} on CANCEL")
     return a
@@ -392,6 +397,7 @@ def _party_cursor(c: EmuClient, out: Found, count: int) -> int | None:
 
 PTR_SCAN = 128                  # bytes either side of gPartyMenuCursor searched for the party menu's heap pointer
 ACTIONS_MAX = 64                # largest offset of the actions array inside the struct
+ACTIONS_LEN = 8                 # PartyMenuInternal {.., u8 actions[8]; u8 numActions; ..}
 
 
 def _internal_ptrs(c: EmuClient, out: Found, cursor: int) -> tuple[list[tuple[int, int]], str]:
@@ -408,11 +414,17 @@ def _internal_ptrs(c: EmuClient, out: Found, cursor: int) -> tuple[list[tuple[in
     return words, ""
 
 
-def _actions_by_pointer(c: EmuClient, out: Found, cursor: int, cands: list[int]) -> tuple[int, str] | None:
+def _actions_by_pointer(c: EmuClient, out: Found, cursor: int, cands: list[int], n: int = 0,
+                        profile=None) -> tuple[int, str] | None:
     """Tie-break for sPartySubmenuActions: the candidate that the party menu's heap pointer lands 0..ACTIONS_MAX
-    after (the array is PartyMenuInternal.actions). Exactly one candidate must be hit."""
+    after (the array is PartyMenuInternal.actions). Exactly one candidate must be hit; of several, the one whose
+    pointer is an allocated heap block's data and whose numActions reads the ``n`` entries."""
     words, why = _internal_ptrs(c, out, cursor)
     hit = sorted({a for _, p in words for a in cands if 0 <= a - p < ACTIONS_MAX})
+    if len(hit) > 1 and n:
+        heads = heap_headers(snapshot(c, (EWRAM,))[EWRAM[0]], profile)
+        words = [(w, p) for w, p in words if heads.get(p - 16, (0, 0))[0]]
+        hit = [a for a in hit if any(0 <= a - p < ACTIONS_MAX for _, p in words) and _byte(c, a + ACTIONS_LEN) == n]
     if len(hit) != 1:
         return None
     ptrs = [f"0x{w:08X} -> 0x{p:08X}" for w, p in words if 0 <= hit[0] - p < ACTIONS_MAX]
@@ -461,7 +473,7 @@ def _bag_symbols(c: EmuClient, out: Found) -> str:
     return "bag position bytes did not all follow"
 
 
-def step_field_menus(c: EmuClient, out: Found, rom: RomImage | None) -> bool:
+def step_field_menus(c: EmuClient, out: Found, rom: RomImage | None, profile=None) -> bool:
     missing = [n for n in NEEDS if n not in out.symbols]
     if "overworld" not in out.mode_signatures:
         missing.append("mode_signatures.overworld")
@@ -475,17 +487,17 @@ def step_field_menus(c: EmuClient, out: Found, rom: RomImage | None) -> bool:
                                       "sLockFieldControls is set: a dialogue/script/menu is up); pressed nothing")
         return False
     out.pending.pop("field_menus", None)
-    ok = step_avatar(c, out)
+    data = _rom_bytes(rom)
+    ok = step_avatar(c, out, data)
     if not _overworld_idle(c, out):
         out.pending["field_menus"] = "the overworld was not stable after the avatar turn; menus not opened"
         return False
-    data = _rom_bytes(rom)
     gm, over = out.symbols["gMain"].addr + 4, out.mode_signatures["overworld"]
     smenu = out.symbols["sMenu"].addr
     notes: dict[str, str] = {}
     fm: dict = out.layouts.setdefault("FieldMenus", {})
     try:
-        ok = _drive_menus(c, out, data, gm, over, smenu, fm, notes) and ok
+        ok = _drive_menus(c, out, data, gm, over, smenu, fm, notes, profile) and ok
     finally:
         back = back_to_overworld(c, out)
     if not back:
@@ -499,7 +511,7 @@ def step_field_menus(c: EmuClient, out: Found, rom: RomImage | None) -> bool:
 
 
 def _drive_menus(c: EmuClient, out: Found, data: bytes, gm: int, over: int, smenu: int,
-                 fm: dict, notes: dict) -> bool:
+                 fm: dict, notes: dict, profile=None) -> bool:
     ok = True
     _tap(c, "Start", UI_WAIT)
     m = read_smenu(c, smenu)
@@ -508,7 +520,9 @@ def _drive_menus(c: EmuClient, out: Found, data: bytes, gm: int, over: int, smen
         out.pending["start_menu"] = "START did not open a menu (sLockFieldControls stayed 0 or the menu window is closed)"
         return False
     n = m["max"] - m["min"] + 1
-    got = _entries(c, out, data, ("POKéMON", "BAG"), n, "sStartMenuActions", "start menu", static=True)
+    # 1.15.2's code reaches the list from a neighbour's address (section anchors): no literal, so its last entry pins it
+    got = _entries(c, out, data, ("POKéMON", "BAG"), n, "sStartMenuActions", "start menu", static=True,
+                   fallback={"last": "EXIT"})
     if got is None:
         return False
     texts, base = got
@@ -545,8 +559,9 @@ def _drive_menus(c: EmuClient, out: Found, data: bytes, gm: int, over: int, smen
         _tap(c, "A", 60)                                        # slot 1: opens its action submenu, nothing else
         sm = read_smenu(c, smenu)
         n2 = sm["max"] - sm["min"] + 1
-        got2 = _entries(c, out, data, ("SUMMARY", "SWITCH", "CANCEL"), n2, "sPartySubmenuActions", "party submenu",
-                        last="CANCEL", resolve=lambda cs: _actions_by_pointer(c, out, pcur, cs))
+        want = ("SUMMARY", "SWITCH", "CANCEL") if count > 1 else ("SUMMARY", "CANCEL")   # one Pokémon: no SWITCH entry
+        got2 = _entries(c, out, data, want, n2, "sPartySubmenuActions", "party submenu",
+                        last="CANCEL", resolve=lambda cs: _actions_by_pointer(c, out, pcur, cs, n2, profile))
         if got2 is None:
             ok = False
         else:

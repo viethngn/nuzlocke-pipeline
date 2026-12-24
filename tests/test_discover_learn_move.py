@@ -1,5 +1,8 @@
 """The `learn_move` discovery step against a simulated learn-move prompt."""
+import json
 import struct
+
+import pytest
 
 from pipeline.rom.charmap import encode_text
 from pipeline.rom.discover import EWRAM, IWRAM, Found
@@ -349,3 +352,33 @@ def test_field_stop_question_after_the_first_a_gets_no_second_a():
     c.press = press
     assert not step_learn_move(c, lambda q: "", out)
     assert c.presses == [("A", "fprompt")] and c.phase == "stop" and "Stop" in out.pending["move_forget"]
+
+
+HNS_TEXTS = {"STRINGID_TRYTOLEARNMOVE3": "Should another move be forgotten and replaced with {B_BUFF2}?",
+             "STRINGID_STOPLEARNINGMOVE": "Do you want to give up on having {B_BUFF1} learn {B_BUFF2}?",
+             "STRINGID_GIVENICKNAMECAPTURED": "Would you like to give {B_DEF_NAME} a nickname?"}
+VANILLA_TEXTS = {"STRINGID_TRYTOLEARNMOVE3": "Delete a move to make\nroom for {B_BUFF2}?",
+                 "STRINGID_STOPLEARNINGMOVE": "Stop learning\n{B_BUFF2}?",
+                 "STRINGID_GIVENICKNAMECAPTURED": "Give a nickname to the\ncaptured {B_DEF_NAME}?"}
+
+
+@pytest.mark.parametrize("strings, text, kind", [
+    (HNS_TEXTS, "Should another move be forgotten and replaced with Ember?", "learn"),
+    (HNS_TEXTS, "Would you like to give Lotad a nickname?", "nickname"),
+    (HNS_TEXTS, "Do you want to give up on having Lotad learn Ember?", None),
+    (VANILLA_TEXTS, "Delete a move to make\nroom for Ember?", "learn"),
+    (VANILLA_TEXTS, "Give a nickname to the\ncaptured Lotad?", "nickname"),
+    (VANILLA_TEXTS, "Stop learning\nEmber?", None),
+])
+def test_prompts_are_recognised_by_the_roms_own_battle_strings(tmp_path, monkeypatch, strings, text, kind):
+    from pipeline import paths
+    (tmp_path / "t" / "extracted").mkdir(parents=True)
+    (tmp_path / "t" / "extracted" / "battle_text.json").write_text(json.dumps({"strings": strings}))
+    monkeypatch.setattr(paths, "ROMS", tmp_path)
+    c, out = PromptSim(text=text), known()
+    ok = step_learn_move(c, lambda q: "", out, script_profile(prompts=False))
+    if kind == "learn":
+        assert ok and c.presses[:2] == [("Up", "prompt"), ("A", "prompt")]
+    else:                                                       # the nickname prompt stays unanswered
+        assert ok == (kind == "nickname") and c.presses == []
+        assert kind or "no learn-move or nickname prompt" in out.pending["learn_move"]
