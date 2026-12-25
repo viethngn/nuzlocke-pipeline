@@ -226,12 +226,13 @@ class HitTracker:
     texts = FALLBACK                         # the battle text rules (texts.py); the actor sets the ROM's on its own
     wrap = MOVE_EFFECT_WRAP                  # the engine's MOVE_EFFECT_WRAP (wrap_id); the actor sets the ROM's
 
-    def __init__(self, sides=None, effect=None, is_item=None, move_row=None, matchup=None):
+    def __init__(self, sides=None, effect=None, is_item=None, move_row=None, matchup=None, party=None):
         self._sides = sides                  # () -> snap: the settled state, read when a call ends
         self._effect = effect                # move name -> its EFFECT_* name (ROM data), or None
         self._is_item = is_item              # name -> True for an item, not a move (ROM tables)
         self._move_row = move_row            # move name -> its ROM move row (`target`, `secondary`), or None
         self._matchup = matchup              # (move name, target species id) -> its type multiplier (ROM chart), or None
+        self._party = party                  # personality -> its row in our party (snap keys), or None
         self.turn = 1
         self.memory = HitMemory()
         self.reset()
@@ -411,6 +412,22 @@ class HitTracker:
                 r["missed"] = None               # a miss or a block: no page we read says which
                 r["unknown"].append("missed")
 
+    def _leaver(self, r: dict, o: dict, seat: str, mon: dict | None) -> None:
+        """`mon` left `seat` while `r` was open: the seat's HP is another's. The game writes a battler's HP to its party
+        slot on every hit, before the next page (hns src/battle_script_commands.c:1831), so a damaging move's record
+        takes it from there ("Go! X!" after a Pursuit on our switch). Null when it is a foe or the partner's, unread, at
+        0 HP, or healed by leaving (Regenerator; its ability unread: the damage is inferred)."""
+        r["hp_after"], r["target_left"] = None, True
+        ability = _n((mon or {}).get("ability") or "")
+        if seat not in SEATS["you"] or not mon or mon.get("seat") == "partner" or ability == "regenerator" \
+                or r["source"] != "move" or o["residual"] or not self._hurts(r, o):
+            return
+        row = _ask(self._party, mon.get("personality"))
+        if row and row["hp"]:
+            o["after"], r["hp_after"] = {**o["after"], seat: row}, row["hp"]
+            if not ability and "damage" not in r["unknown"]:
+                r["unknown"].append("damage")
+
     def _hurts(self, r: dict, o: dict) -> bool:
         """The record is of something that takes HP: a residual or a damaging move, not a status move."""
         return o["residual"] or r["source"] != "move" or bool(getattr(_ask(self._move_row, r["move"]), "power", 0))
@@ -569,8 +586,10 @@ class HitTracker:
                     and was.get("hp") is not None and (was.get("hp"), was.get("personality")) == (
                         now.get("hp"), now.get("personality"))
             self._close()
-            # the records this line closed, by seat: their HP after was read on this page (not a sap's or its heal's)
-            folded = [(x, self._seat_of(x, po)) for x in self._closed[n0:] if not SAPPED_RE.match(x["text"])]
+            # the records this line closed, by seat: their HP after was read on this page (not a sap's or its heal's, nor
+            # that of one that left the seat)
+            folded = [(x, self._seat_of(x, po)) for x in self._closed[n0:]
+                      if not SAPPED_RE.match(x["text"]) and not x.get("target_left")]
             name, source, heal, d = r
             tside = side_of(name, snap)
             side, att, move, seats = "unknown", None, None, self._seats(snap, name, tside, True)
@@ -840,7 +859,7 @@ class HitTracker:
             return None
         h["hp_after"] = (o["after"].get(o["tside"]) or {}).get("hp") if o["tside"] else None
         if o["tpid"] is not None and (o["after"].get(o["tside"]) or {}).get("personality") not in (None, o["tpid"]):
-            h["hp_after"], h["target_left"] = None, True    # forced out or switched: the seat's HP is another's
+            self._leaver(h, o, o["tside"], o["before"].get(o["tside"]))    # forced out or switched
         if o["multi"]:
             h["unknown"].append("multi_hit_split")      # one record for the whole volley: HP is not seen per hit
         self._settle_open(h, o, o["after"].get(o["tside"]) if o["tside"] else None)
@@ -857,6 +876,8 @@ class HitTracker:
             self.memory.hit(h["move"], h["side"], o["tpid"], sure=h["missed"] is False)
         if h["source"] != "self" and o["tside"]:   # a foe the user's Explosion KOs after the user's faint is still its hit
             self._prev[o["tside"]] = h
+            if h.get("target_left"):       # what comes next on the seat is another's
+                del self._prev[o["tside"]]
         if h["source"] != "recoil":          # a recoil's cause is the move before it, also once it is closed
             self._own = (h, self_kind(self._effect, h["move"], o["said"]), o["ahp"]) if move else None
         if move:
@@ -910,7 +931,10 @@ class HitTracker:
             o["hit"]["hp_before"] = tgt.get("hp")
             o["hit"]["unknown"] += ["damage"] if tgt.get("late") else []
         carried = kind = None
-        if side != "unknown" and (o is None or o["tside"] != side or o.get("self_move")):
+        # the open hit is this faint's only when it hit this Pokemon, not one that has left the seat since
+        other = o is None or o["tside"] != side or o.get("self_move") or \
+            None not in (pid := (snap.get(side) or {}).get("personality"), o["tpid"]) and pid != o["tpid"]
+        if side != "unknown" and other:
             self._close()
             carried = self._carried(side, snap, text)
         if carried is not None:
@@ -919,7 +943,7 @@ class HitTracker:
                 by_own_move(hit, own[0])
                 kind = "recoil"
             att = hit["side"]
-        elif o is None or o["tside"] != side or o.get("self_move"):
+        elif other:
             self._close()
             tgt = snap.get(side) or {}
             own = self._own_move(side)

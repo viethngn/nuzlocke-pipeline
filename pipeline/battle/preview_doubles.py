@@ -15,7 +15,7 @@ battle_util.c:7406-7411): those rows are the full run scaled (`_spread_row`)."""
 from __future__ import annotations
 
 from pipeline.battle.mechanics import effective_speed, move_priority, rules_for
-from pipeline.battle.preview import (_field_summary, _kills, _ohko, _scale, ability_rows, battle_preview, bound_ko, facts,
+from pipeline.battle.preview import (SWITCH_OUT, _field_summary, _kills, _ohko, _scale, ability_rows, battle_preview, bound_ko, facts,
                                      field_source, item_notes, mechanics_field, switch_ins, switch_warning, upper_pct)
 from pipeline.battle.mechanics import target_of
 from pipeline.battle.preview_conditions import DOUBLED_KEYS, SPREAD_SLACK_HP, WIDE_SPREAD_SLACK_HP, other_chain, slack_pct
@@ -201,6 +201,8 @@ def doubles_preview(fs, tables, calc, *, screens: set[str], bench: list | None =
             # our hit on our own ally is damage to our Pokemon: bounded as a foe's row is (never less)
             ability_rows(r, {"ability_unmodelled": r["ability_unmodelled"]}, None, True)
             r.pop("kills_on_rolls", None)       # the raised numbers are no longer the rolls
+        if seat(u, fs.format) == "partner":      # we cannot switch its Pokemon
+            r.pop("if_you_switch", None)
         return {k2: v for k2, v in r.items() if k2 not in _SINGLES_ORDER}
 
     def label(b: int) -> str:
@@ -252,7 +254,8 @@ def doubles_preview(fs, tables, calc, *, screens: set[str], bench: list | None =
             o["priority"] = pr
 
     foe_names = {POSITIONS[f]: _name(fs.battlers[f]) for f in foes}
-    warns[:0] = dict.fromkeys(w for o in ours for f in foes for w in pair(o, f)["full"]["warnings"])
+    warns[:0] = dict.fromkeys(w for o in ours for f in foes for w in pair(o, f)["full"]["warnings"]
+                              if seat(o, fs.format) != "partner" or SWITCH_OUT not in w)
     for o in ours:
         m = fs.battlers[o]
         vs = {p: [r["vs"][POSITIONS[o]] for r in rs] for p, rs in theirs.items()}

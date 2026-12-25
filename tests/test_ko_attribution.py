@@ -595,3 +595,48 @@ def test_a_binding_moves_damage_each_turn_is_never_maybe_a_crit(monkeypatch):
     a.preview()
     (h,) = [h for e in a.battle_turn({"move": 0})["new_events"] if e["type"] == "hits" for h in e["hits"]]
     assert (h["move"], h["damage"], h["crit"]) == ("Sand Tomb", 2, False)
+
+
+# -- Pursuit on our switch: the damage from our party, held to the doubled number ----------------------------------------
+@pytest.mark.parametrize("damage, double, want", [(10, True, False), (11, True, None), (10, False, None)])
+def test_a_pursuit_on_our_switch_is_a_maybe_crit_only_above_its_doubled_number(monkeypatch, damage, double, want):
+    row = {"move": "Pursuit", "maxPct": 25, **({"if_you_switch": {"maxPct": 50}} if double else {})}
+    monkeypatch.setattr(actor_mod, "battle_preview", lambda *a, **kw: {"mine": [], "theirs": [row]})
+    monkeypatch.setattr(LostTables, "move_names", {**LostTables.move_names, 228: "Pursuit"})
+
+    def leaves(f):
+        f.player = bmon(257, name="BENCHED", personality=0x33333333, hp=15)
+        f.party = [dict(PARTY4[0], hp=20 - damage), *PARTY4[1:]]
+        return "t2"
+    n = simple_turn({"move": move_menu("t1", nmoves=4), "t1": text("Wild Wurmple used Pursuit!", leaves),
+                     "t2": text("Go! BENCHED!", "act2")})
+    f = FakeBattle(n, "act", player=_you(hp=20, personality=0x11111111), foe=_foe(), party=PARTY4, vals={"act": 0})
+    a = BattleActor(f, make_profile(("over", "battle")), LostTables(), calc=SimpleNamespace(), reader=f.reader)
+    assert a.field_hits._party == a.hits._party == a._party_row       # doubles reads the same party
+    a.preview()
+    h = next(h for e in a.battle_turn({"move": 0})["new_events"] if e["type"] == "hits" for h in e["hits"] if h["move"] == "Pursuit")
+    assert (h["target"], h["damage"], h["hp_after"], h["target_left"]) == ("HOTWINGS", damage, 20 - damage, True)
+    assert (h["crit"], "crit" in h["unknown"]) == (want, want is None)
+
+
+def test_the_party_row_of_a_shared_personality_is_never_the_other_ones():
+    _, a = mk(simple_turn(), party=[dict(PARTY4[0], nickname="HUSK", hp=1, max_hp=1), dict(PARTY4[0], nickname="NINJASK", hp=15)])
+    assert (a._party_row(0x11111111) or {}).get("hp") != 1      # NINJASK's 15, or null
+
+
+def test_a_move_already_read_on_the_leaver_is_not_named_for_the_newcomers_faint(monkeypatch):
+    monkeypatch.setattr(LostTables, "move_names", {**LostTables.move_names, 228: "Pursuit"})
+    foe = lambda pp: bmon(263, name="Wurmple", hp=20, moves=(228, 45, 0, 0), pp=(pp, 10, 0, 0))      # noqa: E731
+    new = lambda hp: bmon(257, name="BENCHED", personality=0x33333333, hp=hp)      # noqa: E731
+
+    def leaves(f):
+        f.player, f.foe, f.party = new(3), foe(9), [dict(PARTY4[0], hp=10), *PARTY4[1:]]
+        return "t2"
+    n = simple_turn({"move": move_menu("t1", nmoves=4), "t1": text("Wild Wurmple used Pursuit!", leaves),
+                     "t2": text("Go! BENCHED!", "t3"),
+                     "t3": text("Wild Wurmple is buffeted by the sandstorm!", lambda f: setattr(f, "player", new(0)) or "t4"),
+                     "t4": text("BENCHED fainted!", "act2")})          # its own sandstorm page was skipped
+    f = FakeBattle(n, "act", player=_you(hp=20, personality=0x11111111), foe=foe(10), party=PARTY4, vals={"act": 0})
+    a = BattleActor(f, make_profile(("over", "battle")), LostTables(), calc=SimpleNamespace(), reader=f.reader)
+    (ev,) = [e for e in a.battle_turn({"move": 0})["new_events"] if e["type"] == "faint"]
+    assert ev["hit"]["target"] == "BENCHED" and ev["hit"]["move"] != "Pursuit"

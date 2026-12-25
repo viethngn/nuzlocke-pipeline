@@ -215,10 +215,11 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._evo: dict | None = None
         self._battle_lines: list[str] = []      # this battle's text across calls (reset where conditions reset)
         move_row = lambda n: (mid := self.tables.move_id(n)) and self.tables.move(mid)   # noqa: E731
-        self.hits = HitTracker(self._hit_snap, self._move_effect, self._is_item, move_row, self._matchup)
+        self.hits = HitTracker(self._hit_snap, self._move_effect, self._is_item, move_row, self._matchup,
+                               self._party_row)
         self.hits.texts = self.texts
         self.field_hits = FieldHitTracker(self._field_snap, self._move_effect, self._is_item, move_row,
-                                          self._matchup)   # double and partner battles
+                                          self._matchup, self._party_row)   # double and partner battles
         self.hits.wrap = self.field_hits.wrap = wrap_id(profile)
         self._pending_learn: dict | None = None
         self._learn_ctx: dict | None = None
@@ -376,6 +377,16 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                           battle_flag_on(self.profile, bflag))
         self._party_order = "team" if team is not None else "menu"   # menu: the team order is unknown (_party_list)
         return out if team is None else team
+
+    def _party_row(self, personality: int) -> dict | None:
+        """Our party's Pokemon of `personality` as the hit tracker's snap row (_snap_rows); None when it is not the only
+        one (a Ninjask and its Shedinja share it)."""
+        found = [m for m in self._party() if m and m.personality == personality]
+        if len(found) != 1:
+            return None
+        m = found[0]
+        return {"personality": m.personality, "hp": m.hp, "max_hp": m.max_hp,
+                "item": self.tables.item(m.held_item).name if m.held_item else None}
 
     def _mon_named(self, name: str | None) -> Mon | None:
         if not name:
@@ -1603,6 +1614,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             if top is None:
                 continue
             top = max(top, (row.get("x2_if_you_move_first") or {}).get("maxPct", 0))
+            if h["side"] == "foe" and h.get("target_left"):       # Pursuit on our switch
+                top = max(top, upper_pct(row.get("if_you_switch") or {}, "maxPct"))
             if h["damage"] > math.ceil(round(top * max_hp / 100, 6)):
                 h["crit"] = None
                 h["unknown"].append("crit")
@@ -1610,7 +1623,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
     def _name_unread_move(self, ev: dict, snap: dict) -> None:
         """A KO (or faint) whose move text was never read: the other side's move from the best evidence left, said in
         `move_source`: "pp" (the one move whose PP went down since the action menu: RAM, exact), "lock" (Encore or a
-        Choice lock: the only move it could use), "text" (its last move the text named); else unknown: ["move"]."""
+        Choice lock: the only move it could use), "text" (its last move the text named); else unknown: ["move"]. A move whose page was read this turn has its own record,
+        which the hit tracker did not take for this faint: it is not named."""
         hit, side = ev["hit"], {"ko": "foe", "faint": "you"}[ev["type"]]
         att = "you" if side == "foe" else "foe"
         try:
@@ -1619,6 +1633,10 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             st = None
         mon = (st.player if att == "you" else st.foe) if st is not None else None
         move = source = None
+        if any(h["side"] == att and h["source"] == "move" and h["turn"] == ev["turn"] and MOVE_RE.match(h["text"])
+               for h in self._turn_hits + self.hits._closed):
+            hit["unknown"] = [*hit["unknown"], "move"]
+            return
         if len(dropped := self._pp_drop(att, mon)) == 1:
             move, source = dropped[0], "pp"
         if move is None:

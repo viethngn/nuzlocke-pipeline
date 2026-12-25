@@ -609,3 +609,33 @@ def test_a_doubles_foe_with_no_pp_left_struggles():
         m["pp"] = 0
     out = doubles_preview(field_state(left=mon("Gale", hp=4), foe_left=foe), Struggles(), FakeCalc(), screens={"picker"})
     assert any("Struggle" in w for w in out["warnings"]) or any(r["move"] == "Struggle" for r in out["theirs"]["foe_left"])
+
+
+def test_a_foes_pursuit_and_ghosts_curse_warn_per_battler_of_ours_and_never_for_an_ally():
+    MOVES.setdefault(96, Move(96, "Pursuit", 18, PHYS, 40, 100, 20, effect_name="EFFECT_PURSUIT", target=T["selected"]))
+    MOVES.setdefault(108, Move(108, "Curse", 8, STAT, 0, 0, 10, effect_name="EFFECT_CURSE", target=T["selected"]))
+
+    def ghost(name):
+        return replace(mon(name, (108,)), types=["Ghost"])
+    told = lambda out: [w for w in out["warnings"] if "switches out" in w]      # noqa: E731
+    out = preview(field_state(foe_left=mon("FoeA", (96,)), foe_right=ghost("FoeB")), bench=[(2, _party(2, "Tide"))])
+    assert [(n, k) for n in ("Gale", "Knot") for k in ("Pursuit", "Curse")] == [
+        (n, k) for n in ("Gale", "Knot") for k in ("Pursuit", "Curse") if sum(n in w and k in w for w in told(out)) == 1]
+    assert len(told(out)) == 4
+    for seat in ("left", "right"):
+        assert out["theirs"]["foe_left"][0]["vs"][seat]["if_you_switch"]["maxPct"] == 160
+        assert "if_used" not in out["theirs"]["foe_right"][0]["vs"][seat]
+    assert "if_you_switch" not in str(out["switch_ins"])
+    ours = preview(field_state(left=ghost("Gale"), right=mon("Knot", (96,))))
+    assert told(ours) == [] and "if_you_switch" not in str(ours["mine"])
+
+
+def test_the_partners_pokemon_gets_no_word_on_switching_out():
+    """We cannot switch it; ours still gets the Pursuit warning, and its plain numbers stay."""
+    MOVES.setdefault(96, Move(96, "Pursuit", 18, PHYS, 40, 100, 20, effect_name="EFFECT_PURSUIT", target=T["selected"]))
+    for fmt, told in (("partner", ["Gale"]), ("double", ["Gale", "Knot"])):
+        out = preview(field_state(foe_left=mon("FoeA", (96,)), fmt=fmt))
+        vs = out["theirs"]["foe_left"][0]["vs"]
+        assert [n for n in ("Gale", "Knot") if any(f"{n} switches out" in w for w in out["warnings"])] == told
+        assert "if_you_switch" in vs["left"] and ("if_you_switch" in vs["right"]) == (fmt == "double")
+        assert vs["right"]["maxPct"] == 80

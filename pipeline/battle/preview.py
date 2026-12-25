@@ -24,7 +24,7 @@ from pipeline.battle.hits import SELF_EFFECTS
 from pipeline.battle.mechanics import (_MOLD, BADGE_BOOST_SAFE_SIDE, FIRST_TURN_ONLY, FOE_WORST_RAISE, MOVE_EFFECT_NAMES, _ab,
                                        _item, act_chance, crit_chance, effect_names, effective_speed, first_chance,
                                        flinch_chance, hidden_reach, hit_chance, misses_hidden, move_priority,
-                                       crit_ratio, norm_move, priority_blocked, raised, rules_for, run_odds, setup_stages,
+                                       crit_ratio, ghost_curse, norm_move, priority_blocked, raised, rules_for, run_odds, setup_stages,
                                        secondary_summary, status_move_check, target_of, turn_order)
 from pipeline.battle.orders import LOCKED
 from pipeline.battle.power_rules import CALC_SELF_DOUBLES, CALLS_A_MOVE, POWER_RANGE, chain_power, shown_power
@@ -231,7 +231,7 @@ def self_damage(row: dict, recoil: list | None, mv: dict, user, target, rules: d
                 and breaks_abilities(user, mv) is False):
             row.update(self_damage_pct=_pct_up(user.hp, user.max_hp), self_damage_why="it makes its user faint")
         return
-    if eff == "EFFECT_CURSE" and "Ghost" in user.types:      # a cost, not damage: Magic Guard does not stop it
+    if ghost_curse(eff, user.types):      # a cost, not damage: Magic Guard does not stop it
         row.update(self_damage_pct=_pct_up(max(1, user.max_hp // 2), user.max_hp),
                    self_damage_why="a Ghost's Curse costs half its max HP")
         return
@@ -732,6 +732,10 @@ GOES_FIRST_KO = " goes first and can KO "           # the priority warnings swit
 SETUP_LINE = " (setup move), "                       # the after-setup warnings switch_ins repeats
 
 
+SWITCH_OUT = " switches out, the foe's "             # the Pursuit warning: doubles leaves it out for a partner's
+# what `if_you_switch` keeps of the doubled Pursuit's row
+_SWITCH_KEYS = ("minPct", "maxPct", "critMaxPct", "could_be_up_to", "crit_could_be_up_to", "survives_at_1",
+                "may_survive_at_1", "damage", "error")
 _UPPER = {"maxPct": "could_be_up_to", "critMaxPct": "crit_could_be_up_to"}
 
 
@@ -1169,7 +1173,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         return out
 
     for row in rows["foe"]:
-        if "blocked" not in row and (eff := row["_mv"].get("effect_name")) in {*setup_stages(rules.get("gen", 9)), *FOE_WORST_RAISE}:
+        if "blocked" not in row and (eff := row["_mv"].get("effect_name")) in {*setup_stages(rules.get("gen", 9), foe.types), *FOE_WORST_RAISE}:
             row["if_used"] = if_used(row["move"], eff)
 
     for side in SIDES:
@@ -1210,6 +1214,25 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             return m
         return [mv for mv, r in zip(mvs[side], rows[side]) if not r.keys() & {"blocked", "fails"}]
     can = {s: usable(s) for s in SIDES}
+    move_warns: list[str] = []       # the foe's Pursuit on our switch, its Ghost's Curse
+    for raw, row in zip(foe.moves, rows["foe"]):
+        # every generation doubles it on a target that switches out, and it hits before the target leaves (hns
+        # src/battle_util.c:10007 SetTargetToNextPursuiter, :6391); a foe locked into another move cannot pick it
+        if row["_mv"].get("effect_name") != "EFFECT_PURSUIT" or row.keys() & {"blocked", "fails"} or me.hp <= 0 \
+                or busy("foe") and not locked_in("foe", row["move"]):
+            continue
+        out = move_row("foe", {**raw, "power": 2 * raw["power"]}, *side_ctx("foe"), mons)
+        top = upper_pct(out, "maxPct", None)
+        if top == 0:
+            continue
+        floor_ko(out, out["_mv"], foe, me)
+        row["if_you_switch"] = {k: out[k] for k in _SWITCH_KEYS if k in out}
+        tail = next((f" and can KO it at {me.hp}/{me.max_hp} HP{t}" for key, t in (
+            ("maxPct", ""), ("critMaxPct", " with a critical hit")) if _kills(out, key, me.hp, me.max_hp)), "")
+        dmg = "damage unknown: not known to be safe" if top is None or "error" in out else \
+            f"{out['minPct']}-{top}% of its max HP"
+        move_warns.append(f"if {labels['you']}{SWITCH_OUT}{row['move']} can hit it at double power "
+                          f"before it leaves: {dmg}{tail}")
     bound_warns: list[str] = []      # a foe hit the plain numbers say cannot KO us, its unmodelled ability's bound can
     bare = min(reversed(flds), key=lambda f: bool(f["weather"]) + bool(f["terrain"]))
     covered = max(flds, key=lambda f: bool(f["weather"]) + bool(f["terrain"]))
@@ -1308,6 +1331,11 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                         for f in flds]   # a foe's works if it works in either, ours only if in both
                 chk = next((c for c in chks if bool(c["works"]) == (side == "foe")), chks[0])
                 row["works"], row["why"] = chk["works"], chk["why"]
+                if side == "foe" and ghost_curse(mv.get("effect_name"), user.types) and chk["works"] is True \
+                        and _ab(target) != "magicguard" and not row.keys() & {"blocked", "fails"}:
+                    move_warns.append(f"the foe's {row['move']} (used by a Ghost) would cost {labels['you']} 1/4 of its max "
+                                      f"HP ({max(1, target.max_hp // 4)} HP) at the end of every turn until it switches "
+                                      f"out; the foe pays half its own max HP")
             # the weather and terrain only ever protect the target (no freeze in sun, Leaf Guard, Misty Terrain): the
             # foe's in the field with the fewest of them, ours with the most
             eff = secondary_summary(user, target, mv, rules, bare if side == "foe" else covered,
@@ -1347,7 +1375,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         out["lock"] = my_lock
     # doubles warns a bound KO per foe itself (switch_warning reads the bound), so only singles adds it here
     out["warnings"] += self_ko_warnings(rows["you"], me, foe, labels["you"], rules)
-    out["warnings"] += prio["warnings"] + setup_warns + (bound_warns if game_type == "Singles" else [])
+    out["warnings"] += prio["warnings"] + setup_warns + move_warns + (bound_warns if game_type == "Singles" else [])
     if suppressed:
         out["warnings"].append(f"{fld['weather']} is up but its effects may be off (Cloud Nine / Air Lock): the "
                                "numbers show the worse case of with and without it")
@@ -1475,6 +1503,8 @@ def switch_ins(state, tables, calc, bench, rules, cond) -> list[dict]:
             p = battle_preview(replace(state, player=mon, conditions=cond), tables, calc, rules=rules,
                                player_evs=m.evs)
             row["theirs"] = p["theirs"]
+            for r in row["theirs"]:       # about its leaving later, not about this switch
+                r.pop("if_you_switch", None)
             warning = "; ".join([w for w in [switch_warning(p["theirs"], name, mon.hp, m.max_hp)] if w]
                                 + [w for w in p["warnings"] if GOES_FIRST_KO in w or SETUP_LINE in w])
             if warning:
@@ -1487,7 +1517,7 @@ def switch_ins(state, tables, calc, bench, rules, cond) -> list[dict]:
 
 PREDICTION_KEYS = ("move", "maxPct", "critMaxPct", "ko", "could_be_up_to", "crit_could_be_up_to", "bound",
                    "damage", "grows_to", "x2_if_you_move_first", "fullPct", "fullPct_x2_if_you_move_first",
-                   "goes_first", "no_effect", "blocked", "fails")
+                   "goes_first", "no_effect", "blocked", "fails", "if_you_switch")
 # what a compact row also keeps: a danger or an unknown (never shows less danger than the full row)
 DANGER_KEYS = ("ability_unmodelled", "item_unmodelled", "kills_on_rolls", "weather_uncertain", "why", "error", "status", "works",
                "fallback")
@@ -1686,8 +1716,8 @@ def _redundant(moves: list) -> list[dict]:
     return out
 
 
-def _is_setup(m) -> bool:
-    return bool(_SETUP_RE.match(m.effect_name) or m.effect_name in _SETUP_NAMES) and m.category == 2
+def _is_setup(m, types) -> bool:
+    return not ghost_curse(m.effect_name, types) and bool(_SETUP_RE.match(m.effect_name) or m.effect_name in _SETUP_NAMES) and m.category == 2
 
 
 def _evo_text(e: dict, tables, names=None) -> dict:
@@ -1744,8 +1774,8 @@ def move_learn_packet(mon, new_move_id: int, tables, rules: dict | None = None, 
                     loses.append(f"{t}: {b0}→{b1}")
         opt = {"option": label, "result": [m.name for m in kept], "coverage": cov,
                "gains": gains, "loses": loses, "redundant_with": _redundant(kept),
-               "keeps": {"status": any(m.category == 2 and not _is_setup(m) for m in kept),
-                         "setup": any(_is_setup(m) for m in kept),
+               "keeps": {"status": any(m.category == 2 and not _is_setup(m, v.types) for m in kept),
+                         "setup": any(_is_setup(m, v.types) for m in kept),
                          "priority": any(m.priority > 0 and m.category != 2 for m in kept)}}
         if label != "skip":
             opt["forgets"] = cur_moves[int(label.split()[-1])].name

@@ -2314,3 +2314,86 @@ class _Struggles(FakeTables):
 def test_a_foe_with_no_move_it_can_use_struggles(pps, kw):
     p, worst, _ = _pp_threat(pps, tables=_Struggles(), **kw)
     assert p.get("foe_struggle") is True and worst == p["order"]["basis"]["foe"] == "Struggle"
+
+
+# -- a Ghost's Curse, and a foe's Pursuit on our switch ----------------------------------------------------------------
+MOVES[96] = Move(96, "Pursuit", 18, PHYS, 40, 100, 20, effect_name="EFFECT_PURSUIT", flags={"contact"})
+
+
+def _foe_row(foe, me=None, last=None, calc=None, **kw):
+    """The foe's first row, and the warnings on leaving, setting up or being cursed."""
+    st = state(me or bmon(1), foe)
+    st.conditions = Conditions(last_move={"you": None, "foe": last}, first_move={"you": None, "foe": last})
+    p = battle_preview(st, T, calc or FakeCalc(), **kw)
+    return p["theirs"][0], [w for w in p["warnings"] if "switches out" in w or "(setup move)" in w]
+
+
+@pytest.mark.parametrize("gen", [3, 9])
+def test_a_foe_ghosts_curse_warns_of_its_drain_and_is_no_setup(gen):
+    rules = rules_for({"gen": gen})
+    row, (warn,) = _foe_row(bmon(3, moves=(93, 1), types=["Ghost"]), rules=rules)
+    assert row["works"] is True and "if_used" not in row and "(10 HP)" in warn and "Curse" in warn
+    row, (warn,) = _foe_row(bmon(3, moves=(93, 1)), rules=rules)
+    assert row["if_used"]["boosts"] == {"atk": 1, "def": 1, "spe": -1} and "(setup move)" in warn
+    for me in ({"cursed": True}, {"substitute": True}, {"ability": "Magic Guard"}):
+        row, warns = _foe_row(bmon(3, moves=(93, 1), types=["Ghost"]), bmon(1, **me), rules=rules)
+        assert warns == [] and row["works"] is (me == {"ability": "Magic Guard"}), me
+    spent = _pp(bmon(3, moves=(93, 1), types=["Ghost"]), 0, 5)
+    assert _foe_row(spent, rules=rules)[1] == []
+
+
+def test_a_foes_pursuit_shows_its_doubled_numbers_on_our_switch():
+    row, (warn,) = _foe_row(bmon(3, moves=(96,)))
+    assert row["maxPct"] == 80 and row["if_you_switch"] == {"minPct": 136, "maxPct": 160, "critMaxPct": 240}
+    assert "136.0-160.0%" in warn and "can KO it at 40/40 HP" in warn
+    row, (warn,) = _foe_row(bmon(3, moves=(96,), ability="Weirdness"))         # not modelled: the bound, doubled too
+    assert row["if_you_switch"]["could_be_up_to"] == 320 and "-320.0%" in warn
+    assert "if_you_switch" in compact_row(row)
+
+    class Boom(FakeCalc):
+        def calc(self, *a, **k):
+            raise CalcError("boom")
+    row, (warn,) = _foe_row(bmon(3, moves=(96,)), calc=Boom())
+    assert row["if_you_switch"] == {"error": "boom"} and "damage unknown" in warn and "None" not in warn
+
+
+class NoEffect(FakeCalc):
+    def calc(self, *a, **k):
+        return {**super().calc(*a, **k), "minPct": 0, "maxPct": 0, "noEffect": "immune"}
+
+
+@pytest.mark.parametrize("pps, kw, last, there", [
+    ((None, 5), {}, None, True), ((0, 5), {}, None, False),
+    ((5, 5), {"item": "Choice Band"}, "tackle", False), ((5, 5), {"item": "Choice Band"}, "pursuit", True),
+    ((5, 5), {"lock_confuse_turns": 2}, "tackle", False), ((5, 5), {"recharge": True}, "tackle", False)])
+def test_a_pursuit_the_foe_cannot_pick_says_nothing_of_our_switch(pps, kw, last, there):
+    foe = lambda: _pp(bmon(3, moves=(96, 1), **kw), *pps)      # noqa: E731
+    row, warns = _foe_row(foe(), last=last)
+    assert ("if_you_switch" in row, len(warns)) == (there, int(there))
+    row, warns = _foe_row(foe(), last=last, calc=NoEffect())
+    assert "if_you_switch" not in row and warns == []
+
+
+def test_real_calc_doubles_pursuit_once():
+    svc = CalcService()
+    try:
+        row, _ = _foe_row(bmon(3, moves=(96,)), calc=svc)
+        assert 1.7 < row["if_you_switch"]["maxPct"] / row["maxPct"] < 2.1
+    finally:
+        svc.close()
+
+
+def test_switch_ins_rows_do_not_speak_of_leaving_again():
+    from pipeline.battle.preview import switch_ins
+    st, m = state(bmon(1), bmon(3, moves=(96,))), NS(species=1, level=20, hp=40, max_hp=40, moves=[1], pp=[10], status=0,
+        ability_slot=0, stats={"atk": 40, "def": 40, "spe": 50, "spa": 40, "spd": 40}, held_item=0, personality=5, nature=0,
+        ivs={k: 31 for k in ("hp", *STAT_KEYS)}, evs={}, nickname="Gull", friendship=70)
+    (row,) = switch_ins(st, T, FakeCalc(), [(1, m)], R9, Conditions())
+    assert row["theirs"][0]["maxPct"] == 80 and "if_you_switch" not in row["theirs"][0], row
+    assert "switches out" not in row.get("warning", "")
+
+
+def test_a_ghosts_curse_is_not_kept_as_setup_when_learning_a_move():
+    for types, setup in ((["Ghost"], False), (["Normal"], True)):
+        skip = move_learn_packet(bmon(3, moves=(93, 1), types=types), 9, T, R9)["options"][-1]
+        assert (skip["keeps"]["setup"], skip["keeps"]["status"]) == (setup, not setup), types

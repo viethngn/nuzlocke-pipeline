@@ -145,7 +145,7 @@ for _k, _s in _STATS.items():
     EFFECT_MAP[f"EFFECT_{_k}_DOWN_2"] = ("drop", _s, 2)
 
 # Stat-stage changes on the user, by effect (expansion 1.9.3 battle scripts). Where the game's raise depends on a fact
-# not checked here (sun for Growth, Plus/Minus, Grass type, a held Berry, the Ghost type for Curse) the larger raise is
+# not checked here (sun for Growth, Plus/Minus, Grass type, a held Berry) the larger raise is
 # listed: the foe's worst case. Left out: Acupressure (a random stat), Psych Up and the swaps (copied stages), and
 # moves that raise only an ally or the target (Aromatic Mist, Coaching, Decorate, Swagger, Flatter).
 _ALL5 = ("atk", "def", "spa", "spd", "spe")
@@ -167,7 +167,7 @@ SETUP_STAGES: dict[str, dict[str, int]] = {
     "EFFECT_VICTORY_DANCE": {"atk": 1, "def": 1, "spe": 1}, "EFFECT_FILLET_AWAY": {"atk": 2, "spa": 2, "spe": 2},
     "EFFECT_CLANGOROUS_SOUL": dict.fromkeys(_ALL5, 1), "EFFECT_NO_RETREAT": dict.fromkeys(_ALL5, 1),
     "EFFECT_EXTREME_EVOBOOST": dict.fromkeys(_ALL5, 2), "EFFECT_GEOMANCY": {"spa": 2, "spd": 2, "spe": 2},
-    "EFFECT_CURSE": {"atk": 1, "def": 1, "spe": -1},      # a Ghost user curses instead: shown as the raise
+    "EFFECT_CURSE": {"atk": 1, "def": 1, "spe": -1},      # not a Ghost user's: setup_stages(types=)
     "EFFECT_ROTOTILLER": {"atk": 1, "spa": 1}, "EFFECT_FLOWER_SHIELD": {"def": 1},
     "EFFECT_GEAR_UP": {"atk": 1, "spa": 1}, "EFFECT_MAGNETIC_FLUX": {"def": 1, "spd": 1},
 }
@@ -178,11 +178,17 @@ SETUP_STAGES_GEN3: dict[str, dict[str, int] | None] = {
     "EFFECT_MINIMIZE": {"eva": 1}, "EFFECT_STOCKPILE": None, "EFFECT_CHARGE": None}
 
 
-def setup_stages(gen: int = 9) -> dict[str, dict[str, int]]:
-    """SETUP_STAGES as the mechanics generation `gen` plays it."""
-    if gen > 3:
-        return SETUP_STAGES
-    return {e: st for e, st in {**SETUP_STAGES, **SETUP_STAGES_GEN3}.items() if st}
+def ghost_curse(effect: str | None, types) -> bool:
+    """Curse by a user of `types` (its current ones) is the Ghost's: it pays HP and curses its target, no stat changes."""
+    return effect == "EFFECT_CURSE" and "Ghost" in types
+
+
+def setup_stages(gen: int = 9, types=()) -> dict[str, dict[str, int]]:
+    """SETUP_STAGES as the mechanics generation `gen` plays it for a user of `types` (a Ghost's Curse raises nothing)."""
+    table = SETUP_STAGES if gen > 3 else {e: st for e, st in {**SETUP_STAGES, **SETUP_STAGES_GEN3}.items() if st}
+    return {e: st for e, st in table.items() if not ghost_curse(e, types)} if "Ghost" in types else table
+
+
 # A raise with no fixed stage, as a foe's worst case for us: (stages, what is assumed). Not in SETUP_STAGES: our own
 # use of it is not described as these raises.
 FOE_WORST_RAISE = {"EFFECT_ACUPRESSURE": ({"atk": 2, "spa": 2, "spe": 2},
@@ -856,7 +862,8 @@ def status_move_check(user, target, move, field: dict, rules: dict,
     mv = norm_move(move)
     spec = EFFECT_MAP.get(mv["effect"])
     if spec and spec[0] == "raise":
-        spec = ("raise", st) if (st := setup_stages(rules.get("gen", 9)).get(mv["effect"])) else None
+        spec = ("raise", st) if (st := setup_stages(rules.get("gen", 9), user.types).get(mv["effect"])) else \
+            ("curse",) if ghost_curse(mv["effect"], user.types) else None
     ab = _ab(target)
     ignore = _ab(user) in _MOLD
     f = field or {}
@@ -879,7 +886,7 @@ def status_move_check(user, target, move, field: dict, rules: dict,
     if "sound" not in mv["flags"] and (target.volatile or {}).get("substitute") \
             and "ignores_substitute" not in mv["flags"] and _ab(user) != "infiltrator":
         return no("blocked by Substitute")
-    if not ignore and ab == "magicbounce" and mv["category"] == "status":
+    if not ignore and ab == "magicbounce" and mv["category"] == "status" and spec != ("curse",):
         return no("reflected by Magic Bounce")
     if not ignore and ab == "goodasgold" and mv["category"] == "status":
         return no("Good as Gold blocks status moves")
@@ -912,6 +919,14 @@ def status_move_check(user, target, move, field: dict, rules: dict,
         if (target.volatile or {}).get("leech_seed"):
             return no("already seeded")
         return {"works": True, "why": "works"}   # Safeguard, Misty Terrain and weather don't stop it
+    if kind == "curse":
+        if any((target.volatile or {}).get(k) for k in ("curse", "cursed")):     # tracked text, RAM
+            return no("already cursed")
+        cost = max(1, user.max_hp // 2)
+        pays = f"the user pays half its max HP ({cost} HP" + (", which makes it faint)" if user.hp <= cost else ")")
+        return {"works": True, "why": f"{pays}; " + (
+            "the target is cursed, but its Magic Guard stops the damage" if ab == "magicguard" else
+            "the target loses 1/4 of its max HP at the end of every turn until it switches out")}
     if kind == "status":
         s = spec[1]
         cur = (target.status or {}).get("name")

@@ -172,7 +172,7 @@ class FieldHitTracker(HitTracker):
             if (m or {}).get("late"):
                 r["unknown"].append("damage")      # inferred: the HP before was read before this page
             if tp and _left(b, a, tp):
-                r["target_left"] = True        # forced out or switched: hp_after is None, not the new battler's
+                self._leaver(r, o, tp, m)      # forced out or switched: its own HP, not the new battler's
             if o["multi"]:
                 r["unknown"].append("multi_hit_split")
             self._settle_open(r, o, m)
@@ -186,6 +186,8 @@ class FieldHitTracker(HitTracker):
             self._note_on(tp, r, o, (m or {}).get("personality"))
             if tp:
                 self._last[tp] = r
+                if r.get("target_left"):       # what comes next on the seat is another's
+                    del self._last[tp]
             elif not r["missed"] and r["effectiveness"] != "immune" and self._hurts(r, o):
                 for p, x in b.items():         # it hurt no one we saw: its drop may be inside an earlier record
                     if x and p != h["attacker_pos"] and (p, x.get("personality")) not in self._fainted:
@@ -235,7 +237,8 @@ class FieldHitTracker(HitTracker):
         the first target's)."""
         v = self._move
         if v is None or v["turn"] != self.turn or v["source"] != "move" or not v["attacker_pos"] \
-                or v["attacker_pos"] == pos or not (_hp(self._move_before, pos) or 0) > 0 or pos in self._spared:
+                or v["attacker_pos"] == pos or not (_hp(self._move_before, pos) or 0) > 0 or pos in self._spared \
+                or _left(self._move_before, snap, pos):          # who stood there has left
             return None
         bits = target_of(_ask(self._move_row, v["move"]))
         if not spread(bits) or \

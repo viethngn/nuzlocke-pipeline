@@ -323,3 +323,80 @@ def test_a_doubles_move_that_took_no_hp_with_no_page_is_no_hit_and_no_miss(aimed
     t.feed("GALE used EMBER!", field())
     (h,) = t.take_hits()
     assert h["missed"] is None and "missed" in h["unknown"], h
+
+
+def _leaver_field(pages, party):
+    rows = {"Pursuit": SimpleNamespace(power=40, target=0, secondary=[]),
+            "Dragon Tail": SimpleNamespace(power=60, target=0, secondary=[])}
+    t = FieldHitTracker(lambda: pages[-1][1], lambda m: "EFFECT_LEECH_SEED" if m == "Leech Seed" else "EFFECT_HIT",
+                        move_row=rows.get, party=lambda p: {"personality": p, "max_hp": 20, "item": None, "hp": party[p]}
+                        if p in party else None)
+    for text, s in pages:
+        t.feed(text, s)
+    return t.take_hits()
+
+
+LEAVER_NAMES = ("GALE", "KNOT", "LOTAD", "ZUBAT")
+
+
+def _bollard(hp, **kw):
+    return {**field(names=LEAVER_NAMES, **kw), "left": mon("left", "BOLLARD", hp, 0xA4)}
+
+
+def test_the_hit_on_ours_that_left_its_seat_is_read_from_our_party():
+    pages = [("The opposing ZUBAT used Pursuit!", field(names=LEAVER_NAMES)), ("Go! BOLLARD!", _bollard(9))]
+    for party, want in (({0xA0: 8, 0xA4: 9}, (12, 8)), ({0xA4: 9}, (None, None)), ({0xA0: 0}, (None, None))):
+        (h,) = _leaver_field(pages, party)
+        assert (h["target"], h["target_pos"], h["damage"], h["hp_after"], h["target_left"]) == (
+            "GALE", "left", *want, True), party
+
+
+def test_a_sap_healing_the_one_that_came_in_does_not_change_the_leavers_hit():
+    hits = _leaver_field([("GALE used Leech Seed!", field(names=LEAVER_NAMES)),
+                          ("The opposing LOTAD was seeded!", field(names=LEAVER_NAMES)),
+                          ("The opposing ZUBAT used Pursuit!", field(names=LEAVER_NAMES)), ("Go! BOLLARD!", _bollard(9)),
+                          ("The opposing LOTAD's health is sapped by Leech Seed!", _bollard(11, fl=18))], {0xA0: 8})
+    h = next(h for h in hits if h["target"] == "GALE")
+    assert (h["damage"], h["hp_after"]) == (12, 8)
+
+
+def test_a_foe_forced_out_never_takes_the_hp_of_a_party_member_with_its_personality():
+    after = {**field(names=LEAVER_NAMES), "foe_left": mon("foe_left", "X", 9, 0xC4)}
+    (h,) = _leaver_field([("GALE used Dragon Tail!", field(names=LEAVER_NAMES)), ("X was dragged out!", after)], {0xB0: 3})
+    assert (h["target"], h["damage"], h["hp_after"]) == ("LOTAD", None, None)
+
+
+def test_the_partners_pokemon_that_left_its_seat_stays_null():
+    """It is not ours: its HP is never told, even when our party's rows hold its personality."""
+    def on(hp, nick, pers, seat):
+        return {**field(names=LEAVER_NAMES), "right": mon("right", nick, hp, pers, seat=seat)}
+    for seat, want in (("partner", (None, None)), ("you", (12, 8))):
+        (h,) = _leaver_field([("The opposing ZUBAT used Dragon Tail!", on(20, "KNOT", 0xA2, seat)),
+                              ("BUOY was dragged out!", on(9, "BUOY", 0xA6, seat))], {0xA2: 8})
+        assert (h["target"], h["damage"], h["hp_after"], h["target_left"]) == ("KNOT", *want, True), seat
+
+
+@pytest.mark.parametrize("page, source, move", [("BOLLARD is hurt by spikes!", "other", None),
+                                                ("The opposing LOTAD used Tackle!", "move", "Tackle"), (None, "other", None)])
+def test_the_newcomers_faint_is_its_own_record(page, source, move):
+    t = FieldHitTracker(None, lambda m: "EFFECT_HIT", move_row={"Pursuit": POWER["EMBER"], "Tackle": POWER["EMBER"]}.get,
+                        party=lambda p: {"personality": p, "hp": 8, "max_hp": 20, "item": None} if p == 0xA0 else None)
+    for text, s in (("The opposing ZUBAT used Pursuit!", field(names=LEAVER_NAMES)), ("Go! BOLLARD!", _bollard(3)),
+                    *([(page, _bollard(3))] if page else [])):
+        t.feed(text, s)
+    (ev,) = t.feed("BOLLARD fainted!", _bollard(0))
+    pursuit, last = t.take_hits()
+    assert (pursuit["target"], pursuit["damage"], pursuit["hp_after"]) == ("GALE", 12, 8)
+    assert ev["hit"] is last and (last["target"], last["source"], last["move"], last["damage"]) == ("BOLLARD", source, move, 3)
+    assert ("cause" in last["unknown"]) == (page is None)
+
+
+def test_a_spread_move_that_made_one_leave_did_not_faint_the_newcomer():
+    """GALE's Eject Button; what fainted BOLLARD (entry hazards) was not read."""
+    t = FieldHitTracker(None, lambda m: "EFFECT_HIT", party=lambda p: None,
+                        move_row={"Earthquake": SimpleNamespace(power=100, target=32, secondary=[])}.get)
+    for text, s in (("The opposing ZUBAT used Earthquake!", field(names=LEAVER_NAMES)),
+                    ("Go! BOLLARD!", _bollard(3, right=15, fl=15))):
+        t.feed(text, s)
+    (ev,) = t.feed("BOLLARD fainted!", _bollard(0, right=15, fl=15))
+    assert ev["hit"]["move"] is None and "cause" in ev["hit"]["unknown"] and ev["hit"]["hp_before"] != 20

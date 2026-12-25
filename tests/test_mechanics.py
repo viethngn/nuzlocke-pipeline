@@ -525,3 +525,21 @@ def test_move_effect_names_come_from_the_engine_data_file():
     assert ids["MOVE_EFFECT_FREEZE"] == 4 and M.MOVE_EFFECT_NAMES[4] == "freeze"
     assert M._WORDS["MOVE_EFFECT_FREEZE"] == "freeze"
     assert set(M._WORDS) <= set(ids)          # every worded name is an id of the engine
+
+
+def test_a_ghosts_curse_costs_it_hp_and_curses_the_target_in_every_generation():
+    curse = mv("Curse", "Ghost", "Status", 0, effect="EFFECT_CURSE", flags=("ignores_protect",))
+    ghost = mon(types=("Normal", "Ghost"))
+    for rules in (rules_for({"gen": 3}), R9):
+        def check(user=ghost, move=curse, **vol):
+            return status_move_check(user, mon(**vol), move, KNOWN, rules)
+        ok = check()
+        assert ok["works"] is True and "50 HP" in ok["why"] and "1/4" in ok["why"] and "raises" not in ok["why"]
+        assert "faint" not in ok["why"] and "faint" in check(mon(types=("Ghost",), hp=50))["why"]
+        assert "faint" not in check(mon(types=("Ghost",), hp=51))["why"]
+        assert check(cursed=True) == check(curse=True) == {"works": False, "why": "already cursed"}
+        assert "Substitute" in check(substitute=True)["why"]
+        assert check(move={**curse, "flags": {"ignores_substitute"}}, substitute=True)["works"] is True
+        assert check(ability="Magic Bounce")["works"] is True and "Magic Guard" in check(ability="Magic Guard")["why"]
+        plain = check(mon(), substitute=True, cursed=True)           # not a Ghost: on its user, whatever the target has
+        assert plain["why"] == "raises: atk +0 -> +1, def +0 -> +1, spe +0 -> -1"

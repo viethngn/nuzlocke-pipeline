@@ -108,7 +108,7 @@ def check_log(run_dir) -> list[dict]:
             # a foe's row shows its next hit: grows_to (a chain's top step) and the doubled hit are no bound on it
             shown, ours = [], hit.get("side") != "foe"
             if isinstance(pred, dict):
-                x2 = pred.get("x2_if_you_move_first") if ours else None
+                x2 = pred.get("x2_if_you_move_first" if ours else "if_you_switch")
                 shown = [pred.get(k) for k in (*keys, *(("grows_to",) if ours else ()))] + \
                     ([x2.get(k) for k in keys] if isinstance(x2, dict) else []) + \
                     [v[-1] for k in ("fullPct", *(("fullPct_x2_if_you_move_first",) if ours else ()))
