@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import atexit
+from contextlib import suppress
 from contextvars import ContextVar
 import dataclasses
 import os
@@ -13,6 +14,7 @@ from pathlib import Path
 
 import functools
 import inspect
+import itertools
 
 import pydantic
 import pydantic_core
@@ -783,10 +785,25 @@ def use_item(item: str, slot: int | str | None = None, move: int | None = None, 
     args = {"item": item, "slot": slot, "move": move, "allow_evolution": allow_evolution,
             "allow_over_cap": allow_over_cap, "reason": reason, "confirm": confirm}
 
-    def once() -> dict:
+    def once(**kw) -> dict:
         return _shown(_play("use_item", args, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].use_item(
-            item, slot, move, allow_evolution=allow_evolution, allow_over_cap=allow_over_cap)))))
-    return _noted(once() if count == 1 else _use_many(once, count), notes)
+            item, slot, move, allow_evolution=allow_evolution, allow_over_cap=allow_over_cap, **kw)))))
+    if count == 1:
+        return _noted(once(), notes)
+    ex = _guard(lambda: _get_ctx()[2])
+    if isinstance(ex, dict) or not ex.row_texts():       # this ROM is not known to keep the menu open: one by one
+        return _noted(_use_many(once, count), notes)
+    nth = itertools.count(1)
+    with control.operation_lock():                       # the menu is open between two uses: no operator hand-over there
+        try:
+            out = _use_many(lambda: once(**({"stay": True} if next(nth) < count else {})), count)
+        except BaseException:
+            with suppress(Exception):                    # the first error is the one to report
+                ex.end_row({})
+            raise
+        out = ex.end_row(out)
+    out.pop("menu_open", None)
+    return _noted(out, notes)
 
 
 def _use_many(once, count: int) -> dict:

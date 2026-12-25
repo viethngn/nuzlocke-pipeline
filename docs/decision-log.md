@@ -5754,3 +5754,22 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** `buy` with the list open refused on its own stale read and said "nothing pressed" after pressing B; the PC tools would stop working once HALL OF FAME is listed.
 - **Cost if wrong / revisit when:** seen live with 4 entries, both the names and the storage menu's own text. The 5-entry menu comes from the ROM's code only. After two bridge failures in a row a hint can still say too little about the B presses.
 - **Refs:** pipeline/exec/items.py, menus.py, mart.py, pc.py, executor.py, pipeline/state/reader.py, pipeline/rom/discover/pc_storage.py
+
+### D-636 · 2026-12-25 · A counted item use keeps the menu open only on a ROM known to support it
+- **By:** user (one by one is the right universal behaviour), claude (the gated path; a separate tester, two rounds)
+- **Scope:** general; the fact is per ROM and set for none yet
+- **Decision:**
+  - `use_item(count=n)` closes and reopens the menus for every use, as in D-631. A ROM whose profile has `mechanics.item_use_row` ({screen: "party_menu", texts, evidence}) stays on the party screen between uses.
+  - Before each next use it reads the screen, its question, the item under the bag cursor and the Pokémon. Anything else: close and reopen. Rules are checked and events logged for each use as before.
+  - A row that stops closes the menu, or says that it could not. A battle and a learn question get no B.
+- **Why:** each Rare Candy took about 25 s, most of it closing and reopening menus, but not every game stays on that screen after a use.
+- **Cost if wrong / revisit when:** run only on fakes so far; the fact is set for a ROM after a live check. A gift or newcomer seen in a row that ends early is judged at the next tool call. A profile edited during a row stops it.
+- **Refs:** pipeline/exec/items.py (`row_texts`, `_row_open`, `end_row`), pipeline/mcp_server.py, pipeline/run/recorder.py, tests/test_use_item.py
+
+### D-637 · 2026-12-25 · Under pytest there is no real active run
+- **By:** claude
+- **Scope:** general
+- **Decision:** `active_run()` returns None for the real `.nuz/session.json` while pytest's environment variables are set. Tests that patch the session file work as before.
+- **Why:** a scratch test outside `tests/` missed the throwaway run of `tests/conftest.py` and wrote 19 fake events into the run being played.
+- **Cost if wrong / revisit when:** a plain Python script that imports the server still sees the real run, and a test that opens a run folder by path can still write there.
+- **Refs:** pipeline/run/context.py, tests/test_run_context.py

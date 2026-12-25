@@ -6,7 +6,10 @@ import yaml
 from pipeline import paths
 from pipeline.launch import launch
 from pipeline.rom.onboard import new_run
+from pipeline.run import context
 from pipeline.run.context import RunRef, active_run, load_run_json, set_status
+
+REAL = launch.SESSION       # as launch has it, before any test patches it
 
 
 @pytest.fixture
@@ -80,6 +83,19 @@ def test_set_status(env):
     assert j["status"] == "lost" and j["ended"] == "2026-01-01T00:00:00"
     with pytest.raises(ValueError):
         set_status(run, "bogus", None)
+
+
+def test_pytest_never_plays_the_real_session(env, monkeypatch):
+    run = new_run("r1", "x1")
+    launch.SESSION.parent.mkdir()
+    launch.SESSION.write_text(json.dumps({"rom_id": "r1", "run_id": "x1"}))
+    assert context.REAL_SESSION == REAL and active_run() == RunRef("r1", "x1", run)
+    monkeypatch.setattr(context, "REAL_SESSION", launch.SESSION)            # this temporary file stands in for the real one
+    assert active_run() is None
+    monkeypatch.delenv("PYTEST_CURRENT_TEST")
+    assert active_run() is None                                             # collection and subprocesses too
+    monkeypatch.delenv("PYTEST_VERSION")
+    assert active_run() == RunRef("r1", "x1", run)
 
 
 def test_active_run(env):

@@ -1364,7 +1364,8 @@ class Recorder:
             return True
         if before is not None and before.mode == "battle":
             return True
-        if after is None or after.mode in (None, "unknown"):  # transitional: ask the screen
+        # transitional: ask the screen (`menu_open`: the tool read a field menu it left open, so there is no battle)
+        if (after is None or after.mode in (None, "unknown")) and not out.get("menu_open"):
             tries, delay = self.TRANSITION_POLL
             for i in range(tries):
                 try:

@@ -30,6 +30,7 @@ SCENE_LEARN_WORDS = ("trying to learn", "delete a move", "make room", "stop lear
 SCENE_LEARN_KEYS = ("trying_to_learn", "delete_a_move", "stop_learning")   # the same pages in the ROM's own words
 FINISH_POLLS = 40
 PARTY_USES, BAG_MENU_USE = (1, 5), 4   # ItemInfo.type (items.h ITEM_USE_*): PARTY_MENU, PARTY_MENU_MOVES; BAG_MENU
+NOT_CLOSED = "The menu did not close with B: close it by hand, then check `team` and `bag`."
 PAGE_BREAKS = (0xFA, 0xFB)   # \l and \p in the game's text: the printer waits for a press
 PAGE_FRAMES = 360   # one message page at slow text: ~45 chars x 8 frames
 SCENE_HINTS = {
@@ -54,6 +55,7 @@ class ItemsMixin:
     _items_cache: dict | None = None
     _menus_cache: MenuDriver | None = None
     _learn_allow_evo: bool = True       # the allow_evolution of the use_item whose learn question is open
+    _row: tuple | None = None           # (item id, slot, personality) of a counted use that left the party screen open for the next
     _tm_pending: dict | None = None     # {"item", "item_id", "qty_before", "move"}: the TM/HM whose learn question is open
 
     @property
@@ -82,10 +84,11 @@ class ItemsMixin:
 
     # -- shared plumbing ---------------------------------------------------------------------
     def _goal_run(self, d: MenuDriver, goal: dict, s, body, *, reach=None, failed=("bad_slot",), opens="menus open",
-                  noun="the menu", held: list | None = None, **extra) -> dict:
+                  noun="the menu", held: list | None = None, in_menu: bool = False, **extra) -> dict:
         """The one runner of every field-menu goal (menus, mart, PC): refuse outside the overworld, clear stale evolution
         answers, ``reach(s, res)`` (None when there), ``body(d, res)``; a MenuError or bridge error B's out and is a result.
-        ``held`` names a Pokémon the goal took out of a box and has not placed yet (the PC's cursor hand)."""
+        ``held`` names a Pokémon the goal took out of a box and has not placed yet (the PC's cursor hand). ``in_menu``: the
+        goal goes on in the menu the last one left open (_row_open), and an error closes it even before a press."""
         shop = getattr(self, "mart_driver", d)       # the B's of _close_shop are this driver's
         pressed = lambda: sum(x.presses for x in {d, shop})  # noqa: E731
         presses0, all0 = d.presses, pressed()
@@ -109,7 +112,7 @@ class ItemsMixin:
         try:
             d.check()
             st = self._state()
-            if st.mode != "overworld":
+            if st.mode != "overworld" and not (in_menu and st.mode == "unknown"):
                 # a shop the player left open by hand is closed with B (odyssey-01-6, 06:56); else say what is open
                 closing = hasattr(self, "_close_shop")
                 shut = self._close_shop(st) if closing else None
@@ -139,7 +142,7 @@ class ItemsMixin:
                 return r
             return body(d, res)
         except MenuError as e:
-            back = d.back_to_overworld() if d.presses > presses0 else True
+            back = d.back_to_overworld() if in_menu or d.presses > presses0 else True
             st = self._state()
             ok = ("not_discovered", "entry_not_found", "not_in_overworld", *failed)
             hint = e.hint + ("" if back else f" (could not close {noun} with B: close it by hand)")
@@ -154,7 +157,7 @@ class ItemsMixin:
                 kw = {"closed_shop": True} if shut else {}
             else:
                 kw, extra = {}, {**extra, "closed_shop": True} if shut else extra
-                st, hint = d.after_bridge_error(e, d.presses > presses0, self._state, hand)
+                st, hint = d.after_bridge_error(e, in_menu or d.presses > presses0, self._state, hand)
             return res("interrupted", "bridge_error", st, hint, **kw)
 
     def _menu_run(self, goal: dict, s, body, **extra) -> dict:
@@ -355,10 +358,11 @@ class ItemsMixin:
         except ProfileError:
             return None
 
-    def _scenes(self, d: MenuDriver, allow_evolution: bool, notes: list, *, limit: int = 80):
+    def _scenes(self, d: MenuDriver, allow_evolution: bool, notes: list, *, limit: int = 80, back=None):
         """Leave the menus with B, but watch for the scenes that can follow a use: a learn-move prompt (returned
         as a hand-over, nothing pressed) and an evolution (advanced only at its own text; B only when the tool was
-        told not to allow it). Returns (reason, text) for a hand-over, or None.
+        told not to allow it). Returns (reason, text) for a hand-over, or None. ``back(text)``: the party screen asks for
+        the next use of a counted row, so it is left open: ("row_open", text), never after an evolution scene.
 
         The evolution scene writes "Congratulations! ... evolved into" to gStringVar4 but every later page (learned,
         trying to learn, delete a move?, stop learning?) to gDisplayedStringBattle (expansion evolution_scene.c), so
@@ -372,11 +376,16 @@ class ItemsMixin:
             msg = d.message()
             if sc != "overworld" and any(w in msg for w in LEARN_WORDS):   # in the overworld gStringVar4 is stale
                 return "learn_move", msg
-            if sc == "overworld":
+            if back is not None and sc == "party_menu" and back(msg):
+                d.c.advance(30)
+                if d.screen() == "party_menu" and d.message() == msg:
+                    return "row_open", msg
+            elif sc == "overworld":
                 d.c.advance(30)
                 if d.screen() == "overworld":
                     return None
             elif sc == "other":
+                back = None
                 bt = self._battle_text(d)
                 if bt is None:
                     return "scene_unreadable", msg
@@ -421,14 +430,14 @@ class ItemsMixin:
         except Exception as e:  # noqa: BLE001 - the prompt is still handed over, nothing was pressed on it
             return {"packet": None, "move": move, "packet_note": f"packet failed: {type(e).__name__}: {e}"}
 
-    def _scenes_handed(self, d: MenuDriver, allow_evolution: bool, notes: list, who):
+    def _scenes_handed(self, d: MenuDriver, allow_evolution: bool, notes: list, who, back=None):
         """_scenes, with an evolution's learn-move question handed to the battle actor (as after a battle) for the
         Pokémon whose personality ``who()`` names (read once the scene stopped there). Returns
         (hand, extra, steps): hand is (reason, text) or None; extra holds the hint, prompt and packet/move or actor for
         the result; steps are the actor's presses."""
-        hand = self._scenes(d, allow_evolution, notes)
-        if not hand:
-            return None, {}, 0
+        hand = self._scenes(d, allow_evolution, notes, back=back)
+        if not hand or hand[0] == "row_open":
+            return hand, {}, 0
         took = None
         if hand[0] == "evolution_learn_move":
             took = self.battle.adopt_field_evolution(who())
@@ -460,8 +469,49 @@ class ItemsMixin:
         return {**got, "reason": "not_closed" if isinstance(e, MenuError) else "bridge_error",
                 "hint": f"{what}, but {why}. Nothing more was pressed: close the menus by hand, then check `team` and `bag`."}
 
+    def row_texts(self) -> tuple[str, ...]:
+        """What the party screen asks once an item is used and the game keeps that screen open for another: this ROM's
+        fact mechanics.item_use_row ({screen: "party_menu", texts, evidence}). (): not known, so every use closes the menus."""
+        fact = (getattr(self.profile, "mechanics", None) or {}).get("item_use_row") or {}
+        return tuple(flat(t) for t in fact.get("texts") or ()) if fact.get("screen") == "party_menu" else ()
+
+    def _row_open(self, rec: dict, slot: int, personality: int) -> bool:
+        """The menu the last use left open is still the one to use ``rec`` on this Pokémon from: the party screen asks its
+        question and the bag's cursor is on ``rec`` (the party cursor is read by party_cursor_to)."""
+        d, rows = self.menus, self._read_bag().get(rec.get("pocket"))
+        pidx = ((self.profile.layouts.get("Bag") or {}).get("pockets") or {}).get(rec.get("pocket"), {}).get("index")
+        if self._row != (rec["id"], slot, personality) or pidx is None or not isinstance(rows, list):
+            return False
+        if d.screen() != "party_menu" or d.message() not in self.row_texts():
+            return False
+        pocket, pos, _ = d.bag_pos(pidx)
+        return pocket == pidx and pos < len(rows) and rows[pos]["id"] == rec["id"]
+
+    def _close_row(self) -> bool:
+        """B from the menu a row left open to the overworld (True: there), never on a learn question."""
+        d = self.menus      # screen(), not the state's mode: an open start menu reads as mode "dialogue"
+        return d.screen() == "overworld" or (not any(w in d.message() for w in LEARN_WORDS) and d.back_to_overworld())
+
+    def end_row(self, out: dict) -> dict:
+        """``out``, a counted use's result, once the menu its last use may have left open is closed (no B in a battle)."""
+        if self._row is None:
+            return out
+        d, self._row = self.menus, None
+        n = d.presses
+        try:
+            shut = self._state().mode == "battle" or self._close_row()
+            if "state_summary" in out:
+                out = {**out, "state_summary": self._state().summary()}
+        except BRIDGE_ERRORS:
+            shut = False
+        out = {**out, "steps": (out.get("steps") or 0) + d.presses - n}
+        return out if shut else {**out, "status": "failed", "reason": "not_closed", "stopped": "not_closed", "hint": ". ".join(
+            filter(None, ((out.get("hint") or "").rstrip(" ."), NOT_CLOSED)))}
+
     def use_item(self, item: str, slot: int | None = None, move: int | None = None, *,
-                 allow_evolution: bool = True, allow_over_cap: bool = False) -> dict:
+                 allow_evolution: bool = True, allow_over_cap: bool = False, stay: bool = False) -> dict:
+        """``stay``: another use of this item on this Pokémon follows (a counted use). Where row_texts knows the screen, the
+        menu is left open for it (`menu_open` in the result), and the caller ends the row with end_row."""
         goal = {"type": "use_item", "item": item, "slot": slot, "move": move}
         s = self._state()
         rec, near = self._find_item(item)
@@ -499,14 +549,31 @@ class ItemsMixin:
         notes: list = []
         handoff: list = []
 
+        # a menu the last use left open: gone on from, or (not the screen it left) closed and opened again
+        row = self._row is not None and s.mode != "battle" and self.menus.screen() != "overworld"
+        in_menu, n = row and self._row_open(rec, slot, mon.personality), self.menus.presses
+        try:
+            if row and not in_menu and not self._close_row():
+                self._row = None
+                return goal_result("failed", goal, "not_closed", self.menus.presses - n, s, NOT_CLOSED)
+        except BRIDGE_ERRORS as e:                              # _row stays: end_row closes it or says it could not
+            return goal_result("interrupted", goal, "bridge_error", self.menus.presses - n, s,
+                               f"the emulator bridge failed while closing the menu ({type(e).__name__}: {e})")
+        n = self.menus.presses - n
+        texts = self.row_texts() if stay and not tm and not needs_move else ()
+        # kept until this use returns: end_row closes the menu when an error leaves it
+        self._row = (iid, slot, mon.personality) if row or texts else None
+
         def body(d, res):
-            self._open_item_menu(d, rec, name, f"use {name}")
-            if tm:
-                self._tm_prompts(d, rec)
-            if not d.wait(lambda: d.screen() == "party_menu", 10):
-                raise MenuError("menu_desync", f"USE did not open the party screen for {name}")
-            d.c.advance(90)
+            if not in_menu:
+                self._open_item_menu(d, rec, name, f"use {name}")
+                if tm:
+                    self._tm_prompts(d, rec)
+                if not d.wait(lambda: d.screen() == "party_menu", 10):
+                    raise MenuError("menu_desync", f"USE did not open the party screen for {name}")
+                d.c.advance(90)
             d.party_cursor_to(slot - 1)
+            asked = [d.message()] if texts else []
             self._cast_reset()                                  # the refusal is printed straight from ROM (gTextPrinters)
             d.tap("A", 60)
             if needs_move:
@@ -530,8 +597,14 @@ class ItemsMixin:
                     first.append(t)
                 return (self._changed(before, self._at(self._state().party, slot - 1, mon.personality))
                         or self._bag_qty(rec) < qty0 or (not allow_evolution and "is evolving" in d.message()))
-            d.wait(settled, 14)
+            done = d.wait(settled, 14)
             text = first[0] if first else d.message()
+
+            def back(msg: str) -> bool:
+                # the question of the use before stays in gStringVar4 until this use's own text: it must have changed once
+                if asked and msg != asked[0]:
+                    asked.clear()
+                return not asked and msg in texts
 
             def used() -> dict:
                 st = self._state()
@@ -542,12 +615,16 @@ class ItemsMixin:
                         "item_event": ev["item"], "qty": {"before": qty0, "after": q1}}
 
             try:
-                hand, extra, steps = self._scenes_handed(d, allow_evolution, notes, lambda: mon.personality)
+                hand, extra, steps = self._scenes_handed(d, allow_evolution, notes, lambda: mon.personality,
+                                                         back if texts and done else None)
             except (MenuError, *BRIDGE_ERRORS) as e:
                 got = self._close_error(e, f"used {name}", used)
                 if not got.pop("changed"):
                     raise                                       # nothing was used: _menu_run's handling
                 return res("failed", got.pop("reason"), got.pop("st"), got.pop("hint"), notes=notes, **got)
+            left_open = hand is not None and hand[0] == "row_open"
+            if left_open:
+                hand = None
             got = used()
             if hand:
                 handoff.append(hand)
@@ -572,9 +649,15 @@ class ItemsMixin:
             out = res("interrupted" if hand else "done", hand[0] if hand else "used", got.pop("st"), notes=notes,
                       **got, **extra)
             out["steps"] += steps
+            if left_open:
+                out["menu_open"] = True
             return out
 
-        return self._menu_run(goal, s, body, item=name)
+        out = self._menu_run(goal, s, body, item=name, in_menu=in_menu)
+        out["steps"] += n
+        if not out.get("menu_open"):
+            self._row = None
+        return out
 
     def _cannot_use(self, rec: dict) -> bool:
         """The item has no field function (a ball), or the game's "can't use that here" one: the function most bag-menu
