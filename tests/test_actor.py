@@ -196,6 +196,23 @@ def test_run_tries_count_only_runs_that_played_a_turn():
     assert a._run_tries == 0
 
 
+@pytest.mark.parametrize("pages, hurt, tries", [
+    (["You couldn't get away!"], False, 1),                                 # e000654: the foe's own line was not read
+    (["You couldn't get away!", "Wild Wurmple used Tackle!"], True, 1),
+    (["Can't escape!"], True, 1),                                           # one text for both: the lost HP tells
+    (["You can't escape!"], False, 0), (["Wild Wurmple prevents escape with Shadow Tag!"], False, 0),
+    (["No! There's no running from a Trainer battle!"], False, 0)])
+def test_a_played_failed_run_is_one_try_in_its_own_result_and_a_refused_one_none(monkeypatch, pages, hurt, tries):
+    monkeypatch.setattr(actor_mod, "battle_preview", lambda st, tb, calc, run_tries=None, **kw: {"run": {"tries": run_tries}})
+    a = _run_actor(pages)
+    a.calc = NS()
+    if hurt:
+        a.client.nodes["act"] = act(lambda f: setattr(f, "player", bmon(255, hp=3)) or "run")
+    r = a.battle_turn({"run": True})
+    assert r["reason"] == "turn" and r["state_summary"]["run"] == {"tries": tries} and a._run_tries == tries
+    assert a.conditions.turn == 1 + tries
+
+
 def test_a_refused_run_does_not_end_the_turn_and_no_page_makes_tries_unknown():
     a = _run_actor(["Can't escape!"])
     a.battle_turn({"run": True})

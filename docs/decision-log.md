@@ -5729,3 +5729,28 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** "Poke Ball" was unknown, half the party vanished for a moment in a swap, and the one sent away was never logged as boxed.
 - **Cost if wrong / revisit when:** 6478 save states read the same party as before; a swap in progress is only tested with fakes. With a count of 3 or less a traded member and a partner's Pokémon look the same, and nothing is said.
 - **Refs:** pipeline/names.py, pipeline/mcp_server.py, pipeline/state/reader.py, pipeline/run/recorder.py, pipeline/nuzlocke/rules.py, pipeline/guide.py
+
+### D-634 · 2026-12-25 · A second sleep in one turn counts as landed, and a failed escape is counted where it is shown
+- **By:** claude (second live check on a Heart & Soul test run, then separate testers)
+- **Scope:** general; `exp_gen`, `exp_cap.setting_max` and `playerTrainerId` are recorded for rom:pokemon-hns-79ee6df0
+- **Decision:**
+  - The sleep count only falls while a Pokémon sleeps. A higher count after a sleep move means it woke and was put to sleep again: `landed`. A changed item or a curing ability makes an unchanged status unknown, never `failed`.
+  - A read "But it failed!" page is judged against the target as it was at that page, not at the end of the turn. A lone "woke up" or "fast asleep" page is no result page.
+  - A RUN counts as played with more than one page, the game's own "couldn't get away", or PP or HP that changed. It is counted before the preview of the same result.
+  - Without evidence the cap warning says it is not known whether the game stops exp at the cap. The first evidence is told once, also when it was read inside `grind` or `travel_to`. A first reading that exp does not stop is logged too.
+  - The over-cap bound uses the ROM's own exp facts from its profile. A foe that can transform counts as the highest yield it can copy; unread battlers count the whole team. An exp setting we do not read counts at its highest.
+- **Why:** a Hypnosis that landed was logged as failed (2 of 2), escape tries stayed at 0, and a bound of 5748 exp stood against a real gain of 144.
+- **Cost if wrong / revisit when:** the second sleep was replayed from logged turns, the escape count was seen live. `boss_exp` does not count a boss's Ditto as transformed. The "Less Escapes" setting has other odds and is not read. Older engines print one text for a refused and a failed escape.
+- **Refs:** pipeline/battle/hits.py, actor.py, state.py, pipeline/nuzlocke/engine.py, pipeline/exec/grind.py, pipeline/run/recorder.py, roms/pokemon-hns-79ee6df0/profile.json
+
+### D-635 · 2026-12-25 · A goal that closes an open shop reads the field again, and the PC menu is named from the ROM's code
+- **By:** claude (same live check)
+- **Scope:** general; `pc_menu` question and entries for rom:pokemon-hns-79ee6df0
+- **Decision:**
+  - After closing a shop left open by hand, a goal waits for the field, reads the state again and goes on. `steps` counts those presses, results carry `closed_shop`, and hints say the shop was closed first. A bridge failure during the closing is backed out with the shop's driver.
+  - The PC menu's question and entries come from the profile (`PCStorage.pc_menu`), read from the ROM's code. An unknown entry count or another ROM says the names cannot be read.
+  - "<name>'s PC" as the last string built tells the PC menu from the storage main menu, since with HALL OF FAME both have 5 entries.
+  - A locked field gives the same texts as `get_state` for the START menu, a call, or a lock without a message.
+- **Why:** `buy` with the list open refused on its own stale read and said "nothing pressed" after pressing B; the PC tools would stop working once HALL OF FAME is listed.
+- **Cost if wrong / revisit when:** seen live with 4 entries, both the names and the storage menu's own text. The 5-entry menu comes from the ROM's code only. After two bridge failures in a row a hint can still say too little about the B presses.
+- **Refs:** pipeline/exec/items.py, menus.py, mart.py, pc.py, executor.py, pipeline/state/reader.py, pipeline/rom/discover/pc_storage.py

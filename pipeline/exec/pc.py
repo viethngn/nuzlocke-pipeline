@@ -12,6 +12,7 @@ failed/interrupted with the reason. Nothing writes memory.
 """
 from __future__ import annotations
 
+import re
 from types import SimpleNamespace
 
 from pipeline.exec.dialogue import INTERACT_REFUSALS
@@ -39,6 +40,8 @@ PARTY_SLOTS = 6
 POLL_STORAGE = 12
 MESSAGE_LIMIT = 14
 GOAL_BACK = 16
+# the PC menu builds the player's own entry in gStringVar4 (a name is 7 letters at most, so no "Accessed SOMEONE'S PC")
+OWN_PC_RE = re.compile(r".{1,7}['’]s pc")
 REDISCOVER = "run `nuz discover <rom> --only pc_storage` standing in front of a Pokémon Center PC"
 
 
@@ -81,13 +84,18 @@ class PcDriver(MenuDriver):
                 return "overworld"
             n = sn.menu["max"] - sn.menu["min"] + 1
             if sn.window_open and sn.window_height == 2 * n:
+                # with HALL OF FAME the PC menu can be as long as the storage main menu
                 if n == len(self.lay["main_menu"]):
-                    return "pc_main"
+                    return "pc_menu" if self.own_entry() else "pc_main"
                 if n in (3, 4):
                     return "pc_menu"
                 return "menu"
             return "dialogue"
         return "other"
+
+    def own_entry(self) -> bool:
+        """The last string built is "<player>'s PC": the PC menu's, which every message after it overwrites."""
+        return bool(OWN_PC_RE.fullmatch(self.message()))
 
     def sel_count(self) -> int:
         m = self._snap().menu
@@ -183,7 +191,8 @@ class PcDriver(MenuDriver):
             raise MenuError("unexpected_screen", f"the PC menu is not open (screen {self.pc_screen()}); nothing pressed",
                             self.pc_screen())
         names = self.pc_names()
-        if not names[0].upper().endswith("PC") or self.sel_count() != self.lay["pc_menu"]["entries"]:
+        if not names[0].upper().endswith("PC") or not (
+                self.own_entry() or self.sel_count() == self.lay["pc_menu"]["entries"]):
             raise MenuError("unexpected_screen", f"the open menu is not the PC's ({names}); nothing pressed")
         if self.sel_cursor() != 0:
             self.press_until("Up", self.sel_cursor, 0, "PC menu cursor")
@@ -456,7 +465,7 @@ class PcMixin:
         held: list = []                                # a Pokémon taken out of a box by this goal, not yet placed
         trip: dict = {}
         out = self._goal_run(d, goal, s, lambda d, res: body(d, res, held),
-                             reach=lambda res: self._reach_pc(goal, s, res, confirm, trip=trip) or d.open_storage(),
+                             reach=lambda s, res: self._reach_pc(goal, s, res, confirm, trip=trip) or d.open_storage(),
                              failed=("bad_slot", "last_pokemon"), opens="the PC opens", noun="the PC", held=held, **extra)
         return with_trip(out, trip, self._state()) if trip.get("steps") else out
 

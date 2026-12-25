@@ -373,6 +373,22 @@ def test_a_shops_buy_list_points_to_buy_not_to_a_new_game():
     assert "buy(item, qty)" in said and "new_game" not in said
 
 
+def test_a_locked_field_is_named_for_what_holds_it():
+    """_not_walkable (walk_to, buy, use_item, ...): the start menu, a call and a lock without text are three things."""
+    def said(call_unread=False, **kw):
+        st = GameState(frame=0, mode="dialogue", map_group=0, map_num=0, x=0, y=0, **kw)
+        st.call_unread = call_unread
+        sim = Sim([])
+        sim.read = lambda c, p: st
+        return ex(sim)._not_walkable(st)[3]
+    menu = said(prompt_open=True, screen="start_menu")
+    assert "start menu is open" in menu and "choose" not in menu
+    for call in (said(screen="match_call"), said(call_unread=True)):
+        assert "phone call is open" in call and "cutscene" not in call
+    assert "no message text is on screen" in said() and "call" not in said()
+    assert "choose(n)" in said(prompt_open=True)
+
+
 def test_a_script_that_opens_the_party_screen_says_so():
     """odyssey-01-6 e023379: the relearner's "Which POKéMON needs tutoring?" opens the party screen (mode unknown)."""
     sim = Sim([])

@@ -511,6 +511,64 @@ def test_the_walk_to_the_pc_takes_no_detour_limit():
     assert calls == [((10, 3), {"confirm": True, "detour_limit": None})]
 
 
+def shop_open_pc_exec(close):
+    """The real _reach_pc with a shop's BUY list open; ``close(ex, shut)`` stands in for _close_shop (shut() closes it)."""
+    g = PcGame(party3())
+    ex = real_reach_exec(g, "pcmenu")
+    opened, field = [True], g.state
+    g.state = lambda: dataclasses.replace(field(), mode="unknown", screen="mart_list") if opened[0] else field()
+    ex._close_shop = lambda s: close(ex, lambda: opened.__setitem__(0, False))
+    return g, ex
+
+
+def test_a_pc_tool_goes_on_in_the_same_call_from_an_open_shop():
+    g, ex = shop_open_pc_exec(lambda ex, shut: shut() or True)
+    r = ex.pc_deposit(2, 1)
+    assert r["status"] == "done" and r["closed_shop"] is True, r
+    clean(g)
+
+
+def test_the_shops_b_count_for_a_pc_tool_too():
+    def close(ex, shut):
+        ex.mart_driver.presses += 2                 # the B's of _close_shop; the list still reads open after them
+        return True
+    g, ex = shop_open_pc_exec(close)
+    r = ex.pc_deposit(2, 1)
+    assert "the shop was closed with B" in r["hint"] and r["steps"] == 2, r
+
+
+class HallOfFameGame(PcGame):
+    """The PC menu with HALL OF FAME: 5 entries, as many as the storage main menu, in the same window."""
+
+    def _n_win(self):
+        return (5, W_PC) if self.screen == "pcmenu" else super()._n_win()
+
+    def sync(self):
+        super().sync()
+        if self.screen == "main":                # the last message before it stays in gStringVar4
+            self.ew[STR4 - EW:STR4 - EW + 120] = encode_text("POKéMON Storage System opened.").ljust(120, b"\xff")
+
+
+@pytest.mark.parametrize("call", [lambda ex: ex.pc_deposit(2, 1), lambda ex: ex.pc_withdraw(1, 1), lambda ex: ex.pc_move(1, 1, 2)])
+def test_a_pc_menu_as_long_as_the_storage_main_menu_works_for_every_mode(call):
+    g = HallOfFameGame(party3(), [{0: pm(200, name="Taillow")}] + [{} for _ in range(BOXES - 1)])
+    r = call(real_reach_exec(g, "pcmenu"))
+    assert r["status"] == "done", r
+    clean(g)
+
+
+def test_the_storage_main_menu_is_never_taken_for_a_pc_menu_of_five():
+    g = HallOfFameGame(party3())
+    d = make_exec(g).pc_driver
+    for screen, want in (("pcmenu", "pc_menu"), ("main", "pc_main")):
+        g.screen = screen
+        g.sync()
+        assert d.pc_screen() == want
+    g = HallOfFameGame(party3())
+    r = real_reach_exec(g, "main").pc_deposit(2, 1)
+    assert r["reason"] == "no_pc_menu" and r["closed"] is True and "A" not in [k for k, *_ in g.log]
+
+
 def test_someone_elses_prompt_at_the_pc_is_left_alone():
     g = PcGame(party3())
     r = real_reach_exec(g, "talk").pc_deposit(2, 1)

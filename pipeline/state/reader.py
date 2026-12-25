@@ -138,6 +138,7 @@ class GameState:
     trainer_flags_start = None     # profile.mechanics flag_bases.trainer_flags_start; None when absent
     choices = 0                    # prompt_open: how many entries the open list has (0: not read)
     options = None                 # prompt_open: the entries' names, top first; None when they cannot be read
+    pc_menu = False                # that list is the PC's own ("Which PC should be accessed?")
     list_menu = False              # that list is a ListMenu (a script's scrolling list), not sMenu's: never the start menu
     party_gap = False              # an empty slot before a filled one, or a member past the count left out: the game is changing the party (PARTY_GAP)
     call_unread = False            # a call's window is up and this profile has nothing that tells what it prints
@@ -155,7 +156,8 @@ class GameState:
         if self.prompt_open:
             if self.options:
                 return {"options": self.options}
-            return {"note": f"a list of {self.choices} options is open and their names cannot be read: `look` shows "
+            what = f"the PC's menu ({self.choices} options)" if self.pc_menu else f"a list of {self.choices} options"
+            return {"note": f"{what} is open and their names cannot be read: `look` shows "
                             "them, then choose(n) with 0 for the top one"} if self.choices > 2 else {}
         if self.text:
             return {}
@@ -509,8 +511,9 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
         prompt_open, (cursor, choices, options) = True, listing
     shown = box_idx >= 0 and any(b & 0xEE for b in res2[box_idx])   # some 4bpp pixel >= 2
     text = decode_text(res2[text_idx]) if shown else ""
+    own_pc = None
     if player and text.casefold().replace("’", "'") == f"{player}'s PC".casefold():
-        text = ""       # the PC list builds its own entry in gStringVar4 (CreatePCMultichoice): not the question on screen
+        own_pc, text = text, ""     # the PC list builds its own entry in gStringVar4 (CreatePCMultichoice): not the question on screen
     box_sig = hash(res2[box_idx]) if box_idx >= 0 else None
     call_waits = False
     if call_idx >= 0 and not shown:
@@ -543,6 +546,9 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
         enemy_mons = _decode_slots(enemy_raw, 6, p.layout)
 
     flags = res2[flags_idx] if flags_idx >= 0 else b""
+    pc_menu = own_pc is not None and prompt_open and not listing
+    if pc_menu:
+        text, options = _pc_menu(p, own_pc, choices, flags)
     badges = None
     badge_flags = p.mechanics.get("badge_flags") or _engine_badge_flags(p)
     if flags and badge_flags and max(badge_flags) // 8 < len(flags):   # a flag past the read: unknown, not unowned
@@ -566,12 +572,25 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
         battle_format=battle_format(struct.unpack("<I", res2[btype_idx])[0]) if btype_idx >= 0 else None,
     )
     st.vars = res2[vars_idx] if vars_idx >= 0 else b""
+    st.pc_menu = pc_menu
     st.choices, st.options, st.list_menu, st.call_unread = choices, options, listing is not None, call_unread
     # a tag partner's start at slot 3, after at most three of ours: past a higher count, or in a battle without a partner,
     # it is a traded member. shortcut: with 3 or fewer outside such a battle the two look alike and nothing is said
     st.party_gap = party_gap or left_out and (count > 3 or st.battle_format in ("single", "double"))
     st.trainer_flags_start = p.mechanics.get("flag_bases", {}).get("trainer_flags_start")
     return st
+
+
+def _pc_menu(p: Profile, own: str, choices: int, flags: bytes) -> tuple[str, list | None]:
+    """(question, names or None) of the open PC menu, from what the ROM's code draws (layouts.PCStorage.pc_menu, per
+    ROM): the storage PC under the name its flag picks, ``own`` (the player's), then the rest for this many entries."""
+    pc = (p.layouts.get("PCStorage") or {}).get("pc_menu") or {}
+    storage, rest = pc.get("storage"), (pc.get("rest") or {}).get(str(choices))
+    names = None
+    if storage and rest and storage["flag"] // 8 < len(flags):      # a flag past the read: unknown, not clear
+        known = flags[storage["flag"] // 8] >> (storage["flag"] % 8) & 1
+        names = [storage["set" if known else "clear"], own, *rest]
+    return pc.get("question", ""), names
 
 
 def _open_list(c: EmuClient, tasks: bytes, wins: bytes) -> tuple[int, int, list | None] | None:

@@ -480,7 +480,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
     def _snap_rows(st) -> dict:
         return {k: {"personality": m.personality, "species": m.name, "species_id": m.species_id, "nickname": m.nickname, "level": m.level,
                     "hp": m.hp, "max_hp": m.max_hp, "status": m.status.get("name"), "stages": dict(m.boosts),
-                    "item": m.item, "ability": m.ability or None}
+                    "item": m.item, "ability": m.ability or None,
+                    **({"sleep": n} if (n := m.status.get("sleep_turns")) else {})}     # status_result: a new sleep
                 for k, m in (("you", st.player), ("foe", st.foe))}
 
     def _field_snap(self) -> dict | None:
@@ -650,19 +651,26 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         except Exception as e:  # noqa: BLE001 - no trainer data or a failed read: said, the preview works without it
             return {"unknown": f"the trainer's items could not be read ({type(e).__name__})"}
 
+    def _run_played(self, call: Call) -> bool:
+        """A RUN that did not get away was tried and took the turn, not refused at the menu (one line, no turn): the
+        foe's own line follows. That line can be shown too briefly to read: then the game's own words for a failed try
+        (1.15.2; older engines print one text for both), or PP or HP that changed, say it."""
+        return len(call.lines) > 1 or self.texts.any(("run_failed",), flat(" ".join(call.lines))) \
+            or self._changed_since_menu()
+
     def _run_try(self, call: Call, out: dict) -> None:
-        """After a RUN that did not end the battle: a played turn adds one try (TryRunFromBattle's runTries, on the
-        formula branch only). A RUN the game refuses (IsRunningFromBattleImpossible) prints one line and goes back to
-        the menu with no turn; a failed try is followed by the foe's own line (a move, sleep, a loaf: a wild foe's turn
-        always prints). No page read, or a call that did not end on a turn: the count is unknown (with the u8 wrap a
-        missed try can show a chance far above the true one)."""
-        if out.get("reason") in ("battle_won", "battle_lost", "ran", "caught", "foe_fled", "outcome_unknown"):
-            return            # _ended reset the battle: nothing left to count
+        """After a RUN that did not end the battle: a played turn (_run_played) adds one try (TryRunFromBattle's
+        runTries, on the formula branch only); a RUN the game refuses (IsRunningFromBattleImpossible) adds none.
+        No page read, or a call that did not end on a turn: the count is unknown (with the u8 wrap a missed try can show a
+        chance far above the true one)."""
+        if self._run_tries is None or out.get("reason") in (
+                "battle_won", "battle_lost", "ran", "caught", "foe_fled", "outcome_unknown"):
+            return            # unknown stays so; _ended reset the battle: nothing left to count
         # a failed try then the foe's turn may stop at a faint (choose_switch, a use_next prompt): still one try
         if out.get("status") not in ("done", "interrupted") or not call.lines or (
                 out.get("reason") != "turn" and len(call.lines) < 2):
             self._run_tries = None
-        elif len(call.lines) > 1:
+        elif self._run_played(call):
             self._run_tries += 1
 
     def _exp_cap_note(self, battlers: list) -> dict | None:
@@ -858,7 +866,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                              "cursor did not match after a press; nothing further was pressed")
         self._turn_open = True
         out = self._drive(call)
-        if "run" in action and self._run_tries is not None:
+        if "run" in action and out.get("reason") != "turn":     # _turn_done counts the others, before its preview
             self._run_try(call, out)
         if call.forced:
             out["forced"] = _forced_note(call, st.player)
@@ -1278,13 +1286,15 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
 
     def _turn_done(self, call: Call, scr: Screen, note: str | None = None) -> dict:
         self._sync_turns(call)
-        played = self._turn_open
+        played, run = self._turn_open, bool(call.goal.get("run"))
         if self._turn_open:                         # once per committed action, however many calls the turn took
             self._turn_open = False
-            # without the game's counter: a refused RUN plays no turn (_run_try)
-            if call.turn_ctr is None and not (call.goal.get("run") and len(call.lines) <= 1):
+            # without the game's counter: a refused RUN plays no turn
+            if call.turn_ctr is None and not (run and not self._run_played(call)):
                 self.conditions.end_turn()
         self._take_hits(call, True)        # before the preview: an unread move corrects the trackers it reads
+        if run:                            # likewise: its `run` shows the tries, this one included
+            self._run_try(call, {"status": "done", "reason": "turn"})
         st = self._battle_state()
         if played and st is not None:
             self._unread_lock(st)
@@ -1339,7 +1349,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             k: (m.personality, {mv["name"]: mv["pp"] for mv in m.moves}, m.hp, m.item)
             for k, m in (("you", st.player), ("foe", st.foe))}
         self._pp_rows = {} if st is None else self._snap_rows(st)
-        self._seen, self._turn_starts, self.hits.fails = None, [], []
+        self._seen, self._turn_starts, self.hits.fails, self.hits.fail_of = None, [], [], None
         self._drowsy = {s for s in ("you", "foe") if "drowsy" in self.conditions.vol[s]}
         self.hits.settled(self._pp_rows)
         self._pp_turn, self._pp_line, self._turn_hits = self.conditions.turn, len(self._battle_lines), []
@@ -1452,9 +1462,20 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             if not row.power:
                 self._status_landed(h, row, mv, self._pp_rows.get(other), rows[other], used[other])
             out.append(h)
+        # a "But it failed!" page after a status move, its target changed by then: that move's when the other side's move
+        # was read, so the page is not that one's (its Rest was already in RAM)
+        if (r := self.hits.fail_of) and self._told_moves()[o2 := "foe" if r["side"] == "you" else "you"] \
+                and not any(h["side"] == o2 for h in out):
+            r.update(result="failed", missed=False, damage=0, text=f"{r['text']} {self.hits.fails.pop()}",
+                     unknown=[k for k in r["unknown"] if k not in ("missed", "hp")])
+            self.hits.fail_of = None
         # a "But it failed!" page of no move read: this turn's one unread move that did nothing we know of
         idle = [h for h in out if not h["damage"] and h.get("result") != "landed"]
-        if len(self.hits.fails) == 1 and len(idle) == 1:
+        # nor can it be told whose the page is, when that move can also be what changed the target (its Rest, unread)
+        r = self.hits.fail_of
+        doubt = r and idle and idle[0]["side"] != r["side"] and self._other_cause(
+            EFFECT_MAP[self._move_effect(r["move"])], r["side"], idle[0]["side"], rows, {normalize(idle[0]["move"])})
+        if len(self.hits.fails) == 1 and len(idle) == 1 and not doubt:
             idle[0].update(result="failed", missed=False, damage=0, text=self.hits.fails[0],
                            unknown=[k for k in idle[0]["unknown"] if k != "text"])
         for h in out:

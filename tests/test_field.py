@@ -261,7 +261,7 @@ def test_not_in_overworld_and_bad_method():
     sim.s.mode, sim.s.text = "dialogue", "DAD: So, did it work out?"
     r = sim.find_encounter("land")
     assert r["reason"] == "not_in_overworld" and sim.walks == []
-    assert r["hint"] == ("the screen is a message is open ('DAD: So, did it work out?'): advance_dialog, or "
+    assert r["hint"] == ("a message is open ('DAD: So, did it work out?'): advance_dialog, or "
                          "choose at a question; nothing pressed")                    # task-24 live, fault 19: it was empty
 
 

@@ -469,8 +469,8 @@ class MartMixin:
                   shop: dict | None = None, on_wild: str = "stop", **extra) -> dict:
         trip: dict = {}
         out = self._goal_run(self.mart_driver, goal, s, body,
-                             reach=lambda res: self._reach_clerk(goal, s, res, iid, town, confirm=confirm, shop=shop,
-                                                                 trip=trip, on_wild=on_wild),
+                             reach=lambda s, res: self._reach_clerk(goal, s, res, iid, town, confirm=confirm, shop=shop,
+                                                                    trip=trip, on_wild=on_wild),
                              failed=("not_sold_here", "quantity_unavailable"), opens="shops open", noun="the shop", **extra)
         return with_trip(out, trip, self._state()) if trip.get("steps") else out
 

@@ -209,6 +209,8 @@ class Recorder:
             engine.battle_kind_reader = self._live_battle_kind     # the late catch judge reads wild or trainer first
         if engine is not None and getattr(engine, "active_reader", 0) is None:    # who of ours is on the field
             engine.active_reader = self._ours_on_field
+        if engine is not None and getattr(engine, "exp_species_reader", 0) is None:
+            engine.exp_species_reader = self._exp_species
         self.extracted = extracted if extracted is not None else (load_extracted(run.rom_id) if run else {})
         self.texts = load_texts(run.rom_id) if run else FALLBACK
         self.log = log
@@ -536,6 +538,13 @@ class Recorder:
         bs = read_battle(self.client, self.profile, self.tables)
         return None if bs is None or bs.player is None else {None: bs.player.personality}
 
+    def _exp_species(self, foes: list, team: list) -> list[set]:
+        """grind.exp_species of each foe, the battlers read once."""
+        from pipeline.battle.state import read_battlers
+        from pipeline.exec.grind import exp_species
+        on = read_battlers(self.client, self.profile, self.tables)
+        return [exp_species(f, on, self.tables, team) for f in foes]
+
     def _live_battle_kind(self) -> str | None:
         """wild | trainer from gBattleTypeFlags; None when it cannot be read."""
         t = self._screen(self.client, self.profile).is_trainer
@@ -732,6 +741,7 @@ class Recorder:
             refusal = POKENAV_OPEN if screen == "pokenav" else MENU_OPEN
         elif self.engine is not None:
             try:
+                self.engine.exp_news = None
                 self.engine.unchecked = {}      # a new call: a raised call's skipped-check notes are not this one's
                 # a re-folded log's last battle that was never judged (a crash or an error in after) is judged first
                 self.engine.judge_tail(before, lambda t, d, **k: self.emit(t, d, source="rules", ids=ids, **k))

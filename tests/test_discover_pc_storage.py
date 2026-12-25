@@ -94,6 +94,29 @@ def test_drive_stores_the_order_found_and_selects_by_text_from_it(monkeypatch, w
     assert out.layouts["PCStorage"]["main_menu_table"] == ROM_BASE + 0x400
 
 
+def test_rediscovery_keeps_what_was_read_from_the_code_and_renews_the_rest(monkeypatch):
+    monkeypatch.setattr(pc_storage, "_select", lambda *a: False)
+    out = Found()
+    out.layouts["PCStorage"] = {"pc_menu": {"question": "Which PC?", "storage": {"flag": 1}, "rest": {"3": []}, "entries": 9}}
+    _drive(None, out, _Drv(), _two_orders([0]), {})
+    got = out.layouts["PCStorage"]["pc_menu"]
+    assert (got["question"], got["storage"], got["rest"], got["entries"]) == ("Which PC?", {"flag": 1}, {"3": []}, 3)
+    assert got["names_table"] == ROM_BASE + 0x200
+
+
+@pytest.mark.parametrize("dropped", [False, True])
+def test_a_pc_menu_of_five_is_not_taken_for_the_main_menu(monkeypatch, dropped):
+    """``dropped``: the A on the storage PC is lost, the PC menu stays: nothing more may be chosen on it."""
+    class Five(_Drv):
+        def menu(self): return {"n": 5, "cursor": 0}
+        def text(self): return "RED'S PC" if self.taps < 2 or dropped else "POKéMON Storage System opened."
+    seen, out, d = [], Found(), Five()
+    monkeypatch.setattr(pc_storage, "_select", lambda d, menu, *a: seen.append(menu) or False)
+    _drive(None, out, d, _two_orders([0]), {})
+    assert out.layouts["PCStorage"]["pc_menu"]["entries"] == 5
+    assert seen == ([] if dropped else [list(MAIN_MENUS[0])]) and (d.taps == 2 or not dropped)
+
+
 def test_pc_name_list_ends_at_log_off_and_starts_with_the_storage_pc():
     data, _ = rom()
     base, names = find_pc_names(data)

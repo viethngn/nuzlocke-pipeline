@@ -415,19 +415,23 @@ class MenuDriver:
                 return False
         return False
 
-    def after_bridge_error(self, e: Exception, pressed: bool, state_fn, held: str = "") -> tuple[object | None, str]:
+    def after_bridge_error(self, e: Exception, pressed: bool, state_fn, held: str = "",
+                           back=None) -> tuple[object | None, str]:
         """A bridge error (timeout, dropped socket) stopped a goal mid-menu. When the bridge answers again, back out
-        with B (only B, as after a menu error) and read the state. Returns (state or None, a hint that says what
+        with B (only B, as after a menu error; ``back`` in place of back_to_overworld, None when it pressed nothing) and
+        read the state. Returns (state or None, a hint that says what
         state the game may be in)."""
         what = f"the emulator bridge failed mid-goal ({type(e).__name__}: {e})"
         try:
             self.c.ping()
-            back = self.back_to_overworld() if pressed else True
+            closed = (back or self.back_to_overworld)() if pressed else None
             st = state_fn()
         except BRIDGE_ERRORS:
             return None, (f"{what} and still does not answer: nothing more was pressed. The game may still be on a menu "
                           f"or box screen{held}. Check get_state once the emulator answers, then close it with B.")
-        if back:
+        if closed is None:
+            return st, f"{what}; no B was pressed to back out: a screen may still be open{held}. Check get_state before going on."
+        if closed:
             return st, f"{what}; backed out to the overworld with B{held}. Check get_state before going on."
         return st, (f"{what}; could not close the screen with B: it may still be open{held}. Check get_state, "
                     "then close it by hand.")

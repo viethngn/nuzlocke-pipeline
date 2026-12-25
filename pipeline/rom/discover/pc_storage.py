@@ -356,24 +356,28 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, notes: dict, profile=
     m = d.menu()
     names = find_pc_names(data)
     shown = d.text()
-    if m["n"] not in (3, 4) or m["cursor"] != 0 or names is None or not shown.upper().endswith("'S PC"):
+    if m["n"] not in (3, 4, 5) or m["cursor"] != 0 or names is None or not shown.upper().endswith("'S PC"):
         out.pending["pc_storage"] = (f"the open menu is not the PC's (entries {m['n']}, cursor {m['cursor']}, text {shown!r}, "
                                      f"ROM name list {'found' if names else 'missing'}); nothing selected")
         return False
-    lay["pc_menu"] = {"names_table": names[0], "names": names[1], "entries": m["n"]}
+    # what a reading of the ROM's code added (question, storage, rest: state.reader._pc_menu) stays
+    lay["pc_menu"] = {**lay.get("pc_menu", {}), "names_table": names[0], "names": names[1], "entries": m["n"]}
     notes["pc_menu"] = (f"{m['n']} entries, cursor 0, text {shown!r} (the player's PC name was the last string built); "
                         f"the ROM name list at 0x{names[0]:08X} is {names[1]}: entry 0 is the storage PC")
     # 2. the storage PC, until the main menu ------------------------------------------------------------
+    # a PC menu of 5 (HALL OF FAME) is as long as the main menu: its own string must be gone too
+    main_open = lambda: d.prompt_open() and d.menu()["n"] == len(MAIN_MENU) and (  # noqa: E731
+        m["n"] != len(MAIN_MENU) or d.text() != shown)
     d.tap("A", 60)
     for _ in range(12):
-        if d.lock() == 1 and d.prompt_open() and d.menu()["n"] == len(MAIN_MENU):
+        if d.lock() == 1 and main_open():
             break
         t = d.text().lower()
         if "accessed" in t or "storage system" in t:
             d.tap("A", 60)
         else:
             d.c.advance(30)
-    if not (d.prompt_open() and d.menu()["n"] == len(MAIN_MENU)):
+    if not main_open():
         out.pending["pc_storage"] = f"the storage main menu did not open (text {d.text()!r}); nothing more pressed"
         return False
     found = [(b, order) for order in MAIN_MENUS for b in find_text_table(data, order, 8)]

@@ -687,7 +687,8 @@ def test_cap_warning_says_at_the_cap_and_names_a_party_exp_share(env):
     eng, s = make_engine(env), Sink()
     party = [mon(1, 1, level=15, nick="Capped"), mon(2, 10, level=14, nick="Near")]
     r = eng.after("battle_turn", {}, {}, st("battle", party=party), st("battle", party=party), [], s)
-    assert "Capped is at the level cap (15): it must not gain a level" in r["warnings"]
+    assert ("Capped is at the level cap (15): it must not gain a level"
+            "; it is not known yet whether this game stops exp at the cap") in r["warnings"]
     assert "Near is within one level of the cap (15)" in r["warnings"]
     eng.exp_share_reader = lambda: {"have": True, "on": True, "kind": "party"}
     r = eng.after("battle_turn", {}, {}, st("battle", party=party), st("battle", party=party), [], s)
@@ -715,8 +716,8 @@ def test_cap_warnings_say_the_exp_left_to_the_next_level(env):
     capped.exp, near.exp = 15 ** 3 + 10, 14 ** 3        # medium fast: level n starts at n**3
     party = [capped, near]
     r = eng.after("battle_turn", {}, {}, st("battle", party=party), st("battle", party=party), [], s)
-    assert f"Capped is at the level cap (15): it must not gain a level ({16 ** 3 - 15 ** 3 - 10} exp to the next)" \
-        in r["warnings"]
+    assert (f"Capped is at the level cap (15): it must not gain a level ({16 ** 3 - 15 ** 3 - 10} exp to the next)"
+            "; it is not known yet whether this game stops exp at the cap") in r["warnings"]
     assert f"Near is within one level of the cap (15) ({15 ** 3 - 14 ** 3} exp to the next)" in r["warnings"]
 
 
@@ -725,7 +726,8 @@ def test_cap_warning_leaves_the_exp_out_without_growth_data(env):
     capped = mon(1, 1, level=15, nick="Capped")
     capped.exp = 4000
     r = eng.after("battle_turn", {}, {}, st("battle", party=[capped]), st("battle", party=[capped]), [], s)
-    assert r["warnings"] == ["Capped is at the level cap (15): it must not gain a level"]
+    assert r["warnings"] == ["Capped is at the level cap (15): it must not gain a level"
+                             "; it is not known yet whether this game stops exp at the cap"]
 
 
 def test_cap_warning_with_a_party_exp_share_gives_this_foes_estimate(env):
@@ -805,7 +807,8 @@ def test_a_catch_that_can_pass_the_cap_is_named_with_its_numbers(env):
     assert "a catch gives exp as a KO does" in note["note"] and "catching is still allowed" in note["note"]
     assert "Switching it out now does not help" in note["note"]
     w = eng.after("battle_turn", {}, {}, b, b, [], Sink())["warnings"]
-    assert eng.exp_cap_note(b)["note"] in w                  # the warning after a turn: battlers unknown
+    assert w == ["a KO or catch next turn could take past the level cap (15): Capped (Lv. 15, up to 24 exp) "
+                 "(details: battle_preview)"]                # the warning after a turn: battlers unknown
     # with the Exp. Share on a member not in front gains too: it is named, and the note says to switch the share off
     on = _seaglass_catch(env, 16 ** 3 - 10, share_on=True)[0].exp_cap_note(b, battlers=[2])
     assert on["members"][0]["name"] == "Capped" and "set_exp_share" in on["note"]
@@ -832,7 +835,8 @@ def test_exp_over_cap_in_a_trainer_battle(env):
                                 "from": "Rattata", "passes_cap": True}]     # gen 9: no trainer x1.5
     assert "catch" not in note["note"] and "Capped" in note["note"]
     started = eng.after("walk_to", {}, {}, st(party=b.party), b, [], Sink())["warnings"]
-    assert eng.exp_cap_note(b)["note"] in started             # the call in which the battle starts carries it
+    assert any(w.startswith("a KO next turn could take past the level cap (15): Capped (Lv. 15, up to 24 exp)")
+               for w in started)                            # the call in which the battle starts carries it
     b.enemy_party = [mon(9, 30, level=8, hp=0)]             # every foe down: nothing left to give exp
     assert eng.exp_cap_note(b, battlers=[1]) is None
 
@@ -860,7 +864,8 @@ def test_the_cap_warning_is_said_once_and_ends_once_the_game_is_read_to_stop_the
     s = Sink()
     for text in ("", "Low gained 0 Exp. Points!", "Capped gained 10 Exp. Points!"):     # not a read stop at the cap
         r = turn(eng, text, s)
-        assert _cap_warnings(r) == [eng.exp_cap_note(b)["note"]] and not s.of("rule_note")   # one line, not two
+        (w,) = _cap_warnings(r)                         # one line, not two
+        assert "Capped (Lv. 15, up to" in w and "not known yet" in w and not s.of("rule_note")
     assert not _cap_warnings(turn(eng, "Capped gained\n0 EXP. Points!", s))
     ((_, note, *_),) = s.of("rule_note")
     assert note == {"note": "exp_stops_at_cap", "level": 15, "stops": True}
@@ -877,6 +882,71 @@ def test_the_cap_warning_is_said_once_and_ends_once_the_game_is_read_to_stop_the
     again.cap = lambda badges, owned=None: 16
     b.party[0].level = 16
     assert any(w.startswith("Capped is at the level cap (16)") for w in _cap_warnings(turn(again, "", Sink())))
+
+
+def _told(r):
+    return [w for w in r["warnings"] if "stops exp at the cap" in w and "not known" not in w]
+
+
+def test_the_first_read_stop_is_told_once_and_never_after_a_restart(env):
+    eng, b = _cap_fight(env)
+    turn = lambda e, text, s: e.after("battle_turn", {}, {"reason": "turn"}, b, b, [_cap_turn(text)], s)  # noqa: E731
+    s, page = Sink(), "Capped gained 0 Exp. Points!"
+    assert [len(_told(turn(eng, t, s))) for t in ("", page, page, "")] == [0, 1, 0, 0]
+    ((_, note, *_),) = s.of("rule_note")
+    (env[1] / "events.jsonl").write_text(json.dumps({"id": "e000001", "type": "rule_note", "data": note}) + "\n")
+    again = _cap_fight(env)[0]
+    assert not _told(turn(again, page, Sink()))
+
+
+def test_a_shared_exp_warning_says_not_known_unless_the_rom_only_cuts_the_exp(env):
+    def says(**mech):
+        eng, b = _seaglass_catch(env, 15 ** 3, share_on=True)       # far from the next level: no KO passes the cap
+        eng._profile["mechanics"].update(mech)
+        (w,) = [w for w in eng.after("battle_turn", {}, {}, b, b, [], Sink())["warnings"] if w.startswith("Capped")]
+        return w
+    assert "it is not known yet whether this game stops exp" in says(exp_cap={}) and "still gains" not in says(exp_cap={})
+    assert "so it still gains exp from every battle" in says() and "not known" not in says()
+
+
+def test_the_one_line_warning_names_everyone_at_risk(env):
+    eng, b = _cap_fight(env)
+    near = mon(3, 1, level=15, nick="Near")
+    near.exp, near.held_item, near.ot_id, near.friendship = 16 ** 3 - 5, 0, 7, 70
+    b.party.append(near)
+    (w,) = _cap_warnings(eng.after("battle_turn", {}, {}, b, b, [], Sink()))
+    assert "Capped (Lv. 15, up to" in w and "Near (Lv. 15, up to" in w and "Low" not in w
+
+
+def test_a_read_gain_at_the_cap_is_still_known_after_a_restart(env):
+    from copy import deepcopy
+    eng, b = _cap_fight(env)
+    a, s = deepcopy(b), Sink()
+    a.party[0].exp += 5
+    turn = lambda e, x, y, s: _cap_warnings(e.after("battle_turn", {}, {"reason": "turn"}, x, y, [_cap_turn()], s))  # noqa: E731
+    assert "not known" not in turn(eng, b, a, s)[0]
+    (env[1] / "events.jsonl").write_text("".join(json.dumps({"id": "n", "type": t, "data": d}) + "\n" for t, d, *_ in s.calls))
+    assert "not known" not in turn(_cap_fight(env)[0], a, a, Sink())[0]
+
+
+def test_a_stop_first_read_inside_a_grind_is_told_in_its_result(env):
+    """As the recorder does it: one `after` per inner call, whose block grind drops, then one for the grind itself."""
+    eng, b = _cap_fight(env)
+    eng.after("battle_turn", {}, {"reason": "turn"}, b, b, [_cap_turn("Capped gained 0 Exp. Points!")], Sink())
+    assert _told(eng.after("grind", {}, {"status": "done"}, b, b, [], Sink()))
+
+
+def test_the_exp_note_counts_a_foe_as_what_it_can_copy_and_survives_an_unread_battle(env):
+    eng, b = _seaglass_catch(env, 15 ** 3 + 600)                # 121 exp short of Lv 16; this foe alone pays 24
+    eng.species[10]["exp_yield"] = 540
+    assert eng.exp_cap_note(b) is None
+    eng.exp_species_reader = lambda foes, team: [{30, 10} for _ in foes]
+    assert eng.exp_cap_note(b)["members"][0]["gain_up_to"] == 238 and not hasattr(b.enemy_party[0], "exp_yield")
+
+    def broken(foes, team):
+        raise OSError("bridge")
+    eng.exp_species_reader = broken
+    assert eng.exp_cap_note(b) is None
 
 
 def test_an_unread_exp_page_is_read_from_the_exp_after_a_ko(env):

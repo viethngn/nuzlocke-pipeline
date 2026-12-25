@@ -1,11 +1,13 @@
 """grind against a scripted battle game: the player's lead and move, the cap, and every hand-back (D-175)."""
+import json
 from copy import deepcopy
 from fractions import Fraction
 from types import SimpleNamespace as NS
 
 import pytest
 
-from pipeline.exec.grind import GrindMixin, exp_bonus, exp_estimate
+from pipeline.exec.grind import GrindMixin, exp_bonus, exp_estimate, exp_gen, exp_species
+from pipeline.paths import rom_dir
 from tests.test_nuzlocke_engine import env, make_engine, st  # noqa: F401 - env is a fixture
 
 SPECIES = {"1": {"growth_rate": "medium_fast", "exp_yield": 64}, "2": {"growth_rate": "medium_fast", "exp_yield": 64}}
@@ -670,6 +672,72 @@ def test_exp_estimate_matches_the_logged_gains():
     # a cap not proven in the logs, or no exp_cap record: no halving, and the boost under the cap is assumed
     assert exp_estimate(54, 8, 19, gen=9, cap=19, exp_cap=sea) == 36      # halved it would be 18
     assert exp_estimate(39, 3, 10, gen=9, shared=True, cap=15) == 10
+
+
+def test_heart_and_soul_gains_never_pass_the_estimate():
+    """Read from the logs of nuzmode-test-4 and gods-of-war-01 (exp setting x1): (yield, foe level, trainer, sent in
+    alone or by the Exp. Share, gain); a setting of x2 doubles the gain."""
+    p = json.loads((rom_dir("pokemon-hns-79ee6df0") / "profile.json").read_text())
+    cap, gen = p["mechanics"]["exp_cap"], exp_gen(p)
+    for yield_, foe, trainer, shared, got in [
+            (52, 2, False, False, 14), (64, 5, True, False, 67), (65, 20, False, False, 123), (65, 20, False, True, 51),
+            (172, 21, False, True, 144)]:
+        top = exp_estimate(yield_, foe, 11, gen=gen, shared=shared, bonus=Fraction(3, 2) if trainer else 1, cap=16, exp_cap=cap)
+        assert 2 * got <= top <= 4 * got, (yield_, foe, top)
+    assert exp_estimate(65, 20, 11, gen=gen, exp_cap={**cap, "setting_max": 1}) == 65 * 20 // 7
+
+
+def test_a_fractional_exp_setting_is_rounded_up_never_cut():
+    assert [exp_estimate(65, 20, 11, gen=4, exp_cap={"setting_max": x}) for x in (1, 1.5, 2)] == [185, 278, 370]
+
+
+DITTO, GOLEM, PIDGEY = 132, 76, 16
+
+
+def _battler(species, pers, ability="Sturdy", moves=(33,), transformed=False):
+    return NS(species_id=species, personality=pers, ability=ability, moves=[{"id": m} for m in moves],
+              volatile={"transformed": transformed})
+
+
+class CopyTables:
+    def move(self, i): return NS(effect_name="EFFECT_TRANSFORM" if i == 144 else "EFFECT_HIT")
+    def species(self, i): return NS(abilities=[7, 0] if i == DITTO else [1, 0])
+    def ability(self, i): return NS(name={7: "Imposter"}.get(i, "Keen Eye"))
+
+
+@pytest.mark.parametrize("moves, battlers, want", [
+    ((144,), [_battler(GOLEM, 1), _battler(DITTO, 9, "Limber", (144,))], {DITTO, GOLEM}),
+    ((33,), [_battler(GOLEM, 1), _battler(DITTO, 9, "Imposter")], {DITTO, GOLEM}),
+    ((144,), [_battler(PIDGEY, 1), _battler(GOLEM, 9, transformed=True)], {GOLEM}),       # copied before our switch
+    ((144,), [_battler(GOLEM, 1), _battler(PIDGEY, 8), None, _battler(DITTO, 9, "Limber", (144,))], {DITTO, GOLEM, PIDGEY}),
+    ((144,), [], {DITTO, GOLEM}), ((33,), [], {DITTO, GOLEM})],
+    ids=["transform", "imposter", "transformed", "double", "unread", "unread-imposter"])
+def test_a_foe_that_copies_can_pay_as_what_it_copied(moves, battlers, want):
+    ditto = NS(species=DITTO, personality=9, moves=list(moves))
+    assert exp_species(ditto, battlers, CopyTables(), [NS(species=GOLEM)]) == want
+    pidgey = NS(species=PIDGEY, personality=8, moves=[33])
+    assert exp_species(pidgey, [_battler(GOLEM, 1), _battler(PIDGEY, 8, "Keen Eye")], CopyTables(), []) == {PIDGEY}
+
+
+def test_grinds_cap_stop_counts_a_transformed_ditto_as_what_it_copied(monkeypatch):
+    """Lv 10 Ditto as our Golem (yield 248), Heart & Soul's formula at setting x2: 708 exp, not Ditto's 288."""
+    import pipeline.exec.grind as grind_mod
+    g = GrindMixin()
+    g.client, g.battle = None, NS(tables=CopyTables())
+    g.profile = NS(mechanics={"exp_gen": 4, "exp_cap": {"below_cap_boost": False, "setting_max": 2}})
+    g._species = lambda: {str(GOLEM): {"exp_yield": 248, "growth_rate": "medium_fast"}, str(DITTO): {"exp_yield": 101},
+                          str(PIDGEY): {"exp_yield": 50}}
+    g._item_table, g._read_bag = lambda: {"1": {}}, lambda: {}
+    lead = NS(species=GOLEM, personality=1, level=16, exp=17 ** 3 - 500, nickname="Atlas", held_item=0, ot_id=7, friendship=70)
+    for on, over in (([_battler(GOLEM, 1), _battler(GOLEM, 9, transformed=True)], True), ([], True),
+                     ([_battler(PIDGEY, 1), _battler(DITTO, 9, "Limber")], False)):
+        monkeypatch.setattr(grind_mod, "read_battlers", lambda *a, on=on: on)
+        assert g._would_pass([lead], NS(species=DITTO, personality=9, level=10, moves=[33]), 16, player_id=7)[0] is over
+
+
+def test_exp_gen_is_the_mechanics_gen_unless_the_profile_names_another():
+    assert [exp_gen(p) for p in ({"mechanics": {"gen": 9}}, {"mechanics": {"gen": 9, "exp_gen": 4}}, {"layout": "vanilla"},
+                                 {"layout": "expansion"})] == [9, 4, 3, None]
 
 
 def test_exp_estimate_matches_every_logged_catch():

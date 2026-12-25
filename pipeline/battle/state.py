@@ -327,6 +327,17 @@ class FieldState:
         return out
 
 
+def read_battlers(c: EmuClient, p: Profile, tables: RomTables) -> list:
+    """BattleMon | None by battler id (a foe's is odd), of a battle of any format; [] outside one or unread."""
+    try:
+        if (fs := read_field(c, p, tables)) is not None:
+            return fs.battlers
+        bs = read_battle(c, p, tables)
+    except Exception:  # noqa: BLE001 - unread: the caller counts whatever could be on the field
+        return []
+    return [] if bs is None else [bs.player, bs.foe]
+
+
 def read_field(c: EmuClient, p: Profile, tables: RomTables,
                *, was_in_battle: bool = False) -> FieldState | None:
     """All four battlers in one read; None outside battle, in a single battle, or when the flags are unread."""

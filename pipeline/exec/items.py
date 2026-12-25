@@ -84,13 +84,24 @@ class ItemsMixin:
     def _goal_run(self, d: MenuDriver, goal: dict, s, body, *, reach=None, failed=("bad_slot",), opens="menus open",
                   noun="the menu", held: list | None = None, **extra) -> dict:
         """The one runner of every field-menu goal (menus, mart, PC): refuse outside the overworld, clear stale evolution
-        answers, ``reach(res)`` (None when there), ``body(d, res)``; a MenuError or bridge error B's out and is a result.
+        answers, ``reach(s, res)`` (None when there), ``body(d, res)``; a MenuError or bridge error B's out and is a result.
         ``held`` names a Pokémon the goal took out of a box and has not placed yet (the PC's cursor hand)."""
-        presses0 = d.presses
+        shop = getattr(self, "mart_driver", d)       # the B's of _close_shop are this driver's
+        pressed = lambda: sum(x.presses for x in {d, shop})  # noqa: E731
+        presses0, all0 = d.presses, pressed()
         held = held if held is not None else []
+        shut, closing = None, False
+
+        def shut_again():
+            nonlocal shut
+            # no B yet: the open screen may be no shop, and _close_shop presses only on one
+            shut = shop.back_to_overworld() if pressed() > all0 else self._close_shop(self._state())
+            return shut
 
         def res(status, reason, st=None, hint=None, **kw):
-            out = goal_result(status, goal, reason, d.presses - presses0, st or s, hint)
+            if hint and extra.get("closed_shop"):     # a refusal's "nothing pressed" is about what came after that B
+                hint = f"the open shop was closed with B first; then: {hint}"
+            out = goal_result(status, goal, reason, pressed() - all0, st or s, hint)
             out.update(extra)
             out.update(kw)
             return out
@@ -100,19 +111,30 @@ class ItemsMixin:
             st = self._state()
             if st.mode != "overworld":
                 # a shop the player left open by hand is closed with B (odyssey-01-6, 06:56); else say what is open
-                shut = getattr(self, "_close_shop", lambda s: None)(st)
-                if shut and self._state().mode == "overworld":
+                closing = hasattr(self, "_close_shop")
+                shut = self._close_shop(st) if closing else None
+                closing = False
+                if shut:                             # the field can lock once more as the shop closes
+                    d.wait(lambda: not self._locked(self._state()))
+                st = self._state()
+                if shut and st.mode == "overworld":
                     extra = {**extra, "closed_shop": True}
+                    s = st                           # the caller's read still shows the shop: reach would refuse on it
                 else:
-                    st, what = self._not_walkable(self._state())[2:]
-                    what = what if shut is None else f"a shop screen did not close with B, now {what.replace('; nothing pressed', '')}"
-                    return res("failed", "not_in_overworld", st, f"{opens} from the overworld only; {what}")
+                    st, what = self._not_walkable(st)[2:]
+                    if shut is False and st.screen == "mart_list":    # its own note would say buy closes it
+                        what = "its BUY list is still open: press_buttons B leaves it"
+                    if shut is not None:
+                        what = (f"the shop {'was closed' if shut else 'did not close'} with B; "
+                                f"{what.replace('; nothing pressed', '')}")
+                    return res("failed", "not_in_overworld", st, f"{opens} from the overworld only; {what}",
+                               **({"closed_shop": True} if shut else {}))
             # a new goal from the overworld: no learn question or evolution scene is open, so a use_item's
             # allow_evolution and a battle's evolution scene are stale (cleared only here: a refused call keeps them)
             self._learn_allow_evo, self._tm_pending = True, None
             if self._battle is not None:
                 self._battle._evo = None
-            r = reach(res) if reach is not None else None
+            r = reach(s, res) if reach is not None else None
             if r is not None:
                 return r
             return body(d, res)
@@ -127,8 +149,13 @@ class ItemsMixin:
                        **({"menu": e.facts} if e.facts else {}))
         except BRIDGE_ERRORS as e:
             hand = f"; a Pokémon ({held[0]}) may still be in the cursor's hand: check `pc` and the party" if held else ""
-            st, hint = d.after_bridge_error(e, d.presses > presses0, self._state, hand)
-            return res("interrupted", "bridge_error", st, hint)
+            if closing:
+                st, hint = shop.after_bridge_error(e, True, self._state, hand, back=shut_again)
+                kw = {"closed_shop": True} if shut else {}
+            else:
+                kw, extra = {}, {**extra, "closed_shop": True} if shut else extra
+                st, hint = d.after_bridge_error(e, d.presses > presses0, self._state, hand)
+            return res("interrupted", "bridge_error", st, hint, **kw)
 
     def _menu_run(self, goal: dict, s, body, **extra) -> dict:
         return self._goal_run(self.menus, goal, s, body, **extra)

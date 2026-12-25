@@ -6,12 +6,13 @@ can KO the lead, an unknown damage, a KO over the cap, a blocked move, a trainer
 from __future__ import annotations
 
 from fractions import Fraction
-from math import isqrt
+from math import ceil, isqrt
 from types import SimpleNamespace as NS
 
 from pipeline import paths
 from pipeline.emu.client import BridgeError, BridgeTimeout
 from pipeline.battle.preview import upper_pct
+from pipeline.battle.state import read_battlers
 from pipeline.battle.texts import load_texts
 from pipeline.exec.result import goal_result
 from pipeline.exec.status import BAD_STATUS, StatusMixin, status_name
@@ -48,10 +49,11 @@ def _lock_text(nick: str, lock: dict) -> str:
 
 
 def exp_gen(profile) -> int | None:
-    """The exp formula's generation: the profile's mechanics gen, 3 for a vanilla layout, None when unknown (both
-    formulas and every expansion bonus are then assumed). ``profile`` is a Profile or its profile.json dict."""
+    """The exp formula's generation: the profile's mechanics exp_gen (a ROM whose exp configs are not its gen's), else its
+    gen, 3 for a vanilla layout, None when unknown (both formulas and every expansion bonus are then assumed). ``profile`` is a Profile or its profile.json dict."""
     get = profile.get if isinstance(profile, dict) else lambda k: getattr(profile, k, None)
-    gen = (get("mechanics") or {}).get("gen")
+    mech = get("mechanics") or {}
+    gen = mech.get("exp_gen", mech.get("gen"))
     return int(gen) if gen is not None else 3 if get("layout") == "vanilla" else None
 
 
@@ -93,7 +95,8 @@ def exp_estimate(base_yield: int, foe_level: int, my_level: int, *, gen: int | N
     only through the Exp. Share gets half. ``bonus``: exp_bonus(). ``cap``/``exp_cap`` (profile mechanics.exp_cap):
     the soft cap divides by ``at_cap_divisor`` (before the scaling, as the logs show) only at a level that equals the
     cap and is one of ``proven_caps`` (the game's own cap is not read); under the cap B_LEVEL_CAP_EXP_UP is assumed on
-    unless ``below_cap_boost`` is false."""
+    unless ``below_cap_boost`` is false. Its ``setting_max``: the highest factor of an exp setting the player can change
+    and we do not read."""
     ec = exp_cap or {}
     div = int(ec.get("at_cap_divisor") or 1) if cap is not None and my_level == cap and cap in (ec.get("proven_caps") or ()) else 1
     outs = []
@@ -108,7 +111,23 @@ def exp_estimate(base_yield: int, foe_level: int, my_level: int, *, gen: int | N
     exp = max(outs)
     if cap is not None and my_level < cap and gen != 3 and ec.get("kind") != "none" and ec.get("below_cap_boost") is not False:
         exp += exp // (16, 8, 4, 2, 1)[min(cap - my_level, 4)]
-    return exp
+    return ceil(exp * Fraction(str(ec.get("setting_max") or 1)))
+
+
+def exp_species(foe, battlers: list, tables, team) -> set[int]:
+    """The species whose exp yield a KO of ``foe`` can pay in the coming turn: the engine takes the battler's, so what it
+    transformed into, and what it can still copy with Transform or Imposter. ``battlers``: state.read_battlers' (then
+    any on the field can be copied); [] when unread (then any of ``team``)."""
+    me = next((b for b in battlers[1::2] if b is not None and b.personality == foe.personality), None)
+    out = {me.species_id if me else foe.species}
+    if me and me.volatile.get("transformed"):        # it cannot transform twice
+        return out
+    abilities = [me.ability] if me else [tables.ability(a).name for a in tables.species(foe.species).abilities if a]
+    moves = {*(getattr(foe, "moves", None) or ()), *(m["id"] for m in (me.moves if me else ()))} - {0}
+    if "imposter" in (str(a).casefold() for a in abilities) or any(
+            tables.move(m).effect_name == "EFFECT_TRANSFORM" for m in moves):
+        out |= {b.species_id for b in battlers if b is not None} or {m.species for m in team}
+    return out
 
 
 def one_shot(preview, mon, move: str | None = None) -> bool:
@@ -269,11 +288,16 @@ class GrindMixin(StatusMixin):
     def _would_pass(self, listed, foe, cap: int | None, shared=frozenset(), player_id: int | None = None
                     ) -> tuple[bool | None, int | None, str | None]:
         """(any listed member would pass ``cap`` on this foe's KO, highest projected level, who: "name (Lv. n)");
-        None when exp is unknown. ``shared``: mon keys never sent in (they gain only through the Exp. Share);
+        None when exp is unknown. ``foe`` counts as whatever exp_species says it can be. ``shared``: mon keys never sent in (they gain only through the Exp. Share);
         ``player_id``: the state's."""
         sp = self._species()
-        fr = sp.get(str(getattr(foe, "species", None))) or {}
-        if "exp_yield" not in fr:
+        forms = {getattr(foe, "species", None)}
+        try:
+            forms = exp_species(foe, read_battlers(self.client, self.profile, self.battle.tables), self.battle.tables, listed)
+        except Exception:  # noqa: BLE001 - the ROM tables unread: the party's species
+            pass
+        yields = [(sp.get(str(f)) or {}).get("exp_yield") for f in forms]
+        if None in yields:
             return None, None, None
         mech = getattr(self.profile, "mechanics", None) or {}
         gen, items = exp_gen(self.profile), self._item_table()
@@ -287,7 +311,7 @@ class GrindMixin(StatusMixin):
             if rate is None:
                 return None, None, None
             bonus = exp_bonus(m, sp.get(str(m.species)) or {}, gen=gen, items=items, player_id=player_id, bag=bag)
-            gain = exp_estimate(fr["exp_yield"], foe.level, m.level, gen=gen, shared=self._mon_key(m) in shared,
+            gain = exp_estimate(max(yields), foe.level, m.level, gen=gen, shared=self._mon_key(m) in shared,
                                 bonus=bonus, cap=cap, exp_cap=mech.get("exp_cap"))
             lv = level_from_exp(m.exp + gain, rate) if hasattr(m, "exp") else m.level
             if lv > top:

@@ -66,6 +66,7 @@ KEYS: dict[str, tuple[str | None, str]] = {
     "lost_blacked_out": (None, "blacked out"),
     "lost_whited_out": ("STRINGID_PLAYERPAIDPRIZEMONEY", "whited out"),
     "lost_panicked": ("STRINGID_PLAYERWHITEOUT2", "panicked and lost"),
+    "run_failed": (None, "couldn't get away"),
     "got_away": ("STRINGID_GOTAWAYSAFELY", "got away safely"),
     "foe_fled": ("STRINGID_WILDPKMNFLED", r"^(?=.*fled!)(?=.*wild)|wild [^!?.]* fled from"),
     "fled_from": ("STRINGID_PKMNFLEDFROMBATTLE", "fled from"),

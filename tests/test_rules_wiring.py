@@ -1165,3 +1165,34 @@ def test_late_close_with_every_member_gone_and_the_pc_unread_is_unknown_and_no_c
         eng.pc_reader = unread
         assert _finish_in(rec, cur, st(map_=(0, 16), party=end_party))["outcome"] == want
         assert [e["type"] for e in events(d)].count("catch") == (want == "caught")
+
+
+@pytest.mark.parametrize("tool", ["grind", "travel_to"])
+def test_a_stop_read_in_an_inner_call_is_told_once_in_the_outer_result(tmp_path, tool):
+    """grind and travel_to log each inner battle call through PART and drop its rules block: the news still comes out."""
+    from pipeline.exec.grind import GrindMixin
+    rec, d, eng, cur = _drive(tmp_path)
+    told = lambda r: [w for w in r["rules"]["warnings"] if w.startswith("read just now")]      # noqa: E731
+    at_cap = wild_state(party=[mon(1, level=15)])
+    at_cap.badges = []
+    _enter_battle(rec, cur, at_cap)
+    page = {"status": "done", "reason": "turn", "hint": "N1 gained 0 Exp. Points!", "state_summary": {}}
+
+    def outer(raises=False):
+        for _ in range(2):
+            GrindMixin._part("battle_turn", {"action": {"move": 0}}, dict(page))
+        if raises:
+            raise OSError("bridge")
+        return {"status": "done", "reason": "max_battles", "new_events": []}
+    r = rec.around(tool, {}, outer)
+    assert "record_error" not in r and len(told(r)) == 1, r
+    assert [e["data"]["stops"] for e in events(d) if e["type"] == "rule_note"] == [True]
+    for again in (tool, "battle_turn", "walk_to"):
+        assert not told(rec.around(again, {}, outer if again == tool else lambda: dict(page)))
+
+    (tmp_path / "b").mkdir()                                        # a call that raised leaves nothing to a later one
+    rec, d, eng, cur = _drive(tmp_path / "b")
+    _enter_battle(rec, cur, at_cap)
+    with pytest.raises(OSError):
+        rec.around(tool, {}, lambda: outer(raises=True))
+    assert not told(rec.around("walk_to", {}, lambda: {"status": "done", "reason": "reached"}))

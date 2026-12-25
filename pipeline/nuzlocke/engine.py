@@ -2,6 +2,7 @@
 `emit` callable it is given (plus `set_status` when the run ends); its state is a fold over events.jsonl."""
 from __future__ import annotations
 
+import copy
 import json
 import re
 from datetime import datetime
@@ -93,6 +94,8 @@ class RulesEngine:
         self.surf_reader = None        # () -> True | False | None: surfing or underwater (None: not readable)
         self.exp_share_reader = None   # () -> Executor.exp_share(): {have, on, kind, source}
         self.active_reader = None      # () -> {seat: personality} of our battlers ("left"/"right"; None: a single battle)
+        self.exp_species_reader = None  # (foes, team) -> per foe the species ids its KO can pay as (grind.exp_species)
+        self.exp_news: tuple | None = None       # (tool, text) of the last "read just now" exp news; a new call clears it
         self._battle_method: str | None = None   # encounter method of the open battle, from the call that started it
         self._battle_surf_unconfirmed = False    # that method is land/water from a surf bit not yet confirmed on this ROM
         self._foe_from_events = False  # the open battle's foe came from its own events: the live state is another's
@@ -986,10 +989,13 @@ class RulesEngine:
                 seen = self._exp_stop_seen(cap, before, after, events, had_battle_end
                                            or (result or {}).get("reason") == "turn")
                 known = self._exp_stops.get(cap)
-                if (seen and known is None) or (seen is False and known):     # logged: a restart folds it back
-                    put("rule_note", {"note": "exp_stops_at_cap", "level": cap, "stops": seen}, state=after)
-                if seen is False or known is None and seen:     # once read to gain there, never "stops" again
+                if seen is not None and seen != known and known is not False:   # once read to gain there, never "stops" again
+                    put("rule_note", {"note": "exp_stops_at_cap", "level": cap, "stops": seen}, state=after)   # a restart folds it back
                     self._exp_stops[cap] = seen
+                    self.exp_news = (tool, f"read just now: this game stops exp at the cap ({cap}), so the warnings for "
+                                           "Pokémon at it end") if seen else None
+                    if seen:
+                        gift_warnings.append(self.exp_news[1])
                 warnings = [f"{self._name(m)} is within one level of the cap ({cap}){left(m)}"
                             for m in party if m.level == cap - 1]
                 # every call that ends in a battle (the one it starts in included) carries it, as long as a KO can
@@ -998,25 +1004,39 @@ class RulesEngine:
                 # `passing` says it once for all; and nothing to warn of where the game was read to stop EXP itself
                 at_cap = [] if passing or self._exp_stops.get(cap) else [m for m in party if m.level == cap]
                 share = bool(at_cap) and self._team_share()
+                unsure = self._stop_unknown(cap)
                 # grind's estimate is for a live wild foe; anywhere else there is none and it is left out
-                foe = (getattr(after, "enemy_party", None) or [None])[0] \
+                foe = next(iter(self._as_paid((getattr(after, "enemy_party", None) or [])[:1], after)), None) \
                     if share and in_battle(after) and led.battle_kind == "wild" else None
                 bag = self._bag() if foe is not None else None
                 for m in at_cap:
                     w = f"{self._name(m)} is at the level cap ({cap}): it must not gain a level{left(m)}"
                     if share:
-                        w += "; the Exp. Share is on, so it still gains exp from every battle (set_exp_share switches it off)"
+                        w += "; the Exp. Share is on" + (
+                            " and it is not known yet whether this game stops exp at the cap: if not, it gains exp from "
+                            "every battle" if unsure else ", so it still gains exp from every battle") \
+                            + " (set_exp_share switches it off)"
                         # grind's bound; who was sent in is not known here, so as if ``m`` fought
                         if (upto := self._exp_up_to(m, foe, after, cap, bag)) is not None:
-                            w += f"; KO-ing or catching this foe is expected to give it up to {upto} exp"
+                            w += (f"; KO-ing or catching this foe would then give it up to {upto} exp" if unsure else
+                                  f"; KO-ing or catching this foe is expected to give it up to {upto} exp")
+                    elif unsure:
+                        w += "; it is not known yet whether this game stops exp at the cap"
                     warnings.append(w)
                 if passing:
-                    warnings.append(passing["note"])
+                    risk = [r for r in passing["members"] if r["passes_cap"]]
+                    warnings.append(
+                        f"a KO{' or catch' if led.battle_kind == 'wild' else ''} next turn could take past the level cap ({cap}): "
+                        + ", ".join(f"{r['name']} (Lv. {r['level']}, up to {r['gain_up_to']} exp)" for r in risk)
+                        + ("; not known yet whether this game stops exp at the cap"
+                           if unsure and any(r["level"] == cap for r in risk) else "") + " (details: battle_preview)")
         boss_exempt = bool(over) and self._capped_boss_battle(after)
         if over and not boss_exempt:   # soft: a warning on every action tool, never a refusal (D-571)
             do = "`bench` it until the cap rises" if rules.over_cap == "bench" else f"rule: {rules.over_cap}"
             warnings = [f"{self._name(m)} is over the level cap ({m.level} > {cap}): {do}"
                         for m in party if m.level > cap and not self._is_dead(m)] + warnings
+        if self.exp_news and self.exp_news[0] != tool:     # read in an inner call, whose own rules block no one sees
+            gift_warnings.append(self.exp_news[1])
         warnings += gift_warnings
         if why := self._league_entry_warning(after):
             warnings.append(why)
@@ -1076,6 +1096,14 @@ class RulesEngine:
                                "and this is its only chance; if it faints, flees or you run, the area is spent")
         return res
 
+    def _soft_cap(self) -> bool:
+        """The ROM is known to only cut the exp at its cap: a member there still gains."""
+        return ((self._profile.get("mechanics") or {}).get("exp_cap") or {}).get("kind") == "soft"
+
+    def _stop_unknown(self, cap: int) -> bool:
+        """Whether the game stops EXP at ``cap`` itself was neither read nor is known of the ROM."""
+        return cap not in self._exp_stops and not self._soft_cap()
+
     def _exp_stop_seen(self, cap: int, before, after, events, settled: bool) -> bool | None:
         """Whether this call read the game itself stopping EXP at level ``cap``: True when a member at it before and
         after gained 0 by its own page, or took a KO that raised another member's EXP and not its own (without that
@@ -1083,8 +1111,7 @@ class RulesEngine:
         that never fought in this battle; False when one's EXP rose; None when neither was read. ``settled``:
         the call ended past the KO's EXP. A cap that rose in the call, a name two members share, or a
         known soft cap (it only cuts EXP: a small gain may round to 0) is no evidence."""
-        soft = ((self._profile.get("mechanics") or {}).get("exp_cap") or {}).get("kind") == "soft"
-        if before is None or after is None or soft or self.state_cap(before) != cap:
+        if before is None or after is None or self._soft_cap() or self.state_cap(before) != cap:
             return None
         was = {m.personality: m for m in self._ours(before)}
         pairs = [(was[m.personality], m) for m in self._ours(after) if m.personality in was]
@@ -1138,6 +1165,21 @@ class RulesEngine:
         except Exception:  # noqa: BLE001 - unreadable: the Exp. Charm is assumed in it
             return None
 
+    def _as_paid(self, foes: list, state) -> list:
+        """Copies of the battle's ``foes``, each with the highest ``exp_yield`` its KO can pay (exp_species_reader: a
+        transformed one, or one that can transform); left as they are when that is unread."""
+        try:
+            forms = self.exp_species_reader(foes, self._ours(state)) if self.exp_species_reader else None
+        except Exception:  # noqa: BLE001 - the ROM tables unread: the party's species
+            forms = None
+        out = []
+        for f, ids in zip(foes, forms or [()] * len(foes)):
+            if known := [y for i in ids if (y := (self.species.get(i) or {}).get("exp_yield"))]:
+                f = copy.copy(f)
+                f.exp_yield = max(known)
+            out.append(f)
+        return out
+
     def _exp_up_to(self, m, foe, state, cap, bag, trainer: bool = False) -> int | None:
         """exp_estimate's upper bound for one KO of ``foe`` by member ``m``, every exp_bonus counted; None when the
         foe's exp yield or level is unknown. A battle not known to be wild is bounded as a trainer's: x1.5 unless the
@@ -1148,7 +1190,7 @@ class RulesEngine:
 
         from pipeline.exec.grind import exp_bonus, exp_estimate, exp_gen
 
-        fy = (self.species.get(getattr(foe, "species", None)) or {}).get("exp_yield")
+        fy = getattr(foe, "exp_yield", None) or (self.species.get(getattr(foe, "species", None)) or {}).get("exp_yield")
         if not fy or not isinstance(getattr(foe, "level", None), int):
             return None
         gen = exp_gen(self._profile)
@@ -1205,6 +1247,8 @@ class RulesEngine:
             f"(level cap {cap})" + (", and in this double battle both Pokémon on the field gain" if double else "")
             + (f". It can take past the cap (then it is benched): {over}" if over else
                "" if unknown else ". It takes no one past the cap")
+            + (". Not known yet: whether this game stops exp at the cap" if self._stop_unknown(cap) and any(
+                r["level"] == cap and r["passes_cap"] for r in rows) else "")
             + (". The team's exp is not fully known (a foe's exp yield or level is unknown): gain_up_to and "
                "passes_cap are None" if unknown else "") + ".")}
         if over_cap:
@@ -1232,7 +1276,7 @@ class RulesEngine:
         foes = [f for f in getattr(state, "enemy_party", None) or [] if not isinstance(f, dict) and (getattr(f, "hp", 1) or 0) > 0]
         if cap is None or getattr(state, "mode", None) != "battle" or not foes:
             return None
-        foes = [f for f in foes if f.personality in (battlers or ())] or foes
+        foes = self._as_paid([f for f in foes if f.personality in (battlers or ())] or foes, state)
         try:
             es = (self.exp_share_reader() if self.exp_share_reader else None) or {}
         except Exception:  # noqa: BLE001 - unreadable: counted as on
@@ -1268,15 +1312,22 @@ class RulesEngine:
         if not any(r["passes_cap"] for r in rows):
             return None
         wild = self.ledger.battle_kind == "wild"
-        who = " ".join(f"{r['name']} (Lv. {r['level']}, cap {cap}, "
-                       + (f"{r['exp_to_next']} exp to the next level" if r["exp_to_next"] is not None else "exp unread")
-                       + f") can gain up to {r['gain_up_to']} exp in one turn from a KO of {r['from']}"
-                       + (" or its catch" if wild else "") + ", which can take it past the level cap (then it is benched)."
-                       for r in rows if r["passes_cap"])
+        risk = [r for r in rows if r["passes_cap"]]
+        who = "; ".join(f"{r['name']} (Lv. {r['level']}, "
+                        + (f"{r['exp_to_next']} exp to the next level" if r["exp_to_next"] is not None else "exp unread")
+                        + f") can gain up to {r['gain_up_to']} exp from {r['from']}" for r in risk) \
+            + f". One turn can take {'it' if len(risk) == 1 else 'each'} past the level cap ({cap}; then it is benched)"
+        most = ((self._profile.get("mechanics") or {}).get("exp_cap") or {}).get("setting_max")
+        who += (". The numbers are upper bounds"
+                + (": this ROM's exp formula is not recorded, so every possible bonus is counted and the real gain can be "
+                   "far lower" if gen is None else "")
+                + (f", with the game's own exp setting taken at its highest (x{most})" if most else "") + ".")
+        if any(r["level"] == cap for r in risk) and self._stop_unknown(cap):
+            who += " Not known yet: whether this game stops exp at the cap."
         return {"members": rows, **({"if_sent_in": sent_in} if sent_in else {}), "note": (
             ("a catch gives exp as a KO does, to" if wild else "a KO gives exp to")
             + " the Pokémon that fought the foe"
-            + ("" if share_off else " and, with the Exp. Share on, half to the rest of the party")
+            + ("" if share_off else " and, with the Exp. Share on, up to half to the rest of the party")
             + f": {who} Your call" + (": catching is still allowed" if wild else "")
             + ". Switching it out now does not help: "
             + ("every Pokémon sent out against this foe gets the full amount (exp is not split), so sending more in"

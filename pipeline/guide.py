@@ -367,7 +367,7 @@ TOPICS: dict[str, dict] = {
                          "call's page waits for A. `party_note` (`team` too): the game is moving a Pokemon in or out of the party "
                          "right now, so read it again before taking anyone for gone. During a Match Call mode is dialogue with the call's text once its "
                          "message prints (the ringing \"……\" page has no text): advance_dialog pages it. In a dialogue "
-                         "`options` names a script's open scrolling list, top first (choose(n) picks); `note` says what the "
+                         "`options` names a script's open scrolling list (and the PC's menu where this ROM's is known), top first (choose(n) picks); `note` says what the "
                          "read cannot tell: a list whose names it cannot read, a call whose text it cannot read, or the "
                          "controls held with no message on screen (a door, a fade). In a room with "
                          "rotating gates the grid draws each arm from the positions read now: `=` an arm on the tile's "
@@ -1453,7 +1453,7 @@ TOPICS: dict[str, dict] = {
                    "HM users: keep a Pokemon that can use each HM you need in reach and under the cap; an HM move may need the Move Deleter to remove."],
                   "levels and exp": [
                    "Train to the cap LAST: clear the other trainers first (their exp counts), keep a buffer under the cap going into a gym, then top up right before the leader.",
-                   "When the Exp. Share feeds the whole party (`exp_share` tells), every party member gains exp from a KO, the one at the cap included: deposit capped Pokemon before training; moving them off the lead is not enough. In doubles the first two slots go out: put uncapped Pokemon there.",
+                   "When the Exp. Share feeds the whole party (`exp_share` tells), every party member gains exp from a KO, the one at the cap included: deposit capped Pokemon before training; moving them off the lead is not enough. The exception: a game that itself stops exp at its cap (a capped Pokemon then gains none and can stay). In doubles the first two slots go out: put uncapped Pokemon there.",
                    "`exp_over_cap` is an upper bound: check the real exp to the next level in `team`.",
                    "Trainer fights give more exp than wild ones (a bonus and higher levels). A one-shot lead with the Exp. Share on levels the bench; low-level trainees sit in the back, never lead.",
                    "While training, heal at a Pokemon Center (it also restores PP), not with healing items: save those for boss fights (before one, and in it where the rules allow items). Don't grind with a statused lead or one a likely wild foe can KO from its HP."],

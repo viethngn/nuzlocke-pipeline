@@ -583,6 +583,51 @@ def test_the_pc_lists_own_entry_is_not_the_question_on_screen():
     assert read_state(Mem(lock=1, text="ABC's PC is on.", n=3, shape=(11, 6)), profile()).text == "ABC's PC is on."
 
 
+def _pc_menu_state(rom_id, n, flag=None, text="ABC's PC", flag_bytes=304, **kw):
+    """The PC's open list of ``n`` on ``rom_id``'s own PCStorage layout, the storage-name flag 2199 set when ``flag``."""
+    from pipeline.rom.profile import load_profile
+    from tests.test_dialogue import SB1, Mem, profile, sym
+    p = profile()
+    p.layouts["PCStorage"] = load_profile(rom_id).layouts["PCStorage"]
+    p.symbols["sb1.flags"] = sym(0x100, flag_bytes)
+    m = Mem(lock=1, bg=1, text=text, n=n, shape=(11, 2 * n), **kw)
+    raw = bytearray(flag_bytes)
+    if flag and flag_bytes > 2199 // 8:
+        raw[2199 // 8] |= 1 << 2199 % 8
+    m.mem[SB1 + 0x100] = bytes(raw)
+    return read_state(m, p)
+
+
+HNS = "pokemon-hns-79ee6df0"
+
+
+@pytest.mark.parametrize("n,flag,storage,rest", [
+    (4, True, "BILL'S PC", ["CHALLENGES", "LOG OFF"]), (4, False, "SOMEONE'S PC", ["CHALLENGES", "LOG OFF"]),
+    (5, True, "BILL'S PC", ["HALL OF FAME", "CHALLENGES", "LOG OFF"])])
+def test_heart_and_souls_pc_menu_gives_its_question_and_names(n, flag, storage, rest):
+    s = _pc_menu_state(HNS, n, flag).summary()
+    assert s["text"] == "Which PC should be accessed?" and s["options"] == [storage, "ABC's PC", *rest] and "note" not in s
+
+
+@pytest.mark.parametrize("rom_id,n,kw", [(HNS, 3, {}), (HNS, 6, {}), (HNS, 4, {"flag_bytes": 274}),   # flag 2199 is in byte 274
+                                         ("emerald-us-f3ae0881", 3, {}), ("seaglass-3.0-b9f4d332", 4, {})])
+def test_a_pc_menu_whose_names_are_not_known_says_so(rom_id, n, kw):
+    st = _pc_menu_state(rom_id, n, True, **kw)
+    assert st.options is None and f"the PC's menu ({n} options)" in st.summary()["note"], st.summary()
+
+
+def test_the_pc_names_stay_off_every_other_list():
+    from tests.test_dialogue import BOX_BYTES
+    for kw in ({"text": "ABC's PC is on."}, {"text": "XYZ's PC"}, {"box": b"\x11" * BOX_BYTES}):     # a message, another's PC, a closed box
+        st = _pc_menu_state(HNS, 4, True, **kw)
+        assert st.options is None and not st.pc_menu and "Which PC" not in st.text, kw
+    from tests.test_dialogue import TEXT
+    m = _list(FLOORS[:4])                                                      # a script's own list, the PC's string left over
+    m.mem[TEXT] = encode_text("ABC's PC").ljust(1000, b"\xff")
+    st = read_state(m, _listed_profile())
+    assert st.options == FLOORS[:4] and not st.pc_menu
+
+
 def _party_state(slots, count, **kw):
     return read_state(Fake(count=count, party=b"".join(s or bytes(100) for s in slots), **kw), make_profile())
 

@@ -6,7 +6,9 @@ from types import SimpleNamespace as NS
 
 import pytest
 
+from pipeline.emu.client import BridgeTimeout
 from pipeline.exec.executor import Executor
+from pipeline.exec.menus import MenuDriver
 from pipeline.rom.charmap import encode_text
 from pipeline.rom.discover import EWRAM, IWRAM
 from pipeline.rom.discover.mart import find_item_list, parse_buy_prompt, parse_sell_prompt
@@ -353,6 +355,104 @@ def test_a_clerk_menu_left_open_in_front_of_the_clerk_is_closed_with_b_first():
     r = left_open_exec(g, "up").sell("Poké Ball", 2)     # the clerk two tiles up, across the counter
     assert r["status"] == "done" and r["closed_shop"] is True and g.log[0] == ("B", "clerk", "browse")
     clean(g)
+
+
+def shop_open_exec(opens, lag=0):
+    """``opens`` (list | bag | clerk) left open by hand, the real _reach_clerk, read_state's modes; the field stays locked
+    for ``lag`` reads after the shop closed."""
+    g = MartGame(money=1000)
+    ex = real_reach_exec(g, "clerk", "Hi")
+    ex._nav = lambda: NS(places=[{"map": "8.6", "kind": "mart", "object": {"x": 1, "y": 3, "local_id": 1}}])
+    left = [lag]
+
+    def state():
+        s = dataclasses.replace(MartGame.state(g), facing="up")
+        if g.screen in ("list", "bag"):
+            return dataclasses.replace(s, mode="unknown", screen="mart_list" if g.screen == "list" else None)
+        if g.screen == "over" and left[0]:
+            left[0] -= 1
+            return dataclasses.replace(s, mode="dialogue")
+        return dataclasses.replace(s, text=g.msg if g.screen != "over" else "")
+    g.state, g.screen, g.msg = state, opens, "Can I help you?"
+    g.sync()
+    return g, ex
+
+
+@pytest.mark.parametrize("lag", [0, 4])
+@pytest.mark.parametrize("opens", ["list", "bag", "clerk"])
+def test_buy_and_sell_go_on_in_the_same_call_from_an_open_shop(opens, lag):
+    for call, reason in ((lambda ex: ex.buy("Potion", 2), "bought"), (lambda ex: ex.sell("Poké Ball", 2), "sold")):
+        g, ex = shop_open_exec(opens, lag)
+        r = call(ex)
+        assert (r["status"], r["reason"], r.get("closed_shop")) == ("done", reason, True), r
+        clean(g)
+
+
+def test_a_field_that_stays_locked_after_the_shop_closed_says_the_shop_was_closed():
+    g, ex = shop_open_exec("list", lag=10_000)
+    r = ex.buy("Potion", 1)
+    assert r["reason"] == "not_in_overworld" and "the shop was closed with B" in r["hint"], r
+    assert "nothing pressed" not in r["hint"] and [k for k, *_ in g.log] == ["B", "B"] and r["steps"] == 2
+    assert r["closed_shop"] is True
+
+
+def test_a_refusal_after_closing_the_shop_says_the_b_came_first():
+    g, ex = shop_open_exec("list")
+    ex._open_clerks, ex._sold_at = lambda *a: [], lambda *a: []
+    r = ex.buy("Potion", 1)
+    assert r["reason"] == "not_sold_here" and r["hint"].startswith("the open shop was closed with B first; then: "), r
+
+
+def menu_goal(ex):
+    """A goal of another driver than the shop's (use_item, a PC tool, ...): done as soon as the field is free."""
+    d = MenuDriver(ex.client, ex.profile, ex.rom)
+    d.check = lambda: None
+    return ex._goal_run(d, {"type": "x"}, ex._state(), lambda d, res: res("done", "ok"))
+
+
+@pytest.mark.parametrize("goal", [lambda ex: ex.buy("Potion", 1), menu_goal])
+@pytest.mark.parametrize("lands", [False, True])
+@pytest.mark.parametrize("nth", [1, 2])
+def test_a_bridge_failure_while_the_shop_closes_is_backed_out_and_counted(goal, lands, nth):
+    g, ex = shop_open_exec("list")
+    press, tries = g.press, []
+
+    def flaky(seq):
+        tries.append(seq)
+        if len(tries) != nth or lands:
+            press(seq)
+        if len(tries) == nth:
+            raise BridgeTimeout("timeout")
+    g.press, g.ping = flaky, lambda: None
+    r = goal(ex)
+    assert (r["reason"], r["steps"], r["closed_shop"]) == ("bridge_error", len(tries), True), r
+    assert "backed out to the overworld with B" in r["hint"] and {k for k, *_ in g.log} == {"B"}
+    clean(g)
+
+
+def test_a_bridge_failure_on_a_message_that_is_no_shop_presses_nothing_and_claims_no_b():
+    for fail_at in range(2, 6):                       # 1: the read before the goal
+        g, ex = shop_open_exec("clerk")
+        g.screen = "talk"
+        g.sync()
+        n, state, read_many, g.ping = [0], g.state, g.read_many, lambda: None
+
+        def hit(f, *a):
+            n[0] += 1
+            if n[0] == fail_at:
+                raise BridgeTimeout("timeout")
+            return f(*a)
+        g.state, g.read_many = lambda: hit(state), lambda rs: hit(read_many, rs)
+        r = menu_goal(ex)
+        assert g.log == [] and r["steps"] == 0 and "closed_shop" not in r, r
+        assert r["reason"] != "bridge_error" or "no B was pressed" in r["hint"], r
+
+
+def test_a_buy_list_b_does_not_close_is_said_so_without_sending_the_player_back_to_buy():
+    g, ex = shop_open_exec("list")
+    g.on_list = lambda k: None
+    r = ex.buy("Potion", 1)
+    assert "did not close with B" in r["hint"] and "buy(item, qty)" not in r["hint"] and "closed_shop" not in r, r
 
 
 def test_a_menu_not_in_front_of_a_clerk_is_left_alone_and_named():

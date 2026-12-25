@@ -12,7 +12,7 @@ from pipeline.exec.items import ItemsMixin
 from pipeline.exec.navigator import (_DIRS, DELTA, _FACINGS, RANGED_TYPES, beaten_unknown, _offmap_ok, double_walls, ledge_landing, plan_path, stairs_landing,
                                      armed_values, live_triggers, map_var, sight_tiles, still_objects, trigger_runs, trigger_view)
 from pipeline.exec.mart import MartMixin
-from pipeline.exec.menus import mark_start_menu
+from pipeline.exec.menus import START_MENU_HINT, mark_start_menu
 from pipeline.exec.naming import NamingMixin
 from pipeline.exec.pc import PcMixin
 from pipeline.exec.result import GRASS_HINT, goal_result
@@ -536,18 +536,19 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             return ("interrupted", "battle", s, "an evolution scene is open after the battle: battle_turn({\"evolution\":"
                     " \"allow\"|\"cancel\"}), or learn_move at its learn-move question; nothing walked")
         if s.mode == "dialogue":
-            what = f"a message is open ({s.text!r}): advance_dialog, or choose at a question" if s.text else \
+            what = START_MENU_HINT if s.screen == "start_menu" else \
+                f"a message is open ({s.text!r}): advance_dialog, or choose at a question" if s.text else \
                 "a list is open: choose(n) picks an entry, `look` shows it" if s.prompt_open else \
-                "the field is locked by a script with no message (a cutscene): look"
+                s.dialogue_notes()["note"]
         elif s.screen in SCREEN_NOTES:
             return "failed", "not_in_overworld", s, SCREEN_NOTES[s.screen] + "; nothing pressed"
         elif s.mode == "overworld":
             what = "the field was locked a moment (a fade or a script) and is free now: call again"
         else:
             # the title screen and main menu read as unknown too (no mode signature names them): never pressed here
-            what = ("not the field (a menu, a fade, a cutscene, or the title screen and main menu after a start): look;"
+            what = ("the screen is not the field (a menu, a fade, a cutscene, or the title screen and main menu after a start): look;"
                     " at the title screen or the start of a new game see help(\"new_game\")")
-        return "failed", "not_in_overworld", s, f"the screen is {what}; nothing pressed"
+        return "failed", "not_in_overworld", s, f"{what}; nothing pressed"
 
     def _poll_map_change(self, prev_map: tuple[int, int]) -> GameState:
         """Advance in chunks until the map id changes (or battle), up to 180 frames; then settle."""

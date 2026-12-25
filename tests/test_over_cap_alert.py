@@ -63,7 +63,8 @@ def test_no_over_cap_warning_when_nobody_is_over(env):
     b = st("battle", party=party, enemy=[mon(9, 10, level=3)])
     r = eng.after("battle_turn", {}, {}, b, b, [], s)
     assert not any("over the level cap" in w for w in r["warnings"])
-    assert "At is at the level cap (15): it must not gain a level" in r["warnings"]     # the at-cap warning stays
+    assert ("At is at the level cap (15): it must not gain a level; it is not known yet whether this game stops exp at "
+            "the cap") in r["warnings"]     # the at-cap warning stays
 
 
 def test_no_over_cap_warning_for_a_dead_member(env):

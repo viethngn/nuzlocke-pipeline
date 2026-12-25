@@ -8,7 +8,7 @@ import pytest
 import pipeline.battle.actor as actor_mod
 from pipeline.battle.actor import BattleActor
 from pipeline.battle.conditions import Entry
-from pipeline.battle.hits import HitTracker
+from pipeline.battle.hits import HitTracker, status_result
 from tests.helpers.fake_battle import LAY, FakeBattle, FakeTables, act, bmon, make_profile, move_menu, text
 from tests.test_actor import FOUR, NAMES, OVER, PARTY4, mk, simple_turn
 from tests.test_run_recorder import events, make, st
@@ -352,6 +352,7 @@ def test_the_foes_move_before_its_ko_is_kept_when_the_battle_ends():
 # -- the same, where the page or the RAM can mislead ---------------------------------------------------------------
 class MoreTables(HnsTables):
     rows = {**HNS, 43: ("Leer", 0, 0, "EFFECT_DEFENSE_DOWN"), 86: ("Thunder Wave", 0, 0, "EFFECT_PARALYZE"),
+            156: ("Rest", 0, 16, "EFFECT_REST"),
             261: ("Will-O-Wisp", 0, 0, "EFFECT_WILL_O_WISP"), 370: ("Close Combat", 120, 0, "EFFECT_HIT")}
     move_names = {i: r[0] for i, r in rows.items()}
 
@@ -415,6 +416,59 @@ def test_a_status_move_is_landed_only_by_its_own_work(ours, foe, pages, want):
     r, hits = _pages(a, f, [(t, _mon(ours, 9, **y), _mon(foe[0], **{"pp": 20, "foe": True} | o)) for t, y, o in pages])
     (h,) = [h for h in hits if h["side"] == "you"]
     assert (r["reason"], h.get("result")) == ("turn", want), h
+
+
+TKL, HYP, WOKE = "Wild POLIWAG used TACKLE!", "Atlas used HYPNOSIS!", "Wild POLIWAG woke up!"
+REST = "Wild POLIWAG used REST!"
+
+
+@pytest.mark.parametrize("ours, foe, pages, want", [
+    (95, (33, 1), [(WOKE, 0, 20), (TKL, 0, 19), (HYP, 0, 19), ("Wild POLIWAG fell asleep!", 3, 19)], "landed"),
+    (95, (33, 1), [(TKL, 3, 19), (HYP, 3, 19)], "landed"),
+    (95, (33, 1), [(TKL, 3, 19)], "landed"),
+    (86, (33, 0), [(TKL, PAR, 19), ("Atlas used THUNDER WAVE!", PAR, 19)], "landed"),
+    (95, (33, 3), [("Wild POLIWAG is fast asleep.", 2, 20), (HYP, 2, 20)], "failed"),
+    (95, (33, 3), [(HYP, 3, 20), ("Wild POLIWAG is fast asleep.", 2, 20)], "failed"),
+    (95, (156, 1), [(HYP, 1, 20), (WOKE, 0, 20), (REST, 3, 19)], None),
+    (95, (156, 1), [(HYP, 1, 20), (WOKE, 3, 19)], None),
+    (95, (156, 0), [(REST, 3, 19), (HYP, 3, 19)], None)],
+    ids=["slept-again", "slept-again-instant", "slept-again-unread", "paralysed-instant", "stayed-asleep-foe-first",
+         "stayed-asleep-we-first", "its-rest", "its-rest-unread", "its-rest-before"])
+def test_a_foe_put_to_sleep_again_in_one_turn_is_landed_and_its_own_rest_is_not(ours, foe, pages, want):
+    """A sleep count only falls, so a higher one is a new sleep: ours, unless the foe's own Rest can explain it."""
+    a, f = _play({}, _mon(ours, 10), _mon(foe[0], 20, foe=True, status=foe[1]))
+    _, hits = _pages(a, f, [(t, _mon(ours, 9), _mon(foe[0], pp, foe=True, status=s)) for t, s, pp in pages])
+    (h,) = [h for h in hits if h["side"] == "you"]
+    assert h.get("result") == want, h
+
+
+def test_a_read_fail_page_stays_our_moves_when_the_foe_then_rests():
+    a, f = _play({}, _mon(95, 10), _mon(156, 20, foe=True, status=1))
+    _, hits = _pages(a, f, [(t, _mon(95, 9), _mon(156, pp, foe=True, status=s)) for t, s, pp in (
+        (HYP, 1, 20), ("But it failed!", 1, 20), (WOKE, 0, 20), (REST, 3, 19))])
+    (h,) = [h for h in hits if h["side"] == "you"]
+    assert h.get("result") == "failed", h
+
+
+def test_a_stat_move_whose_fell_page_was_read_is_no_unread_move():
+    """gods-of-war-01 e000227's pages, with the drop already in RAM on the first one (instant text)."""
+    a, f = _play({}, _mon(33, 10), _mon(43, 20, foe=True))
+    low = lambda pp: _mon(33, pp, dfn=-1)      # noqa: E731
+    r, hits = _pages(a, f, [("Atlas used TACKLE!", low(9), _mon(43, 20, foe=True)),
+                            ("Wild POLIWAG used LEER!", low(9), _mon(43, 19, 25, foe=True)),
+                            ("Atlas's DEFENSE fell!", low(9), _mon(43, 19, 25, foe=True))])
+    (h,) = [h for h in hits if h["side"] == "foe"]
+    assert h["missed"] is False and not any("LEER" in u for u in r.get("unread", [])), (h, r.get("unread"))
+
+
+def test_a_cure_leaves_a_status_moves_result_unknown():
+    """Asleep before and after, but a berry went or the ability cures: which sleep it is cannot be told."""
+    row = {"personality": 2, "hp": 9, "status": "slp", "sleep": 2, "item": None, "ability": "Damp"}
+    judge = lambda was, now: status_result("EFFECT_SLEEP", {**row, **was}, {**row, **now})     # noqa: E731
+    assert judge({}, {}) is False and judge({}, {"sleep": 3}) is True
+    assert judge({"item": "Chesto Berry"}, {}) is None and judge({}, {"ability": "Shed Skin"}) is None
+    assert judge({}, {"personality": 3, "sleep": 3}) is None and judge({}, {"hp": 0, "sleep": 3}) is None
+    assert status_result("EFFECT_TOXIC", row, {**row, "sleep": 3}) is None
 
 
 def test_a_fail_page_that_can_be_either_sides_is_not_our_moves():

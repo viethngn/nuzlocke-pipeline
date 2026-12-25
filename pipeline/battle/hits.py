@@ -72,6 +72,7 @@ NO_TARGET = {MOVE_TARGET["user"], MOVE_TARGET["opponents_field"], MOVE_TARGET["a
 CURE_ABILITIES = {"shedskin", "hydration", "healer", "earlybird"}
 CURE_EFFECTS = {"EFFECT_REFRESH", "EFFECT_HEAL_BELL", "EFFECT_PSYCHO_SHIFT", "EFFECT_JUNGLE_HEALING", "EFFECT_TAKE_HEART"}
 FAILED = "but it failed"
+SLEEP_PAGE = re.compile(r"woke up|fast asleep", re.I)
 # what else can put a status on a move's target, by the move's user (its ability, when the target acted) or named by a page
 STATUS_ABILITIES = {"static": {"par"}, "flamebody": {"brn"}, "poisonpoint": {"psn"}, "effectspore": {"slp", "par", "psn"},
                     "synchronize": {"brn", "par", "psn", "tox"}, "magicbounce": {"slp", "brn", "par", "psn", "tox"}}
@@ -107,8 +108,10 @@ def status_result(effect: str | None, was: dict | None, now: dict | None) -> boo
     a, b = was.get("status"), now.get("status")
     if b != a:
         return True if b == spec[1] else None
-    cured = was.get("item") != now.get("item") or _n(now.get("ability") or "") in CURE_ABILITIES
-    return None if a is None and cured else False
+    if b == "slp" and (now.get("sleep") or 0) > (was.get("sleep") or 0):
+        return True if spec[1] == "slp" else None       # its count only falls: it woke and was put to sleep again
+    # its berry or ability may have cured one status before the next, or right after it
+    return None if was.get("item") != now.get("item") or _n(now.get("ability") or "") in CURE_ABILITIES else False
 
 
 def _binding(row, wrap: int = MOVE_EFFECT_WRAP) -> bool:
@@ -245,8 +248,11 @@ class HitTracker:
         self._hp: dict = {}                  # `_hp_key` -> its HP when last read alive (`alive`)
         self._on: dict = {}                  # seat -> the last record on it: (hit, personality, HP a page between read)
         self._snap: dict = {}                # the last page's readable snap
+        self._menu: dict = {}                # the snap at the last action menu
+        self._moved: set[str] = set()        # the sides whose move was recorded since then
         self._fell: set[int] = set()         # personalities whose faint was logged
         self.fails: list[str] = []           # "But it failed!" pages of no move we read (the actor clears them)
+        self.fail_of: dict | None = None     # the status move such a page followed, when its target had changed by then
         self._passing: dict = {}             # seat -> a heal-blocked battler that used Baton Pass there (it passes the block)
         self.memory.reset()
 
@@ -303,6 +309,7 @@ class HitTracker:
     def settled(self, snap: dict) -> None:
         """`snap` as read at the action menu: what the next page's changes are counted from."""
         self._snap = snap or self._snap
+        self._menu, self._moved = snap, set()
 
     def _before(self, snap: dict, text: str) -> dict:
         """`snap` as a record's HP before: a battler first read at 0 HP on its page gets the HP it was last read alive
@@ -340,6 +347,8 @@ class HitTracker:
                 and str(mon.get("item") or "").casefold().endswith("berry"):
             r["hp_after"] = None
             self._settle(r)
+        if SLEEP_PAGE.search(o.get("told") or ""):
+            o["told"] = None                # the start of the target's own turn: it tells nothing of this move
         self._status_or_fail(r, o, mon, now)
         if "result" in r:
             return
@@ -363,18 +372,30 @@ class HitTracker:
     def _status_or_fail(self, r: dict, o: dict, was: dict | None, now: dict) -> None:
         """Put `result` on a status move from its target's RAM or its page, and on any move its "But it failed!" page is
         of. That page is no other's only when the move did nothing: else it goes to `fails`."""
-        if r["source"] != "move" or o["residual"] or r["missed"] or r["effectiveness"] == "immune":
+        if r["source"] != "move" or o["residual"]:
+            return
+        first = r["side"] not in self._moved
+        self._moved.add(r["side"])
+        if r["missed"] or r["effectiveness"] == "immune":
             return
         status = getattr(_ask(self._move_row, r["move"]), "power", None) == 0
         worked = True if r["damage"] and not status else None
         if status:
+            if o.get("failed"):       # as it was at the page: what came after it is another move's work (its Rest)
+                now = o["failed_at"].get(self._seat_of(r, o)) or now
             # with instant text the status can be in RAM when the "used" page is read: compared with the page before it
             prior = (o.get("prior") or {}).get(self._seat_of(r, o)) or {}
             known = prior.get("personality") is not None and prior["personality"] == now.get("personality")
             worked = status_result(_ask(self._effect, r["move"]), prior if known else was, now)
+            menu = self._menu.get(self._seat_of(r, o)) or {}
+            if worked is False and first and now.get("status") and menu.get("personality") == now.get("personality"):
+                # with instant text the page before can already show what this move did: compared from the menu on too
+                again = status_result(_ask(self._effect, r["move"]), menu, now)
+                worked = again if again or menu.get("status") == now["status"] else worked
             worked = None if worked is False and not known or "prior" not in o else worked      # a field: too many causes
         if o.get("failed") and worked:
             self.fails.append(o["failed"])
+            self.fail_of = r if status else None
         elif o.get("failed"):
             r["result"], r["damage"] = "failed", 0
             r["text"] += " " + o["failed"]
@@ -605,7 +626,7 @@ class HitTracker:
                                       or o["hit"]["text"] != o["page"]):
                     self.fails.append(s)    # the open move's own result was read before: this is another's
                 elif FAILED in low:
-                    o["failed"] = s
+                    o["failed"], o["failed_at"] = s, snap
                 else:
                     o["told"] = o.get("told") or s      # it may be a status move's result
                 return

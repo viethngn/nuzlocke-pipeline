@@ -39,6 +39,16 @@ def test_hit_by_position():
     assert hits[0]["target"] == "ZUBAT" and hits[0]["side"] == "you" and hits[0]["unknown"] == []
 
 
+def test_a_stat_or_status_move_with_its_own_page_is_not_unread():
+    names = ("GALE", "KNOT", "WURMPLE", "ZUBAT")
+    for effect, page in (("EFFECT_ATTACK_DOWN", "The opposing ZUBAT's Attack fell!"),
+                         ("EFFECT_PARALYZE", "The opposing ZUBAT is paralyzed, so it may be unable to move!")):
+        t = FieldHitTracker(None, lambda m, e=effect: e, move_row=lambda m: SimpleNamespace(power=0, target=0, secondary=[]))
+        for text in ("GALE used Growl!", page):
+            t.feed(text, field(names=names))
+        assert [h["missed"] for h in t.take_hits()] == [False], effect
+
+
 def test_spread_one_hit_per_target():
     _, hits = run([("The opposing LOTAD used Surf!", field()), ("It's super effective!", field(left=8, right=14, fr=17))],
                   settled=field(left=8, right=14, fr=17))

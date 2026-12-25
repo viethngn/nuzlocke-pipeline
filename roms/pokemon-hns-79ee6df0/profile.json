@@ -1192,7 +1192,24 @@
           "CHALLENGES",
           "LOG OFF"
         ],
-        "entries": 4
+        "entries": 4,
+        "question": "Which PC should be accessed?",
+        "storage": {
+          "flag": 2199,
+          "set": "BILL'S PC",
+          "clear": "SOMEONE'S PC"
+        },
+        "rest": {
+          "4": [
+            "CHALLENGES",
+            "LOG OFF"
+          ],
+          "5": [
+            "HALL OF FAME",
+            "CHALLENGES",
+            "LOG OFF"
+          ]
+        }
       },
       "main_menu_table": 148096532,
       "main_menu": [
@@ -1210,6 +1227,7 @@
       "cols": 6,
       "menu_entry": 8,
       "evidence": {
+        "pc_menu_code": "read from the ROM's code: the scripts at 0x08333037 and 0x08333050 show 0x08333FC4 (Which PC should be accessed?), then run special 0x109 = 0x082097DC, which prints the storage PC (flag 0x897 set: BILL'S PC, else SOMEONE'S PC), the player's PC, HALL OF FAME only with flag 0x893 (5 entries, else 4), CHALLENGES, LOG OFF",
         "pc_menu": "4 entries, cursor 0, text \"A's PC\" (the player's PC name was the last string built); the ROM name list at 0x08D5E1DC is [\"LANETTE'S PC\", \"'s PC\", 'CHALLENGES', 'LOG OFF']: entry 0 is the storage PC",
         "main_menu": "5 entries open; the ROM {text, description} table at 0x08D3C614 lists ['MOVE POK\u00e9MON', 'DEPOSIT POK\u00e9MON', 'WITHDRAW POK\u00e9MON', 'MOVE ITEMS', 'SEE YA!'] in menu order (entry i of the menu = entry i of the table)",
         "pc_storage": "callback2 0x081D4091 after choosing WITHDRAW POK\u00e9MON (the box screen: shared by every mode)",
@@ -1297,6 +1315,17 @@
         "Cut": null,
         "Strength": null
       }
+    },
+    "exp_gen": 4,
+    "exp_cap": {
+      "below_cap_boost": false,
+      "setting_max": 2,
+      "evidence": [
+        "exp_gen 4 = yield * level // 7, no level scaling, trainer x1.5, no evolution or affection bonus: SRC include/config/battle.h:15-18, 372 (B_TRAINER_EXP_MULTIPLIER, B_SCALED_EXP, B_UNEVOLVED_EXP_MULTIPLIER GEN_3; B_AFFECTION_MECHANICS FALSE)",
+        "below_cap_boost: SRC include/config/caps.h:14, 19 (EXP_CAP_NONE, B_LEVEL_CAP_EXP_UP FALSE)",
+        "setting_max: SRC src/battle_script_commands.c:12005-12011 (challenge setting Exp. Multiplier x1, x1.5, x2 or x0, changeable at the PC, not read)",
+        "nuzmode-test-4 save states and battle text at x1: the fighter gets 2/3 of the base exp and the others 7/25 with the Exp. Share on, e.g. Tauros Lv 21 (516) gave the others 144, Magnemite Lv 20 (185) gave 123 and 51"
+      ]
     },
     "exp_share": {
       "kind": "party",
@@ -1647,6 +1676,13 @@
       "size": 8,
       "evidence": [
         "text at SaveBlock2+0x0 decodes to 'A', matches typed name"
+      ]
+    },
+    "sb2.playerTrainerId": {
+      "addr": "0x0000000A",
+      "size": 4,
+      "evidence": [
+        "u32 at SaveBlock2+0xA = 0xB3449176 = the OT id of all six party members in each of 27 save states of nuzmode-test-4 (read from the files); vanilla offset"
       ]
     },
     "gEnemyParty": {
