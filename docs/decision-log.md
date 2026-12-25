@@ -5614,3 +5614,15 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the hit log leaves `hp_after` empty when a drop cannot be split between hits; the old value would have looked current.
 - **Cost if wrong / revisit when:** a voluntary switch where both sides are back at exactly the HP of the last preview is read as one after a faint; never seen in 22,636 logged turns. Tying it to the `death` event would settle it.
 - **Refs:** pipeline/ui/card.py
+
+### D-629 · 2026-12-24 · The battle card shows a turn when it is decided, not when it is over
+- **By:** claude (first test recording in a real OBS)
+- **Scope:** general
+- **Decision:**
+  - A `decision` for a battle turn or a catch shows the card at once: moves, chosen action, reason, both mons. The `turn` then computes the card as before, from the card that stood before the decision.
+  - The opening turn's `preview_after` gives both mons' HP before the first move.
+  - Nicknames also come from `gift`, `catch` and `nickname` events.
+  - An encounter with verdict `area_used` never replaces the one recorded for its area.
+- **Why:** the `turn` event is logged when the turn has played, a median of 16 s after the decision, so the numbers came late and a battle's last turn showed for about 0.1 s. In 4,529 of 4,529 logged pairs both events hold the same preview. A starter was named by its species until the party first changed. Most logged encounters are `area_used` and each one hid the area's catch.
+- **Cost if wrong / revisit when:** between turns the HP is that of the last decision until the next one. In doubles the decision can show the other of the two foes than its turn does, or our mon that is about to leave. After our faint, our mon is hidden until the replacement's turn. Over 79 local logs no singles decision showed another foe than its turn.
+- **Refs:** pipeline/ui/card.py

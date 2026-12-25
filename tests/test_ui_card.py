@@ -1,3 +1,4 @@
+import copy
 import json
 
 import pytest
@@ -472,3 +473,158 @@ def test_hit_with_damage_but_no_hp_before_does_not_crash():
     hits = [{**struck("Treecko", None), "damage": 7, "hp_after": 2},
             {**HIT_BACK, "hp_before": None, "damage": 5, "hp_after": None}]
     assert foe(run([NAMED, party_start(PAIR, THREE), fight(hits)])) == ("Treecko", 9, 50)
+
+
+def view(card):
+    return {k: v for k, v in card.items() if k != "_keep"}
+
+
+def opening(active=111, you="30/41", foe_hp="18/18"):
+    return turn({"advance": True}, preview=None, active=active, hits=[], text="Go! Kestrel!",
+                preview_after={**PREVIEW, "hp": {"you": you, "foe": foe_hp}})
+
+
+def choose(chosen, reason="Finish it", kind="battle_turn", foe="9/18", you="21/30", switch_ins=None, preview=True):
+    shown = {**PREVIEW, "hp": {"you": you, "foe": foe}, "switch_ins": switch_ins} if preview else None
+    return ev("decision", {"kind": kind, "chosen": chosen, "reason": reason, "context": {"preview": shown}})
+
+
+ONE = [{"species": 252, "level": 9, "personality": 901}]
+START = [NAMED, party_start(PAIR, ONE), opening()]
+BENCH = [{"slot": 1, "name": "Bramble", "hp": "19/25"}]
+
+
+def test_opening_advance_shows_both_mons_and_no_move():
+    card = run(START)
+    assert ours(card) == ("Kestrel", "Mudkip", 30, 41) and foe(card) == ("Treecko", 9, 100)
+    assert (card["rows"], card["action"], card["foe_max"], card["reason"]) == ([], None, None, None)
+
+
+def test_later_advance_leaves_the_card_alone():
+    before = run([*START, fight([struck("Treecko")])])
+    assert view(run([opening(you="1/41", foe_hp="1/18")], before)) == view(before)
+
+
+@pytest.mark.parametrize("named", [
+    ev("gift", {"personality": 111, "species": 258, "nickname": "Kestrel"}),
+    ev("catch", {"personality": 111, "species": 258, "nickname": "Kestrel", "encounter": "e000010"}),
+    ev("nickname", {"personality": 111, "species": 258, "name": "Kestrel"}),
+])
+def test_nickname_learned_before_the_first_battle(named):
+    unnamed = [ev("gift", {"personality": 111, "nickname": ""}), ev("nickname", {"personality": 111, "name": None})]
+    assert ours(run([named, *unnamed, *START[1:]]))[0] == "Kestrel"
+    assert ours(run([*unnamed, *START[1:]]))[0] == "Mudkip"
+
+
+def test_decision_shows_the_whole_turn_before_it_is_played():
+    card = run([*START, choose({"action": {"move": 1}})])
+    assert [(r["move"], r["chosen"]) for r in card["rows"]] == [("Tackle", False), ("Water Gun", True)]
+    assert (card["foe_max"], card["reason"]) == (36.0, "Finish it")
+    assert ours(card) == ("Kestrel", "Mudkip", 21, 30) and foe(card) == ("Treecko", 9, 50)
+
+
+def test_catch_decision_shows_the_throw_and_the_turn_keeps_its_reason():
+    ball = {"ball": "Poké Ball"}
+    card = run([*START, choose(ball, "One chance", kind="catch")])
+    assert (card["action"], card["reason"], len(card["rows"])) == ("threw Poké Ball", "One chance", 2)
+    assert view(run([fight(action=ball)], card)) == view(card)
+
+
+@pytest.mark.parametrize("action, played", [
+    ({"move": 1}, {"hits": [struck("Treecko")]}),
+    ({"switch": 1}, {"active": 222, "switch_ins": BENCH}),
+    ({"run": True}, {"active": None}),
+])
+def test_turn_after_a_decision_is_as_if_the_decision_was_never_shown(action, played):
+    unseen = choose({"action": action}, preview=False)  # no preview: only the reason is remembered
+    seen = choose({"action": action}, switch_ins=played.get("switch_ins"))
+    last = fight(action=action, **played)
+    assert run([*START, seen, last]) == run([*START, unseen, last])
+
+
+@pytest.mark.parametrize("decision", [choose({"action": {"move": 1}}, preview=False), choose({"action": {"advance": True}})])
+def test_decision_with_nothing_to_show_leaves_the_card_alone(decision):
+    before = run([*START, fight([struck("Treecko")])])
+    assert view(run([decision], before)) == view(before)
+
+
+def test_refused_turn_restores_the_card_from_before_the_decision():
+    before = run(START)
+    shown = run([choose({"action": {"move": 1}})], before)
+    assert view(shown) != view(before)
+    assert view(run([fight(action={"move": 1}, status="failed", reason="refused_by_game")], shown)) == view(before)
+
+
+def test_decision_hides_a_foe_nobody_can_name():
+    start = [NAMED, party_start(PAIR, THREE), fight([struck("Treecko")]), fell(252, 901)]  # two could be out
+    card = run([*start, choose({"action": {"move": 0}}, foe="33/33")])
+    assert card["foe"] is None and card["rows"]
+
+
+def test_doubles_decision_shows_a_foe_in_the_previews_seats():
+    preview = {"format": "double", "seats": SEATS, "mine": {"left": PREVIEW["mine"], "right": PREVIEW["mine"]}, "theirs": {}}
+    orders = {"orders": [{"pos": "left", "move": 0}, {"pos": "right", "move": 1}]}
+    card = run([NAMED, party_start(TRIO, FOES), ev("decision", {
+        "kind": "battle_turn", "chosen": {"action": orders}, "reason": "Both", "context": {"preview": preview}})])
+    assert card["action"] == "Tackle / Water Gun" and card["reason"] == "Both"
+    assert foe(card) in (("Treecko", 9, 50), ("Aron", 11, 100)) and ours(card) == ("Kestrel", "Mudkip", 24, 41)
+
+
+def test_switch_decision_shows_who_comes_in():
+    card = run([*START, choose({"action": {"switch": 1}}, switch_ins=BENCH)])
+    assert ours(card) == ("Bramble", "Zigzagoon", 19, 25) and foe(card) == ("Treecko", 9, 50)
+    assert (card["action"], card["rows"], card["reason"]) == ("switch to Bramble", [], "Finish it")
+
+
+def test_second_decision_replaces_the_first():
+    first, second = choose({"action": {"switch": 1}}, "No", switch_ins=BENCH), choose({"action": {"move": 0}}, "Yes")
+    assert run([*START, first, second]) == run([*START, second])
+
+
+def test_decision_then_ko_then_battle_end_gives_the_area_card():
+    events = [ev("map_enter", {"name": "Route 101"}), *START, choose({"action": {"move": 1}}), fell(252, 901)]
+    assert run(events)["mode"] == "battle"
+    assert view(run([*events, ev("battle_end", {"outcome": "won"})])) == {**AREA, "area": "Route 101"}
+
+
+def test_update_never_changes_its_inputs():
+    card = AREA
+    for e in [ev("gift", {"personality": 111, "nickname": "Kestrel"}), *START, choose({"action": {"move": 1}}),
+              fight([struck("Treecko")]), choose({"action": {"switch": 1}}, switch_ins=BENCH),
+              fight(action={"switch": 1}, status="failed"), choose({"ball": "Poké Ball"}, kind="catch"),
+              fell(252, 901), ev("recovery", {}), ev("battle_end", {})]:
+        was = copy.deepcopy((card, e))
+        after = update(card, e, species)
+        assert (card, e) == was, e["type"]
+        card = after
+
+
+def met(sid, verdict, eid):
+    e = encounter(sid, eid=eid)
+    return {**e, "data": {**e["data"], "verdict": verdict}}
+
+
+def ended(eid, outcome):
+    return ev("encounter_end", {"encounter": eid, "outcome": outcome})
+
+
+@pytest.mark.parametrize("first, outcome, nickname", [
+    ([ev("catch", {"encounter": "e000010", "species": 263, "nickname": "Pipwick"}), ended("e000010", "caught")],
+     "caught", "Pipwick"),
+    ([ended("e000010", "fainted")], "fainted", None),
+])
+def test_encounter_in_a_used_area_does_not_replace_the_first(first, outcome, nickname):
+    card = run([met(263, "counts", "e000010"), *first, trainer_start(), met(116, "area_used", "e000020"),
+                ended("e000020", "ran"), ev("battle_end", {"outcome": "ran"})])
+    assert card["mode"] == "area" and card["encounter"] == {
+        "species": "Zigzagoon", "icon": "/sprites/icons/263.png", "outcome": outcome, "nickname": nickname}
+
+
+def test_encounter_in_a_used_area_with_no_entry_is_shown():
+    card = run([met(116, "area_used", "e000020"), ended("e000020", "ran")])
+    assert (card["encounter"]["species"], card["encounter"]["outcome"]) == ("Horsea", "ran")
+
+
+def test_encounter_that_counts_replaces_a_dupe():
+    card = run([met(263, "dupe", "e000010"), ended("e000010", "ran"), met(116, "counts", "e000020")])
+    assert (card["encounter"]["species"], card["encounter"]["outcome"]) == ("Horsea", "open")

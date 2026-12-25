@@ -23,11 +23,16 @@ def update(card: dict, event: dict, species: Species) -> dict:
         return {"mode": "battle", "ours": None, "foe": foe, "rows": [], "action": None, "foe_max": None,
                 "reason": None, "_keep": {**keep, "next": None, "party_start": data.get("party") or [],
                                           "opponent": data.get("opponent") or [], "active": None, "nicks": {},
-                                          "gone": [], "out": 0, "about": None, "foe_hp": {}}}  # slot 0 leads
+                                          "gone": [], "out": 0, "about": None, "foe_hp": {},  # slot 0 leads
+                                          "before": None, "fell": False}}
     if kind == "party_change":
         keep["names"] = {**(keep.get("names") or {}),
                          **{str(p.get("personality")): p.get("nickname") for p in data.get("party") or []}}
         return {**card, "_keep": keep}
+    if kind in ("gift", "catch", "nickname") and data.get("personality") and (data.get("nickname") or data.get("name")):
+        keep["names"] = {**(keep.get("names") or {}),
+                         str(data.get("personality")): data.get("nickname") or data["name"]}
+        card = {**card, "_keep": keep}
     if kind == "battle_end":
         return _area_card(keep.get("area"), keep)
     if kind == "map_enter":
@@ -42,11 +47,15 @@ def update(card: dict, event: dict, species: Species) -> dict:
         return _area_card(keep.get("area"), keep)
     if card.get("mode") != "battle":
         return card
-    if kind == "decision" and data.get("kind") == "battle_turn":
-        state = (data.get("context") or {}).get("state") or {}
-        keep["party"] = state.get("party") or []  # never an older decision's: HP and order have moved on
+    decided = kind == "decision" and data.get("kind") in ("battle_turn", "catch")
+    if decided or kind in ("turn", "recovery"):  # the last decision's card was only a look ahead
+        card, keep["before"] = {**card, **(keep.get("before") or {}), "_keep": keep}, None
+    if decided:
+        context = data.get("context") or {}
+        if data["kind"] == "battle_turn":  # never an older decision's: HP and order have moved on
+            keep["party"] = (context.get("state") or {}).get("party") or []
         keep["next"] = {"reason": data.get("reason")}
-        return {**card, "_keep": keep}
+        return _decided(card, data.get("chosen") or {}, context.get("preview"), keep, species)
     if kind == "recovery":  # an older state was loaded: who is out and who fell is unknown again
         return {**card, "_keep": {**keep, "active": None, "out": None, "gone": []}}
     if kind == "ko":
@@ -58,8 +67,27 @@ def update(card: dict, event: dict, species: Species) -> dict:
         keep["gone"] = gone + ([keep["out"]] if keep.get("out") in same else same[:1])
         return {**card, "_keep": keep}
     if kind == "turn":
+        if data.get("status") != "failed":
+            keep["fell"] = data.get("reason") == "choose_switch"
         return _turn(card, data, keep, species)
     return card
+
+
+def _decided(card: dict, chosen: dict, preview: dict | None, keep: dict, species: Species) -> dict:
+    """The card of the turn about to be played; "before" is the card the turn itself starts from."""
+    action = chosen.get("action") or chosen
+    if not preview or any(k in action for k in (*_SKIP_ACTIONS, "forget")):
+        return {**card, "_keep": keep}
+    if keep.get("fell"):  # the preview is still the last turn's, and the game has reordered the party: slots name no one
+        preview = {**preview, "switch_ins": []}
+    into = None
+    if "switch" in action:  # who comes in, by name: the slots are not those of the battle's start
+        name = next((b.get("name") for b in preview.get("switch_ins") or [] if b.get("slot") == action["switch"]), None)
+        fits = [m.get("personality") for m in keep.get("party_start") or []
+                if name and (keep.get("names") or {}).get(str(m.get("personality"))) == name]
+        into = fits[0] if len(fits) == 1 else None
+    shown = _turn(card, {"action": action, "preview": preview, "active": into}, dict(keep), species)
+    return {**shown, "_keep": {**keep, "before": {k: v for k, v in card.items() if k != "_keep"}}}
 
 
 def _turn(card: dict, data: dict, keep: dict, species: Species) -> dict:
@@ -68,8 +96,14 @@ def _turn(card: dict, data: dict, keep: dict, species: Species) -> dict:
     was, sent = keep.get("active"), _last_named(data, keep, species)
     if any(k in action for k in _SKIP_ACTIONS) or (
             data.get("status") == "failed" and ("switch" in action or not data.get("hits"))):  # refused: nothing played
-        return {**card, "_keep": {**keep, "active": data.get("active") or was,
-                                  "out": keep.get("out") if sent is None else sent}}
+        keep = {**keep, "active": data.get("active") or was, "out": keep.get("out") if sent is None else sent}
+        after = data.get("preview_after") or {}
+        if "advance" in action and not card.get("ours") and not card.get("action") and (
+                after.get("hp") or after.get("seats")):  # the opening: show who came out, as a turn with no move
+            start = {"hp": after.get("hp"), "seats": after.get("seats"), "mine": {} if after.get("seats") else []}
+            card = _turn(card, {**data, "action": {}, "status": None, "hits": [], "preview": start},
+                         {**keep, "next": None}, species)
+        return {**card, "_keep": keep}
     nxt, keep["next"] = keep.get("next") or {}, None
     party = keep.get("party") or []
     preview = data.get("preview") or {}
@@ -263,6 +297,8 @@ def _ko_label(text: str | None) -> str | None:
 def _encounters(encs: dict, event: dict, species: Species) -> dict:
     encs, data = dict(encs), event["data"]
     if event["type"] == "encounter":
+        if data.get("verdict") == "area_used" and data.get("area_id") in encs:  # the mon that used the area stays
+            return encs
         name, icon = species(data.get("species"))
         encs[data.get("area_id")] = {"id": event.get("id"), "area": event.get("town") or data.get("area_name"), "species": name,
                                      "icon": icon, "outcome": "open", "nickname": None}
