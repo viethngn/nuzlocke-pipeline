@@ -5626,3 +5626,12 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the `turn` event is logged when the turn has played, a median of 16 s after the decision, so the numbers came late and a battle's last turn showed for about 0.1 s. In 4,529 of 4,529 logged pairs both events hold the same preview. A starter was named by its species until the party first changed. Most logged encounters are `area_used` and each one hid the area's catch.
 - **Cost if wrong / revisit when:** between turns the HP is that of the last decision until the next one. In doubles the decision can show the other of the two foes than its turn does, or our mon that is about to leave. After our faint, our mon is hidden until the replacement's turn. Over 79 local logs no singles decision showed another foe than its turn.
 - **Refs:** pipeline/ui/card.py
+
+### D-630 · 2026-12-26 · Two diagrams explain the project, in the README
+- **By:** user (asked for both diagrams and for them in the README)
+- **Scope:** general
+- **Decision:** `docs/diagrams/` holds a concept loop for non-tech readers and a nine-box architecture diagram, each as an HTML source and a PNG. The README opens with both PNGs.
+- **Why:** GitHub does not render an HTML file inside a README, so the README shows PNG exports. The concept is a loop at the user's choice.
+- **Alternatives:** SVG in the README (GitHub blocks the web fonts, so the text would change); a numbered-steps concept diagram.
+- **Cost if wrong / revisit when:** the PNGs go stale when the HTML or the system changes: export again. The architecture diagram merges parts to stay at nine boxes (the controller and operator are not drawn).
+- **Refs:** docs/diagrams/, README.md
