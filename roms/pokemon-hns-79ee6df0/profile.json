@@ -1521,6 +1521,17 @@
       "evidence": [
         "across a warp callback2 read 0x0819A011 -> 0x08196E51 -> 0x08153709 -> 0x081990D9 -> 0x0819A011; the first new function's literal pool (0x08196E50+0x40) holds the next two (CB2_DoChangeMap, CB2_LoadMap2) and gMain 0x03005BD8"
       ]
+    },
+    "item_use_row": {
+      "screen": "party_menu",
+      "texts": [
+        "Choose a POK\u00e9MON.",
+        "Choose POK\u00e9MON or CANCEL."
+      ],
+      "evidence": [
+        "SRC src/party_menu.c:2004, 6076-6105 at Release-v2.0.6 (Task_ReturnToChooseMonAfterText while the item is left); both texts in the ROM at 0x08D6F3D0 and 0x08D6F31C",
+        "live 2026-12-25 on a test run: counted Rare Candies stayed on the party screen, about 500 frames for each one after the first (1470 one by one); stops at a learn question and at the level cap seen"
+      ]
     }
   },
   "symbols": {

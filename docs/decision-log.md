@@ -5773,3 +5773,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** a scratch test outside `tests/` missed the throwaway run of `tests/conftest.py` and wrote 19 fake events into the run being played.
 - **Cost if wrong / revisit when:** a plain Python script that imports the server still sees the real run, and a test that opens a run folder by path can still write there.
 - **Refs:** pipeline/run/context.py, tests/test_run_context.py
+
+### D-638 · 2026-12-25 · Heart & Soul keeps the party screen open between counted uses
+- **By:** claude (live check on a test run, after the user's ruling in D-636)
+- **Scope:** rom:pokemon-hns-79ee6df0
+- **Decision:** `mechanics.item_use_row` is set for this ROM: after a use the party screen asks "Choose a POKéMON." or "Choose POKéMON or CANCEL." while the item is left.
+- **Why:** read in the engine source at the ROM's version and seen live: the second candy took about 500 frames, against about 1,470 one by one. A learn question stopped the row with the prompt open, the level cap stopped it in the overworld.
+- **Cost if wrong / revisit when:** seen with Rare Candy only. Using up the last one without a learn question, and healing items in a row, were not seen live; an unknown screen falls back to closing and reopening.
+- **Refs:** roms/pokemon-hns-79ee6df0/profile.json
