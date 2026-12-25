@@ -5781,3 +5781,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** read in the engine source at the ROM's version and seen live: the second candy took about 500 frames, against about 1,470 one by one. A learn question stopped the row with the prompt open, the level cap stopped it in the overworld.
 - **Cost if wrong / revisit when:** seen with Rare Candy only. Using up the last one without a learn question, and healing items in a row, were not seen live; an unknown screen falls back to closing and reopening.
 - **Refs:** roms/pokemon-hns-79ee6df0/profile.json
+
+### D-639 · 2026-12-25 · The Bug-Catching Contest uses the National Park's encounter, first wild Pokémon only
+- **By:** user
+- **Scope:** rom:pokemon-hns-79ee6df0
+- **Decision:** in the contest the first wild Pokémon met is the National Park's one chance, as in any area. No searching on for a better one, although the game suspends its own one-catch rule there (`IsNuzlockeCaptureSuspended`, src/nuzlocke.c).
+- **Why:** the user keeps the strict rule. "Meet several, keep one" was offered (10% for Scyther or Pinsir at each meeting) and turned down.
+- **Cost if wrong / revisit when:** the tools' area rule should already say this, but it was not checked that the contest map counts as the same area as the park. The Safari Zone, where the game suspends its rule too, is still to be ruled.
+- **Refs:** none
