@@ -279,6 +279,12 @@ _BLOCKED = {"north": _NORTH_BLOCKED, "south": _SOUTH_BLOCKED,
 _OPPOSITE = {"north": "south", "south": "north", "east": "west", "west": "east"}
 
 
+# Floor that does nothing to a walker crossing it, for a press held over several tiles. A list of what is allowed: an id
+# not here (a warp, forced movement, a one-way edge, a fork's own use of an unused slot) is never held over.
+PLAIN = frozenset({MB_NORMAL, MB_SHORT_GRASS, MB_NO_RUNNING, MB_MOUNTAIN_TOP, MB_PUDDLE, MB_SHALLOW_WATER, MB_SAND,
+                   MB_FOOTPRINTS, MB_REFLECTION_UNDER_BRIDGE})
+
+
 def is_water(mb: int) -> bool:
     """MetatileBehavior_IsSurfableWaterOrUnderwater."""
     return mb in _SURFABLE or mb in _SURFABLE_EXT

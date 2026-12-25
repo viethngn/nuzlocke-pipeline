@@ -12,26 +12,26 @@ from pipeline.world.mapdata import MapData, ObjectEvent, Warp
 from pipeline.world.world import World
 
 W, H = 8, 6
-GW = W + 15
 NO_SYMBOLS = Profile("t", "", "emerald", "")  # no gPlayerAvatar: surfing unknown, walk_to keeps its swim argument
 DELTA = {"Up": (0, -1), "Down": (0, 1), "Left": (-1, 0), "Right": (1, 0)}
 
 
-def make_world(behaviours=None, warps=(), cells=None):
-    grid = [0] * (GW * (H + 14))
+def make_world(behaviours=None, warps=(), cells=None, w=W, h=H):
+    gw = w + 15
+    grid = [0] * (gw * (h + 14))
     behs = {0: 0}
     # a warp event's tile is a door unless the test names it: the engine takes a warp only on a warp behaviour
     behaviours = {**{(w.x, w.y): B.MB_NON_ANIMATED_DOOR for w in warps}, **(behaviours or {})}
     for (x, y), v in behaviours.items():
-        grid[(y + 7) * GW + x + 7] = behs.setdefault(v, len(behs))
+        grid[(y + 7) * gw + x + 7] = behs.setdefault(v, len(behs))
     for (x, y), (coll, elev) in (cells or {}).items():
-        i = (y + 7) * GW + x + 7
+        i = (y + 7) * gw + x + 7
         grid[i] = (grid[i] & 0x3FF) | (coll << 10) | (elev << 12)
     table = bytearray(1024)
     for v, mt in behs.items():
         table[mt * 2] = v
-    md = MapData(0, W, H, bytes(table), bytes(1024), warps=list(warps))
-    return World(0, 0, W, H, grid, md, set())
+    md = MapData(0, w, h, bytes(table), bytes(1024), warps=list(warps))
+    return World(0, 0, w, h, grid, md, set())
 
 
 def mon(hp):

@@ -9,7 +9,7 @@ from pipeline.exec.fishing import FishingMixin
 from pipeline.exec.fly import FlyMixin
 from pipeline.exec.grind import GrindMixin
 from pipeline.exec.items import ItemsMixin
-from pipeline.exec.navigator import (_DIRS, DELTA, _FACINGS, RANGED_TYPES, beaten_unknown, _offmap_ok, double_walls, ledge_landing, plan_path, stairs_landing,
+from pipeline.exec.navigator import (_DIRS, DELTA, _FACINGS, RANGED_TYPES, STILL_TYPES, beaten_unknown, _offmap_ok, double_walls, ledge_landing, plan_path, stairs_landing,
                                      armed_values, live_triggers, map_var, sight_tiles, still_objects, trigger_runs, trigger_view)
 from pipeline.exec.mart import MartMixin
 from pipeline.exec.menus import START_MENU_HINT, mark_start_menu
@@ -17,6 +17,7 @@ from pipeline.exec.naming import NamingMixin
 from pipeline.exec.pc import PcMixin
 from pipeline.exec.result import GRASS_HINT, goal_result
 from pipeline.exec.save import SaveMixin
+from pipeline.exec.status import status_name
 from pipeline.exec.travel import TravelMixin, _template_objs
 from pipeline.nuzlocke.rules import NO_TRAINER_ITEMS
 from pipeline.rom.profile import Profile
@@ -39,9 +40,14 @@ MAP_SETTLE_FRAMES = 180
 LOCK_WAIT_FRAMES = 60
 # A ledge hop (32 frames) can still be landing when a press has landed a walk step.
 STEP_SETTLE_FRAMES = 20
-# One press per tile, held less than a run step (8 frames) and a turn in place (8): a press starts at most one step or
-# one turn whatever the run state (auto-run on or off, B held or not), so every per-tile check before it stays exact.
+# One press per tile (but see _stretch), held less than a run step (8 frames) and a turn in place (8): a press starts at
+# most one step or one turn whatever the run state (auto-run on or off, B held or not), so every per-tile check before
+# it stays exact.
 STEP_HOLD, STEP_RELEASE = 6, 3
+# Over plain floor one press is held for n tiles: (n - 1) run steps and a tap, so a runner lands on the n-th tile and a
+# walker or one who first turned lands short of it, never past it. RUN_STEP_FRAMES is the fastest a player on foot moves.
+RUN_STEP_FRAMES = 8
+MAX_STRETCH = 12          # tiles: a surprise is seen soon, and the hold (94 frames) stays under the client's MAX_HOLD
 # Without the avatar's tile-transition byte: wait after a press until a walk-speed step (16 frames) begun in it has landed.
 LAND_WAIT = 8
 LAND_POLL = 2
@@ -268,26 +274,27 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                              "source": f"the game's message {' '.join(text.split())!r} when the toggle key was last "
                                        "pressed (kept in this server's memory: a restart forgets it)"}
 
-    def _press(self, direction: str) -> None:
-        """One walking press, then wait for what it began to land (`_land`)."""
+    def _press(self, direction: str, tiles: int = 1) -> None:
+        """One walking press, held for at most `tiles` tiles (_stretch), then wait for what it began to land (`_land`)."""
         keys = (direction.capitalize(),)
         run = self._run_facts()
         if self.hold_run and run.get("kind") == "hold_b":
             keys += (run.get("key") or "B",)
-        self.client.press([KeyPress(keys=keys, hold=STEP_HOLD, release=STEP_RELEASE)])
-        self._land()
+        self.client.press([KeyPress(keys=keys, hold=(tiles - 1) * RUN_STEP_FRAMES + STEP_HOLD, release=STEP_RELEASE)])
+        # a tap starts its step at once; a walk step can begin on a long hold's last frame: wait for all of it
+        self._land(LAND_WAIT if tiles == 1 else TILE_FRAMES)
 
-    def _land(self) -> None:
+    def _land(self, wait: int = LAND_WAIT) -> None:
         """Wait until the step a press began has landed, so the next press is not lost in it: poll
         layouts.PlayerAvatar.tile_transition_off to 0 (`nuz discover --only run_state`), else a fixed wait. Not a run
         reading: on Seaglass both a run and a walk step land within the press (measured 5 and 8 busy frames)."""
         sym = (getattr(self.profile, "symbols", None) or {}).get("gPlayerAvatar")
         off = ((getattr(self.profile, "layouts", None) or {}).get("PlayerAvatar") or {}).get("tile_transition_off")
         if sym is None or off is None:
-            self.client.advance(LAND_WAIT)
+            self.client.advance(wait)
             return
         waited = 0
-        while waited < LAND_WAIT + 2 * LAND_POLL and self.client.read(sym.addr + off, 1)[0]:
+        while waited < wait + 2 * LAND_POLL and self.client.read(sym.addr + off, 1)[0]:
             self.client.advance(LAND_POLL)
             waited += LAND_POLL
 
@@ -958,6 +965,44 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 reason, hint = "egg_hatching", HATCH_STOP_HINT + self._hatch_tail()
         return status, reason, hint, settled
 
+    def _stretch(self, s: GameState, world: World, path: list[str], positions: list, i: int, special: set) -> int:
+        """How many tiles of the plan from positions[i] one held press may cover: a straight run of plain tiles, at most
+        MAX_STRETCH; 1 (a tap) when there is none. Plain, the tile he stands on too: on this map, B.PLAIN floor of one
+        elevation with no encounters, not in `special` (what trainers see, step triggers), and away from every object
+        that can move. No member is poisoned: field poison is checked for a faint after each tile."""
+        if any(status_name(m) in ("psn", "tox") for m in s.party):
+            return 1
+        el = world.tile(*positions[i])[2]
+        still = set(still_objects(world, s.objects).values())
+        templates = {t.local_id: t for t in world.map.objects}
+        movers = []         # (x, y, tiles kept clear around it)
+        for o in s.objects:
+            if o.is_follower or o.local_id in still:
+                continue
+            t = templates.get(o.local_id)
+            # _watchers judges a trainer that walks a known range from all of it; one that moves in an unknown way can
+            # walk a tile per two run steps of the hold, then see
+            roams = t is not None and t.trainer_type and t.movement_type not in RANGED_TYPES
+            movers.append((o.x, o.y, t.trainer_range + MAX_STRETCH // 2 if roams else 1))
+        live = {o.local_id for o in s.objects if not o.is_follower}
+        # such a trainer not loaded yet can load and walk during the hold (unless its flag hides it)
+        movers += [(t.x, t.y, t.trainer_range + MAX_STRETCH // 2) for t in world.map.objects
+                   if t.trainer_type and t.local_id not in live and t.movement_type not in RANGED_TYPES | STILL_TYPES
+                   and not (t.flag_id and s.flag(t.flag_id))]
+
+        def plain(p):
+            return (world.on_map(*p) and world.tile(*p)[1:] == (0, el) and el != 15 and world.behavior(*p) in B.PLAIN
+                    and world.encounter_kind(*p) is None and p not in special
+                    and all(abs(p[0] - x) + abs(p[1] - y) > r for x, y, r in movers))
+
+        dx, dy = DELTA[path[i]]
+        n = 0
+        while (n < MAX_STRETCH and i + n < len(path) and path[i + n] == path[i] and plain(positions[i + n])
+               and positions[i + n + 1] == (positions[i + n][0] + dx, positions[i + n][1] + dy)
+               and plain(positions[i + n + 1])):
+            n += 1
+        return max(1, n)
+
     def _encounter_why(self, s: GameState, confirm: bool, method: str) -> str | None:
         """encounter_check's text for a way over `method`'s tiles; an unreadable check is not safe: it stops unless
         confirmed."""
@@ -1081,11 +1126,13 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 out["repeated_stop"] = True
             return out
 
-        def after_press(prev: GameState, at_goal_press: bool, remaining: int):
+        def after_press(prev: GameState, at_goal_press: bool, remaining: int, tiles: int = 1):
             """Classify the state after a press. Returns a result dict, or None to continue."""
-            nonlocal s
+            nonlocal s, steps
             pm = (prev.map_group, prev.map_num)
             s = self._await(pm)
+            if tiles > 1 and (s.map_group, s.map_num) == pm:      # a held press counts every tile it moved him
+                steps += max(0, min(tiles, abs(s.x - prev.x) + abs(s.y - prev.y)) - 1)
             if _fainted(prev, s):
                 return res("interrupted", "fainted", s)
             if (s.map_group, s.map_num) == pm and s.mode == "overworld" and (s.x, s.y) in warp_tiles:
@@ -1155,6 +1202,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         if isinstance(gr, str):
             return res("failed", "gates_unread", s, gr)
         room, orient = gr or (None, None)
+        # a same-map warp is told by where a press lands him, which a longer press would blur
+        may_hold = not room and not under and goal_landing is None and self._on_foot()
+        held_at = None      # the tile a held press did not move him from: taps there, which alone may record a bump
         gate_plan: list = []
         here_map = f"{s.map_group}.{s.map_num}"
 
@@ -1287,6 +1337,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 at_risk.update({t: why for t, why in self._wild_triggers(s).items() if t in positions[1:]})
             i = 0
             replan = False
+            fresh = watchers
             while i < len(path):
                 if steps >= max_steps:
                     return res("interrupted", "step_budget", s)
@@ -1306,6 +1357,11 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                             not fight_trainers and now_sight & rest != sight & rest):
                         replan = True
                         break
+                n = 1
+                if may_hold and (s.x, s.y) != held_at:
+                    n = min(max_steps - steps, self._stretch(s, world, path, positions, i,
+                                                             set(recs).union(*(w["tiles"] for w in fresh))))
+                    last = max(last, i + n)
                 chain = positions[i + 1:last + 1]
                 nxt = next((p for p in chain if p in walls or (not fight_trainers and p in sight)), chain[0])
                 if nxt in walls or (not fight_trainers and nxt in sight):
@@ -1325,9 +1381,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                     return res("interrupted", "encounter_at_risk", s, at_risk[risky])
                 prev = s
                 d = path[i]
-                self._press(d)
+                self._press(d, n)
                 steps += 1
-                r = after_press(prev, False, len(path) - i)
+                r = after_press(prev, False, len(path) - i, n)
                 got = read_gates(prev) if room else None
                 if r is not None:
                     if gates_turned:
@@ -1344,10 +1400,11 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                                        f"the rotating gates read {list(got)} where the plan expected {list(want)}")
                                    + ": the walk stopped; nothing more pressed")
                     orient = got
-                if ahead is None and here != (prev.x, prev.y) and here in positions[last + 1:]:
+                far = n > 1 and abs(here[0] - prev.x) + abs(here[1] - prev.y) > n       # on the plan or off it
+                if ahead is None and here != (prev.x, prev.y) and (far or here in positions[last + 1:]):
                     # never on a planned press: those tiles were crossed unchecked for trainer sight and encounters
                     return res("interrupted", "overshot", s,
-                               f"one press moved you from {(prev.x, prev.y)} to {here}, past {positions[i + 1]}: the "
+                               f"one press moved you from {(prev.x, prev.y)} to {here}, past {positions[last]}: the "
                                "tiles in between were not checked before; look, then call again to go on")
                 if ahead is not None:
                     i = ahead
@@ -1358,6 +1415,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                     if here in costly and regrid():      # a switch may have opened or closed barriers: plan anew
                         replan = True
                         break
+                    continue
+                if n > 1 and here == (prev.x, prev.y):
+                    held_at = here
                     continue
                 # off the way after a press onto (or from) a tile whose script can move the player: stop, never press
                 # that step again (a push-back would repeat). A first press that may only have turned him is retried.

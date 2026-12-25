@@ -18,6 +18,7 @@ from pipeline.exec.result import goal_result
 from pipeline.exec.travel import PLACE_RE, STALE_HINT, _norm, door_stop_hint, match_towns, said_for, trip_stop, \
     wild_kw
 from pipeline.rom import profile as profile_io
+from pipeline.rom.discover.field_menus import FLAG_ON_FOOT, FLAGS_NOT_WALKING
 from pipeline.rom.extract.encounters import real_tables
 from pipeline.exec.status import StatusMixin, status_name, status_word
 from pipeline.world import behaviors as B
@@ -70,6 +71,16 @@ class FieldMixin(StatusMixin):
             return None
         lay = self.profile.layouts.get("PlayerAvatar") or {}
         return bool(self.client.read(sym.addr + lay.get("flags_off", 0), 1)[0] & lay.get("surf_bit", SURFING_FLAG))
+
+    def _on_foot(self) -> bool:
+        """gPlayerAvatar.flags reads on foot and no bike, surfing or underwater bit (0x21 measured walking by `nuz
+        discover`, the evidence every profile with the symbol has); False when the profile has no such symbol."""
+        sym = self.profile.symbols.get("gPlayerAvatar")
+        if sym is None:
+            return False
+        lay = self.profile.layouts.get("PlayerAvatar") or {}
+        flags = self.client.read(sym.addr + lay.get("flags_off", 0), 1)[0]
+        return flags & (FLAG_ON_FOOT | FLAGS_NOT_WALKING) == FLAG_ON_FOOT
 
     def _is_underwater(self, state, world) -> tuple[bool, bool]:
         """(underwater, by the map type): gPlayerAvatar.flags' underwater bit when the profile names it
