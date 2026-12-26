@@ -69,3 +69,20 @@ def test_a_surf_gate_follows_the_rule_the_rom_uses():
     assert not gv(None, True, False).check(SURF)[0] and gv(None, True, True).check(SURF) == (True, None)
     # the badge is the profile's
     assert gv("hm_in_bag", True, True, {**GEN3, "Surf": 6}).check(SURF) == (False, "Surf needs badge 6 (you have 1)")
+
+
+def test_field_move_table_and_the_unlocks_say_the_same_why(monkeypatch):
+    from pipeline.rom.field_moves import field_move_table, find_field_move_unlocks
+    from tests.test_menus import FIELD_MOVE_IDS, LOOK_ALIKE, fake_tables, field_move_info, info_rom
+    t, one = fake_tables(monkeypatch), field_move_info()
+    zero = "0 gFieldMoveInfo candidate(s) holding " + ", ".join(field_move_badges(None)) + " once each"
+    cases = [((one,), 0x3000, FIELD_MOVE_IDS, "gFieldMoveInfo at 0x08003000, 14 entries"),
+             ((LOOK_ALIKE + one,), 0x3000, [1, *FIELD_MOVE_IDS], "gFieldMoveInfo at 0x08003000, 15 entries"),
+             ((one, one), None, [], zero.replace("0 ", "2 ", 1)), ((one[12:],), None, [], zero)]
+    for blobs, at, ids, why in cases:
+        rom = info_rom(*blobs)
+        o, run, said = field_move_table(rom, t)
+        assert (o, [m for _, m in run], said) == (at, ids, why)
+        assert find_field_move_unlocks(rom, t, []) == ({}, why)      # the functions are empty: no badge is claimed
+    assert run == () and find_field_move_unlocks(info_rom(one), fake_tables(monkeypatch, layout=False), []) == (
+        {}, "the layout has no field_move_info")

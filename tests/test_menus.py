@@ -384,6 +384,107 @@ def test_field_move_entry_past_the_table_keeps_the_submenu_recognised():
     assert e.value.reason == "menu_desync"
 
 
+FIELD_MOVE_IDS = [15, 148, 249, 70, 57, 19, 291, 127, 100, 91, 290, 208, 135, 230]
+FIELD_MOVE_NAMES = ["Cut", "Flash", "Rock Smash", "Strength", "Surf", "Fly", "Dive", "Waterfall", "Teleport", "Dig",
+                    "Secret Power", "Milk Drink", "Soft-Boiled", "Sweet Scent"]
+UNNAMED = "<field move>"
+
+
+def field_move_info(ids=FIELD_MOVE_IDS) -> bytes:
+    """gFieldMoveInfo entries (expansion 1.15.2, 12 bytes): two Thumb ROM pointers, the move id, a party message id."""
+    return b"".join(struct.pack("<IIHH", ROM_BASE + 0x201 + 4 * i, ROM_BASE + 0x301 + 4 * i, m, i)
+                    for i, m in enumerate(ids))
+
+
+def info_rom(*blobs, at=0x3000) -> RomImage:
+    """make_rom with each blob from ``at`` on, 0x200 apart."""
+    data = bytearray(make_rom().bytes_at(ROM_BASE, 0x4000))
+    for i, b in enumerate(blobs):
+        data[at + 0x200 * i:at + 0x200 * i + len(b)] = b
+    return RomImage.from_bytes(bytes(data))
+
+
+def fake_tables(monkeypatch, layout=True):
+    """RomTables with only the field moves (and Defog 432); ``layout`` False: an engine without field_move_info."""
+    from pipeline.rom import tables
+    names = {**dict(zip(FIELD_MOVE_IDS, FIELD_MOVE_NAMES)), 432: "Defog"}
+    ids = {n: i for i, n in names.items()}
+    L = {"field_move_info": {"size": 12, "is_unlocked_func": 4, "move": 8, "count": 14}} if layout else {}
+    t = NS(_L=L, move=lambda m: NS(name=names[m]), move_id=ids.get)
+    monkeypatch.setattr(tables, "RomTables", lambda rom, p: t)
+    return t
+
+
+def field_names(rom, n=16):
+    d = MenuDriver(None, make_profile(), rom)
+    return [d._field_move(k) for k in range(n)]
+
+
+def test_field_moves_are_named_by_index_from_gfieldmoveinfo(monkeypatch):
+    fake_tables(monkeypatch)
+    assert field_names(info_rom(field_move_info())) == FIELD_MOVE_NAMES + [UNNAMED] * 2      # past the table: unnamed
+    # a hack's own order is followed, and a move it appended is named too
+    ids = FIELD_MOVE_IDS[:1] + FIELD_MOVE_IDS[:0:-1] + [432]
+    assert field_names(info_rom(field_move_info(ids))) == ["Cut"] + FIELD_MOVE_NAMES[:0:-1] + ["Defog", UNNAMED]
+
+
+def test_the_first_field_move_id_is_the_submenu_tables_length(monkeypatch):
+    fake_tables(monkeypatch)
+    g = Game()
+    for key in ("Start", "Up", "Up", "Up", "A", "A"):
+        g.press([NS(keys=(key,))])
+    d = MenuDriver(g, make_profile(), info_rom(field_move_info()))
+    first = d.table_len(ROM_BASE + SUB_TBL)
+    assert first == len(SUB_TEXTS)
+    g.sub_ids = [0, first, first + 5, first + 13, first + 14, 6]
+    g.sync()
+    assert d.entries("party_submenu") == ["SUMMARY", "Cut", "Fly", "Sweet Scent", UNNAMED, "CANCEL"]
+
+
+LOOK_ALIKE = field_move_info([148])[:8] + struct.pack("<HH", 1, 0)
+
+
+@pytest.mark.parametrize("blobs", [
+    (LOOK_ALIKE + field_move_info(),),                                       # every index would be one off
+    (field_move_info(), field_move_info()),                                  # which one the game uses is unknown
+    (field_move_info(FIELD_MOVE_IDS[:-1]),),                                 # shorter than the layout's count
+    (field_move_info()[:36] + bytes(12) + field_move_info()[48:],),          # a hole splits the table
+    (field_move_info([148, 15] + FIELD_MOVE_IDS[2:]),),                      # Cut is not entry 0
+    (field_move_info() + LOOK_ALIKE[:8] + struct.pack("<HH", 0xFFFF, 0),),   # an entry after it with no such move
+    (),
+], ids=["look_alike_before", "two_tables", "short", "hole", "cut_not_first", "bad_move_after", "none"])
+def test_a_doubtful_gfieldmoveinfo_names_nothing(monkeypatch, blobs):
+    fake_tables(monkeypatch)
+    assert field_names(info_rom(*blobs)) == [UNNAMED] * 16
+
+
+def test_the_old_field_move_list_is_read_as_before(monkeypatch):
+    from pipeline.exec.menus import FIELD_MOVES
+    fake_tables(monkeypatch, layout=False)
+    assert field_names(info_rom(FIELD_MOVES)) == FIELD_MOVE_NAMES + [UNNAMED] * 2
+    assert field_names(info_rom(FIELD_MOVES, FIELD_MOVES)) == [UNNAMED] * 16         # twice: not taken
+    assert field_names(info_rom(FIELD_MOVES, at=0x3001)) == [UNNAMED] * 16           # not aligned: not that array
+    assert field_names(info_rom(field_move_info())) == [UNNAMED] * 16                # no layout for the new table
+    # the old list twice does not stop a 1.15.2 ROM's own table from being read
+    fake_tables(monkeypatch)
+    assert field_names(info_rom(FIELD_MOVES, FIELD_MOVES, field_move_info())) == FIELD_MOVE_NAMES + [UNNAMED] * 2
+
+
+def test_field_moves_named_on_the_real_1_15_rom():
+    from pathlib import Path
+
+    from pipeline.rom.profile import load_profile
+    path = Path(__file__).resolve().parents[1] / "roms/pokemon-hns-79ee6df0/rom/Pokémon Heart and Soul (v2.0.6).gba"
+    if not path.exists():
+        pytest.skip("H&S ROM not present")
+    p, rom = load_profile("pokemon-hns-79ee6df0"), RomImage(path)
+    d = MenuDriver(None, p, rom)
+    assert [d._field_move(k) for k in range(16)] == FIELD_MOVE_NAMES + [UNNAMED] * 2
+    # MENU_FIELD_MOVES as the game's own code has it: `subs r4, #34` beside its gFieldMoveInfo load
+    first = d.table_len(p.layouts["FieldMenus"]["party_submenu_items_table"])
+    assert first == 34 and rom.bytes_at(0x081A47D4, 2) == bytes((first, 0x3C))
+
+
 def test_party_submenu_read_through_the_heap_pointer_in_a_center():
     """tides-04 item 95, measured live in the Rustboro Pokémon Center: sPartyMenuInternal read 0x0201DA9C (not the
     field's 0x0201D820); pointer+15 held the six ids on screen while the fixed address 0x0201D82F held [2, 0, 0, 0, 0, 3]."""

@@ -83,21 +83,19 @@ def find_field_moves(scripts: list[dict], unlocks: dict[str, dict] | None = None
     return out
 
 
-def find_field_move_unlocks(rom, tables, badge_flags: list[int]) -> tuple[dict[str, dict], str]:
-    """1.15.2 on: ({move: {badge, evidence}}, why) from gFieldMoveInfo (include/field_move.h: fieldMoveFunc,
-    isUnlockedFunc, moveID; the layout's `field_move_info`). The table is the one run of entries with two Thumb ROM
-    pointers and a move id holding each base field move once; each isUnlockedFunc must decode to one call with a badge
-    flag in r0 (FlagGet(FLAG_BADGEnn_GET), hns src/field_move.c). ({}, why) when the table is not found; a move whose
-    function does not decode is left out (it keeps the base reference)."""
+def field_move_table(rom, tables) -> tuple[int | None, tuple[tuple[int, int], ...], str]:
+    """1.15.2 on: (ROM offset, ((isUnlockedFunc, move id), ...) in table order, why) of gFieldMoveInfo
+    (include/field_move.h: fieldMoveFunc, isUnlockedFunc, moveID; the layout's `field_move_info`): the one run of
+    entries with two Thumb ROM pointers and a move id holding each base field move once. (None, (), why) when it is
+    not found. The run may take in a look-alike entry at either end: a caller that indexes it checks its start."""
     import re
     import struct
 
-    from pipeline.rom.extract.items import _r0_calls
     from pipeline.world.rom_image import ROM_BASE
     L = (getattr(tables, "_L", None) or {}).get("field_move_info")
     if not L:
-        return {}, "the layout has no field_move_info"
-    size, fn_off, mv_off = L["size"], L["is_unlocked_func"], L["move"]
+        return None, (), "the layout has no field_move_info"
+    size, mv_off = L["size"], L["move"]
     names = {m: tables.move_id(m) for m in _base()["badges"]}
     want = {i: m for m, i in names.items() if i is not None}
     data = rom.bytes_at(ROM_BASE, len(rom))
@@ -123,8 +121,21 @@ def find_field_move_unlocks(rom, tables, badge_flags: list[int]) -> tuple[dict[s
         if sorted(mv for _, mv in run if mv in want) == sorted(want):
             tables_found.add((o, tuple(run)))
     if len(tables_found) != 1:
-        return {}, f"{len(tables_found)} gFieldMoveInfo candidate(s) holding {', '.join(names)} once each"
+        return None, (), f"{len(tables_found)} gFieldMoveInfo candidate(s) holding {', '.join(names)} once each"
     o, run = next(iter(tables_found))
+    return o, run, f"gFieldMoveInfo at 0x{ROM_BASE + o:08X}, {len(run)} entries"
+
+
+def find_field_move_unlocks(rom, tables, badge_flags: list[int]) -> tuple[dict[str, dict], str]:
+    """1.15.2 on: ({move: {badge, evidence}}, why) from gFieldMoveInfo (field_move_table). Each isUnlockedFunc must
+    decode to one call with a badge flag in r0 (FlagGet(FLAG_BADGEnn_GET), hns src/field_move.c). ({}, why) when the
+    table is not found; a move whose function does not decode is left out (it keeps the base reference)."""
+    from pipeline.rom.extract.items import _r0_calls
+    from pipeline.world.rom_image import ROM_BASE
+    o, run, why = field_move_table(rom, tables)
+    if o is None:
+        return {}, why
+    want = {tables.move_id(m): m for m in _base()["badges"]}
     badge_of = {f: i + 1 for i, f in enumerate(badge_flags)}
     out = {}
     for fn, mv in run:
@@ -134,4 +145,4 @@ def find_field_move_unlocks(rom, tables, badge_flags: list[int]) -> tuple[dict[s
         if len(calls) == 1 and calls[0][0] in badge_of:
             out[want[mv]] = {"badge": badge_of[calls[0][0]],
                              "evidence": f"{where} = FlagGet(0x{calls[0][0]:03X}) = badge {badge_of[calls[0][0]]}"}
-    return out, f"gFieldMoveInfo at 0x{ROM_BASE + o:08X}, {len(run)} entries"
+    return out, why

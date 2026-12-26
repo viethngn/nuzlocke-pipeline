@@ -181,19 +181,27 @@ class MenuDriver:
         return texts
 
     def _field_move(self, k: int) -> str:
-        # the move sFieldMoves[k] names when the ROM holds that table once, unchanged (found by content); else unnamed
+        # the move sFieldMoves[k] names when the ROM holds that table once, unchanged (found by content), or, from
+        # expansion 1.15.2 on, gFieldMoveInfo[k]; else unnamed
         if self._field_names is None:
             self._field_names = []
             if self._rom_data is None:
                 self._rom_data = self.rom.bytes_at(ROM_BASE, len(self.rom))
             at = self._rom_data.find(FIELD_MOVES)
-            if at >= 0 and at % 2 == 0 and self._rom_data.find(FIELD_MOVES, at + 1) < 0:
-                from pipeline.rom.tables import RomTables
+            from pipeline.rom.tables import RomTables
+            try:
                 t = RomTables(self.rom, self.p)
-                try:
-                    self._field_names = [t.move(m).name for m in struct.unpack_from("<14H", FIELD_MOVES)]
-                except Exception:  # noqa: BLE001 - no move table in the profile: the entries stay unnamed
-                    pass
+                if at >= 0 and at % 2 == 0 and self._rom_data.find(FIELD_MOVES, at + 1) < 0:
+                    ids = struct.unpack_from("<14H", FIELD_MOVES)
+                else:
+                    from pipeline.rom.field_moves import field_move_table
+                    ids = [m for _, m in field_move_table(self.rom, t)[1]]
+                    # Cut is entry 0 (FIELD_MOVE_CUT); a run starting otherwise took in a look-alike: every k shifted
+                    if ids and (ids[0] != t.move_id("Cut") or len(ids) < t._L["field_move_info"]["count"]):
+                        ids = []
+                self._field_names = [t.move(m).name for m in ids]
+            except Exception:  # noqa: BLE001 - no move table in the profile: the entries stay unnamed
+                pass
         return self._field_names[k] if k < len(self._field_names) else "<field move>"
 
     def _actions_addr(self, kind: str) -> int:

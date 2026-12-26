@@ -187,7 +187,8 @@ TOPICS: dict[str, dict] = {
                              "[] with `items_note` when this run's trainers use none; "
                              "\"unknown\" without its trainer data). `at`: a list of {map, map_name, x, y} where the "
                              "boss stands (empty, with `at_unknown: true`, when the data has none). Also `maps`, "
-                             "`segment`, `cap`, `kind`, `class`. `notes`: the ROM wiki lines of the boss's areas that"
+                             "`segment`, `cap` (this boss's own segment cap), `kind`, `class`. `level_cap`, once at the "
+                             "top: the cap in force now (null with `unknown` or `level_cap_lifted`, as in `team`). `notes`: the ROM wiki lines of the boss's areas that"
                              " name it (its name as written or in capitals, or its id in a note's topic), as "
                              "area_info's `notes` (`notes_left_out`). An id gives that one sheet. A name gives its "
                              "upcoming fight: the entries of that name with the same segment and the same maps, the "
@@ -243,7 +244,7 @@ TOPICS: dict[str, dict] = {
                 "next_boss": "Without readable badges it returns {error} with `unknown`; past the last badge, when "
                              "the log cannot tell which league boss is next, {error, did_you_mean}; `assumed_badges: "
                              "0` without a run. `boss` is the segment boss's fight as boss_info gives it by name: "
-                             "flat for one sheet, `sheets` for several."}},
+                             "flat for one sheet, `sheets` for several, without `level_cap`: the top `cap` is the one in force."}},
     "rules": {"question": "What do the Nuzlocke rules allow?",
               "tools": {"area_info": "whether the area's encounter is used and what counts as a dupe",
                         "catch": "refuses throws the rules block (see its `rules` block)",

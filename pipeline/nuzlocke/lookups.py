@@ -860,7 +860,15 @@ def _upcoming_fight(ex, ledger, state, hits, rules=None) -> dict:
 
 
 def boss_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, name_or_id=None) -> dict:
-    """A boss by exact id (that one sheet) or by name: every sheet of the name's upcoming fight (D-289)."""
+    """A boss by exact id (that one sheet) or by name: every sheet of the name's upcoming fight (D-289). `cap` is the
+    boss's own segment cap, `level_cap` the one in force."""
+    out = _boss_info(ex, ledger, state, rules, name_or_id)
+    if "error" not in out:
+        _put_cap(out, _cap(ex, ledger, state, rules), rules, state, ex, ledger)
+    return out
+
+
+def _boss_info(ex, ledger, state, rules, name_or_id) -> dict:
     bosses = ex.bosses
     by_id = {b["id"]: b for b in bosses}
     name_or_id = name_or_id if name_or_id in by_id else ex.old_ids.get(name_or_id, name_or_id)

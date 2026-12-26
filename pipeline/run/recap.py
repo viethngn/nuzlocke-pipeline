@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 from pipeline.nuzlocke import lookups
 from pipeline.nuzlocke.ledger import RunLedger
@@ -70,7 +71,10 @@ def recap(run_dir: Path, ex: lookups.Extracted, ledger: RunLedger, narrations: i
     for e in reversed(notes):
         if e["data"].get("topic"):
             newest.setdefault(e["data"]["topic"], e)
-    nb = lookups.next_boss(ex, ledger, None, load_rules(run_dir))
+    # the owned badge numbers (a free gym order, D-539), only while state.json is level with the log's count
+    owned = (st or {}).get("badge_numbers")
+    owned = SimpleNamespace(badges=owned) if isinstance(owned, list) and len(owned) == ledger.badges else None
+    nb = lookups.next_boss(ex, ledger, owned, load_rules(run_dir))
     boss = nb.get("boss")
     won = [t for _, t, o, _ in ledger.trainer_battles if o == "won"]
     names = [t for t in won if t]

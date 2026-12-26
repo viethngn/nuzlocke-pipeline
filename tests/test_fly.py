@@ -308,6 +308,38 @@ def test_fly_not_listed_for_an_untaught_user_refuses_and_closes_the_menus():
     assert g.screen == "over" and g.keys == []
 
 
+def info_named(ex, monkeypatch, *blobs):
+    """A 1.15.2 ROM: no sFieldMoves, the entries named from gFieldMoveInfo."""
+    from tests.test_menus import fake_tables, field_move_info, info_rom
+    fake_tables(monkeypatch)
+    ex.rom = info_rom(*(blobs or (field_move_info(),)))
+
+
+@pytest.mark.parametrize("sub", [(0, 12, 8, 1, 3, 6), (0, 8, 12, 1, 3, 6)])       # FLY, FLASH in either order
+def test_an_untaught_user_on_1_15_picks_fly_and_never_flash(monkeypatch, sub):
+    g, ex = untaught(sub)
+    info_named(ex, monkeypatch)
+    r = ex.fly("Rustboro City")
+    assert r["reason"] == "flew" and r["user"] == "M1" and g.map == (0, 3) and g.bad == [], r
+
+
+def test_fly_not_offered_on_1_15_chooses_nothing_and_closes_the_menus(monkeypatch):
+    g, ex = untaught((0, 8, 1, 3, 6))                                             # Flash only
+    info_named(ex, monkeypatch)
+    r = ex.fly("Rustboro City")
+    assert r["status"] == "failed" and r["reason"] == "fly_not_learned" and "Flash" in r["hint"], r
+    assert g.screen == "over" and g.bad == [] and g.keys == [] and "sub" not in [s for k, s in g.log if k == "A"]
+
+
+def test_fly_with_a_doubtful_1_15_table_chooses_nothing_and_closes_the_menus(monkeypatch):
+    from tests.test_menus import LOOK_ALIKE, field_move_info
+    g, ex = untaught((0, 12, 8, 1, 3, 6))
+    info_named(ex, monkeypatch, LOOK_ALIKE + field_move_info())
+    r = ex.fly("Rustboro City")
+    assert r["status"] == "failed" and r["reason"] == "entry_not_found" and "<field move>" in r["hint"], r
+    assert g.screen == "over" and g.bad == [] and g.keys == [] and "sub" not in [s for k, s in g.log if k == "A"]
+
+
 def test_knowers_come_before_compatible_ones():
     r = fly_exec(FlyGame(), learnsets={"1": LS["2"]}).fly("Rustboro City")   # M0 can learn Fly, M1 knows it
     assert r["reason"] == "flew" and r["user"] == "M1", r

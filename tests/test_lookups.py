@@ -233,7 +233,7 @@ def test_boss_info_rival_lists_every_variant_with_its_tags(ex):
     for name in ("May", "Brendan"):
         every = L.boss_info(ex, name_or_id=name)
         out = L.boss_info(ex, led, None, Rules(), name_or_id=name)
-        assert out == every and "variants_left_out" not in out      # the run's starter picks nothing
+        assert out == {**every, "level_cap": 15} and "variants_left_out" not in out      # the run's starter picks nothing
         # D-289: the upcoming fight is Route 103 (the Rustboro fight of the same segment is another fight)
         assert {m["for_starter"] for m in out["sheets"]} == {"Mudkip", "Treecko", "Torchic"}   # not the run's alone
         assert all(m["maps"] == ["Route 103"] and m["team_note"] == L.TEAM_NOTE for m in out["sheets"])
@@ -910,3 +910,88 @@ def test_area_info_names_a_rom_s_method_note():
     assert rs and all("Headbutt" in m["rom_note"] for m in rs)
     assert all("rom_note" not in m for g in hns["by_map"] for k, m in g["methods"].items() if k != "rock_smash")
     assert L.Extracted(root / "seaglass-3.0-b9f4d332/extracted").method_notes == {}
+
+
+# -- boss_info's `level_cap`: the cap in force beside the boss's own `cap` (D-539) ----------------------------------
+def _free_order_rom(tmp_path):
+    import json
+    kinds = ["badge"] * 8 + ["elite_four", "champion"]
+    segs = [{"id": f"seg-{n}", "kind": k, "cap": 10 * n, "boss": f"b-{n}", **({"badge": n} if n < 9 else {})}
+            for n, k in enumerate(kinds, 1)]
+    team = [{"species": 1, "species_name": "Treecko", "level": 5}]
+    boss = lambda i, name, n: {"id": i, "trainer": n, "name": name, "class_name": "Boss", "kind": kinds[n - 1],  # noqa: E731
+                               "segment": f"seg-{n}", "cap": 10 * n, "maps": [], "team": team}
+    files = {"species": {"1": {"name": "Treecko"}},
+             "trainers": [{"id": i, "name": n, "party": team} for i, n in ((99, "Ed"), (100, "Twin"), (101, "Twin"))],
+             "bosses": {"segments": segs, "bosses": [boss(f"b-{n}", f"Name{n}", n) for n in range(1, 11)]
+                        + [boss("kai-1", "Kai", 6), boss("kai-2", "Kai", 6)]}}
+    for k, v in files.items():
+        (tmp_path / f"{k}.json").write_text(json.dumps(v))
+    return L.Extracted(tmp_path)
+
+
+def _with_badges(n):
+    led = RunLedger()
+    led.badges = n
+    return led
+
+
+FREE = NS(badges=[1, 2, 3, 4, 7])        # the 7th leader beaten 5th: the count alone gives leader 6's cap, 60
+
+
+@pytest.mark.parametrize("q, own", [("b-6", 60), ("B 6", 60), ("Name6", 60), ("b-1", 10), ("Ed", None)])
+def test_boss_info_gives_the_bosss_own_cap_and_the_one_in_force(tmp_path, q, own):
+    out = L.boss_info(_free_order_rom(tmp_path), _with_badges(5), FREE, Rules(), name_or_id=q)
+    assert (out["cap"], out["level_cap"]) == (own, 50) and "unknown" not in out
+
+
+def test_boss_info_sheets_and_a_beaten_name_carry_level_cap_once_at_the_top(tmp_path):
+    ex, led = _free_order_rom(tmp_path), _with_badges(5)
+    out = L.boss_info(ex, led, FREE, Rules(), name_or_id="Kai")
+    assert out["level_cap"] == 50 and [(s["cap"], "level_cap" in s) for s in out["sheets"]] == [(60, False)] * 2
+    led.trainer_battles = [(4, "BOSS NAME1", "won", None)]
+    gone = L.boss_info(ex, led, FREE, Rules(), name_or_id="Name1")
+    assert "behind" in gone["note"] and gone["level_cap"] == 50
+
+
+def test_boss_info_level_cap_without_the_badge_numbers(tmp_path):
+    ex, led = _free_order_rom(tmp_path), _with_badges(5)
+    assert L.boss_info(ex, led, None, Rules(), name_or_id="b-1")["level_cap"] == 60        # no emulator: the count's
+    out = L.boss_info(ex, led, NS(badges=None), Rules(), name_or_id="b-1")                 # unreadable: said, no guess
+    assert (out["cap"], out["level_cap"], out["unknown"]) == (10, None, ["level_cap"])
+
+
+@pytest.mark.parametrize("q", ["Twin", "Nobody", "Name", "", None])
+def test_boss_info_errors_carry_no_level_cap(tmp_path, q):
+    out = L.boss_info(_free_order_rom(tmp_path), _with_badges(5), FREE, Rules(), name_or_id=q)
+    assert "error" in out and not {"level_cap", "level_cap_lifted", "unknown"} & set(out)
+
+
+def test_boss_info_has_no_level_cap_with_the_rule_off_or_without_a_run(tmp_path):
+    ex, off = _free_order_rom(tmp_path), Rules.from_dict({"level_cap": {"enabled": False}})
+    for out in (L.boss_info(ex, _with_badges(5), FREE, off, name_or_id="b-6"), L.boss_info(ex, name_or_id="b-6")):
+        assert out["cap"] == 60 and not {"level_cap", "level_cap_lifted", "unknown"} & set(out)
+
+
+def test_boss_info_level_cap_is_null_and_lifted_in_the_league(tmp_path):
+    ex, led, champ = _free_order_rom(tmp_path), _with_badges(8), Rules(league_cap="champion")
+    st = NS(badges=list(range(1, 9)))
+    assert L.boss_info(ex, led, st, champ, name_or_id="b-9")["level_cap"] == 100       # before it: the Champion's
+    led.trainer_begun = [{"badges": 8, "trainer": "BOSS NAME9", "outcome": None}]
+    for s in (st, None, NS(badges=None)):
+        out = L.boss_info(ex, led, s, champ, name_or_id="b-9")
+        assert (out["cap"], out["level_cap"], out["level_cap_lifted"]) == (90, None, L.LIFTED) and "unknown" not in out
+
+
+def test_next_boss_and_vs_party_keep_their_views(tmp_path, monkeypatch):
+    from pipeline import mcp_server as M
+    ex, led = _free_order_rom(tmp_path), _with_badges(5)
+    nb = L.next_boss(ex, led, FREE, Rules())
+    assert (nb["cap"], nb["boss"]["id"]) == (50, "b-5") and "level_cap" not in nb and "level_cap" not in nb["boss"]
+    monkeypatch.setattr(M, "_lookup_env", lambda *a: (ex, led, FREE, Rules(), None, None, None))
+    monkeypatch.setattr(M, "_vs_party", lambda *views: [{"matchup": v["id"]} for v in views])
+    out = M.boss_info("Kai", vs_party=True)
+    assert out["level_cap"] == 50 and [s["matchup"] for s in out["sheets"]] == ["kai-1", "kai-2"]
+    assert not any("level_cap" in s for s in out["sheets"])
+    one = M.boss_info("b-6", vs_party=True)
+    assert (one["cap"], one["level_cap"], one["matchup"]) == (60, 50, "b-6")

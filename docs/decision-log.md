@@ -5821,3 +5821,19 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** on Heart & Soul the page "Reflect wore off" was not read, so Reflect of turn 5 was still counted on turn 17 and foe physical damage showed at about half: a likely KO read as 60 to 72%.
 - **Cost if wrong / revisit when:** our own Light Clay screen counts as over for its last 3 turns. While a foe's screen is in doubt our damage shows low, which matters when a wild Pokemon must not be KO'd; the note says so. The missed pages remain: reading the side timers from RAM would be the lasting cure, but their addresses need live verification. No live check yet.
 - **Refs:** pipeline/battle/field.py, pipeline/battle/conditions.py, pipeline/battle/preview.py, pipeline/battle/actor.py, tests/test_field_tracker.py, tests/test_conditions_preview.py, tests/test_preview_doubles.py
+
+### D-644 · 2026-12-27 · The party submenu's field moves are named from gFieldMoveInfo on 1.15.2
+- **By:** claude (seen live on Heart & Soul, fix agreed by the user)
+- **Scope:** general; expansion 1.15.2 on
+- **Decision:** when the old sFieldMoves list is not in the ROM once, unchanged, the menu reader names field-move entries from gFieldMoveInfo, by the entry's index. The run found must start with Cut and hold at least the layout's `count` entries; otherwise the entries stay `<field move>`. `fly` needed no change: it already takes an entry named Fly.
+- **Why:** this game lists an HM move for a Pokémon that can learn it, with the HM in the bag. `fly` could match entries only to moves the Pokémon knows, so it failed `entry_not_found` with FLY on the screen.
+- **Cost if wrong / revisit when:** checked against the ROM file, not live yet. A hack that puts a new move before Cut with a NULL function pointer would shift every name by one (none seen); requiring the table's address as a literal in the ROM would close that. `unlearned_hm_use` is still undiscovered for Heart & Soul: `nuz discover --only hm_unlearned` on a test run can now decide it.
+- **Refs:** pipeline/exec/menus.py, pipeline/rom/field_moves.py, tests/test_menus.py, tests/test_field_moves.py, tests/test_fly.py
+
+### D-645 · 2026-12-27 · recap and boss_info show the level cap in force
+- **By:** claude (seen live on Heart & Soul, fix agreed by the user)
+- **Scope:** general
+- **Decision:** `recap` takes the owned badge numbers from state.json when the list is as long as the log's confirmed badge count, so its cap and next boss follow D-539 as `next_boss` does. `boss_info` keeps `cap` (the boss's own segment cap) and adds `level_cap`, the one in force, once at the top.
+- **Why:** with badges won in a free order, `recap` named another leader and a cap of 36 while the other tools said 33, and `boss_info` showed only the boss's own 36.
+- **Cost if wrong / revisit when:** without a reachable emulator `boss_info`, `species_info` and `next_boss` still know only the badge count and fall back to badge-flag order. Passing state.json's `badge_numbers` in `_lookup_env` would cure that; not needed in live play. The tool docstrings are now at their size limit.
+- **Refs:** pipeline/run/recap.py, pipeline/nuzlocke/lookups.py, pipeline/mcp_server.py, pipeline/guide.py, tests/test_recap.py, tests/test_lookups.py
