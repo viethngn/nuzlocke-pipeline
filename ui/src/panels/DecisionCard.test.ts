@@ -7,6 +7,7 @@ import type { Card, View } from "../view";
 type Battle = Extract<Card, { mode: "battle" }>;
 const header: View["header"] = {
   story: "Test", attempt: 1, episode: 1, badges: 0, cap: null, cap_lifted: false, deaths: 0, caught: 0, goal: null, area: null,
+  narrator: "Claude",
 };
 const ours = { nickname: "Moss", species: "Shroomish", icon: null, level: 10, hp: 20, max_hp: 80 };
 const foe = { species: "Rattata", icon: null, level: 9, hp_pct: 50 };

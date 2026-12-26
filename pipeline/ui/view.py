@@ -26,11 +26,11 @@ def species_lookup(sprites_json: Path) -> Species:
     return look
 
 
-def new_view(run_json: dict, species: Species, title: str | None = None) -> dict:
+def new_view(run_json: dict, species: Species, title: str | None = None, narrator: str | None = None) -> dict:
     return {
         "header": {"story": title or run_json.get("story", ""), "attempt": run_json.get("attempt", 1), "episode": 1,
                    "badges": 0, "cap": None, "cap_lifted": False, "deaths": 0, "caught": 0,
-                   "goal": None, "area": None},
+                   "goal": None, "area": None, "narrator": narrator or "Claude"},
         "team": [], "card": {"mode": "area", "area": None, "encounter": None},
         "feed": [], "end": None, "last_id": None,
         "_pids": {},  # personality (str) -> nickname, to match battle_start's party (no nicknames there)

@@ -12,3 +12,8 @@ test("a new text replaces the old one at once", async () => {
   expect(container.querySelector(".text")?.textContent?.trim()).toBe("The new note.");
   expect(container.querySelectorAll(".say")).toHaveLength(1);
 });
+
+test.each([["Pebble", "Pebble"], [undefined, "Claude"]])("narrator %s: the label says %s", (narrator, label) => {
+  const { container } = render(VoiceBox, { say: { id: "1", text: "A note.", action: null }, narrator });
+  expect(container.querySelector(".tab")?.textContent).toBe(label);
+});

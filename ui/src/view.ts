@@ -53,6 +53,7 @@ export interface View {
   header: {
     story: string; attempt: number; episode: number; badges: number; cap: number | null; cap_lifted: boolean;
     deaths: number; caught: number; goal: string | null; area: string | null;
+    narrator: string;
   };
   team: Member[];
   card: Card;

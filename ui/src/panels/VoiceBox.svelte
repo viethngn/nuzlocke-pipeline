@@ -4,7 +4,8 @@
   import { cutText, type Say } from "../view";
   // room: px the box may take, tab and margins included (0: not known yet).
   // big: the end card's goodbye; its box shrinks to the space left, and the text is cut to match.
-  let { say, big = false, room = 0 }: { say: Say; big?: boolean; room?: number } = $props();
+  let { say, big = false, room = 0, narrator = "Claude" }: { say: Say; big?: boolean; room?: number; narrator?: string } =
+    $props();
   const long = $derived(say.text.length > (big ? 230 : 220));
 
   let action = $state<HTMLElement>();
@@ -41,7 +42,7 @@
 </script>
 
 <section class:long class:big>
-  <span class="px tab">Claude</span>
+  <span class="px tab">{narrator}</span>
   <div class="text" bind:this={box}>
     {#key `${say.action}\n${say.text}`}
       <div in:fade={{ duration: 150 }}>
@@ -56,7 +57,8 @@
   section { flex: none; position: relative; margin-top: 30px; background: var(--foam); color: var(--ink);
     border: 4px solid var(--glass); box-shadow: 0 0 0 4px var(--ink), 0 0 0 6px var(--reef); padding: 20px 16px 14px; }
   .tab { position: absolute; left: 10px; top: -24px; font-weight: 700; font-size: 24px; line-height: 30px;
-    background: var(--glass); color: var(--ink); padding: 0 10px; box-shadow: 0 0 0 4px var(--ink); }
+    background: var(--glass); color: var(--ink); padding: 0 10px; box-shadow: 0 0 0 4px var(--ink);
+    max-width: calc(100% - 20px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .action { font-weight: 700; font-size: 24px; line-height: 30px; overflow-wrap: anywhere; }
   .action + .say { margin-top: 8px; }
   .say { font-size: 28px; line-height: 36px; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical;

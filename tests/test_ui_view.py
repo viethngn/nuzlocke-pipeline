@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from pipeline.run.context import story_title
+from pipeline.run.context import story_narrator, story_title
 from pipeline.ui.view import apply, new_view, species_lookup, with_state
 
 FIX = Path(__file__).parent / "fixtures" / "ui"
@@ -39,6 +39,12 @@ def test_header_story_is_title_with_id_fallback(tmp_path):
     assert new_view(run, SP, story_title(tmp_path, "testsea"))["header"]["story"] == "The Sea Road Story"
     assert new_view(run, SP, story_title(tmp_path, "other"))["header"]["story"] == "testsea"
     assert new_view(run, SP, story_title(tmp_path / "none", "testsea"))["header"]["story"] == "testsea"
+
+
+def test_header_narrator_from_stories_with_default(tmp_path):
+    (tmp_path / "stories.yaml").write_text("stories:\n  - id: testsea\n    narrator: Pebble\n  - id: other\n")
+    for story, shown in (("testsea", "Pebble"), ("other", "Claude")):
+        assert new_view({}, SP, narrator=story_narrator(tmp_path, story))["header"]["narrator"] == shown
 
 
 def test_stream_unsafe_event_dropped():

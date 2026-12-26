@@ -5805,3 +5805,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the preview showed Curse as +1 Attack and Defense, so nothing warned of the drain, and Pursuit's double hit on a switch (34 and 28 damage) was reported as null. An independent tester found the wrong numbers and causes in (3) and (4) before the commit; a wrong number is worse than null.
 - **Cost if wrong / revisit when:** not seen live yet. That the party slot holds the HP before the "Go! X!" page is read from the game's source (hns src/battle_script_commands.c:1831, src/battle_controllers.c:2308), not measured. Known gap: a move without a Pokémon target (Swords Dance) whose page was read can still be named for a faint with an unread cause in the same turn. In a partner battle the Curse warning says "your X" for the partner's Pokémon, as other warnings do.
 - **Refs:** pipeline/battle/mechanics.py, preview.py, preview_doubles.py, hits.py, hits_doubles.py, actor.py, pipeline/run/check_log.py, tests/test_preview.py, tests/test_hits.py, tests/test_hits_doubles.py, tests/test_ko_attribution.py
+
+### D-642 · 2026-12-26 · The overlay's text box carries the story's narrator
+- **By:** user (seen on the first public stream)
+- **Scope:** general
+- **Decision:** a story's entry in `roms/<id>/stories.yaml` may have `narrator:`; the overlay's text box and the end card's goodbye show that name, "Claude" without it. The episode number stays badges + 1: one episode per badge, however many recordings it takes.
+- **Why:** the label was hard-coded, so a story told by a character was signed "Claude". The file is git-ignored, so no story's names reach tracked files.
+- **Cost if wrong / revisit when:** the server reads the file only at its start. Shorts still say "Claude" (`SPEAKER` in pipeline/shorts/page.py); give them the same key when a Short is made for such a story.
+- **Refs:** pipeline/run/context.py, pipeline/ui/view.py, pipeline/ui/server.py, ui/src/panels/VoiceBox.svelte, ui/src/panels/EndCard.svelte, tests/test_ui_view.py

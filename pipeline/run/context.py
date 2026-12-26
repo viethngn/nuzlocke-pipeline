@@ -120,16 +120,25 @@ def register_story(rom_id: str, story: str, title: str | None = None) -> None:
     _atomic_write(f, yaml.safe_dump(data, sort_keys=False))
 
 
-def story_title(rom: Path, story: str) -> str | None:
-    """The title of `story` in <rom>/stories.yaml; None when the file, the entry or the title is missing or unreadable."""
+def _story_text(rom: Path, story: str, key: str) -> str | None:
+    """`key` of `story` in <rom>/stories.yaml; None when the file, the entry or the key is missing or unreadable."""
     try:
         stories = (yaml.safe_load((Path(rom) / "stories.yaml").read_text()) or {}).get("stories") or []
     except (OSError, yaml.YAMLError, AttributeError):
         return None
     for s in stories:
-        if isinstance(s, dict) and s.get("id") == story and s.get("title"):
-            return str(s["title"])
+        if isinstance(s, dict) and s.get("id") == story and s.get(key):
+            return str(s[key])
     return None
+
+
+def story_title(rom: Path, story: str) -> str | None:
+    return _story_text(rom, story, "title")
+
+
+def story_narrator(rom: Path, story: str) -> str | None:
+    """Who the overlay's text box says is speaking."""
+    return _story_text(rom, story, "narrator")
 
 
 def write_run_json(rom_id: str, run: Path, story: str) -> dict:
