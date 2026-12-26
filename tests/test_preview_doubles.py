@@ -234,6 +234,23 @@ def test_screens_against_us_at_doubles_value():
     assert abs(tackle["maxPct"] - 80 * 2 / 3) < 1e-6
 
 
+def test_a_screen_that_may_be_over_is_over_for_us_and_up_for_the_foes_in_doubles():
+    from pipeline.battle.field import FieldTracker
+    t = FieldTracker()
+    t.feed("Reflect made your team stronger against physical moves!")
+    t.feed("Reflect made the opposing team stronger against physical moves!")
+
+    def shown(turns):
+        for _ in range(turns):
+            t.end_turn()
+        out = doubles_preview(replace(field_state(), field=t.export()), TB, SpreadCalc(), screens={"picker"})
+        return (round(_row(out, "left", "Tackle")["vs"]["foe_left"]["maxPct"], 1),
+                round(_vs(out, "foe_left", "Tackle", "left")["maxPct"], 1), out["field"].get("screens_may_be_over"))
+    assert shown(4) == (53.3, 53.3, None)
+    assert shown(1) == (53.3, 80, {"you": ["reflect"], "foe": ["reflect"]})
+    assert shown(3) == (80, 80, None)
+
+
 class ErrCalc(SpreadCalc):
     def calc(self, a, d, m, field=None):
         if m["name"] == "Pound":

@@ -582,6 +582,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             out.update(player=self._mon_summary(st.player), foe=self._mon_summary(st.foe),
                        field={k: st.field.get(k) for k in ("weather", "terrain", "trick_room", "side", "source",
                                                            "counters")})
+            if any((over := st.field.get("screens_may_be_over") or {}).values()):
+                out["field"]["screens_may_be_over"] = over
             if st.conditions is not None:
                 out["conditions"] = st.conditions.compact()
         return out

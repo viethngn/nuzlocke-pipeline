@@ -564,6 +564,10 @@ def _field_summary(f: dict | None) -> dict:
            "source": src}
     if f.get("trick_room"):
         out["trick_room"] = True
+    if over := {w: v for w, v in (f.get("screens_may_be_over") or {}).items() if v}:
+        out["screens_may_be_over"] = over
+        out["screens_note"] = ("no end line was seen, but the shortest length has passed: the numbers take your side's "
+                               "as over and the foe's as still up")
     if src == "none":
         out["note"] = "field unknown"
     return out

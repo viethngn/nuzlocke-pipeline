@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from dataclasses import field as dfield
 
 from pipeline.battle import condition_phrases as cph
-from pipeline.battle.field import FieldTracker, line_side, normalize
+from pipeline.battle.field import FieldTracker, line_side, normalize, turns_left
 from pipeline.rom.layout import load_layout
 from pipeline.rom.tables import from_layout
 
@@ -112,6 +112,8 @@ class Entry:
             return {**({"turns": left} if left is not None else {}), **extra}
         if name in COUNTED:
             return self.count
+        if left is None and self.approx and name.endswith("_turns"):     # weather_turns, terrain_turns
+            return "unknown"
         return left if left is not None else True
 
 
@@ -553,8 +555,7 @@ class ConditionsTracker:
         for s in SIDES:
             c.vol[s] = {n: Entry(**vars(e)) for n, e in self.vol[s].items()}
             c.side[s] = {n: Entry(**vars(e)) for n, e in self.side[s].items()}
-            for n in fe["side"][s]:
-                cnt = fe["counters"]["side"][s].get(n) or {}
+            for n, cnt in fe["counters"]["side"][s].items():
                 c.side[s][n] = _field_entry(cnt)
         c.field = {n: Entry(**vars(e)) for n, e in self.fld.items()}
         for key, ct in (("trick_room", fe["counters"]["trick_room"]),):
@@ -562,22 +563,25 @@ class ConditionsTracker:
                 c.field[key] = _field_entry(ct or {})
         for key in ("weather", "terrain"):
             if fe[key] and fe["counters"][key]:
-                c.field[f"{key}_turns"] = _field_entry(fe["counters"][key])
+                c.field[f"{key}_turns"] = _field_entry(fe["counters"][key], up=None not in fe[f"{key}_may_be"])
         return c
 
 
-def _field_entry(counter: dict) -> Entry:
-    """FieldTracker counter {"elapsed", "lasts"} -> Entry (exact turns left, or a range)."""
+def _field_entry(counter: dict, up: bool = False) -> Entry:
+    """FieldTracker counter {"elapsed", "lasts"} -> Entry (exact turns left, or a range; 0 = it may be over; every length
+    passed = unknown). `up`: it is known to be up, so at least 1 turn is left."""
     lasts, el = counter.get("lasts"), counter.get("elapsed")
     if lasts in (None, "unknown") or el is None:
         return Entry(approx=True, lasts=None if lasts in (None, "unknown") else lasts)
     if lasts == "permanent":
         return Entry()
-    nums = [int(x) for x in re.findall(r"\d+", lasts)]
-    left = [max(n - el, 0) for n in nums]
+    left = turns_left(counter)
+    if not any(left):
+        return Entry(approx=True, autodec=False)
+    left = [max(n, int(up)) for n in left]
     if len(left) == 1:
-        return Entry(turns=max(left[0], 1), approx=False, autodec=False)
-    return Entry(lasts="-".join(str(max(x, 1)) for x in left), approx=True, autodec=False)
+        return Entry(turns=left[0], autodec=False)
+    return Entry(lasts="-".join(map(str, left)), approx=True, autodec=False)
 
 
 def _battler_key(who: str, side: str | None) -> tuple[str, str]:

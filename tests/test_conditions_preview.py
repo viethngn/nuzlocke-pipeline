@@ -194,3 +194,49 @@ def test_switch_warning_known_rows_are_safe_and_ko_and_unknown_both_show():
                         {"move": "Return", "damage": "unknown"}], "TANK", 40, 40)
     assert "Surf can KO TANK in one hit" in w and "Return against TANK is unknown" in w
     assert "nothing is known" in switch_warning([], "TANK", 40, 40)
+
+
+# -- screens whose end line was never read: the numbers per turn ------------------------------------------------
+def _per_turn(line, turns=9):
+    """The preview on each turn after `line` was read, the first one the turn after it was set."""
+    t, out = tracker([line]), []
+    for _ in range(turns):
+        t.end_turn()
+        s = state(bmon(1, moves=(1,)), bmon(2, moves=(1,)), t.field.export())
+        s.conditions = t.export()
+        out.append(battle_preview(s, T, FakeCalc()))
+    return out
+
+
+def test_our_reflect_halves_the_foes_hits_only_while_it_is_surely_up():
+    ps = _per_turn("Reflect made your team stronger against physical moves!")
+    full = battle_preview(state(bmon(1, moves=(1,)), bmon(2, moves=(1,))), T, FakeCalc())["theirs"][0]["maxPct"]
+    assert [p["theirs"][0]["maxPct"] for p in ps] == [full / 2] * 4 + [full] * 5
+    assert [p["field"]["screens"]["you"] for p in ps] == [["reflect"]] * 4 + [[]] * 5
+    assert [p["field"].get("screens_may_be_over") for p in ps] == \
+        [None] * 4 + [{"you": ["reflect"]}] * 3 + [None] * 2
+    assert ["screens_note" in p["field"] for p in ps] == [False] * 4 + [True] * 3 + [False] * 2
+    assert [p["conditions"]["you"].get("side", {}).get("reflect") for p in ps] == \
+        ["≈4-7", "≈3-6", "≈2-5", "≈1-4", "≈0-3", "≈0-2", "≈0-1", None, None]
+
+
+def test_the_foes_reflect_counts_against_our_hits_until_its_longest_length():
+    ps = _per_turn("Reflect made the opposing team stronger against physical moves!")
+    full = battle_preview(state(bmon(1, moves=(1,)), bmon(2, moves=(1,))), T, FakeCalc())["mine"][0]["maxPct"]
+    assert [p["mine"][0]["maxPct"] for p in ps] == [full / 2] * 7 + [full] * 2
+    assert [p["field"].get("screens_may_be_over") for p in ps] == \
+        [None] * 4 + [{"foe": ["reflect"]}] * 3 + [None] * 2
+
+
+def test_rain_that_may_be_over_is_shown_at_its_worse_for_us():
+    from pipeline.battle.field import FieldTracker
+    t = FieldTracker()
+    t.feed("It started to rain!")
+    seen = []
+    for _ in range(5):
+        t.end_turn()
+        p = battle_preview(state(bmon(1, moves=(3,)), bmon(2, moves=(3,)), t.export()), T, FakeCalc())   # Water Gun
+        seen.append((p["mine"][0]["minPct"], p["theirs"][0]["maxPct"], "the weather may also be none" in str(p)))
+    dry = battle_preview(state(bmon(1, moves=(3,)), bmon(2, moves=(3,))), T, FakeCalc())
+    mine, theirs = dry["mine"][0]["minPct"], dry["theirs"][0]["maxPct"]
+    assert seen[3] == (mine * 1.5, theirs * 1.5, False) and seen[4] == (mine, theirs * 1.5, True)

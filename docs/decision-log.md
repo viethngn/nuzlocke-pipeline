@@ -5813,3 +5813,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the label was hard-coded, so a story told by a character was signed "Claude". The file is git-ignored, so no story's names reach tracked files.
 - **Cost if wrong / revisit when:** the server reads the file only at its start. Shorts still say "Claude" (`SPEAKER` in pipeline/shorts/page.py); give them the same key when a Short is made for such a story.
 - **Refs:** pipeline/run/context.py, pipeline/ui/view.py, pipeline/ui/server.py, ui/src/panels/VoiceBox.svelte, ui/src/panels/EndCard.svelte, tests/test_ui_view.py
+
+### D-643 · 2026-12-26 · A remembered screen ends by its own length, and in doubt the preview takes the worse case
+- **By:** claude (reported by a player agent, fix agreed by the user)
+- **Scope:** general
+- **Decision:** screens, Tailwind, Safeguard, Mist and Trick Room are remembered from battle text. They now end when their longest length has passed, without waiting for the end line. Between the shortest and the longest length (5 and 8 for a screen) the preview takes our side's as over and the foe's as still up, and says so in `screens_may_be_over`. Weather and terrain are never ended by the count, since an ability's weather may have no end; past their shortest length they may also be none, unless that turn's upkeep line was read. Turns left that cannot be known read "unknown".
+- **Why:** on Heart & Soul the page "Reflect wore off" was not read, so Reflect of turn 5 was still counted on turn 17 and foe physical damage showed at about half: a likely KO read as 60 to 72%.
+- **Cost if wrong / revisit when:** our own Light Clay screen counts as over for its last 3 turns. While a foe's screen is in doubt our damage shows low, which matters when a wild Pokemon must not be KO'd; the note says so. The missed pages remain: reading the side timers from RAM would be the lasting cure, but their addresses need live verification. No live check yet.
+- **Refs:** pipeline/battle/field.py, pipeline/battle/conditions.py, pipeline/battle/preview.py, pipeline/battle/actor.py, tests/test_field_tracker.py, tests/test_conditions_preview.py, tests/test_preview_doubles.py
