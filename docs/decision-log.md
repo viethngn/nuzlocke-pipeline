@@ -5885,3 +5885,11 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** restarting the real emulator breaks the recording and needs the user at the machine.
 - **Cost if wrong / revisit when:** the `nuz` MCP server always drives the real game: a test copy must be driven by a script that checks the run id and the port first.
 - **Refs:** pipeline/launch/launch.py
+
+### D-652 · 2026-12-27 · A loss beside a partner ends the run
+- **By:** user
+- **Scope:** general
+- **Decision:** when the game reports a loss in a battle beside a partner, the run is logged as lost at once, like any other lost battle. Confirms that part of D-646; no code change.
+- **Why:** the user: "a loss beside a partner would still count as run ending". Replaces the older plan's rule that such a loss is raised with the user and not logged.
+- **Cost if wrong / revisit when:** a game that scripts a partner battle to be lost and lets the story go on would end the run wrongly.
+- **Refs:** D-646, docs/superpowers/plans/2026-11-20-double-battles.md, tests/test_partner_battle.py
