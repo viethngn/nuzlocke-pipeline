@@ -3,6 +3,7 @@ from pipeline.battle.seats import (
     battle_format,
     can_back_out,
     hits,
+    partner_slots,
     reachable,
     screen_for,
     seat,
@@ -103,3 +104,24 @@ def test_move_target_overrides_as_get_battler_move_target_type():
     assert move_target(ts, mon(name="Terapagos"), None) is None         # the Stellar form is not told apart
     assert move_target(ts, mon(), None) == T["selected"]
     assert move_target(mv("Tackle"), mon(), None) == T["selected"]
+
+
+def test_partner_slots_by_order_and_ledger():
+    from types import SimpleNamespace as NS
+
+    from pipeline.nuzlocke.ledger import RunLedger
+    ours, theirs = [NS(personality=p, species=1) for p in (1, 2, 3)], [NS(personality=p, species=1) for p in (7, 8, 9)]
+    led = RunLedger()
+    led.party_mons = {led.key(m): {} for m in ours}
+    team = ours + theirs
+    menu = [team[i] for i in (0, 3, 1, 2, 4, 5)]            # the open party menu of a battle beside a partner
+    assert partner_slots("partner", team) == partner_slots("partner", team, led) == {3, 4, 5}
+    assert partner_slots("partner", menu, led, "menu") == {1, 4, 5}
+    assert partner_slots("partner", menu, None, "menu") == set()          # nobody named rather than guessed
+    assert partner_slots("partner", theirs + ours, led) == set()          # slot 3 holds one of ours; 0-2 are never theirs
+    assert partner_slots("partner", ours + [{"bad_checksum": True}, None, theirs[2]], led) == {5}
+    assert partner_slots("partner", ours, led) == set()
+    two = [NS(personality=m.personality, species=1, slot=s) for m, s in zip([*ours[:2], *theirs], (0, 1, 3, 4, 5))]
+    assert partner_slots("partner", two) == partner_slots("partner", two, led) == {2, 3, 4}     # by the slot, not the index
+    for fmt in ("single", "double", None):
+        assert partner_slots(fmt, team, led) == partner_slots(fmt, menu, led, "menu") == set()

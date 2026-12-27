@@ -173,7 +173,8 @@ class DialogueMixin:
                                        "\n".join(lines + ["this looks like an Egg hatching (an Egg at 0 egg cycles, or one "
                                                           "that just hatched): " + hatch.HAND_STEPS]))
                 unknown += 1
-                if unknown > (MAX_UNKNOWN_POLLS_AFTER_TEXT if lines else MAX_UNKNOWN_POLLS):
+                # a press of ours can start a battle with no text first (a static Pokémon that only cries)
+                if unknown > (MAX_UNKNOWN_POLLS_AFTER_TEXT if lines or steps or presses else MAX_UNKNOWN_POLLS):
                     return goal_result("interrupted", goal, "script_lock", steps + presses, s, "\n".join(
                         lines + [SCREEN_HINTS.get(s.screen, UNKNOWN_SCREEN_HINT)]))
                 self.client.advance(CHUNK)

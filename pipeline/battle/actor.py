@@ -41,12 +41,14 @@ from pipeline.battle.mechanics import EFFECT_MAP, _n, rules_for, setup_stages, t
 from pipeline.battle.preview import (battle_preview, compact_turn, evolution_packet, mechanics_field, move_learn_packet,
                                      trainer_items, upper_pct, wild_run)
 from pipeline.battle.screen import STABLE_FRAMES, Screen, flat, prompt_kind, read_screen, stable_overworld
-from pipeline.battle.seats import PARTNER_BATTLES_SUPPORTED, POSITIONS, seat, you_battlers
-from pipeline.state.reader import BATTLE_FLAG, battle_menu_open, battle_flag_on, team_order
+from pipeline.battle.seats import POSITIONS, battle_format, seat, you_battlers
+from pipeline.state.reader import (BATTLE_FLAG, SCREEN_NOTES, battle_flag_on, battle_menu_open, party_menu_kind,
+                                   number_team, team_order)
 from pipeline.battle.state import NATURES, TURN_COUNTER, read_battle, read_turn_counter
 from pipeline.battle.switch import SwitchMixin
 from pipeline.battle.texts import FAINTED, FALLBACK, KEYS, LOST, MOVE_REFUSALS, PLAYER_FLED, WON, load_texts
 from pipeline.battle.use_item import ItemMixin
+from pipeline.battle.watch import WATCH_STEP, FrameClient, watch_ranges
 from pipeline.emu.client import BridgeError, BridgeTimeout, KeyPress
 from pipeline.nuzlocke.rules import NO_TRAINER_ITEMS
 from pipeline.rom.profile import require
@@ -84,6 +86,9 @@ RAISE_COSTS_HP = {"EFFECT_BELLY_DRUM", "EFFECT_FILLET_AWAY", "EFFECT_CLANGOROUS_
 # what the menus print themselves (the action menu's question, the move menu's type box): no battle news, and an A on it
 # while the menu opens chooses in the menu
 MENU_TEXT = ("what will", "type/")
+# what the engine writes into the text buffer to draw elsewhere: a health box's name ("VILEPLUME♀"), the move menu's names
+# and PP. Never a sentence; the move menu's names and every name are at most 16 characters.
+LABEL_RE = re.compile(r".{0,15}[^.!?…]")
 TAKES_PP = {"spite", "eerie spell"}         # moves that lower the PP of their target's last move
 NO_CHART = frozenset("EFFECT_" + e for e in (
     "HIDDEN_POWER", "WEATHER_BALL", "NATURAL_GIFT", "CHANGE_TYPE_ON_ITEM", "TERRAIN_PULSE", "REVELATION_DANCE",
@@ -147,6 +152,8 @@ class Call:
     forced: str | list | None = None   # FIGHT opened no move menu, the game took it (Encore): the move asked (singles)
                                        # or the positions (doubles)
     hits: list = field(default_factory=list)   # a single battle's hit records taken so far (_take_hits)
+    before: int = 0                    # len(lines) at the action menu the action was given at
+    began_ctr: int | None = None       # turn_ctr as the call began
     turn_ctr: int | None = None        # the game's battle turn counter last read (None: the profile has none)
 
 
@@ -209,6 +216,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                                             phrase_check=self.texts.phrase_check)
         self.discovery = DiscoveryQueue(run_dir)              # snapshot pairs for `--only conditions`
         self._snap_before: bytes | None = None
+        self._snap_events: list | None = None    # (condition event, its page) told since the last window read; None: no page
+        self._playing = False                    # `_play` is observing the pages it watched
         wanted = {"gBattleWeather"} | (set() if gone(profile, "gStatuses3") else {"gStatuses3"})
         self._snap_ok = not wanted <= set(profile.symbols) and "gBattleMons" in profile.symbols
         self.discovery_error: str | None = None
@@ -254,6 +263,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         ctr = self._turn_ctr if self._turn_ctr is not None else read_turn_counter(self.client, self.profile)
         self._call = Call(goal=goal, turn_ctr=ctr)
         self._sync_turns(self._call)             # turns played between calls (press_buttons) end here
+        self._call.began_ctr = self._call.turn_ctr
         self.naming_open = False
         self._own = self._party()       # refreshes the team order while the party menu is closed (team_order), for a menu later
         self.conditions.ours = {normalize(m.nickname) for m in self._own if m is not None}
@@ -326,15 +336,41 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             self._items_unread = True
 
     def _tap(self, call: Call, key: str, hold: int = A_HOLD, release: int = A_RELEASE) -> None:
-        self.client.press([KeyPress(keys=(key,), hold=hold, release=release)])
+        self._play([KeyPress(keys=(key,), hold=hold, release=release)])
         call.steps += 1
         call.frames += hold + release
         call.quiet_frames += hold + release
 
     def _wait(self, call: Call, frames: int) -> None:
-        self.client.advance(frames)
+        self._play([KeyPress(keys=(), hold=0, release=frames)])
         call.frames += frames
         call.quiet_frames += frames
+
+    def _play(self, seq: list[KeyPress]) -> None:
+        """Press or wait, observing every text page shown meanwhile with the memory of its own frame: with instant text a
+        page is gone in 4 to 20 frames, less than one A with its release."""
+        c = self.client
+        if not hasattr(c, "watch"):          # a client that only presses
+            for s in seq:
+                c.press([s]) if s.keys else c.advance(s.release)
+            return
+        held, live = (c, c.live) if isinstance(c, FrameClient) else (None, c)
+        ranges, rom = watch_ranges(self.profile), getattr(self.tables, "rom", None)
+        if held is not None:
+            held.raws = None                 # a watch that fails leaves the reads after it live
+        raws, page = live.watch(seq, ranges, WATCH_STEP), None
+        self._playing = True
+        try:
+            for r in raws:
+                if r[0] != page:
+                    page = r[0]
+                    self.client = FrameClient(live, rom, ranges, r)
+                    self._fscreen() if self._doubles() else self._screen()
+        finally:
+            self.client, self._playing = c, False
+        self._pair_window()
+        if held is not None:
+            held.ranges, held.raws = ranges, raws[-1]
 
     def _screen(self) -> Screen:
         s = read_screen(self.client, self.profile, self.texts)
@@ -343,17 +379,10 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         return s
 
     def _double_stop(self, call: Call, scr: Screen) -> dict | None:
-        """Stop before any press in a double battle the tools do not play: a wild one, or one beside a partner while
-        PARTNER_BATTLES_SUPPORTED is False (the singles reads take the picker and the partner's menu for busy text)."""
-        if scr.mode in ("battle", "party_menu") and scr.double:
-            if scr.is_trainer is not True:
-                why = "wild double battles are not supported"
-            elif not PARTNER_BATTLES_SUPPORTED and self._fscreen().format == "partner":
-                why = "battles beside a partner are not supported yet"
-            else:
-                return None
+        """Stop before any press in a double battle the tools do not play: a wild one."""
+        if scr.mode in ("battle", "party_menu") and scr.double and scr.is_trainer is not True:
             return self._res(call, "interrupted", "double_battle_unsupported", self._basic(None, scr),
-                             why + "; nothing was pressed")
+                             "wild double battles are not supported; nothing was pressed")
         return None
 
     def _party(self, menu_order: bool = False) -> list[Mon | None]:
@@ -362,19 +391,31 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         cnt, party = require(self.profile, "gPlayerPartyCount"), require(self.profile, "gPlayerParty")
         gmain, flag = require(self.profile, "gMain"), self.profile.symbols.get(BATTLE_FLAG)
         reads = [(cnt.addr, 1), (party.addr, 6 * PARTY_MON_SIZE), (gmain.addr, 8)] + ([(flag.addr, 1)] if flag else [])
-        res = self.client.read_many(reads)
+        btype = self.profile.symbols.get("gBattleTypeFlags")
+        res = self.client.read_many(reads + ([(btype.addr, 4)] if btype else []))
         n, raw = res[0], res[1]
+        cb2, bflag = struct.unpack_from("<I", res[2], 4)[0], res[3][0] if flag else None
+        # beside a partner empty slots are normal (fewer than three of ours) and the count stops at the first one; the
+        # flags outlive the battle
+        partner = btype is not None and battle_format(struct.unpack("<I", res[-1])[0]) == "partner" and (
+            battle_flag_on(self.profile, bflag) or self.profile.mode_signatures.get("battle") == cb2)
         out = []
-        for i in range(min(n[0], 6)):
+        for i in range(6 if partner and n[0] else min(n[0], 6)):
             m = decode_party_mon(raw[i * PARTY_MON_SIZE:(i + 1) * PARTY_MON_SIZE], self.profile.layout)
             if m is None:       # empty, not unread: the game boxed a fallen one at the battle's end, its count still the old one
-                break
+                if not partner:
+                    break
+                if menu_order:          # a row the cursor skips (_pm_cursor_to)
+                    out.append(None)
+                continue
+            if isinstance(m, Mon):
+                m.slot = i
             out.append(m if isinstance(m, Mon) else None)
         if menu_order:
             return out
-        bflag = res[3][0] if flag else None
-        team = team_order(out, battle_menu_open(self.profile, struct.unpack_from("<I", res[2], 4)[0], bflag),
-                          battle_flag_on(self.profile, bflag))
+        team = team_order(out, battle_menu_open(self.profile, cb2, bflag), battle_flag_on(self.profile, bflag))
+        if team is not None and team is not out:
+            number_team(team, partner)
         self._party_order = "team" if team is not None else "menu"   # menu: the team order is unknown (_party_list)
         return out if team is None else team
 
@@ -515,6 +556,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         played = status != "failed" or reason == "bridge_error" or call.text_after_move   # text paged: the turn's own hits
         dbl = self._doubles()
         if dbl:
+            if reason in ("turn", "choose_switch"):         # every faint page of the turn has passed
+                call.events += self.field_hits.unread_faints(self._field_snap())
             hits = self.field_hits.take_hits() if played else []
         else:                              # not played: they ride on the next call
             hits = self._take_hits(call, reason in ("choose_switch", "choice_prompt")) if played else []
@@ -860,6 +903,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         if "item" in action:
             return self._use_item(call, action, st, scr)
         self._observe(call, scr.text)
+        call.before = len(call.lines)
         struggle = "move" in action and _no_pp_left(st)
         if struggle:               # FIGHT with no PP left: the game picks Struggle itself, no move menu opens
             err = self._grid_to(call, "action", 0, {0, 1, 2, 3})
@@ -890,6 +934,9 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         """The damage preview for the current battle state; {"error": ...} outside battle. Presses nothing."""
         try:
             scr = self._screen()
+            if scr.mode == "party_menu":
+                return {"error": "the party menu is open, no preview there: in a battle pick with "
+                                 "battle_turn({'switch': n}) first"}
             if scr.mode != "battle":
                 return {"error": f"not in a battle (screen: {scr.mode})"}
             if self.calc is None:
@@ -1052,6 +1099,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         out = []
         party = self._party()
         menu = {"order": "menu"} if getattr(self, "_party_order", "team") == "menu" else {}
+        partner = self._partner_slots()
         for i, m in enumerate(party):
             if m is None:
                 continue
@@ -1059,7 +1107,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                 sp = self.tables.species(m.species).name
             except Exception:  # noqa: BLE001
                 sp = None
-            out.append({"slot": i, "nickname": m.nickname, "species": sp, "hp": f"{m.hp}/{m.max_hp}", **menu})
+            out.append({"slot": i, "nickname": m.nickname, "species": sp, "hp": f"{m.hp}/{m.max_hp}", **menu,
+                        **({"partner": True} if i in partner else {})})
         return out
 
     def _switch_at_menu(self, call: Call, slot, scr: Screen) -> dict:
@@ -1108,13 +1157,13 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._tap(call, "A")
         s = self._await(call, lambda s: s.mode == "battle" and (s.phase == "move_menu" or _turn_text(s)),
                         FORCED_FRAMES)
-        if s is None:
+        if s is None and not self._turn_told(call):
             now = self._screen()
             return "menu_desync", (f"A on FIGHT was pressed; the move menu did not open and no battle text ran within "
                                    f"{FORCED_FRAMES} frames (screen: {now.mode}/{now.phase}); nothing further was "
                                    "pressed. If the game runs a turn (a forced move), battle_turn({'advance': true}) "
                                    "plays it")
-        if s.phase != "move_menu":
+        if s is None or s.phase != "move_menu":
             # 1.9.3 HandleTurnActionSelectionState: under Encore FIGHT is the whole order, no move menu; the turn runs
             call.expect_leave, call.forced = True, st.player.moves[slot]["name"]
             return None
@@ -1176,9 +1225,12 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         (nothing changed, no text) gets ONE more A, only with the cursor still on the move and no battle text paged since
         the press (text means the turn played and a later A reopened the menu); then it stops."""
         text, ran = flat(scr.all_text), call.move_slot is not None and self._changed_since_menu()
-        if not ran and self.texts.any(MOVE_REFUSALS, text):
+        said = " ".join(scr.all_text.split()) if self.texts.any(MOVE_REFUSALS, text) else None
+        if said is None and not self._turn_told(call):      # a refusal that passed inside the A
+            said = next((ln for ln in call.lines[call.before:] if self._select_refused(ln)), None)
+        if not ran and said:
             return self._res(call, "failed", "move_refused", self._basic(None, scr),
-                             f"the game refused the move: {' '.join(scr.all_text.split())!r}; nothing was retried")
+                             f"the game refused the move: {said!r}; nothing was retried")
         # PP, HP or a battler that changed (RAM) says so too: with instant text no "used" page may be read
         played = ran or call.text_after_move and (call.move_slot is None or any(" used " in flat(ln) for ln in call.lines))
         if played:            # the turn played and a stray A on the next FIGHT opened this menu: its B is the back
@@ -1201,6 +1253,12 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         self._tap(call, "A")
         return None
 
+    def _turn_told(self, call: Call) -> bool:
+        """The turn ran, whatever screen is open by now: a page read since the action was given that is no refusal of it,
+        or the game's turn counter moved in this call."""
+        self._sync_turns(call)
+        return call.turn_ctr != call.began_ctr or any(not self._select_refused(ln) for ln in call.lines[call.before:])
+
     def _changed_since_menu(self) -> bool:
         """The turn ran: a battler's PP went down, or its HP or the battler itself changed, since the action menu."""
         try:
@@ -1213,10 +1271,16 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
 
     # -- the loop -----------------------------------------------------------------------------
     def _drive(self, call: Call) -> dict:
+        live = self.client
+        if hasattr(live, "watch"):      # the loop decides on the last frame it watched: a read of its own would cost
+            # frames in which a page can come and go
+            self.client = FrameClient(live, getattr(self.tables, "rom", None))
         try:
             return self._drive_loop(call)
         except (BridgeError, BridgeTimeout, OSError) as e:    # keep the KO / level-up events gathered so far
             return self._res(call, "failed", "bridge_error", {"error": str(e)}, f"{type(e).__name__}: {e}")
+        finally:
+            self.client = live
 
     def _drive_loop(self, call: Call) -> dict:
         """Press A through recognised battle text until the next decision. Never presses on an
@@ -1254,6 +1318,9 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             return self._on_double(call, scr)
         ph = scr.phase
         if ph in ("action_menu", "move_menu"):
+            if call.expect_leave and not call.seen_busy and (self._turn_told(call) or (
+                    ph == "action_menu" and call.move_slot is not None and self._changed_since_menu())):
+                call.seen_busy = call.text_after_move = True     # it passed inside one press or wait: this menu is the next
             if call.expect_leave and not call.seen_busy:
                 call.leave_polls += 1
                 if call.leave_polls > MENU_LEAVE_POLLS:
@@ -1321,6 +1388,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             return
         if raw.lower().startswith(MENU_TEXT):        # a menu's own text is not battle news
             self._last_page = raw
+            return
+        if LABEL_RE.fullmatch(raw):
             return
         call.quiet_frames = call.idle_frames = 0      # past the dedup above: a new line is appended below
         if raw == self._last_page:                    # a later call re-reads a page already observed (a retry after
@@ -1404,6 +1473,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         """A single battle's hit records of this call; `unread`: with one for each move whose page was not read. `over`:
         the battle ended, its battlers may be gone from RAM."""
         seen = self._seen
+        if unread and not over:
+            call.events += self.hits.unread_faint("you") + self.hits.unread_faint("foe")
         new = self.hits.take_hits()
         if over:                           # that read may be of a battle already cleared
             self._seen = seen
@@ -1697,12 +1768,19 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         events = [e for e in self.conditions.start_events
                   if e["kind"] != "confirm_status2" and wanted(self.profile, e)]
         self.conditions.start_events.clear()
-        if not self._snap_ok:
+        self._snap_events = (self._snap_events or []) + [(e, raw) for e in events]
+        if not self._playing:
+            self._pair_window()
+
+    def _pair_window(self) -> None:
+        """The window read of `_queue_discovery`, once for the pages of one `_play` (it is a live read)."""
+        told, self._snap_events = self._snap_events, None
+        if told is None or not self._snap_ok:
             return
         now = self._window()
-        if events and now is not None and self._snap_before is not None:
+        if told and now is not None and self._snap_before is not None:
             base = require(self.profile, "gBattleMons").addr - WINDOW_BEFORE
-            for e in events:
+            for e, raw in told:
                 if self.discovery.wants(e["name"]):
                     self.discovery.add(e, raw, base, self._snap_before, now)
         self._snap_before = now
@@ -1894,6 +1972,13 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             self._tap(call, "A")           # the registration page: A only
             return None
         if scr.mode == "party_menu":
+            kind = party_menu_kind(self.client, self.profile)
+            if kind == "battle_lineup":     # both teams shown before a battle beside a partner: it closes by itself
+                self._wait(call, IDLE_STEP)
+                return None
+            if kind == "choose_party":
+                return self._res(call, "interrupted", "unknown_screen", self._basic(None, scr), SCREEN_NOTES[kind],
+                                 observed_callback2=scr.cb2, screen=kind)
             if self._asks_sent_to_pc(scr):
                 return self._res(call, "interrupted", "choose_sent_to_pc", self._basic(None, scr), SENT_TO_PC_HINT,
                                  observed_callback2=scr.cb2, party=self._party_list())
@@ -2021,7 +2106,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             return "caught"
         tx = self.texts
         if tx.any(LOST, t):
-            return "unknown" if partner else "lost"     # owner's ruling: a loss beside a partner is raised, not logged
+            return "lost"       # beside a partner too: the game prints it only once the partner has none left either
         party = self._party()
         unreadable = None in party       # a bad-checksum slot may be alive: HP cannot say "lost", nor "won" alone
         # beside a partner, all of ours fainted is no loss: the partner may finish the battle (owner's ruling: won)
@@ -2067,19 +2152,17 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         outcome = self._outcome(call)
         reason = {"won": "battle_won", "lost": "battle_lost", "ran": "ran", "caught": "caught",
                   "foe_fled": "foe_fled", "unknown": "outcome_unknown"}[outcome]
-        loss = (self._format == "partner" and outcome == "unknown"
-                and self.texts.any(LOST, flat(" ".join(self._battle_lines or call.lines))))
         if outcome in ("won", "lost") and not self._doubles():
             call.events += self.hits.unread_faint("you") + self.hits.unread_faint("foe")
-        extra = ({"partner_loss_text": True} if loss else {}) | ({"ended_by": self._ended_by} if self._ended_by else {})
+        elif self._doubles():
+            call.events += self.field_hits.unread_faints()
+        extra = {"ended_by": self._ended_by} if self._ended_by else {}
         call.events.append({"type": "battle_end", "outcome": outcome, "reason": reason}
                            | ({"unknown": ["outcome"]} if outcome == "unknown" else {}) | extra)
         if not self._doubles():
             self._take_hits(call, True, over=True)
         gs = self._reader(self.client, self.profile)
         hint = self._log(call)
-        if loss:
-            hint = "the game printed a loss in a partner battle: call ask_user" + (f"\n{hint}" if hint else "")
         if getattr(gs, "mode", None) == "dialogue":     # in the order it happened: the battle's lines, then the message
             hint = (f"{hint}\n" if hint else "") + "dialogue open: advance_dialog to continue" \
                    + (f"\n{gs.text}" if gs.text else "")

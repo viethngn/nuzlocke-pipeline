@@ -176,8 +176,6 @@ LIVE_UNVERIFIED = {
                    "through press_buttons (A closed it); the tool's own read-and-close path never ran live",
     "save_game": "unit-tested only against expansion 1.9.3's save dialog texts (start_menu.c); Seaglass's texts, the "
                  "YES/NO read and mGBA's savegamePath (the run's own battery file) are not live-checked",
-    "choose_party": "unit-tested only against expansion 1.9.3's choose-half party menu (CONFIRM in the cursor ring, "
-                    "ENTER / NO ENTRY); refused on a real run until the live partner check (plan Task 20)",
 }
 
 # live-verified for part of their job: still `live_verified: true`, with the note on what is not

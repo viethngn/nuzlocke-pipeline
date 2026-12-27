@@ -6,14 +6,15 @@ import pytest
 
 import pipeline.state.reader as reader
 from pipeline import mcp_server
-from pipeline.battle.actor import BattleActor
+from pipeline.battle.actor import BattleActor, Call
+from pipeline.nuzlocke.ledger import RunLedger
 from pipeline.rom.profile import Symbol
 from pipeline.state.reader import BATTLE_FLAG, read_state, team_order
 from tests.helpers import fake_battle as fb
 from tests.helpers.fake_battle import FakeBattle, act, bmon, move_menu, text
 from tests.helpers.mon_builder import build_party_mon
 from tests.test_actor import OVER, tables
-from tests.test_battle_flag import BATTLE, OVER as FIELD, fake, flag_profile
+from tests.test_battle_flag import BATTLE, OVER as FIELD, PARTY as PARTY_CB, fake, flag_profile
 from tests.test_run_recorder import events, make
 
 
@@ -343,3 +344,167 @@ def test_a_slot_number_goes_through_when_the_team_order_is_known(menu_open, monk
     mcp_server.battle_turn({"switch": 4})
     mcp_server.battle_turn({"orders": [{"pos": "right", "switch": 4}]})
     assert seen == [{"switch": 4}, {"orders": [{"pos": "right", "switch": 4}]}]
+
+
+# -- beside a partner: the open menu interleaves the partner's three with ours ------------------------------------------
+KIND = 0x02019E6C                                                 # struct PartyMenu's menuType byte, before slotId
+
+
+def partner_state(order, *, kind=1, flag=0x02, cb2=None, party_format=1 << 22 | 1 << 6 | 9):
+    p = flag_profile()
+    p.symbols.update({"gBattleTypeFlags": Symbol(0x02022FEC, 4, ["t"]), "gPartyMenuCursor": Symbol(KIND + 1, 1, ["t"])})
+    f = fake(**({"cb2": cb2} if cb2 else {}), flag=flag, count=6, party=party_bytes([team()[i] for i in order]))
+    f.mem[0x02022FEC], f.mem[KIND] = party_format.to_bytes(4, "little"), bytes([0xA0 | kind, 0])   # the high bits: layout
+    f.read = f._read
+    return read_state(f, p)
+
+
+def test_the_partner_menus_order_is_put_back_and_its_rows_marked():
+    menu = [0, 3, 1, 2, 4, 5]
+    unknown = partner_state(menu)                                 # nothing cached: the menu's order, and it says so
+    assert (unknown.mode, unknown.battle_format, unknown.party_order) == ("battle", "partner", "menu")
+    assert "nickname" in unknown.notes()["party_note"] and "party_note" in unknown.summary()
+    assert [x.personality for x in unknown.party] == [PERS[i] for i in menu]
+    assert not any("partner" in r for r in unknown.summary()["party"]) and reader._team == []
+    partner_state(range(6), cb2=BATTLE)
+    cached = list(reader._team)
+    st = partner_state(menu)
+    assert (st.screen, st.party_order, st.notes()) == ("party_menu", "team", {})
+    assert [(x.personality, x.slot) for x in st.party] == [(q, i) for i, q in enumerate(PERS)] and reader._team == cached
+    assert [r.get("partner") for r in st.summary()["party"]] == [None] * 3 + [True] * 3
+    for flags in (8, 9):                                          # single, double: six of ours, none marked
+        assert not any("partner" in r for r in partner_state(range(6), cb2=BATTLE, party_format=flags).summary()["party"])
+
+
+@pytest.mark.parametrize("kind, screen, fmt", [(4, "choose_party", None), (5, "battle_lineup", "partner"),
+                                               (0, "party_menu", None)])
+def test_the_party_screens_before_a_battle_are_named_by_the_menu_type(kind, screen, fmt):
+    st = partner_state(range(6), kind=kind, flag=0)
+    assert (st.mode, st.screen, st.battle_format) == ("unknown", screen, fmt)
+    assert [i for i, r in enumerate(st.summary()["party"]) if r.get("partner")] == ([3, 4, 5] if fmt else [])
+    if screen != "party_menu":
+        assert ("choose_party" if kind == 4 else "advance") in st.notes()["note"]
+
+
+def picked(n, menu=None):
+    """gPlayerParty beside a partner with `n` of ours: theirs at slots 3-5, the slots ours leave empty between; `menu`:
+    the open menu's rows of it. The count as the game leaves it: up to the first empty slot, taken before the menu opens."""
+    rows = [i if i < n or i > 2 else None for i in range(6)]
+    rows = [rows[i] for i in menu] if menu else rows
+    return rows, 6 if n == 3 else n
+
+
+def partner_read(rows, count, *, cb2=PARTY_CB, flag=0x02, flags=1 << 22 | 1 << 6 | 9):
+    """(read_state's state, an actor on the same memory). The partner's have their own OT."""
+    p = flag_profile()
+    p.symbols["gBattleTypeFlags"] = Symbol(0x02022FEC, 4, ["t"])
+    t = team()
+    f = fake(cb2=cb2, flag=flag, count=count, party=b"".join(
+        bytes(100) if i is None else build_party_mon(personality=PERS[i], species=t[i]["species"], hp=t[i]["hp"],
+                                                     nickname=NAMES[i], ot_id=9 if i > 2 else 1) for i in rows))
+    f.mem[0x02022FEC] = flags.to_bytes(4, "little")
+    f.read = f._read
+    a = BattleActor(f, p, tables())
+    a._format = "partner"
+    return read_state(f, p), a
+
+
+def ledger(n):
+    led = RunLedger()
+    for i in range(n):
+        led.apply({"id": f"g{i}", "type": "gift", "data": {"personality": PERS[i], "species": 300 + i}})
+    return led
+
+
+@pytest.mark.parametrize("n", [3, 2, 1])
+def test_any_number_picked_reads_ours_then_the_partners_on_the_turn_screen_and_in_the_menu(n):
+    want = [PERS[i] for i in [*range(n), 3, 4, 5]]
+
+    def same(st, a):
+        rows = a._party()
+        assert [x.personality for x in st.party] == [x.personality for x in rows]
+        assert [x.slot for x in st.party] == [x.slot for x in rows] and st.party_order == a._party_order
+        assert st.party_gap is False
+        return pers(rows)
+
+    # the menu first, no order remembered: its rows as they stand, the partner's told by the ledger alone
+    menu = (0, 3, 1, 2, 4, 5)
+    st, a = partner_read(*picked(n, menu))
+    a.run_ledger = lambda: ledger(n)
+    assert same(st, a) == [PERS[i] for i in picked(n, menu)[0] if i is not None]
+    held = [x and x.personality for x in a._party(menu_order=True)]
+    assert held == [None if i is None else PERS[i] for i in picked(n, menu)[0]]       # the cursor's rows, the empty ones too
+    assert st.party_order == "menu" and "nickname" in st.notes()["party_note"] and st.partner_slots() == set()
+    assert {PERS.index(st.party[i].personality) for i in a._partner_slots()} == {3, 4, 5}
+    assert {r["slot"] for r in a._party_list() if r.get("partner")} == a._partner_slots()
+    # the turn screen, then the menu with that order remembered; the second menu after ours in rows 0 and 2 changed places
+    for rows, cb2 in ((picked(n), BATTLE), (picked(n, menu), PARTY_CB), (picked(n, (1, 3, 0, 2, 4, 5)), PARTY_CB)):
+        if n == 1 and rows[0][0] is None:
+            continue                                              # nobody to change places with
+        st, a = partner_read(*rows, cb2=cb2)
+        assert same(st, a) == want and st.party_order == "team" and st.notes() == {}
+        assert [x.slot for x in st.party] == [*range(n), 3, 4, 5]
+        assert st.partner_slots() == a._partner_slots() == {n, n + 1, n + 2}
+        assert [r.get("partner") for r in st.summary()["party"]] == [None] * n + [True] * 3
+
+
+def test_without_a_partner_the_count_still_bounds_the_party():
+    for flags in (8, 9):                                          # a lagging count in a single or double battle
+        st, a = partner_read([0, 1, 2, 3, 4, 5], 3, cb2=BATTLE, flags=flags)
+        assert st.party_gap is True and "moving" in st.notes()["party_note"]
+        assert pers(st.party) == pers(a._party()) == PERS[:3] and st.partner_slots() == set()
+    st, a = partner_read(*picked(2), cb2=FIELD, flag=0)           # the battle is over, its type flags still say partner
+    assert pers(st.party) == pers(a._party()) == PERS[:2]
+    assert st.battle_format is None and st.party_gap is False and st.partner_slots() == set()
+
+
+def test_the_cursor_skips_the_empty_row_beside_a_partner_only():
+    def go(ring, rows, start, target, fmt):
+        f = FakeBattle({"pm": {"cb2": "party", "cursor": {"name": "pcur", "kind": "ring", "ring": ring}}}, "pm",
+                       vals={"pcur": start})
+        a = flagged(f)
+        a._format = fmt
+        return a._pm_cursor_to(Call(goal={}), target, rows), f.vals["pcur"], len(f.presses)
+    one = m(1)
+    assert go([0, 1, 2, 4, 5, 7], [one, one, one, None, one, one], 2, 0, "partner") == (None, 0, 4)
+    for fmt in (None, "single", "double"):                        # an unreadable slot is a row there
+        assert go([0, 1, 2, 7], [one, None, one], 0, 2, fmt) == (None, 2, 2)
+
+
+@pytest.mark.parametrize("remembered", [True, False])
+def test_with_two_picked_the_second_is_sent_out_beside_the_partner(remembered):
+    """The count stays 2 while the open menu holds [fainted, partner, second, empty, partner, partner]."""
+    t = team()
+    rows = {"turn": picked(2)[0], "menu": picked(2, (0, 3, 1, 2, 4, 5))[0]}
+    sent = dict(text("Go! PENELOPE!", "act2", active=PERS[1]))
+    n = {"turn": {"ctrls": {0: "act"}, "text": "What will\nODYSSEUS do?"},
+         "pm": {"cb2": "party", "ctrls": {0: "psel"}, "text": "",
+                "cursor": {"name": "pcur", "kind": "ring", "ring": [0, 1, 2, 4, 5, 7]},
+                "on": {"A": lambda f: "sub" if f.vals["pcur"] == 2 else "bad"}},
+         "sub": {"cb2": "party", "ctrls": {0: "psel"}, "sub": [16, 0, 7], "text": "", "set": {"scur": 0},
+                 "cursor": {"name": "scur", "kind": "list", "max": 2}, "on": {"A": "go"}},
+         "go": sent, "act2": {"ctrls": {0: "act"}, "text": "What will\nPENELOPE do?"},
+         "bad": {"cb2": "party", "on": {}}, "over": OVER}
+    f = FakeBattle(n, "turn", party=[t[0], t[1]], trainer=True, partner=True, player=bmon(hp=0, personality=PERS[0]),
+                   ally=bmon(personality=PERS[3]), foe2=bmon(263))
+    a = flagged(f, doubles=True, show=True)
+    a.run_ledger = lambda: ledger(2)
+    mem = f._mem
+
+    def raw():
+        out = mem()
+        held = rows["menu" if f.cur in ("pm", "sub", "bad") else "turn"]
+        out[fb.PARTY] = b"".join(bytes(100) if i is None else build_party_mon(layout="expansion", **t[i]) for i in held)
+        return out
+    f._mem = raw
+    if remembered:
+        a._party()
+    f._enter("pm")
+    r = a.battle_turn({"advance": True})
+    assert (r["reason"], r["position"], r["empty"]) == ("choose_switch", "left", []), r
+    at = next(x["slot"] for x in r["party"] if x["nickname"] == "PENELOPE")
+    assert at == (1 if remembered else 2)
+    assert [x["nickname"] for x in r["party"] if x.get("partner")] == [NAMES[i] for i in (3, 4, 5)]
+    r = a.battle_turn({"switch": at})
+    assert (r["status"], r["reason"]) == ("done", "turn"), r
+    assert r["switched_in"]["left"]["personality"] == PERS[1] and "bad" not in f.visited

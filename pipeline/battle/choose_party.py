@@ -18,10 +18,8 @@ pressed; the result says what was picked so far.
 
 from __future__ import annotations
 
-from pipeline.battle import seats
 from pipeline.battle.actor import Call
 from pipeline.battle.switch import SETTLE_FRAMES
-from pipeline.dev import DevError, require_test_run
 
 CONFIRM, CANCEL = 6, 7
 PICKS = 3                   # 1.9.3 GetMaxBattleEntries for this screen; CONFIRM accepts 1 to PICKS
@@ -70,12 +68,6 @@ def choose_party(actor, slots: list[int], reason: str = "") -> dict:
     def fail(why, hint):
         return _res(call, actor, "failed", why, hint, chosen=chosen)
 
-    if not seats.PARTNER_BATTLES_SUPPORTED:
-        try:
-            require_test_run(actor.profile.rom_id)
-        except DevError as e:
-            return fail("not_live_checked", f"choose_party is not live-checked yet, so it only runs on a test run "
-                                            f"({e}); nothing was pressed: call ask_user")
     if (not isinstance(slots, list) or not 1 <= len(slots) <= PICKS or len(set(slots)) != len(slots)
             or not all(isinstance(s, int) and not isinstance(s, bool) for s in slots)):
         return fail("bad_action", f"slots must be 1 to {PICKS} different party slots (counted from 0, 0-5, or nicknames), in the order they fight; "

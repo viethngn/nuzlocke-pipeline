@@ -88,15 +88,16 @@ def exp_bonus(m, sp: dict, *, gen: int | None, items: dict | None, player_id: in
 
 
 def exp_estimate(base_yield: int, foe_level: int, my_level: int, *, gen: int | None = None, shared: bool = False,
-                 bonus: Fraction | float = 1, cap: int | None = None, exp_cap: dict | None = None) -> int:
+                 bonus: Fraction | float = 1, cap: int | None = None, exp_cap: dict | None = None,
+                 setting: float | None = None) -> int:
     """An upper bound of the exp one KO gives one member (expansion 1.9.3 Cmd_getexp, at GEN_LATEST configs: no split
     between battlers; a trainer battle's x1.5, where the gen has it, is the caller's, through ``bonus``): yield x foe
     level / 5 with the Gen 5 level scaling (gen >= 5), or / 7 (gen 3); the larger of both when ``gen`` is None. ``shared``: a member that was never sent in and gains
     only through the Exp. Share gets half. ``bonus``: exp_bonus(). ``cap``/``exp_cap`` (profile mechanics.exp_cap):
     the soft cap divides by ``at_cap_divisor`` (before the scaling, as the logs show) only at a level that equals the
     cap and is one of ``proven_caps`` (the game's own cap is not read); under the cap B_LEVEL_CAP_EXP_UP is assumed on
-    unless ``below_cap_boost`` is false. Its ``setting_max``: the highest factor of an exp setting the player can change
-    and we do not read."""
+    unless ``below_cap_boost`` is false. Its ``setting_max``: the highest factor of an exp setting the player can
+    change; ``setting``: the factor read now (GameState.exp_setting), used instead unless it is None (unread)."""
     ec = exp_cap or {}
     div = int(ec.get("at_cap_divisor") or 1) if cap is not None and my_level == cap and cap in (ec.get("proven_caps") or ()) else 1
     outs = []
@@ -111,7 +112,7 @@ def exp_estimate(base_yield: int, foe_level: int, my_level: int, *, gen: int | N
     exp = max(outs)
     if cap is not None and my_level < cap and gen != 3 and ec.get("kind") != "none" and ec.get("below_cap_boost") is not False:
         exp += exp // (16, 8, 4, 2, 1)[min(cap - my_level, 4)]
-    return ceil(exp * Fraction(str(ec.get("setting_max") or 1)))
+    return ceil(exp * Fraction(str(setting if setting is not None else ec.get("setting_max") or 1)))
 
 
 def exp_species(foe, battlers: list, tables, team) -> set[int]:
@@ -285,11 +286,11 @@ class GrindMixin(StatusMixin):
         except Exception:  # noqa: BLE001 - not discoverable: the intro text check below still applies
             return False
 
-    def _would_pass(self, listed, foe, cap: int | None, shared=frozenset(), player_id: int | None = None
-                    ) -> tuple[bool | None, int | None, str | None]:
+    def _would_pass(self, listed, foe, cap: int | None, shared=frozenset(), player_id: int | None = None,
+                    exp_setting: float | None = None) -> tuple[bool | None, int | None, str | None]:
         """(any listed member would pass ``cap`` on this foe's KO, highest projected level, who: "name (Lv. n)");
         None when exp is unknown. ``foe`` counts as whatever exp_species says it can be. ``shared``: mon keys never sent in (they gain only through the Exp. Share);
-        ``player_id``: the state's."""
+        ``player_id``, ``exp_setting``: the state's."""
         sp = self._species()
         forms = {getattr(foe, "species", None)}
         try:
@@ -312,7 +313,7 @@ class GrindMixin(StatusMixin):
                 return None, None, None
             bonus = exp_bonus(m, sp.get(str(m.species)) or {}, gen=gen, items=items, player_id=player_id, bag=bag)
             gain = exp_estimate(max(yields), foe.level, m.level, gen=gen, shared=self._mon_key(m) in shared,
-                                bonus=bonus, cap=cap, exp_cap=mech.get("exp_cap"))
+                                bonus=bonus, cap=cap, exp_cap=mech.get("exp_cap"), setting=exp_setting)
             lv = level_from_exp(m.exp + gain, rate) if hasattr(m, "exp") else m.level
             if lv > top:
                 top, who = lv, f"{getattr(m, 'nickname', None)} (Lv. {m.level})"
@@ -511,7 +512,8 @@ class GrindMixin(StatusMixin):
             if cap is not None:
                 living = [m for m in st.party if hasattr(m, "level") and m.hp > 0 and not getattr(m, "is_egg", False)]
                 over, top, who = self._would_pass([lead] if share_off else living, (getattr(st, "enemy_party", None) or [None])[0],
-                                                  cap, {self._mon_key(m) for m in living} - {k}, getattr(st, "player_id", None))
+                                                  cap, {self._mon_key(m) for m in living} - {k}, getattr(st, "player_id", None),
+                                                  getattr(st, "exp_setting", None))
                 if over is None:
                     return ("interrupted", "cap_unknown", "cannot project the level cap (exp_yield/growth_rate missing)" + YOURS, back)
                 if over:

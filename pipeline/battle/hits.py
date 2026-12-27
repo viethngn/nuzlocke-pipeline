@@ -486,6 +486,17 @@ class HitTracker:
         name = f"{'your' if side == 'you' else 'foe'} {self._snap[side].get('nickname')}"
         return [{**self._faint(name, self._snap, ""), "basis": "hp"}]
 
+    def _replaced(self, snap: dict) -> list[dict]:
+        """The faint no page told of a battler whose seat another one has taken since the last page."""
+        return [ev for s in ("you", "foe") if self._taken(self._snap.get(s), snap.get(s)) for ev in self.unread_faint(s)]
+
+    @staticmethod
+    def _taken(old: dict | None, new: dict | None) -> bool:
+        """`new` is another battler than `old` on its seat: by personality or, two trainers' copies sharing one, alive
+        where `old` was at 0 HP."""
+        a, b = ((m or {}).get("personality") for m in (old, new))
+        return None not in (a, b) and (a != b or old.get("hp") == 0 and bool(new.get("hp")))
+
     def feed(self, text: str, snap: dict | None) -> list[dict]:
         page = " ".join(text.split())
         if not page:                         # a page seen again is dropped by the caller (BattleActor._observe)
@@ -500,9 +511,9 @@ class HitTracker:
         if (rows := self._on_field(snap)) is not None:
             self.memory.seen(rows, self.turn)
             self._blocked &= {p for _, p in rows}     # a battler that left the field left its Heal Block
+        events: list[dict] = self._replaced(snap)
         if (o := self._open) is not None:    # this page is printed after the open hit's damage: HP has settled
             o["was"], o["after"] = o["after"] if "was" in o else {}, snap     # was: a page between the hit's and this
-        events: list[dict] = []
         for name in {str(m[k]) for m in snap.values() if m for k in ("nickname", "species")
                      if m.get(k) and ". " in str(m[k])}:      # "Mr. Mime" is one name, not two sentences
             page = re.sub(re.escape(name), lambda m: m.group(0).replace(". ", ".\0"), page, flags=re.I)
@@ -851,6 +862,14 @@ class HitTracker:
         if o is None:
             return None
         h = o["hit"]
+        if self._unnamed_confusion(o):       # the one battler whose HP fell on it hurt itself
+            fell = [s for s in ("you", "foe") if (m := o["before"].get(s)) and (now := o["after"].get(s))
+                    and m.get("personality") == now.get("personality") and None not in (m.get("hp"), now.get("hp"))
+                    and now["hp"] < m["hp"]]
+            if len(fell) == 1:
+                m = o["before"][fell[0]]
+                self._name_confusion(h, m.get("nickname"), fell[0])
+                h["hp_before"], o["tside"], o["tpid"] = m["hp"], fell[0], m.get("personality")
         if o.get("self_move"):               # its user is its target: no hit on the other side (it can faint its user)
             self._own = (h, self_kind(self._effect, h["move"], o["said"]), o["ahp"])
             s = h["side"] if h["side"] in ("you", "foe") else None

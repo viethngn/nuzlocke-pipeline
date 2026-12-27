@@ -44,6 +44,9 @@ STEP_SETTLE_FRAMES = 20
 # most one step or one turn whatever the run state (auto-run on or off, B held or not), so every per-tile check before
 # it stays exact.
 STEP_HOLD, STEP_RELEASE = 6, 3
+# Surfing can move a tile in 4 frames (PlayerWalkFaster; upstream surfs at 8): held less than that, one tile at either
+# speed. As long in all as a tap on foot, so a turn in place (8) is over before the next press.
+SURF_HOLD, SURF_RELEASE = 3, 6
 # Over plain floor one press is held for n tiles: (n - 1) run steps and a tap, so a runner lands on the n-th tile and a
 # walker or one who first turned lands short of it, never past it. RUN_STEP_FRAMES is the fastest a player on foot moves.
 RUN_STEP_FRAMES = 8
@@ -280,7 +283,10 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         run = self._run_facts()
         if self.hold_run and run.get("kind") == "hold_b":
             keys += (run.get("key") or "B",)
-        self.client.press([KeyPress(keys=keys, hold=(tiles - 1) * RUN_STEP_FRAMES + STEP_HOLD, release=STEP_RELEASE)])
+        hold, release = (tiles - 1) * RUN_STEP_FRAMES + STEP_HOLD, STEP_RELEASE
+        if tiles == 1 and self._is_surfing(None):       # read at each tap: a walk can go ashore; a stretch is on foot
+            hold, release = SURF_HOLD, SURF_RELEASE
+        self.client.press([KeyPress(keys=keys, hold=hold, release=release)])
         # a tap starts its step at once; a walk step can begin on a long hold's last frame: wait for all of it
         self._land(LAND_WAIT if tiles == 1 else TILE_FRAMES)
 

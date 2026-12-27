@@ -857,3 +857,42 @@ def test_wait_printed_cost_on_a_full_ewram():           # informational: prints 
     t = time.perf_counter(); _wait_printed(c); typical = time.perf_counter() - t
     print(f"\n_wait_printed 256 KiB: worst {worst * 1000:.0f} ms ({PRINT_POLLS} polls), short {typical * 1000:.0f} ms")
     assert worst < 5
+
+
+def test_advance_on_the_pick_who_fights_screen_names_choose_party():
+    sim = Sim([])
+    sim.read = lambda c, p: GameState(frame=0, mode="unknown", screen="choose_party", map_group=0, map_num=0, x=0, y=0)
+    r = ex(sim).advance_dialog()
+    assert r["status"] == "interrupted" and "choose_party(slots)" in r["hint"] and sim.presses == [], r
+
+
+@pytest.mark.parametrize("tool", ["interact", "advance_dialog"])
+@pytest.mark.parametrize("polls, reason", [(7, "battle"), (60, "battle"), (61, "script_lock")])
+def test_a_press_with_no_text_waits_for_the_battle_it_starts(tool, polls, reason):
+    """A static Pokémon that only cries: a lock without text, our A, then the battle's intro reads unknown."""
+    sim = Sim([])
+    modes = iter(["overworld", "dialogue"] if tool == "interact" else ["dialogue"])     # interact presses on the field
+
+    def read(c, p):
+        sim.polls = getattr(sim, "polls", 0)
+        mode = next(modes, None)
+        if mode is None:
+            sim.polls += 1
+            mode = "unknown" if sim.polls <= polls else "battle"
+        return GameState(frame=0, mode=mode, map_group=0, map_num=0, x=0, y=0)
+    sim.read = read
+    r = getattr(ex(sim), tool)()
+    assert r["reason"] == reason and sim.presses == ["A"], r
+
+
+@pytest.mark.parametrize("polls, reason", [(6, "battle"), (7, "script_lock")])
+def test_advance_without_a_press_still_stops_after_six_unknown_polls(polls, reason):
+    sim = Sim([])
+    seen = {"n": 0}
+
+    def read(c, p):
+        seen["n"] += 1
+        return GameState(frame=0, mode="unknown" if seen["n"] <= polls else "battle", map_group=0, map_num=0, x=0, y=0)
+    sim.read = read
+    r = ex(sim).advance_dialog()
+    assert r["reason"] == reason and sim.presses == [], r

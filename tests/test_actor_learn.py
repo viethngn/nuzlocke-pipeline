@@ -7,9 +7,11 @@ import pipeline.battle.actor as actor_mod
 import pipeline.battle.learn as learn_mod
 from pipeline.battle.actor import BattleActor
 from pipeline.emu.client import KeyPress
-from tests.helpers.fake_battle import CB2, FakeBattle, FakeTables, act, bmon, make_profile, move_menu, text
+from tests.helpers.fake_battle import (  # noqa: F401
+    CB2, FakeBattle, FakeTables, act, bmon, both_paths, make_profile, move_menu, text)
 from tests.test_actor import FADE, NAMES, OVER, PARTY4, FOUR, full_moveset_nodes, mk, simple_turn, tables, win_nodes
 
+pytestmark = pytest.mark.usefixtures("both_paths")
 KNOWN = ("over", "battle", "forget")
 
 

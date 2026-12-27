@@ -756,7 +756,8 @@ class TravelMixin:
         o = next((o for o in w.map.objects if (o.x, o.y) == tuple(t)), None)
         elev = o.elevation if o else w.tile(*t)[2]
         if ev:
-            words = f"the {ev.get('item_name')} item ball" if ev["type"] == "item_ball" else f"the hidden {ev.get('item_name')}"
+            name = ev.get("item_name") or "item (which one is not known)"
+            words = f"the {name} item ball" if ev["type"] == "item_ball" else f"the hidden {name}"
             if flag and ev.get("flag") is not None and flag(ev["flag"]):
                 return f"{words} once here is already taken", elev, None
             return words, elev, True

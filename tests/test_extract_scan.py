@@ -144,6 +144,19 @@ def test_scan_hidden_item():
         (11, "Item11", 5, S.FLAG_HIDDEN_ITEMS_START + 5)
 
 
+@pytest.mark.parametrize("raw, item, hid", [
+    (struct.pack("<I", 11 | 403 << 11 | 1 << 24), 11, 403),                 # 1.15: item:11, id:13, quantity:7, underfoot:1
+    (struct.pack("<I", 11 | 0x1FFF << 11 | 127 << 24 | 1 << 31), 11, 0x1FFF),
+    (struct.pack("<HH", 11, 255), 11, 255),                                 # before it: two u16
+], ids=["packed", "packed-full", "two-u16"])
+def test_scan_hidden_item_layouts(raw, item, hid):
+    b = B()
+    b.events(bgs=[bg(7, 9, 8, raw)])
+    (e,) = of(ctx_for(b, [mi(events=EV)]), "hidden_item")
+    assert (e["item"], e["item_name"], e["hidden_item_id"], e["flag"]) == \
+        (item, f"Item{item}", hid, S.FLAG_HIDDEN_ITEMS_START + hid)
+
+
 def test_scan_shop():
     b = B()
     b.put(0x400, struct.pack("<3HH", 4, 5, 6, 0))

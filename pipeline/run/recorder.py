@@ -1287,8 +1287,8 @@ class Recorder:
             return False   # the actor holds the scene after a catch: the call that decides it writes the battle_end
         bd = self._battle_data or {}
         known = {m.get("personality") for m in bd.get("party") or []}
-        # beside a partner (owner's ruling): all of ours fainted is no loss, the party the game restores is no catch,
-        # and a loss text is raised (unknown), never logged as lost
+        # beside a partner (owner's ruling): all of ours fainted is no loss (the loss text is), and the party the game
+        # restores is no catch
         partner = bd.get("format") == "partner"
         # the ball worked and the naming call is done: the battle is over, though its screen may still be fading out
         # (tides-04 e000976). Not done, or named with no `where` (the game still asks where it goes): it goes on. A
@@ -1318,7 +1318,7 @@ class Recorder:
         elif self._ball_caught:
             outcome = "caught"   # the ball worked: a full party sends it to the PC, so no new party member shows it
         elif self.texts.any(LOST, text):
-            outcome = None if partner else "lost"
+            outcome = "lost"
         elif not partner and whole and none_left:
             outcome = None       # the boxes do not show them fallen (or are unread): the new one is no proof of a catch
         elif self.texts.match("got_away", text):

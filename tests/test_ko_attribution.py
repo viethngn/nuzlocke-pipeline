@@ -9,9 +9,12 @@ import pipeline.battle.actor as actor_mod
 from pipeline.battle.actor import BattleActor
 from pipeline.battle.conditions import Entry
 from pipeline.battle.hits import HitTracker, status_result
-from tests.helpers.fake_battle import LAY, FakeBattle, FakeTables, act, bmon, make_profile, move_menu, text
+from tests.helpers.fake_battle import (LAY, FakeBattle, FakeTables, act, bmon, both_paths,  # noqa: F401
+                                       make_profile, move_menu, text)
 from tests.test_actor import FOUR, NAMES, OVER, PARTY4, mk, simple_turn
 from tests.test_run_recorder import events, make, st
+
+pytestmark = pytest.mark.usefixtures("both_paths")
 
 
 def _snap(foe_hp):

@@ -266,6 +266,21 @@ def _run_ledger():
     return eng.ledger if eng is not None else None
 
 
+def _partner_ledger(st):
+    """The run ledger for a battle beside a partner (it tells whose Pokémon is whose, as for `team`), else None."""
+    if getattr(st, "battle_format", None) != "partner":
+        return None
+    try:
+        return _run_ledger()
+    except Exception:  # noqa: BLE001 - an unreadable run log: the slots alone, never a failed read
+        return None
+
+
+def _summary(st) -> dict:
+    led = _partner_ledger(st)
+    return st.summary() if led is None else st.summary(led)
+
+
 def _run_rules():
     """The active run's Rules; None outside a run."""
     return getattr(_recorder().engine, "rules", None)
@@ -541,7 +556,7 @@ def get_state(detail: bool | str = False) -> dict:
         c, p, ex = _get_ctx()
         st = mark_start_menu(read_state(c, p), ex)   # note 344: the start menu reads as dialogue
         if detail is not True:
-            out = _map_place(p, st, st.summary())
+            out = _map_place(p, st, _summary(st))
             if st.mode == "battle":
                 _add_battle_block(ex, out)
             _add_evo_scene(ex, st, out)
@@ -567,6 +582,8 @@ def get_state(detail: bool | str = False) -> dict:
         for side in ("party", "enemy_party"):
             if out.get(side):
                 out[side] = [_lean(m, _MON_DEFAULTS) if "personality" in m else m for m in out[side]]
+        for i in st.partner_slots(_partner_ledger(st)):
+            out["party"][i]["partner"] = True
         for k in ("map_group", "map_num", "x", "y"):   # the plain call's `map` and `pos`: one shape for both
             del out[k]
         out.update(map=[st.map_group, st.map_num], pos=[st.x, st.y])
@@ -641,10 +658,16 @@ def press_buttons(seq: list[dict]) -> dict:
 
 def operator_snapshot() -> dict:
     c, p, ex = _get_ctx()
-    return mark_start_menu(read_state(c, p), ex).summary()
+    return _summary(mark_start_menu(read_state(c, p), ex))
 
 
 def _press_buttons(seq: list[dict], *, operator: bool = False, reason: str | None = None) -> dict:
+    for i, s in enumerate(seq):
+        if not isinstance(s, dict) or "keys" not in s or set(s) - {"keys", "hold", "release"}:
+            return {"status": "failed", "reason": "bad_action",
+                    "hint": f"step {i} is {s!r}: each step is {{'keys': ['A'], 'hold': 6, 'release': 6}} ('keys' is needed, "
+                            "'hold' and 'release' may be left out, no other field); nothing was pressed"}
+
     def run():
         c, p, ex = _get_ctx()
         steps = [
@@ -661,7 +684,7 @@ def _press_buttons(seq: list[dict], *, operator: bool = False, reason: str | Non
         if st.mode == "battle" and ex._battle is not None:
             # a raw press may have been a run attempt or a trainer's item the actor never read
             ex._battle._run_tries, ex._battle._items_unread = None, True
-        return {"frame": frame, "state": mark_start_menu(st, ex).summary()}   # as get_state reports it (D-221)
+        return {"frame": frame, "state": _summary(mark_start_menu(st, ex))}   # as get_state reports it (D-221)
 
     args = {"seq": seq, **({"operator": True, "reason": reason} if operator else {})}
     if operator:
@@ -1065,7 +1088,7 @@ def battle_preview() -> dict:
 
 @mcp.tool()
 def battle_turn(action: dict, reason: str | None = None) -> dict:
-    """[act] Make one battle decision and press through the resulting text. Single battle: {"move": 0}. Double battle: {"orders": [{"pos": "left", "move": 1, "target": "foe_right"}, {"pos": "right", "switch": 4}]} (an item order: {"pos": "left", "item": "Potion", "target": 2}), one order per Pokémon of yours that gets a menu. Every party slot counts from 0 as in `team`; a nickname works too (`resolved` says who). `action` is exactly one of: {"move": 0-3} (a move slot, as battle_preview's `mine` lists them), {"switch": slot}, {"item": name, "target": slot} (medicine; an X item takes none; spends the turn), {"run": true} (wild battles; pages the intro text first), {"advance": true} (text to the next decision), {"evolution": "allow"|"cancel"}. In a double battle a move's `target` (foe_left, foe_right, ally, self) is given only when its preview row has `needs_target`; a `refused` order presses nothing; after a failure `held` lists what the game still holds; a faint stops at choose_switch with `position` and `empty`. Stops at the next decision: done/turn (the next preview as `state_summary`, its `switch_ins` compact: `switch_ins_full` points to battle_preview), done/battle_won, battle_lost, ran, caught, foe_fled or outcome_unknown; interrupted/choice_prompt (learn_move or answer_prompt), evolution, choose_switch (take the slot from its `party` list), unknown_screen, double_battle_unsupported (a wild double battle or one beside a partner: nothing pressed, call ask_user); failed/<reason> when nothing or only the cursor moved. A refused action presses nothing. `new_events`: level-ups, moves learned, evolutions, the battle's end. `reason` (why) is logged. Details: help("battle")"""
+    """[act] Make one battle decision and press through the resulting text. Single battle: {"move": 0}. Double battle: {"orders": [{"pos": "left", "move": 1, "target": "foe_right"}, {"pos": "right", "switch": 4}]} (an item order: {"pos": "left", "item": "Potion", "target": 2}), one order per Pokémon of yours that gets a menu. Every party slot counts from 0 as in `team`; a nickname works too (`resolved` says who). `action` is exactly one of: {"move": 0-3} (a move slot, as battle_preview's `mine` lists them), {"switch": slot}, {"item": name, "target": slot} (medicine; an X item takes none; spends the turn), {"run": true} (wild battles; pages the intro text first), {"advance": true} (text to the next decision), {"evolution": "allow"|"cancel"}. In a double battle a move's `target` (foe_left, foe_right, ally, self) is given only when its preview row has `needs_target`; a `refused` order presses nothing; after a failure `held` lists what the game still holds; a faint stops at choose_switch with `position` and `empty`. Stops at the next decision: done/turn (the next preview as `state_summary`, its `switch_ins` compact: `switch_ins_full` points to battle_preview), done/battle_won, battle_lost, ran, caught, foe_fled or outcome_unknown; interrupted/choice_prompt (learn_move or answer_prompt), evolution, choose_switch (take the slot from its `party` list), unknown_screen, double_battle_unsupported (a wild double battle: nothing pressed, call ask_user); failed/<reason> when nothing or only the cursor moved. A refused action presses nothing. `new_events`: level-ups, moves learned, evolutions, the battle's end. `reason` (why) is logged. Details: help("battle")"""
     act, notes, bad = _battle_names(action)
     if bad:
         return bad
@@ -1104,7 +1127,7 @@ def answer_prompt(answer: str, reason: str = "") -> dict:
 
 @mcp.tool()
 def choose_party(slots: list[int | str], reason: str | None = None) -> dict:
-    """[act] Pick who fights on the party screen a battle beside a partner opens first (it shows CONFIRM under the party): `slots` are 1 to 3 different party members (nicknames or party indices counted from 0) in fighting order, the first leads. done/chosen with `chosen`; never presses B or CANCEL. Not live-checked yet: refused on a real run (not_live_checked: call ask_user). Refused with nothing pressed for a bad pick or a Pokémon dead by the rules; an unexpected screen stops with `chosen` so far. `resolved` names who each slot went to. `reason` is logged. Details: help("battle")"""
+    """[act] Pick who fights on the party screen a battle beside a partner opens first (it shows CONFIRM under the party): `slots` are 1 to 3 different party members (nicknames or party indices counted from 0) in fighting order, the first leads. done/chosen with `chosen`; never presses B or CANCEL. Refused with nothing pressed for a bad pick or a Pokémon dead by the rules; an unexpected screen stops with `chosen` so far. `resolved` names who each slot went to. `reason` is logged. Details: help("battle")"""
     vals, notes, bad = _by_name([("slots", v, 1, "") for v in slots] if isinstance(slots, list) else [], _party_mons)
     if bad:
         return bad

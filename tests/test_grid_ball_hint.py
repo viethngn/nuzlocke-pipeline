@@ -147,3 +147,15 @@ def test_a_plain_stand_tile_comes_before_one_with_a_one_way_edge():
     assert sim._pickup_hint("0.1", (2, 1))[1] == ((2, 2), "up")
     sim.src.grid[5 * 2 + 2] = B.MB_IMPASSABLE_NORTH | (3 << 12)   # both one-way: still named
     assert sim._pickup_hint("0.1", (2, 1))[1] == ((2, 0), "down")
+
+
+def test_an_item_with_no_name_is_said_unknown_never_none():
+    sim = _Ball(["#####", "##.##", "##.##", "....."], [_o(1, 2, 1, BALL)], (0, 3))
+    ev = sim._script_events[0]
+    for kind, want in (("item_ball", "the item (which one is not known) item ball"),
+                       ("hidden_item", "the hidden item (which one is not known)")):
+        ev.update(type=kind, item_name=None)
+        words = sim._pickup_hint("0.1", (2, 1))[0]
+        assert words.startswith(want) and "None" not in words, words
+        del ev["item_name"]
+        assert sim._pickup_hint("0.1", (2, 1))[0] == words

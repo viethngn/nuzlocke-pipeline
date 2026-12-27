@@ -9,7 +9,7 @@ from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
-from pipeline.battle.seats import PARTNER_SLOTS
+from pipeline.battle.seats import PARTNER_SLOTS, partner_slots
 from pipeline.exec.fishing import rod_key
 from pipeline.nuzlocke.candies import candies, exp_ceiling
 from pipeline.nuzlocke.families import families as build_families, shedinja_species
@@ -209,13 +209,12 @@ class RulesEngine:
             self.segments, self.rules, badges, self.bosses, self.ledger.trainer_begun)
 
     def _ours(self, state) -> list:
-        """`_mons(state)` without the partner's Pokémon: in a partner battle, a Pokémon in `PARTNER_SLOTS` the run does
-        not own (as `_partner_slot`). Their keys are remembered, so the party still in its battle arrangement after
+        """`_mons(state)` without the partner's Pokémon: `seats.partner_slots`, those the run does
+        not own. Their keys are remembered, so the party still in its battle arrangement after
         the battle ends (the format then reads None) is read the same way. Identity is the key, never the slot."""
         led, party = self.ledger, getattr(state, "party", None) or []
-        if getattr(state, "battle_format", None) == "partner":
-            self._partner_keys |= {led.key(party[i]) for i in PARTNER_SLOTS if i < len(party)
-                                   and hasattr(party[i], "personality") and led.key(party[i]) not in led.party_mons}
+        self._partner_keys |= {led.key(party[i]) for i in partner_slots(
+            getattr(state, "battle_format", None), party, led, getattr(state, "party_order", "team"))}
         return [m for m in _mons(state) if led.key(m) not in self._partner_keys and led.key(m) not in led.temporary]
 
     def _name(self, m) -> str:
@@ -353,11 +352,11 @@ class RulesEngine:
         if isinstance(action, dict) and "orders" in action:
             return self._battle_orders_check(action["orders"], state)
         if isinstance(action, dict) and "item" in action:
-            return self._battle_item_check(action, state) or self._partner_slot(action.get("target"), state)
+            return self._partner_slot(action.get("target"), state) or self._battle_item_check(action, state)
         if isinstance(action, dict) and "switch" in action:
             # the slot is team order: read_state puts the in-battle party menu's battle order back, as the actor does
-            return (self._switch_slot(action["switch"], state)
-                    or self._partner_slot(action["switch"], state))
+            return (self._partner_slot(action["switch"], state)     # first: a partner's is never "dead by the rules"
+                    or self._switch_slot(action["switch"], state))
         if tool == "choose_party":
             return self._choose_party_check(args, state)
         if tool == "party_order":
@@ -691,26 +690,25 @@ class RulesEngine:
                 continue
             why = None
             if "item" in o:
-                why = self._battle_item_check(o, state) or self._partner_slot(o.get("target"), state)
+                why = self._partner_slot(o.get("target"), state) or self._battle_item_check(o, state)
             elif "switch" in o:
-                why = (self._switch_slot(o["switch"], state, o.get("pos"))
-                       or self._partner_slot(o["switch"], state))
+                why = (self._partner_slot(o["switch"], state)
+                       or self._switch_slot(o["switch"], state, o.get("pos")))
             if why:
                 return f"{why} (order for {o.get('pos')})"
         return None
 
     def _partner_slot(self, slot, state) -> str | None:
-        """rule_blocked when, in a partner battle, party index ``slot`` (0-based) is one of the partner's slots and
-        holds a Pokémon the run does not own: the partner's Pokémon are never ordered. Passes in any other format."""
-        if getattr(state, "battle_format", None) != "partner" or slot not in PARTNER_SLOTS or isinstance(slot, bool):
-            return None
+        """rule_blocked when, in a partner battle, party index ``slot`` (0-based) holds a partner's Pokémon
+        (`seats.partner_slots`): they are never ordered. Passes in any other format."""
+        fmt, order = getattr(state, "battle_format", None), getattr(state, "party_order", "team")
         party = getattr(state, "party", None) or []
-        if slot >= len(party):
+        if fmt != "partner" or not isinstance(slot, int) or isinstance(slot, bool) or not 0 <= slot < len(party):
             return None
         m = party[slot]
         if not hasattr(m, "personality"):
-            return UNREAD
-        if self.ledger.key(m) not in self.ledger.party_mons:
+            return UNREAD if order == "menu" or slot in PARTNER_SLOTS else None
+        if slot in partner_slots(fmt, party, self.ledger, order):
             return (f"rule_blocked: {self._name(m)} (slot {slot}) is your partner's Pokémon, not yours; it is never "
                     "sent out or given an item by you")
         return None
@@ -997,12 +995,13 @@ class RulesEngine:
                     if seen:
                         gift_warnings.append(self.exp_news[1])
                 warnings = [f"{self._name(m)} is within one level of the cap ({cap}){left(m)}"
-                            for m in party if m.level == cap - 1]
+                            for m in party if m.level == cap - 1 and not self._is_dead(m)]
                 # every call that ends in a battle (the one it starts in included) carries it, as long as a KO can
                 # pass the cap; the battlers are not known here: every living member counts as if it fought
                 passing = self.exp_cap_note(after, cap=cap) if in_battle(after) else None
                 # `passing` says it once for all; and nothing to warn of where the game was read to stop EXP itself
-                at_cap = [] if passing or self._exp_stops.get(cap) else [m for m in party if m.level == cap]
+                at_cap = [] if passing or self._exp_stops.get(cap) else [
+                    m for m in party if m.level == cap and not self._is_dead(m)]
                 share = bool(at_cap) and self._team_share()
                 unsure = self._stop_unknown(cap)
                 # grind's estimate is for a live wild foe; anywhere else there is none and it is left out
@@ -1199,7 +1198,8 @@ class RulesEngine:
         if (trainer or self.ledger.battle_kind != "wild") and (gen is None or gen < 7):
             bonus *= Fraction(3, 2)
         return exp_estimate(fy, foe.level, m.level, gen=gen, bonus=bonus, cap=cap,
-                            exp_cap=(self._profile.get("mechanics") or {}).get("exp_cap"))
+                            exp_cap=(self._profile.get("mechanics") or {}).get("exp_cap"),
+                            setting=getattr(state, "exp_setting", None))
 
     def _passes_cap(self, m, gain: int, cap: int) -> tuple[int | None, bool]:
         """(exp to the next level or None when unread, whether ``gain`` exp takes ``m`` past ``cap``: not one at a cap where
@@ -1317,7 +1317,8 @@ class RulesEngine:
                         + (f"{r['exp_to_next']} exp to the next level" if r["exp_to_next"] is not None else "exp unread")
                         + f") can gain up to {r['gain_up_to']} exp from {r['from']}" for r in risk) \
             + f". One turn can take {'it' if len(risk) == 1 else 'each'} past the level cap ({cap}; then it is benched)"
-        most = ((self._profile.get("mechanics") or {}).get("exp_cap") or {}).get("setting_max")
+        most = ((self._profile.get("mechanics") or {}).get("exp_cap") or {}).get("setting_max") \
+            if getattr(state, "exp_setting", None) is None else None
         who += (". The numbers are upper bounds"
                 + (": this ROM's exp formula is not recorded, so every possible bonus is counted and the real gain can be "
                    "far lower" if gen is None else "")

@@ -5,8 +5,10 @@ import pytest
 
 import pipeline.battle.actor as actor_mod
 from pipeline.battle.actor import BattleActor
-from tests.helpers.fake_battle import (CB2, COUNT, PARTY, FakeBattle, FakeTables, act, bmon, make_profile, move_menu,
-                                       text)
+from tests.helpers.fake_battle import (CB2, COUNT, PARTY, FakeBattle, FakeTables, act, bmon, both_paths,  # noqa: F401
+                                       make_profile, move_menu, text)
+
+pytestmark = pytest.mark.usefixtures("both_paths")
 
 FOUR = (33, 45, 10, 22)
 NAMES = {33: "Tackle", 45: "Growl", 10: "Scratch", 22: "Vine Whip", 52: "Ember", 99: "Surf"}

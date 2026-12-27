@@ -13,7 +13,7 @@ from pipeline.battle.field_screen import CHOOSING, FieldScreen, read_field_scree
 from pipeline.battle.orders import Order, _check_slot, acting_battlers, check_orders, parse_orders, switch_refusal
 from pipeline.battle.preview_doubles import doubles_preview
 from pipeline.battle.screen import flat, prompt_kind
-from pipeline.battle.seats import (BATTLER, PARTNER_SLOTS, POSITIONS, can_back_out, move_target, screen_for,
+from pipeline.battle.seats import (BATTLER, POSITIONS, can_back_out, move_target, partner_slots, screen_for,
                                    target_battler, you_battlers)
 from pipeline.battle.state import FieldState, move_entry, read_field
 from pipeline.battle.texts import MOVE_REFUSALS, SWITCH_REFUSALS
@@ -67,19 +67,17 @@ class DoublesMixin:
         out = {"picker"} if wide and sigs.get("target_picker") is not None and tcur and tcur.evidence else set()
         return out | {k for k in ("show_targets", "show_field") if sigs.get(k) is not None}
 
-    def _partner_slots(self, fs: FieldState) -> set[int]:
-        """In a partner battle: the partner slots holding a Pokemon the run does not own (all of them, no ledger)."""
-        if fs.format != "partner":
+    def _partner_slots(self, fs: FieldState | FieldScreen | None = None) -> set[int]:
+        """The slots of `_party` with a partner's Pokemon (seats.partner_slots), by `fs`'s format or the battle's."""
+        fmt = fs.format if fs is not None else self._format
+        if fmt != "partner":
             return set()
         party = self._party()
-        slots = {s for s in PARTNER_SLOTS if s < len(party) and party[s] is not None}
         try:
             led = self.run_ledger() if self.run_ledger else None
         except Exception:  # noqa: BLE001 - an unreadable run log: the slots alone
             led = None
-        if led is None:
-            return slots
-        return {s for s in slots if led.key(party[s]) not in led.party_mons}
+        return partner_slots(fmt, party, led, self._party_order)
 
     def _field_bench(self, fs: FieldState) -> list[tuple[int, Mon]]:
         """[(slot, Mon)] living, not an Egg, not dead by the rules, not on the field, not the partner's."""
@@ -244,6 +242,8 @@ class DoublesMixin:
                 f = self._fscreen()
                 if f.ctrls[battler] != sig:
                     return None
+            if self._turn_told(call):        # FIGHT was the whole order and its turn is over: the menu is the next one
+                return None
             if f.all_text != text:           # text was paged: the press was not dropped, never re-press
                 return "menu_desync"
         return "menu_desync"
@@ -282,7 +282,7 @@ class DoublesMixin:
             # unusable, FIGHT is the whole order and no move menu opens. The game moved on (another seat's menu, or
             # turn text) only once it holds that order.
             f = self._fscreen()
-            if f.mode == "battle" and ((f.phase in CHOOSING and f.chooser != battler) or (
+            if f.mode == "battle" and (self._turn_told(call) or (f.phase in CHOOSING and f.chooser != battler) or (
                     f.phase == "busy" and (raw := " ".join(f.text.split())) and not raw.lower().startswith("what will"))):
                 call.forced = [*(call.forced or []), order.pos]
                 return None
@@ -607,6 +607,7 @@ class DoublesMixin:
             if entered and (err := self._next_seat(call, b, BATTLER[entered[-1].pos], self._what(entered[-1], fs))):
                 sure = entered[:-1] if len(err) > 2 or err[0] == "move_refused" else entered
                 return self._entry_failed(call, err, sure, entered[-1] if len(err) > 2 else None)
+            call.before = len(call.lines)       # only the last order's A starts the turn
             if o.kind == "move":
                 err = self._enter_move(call, o, b, fs)
             elif o.kind == "switch":
@@ -676,6 +677,8 @@ class DoublesMixin:
         if ph in CHOOSING:
             if f.chooser not in you_battlers(f.format or "double"):
                 return self._dfail(call, "menu_desync", f"{self._where(f)} is not a seat of yours; nothing was pressed")
+            if call.expect_leave and not call.seen_busy and self._turn_told(call):
+                call.seen_busy = call.text_after_move = True     # it passed inside one press or wait: this menu is the next
             if call.expect_leave and not call.seen_busy:      # orders committed, no turn text seen yet
                 if call.leave_polls < MENU_LEAVE_POLLS:
                     call.leave_polls += 1
@@ -754,9 +757,8 @@ class DoublesMixin:
         sel = f.selecting
         gaps = ([sel] if sel is not None else []) + [b for b in you_battlers(fmt) if b != sel and b not in on
                                                      and POSITIONS[b] not in self._replaced]
-        rows = [{**r, "partner": True} if r["slot"] in partner else r for r in self._party_list()]
         return self._res(call, "interrupted", "choose_switch", self._basic(None, scr), self._log(call),
-                         observed_callback2=scr.cb2, party=rows, format=fmt,
+                         observed_callback2=scr.cb2, party=self._party_list(), format=fmt,
                          position=POSITIONS[sel] if sel is not None else None,
                          empty=[POSITIONS[b] for b in gaps[len(bench):]])
 

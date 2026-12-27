@@ -15,13 +15,15 @@ import pipeline.battle.doubles as doubles
 from pipeline.battle.actor import BattleActor
 from pipeline.battle.hits_doubles import FieldHitTracker
 from pipeline.battle.state import decode_battle_mon
-from tests.helpers.fake_battle import LAY, FakeBattle, FakeTables, bmon, make_profile, text
+from tests.helpers.fake_battle import LAY, FakeBattle, FakeTables, bmon, both_paths, make_profile, text  # noqa: F401
 from tests.test_actor_doubles_views import Tables
 from tests.test_doubles_entry import KNOWN, PARTY, mon
 from tests.test_doubles_turn import TACKLE_L, TACKLE_R, mk, nodes
 from tests.test_hits import MOVES
 from tests.test_hits_doubles import field
 from tests.test_preview import FakeCalc
+
+pytestmark = pytest.mark.usefixtures("both_paths")
 
 
 # -- D-233: forward-only observation -----------------------------------------------------------------------------

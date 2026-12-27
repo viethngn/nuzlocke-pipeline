@@ -5837,3 +5837,51 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** with badges won in a free order, `recap` named another leader and a cap of 36 while the other tools said 33, and `boss_info` showed only the boss's own 36.
 - **Cost if wrong / revisit when:** without a reachable emulator `boss_info`, `species_info` and `next_boss` still know only the badge count and fall back to badge-flag order. Passing state.json's `badge_numbers` in `_lookup_env` would cure that; not needed in live play. The tool docstrings are now at their size limit.
 - **Refs:** pipeline/run/recap.py, pipeline/nuzlocke/lookups.py, pipeline/mcp_server.py, pipeline/guide.py, tests/test_recap.py, tests/test_lookups.py
+
+### D-646 · 2026-12-27 · Battles beside a partner are unlocked after a live check; a loss there is logged as a loss
+- **By:** claude (the live check and the unlock agreed by the user; the loss ruling is claude's, put to the user)
+- **Scope:** general; rom:pokemon-hns-79ee6df0 (live-checked there, expansion 1.15.2)
+- **Decision:** (1) `PARTNER_BATTLES_SUPPORTED` and its refusals are gone; wild double battles stay refused. (2) `gMain.inBattle` (0x03006011, mask 0x02) is in the Heart & Soul profile: without it the open party menu of any battle was read in the menu's order, so slot numbers were wrong. (3) The partner's Pokémon are told by one rule, `seats.partner_slots`: slots 3 to 5 less what the run owns, and by the ledger alone when the order is the menu's. They carry `partner: true`, have no standing, are refused as the partner's and never as dead, and are left out of the overlay. (4) Beside a partner all six slots are read: with fewer than three picked the party count stops at the first empty slot. (5) The byte before the menu cursor (`menuType`) names the pick-who-fights screen and the line-up, which closes by itself. (6) The game's loss text beside a partner is `lost` and ends the run. This supersedes the `unknown` / `partner_loss_text` part of D-155; that all of ours fainted is no loss while the partner fights on, and that the partner's win counts as won, stay as ruled in D-152.
+- **Why:** played on a separate copy of the game with one, two and three picked, to wins and to a loss. The loss text is printed only once the partner has none left either, and a white-out follows; `outcome_unknown` left a lost run open.
+- **Cost if wrong / revisit when:** on such a loss the healthy members that were not picked are logged as deaths too, as in any lost battle under `run_ends`; the run is over either way. In that loss this game's own Nuzlocke mode put a boxed Pokémon in the place of an un-picked member. Predicted exp is up to twice the paid one there, as the partner takes a share. `check-log` during a partner battle reports the partner's Pokémon as out of step with the cast. An order with a bad `pos` still gets a hint that names "right". emerald-us has no `gMain.inBattle`: `nuz discover emerald-us --only battle_flag`.
+- **Refs:** pipeline/battle/seats.py, actor.py, doubles.py, choose_party.py, orders.py, pipeline/state/reader.py, pipeline/nuzlocke/engine.py, pipeline/run/recorder.py, roms/pokemon-hns-79ee6df0/profile.json, tests/test_team_order.py, tests/test_partner_battle.py
+
+### D-647 · 2026-12-27 · Battle text is watched every 2 frames while a key is pressed or a wait runs
+- **By:** claude (found in the live check of D-646)
+- **Scope:** general
+- **Decision:** `BattleActor` presses and waits through `EmuClient.watch`: one bridge batch that also reads the battle's memory every 2 frames. Each page is judged with the memory of its own frame. What proves that a turn was played is a page read since the order or a moved turn counter, so a very short turn is no longer "not taken". Where a page is still missed, a battler read alive and now at 0 HP gives its KO or faint once, with `basis: "hp"`; a change on the attacker's ally counts only when the move can reach it. Text of at most 16 characters without end punctuation is dropped as a drawing label.
+- **Why:** with instant text a page lives 4 to 20 frames, and one A with its release was 24 frames without a read: 7 of 50 pages were lost, against 0 of 151 now, at the same turn time. In the real run's log 66 of 699 single-battle moves had been named from PP because their page was never read.
+- **Cost if wrong / revisit when:** a page that lives 4 frames could still fall between two batches (gaps of 0 to 4 frames, none seen). If the buffer kept the text from before the order through more than one press, that text would count as the turn (strict xfail tests; the action menu overwrites it in this game). Turns played with `press_buttons` are not watched. The label rule could drop a short trainer line that ends in "♪" or a quote on another ROM; none of Heart & Soul's 3,250 texts does.
+- **Refs:** pipeline/emu/client.py, pipeline/battle/watch.py, actor.py, doubles.py, hits.py, hits_doubles.py, tests/test_battle_watch.py
+
+### D-648 · 2026-12-27 · The game's exp setting is read, not taken at its highest
+- **By:** claude (seen live on Heart & Soul, the look at it agreed by the user)
+- **Scope:** general; rom:pokemon-hns-79ee6df0
+- **Decision:** a profile may have `gSaveblock3.expSetting` with `mechanics.exp_cap.setting_factors`; the exp estimates use the factor read now, and `setting_max` (D-634) only when it cannot be read.
+- **Why:** this run plays at x1 and every prediction was double, with cap warnings for Pokémon that would not pass it. 153 of the 157 gains above 0 in the run's log fit the formula exactly and the other 4 were lower; a live KO was predicted 114 and paid 114.
+- **Cost if wrong / revisit when:** x1.5, x2 and x0 rest on the ROM's code, not on a save state. At x0 a "gained 0 Exp." page is taken as proof that exp stops at the cap, and that note stays after the setting goes back: `_exp_stop_seen` should ignore x0 if anyone plays so.
+- **Refs:** pipeline/state/reader.py, pipeline/exec/grind.py, pipeline/nuzlocke/engine.py, roms/pokemon-hns-79ee6df0/profile.json, tests/test_grind.py, tests/test_reader.py
+
+### D-649 · 2026-12-27 · A tap while surfing is held 3 frames
+- **By:** claude (seen live on Heart & Soul, the look at it agreed by the user)
+- **Scope:** general
+- **Decision:** while the avatar's surfing flag is set, a one-tile tap is 3 frames held and 6 released, not 6 and 3. On foot, on a bike and with the flag unread nothing changes; surfing still goes one tap per tile (D-640).
+- **Why:** this game surfs at 4 frames a tile (upstream 8), so a 6-frame hold moved two tiles and nearly every press ended `overshot`. Three frames is one tile at either speed. Live: 67 steps on water with corners without an overshoot.
+- **Cost if wrong / revisit when:** a bike faster than 6 frames a tile would overshoot in the same way.
+- **Refs:** pipeline/exec/executor.py, tests/test_running.py
+
+### D-650 · 2026-12-27 · Hidden items are unpacked from 1.15's bit fields
+- **By:** claude (found through a "hidden None" in a walk result)
+- **Scope:** general; expansion 1.15 on; rom:pokemon-hns-79ee6df0
+- **Decision:** a hidden item event whose top byte is set is read as item (11 bits), id (13), quantity (7), underfoot (1); otherwise as the two old 16-bit fields. The hidden items in Heart & Soul's `script_events.json`, `areas.json` and `items.json` are re-extracted.
+- **Why:** 141 of its 144 hidden items had no name, the other 3 a wrong one, and every flag was wrong, so a taken one could not be told.
+- **Cost if wrong / revisit when:** an old-layout ROM with hidden-item ids of 256 or more would be misread (highest seen: 111).
+- **Refs:** pipeline/rom/extract/scan.py, pipeline/exec/travel.py, tests/test_extract_scan.py
+
+### D-651 · 2026-12-27 · Code is tested on a second copy of the game while a real run stays open
+- **By:** claude (agreed by the user)
+- **Scope:** general
+- **Decision:** a separate git worktree with a copy of the ROM folder, its own `NUZ_BRIDGE_PORT` and a test run started from a copy of the real run's battery save. The session file, the emulator that `stop.sh` ends and the battery save are all per checkout, so the real game, its window and its log are not touched. Live results: `fly` works (closes the open check of D-644); the item, `learn_move` and static-Pokémon fixes made on the way were seen there too.
+- **Why:** restarting the real emulator breaks the recording and needs the user at the machine.
+- **Cost if wrong / revisit when:** the `nuz` MCP server always drives the real game: a test copy must be driven by a script that checks the run id and the port first.
+- **Refs:** pipeline/launch/launch.py

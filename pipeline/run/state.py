@@ -7,6 +7,7 @@ import os
 import tempfile
 from pathlib import Path
 
+from pipeline.battle.seats import partner_slots
 from pipeline.nuzlocke.rules import LIFTED, badge_count, cap_lifted, level_cap
 
 
@@ -62,6 +63,7 @@ def snapshot_from(state, profile, tables, extracted, goal, last_event_id, nuzloc
     key = f"{state.map_group}.{state.map_num}"
     area = next((a for a in (extracted.get("areas") or {}).get("areas") or []
                  if key in a.get("maps", [])), None)
+    partner = partner_slots(getattr(state, "battle_format", None), state.party, ledger, getattr(state, "party_order", "team"))
     snap = {
         "frame": state.frame,
         "mode": state.mode,
@@ -69,7 +71,7 @@ def snapshot_from(state, profile, tables, extracted, goal, last_event_id, nuzloc
         "area": area["id"] if area else None,
         "area_name": area.get("name") if area else None,
         "pos": [state.x, state.y],
-        "party": [_mon(m, tables) for m in state.party],
+        "party": [{**_mon(m, tables), **({"partner": True} if i in partner else {})} for i, m in enumerate(state.party)],
         "badges": badges,
         "badge_numbers": list(owned) if isinstance(owned, (list, tuple)) else None,
         "money": money,

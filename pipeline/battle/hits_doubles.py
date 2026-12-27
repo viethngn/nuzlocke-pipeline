@@ -78,6 +78,7 @@ class FieldHitTracker(HitTracker):
         self._move: dict | None = None         # the last move's hit (its per-target pages clear `_volley`)
         self._move_before: dict = {}           # the field snap as the last move began
         self._spared: set = set()              # positions the last move's pages say it missed / didn't affect
+        self._alive: set[tuple] = set()        # (pos, personality) read above 0 HP, their faint not logged
 
     def _sentence(self, s: str, snap: dict, events: list) -> None:
         super()._sentence(s, snap, events)
@@ -87,8 +88,29 @@ class FieldHitTracker(HitTracker):
 
     def feed(self, text: str, snap: dict | None) -> list[dict]:
         # a battler alive at a logged faint's seat is another one: two trainers' copies can share a personality
-        self._fainted -= {(p, m.get("personality")) for p, m in (snap or {}).items() if m and m.get("hp")}
-        return super().feed(text, snap)
+        self._fainted -= (up := {(p, m.get("personality")) for p, m in (snap or {}).items() if m and m.get("hp")})
+        events = super().feed(text, snap)
+        self._fainted -= up                    # `_replaced` may have added the seat's fallen one, same personality
+        self._alive |= up
+        return events
+
+    def _replaced(self, snap: dict) -> list[dict]:
+        gone = {p: m for p, m in self._snap.items() if m and self._taken(m, snap.get(p))}
+        return self.unread_faints(gone) if gone else []
+
+    def unread_faints(self, rows: dict | None = None) -> list[dict]:
+        """The faints no page told: each battler of `rows` (None: the last page's, ours with their party HP) at 0 HP now
+        that was read alive. Only for when every faint page of the turn has passed."""
+        out = []
+        for p, m in (self._snap if rows is None else rows).items():
+            if not m or (p, m.get("personality")) not in self._alive:
+                continue
+            if rows is None and p in SIDE_POS["you"] and (own := _ask(self._party, m.get("personality"))):
+                m = {**m, "hp": own["hp"]}
+            if m.get("hp") == 0:
+                name = f"{'your' if p in SIDE_POS['you'] else 'foe'} {m.get('nickname')}"
+                out.append({**self._faint(name, {**self._snap, p: m}, "", p), "basis": "hp"})
+        return out
 
     # -- format hooks ---------------------------------------------------------------------------
     @staticmethod
@@ -142,13 +164,19 @@ class FieldHitTracker(HitTracker):
         if o is None:
             return []
         b, a, h = o["before"], o["after"], o["hit"]
+        dropped = [p for p in BATTLER if p != h["attacker_pos"] and (m := b.get(p))
+                   and (x := _hp(b, p)) is not None and (y := _hp(a, p, m.get("personality"))) is not None
+                   and y < x]
+        strays = []
         if o["residual"]:
+            if self._unnamed_confusion(o) and len(dropped) == 1:
+                self._name_confusion(h, b[dropped[0]].get("nickname"), "you" if dropped[0] in SIDE_POS["you"] else "foe")
+                o["fixed"] = dropped[0]
             tps = [o["fixed"]]
         else:
-            dropped = [p for p in BATTLER if p != h["attacker_pos"] and (m := b.get(p))
-                       and (x := _hp(b, p)) is not None and (y := _hp(a, p, m.get("personality"))) is not None
-                       and y < x]
-            left = [p for p in BATTLER if p != h["attacker_pos"] and _left(b, a, p)
+            strays = [p for p in dropped if not self._can_hit(o, p)]
+            dropped = [p for p in dropped if p not in strays]
+            left = [p for p in BATTLER if p != h["attacker_pos"] and _left(b, a, p) and self._can_hit(o, p)
                     and (_hp(b, p) or 0) > 0]      # a seat refilled after a faint was not forced out
             tps = [] if o.get("self_move") else dropped + left or [o["text_pos"] or self._aimed(h, b)]
             if (ap := h["attacker_pos"]):
@@ -165,7 +193,7 @@ class FieldHitTracker(HitTracker):
             m = b.get(tp) if tp else None
             if m:
                 r["target"] = m.get("nickname") or m.get("species")
-            if tp is None:
+            if tp is None and "target" not in r["unknown"]:
                 r["unknown"].append("target")
             r["hp_before"] = _hp(b, tp)
             r["hp_after"] = _hp(a, tp, (m or {}).get("personality"))
@@ -196,11 +224,33 @@ class FieldHitTracker(HitTracker):
                 seat = next(iter(s)) if len(s := self._seeders.get(h["side"], ())) == 1 else None
                 out.append(self._sap(r, o, tp, seat, SIDE_POS.get(h["side"], ())))
         self._closed += out
+        for p in strays:                       # its ally's HP fell meanwhile: by something no page told
+            r = self._untold(p, b[p], _hp(b, p), _hp(a, p), "", ["side"])
+            self._settle(r)
+            self._closed.append(r)
+            self._last[p] = r
         if o.get("self_move") and (ap := h["attacker_pos"]) and (r := self._self_heal(h, b.get(ap), a.get(ap))):
             self._closed.append({**r, "target_pos": ap})
         if not o["residual"]:
             self._volley, self._move = out, h
         return out
+
+    def _untold(self, pos: str | None, mon: dict, before, after, text: str, unknown: list) -> dict:
+        """The record of an HP change on `pos` with no known cause."""
+        return {"turn": self.turn, "side": "unknown", "attacker": None, "move": None,
+                "target": mon.get("nickname") or mon.get("species"), "damage": None, "hp_before": before,
+                "hp_after": after, "crit": False, "effectiveness": "normal", "missed": False, "multi_hit_index": None,
+                "source": "other", "text": text, "unknown": ["cause", *unknown], "attacker_pos": None, "target_pos": pos}
+
+    def _can_hit(self, o: dict, pos: str) -> bool:
+        """A change on `pos` can be the open move's: not on its user's ally, unless the move's targets reach the ally, the
+        order picked it or a page names it."""
+        h = o["hit"]
+        ap = h["attacker_pos"]
+        if not ap or BATTLER[pos] != BATTLER[ap] ^ 2 or o["text_pos"] == pos or self.aims.get(ap) == (self.turn, pos):
+            return True
+        row = _ask(self._move_row, h["move"])
+        return row is not None and BATTLER[pos] in hits(target_of(row), BATTLER[ap], set(range(4)))
 
     def _aimed(self, h: dict, b: dict) -> str | None:
         """The position the game used a picked move on, when no page names it (a miss): the order's pick, or, that
@@ -253,10 +303,10 @@ class FieldHitTracker(HitTracker):
         self._settle(r)
         return r
 
-    def _faint(self, name: str, snap: dict, text: str) -> dict:
+    def _faint(self, name: str, snap: dict, text: str, pos: str | None = None) -> dict:
         side = side_of(name, snap)
         live = {p: m for p, m in snap.items() if m and (p, m.get("personality")) not in self._fainted}
-        pos = position_of(name, live, side, fainted=True)
+        pos = pos or position_of(name, live, side, fainted=True)
         if self._unnamed_confusion(self._open) and pos:
             self._name_confusion(self._open["hit"], name, side)
             self._open["fixed"] = pos
@@ -276,19 +326,15 @@ class FieldHitTracker(HitTracker):
             if not any(r is hit for r in self._closed):       # handed out by an earlier call: a copy, re-read
                 hit = {**hit, "unknown": list(hit["unknown"]), "hp_after": _hp(snap, pos)}
                 self._settle(hit)
-            hit["text"] += " " + text
+            hit["text"] = f"{hit['text']} {text}".strip()
             if hit["source"] == "recoil" and own:
                 by_own_move(hit, own[0])
                 kind = "recoil"
         else:
             tgt, was = (x.get(pos) or {} for x in (snap, self._before(snap, text)))
-            hit = {"turn": self.turn, "side": "unknown", "attacker": None, "move": None,
-                   "target": tgt.get("nickname") or tgt.get("species"), "damage": None,
-                   "hp_before": was.get("hp") or None, "hp_after": tgt.get("hp"), "crit": False, "effectiveness": "normal",
-                   "missed": False, "multi_hit_index": None, "source": "other", "text": text,
-                   "unknown": ["cause"] + (["side"] if side == "unknown" else []) + ([] if pos else ["target"])
-                   + (["damage"] if was.get("late") else []),
-                   "attacker_pos": None, "target_pos": pos}
+            hit = self._untold(pos, tgt, was.get("hp") or None, tgt.get("hp"), text,
+                               (["side"] if side == "unknown" else []) + ([] if pos else ["target"])
+                               + (["damage"] if was.get("late") else []))
             if own and own[1]:                 # nothing hit it after its own move, and that move can faint it
                 kind = own[1]
                 by_own_move(hit, own[0])
@@ -304,6 +350,7 @@ class FieldHitTracker(HitTracker):
               "turn": self.turn, "personality": (target or {}).get("personality"), "pos": pos}
         if ev["personality"] is not None:
             self._fainted.add((pos, ev["personality"]))
+            self._alive.discard((pos, ev["personality"]))
         self.memory.faint(side)
         ev["unknown"] = [k for k in ("personality", "target", "pos") if ev[k] is None] + (
             ["attacker"] if att is None and hit["side"] in ("you", "foe") else []) + (

@@ -262,7 +262,7 @@ def test_doubles_habit_present():
     assert any("double battle" in h and "`battle_preview`" in h and "a refused order presses nothing" in h
                for h in guide.HABITS)
     line = next(h for h in guide.HABITS if "double_battle_unsupported" in h)
-    assert "wild" in line and "partner" in line and "`ask_user`" in line
+    assert "wild" in line and "`ask_user`" in line
 
 
 def test_rom_notes_live_with_the_rom_not_the_guide(monkeypatch, tmp_path):

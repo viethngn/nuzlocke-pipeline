@@ -101,7 +101,7 @@ def set_paused(paused: bool, reason: str, refresh=None, force: bool = False) -> 
         if not paused:
             snapshot = refresh() if refresh else None
             if not force and (not snapshot or (snapshot.get("mode") not in ("overworld", "dialogue", "battle", "menu")
-                                               and snapshot.get("screen") not in ("pokenav", "party_menu"))):
+                                               and snapshot.get("screen") not in ("pokenav", "party_menu", "choose_party", "battle_lineup"))):
                 raise ControlError("screen is unrecognized; agent input is still paused (--force to resume anyway)")
         if paused:
             _write_marker(session, paused, old)

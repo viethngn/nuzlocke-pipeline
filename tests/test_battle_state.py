@@ -333,3 +333,18 @@ def test_a_question_line_whose_page_waits_for_a_is_never_a_yes_no_prompt():
     assert scr(line + b"\xfc\x01\x09\xff", 0, 0).phase == "prompt"         # a colour code whose argument is 9: no wait
     known = encode_text("Use next POKéMON?")[:-1] + b"\xfb\xff"
     assert scr(known, 0, 0).phase == "prompt"
+
+
+def test_read_field_numbers_two_picks_and_the_partners_as_the_party_lists_do():
+    """[ours, ours, empty, theirs x3] beside a partner with the count at 2: no gap, and past the count."""
+    from tests.helpers.mon_builder import build_party_mon
+    row = [0xA9, 0xB0, None, 0xB2, 0xC1, 0xC2]
+
+    def slots(flags):
+        c = field_fake(flags=flags)
+        c.mem[PCOUNT] = b"\x02"
+        c.mem[PARTY] = b"".join(bytes(100) if v is None else build_party_mon(personality=v, layout=field_profile().layout)
+                                for v in row)
+        return read_field(c, field_profile(), Tables()).party_slots
+    assert slots(0x9 | BATTLE_TYPE_INGAME_PARTNER) == [1, None, 2, None]
+    assert slots(0x9) == [1, None, None, None]                    # a double battle: the count's

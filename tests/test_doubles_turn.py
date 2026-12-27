@@ -2,9 +2,13 @@
 
 A or B only on a screen, seat and cursor just read and recognised; anything else stops and says what the game holds.
 """
+import pytest
+
 from pipeline.battle.actor import BattleActor
-from tests.helpers.fake_battle import WONT, FakeBattle, bmon, make_profile, text
+from tests.helpers.fake_battle import WONT, FakeBattle, bmon, both_paths, make_profile, text  # noqa: F401
 from tests.test_doubles_entry import KNOWN, PARTY, Tables, mon
+
+pytestmark = pytest.mark.usefixtures("both_paths")
 
 TACKLE_L = {"pos": "left", "move": 0, "target": "foe_right"}
 TACKLE_R = {"pos": "right", "move": 0, "target": "foe_left"}
@@ -403,13 +407,6 @@ def test_item_refused_in_other_words_backs_out_of_the_bag():
 
 
 # -- what stays refused ------------------------------------------------------------------------------------------
-
-def test_partner_refused_while_unsupported():
-    f, a = mk(nodes(), partner=True)
-    r = a.battle_turn({"orders": [TACKLE_L]})
-    assert (r["status"], r["reason"]) == ("interrupted", "double_battle_unsupported"), r
-    assert "partner" in r["hint"] and f.presses == []
-
 
 def test_wild_double_still_unsupported():
     f, a = mk(nodes(), trainer=False)

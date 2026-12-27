@@ -736,7 +736,10 @@ class Scanner:
                     if sc:
                         self._entry(m, self._origin(i, "bg", sc, x=x, y=y), sc)
                 elif kind == BG_HIDDEN_ITEM:
-                    item, hid = r.u16(a + BG_UNION), r.u16(a + BG_UNION + 2)
+                    v = r.u32(a + BG_UNION)
+                    item, hid = v & 0xFFFF, v >> 16
+                    if v >> 24:     # 1.15 packs item:11, id:13, quantity:7 (never 0), underfoot:1; before it ids stay under 256
+                        item, hid = v & 0x7FF, v >> 11 & 0x1FFF
                     org = self._origin(i, "bg", 0, x=x, y=y)
                     self._emit(m, org, "hidden_item", (i,), hidden_item_id=hid,
                                flag=FLAG_HIDDEN_ITEMS_START + hid, flag_basis="prior", **self._item(item))

@@ -1322,10 +1322,16 @@
     "exp_cap": {
       "below_cap_boost": false,
       "setting_max": 2,
+      "setting_factors": [
+        1,
+        1.5,
+        2,
+        0
+      ],
       "evidence": [
         "exp_gen 4 = yield * level // 7, no level scaling, trainer x1.5, no evolution or affection bonus: SRC include/config/battle.h:15-18, 372 (B_TRAINER_EXP_MULTIPLIER, B_SCALED_EXP, B_UNEVOLVED_EXP_MULTIPLIER GEN_3; B_AFFECTION_MECHANICS FALSE)",
         "below_cap_boost: SRC include/config/caps.h:14, 19 (EXP_CAP_NONE, B_LEVEL_CAP_EXP_UP FALSE)",
-        "setting_max: SRC src/battle_script_commands.c:12005-12011 (challenge setting Exp. Multiplier x1, x1.5, x2 or x0, changeable at the PC, not read)",
+        "setting_max: SRC src/battle_script_commands.c:12005-12011 (challenge setting Exp. Multiplier x1, x1.5, x2 or x0, changeable at the PC): the factor when the setting cannot be read",
         "nuzmode-test-4 save states and battle text at x1: the fighter gets 2/3 of the base exp and the others 7/25 with the Exp. Share on, e.g. Tauros Lv 21 (516) gave the others 144, Magnemite Lv 20 (185) gave 123 and 51"
       ]
     },
@@ -1942,6 +1948,26 @@
       "size": 640,
       "evidence": [
         "in the literal pools of Task_Fishing 0x08151B69 and of the code that starts it"
+      ]
+    },
+    "gMain.inBattle": {
+      "addr": "0x03006011",
+      "size": 1,
+      "mask": "0x02",
+      "evidence": [
+        "gMain+0x439 bit mask 0x02: the only bit discover's flag_candidates leaves over 598 save states of 10 runs: set in 324 with the battle's callback2 and 2 at a partner battle's forced party screen, clear in 271 on the field and 1 at the party screen before a battle",
+        "SRC include/main.h: struct Main 0x439 oamLoadDisabled:1, inBattle:1"
+      ]
+    },
+    "gSaveblock3.expSetting": {
+      "addr": "0x02009231",
+      "size": 1,
+      "mask": "0x03",
+      "evidence": [
+        "ApplyExperienceMultipliers at 0x080AF80E: ldr =0x03000178 (gSaveBlock3Ptr); ldr; ldrb [+0x19]; bits 0-1; 3 -> exp 0, 2 -> exp * 2, 1 -> exp * 3 / 2, 0 -> unchanged",
+        "gSaveBlock3Ptr holds 0x02009218 in all 585 save states of 9 runs (SaveBlock3 is not moved: SRC src/load_save.c:33, 45); the field reads 0 (x1) in all of them",
+        "offset 0x19 = challengeSettings.tx_Challenges_ExpMultiplier with SRC include/global.h's struct compiled",
+        "a real run's log, setting 0: 153 of the 157 gains above 0 read from the battle text equal yield * level // 7 (x1.5 in a trainer battle) over the ones sent in, x2/3 with the Exp. Share on; the other 4 are lower, one level under the cap"
       ]
     }
   },

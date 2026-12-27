@@ -219,6 +219,16 @@
     "flag": 410
    },
    {
+    "type": "hidden_item",
+    "map": "0.14",
+    "map_name": "Route 32",
+    "area_id": "route-32",
+    "x": 23,
+    "y": 97,
+    "segment": 0,
+    "flag": 914
+   },
+   {
     "type": "shop",
     "map": "2.1",
     "map_name": "Cherrygrove City",
@@ -456,6 +466,16 @@
     "flag": 445
    },
    {
+    "type": "hidden_item",
+    "map": "0.50",
+    "map_name": "Route 10",
+    "area_id": "route-10",
+    "x": 32,
+    "y": 68,
+    "segment": 13,
+    "flag": 712
+   },
+   {
     "type": "shop",
     "map": "2.1",
     "map_name": "Cherrygrove City",
@@ -674,6 +694,16 @@
     "flag": 286
    },
    {
+    "type": "hidden_item",
+    "map": "24.55",
+    "map_name": "Victory Road",
+    "area_id": "victory-road",
+    "x": 11,
+    "y": 20,
+    "segment": 7,
+    "flag": 643
+   },
+   {
     "type": "item_ball",
     "map": "24.63",
     "map_name": "Cerulean Cave",
@@ -682,6 +712,16 @@
     "y": 2,
     "segment": 19,
     "flag": 394
+   },
+   {
+    "type": "hidden_item",
+    "map": "24.67",
+    "map_name": "Seafoam Islands",
+    "area_id": "seafoam-islands",
+    "x": 45,
+    "y": 11,
+    "segment": 8,
+    "flag": 994
    },
    {
     "type": "item_ball",
@@ -702,6 +742,16 @@
     "y": 68,
     "segment": 20,
     "flag": 892
+   },
+   {
+    "type": "hidden_item",
+    "map": "28.2",
+    "map_name": "Route 49",
+    "area_id": "route-49",
+    "x": 32,
+    "y": 16,
+    "segment": 20,
+    "flag": 1163
    },
    {
     "type": "item_ball",
@@ -1395,6 +1445,16 @@
   "field_use_func": "0x0816DF29",
   "sources": [
    {
+    "type": "hidden_item",
+    "map": "0.0",
+    "map_name": "New Bark Town",
+    "area_id": "new-bark-town",
+    "x": 7,
+    "y": 7,
+    "segment": 0,
+    "flag": 903
+   },
+   {
     "type": "item_ball",
     "map": "0.11",
     "map_name": "Route 29",
@@ -1403,6 +1463,36 @@
     "y": 6,
     "segment": 0,
     "flag": 406
+   },
+   {
+    "type": "hidden_item",
+    "map": "0.12",
+    "map_name": "Route 30",
+    "area_id": "route-30",
+    "x": 24,
+    "y": 2,
+    "segment": 0,
+    "flag": 906
+   },
+   {
+    "type": "hidden_item",
+    "map": "0.12",
+    "map_name": "Route 30",
+    "area_id": "route-30",
+    "x": 35,
+    "y": 30,
+    "segment": 0,
+    "flag": 907
+   },
+   {
+    "type": "hidden_item",
+    "map": "0.14",
+    "map_name": "Route 32",
+    "area_id": "route-32",
+    "x": 19,
+    "y": 70,
+    "segment": 0,
+    "flag": 677
    },
    {
     "type": "gift_item",
@@ -1630,6 +1720,16 @@
     "y": 11,
     "segment": 0,
     "flag": 412
+   },
+   {
+    "type": "hidden_item",
+    "map": "0.16",
+    "map_name": "Route 34",
+    "area_id": "route-34",
+    "x": 47,
+    "y": 38,
+    "segment": 4,
+    "flag": 681
    },
    {
     "type": "item_ball",
@@ -2124,6 +2224,26 @@
   "field_use_func": "0x0816DF29",
   "sources": [
    {
+    "type": "hidden_item",
+    "map": "0.20",
+    "map_name": "Route 38",
+    "area_id": "route-38",
+    "x": 8,
+    "y": 24,
+    "segment": 3,
+    "flag": 926
+   },
+   {
+    "type": "hidden_item",
+    "map": "0.24",
+    "map_name": "Route 42",
+    "area_id": "route-42",
+    "x": 48,
+    "y": 20,
+    "segment": 3,
+    "flag": 938
+   },
+   {
     "type": "item_ball",
     "map": "0.27",
     "map_name": "Route 45",
@@ -2312,6 +2432,16 @@
     "flag": 325
    },
    {
+    "type": "hidden_item",
+    "map": "24.23",
+    "map_name": "Lake Of Rage",
+    "area_id": "lake-of-rage",
+    "x": 34,
+    "y": 7,
+    "segment": 4,
+    "flag": 944
+   },
+   {
     "type": "item_ball",
     "map": "24.27",
     "map_name": "Ice Path",
@@ -2330,6 +2460,16 @@
     "y": 35,
     "segment": 7,
     "flag": 351
+   },
+   {
+    "type": "hidden_item",
+    "map": "24.31",
+    "map_name": "Dragon'S Den",
+    "area_id": "dragon-s-den",
+    "x": 42,
+    "y": 16,
+    "segment": 7,
+    "flag": 953
    },
    {
     "type": "item_ball",
@@ -2360,6 +2500,16 @@
     "y": 49,
     "segment": 13,
     "flag": 404
+   },
+   {
+    "type": "hidden_item",
+    "map": "24.56",
+    "map_name": "Viridian Forest",
+    "area_id": "viridian-forest",
+    "x": 15,
+    "y": 64,
+    "segment": 13,
+    "flag": 670
    },
    {
     "type": "item_ball",
@@ -2593,6 +2743,16 @@
     "flag": 320
    },
    {
+    "type": "hidden_item",
+    "map": "24.34",
+    "map_name": "Whirl Islands",
+    "area_id": "whirl-islands",
+    "x": 34,
+    "y": 58,
+    "segment": 4,
+    "flag": 933
+   },
+   {
     "type": "item_ball",
     "map": "24.38",
     "map_name": "Whirl Islands",
@@ -2633,6 +2793,16 @@
     "flag": 402
    },
    {
+    "type": "hidden_item",
+    "map": "24.71",
+    "map_name": "Mt. Silver",
+    "area_id": "mt-silver",
+    "x": 16,
+    "y": 22,
+    "segment": 20,
+    "flag": 1343
+   },
+   {
     "type": "item_ball",
     "map": "24.73",
     "map_name": "Mt. Silver",
@@ -2641,6 +2811,16 @@
     "y": 23,
     "segment": 20,
     "flag": 380
+   },
+   {
+    "type": "hidden_item",
+    "map": "26.10",
+    "map_name": "Akala Forest",
+    "area_id": "akala-forest",
+    "x": 11,
+    "y": 14,
+    "segment": 13,
+    "flag": 1433
    },
    {
     "type": "shop",
@@ -2712,6 +2892,46 @@
     "y": 43,
     "segment": 4,
     "flag": 435
+   },
+   {
+    "type": "hidden_item",
+    "map": "0.42",
+    "map_name": "Route 2",
+    "area_id": "route-2",
+    "x": 13,
+    "y": 4,
+    "segment": 8,
+    "flag": 983
+   },
+   {
+    "type": "hidden_item",
+    "map": "0.51",
+    "map_name": "Route 11",
+    "area_id": "route-11",
+    "x": 42,
+    "y": 5,
+    "segment": 11,
+    "flag": 984
+   },
+   {
+    "type": "hidden_item",
+    "map": "0.66",
+    "map_name": "Route 25",
+    "area_id": "route-25",
+    "x": 50,
+    "y": 12,
+    "segment": 13,
+    "flag": 974
+   },
+   {
+    "type": "hidden_item",
+    "map": "0.69",
+    "map_name": "Route 27",
+    "area_id": "route-27",
+    "x": 119,
+    "y": 15,
+    "segment": 7,
+    "flag": 958
    },
    {
     "type": "shop",
@@ -2883,13 +3103,23 @@
    },
    {
     "type": "hidden_item",
+    "map": "24.1",
+    "map_name": "Dark Cave",
+    "area_id": "dark-cave",
+    "x": 7,
+    "y": 21,
+    "segment": 5,
+    "flag": 957
+   },
+   {
+    "type": "hidden_item",
     "map": "24.9",
     "map_name": "Union Cave",
     "area_id": "union-cave",
     "x": 21,
     "y": 27,
     "segment": 4,
-    "flag": 769
+    "flag": 916
    },
    {
     "type": "item_ball",
@@ -2902,6 +3132,16 @@
     "flag": 328
    },
    {
+    "type": "hidden_item",
+    "map": "24.25",
+    "map_name": "Ice Path",
+    "area_id": "ice-path",
+    "x": 35,
+    "y": 20,
+    "segment": 5,
+    "flag": 949
+   },
+   {
     "type": "item_ball",
     "map": "24.26",
     "map_name": "Ice Path",
@@ -2912,6 +3152,16 @@
     "flag": 303
    },
    {
+    "type": "hidden_item",
+    "map": "24.36",
+    "map_name": "Whirl Islands",
+    "area_id": "whirl-islands",
+    "x": 34,
+    "y": 18,
+    "segment": 4,
+    "flag": 934
+   },
+   {
     "type": "item_ball",
     "map": "24.56",
     "map_name": "Viridian Forest",
@@ -2920,6 +3170,26 @@
     "y": 9,
     "segment": 13,
     "flag": 405
+   },
+   {
+    "type": "hidden_item",
+    "map": "24.56",
+    "map_name": "Viridian Forest",
+    "area_id": "viridian-forest",
+    "x": 45,
+    "y": 13,
+    "segment": 13,
+    "flag": 671
+   },
+   {
+    "type": "hidden_item",
+    "map": "24.57",
+    "map_name": "Mt. Moon",
+    "area_id": "mt-moon",
+    "x": 26,
+    "y": 21,
+    "segment": 8,
+    "flag": 976
    },
    {
     "type": "item_ball",
@@ -3034,6 +3304,16 @@
     "flag": 339
    },
    {
+    "type": "hidden_item",
+    "map": "24.23",
+    "map_name": "Lake Of Rage",
+    "area_id": "lake-of-rage",
+    "x": 4,
+    "y": 36,
+    "segment": 4,
+    "flag": 726
+   },
+   {
     "type": "item_ball",
     "map": "24.38",
     "map_name": "Whirl Islands",
@@ -3082,6 +3362,26 @@
     "y": 10,
     "segment": 19,
     "flag": 393
+   },
+   {
+    "type": "hidden_item",
+    "map": "24.69",
+    "map_name": "Seafoam Islands",
+    "area_id": "seafoam-islands",
+    "x": 18,
+    "y": 26,
+    "segment": 8,
+    "flag": 999
+   },
+   {
+    "type": "hidden_item",
+    "map": "26.12",
+    "map_name": "Ula'Ula Isle",
+    "area_id": "ula-ula-isle",
+    "x": 19,
+    "y": 3,
+    "segment": 13,
+    "flag": 1340
    },
    {
     "type": "item_ball",
@@ -3615,6 +3915,16 @@
     "segment": 8
    },
    {
+    "type": "hidden_item",
+    "map": "24.13",
+    "map_name": "Ilex Forest",
+    "area_id": "ilex-forest",
+    "x": 76,
+    "y": 32,
+    "segment": 1,
+    "flag": 920
+   },
+   {
     "type": "shop",
     "map": "30.1",
     "map_name": "Trainer Hill",
@@ -3812,6 +4122,16 @@
     "y": 7,
     "segment": 0,
     "flag": 235
+   },
+   {
+    "type": "hidden_item",
+    "map": "24.8",
+    "map_name": "Union Cave",
+    "area_id": "union-cave",
+    "x": 15,
+    "y": 25,
+    "segment": 4,
+    "flag": 915
    },
    {
     "type": "shop",
@@ -4159,7 +4479,17 @@
     "x": 12,
     "y": 11,
     "segment": 5,
-    "flag": 770
+    "flag": 948
+   },
+   {
+    "type": "hidden_item",
+    "map": "24.67",
+    "map_name": "Seafoam Islands",
+    "area_id": "seafoam-islands",
+    "x": 31,
+    "y": 14,
+    "segment": 8,
+    "flag": 995
    },
    {
     "type": "item_ball",
@@ -4205,6 +4535,16 @@
   "fling_power": 30,
   "field_use_func": "0x0816DF29",
   "sources": [
+   {
+    "type": "hidden_item",
+    "map": "0.18",
+    "map_name": "Route 36",
+    "area_id": "route-36",
+    "x": 59,
+    "y": 17,
+    "segment": 2,
+    "flag": 924
+   },
    {
     "type": "shop",
     "map": "2.1",
@@ -4385,6 +4725,16 @@
   "field_use_func": "0x0816DF29",
   "sources": [
    {
+    "type": "hidden_item",
+    "map": "0.3",
+    "map_name": "Azalea Town",
+    "area_id": "azalea-town",
+    "x": 26,
+    "y": 14,
+    "segment": 2,
+    "flag": 918
+   },
+   {
     "type": "item_ball",
     "map": "0.27",
     "map_name": "Route 45",
@@ -4393,6 +4743,16 @@
     "y": 17,
     "segment": 8,
     "flag": 430
+   },
+   {
+    "type": "hidden_item",
+    "map": "0.27",
+    "map_name": "Route 45",
+    "area_id": "route-45",
+    "x": 28,
+    "y": 65,
+    "segment": 8,
+    "flag": 955
    },
    {
     "type": "shop",
@@ -4571,6 +4931,26 @@
     "y": 16,
     "segment": 1,
     "flag": 251
+   },
+   {
+    "type": "hidden_item",
+    "map": "24.14",
+    "map_name": "National Park",
+    "area_id": "national-park",
+    "x": 33,
+    "y": 44,
+    "segment": 2,
+    "flag": 923
+   },
+   {
+    "type": "hidden_item",
+    "map": "24.23",
+    "map_name": "Lake Of Rage",
+    "area_id": "lake-of-rage",
+    "x": 5,
+    "y": 6,
+    "segment": 4,
+    "flag": 946
    },
    {
     "type": "item_ball",
@@ -4758,6 +5138,16 @@
     "flag": 425
    },
    {
+    "type": "hidden_item",
+    "map": "0.57",
+    "map_name": "Route 17",
+    "area_id": "route-17",
+    "x": 16,
+    "y": 156,
+    "segment": 13,
+    "flag": 990
+   },
+   {
     "type": "item_ball",
     "map": "5.4",
     "map_name": "Goldenrod City",
@@ -4766,6 +5156,16 @@
     "y": 16,
     "segment": 7,
     "flag": 360
+   },
+   {
+    "type": "hidden_item",
+    "map": "24.0",
+    "map_name": "Dark Cave",
+    "area_id": "dark-cave",
+    "x": 60,
+    "y": 18,
+    "segment": 5,
+    "flag": 908
    },
    {
     "type": "item_ball",
@@ -4834,6 +5234,16 @@
     "flag": 426
    },
    {
+    "type": "hidden_item",
+    "map": "0.26",
+    "map_name": "Route 44",
+    "area_id": "route-44",
+    "x": 51,
+    "y": 7,
+    "segment": 7,
+    "flag": 947
+   },
+   {
     "type": "item_ball",
     "map": "0.27",
     "map_name": "Route 45",
@@ -4894,6 +5304,16 @@
     "flag": 400
    },
    {
+    "type": "hidden_item",
+    "map": "24.56",
+    "map_name": "Viridian Forest",
+    "area_id": "viridian-forest",
+    "x": 38,
+    "y": 30,
+    "segment": 13,
+    "flag": 666
+   },
+   {
     "type": "item_ball",
     "map": "24.59",
     "map_name": "Rock Tunnel",
@@ -4938,6 +5358,26 @@
   "fling_power": 30,
   "field_use_func": "0x0816DFED",
   "sources": [
+   {
+    "type": "hidden_item",
+    "map": "0.57",
+    "map_name": "Route 17",
+    "area_id": "route-17",
+    "x": 22,
+    "y": 157,
+    "segment": 13,
+    "flag": 991
+   },
+   {
+    "type": "hidden_item",
+    "map": "24.31",
+    "map_name": "Dragon'S Den",
+    "area_id": "dragon-s-den",
+    "x": 15,
+    "y": 16,
+    "segment": 7,
+    "flag": 952
+   },
    {
     "type": "item_ball",
     "map": "24.48",
@@ -5389,6 +5829,16 @@
     "segment": 7
    },
    {
+    "type": "hidden_item",
+    "map": "0.20",
+    "map_name": "Route 38",
+    "area_id": "route-38",
+    "x": 41,
+    "y": 7,
+    "segment": 3,
+    "flag": 925
+   },
+   {
     "type": "gift_item",
     "map": "0.35",
     "map_name": "Vermilion City",
@@ -5455,6 +5905,16 @@
     "flag": 280
    },
    {
+    "type": "hidden_item",
+    "map": "24.21",
+    "map_name": "Mt. Mortar",
+    "area_id": "mt-mortar",
+    "x": 52,
+    "y": 37,
+    "segment": 7,
+    "flag": 942
+   },
+   {
     "type": "item_ball",
     "map": "24.54",
     "map_name": "Victory Road",
@@ -5508,6 +5968,16 @@
   "fling_power": 30,
   "field_use_func": "0x0816DF29",
   "sources": [
+   {
+    "type": "hidden_item",
+    "map": "0.6",
+    "map_name": "Olivine City",
+    "area_id": "olivine-city",
+    "x": 42,
+    "y": 50,
+    "segment": 0,
+    "flag": 929
+   },
    {
     "type": "shop",
     "map": "0.8",
@@ -5565,6 +6035,16 @@
     "flag": 301
    },
    {
+    "type": "hidden_item",
+    "map": "24.29",
+    "map_name": "Ice Path",
+    "area_id": "ice-path",
+    "x": 21,
+    "y": 17,
+    "segment": 5,
+    "flag": 950
+   },
+   {
     "type": "item_ball",
     "map": "24.62",
     "map_name": "Cerulean Cave",
@@ -5573,6 +6053,16 @@
     "y": 13,
     "segment": 19,
     "flag": 391
+   },
+   {
+    "type": "hidden_item",
+    "map": "24.75",
+    "map_name": "Mt. Silver",
+    "area_id": "mt-silver",
+    "x": 43,
+    "y": 15,
+    "segment": 20,
+    "flag": 1345
    },
    {
     "type": "item_ball",
@@ -5705,6 +6195,16 @@
     "flag": 397
    },
    {
+    "type": "hidden_item",
+    "map": "24.60",
+    "map_name": "Rock Tunnel",
+    "area_id": "rock-tunnel",
+    "x": 5,
+    "y": 45,
+    "segment": 8,
+    "flag": 971
+   },
+   {
     "type": "item_ball",
     "map": "25.1",
     "map_name": "Akala Isle",
@@ -5768,6 +6268,36 @@
     "flag": 447
    },
    {
+    "type": "hidden_item",
+    "map": "0.52",
+    "map_name": "Route 12",
+    "area_id": "route-12",
+    "x": 9,
+    "y": 13,
+    "segment": 20,
+    "flag": 986
+   },
+   {
+    "type": "hidden_item",
+    "map": "0.53",
+    "map_name": "Route 13",
+    "area_id": "route-13",
+    "x": 72,
+    "y": 0,
+    "segment": 13,
+    "flag": 987
+   },
+   {
+    "type": "hidden_item",
+    "map": "0.53",
+    "map_name": "Route 13",
+    "area_id": "route-13",
+    "x": 30,
+    "y": 28,
+    "segment": 13,
+    "flag": 715
+   },
+   {
     "type": "shop",
     "map": "5.23",
     "map_name": "Goldenrod City",
@@ -5793,6 +6323,16 @@
     "x": 10,
     "y": 10,
     "segment": 20
+   },
+   {
+    "type": "hidden_item",
+    "map": "24.10",
+    "map_name": "Union Cave",
+    "area_id": "union-cave",
+    "x": 4,
+    "y": 34,
+    "segment": 4,
+    "flag": 917
    },
    {
     "type": "item_ball",
@@ -5875,6 +6415,16 @@
     "segment": 20
    },
    {
+    "type": "hidden_item",
+    "map": "24.53",
+    "map_name": "Victory Road",
+    "area_id": "victory-road",
+    "x": 8,
+    "y": 38,
+    "segment": 7,
+    "flag": 960
+   },
+   {
     "type": "item_ball",
     "map": "24.62",
     "map_name": "Cerulean Cave",
@@ -5883,6 +6433,16 @@
     "y": 19,
     "segment": 19,
     "flag": 392
+   },
+   {
+    "type": "hidden_item",
+    "map": "25.1",
+    "map_name": "Akala Isle",
+    "area_id": "akala-isle",
+    "x": 18,
+    "y": 8,
+    "segment": 19,
+    "flag": 1434
    },
    {
     "type": "shop",
@@ -5985,6 +6545,16 @@
     "flag": 304
    },
    {
+    "type": "hidden_item",
+    "map": "24.29",
+    "map_name": "Ice Path",
+    "area_id": "ice-path",
+    "x": 9,
+    "y": 17,
+    "segment": 5,
+    "flag": 951
+   },
+   {
     "type": "item_ball",
     "map": "24.34",
     "map_name": "Whirl Islands",
@@ -6049,6 +6619,36 @@
   "field_use_func": "0x0816E009",
   "sources": [
    {
+    "type": "hidden_item",
+    "map": "0.21",
+    "map_name": "Route 39",
+    "area_id": "route-39",
+    "x": 29,
+    "y": 45,
+    "segment": 3,
+    "flag": 927
+   },
+   {
+    "type": "hidden_item",
+    "map": "0.27",
+    "map_name": "Route 45",
+    "area_id": "route-45",
+    "x": 30,
+    "y": 87,
+    "segment": 8,
+    "flag": 954
+   },
+   {
+    "type": "hidden_item",
+    "map": "0.37",
+    "map_name": "Celadon City",
+    "area_id": "celadon-city",
+    "x": 25,
+    "y": 7,
+    "segment": 8,
+    "flag": 965
+   },
+   {
     "type": "item_ball",
     "map": "0.55",
     "map_name": "Route 15",
@@ -6077,6 +6677,16 @@
     "y": 14,
     "segment": 5,
     "flag": 300
+   },
+   {
+    "type": "hidden_item",
+    "map": "24.54",
+    "map_name": "Victory Road",
+    "area_id": "victory-road",
+    "x": 37,
+    "y": 14,
+    "segment": 7,
+    "flag": 961
    },
    {
     "type": "item_ball",
@@ -6571,6 +7181,16 @@
   "field_use_func": "0x0816DF7D",
   "sources": [
    {
+    "type": "hidden_item",
+    "map": "0.24",
+    "map_name": "Route 42",
+    "area_id": "route-42",
+    "x": 67,
+    "y": 18,
+    "segment": 3,
+    "flag": 688
+   },
+   {
     "type": "shop",
     "map": "5.7",
     "map_name": "Goldenrod City",
@@ -6965,6 +7585,16 @@
     "flag": 413
    },
    {
+    "type": "hidden_item",
+    "map": "0.16",
+    "map_name": "Route 34",
+    "area_id": "route-34",
+    "x": 17,
+    "y": 17,
+    "segment": 4,
+    "flag": 922
+   },
+   {
     "type": "item_ball",
     "map": "0.69",
     "map_name": "Route 27",
@@ -6994,6 +7624,16 @@
     "segment": 8
    },
    {
+    "type": "hidden_item",
+    "map": "24.5",
+    "map_name": "Ruins Of Alph",
+    "area_id": "ruins-of-alph",
+    "x": 4,
+    "y": 9,
+    "segment": 4,
+    "flag": 910
+   },
+   {
     "type": "item_ball",
     "map": "24.21",
     "map_name": "Mt. Mortar",
@@ -7002,6 +7642,16 @@
     "y": 22,
     "segment": 7,
     "flag": 335
+   },
+   {
+    "type": "hidden_item",
+    "map": "24.23",
+    "map_name": "Lake Of Rage",
+    "area_id": "lake-of-rage",
+    "x": 24,
+    "y": 6,
+    "segment": 4,
+    "flag": 943
    },
    {
     "type": "item_ball",
@@ -7044,6 +7694,16 @@
     "flag": 389
    },
    {
+    "type": "hidden_item",
+    "map": "24.67",
+    "map_name": "Seafoam Islands",
+    "area_id": "seafoam-islands",
+    "x": 32,
+    "y": 32,
+    "segment": 8,
+    "flag": 996
+   },
+   {
     "type": "item_ball",
     "map": "24.78",
     "map_name": "Mt. Silver",
@@ -7052,6 +7712,16 @@
     "y": 40,
     "segment": 20,
     "flag": 383
+   },
+   {
+    "type": "hidden_item",
+    "map": "25.2",
+    "map_name": "Melemele Isle",
+    "area_id": "melemele-isle",
+    "x": 42,
+    "y": 25,
+    "segment": 20,
+    "flag": 1439
    }
   ],
   "effect": {
@@ -7183,7 +7853,18 @@
   "importance": 0,
   "fling_power": 30,
   "field_use_func": "0x0816DF29",
-  "sources": [],
+  "sources": [
+   {
+    "type": "hidden_item",
+    "map": "24.56",
+    "map_name": "Viridian Forest",
+    "area_id": "viridian-forest",
+    "x": 57,
+    "y": 66,
+    "segment": 13,
+    "flag": 979
+   }
+  ],
   "effect": {
    "cure": [
     "sleep"
@@ -7207,7 +7888,18 @@
   "importance": 0,
   "fling_power": 30,
   "field_use_func": "0x0816EAA1",
-  "sources": [],
+  "sources": [
+   {
+    "type": "hidden_item",
+    "map": "0.52",
+    "map_name": "Route 12",
+    "area_id": "route-12",
+    "x": 20,
+    "y": 26,
+    "segment": 20,
+    "flag": 985
+   }
+  ],
   "effect": {
    "cure": [
     "confusion"
@@ -7267,6 +7959,16 @@
   "fling_power": 30,
   "field_use_func": "0x0816E135",
   "sources": [
+   {
+    "type": "hidden_item",
+    "map": "24.0",
+    "map_name": "Dark Cave",
+    "area_id": "dark-cave",
+    "x": 33,
+    "y": 20,
+    "segment": 5,
+    "flag": 909
+   },
    {
     "type": "item_ball",
     "map": "24.1",
@@ -8457,6 +9159,16 @@
     "segment": 7
    },
    {
+    "type": "hidden_item",
+    "map": "24.56",
+    "map_name": "Viridian Forest",
+    "area_id": "viridian-forest",
+    "x": 76,
+    "y": 29,
+    "segment": 13,
+    "flag": 665
+   },
+   {
     "type": "item_ball",
     "map": "24.73",
     "map_name": "Mt. Silver",
@@ -8565,6 +9277,16 @@
     "x": 2,
     "y": 4,
     "segment": 8
+   },
+   {
+    "type": "hidden_item",
+    "map": "28.3",
+    "map_name": "Route 50",
+    "area_id": "route-50",
+    "x": 55,
+    "y": 40,
+    "segment": 20,
+    "flag": 1183
    }
   ],
   "effect": {},
@@ -8837,6 +9559,26 @@
   "field_use_func": "0x0816EAA1",
   "sources": [
    {
+    "type": "hidden_item",
+    "map": "0.1",
+    "map_name": "Cherrygrove City",
+    "area_id": "cherrygrove-city",
+    "x": 55,
+    "y": 3,
+    "segment": 0,
+    "flag": 904
+   },
+   {
+    "type": "hidden_item",
+    "map": "0.1",
+    "map_name": "Cherrygrove City",
+    "area_id": "cherrygrove-city",
+    "x": 26,
+    "y": 12,
+    "segment": 0,
+    "flag": 905
+   },
+   {
     "type": "item_ball",
     "map": "0.27",
     "map_name": "Route 45",
@@ -8845,6 +9587,16 @@
     "y": 32,
     "segment": 8,
     "flag": 432
+   },
+   {
+    "type": "hidden_item",
+    "map": "0.34",
+    "map_name": "Cerulean City",
+    "area_id": "cerulean-city",
+    "x": 17,
+    "y": 10,
+    "segment": 13,
+    "flag": 972
    },
    {
     "type": "item_ball",
@@ -8865,6 +9617,46 @@
     "y": 5,
     "segment": 8,
     "flag": 541
+   },
+   {
+    "type": "hidden_item",
+    "map": "24.5",
+    "map_name": "Ruins Of Alph",
+    "area_id": "ruins-of-alph",
+    "x": 7,
+    "y": 32,
+    "segment": 4,
+    "flag": 911
+   },
+   {
+    "type": "hidden_item",
+    "map": "24.20",
+    "map_name": "Mt. Mortar",
+    "area_id": "mt-mortar",
+    "x": 11,
+    "y": 16,
+    "segment": 7,
+    "flag": 939
+   },
+   {
+    "type": "hidden_item",
+    "map": "28.1",
+    "map_name": "New Sinjoh",
+    "area_id": "new-sinjoh",
+    "x": 31,
+    "y": 19,
+    "segment": 20,
+    "flag": 1174
+   },
+   {
+    "type": "hidden_item",
+    "map": "28.4",
+    "map_name": "New Sinjoh",
+    "area_id": "new-sinjoh",
+    "x": 11,
+    "y": 28,
+    "segment": 20,
+    "flag": 1167
    }
   ],
   "effect": {},
@@ -8973,7 +9765,28 @@
   "importance": 0,
   "fling_power": 30,
   "field_use_func": "0x0816EAA1",
-  "sources": [],
+  "sources": [
+   {
+    "type": "hidden_item",
+    "map": "0.67",
+    "map_name": "Route 26",
+    "area_id": "route-26",
+    "x": 3,
+    "y": 53,
+    "segment": 8,
+    "flag": 959
+   },
+   {
+    "type": "hidden_item",
+    "map": "24.13",
+    "map_name": "Ilex Forest",
+    "area_id": "ilex-forest",
+    "x": 56,
+    "y": 36,
+    "segment": 1,
+    "flag": 919
+   }
+  ],
   "effect": {},
   "effect_source": {}
  },
@@ -8993,6 +9806,16 @@
   "field_use_func": "0x0816EAA1",
   "sources": [
    {
+    "type": "hidden_item",
+    "map": "0.44",
+    "map_name": "Route 4",
+    "area_id": "route-4",
+    "x": 4,
+    "y": 10,
+    "segment": 13,
+    "flag": 975
+   },
+   {
     "type": "item_ball",
     "map": "6.7",
     "map_name": "Ecruteak City",
@@ -9004,13 +9827,43 @@
    },
    {
     "type": "hidden_item",
+    "map": "24.1",
+    "map_name": "Dark Cave",
+    "area_id": "dark-cave",
+    "x": 31,
+    "y": 16,
+    "segment": 5,
+    "flag": 956
+   },
+   {
+    "type": "hidden_item",
+    "map": "24.13",
+    "map_name": "Ilex Forest",
+    "area_id": "ilex-forest",
+    "x": 57,
+    "y": 8,
+    "segment": 1,
+    "flag": 921
+   },
+   {
+    "type": "hidden_item",
     "map": "24.56",
     "map_name": "Viridian Forest",
     "area_id": "viridian-forest",
     "x": 55,
     "y": 41,
     "segment": 13,
-    "flag": 771
+    "flag": 980
+   },
+   {
+    "type": "hidden_item",
+    "map": "24.56",
+    "map_name": "Viridian Forest",
+    "area_id": "viridian-forest",
+    "x": 30,
+    "y": 15,
+    "segment": 13,
+    "flag": 981
    }
   ],
   "effect": {},
@@ -9058,6 +9911,36 @@
     "y": 11,
     "segment": 4,
     "flag": 434
+   },
+   {
+    "type": "hidden_item",
+    "map": "0.29",
+    "map_name": "Route 47",
+    "area_id": "route-47",
+    "x": 67,
+    "y": 55,
+    "segment": 4,
+    "flag": 1355
+   },
+   {
+    "type": "hidden_item",
+    "map": "7.7",
+    "map_name": "Olivine City",
+    "area_id": "olivine-city",
+    "x": 10,
+    "y": 6,
+    "segment": 0,
+    "flag": 928
+   },
+   {
+    "type": "hidden_item",
+    "map": "24.34",
+    "map_name": "Whirl Islands",
+    "area_id": "whirl-islands",
+    "x": 77,
+    "y": 21,
+    "segment": 4,
+    "flag": 932
    }
   ],
   "effect": {},
@@ -9078,6 +9961,16 @@
   "fling_power": 30,
   "field_use_func": "0x0816EAA1",
   "sources": [
+   {
+    "type": "hidden_item",
+    "map": "0.35",
+    "map_name": "Vermilion City",
+    "area_id": "vermilion-city",
+    "x": 45,
+    "y": 28,
+    "segment": 8,
+    "flag": 962
+   },
    {
     "type": "item_ball",
     "map": "24.62",
@@ -9106,7 +9999,18 @@
   "importance": 0,
   "fling_power": 30,
   "field_use_func": "0x0816EAA1",
-  "sources": [],
+  "sources": [
+   {
+    "type": "hidden_item",
+    "map": "0.35",
+    "map_name": "Vermilion City",
+    "area_id": "vermilion-city",
+    "x": 43,
+    "y": 35,
+    "segment": 8,
+    "flag": 964
+   }
+  ],
   "effect": {},
   "effect_source": {}
  },
@@ -9126,6 +10030,26 @@
   "field_use_func": "0x0816EAA1",
   "sources": [
    {
+    "type": "hidden_item",
+    "map": "0.23",
+    "map_name": "Route 41",
+    "area_id": "route-41",
+    "x": 28,
+    "y": 79,
+    "segment": 4,
+    "flag": 930
+   },
+   {
+    "type": "hidden_item",
+    "map": "0.23",
+    "map_name": "Route 41",
+    "area_id": "route-41",
+    "x": 30,
+    "y": 50,
+    "segment": 4,
+    "flag": 931
+   },
+   {
     "type": "item_ball",
     "map": "0.29",
     "map_name": "Route 47",
@@ -9134,6 +10058,46 @@
     "y": 16,
     "segment": 4,
     "flag": 436
+   },
+   {
+    "type": "hidden_item",
+    "map": "0.43",
+    "map_name": "Route 3",
+    "area_id": "route-3",
+    "x": 22,
+    "y": 9,
+    "segment": 13,
+    "flag": 977
+   },
+   {
+    "type": "hidden_item",
+    "map": "0.61",
+    "map_name": "Route 21",
+    "area_id": "route-21",
+    "x": 8,
+    "y": 73,
+    "segment": 13,
+    "flag": 1000
+   },
+   {
+    "type": "hidden_item",
+    "map": "0.61",
+    "map_name": "Route 21",
+    "area_id": "route-21",
+    "x": 17,
+    "y": 43,
+    "segment": 13,
+    "flag": 1001
+   },
+   {
+    "type": "hidden_item",
+    "map": "0.61",
+    "map_name": "Route 21",
+    "area_id": "route-21",
+    "x": 7,
+    "y": 29,
+    "segment": 13,
+    "flag": 1341
    },
    {
     "type": "item_ball",
@@ -10055,6 +11019,16 @@
     "segment": 4
    },
    {
+    "type": "hidden_item",
+    "map": "0.7",
+    "map_name": "Cianwood City",
+    "area_id": "cianwood-city",
+    "x": 30,
+    "y": 50,
+    "segment": 4,
+    "flag": 935
+   },
+   {
     "type": "gift_item",
     "map": "0.14",
     "map_name": "Route 32",
@@ -10062,6 +11036,16 @@
     "x": 27,
     "y": 97,
     "segment": 0
+   },
+   {
+    "type": "hidden_item",
+    "map": "0.14",
+    "map_name": "Route 32",
+    "area_id": "route-32",
+    "x": 20,
+    "y": 62,
+    "segment": 0,
+    "flag": 913
    },
    {
     "type": "gift_item",
@@ -10080,6 +11064,16 @@
     "x": 50,
     "y": 12,
     "segment": 8
+   },
+   {
+    "type": "hidden_item",
+    "map": "0.35",
+    "map_name": "Vermilion City",
+    "area_id": "vermilion-city",
+    "x": 42,
+    "y": 5,
+    "segment": 8,
+    "flag": 963
    },
    {
     "type": "gift_item",
@@ -10216,6 +11210,16 @@
     "x": 21,
     "y": 25,
     "segment": 4
+   },
+   {
+    "type": "hidden_item",
+    "map": "25.4",
+    "map_name": "Ula'Ula Isle",
+    "area_id": "ula-ula-isle",
+    "x": 10,
+    "y": 71,
+    "segment": 13,
+    "flag": 1429
    },
    {
     "type": "gift_item",
@@ -11413,6 +12417,16 @@
     "y": 58,
     "segment": 4,
     "flag": 278
+   },
+   {
+    "type": "hidden_item",
+    "map": "24.69",
+    "map_name": "Seafoam Islands",
+    "area_id": "seafoam-islands",
+    "x": 35,
+    "y": 48,
+    "segment": 8,
+    "flag": 997
    }
   ],
   "effect": {
@@ -11498,6 +12512,16 @@
     "segment": 13
    },
    {
+    "type": "hidden_item",
+    "map": "24.56",
+    "map_name": "Viridian Forest",
+    "area_id": "viridian-forest",
+    "x": 42,
+    "y": 13,
+    "segment": 13,
+    "flag": 982
+   },
+   {
     "type": "item_ball",
     "map": "26.9",
     "map_name": "Poni Cave",
@@ -11558,6 +12582,26 @@
     "y": 27,
     "segment": 7,
     "flag": 1161
+   },
+   {
+    "type": "hidden_item",
+    "map": "28.2",
+    "map_name": "Route 49",
+    "area_id": "route-49",
+    "x": 23,
+    "y": 7,
+    "segment": 20,
+    "flag": 1162
+   },
+   {
+    "type": "hidden_item",
+    "map": "28.3",
+    "map_name": "Route 50",
+    "area_id": "route-50",
+    "x": 9,
+    "y": 37,
+    "segment": 20,
+    "flag": 1184
    }
   ],
   "effect": {
@@ -11716,6 +12760,16 @@
     "x": 2,
     "y": 5,
     "segment": 7
+   },
+   {
+    "type": "hidden_item",
+    "map": "24.63",
+    "map_name": "Cerulean Cave",
+    "area_id": "cerulean-cave",
+    "x": 31,
+    "y": 16,
+    "segment": 19,
+    "flag": 1350
    }
   ],
   "effect": {
@@ -11748,6 +12802,26 @@
     "x": 2,
     "y": 5,
     "segment": 7
+   },
+   {
+    "type": "hidden_item",
+    "map": "24.78",
+    "map_name": "Mt. Silver",
+    "area_id": "mt-silver",
+    "x": 28,
+    "y": 41,
+    "segment": 20,
+    "flag": 1347
+   },
+   {
+    "type": "hidden_item",
+    "map": "28.1",
+    "map_name": "New Sinjoh",
+    "area_id": "new-sinjoh",
+    "x": 28,
+    "y": 37,
+    "segment": 20,
+    "flag": 1177
    }
   ],
   "effect": {
@@ -12048,6 +13122,16 @@
     "x": 2,
     "y": 5,
     "segment": 7
+   },
+   {
+    "type": "hidden_item",
+    "map": "24.63",
+    "map_name": "Cerulean Cave",
+    "area_id": "cerulean-cave",
+    "x": 39,
+    "y": 7,
+    "segment": 19,
+    "flag": 1351
    }
   ],
   "effect": {},
@@ -12097,6 +13181,16 @@
   "field_use_func": "0x0816CCA9",
   "sources": [
    {
+    "type": "hidden_item",
+    "map": "0.24",
+    "map_name": "Route 42",
+    "area_id": "route-42",
+    "x": 63,
+    "y": 6,
+    "segment": 3,
+    "flag": 937
+   },
+   {
     "type": "shop",
     "map": "9.2",
     "map_name": "Mahogany Town",
@@ -12132,6 +13226,16 @@
     "x": 2,
     "y": 5,
     "segment": 7
+   },
+   {
+    "type": "hidden_item",
+    "map": "24.71",
+    "map_name": "Mt. Silver",
+    "area_id": "mt-silver",
+    "x": 8,
+    "y": 29,
+    "segment": 20,
+    "flag": 1342
    }
   ],
   "effect": {},
@@ -12218,6 +13322,16 @@
     "x": 2,
     "y": 5,
     "segment": 7
+   },
+   {
+    "type": "hidden_item",
+    "map": "24.59",
+    "map_name": "Rock Tunnel",
+    "area_id": "rock-tunnel",
+    "x": 53,
+    "y": 19,
+    "segment": 8,
+    "flag": 970
    }
   ],
   "effect": {
@@ -14437,7 +15551,18 @@
   "importance": 0,
   "fling_power": 0,
   "field_use_func": "0x0816EAA1",
-  "sources": [],
+  "sources": [
+   {
+    "type": "hidden_item",
+    "map": "0.48",
+    "map_name": "Route 8",
+    "area_id": "route-8",
+    "x": 0,
+    "y": 0,
+    "segment": 13,
+    "flag": 966
+   }
+  ],
   "effect": {},
   "effect_source": {}
  },
@@ -15159,6 +16284,16 @@
     "y": 10,
     "segment": 4,
     "flag": 466
+   },
+   {
+    "type": "hidden_item",
+    "map": "0.54",
+    "map_name": "Route 14",
+    "area_id": "route-14",
+    "x": 21,
+    "y": 22,
+    "segment": 13,
+    "flag": 988
    }
   ],
   "effect": {},
@@ -15216,6 +16351,16 @@
   "field_use_func": "0x0816CCA9",
   "sources": [
    {
+    "type": "hidden_item",
+    "map": "0.60",
+    "map_name": "Route 20",
+    "area_id": "route-20",
+    "x": 23,
+    "y": 6,
+    "segment": 13,
+    "flag": 993
+   },
+   {
     "type": "gift_item",
     "map": "13.5",
     "map_name": "Pewter City",
@@ -15244,6 +16389,16 @@
   "field_use_func": "0x0816CCA9",
   "sources": [
    {
+    "type": "hidden_item",
+    "map": "0.60",
+    "map_name": "Route 20",
+    "area_id": "route-20",
+    "x": 25,
+    "y": 6,
+    "segment": 13,
+    "flag": 992
+   },
+   {
     "type": "gift_item",
     "map": "13.5",
     "map_name": "Pewter City",
@@ -15270,7 +16425,18 @@
   "importance": 0,
   "fling_power": 30,
   "field_use_func": "0x0816EAA1",
-  "sources": [],
+  "sources": [
+   {
+    "type": "hidden_item",
+    "map": "30.35",
+    "map_name": "Southern Island",
+    "area_id": "southern-island",
+    "x": 13,
+    "y": 11,
+    "segment": 0,
+    "flag": 902
+   }
+  ],
   "effect": {},
   "effect_source": {}
  },
@@ -15351,6 +16517,16 @@
     "x": 11,
     "y": 21,
     "segment": 7
+   },
+   {
+    "type": "hidden_item",
+    "map": "24.61",
+    "map_name": "Cerulean Cave",
+    "area_id": "cerulean-cave",
+    "x": 26,
+    "y": 21,
+    "segment": 19,
+    "flag": 1348
    }
   ],
   "effect": {},
@@ -15408,7 +16584,18 @@
   "importance": 0,
   "fling_power": 10,
   "field_use_func": "0x0816EAA1",
-  "sources": [],
+  "sources": [
+   {
+    "type": "hidden_item",
+    "map": "24.62",
+    "map_name": "Cerulean Cave",
+    "area_id": "cerulean-cave",
+    "x": 6,
+    "y": 4,
+    "segment": 19,
+    "flag": 1349
+   }
+  ],
   "effect": {},
   "effect_source": {}
  },
@@ -15444,7 +16631,18 @@
   "importance": 0,
   "fling_power": 10,
   "field_use_func": "0x0816EAA1",
-  "sources": [],
+  "sources": [
+   {
+    "type": "hidden_item",
+    "map": "24.21",
+    "map_name": "Mt. Mortar",
+    "area_id": "mt-mortar",
+    "x": 34,
+    "y": 20,
+    "segment": 7,
+    "flag": 941
+   }
+  ],
   "effect": {},
   "effect_source": {}
  },
@@ -15463,6 +16661,16 @@
   "fling_power": 10,
   "field_use_func": "0x0816EAA1",
   "sources": [
+   {
+    "type": "hidden_item",
+    "map": "0.29",
+    "map_name": "Route 47",
+    "area_id": "route-47",
+    "x": 86,
+    "y": 48,
+    "segment": 4,
+    "flag": 1353
+   },
    {
     "type": "shop",
     "map": "26.2",
@@ -15490,7 +16698,18 @@
   "importance": 0,
   "fling_power": 10,
   "field_use_func": "0x0816EAA1",
-  "sources": [],
+  "sources": [
+   {
+    "type": "hidden_item",
+    "map": "0.55",
+    "map_name": "Route 15",
+    "area_id": "route-15",
+    "x": 77,
+    "y": 8,
+    "segment": 13,
+    "flag": 989
+   }
+  ],
   "effect": {},
   "effect_source": {}
  },
@@ -15526,7 +16745,18 @@
   "importance": 0,
   "fling_power": 10,
   "field_use_func": "0x0816EAA1",
-  "sources": [],
+  "sources": [
+   {
+    "type": "hidden_item",
+    "map": "24.78",
+    "map_name": "Mt. Silver",
+    "area_id": "mt-silver",
+    "x": 14,
+    "y": 52,
+    "segment": 20,
+    "flag": 1346
+   }
+  ],
   "effect": {},
   "effect_source": {}
  },
@@ -15943,6 +17173,16 @@
     "y": 41,
     "segment": 20,
     "flag": 382
+   },
+   {
+    "type": "hidden_item",
+    "map": "28.0",
+    "map_name": "Snowswept Cavern",
+    "area_id": "snowswept-cavern",
+    "x": 44,
+    "y": 23,
+    "segment": 20,
+    "flag": 1157
    }
   ],
   "effect": {},
@@ -16295,7 +17535,18 @@
   "importance": 0,
   "fling_power": 10,
   "field_use_func": "0x0816EAA1",
-  "sources": [],
+  "sources": [
+   {
+    "type": "hidden_item",
+    "map": "24.23",
+    "map_name": "Lake Of Rage",
+    "area_id": "lake-of-rage",
+    "x": 20,
+    "y": 19,
+    "segment": 4,
+    "flag": 945
+   }
+  ],
   "effect": {},
   "effect_source": {}
  },
@@ -16576,7 +17827,18 @@
   "importance": 0,
   "fling_power": 30,
   "field_use_func": "0x0816EAA1",
-  "sources": [],
+  "sources": [
+   {
+    "type": "hidden_item",
+    "map": "28.4",
+    "map_name": "New Sinjoh",
+    "area_id": "new-sinjoh",
+    "x": 39,
+    "y": 15,
+    "segment": 20,
+    "flag": 1166
+   }
+  ],
   "effect": {},
   "effect_source": {}
  },
@@ -16764,6 +18026,16 @@
     "y": 59,
     "segment": 7,
     "flag": 324
+   },
+   {
+    "type": "hidden_item",
+    "map": "28.2",
+    "map_name": "Route 49",
+    "area_id": "route-49",
+    "x": 10,
+    "y": 42,
+    "segment": 20,
+    "flag": 1164
    }
   ],
   "effect": {},
@@ -16888,7 +18160,18 @@
   "importance": 0,
   "fling_power": 30,
   "field_use_func": "0x0816EAA1",
-  "sources": [],
+  "sources": [
+   {
+    "type": "hidden_item",
+    "map": "0.29",
+    "map_name": "Route 47",
+    "area_id": "route-47",
+    "x": 31,
+    "y": 13,
+    "segment": 4,
+    "flag": 936
+   }
+  ],
   "effect": {},
   "effect_source": {}
  },
@@ -16924,7 +18207,18 @@
   "importance": 0,
   "fling_power": 10,
   "field_use_func": "0x0816EAA1",
-  "sources": [],
+  "sources": [
+   {
+    "type": "hidden_item",
+    "map": "17.1",
+    "map_name": "Celadon City",
+    "area_id": "celadon-city",
+    "x": 11,
+    "y": 8,
+    "segment": 8,
+    "flag": 723
+   }
+  ],
   "effect": {},
   "effect_source": {}
  },
@@ -16943,6 +18237,16 @@
   "fling_power": 30,
   "field_use_func": "0x0816EAA1",
   "sources": [
+   {
+    "type": "hidden_item",
+    "map": "0.14",
+    "map_name": "Route 32",
+    "area_id": "route-32",
+    "x": 30,
+    "y": 97,
+    "segment": 0,
+    "flag": 912
+   },
    {
     "type": "item_ball",
     "map": "0.60",
@@ -17007,7 +18311,18 @@
   "importance": 0,
   "fling_power": 10,
   "field_use_func": "0x0816EAA1",
-  "sources": [],
+  "sources": [
+   {
+    "type": "hidden_item",
+    "map": "0.33",
+    "map_name": "Pewter City",
+    "area_id": "pewter-city",
+    "x": 7,
+    "y": 7,
+    "segment": 13,
+    "flag": 978
+   }
+  ],
   "effect": {},
   "effect_source": {}
  },
@@ -17025,7 +18340,18 @@
   "importance": 0,
   "fling_power": 10,
   "field_use_func": "0x0816EAA1",
-  "sources": [],
+  "sources": [
+   {
+    "type": "hidden_item",
+    "map": "24.73",
+    "map_name": "Mt. Silver",
+    "area_id": "mt-silver",
+    "x": 28,
+    "y": 28,
+    "segment": 20,
+    "flag": 1344
+   }
+  ],
   "effect": {},
   "effect_source": {}
  },
@@ -17043,7 +18369,18 @@
   "importance": 0,
   "fling_power": 30,
   "field_use_func": "0x0816EAA1",
-  "sources": [],
+  "sources": [
+   {
+    "type": "hidden_item",
+    "map": "0.49",
+    "map_name": "Route 9",
+    "area_id": "route-9",
+    "x": 44,
+    "y": 54,
+    "segment": 13,
+    "flag": 968
+   }
+  ],
   "effect": {},
   "effect_source": {}
  },
@@ -17173,7 +18510,18 @@
   "importance": 0,
   "fling_power": 130,
   "field_use_func": "0x0816EAA1",
-  "sources": [],
+  "sources": [
+   {
+    "type": "hidden_item",
+    "map": "24.20",
+    "map_name": "Mt. Mortar",
+    "area_id": "mt-mortar",
+    "x": 41,
+    "y": 45,
+    "segment": 7,
+    "flag": 940
+   }
+  ],
   "effect": {},
   "effect_source": {}
  },
@@ -17191,7 +18539,18 @@
   "importance": 0,
   "fling_power": 10,
   "field_use_func": "0x0816EAA1",
-  "sources": [],
+  "sources": [
+   {
+    "type": "hidden_item",
+    "map": "0.29",
+    "map_name": "Route 47",
+    "area_id": "route-47",
+    "x": 53,
+    "y": 9,
+    "segment": 4,
+    "flag": 1354
+   }
+  ],
   "effect": {},
   "effect_source": {}
  },
@@ -17238,7 +18597,18 @@
   "importance": 0,
   "fling_power": 30,
   "field_use_func": "0x0816EAA1",
-  "sources": [],
+  "sources": [
+   {
+    "type": "hidden_item",
+    "map": "24.63",
+    "map_name": "Cerulean Cave",
+    "area_id": "cerulean-cave",
+    "x": 19,
+    "y": 17,
+    "segment": 19,
+    "flag": 1352
+   }
+  ],
   "effect": {},
   "effect_source": {}
  },
@@ -17256,7 +18626,18 @@
   "importance": 0,
   "fling_power": 90,
   "field_use_func": "0x0816EAA1",
-  "sources": [],
+  "sources": [
+   {
+    "type": "hidden_item",
+    "map": "24.69",
+    "map_name": "Seafoam Islands",
+    "area_id": "seafoam-islands",
+    "x": 36,
+    "y": 23,
+    "segment": 8,
+    "flag": 998
+   }
+  ],
   "effect": {},
   "effect_source": {}
  },
@@ -17855,6 +19236,16 @@
     "y": 12,
     "segment": 0,
     "flag": 455
+   },
+   {
+    "type": "hidden_item",
+    "map": "0.65",
+    "map_name": "Route 24",
+    "area_id": "route-24",
+    "x": 24,
+    "y": 20,
+    "segment": 4,
+    "flag": 973
    },
    {
     "type": "gift_item",
@@ -19138,7 +20529,18 @@
   "importance": 0,
   "fling_power": 10,
   "field_use_func": "0x0816EAA1",
-  "sources": [],
+  "sources": [
+   {
+    "type": "hidden_item",
+    "map": "28.3",
+    "map_name": "Route 50",
+    "area_id": "route-50",
+    "x": 68,
+    "y": 54,
+    "segment": 20,
+    "flag": 1180
+   }
+  ],
   "effect": {},
   "effect_source": {}
  },
@@ -20542,7 +21944,18 @@
   "tm_move": 259,
   "tm_move_name": "Torment",
   "field_use_func": "0x0816CFA1",
-  "sources": [],
+  "sources": [
+   {
+    "type": "hidden_item",
+    "map": "0.48",
+    "map_name": "Route 8",
+    "area_id": "route-8",
+    "x": 18,
+    "y": 12,
+    "segment": 13,
+    "flag": 967
+   }
+  ],
   "effect": {},
   "effect_source": {}
  },
@@ -21417,6 +22830,16 @@
     "y": 74,
     "segment": 13,
     "flag": 626
+   },
+   {
+    "type": "hidden_item",
+    "map": "0.50",
+    "map_name": "Route 10",
+    "area_id": "route-10",
+    "x": 1,
+    "y": 12,
+    "segment": 13,
+    "flag": 969
    }
   ],
   "effect": {},
@@ -22015,7 +23438,18 @@
   "tm_move": 365,
   "tm_move_name": "Pluck",
   "field_use_func": "0x0816CFA1",
-  "sources": [],
+  "sources": [
+   {
+    "type": "hidden_item",
+    "map": "0.22",
+    "map_name": "Route 40",
+    "area_id": "route-40",
+    "x": 15,
+    "y": 18,
+    "segment": 4,
+    "flag": 891
+   }
+  ],
   "effect": {},
   "effect_source": {}
  },

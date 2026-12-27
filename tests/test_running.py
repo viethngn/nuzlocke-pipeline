@@ -368,7 +368,10 @@ ALONG = [(x, 0) for x in range(LONG)]
 
 
 def tiles_held(hold):
-    """How many tiles the walker meant a press to cover: (n - 1) run steps of 8 frames and a 6-frame tap."""
+    """How many tiles the walker meant a press to cover: (n - 1) run steps of 8 frames and a 6-frame tap; a surfer
+    taps for 3 frames."""
+    if hold == 3:
+        return 1
     assert (hold - 6) % 8 == 0 and hold <= 94
     return (hold - 6) // 8 + 1
 
@@ -565,7 +568,55 @@ def test_a_walk_that_must_not_hold_taps_every_tile(change):
     ex = held_make(sim)
     change(sim, ex)
     r = ex.walk_to(16, 0)
-    assert r["status"] == "done" and r["steps"] == 16 and [h for _, h, _ in sim.seqs] == [6] * 16
+    assert r["status"] == "done" and r["steps"] == 16
+    assert [k[1:] for k in sim.seqs] == [(3, 6) if sim.flags & 0x08 else (6, 3)] * 16
+
+
+# -- surfing: a tile takes 4 frames on Heart & Soul, 8 upstream ------------------------------------------------------
+
+def surfer(tiles, frames=4, **kw):
+    return way(tiles, behaviours={t: B.MB_OCEAN_WATER for t in tiles}, flags=0x28, frames=frames, **kw)
+
+
+@pytest.mark.parametrize("frames", [4, 8])
+def test_a_surfing_walk_round_a_corner_enters_each_tile_once_and_a_turn_is_no_bump(frames, monkeypatch):
+    bumps = []
+    monkeypatch.setattr("pipeline.exec.executor.observe_blocker", lambda *a: bumps.append(a))
+    plan = ALONG[:6] + [(5, y) for y in range(1, 5)]
+    sim = surfer(plan, frames, facing="up")
+    r = held_make(sim).walk_to(*plan[-1])
+    assert (r["status"], r["reason"]) == ("done", "reached") and sim.visited == plan[1:]
+    assert sim.presses == ["Right"] * 6 + ["Down"] * 5 and bumps == []       # each way: a turn, then one tile a press
+    assert {k[1:] for k in sim.seqs} == {(3, 6)}
+
+
+@pytest.mark.parametrize("frames", [4, 8])
+def test_surfing_steps_round_a_corner_move_one_tile_each(frames):
+    plan = ALONG[:4] + [(3, 1), (3, 2)]
+    sim = surfer(plan, frames, facing="up")
+    ex = held_make(sim)
+    for d, n in (("right", 3), ("down", 2)):
+        r = ex.step(d, n)
+        assert (r["status"], r["reason"], r["steps"]) == ("done", "stepped", n)
+    assert sim.visited == plan[1:]
+
+
+def test_a_surfer_who_goes_ashore_mid_walk_is_tapped_as_on_foot_from_the_shore_on():
+    def ashore(sim):
+        if sim.s.x == 8:
+            sim.flags, sim.frames = 0x21, None
+    sim = way(ALONG, behaviours={t: B.MB_OCEAN_WATER for t in ALONG[:8]}, flags=0x28, frames=4, on_tile=ashore)
+    sim.s.party[0].status = 0x08               # poisoned: taps on land too, no held stretch
+    assert held_make(sim).walk_to(16, 0)["status"] == "done" and sim.visited == ALONG[1:]
+    assert [k[1:] for k in sim.seqs] == [(3, 6)] * 8 + [(6, 3)] * 8
+
+
+def test_running_by_b_keeps_b_held_in_a_surfer_s_tap():
+    sim = surfer(ALONG, auto=False)
+    ex = held_make(sim, profile({"kind": "hold_b", "key": "B"}, timing=True))
+    ex.set_running(True)
+    assert ex.walk_to(4, 0)["status"] == "done" and sim.visited == ALONG[1:5]
+    assert sim.seqs == [(("Right", "B"), 3, 6)] * 4
 
 
 def test_a_burned_member_does_not_stop_the_holding():

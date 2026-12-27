@@ -10,6 +10,7 @@ from pipeline.rom.charmap import decode_text
 from pipeline.rom.profile import Profile, require
 from pipeline.rom.tables import CATEGORIES, RomTables, type_list, type_name
 from pipeline.state.pokemon import PARTY_MON_SIZE as PARTY_MON_BYTES   # personality is a mon's first u32
+from pipeline.state.pokemon import decode_party_mon
 
 TEXT_BYTES = 0x100
 BATTLE_TYPE_TRAINER = 1 << 3
@@ -364,7 +365,10 @@ def read_field(c: EmuClient, p: Profile, tables: RomTables,
     if fmt == "single":
         return None
     battlers = [decode_battle_mon(res[1][i * stride:(i + 1) * stride], lay, tables) for i in range(4)]
-    party_pv = [struct.unpack_from("<I", res[4], i * PARTY_MON_BYTES)[0] for i in range(min(res[3][0], 6))]
+    raws = [res[4][i * PARTY_MON_BYTES:(i + 1) * PARTY_MON_BYTES] for i in range(6)]
+    # beside a partner: as the party lists do (reader, actor), every filled slot, the count stopping at the first empty one
+    raws = [r for r in raws if decode_party_mon(r, p.layout) is not None] if fmt == "partner" else raws[:res[3][0]]
+    party_pv = [struct.unpack_from("<I", r, 0)[0] for r in raws]
     slots: list[int | None] = []
     for b, m in enumerate(battlers):
         hit = None if b & 1 or m is None or m.personality not in party_pv else party_pv.index(m.personality)

@@ -13,6 +13,7 @@ import re
 from pathlib import Path
 from types import SimpleNamespace
 
+from pipeline.battle.seats import partner_slots
 from pipeline.battle.state import decode_status
 from pipeline.exec.navigator import beaten_unknown
 from pipeline.names import norm_words
@@ -1261,17 +1262,22 @@ def _cap(ex, ledger, state, rules):
     return level_cap(ex, rules, badge_count(state, ledger), ledger, getattr(state, "badges", None))
 
 
+def _partner(state, ledger) -> set[int]:
+    return partner_slots(getattr(state, "battle_format", None), state.party, ledger, getattr(state, "party_order", "team"))
+
+
 def team(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, tables=None) -> dict:
     """The party in full. `tables` (RomTables-like, `.move(id)`) names and describes the moves."""
     if state is None or getattr(state, "party", None) is None:
         return dict(NO_EMULATOR)
     cap = _cap(ex, ledger, state, rules)
-    party = [dict(slot=i, **_mon_view(ex, m, ledger, rules, cap, state, tables))
-             for i, m in enumerate(state.party)]
+    partner = _partner(state, ledger)       # not ours: no standing (cap, dead, obtained)
+    party = [{"slot": i, "partner": True, **_mon_view(ex, m, None, rules, None, state, tables)} if i in partner else
+             dict(slot=i, **_mon_view(ex, m, ledger, rules, cap, state, tables)) for i, m in enumerate(state.party)]
     out: dict = {"party": party}
-    if getattr(state, "party_gap", False):
-        from pipeline.state.reader import PARTY_GAP
-        out["party_note"] = PARTY_GAP
+    from pipeline.state.reader import party_note
+    if note := party_note(state):
+        out["party_note"] = note
     if warnings := unusable_warnings(ex, ledger, state, rules):
         out["warnings"] = warnings
     if getattr(ledger, "run_over", False):
@@ -1364,15 +1370,16 @@ def bag_block(contents) -> dict | None:
 def team_block(ex: Extracted, state, ledger=None) -> list | None:
     if state is None or getattr(state, "party", None) is None:
         return None
-    out = []
-    for m in state.party:
+    out, partner = [], _partner(state, ledger)
+    for i, m in enumerate(state.party):
         if isinstance(m, dict):
             out.append({"bad_checksum": True})
             continue
         out.append({"nickname": m.nickname, "species": (ex.species.get(m.species) or {}).get("name"),
                     "level": m.level, "hp": m.hp, "max_hp": m.max_hp, "status": status_name(m.status),
-                    "dead": bool(ledger is not None and ledger.key(m) in ledger.dead),
-                    "unusable": bool(ledger is not None and ledger.key(m) in ledger.unusable)})
+                    **({"partner": True} if i in partner else {
+                        "dead": bool(ledger is not None and ledger.key(m) in ledger.dead),
+                        "unusable": bool(ledger is not None and ledger.key(m) in ledger.unusable)})})
     return out
 
 

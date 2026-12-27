@@ -191,7 +191,7 @@ class ItemMixin:
         idx = next((i for i, m in enumerate(party) if m is not None and m.personality == pers), None)
         if idx is None:
             return fail("the target is not in the party menu; nothing was chosen (the party menu is still open)")
-        if self._pm_cursor_to(call, idx, len(party)) or not self._cursor_is(pers, idx):
+        if self._pm_cursor_to(call, idx, party) or not self._cursor_is(pers, idx):
             return fail("the party cursor is not on the target (checked by personality); A was not pressed, the "
                         "party menu is still open")
         before = self._printers()

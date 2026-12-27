@@ -81,6 +81,8 @@ def apply(view: dict, event: dict, species: Species) -> dict:
         if party:
             team = []
             for p in party:
+                if p.get("partner"):        # an in-game partner's: not our team
+                    continue
                 hp, _, max_hp = str(p.get("hp", "")).partition("/")
                 team.append(_mon(species, p.get("nick"), p.get("species"), p.get("lv"),
                                  int(hp) if hp.isdigit() else None, int(max_hp) if max_hp.isdigit() else None,
@@ -157,7 +159,7 @@ def with_state(view: dict, state: dict, species: Species) -> dict:
     head = view["header"]
     if "party" in state:
         view["team"] = [_mon(species, p.get("nickname"), p.get("species"), p.get("level"),
-                             p.get("hp"), p.get("max_hp"), p.get("status")) for p in state["party"]]
+                             p.get("hp"), p.get("max_hp"), p.get("status")) for p in state["party"] if not p.get("partner")]
         _keep_dead(view)
     if isinstance(state.get("badges"), int):
         head["badges"], head["episode"] = state["badges"], state["badges"] + 1

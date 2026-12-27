@@ -56,7 +56,7 @@ GROUPS: dict[str, dict[str, str]] = {
         "catch": "throw a ball at the wild Pokemon",
         "learn_move": "answer the learn-a-move prompt",
         "answer_prompt": "answer a battle yes/no prompt (use next, nickname, shift)",
-        "choose_party": "pick the 1 to 3 Pokemon that fight beside a partner, in order (test runs only)",
+        "choose_party": "pick the 1 to 3 Pokemon that fight beside a partner, in order",
         "press_buttons": "raw key escape hatch, only when no goal tool fits",
     },
     "speak": {
@@ -101,8 +101,8 @@ HABITS: list[str] = [
     "A watchdog block means many calls changed nothing: change approach. Never use `press_buttons` when a goal tool exists.",
     "The start of a new game (title screen and main menu, intro speech, wall clock, starter bag) has no goal tool: there, and only there, use `press_buttons` one press at a time with `look` before and after (help(\"new_game\")).",
     "rule_check_failed or cap_unknown: rules unread, nothing pressed; check `get_state` or `team`, retry or `ask_user`. heal_at_center, find_encounter, fish and grind go ahead and say checks_not_run in rules.warnings (a dead Pokémon the nurse would revive: `bury` it).",
-    "double_battle_unsupported (a wild double battle or one beside a partner): nothing was pressed; never `press_buttons` there; call `ask_user`.",
-    "Before a battle beside a partner pick who fights with `choose_party`; on a real run it refuses (not_live_checked): `ask_user`.",
+    "double_battle_unsupported (a wild double battle): nothing was pressed; never `press_buttons` there; call `ask_user`.",
+    "Before a battle beside a partner pick who fights with `choose_party`; in it order only your own: a row with partner: true is the partner's.",
     "In a double battle call `battle_preview` first; one `battle_turn` carries an order for each of your Pokémon that can act; a refused order presses nothing; give a target only on needs_target (help(\"doubles\")).",
 ]
 
@@ -249,7 +249,8 @@ TOPICS: dict[str, dict] = {
               "tools": {"area_info": "whether the area's encounter is used and what counts as a dupe",
                         "catch": "refuses throws the rules block (see its `rules` block)",
                         "get_state": "run state",
-                        "team": "each Pokemon's standing: dead, over the level cap, how and where it was obtained",
+                        "team": "each Pokemon's standing: dead, over the level cap, how and where it was obtained (none for a "
+                                "battle partner's: `partner`)",
                         "pc": "which box is the graveyard for fallen Pokemon"},
               "gifts_and_loans": [
                   "A gift that arrives after its area's encounter was used is kept and named but never fielded "
@@ -309,7 +310,9 @@ TOPICS: dict[str, dict] = {
                     "When one of yours faints: interrupted/choose_switch with `position` (whose party menu is open) "
                     "and `empty` (positions that stay empty); battle_turn({\"switch\": n}) fills it (with two to "
                     "fill, another choose_switch follows).",
-                    "Still refused: a wild double battle and a battle beside a partner (double_battle_unsupported, "
+                    "Beside a partner (format partner): `choose_party` picks who fights, then only the left position is "
+                    "yours to order; party rows with partner: true are the partner's, never yours to send out.",
+                    "Still refused: a wild double battle (double_battle_unsupported, "
                     "nothing pressed: `ask_user`). A walk's stop with two_trainers is a tile two trainers see at once: "
                     "with fight_trainers=True it is crossed only when no other way exists, and with two usable Pokemon "
                     "that starts one double battle against both; if one faces away as you step (a turner), two "
@@ -966,7 +969,7 @@ TOPICS: dict[str, dict] = {
                            "(its hint has the presses); "
                            "interrupted/choose_switch at the party menu; interrupted/unknown_screen when the screen "
                            "is not recognised (nothing pressed); interrupted/double_battle_unsupported in a wild "
-                           "double battle or one beside a partner (nothing pressed: call ask_user, never "
+                           "double battle (nothing pressed: call ask_user, never "
                            "press_buttons). failed with nothing or only the cursor moved: not_my_turn, "
                            "illegal_action, bad_action, menu_desync, not_discovered, timeout; failed/move_refused "
                            "when the game refused the move (its text in the hint; never retried); failed/trapped when"
@@ -1029,8 +1032,8 @@ TOPICS: dict[str, dict] = {
                      "bag cursor did not land on that ball (nothing thrown; the bag may still be open: check "
                      "get_state); failed/refused_by_game when the game itself refused the ball (its words in the hint: "
                      "its own Nuzlocke mode, a full box, no Pokemon in sight...): no ball used, the turn not spent, back "
-                     "at the action menu; interrupted/double_battle_unsupported in a wild double battle or one beside a "
-                     "partner (nothing pressed: call ask_user); a trainer double battle is refused like any trainer "
+                     "at the action menu; interrupted/double_battle_unsupported in a wild double battle "
+                     "(nothing pressed: call ask_user); a trainer double battle is refused like any trainer "
                      "battle (illegal_action). The rules engine refuses (rule_blocked, nothing pressed) when the "
                      "encounter's area is used, it is a dupe, it does not count (not_counted: no Poke Balls received "
                      "yet), the ball is in the rules' banned_items, or the run is over; rule_check_failed when the "
@@ -1063,14 +1066,14 @@ TOPICS: dict[str, dict] = {
                           "cursor is. failed/forget_refused (an HM move): the forget screen is still open; its hint "
                           "says how to get back to the prompt and pick another slot or None. It works the same in a "
                           "trainer double battle; interrupted/double_battle_unsupported if the text after it leads "
-                          "into a wild double battle or one beside a partner (call ask_user).",
+                          "into a wild double battle (call ask_user).",
             "answer_prompt": "Outside a battle it answers only an Egg hatch's \"nickname the newly hatched X?\" (after "
                              "advance_dialog's interrupted/hatch_nickname_prompt): yes opens the naming keyboard "
                              "(interrupted/naming_keyboard: call nickname), no goes back to the field; "
                              "failed/not_discovered (nothing pressed, the hand steps in the hint) where this ROM's "
                              "hatch scene is not discovered. It works the same in a trainer double battle (a party "
                              "menu then stops as battle_turn's choose_switch, with `position`); "
-                             "interrupted/double_battle_unsupported in a wild double battle or one beside a partner "
+                             "interrupted/double_battle_unsupported in a wild double battle "
                              "(nothing pressed: call ask_user). Refused with nothing pressed: failed/cursor_on_no for \"yes\" "
                              "while the yes/no cursor reads on NO (A would answer No; \"no\" always presses B), "
                              "failed/wrong_tool on a learn-move "
@@ -1081,8 +1084,7 @@ TOPICS: dict[str, dict] = {
                              "(\"script\" or \"text\", as get_state) beside `prompt_kind`.",
             "choose_party": "Each pick is chosen by ENTER in its submenu and read back in RAM, then CONFIRM: "
                             "done/chosen with `chosen` [{slot (from 0), nickname, personality}]. Pick fewer than 3 "
-                            "when fewer can fight. Refused with nothing pressed: not_live_checked (until battles "
-                            "beside a partner are live-checked only a test run may use it: call ask_user), bad_action"
+                            "when fewer can fight. Refused with nothing pressed: bad_action"
                             " (not 1 to 3 different slots), illegal_action (an empty slot, an Egg or 0 HP), "
                             "not_choose_screen (that party screen is not open), not_discovered, rule_blocked (a "
                             "Pokemon dead by the rules or an unusable gift, D-177), unknown_name, bad_slot. Any unexpected screen stops with "

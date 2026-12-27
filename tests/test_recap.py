@@ -366,3 +366,13 @@ def test_the_cap_rule_off_still_names_the_lowest_unbeaten_boss(tmp_path):
 
 def test_every_badge_owned_has_no_next_boss(tmp_path):
     assert _free_order(tmp_path, [3, 1, 2], count=3, caps=(10, 20, 30)) == (None, None)
+
+
+def test_a_partners_row_is_the_partners_never_dead_by_a_shared_name(tmp_path, ex):
+    run = tmp_path / "run"
+    led = write(run, [death("Gale", HERA)])
+    m = {"species": 1, "species_name": "Wingull", "nickname": "Gale", "level": 9, "hp": 0, "max_hp": 30}
+    _state(run, [m, m], team=[{"nickname": "Gale", "dead": True, "unusable": False}, {"nickname": "Gale", "partner": True}])
+    ours, theirs = recap(run, ex, led)["party"]
+    assert ours["dead"] is True and "partner" not in ours
+    assert theirs["partner"] is True and not {"dead", "unusable", "matched_by"} & set(theirs)

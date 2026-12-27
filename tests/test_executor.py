@@ -63,7 +63,7 @@ class Sim:
     # client API
     def press(self, seq):
         key = seq[0].keys[0]
-        assert seq[0].hold == 6 and seq[0].release == 3   # under one run step: at most one step per press
+        assert (seq[0].hold, seq[0].release) in ((6, 3), (3, 6))   # under one run step, or one surf step: at most one step
         self.presses.append(key)
         if self.hook and self.hook(self, key):
             return

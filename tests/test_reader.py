@@ -305,6 +305,33 @@ def test_player_gender_from_the_profile_symbol_only():
     assert read_state(Fake(), make_profile()).player_gender is None     # no symbol: unknown, never guessed
 
 
+def test_the_exp_setting_is_read_as_its_factor_or_left_unread():
+    """Heart & Soul's own symbol and factors: bits 0-1 of one byte; the other bits are other settings."""
+    import dataclasses
+    import json
+
+    from pipeline.paths import rom_dir
+    from pipeline.state.reader import EXP_SETTING
+    raw = json.loads((rom_dir("pokemon-hns-79ee6df0") / "profile.json").read_text())
+    s, mech = raw["symbols"][EXP_SETTING], {"exp_cap": raw["mechanics"]["exp_cap"]}
+    symbol = Symbol(addr=int(s["addr"], 16), size=1, mask=int(s["mask"], 16), evidence=["t"])
+
+    def read(byte, mechanics=mech, symbols={EXP_SETTING: symbol}):  # noqa: B006
+        f = Fake()
+        if byte is not None:
+            f.mem[symbol.addr] = bytes([byte])
+        st = read_state(f, make_profile(symbols=symbols, mechanics=mechanics))
+        assert f.trips <= 2 and st.mode == "overworld"
+        return st
+    assert [read(n).exp_setting for n in range(4)] == [1, 1.5, 2, 0]
+    assert [read(0xFC | n).exp_setting for n in range(4)] == [1, 1.5, 2, 0]
+    assert read(3, {"exp_cap": {"setting_factors": [1, 1.5, 2]}}).exp_setting is None       # a value with no factor
+    assert read(0, {}).exp_setting is None and read(0, {"exp_cap": {"setting_max": 2}}).exp_setting is None
+    assert read(None, symbols={}).exp_setting is None       # no symbol: nothing is read (Fake refuses an unmapped read)
+    st = read(0)
+    assert "exp_setting" not in dataclasses.asdict(st) and dataclasses.replace(st).exp_setting is None    # unread, not wrong
+
+
 def test_the_player_objects_previous_elevation_is_the_one_a_step_trigger_compares():
     from pipeline.state.reader import player_last_elevation
     raw = _objs(_obj(local=2), _obj(flags=1 | 1 << 16, elev=0))           # 0x0B = 0xA0: current 0, previous 10

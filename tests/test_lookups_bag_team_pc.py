@@ -261,3 +261,33 @@ def test_status_name_shares_the_battle_decoder_and_knows_frostbite():
     assert status_name(1 << 12) == "frostbite"
     assert [status_name(s) for s in (0, 3, 1 << 3, 1 << 4, 1 << 5, 1 << 6, (1 << 7) | (1 << 3) | (2 << 8))] == \
         [None, "sleep", "poison", "burn", "freeze", "paralysis", "bad poison"]
+
+
+@pytest.mark.parametrize("fmt", ["partner", "double", "single"])
+def test_the_partners_rows_carry_no_standing_and_ours_do(ex, fmt):
+    """team and state.json's team in a battle: slots 3-5 are the partner's beside a partner only."""
+    from types import SimpleNamespace
+    party = [mon(ex, personality=p, level=60) for p in range(1, 7)]
+    led = RunLedger(families=ex.families(None))
+    for m in party if fmt != "partner" else party[:3]:
+        led.apply({"id": f"g{m.personality}", "type": "gift", "data": {"personality": m.personality, "species": m.species}})
+    led.dead[2] = led.dead[4] = "e1"
+    st = SimpleNamespace(party=party, badges=[1], map_group=0, map_num=0, battle_format=fmt, party_order="team")
+    rows, block = L.team(ex, led, st, Rules(), tables=Tables())["party"], L.team_block(ex, st, led)
+    n = 3 if fmt == "partner" else 6
+    for r, b in zip(rows[:n], block[:n]):
+        assert "partner" not in r and "partner" not in b and r["standing"]["over_cap"] is True and "unusable" in b
+    assert [r["standing"]["dead"] for r in rows[:n]] == [b["dead"] for b in block[:n]] == [False, True, False, True, False, False][:n]
+    for r, b in zip(rows[n:], block[n:]):
+        assert r["partner"] is b["partner"] is True and "standing" not in r and not {"dead", "unusable"} & set(b)
+        assert r["level"] == b["level"] == 60
+
+
+def test_team_says_when_its_list_is_in_the_menus_order(ex):
+    from pipeline.state.reader import MENU_ORDER, PARTY_GAP
+    st = NS(party=[mon(ex)], badges=[1], map_group=0, map_num=0, party_order="menu")
+    assert L.team(ex, None, st, Rules(), tables=Tables())["party_note"] == MENU_ORDER
+    st.party_gap = True
+    assert L.team(ex, None, st, Rules(), tables=Tables())["party_note"] == PARTY_GAP      # an incomplete list comes first
+    st.party_gap, st.party_order = False, "team"
+    assert "party_note" not in L.team(ex, None, st, Rules(), tables=Tables())

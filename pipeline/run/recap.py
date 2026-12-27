@@ -101,6 +101,8 @@ def recap(run_dir: Path, ex: lookups.Extracted, ledger: RunLedger, narrations: i
             holders.setdefault(shown(e["data"].get("nickname"), e["data"].get("species")), set()).add(ledger.key(e["data"]))
 
     def flags(i, m) -> dict:
+        if team and isinstance(team[i], dict) and team[i].get("partner"):
+            return {"partner": True}
         name, slot = m.get("nickname"), team[i] if team and isinstance(team[i], dict) and "dead" in team[i] else None
         out = {}
         if slot is not None:

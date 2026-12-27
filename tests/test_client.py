@@ -236,3 +236,52 @@ def test_two_threads_on_one_client_each_get_their_own_reply(make):
         a, b = pool.submit(worker, 1), pool.submit(worker, 2)
         assert a.result(timeout=30) == [(1).to_bytes(4, "big")] * 100
         assert b.result(timeout=30) == [(2).to_bytes(4, "big")] * 100
+
+
+# -- watch: a press with memory read every few frames, in one batch ---------------------------------------------------
+def watched(make, seq, every=2):
+    """(the batch as compact steps, what `watch` returned): "r" a read, ("A", n) a press held n frames, n a wait."""
+    def answer(r):
+        return ok(r, [[f"{i:02x}"] if c["cmd"] == "read_ranges" else {"frame": i} for i, c in enumerate(r["batch"])])
+    fb, c = make(answer)
+    raws = c.watch(seq, [(0x02000000, 1)], every)
+    assert len(fb.requests) == 1
+    steps = []
+    for cmd in fb.requests[0]["batch"]:
+        a = cmd["args"]
+        if cmd["cmd"] == "press":
+            assert a["seq"][0]["release"] == 0 and len(a["seq"]) == 1        # the key stays down into the next chunk
+        steps.append("r" if cmd["cmd"] == "read_ranges" else a["frames"] if cmd["cmd"] == "advance"
+                     else (*a["seq"][0]["keys"], a["seq"][0]["hold"]))
+    return steps, raws
+
+
+@pytest.mark.parametrize("press, want", [
+    (KeyPress(("a",), 4, 5), ["r", ("A", 2), "r", ("A", 2), "r", 2, "r", 2, "r", 1, "r"]),
+    (KeyPress((), 0, 3), ["r", 2, "r", 1, "r"]),                        # no key: only a wait
+    (KeyPress((), 2, 0), ["r", 2, "r"]),
+    (KeyPress(("B",), 3, 0), ["r", ("B", 2), "r", ("B", 1), "r"]),
+    (KeyPress(("B",), 0, 2), ["r", 2, "r"]),                            # held 0 frames: as the bridge plays it, no press
+    (KeyPress(("B",), 0, 0), ["r"]),
+], ids=["press", "wait", "keyless-hold", "no-release", "no-hold", "nothing"])
+def test_watch_reads_before_the_press_every_few_frames_and_on_the_last(make, press, want):
+    steps, raws = watched(make, [press])
+    assert steps == want
+    assert raws == [[bytes([i])] for i, s in enumerate(steps) if s == "r"]     # one per read, in order
+
+
+@pytest.mark.parametrize("bad", [KeyPress(("A", "B", "Start", "Select")), KeyPress(("a", "b", "start", "select")),
+                                 KeyPress(("C",)), KeyPress(("A",), 121, 0)])
+def test_watch_refuses_what_press_refuses_and_sends_nothing(make, bad):
+    fb, c = make(lambda r: ok(r, []))
+    with pytest.raises(PressRefused):
+        c.watch([KeyPress(("A",)), bad], [(0, 1)], 2)
+    assert fb.requests == []
+
+
+def test_a_long_watch_gets_the_time_its_frames_take(make):
+    def slow(r):
+        time.sleep(0.5)
+        return ok(r, [["00"] if c["cmd"] == "read_ranges" else {"frame": 0} for c in r["batch"]])
+    fb, c = make(slow, timeout=0.2)
+    assert len(c.watch([KeyPress((), 0, 120)], [(0, 1)], 2)) == 61

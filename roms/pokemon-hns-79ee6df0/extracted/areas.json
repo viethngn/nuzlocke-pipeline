@@ -948,11 +948,11 @@
      "y": 7,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 268,
-     "flag": 768,
+     "hidden_item_id": 403,
+     "flag": 903,
      "flag_basis": "prior",
-     "item": 38940,
-     "item_name": null
+     "item": 28,
+     "item_name": "Potion"
     },
     {
      "type": "gift_item",
@@ -2851,11 +2851,11 @@
      "y": 3,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 268,
-     "flag": 768,
+     "hidden_item_id": 404,
+     "flag": 904,
      "flag_basis": "prior",
-     "item": 41095,
-     "item_name": null
+     "item": 135,
+     "item_name": "Nugget"
     },
     {
      "type": "hidden_item",
@@ -2865,11 +2865,11 @@
      "y": 12,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 268,
-     "flag": 768,
+     "hidden_item_id": 405,
+     "flag": 905,
      "flag_basis": "prior",
-     "item": 43143,
-     "item_name": null
+     "item": 135,
+     "item_name": "Nugget"
     }
    ],
    "min_wild_level": 5,
@@ -3829,11 +3829,11 @@
      "y": 2,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 268,
-     "flag": 768,
+     "hidden_item_id": 406,
+     "flag": 906,
      "flag_basis": "prior",
-     "item": 45084,
-     "item_name": null
+     "item": 28,
+     "item_name": "Potion"
     },
     {
      "type": "hidden_item",
@@ -3843,11 +3843,11 @@
      "y": 30,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 268,
-     "flag": 768,
+     "hidden_item_id": 407,
+     "flag": 907,
      "flag_basis": "prior",
-     "item": 47132,
-     "item_name": null
+     "item": 28,
+     "item_name": "Potion"
     },
     {
      "type": "gift_item",
@@ -6125,11 +6125,11 @@
      "y": 18,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 268,
-     "flag": 768,
+     "hidden_item_id": 408,
+     "flag": 908,
      "flag_basis": "prior",
-     "item": 49202,
-     "item_name": null
+     "item": 50,
+     "item_name": "Max Ether"
     },
     {
      "type": "hidden_item",
@@ -6139,11 +6139,11 @@
      "y": 20,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 268,
-     "flag": 768,
+     "hidden_item_id": 409,
+     "flag": 909,
      "flag_basis": "prior",
-     "item": 51312,
-     "item_name": null
+     "item": 112,
+     "item_name": "Black Flute"
     },
     {
      "type": "item_ball",
@@ -6260,11 +6260,11 @@
      "y": 16,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 270,
-     "flag": 770,
+     "hidden_item_id": 456,
+     "flag": 956,
      "flag_basis": "prior",
-     "item": 16522,
-     "item_name": null
+     "item": 138,
+     "item_name": "Big Mushroom"
     },
     {
      "type": "hidden_item",
@@ -6274,11 +6274,11 @@
      "y": 21,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 270,
-     "flag": 770,
+     "hidden_item_id": 457,
+     "flag": 957,
      "flag_basis": "prior",
-     "item": 18465,
-     "item_name": null
+     "item": 33,
+     "item_name": "Revive"
     }
    ],
    "min_wild_level": 2,
@@ -8297,11 +8297,11 @@
      "y": 17,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 269,
-     "flag": 769,
+     "hidden_item_id": 424,
+     "flag": 924,
      "flag_basis": "prior",
-     "item": 16431,
-     "item_name": null
+     "item": 47,
+     "item_name": "Awakening"
     }
    ],
    "min_wild_level": 4,
@@ -9328,11 +9328,11 @@
      "y": 9,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 268,
-     "flag": 768,
+     "hidden_item_id": 410,
+     "flag": 910,
      "flag_basis": "prior",
-     "item": 53350,
-     "item_name": null
+     "item": 102,
+     "item_name": "Rare Candy"
     },
     {
      "type": "hidden_item",
@@ -9342,11 +9342,11 @@
      "y": 32,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 268,
-     "flag": 768,
+     "hidden_item_id": 411,
+     "flag": 911,
      "flag_basis": "prior",
-     "item": 55431,
-     "item_name": null
+     "item": 135,
+     "item_name": "Nugget"
     },
     {
      "type": "item_ball",
@@ -10757,11 +10757,11 @@
      "y": 70,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 261,
-     "flag": 761,
+     "hidden_item_id": 177,
+     "flag": 677,
      "flag_basis": "prior",
-     "item": 34844,
-     "item_name": null
+     "item": 28,
+     "item_name": "Potion"
     },
     {
      "type": "hidden_item",
@@ -10771,11 +10771,11 @@
      "y": 62,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 268,
-     "flag": 768,
+     "hidden_item_id": 413,
+     "flag": 913,
      "flag_basis": "prior",
-     "item": 59544,
-     "item_name": null
+     "item": 152,
+     "item_name": "Heart Scale"
     },
     {
      "type": "hidden_item",
@@ -10785,11 +10785,11 @@
      "y": 97,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 268,
-     "flag": 768,
+     "hidden_item_id": 414,
+     "flag": 914,
      "flag_basis": "prior",
-     "item": 61442,
-     "item_name": null
+     "item": 2,
+     "item_name": "Great Ball"
     },
     {
      "type": "hidden_item",
@@ -10799,11 +10799,11 @@
      "y": 97,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 268,
-     "flag": 768,
+     "hidden_item_id": 412,
+     "flag": 912,
      "flag_basis": "prior",
-     "item": 57817,
-     "item_name": null
+     "item": 473,
+     "item_name": "Shell Bell"
     },
     {
      "type": "gift_item",
@@ -12211,11 +12211,11 @@
      "y": 25,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 268,
-     "flag": 768,
+     "hidden_item_id": 415,
+     "flag": 915,
      "flag_basis": "prior",
-     "item": 63532,
-     "item_name": null
+     "item": 44,
+     "item_name": "Paralyze Heal"
     },
     {
      "type": "item_ball",
@@ -12255,8 +12255,8 @@
      "y": 27,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 269,
-     "flag": 769,
+     "hidden_item_id": 416,
+     "flag": 916,
      "flag_basis": "prior",
      "item": 33,
      "item_name": "Revive"
@@ -12311,11 +12311,11 @@
      "y": 34,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 269,
-     "flag": 769,
+     "hidden_item_id": 417,
+     "flag": 917,
      "flag_basis": "prior",
-     "item": 2116,
-     "item_name": null
+     "item": 68,
+     "item_name": "Calcium"
     }
    ],
    "min_wild_level": 8,
@@ -12922,11 +12922,11 @@
      "y": 14,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 269,
-     "flag": 769,
+     "hidden_item_id": 418,
+     "flag": 918,
      "flag_basis": "prior",
-     "item": 4144,
-     "item_name": null
+     "item": 48,
+     "item_name": "Full Heal"
     },
     {
      "type": "gift_item",
@@ -14969,11 +14969,11 @@
      "y": 36,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 269,
-     "flag": 769,
+     "hidden_item_id": 419,
+     "flag": 919,
      "flag_basis": "prior",
-     "item": 6281,
-     "item_name": null
+     "item": 137,
+     "item_name": "Tiny Mushroom"
     },
     {
      "type": "hidden_item",
@@ -14983,11 +14983,11 @@
      "y": 32,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 269,
-     "flag": 769,
+     "hidden_item_id": 420,
+     "flag": 920,
      "flag_basis": "prior",
-     "item": 8235,
-     "item_name": null
+     "item": 43,
+     "item_name": "Antidote"
     },
     {
      "type": "hidden_item",
@@ -14997,11 +14997,11 @@
      "y": 8,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 269,
-     "flag": 769,
+     "hidden_item_id": 421,
+     "flag": 921,
      "flag_basis": "prior",
-     "item": 10378,
-     "item_name": null
+     "item": 138,
+     "item_name": "Big Mushroom"
     }
    ],
    "min_wild_level": 8,
@@ -16029,11 +16029,11 @@
      "y": 38,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 261,
-     "flag": 761,
+     "hidden_item_id": 181,
+     "flag": 681,
      "flag_basis": "prior",
-     "item": 43037,
-     "item_name": null
+     "item": 29,
+     "item_name": "Super Potion"
     },
     {
      "type": "hidden_item",
@@ -16043,11 +16043,11 @@
      "y": 17,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 269,
-     "flag": 769,
+     "hidden_item_id": 422,
+     "flag": 922,
      "flag_basis": "prior",
-     "item": 12390,
-     "item_name": null
+     "item": 102,
+     "item_name": "Rare Candy"
     }
    ],
    "min_wild_level": 10,
@@ -18330,11 +18330,11 @@
      "y": 44,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 269,
-     "flag": 769,
+     "hidden_item_id": 423,
+     "flag": 923,
      "flag_basis": "prior",
-     "item": 14384,
-     "item_name": null
+     "item": 48,
+     "item_name": "Full Heal"
     }
    ],
    "min_wild_level": 10,
@@ -20820,11 +20820,11 @@
      "y": 7,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 269,
-     "flag": 769,
+     "hidden_item_id": 425,
+     "flag": 925,
      "flag_basis": "prior",
-     "item": 18497,
-     "item_name": null
+     "item": 65,
+     "item_name": "Hp Up"
     },
     {
      "type": "hidden_item",
@@ -20834,11 +20834,11 @@
      "y": 24,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 269,
-     "flag": 769,
+     "hidden_item_id": 426,
+     "flag": 926,
      "flag_basis": "prior",
-     "item": 20511,
-     "item_name": null
+     "item": 31,
+     "item_name": "Max Potion"
     }
    ],
    "min_wild_level": 10,
@@ -21364,11 +21364,11 @@
      "y": 45,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 269,
-     "flag": 769,
+     "hidden_item_id": 427,
+     "flag": 927,
      "flag_basis": "prior",
-     "item": 22599,
-     "item_name": null
+     "item": 71,
+     "item_name": "Pp Up"
     },
     {
      "type": "gift_item",
@@ -22927,11 +22927,11 @@
      "y": 50,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 269,
-     "flag": 769,
+     "hidden_item_id": 429,
+     "flag": 929,
      "flag_basis": "prior",
-     "item": 26690,
-     "item_name": null
+     "item": 66,
+     "item_name": "Protein"
     },
     {
      "type": "gift_item",
@@ -22985,11 +22985,11 @@
      "y": 6,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 269,
-     "flag": 769,
+     "hidden_item_id": 428,
+     "flag": 928,
      "flag_basis": "prior",
-     "item": 24716,
-     "item_name": null
+     "item": 140,
+     "item_name": "Pearl"
     }
    ],
    "min_wild_level": 5,
@@ -23589,11 +23589,13 @@
      "y": 18,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 268,
-     "flag": 768,
+     "hidden_item_id": 391,
+     "flag": 891,
      "flag_basis": "prior",
-     "item": 15005,
-     "item_name": null
+     "item": 669,
+     "item_name": "Tm88",
+     "tm_move": 365,
+     "tm_move_name": "Pluck"
     }
    ],
    "min_wild_level": 10,
@@ -24104,11 +24106,11 @@
      "y": 79,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 269,
-     "flag": 769,
+     "hidden_item_id": 430,
+     "flag": 930,
      "flag_basis": "prior",
-     "item": 28815,
-     "item_name": null
+     "item": 143,
+     "item_name": "Stardust"
     },
     {
      "type": "hidden_item",
@@ -24118,11 +24120,11 @@
      "y": 50,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 269,
-     "flag": 769,
+     "hidden_item_id": 431,
+     "flag": 931,
      "flag_basis": "prior",
-     "item": 30863,
-     "item_name": null
+     "item": 143,
+     "item_name": "Stardust"
     }
    ],
    "min_wild_level": 10,
@@ -25075,11 +25077,11 @@
      "y": 50,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 269,
-     "flag": 769,
+     "hidden_item_id": 435,
+     "flag": 935,
      "flag_basis": "prior",
-     "item": 39064,
-     "item_name": null
+     "item": 152,
+     "item_name": "Heart Scale"
     },
     {
      "type": "gift_item",
@@ -26598,11 +26600,11 @@
      "y": 13,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 269,
-     "flag": 769,
+     "hidden_item_id": 436,
+     "flag": 936,
      "flag_basis": "prior",
-     "item": 41430,
-     "item_name": null
+     "item": 470,
+     "item_name": "Lucky Egg"
     },
     {
      "type": "hidden_item",
@@ -26612,11 +26614,11 @@
      "y": 48,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 282,
-     "flag": 782,
+     "hidden_item_id": 853,
+     "flag": 1353,
      "flag_basis": "prior",
-     "item": 43417,
-     "item_name": null
+     "item": 409,
+     "item_name": "Wave Incense"
     },
     {
      "type": "hidden_item",
@@ -26626,11 +26628,11 @@
      "y": 9,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 282,
-     "flag": 782,
+     "hidden_item_id": 854,
+     "flag": 1354,
      "flag_basis": "prior",
-     "item": 45541,
-     "item_name": null
+     "item": 485,
+     "item_name": "Lagging Tail"
     },
     {
      "type": "hidden_item",
@@ -26640,11 +26642,11 @@
      "y": 55,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 282,
-     "flag": 782,
+     "hidden_item_id": 855,
+     "flag": 1355,
      "flag_basis": "prior",
-     "item": 47244,
-     "item_name": null
+     "item": 140,
+     "item_name": "Pearl"
     }
    ],
    "min_wild_level": 10,
@@ -31625,11 +31627,11 @@
      "y": 18,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 261,
-     "flag": 761,
+     "hidden_item_id": 188,
+     "flag": 688,
      "flag_basis": "prior",
-     "item": 57433,
-     "item_name": null
+     "item": 89,
+     "item_name": "Modest Mint"
     },
     {
      "type": "hidden_item",
@@ -31639,11 +31641,11 @@
      "y": 6,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 269,
-     "flag": 769,
+     "hidden_item_id": 437,
+     "flag": 937,
      "flag_basis": "prior",
-     "item": 43240,
-     "item_name": null
+     "item": 232,
+     "item_name": "Dubious Disc"
     },
     {
      "type": "hidden_item",
@@ -31653,11 +31655,11 @@
      "y": 20,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 269,
-     "flag": 769,
+     "hidden_item_id": 438,
+     "flag": 938,
      "flag_basis": "prior",
-     "item": 45087,
-     "item_name": null
+     "item": 31,
+     "item_name": "Max Potion"
     }
    ],
    "min_wild_level": 10,
@@ -34195,11 +34197,11 @@
      "y": 16,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 269,
-     "flag": 769,
+     "hidden_item_id": 439,
+     "flag": 939,
      "flag_basis": "prior",
-     "item": 47239,
-     "item_name": null
+     "item": 135,
+     "item_name": "Nugget"
     },
     {
      "type": "hidden_item",
@@ -34209,11 +34211,11 @@
      "y": 45,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 269,
-     "flag": 769,
+     "hidden_item_id": 440,
+     "flag": 940,
      "flag_basis": "prior",
-     "item": 49636,
-     "item_name": null
+     "item": 484,
+     "item_name": "Iron Ball"
     },
     {
      "type": "item_ball",
@@ -34307,11 +34309,11 @@
      "y": 20,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 269,
-     "flag": 769,
+     "hidden_item_id": 441,
+     "flag": 941,
      "flag_basis": "prior",
-     "item": 51608,
-     "item_name": null
+     "item": 408,
+     "item_name": "Full Incense"
     },
     {
      "type": "hidden_item",
@@ -34321,11 +34323,11 @@
      "y": 37,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 269,
-     "flag": 769,
+     "hidden_item_id": 442,
+     "flag": 942,
      "flag_basis": "prior",
-     "item": 53313,
-     "item_name": null
+     "item": 65,
+     "item_name": "Hp Up"
     },
     {
      "type": "item_ball",
@@ -36093,11 +36095,11 @@
      "y": 36,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 263,
-     "flag": 763,
+     "hidden_item_id": 226,
+     "flag": 726,
      "flag_basis": "prior",
-     "item": 4130,
-     "item_name": null
+     "item": 34,
+     "item_name": "Max Revive"
     },
     {
      "type": "hidden_item",
@@ -36107,11 +36109,11 @@
      "y": 6,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 269,
-     "flag": 769,
+     "hidden_item_id": 443,
+     "flag": 943,
      "flag_basis": "prior",
-     "item": 55398,
-     "item_name": null
+     "item": 102,
+     "item_name": "Rare Candy"
     },
     {
      "type": "hidden_item",
@@ -36121,11 +36123,11 @@
      "y": 7,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 269,
-     "flag": 769,
+     "hidden_item_id": 444,
+     "flag": 944,
      "flag_basis": "prior",
-     "item": 57375,
-     "item_name": null
+     "item": 31,
+     "item_name": "Max Potion"
     },
     {
      "type": "hidden_item",
@@ -36135,11 +36137,11 @@
      "y": 19,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 269,
-     "flag": 769,
+     "hidden_item_id": 445,
+     "flag": 945,
      "flag_basis": "prior",
-     "item": 59835,
-     "item_name": null
+     "item": 443,
+     "item_name": "Choice Specs"
     },
     {
      "type": "hidden_item",
@@ -36149,11 +36151,11 @@
      "y": 6,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 269,
-     "flag": 769,
+     "hidden_item_id": 446,
+     "flag": 946,
      "flag_basis": "prior",
-     "item": 61488,
-     "item_name": null
+     "item": 48,
+     "item_name": "Full Heal"
     }
    ],
    "min_wild_level": 10,
@@ -37451,11 +37453,11 @@
      "y": 7,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 269,
-     "flag": 769,
+     "hidden_item_id": 447,
+     "flag": 947,
      "flag_basis": "prior",
-     "item": 63539,
-     "item_name": null
+     "item": 51,
+     "item_name": "Elixir"
     }
    ],
    "min_wild_level": 10,
@@ -38625,8 +38627,8 @@
      "y": 11,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 270,
-     "flag": 770,
+     "hidden_item_id": 448,
+     "flag": 948,
      "flag_basis": "prior",
      "item": 46,
      "item_name": "Ice Heal"
@@ -38639,11 +38641,11 @@
      "y": 20,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 270,
-     "flag": 770,
+     "hidden_item_id": 449,
+     "flag": 949,
      "flag_basis": "prior",
-     "item": 2081,
-     "item_name": null
+     "item": 33,
+     "item_name": "Revive"
     },
     {
      "type": "item_ball",
@@ -38834,11 +38836,11 @@
      "y": 17,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 270,
-     "flag": 770,
+     "hidden_item_id": 450,
+     "flag": 950,
      "flag_basis": "prior",
-     "item": 4162,
-     "item_name": null
+     "item": 66,
+     "item_name": "Protein"
     },
     {
      "type": "hidden_item",
@@ -38848,11 +38850,11 @@
      "y": 17,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 270,
-     "flag": 770,
+     "hidden_item_id": 451,
+     "flag": 951,
      "flag_basis": "prior",
-     "item": 6214,
-     "item_name": null
+     "item": 70,
+     "item_name": "Carbos"
     }
    ],
    "min_wild_level": 21,
@@ -40345,11 +40347,11 @@
      "y": 16,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 270,
-     "flag": 770,
+     "hidden_item_id": 452,
+     "flag": 952,
      "flag_basis": "prior",
-     "item": 8244,
-     "item_name": null
+     "item": 52,
+     "item_name": "Max Elixir"
     },
     {
      "type": "hidden_item",
@@ -40359,11 +40361,11 @@
      "y": 16,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 270,
-     "flag": 770,
+     "hidden_item_id": 453,
+     "flag": 953,
      "flag_basis": "prior",
-     "item": 10271,
-     "item_name": null
+     "item": 31,
+     "item_name": "Max Potion"
     }
    ],
    "min_wild_level": 10,
@@ -41082,11 +41084,11 @@
      "y": 87,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 270,
-     "flag": 770,
+     "hidden_item_id": 454,
+     "flag": 954,
      "flag_basis": "prior",
-     "item": 12359,
-     "item_name": null
+     "item": 71,
+     "item_name": "Pp Up"
     },
     {
      "type": "hidden_item",
@@ -41096,11 +41098,11 @@
      "y": 65,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 270,
-     "flag": 770,
+     "hidden_item_id": 455,
+     "flag": 955,
      "flag_basis": "prior",
-     "item": 14384,
-     "item_name": null
+     "item": 48,
+     "item_name": "Full Heal"
     }
    ],
    "min_wild_level": 5,
@@ -43243,11 +43245,11 @@
      "y": 15,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 270,
-     "flag": 770,
+     "hidden_item_id": 458,
+     "flag": 958,
      "flag_basis": "prior",
-     "item": 20513,
-     "item_name": null
+     "item": 33,
+     "item_name": "Revive"
     },
     {
      "type": "gift_item",
@@ -44181,11 +44183,11 @@
      "y": 53,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 270,
-     "flag": 770,
+     "hidden_item_id": 459,
+     "flag": 959,
      "flag_basis": "prior",
-     "item": 22665,
-     "item_name": null
+     "item": 137,
+     "item_name": "Tiny Mushroom"
     }
    ],
    "min_wild_level": 5,
@@ -45492,11 +45494,11 @@
      "y": 38,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 270,
-     "flag": 770,
+     "hidden_item_id": 460,
+     "flag": 960,
      "flag_basis": "prior",
-     "item": 24645,
-     "item_name": null
+     "item": 69,
+     "item_name": "Zinc"
     },
     {
      "type": "item_ball",
@@ -45548,11 +45550,11 @@
      "y": 14,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 270,
-     "flag": 770,
+     "hidden_item_id": 461,
+     "flag": 961,
      "flag_basis": "prior",
-     "item": 26695,
-     "item_name": null
+     "item": 71,
+     "item_name": "Pp Up"
     },
     {
      "type": "item_ball",
@@ -45671,11 +45673,11 @@
      "y": 20,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 260,
-     "flag": 760,
+     "hidden_item_id": 143,
+     "flag": 643,
      "flag_basis": "prior",
-     "item": 30723,
-     "item_name": null
+     "item": 3,
+     "item_name": "Ultra Ball"
     }
    ],
    "min_wild_level": 5,
@@ -47265,11 +47267,11 @@
      "y": 28,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 270,
-     "flag": 770,
+     "hidden_item_id": 462,
+     "flag": 962,
      "flag_basis": "prior",
-     "item": 28813,
-     "item_name": null
+     "item": 141,
+     "item_name": "Big Pearl"
     },
     {
      "type": "hidden_item",
@@ -47279,11 +47281,11 @@
      "y": 5,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 270,
-     "flag": 770,
+     "hidden_item_id": 463,
+     "flag": 963,
      "flag_basis": "prior",
-     "item": 30872,
-     "item_name": null
+     "item": 152,
+     "item_name": "Heart Scale"
     },
     {
      "type": "hidden_item",
@@ -47293,11 +47295,11 @@
      "y": 35,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 270,
-     "flag": 770,
+     "hidden_item_id": 464,
+     "flag": 964,
      "flag_basis": "prior",
-     "item": 32910,
-     "item_name": null
+     "item": 142,
+     "item_name": "Pearl String"
     },
     {
      "type": "gift_item",
@@ -50835,11 +50837,11 @@
      "y": 7,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 270,
-     "flag": 770,
+     "hidden_item_id": 465,
+     "flag": 965,
      "flag_basis": "prior",
-     "item": 34887,
-     "item_name": null
+     "item": 71,
+     "item_name": "Pp Up"
     },
     {
      "type": "hidden_item",
@@ -50849,11 +50851,11 @@
      "y": 8,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 262,
-     "flag": 762,
+     "hidden_item_id": 223,
+     "flag": 723,
      "flag_basis": "prior",
-     "item": 63960,
-     "item_name": null
+     "item": 472,
+     "item_name": "Leftovers"
     },
     {
      "type": "gift_item",
@@ -52390,11 +52392,11 @@
      "y": 156,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 271,
-     "flag": 771,
+     "hidden_item_id": 490,
+     "flag": 990,
      "flag_basis": "prior",
-     "item": 20530,
-     "item_name": null
+     "item": 50,
+     "item_name": "Max Ether"
     },
     {
      "type": "hidden_item",
@@ -52404,11 +52406,11 @@
      "y": 157,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 271,
-     "flag": 771,
+     "hidden_item_id": 491,
+     "flag": 991,
      "flag_basis": "prior",
-     "item": 22580,
-     "item_name": null
+     "item": 52,
+     "item_name": "Max Elixir"
     }
    ],
    "min_wild_level": 42,
@@ -56248,11 +56250,11 @@
      "y": 8,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 271,
-     "flag": 771,
+     "hidden_item_id": 489,
+     "flag": 989,
      "flag_basis": "prior",
-     "item": 18842,
-     "item_name": null
+     "item": 410,
+     "item_name": "Rose Incense"
     }
    ],
    "min_wild_level": 40,
@@ -57143,11 +57145,11 @@
      "y": 22,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 271,
-     "flag": 771,
+     "hidden_item_id": 488,
+     "flag": 988,
      "flag_basis": "prior",
-     "item": 16779,
-     "item_name": null
+     "item": 395,
+     "item_name": "Lucky Punch"
     }
    ],
    "min_wild_level": 40,
@@ -58197,11 +58199,11 @@
      "y": 0,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 271,
-     "flag": 771,
+     "hidden_item_id": 487,
+     "flag": 987,
      "flag_basis": "prior",
-     "item": 14404,
-     "item_name": null
+     "item": 68,
+     "item_name": "Calcium"
     },
     {
      "type": "hidden_item",
@@ -58211,11 +58213,11 @@
      "y": 28,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 262,
-     "flag": 762,
+     "hidden_item_id": 215,
+     "flag": 715,
      "flag_basis": "prior",
-     "item": 47172,
-     "item_name": null
+     "item": 68,
+     "item_name": "Calcium"
     }
    ],
    "min_wild_level": 40,
@@ -59263,11 +59265,11 @@
      "y": 26,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 271,
-     "flag": 771,
+     "hidden_item_id": 485,
+     "flag": 985,
      "flag_basis": "prior",
-     "item": 10350,
-     "item_name": null
+     "item": 110,
+     "item_name": "Yellow Flute"
     },
     {
      "type": "hidden_item",
@@ -59277,11 +59279,11 @@
      "y": 13,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 271,
-     "flag": 771,
+     "hidden_item_id": 486,
+     "flag": 986,
      "flag_basis": "prior",
-     "item": 12356,
-     "item_name": null
+     "item": 68,
+     "item_name": "Calcium"
     },
     {
      "type": "gift_item",
@@ -60224,11 +60226,11 @@
      "y": 5,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 271,
-     "flag": 771,
+     "hidden_item_id": 484,
+     "flag": 984,
      "flag_basis": "prior",
-     "item": 8225,
-     "item_name": null
+     "item": 33,
+     "item_name": "Revive"
     }
    ],
    "min_wild_level": 41,
@@ -61402,11 +61404,11 @@
      "y": 68,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 262,
-     "flag": 762,
+     "hidden_item_id": 212,
+     "flag": 712,
      "flag_basis": "prior",
-     "item": 40963,
-     "item_name": null
+     "item": 3,
+     "item_name": "Ultra Ball"
     },
     {
      "type": "hidden_item",
@@ -61416,11 +61418,13 @@
      "y": 12,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 270,
-     "flag": 770,
+     "hidden_item_id": 469,
+     "flag": 969,
      "flag_basis": "prior",
-     "item": 43658,
-     "item_name": null
+     "item": 650,
+     "item_name": "Tm69",
+     "tm_move": 397,
+     "tm_move_name": "Rock Polish"
     }
    ],
    "min_wild_level": 40,
@@ -62793,11 +62797,11 @@
      "y": 19,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 270,
-     "flag": 770,
+     "hidden_item_id": 470,
+     "flag": 970,
      "flag_basis": "prior",
-     "item": 45293,
-     "item_name": null
+     "item": 237,
+     "item_name": "Oval Stone"
     },
     {
      "type": "item_ball",
@@ -62900,11 +62904,11 @@
      "y": 45,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 270,
-     "flag": 770,
+     "hidden_item_id": 471,
+     "flag": 971,
      "flag_basis": "prior",
-     "item": 47171,
-     "item_name": null
+     "item": 67,
+     "item_name": "Iron"
     }
    ],
    "min_wild_level": 42,
@@ -63931,11 +63935,11 @@
      "y": 54,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 270,
-     "flag": 770,
+     "hidden_item_id": 468,
+     "flag": 968,
      "flag_basis": "prior",
-     "item": 41438,
-     "item_name": null
+     "item": 478,
+     "item_name": "Light Clay"
     }
    ],
    "min_wild_level": 40,
@@ -64612,11 +64616,11 @@
      "y": 10,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 270,
-     "flag": 770,
+     "hidden_item_id": 472,
+     "flag": 972,
      "flag_basis": "prior",
-     "item": 49287,
-     "item_name": null
+     "item": 135,
+     "item_name": "Nugget"
     },
     {
      "type": "gift_item",
@@ -65489,11 +65493,11 @@
      "y": 20,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 270,
-     "flag": 770,
+     "hidden_item_id": 473,
+     "flag": 973,
      "flag_basis": "prior",
-     "item": 51716,
-     "item_name": null
+     "item": 516,
+     "item_name": "Pecha Berry"
     }
    ],
    "min_wild_level": 40,
@@ -66342,11 +66346,11 @@
      "y": 12,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 270,
-     "flag": 770,
+     "hidden_item_id": 474,
+     "flag": 974,
      "flag_basis": "prior",
-     "item": 53281,
-     "item_name": null
+     "item": 33,
+     "item_name": "Revive"
     },
     {
      "type": "gift_item",
@@ -68111,11 +68115,11 @@
      "y": 0,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 270,
-     "flag": 770,
+     "hidden_item_id": 466,
+     "flag": 966,
      "flag_basis": "prior",
-     "item": 37220,
-     "item_name": null
+     "item": 356,
+     "item_name": "Fairy Gem"
     },
     {
      "type": "hidden_item",
@@ -68125,11 +68129,13 @@
      "y": 12,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 270,
-     "flag": 770,
+     "hidden_item_id": 467,
+     "flag": 967,
      "flag_basis": "prior",
-     "item": 39534,
-     "item_name": null
+     "item": 622,
+     "item_name": "Tm41",
+     "tm_move": 259,
+     "tm_move_name": "Torment"
     }
    ],
    "min_wild_level": 40,
@@ -69804,11 +69810,11 @@
      "y": 4,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 271,
-     "flag": 771,
+     "hidden_item_id": 483,
+     "flag": 983,
      "flag_basis": "prior",
-     "item": 6177,
-     "item_name": null
+     "item": 33,
+     "item_name": "Revive"
     },
     {
      "type": "gift_item",
@@ -70096,11 +70102,11 @@
      "y": 7,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 270,
-     "flag": 770,
+     "hidden_item_id": 478,
+     "flag": 978,
      "flag_basis": "prior",
-     "item": 61916,
-     "item_name": null
+     "item": 476,
+     "item_name": "Wise Glasses"
     },
     {
      "type": "gift_item",
@@ -72998,11 +73004,11 @@
      "y": 21,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 269,
-     "flag": 769,
+     "hidden_item_id": 432,
+     "flag": 932,
      "flag_basis": "prior",
-     "item": 32908,
-     "item_name": null
+     "item": 140,
+     "item_name": "Pearl"
     },
     {
      "type": "hidden_item",
@@ -73012,11 +73018,11 @@
      "y": 58,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 269,
-     "flag": 769,
+     "hidden_item_id": 433,
+     "flag": 933,
      "flag_basis": "prior",
-     "item": 34848,
-     "item_name": null
+     "item": 32,
+     "item_name": "Full Restore"
     },
     {
      "type": "hidden_item",
@@ -73026,11 +73032,11 @@
      "y": 18,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 269,
-     "flag": 769,
+     "hidden_item_id": 434,
+     "flag": 934,
      "flag_basis": "prior",
-     "item": 36897,
-     "item_name": null
+     "item": 33,
+     "item_name": "Revive"
     },
     {
      "type": "item_ball",
@@ -73986,11 +73992,11 @@
      "y": 9,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 270,
-     "flag": 770,
+     "hidden_item_id": 477,
+     "flag": 977,
      "flag_basis": "prior",
-     "item": 59535,
-     "item_name": null
+     "item": 143,
+     "item_name": "Stardust"
     }
    ],
    "min_wild_level": 41,
@@ -75003,11 +75009,11 @@
      "y": 10,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 270,
-     "flag": 770,
+     "hidden_item_id": 475,
+     "flag": 975,
      "flag_basis": "prior",
-     "item": 55434,
-     "item_name": null
+     "item": 138,
+     "item_name": "Big Mushroom"
     }
    ],
    "min_wild_level": 40,
@@ -75754,11 +75760,11 @@
      "y": 21,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 270,
-     "flag": 770,
+     "hidden_item_id": 476,
+     "flag": 976,
      "flag_basis": "prior",
-     "item": 57377,
-     "item_name": null
+     "item": 33,
+     "item_name": "Revive"
     },
     {
      "type": "item_ball",
@@ -76172,11 +76178,11 @@
      "y": 29,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 261,
-     "flag": 761,
+     "hidden_item_id": 165,
+     "flag": 665,
      "flag_basis": "prior",
-     "item": 10367,
-     "item_name": null
+     "item": 127,
+     "item_name": "Dire Hit"
     },
     {
      "type": "hidden_item",
@@ -76186,11 +76192,11 @@
      "y": 64,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 261,
-     "flag": 761,
+     "hidden_item_id": 170,
+     "flag": 670,
      "flag_basis": "prior",
-     "item": 20511,
-     "item_name": null
+     "item": 31,
+     "item_name": "Max Potion"
     },
     {
      "type": "hidden_item",
@@ -76200,11 +76206,11 @@
      "y": 30,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 261,
-     "flag": 761,
+     "hidden_item_id": 166,
+     "flag": 666,
      "flag_basis": "prior",
-     "item": 12339,
-     "item_name": null
+     "item": 51,
+     "item_name": "Elixir"
     },
     {
      "type": "hidden_item",
@@ -76214,11 +76220,11 @@
      "y": 13,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 261,
-     "flag": 761,
+     "hidden_item_id": 171,
+     "flag": 671,
      "flag_basis": "prior",
-     "item": 22561,
-     "item_name": null
+     "item": 33,
+     "item_name": "Revive"
     },
     {
      "type": "hidden_item",
@@ -76228,11 +76234,11 @@
      "y": 66,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 270,
-     "flag": 770,
+     "hidden_item_id": 479,
+     "flag": 979,
      "flag_basis": "prior",
-     "item": 63597,
-     "item_name": null
+     "item": 109,
+     "item_name": "Blue Flute"
     },
     {
      "type": "hidden_item",
@@ -76242,8 +76248,8 @@
      "y": 41,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 271,
-     "flag": 771,
+     "hidden_item_id": 480,
+     "flag": 980,
      "flag_basis": "prior",
      "item": 138,
      "item_name": "Big Mushroom"
@@ -76256,11 +76262,11 @@
      "y": 15,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 271,
-     "flag": 771,
+     "hidden_item_id": 481,
+     "flag": 981,
      "flag_basis": "prior",
-     "item": 2186,
-     "item_name": null
+     "item": 138,
+     "item_name": "Big Mushroom"
     },
     {
      "type": "hidden_item",
@@ -76270,11 +76276,11 @@
      "y": 13,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 271,
-     "flag": 771,
+     "hidden_item_id": 482,
+     "flag": 982,
      "flag_basis": "prior",
-     "item": 4310,
-     "item_name": null
+     "item": 214,
+     "item_name": "Leaf Stone"
     }
    ],
    "min_wild_level": 45,
@@ -79379,11 +79385,11 @@
      "y": 73,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 271,
-     "flag": 771,
+     "hidden_item_id": 500,
+     "flag": 1000,
      "flag_basis": "prior",
-     "item": 41103,
-     "item_name": null
+     "item": 143,
+     "item_name": "Stardust"
     },
     {
      "type": "hidden_item",
@@ -79393,11 +79399,11 @@
      "y": 43,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 271,
-     "flag": 771,
+     "hidden_item_id": 501,
+     "flag": 1001,
      "flag_basis": "prior",
-     "item": 43151,
-     "item_name": null
+     "item": 143,
+     "item_name": "Stardust"
     },
     {
      "type": "hidden_item",
@@ -79407,11 +79413,11 @@
      "y": 29,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 282,
-     "flag": 782,
+     "hidden_item_id": 841,
+     "flag": 1341,
      "flag_basis": "prior",
-     "item": 18575,
-     "item_name": null
+     "item": 143,
+     "item_name": "Stardust"
     }
    ],
    "min_wild_level": 40,
@@ -80903,11 +80909,11 @@
      "y": 6,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 271,
-     "flag": 771,
+     "hidden_item_id": 492,
+     "flag": 992,
      "flag_basis": "prior",
-     "item": 24975,
-     "item_name": null
+     "item": 399,
+     "item_name": "Deep Sea Tooth"
     },
     {
      "type": "hidden_item",
@@ -80917,11 +80923,11 @@
      "y": 6,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 271,
-     "flag": 771,
+     "hidden_item_id": 493,
+     "flag": 993,
      "flag_basis": "prior",
-     "item": 27022,
-     "item_name": null
+     "item": 398,
+     "item_name": "Deep Sea Scale"
     }
    ],
    "min_wild_level": 40,
@@ -81325,11 +81331,11 @@
      "y": 11,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 271,
-     "flag": 771,
+     "hidden_item_id": 494,
+     "flag": 994,
      "flag_basis": "prior",
-     "item": 28675,
-     "item_name": null
+     "item": 3,
+     "item_name": "Ultra Ball"
     },
     {
      "type": "hidden_item",
@@ -81339,11 +81345,11 @@
      "y": 14,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 271,
-     "flag": 771,
+     "hidden_item_id": 495,
+     "flag": 995,
      "flag_basis": "prior",
-     "item": 30766,
-     "item_name": null
+     "item": 46,
+     "item_name": "Ice Heal"
     },
     {
      "type": "hidden_item",
@@ -81353,11 +81359,11 @@
      "y": 32,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 271,
-     "flag": 771,
+     "hidden_item_id": 496,
+     "flag": 996,
      "flag_basis": "prior",
-     "item": 32870,
-     "item_name": null
+     "item": 102,
+     "item_name": "Rare Candy"
     },
     {
      "type": "gift_item",
@@ -81399,11 +81405,11 @@
      "y": 48,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 271,
-     "flag": 771,
+     "hidden_item_id": 497,
+     "flag": 997,
      "flag_basis": "prior",
-     "item": 35028,
-     "item_name": null
+     "item": 212,
+     "item_name": "Water Stone"
     },
     {
      "type": "hidden_item",
@@ -81413,11 +81419,11 @@
      "y": 23,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 271,
-     "flag": 771,
+     "hidden_item_id": 498,
+     "flag": 998,
      "flag_basis": "prior",
-     "item": 37352,
-     "item_name": null
+     "item": 488,
+     "item_name": "Grip Claw"
     },
     {
      "type": "hidden_item",
@@ -81427,11 +81433,11 @@
      "y": 26,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 271,
-     "flag": 771,
+     "hidden_item_id": 499,
+     "flag": 999,
      "flag_basis": "prior",
-     "item": 38946,
-     "item_name": null
+     "item": 34,
+     "item_name": "Max Revive"
     }
    ],
    "min_wild_level": 40,
@@ -82965,11 +82971,11 @@
      "y": 11,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 268,
-     "flag": 768,
+     "hidden_item_id": 402,
+     "flag": 902,
      "flag_basis": "prior",
-     "item": 37264,
-     "item_name": null
+     "item": 400,
+     "item_name": "Soul Dew"
     }
    ],
    "min_wild_level": 5,
@@ -84825,11 +84831,11 @@
      "y": 21,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 282,
-     "flag": 782,
+     "hidden_item_id": 848,
+     "flag": 1348,
      "flag_basis": "prior",
-     "item": 33172,
-     "item_name": null
+     "item": 404,
+     "item_name": "Sea Incense"
     },
     {
      "type": "gift_item",
@@ -84946,11 +84952,11 @@
      "y": 4,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 282,
-     "flag": 782,
+     "hidden_item_id": 849,
+     "flag": 1349,
      "flag_basis": "prior",
-     "item": 35222,
-     "item_name": null
+     "item": 406,
+     "item_name": "Odd Incense"
     },
     {
      "type": "item_ball",
@@ -85053,11 +85059,11 @@
      "y": 16,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 282,
-     "flag": 782,
+     "hidden_item_id": 850,
+     "flag": 1350,
      "flag_basis": "prior",
-     "item": 37083,
-     "item_name": null
+     "item": 219,
+     "item_name": "Dusk Stone"
     },
     {
      "type": "hidden_item",
@@ -85067,11 +85073,11 @@
      "y": 7,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 282,
-     "flag": 782,
+     "hidden_item_id": 851,
+     "flag": 1351,
      "flag_basis": "prior",
-     "item": 39142,
-     "item_name": null
+     "item": 230,
+     "item_name": "Electirizer"
     },
     {
      "type": "hidden_item",
@@ -85081,11 +85087,11 @@
      "y": 17,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 282,
-     "flag": 782,
+     "hidden_item_id": 852,
+     "flag": 1352,
      "flag_basis": "prior",
-     "item": 41447,
-     "item_name": null
+     "item": 487,
+     "item_name": "Black Sludge"
     }
    ],
    "min_wild_level": 40,
@@ -89928,11 +89934,11 @@
      "y": 29,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 282,
-     "flag": 782,
+     "hidden_item_id": 842,
+     "flag": 1342,
      "flag_basis": "prior",
-     "item": 20713,
-     "item_name": null
+     "item": 233,
+     "item_name": "Reaper Cloth"
     },
     {
      "type": "hidden_item",
@@ -89942,11 +89948,11 @@
      "y": 22,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 282,
-     "flag": 782,
+     "hidden_item_id": 843,
+     "flag": 1343,
      "flag_basis": "prior",
-     "item": 22560,
-     "item_name": null
+     "item": 32,
+     "item_name": "Full Restore"
     },
     {
      "type": "item_ball",
@@ -90026,11 +90032,11 @@
      "y": 28,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 282,
-     "flag": 782,
+     "hidden_item_id": 844,
+     "flag": 1344,
      "flag_basis": "prior",
-     "item": 25053,
-     "item_name": null
+     "item": 477,
+     "item_name": "Expert Belt"
     },
     {
      "type": "item_ball",
@@ -90056,11 +90062,11 @@
      "y": 15,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 282,
-     "flag": 782,
+     "hidden_item_id": 845,
+     "flag": 1345,
      "flag_basis": "prior",
-     "item": 26690,
-     "item_name": null
+     "item": 66,
+     "item_name": "Protein"
     },
     {
      "type": "gift_item",
@@ -90177,11 +90183,11 @@
      "y": 52,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 282,
-     "flag": 782,
+     "hidden_item_id": 846,
+     "flag": 1346,
      "flag_basis": "prior",
-     "item": 29084,
-     "item_name": null
+     "item": 412,
+     "item_name": "Pure Incense"
     },
     {
      "type": "hidden_item",
@@ -90191,11 +90197,11 @@
      "y": 41,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 282,
-     "flag": 782,
+     "hidden_item_id": 847,
+     "flag": 1347,
      "flag_basis": "prior",
-     "item": 30940,
-     "item_name": null
+     "item": 220,
+     "item_name": "Dawn Stone"
     }
    ],
    "min_wild_level": 5,
@@ -90682,11 +90688,11 @@
      "y": 23,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 276,
-     "flag": 776,
+     "hidden_item_id": 657,
+     "flag": 1157,
      "flag_basis": "prior",
-     "item": 35246,
-     "item_name": null
+     "item": 430,
+     "item_name": "Never-Melt Ice"
     }
    ],
    "min_wild_level": 50,
@@ -91351,11 +91357,11 @@
      "y": 7,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 276,
-     "flag": 776,
+     "hidden_item_id": 662,
+     "flag": 1162,
      "flag_basis": "prior",
-     "item": 45271,
-     "item_name": null
+     "item": 215,
+     "item_name": "Ice Stone"
     },
     {
      "type": "hidden_item",
@@ -91365,11 +91371,11 @@
      "y": 16,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 276,
-     "flag": 776,
+     "hidden_item_id": 663,
+     "flag": 1163,
      "flag_basis": "prior",
-     "item": 47107,
-     "item_name": null
+     "item": 3,
+     "item_name": "Ultra Ball"
     },
     {
      "type": "hidden_item",
@@ -91379,11 +91385,11 @@
      "y": 42,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 276,
-     "flag": 776,
+     "hidden_item_id": 664,
+     "flag": 1164,
      "flag_basis": "prior",
-     "item": 49617,
-     "item_name": null
+     "item": 465,
+     "item_name": "King'S Rock"
     }
    ],
    "min_wild_level": 5,
@@ -91805,11 +91811,11 @@
      "y": 54,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 277,
-     "flag": 777,
+     "hidden_item_id": 680,
+     "flag": 1180,
      "flag_basis": "prior",
-     "item": 16958,
-     "item_name": null
+     "item": 574,
+     "item_name": "Enigma Berry"
     },
     {
      "type": "hidden_item",
@@ -91819,11 +91825,11 @@
      "y": 40,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 277,
-     "flag": 777,
+     "hidden_item_id": 683,
+     "flag": 1183,
      "flag_basis": "prior",
-     "item": 22657,
-     "item_name": null
+     "item": 129,
+     "item_name": "Poké Doll"
     },
     {
      "type": "hidden_item",
@@ -91833,11 +91839,11 @@
      "y": 37,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 277,
-     "flag": 777,
+     "hidden_item_id": 684,
+     "flag": 1184,
      "flag_basis": "prior",
-     "item": 24791,
-     "item_name": null
+     "item": 215,
+     "item_name": "Ice Stone"
     }
    ],
    "min_wild_level": 45,
@@ -92131,11 +92137,11 @@
      "y": 37,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 277,
-     "flag": 777,
+     "hidden_item_id": 677,
+     "flag": 1177,
      "flag_basis": "prior",
-     "item": 10460,
-     "item_name": null
+     "item": 220,
+     "item_name": "Dawn Stone"
     },
     {
      "type": "hidden_item",
@@ -92145,11 +92151,11 @@
      "y": 19,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 277,
-     "flag": 777,
+     "hidden_item_id": 674,
+     "flag": 1174,
      "flag_basis": "prior",
-     "item": 4231,
-     "item_name": null
+     "item": 135,
+     "item_name": "Nugget"
     },
     {
      "type": "item_ball",
@@ -92173,11 +92179,11 @@
      "y": 15,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 276,
-     "flag": 776,
+     "hidden_item_id": 666,
+     "flag": 1166,
      "flag_basis": "prior",
-     "item": 53706,
-     "item_name": null
+     "item": 458,
+     "item_name": "Snowball"
     },
     {
      "type": "hidden_item",
@@ -92187,11 +92193,11 @@
      "y": 28,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 276,
-     "flag": 776,
+     "hidden_item_id": 667,
+     "flag": 1167,
      "flag_basis": "prior",
-     "item": 55431,
-     "item_name": null
+     "item": 135,
+     "item_name": "Nugget"
     },
     {
      "type": "gift_item",
@@ -95280,11 +95286,11 @@
      "y": 71,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 285,
-     "flag": 785,
+     "hidden_item_id": 929,
+     "flag": 1429,
      "flag_basis": "prior",
-     "item": 2200,
-     "item_name": null
+     "item": 152,
+     "item_name": "Heart Scale"
     },
     {
      "type": "hidden_item",
@@ -95294,11 +95300,11 @@
      "y": 3,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 282,
-     "flag": 782,
+     "hidden_item_id": 840,
+     "flag": 1340,
      "flag_basis": "prior",
-     "item": 16418,
-     "item_name": null
+     "item": 34,
+     "item_name": "Max Revive"
     }
    ],
    "min_wild_level": 43,
@@ -95896,11 +95902,11 @@
      "y": 14,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 285,
-     "flag": 785,
+     "hidden_item_id": 933,
+     "flag": 1433,
      "flag_basis": "prior",
-     "item": 10272,
-     "item_name": null
+     "item": 32,
+     "item_name": "Full Restore"
     }
    ],
    "min_wild_level": 43,
@@ -97349,11 +97355,11 @@
      "y": 8,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 285,
-     "flag": 785,
+     "hidden_item_id": 934,
+     "flag": 1434,
      "flag_basis": "prior",
-     "item": 12357,
-     "item_name": null
+     "item": 69,
+     "item_name": "Zinc"
     }
    ],
    "min_wild_level": 43,
@@ -98464,11 +98470,11 @@
      "y": 25,
      "source": "bg",
      "script": "0x00000000",
-     "hidden_item_id": 285,
-     "flag": 785,
+     "hidden_item_id": 939,
+     "flag": 1439,
      "flag_basis": "prior",
-     "item": 22630,
-     "item_name": null
+     "item": 102,
+     "item_name": "Rare Candy"
     },
     {
      "type": "gift_item",

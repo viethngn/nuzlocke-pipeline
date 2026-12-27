@@ -993,8 +993,9 @@ def test_a_member_at_the_cap_the_exp_share_gives_nothing_ends_the_warning(env):
         for m, n in zip(a.party, (60, capped, bench)):
             m.exp += n
         ko = {"side": "you", "attacker": "Atlas", "target": "POLIWAG", "hp_before": 2, "hp_after": 0}
-        return bool(_cap_warnings(eng.after("battle_turn", {}, {"reason": "turn"}, b, a,
-                                            [_cap_turn(hits=[ko] if hits is None else hits)], Sink())))
+        warned = bool(_cap_warnings(eng.after("battle_turn", {}, {"reason": "turn"}, b, a,
+                                              [_cap_turn(hits=[ko] if hits is None else hits)], Sink())))
+        return warned if hp else not warned and not eng._exp_stops     # a dead one gets no warning and proves no stop
 
     assert not says()
     assert says(share=False) and says(bench=0) and says(capped=5) and says(hp=0) and says(hits=[])
@@ -1145,6 +1146,20 @@ def test_boss_exp_with_unread_exp_takes_it_at_the_top_of_its_level(env):
     assert r["members"][0]["passes_cap"] is True and r["members"][0]["exp_to_next"] is None
     eng._exp_up_to = lambda m, f, state, cap, bag, trainer=False: 100
     assert eng.boss_exp(st(party=[m]), [mon(9, 30, level=33)], double=False)["members"][0]["passes_cap"] is False
+
+
+@pytest.mark.parametrize("setting, ko, boss", [(None, 122, 182), (0, 0, 0), (1, 61, 91), (1.5, 92, 137), (2, 122, 182)])
+def test_the_exp_bounds_follow_the_exp_setting_of_the_state(env, setting, ko, boss):
+    """Heart & Soul's rules, Capped 10 exp short of Lv 16: the wild Lv 8 foe pays 54 * 8 // 7 = 61, a trainer's 91."""
+    eng, b = _seaglass_catch(env, 16 ** 3 - 10)
+    eng._profile["mechanics"] = {"exp_gen": 4, "exp_cap": {"below_cap_boost": False, "setting_max": 2}}
+    b.exp_setting = setting
+    row = eng.boss_exp(b, b.enemy_party, double=False)["members"][0]
+    assert (row["gain_up_to"], row["passes_cap"]) == (boss, boss > 0)
+    note = eng.exp_cap_note(b, battlers=[1])
+    assert (note["members"][0]["gain_up_to"] if note else 0) == ko
+    if note:
+        assert ("highest (x2)" in note["note"]) is (setting is None)
 
 
 def test_a_double_battle_bounds_two_kos_in_one_turn(env):
@@ -3566,3 +3581,40 @@ def test_every_map_with_a_real_table_of_a_rom_still_stops(tmp_path, rom_id):
     for k, m in real:
         why = eng.check("find_encounter", {"method": m}, st(map_=tuple(map(int, k.split("."))), party=HURT))
         assert why and why.startswith("encounter_at_risk"), (k, m)
+
+
+@pytest.mark.parametrize("order", ["team", "menu"])
+def test_a_fainted_partner_mon_is_refused_as_the_partners_in_either_order(env, order):
+    """The partner's own faint is no death of ours; even one the ledger called dead is refused as the partner's."""
+    eng, _ = _partner_engine(env)
+    s = _p("partner", party=_battle_party(hp={3: 0}, partner_hp={7: 0}))
+    if order == "menu":
+        s.party, s.party_order = [s.party[i] for i in (0, 3, 1, 2, 4, 5)], "menu"
+    eng.ledger.apply({"id": "d1", "type": "death", "data": {"personality": 3}})
+    eng.ledger.dead[7] = "x1"
+    slot = {m.personality: i for i, m in enumerate(s.party)}
+    for form in (lambda o: {"action": o}, lambda o: {"action": {"orders": [{"pos": "left", **o}]}}):
+        for o in (lambda i: {"switch": i}, lambda i: {"item": "Potion", "target": i}):
+            for p in PARTNER:
+                why = eng.check("battle_turn", form(o(slot[p])), s)
+                assert why.startswith("rule_blocked") and "partner's" in why and "dead" not in why, (p, why)
+            why = eng.check("battle_turn", form(o(slot[3])), s)
+            assert "dead" in why and "partner" not in why, why        # our own dead one
+            assert "partner" not in (eng.check("battle_turn", form(o(slot[1])), s) or "")
+    eng._partner_keys.clear()                                     # as after a restart: only this read tells
+    assert [m.personality for m in eng._ours(s)] == [2, 1, 3]
+    eng.after("battle_turn", {}, {}, s, s, [], sink := Sink())
+    assert not sink.of("gift") and not set(PARTNER) & set(eng.ledger.party_mons)
+    s.party[slot[7]] = {"bad_checksum": True}
+    assert eng.check("battle_turn", {"action": {"switch": slot[7]}}, s).startswith("rule_check_failed")
+
+
+@pytest.mark.parametrize("level, said", [(15, "Alive is at the level cap (15)"), (14, "Alive is within one level of the cap (15)")])
+def test_cap_warnings_leave_out_the_dead(env, level, said):
+    eng, s = make_engine(env), Sink()
+    party = [mon(1, 1, level=level, nick="Alive"), mon(2, 10, level=level, nick="Fallen", hp=0),
+             mon(3, 10, level=level, nick="Revived")]
+    eng.ledger.dead[3] = {}                             # dead by the rules, healed by a nurse
+    r = eng.after("battle_turn", {}, {}, st("battle", party=party), st("battle", party=party), [], s)
+    (w,) = [w for w in r["warnings"] if "cap (15)" in w]
+    assert w.startswith(said) and "Fallen" not in w and "Revived" not in w, r["warnings"]

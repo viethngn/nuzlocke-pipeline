@@ -8,12 +8,13 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from pipeline.battle.screen import PRINTER_ACTIVE, PRINTER_SIZE, printer_state, text_wait_printer
-from pipeline.battle.seats import battle_format
+from pipeline.battle.seats import MENU_PARTNER_ROWS, PARTNER_SLOTS, battle_format, partner_slots
 from pipeline.emu.client import EmuClient
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.profile import Profile, ProfileError, require
 from pipeline.state.pokemon import PARTY_MON_SIZE, Mon, decode_party_mon
 
+EXP_SETTING = "gSaveblock3.expSetting"   # a player's exp setting, masked; its factors: mechanics exp_cap.setting_factors
 BATTLE_FLAG = "gMain.inBattle"   # a bit set only in a battle (discover --only battle_flag); its mask in the symbol
 Mode = Literal["overworld", "battle", "dialogue", "unknown"]
 ROM_BASE = 0x08000000
@@ -52,7 +53,15 @@ SCREEN_NOTES = {
                "press_buttons A turns a call's pages and ends it after the last one, B backs out",
     "mart_list": "a shop's BUY list is open: buy(item, qty) buys from here too (it closes the list first); "
                  "press_buttons B leaves it",
+    "choose_party": "the party screen that picks who fights is open: choose_party(slots) picks them, the first leads",
+    "battle_lineup": "both teams are shown before a battle beside a partner; it goes on by itself: "
+                     "battle_turn({'advance': true})",
 }
+# struct PartyMenu's menuType, the low 4 bits of the byte before slotId (gPartyMenuCursor), in vanilla and expansion:
+# include/constants/party_menu.h PARTY_MENU_TYPE_CHOOSE_HALF, _MULTI_SHOWCASE
+PARTY_MENU_KINDS = {4: "choose_party", 5: "battle_lineup"}
+MENU_ORDER = ("the party menu is open in a battle and the team order could not be read back: this list is in the menu's "
+              "order, so name a Pokémon by its nickname, not its slot")
 PARTY_GAP = ("the game is moving a Pokémon in or out of the party right now: this list is incomplete. Whoever is missing is "
              "not known to be gone: read it again once the screen has settled")
 
@@ -126,6 +135,7 @@ class GameState:
     player_gender: str | None = None   # "male" / "female" from SaveBlock2 playerGender; None unread or not 0/1
     box_sig: int | None = None     # hash of window 0's pixels (a new page of the message changes it); None when unread
     screen: str | None = None      # "match_call" while a PokéNav call's window is up (field locked); "title" / "main_menu"
+                                   # / "choose_party" / "battle_lineup" (PARTY_MENU_KINDS)
                                    # / "pokenav" / "party_menu" / "mart_list" when the profile's signatures name the screen (mode unknown;
                                    # the party menu inside a battle is mode battle when the profile has gMain.inBattle);
                                    # "start_menu" (mode dialogue: the menu locks the field) set by menus.mark_start_menu
@@ -135,6 +145,7 @@ class GameState:
     # Not dataclass fields (set by read_state after construction): get_state's asdict output stays as it was, raw bytes
     # being no JSON. dataclasses.replace drops them, which reads as unread (None), never as a wrong value.
     vars = b""                     # the SaveBlock1 vars array (u16 from VARS_START), b"" when the profile has no sb1.vars
+    exp_setting = None             # the factor the player's exp setting has now (EXP_SETTING); None when not read
     trainer_flags_start = None     # profile.mechanics flag_bases.trainer_flags_start; None when absent
     choices = 0                    # prompt_open: how many entries the open list has (0: not read)
     options = None                 # prompt_open: the entries' names, top first; None when they cannot be read
@@ -146,7 +157,11 @@ class GameState:
     def notes(self) -> dict:
         """What a state read must say beside its fields: dialogue_notes, a named screen no tool reads, a moving party."""
         out = {"note": SCREEN_NOTES[self.screen]} if self.screen in SCREEN_NOTES else self.dialogue_notes()
-        return {**out, "party_note": PARTY_GAP} if self.party_gap else out
+        why = party_note(self)
+        return {**out, "party_note": why} if why else out
+
+    def partner_slots(self, ledger=None) -> set[int]:
+        return partner_slots(self.battle_format, self.party, ledger, self.party_order)
 
     def dialogue_notes(self) -> dict:
         """`options` or `note` for a dialogue read whose text and cursor alone would mislead: a list, a call without
@@ -182,7 +197,9 @@ class GameState:
             return None
         return self.flag(self.trainer_flags_start + tid)
 
-    def summary(self) -> dict:
+    def summary(self, ledger=None) -> dict:
+        """`ledger` (the run's): tells the partner's Pokémon in a party read in the menu's order."""
+        partner = self.partner_slots(ledger)
         out = {
             "frame": self.frame,
             "mode": self.mode,
@@ -192,7 +209,8 @@ class GameState:
             "facing": self.facing,
             "player": self.player_name,
             "player_gender": self.player_gender,
-            "party": [_mon_summary(m) for m in self.party],
+            "party": [{**_mon_summary(m), **({"partner": True} if i in partner else {})}
+                      for i, m in enumerate(self.party)],
             "enemy": None
             if self.enemy_party is None
             else [_mon_summary(m) for m in self.enemy_party],
@@ -206,6 +224,12 @@ class GameState:
                 out["cursor"] = self.cursor
         out.update(self.notes())
         return start_menu_view(out)
+
+
+def party_note(state) -> str | None:
+    """What a party list of `state` must say beside its rows: incomplete, or in the open menu's order."""
+    return PARTY_GAP if getattr(state, "party_gap", False) else \
+        MENU_ORDER if getattr(state, "party_order", "team") == "menu" else None
 
 
 def _mon_summary(m) -> dict:
@@ -271,6 +295,12 @@ def battle_menu_open(p: Profile, callback2: int, flag: int | None) -> bool:
     return battle_flag_on(p, flag) and p.mode_signatures.get("party_menu") == callback2
 
 
+def party_menu_kind(c: EmuClient, p: Profile) -> str | None:
+    """With the party menu open: its PARTY_MENU_KINDS name; None for any other kind, or without gPartyMenuCursor."""
+    sym = _optional(p, "gPartyMenuCursor")
+    return PARTY_MENU_KINDS.get(c.read(sym.addr - 1, 1)[0] & 0xF) if sym is not None else None
+
+
 def team_order(mons: list, menu_open: bool, battle: bool = False) -> list | None:
     """The party in team order (as outside a battle). While the party menu is open in a battle the game holds
     gPlayerParty in battle order (UpdatePartyToBattleOrder: the active one first; field order again when it closes):
@@ -293,6 +323,14 @@ def team_order(mons: list, menu_open: bool, battle: bool = False) -> list | None
         left.remove(i)
         out.append(mons[i])
     return out
+
+
+def number_team(team: list, partner: bool) -> None:
+    """Each Mon's team slot as its `slot`, after team_order put the open menu's rows (`slot` until now) back. Beside a
+    partner theirs start at slot 3 even with fewer than three of ours."""
+    ours = len(team) - sum(m.slot in MENU_PARTNER_ROWS for m in team) if partner else len(team)
+    for i, m in enumerate(team):
+        m.slot = i if i < ours else PARTNER_SLOTS[0] + i - ours
 
 
 def _engine_badge_flags(p) -> list[int] | None:
@@ -415,6 +453,8 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     # The party menu is named; inside a battle its mode is battle only through gMain.inBattle (above): without that
     # symbol it stays unknown (gBattleTypeFlags outlives a battle; only expansion clears gBattleMons)
     screen = next((n for n in ("title", "main_menu", "pokenav", "party_menu", "mart_list") if p.mode_signatures.get(n) == callback2), None)
+    if mode == "unknown" and screen == "party_menu":
+        screen = party_menu_kind(c, p) or screen
     if mode == "unknown" and screen is None and POKENAV_CALL_WINDOW in (
             wins[i: i + 8] for i in range(0, len(wins), WINDOW_BYTES)):
         screen = "pokenav"      # a profile without its signature still knows it by the call window
@@ -448,6 +488,10 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     if gender_sym:
         gender_idx = len(ranges2)
         ranges2.append((sb2_base + gender_sym.addr, 1))
+    exp_sym, exp_idx = _optional(p, EXP_SETTING), -1
+    if exp_sym:
+        exp_idx = len(ranges2)
+        ranges2.append((exp_sym.addr, 1))
     btype_sym = _optional(p, "gBattleTypeFlags") if mode == "battle" else None
     btype_idx = -1
     if btype_sym:
@@ -531,7 +575,10 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
         # A at a \p page (the "……" one too), or once the message has printed (PrintMessage then waits for A or B)
         call_waits = drawn and (waits or (reads_msg and printed))
 
-    raw_mons = _decode_slots(party_raw, count, p.layout)
+    fmt = battle_format(struct.unpack("<I", res2[btype_idx])[0]) if btype_idx >= 0 else \
+        "partner" if screen == "battle_lineup" else None       # the partner's three are in the party already
+    # beside a partner empty slots are normal (fewer than three of ours) and the count stops at the first one
+    raw_mons = _decode_slots(party_raw, 6 if fmt == "partner" and count else count, p.layout)
     # before team_order below: it renumbers these same Mons
     party_gap = any(getattr(m, "slot", i) != i and (i == 0 or m.ot_id in {getattr(x, "ot_id", None) for x in raw_mons[:i]})
                     for i, m in enumerate(raw_mons))
@@ -539,8 +586,7 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     party_order = "team" if mons is not None else "menu"
     mons = raw_mons if mons is None else mons
     if mons is not raw_mons:
-        for i, m in enumerate(mons):
-            m.slot = i      # its team slot (all are Mons: team_order matched each by personality)
+        number_team(mons, fmt == "partner")      # all are Mons: team_order matched each by personality
     enemy_mons = None
     if mode == "battle" and enemy_raw is not None:
         enemy_mons = _decode_slots(enemy_raw, 6, p.layout)
@@ -569,14 +615,18 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
         player_id=struct.unpack("<I", res2[tid_idx])[0] if tid_idx >= 0 else None,
         player_gender={0: "male", 1: "female"}.get(res2[gender_idx][0]) if gender_idx >= 0 else None,
         box_sig=box_sig, screen=screen, call_waits=call_waits,
-        battle_format=battle_format(struct.unpack("<I", res2[btype_idx])[0]) if btype_idx >= 0 else None,
+        battle_format=fmt,
     )
     st.vars = res2[vars_idx] if vars_idx >= 0 else b""
     st.pc_menu = pc_menu
     st.choices, st.options, st.list_menu, st.call_unread = choices, options, listing is not None, call_unread
     # a tag partner's start at slot 3, after at most three of ours: past a higher count, or in a battle without a partner,
     # it is a traded member. shortcut: with 3 or fewer outside such a battle the two look alike and nothing is said
-    st.party_gap = party_gap or left_out and (count > 3 or st.battle_format in ("single", "double"))
+    st.party_gap = fmt != "partner" and (party_gap or left_out and (count > 3 or fmt in ("single", "double")))
+    if exp_idx >= 0:
+        factors = (p.mechanics.get("exp_cap") or {}).get("setting_factors") or []
+        n = res2[exp_idx][0] & (exp_sym.mask if exp_sym.mask is not None else 0xFF)
+        st.exp_setting = factors[n] if n < len(factors) else None
     st.trainer_flags_start = p.mechanics.get("flag_bases", {}).get("trainer_flags_start")
     return st
 

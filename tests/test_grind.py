@@ -691,6 +691,28 @@ def test_a_fractional_exp_setting_is_rounded_up_never_cut():
     assert [exp_estimate(65, 20, 11, gen=4, exp_cap={"setting_max": x}) for x in (1, 1.5, 2)] == [185, 278, 370]
 
 
+def test_the_exp_setting_read_now_replaces_the_highest_one():
+    """A Lv 30 foe of yield 184 in a trainer battle, by Heart & Soul's rules: 184 * 30 // 7 * 1.5 = 1182 at x1."""
+    p = json.loads((rom_dir("pokemon-hns-79ee6df0") / "profile.json").read_text())
+    est = lambda y, lv, b=1, **k: exp_estimate(y, lv, 30, gen=exp_gen(p), bonus=b, cap=33, exp_cap=p["mechanics"]["exp_cap"], **k)  # noqa: E731
+    assert [est(184, 30, Fraction(3, 2), setting=x) for x in (None, 0, 1, 1.5, 2)] == [2364, 0, 1182, 1773, 2364]
+    assert est(184, 30, Fraction(3, 2)) == 2364
+    assert est(65, 20, setting=1.5) == 278                  # 277.5
+    assert exp_estimate(65, 20, 11, gen=4) == 185           # a ROM with no exp setting
+
+
+@pytest.mark.parametrize("setting, over", [(None, True), (2, True), (1.5, False), (1, False), (0, False)])
+def test_grinds_cap_stop_follows_the_exp_setting_of_the_state(setting, over):
+    """341 exp short of Lv 11 (cap 10); the foe (yield 64, Lv 20) gives 182 at x1, 273 at x1.5 and 364 at x2."""
+    lead = mon(1, level=9, exp=11 ** 3 - 341)
+    lead.held_item, lead.ot_id, lead.friendship = 0, 7, 70
+    g = Sim([lead], gain=1, foe_level=20)
+    g.profile = NS(rom_id="t", mechanics={"exp_gen": 4, "exp_cap": {"below_cap_boost": False, "setting_max": 2}})
+    read = g._state
+    g._state = lambda: NS(**{**vars(read()), "player_id": 7, "exp_setting": setting})
+    assert (g.grind(move=2, target_level=10, cap=10, max_battles=1)["reason"] == "cap_limit") is over
+
+
 DITTO, GOLEM, PIDGEY = 132, 76, 16
 
 
