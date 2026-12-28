@@ -21,11 +21,11 @@ from pipeline.battle.condition_rules import (choice_lock, end_of_turn, field_ove
                                              overlay, warnings)
 from pipeline.battle.conditions import SIDES, conditions_from_state, status2_confirmed
 from pipeline.battle.hits import SELF_EFFECTS
-from pipeline.battle.mechanics import (_MOLD, BADGE_BOOST_SAFE_SIDE, FIRST_TURN_ONLY, FOE_WORST_RAISE, MOVE_EFFECT_NAMES, _ab,
-                                       _item, act_chance, crit_chance, effect_names, effective_speed, first_chance,
+from pipeline.battle.mechanics import (_MOLD, BADGE_BOOST_SAFE_SIDE, BADGES_UNREAD, FIRST_TURN_ONLY, FOE_WORST_RAISE, MOVE_EFFECT_NAMES,
+                                       SPEED_BOOST_UNREAD, _ab, _item, act_chance, crit_chance, effect_names, effective_speed, first_chance,
                                        flinch_chance, hidden_reach, hit_chance, misses_hidden, move_priority,
                                        crit_ratio, ghost_curse, norm_move, priority_blocked, raised, rules_for, run_odds, setup_stages,
-                                       secondary_summary, status_move_check, target_of, turn_order)
+                                       secondary_summary, speed_rules, status_move_check, target_of, turn_order)
 from pipeline.battle.orders import LOCKED
 from pipeline.battle.power_rules import CALC_SELF_DOUBLES, CALLS_A_MOVE, POWER_RANGE, chain_power, shown_power
 from pipeline.battle.preview_conditions import (_mem, ability_specs, calc_field,  # noqa: F401
@@ -932,11 +932,14 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     other = {"you": "foe", "foe": "you"}
     allies = getattr(state, "allies", None) or {}
     ability_specs(specs, mons, allies, cond, tables)
-    # Gen 3 badge boosts (rules["badge_boost"]): our Attack / Sp. Atk x1.1 in the calc where its badge is owned; where
-    # the badges are unread, only our rows' could_be_up_to bounds carry it
+    # Gen 3 badge boosts (rules["badge_boost"]): our Attack / Sp. Atk / Speed x1.1 in the calc (Speed: Gyro Ball,
+    # Electro Ball) where its badge is owned; where the badges are unread, only the could_be_up_to bounds carry it (move_row)
     boost, owned, unread_boost = rules.get("badge_boost"), getattr(state, "badges", None), {}
-    for stat in ("atk", "spa") if boost else ():
-        if owned is None or boost[stat] is None:
+    # against our own ally both Speeds are boosted, so the order is the unboosted one
+    vs_ally = state.foe is not None and allies.get("you") is state.foe
+    rules, speed_unread = speed_rules(rules, [] if vs_ally else owned, fld)
+    for stat in (("atk", "spa") if vs_ally else ("atk", "spa", "spe")) if boost else ():
+        if owned is None or boost.get(stat) is None:
             unread_boost[stat] = boost["mod"]
         elif boost[stat] in owned:
             specs["you"].setdefault("stat_mods", {})[stat] = boost["mod"]
@@ -1092,7 +1095,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             row["expected_pct"] = round(mean_pct(row) * hit * act["p"], 1)
         return row
 
-    def move_row(side: str, raw: dict, sp: dict, cfield: dict, mons: dict, curl: bool = False) -> dict:
+    def field_row(side: str, raw: dict, sp: dict, cfield: dict, mons: dict, curl: bool = False) -> dict:
         """`one_row`; while the field may be in more than one state, the worse of its runs in each."""
         row = one_row(side, raw, sp, cfield, mons, curl, fld)
         if len(flds) == 1 or "blocked" in row or not row.keys() & {"maxPct", "error"}:
@@ -1100,6 +1103,25 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         for f in flds[1:]:
             alt = one_row(side, raw, sp, {**cfield, "weather": f["weather"], "terrain": f["terrain"]}, mons, curl, f)
             row = worse_row(side, row, alt, uncertain, runs)
+        return row
+
+    def move_row(side: str, raw: dict, sp: dict, cfield: dict, mons: dict, curl: bool = False) -> dict:
+        """`field_row`; badges unread: the lowest numbers a boost of ours leaves, could_be_up_to at the highest."""
+        low, high = {}, unread_boost if side == "you" else {}
+        if "spe" in unread_boost and _enrich(raw, tables).get("effect_name") == "EFFECT_GYRO_BALL":
+            spe = {"spe": unread_boost["spe"]}      # our own Speed weakens ours and strengthens the foe's
+            low, high = (spe, {k: v for k, v in high.items() if k != "spe"}) if side == "you" else ({}, spe)
+
+        def run(mods: dict) -> dict:
+            you = {**sp["you"], "stat_mods": {**sp["you"].get("stat_mods", {}), **mods}} if mods else sp["you"]
+            return field_row(side, raw, {**sp, "you": you}, cfield, mons, curl)
+        row = run(low)
+        if low != high and "maxPct" in row:
+            alt = run(high)
+            for key, bound in _UPPER.items():
+                if upper_pct(alt, key) > upper_pct(row, key):
+                    row[bound] = upper_pct(alt, key)
+                    row.pop("kills_on_rolls", None)     # the plain hit's rolls
         return row
 
     def side_ctx(side: str) -> tuple[dict, dict]:
@@ -1111,16 +1133,6 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
 
     for side in ("you", "foe"):
         rows[side] = [move_row(side, raw, *side_ctx(side), mons) for raw in mons[side].moves]
-    if unread_boost:
-        sp, cf = side_ctx("you")
-        up = {**sp, "you": {**sp["you"], "stat_mods": {**sp["you"].get("stat_mods", {}), **unread_boost}}}
-        for raw, row in zip(mons["you"].moves, rows["you"]):
-            if "maxPct" in row:
-                alt = move_row("you", raw, up, cf, mons)
-                for key, bound in _UPPER.items():
-                    if upper_pct(alt, key) > upper_pct(row, key):
-                        row[bound] = upper_pct(alt, key)
-                        row.pop("kills_on_rolls", None)     # the plain hit's rolls
     struggling = bool(rows["foe"]) and not busy("foe") and all("blocked" in r for r in rows["foe"])
     if struggling and (sid := getattr(tables, "move_id", lambda _: None)("struggle")):
         m = tables.move(sid)        # the move the game uses when it can pick none: the same row code
@@ -1133,7 +1145,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     setup_warns: list[str] = []
     me_name = getattr(state.player, "nickname", "") or state.player.name
 
-    def who_first(a, b, f: dict) -> str:
+    def who_first(a, b, f: dict, rules: dict = rules) -> str:
         sa, sb = effective_speed(a, "you", f, rules), effective_speed(b, "foe", f, rules)
         return "tie" if sa == sb else ("you first" if (sa > sb) != bool(f.get("trick_room")) else "foe first")
 
@@ -1202,7 +1214,14 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     sfld = min(flds, key=lambda f: _FIRST_RANK[who_first(me, foe, f)])     # the field the foe is fastest in
     order = turn_order(me, pick["you"]["_mv"] if pick["you"] else None,
                        foe, pick["foe"]["_mv"] if pick["foe"] else None, sfld, rules)
-    speed = who_first(me, foe, sfld)
+    speed, speed_unsure = who_first(me, foe, sfld), False
+    if speed_unread:
+        flip = {**rules, "speed_boost": None if rules["speed_boost"] else boost["mod"]}
+        speed_unsure = any(who_first(me, foe, f) != who_first(me, foe, f, flip) for f in flds)
+        # the order's own note only where the assumed moves leave it to Speed (not priority, Lagging Tail)
+        mm, fm = (pick[s]["_mv"] if pick[s] else None for s in SIDES)
+        if any(len({turn_order(me, mm, foe, fm, f, r)["first"] for r in (rules, flip)}) > 1 for f in flds):
+            order["uncertain"].append(SPEED_BOOST_UNREAD)
     order["basis"] = {s: (pick[s]["move"] if pick[s] else None) for s in ("you", "foe")}
 
     mv_of = {s: (pick[s]["_mv"] if pick[s] else None) for s in ("you", "foe")}
@@ -1295,7 +1314,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 # is not modelled, or our row was lowered on purpose (suppressed weather, an unsure ability fact, an
                 # unread gender under Rivalry)
                 top = row.get("critMaxPct", row.get("maxPct"))
-                lowered = row.get("weather_uncertain") or specs["you"].get("_lowered") or (
+                lowered = row.get("weather_uncertain") or (unread_boost and "could_be_up_to" in row) or specs["you"].get("_lowered") or (
                     _ab(user) == "rivalry" and not (specs["you"].get("gender") and specs["foe"].get("gender")))
                 dealt = target.hp if top is None or row.get("ability_unmodelled") or lowered else \
                     min(math.ceil(round(top * target.max_hp / 100, 6)), target.hp)
@@ -1309,7 +1328,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 if back and dealt > 0 and not sure:
                     name, k = max(back, key=lambda b: b[1])
                     row["countered"] = {"move": name, "maxPct": _pct_up(math.floor(k * dealt), user.max_hp)}
-            if side == "foe" and "could_be_up_to" in row and "survives_at_1" not in row:
+            if side == "foe" and "could_be_up_to" in row and "ability_unmodelled" in row and "survives_at_1" not in row:
                 name = row["ability_unmodelled"]
                 up = {"minPct": row.get("minPct", 0), "maxPct": row["could_be_up_to"],
                       "critMaxPct": row["crit_could_be_up_to"]}
@@ -1375,6 +1394,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                                "max_hp": mons[s].max_hp} for s in SIDES}},
         "warnings": warnings(cond, labels, eot),
     }
+    if speed_unsure:
+        out["speed_uncertain"] = SPEED_BOOST_UNREAD
     if my_lock:
         out["lock"] = my_lock
     # doubles warns a bound KO per foe itself (switch_warning reads the bound), so only singles adds it here
@@ -1404,8 +1425,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     # with no badge owned (read, not unread) there is no boost to leave out
     cnotes += [n for n in rules.get("not_modelled") or [] if n != BADGE_BOOST_SAFE_SIDE or owned is None or owned]
     if unread_boost:
-        cnotes.append("badges unread: your Attack / Sp. Atk may carry a Gen 3 badge boost (x1.1); your rows' "
-                      "could_be_up_to include it")
+        cnotes.append(BADGES_UNREAD)
     if cnotes:
         out["notes"] = cnotes
     if bench is not None:
@@ -1613,8 +1633,9 @@ def switch_warning(theirs: list[dict], name: str, hp: int, max_hp: int) -> str |
     parts = []
     if ko:
         most = (f" (at most {ko['maxPct']}% of its max HP: {ko['why']})" if ko.get("bound") else
-                f" (up to {ko['could_be_up_to']}%: its ability {ko.get('ability_unmodelled', '')} is not modelled)"
-                if "could_be_up_to" in ko else "")
+                f" (up to {ko['could_be_up_to']}%: its ability {ko['ability_unmodelled']} is not modelled)"
+                if "could_be_up_to" in ko and "ability_unmodelled" in ko else
+                f" (up to {ko['could_be_up_to']}%: an unread damage modifier)" if "could_be_up_to" in ko else "")
         parts.append(f"the foe's {ko['move']} can KO {name} in one hit at {hp}/{max_hp} HP{most}")
     elif crit:
         parts.append(f"a critical hit from the foe's {crit} can KO {name} at {hp}/{max_hp} HP")

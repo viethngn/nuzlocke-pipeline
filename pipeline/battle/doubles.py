@@ -11,6 +11,7 @@ from dataclasses import replace
 from pipeline.battle.catch import NO_EFFECT
 from pipeline.battle.field_screen import CHOOSING, FieldScreen, read_field_screen
 from pipeline.battle.orders import Order, _check_slot, acting_battlers, check_orders, parse_orders, switch_refusal
+from pipeline.battle.mechanics import rules_for
 from pipeline.battle.preview_doubles import doubles_preview
 from pipeline.battle.screen import flat, prompt_kind
 from pipeline.battle.seats import (BATTLER, POSITIONS, can_back_out, move_target, partner_slots, screen_for,
@@ -144,6 +145,8 @@ class DoublesMixin:
                 if e is not None:
                     evs[b] = e
         fs = replace(fs, battlers=battlers)
+        if rules_for(self.profile).get("badge_boost"):
+            fs = replace(fs, badges=self._boost_badges())
         out = doubles_preview(fs, self.tables, self.calc, screens=self._screens(), bench=self._field_bench(fs),
                               evs=evs, partner_slots=self._partner_slots(fs))
         if cap := self._exp_cap_note([m.personality for m in battlers if m is not None]):   # foes too: which are out

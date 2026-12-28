@@ -5893,3 +5893,27 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the user: "a loss beside a partner would still count as run ending". Replaces the older plan's rule that such a loss is raised with the user and not logged.
 - **Cost if wrong / revisit when:** a game that scripts a partner battle to be lost and lets the story go on would end the run wrongly.
 - **Refs:** D-646, docs/superpowers/plans/2026-11-20-double-battles.md, tests/test_partner_battle.py
+
+### D-653 · 2026-12-28 · Every team of a boss is shown in full, in every lookup
+- **By:** user (the ruling of D-278 and D-288, repeated after a live miss; the fix approved), claude (the change)
+- **Scope:** general; rom:pokemon-hns-79ee6df0
+- **Decision:** `boss_info` (by name and by id), `next_boss` and the "several match" answers give every team of the name in full. The upcoming fight's teams come in `sheets`, each with `when` (the condition the script picks it by) and `applies` (that read now, null when unread); all others in `other_teams`, labelled (same fight, rematch, earlier / later fight, not known), instead of the bare `other_ids`. No team is left out because of `applies`. The extractor gives every team a leader's script can pick before that badge to that badge's segment (`teams`); one that only the later game brings is `rematch: true`; one that cannot be told is `rematch: null` and listed in `maybe_teams`. The guide's boss and strategy topics now say to read every team. Supersedes in D-289: "an entry with no segment is never an upcoming fight", the `other_ids` list, and "`boss_info(id)` is unchanged".
+- **Why:** Heart & Soul gives Chuck, Jasmine and Pryce three teams each on one script, by which of the other two are beaten. The extractor tagged only the lowest, so the real one was a bare id that looked like a rematch: the player prepared for a top level of 33 and met 38, and three Pokémon died. D-288 kept the "open every id" rule in one ROM's lessons and briefs only, and it was not carried to this ROM; D-288's own revisit condition ("if a player misses an `other_ids` sheet, make `boss_info` inline every sheet") is now met.
+- **Cost if wrong / revisit when:** answers are longer (Pryce 1.7k -> 6.6k characters; the nameless rival's 18 teams about 10k). A leader's team fought by another script is called a rematch by its level alone, and the label says so.
+- **Refs:** pipeline/rom/extract/{story,triggers}.py, pipeline/nuzlocke/lookups.py, pipeline/guide.py, roms/pokemon-hns-79ee6df0/extracted/bosses.json, tests/test_boss_teams.py
+
+### D-654 · 2026-12-28 · The level cap follows the team the game will really use
+- **By:** user (approved), claude (the change)
+- **Scope:** general; rom:pokemon-hns-79ee6df0
+- **Decision:** where a script picks one of several teams, the segment's cap is the highest level of the team that applies now, by the live flags or variables (`rules.live_segments`). Every reader of a cap uses it. The rule itself stays D-539 (the lowest cap among unbeaten leaders). When it cannot be read, the lowest cap counts and `level_cap_unsure` lists the cap per team. A read that claims more badges than the guarded count is not trusted for the flags either (D-133).
+- **Why:** on Heart & Soul the caps were 33 and 33 after the 5th and 6th badge; the teams really met give 35 and 38, and the game's own cap at 6 badges is 38 too.
+- **Cost if wrong / revisit when:** the badge event's `new_cap` and the overlay show the lowest cap without the unsure mark. `maybe_teams` is proven on made-up scripts only: no ROM here has one.
+- **Refs:** pipeline/nuzlocke/{rules,engine,lookups}.py, pipeline/run/{state,recap}.py, tests/test_boss_teams.py
+
+### D-655 · 2026-12-28 · The Speed badge boost counts in who goes first, and Speed is a whole number at every step
+- **By:** claude (seen live twice; the fix agreed by the user)
+- **Scope:** general; Gen 3 badge boosts (rom:pokemon-hns-79ee6df0)
+- **Decision:** where the config has Gen 3 badge boosts, the player's side (an NPC partner's Pokémon too, as in the game) gets x1.1 Speed with the owned badge, in every order the preview states, and in Gyro Ball and Electro Ball. Badges unread: the order worse for us, marked `speed_uncertain` / `faster_uncertain`. Doubles now read the badges, so the Attack and Sp. Atk boosts count there. No boost in link, Frontier and secret-base battles. `effective_speed` cuts to an integer after each step, in the engine's own order (from 1.15.2 the stat stage comes before the ability).
+- **Why:** the preview said "foe first" at 80 against 82 and 67 against 68, and ours moved first (88 and 74 with the boost). Kept fractions also showed "you first" where the game has a tie.
+- **Cost if wrong / revisit when:** Defense and Sp. Def boosts are still only noted. Vanilla Emerald has the same Speed boost in its code and it is not modelled there yet.
+- **Refs:** pipeline/battle/{mechanics,preview,preview_doubles,matchup,actor,doubles,state}.py, tests/test_badge_speed_boost.py

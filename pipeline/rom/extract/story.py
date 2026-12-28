@@ -15,6 +15,7 @@ import unicodedata
 from pipeline.names import norm_words
 from pipeline.rom.extract.output import write_json
 from pipeline.rom.extract.script import FLOW_STOP, cmds_for, tb_trainers, walk
+from pipeline.rom.extract.triggers import SPECIAL_VARS, script_paths
 from pipeline.rom.field_moves import field_move_badges
 from pipeline.world.rom_image import ROM_BASE, RomImage
 
@@ -279,13 +280,51 @@ def _max_level(t: dict) -> int:
     return max((p["level"] for p in t["party"]), default=0)
 
 
+def team_picks(rom: RomImage, entry: int, w: list, cmds: dict, std: int | None) -> dict[int, list | None]:
+    """{trainer: when} of a script that fights one of several teams: `when` = the paths to that team's battle
+    (graph._var_when's shape), without the checks every team's path passes; None when what picks the team cannot be
+    read. A battle that another one precedes is no alternative and is left out."""
+    from pipeline.world.graph import _var_when
+
+    battles = [c for c in w if c.name == "trainerbattle"]
+    found, over = script_paths(rom, entry, cmds, std, stop=frozenset(c.addr for c in battles))
+    if over:
+        return dict.fromkeys(t for c in battles for t in tb_trainers(c))
+    paths: dict[int, list] = {}
+    for when, trail, _why in found:
+        for tid in tb_trainers(trail[-1]) if trail and trail[-1].name == "trainerbattle" else ():
+            paths.setdefault(tid, []).append((when, trail))
+    # a check on a special variable or an unread command picks no team when each team's paths meet it alike (a yes/no
+    # question, which way the player faces); otherwise it decides something here and nothing is stated
+    def odd(c) -> bool:
+        return "check" in c or c.get("var", 0) >= SPECIAL_VARS
+
+    met: dict[tuple, set] = {}
+    plain: dict[int, list] = {}
+    for tid, ps in paths.items():
+        for when, trail in ps:
+            keep = [c for c in when if not odd(c)]
+            met.setdefault((tid, repr(keep)), set()).add(repr([c for c in when if odd(c)]))
+            plain.setdefault(tid, []).append((keep, [c for c in trail if not (
+                c.name == "compare_var_to_value" and c.args[0] >= SPECIAL_VARS)]))
+    whens = {tid: _var_when(ps) for tid, ps in plain.items()}
+    if len({frozenset(v) for v in met.values()}) > 1 or None in whens.values():
+        return dict.fromkeys(paths)
+    every = [p for ps in whens.values() for p in ps]
+    same = [c for c in every[0] if all(c in p for p in every)] if every else []
+    return {tid: [[c for c in p if c not in same] for p in ps] for tid, ps in whens.items()}
+
+
 def boss_facts(rom: RomImage, profile, maps, events: list[dict], tables, story_facts: dict | None = None) -> dict:
     """What the ROM's scripts say about the league and the rival, for `build_bosses`:
     the Hall of Fame map is the map whose script calls `special GameClear` (of several, the one a battle script warps
     to, else anchors.json story.league_map, else none); the Champion is a trainer whose battle script warps there; an
     Elite Four member is a trainer in the Champion's map group whose battle script sets a flag the Hall of Fame
     script clears, or a var it sets (a league progress var). A rival fight's starter is the `compare_var_to_value` on the starter variable (or a copy of it) whose
-    `goto_if ==` reaches its trainerbattle. `families` is each starter's evolution line, in starter table order."""
+    `goto_if ==` reaches its trainerbattle. `families` is each starter's evolution line, in starter table order.
+    `picks`: {script: team_picks} of each script that fights more than one trainer; `flag_setters`: flags.py's
+    setters, to tell when a flag that picks a team can be set."""
+    from pipeline.rom.extract.flags import flag_setters
     from pipeline.world.graph import WARP_CMDS, event_scripts   # graph imports the extract package
 
     cmds = cmds_for(profile)
@@ -329,7 +368,13 @@ def boss_facts(rom: RomImage, profile, maps, events: list[dict], tables, story_f
     league_groups = {m.split(".")[0] for tid, _w, m in battles if tid in champion}
     elite_four = [t for t in elite_four if not league_groups or e4_maps[t].split(".")[0] in league_groups]
     starters = list(dict.fromkeys(e["species"] for e in events if e.get("starter")))
-    return {"champion": champion, "elite_four": elite_four, "rival_starter": rival_starter,
+    fought: dict[str, set] = {}
+    for e in events:
+        if e["type"] == "trainer_battle" and e.get("trainer") is not None and e.get("script"):
+            fought.setdefault(e["script"], set()).add(e["trainer"])
+    picks = {sc: team_picks(rom, int(sc, 16), by_script[int(sc, 16)], cmds, std) for sc, ids in fought.items()
+             if len(ids) > 1 and int(sc, 16) in by_script}
+    return {"picks": picks, "flag_setters": flag_setters(rom, profile, maps)[0]["setters"], "champion": champion, "elite_four": elite_four, "rival_starter": rival_starter,
             "starters": [_name_of(events, sp) for sp in starters],
             "families": [_line(tables, sp) for sp in starters],
             "game_clear_maps": sorted(game_clear), "league_map": sorted(hof)[0] if hof else None,
@@ -421,11 +466,69 @@ def _rival_variant(t: dict, facts: dict) -> dict:
     return {"starter": starters[v] if v is not None and v < len(starters) else None, "player_gender": gender}
 
 
+def _place_teams(segments: list[dict], by_trainer: dict, scripts: list[str | None], fought: dict, facts: dict,
+                 report=None) -> None:
+    """The teams the script of a segment's boss picks between. One that can come up before that segment is beaten is
+    of the segment's fight: it takes the segment, with its own highest level as `cap`, and the segment lists them all in
+    `teams`; one that only something after the segment brings is a `rematch`; one that cannot be told has `rematch`
+    null and is in the segment's `maybe_teams` (then the segment has its boss's `when` too): only a live read that says
+    it is the one picked moves the cap (rules.live_segments). `scripts`: each segment's battle script."""
+    picks, setters, hof = (facts.get(k) or {} for k in ("picks", "flag_setters", "league_map"))
+    league = [i for i, s in enumerate(segments) if s["kind"] != "badge"]
+
+    def part(i) -> int:        # the badges before the league, the league, the badges after it: free order within one
+        return 0 if not league or i < league[0] else 1 if i <= league[-1] else 2
+
+    def after(row, i) -> bool | None:
+        """Whether a flag's setter runs only once segment i is beaten; None when not known."""
+        if hof and row["map"] == hof:
+            return part(i) < 2
+        at = next((k for k, sc in enumerate(scripts) if sc and sc == row["script"]), None)
+        return None if at is None else at == i or part(at) > part(i)
+
+    def later(c, i) -> bool | None:
+        if not c or "flag" not in c:
+            return None
+        rows = [after(r, i) for r in setters.get(str(c["flag"])) or []]
+        if not c["set"]:       # clear from the start; a flag no script sets may be set when the game begins
+            return False if rows else None
+        return None if not rows or None in rows and False not in rows else all(rows)
+
+    for i, s in enumerate(segments):
+        when = picks.get(scripts[i]) or {}
+        boss = next(b for b in by_trainer.values() if b["id"] == s["boss"])
+        rest = [b for t in dict.fromkeys(fought.get(scripts[i]) or []) if t in when and (b := by_trainer.get(t))
+                and b["segment"] is None and b["kind"] != "rival"]
+        if boss["trainer"] not in when or not rest:
+            continue
+        teams, maybe = [boss], []
+        boss["when"] = when[boss["trainer"]]
+        for b in rest:
+            b["when"] = when[b["trainer"]]
+            paths = [[later(c, i) for c in p] for p in b["when"] or [[None]]]
+            if any(all(x is False for x in p) for p in paths):
+                b["segment"], b["cap"] = s["id"], _max_level({"party": b["team"]})
+                teams.append(b)
+            elif all(True in p for p in paths):
+                b["rematch"] = True
+            else:
+                b["rematch"] = None
+                maybe.append({"boss": b["id"], "cap": _max_level({"party": b["team"]}), "when": b["when"]})
+                if report:
+                    report.needs_confirmation(f"{b['id']} is fought by the script of {s['id']}'s boss; whether it can come "
+                                              "up before that segment is beaten is not known (without a live read the cap leaves it out)")
+        if len(teams) > 1:
+            s["teams"] = [{"boss": b["id"], "cap": b["cap"], "when": b["when"]} for b in teams]
+        if maybe:
+            s["when"], s["maybe_teams"] = boss["when"], maybe
+
+
 def build_bosses(trainers: list[dict], events: list[dict], report=None, facts: dict | None = None,
                  boss_classes: dict | None = None) -> dict:
     """Segment k's cap is leader k's highest level: before badge k, the next gym leader is leader k
     (the design's "highest level on the next gym leader's team"); after badge 8, the next E4 member
-    / Champion. Who is a boss: `_kinds` (`facts` from `boss_facts`, `boss_classes` from the profile)."""
+    / Champion. Who is a boss: `_kinds` (`facts` from `boss_facts`, `boss_classes` from the profile). A leader with
+    several teams: the segment's boss and cap are its lowest team's, `teams` has them all (`_place_teams`)."""
     kinds = _kinds(trainers, events, facts, boss_classes)
     cands = [(t, kinds[t["id"]]) for t in trainers if t["id"] in kinds and t["party"]]
 
@@ -468,8 +571,10 @@ def build_bosses(trainers: list[dict], events: list[dict], report=None, facts: d
             if report:
                 report.note(f"badge {n}'s script ({badge_map[n].get('script')}) fights no trainer; its boss is "
                             f"trainer {fact} (anchors.json story.badge_boss)")
-        leader = next((t for t in gyms if t["id"] in ids), None)
-        if leader is None or len(set(ids)) > 1:
+        teams = [t for t in gyms if t["id"] in ids]
+        leader = min(teams, key=_max_level, default=None)
+        # several teams of one leader are one gym (_place_teams)
+        if leader is None or len(teams) < len(set(ids)) or len({(t["class_name"], t["name"]) for t in teams}) > 1:
             complete = False
             if report:
                 report.needs_confirmation(f"badge {n}'s script ({badge_map[n].get('script')}) fights "
@@ -481,10 +586,6 @@ def build_bosses(trainers: list[dict], events: list[dict], report=None, facts: d
         complete = False
         if report:
             report.needs_confirmation("gym order is incomplete (fewer than 8 decoded badge events); confirm it")
-    placed_leaders = {s["boss"] for s in segments}
-    for t in gyms:
-        if by_trainer[t["id"]]["id"] not in placed_leaders and report:
-            report.needs_confirmation(f"gym leader {t['name']} (trainer {t['id']}) has no matching badge event")
     # a room's rematches share its map: the room's segment is its first fight (the lowest highest level)
     rooms: dict[str, dict] = {}
     for t, k in cands:
@@ -506,6 +607,15 @@ def build_bosses(trainers: list[dict], events: list[dict], report=None, facts: d
     for s in later:                        # badges after the league keep their order
         segments.append(dict(s, index=len(segments)))
 
+    def battle_script(s) -> str | None:
+        tid = next(b["trainer"] for b in bosses if b["id"] == s["boss"])
+        sc = badge_map[s["badge"]].get("script") if s["kind"] == "badge" else None
+        return sc if tid in fought.get(sc, ()) else next((k for k, ids in fought.items() if tid in ids), None)
+    _place_teams(segments, by_trainer, [battle_script(s) for s in segments], fought, facts or {}, report)
+    for t in gyms:
+        if by_trainer[t["id"]]["segment"] is None and report:
+            report.needs_confirmation(f"gym leader {t['name']} (trainer {t['id']}) has no matching badge event")
+
     caps = [s["cap"] for s in segments]
     unplaced: list[tuple[dict, dict]] = []
     for b in bosses:
@@ -520,6 +630,10 @@ def build_bosses(trainers: list[dict], events: list[dict], report=None, facts: d
                 b["rematch"] = True
             unplaced.append((b, t))
             continue
+        first = [x for x in bosses if x["segment"] and (x["name"], x["class_name"]) == (t["name"], t["class_name"])]
+        if b["kind"] in ("gym", "elite_four", "champion") and "rematch" not in b and first:
+            # fought by another script than the segment's: above every team of that fight it is a rematch, else unknown
+            b["rematch"] = _max_level(t) > max(_max_level(tr[x["trainer"]]) for x in first) or None
         if b["kind"] in ("rival", "team_leader", "team_admin") and segments:
             lvl = _max_level(t)
             seg = next((s for s in segments if s["cap"] >= lvl), segments[-1])

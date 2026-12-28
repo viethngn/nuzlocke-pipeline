@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from pipeline.battle.conditions import SIDES, conditions_from_state
+from pipeline.battle.mechanics import SPEED_BOOST_UNREAD
 from pipeline.battle.preview import _id, _incoming, battle_preview, calc_stats, upper_pct
 from pipeline.battle.state import BOOST_KEYS, BattleMon, BattleState, _field
 from pipeline.rom.tables import CATEGORIES, type_list, type_name
@@ -121,6 +122,8 @@ def _vs(previews: list[dict], name: str, unread: list[str], moves_known: bool, a
                 my_best["ko"] += f", unless {why} leaves it at 1 HP"
     faster = max((_FASTER[p["speed"]] for p in previews), key=_WORST_FIRST.index)
     out = {"name": name, "foe_best": foe_best, "my_best": my_best, "faster": faster}
+    if all("speed_uncertain" in p for p in previews if _FASTER[p["speed"]] == faster):
+        out["faster_uncertain"] = SPEED_BOOST_UNREAD
     if warns := _warnings(previews):
         out["warnings"] = warns
     return out
@@ -173,7 +176,7 @@ def _fresh(st: BattleState) -> BattleState:
 
 
 def boss_matchup(boss: dict, party: list, tables, calc, rules: dict,
-                 trainer_ev: tuple[int, str] | None = None) -> list[dict]:
+                 trainer_ev: tuple[int, str] | None = None, badges: list | None = None) -> list[dict]:
     """Per boss foe {foe, level, item, ability or ability_one_of, vs}: for each party member in `party`, the foe's
     best hit on it and its best hit on the foe, and who is faster. The caller passes only the living members (dead
     by the rules: the run ledger); eggs are skipped. `boss` is boss_info's dict. Each foe is built from the ROM
@@ -183,7 +186,8 @@ def boss_matchup(boss: dict, party: list, tables, calc, rules: dict,
     except one the foe's ability sets on entry (_ENTRY_FIELD: then both with and without it). A foe's Intimidate
     puts our member at Attack -1 (an ability of ours that blocks it is not modelled: ours is never raised). A foe
     without a set ability runs once per possible ability, and without a known nature once per _WORST_NATURES; every
-    number is the worst for us over them. Numbers only: it ranks no one."""
+    number is the worst for us over them. `badges`: the badge numbers owned, for the Gen 3 badge boosts (None: unread).
+    Numbers only: it ranks no one."""
     names = None
     mons = [(m.nickname or tables.species(m.species).name, _incoming(m, tables), m) for m in party
             if not m.is_egg]
@@ -216,7 +220,7 @@ def boss_matchup(boss: dict, party: list, tables, calc, rules: dict,
         row["vs"] = []
         for name, me, m in mons:
             runs = [(f, mr, fd) for f, _ in foes for mr, fd in _runs(me, f)]
-            row["vs"].append(_vs([battle_preview(_fresh(BattleState(True, mr, f, fd)), tables, calc, rules=rules,
+            row["vs"].append(_vs([battle_preview(_fresh(BattleState(True, mr, f, fd, badges=badges)), tables, calc, rules=rules,
                                                  player_evs=m.evs) for f, mr, fd in runs], name, foes[0][1], t.get("moves") is not None,
                                  [f.ability for f, _, _ in runs]))
     return out

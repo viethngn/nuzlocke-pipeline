@@ -1008,10 +1008,10 @@ def test_engine_facts_name_the_catch_odds():
 # -- final fix wave (D-538): Gen 3 badge boosts, field moves with no prompt, renamed effects ---------------------------
 
 def test_badge_boost_rules_are_h_and_s_only():
-    """hns include/config/battle.h:30, :253-263: B_BADGE_BOOST GEN_3, Attack on badge 1, Sp. Atk on badge 7; x1.1 is
+    """hns include/config/battle.h:30, :253-263: B_BADGE_BOOST GEN_3, Attack on badge 1, Sp. Atk on 7, Speed on 3; x1.1 is
     UQ_4_12(1.1) = 4506 (src/battle_util.c:9135). Upstream 1.15.2 (GEN_LATEST), 1.9.3 and vanilla get none."""
     r = mechanics.rules_for(_profile())
-    assert r["badge_boost"] == {"mod": 4506, "atk": 1, "spa": 7}
+    assert r["badge_boost"] == {"mod": 4506, "atk": 1, "spa": 7, "spe": 3}
     assert mechanics.BADGE_BOOST_SAFE_SIDE in r["not_modelled"]
     for other in (Profile("x", "", "pokeemerald", "expansion", mechanics={"engine": ENGINE}), None,
                   Profile("x", "", "pokeemerald", "expansion", mechanics={"engine": "pokeemerald-expansion 1.9.3",

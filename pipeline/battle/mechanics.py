@@ -269,21 +269,29 @@ CATCH_CONFIGS = ("B_INCAPACITATED_CATCH_BONUS", "B_LOW_LEVEL_CATCH_BONUS", "B_MI
 
 
 # the Gen 3 badge boosts preview leaves out: each only makes the shown numbers err on the safe side
-BADGE_BOOST_SAFE_SIDE = ("Gen 3 badge boosts to your Defense, Sp. Def and Speed (x1.1) are not modelled: the foe's "
-                         "damage is shown a little high and your speed a little low")
+BADGE_BOOST_SAFE_SIDE = ("Gen 3 badge boosts to your Defense and Sp. Def (x1.1) are not modelled: the foe's damage is "
+                         "shown a little high")
+SPEED_BOOST_UNREAD = ("badges unread: a Gen 3 badge boost (x1.1) to your Speed would change who is first (shown as the "
+                      "worse for you)")
+BADGES_UNREAD = ("badges unread: your Attack, Sp. Atk and Speed may carry a Gen 3 badge boost (x1.1); the rows' "
+                 "could_be_up_to include it, the order is shown as the worse for you")
+# the battles with no badge boost (hns src/battle_util.c:9147, include/constants/battle.h): LINK, EREADER_TRAINER,
+# RECORDED_LINK, SECRET_BASE and FRONTIER (Tower, Dome, Palace, Arena, Factory, Pike, Pyramid)
+NO_BADGE_BOOST_BATTLES = 1 << 1 | 1 << 11 | 1 << 25 | 1 << 27 | 1 << 8 | 0x3F << 16
 
 
 def badge_boost(profile, cfg: dict) -> dict | None:
     """B_BADGE_BOOST at GEN_3 or lower (hns src/battle_util.c:9135-9157): {"mod": the UQ4.12 x1.1 (x1.125 below
-    GEN_3), "atk"/"spa": the badge number whose flag raises the player's Attack / Sp. Atk (None: unread)}; None from
-    Gen 4."""
+    GEN_3), "atk"/"spa"/"spe": the badge number whose flag raises the player's Attack / Sp. Atk / Speed (None:
+    unread)}; None from Gen 4."""
     if cfg["configs"].get("B_BADGE_BOOST", 9) > 3:
         return None
     from pipeline.state.reader import _engine_badge_flags
     bf = list((getattr(profile, "mechanics", None) or {}).get("badge_flags") or _engine_badge_flags(profile) or [])
     flags = cfg.get("badge_boost_flags") or {}
     out = {"mod": int((1.125 if cfg["configs"]["B_BADGE_BOOST"] < 3 else 1.1) * 4096 + 0.5)}  # UQ_4_12(n)
-    for stat, name in (("atk", "B_FLAG_BADGE_BOOST_ATTACK"), ("spa", "B_FLAG_BADGE_BOOST_SPATK")):
+    for stat, name in (("atk", "B_FLAG_BADGE_BOOST_ATTACK"), ("spa", "B_FLAG_BADGE_BOOST_SPATK"),
+                       ("spe", "B_FLAG_BADGE_BOOST_SPEED")):
         out[stat] = bf.index(flags[name]) + 1 if flags.get(name) in bf else None    # None: which badge is unread
     return out
 
@@ -311,6 +319,7 @@ def rules_for(profile) -> dict:
         rules.update({k: GEN_RULES[cv[b]][k] for k, b in GEN_CONFIGS.items() if cv[b] in GEN_RULES})
         rules.update({k: f(cv[b]) for k, (b, f) in CONFIG_RULES.items() if cv[b] in GEN_RULES})
         rules["ball_gens"] = {ball: cv[b] for ball, b in BALL_CONFIGS.items() if cv[b] in GEN_RULES}
+        rules["speed_stages_first"] = True       # effective_speed: 1.15.2 applies the stage before the ability
         rules["catch_configs"] = {b: cv[b] for b in CATCH_CONFIGS}
         if (boost := badge_boost(profile, cfg)) is not None:
             rules["badge_boost"] = boost
@@ -398,32 +407,52 @@ _POWER_ITEMS = {"machobrace", "powerweight", "powerbracer", "powerbelt", "powerl
                 "powerband", "poweranklet"}
 
 
-def effective_speed(mon, side: str, field: dict, rules: dict) -> float:
-    spd = mon.stats["spe"] * stage_mult(_boost(mon, "spe"))
+def speed_rules(rules: dict, owned: list | None, field: dict) -> tuple[dict, bool]:
+    """(`rules` with `speed_boost`: the badge boost effective_speed gives our side, or None; whether its badge is
+    unread). `owned`: the badge numbers, None unread. Unread: whichever is worse for us, the boost only in Trick Room."""
+    if not (boost := rules.get("badge_boost")):
+        return rules, False
+    unread = owned is None or boost.get("spe") is None
+    on = bool((field or {}).get("trick_room")) if unread else boost["spe"] in owned
+    return {**rules, "speed_boost": boost["mod"] if on else None}, unread
+
+
+def effective_speed(mon, side: str, field: dict, rules: dict) -> int:
+    """The game's integer Speed, cut to a whole number at every step: ability, stage (1.15.2 on,
+    rules["speed_stages_first"]: the stage first), our badge boost (speed_rules), held item, Tailwind, paralysis (hns and
+    1.9.3 src/battle_main.c GetBattlerTotalSpeedStat, vanilla GetWhoStrikesFirst)."""
+    spd, stage = mon.stats["spe"], max(-6, min(6, _boost(mon, "spe")))
+    up, down = 10 + 5 * max(stage, 0), 10 - 5 * min(stage, 0)       # gStatStageRatios
     ab, item = _ab(mon), _item(mon)
     st = (mon.status or {}).get("name")
-    if ab == "quickfeet" and st:
-        spd *= 1.5
-    elif st == "par":
-        spd *= rules["para_speed"]
-    if item == "choicescarf":
-        spd *= 1.5
-    elif item == "ironball" or item in _POWER_ITEMS:
-        spd *= 0.5
-    elif item == "quickpowder" and _n(mon.name) == "ditto":
-        spd *= 2
+    if rules.get("speed_stages_first"):
+        spd = spd * up // down
     w = _weather(field)
     terrain = _n((field or {}).get("terrain") or "")
     if (ab == "swiftswim" and w == "rain") or (ab == "chlorophyll" and w == "sun") \
             or (ab == "sandrush" and w == "sand") or (ab == "slushrush" and w == "hail") \
             or (ab == "surgesurfer" and "electric" in terrain):
         spd *= 2
+    if ab == "quickfeet" and st:
+        spd = spd * 150 // 100
+    if ab == "slowstart":
+        spd //= 2
+    if not rules.get("speed_stages_first"):
+        spd = spd * up // down
     if ab == "unburden" and (mon.volatile or {}).get("unburden"):
         spd *= 2
-    if ab == "slowstart":
-        spd *= 0.5
+    if side == "you" and (mod := rules.get("speed_boost")):
+        spd = (mod * spd + 2047) // 4096       # uq4_12_multiply_by_int_half_down
+    if item == "choicescarf":
+        spd = spd * 150 // 100
+    elif item == "ironball" or item in _POWER_ITEMS:
+        spd //= 2
+    elif item == "quickpowder" and _n(mon.name) == "ditto":
+        spd *= 2
     if ((field or {}).get("side") or {}).get(side, {}).get("tailwind"):
         spd *= 2
+    if st == "par" and ab != "quickfeet":
+        spd = int(spd * rules["para_speed"])
     return spd
 
 

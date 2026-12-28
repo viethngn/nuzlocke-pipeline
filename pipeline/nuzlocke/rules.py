@@ -163,6 +163,46 @@ def _league_end(segments: list) -> int:
     return next((k for k in range(nb, len(segments)) if segments[k].get("kind", "badge") == "badge"), len(segments))
 
 
+def team_applies(team: dict, state) -> bool | None:
+    """Whether the boss's script picks this team now (`when`, story.team_picks), by the state's flags and variables; None
+    when they or the condition are unread. `team`: a segment's `teams` row or a boss entry. state.json keeps the
+    answers as `boss_teams`, for a state read back from it (recap)."""
+    known = getattr(state, "boss_teams", None)
+    if known is not None:
+        return known.get(team.get("boss") or team.get("id"))
+    if state is None or team.get("when") is None:
+        return None
+    from pipeline.exec.navigator import map_var
+    from pipeline.exec.travel import when_holds
+    flags = getattr(state, "flags", None) or b""
+    return when_holds(team["when"], map_var(state),
+                      lambda n: bool(flags[n // 8] >> (n % 8) & 1) if n // 8 < len(flags) else None, lambda i: None)
+
+
+def trusted(state, badges: int | None):
+    """The state, for its flags and variables; None (all unread) when it claims more badges than the guarded count
+    (`badge_count`): a stale read sets every flag (D-133), or the rise is not confirmed yet."""
+    b = getattr(state, "badges", None)
+    n = b if b is None or isinstance(b, int) else len(b)
+    return None if n is not None and badges is not None and n > badges else state
+
+
+def live_segments(segments: list | None, state, badges: int | None) -> list:
+    """The segments with the cap of the team that applies now, where a boss's script picks one of several: `teams` then
+    has them all with `applies`, those not known to be of this fight (`maybe_teams`) too. None known to apply: the
+    lowest cap of the fight's own teams that may, with `cap_unsure` true. `badges`: the guarded count (`trusted`)."""
+    state, out = trusted(state, badges), []
+    for s in segments or []:
+        if s.get("teams") or s.get("maybe_teams"):
+            own = s.get("teams") or [{"boss": s.get("boss"), "cap": s.get("cap"), "when": s.get("when")}]
+            own, maybe = ([{**t, "applies": team_applies(t, state)} for t in ts] for ts in (own, s.get("maybe_teams") or []))
+            on = [t for t in own + maybe if t["applies"]]
+            may = on or [t for t in own if t["applies"] is None] or own
+            s = {**s, "teams": own + maybe, "cap": min(t["cap"] for t in may), "cap_unsure": not on}
+        out.append(s)
+    return out
+
+
 def unbeaten_low(segments: list, i: int | None, badges: int | None, owned) -> int | None:
     """D-539, option C: at a badge segment, the badge segment with the lowest cap among those not owned in its run of
     badges (before the league, or after it), since the game may leave their order free; `i` when all are owned. A list
@@ -252,8 +292,12 @@ def _past_badges(segments, rules, badges, bosses=None, begun=None) -> int | None
 LIFTED = "lifted for the rest of the league (checked once, before the first Elite Four battle)"
 
 
+def _champion(segments: list) -> dict:
+    return next((s for s in segments if s.get("kind") == "champion"), segments[-1])
+
+
 def _champion_cap(segments: list) -> int | None:
-    return next((s for s in segments if s.get("kind") == "champion"), segments[-1]).get("cap")
+    return _champion(segments).get("cap")
 
 
 def league_bosses(segments: list, bosses, kinds=("elite_four", "champion")) -> list[dict]:
@@ -320,12 +364,27 @@ def level_cap(segments: list, rules: "Rules | None", badges: int | None, bosses=
               begun=None, owned=None) -> int | None:
     """The one level-cap computation (engine, state.json and lookups share it, all with `badge_count`'s guarded
     count). None = no cap, lifted (cap_lifted), or unknown when the segment cannot be told (see segment_index; never
-    segment 0 by default). `owned`: the owned badge numbers (state.badges), for a free gym order (D-539)."""
+    segment 0 by default). `owned`: the owned badge numbers (state.badges), for a free gym order (D-539). `segments`:
+    live_segments', so that a boss with several teams counts with the one that applies."""
+    return (cap_segment(segments, rules, badges, bosses, battles, begun, owned) or {}).get("cap")
+
+
+def cap_segment(segments: list, rules: "Rules | None", badges: int | None, bosses=None, battles=None,
+                begun=None, owned=None) -> dict | None:
+    """The segment whose cap is `level_cap`."""
     if rules is not None and not rules.level_cap_enabled:
         return None
     if cap_lifted(segments, rules, badges, bosses, begun):
         return None
     if _past_badges(segments, rules, badges, bosses, begun) is not None:   # one cap for the league run (D-338, D-339)
-        return _champion_cap(segments)
+        return _champion(segments)
     i = unbeaten_low(segments, segment_index(segments, badges, bosses, battles), badges, owned)
-    return None if i is None else segments[i].get("cap")
+    return None if i is None else segments[i]
+
+
+def unsure_cap(segment: dict | None) -> dict | None:
+    """What to say when the cap in force is a boss's with several teams and none is known to apply; else None."""
+    if not (segment or {}).get("cap_unsure"):
+        return None
+    return {"why": "this boss has several teams and which one its script picks now is not read: the cap is the lowest "
+                   "that may apply", "by_team": {t["boss"]: t["cap"] for t in segment["teams"]}}

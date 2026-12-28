@@ -48,7 +48,67 @@
    "flag": 2180,
    "cap": 31,
    "cap_source": "computed",
-   "boss": "chuck-418"
+   "boss": "chuck-418",
+   "teams": [
+    {
+     "boss": "chuck-418",
+     "cap": 31,
+     "when": [
+      [
+       {
+        "flag": 556,
+        "set": false
+       },
+       {
+        "flag": 557,
+        "set": false
+       }
+      ]
+     ]
+    },
+    {
+     "boss": "chuck-420",
+     "cap": 36,
+     "when": [
+      [
+       {
+        "flag": 556,
+        "set": true
+       },
+       {
+        "flag": 557,
+        "set": false
+       }
+      ],
+      [
+       {
+        "flag": 556,
+        "set": false
+       },
+       {
+        "flag": 557,
+        "set": true
+       }
+      ]
+     ]
+    },
+    {
+     "boss": "chuck-421",
+     "cap": 38,
+     "when": [
+      [
+       {
+        "flag": 556,
+        "set": true
+       },
+       {
+        "flag": 557,
+        "set": true
+       }
+      ]
+     ]
+    }
+   ]
   },
   {
    "id": "badge-6",
@@ -58,7 +118,67 @@
    "flag": 2181,
    "cap": 36,
    "cap_source": "computed",
-   "boss": "jasmine-414"
+   "boss": "jasmine-414",
+   "teams": [
+    {
+     "boss": "jasmine-414",
+     "cap": 36,
+     "when": [
+      [
+       {
+        "flag": 555,
+        "set": false
+       },
+       {
+        "flag": 557,
+        "set": false
+       }
+      ]
+     ]
+    },
+    {
+     "boss": "jasmine-416",
+     "cap": 36,
+     "when": [
+      [
+       {
+        "flag": 555,
+        "set": true
+       },
+       {
+        "flag": 557,
+        "set": false
+       }
+      ],
+      [
+       {
+        "flag": 555,
+        "set": false
+       },
+       {
+        "flag": 557,
+        "set": true
+       }
+      ]
+     ]
+    },
+    {
+     "boss": "jasmine-417",
+     "cap": 38,
+     "when": [
+      [
+       {
+        "flag": 555,
+        "set": true
+       },
+       {
+        "flag": 557,
+        "set": true
+       }
+      ]
+     ]
+    }
+   ]
   },
   {
    "id": "badge-7",
@@ -68,7 +188,67 @@
    "flag": 2182,
    "cap": 33,
    "cap_source": "computed",
-   "boss": "pryce-410"
+   "boss": "pryce-410",
+   "teams": [
+    {
+     "boss": "pryce-410",
+     "cap": 33,
+     "when": [
+      [
+       {
+        "flag": 556,
+        "set": false
+       },
+       {
+        "flag": 555,
+        "set": false
+       }
+      ]
+     ]
+    },
+    {
+     "boss": "pryce-412",
+     "cap": 35,
+     "when": [
+      [
+       {
+        "flag": 556,
+        "set": true
+       },
+       {
+        "flag": 555,
+        "set": false
+       }
+      ],
+      [
+       {
+        "flag": 556,
+        "set": false
+       },
+       {
+        "flag": 555,
+        "set": true
+       }
+      ]
+     ]
+    },
+    {
+     "boss": "pryce-413",
+     "cap": 38,
+     "when": [
+      [
+       {
+        "flag": 556,
+        "set": true
+       },
+       {
+        "flag": 555,
+        "set": true
+       }
+      ]
+     ]
+    }
+   ]
   },
   {
    "id": "badge-8",
@@ -472,7 +652,8 @@
       "spd": 12
      }
     }
-   ]
+   ],
+   "rematch": true
   },
   {
    "id": "bugsy-404",
@@ -779,7 +960,8 @@
       "spd": 12
      }
     }
-   ]
+   ],
+   "rematch": true
   },
   {
    "id": "whitney-406",
@@ -1086,7 +1268,8 @@
       "spd": 12
      }
     }
-   ]
+   ],
+   "rematch": true
   },
   {
    "id": "morty-408",
@@ -1424,7 +1607,8 @@
       "spd": 12
      }
     }
-   ]
+   ],
+   "rematch": true
   },
   {
    "id": "pryce-410",
@@ -1562,6 +1746,18 @@
       "spd": 12
      }
     }
+   ],
+   "when": [
+    [
+     {
+      "flag": 556,
+      "set": false
+     },
+     {
+      "flag": 555,
+      "set": false
+     }
+    ]
    ]
   },
   {
@@ -1762,7 +1958,8 @@
       "spd": 24
      }
     }
-   ]
+   ],
+   "rematch": true
   },
   {
    "id": "pryce-412",
@@ -1773,8 +1970,8 @@
    "maps": [
     "9.1"
    ],
-   "segment": null,
-   "cap": null,
+   "segment": "badge-7",
+   "cap": 35,
    "team": [
     {
      "species": 91,
@@ -1931,6 +2128,28 @@
       "spd": 12
      }
     }
+   ],
+   "when": [
+    [
+     {
+      "flag": 556,
+      "set": true
+     },
+     {
+      "flag": 555,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 556,
+      "set": false
+     },
+     {
+      "flag": 555,
+      "set": true
+     }
+    ]
    ]
   },
   {
@@ -1942,8 +2161,8 @@
    "maps": [
     "9.1"
    ],
-   "segment": null,
-   "cap": null,
+   "segment": "badge-7",
+   "cap": 38,
    "team": [
     {
      "species": 91,
@@ -2100,6 +2319,18 @@
       "spd": 24
      }
     }
+   ],
+   "when": [
+    [
+     {
+      "flag": 556,
+      "set": true
+     },
+     {
+      "flag": 555,
+      "set": true
+     }
+    ]
    ]
   },
   {
@@ -2269,6 +2500,18 @@
       "spd": 12
      }
     }
+   ],
+   "when": [
+    [
+     {
+      "flag": 555,
+      "set": false
+     },
+     {
+      "flag": 557,
+      "set": false
+     }
+    ]
    ]
   },
   {
@@ -2469,7 +2712,8 @@
       "spd": 24
      }
     }
-   ]
+   ],
+   "rematch": true
   },
   {
    "id": "jasmine-416",
@@ -2480,8 +2724,8 @@
    "maps": [
     "7.1"
    ],
-   "segment": null,
-   "cap": null,
+   "segment": "badge-6",
+   "cap": 36,
    "team": [
     {
      "species": 227,
@@ -2638,6 +2882,28 @@
       "spd": 12
      }
     }
+   ],
+   "when": [
+    [
+     {
+      "flag": 555,
+      "set": true
+     },
+     {
+      "flag": 557,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 555,
+      "set": false
+     },
+     {
+      "flag": 557,
+      "set": true
+     }
+    ]
    ]
   },
   {
@@ -2649,8 +2915,8 @@
    "maps": [
     "7.1"
    ],
-   "segment": null,
-   "cap": null,
+   "segment": "badge-6",
+   "cap": 38,
    "team": [
     {
      "species": 227,
@@ -2807,6 +3073,18 @@
       "spd": 24
      }
     }
+   ],
+   "when": [
+    [
+     {
+      "flag": 555,
+      "set": true
+     },
+     {
+      "flag": 557,
+      "set": true
+     }
+    ]
    ]
   },
   {
@@ -2945,6 +3223,18 @@
       "spd": 12
      }
     }
+   ],
+   "when": [
+    [
+     {
+      "flag": 556,
+      "set": false
+     },
+     {
+      "flag": 557,
+      "set": false
+     }
+    ]
    ]
   },
   {
@@ -3145,7 +3435,8 @@
       "spd": 24
      }
     }
-   ]
+   ],
+   "rematch": true
   },
   {
    "id": "chuck-420",
@@ -3156,8 +3447,8 @@
    "maps": [
     "8.5"
    ],
-   "segment": null,
-   "cap": null,
+   "segment": "badge-5",
+   "cap": 36,
    "team": [
     {
      "species": 237,
@@ -3314,6 +3605,28 @@
       "spd": 12
      }
     }
+   ],
+   "when": [
+    [
+     {
+      "flag": 556,
+      "set": true
+     },
+     {
+      "flag": 557,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 556,
+      "set": false
+     },
+     {
+      "flag": 557,
+      "set": true
+     }
+    ]
    ]
   },
   {
@@ -3325,8 +3638,8 @@
    "maps": [
     "8.5"
    ],
-   "segment": null,
-   "cap": null,
+   "segment": "badge-5",
+   "cap": 38,
    "team": [
     {
      "species": 237,
@@ -3483,6 +3796,18 @@
       "spd": 24
      }
     }
+   ],
+   "when": [
+    [
+     {
+      "flag": 556,
+      "set": true
+     },
+     {
+      "flag": 557,
+      "set": true
+     }
+    ]
    ]
   },
   {
@@ -3852,7 +4177,8 @@
       "spd": 24
      }
     }
-   ]
+   ],
+   "rematch": true
   },
   {
    "id": "brock-424",
@@ -5828,6 +6154,14 @@
       "spd": 31
      }
     }
+   ],
+   "when": [
+    [
+     {
+      "flag": 2207,
+      "set": false
+     }
+    ]
    ]
   },
   {
@@ -6028,7 +6362,35 @@
       "spd": 31
      }
     }
-   ]
+   ],
+   "when": [
+    [
+     {
+      "flag": 2207,
+      "set": true
+     },
+     {
+      "flag": 2208,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2207,
+      "set": true
+     },
+     {
+      "flag": 2208,
+      "set": true
+     },
+     {
+      "var": 16559,
+      "op": "<",
+      "value": 13
+     }
+    ]
+   ],
+   "rematch": true
   },
   {
    "id": "bruno-435",
@@ -6197,6 +6559,14 @@
       "spd": 31
      }
     }
+   ],
+   "when": [
+    [
+     {
+      "flag": 2207,
+      "set": false
+     }
+    ]
    ]
   },
   {
@@ -6397,7 +6767,35 @@
       "spd": 31
      }
     }
-   ]
+   ],
+   "when": [
+    [
+     {
+      "flag": 2207,
+      "set": true
+     },
+     {
+      "flag": 2208,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2207,
+      "set": true
+     },
+     {
+      "flag": 2208,
+      "set": true
+     },
+     {
+      "var": 16559,
+      "op": "<",
+      "value": 13
+     }
+    ]
+   ],
+   "rematch": true
   },
   {
    "id": "karen-437",
@@ -6566,6 +6964,14 @@
       "spd": 31
      }
     }
+   ],
+   "when": [
+    [
+     {
+      "flag": 2207,
+      "set": false
+     }
+    ]
    ]
   },
   {
@@ -6766,7 +7172,35 @@
       "spd": 31
      }
     }
-   ]
+   ],
+   "when": [
+    [
+     {
+      "flag": 2207,
+      "set": true
+     },
+     {
+      "flag": 2208,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2207,
+      "set": true
+     },
+     {
+      "flag": 2208,
+      "set": true
+     },
+     {
+      "var": 16559,
+      "op": "<",
+      "value": 13
+     }
+    ]
+   ],
+   "rematch": true
   },
   {
    "id": "koga-439",
@@ -6935,6 +7369,14 @@
       "spd": 31
      }
     }
+   ],
+   "when": [
+    [
+     {
+      "flag": 2207,
+      "set": false
+     }
+    ]
    ]
   },
   {
@@ -7135,7 +7577,35 @@
       "spd": 31
      }
     }
-   ]
+   ],
+   "when": [
+    [
+     {
+      "flag": 2207,
+      "set": true
+     },
+     {
+      "flag": 2208,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2207,
+      "set": true
+     },
+     {
+      "flag": 2208,
+      "set": true
+     },
+     {
+      "var": 16559,
+      "op": "<",
+      "value": 13
+     }
+    ]
+   ],
+   "rematch": true
   },
   {
    "id": "lance-441",
@@ -7335,6 +7805,14 @@
       "spd": 31
      }
     }
+   ],
+   "when": [
+    [
+     {
+      "flag": 2207,
+      "set": false
+     }
+    ]
    ]
   },
   {
@@ -7535,7 +8013,35 @@
       "spd": 31
      }
     }
-   ]
+   ],
+   "when": [
+    [
+     {
+      "flag": 2207,
+      "set": true
+     },
+     {
+      "flag": 2208,
+      "set": false
+     }
+    ],
+    [
+     {
+      "flag": 2207,
+      "set": true
+     },
+     {
+      "flag": 2208,
+      "set": true
+     },
+     {
+      "var": 16559,
+      "op": "<",
+      "value": 13
+     }
+    ]
+   ],
+   "rematch": true
   },
   {
    "id": "-443",
@@ -10898,7 +11404,8 @@
       "spd": 31
      }
     }
-   ]
+   ],
+   "rematch": true
   },
   {
    "id": "bugsy-632",
@@ -11098,7 +11605,8 @@
       "spd": 31
      }
     }
-   ]
+   ],
+   "rematch": true
   },
   {
    "id": "whitney-633",
@@ -11298,7 +11806,8 @@
       "spd": 31
      }
     }
-   ]
+   ],
+   "rematch": true
   },
   {
    "id": "morty-634",
@@ -11498,7 +12007,8 @@
       "spd": 31
      }
     }
-   ]
+   ],
+   "rematch": true
   },
   {
    "id": "chuck-635",
@@ -11698,7 +12208,8 @@
       "spd": 31
      }
     }
-   ]
+   ],
+   "rematch": true
   },
   {
    "id": "jasmine-636",
@@ -11898,7 +12409,8 @@
       "spd": 31
      }
     }
-   ]
+   ],
+   "rematch": true
   },
   {
    "id": "pryce-637",
@@ -12098,7 +12610,8 @@
       "spd": 31
      }
     }
-   ]
+   ],
+   "rematch": true
   },
   {
    "id": "clair-638",
@@ -12298,7 +12811,8 @@
       "spd": 31
      }
     }
-   ]
+   ],
+   "rematch": true
   },
   {
    "id": "brock-639",
@@ -12498,7 +13012,8 @@
       "spd": 31
      }
     }
-   ]
+   ],
+   "rematch": true
   },
   {
    "id": "ltsurge-640",
@@ -12696,7 +13211,8 @@
       "spd": 31
      }
     }
-   ]
+   ],
+   "rematch": true
   },
   {
    "id": "janine-641",
@@ -12896,7 +13412,8 @@
       "spd": 31
      }
     }
-   ]
+   ],
+   "rematch": true
   },
   {
    "id": "sabrina-642",
@@ -13096,7 +13613,8 @@
       "spd": 31
      }
     }
-   ]
+   ],
+   "rematch": true
   },
   {
    "id": "blaine-643",
@@ -13296,7 +13814,8 @@
       "spd": 31
      }
     }
-   ]
+   ],
+   "rematch": true
   },
   {
    "id": "blue-644",
@@ -13496,7 +14015,8 @@
       "spd": 31
      }
     }
-   ]
+   ],
+   "rematch": true
   },
   {
    "id": "will-645",
@@ -13696,7 +14216,25 @@
       "spd": 31
      }
     }
-   ]
+   ],
+   "when": [
+    [
+     {
+      "flag": 2207,
+      "set": true
+     },
+     {
+      "flag": 2208,
+      "set": true
+     },
+     {
+      "var": 16559,
+      "op": ">=",
+      "value": 13
+     }
+    ]
+   ],
+   "rematch": true
   },
   {
    "id": "koga-646",
@@ -13896,7 +14434,25 @@
       "spd": 31
      }
     }
-   ]
+   ],
+   "when": [
+    [
+     {
+      "flag": 2207,
+      "set": true
+     },
+     {
+      "flag": 2208,
+      "set": true
+     },
+     {
+      "var": 16559,
+      "op": ">=",
+      "value": 13
+     }
+    ]
+   ],
+   "rematch": true
   },
   {
    "id": "bruno-647",
@@ -14096,7 +14652,25 @@
       "spd": 31
      }
     }
-   ]
+   ],
+   "when": [
+    [
+     {
+      "flag": 2207,
+      "set": true
+     },
+     {
+      "flag": 2208,
+      "set": true
+     },
+     {
+      "var": 16559,
+      "op": ">=",
+      "value": 13
+     }
+    ]
+   ],
+   "rematch": true
   },
   {
    "id": "karen-648",
@@ -14296,7 +14870,25 @@
       "spd": 31
      }
     }
-   ]
+   ],
+   "when": [
+    [
+     {
+      "flag": 2207,
+      "set": true
+     },
+     {
+      "flag": 2208,
+      "set": true
+     },
+     {
+      "var": 16559,
+      "op": ">=",
+      "value": 13
+     }
+    ]
+   ],
+   "rematch": true
   },
   {
    "id": "lance-649",
@@ -14496,7 +15088,25 @@
       "spd": 31
      }
     }
-   ]
+   ],
+   "when": [
+    [
+     {
+      "flag": 2207,
+      "set": true
+     },
+     {
+      "flag": 2208,
+      "set": true
+     },
+     {
+      "var": 16559,
+      "op": ">=",
+      "value": 13
+     }
+    ]
+   ],
+   "rematch": true
   },
   {
    "id": "misty-651",
@@ -14696,7 +15306,8 @@
       "spd": 31
      }
     }
-   ]
+   ],
+   "rematch": true
   },
   {
    "id": "erika-652",
@@ -14894,8 +15505,9 @@
       "spd": 31
      }
     }
-   ]
+   ],
+   "rematch": true
   }
  ],
- "gym_order_complete": false
+ "gym_order_complete": true
 }

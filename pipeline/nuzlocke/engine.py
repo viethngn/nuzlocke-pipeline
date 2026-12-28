@@ -15,7 +15,7 @@ from pipeline.nuzlocke.candies import candies, exp_ceiling
 from pipeline.nuzlocke.families import families as build_families, shedinja_species
 from pipeline.nuzlocke.ledger import EXEMPT_CATCH, UNUSABLE_GIFT, RunLedger, mon_key
 from pipeline.nuzlocke.rules import (Rules, _champion_cap, _league_badges, badge_count, cap_lifted, league_bosses,
-                                     league_entry, league_match, league_victory, level_cap, segment_index,
+                                     league_entry, league_match, league_victory, level_cap, live_segments, segment_index,
                                      unbeaten_low)
 from pipeline.rom.extract.encounters import real_tables
 from pipeline.run import context
@@ -180,13 +180,14 @@ class RulesEngine:
         """The badge count every cap uses: the read, but never above the ledger (a rise counts once `after` confirmed it)."""
         return badge_count(state, self.ledger)
 
-    def cap(self, badges: int | None, owned=None) -> int | None:
-        return level_cap(self.segments, self.rules, badges, self.bosses, self.ledger.trainer_battles,
-                         self.ledger.trainer_begun, owned)
+    def cap(self, badges: int | None, state=None) -> int | None:
+        """The cap at a badge count; `state`: its owned badges (D-539) and the flags that pick a boss's team."""
+        return level_cap(live_segments(self.segments, state, badges), self.rules, badges, self.bosses,
+                         self.ledger.trainer_battles, self.ledger.trainer_begun, getattr(state, "badges", None))
 
     def state_cap(self, state) -> int | None:
-        """`cap` at the state's guarded count and owned badges (D-539)."""
-        return self.cap(self._badges(state), getattr(state, "badges", None))
+        """`cap` at the state's guarded count."""
+        return self.cap(self._badges(state), state)
 
     def _capped_boss_battle(self, state) -> bool:
         """The open trainer battle, or the last one if won (the badge can come a call later), is the boss of the segment
@@ -194,11 +195,13 @@ class RulesEngine:
         led, b = self.ledger, self._badges(state)
         battle = led.open_trainer or (led.trainer_begun[-1] if led.trainer_begun
                                       and led.trainer_begun[-1].get("outcome") == "won" else None)
-        i = unbeaten_low(self.segments, segment_index(self.segments, b, self.bosses, self.ledger.trainer_battles), b,
+        segs = live_segments(self.segments, state, b)
+        i = unbeaten_low(segs, segment_index(segs, b, self.bosses, self.ledger.trainer_battles), b,
                          getattr(state, "badges", None)) if battle else None
-        boss = next((x for x in self.bosses or [] if x.get("id") == self.segments[i].get("boss")), None) \
-            if i is not None else None
-        return boss is not None and league_match(boss, battle) == "verified"
+        if i is None:
+            return False
+        ids = {segs[i].get("boss"), *(t["boss"] for t in segs[i].get("teams") or [])}
+        return any(league_match(x, battle) == "verified" for x in self.bosses or [] if x.get("id") in ids)
 
     def _lifted(self) -> bool:
         return cap_lifted(self.segments, self.rules, None, self.bosses, self.ledger.trainer_begun)
@@ -500,7 +503,7 @@ class RulesEngine:
         led = self.ledger
         if getattr(state, "mode", None) != "overworld" or led.battle_open:
             return None
-        entry = league_entry(self.segments, self.rules, self.bosses)
+        entry = league_entry(live_segments(self.segments, state, self._badges(state)), self.rules, self.bosses)
         if entry is None or self._lifted():
             return None
         four, cap, nb = entry
@@ -514,10 +517,11 @@ class RulesEngine:
                     "as a league_entry rule_note when the battle starts")
         return None
 
-    def _note_league_entry(self, put) -> None:
+    def _note_league_entry(self, put, state) -> None:
         """The call that lifted the league cap: a rule_note when its first League battle's entry was over the cap, its
         party unread, or its trainer matched only by D-339's lead evidence. Logged, never a refusal."""
-        league, cap = league_bosses(self.segments, self.bosses), _champion_cap(self.segments)
+        league = league_bosses(self.segments, self.bosses)
+        cap = _champion_cap(live_segments(self.segments, state, self._badges(state)))
         nb = _league_badges(self.segments, self.rules)    # as cap_lifted: a League boss match past the badges only
         battle = next(b for b in self.ledger.trainer_begun
                       if b["badges"] >= nb and any(league_match(x, b) for x in league))
@@ -845,7 +849,7 @@ class RulesEngine:
                                    f"({outcome}): nothing more can be caught there")
             led.apply(ev)
         if not lifted and self._lifted():
-            self._note_league_entry(put)
+            self._note_league_entry(put, after)
         self._judge_late(tool, args, before, after, put)
 
         lost_battle = any(e.get("type") == "battle_end" and (e.get("data") or {}).get("outcome") == "lost"
@@ -964,7 +968,7 @@ class RulesEngine:
             self._badges_seen = None
         if na is not None and na > led.badges:
             for n in range(led.badges + 1, na + 1):
-                put("badge", {"badge": n, "new_cap": self.cap(n, getattr(after, "badges", None)),
+                put("badge", {"badge": n, "new_cap": self.cap(n, after),
                               **({"late": True} if nb is None or n <= nb else {})},
                     state=after, shot=True, milestone="badge")
 

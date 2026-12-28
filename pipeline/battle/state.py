@@ -64,7 +64,7 @@ class BattleState:
     field: dict = field(default_factory=_field)
     conditions: object | None = None     # pipeline.battle.conditions.Conditions, set by the actor
     allies: dict | None = None           # doubles: {"you": player's partner, "foe": foe's partner} (alive or None)
-    badges: list | None = None           # badge numbers owned (GameState.badges), set by the actor; None = unread
+    badges: list | None = None           # badge numbers owned that may boost here, set by the actor; None = unread
 
 
 def decode_status(status1: int) -> dict:
@@ -275,6 +275,7 @@ class FieldState:
     two_opponents: bool
     field: dict = field(default_factory=_field)
     conditions: object | None = None
+    badges: list | None = None           # as BattleState.badges
 
     def empty(self, b: int) -> bool:
         m = self.battlers[b]
@@ -296,7 +297,7 @@ class FieldState:
         f["side"] = sides(f.get("side") or {})
         st = BattleState(is_trainer=self.is_trainer, player=self.battlers[you], foe=self.battlers[foe], field=f,
                          allies={k: None if self.empty(b ^ 2) else self.battlers[b ^ 2]
-                                 for k, b in (("you", you), ("foe", foe))})
+                                 for k, b in (("you", you), ("foe", foe))}, badges=self.badges)
         st.conditions = conditions_from_state(st)
         tc = self.conditions
         if tc is not None:

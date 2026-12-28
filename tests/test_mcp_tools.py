@@ -223,7 +223,7 @@ def _vs_party_env(monkeypatch, st, eng):
     monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, {"gen": 9}, NS(battle=NS(tables="T", calc="C"))))
     monkeypatch.setattr(mcp_server, "read_state", lambda c, p: st)
     monkeypatch.setattr(mcp_server, "_recorder", lambda: NS(engine=eng))
-    monkeypatch.setattr(matchup, "boss_matchup", lambda b, party, t, c, r: seen.update(party=party, tc=(t, c)) or [{"foe": "x"}])
+    monkeypatch.setattr(matchup, "boss_matchup", lambda b, party, t, c, r, badges=None: seen.update(party=party, tc=(t, c)) or [{"foe": "x"}])
     return seen
 
 

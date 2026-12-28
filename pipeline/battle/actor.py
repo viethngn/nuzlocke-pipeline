@@ -37,7 +37,7 @@ from pipeline.battle.learn import LearnMixin, learn_discovered
 from pipeline.battle.orders import LOCKED, _check_slot, fielded, switch_refusal
 from pipeline.battle.power_rules import CALLS_A_MOVE
 from pipeline.battle.condition_rules import end_of_turn
-from pipeline.battle.mechanics import EFFECT_MAP, _n, rules_for, setup_stages, target_of
+from pipeline.battle.mechanics import EFFECT_MAP, NO_BADGE_BOOST_BATTLES, _n, rules_for, setup_stages, target_of
 from pipeline.battle.preview import (battle_preview, compact_turn, evolution_packet, mechanics_field, move_learn_packet,
                                      trainer_items, upper_pct, wild_run)
 from pipeline.battle.screen import STABLE_FRAMES, Screen, flat, prompt_kind, read_screen, stable_overworld
@@ -639,14 +639,22 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             return bm, None
         return replace(bm, nature=NATURES[me.nature], friendship=me.friendship), me.evs
 
+    def _boost_badges(self) -> list | None:
+        """The badges owned, for the Gen 3 badge boosts: [] in a battle the game gives none (Frontier, link, secret
+        base); None when unread."""
+        try:
+            s = self.profile.symbols.get("gBattleTypeFlags")
+            if s and struct.unpack("<I", self.client.read(s.addr, 4))[0] & NO_BADGE_BOOST_BATTLES:
+                return []
+            return read_badges(self.client, self.profile)
+        except Exception:  # noqa: BLE001 - an unreadable flag read: the boost stays a bound
+            return None
+
     def _preview_of(self, st) -> dict:
         player, evs = self._party_facts(st.player)
         st = replace(st, player=player)
-        if rules_for(self.profile).get("badge_boost"):      # which badges raise our stats (Gen 3 badge boosts)
-            try:
-                st = replace(st, badges=read_badges(self.client, self.profile))
-            except Exception:  # noqa: BLE001 - an unreadable flag read: badges stay None, the boost a bound
-                pass
+        if rules_for(self.profile).get("badge_boost"):
+            st = replace(st, badges=self._boost_badges())
         try:
             ledger = self.run_ledger() if self.run_ledger else None
         except Exception:  # noqa: BLE001 - an unreadable run log: the catch rows note what is unknown

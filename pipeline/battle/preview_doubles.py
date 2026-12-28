@@ -14,7 +14,8 @@ battle_util.c:7406-7411): those rows are the full run scaled (`_spread_row`)."""
 
 from __future__ import annotations
 
-from pipeline.battle.mechanics import effective_speed, move_priority, rules_for
+from pipeline.battle.mechanics import (BADGES_UNREAD, SPEED_BOOST_UNREAD, effective_speed, move_priority, rules_for,
+                                       speed_rules)
 from pipeline.battle.preview import (SWITCH_OUT, _field_summary, _kills, _ohko, _scale, ability_rows, battle_preview, bound_ko, facts,
                                      field_source, item_notes, mechanics_field, switch_ins, switch_warning, upper_pct)
 from pipeline.battle.mechanics import target_of
@@ -242,8 +243,15 @@ def doubles_preview(fs, tables, calc, *, screens: set[str], bench: list | None =
             theirs[POSITIONS[f]].append({"move": "Struggle", "pp": None, "struggle": True, "vs": vs})
 
     mf = mechanics_field(fs.field)
-    speeds = [(b, effective_speed(fs.battlers[b], "foe" if b & 1 else "you", mf, rules)) for b in alive]
-    speeds.sort(key=lambda x: x[1], reverse=not mf.get("trick_room"))
+    srules, speed_unread = speed_rules(rules, fs.badges, mf)
+
+    def by_speed(r: dict) -> list:
+        return sorted(((b, effective_speed(fs.battlers[b], "foe" if b & 1 else "you", mf, r)) for b in alive),
+                      key=lambda x: x[1], reverse=not mf.get("trick_room"))
+
+    def places(sp: list) -> list:
+        return [(b, sum(x == s for _, x in sp)) for b, s in sp]
+    speeds = by_speed(srules)
     order = [{"pos": POSITIONS[b], "name": _name(fs.battlers[b]), "speed": round(s)} for b, s in speeds]
     for o, (b, s) in zip(order, speeds):
         if sum(x == s for _, x in speeds) > 1:   # as `speed: "tie"` in singles: the game picks at random
@@ -274,6 +282,11 @@ def doubles_preview(fs, tables, calc, *, screens: set[str], bench: list | None =
         out["item_notes"] = inotes
     if any(o.get("tie") for o in order):
         out["notes"].append(TIE_NOTE)
+    if any(BADGES_UNREAD in (p["full"].get("notes") or []) for p in cache.values()):
+        out["notes"].append(BADGES_UNREAD)
+    if speed_unread and places(speeds) != places(by_speed(
+            {**srules, "speed_boost": None if srules["speed_boost"] else rules["badge_boost"]["mod"]})):
+        out["notes"].append(SPEED_BOOST_UNREAD)
     mt = (getattr(getattr(tables, "profile", None), "mechanics", None) or {}).get("move_targets") or {}
     if mt.get("kind") not in MOVE_TARGET_KINDS:
         out["notes"].append("MOVE_TARGET bits are not checked on this ROM (`--only battle_facts`): screens and "

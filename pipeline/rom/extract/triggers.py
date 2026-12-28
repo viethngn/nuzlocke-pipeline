@@ -97,8 +97,9 @@ def _no_case(trail) -> bool:
             and all(x.name in ("goto_if", "gotostd_if") for x in t[1::2]) and t[0].args[0] == t[2].args[0])
 
 
-def script_paths(rom, entry: int, cmds: dict, std: int | None):
-    """(paths, overflow): each path is (conditions, commands on it, why it stopped early or None)."""
+def script_paths(rom, entry: int, cmds: dict, std: int | None, stop: frozenset = frozenset()):
+    """(paths, overflow): each path is (conditions, commands on it, why it stopped early or None). With `stop`
+    (command addresses) a path ends at the first of them, and its checks on special variables are kept."""
     def std_entry(i):
         try:
             return rom.u32(std + 4 * i) if std is not None else None
@@ -124,6 +125,8 @@ def script_paths(rom, entry: int, cmds: dict, std: int | None):
                 break
             trail = trail + [c]
             n, nxt = c.name, c.addr + c.length
+            if pc in stop:
+                break
             if n in NOT_FOLLOWED:
                 why = f"{n} not followed"
                 break
@@ -173,7 +176,7 @@ def script_paths(rom, entry: int, cmds: dict, std: int | None):
             else:
                 pc = nxt
         # values the script made itself (an answer, a special's result) are no game state: not listed
-        paths.append(([w for w in when if w.get("var", 0) < SPECIAL_VARS], trail, why))
+        paths.append(([w for w in when if stop or w.get("var", 0) < SPECIAL_VARS], trail, why))
     return paths, False
 
 

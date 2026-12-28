@@ -188,18 +188,28 @@ TOPICS: dict[str, dict] = {
                              "\"unknown\" without its trainer data). `at`: a list of {map, map_name, x, y} where the "
                              "boss stands (empty, with `at_unknown: true`, when the data has none). Also `maps`, "
                              "`segment`, `cap` (this boss's own segment cap), `kind`, `class`. `level_cap`, once at the "
-                             "top: the cap in force now (null with `unknown` or `level_cap_lifted`, as in `team`). `notes`: the ROM wiki lines of the boss's areas that"
+                             "top: the cap in force now (null with `unknown` or `level_cap_lifted`, as in `team`): the highest "
+                             "level of the leader's team that applies now. `level_cap_unsure` {why, by_team: {id: cap}} "
+                             "beside it (`cap_unsure` in next_boss): which team applies is not read, so the lowest that "
+                             "may apply counts; keep to it. `notes`: the ROM wiki lines of the boss's areas that"
                              " name it (its name as written or in capitals, or its id in a note's topic), as "
-                             "area_info's `notes` (`notes_left_out`). An id gives that one sheet. A name gives its "
+                             "area_info's `notes` (`notes_left_out`). An id gives that sheet in full and every other team of the name in `other_teams`. A name gives its "
                              "upcoming fight: the entries of that name with the same segment and the same maps, the "
                              "first (segment order, then the ROM's order within a segment) after the run's wins over "
                              "that name (no run log: the first not behind the badge count). One sheet comes flat as above; several "
                              "(variants: every starter and both player genders, none left out) come as {name, "
-                             "segment, sheets: [each in full], note}: which one you face is your call. The name's "
-                             "other entries (other fights, rematches with no segment) are `other_ids`: [{id, "
-                             "segment}], open one by id. Every fight behind the run: {name, note, other_ids}. A name "
+                             "segment, sheets: [each in full], note} (what all sheets share, `team_note` and `notes`, is given once beside "
+                             "them): which one you face is your call. BEFORE ANY BOSS, RIVAL, ELITE FOUR MEMBER OR "
+                             "CHAMPION READ EVERY TEAM LISTED AND PLAN AGAINST ALL THAT COULD APPLY. Where the boss's "
+                             "script picks the team, each sheet has `when` (paths of {flag, set} / {var, op, value} "
+                             "checks: picked when every check of one path holds; null: not read) and `applies` (true, "
+                             "false or null = not read, by the flags now: it changes when you beat another leader "
+                             "first); `flags` says whose battle sets them. The name's other teams are `other_teams`: [{id, segment, "
+                             "what (same fight, a rematch and how that is known, an earlier, upcoming or later fight, "
+                             "or not known), when?, applies?, maps, team: [\"Species LvN @ item: moves\"]}]; its id gives "
+                             "IVs and abilities. Every fight behind the run: {name, note, other_teams}. A name "
                              "whose entries have no segment at all returns {error, did_you_mean: [every id], matches: "
-                             "[{id, name, class, segment, kind, maps, team: [\"Species LvN\"], for_starter?, "
+                             "[{id, name, class, segment, kind, maps, team: [\"Species LvN @ item: moves\"], for_starter?, "
                              "player_gender?}]}. A rival fight (view or match) carries the ROM's tags as data: "
                              "`for_starter`, the player's starter species the fight is for, and `player_gender`, each "
                              "when the data gives it. "
@@ -214,7 +224,7 @@ TOPICS: dict[str, dict] = {
                              " only bounded, such as Counter or Bide; `unknown` names foe moves whose damage is "
                              "unknown: not known to be safe). `my_best`: your best hit on the foe (move, maxPct, ko; "
                              "`may_survive_at_1` when an ability it may have can leave it at 1 HP). `faster`: you, "
-                             "foe or tie. `warnings`: the battle preview's warnings, such as a priority move that "
+                             "foe or tie (`faster_uncertain`: the badges are unread, so who is faster is not certain). `warnings`: the battle preview's warnings, such as a priority move that "
                              "goes first and can KO, and the foe's best hit after one use of a setup move. Each foe "
                              "is built from the ROM tables: its IVs, EVs 0 (or, when `evs` is on its row, the EVs this run's trainers get at "
                              "your badge count now: a later boss will have more), full HP, turn 1; your Pokemon at their "
@@ -239,12 +249,14 @@ TOPICS: dict[str, dict] = {
                              "Without the emulator "
                              "`matchup` is {error}; without a run `exp` is {error}. With no boss of that name or id, "
                              "it shows any trainer of that name from the ROM's trainer table (`kind: \"trainer\"`, "
-                             "`boss: false`, `segment: null`, `cap: null`); several such trainers give `matches` and "
+                             "`boss: false`, `segment: null`, `cap: null`); several such trainers give `matches` (each with its full `team`) and "
                              "`did_you_mean` with ids like \"<name>-<trainer id>\".",
                 "next_boss": "Without readable badges it returns {error} with `unknown`; past the last badge, when "
                              "the log cannot tell which league boss is next, {error, did_you_mean}; `assumed_badges: "
                              "0` without a run. `boss` is the segment boss's fight as boss_info gives it by name: "
-                             "flat for one sheet, `sheets` for several, without `level_cap`: the top `cap` is the one in force."}},
+                             "flat for one sheet, `sheets` for several, the name's `other_teams`, without `level_cap`: the top "
+                             "`cap` is the one in force (`cap_unsure`: see boss_info). Read every team listed, not only "
+                             "the one that `applies`."}},
     "rules": {"question": "What do the Nuzlocke rules allow?",
               "tools": {"area_info": "whether the area's encounter is used and what counts as a dupe",
                         "catch": "refuses throws the rules block (see its `rules` block)",
@@ -821,7 +833,8 @@ TOPICS: dict[str, dict] = {
                               " claim no flinch and no \"moves first\". `order` says who moves first for the pair named"
                               " in `order.basis` {you, foe} (each side's highest expected-damage usable move, not a "
                               "prediction) and why (speed, priority, Trick Room, Stall / Lagging Tail); `speed` is "
-                              "the plain speed comparison; `order.priority` lists every move of either side outside "
+                              "the plain speed comparison (`speed_uncertain`: the badges are unread and a badge's Speed "
+                              "boost could turn it round); `order.priority` lists every move of either side outside "
                               "priority 0 (Prankster, Gale Wings, Triage, Grassy Glide included) with the other "
                               "side's moves it goes before or after, or why it fails (Psychic Terrain against a "
                               "grounded target, Queenly Majesty, Fake Out after its user's first turn); such a row "
@@ -1454,7 +1467,8 @@ TOPICS: dict[str, dict] = {
                  "practices": {
                   "team": [
                    "Judge every candidate, boxed ones too, by its final evolution at the next cap (base stats, typing, learnset), not its current level: levels can be trained. Plan each evolution early (stone, trade item, level, a move it must know).",
-                   "Build against every sheet of the next boss (every id `boss_info` lists) while areas to catch answers are still open: two answers to each big threat, a status-immune tank, physical and special attackers both (stat-up stackers and Counter/Mirror Coat punish one kind).",
+                   "Before any boss, rival, Elite Four member or Champion, read every team `boss_info` lists and plan against all that could apply: a leader's team, and the level cap with it, can change with the order you beat the leaders in.",
+                   "Build against every sheet of the next boss while areas to catch answers are still open: two answers to each big threat, a status-immune tank, physical and special attackers both (stat-up stackers and Counter/Mirror Coat punish one kind).",
                    "Moves come from level-up, TMs, HMs and the move relearner: pick STAB, coverage for the sheet, and PP for the whole fight. A wild catch may know only its last four level-up moves: read them before planning.",
                    "Held items count: check what each member holds before a boss, and what is free or for sale.",
                    "HM users: keep a Pokemon that can use each HM you need in reach and under the cap; an HM move may need the Move Deleter to remove."],
