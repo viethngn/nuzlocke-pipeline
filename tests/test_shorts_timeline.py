@@ -167,6 +167,15 @@ def test_decision_makes_its_own_frame_before_its_turn():
     assert card["rows"][0]["chosen"] and card["reason"] == "now" and card["foe"]["hp_pct"] == 50
 
 
+def test_battle_narration_leaves_no_trace_on_the_card():
+    frames = clip(ev(2, "battle_start", kind="wild", party=[], opponent=[{"species": 8, "level": 8}]),
+                  say(5, "here we go", n=2), ev(7, "recovery", n=3), ev(8, "decision", n=4, kind="battle_turn", reason="now"),
+                  say(9, "again", n=5), ev(10, "turn", n=6, action={"run": True}, preview={}, hits=[]))
+    assert starts(frames) == pytest.approx([0, 2, 5, 9, 10])  # what only the live voice box shows makes no frame
+    assert all("said" not in f["view"]["card"] for f in frames)
+    assert frames[-1]["view"]["card"]["reason"] == "now"
+
+
 def test_empty_log_gives_one_opening_frame():
     frames = clip()
     assert starts(frames) == pytest.approx([0])

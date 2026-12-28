@@ -587,10 +587,83 @@ def test_decision_then_ko_then_battle_end_gives_the_area_card():
     assert view(run([*events, ev("battle_end", {"outcome": "won"})])) == {**AREA, "area": "Route 101"}
 
 
+def tell(eid, **extra):
+    return ev("narration", {"text": "Here we go", **extra}, eid=eid)
+
+
+def said(*events):
+    return run([*START, *events])["said"]
+
+
+HIT, MOVE = fight([struck("Treecko")]), choose({"action": {"move": 0}})
+SWITCH = choose({"action": {"switch": 1}}, switch_ins=BENCH)
+REFUSED = fight(action={"move": 0}, status="failed", reason="refused_by_game")
+THROW, BALL = choose({"ball": "Poké Ball"}, kind="catch"), fight(action={"ball": "Poké Ball"})
+ORDERS = {"orders": [{"pos": "left", "move": 0}, {"pos": "right", "move": 1}]}
+SEATED = {"format": "double", "seats": SEATS, "mine": {"left": PREVIEW["mine"], "right": PREVIEW["mine"]}, "theirs": {}}
+BOTH = ev("decision", {"kind": "battle_turn", "chosen": {"action": ORDERS}, "context": {"preview": SEATED}})
+BOTH_HIT = turn(ORDERS, preview=SEATED, active=111, actives={"left": 111, "right": 222}, hits=PARTNER_HIT)
+
+
+def test_narration_shows_at_once_without_an_earlier_turns_headline():
+    assert said(SWITCH, fight(action={"switch": 1}, active=222, switch_ins=BENCH), tell("n1")) == {"id": "n1", "action": False}
+    assert said(MOVE, HIT, tell("n1"), tell("n2")) == {"id": "n2", "action": False}
+    assert said(SWITCH, tell("n1")) == {"id": "n1", "action": True}  # the coming turn's headline is already up
+
+
+@pytest.mark.parametrize("decision, played", [(MOVE, HIT), (THROW, BALL), (BOTH, BOTH_HIT)])
+def test_narration_stays_through_its_turn_until_the_next_decision(decision, played):
+    first = [MOVE, HIT, tell("n1"), decision]
+    assert said(*first) == said(*first, played) == said(*first, played, fell(252, 901)) == {"id": "n1", "action": True}
+    assert said(*first, played, decision) is None and said(*first, played, decision, played) is None
+    assert said(*first, played, tell("n2"), decision, played)["id"] == "n2"
+
+
+def test_narration_between_a_decision_and_its_turn_stays_through_that_turn():
+    events = [tell("n1"), MOVE, tell("n2"), HIT]
+    assert said(*events) == {"id": "n2", "action": True} and said(*events, MOVE) is None
+
+
+@pytest.mark.parametrize("between", [
+    [opening()], [fight(action={"answer": "yes"})], [fight(action={"evolution": "allow"})],
+    [choose({"action": {"advance": True}}), opening()], [MOVE, REFUSED], [MOVE, SWITCH, MOVE]])
+def test_narration_is_not_used_up_before_a_turn_is_played(between):
+    events = [MOVE, HIT, tell("n1"), *between]
+    assert said(*events)["id"] == said(*events, MOVE)["id"] == said(*events, MOVE, HIT)["id"] == "n1"
+    assert said(*events, MOVE, HIT, MOVE) is None
+
+
+def test_narration_before_the_opening_text_stays_through_the_first_turn():
+    card = run([*START[:2], tell("n1"), START[2], MOVE, HIT])
+    assert card["said"] == {"id": "n1", "action": True}
+
+
+def test_narration_does_not_outlive_a_recovery_or_the_battle():
+    assert said(tell("n1"), ev("recovery", {}), MOVE) is None
+    assert said(tell("n1"), MOVE, ev("recovery", {}), MOVE) is None
+    assert said(tell("n1"), ev("recovery", {}), tell("n2"), MOVE, HIT)["id"] == "n2"
+    assert said(tell("n1"), MOVE, party_start(PAIR, ONE)) is None
+    assert "said" not in run([*START, tell("n1"), ev("battle_end", {})])
+    assert run([*START, tell("n1"), ev("battle_end", {}), *START])["said"] is None
+
+
+@pytest.mark.parametrize("quiet", [tell("n2", kind="note"), tell("n2", text="")])
+def test_note_or_empty_narration_is_not_said_in_battle(quiet):
+    assert said(quiet) is None and said(tell("n1"), quiet)["id"] == "n1"
+
+
+def test_narration_changes_nothing_else_on_the_card():
+    def rest(events):
+        return {k: v for k, v in view(run([*START, *events])).items() if k != "said"}
+    for events in ([MOVE, HIT], [SWITCH], [MOVE, REFUSED], [THROW, BALL, MOVE]):
+        spoken = [x for n, e in enumerate(events) for x in (tell(f"n{n}"), e)]
+        assert rest([*spoken, tell("last")]) == rest(events)
+
+
 def test_update_never_changes_its_inputs():
     card = AREA
     for e in [ev("gift", {"personality": 111, "nickname": "Kestrel"}), *START, choose({"action": {"move": 1}}),
-              fight([struck("Treecko")]), choose({"action": {"switch": 1}}, switch_ins=BENCH),
+              tell("n1"), fight([struck("Treecko")]), choose({"action": {"switch": 1}}, switch_ins=BENCH),
               fight(action={"switch": 1}, status="failed"), choose({"ball": "Poké Ball"}, kind="catch"),
               fell(252, 901), ev("recovery", {}), ev("battle_end", {})]:
         was = copy.deepcopy((card, e))

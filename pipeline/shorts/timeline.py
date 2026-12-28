@@ -25,6 +25,7 @@ def clip_frames(events: list[dict], run_json: dict, species: Species, t0: float,
         if frames and frames[-1]["start"] == start:
             frames.pop()
         shown = {k: v for k, v in public(view).items() if k != "last_id"}
+        shown["card"].pop("said", None)  # only the live voice box reads it: no frame of its own
         if not frames or (frames[-1]["view"], frames[-1]["moment"]) != (shown, moment):
             frames.append({"start": start, "view": shown, "moment": moment})
 

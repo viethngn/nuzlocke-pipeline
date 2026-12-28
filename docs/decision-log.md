@@ -5917,3 +5917,18 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the preview said "foe first" at 80 against 82 and 67 against 68, and ours moved first (88 and 74 with the boost). Kept fractions also showed "you first" where the game has a tie.
 - **Cost if wrong / revisit when:** Defense and Sp. Def boosts are still only noted. Vanilla Emerald has the same Speed boost in its code and it is not modelled there yet.
 - **Refs:** pipeline/battle/{mechanics,preview,preview_doubles,matchup,actor,doubles,state}.py, tests/test_badge_speed_boost.py
+
+### D-656 · 2026-12-28 · In battle the overlay's box gives what the player says before the turn's reason
+- **By:** user (seen on the stream)
+- **Scope:** general
+- **Decision:** a narration in battle shows in the text box at once and stays through the turn it was said before; the turn's reason shows only for a turn with no narration of its own. The reducer decides it (`said` on the battle card), the page only reads it. A switch's headline still shows above the narration. The Shorts do not get the field and are unchanged.
+- **Why:** the reason always won, so in one real log 104 of 156 battle narrations were said while an older reason held the box, and 103 were followed by the next reason within 2 seconds. "The newest wins" would have shown those for a moment only.
+- **Cost if wrong / revisit when:** a reason is not shown on a turn with a narration; it stays in the log.
+- **Refs:** pipeline/ui/card.py, ui/src/view.ts, pipeline/shorts/timeline.py
+
+### D-657 · 2026-12-28 · Status badges on the overlay have the game's colours
+- **By:** user
+- **Scope:** general
+- **Decision:** the background of each status badge is the colour of the game's own icon (`graphics/interface/status_icons.png`); bad poison shares poison's, frostbite shares freeze's. The letters stay dark.
+- **Why:** every status had the same yellow. White letters, as in the game, have a contrast of only 2:1 to 3.5:1 on these colours.
+- **Refs:** ui/src/panels/TeamBar.svelte

@@ -29,3 +29,14 @@ test("two members with the same nickname both show", () => {
   const { container } = render(TeamBar, { team: [mon("Moss", 30, 40), mon("Moss", 10, 40)] });
   expect(container.querySelectorAll(".slot:not(.empty)")).toHaveLength(2);
 });
+
+test("a status badge has its status as a class; a dead mon has no badge", () => {
+  const names = ["psn", "tox", "par", "slp", "frz", "frb"];
+  const { container } = render(TeamBar, { team: names.map((status) => ({ ...mon(status, 9, 40), status })) });
+  const badges = Array.from(container.querySelectorAll(".status"));
+  expect(badges.map((b) => b.textContent)).toEqual(names);
+  badges.forEach((b, i) => expect(b.classList.contains(names[i])).toBe(true));
+
+  const dead = render(TeamBar, { team: [{ ...mon("Kelp", 0, 40), status: "brn" }] });
+  expect(dead.container.querySelector(".status")).toBeNull();
+});
