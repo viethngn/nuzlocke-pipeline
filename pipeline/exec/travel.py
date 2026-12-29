@@ -20,7 +20,7 @@ from itertools import count
 
 from pipeline.emu.client import MAX_HOLD, KeyPress
 from pipeline.exec.navigator import (_DIRS, COSTLY_TRIGGERS, DELTA, _cond, double_walls, fires, live_triggers,
-                                     known_objects, map_var, plan_path, ride_frames, ride_lines, still_objects, trigger_costs,
+                                     hidden_objects, in_window, known_objects, map_var, plan_path, ride_frames, ride_lines, still_objects, trigger_costs,
                                      trigger_views)
 from pipeline.exec.result import GRASS_HINT, goal_result
 from pipeline.names import norm_words
@@ -227,6 +227,7 @@ class GateView:
     trainer_beaten: object = lambda tid: None        # GameState.trainer_beaten: None when not readable
     trainer_name: object = lambda tid: f"trainer {tid}"  # id -> "Cooltrainer Mary (trainer 89) at (4,94) of map 8.1"
     live_warps: tuple | None = None                  # (map key, {(x, y)}): the player's map's warps a step takes now
+    slides: object = None                            # Slides: the legs a plan may take inside maps with ice (None: as floor)
 
     def holds(self, i: int) -> bool | None:
         """Item `i` is in the bag; None when its pocket (or the bag) can not be read."""
@@ -533,26 +534,30 @@ class Nav:
         return nav
 
     # -- planning
-    def search(self, start: str, goals: set[str], is_open) -> tuple[float, list[dict]] | None:
-        """Cheapest edge list from `start` to any goal node over the edges `is_open` lets through."""
-        if start in goals:
-            return 0.0, []
+    def search(self, start: str, goals: set[str], is_open, slides=None, at=None, loose: int = 0) -> tuple[float, list[dict]] | None:
+        """Cheapest edge list from `start` to any goal node over the edges `is_open` lets through. With `slides` (Slides)
+        a map with ice is searched by (node, tile stood on): `at`, then where each leg lands; `loose`: Slides.passes."""
         tie = count()
-        best = {start: 0.0}
-        parent: dict[str, tuple[str, dict]] = {}
-        heap = [(0.0, next(tie), start)]
+        s0 = (start, at)
+        best = {s0: 0.0}
+        parent: dict[tuple, tuple[tuple, dict]] = {}
+        heap = [(0.0, next(tie), s0)]
         while heap:
-            c, _, u = heapq.heappop(heap)
-            if c > best.get(u, float("inf")):
+            c, _, st = heapq.heappop(heap)
+            if c > best.get(st, float("inf")):
                 continue
-            if u in goals:
+            u, pos = st
+            if u in goals and (slides is None or slides.ends(pos, u, loose)):
                 path = []
-                while u in parent:
-                    u, e = parent[u]
+                while st in parent:
+                    st, e = parent[st]
                     path.append(e)
                 return c, path[::-1]
             for e in self.out.get(u, ()):
                 if not is_open(e):
+                    continue
+                ok, to = slides.passes(pos, e, loose) if slides else (True, None)
+                if not ok:
                     continue
                 if e["kind"] != "gate":
                     w = EDGE_COST[e["kind"]]
@@ -561,10 +566,11 @@ class Nav:
                 else:
                     w = GATE_COST
                 nc = c + w
-                if nc < best.get(e["to"], float("inf")):
-                    best[e["to"]] = nc
-                    parent[e["to"]] = (u, e)
-                    heapq.heappush(heap, (nc, next(tie), e["to"]))
+                nxt = (e["to"], to)
+                if nc < best.get(nxt, float("inf")):
+                    best[nxt] = nc
+                    parent[nxt] = (st, e)
+                    heapq.heappush(heap, (nc, next(tie), nxt))
         return None
 
     def check(self, edge: dict, gates: GateView) -> tuple[bool, str | None]:
@@ -575,21 +581,41 @@ class Nav:
             return False, "leads onto water: needs Surf after the obstacle, not supported yet"
         return gates.check(edge)
 
-    def plan(self, start: str, goals: set[str], gates: GateView) -> dict:
+    def plan(self, start: str, goals: set[str], gates: GateView, after: dict | None = None) -> dict:
         """{legs, cost} or {no_path: True, closed: [...], reason}. `closed` names the gates that stand between
-        the player and the goal (the cheapest route that would exist with every gate open)."""
-        r = self.search(start, goals, lambda e: self.check(e, gates)[0])
+        the player and the goal (the cheapest route that would exist with every gate open), and the legs no slide on ice
+        gets to the end of (Slides.why). The way starts on the player's tile, or where the edge `after` lands."""
+        sl = gates.slides
+        at = None if sl is None else sl.arrive(after) if after else sl.here
+
+        def cheapest(is_open, *loose):
+            """The cheapest way over plain floor; one that meets ice is searched again with the slides."""
+            r = self.search(start, goals, is_open)
+            if r is None or sl is None or not sl.icy(at, r[1]):
+                return r
+            return next((f for n in loose if (f := self.search(start, goals, is_open, sl, at, n)) is not None), None)
+
+        r = cheapest(lambda e: self.check(e, gates)[0], 0)
         if r is not None:
             return {"cost": r[0], "edges": r[1]}
-        free = self.search(start, goals, lambda e: True)
-        if free is None:
-            return {"no_path": True, "closed": [],
-                    "reason": "no route in the world graph, even with every gate open"}
+        # a leg an object stops may open as a gate does, so it goes before one the ice itself never allows
+        free = cheapest(lambda e: True, 1, 2)
         closed = []
-        for e in free[1]:
+        if free is None:
+            if (c := sl and sl.off_floor(at, start, gates)) is None:
+                return {"no_path": True, "closed": [],
+                        "reason": "no route in the world graph, even with every gate open"}
+            closed.append(c)
+        for e in free[1] if free else ():
             ok, why = self.check(e, gates)
+            walked, to = sl.leg(at, e) if sl else (True, None)
             if not ok:
                 closed.append({"gate": gate_label(e), "map": e["map"], "at": e["at"], "why": why})
+            elif not walked:
+                closed.append(sl.why(at, e, gates))
+            start, at = e["to"], to
+        if free and sl and not sl.ends(at, start):
+            closed.append(sl.why(at, sl.last(start), gates))
         return {"no_path": True, "closed": closed,
                 "reason": "closed by: " + "; ".join(f"{c['gate']} at {c['map']} {tuple(c['at'])} ({c['why']})"
                                                     for c in closed)}
@@ -724,11 +750,204 @@ def _template_objs(s, world) -> list[Obj]:
             for t in world.map.objects if not (t.flag_id and s.flag(t.flag_id))]
 
 
+class Slides:
+    """Which legs of a plan walk_to can walk inside the maps that hold ice: its own planner (plan_path: a press slides him
+    on), from the tile the leg before lands on. The stored graph's regions take ice as plain floor. A place is (map key,
+    tile, elevation, on the room in memory), None on a map without ice or where the landing tile is not known (a story
+    script, a field move onto water, a ride): the legs from there are judged once he stands there.
+    shortcut: the way over a retiled gate or a Mach Bike dash on ice is not judged; add it if a ROM has one."""
+
+    UNJUDGED = ("surf", "waterfall", "dive", "current", "mach", "retiled")
+
+    def __init__(self, ex, s, world):
+        self.ex, self.s, self.world = ex, s, world
+        self.goal: tuple | None = None      # (map key, tile) the trip ends on; None: anywhere on the target map
+        self.key = f"{s.map_group}.{s.map_num}"
+        self.here = (self.key, (s.x, s.y), s.elevation, True) if _has_ice(world) else None
+        self.rooms: dict = {}
+        self.legs: dict = {}
+
+    def icy(self, at, edges) -> bool:
+        """A way from `at` over `edges` stands on a map with ice."""
+        return at is not None or any(self.ex._ice_map(e["to"].split(":")[0]) for e in edges)
+
+    def room(self, key: str, live: bool) -> tuple:
+        """(World, objects): the room in memory, or the ROM's layout with the objects the flags show now."""
+        if (key, live) not in self.rooms:
+            w = self.world if live else self.ex._map_world(key)
+            self.rooms[key, live] = w, (self.ex._known_objects(w, self.s) if live else _template_objs(self.s, w))
+        return self.rooms[key, live]
+
+    def walk(self, at, tile, swim: bool, objs=None):
+        """The place walk_to(tile) from `at` ends on, or None. A way over a warp that takes him is no way."""
+        key, start, elev, live = at
+        w, known = self.room(key, live)
+        crossed: list = []
+        if plan_path(w, start, elev, tile, known if objs is None else objs, swim=swim, crossed=crossed) is None:
+            return None
+        taken = {(x.x, x.y) for x in warps(w) if B.arrow_warp_dir(w.behavior(x.x, x.y)) is None}
+        if any(c[:2] in taken for c in crossed[:-1]):
+            return None
+        el = w.tile(*tile)[2]
+        return key, tile, el if el != 15 else crossed[-1][2] if crossed else elev, live
+
+    def arrive(self, e: dict):
+        """The place a warp or connection edge lands on."""
+        if not self.ex._ice_map(e["to"].split(":")[0]):
+            return None
+        got = self.ex._arrival(self.room(e["map"], e["map"] == self.key)[0], e, tuple(e["at"]))
+        if not isinstance(got, tuple):
+            return None
+        key, w, tile = got
+        el = w.tile(*tile)[2]
+        return key, tile, 0 if el == 15 else el, False
+
+    def leg(self, at, e: dict) -> tuple[bool, tuple | None]:
+        """(a walk crosses edge `e` from `at`, the place after it)."""
+        k = (at, e["from"], e["to"], e["kind"], e["gate"], tuple(e["at"]))
+        if k not in self.legs:
+            end = None if at is None or e["gate"] in self.UNJUDGED or is_ride(e) else self._end(at, e)
+            ok = end is not None or at is None or e["gate"] in self.UNJUDGED or is_ride(e)
+            self.legs[k] = ok, self.arrive(e) if e["kind"] in ("warp", "connection") else \
+                end if e["kind"] == "gate" else None
+        return self.legs[k]
+
+    def _end(self, at, e):
+        """Where the walks of _do_edge over `e` end: at its tile, then past the gate; None when one of them has no way."""
+        swim = self.ex._nav().nodes[e["from"]]["kind"] == "water"
+        if e["gate"] == "prompt_door":
+            return next((p for t in self.ex._door_fronts(e) if (p := self.walk(at, t, swim))), None)
+        objs = self._open(at, e)
+        if e["gate"] != "ledge":
+            at = self.walk(at, tuple(e["at"]), swim, objs)
+        if e["kind"] != "gate" or at is None:
+            return at
+        return next((p for t in self.ex._far_side(e) if (p := self.walk(at, t, swim, objs))), None)
+
+    def _open(self, at, e) -> list:
+        """The room's objects without the gate's own: gone once it is open."""
+        w, known = self.room(at[0], at[3])
+        flags = {int(g.split(":")[1]) for g in (str(e["gate"]), *e.get("also", ())) if g.startswith(("flag_clear:", "item_ball:"))}
+        own = {o.local_id for o in w.map.objects if o.flag_id in flags or [o.x, o.y] == e.get("obstacle")}
+        return [o for o in known if o.local_id not in own]
+
+    def _stuck(self, at, e) -> tuple[tuple, tuple]:
+        """(place, tile) of the walk of _end that has no way: to the edge's tile, or on from there past the gate."""
+        tile = tuple(e["at"])
+        if e["gate"] == "prompt_door":
+            return at, next(iter(self.ex._door_fronts(e)), tile)
+        if e["kind"] == "gate" and (far := self.ex._far_side(e)):
+            on = at if e["gate"] == "ledge" else self.walk(at, tile, self.ex._nav().nodes[e["from"]]["kind"] == "water",
+                                                           self._open(at, e))
+            if on is not None:
+                return on, far[0]
+        return at, tile
+
+    def last(self, node: str) -> dict:
+        """The walk to the goal tile, as an edge."""
+        return {"from": node, "to": node, "kind": "tile", "gate": None, "map": self.goal[0], "at": list(self.goal[1])}
+
+    def passes(self, at, e, loose: int = 0) -> tuple[bool, tuple | None]:
+        """leg, also through one that has no way: 1, when objects are why (_objects); 2, any."""
+        ok, to = self.leg(at, e)
+        return ok or loose == 2 or (loose == 1 and any(self._objects(at, e))), to
+
+    def ends(self, at, node: str, loose: int = 0) -> bool:
+        """The goal tile, if one is named, is walked to from `at`."""
+        return self.goal is None or at is None or self.passes(at, self.last(node), loose)[0]
+
+    def _objects(self, at, e) -> tuple[list, list]:
+        """(the never-moving objects in the way of the walk that has no way (_stuck), the ones a flag hides now that a slide
+        there needs to stop against): template objects, both empty when no object is why."""
+        k = ("objects", at, e["to"], e["kind"], e["gate"], tuple(e["at"]))
+        if k not in self.legs:
+            (w, _), known = self.room(at[0], at[3]), self._open(at, e)
+            at, tile = self._stuck(at, e)
+            by_id = {o.local_id: o for o in w.map.objects}
+            swim, crossed = self.ex._nav().nodes[e["from"]]["kind"] == "water", []
+            still = still_objects(w, known)
+            if plan_path(w, at[1], at[2], tile, [], swim=swim, crossed=crossed) is not None:
+                on = {c[:2] for c in crossed}
+                self.legs[k] = [by_id[i] for t, i in still.items() if t in on], []
+            else:
+                gone = hidden_objects(w, self.s)
+                way = lambda more: self.walk(at, tile, swim, [*known, *more])     # noqa: E731
+                need = [o for o in gone if way([x for x in gone if x is not o]) is None] if gone and way(gone) else []
+                self.legs[k] = [], [by_id[o.local_id] for o in need or gone] if gone and way(gone) else []
+        return self.legs[k]
+
+    def why(self, at, e, gates) -> dict:
+        """The `closed` entry of a leg with no way: the object in it (gate as the graph names it), else the ice."""
+        k = ("why", at, e["to"], e["kind"], e["gate"], tuple(e["at"]))
+        if k not in self.legs:
+            self.legs[k] = self._why(at, e, gates)
+        return self.legs[k]
+
+    def _why(self, at, e, gates) -> dict:
+        from pipeline.exec.executor import _why_unreachable
+
+        block, need = self._objects(at, e)
+        known = self._open(at, e)
+        nav, ((key, start, elev, live), tile) = self.ex._nav(), self._stuck(at, e)
+        w = self.room(key, live)[0]
+        way = f"on the way from {start} to {tile}"
+        if block:
+            o = block[0]
+            here = next((list(t) for t, i in still_objects(w, known).items() if i == o.local_id), [o.x, o.y])
+            if nav.obstacles.get(o.script) == "strength":
+                gate, why = "strength", CLOSED_ALWAYS["strength"]
+            elif nav.obstacles.get(o.script):
+                gate, why = nav.obstacles[o.script], f"{OBSTACLE_KIND[nav.obstacles[o.script]]} (object local id {o.local_id})"
+            elif o.flag_id:
+                gate, why = f"flag_clear:{o.flag_id}", gates._flag_why(o.flag_id, {"map": key, "at": here})
+            else:
+                gate, why = "object", f"object local id {o.local_id}, which never moves, stands there"
+            far = "" if not live or in_window(start, *here) else ("; that is its place in the ROM, too far off to be seen now: "
+                                                                  "walk nearer to check")
+            return {"gate": gate, "map": key, "at": here, "why": f"{why}; it stands {way}{far}"}
+        if need:
+            pushed = {o.graphics_id: m for m in {f.split(":")[0] for f, es in nav.out.items() if any(
+                          x["kind"] == "warp" and x["to"].split(":")[0] == key for x in es)}
+                      for o in self.ex._map_world(m).map.objects if nav.obstacles.get(o.script) == "strength"}
+            boulder = next((pushed[o.graphics_id] for o in need if o.graphics_id in pushed), None)
+            why = ("no slide stops there without " + ", ".join(
+                f"object local id {o.local_id} at ({o.x},{o.y}) (hidden now: story flag {o.flag_id} is set)" for o in need)
+                + (f", which looks like the Strength boulders of map {boulder}, whose warps lead here" if boulder else ""))
+            return {"gate": "ice", "map": key, "at": list(tile), "why": f"{why}; {way}"}
+        swim, over = nav.nodes[e["from"]]["kind"] == "water", []
+        if plan_path(w, start, elev, tile, known, swim=swim, crossed=over) is not None:     # walk() took it for no way
+            on = next(c[:2] for c in over if c[:2] in {(x.x, x.y) for x in warps(w)} and B.arrow_warp_dir(w.behavior(*c[:2])) is None)
+            return {"gate": "warp", "map": key, "at": list(on),
+                    "why": f"every way there goes over the warp at {on}, which takes you off it; {way}"}
+        level = w.tile(*tile)[2]
+        if e["kind"] == "gate" and elev and level not in (0, 15, elev):
+            return {"gate": "elevation", "map": key, "at": list(tile),
+                    "why": f"past the gate {tile} lies at elevation {level}, you come at {elev}, and no way found joins them; {way}"}
+        why = _why_unreachable(w, tile, swim,
+                               e["kind"] != "tile" or tile in {(x.x, x.y) for x in warps(w)},
+                               start=start, start_elev=elev, objects=known)
+        up = plan_path(w, start, elev, tile, [], swim=swim, climb=True)
+        return {"gate": "bike" if up is not None else "ice", "map": key, "at": list(tile), "why": f"{why}; {way}"}
+
+    def off_floor(self, at, node: str, gates) -> dict | None:
+        """The `closed` entry of a goal tile on the player's own map that no edge of the graph leads to, when an object or
+        a tile only a bike crosses is why; None: walls (or not judged)."""
+        if at is None or self.goal is None or self.goal[0] != at[0] or self.ends(at, node):
+            return None
+        c = self.why(at, self.last(node), gates)
+        return c if c["gate"] == "bike" or any(self._objects(at, self.last(node))) else None
+
+
+def _has_ice(world) -> bool:
+    return any(world.map.behavior(m) == B.MB_ICE for m in {v & 0x3FF for v in world.grid})
+
+
 class TravelMixin:
     """Expects Executor's client, profile, rom, world_cache, walk_to, interact, choose, _state and _item_table (ItemsMixin)."""
 
     _travel_nav: Nav | None = None
     _region_cache: dict | None = None
+    _ice_maps: dict | None = None
     _map_infos: list | None = None
     _layout_table: int | None = None
 
@@ -842,6 +1061,32 @@ class TravelMixin:
         w.map_group, w.map_num = map(int, key.split("."))      # its own map: its step triggers are looked up by it
         return w
 
+    def _ice_map(self, key: str) -> bool:
+        """The ROM's layout of map `key` holds ice, looked at once."""
+        if self._ice_maps is None:
+            self._ice_maps = {}
+        if key not in self._ice_maps:
+            try:
+                self._ice_maps[key] = _has_ice(self._map_world(key))
+            except Exception:  # noqa: BLE001 - no ROM map data: planned as floor, as the graph has it
+                self._ice_maps[key] = False
+        return self._ice_maps[key]
+
+    def _known_objects(self, world, s) -> list[Obj]:
+        """known_objects, where one too far away to be loaded counts as loaded (a sure wall) unless it may stand elsewhere:
+        a script of its map moves it (graph notes, or no notes), or it is a trainer not known to be unbeaten, who may have
+        walked up to the player and stays there until the map reloads. plan_path passes those when no other way is left."""
+        known = known_objects(world, s)
+        if all(o.loaded for o in known):
+            return known
+        try:
+            moved = {*self._nav().graph.notes["objects moved by scripts"].get(f"{s.map_group}.{s.map_num}", ()),
+                     *(t.local_id for t in world.map.objects if t.trainer_type and t.trainer_range
+                       and ((tid := self._trainer_id(t.script)) is None or s.trainer_beaten(tid) is not False))}
+        except Exception:  # noqa: BLE001 - no world graph: any of them may have moved
+            return known
+        return [o if o.loaded or o.local_id in moved else replace(o, loaded=True) for o in known]
+
     def _regions(self, key: str):
         """(label {(x, y): region idx}, node id fn) of a map, from the ROM grid, cached."""
         if self._region_cache is None:
@@ -889,14 +1134,16 @@ class TravelMixin:
         try:        # the player's map as it is now: a warp event no step takes yet (a door a script places later) is shut
             world = self.world_cache.get(self.client, self.profile, self.rom, state)
             live = (f"{state.map_group}.{state.map_num}", {(w.x, w.y) for w in warps(world)})
+            slides = Slides(self, state, world)
         except Exception:  # noqa: BLE001 - no live grid: the graph's warps as stored
-            live = None
+            live = slides = None
         return GateView(badges, hm, lambda n: state.flag(n) if read > n // 8 else None, self._nav().flag_setters, keys,
                         {it["id"]: it["name"] for it in items.values() if "id" in it and it.get("name")}, unread,
                         var=map_var(state), hm_badges=hm_badges, rule=rule,
                         rules=field_moves(self.profile).get("rules") or {}, party_knows=knows,
                         party_can=can,
-                        trainer_beaten=state.trainer_beaten, trainer_name=self._trainer_where, live_warps=live)
+                        trainer_beaten=state.trainer_beaten, trainer_name=self._trainer_where, live_warps=live,
+                        slides=slides)
 
     def _trainer_where(self, tid: int) -> str:
         """Trainer `tid` in words: class and name (trainers.json), its id, and the tile of the object whose
@@ -1038,14 +1285,14 @@ class TravelMixin:
         for n in nav.by_map.get(key, ()):
             for e in nav.out.get(n, ()):
                 if e["kind"] == "warp" and tuple(e["at"]) not in ways:
-                    ways[tuple(e["at"])] = (e, nav.plan(e["to"], goal_nodes, gates))
+                    ways[tuple(e["at"])] = (e, nav.plan(e["to"], goal_nodes, gates, after=e))
         best, tried, shut = None, [], None
         joined = self._live_nodes(s, world) or ()
         shut_cells = self._closed_cells(nav, s, world)     # the stored graph's closed story gates stay closed here
         for at, (e, plan) in sorted(ways.items(), key=lambda w: abs(w[0][0] - s.x) + abs(w[0][1] - s.y)):
             if plan.get("no_path") and (gates_known or shut is not None or not plan["closed"]):
                 continue
-            path = plan_path(world, (s.x, s.y), s.elevation, at, known_objects(world, s), swim=nav.nodes[e["from"]]["kind"] == "water",
+            path = plan_path(world, (s.x, s.y), s.elevation, at, self._known_objects(world, s), swim=nav.nodes[e["from"]]["kind"] == "water",
                              blocked_edges=shut_cells)
             if path is None:
                 if not plan.get("no_path"):
@@ -1064,8 +1311,9 @@ class TravelMixin:
         from pipeline.exec.executor import _path_runs
         if not tiles:
             return []
-        still = still_objects(world, s.objects)
-        moving = [o for o in known_objects(world, s) if (o.x, o.y) not in still]
+        known = self._known_objects(world, s)
+        still = still_objects(world, known)
+        moving = [o for o in known if (o.x, o.y) not in still]
         swim = here is not None and nav.nodes[here]["kind"] == "water"
         for at in tiles:
             path = plan_path(world, (s.x, s.y), s.elevation, tuple(at), moving, swim=swim,
@@ -1231,7 +1479,7 @@ class TravelMixin:
             if r["reason"] in ("prompt_door", "door_locked", "no_door_front", "door_ahead"):     # calling again would ask again
                 return res(r["status"], r["reason"], self._state(), r.get("hint"), **extra,
                            **({"door": r["door"]} if r.get("door") else {}),
-                           **({"resume": f"choose(0) (YES) to go through, then {again}"}
+                           **({"resume": f"choose(0) (YES), then {again}"}
                               if r["reason"] == "prompt_door" else {}))
             if r["status"] == "interrupted" and r["reason"] in ("map_changed", "carried"):   # plan on from there
                 return None
@@ -1265,6 +1513,8 @@ class TravelMixin:
         for _ in range(max_legs + 1):
             observe_route(s)
             gates = self._gate_view(s)      # flags, bag and the variables as this map's scripts left them
+            if tile is not None and gates.slides:
+                gates.slides.goal = (*tgt["maps"], tile)
             here = self._locate(s, world)
             live = None
             if here is None:
@@ -1283,7 +1533,11 @@ class TravelMixin:
                 if same and here is not None and here not in goal_nodes:   # the stored graph's way (a door, a gate) goes first
                     p = nav.plan(here, goal_nodes, gates)
                     same = bool(p.get("no_path")) and not p["closed"]
-            if same or here in goal_nodes or (tile is None and reached(s)):
+            direct = same or here in goal_nodes
+            if tile is not None and here is not None and reached(s) and gates.slides and gates.slides.here:
+                # on ice the slides say it, not the regions: one no slide gets to is planned as any trip, out and back in
+                direct = gates.slides.ends(gates.slides.here, here)
+            if direct or (tile is None and reached(s)):
                 if tile is not None and (s.x, s.y) != tile:
                     swim = here is not None and nav.nodes[here]["kind"] == "water"
                     r = self.walk_to(*tile, avoid_grass=avoid_grass, swim=swim,
@@ -1508,13 +1762,11 @@ class TravelMixin:
             if e is None or e["map"] != here_key:
                 return True
             tiles = [tuple(e["at"])]
-            if e["gate"] == "prompt_door":      # walked to a tile in front of the door, never onto it (_prompt_door)
-                label, node_id = self._regions(e["map"])
-                tiles = [t for dx, dy in DELTA.values() if e["from"] in map(node_id, regions_of(
-                         label, (t := (e["at"][0] - dx, e["at"][1] - dy))))]
+            if e["gate"] == "prompt_door":
+                tiles = self._door_fronts(e)
             elif e["gate"] == "retiled":        # walked straight across (_do_edge)
                 tiles = self._far_side(e)
-            return any(t == (s.x, s.y) or plan_path(world, (s.x, s.y), s.elevation, t, known_objects(world, s),
+            return any(t == (s.x, s.y) or plan_path(world, (s.x, s.y), s.elevation, t, self._known_objects(world, s),
                                                     swim=nav.nodes[e["from"]]["kind"] == "water") is not None
                        for t in tiles)
         # the walk to each plan's first edge is counted in steps on the live grid, so any node of the live region can start it
@@ -1525,7 +1777,7 @@ class TravelMixin:
         plans = (plans_from([here]) if here is not None else []) or plans_from(sorted(self._live_nodes(s, world) or ()))
         out = []
         for _, k, edges in plans[:limit]:
-            key, w, pos, elev, objs = f"{s.map_group}.{s.map_num}", world, (s.x, s.y), s.elevation, known_objects(world, s)
+            key, w, pos, elev, objs = f"{s.map_group}.{s.map_num}", world, (s.x, s.y), s.elevation, self._known_objects(world, s)
             steps, seen, two = 0, {}, False
             for e in edges:
                 at = tuple(e["at"])
@@ -1568,6 +1820,12 @@ class TravelMixin:
             out.append({"map": k, "steps": steps, "trainers_on_path": list(seen.values()),
                         **({"two_trainers": True} if two else {})})     # a tile two trainers see: walk_to stops without fight_trainers
         return out
+
+    def _door_fronts(self, edge) -> list[tuple[int, int]]:
+        """The tiles in front of a prompt door: it is walked to, never onto (_prompt_door)."""
+        label, node_id = self._regions(edge["map"])
+        return [t for dx, dy in DELTA.values() if edge["from"] in map(node_id, regions_of(
+                label, (t := (edge["at"][0] - dx, edge["at"][1] - dy))))]
 
     def _arrival(self, world, edge, at):
         """(map key, World, tile) where a warp or connection edge lands; None for a step inside the map or unknown."""
@@ -1721,7 +1979,7 @@ class TravelMixin:
             return {"status": "failed", "reason": "no_door_front", "steps": 0,
                     "hint": f"no walkable tile in front of {where}"}
         # the fronts come from the ROM layout: a script may have walled one off in the room in memory
-        live = [f for f in fronts if (s.x, s.y) == f[1] or plan_path(world, (s.x, s.y), s.elevation, f[1], known_objects(world, s)) is not None]
+        live = [f for f in fronts if (s.x, s.y) == f[1] or plan_path(world, (s.x, s.y), s.elevation, f[1], self._known_objects(world, s)) is not None]
         if not live:
             return {"status": "failed", "reason": "no_door_front", "steps": 0,
                     "hint": f"no tile in front of {where} ({', '.join(str(f) for _, f in fronts)}) is reachable on the live grid"}
@@ -1755,8 +2013,9 @@ class TravelMixin:
                             f"walk_to{at} to go through"}
         if r["reason"] == "choice_prompt":
             return {"status": "interrupted", "reason": "prompt_door", "steps": steps, "door": door,
-                    "hint": f"{where} asks: {text!r}. This yes/no is the door's own question: choose(0) (YES) to go "
-                            "through (choose(1), NO, to stay), then call travel_to again"}
+                    "hint": f"{where} asks: {text!r}. This yes/no is the door's own question, and the graph has its "
+                            f"warp leading to map {edge['to'].split(':')[0]}: choose(0) (YES) to go there (choose(1), "
+                            "NO, to stay), then call travel_to again with the same target"}   # said_for renames this
         if r["status"] != "done":
             r["steps"] = steps
             return r

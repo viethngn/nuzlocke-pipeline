@@ -372,6 +372,60 @@ def test_rain_with_real_calc():
     assert wet["mine"][0]["maxPct"] > dry["mine"][0]["maxPct"] * 1.3
 
 
+def test_gastro_acid_with_real_calc():
+    """A suppressed ability gives the numbers of a Pokemon with none, never the species' own (Torchic's, Fakemon's)."""
+    import shutil
+    from pipeline.calc.service import CALC_DIR
+    if shutil.which("node") is None or not (CALC_DIR / "node_modules").is_dir():
+        pytest.skip("node/calc not installed")
+    svc = CalcService()
+
+    def top(move, me, foe):
+        r = battle_preview(state(bmon(3, moves=(move,), **me), bmon(3, moves=(1,), **foe)), T, svc)["mine"][0]
+        assert "error" not in r and "ability_unmodelled" not in r
+        return r["maxPct"], r.get("no_effect")
+    none, off = {"ability": "Ball Fetch"}, {"gastro_acid": True}
+    try:
+        tackle, quake = top(1, none, none)[0], top(8, none, none)[0]
+        huge, coat = {"ability": "Huge Power"}, {"ability": "Fur Coat"}
+        assert top(1, huge, none)[0] > 1.7 * tackle and top(1, {**huge, **off}, none)[0] == tackle
+        assert top(1, none, coat)[0] < 0.6 * tackle and top(1, none, {**coat, **off})[0] == tackle
+        lev = {"ability": "Levitate"}
+        assert top(8, none, lev) == (0, "ability: Levitate") and top(8, none, {**lev, **off}) == (quake, None)
+        assert top(1, {**huge, **off}, {**coat, **off})[0] == tackle
+        # Mold Breaker's own Gastro Acid gives the target's ability back
+        breaker = {"ability": "Mold Breaker"}
+        assert top(8, breaker, lev)[0] == quake and top(8, {**breaker, **off}, lev)[0] == 0
+        # a species whose own first ability the calc would fill in: Bronzor's Levitate
+        SPECIES[905] = Species(905, "Bronzor", SPECIES[3].base, (NORMAL, NORMAL), (0, 0, 0), 45)
+        foe = bmon(905, moves=(1,), ability="Levitate", gastro_acid=True)
+        assert battle_preview(state(bmon(3, moves=(8,), **none), foe), T, svc)["mine"][0]["maxPct"] == quake
+        foe = bmon(905, moves=(1,), ability="Levitate", smack_down=True)
+        r = battle_preview(state(bmon(3, moves=(8,), **none), foe), T, svc)["mine"][0]
+        assert r["maxPct"] == quake and "grounded" in r
+    finally:
+        SPECIES.pop(905, None)
+        svc.close()
+
+
+@pytest.mark.parametrize("shield", [None, "Ability Shield"])
+def test_an_ability_shield_keeps_shell_armor_from_a_sure_no_crit_row(shield):
+    foe = bmon(3, moves=(1,), ability="Shell Armor", item=shield)
+    r = battle_preview(state(bmon(1, moves=(1,), ability="Mold Breaker"), foe), T, FakeCalc())["mine"][0]
+    assert (r["crit_chance"] == 0) is (r["critMaxPct"] == r["maxPct"]) is bool(shield)
+
+
+@pytest.mark.parametrize("ability", ["Contrary", "Simple", "Color Change", "Ripen"])
+def test_item_notes_leave_out_an_ability_under_gastro_acid(ability):
+    def notes(**v):
+        foe = bmon(2, moves=(1,), ability=ability, item="Oran Berry", **v)
+        p = battle_preview(state(bmon(1), foe), _BerryTables(), FakeCalc())
+        assert p["facts"]["foe"]["ability"] == ability
+        return " ".join(p["item_notes"]["foe"])
+    plain = "Oran Berry: heals 10 HP when its holder falls to half HP or less"
+    assert ability in notes() and notes(gastro_acid=True) == plain
+
+
 def test_crit_worst_case_row():
     p = battle_preview(state(bmon(1, moves=(2, 4)), bmon(3, moves=(1,), ability="")), T, FakeCalc())
     r = p["mine"][0]

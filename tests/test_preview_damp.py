@@ -239,6 +239,32 @@ def test_a_switch_in_counts_only_a_damp_that_stays(damp, fmt, stops):
     assert stopped(r) is stops and ("Explosion can KO Tide" in w) is not stops
 
 
+@pytest.mark.parametrize("left, right, foe, stops", [
+    ({}, {}, {}, True),                                                             # either way one stays
+    ({"hp": 0}, {}, {}, False),                                                     # the living one may leave
+    ({}, {"volatile": {"gastro_acid": True}}, {}, False),
+    ({}, {}, {"ability": "Mold Breaker"}, False),
+    ({"item": "Ability Shield"}, {}, {"ability": "Mold Breaker"}, False),           # the shield may be the one to leave
+    ({}, {"item": "Ability Shield"}, {"ability": "Mold Breaker"}, False),
+    ({"item": "Ability Shield"}, {"item": "Ability Shield"}, {"ability": "Mold Breaker"}, True),
+    ({}, {}, {"ability": "Mold Breaker", "volatile": {"gastro_acid": True}}, True),
+    ({"item": "Ability Shield"}, {}, {}, True),
+    ({"item": "Ability Shield"}, {}, {"ability": ""}, False),
+])
+def test_a_switch_in_beside_two_damp_holders_of_ours(left, right, foe, stops):
+    r, w = bench_boom(boom_field({"left", "right"}, left=left, right=right, foe_left=foe))
+    assert stopped(r) is stops and ("Explosion can KO Tide" in w) is not stops
+    if stops:
+        assert "whichever of yours stays" in r["fails"]
+
+
+def test_two_damp_holders_beside_a_partner_count_the_partners_only():
+    r, _ = bench_boom(boom_field({"left", "right"}, fmt="partner"))
+    assert stopped(r) and "whichever" not in r["fails"]
+    r, _ = bench_boom(boom_field({"left", "right"}, fmt="partner", right={"volatile": {"gastro_acid": True}}))
+    assert not stopped(r)
+
+
 def test_a_singles_switch_in_with_damp():
     m = td._party(2, "Tide")
     m.ability_slot = 2

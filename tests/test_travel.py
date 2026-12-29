@@ -981,14 +981,13 @@ def test_a_prompt_door_is_open_by_the_checks_it_can_read_and_tried_on_a_variable
     assert not GateView().check(edge("8.1:0", "8.1:1", "script_warp", "story"))[0]
 
 
-def _door_sim(text, prompt):
-    g = Graph(nodes=[node("8.1", 0), node("8.1", 1)],
-              edges=[{**edge("8.1:0", "8.1:1", "script_warp", "prompt_door", at=(1, 0)),
-                      "needs": [{"var": 0x4085, "op": ">=", "value": 6}]}])
+def _door_sim(text, prompt, to="8.1", needs=({"var": 0x4085, "op": ">=", "value": 6},)):
+    g = Graph(nodes=[node("8.1", 0), node(to, 1)],
+              edges=[{**edge("8.1:0", f"{to}:1", "script_warp", "prompt_door", at=(1, 0)), "needs": list(needs)}])
     sim = Sim(pos=(3, 3), key="8.1")
     sim._travel_nav = Nav(g)
     labels = {(1, 1): 0, (1, 2): 0, (3, 3): 0, (5, 5): 1}
-    sim._regions = lambda key: (labels, lambda i: f"8.1:{i}")
+    sim._regions = lambda key: (labels, lambda i: f"{key}:{i}")
     sim.world = flat_world(8, 8)
     sim.dialog = (text, prompt)
     return sim
@@ -1009,6 +1008,16 @@ def test_a_prompt_door_that_says_it_is_locked_fails_and_names_what_opens_it():
     r = sim.travel_to([8, 1, 5, 5], try_doors=True)
     assert (r["status"], r["reason"]) == ("failed", "door_locked") and "resume" not in r
     assert "locked right now" in r["hint"] and "0x4085 >= 6" in r["hint"]
+
+
+@pytest.mark.parametrize("to", ["8.2", "8.1"])     # another map; a sign that sends you back into the same one
+def test_a_prompt_doors_stop_quotes_the_question_and_names_where_its_warp_leads(to):
+    r = _door_sim("Go back to the entrance?", True, to=to).travel_to([int(v) for v in to.split(".")] + [5, 5],
+                                                                    try_doors=True)
+    assert r["reason"] == "prompt_door", r
+    assert "'Go back to the entrance?'" in r["hint"] and f"warp leading to map {to}:" in r["hint"]
+    assert "choose(0) (YES) to go there" in r["hint"] and "call travel_to again with the same target" in r["hint"]
+    assert r["resume"] == "choose(0) (YES), then call travel_to again with the same target and try_doors=True"
 
 
 def test_a_field_move_faces_the_obstacles_own_cell_named_by_the_graph():

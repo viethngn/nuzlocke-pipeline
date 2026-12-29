@@ -12,7 +12,7 @@ from __future__ import annotations
 import math
 
 from pipeline.battle.condition_rules import ground_changes
-from pipeline.battle.mechanics import MINIMIZE_MOVES, _n, norm_move
+from pipeline.battle.mechanics import MINIMIZE_MOVES, _ab, _n, norm_move
 from pipeline.calc.service import CalcError
 from pipeline.rom.tables import type_name
 
@@ -47,7 +47,7 @@ def ability_specs(specs: dict, mons: dict, allies: dict, cond, tables) -> None:
     RAM abilities and the hit memory. Unsure (memory missing, target unknown): a foe's boost is on, ours off."""
     turn = getattr(cond, "turn", 1) or 1
     for side, other in (("you", "foe"), ("foe", "you")):
-        spec, ab, foe = specs[side], _n(mons[side].ability or ""), side == "foe"
+        spec, ab, foe = specs[side], _ab(mons[side]), side == "foe"
         b, tb = _mem(cond, mons[side]), _mem(cond, mons[other])
         known = b is not None and b["since"] is not None
         on = unsure = False
@@ -65,7 +65,7 @@ def ability_specs(specs: dict, mons: dict, allies: dict, cond, tables) -> None:
         elif ab == "supremeoverlord":
             unsure = not known
         elif ab in ("plus", "minus"):
-            on = _n(getattr(allies.get(side), "ability", "") or "") in ("plus", "minus")
+            on = _ab(allies.get(side)) in ("plus", "minus")
         if unsure and not foe:     # our hit may be lowered here: a number against us built from it must not trust it
             spec["_lowered"] = ab
         if on:
@@ -114,10 +114,10 @@ def calc_field(f: dict | None, attacker_side: str, cond=None, mons: dict | None 
            "defenderSide": dict(side.get(other) or {})}
     aa, da = (allies or {}).get(attacker_side), (allies or {}).get(other)
     for key, m, table in (("attackerSide", aa, ALLY_ATTACK), ("defenderSide", da, ALLY_DEFENSE)):
-        if m is not None and (flag := table.get(_n(m.ability or ""))):
+        if m is not None and (flag := table.get(_ab(m))):
             out[key][flag] = True
     for m in (aa, da):
-        if m is not None and (flag := FIELD_ABILITIES.get(_n(m.ability or ""))):
+        if m is not None and (flag := FIELD_ABILITIES.get(_ab(m))):
             out[flag] = True
     # a partner's Helping Hand is chosen this turn, never sure: the foe's is assumed, ours is not
     if attacker_side == "foe" and aa is not None and any(_n(mv["name"]) == "helpinghand" for mv in aa.moves):
@@ -172,7 +172,7 @@ def other_chain(attacker, target, effect: str | None) -> bool:
     bound: the attacker holds an item or its item reads empty (unread), its ability is unread or in
     OTHER_CHAIN_ABILITIES, the target's is unread or in OTHER_CHAIN_DEFENDER_ABILITIES, the move's effect is in
     OTHER_CHAIN_EFFECTS, or the target is in Glaive Rush."""
-    ab, tab = (_n(getattr(m, "ability", "") or "") for m in (attacker, target))
+    ab, tab = (_ab(m) for m in (attacker, target))
     return (getattr(attacker, "item", None) is not None or not ab or ab in OTHER_CHAIN_ABILITIES
             or not tab or tab in OTHER_CHAIN_DEFENDER_ABILITIES
             or effect in OTHER_CHAIN_EFFECTS or bool((getattr(target, "volatile", None) or {}).get("glaive_rush")))
@@ -238,7 +238,7 @@ def row_adjust(row: dict, side: str, target, mv: dict, cm: dict, specs: dict, ot
             ov["types"] = ["Normal" if t == "Flying" else t for t in ov.get("types", [])]
             spec["overrides"] = ov
             if _n(spec.get("ability", "")) == "levitate":
-                spec.pop("ability")
+                spec["ability"] = "Ball Fetch"      # left out, the calc would take the species' own Levitate
             if _n(spec.get("item", "")) == "airballoon":
                 spec.pop("item")
             try:

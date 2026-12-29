@@ -2,9 +2,11 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from pipeline.battle.mechanics import (GEN_RULES, run_odds, acc_stage_mult, act_chance, effective_speed,
-                                       hit_chance, rules_for, secondary_summary, stage_mult,
-                                       status_move_check, turn_order)
+from pipeline.battle.condition_rules import end_of_turn
+from pipeline.battle.mechanics import (_CONFUSION, _FLINCH, GEN_RULES, _ab, run_odds, acc_stage_mult, act_chance,
+                                       breaks_abilities, crit_chance, effective_speed, flinch_chance, hit_chance,
+                                       move_priority, norm_move, priority_blocked, rules_for, secondary_summary,
+                                       stage_mult, status_move_check, turn_order)
 from pipeline.battle.conditions import ConditionsTracker
 from pipeline.rom.tables import Move
 
@@ -543,3 +545,124 @@ def test_a_ghosts_curse_costs_it_hp_and_curses_the_target_in_every_generation():
         assert check(ability="Magic Bounce")["works"] is True and "Magic Guard" in check(ability="Magic Guard")["why"]
         plain = check(mon(), substitute=True, cursed=True)           # not a Ghost: on its user, whatever the target has
         assert plain["why"] == "raises: atk +0 -> +1, def +0 -> +1, spe +0 -> -1"
+
+
+# -- Gastro Acid and what ignores an ability ---------------------------------------------------------
+
+SUNSTEEL = "Sunsteel Strike"
+DROP, SLEEP = "EFFECT_ATTACK_DOWN", "EFFECT_SLEEP"
+
+
+def _sec(eff):      # MOVE_EFFECT_NAMES ids
+    return [{"effect": eff, "chance": 30, "self": False}]
+
+
+def _works(u, t, m, field=KNOWN):
+    return status_move_check(u, t, m, field, R9)["works"]
+
+
+# {case: (the target's ability, True while that ability stops the move)}: every place that asks whether it is ignored
+_BROKEN = {
+    "priority": ("Queenly Majesty", lambda u, t, n: bool(priority_blocked(u, mv(n, priority=1), t, KNOWN, R9))),
+    "flinch, Inner Focus": ("Inner Focus", lambda u, t, n: not flinch_chance(u, mv(n, secondary=_sec(_FLINCH)), t)),
+    "flinch, Shield Dust": ("Shield Dust", lambda u, t, n: not flinch_chance(u, mv(n, secondary=_sec(_FLINCH)), t)),
+    "crit": ("Shell Armor", lambda u, t, n: not crit_chance(u, t, mv(n), R9)),
+    "secondary, Shield Dust": ("Shield Dust", lambda u, t, n: not secondary_summary(u, t, mv(n, secondary=_sec(3)), R9)),
+    "secondary, its status": ("Water Veil", lambda u, t, n: not secondary_summary(u, t, mv(n, secondary=_sec(3)), R9)),
+    "secondary, flinch": ("Inner Focus", lambda u, t, n: not secondary_summary(u, t, mv(n, secondary=_sec(_FLINCH)), R9)),
+    "secondary, confusion": ("Own Tempo", lambda u, t, n: not secondary_summary(u, t, mv(n, secondary=_sec(_CONFUSION)), R9)),
+    "status": ("Insomnia", lambda u, t, n: not _works(u, t, mv(n, category="Status", effect=SLEEP))),
+    "status, Leaf Guard": ("Leaf Guard", lambda u, t, n: not _works(u, t, mv(n, category="Status", effect=SLEEP),
+                                                                    {**KNOWN, "weather": "Sun"})),
+    "Magic Bounce": ("Magic Bounce", lambda u, t, n: not _works(u, t, mv(n, category="Status", effect=SLEEP))),
+    "Good as Gold": ("Good as Gold", lambda u, t, n: not _works(u, t, mv(n, category="Status", effect=SLEEP))),
+    "Overcoat": ("Overcoat", lambda u, t, n: not _works(u, t, mv(n, category="Status", effect=SLEEP, flags={"powder"}))),
+    "Soundproof": ("Soundproof", lambda u, t, n: not _works(u, t, mv(n, category="Status", effect=SLEEP, flags={"sound"}))),
+    "confuse": ("Own Tempo", lambda u, t, n: not _works(u, t, mv(n, category="Status", effect="EFFECT_CONFUSE"))),
+    "attract": ("Oblivious", lambda u, t, n: not _works(u, t, mv(n, category="Status", effect="EFFECT_ATTRACT"))),
+    **{f"drop, {a}": (a, lambda u, t, n: not _works(u, t, mv(n, category="Status", effect=DROP)))
+       for a in ("Mirror Armor", "Clear Body", "Hyper Cutter")},
+}
+
+
+@pytest.mark.parametrize("case", _BROKEN)
+def test_what_ignores_an_ability_and_what_gastro_acid_takes(case):
+    ability, stops = _BROKEN[case]
+    M, F = {"gender": "M"}, {"gender": "F"}
+    guard = mon(ability=ability, **F)
+    assert stops(mon(**M), guard, "Tackle") and stops(mon(ability="Pressure", **M), guard, "Tackle")   # unread: it holds
+    for breaker in ("Mold Breaker", "Teravolt", "Turboblaze"):
+        assert not stops(mon(ability=breaker, **M), guard, "Tackle")
+        assert stops(mon(ability=breaker, gastro_acid=True, **M), guard, "Tackle")     # its ability is off
+    assert not stops(mon(**M), guard, SUNSTEEL)
+    assert not stops(mon(ability="Mold Breaker", gastro_acid=True, **M), guard, SUNSTEEL)     # the move's own rule stays
+    assert not stops(mon(ability="Pressure", **M), mon(ability=ability, gastro_acid=True, **F), "Tackle")
+    shielded = mon(ability=ability, item="Ability Shield", **F)
+    assert stops(mon(ability="Mold Breaker", **M), shielded, "Tackle") and stops(mon(**M), shielded, SUNSTEEL)
+    shielded.volatile = {"gastro_acid": True}                                          # no help against Gastro Acid
+    assert not stops(mon(ability="Pressure", **M), shielded, "Tackle")
+
+
+def test_breaks_abilities_tells_an_unread_ability_from_a_suppressed_one():
+    hit = norm_move(mv())
+    assert breaks_abilities(mon(), hit) is None and breaks_abilities(mon(gastro_acid=True), hit) is False
+    assert breaks_abilities(mon(ability="Mold Breaker"), hit) is True
+    assert breaks_abilities(mon(), norm_move(mv("Moongeist Beam"))) is True
+    shield = mon(item="Ability Shield")
+    assert not any(breaks_abilities(u, norm_move(m), shield) is not False
+                   for u in (mon(), mon(ability="Teravolt")) for m in (mv(), mv(SUNSTEEL)))
+    assert breaks_abilities(mon(ability="Teravolt", item="Ability Shield"), hit, mon()) is True      # its own is no help
+    assert _ab(mon()) == "" and _ab(None) == "" and _ab(mon(gastro_acid=True)) == "suppressed"
+
+
+def test_gastro_acid_turns_speed_accuracy_and_crit_abilities_off():
+    off = {"gastro_acid": True}
+    for ability, f in (("Swift Swim", {"weather": "Rain"}), ("Chlorophyll", {"weather": "Sun"}),
+                       ("Surge Surfer", {"terrain": "Electric"})):
+        assert effective_speed(mon(ability=ability), "you", {**KNOWN, **f}, R9) == 200
+        assert effective_speed(mon(ability=ability, **off), "you", {**KNOWN, **f}, R9) == 100
+    assert effective_speed(mon(ability="Quick Feet", status="par", **off), "you", KNOWN, R9) == 50
+    assert effective_speed(mon(ability="Slow Start", **off), "you", KNOWN, R9) == 100
+    growl = mv("Growl", category="Status")
+    assert move_priority(mon(ability="Prankster"), growl, R9) == 1
+    assert move_priority(mon(ability="Prankster", **off), growl, R9) == 0
+    assert turn_order(mon(ability="Stall", **off), mv(), mon(spe=50), mv(), KNOWN, R9)["first"] == "you"
+
+    half = mv(accuracy=50)
+    assert hit_chance(mon(ability="No Guard", **off), mon(ability="No Guard", **off), half, KNOWN, R9) == 0.5
+    assert hit_chance(mon(ability="Compound Eyes", **off), mon(), half, KNOWN, R9) == 0.5
+    sand = {**KNOWN, "weather": "Sandstorm"}
+    assert hit_chance(mon(), mon(ability="Sand Veil", **off), mv(), sand, R9) == 1.0
+    assert hit_chance(mon(), mon(ability="Unaware", **off), mv(accuracy=100), KNOWN, R9) == 1.0
+
+    assert crit_chance(mon(ability="Super Luck", **off), mon(), mv(), R9) == crit_chance(mon(), mon(), mv(), R9)
+    assert crit_chance(mon(ability="Merciless", **off), mon(status="psn"), mv(), R9) < 1
+
+
+def test_gastro_acid_grounds_levitate_and_frees_a_runner():
+    psychic = {**KNOWN, "terrain": "Psychic"}
+    quick = mv("Quick Attack", priority=1)
+    assert priority_blocked(mon(), quick, mon(ability="Levitate"), psychic, R9) is None
+    assert "Psychic Terrain" in priority_blocked(mon(), quick, mon(ability="Levitate", gastro_acid=True), psychic, R9)
+    slow, fast = mon(spe=50), mon(spe=40, ability="Shadow Tag", gastro_acid=True)
+    assert run_odds(slow, fast, 0, R9)["chance"] == 1.0                    # suppressed is known to hold nobody
+    fast.volatile = {}
+    assert run_odds(slow, fast, 0, R9)["chance"] == 0.0
+    fast.ability = ""
+    assert run_odds(slow, fast, 0, R9)["chance"] is None                   # unread is not known
+
+
+def test_gastro_acid_makes_a_setup_move_plain():
+    sd = mv("Swords Dance", category="Status", effect="EFFECT_ATTACK_UP_2")
+    why = lambda **v: status_move_check(mon(ability="Contrary", **v), mon(), sd, KNOWN, R9)["why"]  # noqa: E731
+    assert "+0 -> -2" in why() and "+0 -> +2" in why(gastro_acid=True)
+
+
+def test_gastro_acid_at_the_end_of_the_turn():
+    def left(ability, weather=None, **v):
+        m = mon(ability=ability, hp=50, **v)
+        return end_of_turn("you", m, mon(), None, {"weather": weather}, R9)["hp_after"]
+    assert left("Magic Guard", "sand") == 50 and left("Magic Guard", "sand", gastro_acid=True) == 44
+    assert left("Sand Veil", "sand") == 50 and left("Sand Veil", "sand", gastro_acid=True) == 44
+    assert left("Rain Dish", "rain") == 56 and left("Rain Dish", "rain", gastro_acid=True) == 50
+    assert left("Solar Power", "sun") == 38 and left("Solar Power", "sun", gastro_acid=True) == 50

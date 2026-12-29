@@ -19,7 +19,8 @@ from pipeline.exec.navigator import beaten_unknown
 from pipeline.names import norm_words
 from pipeline.nuzlocke.families import families as build_families
 from pipeline.nuzlocke.ledger import EXEMPT_CATCH, RUN_OVER, UNUSABLE_GIFT
-from pipeline.nuzlocke.rules import LIFTED, NO_TRAINER_ITEMS, Rules, _beat, badge_count, cap_lifted, league_victory
+from pipeline.nuzlocke import rules as _rules
+from pipeline.nuzlocke.rules import LIFTED, NO_TRAINER_ITEMS, Rules, _beat, cap_lifted, league_victory
 from pipeline.nuzlocke.rules import cap_segment, live_segments, segment_index, team_applies, trusted
 from pipeline.nuzlocke.rules import unbeaten_low, unsure_cap
 from pipeline.rom.extract.encounters import real_tables
@@ -229,6 +230,14 @@ def _unknown(kind, query, suggestions) -> dict:
     if isinstance(suggestions, _Ambiguous):
         return {"error": f"{query!r} names more than one {kind}; pass an id", "did_you_mean": suggestions}
     return {"error": f"unknown {kind}: {query!r}", "did_you_mean": suggestions}
+
+
+def badge_count(state, ledger=None) -> int | None:
+    """rules.badge_count for the look tools: None, not 0, while the game reads badges and the log holds none yet (a
+    run started from a save, before an action records them). The read itself is still not trusted (D-133)."""
+    if ledger is not None and ledger.badges == 0 and getattr(state, "badges", None):
+        return None
+    return _rules.badge_count(state, ledger)
 
 
 def _put_cap(out: dict, cap, rules, state, ex, ledger=None) -> None:
@@ -1015,12 +1024,14 @@ def next_boss(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
             ex.segments, ex.bosses, getattr(ledger, "trainer_begun", None))):
         return {"status": "won", "completed": True, "badges": badge_count(None, ledger), "segment": None, "cap": None}
     badges = badge_count(state, ledger)
-    if badges is None and state is not None:      # read, but the badges cannot be: no guess at the boss
+    if badges is None and state is not None:      # no count to go by: no guess at the boss
+        why = ("the game reads badges the run's log has not recorded yet (an action records them)"
+               if getattr(state, "badges", None) else "the badges cannot be read")
+        error = f"{why}, so the next boss is unknown; use boss_info by name"
         if lifted(ex, rules, None, ledger):
             return {"badges": None, "segment": None, "cap": None, "cap_lifted": LIFTED, "unknown": ["badges", "segment"],
-                    "error": "the badges cannot be read, so the next boss is unknown; use boss_info by name"}
-        return {"badges": None, "segment": None, "cap": None, "unknown": ["badges", "segment", "cap"],
-                "error": "the badges cannot be read, so the next boss is unknown; use boss_info by name"}
+                    "error": error}
+        return {"badges": None, "segment": None, "cap": None, "unknown": ["badges", "segment", "cap"], "error": error}
     assumed = badges is None
     n = badges or 0
     segs = live_segments(ex.segments, state, n)

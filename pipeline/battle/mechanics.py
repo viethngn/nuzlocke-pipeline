@@ -380,7 +380,27 @@ def _weather(field) -> str | None:
 
 
 def _ab(mon) -> str:
+    """Its ability in effect: "suppressed" under Gastro Acid (the engine's GetBattlerAbility: none), "" when unread."""
+    if (getattr(mon, "volatile", None) or {}).get("gastro_acid"):
+        return "suppressed"
     return _n(getattr(mon, "ability", ""))
+
+
+_MOLD = {"moldbreaker", "teravolt", "turboblaze"}
+# moves that ignore the target's ability as Mold Breaker does (expansion 1.9.3 ignoresTargetAbility)
+_IGNORES_ABILITY = {"sunsteelstrike", "moongeistbeam", "photongeyser", "searingsunrazesmash",
+                    "menacingmoonrazemaelstrom", "lightthatburnsthesky"}
+
+
+def breaks_abilities(user, mv: dict, target=None) -> bool | None:
+    """True: the hit ignores the target's ability (Mold Breaker, Teravolt, Turboblaze, or a move such as Sunsteel
+    Strike); None: the attacker's ability is unread, so it may. Gastro Acid takes the user's ability, not the move's.
+    False against a `target` that holds an Ability Shield."""
+    if _item(target) == "abilityshield":
+        return False
+    if _n(mv.get("name")) in _IGNORES_ABILITY:
+        return True
+    return _ab(user) in _MOLD if _ab(user) else None
 
 
 def _item(mon) -> str:
@@ -558,7 +578,7 @@ def priority_blocked(user, move, target, field: dict, rules: dict) -> str | None
     if "psychic" in _n((field or {}).get("terrain") or "") and _grounded(target, field):
         return "Psychic Terrain protects a grounded target from priority moves"
     guard = _PRIORITY_GUARD.get(_ab(target))
-    if guard and _ab(user) not in _MOLD:
+    if guard and not breaks_abilities(user, mv, target):
         return f"{guard} blocks priority moves"
     return None
 
@@ -569,12 +589,12 @@ def flinch_chance(user, move, target) -> float:
     in expansion 1.9.3: chance 100, not 0) or under Sheer Force; else 10% from King's Rock / Razor Fang / Stench on a
     damaging move. shortcut: Serene Grace is not applied to King's Rock and Shield Dust does not stop it."""
     mv = norm_move(move)
-    ua, ta = _ab(user), _ab(target)
-    if mv["category"] == "status" or (ta == "innerfocus" and ua not in _MOLD):
+    ua, ta = _ab(user), "" if breaks_abilities(user, mv, target) else _ab(target)
+    if mv["category"] == "status" or ta == "innerfocus":
         return 0.0
     own = [s.get("chance", 0) or 100 for s in mv["secondary"] if s.get("effect") == _FLINCH and not s.get("self")]
     if own:
-        if ua == "sheerforce" or (ta == "shielddust" and ua not in _MOLD) or _item(target) == "covertcloak":
+        if ua == "sheerforce" or ta == "shielddust" or _item(target) == "covertcloak":
             return 0.0
         return min(100, max(own) * (2 if ua == "serenegrace" else 1)) / 100
     if _item(user) in ("kingsrock", "razorfang") or ua == "stench":
@@ -739,7 +759,7 @@ def crit_chance(user, target, move, rules: dict, target_side: dict | None = None
     ignores)."""
     mv = norm_move(move)
     if (target_side or {}).get("lucky_chant") or (
-            _ab(target) in ("battlearmor", "shellarmor") and _ab(user) not in _MOLD):
+            _ab(target) in ("battlearmor", "shellarmor") and not breaks_abilities(user, mv, target)):
         return 0.0
     if "always_crit" in mv["flags"] or (user.volatile or {}).get("laser_focus") or (
             _ab(user) == "merciless" and (target.status or {}).get("name") in ("psn", "tox")):
@@ -834,7 +854,6 @@ def act_chance(mon, rules: dict, move=None, cond=None, side=None) -> dict:
 
 # -- status moves --------------------------------------------------------------------------------
 
-_MOLD = {"moldbreaker", "teravolt", "turboblaze"}
 _STATUS_ABILITIES = {
     "slp": {"insomnia", "vitalspirit", "sweetveil", "comatose", "purifyingsalt", "shieldsdown"},
     "psn": {"immunity", "pastelveil", "comatose", "purifyingsalt", "shieldsdown"},
@@ -845,11 +864,11 @@ _STATUS_ABILITIES = {
 }
 
 
-def _status_block(user, target, kind: str, rules: dict, field: dict | None,
+def _status_block(user, target, kind: str, mv: dict, rules: dict, field: dict | None,
                   target_side: str = "foe") -> tuple[str | None, bool]:
     """(reason the primary status `kind` can't land, uncertain) from types/abilities/field."""
     ab = _ab(target)
-    ignore = _ab(user) in _MOLD
+    ignore = breaks_abilities(user, mv, target)
     types = target.types
     if kind in ("psn", "tox") and ("Poison" in types or "Steel" in types) and _ab(user) != "corrosion":
         return f"{'/'.join(t for t in types if t in ('Poison', 'Steel'))}-type can't be poisoned", False
@@ -894,7 +913,7 @@ def status_move_check(user, target, move, field: dict, rules: dict,
         spec = ("raise", st) if (st := setup_stages(rules.get("gen", 9), user.types).get(mv["effect"])) else \
             ("curse",) if ghost_curse(mv["effect"], user.types) else None
     ab = _ab(target)
-    ignore = _ab(user) in _MOLD
+    ignore = breaks_abilities(user, mv, target)
     f = field or {}
     known = bool(f.get("known"))
     no = lambda why: {"works": False, "why": why}  # noqa: E731
@@ -903,7 +922,7 @@ def status_move_check(user, target, move, field: dict, rules: dict,
         if mv["effect"] == "EFFECT_BELLY_DRUM" and user.hp <= user.max_hp // 2:
             return no("needs more than half its max HP")
         now = {s: _boost(user, s) for s in spec[1]}
-        after = raised(now, mv["effect"], getattr(user, "ability", ""), rules.get("gen", 9))
+        after = raised(now, mv["effect"], _ab(user), rules.get("gen", 9))
         if after == now:
             return no("no stage can change: " + ", ".join(f"{s} {v:+d}" for s, v in now.items()))
         return {"works": True, "why": "raises: " + ", ".join(f"{s} {now[s]:+d} -> {after[s]:+d}" for s in now
@@ -961,7 +980,7 @@ def status_move_check(user, target, move, field: dict, rules: dict,
         cur = (target.status or {}).get("name")
         if cur:
             return no(f"already {_STATUS_WORD.get(cur, cur)}")
-        why, unsure = _status_block(user, target, s, rules, f if f else None, target_side)
+        why, unsure = _status_block(user, target, s, mv, rules, f if f else None, target_side)
         if why:
             return no(why)
         if ab == "synchronize" and s in ("psn", "tox", "brn", "par"):
@@ -1030,8 +1049,8 @@ def secondary_summary(user, target, move, rules: dict, field: dict | None = None
                       user_first: bool | None = None, target_side: str = "foe") -> list[str]:
     """Readable secondary effects, e.g. ["10% burn"], after ability/item/status immunities."""
     mv = norm_move(move)
-    ua, ta = _ab(user), _ab(target)
-    shielded = ta == "shielddust" and ua not in _MOLD or _item(target) == "covertcloak"
+    ua, ta = _ab(user), "" if breaks_abilities(user, mv, target) else _ab(target)
+    shielded = ta == "shielddust" or _item(target) == "covertcloak"
     names, stat_ids = rules.get("effect_names") or (MOVE_EFFECT_NAMES, _STAT_EFFECTS)
     out = []
     for s in mv["secondary"]:
@@ -1043,8 +1062,8 @@ def secondary_summary(user, target, move, rules: dict, field: dict | None = None
             chance = min(100, chance * 2)
         name = names.get(eff) or f"unknown effect {eff}"
         if eff in stat_ids:
-            # the stat changes land on the user for a self effect; Mold Breaker ignores the target's ability
-            ab = ua if s.get("self") else ta if ua not in _MOLD else ""
+            # the stat changes land on the user for a self effect
+            ab = ua if s.get("self") else ta
             if ab == "contrary":
                 name += " (Contrary: lowers it)" if "+" in name else " (Contrary: raises it)"
             elif ab == "simple":
@@ -1061,7 +1080,7 @@ def secondary_summary(user, target, move, rules: dict, field: dict | None = None
         if kind:
             if (target.status or {}).get("name"):
                 continue
-            why, _ = _status_block(user, target, kind, rules, field, target_side)
+            why, _ = _status_block(user, target, kind, mv, rules, field, target_side)
             if why:
                 continue
         elif eff == _CONFUSION:

@@ -184,7 +184,7 @@ def trusted(state, badges: int | None):
     (`badge_count`): a stale read sets every flag (D-133), or the rise is not confirmed yet."""
     b = getattr(state, "badges", None)
     n = b if b is None or isinstance(b, int) else len(b)
-    return None if n is not None and badges is not None and n > badges else state
+    return None if n is not None and (badges is None or n > badges) else state
 
 
 def live_segments(segments: list | None, state, badges: int | None) -> list:

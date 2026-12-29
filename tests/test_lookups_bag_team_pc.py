@@ -94,7 +94,7 @@ def test_team_names_everything_and_marks_dead(ex):
     led.dead[2] = "ev9"
     led.party_mons[2] = {"species": m2.species, "family": None, "nickname": "Squirt", "level": 5,
                          "via": "catch", "area_key": "route-102"}
-    st = NS(party=[m1, m2], badges=[1], map_group=0, map_num=0)
+    st = NS(party=[m1, m2], badges=[], map_group=0, map_num=0)
     out = L.team(ex, led, st, Rules(), tables=Tables())
     a, b = out["party"]
     assert (a["slot"], b["slot"]) == (0, 1) and a["species"] == "Mudkip" and a["nature"] == "Adamant"
@@ -272,7 +272,7 @@ def test_the_partners_rows_carry_no_standing_and_ours_do(ex, fmt):
     for m in party if fmt != "partner" else party[:3]:
         led.apply({"id": f"g{m.personality}", "type": "gift", "data": {"personality": m.personality, "species": m.species}})
     led.dead[2] = led.dead[4] = "e1"
-    st = SimpleNamespace(party=party, badges=[1], map_group=0, map_num=0, battle_format=fmt, party_order="team")
+    st = SimpleNamespace(party=party, badges=[], map_group=0, map_num=0, battle_format=fmt, party_order="team")
     rows, block = L.team(ex, led, st, Rules(), tables=Tables())["party"], L.team_block(ex, st, led)
     n = 3 if fmt == "partner" else 6
     for r, b in zip(rows[:n], block[:n]):

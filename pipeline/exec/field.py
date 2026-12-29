@@ -635,15 +635,21 @@ class FieldMixin(StatusMixin):
         pp_up = any(b > a for m in st.party or [] if hasattr(m, "pp")
                     for a, b in zip(pp.get((m.personality, tuple(m.moves)), ()), m.pp))
         unhurt = st.mode == "overworld" and not hurt(st) and bool(st.party) and all(hasattr(m, "hp") for m in st.party)
+        shorter = lambda st: len(st.party or []) < len(s.party or [])   # noqa: E731
+
+        def visited(reason, st, hint, **extra):
+            """How every done visit to the nurse ends."""
+            if shorter(st):     # no save: it would overwrite the last one with a party that may have lost a member
+                return res("done", "healed_unverified", st, "the party reads shorter after the nurse, so the heal "
+                           "is not confirmed and the game was not saved; check `team`", saved=False)
+            return res("done", reason, st, hint, **extra, **self._save_after_heal())
+
         if r["status"] == "done" and (hurt(s) or pp_up) and unhurt:
             # a hack's nurse option heals with no question; an unhurt party would prove nothing
-            if len(st.party or []) < len(s.party):
-                return res("done", "healed_unverified", st, "the nurse asked nothing and the party reads shorter "
-                           "after her, so the heal is not confirmed")
-            return res("done", "healed", st, r.get("hint"), healed=True, **self._save_after_heal())
-        if r["status"] == "done" and unhurt and HEALED_TEXT.search(text):
-            return res("done", "healed_unverified", st, f"{text}\nthe nurse says the party is healed; it was at full HP "
-                       "with no status and no PP rose, so nothing could show it")
+            return visited("healed", st, r.get("hint"), healed=True)
+        if r["status"] == "done" and unhurt and (HEALED_TEXT.search(text) or shorter(st)):
+            return visited("healed_unverified", st, f"{text}\nthe nurse says the party is healed; it was at full HP "
+                           "with no status and no PP rose, so nothing could show it")
         if r["reason"] != "choice_prompt" and unhurt:
             return res("failed", "no_heal_prompt", st, text or None, text_seen=text or None, healed=None,
                        note="whether she healed is unknown: the party was at full HP with no status and no PP rose")
@@ -675,9 +681,9 @@ class FieldMixin(StatusMixin):
                        + ", ".join(f"{getattr(m, 'nickname', '') or m.species} {m.hp}/{m.max_hp}" for m in hurt(st))
                        + ". Check the prompt with get_state before calling heal_at_center again.")
         if not readable or len(readable) != len(party):
-            return res("done", "healed_unverified", st,
-                       "the nurse dialogue ended but some party slots could not be read, so the heal is not confirmed")
-        return res("done", "healed", st, a.get("hint"), healed=True, **self._save_after_heal())
+            return visited("healed_unverified", st,
+                           "the nurse dialogue ended but some party slots could not be read, so the heal is not confirmed")
+        return visited("healed", st, a.get("hint"), healed=True)
 
     def _save_after_heal(self) -> dict:
         """The game is saved at every Center heal (item 82); a failed save never undoes the heal's done."""

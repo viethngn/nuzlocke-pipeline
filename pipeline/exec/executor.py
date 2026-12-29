@@ -9,7 +9,7 @@ from pipeline.exec.fishing import FishingMixin
 from pipeline.exec.fly import FlyMixin
 from pipeline.exec.grind import GrindMixin
 from pipeline.exec.items import ItemsMixin
-from pipeline.exec.navigator import (_DIRS, DELTA, _FACINGS, RANGED_TYPES, STANDING_TYPES, beaten_unknown, _offmap_ok, double_walls, enter_elevation, ice_run, known_objects, ledge_landing, plan_path, stairs_landing,
+from pipeline.exec.navigator import (_DIRS, DELTA, _FACINGS, RANGED_TYPES, STANDING_TYPES, beaten_unknown, _offmap_ok, double_walls, enter_elevation, ice_run, in_window, known_objects, ledge_landing, plan_path, stairs_landing,
                                      armed_values, live_triggers, map_var, sight_tiles, still_objects, trigger_runs, trigger_view)
 from pipeline.exec.mart import MartMixin
 from pipeline.exec.menus import START_MENU_HINT, mark_start_menu
@@ -172,6 +172,7 @@ def _why_unreachable(world: World, goal: tuple[int, int], swim: bool, goal_speci
     if path is not None:
         on = _path_tiles(world, start, path)
         named = [f"object local id {o.local_id} at ({o.x},{o.y}) is in the way"
+                 + ("" if in_window(start, o.x, o.y) else " (its place in the ROM, too far off to be seen now: walk nearer to check)")
                  for o in objects if not o.is_follower and (o.x, o.y) in on]
         if named:
             return "; ".join(named)
@@ -980,7 +981,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         """(text,) when the way fight_trainers=True would walk from here crosses a tile two trainers see at once (D-179:
         named before the player decides); None otherwise or when that way can not be planned."""
         try:
-            way = plan_path(world, (s.x, s.y), s.elevation, goal, known_objects(world, s), avoid_grass=avoid_grass,
+            way = plan_path(world, (s.x, s.y), s.elevation, goal, self._known_objects(world, s), avoid_grass=avoid_grass,
                             blocked_edges=frozenset(blocked), swim=swim, walls=walls, triggers=costly, gates=gates)
         except GateSearchLimit:
             return None
@@ -1288,7 +1289,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             crossed: list = []
             gates = (room, orient) if room else None
             try:
-                path = plan_path(world, (s.x, s.y), s.elevation, goal, known_objects(world, s), avoid_grass=avoid_grass,
+                path = plan_path(world, (s.x, s.y), s.elevation, goal, self._known_objects(world, s), avoid_grass=avoid_grass,
                                  blocked_edges=frozenset(blocked), swim=swim,
                                  sight=frozenset() if fight_trainers else sight, walls=plan_walls,
                                  triggers=costly, crossed=crossed, gates=gates, gate_plan=gate_plan)
@@ -1301,7 +1302,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 # the last press was refused: the bumps tell what stopped the walk; else the map is all there is
                 bumped = bool(bumps) and bumps[-1][4] == steps
                 why = _why_unreachable(world, goal, swim, goal_special, start=(s.x, s.y), start_elev=s.elevation,
-                                       objects=known_objects(world, s), bumps=[(*b[:4], b[5]) for b in bumps] if bumped else (),
+                                       objects=self._known_objects(world, s), bumps=[(*b[:4], b[5]) for b in bumps] if bumped else (),
                                        blocked_edges=frozenset(blocked), gates=gates)
                 if not steps:
                     pick = self._pickup_hint(f"{s.map_group}.{s.map_num}", goal, (s.x, s.y, s.elevation),
@@ -1330,7 +1331,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             if not steps and watchers and not fight_trainers:
                 # the way fight_trainers=True would walk, shown before the first press (a replan never stops for it)
                 try:
-                    short = plan_path(world, (s.x, s.y), s.elevation, goal, known_objects(world, s), avoid_grass=avoid_grass,
+                    short = plan_path(world, (s.x, s.y), s.elevation, goal, self._known_objects(world, s), avoid_grass=avoid_grass,
                                       blocked_edges=frozenset(blocked), swim=swim, walls=plan_walls, triggers=costly,
                                       gates=gates)
                 except GateSearchLimit:
@@ -1358,7 +1359,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 # the trigger avoids it: say so before any press rather than "no way around"
                 alt_crossed: list = []
                 try:
-                    alt = plan_path(world, (s.x, s.y), s.elevation, goal, known_objects(world, s), avoid_grass=avoid_grass,
+                    alt = plan_path(world, (s.x, s.y), s.elevation, goal, self._known_objects(world, s), avoid_grass=avoid_grass,
                                     blocked_edges=frozenset(blocked), swim=swim, sight=sight, walls=plan_walls,
                                     crossed=alt_crossed, gates=gates)
                 except GateSearchLimit:
@@ -1481,6 +1482,12 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 land = positions[i + 1]
                 far = (n > 1 or icy) and abs(here[0] - prev.x) + abs(here[1] - prev.y) > max(      # on the plan or off it
                     n, abs(land[0] - prev.x) + abs(land[1] - prev.y))
+                if ahead is None and icy and far and here == goal:
+                    r = arrived()
+                    r["hint"] = "; ".join(filter(None, (r.get("hint"), f"the slide went on past {land}, where the plan ended it "
+                                "(what should stop it there is gone): the tiles after it were not checked before for trainers' "
+                                "sight, step triggers or encounters")))
+                    return r
                 if ahead is None and here != (prev.x, prev.y) and (
                         far or (here in positions[last + 1:] and here not in runs[i])):
                     # never on a planned press: those tiles were crossed unchecked for trainer sight and encounters

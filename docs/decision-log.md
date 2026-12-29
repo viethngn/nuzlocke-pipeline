@@ -5987,3 +5987,42 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** healing trips went up a floor and back, walked into a staircase, or found no way down from a tower's top floor.
 - **Cost if wrong / revisit when:** Emerald and Seaglass get these ways only when their world graph is extracted again; about 20 maps each would gain some.
 - **Refs:** pipeline/world/graph.py, pipeline/exec/travel.py, tests/test_retiled_ways.py
+
+### D-665 · 2026-12-29 · Travel plans the slides inside maps with ice
+- **By:** user (asked for the leftovers of D-659), claude (the change)
+- **Scope:** general
+- **Decision:** on maps with ice `travel_to` and `heal_at_center` search by the tile a leg lands on, and each leg must pass the walk's own planner; a leg with no slide is closed with its cause (story flag, Strength boulder, object, ice, elevation, warp). The stored graph keeps ice as floor. Maps without ice cost one cached test.
+- **Why:** the graph's regions lose where a slide ends, so trips picked legs the walk then called unreachable.
+- **Cost if wrong / revisit when:** a trip over ice takes up to 2 s to plan, a hopeless one up to 4 s. A pushed boulder still counts as a wall in the graph; a gate whose own tile is ice stays closed.
+- **Refs:** pipeline/exec/travel.py (Slides), tests/test_ice_travel.py
+
+### D-666 · 2026-12-29 · Still objects too far off to be seen are walls first, a guess second
+- **By:** claude
+- **Scope:** general
+- **Decision:** a walk is planned with the ROM's places of unloaded still objects as walls. Only when no way exists are those that may have moved (a sighted trainer beaten or unknown, an object a script moves) tried as a cost; the walk then says who blocked it. The others may refuse a way, and the hint says the place is from the ROM.
+- **Why:** a walk went 24 steps to end at a trainer it could have known of; a hard wall for all would refuse open ways, since a trainer who walked up stays there until the map reloads.
+- **Cost if wrong / revisit when:** 11,000 walks per ROM on ice-free maps: 17, 8 and 4 newly refused, each through such an object's tile. An object moved for good through a variable id is not known.
+- **Refs:** pipeline/exec/{navigator,executor}.py, tests/test_ice_travel.py
+
+### D-667 · 2026-12-29 · heal_at_center saves after every visit but one
+- **By:** user (asked for the leftover), claude (the rule)
+- **Scope:** general
+- **Decision:** a visit whose heal can not be shown (full HP before, an unread slot) saves too. When the party reads shorter after the nurse it does not save, and says so. A prompt door's hint quotes the question and names the map its warp leads to, and the tool that was called.
+- **Why:** the docstring promised a save that did not happen; a sign that resets switches was called a way "through".
+- **Refs:** pipeline/exec/{field,travel}.py, tests/test_field.py, tests/test_travel.py
+
+### D-668 · 2026-12-29 · A suppressed ability counts nowhere in the preview
+- **By:** user (asked for the leftover), claude (the change)
+- **Scope:** general
+- **Decision:** under Gastro Acid an ability reads "suppressed" (not unread) in every rule, and the calc gets an ability without effect. One rule says who breaks abilities (Mold Breaker and its like, Sunsteel Strike and its like); an Ability Shield stops it. With two Damp holders of ours, one is counted on for the bench rows.
+- **Why:** eight places asked for Mold Breaker directly and missed Gastro Acid.
+- **Cost if wrong / revisit when:** breakers still do not pass Sand Veil, Snow Cloak, Wonder Skin or Levitate's ground check; Neutralizing Gas from a third battler, Mycelium Might, Embargo and Magic Room on a Shield are not modelled. 960 ordinary previews are unchanged.
+- **Refs:** pipeline/battle/{mechanics,preview,preview_conditions,preview_doubles}.py, tests/test_mechanics.py, tests/test_preview_damp.py
+
+### D-669 · 2026-12-29 · Badges read but not logged yet are unknown, not 0
+- **By:** user (asked for the leftover), claude (the change)
+- **Scope:** general
+- **Decision:** while the run's log holds no badge and the game reads some, the look tools say the count is not confirmed (null). The read is still not trusted (D-133).
+- **Why:** a run started from a save said 0 badges and the first cap until its first action.
+- **Cost if wrong / revisit when:** until then `boss_info(vs_party=True)`, `battle_preview` and the rule checks still use the first cap.
+- **Refs:** pipeline/nuzlocke/{lookups,rules}.py, pipeline/run/recap.py, tests/test_badge_count_shared.py

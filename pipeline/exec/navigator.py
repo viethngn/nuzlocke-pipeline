@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import heapq
+from dataclasses import replace
 from itertools import count
 
 from pipeline.rom.extract.triggers import TEMP_VARS
@@ -55,18 +56,29 @@ RANGED_TYPES = frozenset({*range(0x2, 0x7), *range(0x19, 0x39), *range(0x3B, 0x3
 LOADED_WINDOW = (9, 10, 7, 9)
 
 
+def in_window(at: tuple[int, int], x: int, y: int) -> bool:
+    """An object at (x, y) is near enough to a player on `at` for the game to have it loaded."""
+    left, right, up, down = LOADED_WINDOW
+    return -left <= x - at[0] <= right and -up <= y - at[1] <= down
+
+
 def known_objects(world: World, s) -> list[Obj]:
     """The live objects of `s`, and those never moving that are too far away to be loaded, at their template tiles
     (`loaded` False). One inside the window and not live is absent; so is, for this list, one whose hide flag is unread.
     shortcut: a tile a script gave it for good (setobjectxyperm) is not read; the walk plans again once it is loaded."""
-    left, right, up, down = LOADED_WINDOW
     live = {o.local_id for o in s.objects if not o.is_follower}
     flags = getattr(s, "flags", b"")
     return [*s.objects, *(Obj(t.local_id, t.x, t.y, t.elevation, t.graphics_id, False, loaded=False)
                           for t in world.map.objects
                           if t.movement_type in STANDING_TYPES and t.local_id not in live
-                          and not (-left <= t.x - s.x <= right and -up <= t.y - s.y <= down)
+                          and not in_window((s.x, s.y), t.x, t.y)
                           and (not t.flag_id or (t.flag_id // 8 < len(flags) and not s.flag(t.flag_id))))]
+
+
+def hidden_objects(world: World, s) -> list[Obj]:
+    """The never-moving objects of the map whose hide flag reads set, at their template tiles."""
+    return [Obj(t.local_id, t.x, t.y, t.elevation, t.graphics_id, False) for t in world.map.objects
+            if t.movement_type in STANDING_TYPES and t.flag_id and s.flag(t.flag_id)]
 
 
 def still_objects(world: World, objects: list[Obj], *, unloaded: bool = False) -> dict[tuple[int, int], int]:
@@ -458,8 +470,9 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
     `triggers`: {tile: elevations} of step triggers (trigger_costs); one entered at its elevation (0: any) costs
     TRIGGER_COST. `crossed`, when given, is filled with (x, y, elevation) of each tile the path enters (on a 0 tile the
     elevation the player came with: the one a coord event there compares).
-    A live object whose template never moves (still_objects) is a wall; any other live object costs NPC_COST, and so does
-    one not loaded (known_objects), which ends a slide on ice as a loaded one does.
+    A live object whose template never moves (still_objects) is a wall; any other live object costs NPC_COST. One
+    not loaded (known_objects; TravelMixin._known_objects leaves only those that may have moved) is a wall too while a way
+    exists; when none does, the plan is made again with it as a cost, still ending a slide on ice.
     On foot a muddy slope is never entered moving north and is left only south (it slides you down: only travel_to's
     Mach Bike dash, ride_lines, goes up one), and an Acro Bike tile (B.ACRO_BIKE_ONLY) or a cracked floor is a wall;
     A cracked floor's hole is a wall on foot and on the bike, except as the goal (the player's own drop). `climb` lifts
@@ -470,6 +483,12 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
     states it raises GateSearchLimit."""
     if start == goal:
         return []
+    if any(not o.loaded for o in objects):
+        path = plan_path(world, start, start_elev, goal, [replace(o, loaded=True) for o in objects], avoid_grass=avoid_grass,
+                         blocked_edges=blocked_edges, swim=swim, sight=sight, walls=walls, triggers=triggers,
+                         crossed=crossed, climb=climb, gates=gates, gate_plan=gate_plan)
+        if path is not None:
+            return path
     still = still_objects(world, objects)
     stops = still_objects(world, objects, unloaded=True)
     npcs = {(o.x, o.y) for o in objects if not o.is_follower}

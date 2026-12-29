@@ -497,6 +497,9 @@ def test_facts_per_position_with_item_notes_and_on_switch_ins():
     assert set(out["facts"]) == {"left", "right", "foe_left", "foe_right"}
     assert out["facts"]["foe_left"] == {"types": ["Water", "Dark"], "ability": "Simple", "item": None}
     assert out["item_notes"] == {"foe_left": ["Simple: stat changes doubled"]}
+    foe.volatile = {"gastro_acid": True}       # its ability is still shown, the note on it is not
+    off = preview(field_state(foe_left=foe))
+    assert off["facts"]["foe_left"]["ability"] == "Simple" and "item_notes" not in off
     assert out["switch_ins"][0]["facts"]["types"] == ["Fire"]      # species 1, Torchic
     assert out["field"]["source"] == "text"
 

@@ -14,7 +14,9 @@ battle_util.c:7406-7411): those rows are the full run scaled (`_spread_row`)."""
 
 from __future__ import annotations
 
-from pipeline.battle.mechanics import (BADGES_UNREAD, SPEED_BOOST_UNREAD, _ab, effective_speed, move_priority, rules_for,
+from dataclasses import replace
+
+from pipeline.battle.mechanics import (BADGES_UNREAD, SPEED_BOOST_UNREAD, _ab, _item, effective_speed, move_priority, rules_for,
                                        speed_rules)
 from pipeline.battle.preview import (SWITCH_OUT, _field_summary, _kills, _ohko, _scale, ability_rows, battle_preview, bound_ko, facts,
                                      field_source, item_notes, mechanics_field, switch_ins, switch_warning, upper_pct)
@@ -283,7 +285,8 @@ def doubles_preview(fs, tables, calc, *, screens: set[str], bench: list | None =
     out = {"format": fs.format, "seats": fs.rows(), "mine": mine, "theirs": theirs, "order": order,
            "field": _field_summary(fs.field), "field_known": field_source(fs.field) != "none",
            "warnings": warns, "notes": list(NOTES), "facts": {POSITIONS[b]: facts(fs.battlers[b]) for b in alive}}
-    if inotes := {p: n for p, f in out["facts"].items() if (n := item_notes(f, tables))}:
+    if inotes := {POSITIONS[b]: n for b in alive
+                  if (n := item_notes({**out["facts"][POSITIONS[b]], "ability": _ab(fs.battlers[b])}, tables))}:
         out["item_notes"] = inotes
     if any(o.get("tie") for o in order):
         out["notes"].append(TIE_NOTE)
@@ -321,9 +324,14 @@ def _switch_ins(fs, tables, calc, bench, rules, foes, foe_names) -> list[dict]:
     per_foe = {}
     for f in foes:
         st = fs.pair(f ^ 1, f)   # "you" (our side) is replaced per mon
-        # which of ours leaves is open (beside a partner, the left one): a Damp that may leave is not counted on
-        stay = {2} if fs.format == "partner" else {b for b in (0, 2) if b in fs.alive() and _ab(fs.battlers[b]) != "damp"}
+        # which of ours leaves is open (beside a partner, the left one): a Damp that may leave is not counted on, but of
+        # two one stays (the one without an Ability Shield, if any: a Mold Breaker foe passes it)
+        damp = [b for b in (0, 2) if b in fs.alive() and _ab(fs.battlers[b]) == "damp"]
+        stay = {2} if fs.format == "partner" else {0, 2} - set(damp)
         st.bystanders = [fs.battlers[b] for b in sorted(fs.alive() & (stay | {f ^ 2}))]
+        if len(damp) == 2 and fs.format != "partner":
+            st.bystanders.append(replace(min((fs.battlers[b] for b in damp), key=lambda m: _item(m) == "abilityshield"),
+                                         nickname="whichever of yours stays"))
         per_foe[POSITIONS[f]] = switch_ins(st, tables, _Pinned(calc, "normal"), bench, rules, st.conditions)
     out = []
     for k, (slot, m) in enumerate(bench):

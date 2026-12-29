@@ -9,6 +9,7 @@ from pipeline.state.reader import GameState, Obj
 from pipeline.world import behaviors as B
 from pipeline.world.mapdata import MapData, ObjectEvent
 from pipeline.world.world import World
+from tests.test_travel import _door_sim
 
 W, H = 8, 6
 GW = W + 15
@@ -1130,3 +1131,59 @@ def test_a_silent_nurse_whose_heal_only_the_pp_shows_or_nothing_shows():
     for said in (done, "We hope to see you again!"):
         r, got, saves = run(m(3, (35, 40)), m(3, (35, 40)), said)
         assert got == ("failed", "no_heal_prompt", False) and saves == 0 and "3/20" in r["hint"], r
+
+
+def _unverified(kind):
+    """A heal nothing can prove: her words on a full party, or a slot unread after her yes/no."""
+    if kind == "unread":
+        sim = center_sim()
+        sim.after_choose = lambda: setattr(sim.s, "party", [mon(20), {"bad_checksum": True}])
+        return sim
+    sim = _silent_nurse([mon(20)], [mon(20)])
+    silent = sim.interact
+    sim.interact = lambda direction=None: {**silent(direction), "hint": "Your Pokemon are fighting fit!"}
+    return sim
+
+
+@pytest.mark.parametrize("kind", ["full", "unread"])
+def test_an_unverified_heal_saves_and_says_how_the_save_went(kind):
+    for result, told in (
+            ({"status": "done", "reason": "saved", "saved": True}, {"saved": True}),
+            ({"status": "failed", "reason": "no_run_battery", "hint": "nothing pressed", "saved": False},
+             {"saved": False, "save": {"status": "failed", "reason": "no_run_battery", "hint": "nothing pressed"}}),
+            (RuntimeError("boom"),
+             {"saved": False, "save": {"status": "failed", "reason": "error", "hint": "RuntimeError: boom"}})):
+        sim = _unverified(kind)
+        sim.save_result = result
+        r = sim.heal_at_center()
+        assert (r["status"], r["reason"], sim.saves) == ("done", "healed_unverified", 1), r
+        assert {k: r[k] for k in ("saved", "save") if k in r} == told
+
+
+def test_a_verified_heal_saves_once():
+    sim = center_sim()
+    r = sim.heal_at_center()
+    assert (r["reason"], r["saved"], sim.saves) == ("healed", True, 1) and "save" not in r
+
+
+def test_a_party_that_reads_shorter_after_a_silent_nurse_is_not_saved():
+    sim = _silent_nurse([mon(3), mon(0)], [mon(20)])
+    r = sim.heal_at_center()
+    assert (r["status"], r["reason"], r["saved"], sim.saves) == ("done", "healed_unverified", False, 0), r
+    assert "was not saved; check `team`" in r["hint"] and "healed" not in r and "save" not in r
+
+
+def test_a_full_party_that_reads_shorter_after_a_silent_nurse_is_not_saved():
+    sim = _unverified("full")
+    sim.s.party = [mon(20), mon(20)]        # the silent nurse leaves one member
+    assert sim.heal_at_center()["saved"] is False and sim.saves == 0
+
+
+def test_heal_stopped_at_a_prompt_door_says_the_question_and_to_call_heal_again():
+    sim, door = center_sim(), _door_sim("Go back to the entrance?", True, needs=())
+    sim.travel_to = lambda *a, **k: door.travel_to([8, 1, 5, 5])
+    r = sim.heal_at_center()
+    assert (r["status"], r["reason"], r["healed"], sim.saves) == ("interrupted", "prompt_door", False, 0), r
+    assert "'Go back to the entrance?'" in r["hint"] and "warp leading to map 8.1:" in r["hint"]
+    assert "call heal_at_center again" in r["hint"] and "travel_to" not in r["hint"]
+    assert r["resume"] == "choose(0) (YES), then call heal_at_center again" and r["door"]["at"] == [1, 0]

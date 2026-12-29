@@ -21,8 +21,8 @@ from pipeline.battle.condition_rules import (choice_lock, end_of_turn, field_ove
                                              overlay, warnings)
 from pipeline.battle.conditions import SIDES, conditions_from_state, status2_confirmed
 from pipeline.battle.hits import SELF_EFFECTS
-from pipeline.battle.mechanics import (_MOLD, BADGE_BOOST_SAFE_SIDE, BADGES_UNREAD, FIRST_TURN_ONLY, FOE_WORST_RAISE, MOVE_EFFECT_NAMES,
-                                       SPEED_BOOST_UNREAD, _ab, _item, act_chance, crit_chance, effect_names, effective_speed, first_chance,
+from pipeline.battle.mechanics import (BADGE_BOOST_SAFE_SIDE, BADGES_UNREAD, FIRST_TURN_ONLY, FOE_WORST_RAISE, MOVE_EFFECT_NAMES,
+                                       SPEED_BOOST_UNREAD, _ab, _item, act_chance, breaks_abilities, crit_chance, effect_names, effective_speed, first_chance,
                                        flinch_chance, hidden_reach, hit_chance, misses_hidden, move_priority,
                                        crit_ratio, ghost_curse, norm_move, priority_blocked, raised, rules_for, run_odds, setup_stages,
                                        secondary_summary, speed_rules, status_move_check, target_of, turn_order)
@@ -308,7 +308,9 @@ def to_calc_pokemon(mon, tables, *, ivs=None, evs=None, nature=None, known_speci
         "curHP": mon.hp,
         "overrides": {"types": types, "baseStats": dict(sp.base)},
     }
-    if mon.ability:
+    if _ab(mon) == "suppressed":      # left out, the calc would take the species' own first ability
+        spec["ability"] = "Ball Fetch"
+    elif mon.ability:
         eff = ability_effect(mon.ability, tables) or {}
         # a name the calc does not know is never sent (it would be ignored): neither the ROM's nor the profile's "as"
         cab = calc_name("abilities", mon.ability, known_abilities) or \
@@ -362,21 +364,6 @@ _RANGE_WHY = {"EFFECT_PRESENT": "or it heals the target instead (minPct 0)",
 _FRIENDSHIP_POWER = {"EFFECT_RETURN": lambda f: f, "EFFECT_FRUSTRATION": lambda f: 255 - f}
 
 
-# moves that ignore the target's ability as Mold Breaker does (expansion 1.9.3 ignoresTargetAbility)
-_IGNORES_ABILITY = {"sunsteelstrike", "moongeistbeam", "photongeyser", "searingsunrazesmash",
-                    "menacingmoonrazemaelstrom", "lightthatburnsthesky"}
-
-
-def breaks_abilities(user, mv: dict) -> bool | None:
-    """True: the hit ignores the target's ability (Mold Breaker, Teravolt, Turboblaze, or a move such as Sunsteel
-    Strike); None: the attacker's ability is unread, so it may. Gastro Acid takes the user's ability, not the move's."""
-    if _id(mv.get("name") or "") in _IGNORES_ABILITY:
-        return True
-    if (getattr(user, "volatile", None) or {}).get("gastro_acid"):
-        return False
-    return _ab(user) in _MOLD if _ab(user) else None
-
-
 def damp_stops(user, mv: dict, battlers: list) -> str | None:
     """Why `user`'s explosion fails: a living battler of `battlers` (all on the field, `user` included) has Damp
     (expansion CancelerExplodingDamp: 1.15.2 the move's dampBanned flag, 1.9.3 its effect; the user pays nothing).
@@ -384,7 +371,7 @@ def damp_stops(user, mv: dict, battlers: list) -> str | None:
     if "damp_banned" not in (mv.get("flags") or ()) and mv.get("effect_name") not in ("EFFECT_EXPLOSION",
                                                                                       "EFFECT_MIND_BLOWN"):
         return None
-    up = [m for m in battlers if m.hp > 0 and not (m.volatile or {}).get("gastro_acid")]
+    up = [m for m in battlers if m.hp > 0]
     ignored = breaks_abilities(user, mv) is not False or any(_ab(m) in ("", "neutralizinggas") for m in up)
     holder = next((m for m in up if _ab(m) == "damp" and (not ignored or _item(m) == "abilityshield")), None)
     return holder and f"the Damp of {holder.nickname or holder.name} on the field stops explosions"
@@ -394,10 +381,10 @@ def one_hit_floor(mv: dict, user, target, hits=None) -> tuple[str, bool] | None:
     """What leaves `target` at 1 HP after one hit that would KO it (expansion 1.9.3): (why, sure). Sturdy (not past a
     breaker) and a Focus Sash only from full HP and only for a single hit (a second hit of a multi-hit move or
     Parental Bond KOs); a Focus Band at any HP, 10% chance. `sure` only when every fact is read; never for the Band.
-    shortcut: Klutz, Embargo, Magic Room, Gastro Acid and Neutralizing Gas are not read; add them if they show up."""
+    shortcut: Klutz, Embargo, Magic Room and Neutralizing Gas are not read; add them if they show up."""
     full_single = (target.hp == target.max_hp and not (hits and hits[0] > 1)
                    and (mv.get("strike_count") or 1) <= 1 and _ab(user) != "parentalbond")
-    brk = breaks_abilities(user, mv)
+    brk = breaks_abilities(user, mv, target)
     if full_single and _ab(target) == "sturdy" and brk is False:
         return "Sturdy", True
     if full_single and _item(target) == "focussash":
@@ -455,7 +442,7 @@ def damage_bound(mv: dict, user, target) -> dict | None:
     if eff == "EFFECT_OHKO":                          # Cmd_tryKO
         if user.level < target.level:
             return exact(0, 0, "fails: the user's level is below the target's")
-        if _ab(target) == "sturdy" and breaks_abilities(user, mv) is False:   # unread ability: it may break Sturdy
+        if _ab(target) == "sturdy" and breaks_abilities(user, mv, target) is False:   # unread ability: it may break Sturdy
             return exact(0, 0, "fails: Sturdy")
         hp = target.hp - 1 if _item(target) == "focussash" and target.hp == mx else target.hp
         return exact(hp, hp, "one-hit KO when it hits (a Focus Sash at full HP leaves 1 HP)")
@@ -1007,7 +994,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         # (None): a sure crit's numbers are the row's own, so every calc of it below is told
         lucky = f["side"][other[side]].get("lucky_chant")
         cc = crit_chance(mons[side], mons[other[side]], mv, rules, f["side"][other[side]])
-        sure = True if cc == 1 else False if cc == 0 and (lucky or breaks_abilities(mons[side], mv) is False) else None
+        sure = True if cc == 1 else False if cc == 0 and (lucky or breaks_abilities(mons[side], mv, mons[other[side]]) is False) else None
         k = 1 if sure is False or mv.get("effect_name") in _FIXED_DAMAGE else ck
         if cm and (sure is not None or "flags" in mv):      # the ROM's flags, not the calc's own always-crit list
             cm["isCrit"] = bool(sure)
@@ -1172,7 +1159,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         curled after Defense Curl, charged after Charge): `best` by its top, the speed order then, and a warning when
         a move can KO or its damage is unknown. Not a guess that it will use it."""
         sp, cfield = side_ctx("foe")
-        b = raised(foe.boosts or {}, eff, foe.ability, rules.get("gen", 9))
+        b = raised(foe.boosts or {}, eff, _ab(foe), rules.get("gen", 9))
         up = replace(foe, boosts=b)
         spu = {**sp, "foe": {**sp["foe"], "boosts": {k: b.get(k, 0) for k in sp["foe"]["boosts"]}}}
         if eff == "EFFECT_CHARGE":      # the calc doubles an Electric move for a charged attacker (isCharge)
@@ -1451,7 +1438,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     if notes:
         out["stats_note"] = "; ".join(notes)
     out["facts"] = {s: facts(mons[s]) for s in SIDES}
-    if inotes := {s: n for s in SIDES if (n := item_notes(out["facts"][s], tables))}:
+    if inotes := {s: n for s in SIDES if (n := item_notes({**out["facts"][s], "ability": _ab(mons[s])}, tables))}:
         out["item_notes"] = inotes
     chances = catch_block(state, tables, rules, balls or [], ledger)
     if chances:

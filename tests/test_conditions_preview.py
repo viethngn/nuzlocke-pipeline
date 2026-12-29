@@ -1,6 +1,9 @@
 """Preview with conditions where the real calc gives a 0-damage (immune) result."""
+import pytest
+
 from pipeline.battle.conditions import ConditionsTracker
 from pipeline.battle.preview import battle_preview
+from pipeline.battle.preview_conditions import ability_specs, calc_field, other_chain
 from tests.test_preview import FakeCalc, T, bmon, state
 
 
@@ -240,3 +243,45 @@ def test_rain_that_may_be_over_is_shown_at_its_worse_for_us():
     dry = battle_preview(state(bmon(1, moves=(3,)), bmon(2, moves=(3,))), T, FakeCalc())
     mine, theirs = dry["mine"][0]["minPct"], dry["theirs"][0]["maxPct"]
     assert seen[3] == (mine * 1.5, theirs * 1.5, False) and seen[4] == (mine, theirs * 1.5, True)
+
+
+@pytest.mark.parametrize("ability, attacks, defends", [
+    ("Battery", {"battery": True}, {}), ("Friend Guard", {}, {"friend_guard": True}),
+    ("Flower Gift", {"flower_gift": True}, {"flower_gift": True}), ("Fairy Aura", {}, {}), ("Beads of Ruin", {}, {})])
+def test_a_partners_ability_counts_only_while_gastro_acid_is_not_on_it(ability, attacks, defends):
+    ally = bmon(1, ability=ability)
+    on = calc_field({}, "you", allies={"you": ally, "foe": ally})
+    assert (on["attackerSide"], on["defenderSide"]) == (attacks, defends)
+    assert bool({"isFairyAura", "isBeadsOfRuin"} & on.keys()) is not bool(attacks or defends)
+    ally.volatile = {"gastro_acid": True}
+    assert calc_field({}, "you", allies={"you": ally, "foe": ally}) == calc_field({}, "you")
+
+
+def test_plus_and_flash_fire_under_gastro_acid():
+    def on(mine, partner):
+        specs = {"you": {}, "foe": {}}
+        ability_specs(specs, {"you": mine, "foe": bmon(3, ability="")}, {"you": partner}, None, T)
+        return specs["you"].get("abilityOn", False), specs["you"].get("_lowered")
+    plus, off = bmon(1, ability="Plus"), bmon(1, ability="Minus", gastro_acid=True)
+    assert on(plus, bmon(1, ability="Minus")) == (True, None)
+    assert on(plus, off) == on(off, plus) == on(plus, None) == (False, None)
+    assert on(bmon(1, ability="Flash Fire"), None)[1] == "flashfire"
+    assert on(bmon(1, ability="Flash Fire", gastro_acid=True), None) == (False, None)
+
+
+def test_an_unread_ability_may_multiply_the_hit_a_suppressed_one_does_not():
+    plain, unread = bmon(1), bmon(1, ability="")
+    for suppressed in (bmon(1, ability="Sniper", gastro_acid=True), bmon(1, ability="", gastro_acid=True)):
+        assert other_chain(suppressed, plain, None) is False and other_chain(plain, suppressed, None) is False
+    assert other_chain(unread, plain, None) and other_chain(plain, unread, None)
+    assert other_chain(bmon(1, ability="Sniper"), plain, None)
+
+
+def test_gastro_acid_read_from_the_text_reaches_the_calc_and_the_rows():
+    s = state(bmon(1, moves=(1,)), bmon(2, moves=(1,), ability="Shell Armor"))
+    calc = FakeCalc()
+    assert battle_preview(s, T, calc)["mine"][0]["crit_chance"] == 0 and calc.calls[0][1]["ability"] == "Shell Armor"
+    s.conditions = tracker(["Foe COMBUSKEN's ability\nwas suppressed!"]).export()
+    calc = FakeCalc()
+    assert battle_preview(s, T, calc)["mine"][0]["crit_chance"] > 0
+    assert {c[1]["ability"] for c in calc.calls if c[1]["species"] == "Combusken"} == {"Ball Fetch"}

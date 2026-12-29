@@ -753,7 +753,7 @@ def fish(rod: str = "rod", reason: str | None = None, confirm: bool = False) -> 
 @mcp.tool()
 def heal_at_center(fight_trainers: bool = False, confirm: bool = False, town: str | None = None,
                    reason: str | None = None, detour_limit: float | None = 1.5, on_wild: str = "stop") -> dict:
-    """[act] Heal the team at a Pokémon Center, then save (`saved`). `town` picks the Center (a town, "<town> Pokémon Center" or its map "g.n"); without it, the one whose way crosses the fewest unbeaten trainers' sight, then the nearest; when that pick is not the nearest it stops (interrupted/choose_center, nothing pressed). Walks with travel_to's stops, `fight_trainers`, `confirm`, `detour_limit` and `on_wild`. Refused (rule_blocked) with a dead Pokémon in the party: bury it. `reason` is logged. Details: help("walking")"""
+    """[act] Heal at a Pokémon Center, then save, unless the party then reads shorter (`saved`). `town` picks the Center (a town, "<town> Pokémon Center" or its map "g.n"); else the one whose way crosses the fewest unbeaten trainers' sight, then the nearest; when that pick is not the nearest it stops (choose_center, nothing pressed). Walks like travel_to (`fight_trainers`, `confirm`, `detour_limit`, `on_wild`). Refused (rule_blocked) with a dead Pokémon in the party: bury it. `reason` is logged. Details: help("walking")"""
     args = {"fight_trainers": fight_trainers, "confirm": confirm, "town": town, "reason": reason,
             "detour_limit": detour_limit, "on_wild": on_wild}
     return _play("heal_at_center", args, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].heal_at_center(
@@ -1397,8 +1397,8 @@ def recap(narrations: int = 5) -> dict:
     if run is None:
         return {"error": "no active run"}
     try:
-        ex, ledger, *_ = _lookup_env()      # the active run's ledger (the recorder's engine, or a fresh fold of its log)
-        return rc.recap(run.dir, ex, ledger, narrations)
+        ex, ledger, state, *_ = _lookup_env()      # the active run's ledger (the recorder's engine, or a fresh fold of its log)
+        return rc.recap(run.dir, ex, ledger, narrations, state)
     except Exception as e:  # noqa: BLE001
         return {"error": f"{type(e).__name__}: {e}"}
 
