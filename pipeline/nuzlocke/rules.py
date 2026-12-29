@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import SimpleNamespace
 
 import yaml
 
@@ -180,11 +181,13 @@ def team_applies(team: dict, state) -> bool | None:
 
 
 def trusted(state, badges: int | None):
-    """The state, for its flags and variables; None (all unread) when it claims more badges than the guarded count
-    (`badge_count`): a stale read sets every flag (D-133), or the rise is not confirmed yet."""
+    """The state, for its flags and variables; when it claims more badges than the guarded count (`badge_count`: a stale
+    read sets every flag, D-133, or the rise is not confirmed yet), one with no team pick known, its ability option kept."""
     b = getattr(state, "badges", None)
     n = b if b is None or isinstance(b, int) else len(b)
-    return None if n is not None and (badges is None or n > badges) else state
+    if n is None or badges is not None and n <= badges:
+        return state
+    return SimpleNamespace(boss_teams={}, ability_overrides=getattr(state, "ability_overrides", {}))
 
 
 def live_segments(segments: list | None, state, badges: int | None) -> list:

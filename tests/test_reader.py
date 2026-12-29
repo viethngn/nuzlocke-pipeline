@@ -787,3 +787,41 @@ def test_a_battles_party_menu_in_battle_order_is_no_moving_party():
     st = read(PARTY, b, a, c)                               # the one sent out is listed first
     assert [m.personality for m in st.party] == [1, 2, 3] and st.party_order == "team"
     assert not st.party_gap and "party_note" not in st.summary()
+
+
+# -- a game option that replaces some species' first ability ------------------------------------------------------
+ABILITY = 0x02000700
+
+
+def _ability_state(byte, species=249, slot=0, setting=True):
+    symbols = {"gSaveblock3.abilitySetting": Symbol(addr=ABILITY, size=1, mask=0x02, evidence=["t"])} if setting else {}
+    mech = {"ability_setting": {"by_species": {"249": "Marvel Scale"}}} if setting else {}
+    f = Fake(count=1, party=build_party_mon(species=species, ability_slot=slot))
+    f.mem[ABILITY] = bytes([byte])
+    return read_state(f, make_profile(symbols=symbols, mechanics=mech))
+
+
+@pytest.mark.parametrize("byte, species, slot, setting, name", [
+    (0x02, 249, 0, True, "Marvel Scale"), (0xFF, 249, 0, True, "Marvel Scale"),
+    (0x00, 249, 0, True, None), (0xFD, 249, 0, True, None),          # the option off: the byte's other bits are not it
+    (0x02, 249, 1, True, None), (0x02, 280, 0, True, None),          # another slot, another species
+    (0x02, 249, 0, False, None)])                                    # a ROM without the setting
+def test_the_ability_setting_replaces_a_listed_species_first_ability(byte, species, slot, setting, name):
+    st = _ability_state(byte, species, slot, setting)
+    assert st.party[0].ability_name == name
+    assert st.ability_overrides == ({249: "Marvel Scale"} if setting and byte & 0x02 else {})
+
+
+def test_the_replaced_ability_is_what_status_checks_and_an_incoming_switch_use():
+    from types import SimpleNamespace as NS
+
+    from pipeline.battle.preview import _incoming
+    from pipeline.exec.status import StatusMixin
+    on, off = (_ability_state(b).party[0] for b in (0x02, 0x00))
+    tables = NS(species=lambda i: NS(name="Lugia", types=(1, 1), abilities=(46, 0, 0), gender_ratio=255),
+                ability=lambda i: NS(name="Pressure"), type_name=lambda i: "Normal",
+                move=lambda i: NS(name=f"M{i}", type=1, category=0, power=40, accuracy=100, pp=35), type_chart=dict)
+    ex = StatusMixin()
+    ex.battle = NS(tables=tables)
+    assert (ex._ability(on), ex._ability(off)) == ("Marvel Scale", "Pressure")
+    assert (_incoming(on, tables).ability, _incoming(off, tables).ability) == ("Marvel Scale", "Pressure")

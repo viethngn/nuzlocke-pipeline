@@ -82,7 +82,8 @@ def _spread_row(full: dict, k: float, target, wide: bool = False) -> dict:
 
 
 # a singles row's order against one target misleads with four battlers: doubles has its own `order`
-_SINGLES_ORDER = ("goes_first", "goes_first_range", "goes_first_unknown", "goes_first_why")
+_SINGLES_ORDER = ("goes_first", "goes_first_range", "goes_first_unknown", "goes_first_why",
+                  "goes_first_unless")
 
 
 def _name(m) -> str:

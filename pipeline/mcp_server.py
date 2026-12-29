@@ -1087,7 +1087,7 @@ def choose(option: int | str, reason: str | None = None) -> dict:
 
 @mcp.tool()
 def battle_preview() -> dict:
-    """[look] Damage numbers and turn order for the current battle; presses nothing, not recorded ({"error": ...} outside a battle). `mine` and `theirs`: one row per known move of each side: minPct/maxPct (% of the target's max HP), critMaxPct, `ko` (at its current HP), `kills_on_rolls`, `expected_pct`, `goes_first` (1, 0 or the chance it moves first), `effects`, and marks such as `no_effect`, `blocked`, `fails`, `damage: "unknown"`, `could_be_up_to` (judge KOs by these bounds) and `countered`. Also `order` (who moves first for the pair in `order.basis`, and why; `order.priority`), `speed`, `act` (each side's chance to act), `hp`, `status`, `boosts`, `conditions`, `field`, `end_of_turn`, `warnings`, `notes`, `facts` (types, ability, held item per side) and `item_notes`. `switch_ins`: per living bench Pokémon {slot, name, hp after entry hazards, entry, facts, theirs, warning}. Wild battles: `catch` (ball odds or a refusal) and `run` (escape odds). Trainer battles: `trainer_items`. `exp_over_cap` / `catch_level_cap` when one KO or a catch could take a member past the level cap. Doubles: rows per position. Unknown damage or unread foe moves are never safe; foe numbers are estimates. Details: help("battle")"""
+    """[look] Damage numbers and turn order for the current battle; presses nothing, not recorded ({"error": ...} outside a battle). `mine` and `theirs`: one row per known move of each side: minPct/maxPct (% of the target's max HP), critMaxPct, `ko` (at its current HP), `kills_on_rolls`, `expected_pct`, `goes_first` (1, 0 or the chance), `goes_first_unless`, `effects`, and marks such as `no_effect`, `blocked`, `fails`, `damage: "unknown"`, `could_be_up_to` (judge KOs by these bounds) and `countered`. Also `order` (who moves first for the pair in `order.basis`, why; `order.priority`), `speed`, `act` (each side's chance), `hp`, `status`, `boosts`, `conditions`, `field`, `end_of_turn`, `warnings`, `notes`, `facts` (types, ability, held item per side) and `item_notes`. `switch_ins`: per living bench Pokémon {slot, name, hp after entry hazards, entry, facts, theirs, warning}. Wild battles: `catch` (ball odds or a refusal) and `run` (escape odds). Trainer battles: `trainer_items`. `exp_over_cap` / `catch_level_cap` when a KO or catch could take a member past the cap. Doubles: rows per position. Unknown damage or unread foe moves are never safe; foe numbers are estimates. Details: help("battle")"""
     def run():
         out = _get_ctx()[2].battle_preview()
         _recorder().saw_preview(out)        # a KO on the battle's first turn has no other prediction
@@ -1283,7 +1283,7 @@ def species_info(name: str) -> dict:
 
 @mcp.tool()
 def boss_info(name_or_id: str, vs_party: bool = False) -> dict:
-    """[look] A boss trainer by name or id: its team sheet (party list, not send-out order; levels, moves, held items, IVs, ability or `ability_one_of`), the bag `items`, the segment, `cap` (its own), `level_cap` (in force), `at` (where it stands) and `notes` (ROM wiki lines). A name gives every team of its upcoming fight (`sheets`, with `when` it is picked and if it `applies` now): plan for all; rematches, other fights: `other_teams`. `vs_party=True` adds per sheet `matchup` (each boss Pokémon vs each living member: best hits, who is faster) and `exp` (per member vs the cap); needs the emulator. Read-only. Details: help("bosses")"""
+    """[look] A boss trainer by name or id: its team sheet (party list, not send-out order; levels, moves, held items, IVs, ability or `ability_one_of`, `starting_boosts`), the bag `items`, the segment, `cap` (its own), `level_cap` (in force), `at` (where it stands) and `notes` (ROM wiki lines). A name gives every team of its upcoming fight (`sheets`, with `when` it is picked and if it `applies` now): plan for all; rematches, other fights: `other_teams`. `vs_party=True` adds per sheet `matchup` (each boss Pokémon vs each living member: best hits, who is faster) and `exp` (per member vs the cap); needs the emulator. Read-only. Details: help("bosses")"""
     out = _lookup("boss_info", name_or_id=name_or_id)
     if vs_party and "sheets" in out:
         return {**out, "sheets": [{**s, **m} for s, m in zip(out["sheets"], _vs_party(*out["sheets"]))]}
@@ -1315,6 +1315,9 @@ def _vs_party(*views: dict) -> list[dict]:
             out = {"matchup": matchup.boss_matchup(view, party, exe.battle.tables, exe.battle.calc, rules_for(p),
                                                    badges=getattr(st, "badges", None),
                                                    **({"trainer_ev": ev} if ev else {}))}
+            said = str(view.get("starting_boosts") or "none")
+            if not said.startswith(("none", "not extracted")) and not any(t.get("starting_boosts") for t in view["team"]):
+                out["matchup_note"] = f"these numbers do not count the starting stat boosts: {said}"
             if eng is None:
                 out["exp"] = {"error": "no active run: no level cap"}
             else:

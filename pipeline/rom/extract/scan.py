@@ -10,9 +10,10 @@ import re
 import struct
 from collections import Counter
 
+from pipeline.battle.state import BOOST_KEYS
 from pipeline.rom.extract.items import is_tm, tm_moves
 from pipeline.rom.extract.script import (
-    Cmd, FLOW_STOP, cmds_for, tb_trainers, untag, decode_at, find_std_scripts, load_cmds, walk,  # noqa: F401
+    Cmd, FLOW_STOP, ROM_SIZE_TAG, cmds_for, tb_trainers, untag, decode_at, find_std_scripts, load_cmds, walk,  # noqa: F401
 )
 from pipeline.rom.tables import _addr
 from pipeline.world.rom_image import ROM_BASE, RomError, RomImage
@@ -196,6 +197,41 @@ def find_speakername_native(rom: RomImage) -> dict | None:
             "evidence": [f"callnative {addr:#010x}, a pointer, then pokenavcall and waitmessage in {n} places"]}
 
 
+STAT_BOOST_RE = re.compile(rb"\x23(...[\x08-\x0b])[\x00-\x03]\x00(?!\x00{14})(?:[\x00-\x06]\x00){7}", re.S)
+# any call of it: a battler or stage may also be a variable (VarGet) or negative
+ANY_BOOST_RE = re.compile(rb"\x23(...[\x08-\x0b])(?:[\x00-\x03]\x00|.[\x40-\xff])(?!\x00{14})(?:[\x00-\x06]\x00|.[\x40-\xff]){7}",
+                          re.S)
+# species, level, item and four moves of a wild Pokemon, then the same of a second one: none
+WILD_MOVES_RE = re.compile(rb"\x23(...[\x08-\x0b])(?!\x00\x00)..[\x01-\x64].[\x00-\x03](?!\x00\x00)(?:.[\x00-\x03]){4}\x00{13}", re.S)
+MIN_INLINE_CALLS = 5
+
+
+def _inline_native(rom: RomImage, shape: re.Pattern, what: str, every: re.Pattern | None = None) -> dict | None:
+    """The one native with MIN_INLINE_CALLS `callnative`s followed by data of this shape and every one by `every`'s
+    (default the same); None when none or several are."""
+    data = rom.bytes_at(ROM_BASE, len(rom))
+    count = lambda rx: Counter(p for m in rx.finditer(data)                   # noqa: E731
+                               if (p := untag(struct.unpack("<I", m[1])[0])) & 1 and rom.contains(p - 1))
+    cnt = count(shape)
+    loose = count(every) if every else cnt
+    found = [(a, loose[a]) for a, n in cnt.items() if n >= MIN_INLINE_CALLS and loose[a] == sum(
+        data.count(b"\x23" + struct.pack("<I", w)) for w in (a, a + ROM_SIZE_TAG))]
+    if len(found) != 1:
+        return None
+    addr, n = found[0]
+    return {"addr": addr, "count": n, "evidence": [f"callnative {addr:#010x} followed by {what} in all {n} places"]}
+
+
+def find_stat_boost_native(rom: RomImage) -> dict | None:
+    """ScrCmd_settotemboost (asm/macros/event.inc)."""
+    return _inline_native(rom, STAT_BOOST_RE, "a battler 0-3 and seven stat stages 0-6", ANY_BOOST_RE)
+
+
+def find_wild_moves_native(rom: RomImage) -> dict | None:
+    """A hack's own setwildbattle that names the wild Pokemon's moves too: its operand read as commands is not script."""
+    return _inline_native(rom, WILD_MOVES_RE, "a species, level, item and four moves, and an empty second Pokemon")
+
+
 OBJ_ITEM_NATIVE_RE = re.compile(rb"\x23(....)\x1a\x00\x80\x0d\x80\x1a\x01\x80\x09\x80\x09\x01", re.S)
 OBJ_ITEM_OFF, OBJ_QTY_OFF = 14, 10     # trainerRange_berryTreeId holds the item; low nibble of +10 the quantity
 THUMB_LDRH_R2_R3_0E, THUMB_LDRB_R3_R3_0A = 0x89DA, 0x7A9B
@@ -365,6 +401,13 @@ class Scanner:
         on = rt.get("object_item_native")
         self.obj_item_native = _addr(on["addr"]) if on else None
         self.item_bound = on.get("item_bound") if on else None
+        sb = rt.get("stat_boost_native")
+        self.stat_boost = _addr(sb["addr"]) if sb else None
+        self.boost_calls: set[int] = set()          # its calls the map scan reached
+        wm = rt.get("wild_moves_native")
+        self.wild_moves = _addr(wm["addr"]) if wm else None
+        self.start_boosts: dict[int, list] = {}     # trainer -> the start_boosts of each battle command reached
+        self._boosts: dict = {"else": []}           # _start_boosts of the script being scanned
         ss = rt.get("static_mon_special")
         self.static_special = _addr(ss["addr"]) if ss else None
         self.starter = find_starter_mon(self.rom)
@@ -428,6 +471,8 @@ class Scanner:
                 ev[k] = origin[k]
         ev["source"] = origin["source"]
         ev["script"] = f"0x{origin['script']:08X}"
+        if kind == "static_mon" and (boosts := self._boosts.get(key[0], self._boosts["else"])) != []:
+            ev["start_boosts"] = boosts
         ev.update(fields)
         self.events.append(ev)
 
@@ -441,7 +486,8 @@ class Scanner:
         for addr, op in res.unknown:
             self.unknown_ops.setdefault(op, [set(), (mapid, addr)])[0].add(addr)
         for c in res.natives:
-            if c.name in ("callnative", "gotonative") and c.args[0] not in (self.createmon, self.obj_item_native):
+            if c.name in ("callnative", "gotonative") \
+                    and c.args[0] not in (self.createmon, self.obj_item_native, self.stat_boost, self.wild_moves):
                 self.native_calls.setdefault(c.args[0], [set(), (mapid, c.addr)])[0].add(c.addr)
         return res
 
@@ -453,7 +499,7 @@ class Scanner:
         blocked: set[int] = set()
         for c in res.natives:
             if c.name not in ("callnative", "gotonative") \
-                    or c.args[0] in (self.createmon, self.obj_item_native):
+                    or c.args[0] in (self.createmon, self.obj_item_native, self.stat_boost, self.wild_moves):
                 continue
             pc, bad = c.addr + c.length, False
             for _ in range(SUSPECT_LOOKAHEAD):
@@ -476,6 +522,47 @@ class Scanner:
                     break
                 pc += d.length
         return blocked
+
+    def _battle_start(self, by_addr: dict[int, Cmd], cmd: Cmd) -> tuple[int | None, bool]:
+        """(the battle the straight line after `cmd` starts: its trainerbattle or dowildbattle, else the first waitstate
+        (a special started it); None when the line ends first, calls a subroutine or another path joins it on the way;
+        whether the script may branch off on the way)."""
+        pc, wait, forks = cmd.addr + cmd.length, None, False
+        while (c := by_addr.get(pc)) is not None and pc not in self._jumpers and pc not in self._call_targets:
+            if c.name in ("trainerbattle", "dowildbattle"):
+                return pc, forks
+            if c.name in FLOW_STOP or c.name in ("goto", "gotostd", "call", "call_if"):
+                break
+            forks = forks or c.name == "goto_if" and wait is None
+            wait = wait or (pc if c.name == "waitstate" else None)
+            pc += c.length
+        return wait, forks
+
+    def _start_boosts(self, mapid: str, res, by_addr: dict[int, Cmd]) -> dict:
+        """{address of the command that starts a battle: the stat stages the script queued for it, [{battler (1 the first
+        foe, 3 the second), boosts: {stat: stages}}], or None (a stage read from a variable)}; "else": every other battle
+        of the script, [] or None when a boost could not be tied to its battle or may reach another one by a branch."""
+        out: dict = {"else": []}
+        for c in res.natives:
+            if c.name != "callnative" or c.args[0] != self.stat_boost:
+                continue
+            self.boost_calls.add(c.addr)
+            who, *stages = struct.unpack("<8H", self.rom.bytes_at(c.addr + 5, 16))
+            at, forks = self._battle_start(by_addr, c)
+            if at is None or forks:
+                out["else"] = None
+            if at is None:
+                self._unres(mapid, c.addr, "starting stat boost: no battle found for it")
+            elif max(who, *stages) >= 0x4000 or out.get(at, []) is None:
+                out[at] = None
+            else:
+                out.setdefault(at, []).append({"battler": who, "boosts": {k: v for k, v in zip(BOOST_KEYS, stages) if v}})
+        if len(out) > 1:        # a scripted wild battle: from the command that sets its Pokemon up, too
+            for c in res.cmds:
+                if c.name in ("setwildbattle", "special", "callnative"):
+                    at, _ = self._battle_start(by_addr, c)
+                    out[c.addr] = None if at is None else out.get(at, out["else"])
+        return out
 
     def _after_flag(self, by_addr: dict[int, Cmd], cmd: Cmd) -> int | None:
         """First setflag on the straight-line path after `cmd` (through conditional branches)."""
@@ -576,6 +663,7 @@ class Scanner:
         for c in res.cmds:
             if c.name in ("goto", "goto_if"):
                 self._jumpers.setdefault(c.args[-1], []).append(c)
+        self._boosts = self._start_boosts(mapid, res, by_addr)
         self._in_dispatcher = self._is_code_dispatcher(res)
         forb = {"forbidden": "cheat_code"} if self._in_dispatcher else {}
         for c in res.cmds:
@@ -591,6 +679,7 @@ class Scanner:
                     lst = self.trainer_maps.setdefault(tid, [])
                     if mapid not in lst:
                         lst.append(mapid)
+                    self.start_boosts.setdefault(tid, []).append(self._boosts.get(c.addr, self._boosts["else"]))
                     self._emit(m, origin, "trainer_battle", (c.addr, tid), trainer=tid,
                                trainer_name=t.get("name"))
             elif n == "callstd" and c.args[0] in (STD_OBTAIN_ITEM, STD_FIND_ITEM):
@@ -637,6 +726,8 @@ class Scanner:
                                **self._shop_when(entry, c))
             elif n == "callnative" and c.args[0] == self.createmon:
                 self._createmon(m, origin, prev, c, mapid, forb)
+            elif n == "callnative" and c.args[0] == self.wild_moves:
+                self._wild_moves(m, origin, prev, c, mapid)
             elif n == "givemon":       # pret pokeemerald's own command (species, level, item); expansion uses createmon
                 self._givemon(m, origin, prev, c, mapid, forb)
             elif n == "giveegg" and self.vanilla:     # pret ScrCmd_giveegg (src/scrcmd.c): species, VarGet'd
@@ -754,6 +845,18 @@ class Scanner:
             for lv in lvs:
                 self._emit(m, origin, "gift_mon", (c.addr, sp, lv), species=sp, species_name=self._name("species", sp),
                            level=lv, **f, **choice, **forb)
+
+    def _wild_moves(self, m, origin, prev, c: Cmd, mapid: str) -> None:
+        raw_sp, lv, raw_it = struct.unpack("<HBH", self.rom.bytes_at(c.addr + 5, 5))
+        sps, its = self._resolve(prev, c.addr, raw_sp), self._resolve(prev, c.addr, raw_it)
+        if sps is None or its is None or len(sps) * len(its) > MAX_CHOICES:
+            self._unres(mapid, c.addr, f"wild battle with moves: species/item unresolved: {self._why}")
+            return
+        for sp in sps:
+            for it in its:
+                f = {"item": it, "item_name": self._name("item", it)} if it else {}
+                self._emit(m, origin, "static_mon", (c.addr, sp, it), species=sp, species_name=self._name("species", sp),
+                           level=lv, **f, **({"choice": True} if len(sps) * len(its) > 1 else {}), **self._hide(origin))
 
     def _special_mon(self, m, origin, prev, c: Cmd, mapid: str) -> None:
         """`setvar 0x8004 species; setvar 0x8005 level; setvar 0x8006 item; special <static>`:
@@ -890,6 +993,11 @@ def scan(ctx) -> list[dict]:
     _obstacle_items(ctx, sc.events)
     for t in ctx.data.get("trainers", []):
         t["maps"] = sc.trainer_maps.get(t["id"], [])
+        if sc.stat_boost is not None:       # null: its scripts disagree or were not all read; no key: not extracted
+            # a battle no map script starts has none when every call in the ROM was reached
+            every = len(sc.boost_calls) == ctx.profile.rom_tables["stat_boost_native"]["count"]
+            seen = sc.start_boosts.get(t["id"]) or [[] if every else None]
+            t["start_boosts"] = seen[0] if all(b == seen[0] for b in seen) else None
     ctx.data["script_events"] = sc.events
     ctx.data["_scan"] = sc
     return sc.events

@@ -119,7 +119,7 @@ def build_areas(maps, encounters: dict, events: list[dict], confirmed_order: lis
     for t in trainers:
         if t.get("party"):
             for k in t.get("maps") or []:
-                if k in skip:
+                if k in skip or t.get("start_boosts"):      # a set-piece battle, not the area's level
                     skip_level[k] = max(skip_level.get(k, 0), _max_level(t))
                     continue   # gym interiors / boss rooms still belong to the area but don't set first_segment
                 tr_level[k] = max(tr_level.get(k, 0), _max_level(t))

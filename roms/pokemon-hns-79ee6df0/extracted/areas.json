@@ -90593,7 +90593,7 @@
     "28.0"
    ],
    "has_encounters": true,
-   "has_gifts": false,
+   "has_gifts": true,
    "first_segment": 20,
    "first_segment_basis": "land",
    "first_segment_level": 70,
@@ -90946,7 +90946,46 @@
     }
    },
    "gifts": [],
-   "statics": [],
+   "statics": [
+    {
+     "type": "static_mon",
+     "map": "28.0",
+     "map_name": "Snowswept Cavern",
+     "x": 38,
+     "y": 49,
+     "object_id": 5,
+     "source": "object",
+     "script": "0x083F22E5",
+     "species": 68,
+     "species_name": "Machamp",
+     "level": 75
+    },
+    {
+     "type": "static_mon",
+     "map": "28.0",
+     "map_name": "Snowswept Cavern",
+     "x": 5,
+     "y": 26,
+     "object_id": 38,
+     "source": "object",
+     "script": "0x083F2205",
+     "start_boosts": [
+      {
+       "battler": 1,
+       "boosts": {
+        "atk": 1,
+        "spe": 2
+       }
+      }
+     ],
+     "species": 903,
+     "species_name": "Sneasler",
+     "level": 80,
+     "item": 492,
+     "item_name": "Razor Claw",
+     "flag": 923
+    }
+   ],
    "items": [
     {
      "type": "obstacle_item",
@@ -91094,7 +91133,7 @@
     "28.2"
    ],
    "has_encounters": true,
-   "has_gifts": false,
+   "has_gifts": true,
    "first_segment": 20,
    "first_segment_basis": "trainers",
    "first_segment_level": 70,
@@ -91675,7 +91714,59 @@
     }
    },
    "gifts": [],
-   "statics": [],
+   "statics": [
+    {
+     "type": "static_mon",
+     "map": "28.2",
+     "map_name": "Route 49",
+     "x": 48,
+     "y": 44,
+     "object_id": 11,
+     "source": "object",
+     "script": "0x0841E8CD",
+     "start_boosts": [
+      {
+       "battler": 1,
+       "boosts": {
+        "def": 2,
+        "spd": 3
+       }
+      }
+     ],
+     "species": 904,
+     "species_name": "Overqwil",
+     "level": 80,
+     "item": 487,
+     "item_name": "Black Sludge",
+     "flag": 925
+    },
+    {
+     "type": "static_mon",
+     "map": "28.2",
+     "map_name": "Route 49",
+     "x": 59,
+     "y": 7,
+     "object_id": 12,
+     "source": "object",
+     "script": "0x0841EB20",
+     "start_boosts": [
+      {
+       "battler": 1,
+       "boosts": {
+        "def": 1,
+        "spe": 2,
+        "spd": 1
+       }
+      }
+     ],
+     "species": 899,
+     "species_name": "Wyrdeer",
+     "level": 80,
+     "item": 759,
+     "item_name": "Clear Amulet",
+     "flag": 924
+    }
+   ],
    "items": [
     {
      "type": "item_ball",
@@ -91791,7 +91882,7 @@
     "28.3"
    ],
    "has_encounters": true,
-   "has_gifts": false,
+   "has_gifts": true,
    "first_segment": 20,
    "first_segment_basis": "trainers",
    "first_segment_level": 70,
@@ -92132,7 +92223,60 @@
     }
    },
    "gifts": [],
-   "statics": [],
+   "statics": [
+    {
+     "type": "static_mon",
+     "map": "28.3",
+     "map_name": "Route 50",
+     "x": 75,
+     "y": 14,
+     "object_id": 1,
+     "source": "object",
+     "script": "0x0841FDEB",
+     "start_boosts": [
+      {
+       "battler": 1,
+       "boosts": {
+        "atk": 1,
+        "def": 2,
+        "spd": 2
+       }
+      }
+     ],
+     "species": 900,
+     "species_name": "Kleavor",
+     "level": 80,
+     "item": 471,
+     "item_name": "Scope Lens",
+     "flag": 929
+    },
+    {
+     "type": "static_mon",
+     "map": "28.3",
+     "map_name": "Route 50",
+     "x": 14,
+     "y": 31,
+     "object_id": 29,
+     "source": "object",
+     "script": "0x0841FF96",
+     "start_boosts": [
+      {
+       "battler": 1,
+       "boosts": {
+        "def": 3,
+        "spe": 1,
+        "spd": 3
+       }
+      }
+     ],
+     "species": 996,
+     "species_name": "Electrode-H",
+     "level": 80,
+     "item": 459,
+     "item_name": "Bright Powder",
+     "flag": 928
+    }
+   ],
    "items": [
     {
      "type": "item_ball",
@@ -92252,7 +92396,7 @@
     "29.13"
    ],
    "has_encounters": true,
-   "has_gifts": false,
+   "has_gifts": true,
    "first_segment": 20,
    "first_segment_basis": "trainers",
    "first_segment_level": 80,
@@ -92471,7 +92615,84 @@
     }
    },
    "gifts": [],
-   "statics": [],
+   "statics": [
+    {
+     "type": "static_mon",
+     "map": "28.1",
+     "map_name": "New Sinjoh",
+     "x": 16,
+     "y": 8,
+     "object_id": 8,
+     "source": "object",
+     "script": "0x083F2D2E",
+     "start_boosts": [
+      {
+       "battler": 1,
+       "boosts": {
+        "atk": 1,
+        "spe": 2
+       }
+      }
+     ],
+     "species": 994,
+     "species_name": "Arcanine-H",
+     "level": 80,
+     "item": 762,
+     "item_name": "Loaded Dice",
+     "flag": 926
+    },
+    {
+     "type": "static_mon",
+     "map": "28.1",
+     "map_name": "New Sinjoh",
+     "x": 52,
+     "y": 28,
+     "object_id": 9,
+     "source": "object",
+     "script": "0x083F2EBF",
+     "start_boosts": [
+      {
+       "battler": 1,
+       "boosts": {
+        "atk": 1,
+        "spe": 2
+       }
+      }
+     ],
+     "species": 901,
+     "species_name": "Ursaluna",
+     "level": 80,
+     "item": 257,
+     "item_name": "Earth Plate",
+     "flag": 927
+    },
+    {
+     "type": "static_mon",
+     "map": "29.11",
+     "map_name": "New Sinjoh",
+     "x": 7,
+     "y": 17,
+     "object_id": 3,
+     "source": "object",
+     "script": "0x0842165D",
+     "start_boosts": [
+      {
+       "battler": 1,
+       "boosts": {
+        "def": 2,
+        "spa": 1,
+        "spd": 2
+       }
+      }
+     ],
+     "species": 997,
+     "species_name": "Typhlosion-H",
+     "level": 80,
+     "item": 262,
+     "item_name": "Spooky Plate",
+     "flag": 906
+    }
+   ],
    "items": [
     {
      "type": "item_ball",
@@ -93863,6 +94084,48 @@
      "species_name": "Regigigas",
      "level": 80,
      "flag": 945
+    },
+    {
+     "type": "static_mon",
+     "map": "29.8",
+     "map_name": "Sinjoh Ruins",
+     "x": 18,
+     "y": 11,
+     "object_id": 1,
+     "source": "object",
+     "script": "0x08424A20",
+     "start_boosts": [
+      {
+       "battler": 1,
+       "boosts": {
+        "atk": 2,
+        "def": 2,
+        "spa": 2,
+        "spd": 2,
+        "acc": 2
+       }
+      }
+     ],
+     "species": 1080,
+     "species_name": "Arceus",
+     "level": 100,
+     "item": 265,
+     "item_name": "Iron Plate",
+     "flag": 932
+    },
+    {
+     "type": "static_mon",
+     "map": "29.8",
+     "map_name": "Sinjoh Ruins",
+     "x": 18,
+     "y": 11,
+     "object_id": 1,
+     "source": "object",
+     "script": "0x08424A20",
+     "species": 493,
+     "species_name": "Arceus",
+     "level": 80,
+     "flag": 932
     }
    ],
    "items": [
@@ -93893,7 +94156,7 @@
     "26.9"
    ],
    "has_encounters": true,
-   "has_gifts": false,
+   "has_gifts": true,
    "first_segment": 7,
    "first_segment_basis": "land",
    "first_segment_level": 45,
@@ -94454,7 +94717,22 @@
     }
    },
    "gifts": [],
-   "statics": [],
+   "statics": [
+    {
+     "type": "static_mon",
+     "map": "26.9",
+     "map_name": "Poni Cave",
+     "x": 22,
+     "y": 5,
+     "object_id": 1,
+     "source": "object",
+     "script": "0x0842B449",
+     "species": 969,
+     "species_name": "Golem-A",
+     "level": 60,
+     "flag": 1151
+    }
+   ],
    "items": [
     {
      "type": "item_ball",
@@ -95614,6 +95892,19 @@
      "object_id": 1,
      "source": "object",
      "script": "0x0842B956",
+     "start_boosts": [
+      {
+       "battler": 3,
+       "boosts": {
+        "atk": 1,
+        "def": 1,
+        "spe": 1,
+        "spa": 1,
+        "spd": 1,
+        "acc": 1
+       }
+      }
+     ],
      "species": 56,
      "species_name": "Mankey",
      "level": 60,
@@ -95628,6 +95919,19 @@
      "object_id": 1,
      "source": "object",
      "script": "0x0842B956",
+     "start_boosts": [
+      {
+       "battler": 3,
+       "boosts": {
+        "atk": 1,
+        "def": 1,
+        "spe": 1,
+        "spa": 1,
+        "spd": 1,
+        "acc": 1
+       }
+      }
+     ],
      "species": 114,
      "species_name": "Tangela",
      "level": 60,
@@ -96922,6 +97226,19 @@
      "object_id": 2,
      "source": "object",
      "script": "0x084259F9",
+     "start_boosts": [
+      {
+       "battler": 3,
+       "boosts": {
+        "atk": 1,
+        "def": 1,
+        "spe": 1,
+        "spa": 1,
+        "spd": 1,
+        "acc": 1
+       }
+      }
+     ],
      "species": 125,
      "species_name": "Electabuzz",
      "level": 60,
@@ -97669,6 +97986,19 @@
      "object_id": 3,
      "source": "object",
      "script": "0x084271F7",
+     "start_boosts": [
+      {
+       "battler": 3,
+       "boosts": {
+        "atk": 1,
+        "def": 1,
+        "spe": 1,
+        "spa": 1,
+        "spd": 1,
+        "acc": 1
+       }
+      }
+     ],
      "species": 299,
      "species_name": "Nosepass",
      "level": 60,
@@ -97683,6 +98013,19 @@
      "object_id": 3,
      "source": "object",
      "script": "0x084271F7",
+     "start_boosts": [
+      {
+       "battler": 3,
+       "boosts": {
+        "atk": 1,
+        "def": 1,
+        "spe": 1,
+        "spa": 1,
+        "spd": 1,
+        "acc": 1
+       }
+      }
+     ],
      "species": 126,
      "species_name": "Magmar",
      "level": 60,
@@ -98812,6 +99155,14 @@
      "object_id": 7,
      "source": "object",
      "script": "0x0842635F",
+     "start_boosts": [
+      {
+       "battler": 3,
+       "boosts": {
+        "def": 1
+       }
+      }
+     ],
      "species": 956,
      "species_name": "Rattata-A",
      "level": 60,
@@ -98826,6 +99177,19 @@
      "object_id": 7,
      "source": "object",
      "script": "0x0842635F",
+     "start_boosts": [
+      {
+       "battler": 3,
+       "boosts": {
+        "atk": 1,
+        "def": 1,
+        "spe": 1,
+        "spa": 1,
+        "spd": 1,
+        "acc": 1
+       }
+      }
+     ],
      "species": 133,
      "species_name": "Eevee",
      "level": 60,

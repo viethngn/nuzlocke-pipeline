@@ -10,7 +10,8 @@
   "items": [],
   "party": [],
   "party_ptr": null,
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 1,
@@ -47,7 +48,8 @@
    }
   ],
   "party_ptr": "0x084EA8F0",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 2,
@@ -110,7 +112,8 @@
   "maps": [
    "24.85",
    "29.1"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 3,
@@ -149,7 +152,8 @@
   "party_ptr": "0x084EA884",
   "maps": [
    "24.85"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 4,
@@ -211,7 +215,8 @@
   "party_ptr": "0x084EA83C",
   "maps": [
    "24.83"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 5,
@@ -250,7 +255,8 @@
   "party_ptr": "0x084EA818",
   "maps": [
    "5.17"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 6,
@@ -289,7 +295,8 @@
   "party_ptr": "0x084EA7F4",
   "maps": [
    "5.18"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 7,
@@ -326,7 +333,8 @@
   "party_ptr": "0x084EA7D0",
   "maps": [
    "0.12"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 8,
@@ -384,7 +392,8 @@
   "party_ptr": "0x084EA788",
   "maps": [
    "0.12"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 9,
@@ -444,7 +453,8 @@
   "party_ptr": "0x084EA740",
   "maps": [
    "0.14"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 10,
@@ -483,7 +493,8 @@
   "party_ptr": "0x084EA71C",
   "maps": [
    "0.14"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 11,
@@ -568,7 +579,8 @@
   "party_ptr": "0x084EA6B0",
   "maps": [
    "0.16"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 12,
@@ -630,7 +642,8 @@
   "party_ptr": "0x084EA668",
   "maps": [
    "0.16"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 13,
@@ -669,7 +682,8 @@
   "party_ptr": "0x084EA644",
   "maps": [
    "0.43"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 14,
@@ -731,7 +745,8 @@
   "party_ptr": "0x084EA5FC",
   "maps": [
    "0.43"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 15,
@@ -770,7 +785,8 @@
   "party_ptr": "0x084EA5D8",
   "maps": [
    "0.51"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 16,
@@ -832,7 +848,8 @@
   "party_ptr": "0x084EA590",
   "maps": [
    "0.51"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 17,
@@ -894,7 +911,8 @@
   "party_ptr": "0x084EA548",
   "maps": [
    "24.14"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 18,
@@ -956,7 +974,8 @@
   "party_ptr": "0x084EA500",
   "maps": [
    "0.55"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 19,
@@ -1018,7 +1037,8 @@
   "party_ptr": "0x084EA4B8",
   "maps": [
    "0.18"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 20,
@@ -1080,7 +1100,8 @@
   "party_ptr": "0x084EA470",
   "maps": [
    "0.55"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 21,
@@ -1165,7 +1186,8 @@
   "party_ptr": "0x084EA404",
   "maps": [
    "0.41"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 22,
@@ -1227,7 +1249,8 @@
   "party_ptr": "0x084EA3BC",
   "maps": [
    "0.55"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 23,
@@ -1266,7 +1289,8 @@
   "party_ptr": "0x084EA398",
   "maps": [
    "0.66"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 24,
@@ -1328,7 +1352,8 @@
   "party_ptr": "0x084EA350",
   "maps": [
    "0.66"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 25,
@@ -1407,7 +1432,8 @@
   "party_ptr": "0x084EA2E4",
   "maps": [
    "0.55"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 26,
@@ -1469,7 +1495,8 @@
   "party_ptr": "0x084EA29C",
   "maps": [
    "0.20"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 27,
@@ -1531,7 +1558,8 @@
   "party_ptr": "0x084EA254",
   "maps": [
    "30.9"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 28,
@@ -1587,7 +1615,8 @@
   "party_ptr": "0x084EA20C",
   "maps": [
    "30.9"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 29,
@@ -1645,7 +1674,8 @@
   "party_ptr": "0x084EA1C4",
   "maps": [
    "3.5"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 30,
@@ -1684,7 +1714,8 @@
   "party_ptr": "0x084EA1A0",
   "maps": [
    "3.5"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 31,
@@ -1769,7 +1800,8 @@
   "party_ptr": "0x084EA134",
   "maps": [
    "0.17"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 32,
@@ -1808,7 +1840,8 @@
   "party_ptr": "0x084EA110",
   "maps": [
    "7.9"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 33,
@@ -1870,7 +1903,8 @@
   "party_ptr": "0x084EA0C8",
   "maps": [
    "0.20"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 34,
@@ -1932,7 +1966,8 @@
   "party_ptr": "0x084EA080",
   "maps": [
    "7.9"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 35,
@@ -2040,7 +2075,8 @@
   "party_ptr": "0x084E9FF0",
   "maps": [
    "0.26"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 36,
@@ -2102,7 +2138,8 @@
   "party_ptr": "0x084E9FA8",
   "maps": [
    "0.44"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 37,
@@ -2164,7 +2201,8 @@
   "party_ptr": "0x084E9F60",
   "maps": [
    "0.54"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 38,
@@ -2249,7 +2287,8 @@
   "party_ptr": "0x084E9EF4",
   "maps": [
    "0.58"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 39,
@@ -2288,7 +2327,8 @@
   "party_ptr": "0x084E9ED0",
   "maps": [
    "0.58"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 40,
@@ -2396,7 +2436,8 @@
   "party_ptr": "0x084E9E40",
   "maps": [
    "0.69"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 41,
@@ -2456,7 +2497,8 @@
   "party_ptr": "0x084E9DF8",
   "maps": [
    "0.14"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 42,
@@ -2495,7 +2537,8 @@
   "party_ptr": "0x084E9DD4",
   "maps": [
    "0.53"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 43,
@@ -2557,7 +2600,8 @@
   "party_ptr": "0x084E9D8C",
   "maps": [
    "0.53"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 44,
@@ -2596,7 +2640,8 @@
   "party_ptr": "0x084E9D68",
   "maps": [
    "5.6"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 45,
@@ -2658,7 +2703,8 @@
   "party_ptr": "0x084E9D20",
   "maps": [
    "5.6"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 46,
@@ -2743,7 +2789,8 @@
   "party_ptr": "0x084E9CB4",
   "maps": [
    "19.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 47,
@@ -2805,7 +2852,8 @@
   "party_ptr": "0x084E9C6C",
   "maps": [
    "24.14"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 48,
@@ -2867,7 +2915,8 @@
   "party_ptr": "0x084E9C24",
   "maps": [
    "7.9"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 49,
@@ -2952,7 +3001,8 @@
   "party_ptr": "0x084E9BB8",
   "maps": [
    "19.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 50,
@@ -3037,7 +3087,8 @@
   "party_ptr": "0x084E9B4C",
   "maps": [
    "0.66"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 51,
@@ -3122,7 +3173,8 @@
   "party_ptr": "0x084E9AE0",
   "maps": [
    "0.66"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 52,
@@ -3207,7 +3259,8 @@
   "party_ptr": "0x084E9A74",
   "maps": [
    "17.17"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 53,
@@ -3269,7 +3322,8 @@
   "party_ptr": "0x084E9A2C",
   "maps": [
    "0.20"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 54,
@@ -3331,7 +3385,8 @@
   "party_ptr": "0x084E99E4",
   "maps": [
    "0.66"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 55,
@@ -3416,7 +3471,8 @@
   "party_ptr": "0x084E9978",
   "maps": [
    "24.10"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 56,
@@ -3501,7 +3557,8 @@
   "party_ptr": "0x084E990C",
   "maps": [
    "24.23"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 57,
@@ -3609,7 +3666,8 @@
   "party_ptr": "0x084E987C",
   "maps": [
    "10.2"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 58,
@@ -3717,7 +3775,8 @@
   "party_ptr": "0x084E97EC",
   "maps": [
    "10.2"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 59,
@@ -3802,7 +3861,8 @@
   "party_ptr": "0x084E9780",
   "maps": [
    "10.2"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 60,
@@ -3933,7 +3993,8 @@
   "party_ptr": "0x084E96CC",
   "maps": [
    "0.67"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 61,
@@ -4018,7 +4079,8 @@
   "party_ptr": "0x084E9660",
   "maps": [
    "0.27"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 62,
@@ -4150,7 +4212,8 @@
   "maps": [
    "0.67",
    "0.68"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 63,
@@ -4258,7 +4321,8 @@
   "party_ptr": "0x084E951C",
   "maps": [
    "0.69"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 64,
@@ -4366,7 +4430,8 @@
   "party_ptr": "0x084E948C",
   "maps": [
    "0.69"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 65,
@@ -4449,7 +4514,8 @@
    }
   ],
   "party_ptr": "0x084E9420",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 66,
@@ -4532,7 +4598,8 @@
    }
   ],
   "party_ptr": "0x084E93B4",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 67,
@@ -4615,7 +4682,8 @@
    }
   ],
   "party_ptr": "0x084E9348",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 68,
@@ -4700,7 +4768,8 @@
   "party_ptr": "0x084E92DC",
   "maps": [
    "30.14"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 69,
@@ -4808,7 +4877,8 @@
   "party_ptr": "0x084E924C",
   "maps": [
    "0.66"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 70,
@@ -4891,7 +4961,8 @@
    }
   ],
   "party_ptr": "0x084E91E0",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 71,
@@ -4953,7 +5024,8 @@
   "party_ptr": "0x084E9198",
   "maps": [
    "0.26"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 72,
@@ -5061,7 +5133,8 @@
   "party_ptr": "0x084E9108",
   "maps": [
    "24.31"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 73,
@@ -5169,7 +5242,8 @@
   "party_ptr": "0x084E9078",
   "maps": [
    "24.10"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 74,
@@ -5231,7 +5305,8 @@
   "party_ptr": "0x084E9030",
   "maps": [
    "24.23"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 75,
@@ -5316,7 +5391,8 @@
   "party_ptr": "0x084E8FC4",
   "maps": [
    "10.2"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 76,
@@ -5424,7 +5500,8 @@
   "party_ptr": "0x084E8F34",
   "maps": [
    "10.2"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 77,
@@ -5486,7 +5563,8 @@
   "party_ptr": "0x084E8EEC",
   "maps": [
    "0.16"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 78,
@@ -5548,7 +5626,8 @@
   "party_ptr": "0x084E8EA4",
   "maps": [
    "0.16"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 79,
@@ -5656,7 +5735,8 @@
   "party_ptr": "0x084E8E14",
   "maps": [
    "0.27"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 80,
@@ -5788,7 +5868,8 @@
   "maps": [
    "0.67",
    "0.68"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 81,
@@ -5919,7 +6000,8 @@
   "party_ptr": "0x084E8CAC",
   "maps": [
    "0.68"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 82,
@@ -6050,7 +6132,8 @@
   "party_ptr": "0x084E8BF8",
   "maps": [
    "0.69"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 83,
@@ -6158,7 +6241,8 @@
   "party_ptr": "0x084E8B68",
   "maps": [
    "0.69"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 84,
@@ -6243,7 +6327,8 @@
   "party_ptr": "0x084E8AFC",
   "maps": [
    "30.14"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 85,
@@ -6305,7 +6390,8 @@
   "party_ptr": "0x084E8AB4",
   "maps": [
    "0.41"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 86,
@@ -6344,7 +6430,8 @@
   "party_ptr": "0x084E8A90",
   "maps": [
    "24.10"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 87,
@@ -6429,7 +6516,8 @@
   "party_ptr": "0x084E8A24",
   "maps": [
    "0.26"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 88,
@@ -6491,7 +6579,8 @@
   "party_ptr": "0x084E89DC",
   "maps": [
    "0.16"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 89,
@@ -6576,7 +6665,8 @@
   "party_ptr": "0x084E8970",
   "maps": [
    "24.31"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 90,
@@ -6638,7 +6728,8 @@
   "party_ptr": "0x084E8928",
   "maps": [
    "5.6"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 91,
@@ -6677,7 +6768,8 @@
   "party_ptr": "0x084E8904",
   "maps": [
    "5.6"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 92,
@@ -6714,7 +6806,8 @@
    }
   ],
   "party_ptr": "0x084E88E0",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 93,
@@ -6751,7 +6844,8 @@
    }
   ],
   "party_ptr": "0x084E88BC",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 94,
@@ -6788,7 +6882,8 @@
    }
   ],
   "party_ptr": "0x084E8898",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 95,
@@ -6850,7 +6945,8 @@
   "party_ptr": "0x084E8850",
   "maps": [
    "30.18"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 96,
@@ -6933,7 +7029,8 @@
    }
   ],
   "party_ptr": "0x084E87E4",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 97,
@@ -6970,7 +7067,8 @@
    }
   ],
   "party_ptr": "0x084E87C0",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 98,
@@ -7007,7 +7105,8 @@
    }
   ],
   "party_ptr": "0x084E879C",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 99,
@@ -7044,7 +7143,8 @@
    }
   ],
   "party_ptr": "0x084E8778",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 100,
@@ -7081,7 +7181,8 @@
    }
   ],
   "party_ptr": "0x084E8754",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 101,
@@ -7118,7 +7219,8 @@
    }
   ],
   "party_ptr": "0x084E8730",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 102,
@@ -7155,7 +7257,8 @@
    }
   ],
   "party_ptr": "0x084E870C",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 103,
@@ -7240,7 +7343,8 @@
   "party_ptr": "0x084E86A0",
   "maps": [
    "17.17"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 104,
@@ -7277,7 +7381,8 @@
    }
   ],
   "party_ptr": "0x084E867C",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 105,
@@ -7339,7 +7444,8 @@
   "party_ptr": "0x084E8634",
   "maps": [
    "0.20"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 106,
@@ -7378,7 +7484,8 @@
   "party_ptr": "0x084E8610",
   "maps": [
    "0.20"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 107,
@@ -7417,7 +7524,8 @@
   "party_ptr": "0x084E85EC",
   "maps": [
    "24.8"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 108,
@@ -7479,7 +7587,8 @@
   "party_ptr": "0x084E85A4",
   "maps": [
    "24.9"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 109,
@@ -7518,7 +7627,8 @@
   "party_ptr": "0x084E8580",
   "maps": [
    "24.9"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 110,
@@ -7580,7 +7690,8 @@
   "party_ptr": "0x084E8538",
   "maps": [
    "0.24"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 111,
@@ -7642,7 +7753,8 @@
   "party_ptr": "0x084E84F0",
   "maps": [
    "0.25"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 112,
@@ -7704,7 +7816,8 @@
   "party_ptr": "0x084E84A8",
   "maps": [
    "0.25"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 113,
@@ -7766,7 +7879,8 @@
   "party_ptr": "0x084E8460",
   "maps": [
    "0.25"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 114,
@@ -7828,7 +7942,8 @@
   "party_ptr": "0x084E8418",
   "maps": [
    "30.13"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 115,
@@ -7867,7 +7982,8 @@
   "party_ptr": "0x084E83F4",
   "maps": [
    "5.2"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 116,
@@ -7929,7 +8045,8 @@
   "party_ptr": "0x084E83AC",
   "maps": [
    "5.2"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 117,
@@ -8014,7 +8131,8 @@
   "party_ptr": "0x084E8340",
   "maps": [
    "0.26"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 118,
@@ -8076,7 +8194,8 @@
   "party_ptr": "0x084E82F8",
   "maps": [
    "24.20"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 119,
@@ -8159,7 +8278,8 @@
    }
   ],
   "party_ptr": "0x084E828C",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 120,
@@ -8244,7 +8364,8 @@
   "party_ptr": "0x084E8220",
   "maps": [
    "5.15"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 121,
@@ -8306,7 +8427,8 @@
   "party_ptr": "0x084E81D8",
   "maps": [
    "5.16"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 122,
@@ -8391,7 +8513,8 @@
   "party_ptr": "0x084E816C",
   "maps": [
    "5.16"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 123,
@@ -8453,7 +8576,8 @@
   "party_ptr": "0x084E8124",
   "maps": [
    "5.16"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 124,
@@ -8538,7 +8662,8 @@
   "party_ptr": "0x084E80B8",
   "maps": [
    "5.17"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 125,
@@ -8600,7 +8725,8 @@
   "party_ptr": "0x084E8070",
   "maps": [
    "5.17"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 126,
@@ -8662,7 +8788,8 @@
   "party_ptr": "0x084E8028",
   "maps": [
    "5.17"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 127,
@@ -8747,7 +8874,8 @@
   "party_ptr": "0x084E7FBC",
   "maps": [
    "5.18"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 128,
@@ -8809,7 +8937,8 @@
   "party_ptr": "0x084E7F74",
   "maps": [
    "5.3"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 129,
@@ -8871,7 +9000,8 @@
   "party_ptr": "0x084E7F2C",
   "maps": [
    "5.3"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 130,
@@ -8956,7 +9086,8 @@
   "party_ptr": "0x084E7EC0",
   "maps": [
    "5.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 131,
@@ -8995,7 +9126,8 @@
   "party_ptr": "0x084E7E9C",
   "maps": [
    "24.83"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 132,
@@ -9034,7 +9166,8 @@
   "party_ptr": "0x084E7E78",
   "maps": [
    "24.84"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 133,
@@ -9119,7 +9252,8 @@
   "party_ptr": "0x084E7E0C",
   "maps": [
    "24.84"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 134,
@@ -9158,7 +9292,8 @@
   "party_ptr": "0x084E7DE8",
   "maps": [
    "24.84"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 135,
@@ -9220,7 +9355,8 @@
   "party_ptr": "0x084E7DA0",
   "maps": [
    "24.83"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 136,
@@ -9305,7 +9441,8 @@
   "party_ptr": "0x084E7D34",
   "maps": [
    "24.83"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 137,
@@ -9344,7 +9481,8 @@
   "party_ptr": "0x084E7D10",
   "maps": [
    "5.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 138,
@@ -9406,7 +9544,8 @@
   "party_ptr": "0x084E7CC8",
   "maps": [
    "5.3"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 139,
@@ -9468,7 +9607,8 @@
   "party_ptr": "0x084E7C80",
   "maps": [
    "24.11"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 140,
@@ -9530,7 +9670,8 @@
   "party_ptr": "0x084E7C38",
   "maps": [
    "24.11"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 141,
@@ -9613,7 +9754,8 @@
    }
   ],
   "party_ptr": "0x084E7BCC",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 142,
@@ -9742,7 +9884,8 @@
    }
   ],
   "party_ptr": "0x084E7B18",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 143,
@@ -9802,7 +9945,8 @@
    }
   ],
   "party_ptr": "0x084E7AD0",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 144,
@@ -9864,7 +10008,8 @@
   "party_ptr": "0x084E7A88",
   "maps": [
    "5.16"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 145,
@@ -9972,7 +10117,8 @@
   "party_ptr": "0x084E79F8",
   "maps": [
    "5.3"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 146,
@@ -10080,7 +10226,8 @@
   "party_ptr": "0x084E7968",
   "maps": [
    "5.18"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 147,
@@ -10142,7 +10289,8 @@
   "party_ptr": "0x084E7920",
   "maps": [
    "24.85"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 148,
@@ -10188,7 +10336,8 @@
    }
   ],
   "party_ptr": "0x084E78FC",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 149,
@@ -10236,7 +10385,8 @@
   "party_ptr": "0x084E78D8",
   "maps": [
    "0.65"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 150,
@@ -10282,7 +10432,8 @@
    }
   ],
   "party_ptr": "0x084E78B4",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 151,
@@ -10330,7 +10481,8 @@
   "party_ptr": "0x084E7890",
   "maps": [
    "6.2"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 152,
@@ -10415,7 +10567,8 @@
   "party_ptr": "0x084E7824",
   "maps": [
    "24.11"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 153,
@@ -10523,7 +10676,8 @@
   "party_ptr": "0x084E7794",
   "maps": [
    "24.85"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 154,
@@ -10654,7 +10808,8 @@
   "party_ptr": "0x084E76E0",
   "maps": [
    "5.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 155,
@@ -10716,7 +10871,8 @@
   "party_ptr": "0x084E7698",
   "maps": [
    "7.9"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 156,
@@ -10755,7 +10911,8 @@
   "party_ptr": "0x084E7674",
   "maps": [
    "30.12"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 157,
@@ -10817,7 +10974,8 @@
   "party_ptr": "0x084E762C",
   "maps": [
    "15.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 158,
@@ -10854,7 +11012,8 @@
    }
   ],
   "party_ptr": "0x084E7608",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 159,
@@ -10893,7 +11052,8 @@
   "party_ptr": "0x084E75E4",
   "maps": [
    "7.9"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 160,
@@ -10932,7 +11092,8 @@
   "party_ptr": "0x084E75C0",
   "maps": [
    "9.1"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 161,
@@ -10971,7 +11132,8 @@
   "party_ptr": "0x084E759C",
   "maps": [
    "9.1"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 162,
@@ -11010,7 +11172,8 @@
   "party_ptr": "0x084E7578",
   "maps": [
    "0.55"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 163,
@@ -11072,7 +11235,8 @@
   "party_ptr": "0x084E7530",
   "maps": [
    "0.55"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 164,
@@ -11134,7 +11298,8 @@
   "party_ptr": "0x084E74E8",
   "maps": [
    "30.9"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 165,
@@ -11188,7 +11353,8 @@
   "party_ptr": "0x084E74A0",
   "maps": [
    "0.12"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 166,
@@ -11250,7 +11416,8 @@
   "party_ptr": "0x084E7458",
   "maps": [
    "24.56"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 167,
@@ -11335,7 +11502,8 @@
   "party_ptr": "0x084E73EC",
   "maps": [
    "24.56"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 168,
@@ -11389,7 +11557,8 @@
   "party_ptr": "0x084E73A4",
   "maps": [
    "0.13"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 169,
@@ -11441,7 +11610,8 @@
   "party_ptr": "0x084E735C",
   "maps": [
    "4.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 170,
@@ -11493,7 +11663,8 @@
   "party_ptr": "0x084E7314",
   "maps": [
    "4.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 171,
@@ -11532,7 +11703,8 @@
   "party_ptr": "0x084E72F0",
   "maps": [
    "4.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 172,
@@ -11594,7 +11766,8 @@
   "party_ptr": "0x084E72A8",
   "maps": [
    "0.17"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 173,
@@ -11656,7 +11829,8 @@
   "party_ptr": "0x084E7260",
   "maps": [
    "30.15"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 174,
@@ -11695,7 +11869,8 @@
   "party_ptr": "0x084E723C",
   "maps": [
    "24.56"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 175,
@@ -11757,7 +11932,8 @@
   "party_ptr": "0x084E71F4",
   "maps": [
    "24.13"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 176,
@@ -11794,7 +11970,8 @@
   "party_ptr": "0x084E71D0",
   "maps": [
    "0.14"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 177,
@@ -11833,7 +12010,8 @@
   "party_ptr": "0x084E71AC",
   "maps": [
    "0.14"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 178,
@@ -11895,7 +12073,8 @@
   "party_ptr": "0x084E7164",
   "maps": [
    "0.61"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 179,
@@ -11980,7 +12159,8 @@
   "party_ptr": "0x084E70F8",
   "maps": [
    "0.52"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 180,
@@ -12038,7 +12218,8 @@
   "party_ptr": "0x084E70B0",
   "maps": [
    "0.14"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 181,
@@ -12100,7 +12281,8 @@
   "party_ptr": "0x084E7068",
   "maps": [
    "0.25"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 182,
@@ -12139,7 +12321,8 @@
   "party_ptr": "0x084E7044",
   "maps": [
    "0.24"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 183,
@@ -12178,7 +12361,8 @@
   "party_ptr": "0x084E7020",
   "maps": [
    "24.23"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 184,
@@ -12217,7 +12401,8 @@
   "party_ptr": "0x084E6FFC",
   "maps": [
    "24.23"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 185,
@@ -12302,7 +12487,8 @@
   "party_ptr": "0x084E6F90",
   "maps": [
    "0.26"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 186,
@@ -12387,7 +12573,8 @@
   "party_ptr": "0x084E6F24",
   "maps": [
    "0.26"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 187,
@@ -12495,7 +12682,8 @@
   "party_ptr": "0x084E6E94",
   "maps": [
    "30.9"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 188,
@@ -12557,7 +12745,8 @@
   "party_ptr": "0x084E6E4C",
   "maps": [
    "0.52"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 189,
@@ -12663,7 +12852,8 @@
   "party_ptr": "0x084E6DBC",
   "maps": [
    "0.52"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 190,
@@ -12748,7 +12938,8 @@
   "party_ptr": "0x084E6D50",
   "maps": [
    "0.52"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 191,
@@ -12856,7 +13047,8 @@
   "party_ptr": "0x084E6CC0",
   "maps": [
    "0.69"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 192,
@@ -12918,7 +13110,8 @@
   "party_ptr": "0x084E6C78",
   "maps": [
    "0.59"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 193,
@@ -12980,7 +13173,8 @@
   "party_ptr": "0x084E6C30",
   "maps": [
    "0.22"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 194,
@@ -13042,7 +13236,8 @@
   "party_ptr": "0x084E6BE8",
   "maps": [
    "0.22"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 195,
@@ -13104,7 +13299,8 @@
   "party_ptr": "0x084E6BA0",
   "maps": [
    "0.23"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 196,
@@ -13189,7 +13385,8 @@
   "party_ptr": "0x084E6B34",
   "maps": [
    "0.23"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 197,
@@ -13228,7 +13425,8 @@
   "party_ptr": "0x084E6B10",
   "maps": [
    "0.23"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 198,
@@ -13290,7 +13488,8 @@
   "party_ptr": "0x084E6AC8",
   "maps": [
    "0.23"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 199,
@@ -13352,7 +13551,8 @@
   "party_ptr": "0x084E6A80",
   "maps": [
    "0.23"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 200,
@@ -13435,7 +13635,8 @@
    }
   ],
   "party_ptr": "0x084E6A14",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 201,
@@ -13495,7 +13696,8 @@
    }
   ],
   "party_ptr": "0x084E69CC",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 202,
@@ -13578,7 +13780,8 @@
    }
   ],
   "party_ptr": "0x084E6960",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 203,
@@ -13661,7 +13864,8 @@
    }
   ],
   "party_ptr": "0x084E68F4",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 204,
@@ -13744,7 +13948,8 @@
    }
   ],
   "party_ptr": "0x084E6888",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 205,
@@ -13829,7 +14034,8 @@
   "party_ptr": "0x084E681C",
   "maps": [
    "0.59"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 206,
@@ -13891,7 +14097,8 @@
   "party_ptr": "0x084E67D4",
   "maps": [
    "0.59"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 207,
@@ -13974,7 +14181,8 @@
    }
   ],
   "party_ptr": "0x084E6768",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 208,
@@ -14013,7 +14221,8 @@
   "party_ptr": "0x084E6744",
   "maps": [
    "0.60"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 209,
@@ -14098,7 +14307,8 @@
   "party_ptr": "0x084E66D8",
   "maps": [
    "0.61"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 210,
@@ -14181,7 +14391,8 @@
    }
   ],
   "party_ptr": "0x084E666C",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 211,
@@ -14264,7 +14475,8 @@
    }
   ],
   "party_ptr": "0x084E6600",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 212,
@@ -14349,7 +14561,8 @@
   "party_ptr": "0x084E6594",
   "maps": [
    "14.5"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 213,
@@ -14388,7 +14601,8 @@
   "party_ptr": "0x084E6570",
   "maps": [
    "0.22"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 214,
@@ -14450,7 +14664,8 @@
   "party_ptr": "0x084E6528",
   "maps": [
    "0.22"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 215,
@@ -14535,7 +14750,8 @@
   "party_ptr": "0x084E64BC",
   "maps": [
    "0.23"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 216,
@@ -14597,7 +14813,8 @@
   "party_ptr": "0x084E6474",
   "maps": [
    "0.23"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 217,
@@ -14636,7 +14853,8 @@
   "party_ptr": "0x084E6450",
   "maps": [
    "0.23"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 218,
@@ -14698,7 +14916,8 @@
   "party_ptr": "0x084E6408",
   "maps": [
    "0.23"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 219,
@@ -14760,7 +14979,8 @@
   "party_ptr": "0x084E63C0",
   "maps": [
    "0.23"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 220,
@@ -14797,7 +15017,8 @@
    }
   ],
   "party_ptr": "0x084E639C",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 221,
@@ -14834,7 +15055,8 @@
    }
   ],
   "party_ptr": "0x084E6378",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 222,
@@ -14871,7 +15093,8 @@
    }
   ],
   "party_ptr": "0x084E6354",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 223,
@@ -14908,7 +15131,8 @@
    }
   ],
   "party_ptr": "0x084E6330",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 224,
@@ -14947,7 +15171,8 @@
   "party_ptr": "0x084E630C",
   "maps": [
    "0.59"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 225,
@@ -14984,7 +15209,8 @@
    }
   ],
   "party_ptr": "0x084E62E8",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 226,
@@ -15046,7 +15272,8 @@
   "party_ptr": "0x084E62A0",
   "maps": [
    "0.60"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 227,
@@ -15108,7 +15335,8 @@
   "party_ptr": "0x084E6258",
   "maps": [
    "0.60"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 228,
@@ -15145,7 +15373,8 @@
    }
   ],
   "party_ptr": "0x084E6234",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 229,
@@ -15230,7 +15459,8 @@
   "party_ptr": "0x084E61C8",
   "maps": [
    "0.61"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 230,
@@ -15315,7 +15545,8 @@
   "party_ptr": "0x084E615C",
   "maps": [
    "14.5"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 231,
@@ -15400,7 +15631,8 @@
   "party_ptr": "0x084E60F0",
   "maps": [
    "14.5"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 232,
@@ -15462,7 +15694,8 @@
   "party_ptr": "0x084E60A8",
   "maps": [
    "0.21"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 233,
@@ -15524,7 +15757,8 @@
   "party_ptr": "0x084E6060",
   "maps": [
    "7.9"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 234,
@@ -15563,7 +15797,8 @@
   "party_ptr": "0x084E603C",
   "maps": [
    "7.9"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 235,
@@ -15625,7 +15860,8 @@
   "party_ptr": "0x084E5FF4",
   "maps": [
    "7.9"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 236,
@@ -15710,7 +15946,8 @@
   "party_ptr": "0x084E5F88",
   "maps": [
    "7.9"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 237,
@@ -15772,7 +16009,8 @@
   "party_ptr": "0x084E5F40",
   "maps": [
    "30.8"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 238,
@@ -15811,7 +16049,8 @@
   "party_ptr": "0x084E5F1C",
   "maps": [
    "30.9"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 239,
@@ -15919,7 +16158,8 @@
   "party_ptr": "0x084E5E8C",
   "maps": [
    "30.9"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 240,
@@ -16004,7 +16244,8 @@
   "party_ptr": "0x084E5E20",
   "maps": [
    "30.12"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 241,
@@ -16043,7 +16284,8 @@
   "party_ptr": "0x084E5DFC",
   "maps": [
    "0.20"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 242,
@@ -16082,7 +16324,8 @@
   "party_ptr": "0x084E5DD8",
   "maps": [
    "24.5"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 243,
@@ -16144,7 +16387,8 @@
   "party_ptr": "0x084E5D90",
   "maps": [
    "5.2"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 244,
@@ -16227,7 +16471,8 @@
    }
   ],
   "party_ptr": "0x084E5D24",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 245,
@@ -16287,7 +16532,8 @@
    }
   ],
   "party_ptr": "0x084E5CDC",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 246,
@@ -16318,7 +16564,8 @@
    }
   ],
   "party_ptr": "0x084E5CB8",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 247,
@@ -16357,7 +16604,8 @@
   "party_ptr": "0x084E5C94",
   "maps": [
    "0.48"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 248,
@@ -16442,7 +16690,8 @@
   "party_ptr": "0x084E5C28",
   "maps": [
    "0.48"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 249,
@@ -16527,7 +16776,8 @@
   "party_ptr": "0x084E5BBC",
   "maps": [
    "0.66"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 250,
@@ -16610,7 +16860,8 @@
    }
   ],
   "party_ptr": "0x084E5B50",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 251,
@@ -16695,7 +16946,8 @@
   "party_ptr": "0x084E5AE4",
   "maps": [
    "5.2"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 252,
@@ -16778,7 +17030,8 @@
    }
   ],
   "party_ptr": "0x084E5A78",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 253,
@@ -16815,7 +17068,8 @@
    }
   ],
   "party_ptr": "0x084E5A54",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 254,
@@ -16854,7 +17108,8 @@
   "party_ptr": "0x084E5A30",
   "maps": [
    "24.21"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 255,
@@ -16893,7 +17148,8 @@
   "party_ptr": "0x084E5A0C",
   "maps": [
    "24.20"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 256,
@@ -16932,7 +17188,8 @@
   "party_ptr": "0x084E59E8",
   "maps": [
    "30.18"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 257,
@@ -17040,7 +17297,8 @@
   "party_ptr": "0x084E5958",
   "maps": [
    "15.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 258,
@@ -17102,7 +17360,8 @@
   "party_ptr": "0x084E5910",
   "maps": [
    "0.15"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 259,
@@ -17162,7 +17421,8 @@
   "party_ptr": "0x084E58C8",
   "maps": [
    "24.8"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 260,
@@ -17247,7 +17507,8 @@
   "party_ptr": "0x084E585C",
   "maps": [
    "24.9"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 261,
@@ -17309,7 +17570,8 @@
   "party_ptr": "0x084E5814",
   "maps": [
    "24.9"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 262,
@@ -17371,7 +17633,8 @@
   "party_ptr": "0x084E57CC",
   "maps": [
    "0.24"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 263,
@@ -17456,7 +17719,8 @@
   "party_ptr": "0x084E5760",
   "maps": [
    "0.27"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 264,
@@ -17541,7 +17805,8 @@
   "party_ptr": "0x084E56F4",
   "maps": [
    "0.27"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 265,
@@ -17626,7 +17891,8 @@
   "party_ptr": "0x084E5688",
   "maps": [
    "0.27"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 266,
@@ -17734,7 +18000,8 @@
   "party_ptr": "0x084E55F8",
   "maps": [
    "0.27"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 267,
@@ -17865,7 +18132,8 @@
   "party_ptr": "0x084E5544",
   "maps": [
    "0.28"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 268,
@@ -17950,7 +18218,8 @@
   "party_ptr": "0x084E54D8",
   "maps": [
    "0.49"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 269,
@@ -18012,7 +18281,8 @@
   "party_ptr": "0x084E5490",
   "maps": [
    "30.13"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 270,
@@ -18074,7 +18344,8 @@
   "party_ptr": "0x084E5448",
   "maps": [
    "0.49"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 271,
@@ -18182,7 +18453,8 @@
   "party_ptr": "0x084E53B8",
   "maps": [
    "0.53"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 272,
@@ -18221,7 +18493,8 @@
   "party_ptr": "0x084E5394",
   "maps": [
    "0.50"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 273,
@@ -18306,7 +18579,8 @@
   "party_ptr": "0x084E5328",
   "maps": [
    "0.29"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 274,
@@ -18345,7 +18619,8 @@
   "party_ptr": "0x084E5304",
   "maps": [
    "24.8"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 275,
@@ -18428,7 +18703,8 @@
    }
   ],
   "party_ptr": "0x084E5298",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 276,
@@ -18536,7 +18812,8 @@
   "party_ptr": "0x084E5208",
   "maps": [
    "0.48"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 277,
@@ -18575,7 +18852,8 @@
   "party_ptr": "0x084E51E4",
   "maps": [
    "0.48"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 278,
@@ -18637,7 +18915,8 @@
   "party_ptr": "0x084E519C",
   "maps": [
    "0.48"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 279,
@@ -18722,7 +19001,8 @@
   "party_ptr": "0x084E5130",
   "maps": [
    "0.57"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 280,
@@ -18761,7 +19041,8 @@
   "party_ptr": "0x084E510C",
   "maps": [
    "0.57"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 281,
@@ -18823,7 +19104,8 @@
   "party_ptr": "0x084E50C4",
   "maps": [
    "0.57"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 282,
@@ -18908,7 +19190,8 @@
   "party_ptr": "0x084E5058",
   "maps": [
    "0.57"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 283,
@@ -18966,7 +19249,8 @@
   "party_ptr": "0x084E5010",
   "maps": [
    "5.3"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 284,
@@ -19028,7 +19312,8 @@
   "party_ptr": "0x084E4FC8",
   "maps": [
    "5.3"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 285,
@@ -19090,7 +19375,8 @@
   "party_ptr": "0x084E4F80",
   "maps": [
    "24.16"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 286,
@@ -19129,7 +19415,8 @@
   "party_ptr": "0x084E4F5C",
   "maps": [
    "24.16"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 287,
@@ -19237,7 +19524,8 @@
   "party_ptr": "0x084E4ECC",
   "maps": [
    "30.12"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 288,
@@ -19322,7 +19610,8 @@
   "party_ptr": "0x084E4E60",
   "maps": [
    "0.43"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 289,
@@ -19359,7 +19648,8 @@
    }
   ],
   "party_ptr": "0x084E4E3C",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 290,
@@ -19442,7 +19732,8 @@
    }
   ],
   "party_ptr": "0x084E4DD0",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 291,
@@ -19504,7 +19795,8 @@
   "party_ptr": "0x084E4D88",
   "maps": [
    "0.43"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 292,
@@ -19543,7 +19835,8 @@
   "party_ptr": "0x084E4D64",
   "maps": [
    "24.8"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 293,
@@ -19605,7 +19898,8 @@
   "party_ptr": "0x084E4D1C",
   "maps": [
    "0.17"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 294,
@@ -19644,7 +19938,8 @@
   "party_ptr": "0x084E4CF8",
   "maps": [
    "24.8"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 295,
@@ -19729,7 +20024,8 @@
   "party_ptr": "0x084E4C8C",
   "maps": [
    "30.15"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 296,
@@ -19814,7 +20110,8 @@
   "party_ptr": "0x084E4C20",
   "maps": [
    "0.17"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 297,
@@ -19899,7 +20196,8 @@
   "party_ptr": "0x084E4BB4",
   "maps": [
    "30.9"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 298,
@@ -20007,7 +20305,8 @@
   "party_ptr": "0x084E4B24",
   "maps": [
    "15.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 299,
@@ -20115,7 +20414,8 @@
   "party_ptr": "0x084E4A94",
   "maps": [
    "0.27"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 300,
@@ -20154,7 +20454,8 @@
   "party_ptr": "0x084E4A70",
   "maps": [
    "8.5"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 301,
@@ -20193,7 +20494,8 @@
   "party_ptr": "0x084E4A4C",
   "maps": [
    "8.5"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 302,
@@ -20255,7 +20557,8 @@
   "party_ptr": "0x084E4A04",
   "maps": [
    "8.5"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 303,
@@ -20317,7 +20620,8 @@
   "party_ptr": "0x084E49BC",
   "maps": [
    "24.22"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 304,
@@ -20402,7 +20706,8 @@
   "party_ptr": "0x084E4950",
   "maps": [
    "8.5"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 305,
@@ -20487,7 +20792,8 @@
   "party_ptr": "0x084E48E4",
   "maps": [
    "30.9"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 306,
@@ -20526,7 +20832,8 @@
   "party_ptr": "0x084E48C0",
   "maps": [
    "24.5"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 307,
@@ -20565,7 +20872,8 @@
   "party_ptr": "0x084E489C",
   "maps": [
    "18.5"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 308,
@@ -20650,7 +20958,8 @@
   "party_ptr": "0x084E4830",
   "maps": [
    "0.51"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 309,
@@ -20689,7 +20998,8 @@
   "party_ptr": "0x084E480C",
   "maps": [
    "0.51"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 310,
@@ -20728,7 +21038,8 @@
   "party_ptr": "0x084E47E8",
   "maps": [
    "0.19"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 311,
@@ -20790,7 +21101,8 @@
   "party_ptr": "0x084E47A0",
   "maps": [
    "0.21"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 312,
@@ -20861,7 +21173,8 @@
   "party_ptr": "0x084E4734",
   "maps": [
    "0.18"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 313,
@@ -20946,7 +21259,8 @@
   "party_ptr": "0x084E46C8",
   "maps": [
    "0.26"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 314,
@@ -21031,7 +21345,8 @@
   "party_ptr": "0x084E465C",
   "maps": [
    "0.67"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 315,
@@ -21116,7 +21431,8 @@
   "party_ptr": "0x084E45F0",
   "maps": [
    "0.69"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 316,
@@ -21195,7 +21511,8 @@
   "party_ptr": "0x084E4584",
   "maps": [
    "18.5"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 317,
@@ -21255,7 +21572,8 @@
    }
   ],
   "party_ptr": "0x084E453C",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 318,
@@ -21294,7 +21612,8 @@
   "party_ptr": "0x084E4518",
   "maps": [
    "0.14"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 319,
@@ -21356,7 +21675,8 @@
   "party_ptr": "0x084E44D0",
   "maps": [
    "0.16"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 320,
@@ -21395,7 +21715,8 @@
   "party_ptr": "0x084E44AC",
   "maps": [
    "0.17"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 321,
@@ -21434,7 +21755,8 @@
   "party_ptr": "0x084E4488",
   "maps": [
    "0.17"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 322,
@@ -21496,7 +21818,8 @@
   "party_ptr": "0x084E4440",
   "maps": [
    "19.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 323,
@@ -21535,7 +21858,8 @@
   "party_ptr": "0x084E441C",
   "maps": [
    "0.44"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 324,
@@ -21597,7 +21921,8 @@
   "party_ptr": "0x084E43D4",
   "maps": [
    "0.44"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 325,
@@ -21636,7 +21961,8 @@
   "party_ptr": "0x084E43B0",
   "maps": [
    "30.9"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 326,
@@ -21744,7 +22070,8 @@
   "party_ptr": "0x084E4320",
   "maps": [
    "0.28"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 327,
@@ -21806,7 +22133,8 @@
   "party_ptr": "0x084E42D8",
   "maps": [
    "0.49"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 328,
@@ -21868,7 +22196,8 @@
   "party_ptr": "0x084E4290",
   "maps": [
    "0.49"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 329,
@@ -21930,7 +22259,8 @@
   "party_ptr": "0x084E4248",
   "maps": [
    "0.25"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 330,
@@ -21944,7 +22274,8 @@
   "party": [],
   "party_ptr": null,
   "maps": [],
-  "placeholder": true
+  "placeholder": true,
+  "start_boosts": []
  },
  {
   "id": 331,
@@ -21983,7 +22314,8 @@
   "party_ptr": "0x084E41B8",
   "maps": [
    "0.14"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 332,
@@ -22022,7 +22354,8 @@
   "party_ptr": "0x084E4194",
   "maps": [
    "0.16"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 333,
@@ -22084,7 +22417,8 @@
   "party_ptr": "0x084E414C",
   "maps": [
    "0.17"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 334,
@@ -22146,7 +22480,8 @@
   "party_ptr": "0x084E4104",
   "maps": [
    "0.17"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 335,
@@ -22208,7 +22543,8 @@
   "party_ptr": "0x084E40BC",
   "maps": [
    "19.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 336,
@@ -22247,7 +22583,8 @@
   "party_ptr": "0x084E4098",
   "maps": [
    "0.66"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 337,
@@ -22309,7 +22646,8 @@
   "party_ptr": "0x084E4050",
   "maps": [
    "0.49"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 338,
@@ -22394,7 +22732,8 @@
   "party_ptr": "0x084E3FE4",
   "maps": [
    "0.49"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 339,
@@ -22431,7 +22770,8 @@
    }
   ],
   "party_ptr": "0x084E3FC0",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 340,
@@ -22468,7 +22808,8 @@
    }
   ],
   "party_ptr": "0x084E3F9C",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 341,
@@ -22553,7 +22894,8 @@
   "party_ptr": "0x084E3F30",
   "maps": [
    "0.28"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 342,
@@ -22659,7 +23001,8 @@
    }
   ],
   "party_ptr": "0x084E3EA0",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 343,
@@ -22765,7 +23108,8 @@
    }
   ],
   "party_ptr": "0x084E3E10",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 344,
@@ -22871,7 +23215,8 @@
    }
   ],
   "party_ptr": "0x084E3D80",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 345,
@@ -22977,7 +23322,8 @@
    }
   ],
   "party_ptr": "0x084E3CF0",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 346,
@@ -23062,7 +23408,8 @@
   "party_ptr": "0x084E3C84",
   "maps": [
    "13.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 347,
@@ -23124,7 +23471,8 @@
   "party_ptr": "0x084E3C3C",
   "maps": [
    "0.29"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 348,
@@ -23186,7 +23534,8 @@
   "party_ptr": "0x084E3BF4",
   "maps": [
    "0.25"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 349,
@@ -23294,7 +23643,8 @@
   "party_ptr": "0x084E3B64",
   "maps": [
    "0.27"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 350,
@@ -23363,7 +23713,8 @@
   "party_ptr": "0x084E3AF8",
   "maps": [
    "24.2"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 351,
@@ -23434,7 +23785,8 @@
   "party_ptr": "0x084E3A8C",
   "maps": [
    "24.3"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 352,
@@ -23467,7 +23819,8 @@
   "party_ptr": "0x084E3A68",
   "maps": [
    "24.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 353,
@@ -23525,7 +23878,8 @@
   "party_ptr": "0x084E3A20",
   "maps": [
    "24.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 354,
@@ -23610,7 +23964,8 @@
   "party_ptr": "0x084E39B4",
   "maps": [
    "6.8"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 355,
@@ -23649,7 +24004,8 @@
   "party_ptr": "0x084E3990",
   "maps": [
    "6.8"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 356,
@@ -23716,7 +24072,8 @@
   "party_ptr": "0x084E3924",
   "maps": [
    "24.3"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 357,
@@ -23749,7 +24106,8 @@
   "party_ptr": "0x084E3900",
   "maps": [
    "24.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 358,
@@ -23828,7 +24186,8 @@
   "party_ptr": "0x084E3894",
   "maps": [
    "24.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 359,
@@ -23911,7 +24270,8 @@
    }
   ],
   "party_ptr": "0x084E3828",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 360,
@@ -23994,7 +24354,8 @@
    }
   ],
   "party_ptr": "0x084E37BC",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 361,
@@ -24077,7 +24438,8 @@
    }
   ],
   "party_ptr": "0x084E3750",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 362,
@@ -24139,7 +24501,8 @@
   "party_ptr": "0x084E3708",
   "maps": [
    "6.8"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 363,
@@ -24201,7 +24564,8 @@
   "party_ptr": "0x084E36C0",
   "maps": [
    "6.8"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 364,
@@ -24238,7 +24602,8 @@
    }
   ],
   "party_ptr": "0x084E369C",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 365,
@@ -24275,7 +24640,8 @@
    }
   ],
   "party_ptr": "0x084E3678",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 366,
@@ -24312,7 +24678,8 @@
    }
   ],
   "party_ptr": "0x084E3654",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 367,
@@ -24397,7 +24764,8 @@
   "party_ptr": "0x084E35E8",
   "maps": [
    "18.5"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 368,
@@ -24482,7 +24850,8 @@
   "party_ptr": "0x084E357C",
   "maps": [
    "18.5"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 369,
@@ -24540,7 +24909,8 @@
   "party_ptr": "0x084E3534",
   "maps": [
    "9.1"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 370,
@@ -24602,7 +24972,8 @@
   "party_ptr": "0x084E34EC",
   "maps": [
    "9.1"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 371,
@@ -24687,7 +25058,8 @@
   "party_ptr": "0x084E3480",
   "maps": [
    "9.1"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 372,
@@ -24726,7 +25098,8 @@
   "party_ptr": "0x084E345C",
   "maps": [
    "24.14"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 373,
@@ -24788,7 +25161,8 @@
   "party_ptr": "0x084E3414",
   "maps": [
    "0.21"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 374,
@@ -24827,7 +25201,8 @@
   "party_ptr": "0x084E33F0",
   "maps": [
    "0.50"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 375,
@@ -24912,7 +25287,8 @@
   "party_ptr": "0x084E3384",
   "maps": [
    "0.53"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 376,
@@ -24997,7 +25373,8 @@
   "party_ptr": "0x084E3318",
   "maps": [
    "0.54"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 377,
@@ -25036,7 +25413,8 @@
   "party_ptr": "0x084E32F4",
   "maps": [
    "0.54"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 378,
@@ -25075,7 +25453,8 @@
   "party_ptr": "0x084E32D0",
   "maps": [
    "0.16"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 379,
@@ -25158,7 +25537,8 @@
    }
   ],
   "party_ptr": "0x084E3264",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 380,
@@ -25193,7 +25573,8 @@
   "party_ptr": "0x084E3240",
   "maps": [
    "30.17"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 381,
@@ -25278,7 +25659,8 @@
   "party_ptr": "0x084E31D4",
   "maps": [
    "0.53"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 382,
@@ -25317,7 +25699,8 @@
   "party_ptr": "0x084E31B0",
   "maps": [
    "0.46"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 383,
@@ -25364,7 +25747,8 @@
   "party_ptr": "0x084E318C",
   "maps": [
    "0.46"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 384,
@@ -25409,7 +25793,19 @@
    }
   ],
   "party_ptr": "0x084E3168",
-  "maps": []
+  "maps": [
+   "6.2"
+  ],
+  "start_boosts": [
+   {
+    "battler": 1,
+    "boosts": {
+     "def": 1,
+     "spa": 1,
+     "spd": 1
+    }
+   }
+  ]
  },
  {
   "id": 385,
@@ -25454,7 +25850,18 @@
    }
   ],
   "party_ptr": "0x084E3144",
-  "maps": []
+  "maps": [
+   "6.2"
+  ],
+  "start_boosts": [
+   {
+    "battler": 1,
+    "boosts": {
+     "spe": 2,
+     "spa": 1
+    }
+   }
+  ]
  },
  {
   "id": 386,
@@ -25499,7 +25906,18 @@
    }
   ],
   "party_ptr": "0x084E3120",
-  "maps": []
+  "maps": [
+   "6.2"
+  ],
+  "start_boosts": [
+   {
+    "battler": 1,
+    "boosts": {
+     "spe": 1,
+     "spa": 2
+    }
+   }
+  ]
  },
  {
   "id": 387,
@@ -25544,7 +25962,18 @@
    }
   ],
   "party_ptr": "0x084E30FC",
-  "maps": []
+  "maps": [
+   "6.2"
+  ],
+  "start_boosts": [
+   {
+    "battler": 1,
+    "boosts": {
+     "def": 2,
+     "spd": 1
+    }
+   }
+  ]
  },
  {
   "id": 388,
@@ -25589,7 +26018,18 @@
    }
   ],
   "party_ptr": "0x084E30D8",
-  "maps": []
+  "maps": [
+   "6.2"
+  ],
+  "start_boosts": [
+   {
+    "battler": 1,
+    "boosts": {
+     "spa": 1,
+     "spd": 2
+    }
+   }
+  ]
  },
  {
   "id": 389,
@@ -25651,7 +26091,8 @@
   "party_ptr": "0x084E3090",
   "maps": [
    "4.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 390,
@@ -25713,7 +26154,8 @@
   "party_ptr": "0x084E3048",
   "maps": [
    "0.19"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 391,
@@ -25775,7 +26217,8 @@
   "party_ptr": "0x084E3000",
   "maps": [
    "17.17"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 392,
@@ -25837,7 +26280,8 @@
   "party_ptr": "0x084E2FB8",
   "maps": [
    "30.17"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 393,
@@ -25945,7 +26389,8 @@
   "party_ptr": "0x084E2F28",
   "maps": [
    "24.31"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 394,
@@ -25984,7 +26429,8 @@
   "party_ptr": "0x084E2F04",
   "maps": [
    "24.14"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 395,
@@ -26023,7 +26469,8 @@
   "party_ptr": "0x084E2EE0",
   "maps": [
    "0.21"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 396,
@@ -26152,7 +26599,8 @@
    }
   ],
   "party_ptr": "0x084E2E2C",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 397,
@@ -26191,7 +26639,8 @@
   "party_ptr": "0x084E2E08",
   "maps": [
    "0.21"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 398,
@@ -26230,7 +26679,8 @@
   "party_ptr": "0x084E2DE4",
   "maps": [
    "0.16"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 399,
@@ -26292,7 +26742,8 @@
   "party_ptr": "0x084E2D9C",
   "maps": [
    "0.17"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 400,
@@ -26354,7 +26805,8 @@
   "party_ptr": "0x084E2D54",
   "maps": [
    "0.29"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 401,
@@ -26416,7 +26868,8 @@
   "party_ptr": "0x084E2D0C",
   "maps": [
    "0.29"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 402,
@@ -26490,7 +26943,8 @@
   "party_ptr": "0x084E2CC4",
   "maps": [
    "3.5"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 403,
@@ -26701,7 +27155,8 @@
   "party_ptr": "0x084E2BEC",
   "maps": [
    "18.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 404,
@@ -26819,7 +27274,8 @@
   "party_ptr": "0x084E2B80",
   "maps": [
    "4.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 405,
@@ -27030,7 +27486,8 @@
   "party_ptr": "0x084E2AA8",
   "maps": [
    "18.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 406,
@@ -27148,7 +27605,8 @@
   "party_ptr": "0x084E2A3C",
   "maps": [
    "5.6"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 407,
@@ -27359,7 +27817,8 @@
   "party_ptr": "0x084E2964",
   "maps": [
    "18.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 408,
@@ -27508,7 +27967,8 @@
   "party_ptr": "0x084E28D4",
   "maps": [
    "6.8"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 409,
@@ -27719,7 +28179,8 @@
   "party_ptr": "0x084E27FC",
   "maps": [
    "18.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 410,
@@ -27868,7 +28329,8 @@
   "party_ptr": "0x084E276C",
   "maps": [
    "9.1"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 411,
@@ -28079,7 +28541,8 @@
   "party_ptr": "0x084E2694",
   "maps": [
    "18.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 412,
@@ -28259,7 +28722,8 @@
   "party_ptr": "0x084E25E0",
   "maps": [
    "9.1"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 413,
@@ -28439,7 +28903,8 @@
   "party_ptr": "0x084E252C",
   "maps": [
    "9.1"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 414,
@@ -28619,7 +29084,8 @@
   "party_ptr": "0x084E2478",
   "maps": [
    "7.1"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 415,
@@ -28830,7 +29296,8 @@
   "party_ptr": "0x084E23A0",
   "maps": [
    "18.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 416,
@@ -29010,7 +29477,8 @@
   "party_ptr": "0x084E22EC",
   "maps": [
    "7.1"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 417,
@@ -29190,7 +29658,8 @@
   "party_ptr": "0x084E2238",
   "maps": [
    "7.1"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 418,
@@ -29339,7 +29808,8 @@
   "party_ptr": "0x084E21A8",
   "maps": [
    "8.5"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 419,
@@ -29550,7 +30020,8 @@
   "party_ptr": "0x084E20D0",
   "maps": [
    "18.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 420,
@@ -29730,7 +30201,8 @@
   "party_ptr": "0x084E201C",
   "maps": [
    "8.5"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 421,
@@ -29910,7 +30382,8 @@
   "party_ptr": "0x084E1F68",
   "maps": [
    "8.5"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 422,
@@ -30090,7 +30563,8 @@
   "party_ptr": "0x084E1EB4",
   "maps": [
    "10.2"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 423,
@@ -30301,7 +30775,8 @@
   "party_ptr": "0x084E1DDC",
   "maps": [
    "18.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 424,
@@ -30513,7 +30988,8 @@
   "maps": [
    "13.4",
    "18.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 425,
@@ -30725,7 +31201,8 @@
   "maps": [
    "14.5",
    "18.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 426,
@@ -30937,7 +31414,8 @@
   "maps": [
    "15.4",
    "18.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 427,
@@ -31149,7 +31627,8 @@
   "maps": [
    "17.17",
    "18.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 428,
@@ -31361,7 +31840,8 @@
   "maps": [
    "18.4",
    "18.5"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 429,
@@ -31573,7 +32053,8 @@
   "maps": [
    "18.4",
    "19.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 430,
@@ -31785,7 +32266,8 @@
   "maps": [
    "18.4",
    "24.68"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 431,
@@ -31997,7 +32479,8 @@
   "maps": [
    "12.4",
    "18.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 432,
@@ -32206,7 +32689,8 @@
    }
   ],
   "party_ptr": "0x084E1644",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 433,
@@ -32386,7 +32870,8 @@
   "party_ptr": "0x084E1590",
   "maps": [
    "21.1"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 434,
@@ -32597,7 +33082,8 @@
   "party_ptr": "0x084E14B8",
   "maps": [
    "21.1"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 435,
@@ -32777,7 +33263,8 @@
   "party_ptr": "0x084E1404",
   "maps": [
    "21.3"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 436,
@@ -32988,7 +33475,8 @@
   "party_ptr": "0x084E132C",
   "maps": [
    "21.3"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 437,
@@ -33168,7 +33656,8 @@
   "party_ptr": "0x084E1278",
   "maps": [
    "21.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 438,
@@ -33379,7 +33868,8 @@
   "party_ptr": "0x084E11A0",
   "maps": [
    "21.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 439,
@@ -33559,7 +34049,8 @@
   "party_ptr": "0x084E10EC",
   "maps": [
    "21.2"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 440,
@@ -33770,7 +34261,8 @@
   "party_ptr": "0x084E1014",
   "maps": [
    "21.2"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 441,
@@ -33981,7 +34473,8 @@
   "party_ptr": "0x084E0F3C",
   "maps": [
    "21.5"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 442,
@@ -34192,7 +34685,8 @@
   "party_ptr": "0x084E0E64",
   "maps": [
    "21.5"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 443,
@@ -34227,7 +34721,8 @@
   "party_ptr": "0x084E0D68",
   "maps": [
    "0.1"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 444,
@@ -34317,7 +34812,8 @@
   "party_ptr": "0x084E0CFC",
   "maps": [
    "0.3"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 445,
@@ -34430,7 +34926,8 @@
   "party_ptr": "0x084E0C6C",
   "maps": [
    "24.16"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 446,
@@ -34606,7 +35103,8 @@
   "party_ptr": "0x084E0BB8",
   "maps": [
    "5.3"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 447,
@@ -34813,7 +35311,8 @@
   "party_ptr": "0x084E0AE0",
   "maps": [
    "24.55"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 448,
@@ -35024,7 +35523,8 @@
   "party_ptr": "0x084E0A08",
   "maps": [
    "24.57"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 449,
@@ -35235,7 +35735,8 @@
   "party_ptr": "0x084E0930",
   "maps": [
    "21.0"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 450,
@@ -35270,7 +35771,8 @@
   "party_ptr": "0x084E090C",
   "maps": [
    "0.1"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 451,
@@ -35360,7 +35862,8 @@
   "party_ptr": "0x084E08A0",
   "maps": [
    "0.3"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 452,
@@ -35473,7 +35976,8 @@
   "party_ptr": "0x084E0810",
   "maps": [
    "24.16"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 453,
@@ -35649,7 +36153,8 @@
   "party_ptr": "0x084E075C",
   "maps": [
    "5.3"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 454,
@@ -35856,7 +36361,8 @@
   "party_ptr": "0x084E0684",
   "maps": [
    "24.55"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 455,
@@ -36067,7 +36573,8 @@
   "party_ptr": "0x084E05AC",
   "maps": [
    "24.57"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 456,
@@ -36278,7 +36785,8 @@
   "party_ptr": "0x084E04D4",
   "maps": [
    "21.0"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 457,
@@ -36313,7 +36821,8 @@
   "party_ptr": "0x084E04B0",
   "maps": [
    "0.1"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 458,
@@ -36403,7 +36912,8 @@
   "party_ptr": "0x084E0444",
   "maps": [
    "0.3"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 459,
@@ -36516,7 +37026,8 @@
   "party_ptr": "0x084E03B4",
   "maps": [
    "24.16"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 460,
@@ -36692,7 +37203,8 @@
   "party_ptr": "0x084E0300",
   "maps": [
    "5.3"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 461,
@@ -36899,7 +37411,8 @@
   "party_ptr": "0x084E0228",
   "maps": [
    "24.55"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 462,
@@ -37110,7 +37623,8 @@
   "party_ptr": "0x084E0150",
   "maps": [
    "24.57"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 463,
@@ -37321,7 +37835,8 @@
   "party_ptr": "0x084E0078",
   "maps": [
    "21.0"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 464,
@@ -37533,7 +38048,8 @@
   "maps": [
    "24.79",
    "24.80"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 465,
@@ -37651,7 +38167,8 @@
   "party_ptr": "0x084DFF34",
   "maps": [
    "0.7"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 466,
@@ -37862,7 +38379,8 @@
   "party_ptr": "0x084DFE5C",
   "maps": [
    "24.52"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 467,
@@ -37947,7 +38465,8 @@
   "party_ptr": "0x084DFDF0",
   "maps": [
    "24.11"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 468,
@@ -38127,7 +38646,8 @@
   "party_ptr": "0x084DFD3C",
   "maps": [
    "5.18"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 469,
@@ -38307,7 +38827,8 @@
   "party_ptr": "0x084DFC88",
   "maps": [
    "5.19"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 470,
@@ -38423,7 +38944,8 @@
    }
   ],
   "party_ptr": "0x084DFC1C",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 471,
@@ -38601,7 +39123,8 @@
    }
   ],
   "party_ptr": "0x084DFB68",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 472,
@@ -38779,7 +39302,8 @@
    }
   ],
   "party_ptr": "0x084DFAB4",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 473,
@@ -38928,7 +39452,8 @@
   "party_ptr": "0x084DFA24",
   "maps": [
    "24.85"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 474,
@@ -39077,7 +39602,8 @@
   "party_ptr": "0x084DF994",
   "maps": [
    "5.19"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 475,
@@ -39193,7 +39719,8 @@
    }
   ],
   "party_ptr": "0x084DF928",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 476,
@@ -39373,7 +39900,8 @@
   "party_ptr": "0x084DF874",
   "maps": [
    "5.19"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 477,
@@ -39404,7 +39932,8 @@
    }
   ],
   "party_ptr": "0x084DF850",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 478,
@@ -39464,7 +39993,8 @@
    }
   ],
   "party_ptr": "0x084DF808",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 479,
@@ -39495,7 +40025,8 @@
    }
   ],
   "party_ptr": "0x084DF7E4",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 480,
@@ -39526,7 +40057,8 @@
    }
   ],
   "party_ptr": "0x084DF7C0",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 481,
@@ -39586,7 +40118,8 @@
    }
   ],
   "party_ptr": "0x084DF778",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 482,
@@ -39617,7 +40150,8 @@
    }
   ],
   "party_ptr": "0x084DF754",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 483,
@@ -39662,7 +40196,8 @@
    }
   ],
   "party_ptr": "0x084DF70C",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 484,
@@ -39707,7 +40242,8 @@
    }
   ],
   "party_ptr": "0x084DF6E8",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 485,
@@ -39752,7 +40288,8 @@
    }
   ],
   "party_ptr": "0x084DF6C4",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 486,
@@ -39797,7 +40334,8 @@
    }
   ],
   "party_ptr": "0x084DF6A0",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 487,
@@ -39873,7 +40411,8 @@
    }
   ],
   "party_ptr": "0x084DF658",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 488,
@@ -39980,7 +40519,8 @@
    }
   ],
   "party_ptr": "0x084DF5EC",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 489,
@@ -40118,7 +40658,8 @@
    }
   ],
   "party_ptr": "0x084DF55C",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 490,
@@ -40287,7 +40828,8 @@
    }
   ],
   "party_ptr": "0x084DF4A8",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 491,
@@ -40332,7 +40874,8 @@
    }
   ],
   "party_ptr": "0x084DF484",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 492,
@@ -40408,7 +40951,8 @@
    }
   ],
   "party_ptr": "0x084DF43C",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 493,
@@ -40515,7 +41059,8 @@
    }
   ],
   "party_ptr": "0x084DF3D0",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 494,
@@ -40622,7 +41167,8 @@
    }
   ],
   "party_ptr": "0x084DF364",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 495,
@@ -40698,7 +41244,8 @@
    }
   ],
   "party_ptr": "0x084DF31C",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 496,
@@ -40805,7 +41352,8 @@
    }
   ],
   "party_ptr": "0x084DF2B0",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 497,
@@ -40912,7 +41460,8 @@
    }
   ],
   "party_ptr": "0x084DF244",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 498,
@@ -41019,7 +41568,8 @@
    }
   ],
   "party_ptr": "0x084DF1D8",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 499,
@@ -41095,7 +41645,8 @@
    }
   ],
   "party_ptr": "0x084DF190",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 500,
@@ -41202,7 +41753,8 @@
    }
   ],
   "party_ptr": "0x084DF124",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 501,
@@ -41309,7 +41861,8 @@
    }
   ],
   "party_ptr": "0x084DF0B8",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 502,
@@ -41416,7 +41969,8 @@
    }
   ],
   "party_ptr": "0x084DF04C",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 503,
@@ -41523,7 +42077,8 @@
    }
   ],
   "party_ptr": "0x084DEFE0",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 504,
@@ -41630,7 +42185,8 @@
    }
   ],
   "party_ptr": "0x084DEF74",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 505,
@@ -41768,7 +42324,8 @@
    }
   ],
   "party_ptr": "0x084DEEE4",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 506,
@@ -41906,7 +42463,8 @@
    }
   ],
   "party_ptr": "0x084DEE54",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 507,
@@ -42013,7 +42571,8 @@
    }
   ],
   "party_ptr": "0x084DEDE8",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 508,
@@ -42120,7 +42679,8 @@
    }
   ],
   "party_ptr": "0x084DED7C",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 509,
@@ -42227,7 +42787,8 @@
    }
   ],
   "party_ptr": "0x084DED10",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 510,
@@ -42334,7 +42895,8 @@
    }
   ],
   "party_ptr": "0x084DECA4",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 511,
@@ -42410,7 +42972,8 @@
    }
   ],
   "party_ptr": "0x084DEAAC",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 512,
@@ -42517,7 +43080,8 @@
    }
   ],
   "party_ptr": "0x084DEA40",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 513,
@@ -42655,7 +43219,8 @@
    }
   ],
   "party_ptr": "0x084DE9B0",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 514,
@@ -42793,7 +43358,8 @@
    }
   ],
   "party_ptr": "0x084DE920",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 515,
@@ -42869,7 +43435,8 @@
    }
   ],
   "party_ptr": "0x084DE8D8",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 516,
@@ -43007,7 +43574,8 @@
    }
   ],
   "party_ptr": "0x084DE848",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 517,
@@ -43145,7 +43713,8 @@
    }
   ],
   "party_ptr": "0x084DE7B8",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 518,
@@ -43283,7 +43852,8 @@
    }
   ],
   "party_ptr": "0x084DE728",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 519,
@@ -43359,7 +43929,8 @@
    }
   ],
   "party_ptr": "0x084DE6E0",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 520,
@@ -43435,7 +44006,8 @@
    }
   ],
   "party_ptr": "0x084DE698",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 521,
@@ -43511,7 +44083,8 @@
    }
   ],
   "party_ptr": "0x084DE650",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 522,
@@ -43587,7 +44160,8 @@
    }
   ],
   "party_ptr": "0x084DE608",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 523,
@@ -43663,7 +44237,8 @@
    }
   ],
   "party_ptr": "0x084DE5C0",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 524,
@@ -43739,7 +44314,8 @@
    }
   ],
   "party_ptr": "0x084DE578",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 525,
@@ -43815,7 +44391,8 @@
    }
   ],
   "party_ptr": "0x084DE530",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 526,
@@ -43891,7 +44468,8 @@
    }
   ],
   "party_ptr": "0x084DE4E8",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 527,
@@ -43936,7 +44514,8 @@
    }
   ],
   "party_ptr": "0x084DE3A4",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 528,
@@ -44043,7 +44622,8 @@
    }
   ],
   "party_ptr": "0x084DE338",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 529,
@@ -44150,7 +44730,8 @@
    }
   ],
   "party_ptr": "0x084DE2CC",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 530,
@@ -44195,7 +44776,8 @@
    }
   ],
   "party_ptr": "0x084DE2A8",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 531,
@@ -44240,7 +44822,8 @@
    }
   ],
   "party_ptr": "0x084DE284",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 532,
@@ -44285,7 +44868,8 @@
    }
   ],
   "party_ptr": "0x084DE260",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 533,
@@ -44330,7 +44914,8 @@
    }
   ],
   "party_ptr": "0x084DE23C",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 534,
@@ -44375,7 +44960,8 @@
    }
   ],
   "party_ptr": "0x084DE218",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 535,
@@ -44451,7 +45037,8 @@
    }
   ],
   "party_ptr": "0x084DE1D0",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 536,
@@ -44589,7 +45176,8 @@
    }
   ],
   "party_ptr": "0x084DE140",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 537,
@@ -44727,7 +45315,8 @@
    }
   ],
   "party_ptr": "0x084DE0B0",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 538,
@@ -44834,7 +45423,8 @@
    }
   ],
   "party_ptr": "0x084DE044",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 539,
@@ -44941,7 +45531,8 @@
    }
   ],
   "party_ptr": "0x084DDFD8",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 540,
@@ -45079,7 +45670,8 @@
    }
   ],
   "party_ptr": "0x084DDF48",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 541,
@@ -45186,7 +45778,8 @@
    }
   ],
   "party_ptr": "0x084DDEDC",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 542,
@@ -45293,7 +45886,8 @@
    }
   ],
   "party_ptr": "0x084DDE70",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 543,
@@ -45431,7 +46025,8 @@
    }
   ],
   "party_ptr": "0x084DDDE0",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 544,
@@ -45569,7 +46164,8 @@
    }
   ],
   "party_ptr": "0x084DDD50",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 545,
@@ -45645,7 +46241,8 @@
    }
   ],
   "party_ptr": "0x084DDD08",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 546,
@@ -45721,7 +46318,8 @@
    }
   ],
   "party_ptr": "0x084DDCC0",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 547,
@@ -45828,7 +46426,8 @@
    }
   ],
   "party_ptr": "0x084DDC54",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 548,
@@ -45935,7 +46534,8 @@
    }
   ],
   "party_ptr": "0x084DDBE8",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 549,
@@ -46011,7 +46611,8 @@
    }
   ],
   "party_ptr": "0x084DDB10",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 550,
@@ -46087,7 +46688,8 @@
    }
   ],
   "party_ptr": "0x084DDAC8",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 551,
@@ -46163,7 +46765,8 @@
    }
   ],
   "party_ptr": "0x084DDA80",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 552,
@@ -46332,7 +46935,8 @@
    }
   ],
   "party_ptr": "0x084DD9CC",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 553,
@@ -46501,7 +47105,8 @@
    }
   ],
   "party_ptr": "0x084DD918",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 554,
@@ -46668,7 +47273,8 @@
    }
   ],
   "party_ptr": "0x084DD864",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 555,
@@ -46835,7 +47441,8 @@
    }
   ],
   "party_ptr": "0x084DD7B0",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 556,
@@ -46973,7 +47580,8 @@
    }
   ],
   "party_ptr": "0x084DD720",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 557,
@@ -47142,7 +47750,8 @@
    }
   ],
   "party_ptr": "0x084DD66C",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 558,
@@ -47311,7 +47920,8 @@
    }
   ],
   "party_ptr": "0x084DD5B8",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 559,
@@ -47480,7 +48090,8 @@
    }
   ],
   "party_ptr": "0x084DD504",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 560,
@@ -47596,7 +48207,8 @@
    }
   ],
   "party_ptr": "0x084E0DF8",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 561,
@@ -47712,7 +48324,8 @@
    }
   ],
   "party_ptr": "0x084E0D8C",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 562,
@@ -47850,7 +48463,8 @@
    }
   ],
   "party_ptr": "0x084DD474",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 563,
@@ -48019,7 +48633,8 @@
    }
   ],
   "party_ptr": "0x084DD3C0",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 564,
@@ -48095,7 +48710,8 @@
    }
   ],
   "party_ptr": "0x084DD378",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 565,
@@ -48202,7 +48818,8 @@
    }
   ],
   "party_ptr": "0x084DD30C",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 566,
@@ -48309,7 +48926,8 @@
    }
   ],
   "party_ptr": "0x084DD2A0",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 567,
@@ -48385,7 +49003,8 @@
    }
   ],
   "party_ptr": "0x084DD258",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 568,
@@ -48461,7 +49080,8 @@
    }
   ],
   "party_ptr": "0x084DD210",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 569,
@@ -48599,7 +49219,8 @@
    }
   ],
   "party_ptr": "0x084DD180",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 570,
@@ -48737,7 +49358,8 @@
    }
   ],
   "party_ptr": "0x084DD0F0",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 571,
@@ -48844,7 +49466,8 @@
    }
   ],
   "party_ptr": "0x084DD084",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 572,
@@ -48951,7 +49574,8 @@
    }
   ],
   "party_ptr": "0x084DD018",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 573,
@@ -49058,7 +49682,8 @@
    }
   ],
   "party_ptr": "0x084DCFAC",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 574,
@@ -49165,7 +49790,8 @@
    }
   ],
   "party_ptr": "0x084DCF40",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 575,
@@ -49272,7 +49898,8 @@
    }
   ],
   "party_ptr": "0x084DCED4",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 576,
@@ -49410,7 +50037,8 @@
    }
   ],
   "party_ptr": "0x084DCE44",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 577,
@@ -49517,7 +50145,8 @@
    }
   ],
   "party_ptr": "0x084DCDD8",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 578,
@@ -49624,7 +50253,8 @@
    }
   ],
   "party_ptr": "0x084DCD6C",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 579,
@@ -49756,7 +50386,8 @@
    }
   ],
   "party_ptr": "0x084DCCDC",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 580,
@@ -49919,7 +50550,8 @@
    }
   ],
   "party_ptr": "0x084DCC28",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 581,
@@ -50057,7 +50689,8 @@
    }
   ],
   "party_ptr": "0x084DCB98",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 582,
@@ -50195,7 +50828,8 @@
    }
   ],
   "party_ptr": "0x084DCB08",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 583,
@@ -50364,7 +50998,8 @@
    }
   ],
   "party_ptr": "0x084DCA54",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 584,
@@ -50533,7 +51168,8 @@
    }
   ],
   "party_ptr": "0x084DC9A0",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 585,
@@ -50671,7 +51307,8 @@
    }
   ],
   "party_ptr": "0x084DC910",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 586,
@@ -50840,7 +51477,8 @@
    }
   ],
   "party_ptr": "0x084DC85C",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 587,
@@ -51042,7 +51680,8 @@
   "party_ptr": "0x084DC75C",
   "maps": [
    "26.0"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 588,
@@ -51242,7 +51881,8 @@
    }
   ],
   "party_ptr": "0x084DC67C",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 589,
@@ -51351,7 +51991,8 @@
   "party_ptr": "0x084DC608",
   "maps": [
    "25.2"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 590,
@@ -51460,7 +52101,8 @@
   "party_ptr": "0x084DC59C",
   "maps": [
    "25.3"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 591,
@@ -51569,7 +52211,8 @@
   "party_ptr": "0x084DC528",
   "maps": [
    "25.1"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 592,
@@ -51678,7 +52321,8 @@
   "party_ptr": "0x084DC4BC",
   "maps": [
    "25.1"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 593,
@@ -51787,7 +52431,8 @@
   "party_ptr": "0x084DC3CC",
   "maps": [
    "25.0"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 594,
@@ -51896,7 +52541,8 @@
   "party_ptr": "0x084DC348",
   "maps": [
    "25.0"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 595,
@@ -52005,7 +52651,8 @@
   "party_ptr": "0x084DC2DC",
   "maps": [
    "25.1"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 596,
@@ -52114,7 +52761,8 @@
   "party_ptr": "0x084DC270",
   "maps": [
    "25.1"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 597,
@@ -52223,7 +52871,8 @@
   "party_ptr": "0x084DC204",
   "maps": [
    "25.1"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 598,
@@ -52301,7 +52950,8 @@
   "party_ptr": "0x084DC1BC",
   "maps": [
    "26.10"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 599,
@@ -52379,7 +53029,8 @@
   "party_ptr": "0x084DC174",
   "maps": [
    "26.10"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 600,
@@ -52488,7 +53139,8 @@
   "party_ptr": "0x084DC108",
   "maps": [
    "26.14"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 601,
@@ -52597,7 +53249,8 @@
   "party_ptr": "0x084DC09C",
   "maps": [
    "26.14"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 602,
@@ -52700,7 +53353,8 @@
   "party_ptr": "0x084DC030",
   "maps": [
    "26.14"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 603,
@@ -52809,7 +53463,8 @@
   "party_ptr": "0x084DBFC4",
   "maps": [
    "25.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 604,
@@ -52918,7 +53573,8 @@
   "party_ptr": "0x084DBF58",
   "maps": [
    "25.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 605,
@@ -53027,7 +53683,8 @@
   "party_ptr": "0x084DBEEC",
   "maps": [
    "25.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 606,
@@ -53136,7 +53793,8 @@
   "party_ptr": "0x084DBE80",
   "maps": [
    "25.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 607,
@@ -53245,7 +53903,8 @@
   "party_ptr": "0x084DC450",
   "maps": [
    "25.1"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 608,
@@ -53460,7 +54119,8 @@
   "party_ptr": "0x084DBD78",
   "maps": [
    "28.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 609,
@@ -53505,7 +54165,19 @@
    }
   ],
   "party_ptr": "0x084DBD4C",
-  "maps": []
+  "maps": [
+   "29.13"
+  ],
+  "start_boosts": [
+   {
+    "battler": 1,
+    "boosts": {
+     "atk": 2,
+     "def": 2,
+     "spd": 2
+    }
+   }
+  ]
  },
  {
   "id": 610,
@@ -53550,7 +54222,21 @@
    }
   ],
   "party_ptr": "0x084DBD20",
-  "maps": []
+  "maps": [
+   "29.13"
+  ],
+  "start_boosts": [
+   {
+    "battler": 1,
+    "boosts": {
+     "def": 2,
+     "spe": 1,
+     "spa": 2,
+     "spd": 2,
+     "acc": 2
+    }
+   }
+  ]
  },
  {
   "id": 611,
@@ -53595,7 +54281,19 @@
    }
   ],
   "party_ptr": "0x084DBCF4",
-  "maps": []
+  "maps": [
+   "29.13"
+  ],
+  "start_boosts": [
+   {
+    "battler": 1,
+    "boosts": {
+     "atk": 2,
+     "def": 1,
+     "spd": 1
+    }
+   }
+  ]
  },
  {
   "id": 612,
@@ -53806,7 +54504,8 @@
   "party_ptr": "0x084DBBEC",
   "maps": [
    "28.5"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 613,
@@ -53946,7 +54645,8 @@
   "party_ptr": "0x084DBB44",
   "maps": [
    "28.3"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 614,
@@ -54148,7 +54848,8 @@
   "party_ptr": "0x084DBA3C",
   "maps": [
    "28.1"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 615,
@@ -54319,7 +55020,8 @@
   "party_ptr": "0x084DB960",
   "maps": [
    "28.3"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 616,
@@ -54490,7 +55192,8 @@
   "party_ptr": "0x084DB884",
   "maps": [
    "28.2"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 617,
@@ -54521,7 +55224,8 @@
    }
   ],
   "party_ptr": "0x084DF730",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 618,
@@ -54606,7 +55310,8 @@
   "party_ptr": "0x084E41DC",
   "maps": [
    "17.17"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 619,
@@ -54713,7 +55418,8 @@
    }
   ],
   "party_ptr": "0x084DEC38",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 620,
@@ -54820,7 +55526,8 @@
    }
   ],
   "party_ptr": "0x084DEBCC",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 621,
@@ -54927,7 +55634,8 @@
    }
   ],
   "party_ptr": "0x084DEB60",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 622,
@@ -55034,7 +55742,8 @@
    }
   ],
   "party_ptr": "0x084DEAF4",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 623,
@@ -55110,7 +55819,8 @@
    }
   ],
   "party_ptr": "0x084DE4A0",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 624,
@@ -55186,7 +55896,8 @@
    }
   ],
   "party_ptr": "0x084DE458",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 625,
@@ -55262,7 +55973,8 @@
    }
   ],
   "party_ptr": "0x084DE410",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 626,
@@ -55338,7 +56050,8 @@
    }
   ],
   "party_ptr": "0x084DE3C8",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 627,
@@ -55383,7 +56096,8 @@
    }
   ],
   "party_ptr": "0x084DDBC4",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 628,
@@ -55428,7 +56142,8 @@
    }
   ],
   "party_ptr": "0x084DDBA0",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 629,
@@ -55473,7 +56188,8 @@
    }
   ],
   "party_ptr": "0x084DDB7C",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 630,
@@ -55518,7 +56234,8 @@
    }
   ],
   "party_ptr": "0x084DDB58",
-  "maps": []
+  "maps": [],
+  "start_boosts": []
  },
  {
   "id": 631,
@@ -55729,7 +56446,8 @@
   "party_ptr": "0x084DB7AC",
   "maps": [
    "18.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 632,
@@ -55940,7 +56658,8 @@
   "party_ptr": "0x084DB6D4",
   "maps": [
    "18.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 633,
@@ -56151,7 +56870,8 @@
   "party_ptr": "0x084DB5FC",
   "maps": [
    "18.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 634,
@@ -56362,7 +57082,8 @@
   "party_ptr": "0x084DB524",
   "maps": [
    "18.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 635,
@@ -56573,7 +57294,8 @@
   "party_ptr": "0x084DB44C",
   "maps": [
    "18.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 636,
@@ -56784,7 +57506,8 @@
   "party_ptr": "0x084DB374",
   "maps": [
    "18.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 637,
@@ -56995,7 +57718,8 @@
   "party_ptr": "0x084DB29C",
   "maps": [
    "18.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 638,
@@ -57206,7 +57930,8 @@
   "party_ptr": "0x084DB1C4",
   "maps": [
    "18.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 639,
@@ -57417,7 +58142,8 @@
   "party_ptr": "0x084DB0EC",
   "maps": [
    "18.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 640,
@@ -57626,7 +58352,8 @@
   "party_ptr": "0x084DAF34",
   "maps": [
    "18.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 641,
@@ -57837,7 +58564,8 @@
   "party_ptr": "0x084DAD84",
   "maps": [
    "18.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 642,
@@ -58048,7 +58776,8 @@
   "party_ptr": "0x084DACAC",
   "maps": [
    "18.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 643,
@@ -58259,7 +58988,8 @@
   "party_ptr": "0x084DABD4",
   "maps": [
    "18.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 644,
@@ -58470,7 +59200,8 @@
   "party_ptr": "0x084DAAFC",
   "maps": [
    "18.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 645,
@@ -58681,7 +59412,8 @@
   "party_ptr": "0x084DAA24",
   "maps": [
    "21.1"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 646,
@@ -58892,7 +59624,8 @@
   "party_ptr": "0x084DA944",
   "maps": [
    "21.2"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 647,
@@ -59103,7 +59836,8 @@
   "party_ptr": "0x084DA864",
   "maps": [
    "21.3"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 648,
@@ -59314,7 +60048,8 @@
   "party_ptr": "0x084DA78C",
   "maps": [
    "21.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 649,
@@ -59525,7 +60260,8 @@
   "party_ptr": "0x084DA6B4",
   "maps": [
    "21.5"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 650,
@@ -59737,7 +60473,8 @@
   "maps": [
    "24.79",
    "24.80"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 651,
@@ -59948,7 +60685,8 @@
   "party_ptr": "0x084DB00C",
   "maps": [
    "18.4"
-  ]
+  ],
+  "start_boosts": []
  },
  {
   "id": 652,
@@ -60157,6 +60895,7 @@
   "party_ptr": "0x084DAE5C",
   "maps": [
    "18.4"
-  ]
+  ],
+  "start_boosts": []
  }
 ]

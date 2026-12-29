@@ -664,9 +664,11 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         items = [i["item_name"] for i in t.get("items") or [] if i.get("item_name")]
         rules = self.run_rules() if items and getattr(self, "run_rules", None) else None
         no_items = rules is not None and not rules.trainer_items
+        from pipeline.nuzlocke.lookups import boost_lines
         return {"trainer": " ".join(x for x in (t.get("class_name"), t.get("name")) if x),
-                "team": [f"{m['species_name']} Lv{m['level']}" + (f" @ {m['item_name']}" if m.get("item_name") else "")
-                         for m in t.get("party", [])],
+                "team": boost_lines([f"{m['species_name']} Lv{m['level']}"
+                                     + (f" @ {m['item_name']}" if m.get("item_name") else "")
+                                     for m in t.get("party", [])], t),
                 **({"items": [], "items_note": NO_TRAINER_ITEMS} if no_items else {"items": items} if items else {}),
                 **({"double": True} if t.get("double") else {})}
 

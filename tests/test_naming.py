@@ -755,3 +755,24 @@ def test_discovery_stays_pending_unless_one_typed_byte_is_inside_the_block(insid
         _also(kb, lambda k: k.ew.__setitem__(STRUCT - EW + BUF, 0xFF))
     assert not step_naming_screen(kb, out, make_rom())
     assert f"{inside} of them inside" in out.pending["sNamingScreen"] and "naming_screen" not in out.mode_signatures
+
+
+@pytest.mark.parametrize("names, said", [
+    ({"5.8": "Goldenrod City: Name Rater", "0.1": "Cherrygrove City"}, "Goldenrod City: Name Rater (map 5.8)"),
+    ({"9.5": "Slateport City: Name Rater's House"}, "Slateport City: Name Rater's House (map 9.5)"),
+    ({"0.1": "Cherrygrove City"}, "the map data names none"),
+    (None, "the map data names none")])       # no extracted maps at all
+def test_not_on_the_keyboard_says_where_the_name_rater_is_from_the_map_names(names, said):
+    kb = Keyboard()
+    kb.open = False
+    kb.sync()
+    ex = make_exec(kb)
+
+    def nav():
+        if names is None:
+            raise OSError("no world graph")
+        return NS(map_names=names)
+    ex._nav = nav
+    r = ex.nickname("Pebble")
+    assert r["reason"] == "not_on_keyboard" and kb.log == []
+    assert "Name Rater renames a party" in r["hint"] and r["hint"].endswith(said)

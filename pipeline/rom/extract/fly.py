@@ -11,6 +11,8 @@ Engine facts (pokeemerald-expansion 1.9.3 src/region_map.c, the same as vanilla 
 - GetMapsecType: a town can be flown to once its FLAG_VISITED_<town> is set; those flags run in mapsec order. Found
   by content: the one base F where flag F + i is set only on town i's map (a map script or coord event,
   flag_setters.json) for every town.
+- The map drawn is a u8[15][28] grid of mapsecs (sRegionMap_MapSectionLayout). A hack may hold several and show another
+  one later in the game (one region, then two joined), with the towns on other squares (`squares`).
 """
 from __future__ import annotations
 
@@ -21,6 +23,8 @@ import struct
 from pipeline.world.rom_image import ROM_BASE
 
 HEAL_ENTRY = 3
+GRID_W, GRID_H = 28, 15       # region_map.h MAP_WIDTH, MAP_HEIGHT
+LAYOUT_REACH = 0x4000         # the grids sit this near gRegionMapEntries (one source file's data)
 MIN_TOWNS = 8      # a run this long of (map with mapsec i) entries is the table, not chance
 
 
@@ -105,6 +109,33 @@ def find_fly_locations(data: bytes, towns: set[int]) -> dict:
     return {"addr": ROM_BASE + o, "count": len(ents), "flags": flags}
 
 
+def find_layouts(data: bytes, entries: int, squares: dict[int, tuple[int, int]]) -> list[int]:
+    """Offsets of the region map grids: the one near `entries` (gRegionMapEntries' offset) with the most, >= MIN_TOWNS,
+    towns on their `squares` {mapsec: (x, y)}, then its neighbours in the array while they show >= MIN_TOWNS towns."""
+    size = GRID_W * GRID_H
+
+    def fit(o):
+        return sum(data[o + y * GRID_W + x] == sec for sec, (x, y) in squares.items() if x < GRID_W and y < GRID_H)
+
+    def filler(o):
+        return max(range(256), key=data[o:o + size].count)
+
+    def shows(o):       # and as empty as `base`: the same mapsec (none) on most squares
+        return o >= 0 and filler(o) == filler(base) and len(squares.keys() & set(data[o:o + size])) >= MIN_TOWNS
+
+    base = max(range(max(0, entries - LAYOUT_REACH), max(0, min(len(data) - size, entries + LAYOUT_REACH))),
+               key=fit, default=None)
+    if base is None or fit(base) < MIN_TOWNS:
+        return []
+    out = [base]
+    for step in (-size, size):
+        o = base + step
+        while shows(o):
+            out.append(o)
+            o += step
+    return out
+
+
 def find_fly(rom, profile, maps: list[dict], setters: dict) -> dict:
     """fly.json: {destinations: [{name, mapsec, map, heal_location, visited_flag, square, size}], evidence} or
     {not_found: why}."""
@@ -138,16 +169,25 @@ def find_fly(rom, profile, maps: list[dict], setters: dict) -> dict:
         flag_ev = (f"visited flags {flag0:#x}..{flag0 + len(towns) - 1:#x}: flag {flag0:#x} + i is set only on town "
                    "i's map (flag_setters.json, map script or coord event)")
     dests = []
+    data = rom.bytes_at(ROM_BASE, len(rom))
+    layouts = find_layouts(data, base - ROM_BASE, {t[0]: tuple(rom.bytes_at(base + t[0] * stride, 2)) for t in towns})
     for sec, g, n, hl in towns:
         x, y, w, h = rom.bytes_at(base + sec * stride, 4)
         dests.append({"name": names.get(sec, f"mapsec {sec}"), "mapsec": sec, "map": f"{g}.{n}", "heal_location": hl,
                       "visited_flag": flags[sec], "square": [x, y], "size": [w, h]})
+        if len(layouts) > 1:        # the town's first square on each map the game may show
+            at = [data.find(bytes((sec,)), o, o + GRID_W * GRID_H) - o for o in layouts]
+            dests[-1]["squares"] = [[i % GRID_W, i // GRID_W] for i in dict.fromkeys(at) if i >= 0]
     return {"destinations": dests, "evidence": [
         f"sMapHealLocations at {heal['addr']:#010x}: {heal['count']} u8[3] {{group, num, heal location}} entries, "
         f"entry i's map has mapsec i (maps.json); the {len(towns)} with a heal location are the towns",
         flag_ev,
         f"square/size: gRegionMapEntries at {rn['addr']} {{x, y, width, height}}, from the Fly map grid's top-left "
-        "square (expansion 1.9.3 region_map.c GetMapSecIdAt)"]}
+        "square (expansion 1.9.3 region_map.c GetMapSecIdAt)"]
+        + ([f"squares: the town's first square on each of the {len(layouts)} region maps (u8[{GRID_H}][{GRID_W}] mapsec "
+            f"grids at {', '.join(f'{ROM_BASE + o:#010x}' for o in layouts)}); the first is the one most towns' `square` fits; a "
+            "town on one map only lists that one"]
+           if len(layouts) > 1 else [])}
 
 
 def step_fly(ctx) -> None:

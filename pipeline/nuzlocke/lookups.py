@@ -84,6 +84,16 @@ class Extracted:
         return self._c["mechanics#"]
 
     @property
+    def vanilla(self) -> bool:
+        """Whether the ROM is on the vanilla engine (profile.json beside extracted/); False without one."""
+        if "vanilla#" not in self._c:
+            try:
+                self._c["vanilla#"] = json.loads((self.dir.parent / "profile.json").read_text()).get("layout") == "vanilla"
+            except (OSError, ValueError):
+                self._c["vanilla#"] = False
+        return self._c["vanilla#"]
+
+    @property
     def time_of_day(self) -> dict | None:
         """Timed wild encounters (1.15.2 on, OW_TIME_OF_DAY_ENCOUNTERS): {times: names in enum TimeOfDay order,
         fallback: the time an empty table falls back to (GetTimeOfDayForEncounters), hours: {time: [begin, end)}
@@ -596,7 +606,8 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
 
     out["gifts"] = [hide_note(g, {k: g[k] for k in ("species", "species_name", "level", "map", "choice", "starter")
                                   if k in g}) for g in a.get("gifts") or []]
-    out["statics"] = [hide_note(g, {k: g.get(k) for k in ("species", "species_name", "level", "map")})
+    out["statics"] = [hide_note(g, {**{k: g.get(k) for k in ("species", "species_name", "level", "map")},
+                                    **({"starting_boosts": _static_boosts(g["start_boosts"])} if "start_boosts" in g else {})})
                       for g in a.get("statics") or []]
     out["trainers"] = _area_trainers(ex, a, state, mn)
     run = getattr(active_run(), "run_id", None)
@@ -662,6 +673,13 @@ def _names_boss(b, text: str) -> bool:
     return bool(topic) and any(re.search(pat(i), topic[1], re.I) for i in ids)
 
 
+def _static_boosts(rows: list | None) -> str:
+    """A scripted wild battle's starting stat stages in words."""
+    return "unknown" if rows is None else "; ".join(
+        {1: "", 3: "a second wild Pokémon in the battle: "}.get(r["battler"], "a Pokémon of yours: ")
+        + _boost_words(r["boosts"]) for r in rows)
+
+
 def _area_trainers(ex, a, state, mn) -> dict[str, list[dict]]:
     """The trainer_battle events on the area's maps (script_events.json) joined with trainers.json, by map name
     ("Name (group.num)" when several maps share that name). `beaten` is the game's trainer flag
@@ -700,7 +718,8 @@ def _area_trainers(ex, a, state, mn) -> dict[str, list[dict]]:
             if beaten["beaten"] is None:
                 beaten["beaten_unknown"] = beaten_unknown(state, tid)
         if beaten.get("beaten") is not True:
-            row["team"] = [f"{p['species_name']} Lv{p['level']}" for p in t.get("party") or []] if t else "unknown"
+            row["team"] = boost_lines([f"{p['species_name']} Lv{p['level']}" for p in t.get("party") or []], t) \
+                if t else "unknown"
         row.update(beaten)
         # one name, several maps: the key names the "group.num" travel_to takes
         out.setdefault(f"{name_of[m]} ({m})" if name_of[m] in shared else name_of[m], []).append(row)
@@ -741,11 +760,12 @@ def species_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = N
     if sid is None:
         return _unknown("species", name, sugg)
     sp = ex.species[sid]
+    own = (getattr(state, "ability_overrides", None) or {}).get(sid)     # a game setting replaces the first ability
     fam = ex.families(rules)
     root = fam.get(sid, sid)
     members = sorted(s for s, f in fam.items() if f == root)
     out: dict = {"id": sid, "name": sp["name"], "types": sp.get("types"), "base": sp.get("base"),
-                 "abilities": sp.get("abilities"), "catch_rate": sp.get("catch_rate"),
+                 "abilities": [own, *(sp.get("abilities") or [])[1:]] if own else sp.get("abilities"), "catch_rate": sp.get("catch_rate"),
                  "family": {"id": root, "name": ex.sname(root),
                             "members": [{"id": s, "name": ex.sname(s), "evolutions": [
                                 {"method": e.get("method_name"), "param": e.get("param"),
@@ -783,11 +803,12 @@ def _variant_tags(tag: dict | None) -> dict:
     return {k: tag[t] for k, t in (("for_starter", "starter"), ("player_gender", "player_gender")) if tag.get(t)}
 
 
-def ability_one_of(ex, species_id) -> dict:
+def ability_one_of(ex, species_id, own=None) -> dict:
     """What a trainer mon with no set ability may have: slot 0 or 1, never the hidden slot (species.json).
-    A species.json written before `hidden_ability` existed cannot tell the hidden slot: the list is flagged."""
+    A species.json written before `hidden_ability` existed cannot tell the hidden slot: the list is flagged.
+    `own`: what a game setting puts in slot 0."""
     sp = ex.species.get(species_id) or {}
-    names = [a for a in sp.get("abilities") or [] if a]
+    names = [a for a in [own or next(iter(sp.get("abilities") or []), None), *(sp.get("abilities") or [])[1:]] if a]
     if "hidden_ability" not in sp:
         return {"ability_one_of": names, "may_include_hidden": True}
     return {"ability_one_of": [a for a in names if a != sp["hidden_ability"]]}
@@ -811,11 +832,54 @@ TEAM_NOTE = ("`team` is the trainer's party list (its team sheet), not the order
              "battle the first two are not necessarily the two leads")
 
 
-def _team_lines(team: list[dict] | None) -> list[str]:
-    """A team in one line per Pokémon: "Dewgong Lv65 @ Leftovers: Surf, Ice Beam"."""
-    return [f"{t['species_name']} Lv{t['level']}" + (f" @ {t['item_name']}" if t.get("item_name") else "")
-            + (": " + ", ".join(m for m in t["move_names"] if m) if any(t.get("move_names") or ()) else "")
-            for t in team or []]
+def _boost_words(boosts: dict) -> str:
+    return ", ".join(f"{STAT_NAMES[k]} +{v}" for k, v in boosts.items())
+
+
+def starting_boosts(tr: dict | None, vanilla: bool = False) -> tuple[list[dict | None], str]:
+    """(the stat stages each of a trainer's Pokémon starts the battle with, in party order (None: not sure of them);
+    the same in words), from trainers.json's start_boosts. `vanilla`: an engine without such a command."""
+    party = (tr or {}).get("party") or []
+    rows = (tr or {}).get("start_boosts", ...)
+    if rows is ... and vanilla:
+        rows = []
+    if rows is ...:
+        return [None] * len(party), "not extracted for this ROM: a foe may start with raised stats"
+    if rows is None:
+        return [None] * len(party), "unknown: a foe may start with raised stats"
+    if not rows:
+        return [{} for _ in party], "none"
+    # battlers: 0 and 2 the player's side, 1 and 3 the foe's
+    said = "; ".join((f"the {'first' if r['battler'] == 1 else 'second'} foe sent out" if r["battler"] % 2 else
+                      f"your {'first' if r['battler'] == 0 else 'second'} Pokémon")
+                     + f" starts with {_boost_words(r['boosts'])}" for r in rows)
+    if not any(r["battler"] % 2 for r in rows):
+        return [{} for _ in party], said
+    if len(party) == 1:
+        return [next((r["boosts"] for r in rows if r["battler"] == 1), {})], said
+    return [None] * len(party), said + " (which Pokémon that is, is not in the data)"
+
+
+def boost_lines(lines: list[str], tr: dict | None) -> list[str]:
+    """A team's lines with what each Pokémon starts the battle with; a trainer without any keeps them as they are."""
+    if not (tr or {}).get("start_boosts"):
+        return lines + (["starting stat boosts unknown"] if tr and tr.get("start_boosts", ()) is None else [])
+    each, said = starting_boosts(tr)
+    if None in each or not any(each):
+        return lines + [said]
+    return [ln + (f" (starts with {_boost_words(b)})" if b else "")
+            for ln, b in zip(lines, each)]
+
+
+def _trainer_row(ex, tid) -> dict | None:
+    return next((t for t in ex._load("trainers") or [] if t.get("id") == tid), None)
+
+
+def _team_lines(team: list[dict] | None, tr: dict | None = None) -> list[str]:
+    """A team in one line per Pokémon: "Dewgong Lv65 @ Leftovers: Surf, Ice Beam", with `tr`'s starting boosts."""
+    return boost_lines([f"{t['species_name']} Lv{t['level']}" + (f" @ {t['item_name']}" if t.get("item_name") else "")
+                        + (": " + ", ".join(m for m in t["move_names"] if m) if any(t.get("move_names") or ()) else "")
+                        for t in team or []], tr)
 
 
 def _pick(b, state) -> dict:
@@ -839,9 +903,20 @@ def _flag_notes(ex, sheets) -> dict:
     return {"flags": out} if out else {}
 
 
+def _sheet_ability(ex, t, state) -> dict:
+    """A trainer mon's ability: the game reads it by slot, as for any Pokémon, so a setting that replaces slot 0 holds."""
+    own = (getattr(state, "ability_overrides", None) or {}).get(t.get("species"))
+    if not t.get("ability_name"):
+        return ability_one_of(ex, t.get("species"), own)
+    first = next(iter((ex.species.get(t.get("species")) or {}).get("abilities") or []), None)
+    return {"ability": own if own and t["ability_name"] == first else t["ability_name"]}
+
+
 def _boss_view(ex, b, rules=None, state=None) -> dict:
     mn = _map_names(ex)
-    tr = next((t for t in ex._load("trainers") or [] if t.get("id") == b.get("trainer")), None)
+    tr = _trainer_row(ex, b.get("trainer"))
+    each, starts = starting_boosts(tr, ex.vanilla)
+    each += [None] * (len(b.get("team") or []) - len(each))
     no_items = rules is not None and not rules.trainer_items
     out = {"id": b["id"], "name": b["name"], "class": b.get("class_name"), "kind": b.get("kind"),
            "segment": b.get("segment"), "cap": b.get("cap"),
@@ -852,10 +927,11 @@ def _boss_view(ex, b, rules=None, state=None) -> dict:
               {"items": [i["item_name"] for i in tr.get("items") or [] if i.get("item_name")] if tr else "unknown"}),
            "team": [{"species": t["species_name"], "species_id": t.get("species"), "level": t["level"], "moves": t.get("move_names"),
                      "item": t.get("item_name"),
-                     **({"ability": t["ability_name"]} if t.get("ability_name")
-                        else ability_one_of(ex, t.get("species"))),
+                     **_sheet_ability(ex, t, state),
                      **{k: t[k] for k in ("ability_basis", "nature") if t.get(k)},
-                     "ivs": t.get("ivs")} for t in b.get("team") or []], "team_note": TEAM_NOTE,
+                     **({"starting_boosts": up} if up else {}),
+                     "ivs": t.get("ivs")} for t, up in zip(b.get("team") or [], each)],
+           "starting_boosts": starts, "team_note": TEAM_NOTE,
            **_variant_tags(b.get("variant"))}
     areas = dict.fromkeys(a for m in b.get("maps") or [] if (a := ex.map_area.get(m)))
     run = getattr(active_run(), "run_id", None)
@@ -886,7 +962,7 @@ def _others(ex, rest, said=None, state=None) -> dict:
     return {"other_teams": [{"id": b["id"], "segment": b.get("segment"), "what": what(b),
                              **(_pick(b, state) if not b.get("rematch") else {}),
                              "maps": [mn.get(m) or m for m in b.get("maps") or []],
-                             **_variant_tags(b.get("variant")), "team": _team_lines(b.get("team"))}
+                             **_variant_tags(b.get("variant")), "team": _team_lines(b.get("team"), _trainer_row(ex, b.get("trainer")))}
                             for b in rest]} if rest else {}
 
 
@@ -996,7 +1072,7 @@ def _boss_info(ex, ledger, state, rules, name_or_id) -> dict:
                 "matches": [{"id": b["id"], "name": b["name"], "class": b.get("class_name"),
                              "segment": b.get("segment"), "kind": b.get("kind"),
                              "maps": [mn.get(m) or m for m in b.get("maps") or []],
-                             "team": _team_lines(b.get("team")),
+                             "team": _team_lines(b.get("team"), _trainer_row(ex, b.get("trainer"))),
                              **_variant_tags(b.get("variant"))}
                             for b in hits], "team_note": TEAM_NOTE}
     trs = {f"{slug(t['name'])}-{t['id']}": t for t in ex._load("trainers") or [] if t.get("party") and t.get("name")}
@@ -1005,14 +1081,14 @@ def _boss_info(ex, ledger, state, rules, name_or_id) -> dict:
         t = trs[picks[0]]
         return {**_boss_view(ex, {"id": picks[0], "kind": "trainer", "trainer": t["id"], "name": t["name"],
                                   "class_name": t.get("class_name"), "maps": t.get("maps") or [], "segment": None,
-                                  "cap": None, "team": t["party"]}, rules), "boss": False}
+                                  "cap": None, "team": t["party"]}, rules, state), "boss": False}
     if picks:
         mn = _map_names(ex)
         return {"error": f"{name_or_id!r} matches several trainers; pass an id", "did_you_mean": picks,
                 "matches": [{"id": k, "segment": None, "kind": "trainer", "boss": False,
                              "class": trs[k].get("class_name"),
                              "maps": [mn.get(m) or m for m in trs[k].get("maps") or []],
-                             "team": _team_lines(trs[k]["party"])} for k in picks], "team_note": TEAM_NOTE}
+                             "team": _team_lines(trs[k]["party"], trs[k])} for k in picks], "team_note": TEAM_NOTE}
     ids = {b["id"]: b["name"] for b in bosses}
     pool = list(ids) + [b["name"] for b in bosses]
     return _unknown("boss", name_or_id, difflib.get_close_matches(str(name_or_id).lower(), pool, n=5, cutoff=0.5))
@@ -1342,7 +1418,8 @@ def _mon_view(ex, mon, ledger, rules, cap, state, tables, detail: bool = True) -
             out["hatch"] = f"egg, about {(mon.friendship + 1) * 255} steps to hatch"
     out.update(hp=mon.hp, max_hp=mon.max_hp, status=status_name(mon.status))
     out["nature"] = NATURES[mon.nature % 25]
-    out["ability"] = _ability(rec, mon.ability_slot)
+    out["ability"] = (mon.ability_slot == 0 and (getattr(state, "ability_overrides", None) or {}).get(mon.species)) \
+        or _ability(rec, mon.ability_slot)
     held = ex.items.get(mon.held_item) if mon.held_item else None
     out["held_item"] = ({"id": mon.held_item, "name": held["name"], "effect": effect_line(held, state, ledger, ex.hm_badges)}
                         if held else ({"id": mon.held_item, "name": f"item {mon.held_item}"} if mon.held_item else None))

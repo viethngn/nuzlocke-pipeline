@@ -1284,3 +1284,134 @@ def test_the_ledger_folds_a_deposit_by_the_game_as_it_lived_it(tmp_path):
 def test_undiscovered_boxes_are_unread_boxes(tmp_path):
     from pipeline.state.storage import NOT_DISCOVERED
     assert _leaves(tmp_path, pc=lambda: {"current_box": NOT_DISCOVERED, "boxes": NOT_DISCOVERED})[0] == []
+
+
+# -- held items lost in a battle -----------------------------------------------------------------------------
+class ItemTables(Tables):
+    def item(self, i):
+        return NS(name=f"I{i}")
+
+
+def holding(p, item, **kw):
+    m = mon(p, **kw)
+    m.held_item = item
+    return m
+
+
+def _item_battle(tmp_path, start, end, extra=None):
+    """One wild battle: party `start` as it begins, `end` once it is won."""
+    foe = [mon(9, 261, level=3)]
+    rec, d = make(tmp_path, [st(party=start), st("battle", party=start, enemy=foe), st("battle", party=start, enemy=foe),
+                             st(party=end), *([] if extra is None else extra)])
+    rec.tables = ItemTables()
+    rec.around("walk_to", {}, lambda: {"status": "interrupted", "reason": "battle", "hint": "battle started: x"})
+    out = rec.around("battle_turn", {"action": {"move": 0}}, lambda: {
+        "status": "done", "reason": "battle_won", "new_events": [{"type": "battle_end", "outcome": "won"}]})
+    assert "record_error" not in out, out["record_error"]
+    return rec, d, out, next(e["data"] for e in events(d) if e["type"] == "battle_end")
+
+
+@pytest.mark.parametrize("start, end, lost", [
+    ([(1, 5)], [(1, 0)], [(0, 1, "I5", None)]),                                   # eaten, knocked off, thrown
+    ([(1, 5)], [(1, 6)], [(0, 1, "I5", "I6")]),                                   # swapped by the foe's Trick
+    ([(1, 5), (2, 6)], [(2, 6), (1, 0)], [(1, 1, "I5", None)]),                   # reordered: matched by Pokemon
+    ([(1, 5), (2, 6)], [(1, 6), (2, 5)], [(0, 1, "I5", "I6"), (1, 2, "I6", "I5")]),
+    ([(1, 5)], [(1, 5), (3, 7)], []),                                             # a catch joins holding an item
+    ([(1, 0)], [(1, 7)], []),                                                     # gained (Pickup): nothing lost
+    ([(1, 5)], [(1, 5)], [])])
+def test_a_battles_end_names_who_lost_a_held_item(tmp_path, start, end, lost):
+    _, _, out, data = _item_battle(tmp_path, [holding(*x) for x in start], [holding(*x) for x in end])
+    want = [{"slot": s, "name": f"N{p}", "began_with": a, "holds_now": b} for s, p, a, b in lost]
+    assert data.get("held_items_lost", []) == want and out.get("held_items_lost", []) == want
+    assert ("held_items_lost" in data) is ("held_items_lost" in out) is bool(want)
+
+
+def test_held_items_lost_is_of_that_call_only(tmp_path):
+    rec, _, out, _ = _item_battle(tmp_path, [holding(1, 5)], [holding(1, 0)])
+    assert out["held_items_lost"]
+    assert "held_items_lost" not in rec.around("walk_to", {}, lambda: {"status": "done", "reason": "arrived"})
+
+
+def test_an_old_logs_battle_start_without_items_claims_nothing(tmp_path):
+    """A restart in mid-battle on a log written before battle_start carried `held_item`."""
+    foe = [mon(9, 261, level=3)]
+    rec, d = make(tmp_path, [st("battle", enemy=foe), st(party=[holding(1, 0)])])
+    d.mkdir(parents=True)
+    log = EventLog(d / "events.jsonl")
+    log.append("battle_start", {"kind": "wild", "opponent": [], "party": [{"personality": 1, "species": 280}]})
+    rec.tables = ItemTables()
+    out = rec.around("battle_turn", {"action": {"move": 0}}, lambda: {
+        "status": "done", "reason": "battle_won", "new_events": [{"type": "battle_end", "outcome": "won"}]})
+    assert "record_error" not in out and "held_items_lost" not in out
+    assert [e["type"] for e in events(d)].count("battle_start") == 1
+
+
+def test_two_battles_in_one_grind_each_say_their_own_lost_item(tmp_path):
+    from pipeline.run.recorder import PART
+    a, b, c = [holding(1, 5), holding(2, 6)], [holding(1, 0), holding(2, 6)], [holding(1, 0), holding(2, 0)]
+    foes = [[mon(9, 261)], [mon(10, 261)]]
+    seq = [st(party=a),                                                        # the call's start
+           st("battle", party=a, enemy=foes[0]), st(party=b),                  # battle 1: found, won
+           st("battle", party=b, enemy=foes[1]), st(party=c),                  # battle 2
+           st(party=c)]
+    rec, d = make(tmp_path, seq)
+    rec.tables = ItemTables()
+
+    def grind():
+        part = PART.get()
+        for _ in range(2):
+            part("find_encounter", {}, {"status": "interrupted", "reason": "battle", "hint": "battle started: x"})
+            part("battle_turn", {"action": {"move": 0}}, {"status": "done", "reason": "battle_won",
+                                                          "new_events": [{"type": "battle_end", "outcome": "won"}]})
+        return {"status": "done", "reason": "battles"}
+    out = rec.around("grind", {}, grind)
+    assert "record_error" not in out, out["record_error"]
+    ends = [e["data"].get("held_items_lost") for e in events(d) if e["type"] == "battle_end"]
+    assert [[x["name"] for x in rows] for rows in ends] == [["N1"], ["N2"]]
+    assert [x["name"] for x in out["held_items_lost"]] == ["N1", "N2"]
+
+
+# -- a shiny gift sent to the PC is logged from the box --------------------------------------------------------
+@pytest.mark.parametrize("read", [True, False])
+def test_a_boxed_gift_logs_what_its_box_says_and_unknown_only_when_the_pc_is_unread(tmp_path, read):
+    class GenderTables(Tables):
+        def species(self, i):
+            return NS(name=f"S{i}", gender_ratio=0)          # always male: read from the personality either way
+
+    party = [mon(i) for i in range(1, 7)]
+    rec, d = _with_engine(tmp_path, [st(party=party), st(party=party)])
+    rec.tables = GenderTables()
+    boxed = mon(77, 351, level=12)
+    boxed.shiny, boxed.is_egg = True, False
+    rec.engine.pc_reader = (lambda: _boxes(boxed)) if read else None
+    nick = {"type": "nickname", "personality": 77, "species": 351, "name": "Doldrums", "where": "box"}
+    out = rec.around("nickname", {"name": "Doldrums"}, lambda: {
+        "status": "done", "reason": "named", "nickname_event": nick})
+    assert "record_error" not in out, out["record_error"]
+    gift = next(e["data"] for e in events(d) if e["type"] == "gift" and e["data"]["personality"] == 77)
+    assert gift["gender"] == "M"
+    assert (gift["shiny"], gift["level"]) == ((True, 12) if read else (None, None))
+    assert set(gift.get("unknown") or []) == (set() if read else {"level", "shiny"})
+
+
+# -- a catch closed by its naming, read before the game gives items back ----------------------------------------
+@pytest.mark.parametrize("mode, holds, said", [
+    ("battle", 0, None), ("unknown", 0, None),                    # not back yet, or never: not known
+    ("battle", 5, "absent"),                                      # nothing differs: nothing to say
+    ("overworld", 0, [{"slot": 0, "name": "N1", "began_with": "I5", "holds_now": None}])])
+def test_a_catch_closed_by_nickname_says_lost_items_only_once_they_can_be_read(tmp_path, mode, holds, said):
+    start, foe = [holding(1, 5)], [mon(77, 261, level=3)]
+    end = [holding(1, holds), mon(77, 261)]
+    rec, d = make(tmp_path, [st(party=start), *[st("battle", party=start, enemy=foe)] * 4,
+                             st(mode, party=end, enemy=foe)])
+    rec.tables = ItemTables()
+    rec.around("walk_to", {}, lambda: {"status": "interrupted", "reason": "battle", "hint": "battle started: x"})
+    rec.around("catch", {"ball": "Poke Ball"}, lambda: {
+        "status": "interrupted", "reason": "choice_prompt", "prompt_kind": "nickname", "hint": "Gotcha!\nS261 was caught!"})
+    out = rec.around("nickname", {"name": "Knot"}, lambda: {"status": "done", "reason": "named", "nickname_event": {
+        "type": "nickname", "personality": 77, "species": 261, "name": "Knot", "where": "party"}})
+    assert "record_error" not in out, out["record_error"]
+    data = next(e["data"] for e in events(d) if e["type"] == "battle_end")
+    assert data["outcome"] == "caught"
+    for got in (data, out):
+        assert got.get("held_items_lost", "absent") == said

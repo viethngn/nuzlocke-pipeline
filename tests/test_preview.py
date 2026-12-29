@@ -1,5 +1,6 @@
 import json
 import math
+from dataclasses import replace
 from types import SimpleNamespace as NS
 
 import pytest
@@ -2541,3 +2542,41 @@ def test_an_embargoed_item_is_still_held_for_acrobatics_and_knock_off(item, name
         a, b = (bmon(1, moves=(902,), item=item, **vol) for _ in range(2))
         return battle_preview(state(a, b), T, svc)["mine"][0]["maxPct"]
     assert top(embargo=True) == top() > 0
+
+
+# -- a foe whose battle stats are below what its IVs give (a script filled them before the IVs were rolled) -------
+def _ram_foe(evs=None, ivs=31, **stats):
+    """A level 50 Combusken whose RAM stats are those of EV `evs` and IV `ivs`, then `stats`."""
+    foe = bmon(2, level=50)
+    real = calc_stats(SPECIES[2].base, 50, {k: ivs for k in STAT_KEYS}, {**dict.fromkeys(STAT_KEYS, 0), **(evs or {})},
+                      "Hardy")
+    real.update(stats)
+    foe.max_hp = foe.hp = real.pop("hp")
+    foe.stats = real
+    return foe
+
+
+def test_a_foe_below_its_ivs_is_calculated_from_its_battle_stats():
+    foe = _ram_foe(ivs=0)
+    calc = FakeCalc()
+    p = battle_preview(state(bmon(1), foe), T, calc, rules=R9)
+    spec = next(a for a, d, m, f in calc.calls if a["overrides"]["baseStats"]["atk"] == SPECIES[2].base["atk"])
+    got = calc_stats(SPECIES[2].base, 50, spec["ivs"], spec["evs"], spec["nature"])
+    assert got == {**foe.stats, "hp": foe.max_hp}
+    assert "below what its IVs give" in p["stats_note"] and "atk" in p["stats_note"]
+    assert foe.ivs["atk"] == 31                                   # the state's own IVs are left alone
+
+
+def test_stat_ivs_leaves_evs_to_infer_evs_and_never_fails_on_stats_it_cannot_explain():
+    from pipeline.battle.preview import stat_ivs
+    assert stat_ivs(_ram_foe(), T) == (None, None)
+    trained = _ram_foe(evs={"atk": 252, "spe": 252})
+    assert stat_ivs(trained, T) == (None, None) and infer_evs(trained, T)[0]["atk"] > 0
+    ivs, note = stat_ivs(_ram_foe(evs={"spe": 252}, ivs=31, atk=calc_stats(SPECIES[2].base, 50, dict.fromkeys(STAT_KEYS, 4),
+                                                                          dict.fromkeys(STAT_KEYS, 0), "Hardy")["atk"]), T)
+    assert ivs["atk"] <= 4 and ivs["spe"] == 31 and "atk" in note and "spe" not in note
+    for odd in (_ram_foe(atk=1), replace(_ram_foe(), level=80)):        # hand-edited, a level that does not match
+        before = stat_ivs(odd, T)
+        assert before[0] is None or all(0 <= v <= 31 for v in before[0].values())
+        assert battle_preview(state(bmon(1), odd), T, FakeCalc(), rules=R9)["stats_note"]
+    assert stat_ivs(replace(_ram_foe(ivs=0), ivs={}), T) == (None, None)        # IVs unread

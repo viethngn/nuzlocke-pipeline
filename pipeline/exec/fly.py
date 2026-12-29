@@ -3,15 +3,18 @@
 The player picks the town; this only presses the way there and says what happened. Before any press it refuses what the
 game would refuse: a town not in extracted/fly.json or not visited yet (its FLAG_VISITED flag), a map whose type does not
 allow Fly, no healthy party member that knows or can learn Fly (learnsets.json), the Fly badge missing (when the profile read it from this ROM).
-Then: Start > POKéMON > the Fly user > its Fly entry > the Fly map. The map's cursor is driven blind: there is no RAM
-read of it in the profile, so it is first pushed into the grid's top-left corner (the cursor stops at the edges,
-expansion 1.9.3 region_map.c ProcessRegionMapInput_Full), then moved square by square to the town's first square
-(gRegionMapEntries x, y) and A is pressed. Success is judged only by the arrival: the player on the town's map.
+Then: Start > POKéMON > the Fly user > its Fly entry > the Fly map. The map's cursor and the section under it
+are read from the open map's own struct (_region_map): the cursor goes to the town's square and A is pressed only with
+the town under it. A game with several region maps (fly.json `squares`) has the town on another square of each: they
+are tried in turn. Without that struct the cursor is driven blind: first pushed into the grid's top-left corner (it stops
+at the edges, expansion 1.9.3 region_map.c ProcessRegionMapInput_Full), then square by square to the town. Success is
+judged only by the arrival: the player on the town's map.
 """
 from __future__ import annotations
 
 import json
 import re
+import struct
 
 from pipeline.emu.client import MAX_STEPS, KeyPress
 from pipeline.exec.menus import MenuDriver, MenuError
@@ -28,6 +31,11 @@ MAP_TYPE_NAMES = {0: "none", 4: "underground", 5: "underwater", 7: "unknown", 8:
 GRID_W = 28           # region_map.h MAP_WIDTH: more presses than this reach the left edge from anywhere
 # a 2-frame hold moves one square (region_map.c cursorMovementFrameCounter is 4): measured live on Seaglass (D-299)
 CURSOR_HOLD, CURSOR_RELEASE = 2, 10
+# struct RegionMap (region_map.h, the same in vanilla and expansion 1.15.2): u16 mapSecId @0, u16 cursorPosX, Y @0x54;
+# the grid's top-left square is cursor (1, 2) (MAPCURSOR_X_MIN, MAPCURSOR_Y_MIN)
+CURSOR_OFF, CURSOR_MIN, GRID_H = 0x54, (1, 2), 15
+EWRAM, EWRAM_SIZE, READ_CHUNK = 0x02000000, 0x40000, 0x4000
+AIM_TRIES = 3         # times the way to a square is pressed again when a press was not taken
 OPEN_POLLS, STABLE_POLLS, FADE_FRAMES = 20, 4, 60
 ARRIVE_POLLS, ARRIVE_FRAMES, STAYED_POLLS = 30, 30, 4    # after A: wait for the map change; the Fly map still up
                                                         # after STAYED_POLLS reads means A flew nowhere
@@ -40,8 +48,15 @@ def _plain(name) -> str:
 
 def _cursor_path(x: int, y: int) -> list[tuple[str, ...]]:
     """Key steps from anywhere to square (x, y): Up+Left into the top-left corner, then Right+Down, Right, Down."""
-    d = min(x, y)
-    return [("Up", "Left")] * GRID_W + [("Right", "Down")] * d + [("Right",)] * (x - d) + [("Down",)] * (y - d)
+    return [("Up", "Left")] * GRID_W + _cursor_moves(x, y)
+
+
+def _cursor_moves(dx: int, dy: int) -> list[tuple[str, ...]]:
+    """Key steps for a move of (dx, dy) squares: the diagonal part first."""
+    h, v = "Right" if dx > 0 else "Left", "Down" if dy > 0 else "Up"
+    dx, dy = abs(dx), abs(dy)
+    d = min(dx, dy)
+    return [(h, v)] * d + [(h,)] * (dx - d) + [(v,)] * (dy - d)
 
 
 _LEARNSETS: dict = {}     # {(learnsets.json path, mtime): its records}: the last file read
@@ -156,8 +171,7 @@ class FlyMixin:
             if all(isinstance(x, list) for x in rows) and not any(
                     e["id"] == r["id"] and e["qty"] > 0 for r, x in zip(hm, rows) for e in x):
                 return no("hm_not_in_bag", f"{mon.nickname} can use Fly unlearned only with {hm[0]['name']} in the bag")
-        sq = dest["square"]
-        path = _cursor_path(sq[0], sq[1])
+        squares = dest.get("squares") or [dest["square"]]
         prev = (s.map_group, s.map_num)
 
         def body(d: MenuDriver, res):
@@ -189,10 +203,17 @@ class FlyMixin:
                 msg = d.message()            # the refusal may be drawn without gStringVar4: never quote the old prompt
                 raise MenuError("fly_refused", f"Fly did not open the Fly map; the game says {msg!r}" if msg and
                                 msg != prompt else f"the game refused Fly (text unread; screen {d.screen()})", d.screen())
-            for i in range(0, len(path), MAX_STEPS):
-                chunk = path[i:i + MAX_STEPS]
-                self.client.press([KeyPress(k, CURSOR_HOLD, CURSOR_RELEASE) for k in chunk])
-                d.presses += len(chunk)
+            rmap = self._region_map()
+            if rmap is None:
+                sq, seen = squares[0], ""
+                self._press_cursor(d, _cursor_path(*sq))
+            else:
+                sq, seen = self._aim(d, rmap, cb2, dest["mapsec"], squares)
+            if sq is None:
+                closed = self._close_fly_map(d, cb2) if self._cb2() == cb2 else "nothing more was pressed: check get_state"
+                return res("failed", "not_flown", self._state(), f"the cursor was not put on {dest['name']}, so A was "
+                           f"not pressed ({seen}): {closed}",
+                           destination=dest["name"], fly_map={"cb2": hex(cb2), "square": None})
             d.tap("A", 30)
             st = self._fly_arrival(prev, cb2)
             fly_map = {"cb2": hex(cb2), "square": sq} | ({} if self.profile.mode_signatures.get("fly_map") else
@@ -202,18 +223,68 @@ class FlyMixin:
                 return res("done", "flew", st, destination=dest["name"], user=mon.nickname, fly_map=fly_map)
             if (st.map_group, st.map_num) != prev:
                 return res("failed", "wrong_destination", st, f"landed on map {here}, expected {dest['map']} "
-                           f"({dest['name']}): the Fly map cursor missed (it is not read back)",
+                           f"({dest['name']})" + (": the Fly map cursor missed (it could not be read)"
+                                                  if rmap is None else ""),
                            destination=dest["name"], fly_map=fly_map)
             if self._cb2() != cb2:        # the Fly map closed yet no map change: the field may be locked, press nothing
                 return res("failed", "not_flown", st, f"the Fly map closed but the player is still on map {here} "
                            f"after {ARRIVE_POLLS * ARRIVE_FRAMES} frames; nothing more was pressed: check get_state",
                            destination=dest["name"], fly_map=fly_map)
             closed = self._close_fly_map(d, cb2)
-            return res("failed", "not_flown", self._state(), "A on the Fly map did not fly (the cursor was not on a "
-                       f"town you can fly to, or the game asked something): {closed}", destination=dest["name"],
+            return res("failed", "not_flown", self._state(), "A on the Fly map did not fly (" + (
+                       "the cursor, which could not be read, was not on a town you can fly to" if rmap is None else
+                       f"{dest['name']} was under the cursor: the game does not fly there now")
+                       + f", or the game asked something): {closed}", destination=dest["name"],
                        fly_map=fly_map)
 
         return self._goal_run(self.menus, goal, s, body, failed=("fly_refused", "fly_not_learned"), noun="the party menu")
+
+    def _press_cursor(self, d: MenuDriver, path: list[tuple[str, ...]]) -> None:
+        for i in range(0, len(path), MAX_STEPS):
+            chunk = path[i:i + MAX_STEPS]
+            self.client.press([KeyPress(k, CURSOR_HOLD, CURSOR_RELEASE) for k in chunk])
+            d.presses += len(chunk)
+
+    def _region_map(self) -> int | None:
+        """Address of the open Fly map's struct RegionMap, or None unless exactly one place fits. region_map.c keeps
+        sRegionMap and sFlyMap side by side, both into one heap block: struct FlyMap {callback; u16 state, mapSecId;
+        struct RegionMap @8}, so sRegionMap == sFlyMap + 8."""
+        ram = b"".join(self.client.read(EWRAM + o, READ_CHUNK) for o in range(0, EWRAM_SIZE, READ_CHUNK))
+        words = struct.unpack(f"<{len(ram) // 4}I", ram)
+        hits = set()
+        for region, fly in zip(words, words[1:]):
+            off = fly - EWRAM
+            if region != fly + 8 or off % 4 or not 0 <= off <= len(ram) - 8 - CURSOR_OFF - 4:
+                continue
+            x, y = struct.unpack_from("<HH", ram, off + 8 + CURSOR_OFF)
+            if words[off // 4] >> 25 == 4 and words[off // 4] & 1 and 0 <= x - CURSOR_MIN[0] < GRID_W \
+                    and 0 <= y - CURSOR_MIN[1] < GRID_H:        # its callback is a ROM function
+                hits.add(region)
+        return hits.pop() if len(hits) == 1 else None
+
+    def _aim(self, d: MenuDriver, rmap: int, cb2: int, mapsec: int, squares: list) -> tuple[list | None, str]:
+        """Move the cursor to the first of `squares` that has `mapsec` under it: (that square, ""), or (None, what was
+        seen). Stops at once when the Fly map is no longer open or the position read is off the grid."""
+        seen = []
+        for sq in squares:
+            for left in range(AIM_TRIES, -1, -1):
+                x, y = struct.unpack("<HH", self.client.read(rmap + CURSOR_OFF, 4))
+                at = [x - CURSOR_MIN[0], y - CURSOR_MIN[1]]
+                if self._cb2() != cb2:
+                    return None, "; ".join([*seen, "the Fly map closed while the cursor was moving"])
+                if not (0 <= at[0] < GRID_W and 0 <= at[1] < GRID_H):
+                    return None, "; ".join([*seen, f"the cursor read {at}, off the {GRID_W}x{GRID_H} grid"])
+                if at == list(sq) or not left:
+                    break
+                self._press_cursor(d, _cursor_moves(sq[0] - at[0], sq[1] - at[1]))
+            if at != list(sq):
+                seen.append(f"the cursor did not reach {sq}: it stayed at {at} after {AIM_TRIES} tries")
+                continue
+            under = int.from_bytes(self.client.read(rmap, 2), "little")
+            if under == mapsec:
+                return sq, ""
+            seen.append(f"at {sq} the map section under the cursor read {under}, not the town's {mapsec}")
+        return None, "; ".join(seen)
 
     def _fly_map_open(self, d: MenuDriver) -> int | None:
         """callback2 of the screen A on Fly opened, once it holds still (STABLE_POLLS reads) and has faded in; None

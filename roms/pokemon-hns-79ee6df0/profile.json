@@ -286,6 +286,20 @@
       "evidence": [
         "layout ItemInfo iconPic +36, iconPalette +40; Poke Ball (id 1) and Potion (id 28) decode to 24x24 with a transparent corner (pic compressed, palette plain)"
       ]
+    },
+    "stat_boost_native": {
+      "addr": "0x0808BCDD",
+      "count": 24,
+      "evidence": [
+        "callnative 0x0808bcdd followed by a battler 0-3 and seven stat stages 0-6 in all 24 places"
+      ]
+    },
+    "wild_moves_native": {
+      "addr": "0x08206D61",
+      "count": 12,
+      "evidence": [
+        "callnative 0x08206d61 followed by a species, level, item and four moves, and an empty second Pokemon in all 12 places"
+      ]
     }
   },
   "layouts": {
@@ -1626,6 +1640,24 @@
         "system_flags 0x890: the engine data's FLAG_SYS_POKEMON_GET (with the ROM's engine patch)",
         "trainer_flags_start agrees with 566 save states of one run read from the files: every trainer the log says was beaten by then (148 at the end) reads set, every trainer it fights later reads clear; no mismatch"
       ]
+    },
+    "ability_setting": {
+      "by_species": {
+        "144": "Water Veil",
+        "145": "Lightning Rod",
+        "146": "Flame Body",
+        "150": "Synchronize",
+        "243": "Volt Absorb",
+        "244": "Flash Fire",
+        "245": "Water Absorb",
+        "249": "Marvel Scale",
+        "250": "Serene Grace"
+      },
+      "evidence": [
+        "GetAbilityBySpecies at 0x081C3550: for ability slot 0, ldr =0x03000178 (gSaveBlock3Ptr); ldrb [+0x2D]; bit 1 set (and no ability randomizer) -> the 9 {species, ability} pairs at 0x087E5EB8 replace the species' own first ability",
+        "the game's LEGEN. ABILITIES option (docs/abilities.md): Original keeps PRESSURE, Modern gives a better ability",
+        "a wild Lugia (slot 0) in a save state after its battle: gBattleMons ability 63 Marvel Scale, the option's bit set"
+      ]
     }
   },
   "symbols": {
@@ -2065,6 +2097,15 @@
         "a real run's log, setting 0: 153 of the 157 gains above 0 read from the battle text equal yield * level // 7 (x1.5 in a trainer battle) over the ones sent in, x2/3 with the Exp. Share on; the other 4 are lower, one level under the cap"
       ],
       "mask": "0x03"
+    },
+    "gSaveblock3.abilitySetting": {
+      "addr": "0x02009245",
+      "size": 1,
+      "evidence": [
+        "GetAbilityBySpecies at 0x081C3550: gSaveBlock3Ptr +0x2D, lsl 30, bmi: bit 1 set = Modern",
+        "gSaveBlock3Ptr holds 0x02009218 in every save state read (SaveBlock3 is not moved)"
+      ],
+      "mask": "0x02"
     },
     "sGlobalScriptContext": {
       "addr": "0x03001FE0",

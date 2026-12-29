@@ -133,7 +133,8 @@ class RulesEngine:
     def ledger(self) -> RunLedger:
         if self._ledger is None:
             events = EventLog(self.run_dir / "events.jsonl")._events()
-            self._ledger = RunLedger.from_events(events, self.area_of, self.families, self.shed)
+            self._ledger = RunLedger.from_events(events, self.area_of, self.families, self.shed,
+                                                 self.rules.shiny_clause)
             self._exp_stops = {d["level"]: d.get("stops") is True for e in events if e.get("type") == "rule_note"
                                and (d := e.get("data") or {}).get("note") == "exp_stops_at_cap" and "level" in d}
             if not self._ledger.run_over:
@@ -1399,6 +1400,11 @@ class RulesEngine:
             return None
         return st if isinstance(st, dict) and isinstance(st.get("boxes"), list) else None
 
+    def boxed_mon(self, personality):
+        """The Pokémon of that personality in a PC box; None when there is none or the PC is unread."""
+        return next((x["mon"] for b in (self._pc_storage() or {"boxes": []})["boxes"] for x in b["mons"]
+                     if getattr(x["mon"], "personality", None) == personality), None)
+
     def boxed_fallen(self) -> list:
         """The Pokémon at 0 HP in any PC box, Eggs left out; [] when the PC is unread."""
         return [x["mon"] for b in (self._pc_storage() or {"boxes": []})["boxes"] for x in b["mons"]
@@ -1845,11 +1851,13 @@ class RulesEngine:
         area = self.area_of(map_)
         key = None if area is None else self.area_key(map_, "static")
 
-        def verdict() -> tuple[bool, str]:
+        def verdict(shiny) -> tuple[bool, str]:
             nonlocal starter
             if starter:
                 starter = False
                 return False, "starter"
+            if shiny and self.rules.shiny_clause:
+                return False, "shiny clause: always usable, does not use the area"
             if not self.rules.static_and_gift_count:
                 return False, "static_and_gift_count is off"
             if area is None:
@@ -1860,8 +1868,8 @@ class RulesEngine:
                 return False, "no Poké Balls received yet: the gift does not use the area"
             return True, "gift uses the area's encounter"     # an unread bag (None) fails closed: the gift uses the area
 
-        def gift(data: dict) -> None:
-            counts, why = verdict()
+        def gift(data: dict, shiny) -> None:
+            counts, why = verdict(shiny)
             unusable = why == "area already used"     # D-177: kept and named, never fielded
             put("gift", {"area_id": area, "area_key": key, **data, "counts": counts, "why": why,
                          **({"usable": False} if unusable else {})}, state=after)
@@ -1891,7 +1899,7 @@ class RulesEngine:
             gift({"species": m.species, "family": self.families.get(m.species, m.species),
                   "personality": m.personality, "nickname": m.nickname, "level": m.level, **({"egg": True} if egg else {}),
                   **({"unknown": ["loan_or_gift"]} if unsure else {}),
-                  **({"in_game_trade": t} if (t := self._traded.get(led.key(m))) else {})})
+                  **({"in_game_trade": t} if (t := self._traded.get(led.key(m))) else {})}, getattr(m, "shiny", None))
             if not egg:                 # an Egg cannot be named: its hatch asks
                 self._nickname_note(after, m, put)
         party = {m.personality for m in _mons(after)}
@@ -1909,9 +1917,11 @@ class RulesEngine:
                     state=after)
                 owned.add(led.key(d))
                 continue
+            boxed = self.boxed_mon(d["personality"])
+            level = d["level"] if d.get("level") is not None else getattr(boxed, "level", None)
             gift({"species": d.get("species"), "family": self.families.get(d.get("species"), d.get("species")),
-                  "personality": d["personality"], "nickname": d.get("name"), "level": d.get("level"),
-                  **({} if d.get("level") is not None else {"unknown": ["level"]}), "where": "box"})
+                  "personality": d["personality"], "nickname": d.get("name"), "level": level,
+                  **({} if level is not None else {"unknown": ["level"]}), "where": "box"}, getattr(boxed, "shiny", None))
             owned.add(led.key(d))
         return warnings
 
@@ -1957,7 +1967,8 @@ class RulesEngine:
         it open until a `nickname` event names that Pokémon."""
         if self.rules.nicknames_required and self._party_nickname(after, m.personality, m.species) is None:
             put("rule_note", {"note": "nickname_missing", "personality": m.personality, "species": m.species,
-                              "why": "nicknames are required: answer yes to the game's nickname question, then `nickname`"},
+                              "why": "nicknames are required: answer yes to the game's nickname question, then `nickname`; "
+                                     "if the game asks nothing, a Name Rater renames it"},
                 state=after)
 
     def _on_hatch(self, after, put) -> None:

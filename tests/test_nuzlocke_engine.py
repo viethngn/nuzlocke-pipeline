@@ -3618,3 +3618,83 @@ def test_cap_warnings_leave_out_the_dead(env, level, said):
     r = eng.after("battle_turn", {}, {}, st("battle", party=party), st("battle", party=party), [], s)
     (w,) = [w for w in r["warnings"] if "cap (15)" in w]
     assert w.startswith(said) and "Fallen" not in w and "Revived" not in w, r["warnings"]
+
+
+# -- shiny gifts (the shiny clause covers gifts) ---------------------------------------------------------------
+SHINY_WHY = "shiny clause: always usable, does not use the area"
+
+
+def _gift_on_route(eng, s, gift, party=FULL[:4]):
+    """`party` is owned already; `gift` joins it in the field on Route 101."""
+    _own(eng, party)
+    eng.after("interact", {}, {}, st(party=party), st(party=[*party, gift]), [], s)
+    return s.of("gift")[-1][1]
+
+
+@pytest.mark.parametrize("used", [False, True])
+def test_a_shiny_gift_uses_no_area_and_is_usable(env, used):
+    eng, s = make_engine(env), Sink()
+    if used:
+        _used_area(eng, s, FULL[:4])
+    before = dict(eng.ledger.areas_used)
+    g = _gift_on_route(eng, s, mon(77, 30, shiny=True))
+    assert (g["counts"], g["why"]) == (False, SHINY_WHY) and "usable" not in g
+    assert eng.ledger.areas_used == before and not eng.ledger.unusable and 30 in eng.ledger.families_caught
+    assert [c[1]["note"] for c in s.of("rule_note") if c[1]["note"] == "unusable_in_party"] == []
+    party = [*FULL[:4], mon(77, 30, shiny=True)]
+    assert eng.check("choose_party", {"slots": [5, 1, 2]}, st(party=party)) is None
+    if not used:                                # the area's real encounter is still there to be had
+        wild(eng, s, species=10, party=party)
+        assert s.of("encounter")[0][1]["verdict"] == "counts"
+
+
+def test_a_shiny_gift_with_the_clause_off_is_judged_like_any_other(env):
+    eng, s = make_engine(env, encounters={"shiny_clause": False}), Sink()
+    _used_area(eng, s, FULL[:4])
+    g = _gift_on_route(eng, s, mon(77, 30, shiny=True))
+    assert g["why"] == "area already used" and g["usable"] is False and eng.ledger.unusable == {77}
+
+
+def test_a_shiny_egg_uses_no_area(env):
+    eng, s = make_engine(env), Sink()
+    egg = mon(77, 30, level=1, shiny=True)
+    egg.is_egg = True
+    g = _gift_on_route(eng, s, egg)
+    assert (g["counts"], g["why"], g["egg"]) == (False, SHINY_WHY, True) and not eng.ledger.areas_used
+
+
+def test_a_shiny_starter_is_still_the_starter(env):
+    eng, s = make_engine(env), Sink()
+    eng.after("interact", {}, {}, st(), st(party=[mon(1, 1, shiny=True)]), [], s)
+    assert s.of("gift")[0][1]["why"] == "starter" and eng.ledger.starter == 1
+
+
+@pytest.mark.parametrize("shiny", [True, False])
+def test_a_shiny_gift_sent_to_the_pc_on_a_used_area_is_usable(env, shiny):
+    eng, s = make_engine(env), Sink()
+    _used_area(eng, s)
+    eng.pc_reader = lambda: _pc(mon(77, 351, nick="Doldrums", shiny=shiny))
+    _box_gift(eng, s)
+    g = [c[1] for c in s.of("gift") if c[1]["personality"] == 77][0]
+    assert g["why"] == (SHINY_WHY if shiny else "area already used")
+    assert eng.ledger.unusable == (set() if shiny else {77}) and 77 in eng.ledger.boxed
+    assert (eng.check("pc_withdraw", {"box": 1, "box_slot": 1}, st(party=FULL[:5])) is None) is shiny
+
+
+def _old_gifts(shiny):
+    """The log as written before the change: a shiny judged like any gift (it used an area, or was never to be fielded)."""
+    rows = [{"personality": 7, "species": 10, "area_key": "route-101", "counts": True,
+             "why": "gift uses the area's encounter", "shiny": shiny},
+            {"personality": 8, "species": 30, "area_key": "route-102", "counts": False, "why": "area already used",
+             "usable": False, "shiny": shiny}]
+    return [{"id": f"e{i:06d}", "type": "gift", "data": d} for i, d in enumerate(rows, 1)]
+
+
+@pytest.mark.parametrize("shiny, clause, used, unusable", [
+    (True, True, [], set()), (True, False, ["route-101"], {8}),
+    (False, True, ["route-101"], {8}), (None, True, ["route-101"], {8})])      # None: the log could not read it
+def test_an_old_log_refolds_a_shiny_gift_by_the_clause(env, shiny, clause, used, unusable):
+    (env[1] / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in _old_gifts(shiny)))
+    led = make_engine(env, encounters={"shiny_clause": clause}).ledger          # the engine hands the run's rule to the fold
+    assert list(led.areas_used) == used and led.unusable == unusable
+    assert led.families_caught == {10, 30} and {7, 8} <= set(led.party_mons)

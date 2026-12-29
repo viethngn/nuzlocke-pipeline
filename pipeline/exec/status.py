@@ -45,6 +45,8 @@ class StatusMixin:
     """Expects Executor's battle (tables), _item_table and _bag_qty."""
 
     def _ability(self, m) -> str | None:
+        if name := getattr(m, "ability_name", None):
+            return name
         try:
             t = self.battle.tables
             ab = t.species(m.species).abilities[m.ability_slot]

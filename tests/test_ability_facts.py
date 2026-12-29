@@ -34,6 +34,8 @@ def svc():
 def mons(you_ability="Blaze", foe_ability="Blaze", you_moves=(1,), foe_moves=(2,)):
     me, foe = bmon(1, moves=you_moves, ability=you_ability), bmon(2, moves=foe_moves, ability=foe_ability)
     me.personality, foe.personality = 1, 2
+    # bmon's flat 40s are below Combusken's IV-31 attacks at this level, which the preview now takes as the battle's own
+    foe.stats.update(atk=45, spa=45)
     return me, foe
 
 

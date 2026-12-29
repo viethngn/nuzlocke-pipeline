@@ -209,6 +209,16 @@
 - surfable: [16, 17, 18, 19, 20, 21, 25, 34, 42, 44, 45, 80, 81, 82, 83, 108, 109, 111, 241]
 - basis: the one 4-aligned table of bytes 0..7 with MB_NORMAL bits 0-1 clear, tall/long grass bit 0, surfable water bit 1, and a literal-pool word pointing at it (5 words, first at 0x08188370)
 
+### stat_boost_native
+- addr: 0x0808BCDD
+- count: 24
+- evidence: callnative 0x0808bcdd followed by a battler 0-3 and seven stat stages 0-6 in all 24 places
+
+### wild_moves_native
+- addr: 0x08206D61
+- count: 12
+- evidence: callnative 0x08206d61 followed by a species, level, item and four moves, and an empty second Pokemon in all 12 places
+
 ### species
 - table size: 1524
 - named: 1427
@@ -613,7 +623,6 @@
 - script opcode @ 0x083da333: opcode 0xfe: 3 places; first on map 22.14
 - script opcode @ 0x083e084a: opcode 0xff: 3 places; first on map 22.34
 - script native @ 0x083da29a: callnative 0x08078455: 15 places; first on map 22.15 (inline data, if any, is not decoded)
-- script native @ 0x083bc671: callnative 0x0808bcdd: 15 places; first on map 6.2 (inline data, if any, is not decoded)
 - script native @ 0x083f0342: callnative 0x080b8789: 1 places; first on map 24.84 (inline data, if any, is not decoded)
 - script native @ 0x08333185: callnative 0x080efd49: 1 places; first on map 22.28 (inline data, if any, is not decoded)
 - script native @ 0x0838d02a: callnative 0x080f0109: 19 places; first on map 0.6 (inline data, if any, is not decoded)
@@ -630,7 +639,6 @@
 - script native @ 0x08332cb3: callnative 0x081f02ed: 1 places; first on map 0.2 (inline data, if any, is not decoded)
 - script native @ 0x08332aed: callnative 0x081f038d: 1 places; first on map 0.1 (inline data, if any, is not decoded)
 - script native @ 0x08427124: callnative 0x08203d85: 9 places; first on map 25.1 (inline data, if any, is not decoded)
-- script native @ 0x0842b45c: callnative 0x08206d61: 12 places; first on map 26.9 (inline data, if any, is not decoded); path stopped at it in 1 places (following bytes do not decode)
 - script native @ 0x083e05ca: callnative 0x08207119: 7 places; first on map 22.33 (inline data, if any, is not decoded)
 - script native @ 0x08428dbc: callnative 0x082079ad: 11 places; first on map 26.0 (inline data, if any, is not decoded)
 - script native @ 0x083aa2ea: callnative 0x08207a19: 13 places; first on map 1.0 (inline data, if any, is not decoded); path stopped at it in 3 places (following bytes do not decode)

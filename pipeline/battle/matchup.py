@@ -41,7 +41,8 @@ def _species_ids(tables) -> dict[str, list[int]]:
 
 def _foe(t: dict, sid: int, ability: str, nature: str, tables, ev: int = 0) -> tuple[BattleMon, list[str]]:
     """(the boss foe at full HP: its IVs (31 when unread: the foe's safe side), EVs 0 or `ev` in HP, Speed, its higher
-    attack and its higher defense, `nature`, no stages; its move names the tables do not know)."""
+    attack and its higher defense, `nature`, the stages it starts the battle with; its move names the
+    tables do not know)."""
     sp = tables.species(sid)
     ivs = t.get("ivs") or {k: 31 for k in ("hp", "atk", "def", "spe", "spa", "spd")}
     st = calc_stats(sp.base, t["level"], ivs, {}, nature)
@@ -61,7 +62,8 @@ def _foe(t: dict, sid: int, ability: str, nature: str, tables, ev: int = 0) -> t
                     status={"name": None, "sleep_turns": 0, "toxic_counter": 0},
                     types=type_list(tables, dict.fromkeys(sp.types)),
                     ability=ability, stats={k: v for k, v in st.items() if k != "hp"},
-                    boosts={k: 0 for k in BOOST_KEYS}, moves=moves, item=t.get("item"), nature=nature, ivs=ivs)
+                    boosts={**dict.fromkeys(BOOST_KEYS, 0), **(t.get("starting_boosts") or {})}, moves=moves,
+                    item=t.get("item"), nature=nature, ivs=ivs)
     return mon, unread
 
 
@@ -190,7 +192,7 @@ def boss_matchup(boss: dict, party: list, tables, calc, rules: dict,
     puts our member at Attack -1 (an ability of ours that blocks it is not modelled: ours is never raised). A foe
     without a set ability runs once per possible ability, and without a known nature once per _WORST_NATURES; every
     number is the worst for us over them. `badges`: the badge numbers owned, for the Gen 3 badge boosts (None: unread).
-    Numbers only: it ranks no one."""
+    A foe's own `starting_boosts` count (said on its row). Numbers only: it ranks no one."""
     names = None
     mons = [(m.nickname or tables.species(m.species).name, _incoming(m, tables), m) for m in party
             if not m.is_egg]
@@ -200,6 +202,7 @@ def boss_matchup(boss: dict, party: list, tables, calc, rules: dict,
                **({"ability": t["ability"]} if "ability" in t else
                   {k: t[k] for k in ("ability_one_of", "may_include_hidden") if k in t}),
                "nature": t.get("nature") or "unknown: worst case shown",
+               **({"starting_boosts": t["starting_boosts"]} if t.get("starting_boosts") else {}),
                **({"evs": f"{trainer_ev[0]} in HP, Speed, its higher attack and higher defense ({trainer_ev[1]})"}
                   if trainer_ev else {})}
         out.append(row)

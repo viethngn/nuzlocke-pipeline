@@ -24,7 +24,8 @@ def mon_key(personality, species, shed=frozenset()) -> int | None:
 
 class RunLedger:
     def __init__(self, area_of_map: dict | Callable | None = None, families: dict[int, int] | None = None,
-                 shed: frozenset = frozenset()):
+                 shed: frozenset = frozenset(), shiny_clause: bool = True):
+        self.shiny_clause = shiny_clause             # rules.yaml's: a shiny gift uses no area and is always usable
         self.area_of_map = area_of_map or {}
         self.families = families or {}
         self.shed = shed                             # species ids that are Shedinja-type copies (mon_key)
@@ -72,8 +73,9 @@ class RunLedger:
         self.tail: dict | None = None
 
     @classmethod
-    def from_events(cls, events: Iterable[dict], area_of_map=None, families=None, shed=frozenset()) -> "RunLedger":
-        led = cls(area_of_map, families, shed)
+    def from_events(cls, events: Iterable[dict], area_of_map=None, families=None, shed=frozenset(),
+                    shiny_clause=True) -> "RunLedger":
+        led = cls(area_of_map, families, shed, shiny_clause)
         for e in events:
             led.apply(e)
         return led
@@ -219,6 +221,8 @@ class RunLedger:
                 self.party_mons[self.key(d)]["egg"] = True
             if d.get("why") == "starter" and self.starter is None:
                 self.starter = d.get("species")
+            if self.shiny_clause and d.get("shiny"):
+                return      # an older log judged a shiny gift like any other (counts, usable false): the clause decides
             if d.get("counts") and d.get("area_key"):
                 self.areas_used[d["area_key"]] = ev.get("id")
             if d.get("usable") is False and self.key(d) is not None:

@@ -112,6 +112,26 @@ def infer_evs(mon, tables) -> tuple[dict | None, str | None]:
     return solved, note
 
 
+def stat_ivs(mon, tables) -> tuple[dict | None, str | None]:
+    """A foe whose RAM stats are below what its IVs give at EV 0: the IVs that give them, for the calc only, and the note.
+    A game script may fill the stats before it rolls the IVs (a static legendary); the RAM stats are the battle's."""
+    if not mon.ivs:
+        return None, None
+    ivs, zero = mon.ivs, dict.fromkeys(STAT_KEYS, 0)
+    low = {k: d for k, d in _stat_diffs(mon, ivs, zero, tables, mon.nature).items() if d[1] < d[0]}
+    base, out = tables.species(mon.species_id).base, dict(ivs)
+    for k, (_, ram) in list(low.items()):
+        iv = next((i for i in range(ivs[k]) if calc_stats(base, mon.level, {**ivs, k: i}, zero, mon.nature)[k] == ram), None)
+        if iv is None:
+            low.pop(k)          # not from IVs: infer_evs takes the safe side and says so
+        else:
+            out[k] = iv
+    if not low:
+        return None, None
+    return out, (f"foe stats in battle are below what its IVs give ({', '.join(f'{k} {r}, not {c}' for k, (c, r) in low.items())}): "
+                 "the numbers use the battle's own; the game may recalculate them once it is caught")
+
+
 def stats_note(side: str, mon, spec: dict, tables) -> str | None:
     diff = _stat_diffs(mon, spec["ivs"], spec["evs"], tables, spec["nature"])
     if not diff:
@@ -922,14 +942,15 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     runs = ("with the weather", "without the weather") if len(flds) == 2 and suppressed else \
         ("in the field shown", "in another state the field may be in")
     chart = tables.type_chart()
-    foe_evs, foe_note = infer_evs(foe, tables)
+    foe_ivs, iv_note = stat_ivs(foe, tables)
+    foe_evs, foe_note = infer_evs(replace(foe, ivs=foe_ivs) if foe_ivs else foe, tables)
     # the names the calc's generation knows (CalcService.names); a fake or Gen 9 calc: the bundled Gen 9 list
     known = getattr(calc, "names", None)
     known = known if isinstance(known, dict) else {}
     kn = {f"known_{k}": known.get(k) for k in ("species", "abilities", "items")}
     specs = {"you": to_calc_pokemon(me, tables, ivs=player_ivs, evs=player_evs, **kn),
-             "foe": to_calc_pokemon(foe, tables, evs=foe_evs, **kn)}
-    notes = [n for n in (foe_note, stats_note("you", me, specs["you"], tables)) if n]
+             "foe": to_calc_pokemon(foe, tables, ivs=foe_ivs, evs=foe_evs, **kn)}
+    notes = [n for n in (iv_note, foe_note, stats_note("you", me, specs["you"], tables)) if n]
     mons = {"you": me, "foe": foe}
     other = {"you": "foe", "foe": "you"}
     allies = getattr(state, "allies", None) or {}
@@ -1287,11 +1308,16 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             row["goes_first"] = round(ends[0] if side == "you" else ends[-1], 3)
             if len(ends) > 1:
                 row["goes_first_range"] = [round(ends[0], 3), round(ends[-1], 3)]
-            if side == "you" and can["foe"] and speed == "you first" and ends[0] < first_chance(user, mv, side, target, _PLAIN, sfld,
-                                                                                 rules):
-                row["goes_first_why"] = "the foe's " + ", ".join(
-                    f"{m['name']} (priority {move_priority(target, m, rules, sfld):+d})" for m in can["foe"]
-                    if first_chance(user, mv, side, target, m, sfld, rules) == ends[0])
+            if side == "you" and can["foe"]:
+                plain = first_chance(user, mv, side, target, _PLAIN, sfld, rules)
+                chances = [(m, first_chance(user, mv, side, target, m, sfld, rules)) for m in can["foe"]]
+                rest = [c for _, c in chances if c >= plain]
+                names = ", ".join(f"{m['name']} (priority {move_priority(target, m, rules, sfld):+d})"
+                                  for m, c in chances if c < plain)
+                if names and rest:      # a 0 here would read as "we are slower"
+                    row.update(goes_first=round(min(rest), 3), goes_first_unless=f"the foe uses {names}")
+                elif names and speed == "you first":
+                    row["goes_first_why"] = f"the foe's {names}"
             if side == "you" and not rows["foe"]:      # the foe's moves are unread: unknown is never "we go first"
                 row.update(goes_first=0, goes_first_unknown=True)
             row["hit"] = round((max if side == "foe" else min)(
@@ -1533,7 +1559,7 @@ def _incoming(m, tables) -> BattleMon:
         species_id=m.species, name=sp.name, level=m.level, hp=m.hp, max_hp=m.max_hp,
         status=decode_status(getattr(m, "status", 0) or 0),
         types=type_list(tables, dict.fromkeys(sp.types)),
-        ability=tables.ability(ab).name if ab else "", stats=dict(m.stats),
+        ability=getattr(m, "ability_name", None) or (tables.ability(ab).name if ab else ""), stats=dict(m.stats),
         boosts={k: 0 for k in BOOST_KEYS}, moves=moves, item=tables.item(m.held_item).name if m.held_item else None,
         gender=_gender(m.personality, sp.gender_ratio), nature=NATURES[m.nature], ivs=dict(m.ivs),
         nickname=m.nickname, personality=m.personality, friendship=m.friendship)

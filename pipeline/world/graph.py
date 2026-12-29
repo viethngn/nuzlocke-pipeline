@@ -428,13 +428,15 @@ class _Regions:
         return sorted(lv.items()) if lv else [(self.world.tile(*t)[2], self.label[t])] if t in self.label else []
 
     def _attach_warp_tiles(self) -> None:
-        """A warp tile with its collision bit set is a leaf of the first adjacent region (or its own
-        region when only gate cells touch it); it never joins regions together."""
+        """A warp tile with its collision bit set is a leaf of the region of the tile below it (an animated door opens
+        only to a player walking up into it: field_control_avatar.c TryDoorWarp; the tile above may be a walkable roof),
+        else of the first adjacent region (or its own region when only gate cells touch it); it never joins regions
+        together."""
         for w in self.src.md.warps:
             t = (w.x, w.y)
             if t in self.label or t in self.gates or not (0 <= w.x < self.w and 0 <= w.y < self.h):
                 continue
-            nb = [self.label[(w.x + dx, w.y + dy)] for dx, dy, _b in _DIRS.values()
+            nb = [self.label[(w.x + dx, w.y + dy)] for dx, dy, _b in sorted(_DIRS.values(), key=lambda v: v[2] != "south")
                   if (w.x + dx, w.y + dy) in self.label]
             if nb:
                 self.label[t] = nb[0]

@@ -15,6 +15,7 @@ from pipeline.rom.profile import Profile, ProfileError, require
 from pipeline.state.pokemon import PARTY_MON_SIZE, Mon, decode_party_mon
 
 CAP_SETTING = "gSaveblock3.levelCapSetting"   # the game's own level cap setting, masked; its caps: mechanics exp_cap.game_cap
+ABILITY_SETTING = "gSaveblock3.abilitySetting"   # masked: on, mechanics ability_setting.by_species replaces a species' ability slot 0
 EXP_SETTING = "gSaveblock3.expSetting"   # a player's exp setting, masked; its factors: mechanics exp_cap.setting_factors
 BATTLE_FLAG = "gMain.inBattle"   # a bit set only in a battle (discover --only battle_flag); its mask in the symbol
 Mode = Literal["overworld", "battle", "dialogue", "unknown"]
@@ -155,6 +156,7 @@ class GameState:
     vars = b""                     # the SaveBlock1 vars array (u16 from VARS_START), b"" when the profile has no sb1.vars
     exp_setting = None             # the factor the player's exp setting has now (EXP_SETTING); None when not read
     game_level_cap = None          # the level at which the game itself stops exp now (CAP_SETTING; 100: it is off); None when not read
+    ability_overrides = {}         # {species: ability name of slot 0} while the ABILITY_SETTING is on
     trainer_flags_start = None     # profile.mechanics flag_bases.trainer_flags_start; None when absent
     choices = 0                    # prompt_open: how many entries the open list has (0: not read)
     options = None                 # prompt_open: the entries' names, top first; None when they cannot be read
@@ -514,6 +516,10 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     if cap_sym:
         cap_idx = len(ranges2)
         ranges2.append((cap_sym.addr, 1))
+    abil_sym, abil_idx = _optional(p, ABILITY_SETTING), -1
+    if abil_sym:
+        abil_idx = len(ranges2)
+        ranges2.append((abil_sym.addr, 1))
     btype_sym = _optional(p, "gBattleTypeFlags") if mode == "battle" else None
     btype_idx = -1
     if btype_sym:
@@ -654,6 +660,11 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     if cap_idx >= 0:
         st.game_level_cap = _game_level_cap((p.mechanics.get("exp_cap") or {}).get("game_cap") or {},
                                             res2[cap_idx][0], cap_sym.mask or 0xFF, badges, flags)
+    if abil_idx >= 0 and res2[abil_idx][0] & abil_sym.mask:
+        st.ability_overrides = {int(k): v for k, v in p.mechanics["ability_setting"]["by_species"].items()}
+        for m in mons:
+            if getattr(m, "ability_slot", None) == 0:
+                m.ability_name = st.ability_overrides.get(m.species)
     st.trainer_flags_start = p.mechanics.get("flag_bases", {}).get("trainer_flags_start")
     return st
 

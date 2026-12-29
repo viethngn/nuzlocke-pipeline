@@ -240,6 +240,14 @@ class NamingMixin:
             pass
         return None
 
+    def _name_raters(self) -> str:
+        """Who names a Pokémon the game did not ask about, and where, from the maps' own names."""
+        try:
+            at = [f"{nm} (map {k})" for k, nm in self._nav().map_names.items() if "name rater" in nm.casefold()]
+        except Exception:  # noqa: BLE001 - no extracted maps: where he lives is unknown
+            at = []
+        return "a Name Rater renames a party Pokémon: " + (", ".join(at) or "the map data names none")
+
     def nickname(self, name: str) -> dict:
         goal = {"type": "nickname", "name": name}
         s = self._state()
@@ -250,8 +258,9 @@ class NamingMixin:
             return goal_result("failed", goal, e.reason, 0, s, e.hint)
         if not d.on_keyboard():
             return goal_result("failed", goal, "not_on_keyboard", 0, s,
-                               "the naming keyboard is not open: answer yes to the game's \"give a nickname?\" prompt first "
-                               "(answer_prompt in a battle, choose(0) out of one); nothing pressed")
+                               "the naming keyboard is not open; nothing pressed. If the game asks \"give a nickname?\", answer "
+                               "yes first (answer_prompt in a battle, choose(0) out of one). If it asks nothing, as with some "
+                               "gifts, " + self._name_raters())
         if not isinstance(name, str) or not name.strip() or name != name.strip():
             return goal_result("failed", goal, "bad_name", 0, s, "give a name without leading or trailing spaces; nothing pressed")
         cells = char_cells(d.lay)

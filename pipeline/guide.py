@@ -84,7 +84,7 @@ HABITS: list[str] = [
     "When stuck (a puzzle, a rules doubt, a wall no tool gets past), call `ask_user` (a battle ruling as kind=\"rules\"), stop pressing buttons and ask in chat. Every answer, from the user or the controller, MUST be recorded with `user_answer`: an answer left in chat stays open in `recap` for the next player.",
     "Before a boss, boss_info(name, vs_party=True) (`boss_info`): matchup is each boss Pokémon's best hit on each living member and back (worst case over its unknown nature and abilities; singles numbers), exp what its team could give each member; its items are the bag items it may use (`battle_preview` trainer_items: what is left). In doubles every Pokémon of yours sent out gains exp.",
     "Look first: `team` and `bag`, `area_info` before an encounter, `species_info` before a catch or evolution, `item_info` for an unknown item.",
-    "Call `battle_preview` before each turn: goes_first is the worst case for you over the other side's usable moves; unknown damage is never safe; could_be_up_to is a bound; in a wild battle run is the chance to flee or what blocks it.",
+    "Call `battle_preview` before each turn: goes_first: who moves first; goes_first_unless: foe moves that still beat you; unknown damage is never safe; could_be_up_to is a bound; in a wild battle run is the chance to flee or what blocks it.",
     "Before a switch read switch_ins in `battle_preview`: hp after entry hazards and the foe's moves against each bench Pokémon; a warning means it faints on entry, one hit can KO it or a damage is unknown.",
     "Before a team, training, an encounter or a boss: help(\"strategy\") (`help`).",
     "Use `travel_to` across maps, `walk_to` inside one. `step` moves exactly one tile per count. With `press_buttons`, the first tap in a new direction only turns.",
@@ -144,6 +144,7 @@ TOPICS: dict[str, dict] = {
                                  "`rom_note`: this ROM's word on the method (e.g. another action that starts the same "
                                  "encounter). "
                                  "Gifts and statics: one with `choice` is one of several (`starter`: the starter pick); "
+                                 "a static with raised stats at the start of its battle has `starting_boosts`; "
                                  "one with `flag` is a map object only while its hide flag is clear (`shown` with the "
                                  "emulator). Run-state fields are left out without an active run. `reachable_now` (with the emulator; not for an "
                                  "event-only area or a used encounter): a way behind a game variable (a boat ride) whose "
@@ -156,7 +157,7 @@ TOPICS: dict[str, dict] = {
                                  "trainers by map name, keyed \"Name (group.num)\" when several maps share a name "
                                  "(travel_to takes the group.num). Each row is {name, at: [[x, y], ...] (empty with "
                                  "at_unknown when a script starts the battle), double (only when true), team: [\"Species "
-                                 "LvN\"] (left out once beaten; \"unknown\" without trainer data), beaten (the game's "
+                                 "LvN\"], with \"(starts with ...)\" when it starts the battle with raised stats (left out once beaten; \"unknown\" without trainer data), beaten (the game's "
                                  "trainer flag; null with beaten_unknown when it cannot be read; absent with no game "
                                  "state)}. Every rival variant (each starter's and each player gender's fight) is listed, "
                                  "none left out: which one you face is your call. A rival row carries the ROM's tags: "
@@ -185,7 +186,12 @@ TOPICS: dict[str, dict] = {
                              "item, `ability` or `ability_one_of` (the slot 0 or 1 abilities a Pokemon with no set "
                              "ability may have; `may_include_hidden: true` when the ROM data cannot tell the hidden "
                              "slot apart) and `ivs`; `nature` when the ROM gives it, and `ability_basis: \"rule\"` when `ability` "
-                             "comes from the engine's rule for an empty ability field (it may be the hidden one). `items`: the trainer's bag (the items it may use; "
+                             "comes from the engine's rule for an empty ability field (it may be the hidden one). A row's "
+                             "`starting_boosts` {stat: stages}: raised stats it starts the battle with (the game says its aura "
+                             "flared to life); the team's `starting_boosts` says it in words: \"none\", what the first foe "
+                             "sent out starts with, \"unknown\", or \"not extracted\" (no data: not the same as none); with vs_party, `matchup_note` says when the "
+                             "numbers do not count them. "
+                             "Compact team lines add \"(starts with ...)\". `items`: the trainer's bag (the items it may use; "
                              "[] with `items_note` when this run's trainers use none; "
                              "\"unknown\" without its trainer data). `at`: a list of {map, map_name, x, y} where the "
                              "boss stands (empty, with `at_unknown: true`, when the data has none). Also `maps`, "
@@ -228,7 +234,7 @@ TOPICS: dict[str, dict] = {
                              "`may_survive_at_1` when an ability it may have can leave it at 1 HP). `faster`: you, "
                              "foe or tie (`faster_uncertain`: the badges are unread, so who is faster is not certain). `warnings`: the battle preview's warnings, such as a priority move that "
                              "goes first and can KO, and the foe's best hit after one use of a setup move. Each foe "
-                             "is built from the ROM tables: its IVs, EVs 0 (or, when `evs` is on its row, the EVs this run's trainers get at "
+                             "is built from the ROM tables: its IVs, `starting_boosts`, EVs 0 (or, when `evs` is on its row, the EVs this run's trainers get at "
                              "your badge count now: a later boss will have more), full HP, turn 1; your Pokemon at their "
                              "current HP and status. A foe whose ability or nature is not known is computed with each"
                              " possible ability and with natures that raise each of its stats; every number is the "
@@ -269,7 +275,8 @@ TOPICS: dict[str, dict] = {
                                 "battle partner's: `partner`)",
                         "pc": "which box is the graveyard for fallen Pokemon"},
               "gifts_and_loans": [
-                  "A gift that arrives after its area's encounter was used is kept and named but never fielded "
+                  "With the shiny clause on, a shiny gift is always usable and uses no area. Any other "
+                  "gift that arrives after its area's encounter was used is kept and named but never fielded "
                   "(D-177): pc_withdraw, unbench, choose_party, party_order into the lead, a battle switch, "
                   "find_encounter / fish while it is the lead, and grind while it is anywhere in the party refuse with "
                   "rule_blocked (\"... it is kept but never fielded (D-177)\"). If one lands in the party, deposit it with pc_deposit at once: the "
@@ -742,10 +749,10 @@ TOPICS: dict[str, dict] = {
                    "lacks Fly), hm_not_in_bag, badge_missing (only when the profile read Fly's badge from this ROM; "
                    "otherwise the game answers). failed/fly_refused: the game said no in the party menu (its text in the"
                    " hint); the menus are closed with B. done/flew: you are on the town's map (`destination`, `user`). "
-                   "failed/wrong_destination: you landed elsewhere (the map is in the state); failed/not_flown: A on the"
-                   " Fly map flew nowhere and it was closed with B (the hint says if it could not be). `fly_map` holds "
-                   "what was seen (its screen id, the town's square; `unverified` when the profile lacks its id); the "
-                   "cursor is not read back. The arrival is logged as a map_enter like a walk's.",
+                   "failed/wrong_destination: you landed elsewhere (the map is in the state); failed/not_flown: the "
+                   "cursor was not put on the town (A not pressed), or A flew nowhere; the map was closed with B (the "
+                   "hint says which, and if it could not be). `fly_map` holds what was seen (its screen id, the town's "
+                   "square there; `unverified` when the profile lacks its id). The arrival is logged as a map_enter like a walk's.",
             "heal_at_center": "Without `town` the pick is the Center whose way crosses the fewest unbeaten trainers' "
                               "sight (none when any way is safe; a way across a tile two trainers see at once ranks "
                               "last), then the fewest steps; when that pick is not the nearest Center, nothing is "
@@ -858,10 +865,11 @@ TOPICS: dict[str, dict] = {
                               "Photon Geyser count as both categories; in doubles a spread move's bound is from its "
                               "full hit; absent when your lowest hit surely KOs and nothing lets the foe survive at 1"
                               " HP. Order: each row has `goes_first`, 1, 0 or the chance it moves first: for your row"
-                              " the worst case over the foe's usable moves, for a foe row the worst case for you over"
-                              " your usable moves (usable: not blocked, not at 0 PP and not failing; only the "
-                              "locked move when a side is locked). `goes_first_why`: the foe's priority moves that "
-                              "go before yours though `speed` reads \"you first\". `goes_first_range` [min, max] when it depends on "
+                              " the worst case over the foe's usable moves but the priority moves that beat your Speed, which "
+                              "`goes_first_unless` names (with it, `goes_first` holds only if the foe picks another move), "
+                              "for a foe row the worst case for you over your usable moves (usable: not blocked, not at 0 PP and not failing; only the "
+                              "locked move when a side is locked). `goes_first_why`: goes_first is 0 though `speed` "
+                              "reads \"you first\", as every move the foe can use has a higher priority. `goes_first_range` [min, max] when it depends on "
                               "which move the other side picks. `goes_first_unknown: true` on your rows when the "
                               "foe's moves are unread: `goes_first` is shown as 0 (unknown is not safe) and your rows"
                               " claim no flinch and no \"moves first\". `order` says who moves first for the pair named"
@@ -895,7 +903,7 @@ TOPICS: dict[str, dict] = {
                               "terrain and screens (`field_known` false when nothing was tracked; `screens_may_be_over`: "
                               "past its shortest length with no end line seen, so the numbers take yours as over and "
                               "the foe's as up); `end_of_turn`: the residual damage and healing after the moves; "
-                              "`stats_note`; `notes`. `warnings` flag what changes the call: a foe about to heal, a "
+                              "`stats_note` (which foe stats are inferred, or in battle below what its IVs give); `notes`. `warnings` flag what changes the call: a foe about to heal, a "
                               "move lock, uncertain stats, a move of yours whose own cost can faint its user, a foe setup move's KO, a foe Ghost's Curse, a foe's Pursuit on your switch, a foe priority move that goes first"
                               " and can KO or flinch you (a positive-priority foe move when it goes before any of "
                               "your usable moves, a priority-0 or lower one only when it goes before all of them). "
@@ -1015,7 +1023,11 @@ TOPICS: dict[str, dict] = {
                            "(`attacker` null with `unknown: [\"attacker\"]` when its use was not seen); a move that "
                            "targets its own user writes none. done/battle_won, battle_lost, ran, caught, foe_fled "
                            "when the battle ends (`state_summary` is the overworld state); done/outcome_unknown when "
-                           "it ended but how could not be read (logged as unknown, never as a loss). "
+                           "it ended but how could not be read (logged as unknown, never as a loss). Any result that ends a "
+                           "battle has `held_items_lost` [{slot, name, began_with, holds_now}] when party Pokemon hold no "
+                           "longer what they began it with (knocked off, eaten, swapped), read after the "
+                           "game gave back what it restores (an expansion game restores no berry); null when a catch closed before "
+                           "that: look at `team` once on the field. "
                            "interrupted/choice_prompt with prompt_kind, `prompt_basis` (\"script\" or \"text\", as "
                            "get_state) and text (learn_move: call learn_move; "
                            "use_next, nickname, shift, add_to_party: call answer_prompt; add_to_party, a catch with a full party, says "
@@ -1391,7 +1403,8 @@ TOPICS: dict[str, dict] = {
                         "before it stops at interrupted/naming_keyboard. The keyboard's character grids come from the ROM; every cursor move is read back from RAM (a"
                         " dropped press is re-planned), A is pressed only on the target cell, and the name buffer is "
                         "checked after every letter (a wrong one is deleted and retyped); then START and A on OK. "
-                        "Refused before pressing: failed/not_on_keyboard, unsupported_character (the result lists the"
+                        "Refused before pressing: failed/not_on_keyboard (its hint names the Name Rater's map, for a gift "
+                        "the game asks no name for), unsupported_character (the result lists the"
                         " keyboard), too_long (the screen's limit, at most 12 stored on an expansion ROM, 10 on "
                         "vanilla), name_taken or rule_blocked (nicknames are unique across the ledger, party, PC and "
                         "the fallen). `what` (pokemon, player, box; from the ROM template): the player's own name "
@@ -1628,11 +1641,11 @@ def rules_briefing(data: dict | None = None, label: str | None = None) -> list[s
         out.append(f"- Exempt maps ({', '.join(f'{k}: {v}' for k, v in r.exempt_maps.items())}): a catch there uses "
                    "no area and is no dupe, but it is boxed for good and never used.")
     if r.shiny_clause:
-        out.append("- Shiny clause: a shiny can always be caught and does not use the area.")
+        out.append("- Shiny clause: any shiny, a gift too, is yours to use and uses no area.")
     if r.nicknames_required or r.nicknames_unique:
         theme = (d.get("nicknames") or {}).get("theme")
         out.append("- " + " ".join(filter(None, [
-            "Every catch and gift gets a nickname: answer yes (`answer_prompt`, or `choose` out of battle), then `nickname` (not asked: just `nickname`)."
+            "Every catch and gift gets a nickname: answer yes (`answer_prompt`, or `choose` out of battle), then `nickname` (never asked: a Name Rater)."
             if r.nicknames_required else None,
             "No two Pokemon in the run share a name (the fallen included)." if r.nicknames_unique else None,
             f"Naming theme: {str(theme).strip()}" if theme else "No naming theme: pick a name that suits the Pokemon."])))

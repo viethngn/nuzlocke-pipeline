@@ -313,8 +313,12 @@ def createmon_extra_len(rom: RomImage, addr: int) -> int:
 CALLNATIVE = 0x23
 # profile.rom_tables key of a native that reads data after its callnative -> (the name its Cmd gets, args [the pointer];
 # None: it stays a callnative, args [native]), the data's length)
+# stat_boost_native: ScrCmd_settotemboost (asm/macros/event.inc), u16 battler then a u16 stage per stat (BOOST_KEYS order);
+# wild_moves_native: twice u16 species, u8 level, u16 item, u16 moves[4]
 INLINE_NATIVES = {"createmon_native": (None, createmon_extra_len),
-                  "speakername_native": ("setspeakername", lambda _rom, _addr: 4)}
+                  "speakername_native": ("setspeakername", lambda _rom, _addr: 4),
+                  "stat_boost_native": (None, lambda _rom, _addr: 16),
+                  "wild_moves_native": (None, lambda _rom, _addr: 26)}
 
 
 # -- walking ---------------------------------------------------------------------------

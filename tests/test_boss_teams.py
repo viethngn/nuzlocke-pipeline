@@ -566,3 +566,56 @@ def test_exp_over_cap_counts_against_the_live_cap(env, fl, cap):
     note = eng.exp_cap_note(b, battlers=[1])
     assert note["members"][0]["cap"] == cap and note["members"][0]["passes_cap"]
     assert [r["cap"] for r in eng.boss_exp(b, [NS(species=30, level=38)], False)["members"]] == [cap]
+
+
+# -- a game option that replaces some species' first ability holds for a trainer's Pokémon too ------------------
+ARTICUNO = 144
+
+
+def _sheet(ex, state_, led=None):
+    out = L.boss_info(ex, led, state_, CHAMP, name_or_id="blue-432")
+    return next(t for t in out["team"] if t["species_id"] == ARTICUNO)
+
+
+def _matchup_row(ex, state_):
+    """boss_info's sheet as `vs_party` computes it (boss_matchup reads the sheet's ability)."""
+    from pipeline.battle.matchup import boss_matchup
+    from tests.test_matchup import R9, FakeCalc, Tables, member
+
+    class AnySpecies(Tables):
+        def species(self, i):
+            return super().species(1)
+
+    row = boss_matchup({"team": [_sheet(ex, state_)]}, [member(51, "Tern", [12])], AnySpecies(), FakeCalc(), R9)[0]
+    return row.get("ability") or row.get("ability_one_of")
+
+
+def _with_option(owned, on=True):
+    s = state(owned)
+    if on:
+        s.ability_overrides = {ARTICUNO: "Water Veil"}
+    return s
+
+
+def test_boss_info_and_vs_party_use_the_option_s_ability_for_slot_0(hns):
+    assert _sheet(hns, _with_option(OWNED4))["ability_one_of"] == ["Water Veil"]
+    assert _matchup_row(hns, _with_option(OWNED4)) == ["Water Veil"]
+    for plain in (_with_option(OWNED4, on=False), None):          # the option off; no live state
+        assert _sheet(hns, plain)["ability_one_of"] == ["Pressure"]
+        assert _matchup_row(hns, plain) == ["Pressure"]
+
+
+def test_boss_info_keeps_the_option_s_ability_while_a_badge_read_is_unconfirmed(hns):
+    """The option is no badge or flag: a badge the run has not confirmed yet hides those, not the ability."""
+    led = RunLedger()                                             # no badge logged; the state claims four
+    assert _sheet(hns, _with_option(OWNED4), led)["ability_one_of"] == ["Water Veil"]
+
+
+@pytest.mark.parametrize("set_ability, said", [("Pressure", "Water Veil"), ("Snow Cloak", "Snow Cloak")])
+def test_a_trainer_mon_s_set_ability_is_replaced_only_when_it_is_the_first(set_ability, said):
+    from types import SimpleNamespace as NS
+    ex = NS(species={ARTICUNO: {"abilities": ["Pressure", "Snow Cloak"]}})
+    got = L._sheet_ability(ex, {"species": ARTICUNO, "ability_name": set_ability},
+                           NS(ability_overrides={ARTICUNO: "Water Veil"}))
+    assert got == {"ability": said}
+    assert L._sheet_ability(ex, {"species": ARTICUNO, "ability_name": set_ability}, None) == {"ability": set_ability}

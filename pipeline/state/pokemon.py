@@ -59,6 +59,8 @@ class Mon:
     nature: int
     pp_bonuses: list[int] = field(default_factory=lambda: [0, 0, 0, 0])   # PP Ups used per move (0..3)
     friendship: int | None = None   # None only for a Mon not built by decode_party_mon
+    # not a dataclass field: set by read_state where a game setting replaces the species' ability (reader.ABILITY_SETTING)
+    ability_name = None
 
 
 def _decrypt(raw: bytes, personality: int, ot_id: int) -> bytes:

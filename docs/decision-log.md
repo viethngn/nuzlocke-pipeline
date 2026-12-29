@@ -6103,3 +6103,55 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** a call on the road to the League read as a trainer battle, and the advice for one boulder jammed it.
 - **Cost if wrong / revisit when:** Emerald and Seaglass still have their old stored data. A rebuild shifts Emerald's areas for a cause not checked yet: find it before rebuilding.
 - **Refs:** pipeline/rom/extract/{script,triggers}.py, pipeline/exec/travel.py, tests/test_ice_travel.py
+
+### D-680 · 2026-12-29 · The Fly cursor is read and A is pressed only on the right town; a game may show several region maps
+- **By:** claude; replaces the blind cursor of D-297 where the map's struct is found
+- **Scope:** general; data for rom:pokemon-hns-79ee6df0
+- **Decision:** extraction finds every region map grid and stores a town's `squares`. `fly` finds the open map's struct in RAM, moves by the cursor it reads, tries each square and presses A only with the town's section under the cursor. Without the struct it still flies blind.
+- **Why:** six flights failed in one evening. After the first step into Kanto the hack shows a joined Johto+Kanto map with every town on another square, and only the first map was known.
+- **Cost if wrong / revisit when:** the struct is live-proven on Heart & Soul only; a miss elsewhere falls back to the blind way.
+- **Refs:** pipeline/exec/fly.py, pipeline/rom/extract/fly.py, tests/test_fly_region_map.py
+
+### D-681 · 2026-12-29 · A door belongs to the ground below it
+- **By:** claude
+- **Scope:** general; data rebuilt for rom:pokemon-hns-79ee6df0 only
+- **Decision:** a warp tile with collision joins the region of the tile below it before any other neighbour.
+- **Why:** a theater's door had joined the walkable roof above it, so trips to and from it had no path. Six doors changed here; of 82 compared trips none got worse and 8 became possible. An animated door only opens to a player walking up.
+- **Cost if wrong / revisit when:** Emerald has four such doors on Route 110, right only after its graph is rebuilt.
+- **Refs:** pipeline/world/graph.py, tests/test_world_graph.py
+
+### D-682 · 2026-12-29 · Stat boosts a foe starts with are extracted and shown before the fight
+- **By:** claude; follows the user's rule that a boss's full picture is always reported
+- **Scope:** general; data for rom:pokemon-hns-79ee6df0
+- **Decision:** the script command that queues starting boosts is found in the ROM and tied to its battle. trainers.json rows carry `start_boosts`: a list, `[]` for none, null for unknown, absent for not extracted. boss_info (also its numbers against the party), next_boss, area_info and the trainer stop state them. Twelve scripted wild battles that were not listed before are now statics.
+- **Why:** five trainers in a row had raised stats nothing had warned of. Only eight trainers in this game have them, none of them in the League or before it.
+- **Cost if wrong / revisit when:** for a team of several the data does not say which Pokémon gets the boost: the text says so and the numbers leave it out. A `goto_if` after a `waitstate` between boost and battle is not followed (strict xfail; no such script here).
+- **Refs:** pipeline/rom/extract/{scan,script,story}.py, pipeline/nuzlocke/lookups.py, pipeline/battle/matchup.py, tests/test_start_boosts.py
+
+### D-683 · 2026-12-29 · Only the needed parts of the extracted data were replaced in mid-run
+- **By:** claude
+- **Scope:** rom:pokemon-hns-79ee6df0
+- **Decision:** a full extraction would also add 13 gift items, flag setters and triggers and change surf reach and the areas' order. Those were left out while a run is being played.
+- **Cost if wrong / revisit when:** run the full extraction after the run and check the areas' order first.
+- **Refs:** roms/pokemon-hns-79ee6df0/extracted/
+
+### D-684 · 2026-12-29 · The shiny clause covers gifts
+- **By:** claude; narrows D-177 by the user's existing shiny clause
+- **Scope:** general
+- **Decision:** a shiny gift may always be used and uses no area. An older log is judged the same way when it is read again. A gift sent to the PC is logged with what the box says.
+- **Why:** a shiny gift was called unusable because its area had been used.
+- **Refs:** pipeline/nuzlocke/{engine,ledger}.py, pipeline/run/recorder.py, tests/test_nuzlocke_engine.py
+
+### D-685 · 2026-12-29 · A game option that replaces an ability is read
+- **By:** claude
+- **Scope:** rom:pokemon-hns-79ee6df0; the mechanism is general (profile `ability_setting`)
+- **Decision:** nine legendary Pokémon have another first ability while the option is on. team, species_info, boss_info and the preview name the one the game uses, for both sides.
+- **Why:** team said Pressure where the battle had Marvel Scale.
+- **Refs:** pipeline/state/reader.py, pipeline/nuzlocke/lookups.py, roms/pokemon-hns-79ee6df0/profile.json, tests/test_reader.py
+
+### D-686 · 2026-12-29 · Who goes first, a static foe's stats, lost held items and nameless gifts are said plainly
+- **By:** claude
+- **Scope:** general
+- **Decision:** `goes_first` answers for equal priority and `goes_first_unless` names the foe's priority moves; it stays 0 when every usable foe move beats ours. A foe whose stats in RAM are below what its IVs give is calculated from the RAM. battle_end and the result carry `held_items_lost` (null when it cannot be told yet). `nickname` with no keyboard open names the Name Rater.
+- **Why:** a 0 read as "we are slower"; a scripted battle fills stats before it rolls IVs; a berry knocked off is never given back by the game, and nothing said it was gone.
+- **Refs:** pipeline/battle/preview.py, pipeline/run/recorder.py, pipeline/exec/naming.py, tests/test_preview_priority.py, tests/test_run_recorder.py

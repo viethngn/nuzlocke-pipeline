@@ -4,7 +4,7 @@ import pytest
 
 from pipeline.paths import rom_dir
 from pipeline.world import behaviors as B
-from pipeline.world.graph import Graph, MapSource, build_graph, build_graph_from_sources
+from pipeline.world.graph import Graph, MapSource, _Regions, build_graph, build_graph_from_sources
 from pipeline.world.mapdata import Connection, MapData, ObjectEvent, Warp
 from pipeline.world.rom_image import RomImage
 
@@ -1250,3 +1250,16 @@ def test_plain_tiles_at_the_waters_elevation_beside_it_are_surfed_over_whether_o
     assert kinds(build_graph_from_sources([make_map("0.0", ["#f"])]))[(1, 0)] == "land"         # no water
     # a warp he steps off onto it: walked on
     assert kinds(build_graph_from_sources([make_map("0.0", ["~f"], warps=[warp(1, 0, 0, 0, 0)])]))[(1, 0)] == "land"
+
+
+@pytest.mark.parametrize("rows, joins", [
+    (["^^^", "#d#", "..."], (1, 2)),       # a walkable roof above: the door belongs to the floor below
+    (["...", "#d#", "###"], (1, 0)),       # floor above only
+    (["###", ".d#", "###"], (0, 1)),       # floor beside only
+    (["^^^", ".d.", "..."], (1, 2)),       # floor below and beside
+    (["###", "#d#", "###"], None),         # nothing beside: a region of its own
+])
+def test_a_solid_door_is_a_leaf_of_the_floor_it_is_entered_from(rows, joins):
+    r = _Regions(make_map("0.0", rows, warps=[warp(1, 1, 0, 1, 0)]), {}, set())
+    others = {li for t, li in r.label.items() if t != (1, 1)}
+    assert r.label[(1, 1)] == r.label[joins] if joins else r.label[(1, 1)] not in others

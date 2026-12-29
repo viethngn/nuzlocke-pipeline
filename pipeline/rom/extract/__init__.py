@@ -89,22 +89,24 @@ STEPS["battle_facts"] = Step(step_battle_facts, deps=[])
 # tables whose readers have a planned fallback (World.tile_attrs None: the hand list, tiles_basis "hand list")
 OPTIONAL_TABLES = {"tile_attributes"}
 # looked for, and nothing is lost when a ROM has none: its scripts do not use it
-UNUSED_OK = {"speakername_native"}
+UNUSED_OK = {"speakername_native", "stat_boost_native", "wild_moves_native"}
 # expansion natives vanilla pokeemerald has no counterpart of: it gives Pokemon with its own `givemon` command and its
 # item balls call `finditem` with the item inline (pret asm/macros/event.inc), so these are not looked for there
-EXPANSION_ONLY_TABLES = {"createmon_native", "object_item_native", "speakername_native"}
+EXPANSION_ONLY_TABLES = {"createmon_native", "object_item_native", "speakername_native", "stat_boost_native", "wild_moves_native"}
 
 
 def _finders() -> dict[str, Callable]:
     from pipeline.rom.extract.maps import find_map_groups, find_region_map_names
     from pipeline.rom.extract.trainers import find_trainer_class_names, find_trainers
     from pipeline.rom.extract.scan import (find_createmon_native, find_object_item_native, find_speakername_native,
-                                           find_static_mon_special, find_std)
+                                           find_stat_boost_native, find_static_mon_special, find_std,
+                                           find_wild_moves_native)
     from pipeline.rom.extract.tiles import find_tile_attributes
     return {"map_groups": find_map_groups, "region_map_names": find_region_map_names,
             "trainers": find_trainers, "trainer_class_names": find_trainer_class_names,
             "std_scripts": find_std, "createmon_native": find_createmon_native,
             "object_item_native": find_object_item_native, "speakername_native": find_speakername_native,
+            "stat_boost_native": find_stat_boost_native, "wild_moves_native": find_wild_moves_native,
             "static_mon_special": find_static_mon_special, "tile_attributes": find_tile_attributes}
 
 
@@ -218,7 +220,7 @@ def run_extract(rom_id: str, only: list[str] | None) -> int:
     for name, t in profile.rom_tables.items():
         if name in ("map_groups", "region_map_names", "trainers", "trainer_class_names",
                     "std_scripts", "createmon_native", "object_item_native", "speakername_native",
-                    "static_mon_special", "tile_attributes"):
+                    "stat_boost_native", "wild_moves_native", "static_mon_special", "tile_attributes"):
             report.table(name, {k: v for k, v in t.items() if k != "groups"}
                          | ({"groups": len(t["groups"]),
                              "maps": sum(t["groups"])} if "groups" in t else {}))

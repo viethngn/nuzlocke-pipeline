@@ -224,6 +224,7 @@ class Recorder:
         self._evo_base = None      # the last field state the evolution net judged: a scene can play between calls (604)
         self._kos = 0                          # foe `ko` events logged in the open battle
         self._ball_caught = False              # a logged turn of the open battle showed the "Gotcha! X was caught!" text
+        self._items_lost: list | None = []            # held_items_lost of the battles this call ended
         self._start_foes: set = set()          # foe personalities of the latest battle_start
         self._ended_foes: set = set()          # those of the battle that just closed, until a call ends out of battle
         self._seeded_start = False             # the log already has a goal_start (its map is in _visited)
@@ -413,8 +414,10 @@ class Recorder:
             return data
         mon = next((m for m in getattr(state, "party", None) or [] if getattr(m, "personality", None) == data.get("personality")
                     and data.get("personality") is not None), None)
+        if mon is None and data.get("where") == "box" and data.get("personality") is not None and self.engine is not None:
+            mon = self.engine.boxed_mon(data["personality"])
         from pipeline.battle.state import NATURES, _gender
-        if mon is None:   # sent to the PC: gender from the event's personality; shiny needs the trainer id
+        if mon is None:   # sent to the PC, unread: gender from the event's personality; shiny needs the trainer id
             out = {**data, "shiny": None, "unknown": [*data.get("unknown", []), "shiny"]}
             try:
                 out["gender"] = _gender(data["personality"], self.tables.species(data["species"]).gender_ratio)
@@ -735,6 +738,7 @@ class Recorder:
         except Exception as e:  # noqa: BLE001
             err = f"{type(e).__name__}: {e}"
         base = len(ids)
+        self._items_lost = []
         refusal = None
         screen = getattr(before, "screen", None) if tool != "press_buttons" else None
         if screen in ("pokenav", "start_menu"):     # note 344: never driven
@@ -819,6 +823,8 @@ class Recorder:
                 out["event_ids"] = ids
             if rules_block is not None:
                 out["rules"] = rules_block
+            if self._items_lost != []:      # None: not known yet
+                out["held_items_lost"] = self._items_lost
             if watchdog:
                 out["watchdog"] = watchdog
             if err:
@@ -1130,7 +1136,8 @@ class Recorder:
             elif t == "battle_end":
                 self._ensure_battle(tool, out, before, after, ids, force=True)
                 self._open_battle = None
-                self._emit("battle_end", {k: v for k, v in ev.items() if k != "type"}, after, shot=True, ids=ids)
+                self._emit("battle_end", {k: v for k, v in ev.items() if k != "type"} | self._held_items_lost(after),
+                           after, shot=True, ids=ids)
                 self._preview = None
         if own and self._open_battle is None and getattr(after, "mode", None) == "battle":
             # the battle the call ends in (grind's shiny), unless the screen still shows a battle this call ended (a
@@ -1345,8 +1352,27 @@ class Recorder:
             data["unknown"] = ["outcome"]
         self._open_battle = None
         self._preview = None
-        self._emit("battle_end", data, after, shot=True, ids=ids)
+        self._emit("battle_end", data | self._held_items_lost(end), after, shot=True, ids=ids)
         return True
+
+    def _held_items_lost(self, end) -> dict:
+        """{"held_items_lost": [...]} for each party member that ended the battle without the item it began with (knocked
+        off, eaten, thrown, swapped); {} when none did. The game gives most lost items back as the battle ends, never a
+        berry: `end`, the state after it, already shows that. An older log's battle_start has no items: nothing is said.
+        A catch closed by its naming can still be on the battle screen, before the game gives back: then unknown."""
+        try:
+            began = {m.get("personality"): m["held_item"] for m in (self._battle_data or {}).get("party") or [] if m.get("held_item")}
+            name = lambda i: self.tables.item(i).name if i else None  # noqa: E731
+            lost = [{"slot": i, "name": m.nickname, "began_with": name(began[m.personality]), "holds_now": name(m.held_item)}
+                    for i, m in enumerate(getattr(end, "party", None) or [])
+                    if getattr(m, "personality", None) in began and m.held_item != began[m.personality]]
+        except Exception:  # noqa: BLE001 - an unread item never loses the battle_end
+            return {}
+        if lost and getattr(end, "mode", None) not in ("overworld", "dialogue"):
+            self._items_lost = None
+            return {"held_items_lost": None}
+        self._items_lost = (self._items_lost or []) + lost
+        return {"held_items_lost": lost} if lost else {}
 
     @staticmethod
     def _new_foe(after, foes: set) -> bool:
@@ -1412,7 +1438,8 @@ class Recorder:
         enemy = [{"species": m.species, "level": m.level, "personality": getattr(m, "personality", None)}
                  for m in (getattr(src, "enemy_party", None) or [])
                  if hasattr(m, "species")]
-        party = [{"personality": getattr(m, "personality", None), "species": m.species, "level": m.level, "hp": m.hp, "max_hp": m.max_hp}
+        party = [{"personality": getattr(m, "personality", None), "species": m.species, "level": m.level, "hp": m.hp, "max_hp": m.max_hp,
+                  "held_item": getattr(m, "held_item", None)}
                  for m in (before.party if before is not None else []) if hasattr(m, "species")]
         if after is not None and after.mode != "battle" and not force and not mine:
             after = self._read() or after  # the transition has settled: take the enemy party from now
@@ -1464,7 +1491,7 @@ class Recorder:
         last battle, whose kind gBattleTypeFlags still holds when the call ends out of battle."""
         foes = self._foes_of(seg)
         party = [{"personality": getattr(m, "personality", None), "species": m.species, "level": m.level, "hp": m.hp,
-                  "max_hp": m.max_hp} for m in (before.party if before is not None else []) if hasattr(m, "species")]
+                  "max_hp": m.max_hp, "held_item": getattr(m, "held_item", None)} for m in (before.party if before is not None else []) if hasattr(m, "species")]
         # grind ends wild battles only (a trainer stops it at its start); only a wild battle is caught, run from or
         # fled; else the kind is said unknown (such a battle gets no encounter: the live kind is a later battle's)
         wild = tool == "grind" or any(e.get("type") == "battle_end" and e.get("outcome") in ("caught", "ran", "foe_fled")
