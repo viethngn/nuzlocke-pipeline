@@ -119,7 +119,7 @@ LAYOUT_MOVE_FLAGS = {
     "windMove": "wind", "slicingMove": "slicing", "healingMove": "healing", "damagesUnderground": "damages_underground",
     "damagesUnderwater": "damages_underwater", "damagesAirborne": "damages_airborne",
     "damagesAirborneDoubleDamage": "damages_airborne_double", "thawsUser": "thaws_user",
-    "ignoresSubstitute": "ignores_substitute",
+    "ignoresSubstitute": "ignores_substitute", "dampBanned": "damp_banned",
 }
 # 1.15.2 merged effects the play code keys on by their 1.9.3 names (preview, mechanics, hits): the 1.9.3 name from
 # MoveInfo.argument (hns include/move.h:159-193, src/data/moves_info.h); any other argument keeps the 1.15.2 name

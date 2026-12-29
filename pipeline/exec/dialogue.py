@@ -81,9 +81,11 @@ class DialogueMixin:
             s = self._state()
         return s
 
-    def _advance_loop(self, goal: dict, steps: int, lines: list[str], max_presses: int) -> dict:
+    def _advance_loop(self, goal: dict, steps: int, lines: list[str], max_presses: int,
+                      call_only: bool = False) -> dict:
         """Press A through dialogue; never while a choice prompt is open. Goes on while the text keeps changing:
-        stops after max_presses, or after STALL_PRESSES presses that showed no new text and no new page."""
+        stops after max_presses, or after STALL_PRESSES presses that showed no new text and no new page.
+        `call_only`: it is on a phone call's window: any other message, question or screen after it ends the loop unpressed."""
         presses = 0
         stalled = 0
         sig = None              # window 0's pixels at the last read: a new page of one long message changes them
@@ -105,6 +107,9 @@ class DialogueMixin:
             start = start or s
             if s.mode == "battle":
                 return res("interrupted", "battle", s)     # the MCP layer adds the battle_turn hint
+            if call_only and s.screen != "match_call" and s.mode != "overworld" and (
+                    s.mode != "dialogue" or s.text or s.prompt_open):
+                return res("interrupted", "call_over", s)
             if s.mode == "dialogue":
                 unknown, graced = 0, False
                 if s.screen == "start_menu":        # its list reads as a prompt: never a choice, nothing pressed on it, its clock no page
@@ -178,6 +183,20 @@ class DialogueMixin:
                     return goal_result("interrupted", goal, "script_lock", steps + presses, s, "\n".join(
                         lines + [SCREEN_HINTS.get(s.screen, UNKNOWN_SCREEN_HINT)]))
                 self.client.advance(CHUNK)
+
+    def _read_call(self, s: GameState) -> tuple[GameState, str | None]:
+        """Page the phone call open in `s` (screen match_call: its window's whole ROM template, and a printer the profile
+        reads) to its end, its text kept in `calls`. (state after it, why the goal must not go on: a script that ran on
+        after the call moved the player)."""
+        lines: list[str] = []
+        self._advance_loop({"type": "phone_call"}, 0, lines, MATCH_CALL_PRESSES, call_only=True)
+        t = self._state()
+        self.calls.append({"map": f"{s.map_group}.{s.map_num}", "at": [s.x, s.y], "text": "\n".join(lines),
+                           **({"open": True} if t.screen == "match_call" else {})})
+        if t.mode != "overworld" or (t.map_group, t.map_num, t.x, t.y) == (s.map_group, s.map_num, s.x, s.y):
+            return t, None
+        return t, (f"a phone call rang at {(s.x, s.y)} of map {s.map_group}.{s.map_num}, and after it a script moved you to "
+                   f"{(t.x, t.y)} of map {t.map_group}.{t.map_num}: look (get_state), then call again to go on")
 
     def hatch_answer(self, answer: str, s: GameState) -> dict:
         """YES (A) or NO (B) at the hatch scene's "nickname the newly hatched X?" question, only once it is identified

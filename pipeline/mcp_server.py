@@ -333,10 +333,19 @@ def _play(tool: str, args: dict, fn, *, operator: bool = False):
             rec = _recorder()
             token = _goal_recorder.set(rec)
             try:
-                return _with_level_cap(rec.around(tool, args, fn))
+                return _with_level_cap(rec.around(tool, args, lambda: _with_calls(fn())))
             finally:
                 _goal_recorder.reset(token)
     return _guard(run)
+
+
+def _with_calls(out):
+    """The phone calls the goal read on its way (Executor._read_call), as `phone_calls`."""
+    calls = getattr(_ctx.get("executor"), "calls", None)
+    if calls and isinstance(out, dict):
+        out["phone_calls"] = calls[:]
+        calls.clear()
+    return out
 
 
 def _with_level_cap(out):
@@ -1104,7 +1113,7 @@ def catch(ball: str, reason: str | None = None) -> dict:
 
 @mcp.tool()
 def learn_move(forget: int | None, reason: str) -> dict:
-    """[act] Answer the open "Delete a move to make room for X?" prompt: `forget` is the move slot to replace (counted from 0, as `team` lists the moves) or None to skip the new move (None also answers "Stop learning X?"). `reason` (1-3 sentences: why) is recorded. HM moves cannot be forgotten (failed/forget_refused). In battle it then stops like battle_turn; outside a battle (TM, Rare Candy) it ends done/replaced or done/skipped. Details: help("battle")"""
+    """[act] Answer the open "Delete a move to make room for X?" prompt: `forget` is the move slot to replace (counted from 0, as `team` lists the moves) or None to skip the new move (None also answers "Stop learning X?"). `reason` (1-3 sentences: why) is recorded. Some games refuse an HM move: failed/forget_refused. In battle it then stops like battle_turn; outside a battle (TM, Rare Candy) it ends done/replaced or done/skipped. Details: help("battle")"""
     def run():
         ex = _get_ctx()[2]
         st = read_state(*_get_ctx()[:2])

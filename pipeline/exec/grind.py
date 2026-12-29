@@ -509,7 +509,8 @@ class GrindMixin(StatusMixin):
                         "the count ends unless it switches out" + YOURS, back)
             if vol["foe"].get("destiny_bond"):
                 return ("interrupted", "destiny_bond", f"the foe has Destiny Bond up: a KO now takes {lead.nickname} with it" + YOURS, back)
-            if cap is not None:
+            game_cap = getattr(st, "game_level_cap", None)
+            if cap is not None and not (game_cap is not None and game_cap <= cap):     # the game itself stops exp there
                 living = [m for m in st.party if hasattr(m, "level") and m.hp > 0 and not getattr(m, "is_egg", False)]
                 over, top, who = self._would_pass([lead] if share_off else living, (getattr(st, "enemy_party", None) or [None])[0],
                                                   cap, {self._mon_key(m) for m in living} - {k}, getattr(st, "player_id", None),

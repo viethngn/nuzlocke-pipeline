@@ -2157,3 +2157,40 @@ def test_walking_help_says_fight_trainers_seeks_none():
     walking = str(guide.help_info("walking"))
     assert "never goes looking for trainers" in walking and "walk_to a tile it sees" in walking
     assert "seeks none" in mcp_server.walk_to.__doc__
+
+
+def _alarms(beaten, *recs, variables=None, flags=None):
+    """The battle watchers of triggers `recs` with `beaten` trainer flags set."""
+    sim = Sim(make_world())
+    sim.s.flags = _flags(*(0x500 + t for t in beaten)) if flags is None else flags
+    sim.s.vars = _vars(variables or {})
+    return _with_triggers(sim, *recs)._battle_triggers(sim.s, sim.world)
+
+
+def test_one_trainer_behind_triggers_of_one_variable_is_fought_once_its_flag_reads_so():
+    recs = (_battle_trig((3, 0)), _battle_trig((3, 1)))                     # both on variable 0x4003
+    assert len(_alarms((), *recs)) == 2 and _alarms((520,), *recs) == []
+
+
+def test_one_trainer_behind_triggers_of_several_variables_is_never_taken_as_fought():
+    """One flag, several alarms: it cannot say which is spent, so the variables do."""
+    one, two = _battle_trig((3, 0)), {**_battle_trig((3, 1)), "var": 0x4004}
+    assert [w["at"] for w in _alarms((520,), one, two)] == [[3, 0], [3, 1]]
+    assert [w["at"] for w in _alarms((520,), one, two, variables={0x4003: 1})] == [[3, 1]]    # spent: its own var
+    assert [w["at"] for w in _alarms((520,), one, two, variables={0x4004: 1})] == [[3, 0]]
+
+
+def test_a_rival_trigger_with_variants_is_fought_by_the_one_variant_beaten():
+    rival = _battle_trig((3, 0), trainers=((520,), (521,), (522,)))
+    assert _alarms((521,), rival) == []
+    (w,) = _alarms((), rival)
+    assert len(w["variants"]) == 3
+    again = {**_battle_trig((3, 1), trainers=((530,), (531,))), "var": 0x4004}     # other ids: another alarm's own
+    assert _alarms((521, 531), rival, again) == []
+    again = {**_battle_trig((3, 1), trainers=((520,), (521,), (522,))), "var": 0x4004}
+    assert len(_alarms((521,), rival, again)) == 2
+
+
+def test_a_battle_trigger_with_unread_flags_is_not_fought():
+    (w,) = _alarms((), _battle_trig((3, 0)), flags=b"")
+    assert w["beaten_unknown"] == "no flags"

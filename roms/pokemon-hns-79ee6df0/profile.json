@@ -1289,6 +1289,8 @@
   },
   "mechanics": {
     "engine": "pokeemerald-expansion 1.15.2",
+    "can_forget_hm": true,
+    "can_forget_hm_evidence": "SRC include/config/pokemon.h:58 P_CAN_FORGET_HIDDEN_MOVE TRUE at Release-v2.0.6, so CannotForgetMove (src/pokemon.c:8283) is always FALSE; ROM code: CannotForgetMove at 0x081C1F58 is constant FALSE, called by the summary screen at 0x081E1B90 and in battle at 0x080AEDBE",
     "field_moves": {
       "rule": null,
       "badges": {
@@ -1321,6 +1323,50 @@
     "exp_gen": 4,
     "exp_cap": {
       "below_cap_boost": false,
+      "game_cap": {
+        "by_setting": [
+          null,
+          [
+            11,
+            16,
+            21,
+            25,
+            31,
+            36,
+            38,
+            45,
+            56
+          ],
+          [
+            8,
+            15,
+            20,
+            23,
+            29,
+            33,
+            37,
+            42,
+            54
+          ]
+        ],
+        "flags": [
+          [
+            2208,
+            100
+          ],
+          [
+            2207,
+            70
+          ]
+        ],
+        "candies": true,
+        "evidence": [
+          "GetCurrentLevelCap at 0x080EE288 (SRC src/caps.c:49): setting 0 -> 100; FLAG_IS_KANTO_CHAMPION 0x8A0 -> 100, then FLAG_IS_CHAMPION 0x89F -> 70, then the row at 0x084B41D8 (setting 1, Easy) or +12 (Hard) by the count of badge flags 0x880-0x88F, at most 8",
+          "exp from a KO or catch, 0x080B02AC-0x080B03A6 (SRC src/battle_script_commands.c:4300): 0 at or over the cap; under it a gain past the cap level's first exp point is cut to it, the rest is lost",
+          "candies: 0x081A3532-0x081A354A (SRC src/party_menu.c:5874) refuses Rare and Exp. Candies at or over the cap; 0x081C6A5C (SRC src/pokemon.c:6126) cuts an Exp. Candy's exp at the cap",
+          "a real run on Easy, cap 45: one turn gave the Pok\u00e9mon at 45 0 exp, one at 44 only 40 (to Lv. 45), another under the cap 526; with 5 badges (game's cap 36) one at 33 still gained"
+        ]
+      },
       "setting_max": 2,
       "setting_factors": [
         1,
@@ -1539,6 +1585,15 @@
       "evidence": [
         "SRC src/party_menu.c:2004, 6076-6105 at Release-v2.0.6 (Task_ReturnToChooseMonAfterText while the item is left); both texts in the ROM at 0x08D6F3D0 and 0x08D6F31C",
         "live 2026-12-25 on a test run: counted Rare Candies stayed on the party screen, about 500 frames for each one after the first (1470 one by one); stops at a learn question and at the level cap seen"
+      ]
+    },
+    "flag_bases": {
+      "trainer_flags_start": 1280,
+      "system_flags": 2192,
+      "evidence": [
+        "trainer_flags_start 0x500: the ROM's code adds it to a trainer id before FlagGet (0x0811e8d4) at 0x080b6274, 0x080b77be, 0x080b7832, 0x080b7fca, 0x080b85b2, 0x080b8634, 0x080b8758",
+        "system_flags 0x890: the engine data's FLAG_SYS_POKEMON_GET (with the ROM's engine patch)",
+        "trainer_flags_start agrees with 566 save states of one run read from the files: every trainer the log says was beaten by then (148 at the end) reads set, every trainer it fights later reads clear; no mismatch"
       ]
     }
   },
@@ -1953,22 +2008,32 @@
     "gMain.inBattle": {
       "addr": "0x03006011",
       "size": 1,
-      "mask": "0x02",
       "evidence": [
         "gMain+0x439 bit mask 0x02: the only bit discover's flag_candidates leaves over 598 save states of 10 runs: set in 324 with the battle's callback2 and 2 at a partner battle's forced party screen, clear in 271 on the field and 1 at the party screen before a battle",
         "SRC include/main.h: struct Main 0x439 oamLoadDisabled:1, inBattle:1"
-      ]
+      ],
+      "mask": "0x02"
+    },
+    "gSaveblock3.levelCapSetting": {
+      "addr": "0x02009230",
+      "size": 1,
+      "evidence": [
+        "GetCurrentLevelCap at 0x080EE288: ldr =0x03000178 (gSaveBlock3Ptr); ldr; ldrb [+0x18]; lsl 25, lsr 30: bits 5-6; 0 off, 1 Easy, 2 Hard",
+        "gSaveBlock3Ptr holds 0x02009218 in all 726 save states of 9 runs; the field reads 1 (Easy) in the 688 of 8 runs and 0 in the other run's 38",
+        "offset 0x18 = challengeSettings.tx_Challenges_LevelCap, next to expSetting (SRC include/global.h:305-306)"
+      ],
+      "mask": "0x60"
     },
     "gSaveblock3.expSetting": {
       "addr": "0x02009231",
       "size": 1,
-      "mask": "0x03",
       "evidence": [
         "ApplyExperienceMultipliers at 0x080AF80E: ldr =0x03000178 (gSaveBlock3Ptr); ldr; ldrb [+0x19]; bits 0-1; 3 -> exp 0, 2 -> exp * 2, 1 -> exp * 3 / 2, 0 -> unchanged",
         "gSaveBlock3Ptr holds 0x02009218 in all 585 save states of 9 runs (SaveBlock3 is not moved: SRC src/load_save.c:33, 45); the field reads 0 (x1) in all of them",
         "offset 0x19 = challengeSettings.tx_Challenges_ExpMultiplier with SRC include/global.h's struct compiled",
         "a real run's log, setting 0: 153 of the 157 gains above 0 read from the battle text equal yield * level // 7 (x1.5 in a trainer battle) over the ones sent in, x2/3 with the Exp. Share on; the other 4 are lower, one level under the cap"
-      ]
+      ],
+      "mask": "0x03"
     }
   },
   "area_order": {

@@ -42,18 +42,40 @@ _FACINGS = {7: ("up",), 8: ("down",), 9: ("left",), 10: ("right",),
 # object such as a hidden Kecleon: it blocks its tile) and WALK_SLOWLY_IN_PLACE_* 0x4D-0x50). Any other type wanders
 # or is unknown: it may move, so it stays a cost (NPC_COST), never a wall.
 STILL_TYPES = frozenset({0, 1, *_FACINGS, 0x4C, 0x4D, 0x4E, 0x4F, 0x50})
+# MOVEMENT_TYPE_ROTATE_COUNTERCLOCKWISE / _CLOCKWISE turn on their tile too: walls for a walk, and what ends a slide on
+# ice. shortcut: not in STILL_TYPES, whose walls number the stored world graph's regions; add them at a re-extraction
+STANDING_TYPES = STILL_TYPES | {0x17, 0x18}
 # Movement types that walk within the template's range (1.9.3 event_object_movement.c sMovementTypeHasRange: the
 # WANDER_* 0x2-0x6, WALK_UP_AND_DOWN..WALK_RIGHT_AND_LEFT 0x19-0x1C, WALK_SEQUENCE_* 0x1D-0x34, COPY_PLAYER* 0x35-0x38
 # and 0x3B-0x3E); a 0 range is raised to 1 (InitObjectEventStateFromTemplate).
 RANGED_TYPES = frozenset({*range(0x2, 0x7), *range(0x19, 0x39), *range(0x3B, 0x3F)})
 
 
-def still_objects(world: World, objects: list[Obj]) -> dict[tuple[int, int], int]:
+# Tiles around the player (left, right, up, down) whose objects the game loads (TrySpawnObjectEvents)
+LOADED_WINDOW = (9, 10, 7, 9)
+
+
+def known_objects(world: World, s) -> list[Obj]:
+    """The live objects of `s`, and those never moving that are too far away to be loaded, at their template tiles
+    (`loaded` False). One inside the window and not live is absent; so is, for this list, one whose hide flag is unread.
+    shortcut: a tile a script gave it for good (setobjectxyperm) is not read; the walk plans again once it is loaded."""
+    left, right, up, down = LOADED_WINDOW
+    live = {o.local_id for o in s.objects if not o.is_follower}
+    flags = getattr(s, "flags", b"")
+    return [*s.objects, *(Obj(t.local_id, t.x, t.y, t.elevation, t.graphics_id, False, loaded=False)
+                          for t in world.map.objects
+                          if t.movement_type in STANDING_TYPES and t.local_id not in live
+                          and not (-left <= t.x - s.x <= right and -up <= t.y - s.y <= down)
+                          and (not t.flag_id or (t.flag_id // 8 < len(flags) and not s.flag(t.flag_id))))]
+
+
+def still_objects(world: World, objects: list[Obj], *, unloaded: bool = False) -> dict[tuple[int, int], int]:
     """{live tile: local id} of the live objects (not the follower) whose template never moves: walls where they
-    stand now (a trainer that walked up stays where it stopped until the map reloads). No template: not here."""
+    stand now (a trainer that walked up stays where it stopped until the map reloads). No template: not here.
+    `unloaded`: with those known_objects adds."""
     types = {t.local_id: t.movement_type for t in world.map.objects}
     return {(o.x, o.y): o.local_id for o in objects
-            if not o.is_follower and types.get(o.local_id) in STILL_TYPES}
+            if not o.is_follower and (unloaded or o.loaded) and types.get(o.local_id) in STANDING_TYPES}
 
 
 def sight_tiles(world: World, x: int, y: int, trainer_type: int, movement_type: int, rng: int,
@@ -301,6 +323,50 @@ def ledge_landing(world: World, nx: int, ny: int, dx: int, dy: int, bname: str, 
     return lx, ly, nel
 
 
+def ice_run(world: World, x: int, y: int, el: int, d: str, stops, closed: set = frozenset(),
+            seen: list | None = None) -> list | None:
+    """The tiles (x, y, elevation) ice carries a player on to after a press `d` put him on (x, y) at elevation `el`; []
+    when it does not. ForcedMovement_Slip (field_player_avatar.c): on MB_ICE he keeps moving `d`, no input, until he is
+    on another tile or the game refuses the next step (a wall, another elevation, an object: `stops`; `closed`: edges
+    found refused). He stops there and may then press any way. The last tile may be one a plan never enters on purpose
+    (a hole, water without a mismatch): the caller judges it. None: carried where stairs_landing or ledge_landing
+    refuses, or a ledge jump whose landing an object holds (ShouldJumpLedge judges no landing); `seen`, when given, gets
+    the tiles crossed in that case too. shortcut: a rotating gate on ice is not judged; add it if a ROM has one."""
+    dx, dy, bname = _DIRS[d]
+    run: list = [] if seen is None else seen
+    while world.on_map(x, y) and world.behavior(x, y) == B.MB_ICE and ((x, y), d) not in closed:
+        nx, ny = x + dx, y + dy
+        land = stairs_landing(world, x, y, dx, dy, bname, el)
+        if land is None:
+            mb, (_, coll, elev) = world.behavior(nx, ny), world.tile(nx, ny)
+            if B.jump_dir(mb) == bname:
+                land = ledge_landing(world, nx, ny, dx, dy, bname, el)
+                if not land or land[:2] in stops:
+                    run.append((nx + dx, ny + dy, el))
+                    return None
+            elif coll or _mismatch(el, elev) or mb in B.ACRO_BIKE_ONLY or not (
+                    world.on_map(nx, ny) or _offmap_ok(world, nx, ny)) or (
+                    mb not in B.UNMODELLED and B.directionally_blocked(world.behavior(x, y), mb, bname)):
+                break
+            else:
+                land = nx, ny, el if elev == 15 else elev
+        if not land:
+            return None
+        if land[:2] in stops:
+            break
+        run.append(land)
+        x, y, el = land
+    return run
+
+
+class Way(list):
+    """plan_path's directions. `slides`: {index of a press ice carries on: every tile it crosses, the landing last}."""
+
+    def __init__(self, dirs, slides: dict):
+        super().__init__(dirs)
+        self.slides = slides
+
+
 # The Mach Bike (expansion 1.9.3 bike.c MachBikeTransition_TrySpeedUp): held straight, the first step is at normal speed,
 # the second fast, the third onwards PLAYER_SPEED_FASTEST (bikeFrameCounter 0, 1, 2). A cracked floor entered slower
 # drops the player (field_tasks.c CrackedFloorPerStepCallback); a muddy slope holds only a player moving north at that
@@ -378,7 +444,9 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
               blocked_edges: set = frozenset(), swim: bool = False, sight: set = frozenset(),
               walls: set = frozenset(), triggers: dict | None = None, crossed: list | None = None,
               climb: bool = False, gates: tuple | None = None, gate_plan: list | None = None) -> list[str] | None:
-    """Directions ("up"/"down"/"left"/"right") from start to goal, or None if unreachable.
+    """Directions ("up"/"down"/"left"/"right") from start to goal (a Way), or None if unreachable.
+
+    On foot a step onto ice is one move to where the slide ends (ice_run); every tile crossed costs as a step onto it.
 
     `swim`: the player is surfing. Water is open; a step onto land that mismatches his elevation gets him off
     only onto elevation 3 (CanStopSurfing), and from then on he walks (no way back onto the water). A step
@@ -390,7 +458,8 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
     `triggers`: {tile: elevations} of step triggers (trigger_costs); one entered at its elevation (0: any) costs
     TRIGGER_COST. `crossed`, when given, is filled with (x, y, elevation) of each tile the path enters (on a 0 tile the
     elevation the player came with: the one a coord event there compares).
-    A live object whose template never moves (still_objects) is a wall; any other live object costs NPC_COST.
+    A live object whose template never moves (still_objects) is a wall; any other live object costs NPC_COST, and so does
+    one not loaded (known_objects), which ends a slide on ice as a loaded one does.
     On foot a muddy slope is never entered moving north and is left only south (it slides you down: only travel_to's
     Mach Bike dash, ride_lines, goes up one), and an Acro Bike tile (B.ACRO_BIKE_ONLY) or a cracked floor is a wall;
     A cracked floor's hole is a wall on foot and on the bike, except as the goal (the player's own drop). `climb` lifts
@@ -402,6 +471,7 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
     if start == goal:
         return []
     still = still_objects(world, objects)
+    stops = still_objects(world, objects, unloaded=True)
     npcs = {(o.x, o.y) for o in objects if not o.is_follower}
     warp_tiles = {(w.x, w.y) for w in warps(world)}
     triggers = triggers or {}
@@ -430,6 +500,28 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
             return (cur_elev if elev == 15 else elev), True
         return (3, False) if elev == 3 else None
 
+    def tile_cost(x: int, y: int, el: int) -> float:
+        cost = trig(x, y, el)
+        if (x, y) in npcs:
+            cost += NPC_COST
+        if (x, y) in sight:
+            cost += SIGHT_COST
+        if (x, y) in walls:
+            cost += WALL_COST
+        if avoid_grass and world.is_grass(x, y):
+            cost += GRASS_COST
+        if (x, y) in warp_tiles and (x, y) != goal:
+            cost += WALL_COST   # a warp that fires (world.warps: by its tile's behaviour): last resort
+        return cost
+
+    def no_end(x: int, y: int, d: str) -> bool:
+        """A slide's last tile the game would let him onto but the plan does not."""
+        mb = world.behavior(x, y)
+        return (mb in B.UNMODELLED or B.jump_dir(mb) is not None
+                or (B.is_water(mb) and world.map.map_type != MAP_TYPE_UNDERWATER)
+                or (not climb and (mb == B.MB_CRACKED_FLOOR or (mb == B.MB_CRACKED_FLOOR_HOLE and (x, y) != goal)
+                                   or (mb == B.MB_MUDDY_SLOPE and d == "up"))))
+
     def h(x: int, y: int) -> int:
         return abs(x - goal[0]) + abs(y - goal[1])
 
@@ -446,10 +538,15 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
             continue
         x, y, el, surfing, last, orient = st
         if (x, y) == goal:
-            path, tiles, orients = [], [], []
+            path, tiles, orients, runs = [], [], [], []
             while st in parent:
-                prev, d = parent[st]
-                tiles.append((st[0], st[1], st[2] or prev[2]))
+                prev, d, run = parent[st]
+                came, trace = prev[2], []
+                for tx, ty, tel in run or (st[:3],):
+                    trace.append((tx, ty, tel or came))
+                    came = tel or came
+                tiles += trace[::-1]
+                runs.append([t[:2] for t in run])
                 orients.append(st[5])
                 st = prev
                 path.append(d)
@@ -457,7 +554,7 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
                 crossed[:] = tiles[::-1]
             if gate_plan is not None:
                 gate_plan[:] = orients[::-1]
-            return path[::-1]
+            return Way(path[::-1], {i: r for i, r in enumerate(runs[::-1]) if r})
         if room and len(best) > GATE_STATES:
             raise GateSearchLimit(f"{GATE_STATES} states")
         cur_mb = world.behavior(x, y)
@@ -481,10 +578,7 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
                 if land is None or land[:2] in still:
                     continue
                 lx, ly, nel = land
-                cost = (1.0 if stairs else LEDGE_COST) + turn + (NPC_COST if (lx, ly) in npcs else 0.0) + (SIGHT_COST if (lx, ly) in sight else 0.0) \
-                    + (WALL_COST if (lx, ly) in walls else 0.0) + trig(lx, ly, nel or el)
-                if avoid_grass and world.is_grass(lx, ly):
-                    cost += GRASS_COST
+                cost = (1.0 if stairs else LEDGE_COST) + turn + tile_cost(lx, ly, nel or el)
                 nxt = (lx, ly, nel, False, d, orient)       # a ledge jump is judged before the gates
             else:
                 if B.directionally_blocked(cur_mb, tmb, bname) or (nx, ny) in still \
@@ -502,28 +596,28 @@ def plan_path(world: World, start: tuple[int, int], start_elev: int, goal: tuple
                     if eff[1] is None:
                         continue            # an arm that can not turn blocks this move
                     turned = eff[1]
-                cost = 1.0 + turn
-                if (nx, ny) in npcs:
-                    cost += NPC_COST
-                if (nx, ny) in sight:
-                    cost += SIGHT_COST
-                if (nx, ny) in walls:
-                    cost += WALL_COST
-                cost += trig(nx, ny, ent[0] or el)      # a 0 tile keeps the elevation a coord event compares
-                if avoid_grass and world.is_grass(nx, ny):
-                    cost += GRASS_COST
+                cost = 1.0 + turn + tile_cost(nx, ny, ent[0] or el)   # a 0 tile keeps the elevation a coord event compares
                 nxt = (nx, ny, ent[0], ent[1], d, turned)
-            if nxt[:2] in warp_tiles and nxt[:2] != goal:
-                cost += WALL_COST   # a warp that fires (world.warps: by its tile's behaviour): last resort
-            succ.append((bname, cost, nxt, d))
+            run: tuple | list = ()
+            if world.behavior(*nxt[:2]) == B.MB_ICE and not nxt[3]:
+                on = ice_run(world, *nxt[:3], d, stops, blocked_edges)
+                if on is None or (on and no_end(*on[-1][:2], d)):
+                    continue
+                if on:
+                    run, came = [nxt[:3], *on], nxt[2] or el
+                    for tx, ty, tel in on:
+                        came = tel or came
+                        cost += 1.0 + tile_cost(tx, ty, came)
+                    nxt = (*on[-1], False, d, nxt[5])
+            succ.append((bname, cost, nxt, d, run))
         # ForcedMovement on a current: the push is the only move, unless it is blocked (then input works again)
         forced = [t for t in succ if t[0] == B.current_dir(cur_mb)] if surfing else []
         # the next map's border strip is a map change: only as the last step (a push into it ends the plan)
         succ = [t for t in forced or succ if world.on_map(*t[2][:2]) or t[2][:2] == goal]
-        for _b, cost, nxt, d in succ:
+        for _b, cost, nxt, d, run in succ:
             ng = g + cost
             if ng < best.get(nxt, float("inf")):
                 best[nxt] = ng
-                parent[nxt] = (st, d)
+                parent[nxt] = (st, d, run)
                 heapq.heappush(heap, (ng + h(nxt[0], nxt[1]), next(tie), ng, nxt))
     return None

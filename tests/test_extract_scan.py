@@ -653,3 +653,78 @@ def test_badge_count_tables_in_the_real_roms(rom_id, tables):
         assert first == ["Poké Ball", "Potion", "Antidote", "Burn Heal", "Ice Heal", "Awakening", "Paralyze Heal",
                          "Repel", "Escape Rope"] and pc == [*first[:2], "Ether", *first[2:]]
         assert [len(ids) for ids in got[0][1]] == [9, 11, 12, 13, 13, 16, 17, 19, 20]
+
+
+# -- the trainer flag base proven from the ROM's code (1.15.2 engines) ------------------------------------------------
+FLAG_GET, BADGE = 0x1000, 0x880
+HNS = "pokemon-hns-79ee6df0"
+HNS_ROMS = sorted((rom_dir(HNS) / "rom").glob("*.gba"))
+
+
+def _bl(at, to):
+    off = to - (at + 4)
+    return struct.pack("<HH", 0xF000 | off >> 12 & 0x7FF, 0xF800 | off >> 1 & 0x7FF)
+
+
+def _flag_rom(monkeypatch, base_imm=0xA0, at=0x2000, call=FLAG_GET, unlocks=(FLAG_GET,)):
+    """A ROM whose unlock functions call `unlocks` with a badge flag and whose code at `at` is HasTrainerBeenFought's:
+    movs r1, #base_imm; lsls r1, #3; mov ip, r1; add r0, ip; the u16 cast; bl `call`."""
+    b = B()
+    funcs = []
+    for i, get in enumerate(unlocks):
+        f = 0x1100 + 0x20 * i
+        b.put(f, struct.pack("<HH", 0x2088, 0x0100) + _bl(f + 4, get) + b"\x70\x47")    # r0 = 0x88 << 4
+        funcs.append((a(f) | 1, 15))
+    b.put(at, struct.pack("<6H", 0x2100 | base_imm, 0x00C9, 0x468C, 0x4460, 0x0400, 0x0C00) + _bl(at + 12, call))
+    monkeypatch.setattr("pipeline.rom.field_moves.field_move_table", lambda rom, tables: (0, tuple(funcs), ""))
+    return b
+
+
+def test_prove_trainer_flags_wants_the_base_added_before_flagget(monkeypatch):
+    got = S.prove_trainer_flags(_flag_rom(monkeypatch).rom(), None, 0x500, [BADGE])
+    assert "trainer_flags_start 0x500" in got and f"{a(FLAG_GET):#010x}" in got and got.endswith(f"{a(0x2000):#010x}")
+
+
+@pytest.mark.parametrize("kw", [{"base_imm": 0xA1},                              # another base
+                                {"at": 0x2001},                                  # not on a halfword
+                                {"call": FLAG_GET + 0x40},                       # the bl is not FlagGet
+                                {"unlocks": ()},                                 # no FlagGet found
+                                {"unlocks": (FLAG_GET, FLAG_GET + 0x40)}])       # two candidates
+def test_prove_trainer_flags_proves_nothing_else(monkeypatch, kw):
+    assert S.prove_trainer_flags(_flag_rom(monkeypatch, **kw).rom(), None, 0x500, [BADGE]) is None
+
+
+def _flag_step(monkeypatch, mechanics, **kw):
+    monkeypatch.setattr("pipeline.rom.extract.output.write_json", lambda *a, **k: None)
+    monkeypatch.setattr(S, "_layout_mechanics", lambda p: {
+        "trainer_flags_start": 0x500, "system_flags": 0x890, "badge01_flag": BADGE, "num_badges": 8})
+    ctx = ctx_for(_flag_rom(monkeypatch, **kw), [mi()], mechanics=mechanics)
+    S.step_scripts(ctx)
+    return ctx
+
+
+def test_step_scripts_records_the_engine_flag_bases_only_when_proven(monkeypatch):
+    ctx = _flag_step(monkeypatch, {"engine": "e"})
+    fb = ctx.profile.mechanics["flag_bases"]
+    assert (fb["trainer_flags_start"], fb["system_flags"]) == (0x500, 0x890)
+    assert "before FlagGet" in fb["evidence"][0] and len(fb["evidence"]) == 2
+    ctx = _flag_step(monkeypatch, {"engine": "e"}, base_imm=0xA1)
+    assert "flag_bases" not in ctx.profile.mechanics
+    assert any("not recorded" in n for n in ctx.report.notes)
+
+
+def test_step_scripts_leaves_flag_bases_the_profile_has(monkeypatch):
+    monkeypatch.setattr(S, "prove_trainer_flags", lambda *a: pytest.fail("nothing to prove"))
+    own = {"trainer_flags_start": 0x600, "system_flags": 0x900}
+    assert _flag_step(monkeypatch, {"flag_bases": dict(own)}).profile.mechanics["flag_bases"] == own
+
+
+@pytest.mark.skipif(not HNS_ROMS, reason="Heart & Soul ROM not present")
+def test_the_hns_profile_flag_base_is_the_one_its_code_proves():
+    from pipeline.rom.profile import load_profile
+    from pipeline.rom.tables import RomTables
+    prof, rom = load_profile(HNS), RomImage(HNS_ROMS[0])
+    fb = prof.mechanics["flag_bases"]
+    proof = S.prove_trainer_flags(rom, RomTables(rom, prof), fb["trainer_flags_start"], S.badge_flags(prof))
+    assert proof == fb["evidence"][0]
+    assert S.prove_trainer_flags(rom, RomTables(rom, prof), 0x860, S.badge_flags(prof)) is None

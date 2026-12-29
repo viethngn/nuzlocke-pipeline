@@ -1,8 +1,10 @@
+import json
 import math
 from types import SimpleNamespace as NS
 
 import pytest
 
+from pipeline import paths
 from pipeline.battle.mechanics import rules_for
 from pipeline.battle.conditions import Conditions, Entry
 from pipeline.battle.preview import (STAT_KEYS, _kills, battle_preview, calc_stats,
@@ -2397,3 +2399,26 @@ def test_a_ghosts_curse_is_not_kept_as_setup_when_learning_a_move():
     for types, setup in ((["Ghost"], False), (["Normal"], True)):
         skip = move_learn_packet(bmon(3, moves=(93, 1), types=types), 9, T, R9)["options"][-1]
         assert (skip["keeps"]["setup"], skip["keeps"]["status"]) == (setup, not setup), types
+
+
+@pytest.mark.parametrize("allowed", [True, False, None])     # None: the profile does not say
+def test_move_learn_packet_marks_an_hm_row_only_when_the_game_refuses(monkeypatch, tmp_path, allowed):
+    """Item table: HM01 teaches Ember (2), TM01 teaches Tackle (1). `not_possible` sits on the HM row alone."""
+    (tmp_path / "extracted").mkdir()
+    items = tmp_path / "extracted" / "items.json"
+    items.write_text(json.dumps({"1": {"name": "Hm01", "tm_move": 2}, "2": {"name": "Tm01", "tm_move": 1}}))
+    monkeypatch.setattr(paths, "rom_dir", lambda rom_id: tmp_path)
+    mech = {} if allowed is None else {"can_forget_hm": allowed}
+    monkeypatch.setattr(T, "profile", NS(rom_id="x", mechanics=mech, symbols={}))
+
+    def marked(moves, new):
+        pk = move_learn_packet(bmon(1, moves=moves), new, T, R9)
+        assert [o["option"] for o in pk["options"]] == [f"forget slot {i}" for i in range(len(moves))] + ["skip"]
+        return {o["option"]: o["not_possible"] for o in pk["options"] if "not_possible" in o}
+
+    got = marked((1, 2, 7, 4), 8)
+    assert list(got) == (["forget slot 1"] if allowed is False else []) and all("HM" in why for why in got.values())
+    assert marked((1, 7, 4, 8), 2) == {}          # the HM move is the new one: every row is open
+    assert marked((1, 7, 4, 6), 8) == {}          # a party member with no HM
+    items.write_text(json.dumps({"2": {"name": "Tm01", "tm_move": 1}}))
+    assert marked((1, 2, 7, 4), 8) == {}          # an item table without HMs

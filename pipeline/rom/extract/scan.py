@@ -69,6 +69,32 @@ def flag_bases(profile) -> dict:
         or load_reference("BPEE_vanilla").mechanics["flag_bases"]
 
 
+def prove_trainer_flags(rom, tables, base: int, badges: list[int]) -> str | None:
+    """Evidence that this ROM's code adds `base` to a trainer id before FlagGet (battle_setup.c HasTrainerBeenFought:
+    movs rK, #m; lsls rK, rK, #n; mov ip, rK; add r0, ip; the u16 cast; bl FlagGet), or None. FlagGet is what the
+    field moves' unlock checks call with a badge flag."""
+    from pipeline.rom.extract.items import _r0_calls
+    from pipeline.rom.field_moves import field_move_table
+    gets = {t for fn, _ in field_move_table(rom, tables)[1] for r0, t in _r0_calls(rom, fn) if r0 in badges}
+    if len(gets) != 1:
+        return None
+    (get,), sites = gets, []
+    data = rom.bytes_at(ROM_BASE, len(rom))
+    for m in re.finditer(rb"\x60\x44\x00\x04\x00\x0c", data):       # add r0, ip; lsls r0, #16; lsrs r0, #16
+        o = m.start()
+        if o % 2 or o < 6 or o + 10 > len(data):
+            continue
+        mov, shift, ip, hi, lo = struct.unpack_from("<HHH6xHH", data, o - 6)
+        k = mov >> 8 & 7
+        off = (hi & 0x7FF) << 12 | (lo & 0x7FF) << 1
+        if (mov >> 11 == 4 and shift & 0xF83F == k << 3 | k and ip == 0x4684 | k << 3
+                and (mov & 0xFF) << (shift >> 6 & 31) == base and hi >> 11 == 0b11110 and lo >> 11 == 0b11111
+                and ROM_BASE + o + 10 + off - (0x800000 if off & 0x400000 else 0) == get):
+            sites.append(ROM_BASE + o - 6)
+    return (f"trainer_flags_start {base:#x}: the ROM's code adds it to a trainer id before FlagGet ({get:#010x}) at "
+            + ", ".join(f"{a:#010x}" for a in sites)) if sites else None
+
+
 def badge_flags(profile) -> list[int]:
     """The badge flags in badge order: mechanics.badge_flags; else, 1.15.2 on, FLAG_BADGE01_GET .. + NUM_BADGES - 1
     from the engine data (with the ROM's patch); else SYSTEM_FLAGS + 0x7 .. + 0xE."""
@@ -845,6 +871,15 @@ def step_scripts(ctx) -> None:
             f"choices emitted where a script sets FLAG_SYS_POKEMON_GET ({sc.pokemon_get:#x}); "
             + st["evidence"][0] if st else "no starter species table: starter choice not listed")
     fb = flag_bases(ctx.profile)
+    mech = getattr(ctx.profile, "mechanics", None) or {}
+    if "flag_bases" not in mech and "system_flags" in _layout_mechanics(ctx.profile):
+        # read_state takes the trainer flags from the profile only: the engine data's base goes there once proven
+        if proof := prove_trainer_flags(ctx.rom, ctx.tables, fb["trainer_flags_start"], badge_flags(ctx.profile)):
+            mech["flag_bases"] = {**fb, "evidence": [proof, f"system_flags {fb['system_flags']:#x}: the engine data's "
+                                                     "FLAG_SYS_POKEMON_GET (with the ROM's engine patch)"]}
+        else:
+            r.note(f"trainer flags: no code adds the engine data's TRAINER_FLAGS_START ({fb['trainer_flags_start']:#x}) "
+                   "before FlagGet: not recorded, so the tools say beaten is unknown")
     own = "flag_bases" in (getattr(ctx.profile, "mechanics", None) or {})
     vanilla = getattr(ctx.profile, "layout", None) == "vanilla"     # the reference's are pokeemerald's own
     engine = not own and "system_flags" in _layout_mechanics(ctx.profile)

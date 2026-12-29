@@ -226,10 +226,8 @@ def self_damage(row: dict, recoil: list | None, mv: dict, user, target, rules: d
     `recoil` None: the calc gave no numbers, so only the chip is known. A move that crashes on a miss gets `self_damage_on_miss_pct` by the generation's rule (rules `crash_half_max_hp`)."""
     eff = mv.get("effect_name")
     kind = "sacrifice" if eff == "EFFECT_LUNAR_DANCE" else SELF_EFFECTS.get(eff)
-    if kind == "sacrifice":      # Damp stops an explosion: the move fails and its user stays
-        if not (eff == "EFFECT_EXPLOSION" and "damp" in (_ab(user), _ab(target))
-                and breaks_abilities(user, mv) is False):
-            row.update(self_damage_pct=_pct_up(user.hp, user.max_hp), self_damage_why="it makes its user faint")
+    if kind == "sacrifice":
+        row.update(self_damage_pct=_pct_up(user.hp, user.max_hp), self_damage_why="it makes its user faint")
         return
     if ghost_curse(eff, user.types):      # a cost, not damage: Magic Guard does not stop it
         row.update(self_damage_pct=_pct_up(max(1, user.max_hp // 2), user.max_hp),
@@ -371,10 +369,25 @@ _IGNORES_ABILITY = {"sunsteelstrike", "moongeistbeam", "photongeyser", "searings
 
 def breaks_abilities(user, mv: dict) -> bool | None:
     """True: the hit ignores the target's ability (Mold Breaker, Teravolt, Turboblaze, or a move such as Sunsteel
-    Strike); None: the attacker's ability is unread, so it may."""
+    Strike); None: the attacker's ability is unread, so it may. Gastro Acid takes the user's ability, not the move's."""
     if _id(mv.get("name") or "") in _IGNORES_ABILITY:
         return True
+    if (getattr(user, "volatile", None) or {}).get("gastro_acid"):
+        return False
     return _ab(user) in _MOLD if _ab(user) else None
+
+
+def damp_stops(user, mv: dict, battlers: list) -> str | None:
+    """Why `user`'s explosion fails: a living battler of `battlers` (all on the field, `user` included) has Damp
+    (expansion CancelerExplodingDamp: 1.15.2 the move's dampBanned flag, 1.9.3 its effect; the user pays nothing).
+    None when none has, or when it is not sure: Mold Breaker or Neutralizing Gas may be behind an unread ability."""
+    if "damp_banned" not in (mv.get("flags") or ()) and mv.get("effect_name") not in ("EFFECT_EXPLOSION",
+                                                                                      "EFFECT_MIND_BLOWN"):
+        return None
+    up = [m for m in battlers if m.hp > 0 and not (m.volatile or {}).get("gastro_acid")]
+    ignored = breaks_abilities(user, mv) is not False or any(_ab(m) in ("", "neutralizinggas") for m in up)
+    holder = next((m for m in up if _ab(m) == "damp" and (not ignored or _item(m) == "abilityshield")), None)
+    return holder and f"the Damp of {holder.nickname or holder.name} on the field stops explosions"
 
 
 def one_hit_floor(mv: dict, user, target, hits=None) -> tuple[str, bool] | None:
@@ -971,6 +984,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         last = cond.last_move.get(side)
         return not last or _id(last) == _id(name)      # which move is not known: any of them
 
+    bystanders = getattr(state, "bystanders", None) or []
+
     def one_row(side: str, raw: dict, sp: dict, cfield: dict, mons: dict, curl: bool, f: dict) -> dict:
         """One row of `side`'s move `raw` (with `_mv`, the enriched move). `sp` / `mons` are the calc specs and the
         battlers; the foe-setup pass passes them with the foe's stages raised (and `curl` after Defense Curl). `f` is the
@@ -996,7 +1011,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         k = 1 if sure is False or mv.get("effect_name") in _FIXED_DAMAGE else ck
         if cm and (sure is not None or "flags" in mv):      # the ROM's flags, not the calc's own always-crit list
             cm["isCrit"] = bool(sure)
-        recoil = plain = None
+        recoil = plain = damp = None
         streak, curled = cond.streak.get(side), curl or cond.has(side, "defense_curl")
         # Rollout's count lives only while its user is locked in (a miss or the fifth hit ends both): RAM over the text,
         # whose miss page can be skipped
@@ -1028,6 +1043,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             row.update(keys)
         if not fields_ok:      # power/type/category may be garbage: no numbers, not even "status"
             row.update(damage="unknown", note=UNVERIFIED_MOVES)
+        elif damp := damp_stops(mons[side], mv, [mons[side], mons[other[side]], *bystanders]):
+            row.update(minPct=0.0, maxPct=0.0, critMaxPct=0.0, ko=None, fails=damp)
         elif mv.get("effect_name") in CALLS_A_MOVE:
             row.update(damage="unknown", why="calls another move")
         elif cm is None:
@@ -1081,10 +1098,11 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 row["fallback"] = True
             if items := [s["item_unmodelled"] for s in (sp[side], sp[other[side]]) if s.get("item_unmodelled")]:
                 row["item_unmodelled"] = items      # the damage leaves out these held items' effects
-        if side == "you" and fields_ok and mv.get("effect_name") not in CALLS_A_MOVE:
+        if side == "you" and fields_ok and not damp and mv.get("effect_name") not in CALLS_A_MOVE:
             self_damage(row, recoil, mv, mons[side], mons[other[side]], rules)
             row["_recoil"] = recoil     # for the order loop, should the hit be doubled
-        ability_rows(row, specs[side], cm["overrides"]["type"] if cm else None, side == "foe")
+        if not damp:
+            ability_rows(row, specs[side], cm["overrides"]["type"] if cm else None, side == "foe")
         # a foe's unmodelled ability may add rolls to its hit, or cut ours
         if plain and "could_be_up_to" not in row and not (side == "you" and specs["foe"].get("ability_unmodelled")):
             rolls_ko(row, plain, mons[other[side]].hp)
@@ -1316,7 +1334,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 top = row.get("critMaxPct", row.get("maxPct"))
                 lowered = row.get("weather_uncertain") or (unread_boost and "could_be_up_to" in row) or specs["you"].get("_lowered") or (
                     _ab(user) == "rivalry" and not (specs["you"].get("gender") and specs["foe"].get("gender")))
-                dealt = target.hp if top is None or row.get("ability_unmodelled") or lowered else \
+                dealt = 0 if "fails" in row and top == 0 else target.hp if top is None or row.get("ability_unmodelled") or lowered else \
                     min(math.ceil(round(top * target.max_hp / 100, 6)), target.hp)
                 cats = ("physical", "special") if mv.get("effect_name") in _EITHER_CATEGORY else (cat,)
                 back = [(norm_move(m)["name"], _RETURNS[e][1]) for m, r in zip(mvs["foe"], rows["foe"])
@@ -1773,6 +1791,11 @@ def _evo_text(e: dict, tables, names=None) -> dict:
     return out
 
 
+def hm_moves(items: dict) -> set[int]:
+    """The move ids the HMs of an extracted items table teach."""
+    return {v["tm_move"] for v in items.values() if str(v.get("name", "")).lower().startswith("hm") and v.get("tm_move")}
+
+
 def move_learn_packet(mon, new_move_id: int, tables, rules: dict | None = None, *,
                       level_cap: int | None = None, notes: list | None = None) -> dict:
     """Everything needed to choose which move to forget (or skip) when learning `new_move_id`."""
@@ -1784,6 +1807,12 @@ def move_learn_packet(mon, new_move_id: int, tables, rules: dict | None = None, 
     cur_moves = [m for m, _ in cur]
     defending = defending_types(tables)
     base_cov = coverage(cur_moves, chart, defending)
+    hms, profile = set(), getattr(tables, "profile", None)
+    if (getattr(profile, "mechanics", None) or {}).get("can_forget_hm") is False:   # unknown: nothing is said
+        from pipeline import paths
+        from pipeline.nuzlocke.lookups import Extracted
+
+        hms = hm_moves(Extracted(paths.rom_dir(profile.rom_id) / "extracted").items)
 
     options = []
     for label, kept in [(f"forget slot {i}", cur_moves[:i] + [new] + cur_moves[i + 1:])
@@ -1803,7 +1832,10 @@ def move_learn_packet(mon, new_move_id: int, tables, rules: dict | None = None, 
                          "setup": any(_is_setup(m, v.types) for m in kept),
                          "priority": any(m.priority > 0 and m.category != 2 for m in kept)}}
         if label != "skip":
-            opt["forgets"] = cur_moves[int(label.split()[-1])].name
+            slot = int(label.split()[-1])
+            opt["forgets"] = cur_moves[slot].name
+            if v.moves[slot][0] in hms:
+                opt["not_possible"] = "an HM move: this game does not let it be forgotten"
         options.append(opt)
 
     ls = tables.learnset(v.species_id)

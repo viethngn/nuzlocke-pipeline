@@ -969,11 +969,13 @@ class ItemsMixin:
                 if d.screen() in ("party_menu", "overworld", "field_bag", "bag", "dialogue"):   # dialogue: a relearner's script
                     break
                 msg = d.message()
-                if "forgotten" in msg and d._snap().cb2 == sig:      # still on the forget screen: an HM move
+                if "forgotten" in msg and d._snap().cb2 == sig:      # still on the forget screen: refused, or slow
                     if d.wait(lambda: d._snap().cb2 != sig, 4):
                         continue                                       # it was only slow to close
+                    allowed = (getattr(self.profile, "mechanics", None) or {}).get("can_forget_hm") is True
+                    why = "was not forgotten" if allowed else "is an HM move and can't be forgotten"
                     return res("failed", "forget_refused",
-                               f"move slot {forget} is an HM move and can't be forgotten; the forget screen is still open. "
+                               f"move slot {forget} {why}; the forget screen is still open. "
                                "Call learn_move again with another slot, or learn_move(None) to keep the old moves "
                                "(it backs out with B and closes the menus). Do not press A by hand.", **learned())
                 if "forgotten" in msg and d.wait(lambda: "forgotten" not in d.message(), 12):
@@ -1015,6 +1017,8 @@ class ItemsMixin:
     def _hm_forget_check(self, d: MenuDriver, forget: int | None) -> str | None:
         """Why move slot ``forget`` can't be forgotten (an HM move: the game refuses it), or None. The learner is the
         party slot the item was used on (gPartyMenu.slotId, the party cursor byte); unreadable -> None (not checked)."""
+        if (getattr(self.profile, "mechanics", None) or {}).get("can_forget_hm") is True:
+            return None
         who = self._learner(d) if forget is not None else None
         if who is None:
             return None
@@ -1022,9 +1026,9 @@ class ItemsMixin:
         moves = getattr(mon, "moves", None) or []
         if forget >= len(moves):
             return None
-        hms = {v.get("tm_move") for v in self._item_table().values()
-               if str(v.get("name", "")).lower().startswith("hm") and v.get("tm_move")}
-        if moves[forget] not in hms:
+        from pipeline.battle.preview import hm_moves
+
+        if moves[forget] not in hm_moves(self._item_table()):
             return None
         return (f"move slot {forget} of {getattr(mon, 'nickname', None) or f'party slot {idx}'} is an HM move and "
                 "can't be forgotten; nothing pressed. Call learn_move again with another slot, or learn_move(None) to "

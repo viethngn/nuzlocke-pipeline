@@ -20,7 +20,7 @@ _WORST_NATURES = ("Adamant", "Modest", "Jolly", "Impish", "Careful")
 # preview shows them
 _FOE_KEYS = ("move", "maxPct", "critMaxPct", "ko", "kills_on_rolls", "why", "could_be_up_to", "crit_could_be_up_to",
              "grows_to", "power_assumed", "fallback", "ability_unmodelled", "item_unmodelled",
-             "survives_at_1", "may_survive_at_1")
+             "survives_at_1", "may_survive_at_1", "fails")
 _SURVIVES = {"survives_at_1", "may_survive_at_1"}
 # shortcut: the standard abilities that set weather or terrain on entry, by name (the repo has no such map); a hack's
 # own entry ability is missed: add it here or to the profile when one shows up. Snow Warning sets hail or snow by
@@ -75,6 +75,8 @@ def _vs(previews: list[dict], name: str, unread: list[str], moves_known: bool, a
     # unknown is never safe: a move with no numbers is named, never taken as 0
     unknown = list(dict.fromkeys([r["move"] for r in foe_rows if r not in known] + unread))
     hits = [r for r in known if not r.get("bound")]     # a bound (Counter, Bide) is not a hit: it would hide the real one
+    # nor does a row that fails in its run hide one that lands, in this run or another; when all fail, `fails` says so
+    hits = [r for r in hits if "fails" not in r] or hits
     foe_best: dict = {"move": None}
     if hits:
         # on a tie, a row no 1-HP survival holds (Mold Breaker past our Sturdy) is the worse for us
@@ -104,10 +106,11 @@ def _vs(previews: list[dict], name: str, unread: list[str], moves_known: bool, a
     if unknown or not moves_known:
         foe_best["unknown"] = unknown or "the foe's moves are not known"
     rows: dict[str, list[dict]] = {}      # our move -> its rows over the runs
+    failing = {r["move"] for p in previews for r in p["mine"] if "fails" in r}     # in one run is the worst for us
     for p in previews:
         for r in p["mine"]:
             if "maxPct" in r and "error" not in r and not r.get("bound") \
-                    and not r.keys() & {"blocked", "fails", "status"}:
+                    and r["move"] not in failing and not r.keys() & {"blocked", "status"}:
                 rows.setdefault(r["move"], []).append(r)
     mine = {m: min(rs, key=_ours_key) for m, rs in rows.items()}     # the run worst for us
     my_best = {"move": None}

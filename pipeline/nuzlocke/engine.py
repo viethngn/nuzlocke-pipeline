@@ -391,6 +391,13 @@ class RulesEngine:
                     if self.cap_unread(self._badges(state)):
                         return (f"cap_unknown: the rules have level caps on but the current cap could not be read, so {a} "
                                 "is not used; pass allow_over_cap=True to use it anyway (logged as a rule_note)")
+                    held = cap is not None and self._game_holds(state, cap) and hasattr(m, "level") and (
+                        (self._profile.get("mechanics") or {}).get("exp_cap") or {}).get("game_cap", {}).get("candies")
+                    if held and m.level >= state.game_level_cap:
+                        return (f"rule_blocked: {self._name(m)} (Lv. {m.level}) is at the game's own level cap "
+                                f"({state.game_level_cap}), where the game itself refuses {a}")
+                    if held:        # the game cuts a candy's exp at its cap: none can pass ours
+                        cap = None
                     if cap is not None and candy and exp is None:
                         return (f"cap_unknown: this ROM's candy exp table is not known, so whether {a} stays under the "
                                 "level cap is unknown and it is not used; pass allow_over_cap=True to use it anyway "
@@ -988,8 +995,9 @@ class RulesEngine:
                     exp = getattr(m, "exp", None)
                     return f" ({exp_to_next(m.level, exp, rate)} exp to the next)" if rate and isinstance(exp, int) else ""
 
-                seen = self._exp_stop_seen(cap, before, after, events, had_battle_end
-                                           or (result or {}).get("reason") == "turn")
+                # nothing to learn from play where the game's own cap is read
+                seen = None if getattr(after, "game_level_cap", None) is not None else self._exp_stop_seen(
+                    cap, before, after, events, had_battle_end or (result or {}).get("reason") == "turn")
                 known = self._exp_stops.get(cap)
                 if seen is not None and seen != known and known is not False:   # once read to gain there, never "stops" again
                     put("rule_note", {"note": "exp_stops_at_cap", "level": cap, "stops": seen}, state=after)   # a restart folds it back
@@ -998,16 +1006,17 @@ class RulesEngine:
                                            "Pokémon at it end") if seen else None
                     if seen:
                         gift_warnings.append(self.exp_news[1])
-                warnings = [f"{self._name(m)} is within one level of the cap ({cap}){left(m)}"
-                            for m in party if m.level == cap - 1 and not self._is_dead(m)]
+                warnings = [] if self._game_holds(after, cap) else [
+                    f"{self._name(m)} is within one level of the cap ({cap}){left(m)}"
+                    for m in party if m.level == cap - 1 and not self._is_dead(m)]
                 # every call that ends in a battle (the one it starts in included) carries it, as long as a KO can
                 # pass the cap; the battlers are not known here: every living member counts as if it fought
                 passing = self.exp_cap_note(after, cap=cap) if in_battle(after) else None
                 # `passing` says it once for all; and nothing to warn of where the game was read to stop EXP itself
-                at_cap = [] if passing or self._exp_stops.get(cap) else [
+                at_cap = [] if passing or self._exp_stops_at(after, cap) else [
                     m for m in party if m.level == cap and not self._is_dead(m)]
                 share = bool(at_cap) and self._team_share()
-                unsure = self._stop_unknown(cap)
+                unsure = self._stop_unknown(after, cap)
                 # grind's estimate is for a live wild foe; anywhere else there is none and it is left out
                 foe = next(iter(self._as_paid((getattr(after, "enemy_party", None) or [])[:1], after)), None) \
                     if share and in_battle(after) and led.battle_kind == "wild" else None
@@ -1103,9 +1112,21 @@ class RulesEngine:
         """The ROM is known to only cut the exp at its cap: a member there still gains."""
         return ((self._profile.get("mechanics") or {}).get("exp_cap") or {}).get("kind") == "soft"
 
-    def _stop_unknown(self, cap: int) -> bool:
+    @staticmethod
+    def _game_holds(state, cap: int) -> bool:
+        """The game's own level cap is read and not above ``cap``: it cuts any gain there, so no EXP takes a member past it."""
+        own = getattr(state, "game_level_cap", None)
+        return own is not None and own <= cap
+
+    def _exp_stops_at(self, state, cap: int) -> bool | None:
+        """Whether the game stops EXP at level ``cap``: by its own cap when read, else as learned in play (None: unknown)."""
+        if getattr(state, "game_level_cap", None) is not None:
+            return self._game_holds(state, cap)
+        return self._exp_stops.get(cap)
+
+    def _stop_unknown(self, state, cap: int) -> bool:
         """Whether the game stops EXP at ``cap`` itself was neither read nor is known of the ROM."""
-        return cap not in self._exp_stops and not self._soft_cap()
+        return self._exp_stops_at(state, cap) is None and not self._soft_cap()
 
     def _exp_stop_seen(self, cap: int, before, after, events, settled: bool) -> bool | None:
         """Whether this call read the game itself stopping EXP at level ``cap``: True when a member at it before and
@@ -1205,13 +1226,13 @@ class RulesEngine:
                             exp_cap=(self._profile.get("mechanics") or {}).get("exp_cap"),
                             setting=getattr(state, "exp_setting", None))
 
-    def _passes_cap(self, m, gain: int, cap: int) -> tuple[int | None, bool]:
-        """(exp to the next level or None when unread, whether ``gain`` exp takes ``m`` past ``cap``: not one at a cap where
-        the game was read to stop EXP itself."""
+    def _passes_cap(self, m, gain: int, cap: int, state) -> tuple[int | None, bool]:
+        """(exp to the next level or None when unread, whether ``gain`` exp takes ``m`` past ``cap``: no one where the
+        game's own cap holds (_game_holds), nor one at a cap where the game was seen to stop EXP itself."""
         from pipeline.state.storage import exp_for_level, exp_to_next, level_from_exp
 
         rate = (self.species.get(getattr(m, "species", None)) or {}).get("growth_rate")
-        if m.level == cap and self._exp_stops.get(cap):
+        if self._game_holds(state, cap) or (m.level == cap and self._exp_stops_at(state, cap)):
             return (exp_to_next(m.level, m.exp, rate) if rate and isinstance(getattr(m, "exp", None), int) else None), False
         if rate and isinstance(getattr(m, "exp", None), int):
             return exp_to_next(m.level, m.exp, rate), level_from_exp(m.exp + gain, rate) > cap
@@ -1241,7 +1262,7 @@ class RulesEngine:
                 rows.append({"name": self._name(m), "level": m.level, "cap": cap, "exp_to_next": None,
                              "gain_up_to": None, "passes_cap": None})
                 continue
-            to_next, passes = self._passes_cap(m, sum(gains), cap)
+            to_next, passes = self._passes_cap(m, sum(gains), cap, state)
             rows.append({"name": self._name(m), "level": m.level, "cap": cap, "exp_to_next": to_next,
                          "gain_up_to": sum(gains), "passes_cap": passes})
         over = ", ".join(r["name"] for r in rows if r["passes_cap"])
@@ -1251,7 +1272,9 @@ class RulesEngine:
             f"(level cap {cap})" + (", and in this double battle both Pokémon on the field gain" if double else "")
             + (f". It can take past the cap (then it is benched): {over}" if over else
                "" if unknown else ". It takes no one past the cap")
-            + (". Not known yet: whether this game stops exp at the cap" if self._stop_unknown(cap) and any(
+            + (f". The game itself stops exp at Lv. {state.game_level_cap}: what is past that is lost"
+               if self._game_holds(state, cap) and state.game_level_cap < 100 else "")
+            + (". Not known yet: whether this game stops exp at the cap" if self._stop_unknown(state, cap) and any(
                 r["level"] == cap and r["passes_cap"] for r in rows) else "")
             + (". The team's exp is not fully known (a foe's exp yield or level is unknown): gain_up_to and "
                "passes_cap are None" if unknown else "") + ".")}
@@ -1301,7 +1324,7 @@ class RulesEngine:
             if not gains:
                 continue
             gain = sum(g for g, _ in gains)
-            to_next, passes = self._passes_cap(m, gain, cap)
+            to_next, passes = self._passes_cap(m, gain, cap, state)
             rows.append({"name": self._name(m), "level": m.level, "cap": cap, "exp_to_next": to_next,
                          "gain_up_to": gain,
                          "from": " and ".join((self.species.get(f.species) or {}).get("name") or str(f.species)
@@ -1327,7 +1350,7 @@ class RulesEngine:
                 + (": this ROM's exp formula is not recorded, so every possible bonus is counted and the real gain can be "
                    "far lower" if gen is None else "")
                 + (f", with the game's own exp setting taken at its highest (x{most})" if most else "") + ".")
-        if any(r["level"] == cap for r in risk) and self._stop_unknown(cap):
+        if any(r["level"] == cap for r in risk) and self._stop_unknown(state, cap):
             who += " Not known yet: whether this game stops exp at the cap."
         return {"members": rows, **({"if_sent_in": sent_in} if sent_in else {}), "note": (
             ("a catch gives exp as a KO does, to" if wild else "a KO gives exp to")

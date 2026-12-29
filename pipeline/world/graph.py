@@ -1429,6 +1429,63 @@ def extra_edges(path) -> list[dict]:
     return recs
 
 
+MAP_SCRIPT_ON_LOAD = 1          # include/constants/map_scripts.h
+
+
+def retiled_ways(rom: RomImage, profile, maps, sources: list[MapSource], obstacles, balls, moved, triggers) -> list[dict]:
+    """[{map, needs, tiles: [[x, y, grid value]], ways: [[from node, to node, at]]}] per path of an on-load map script whose
+    `setmetatile`s join regions of the stored layout (a shutter or door a flag keeps open): `needs` are the path's checks,
+    `at` the from-region's tile nearest the changed ones. A path with a check that can not be stated is left out."""
+    from pipeline.rom.extract.flags import VARS_FROM
+    from pipeline.rom.extract.triggers import script_paths
+
+    by_key = {s.key: s for s in sources}
+    cmds = cmds_for(profile)
+    std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
+    out = []
+    for ev in event_scripts(rom, profile, maps):
+        src = by_key.get(ev["map"])
+        if ev["type"] != MAP_SCRIPT_ON_LOAD or src is None or not rom.contains(ev["script"]):
+            continue
+        try:
+            paths, _over = script_paths(rom, ev["script"], cmds, std)
+        except Exception:  # noqa: BLE001 - an unreadable script opens nothing
+            continue
+        md, base = src.md, None
+        for when, trail, why in paths:
+            put = [c.args for c in trail if c.name == "setmetatile"]
+            if not put or why or _unstated(trail) or any("check" in c for c in when) \
+                    or any(v >= VARS_FROM for a in put for v in a[:3]):
+                continue
+            grid = list(src.grid)
+            for x, y, tile, wall in put:        # MapGridSetMetatileIdAt keeps the elevation
+                if x < md.width and y < md.height:
+                    i = y * md.width + x
+                    grid[i] = grid[i] & 0xF000 | tile & 0x3FF | (0xC00 if wall else 0)
+            cells = {(i % md.width, i // md.width) for i, v in enumerate(grid) if v != src.grid[i]}
+            if not cells:
+                continue
+            args = (obstacles, balls, moved.get(src.key, ()), triggers.get(src.key, ()))
+            base = base or _Regions(src, *args)
+            opened = _Regions(MapSource(src.key, md, grid, src.name), *args)
+            joined: dict[int, dict[int, list]] = defaultdict(lambda: defaultdict(list))   # opened region -> stored region -> tiles
+            for t, e, i in label_states(opened.label):
+                if (j := region_at(base.label, t, e)) is not None:
+                    joined[i][j].append(t)
+            ways = []
+            for i, parts in joined.items():
+                near = [c for c in cells if i in regions_of(opened.label, c)]
+                if len(parts) < 2 or not near:
+                    continue
+                for a, tiles in sorted(parts.items()):
+                    at = min(tiles, key=lambda t: (min(abs(t[0] - x) + abs(t[1] - y) for x, y in near), t[1], t[0]))
+                    ways += [[base.node_id(a), base.node_id(b), list(at)] for b in sorted(parts) if b != a]
+            if ways:
+                out.append({"map": src.key, "needs": when, "ways": ways,
+                            "tiles": sorted([x, y, grid[y * md.width + x]] for x, y in cells)})
+    return out
+
+
 def build_graph(rom: RomImage, profile, maps, extra: list[dict] | None = None) -> Graph:
     """The world graph of a ROM. `maps` is `extract.maps.list_maps(...)`; `extra`: the ROM's extra_edges records."""
     fmt = map_format(profile)
@@ -1472,5 +1529,7 @@ def build_graph(rom: RomImage, profile, maps, extra: list[dict] | None = None) -
     g.notes["item-ball scripts"] = len(balls)
     g.notes["objects moved by scripts"] = moved        # map_regions needs it to rebuild a map's regions as here
     g.notes["step trigger gates"] = gates               # and this
+    # notes, not edges: the segment pass (reach.py) can not place when such a flag is set; travel's Nav plans over them
+    g.notes["ways a map script opens on load"] = retiled_ways(rom, profile, maps, sources, obstacles, balls, moved, gates)
     g.notes["region_rules"] = REGION_RULES
     return g

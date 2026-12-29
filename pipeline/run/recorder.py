@@ -999,8 +999,15 @@ class Recorder:
                                      "first_visit": first, "name": self._map_name(*key)},
                        after, shot=first, ids=ids)
         self._progress_events(before, after, ids)
+        call_open = None        # the lines of a call still on screen: the walk's stop hint quotes them again
+        for call in out.get("phone_calls") or []:
+            if (lines := _lines(call["text"])) and after is not None:
+                at = copy.copy(after)       # where it rang: the walk went on from there
+                (at.map_group, at.map_num), (at.x, at.y) = map(int, call["map"].split(".")), call["at"]
+                self._emit("dialogue", {"lines": lines, "phone_call": True}, at, ids=ids)
+                call_open = lines if call.get("open") else None
         lines = _said(tool, out)
-        if tool in DIALOGUE_TOOLS and lines and (tool not in WALK_TOOLS
+        if tool in DIALOGUE_TOOLS and lines and lines != call_open and (tool not in WALK_TOOLS
                                               or out.get("reason") == "dialogue"):
             self._emit("dialogue", {"lines": lines}, after, ids=ids)
         # the battle just closed is over (its screen may still be fading): not a late start, unless a new one began

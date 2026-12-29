@@ -1,15 +1,19 @@
 """learn_move and catch on the scripted fake battle."""
+import json
+from dataclasses import replace
 from types import SimpleNamespace as NS
 
 import pytest
 
 import pipeline.battle.actor as actor_mod
+from pipeline import paths
 import pipeline.battle.learn as learn_mod
 from pipeline.battle.actor import BattleActor
 from pipeline.emu.client import KeyPress
 from tests.helpers.fake_battle import (  # noqa: F401
     CB2, FakeBattle, FakeTables, act, bmon, both_paths, make_profile, move_menu, text)
 from tests.test_actor import FADE, NAMES, OVER, PARTY4, FOUR, full_moveset_nodes, mk, simple_turn, tables, win_nodes
+from tests.test_preview import T as PT
 
 pytestmark = pytest.mark.usefixtures("both_paths")
 KNOWN = ("over", "battle", "forget")
@@ -151,6 +155,41 @@ def test_learn_move_hm_refused_leaves_the_screen_open():
     f.nodes["forget"]["on"]["A"] = None          # the summary screen ignores A on an HM
     r = a.learn_move(0, "x")
     assert r["status"] == "failed" and r["reason"] == "forget_refused" and f.cur == "forget"
+
+
+@pytest.mark.parametrize("allowed", [True, False, None])     # None: the profile does not say
+def test_learn_move_on_an_hm_slot_by_what_the_profile_says(monkeypatch, tmp_path, allowed):
+    """Vine Whip (slot 3) is HM01's move: the battle packet marks it only where the game refuses; learn_move presses as
+    for any move (the screen is what refuses), and a refusal names the HM unless the game is known to allow it."""
+    (tmp_path / "extracted").mkdir()
+    (tmp_path / "extracted" / "items.json").write_text(json.dumps({"1": {"name": "Hm01", "tm_move": FOUR[3]}}))
+    monkeypatch.setattr(paths, "rom_dir", lambda rom_id: tmp_path)
+    mech = {} if allowed is None else {"can_forget_hm": allowed}
+
+    def prompt(refuses):
+        f, a = mk(prompt_nodes(), party=PARTY4, player=bmon(255, moves=FOUR, pp=(10, 10, 10, 10)), known=KNOWN,
+                  yes_no=True, forget_cursor=True)
+        t = a.tables                        # the fake tables alone cannot build a packet
+        t.profile = NS(rom_id="x", mechanics=mech, symbols={})
+        t.species = lambda i: NS(name=f"Sp{i}", gender_ratio=255, types=(11, 11))
+        t.move = lambda i: replace(PT.move(1), name=NAMES[i])
+        t.type_chart, t.learnset = PT.type_chart, lambda sid: []
+        a.profile.mechanics.update(mech)
+        if refuses:
+            f.nodes["forget"]["on"]["A"] = None
+        r = a.battle_turn({"move": 0})
+        assert r["reason"] == "choice_prompt" and r.get("packet"), r
+        return a, r["packet"]
+
+    a, packet = prompt(refuses=False)
+    assert [o["option"] for o in packet["options"] if "not_possible" in o] == (
+        ["forget slot 3"] if allowed is False else [])
+    r = a.learn_move(3, "x")
+    assert r["status"] == "done", r
+    assert [e["forgot"] for e in r["new_events"] if e["type"] == "move_learned"] == ["Vine Whip"]
+    a, _ = prompt(refuses=True)
+    r = a.learn_move(3, "x")
+    assert r["reason"] == "forget_refused" and ("HM move can't" in r["hint"]) is (allowed is not True), r["hint"]
 
 
 def test_learn_move_continues_into_a_second_prompt():

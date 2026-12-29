@@ -26,6 +26,8 @@ def step_world_graph(ctx) -> None:
     ctx.data["world_graph"] = g
     notes = dict(g.notes)
     scripts = notes.pop("obstacle scripts", [])
+    opened = notes.pop("ways a map script opens on load", [])
+    notes["ways a map script opens on load (maps)"] = sorted({r["map"] for r in opened})
     unlocks, where = ({}, None)
     if getattr(getattr(ctx, "tables", None), "from_layout", False):     # 1.15.2 on: the game's own unlock check per field move
         unlocks, where = find_field_move_unlocks(ctx.rom, ctx.tables, badge_flags(ctx.profile))

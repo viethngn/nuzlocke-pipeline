@@ -317,9 +317,11 @@ class LearnMixin:
                 break
         if gone is None:
             self._learn_ctx = None
+            allowed = (getattr(self.profile, "mechanics", None) or {}).get("can_forget_hm") is True
+            hm = "" if allowed else " (an HM move can't be forgotten)"
             return self._res(call, "failed", "forget_refused", self._basic(None, self._screen()),
                              f"the forget screen stayed open after {', '.join(pressed)} with the cursor on "
-                             f"{name or f'slot {slot}'} (an HM move can't be forgotten); learn_move(another slot) "
+                             f"{name or f'slot {slot}'}{hm}; learn_move(another slot) "
                              "picks another here; press_buttons B gives the new move up, at once or after "
                              "'Stop learning X?': there learn_move(None, reason) stops learning, or press_buttons B "
                              "(No) again back to 'Delete a move?' and learn_move(another slot)", slot=slot)

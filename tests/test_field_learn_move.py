@@ -135,6 +135,33 @@ def test_hm_slot_refused_before_any_press():
     assert ex.field_learn_move(1)["status"] == "done"            # a TM move in that slot: forgotten as usual
 
 
+@pytest.mark.parametrize("allowed", [True, False, None])     # None: the profile does not say
+def test_hm_slot_by_what_the_profile_says(allowed):
+    """Move 15 is HM01's: forgotten like any other where the game allows it, else refused with nothing pressed."""
+    def run(moves, forget, items=None):
+        ex = Ex(["1, 2 and... poof!"])
+        ex.profile.mechanics = {} if allowed is None else {"can_forget_hm": allowed}
+        ex.profile.symbols["gPartyMenuCursor"] = NS(addr=5)                             # learner: party slot 1
+        ex._menus_cache.c = NS(read=lambda a, n: bytes([1 if a == 5 else forget]), advance=lambda n: None)
+        ex._items_cache = items or ex._items_cache
+        ex.party[1].moves = moves
+        r = ex.field_learn_move(forget)
+        return r["status"], r["reason"], bool(ex._menus_cache.log)
+
+    done = ("done", "replaced", True)
+    assert run([1, 15, 3, 4], 1) == (done if allowed is True else ("failed", "forget_refused", False))
+    assert run([1, 15, 3, 4], 0) == done                      # another slot of an HM knower
+    assert run([1, 2, 3, 4], 1) == done                       # no HM known
+    assert run([1, 15, 3, 4], 1, {600: {"id": 600, "name": "Tm19", "tm_move": 2}}) == done   # a table without HMs
+
+
+def test_a_screen_that_stays_is_not_called_an_hm_where_hms_can_be_forgotten():
+    ex = Ex(["which move should be forgotten?"])
+    ex.profile.mechanics = {"can_forget_hm": True}
+    r = ex.field_learn_move(0)
+    assert r["reason"] == "forget_refused" and "is an HM move" not in r["hint"]
+
+
 Q = ("m0 wants to learn the move y. however, m0 already knows four moves. "
      "should a move be deleted and replaced with y?")
 

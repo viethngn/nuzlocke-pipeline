@@ -14,6 +14,7 @@ from pipeline.rom.charmap import decode_text
 from pipeline.rom.profile import Profile, ProfileError, require
 from pipeline.state.pokemon import PARTY_MON_SIZE, Mon, decode_party_mon
 
+CAP_SETTING = "gSaveblock3.levelCapSetting"   # the game's own level cap setting, masked; its caps: mechanics exp_cap.game_cap
 EXP_SETTING = "gSaveblock3.expSetting"   # a player's exp setting, masked; its factors: mechanics exp_cap.setting_factors
 BATTLE_FLAG = "gMain.inBattle"   # a bit set only in a battle (discover --only battle_flag); its mask in the symbol
 Mode = Literal["overworld", "battle", "dialogue", "unknown"]
@@ -74,6 +75,7 @@ class Obj:
     elevation: int
     graphics_id: int
     is_follower: bool
+    loaded: bool = True     # False: taken from its ROM template, too far away to be loaded (navigator.known_objects)
 
 
 def decode_objects(raw: bytes) -> tuple[list[Obj], int, str | None]:
@@ -146,6 +148,7 @@ class GameState:
     # being no JSON. dataclasses.replace drops them, which reads as unread (None), never as a wrong value.
     vars = b""                     # the SaveBlock1 vars array (u16 from VARS_START), b"" when the profile has no sb1.vars
     exp_setting = None             # the factor the player's exp setting has now (EXP_SETTING); None when not read
+    game_level_cap = None          # the level at which the game itself stops exp now (CAP_SETTING; 100: it is off); None when not read
     trainer_flags_start = None     # profile.mechanics flag_bases.trainer_flags_start; None when absent
     choices = 0                    # prompt_open: how many entries the open list has (0: not read)
     options = None                 # prompt_open: the entries' names, top first; None when they cannot be read
@@ -492,6 +495,10 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     if exp_sym:
         exp_idx = len(ranges2)
         ranges2.append((exp_sym.addr, 1))
+    cap_sym, cap_idx = _optional(p, CAP_SETTING), -1
+    if cap_sym:
+        cap_idx = len(ranges2)
+        ranges2.append((cap_sym.addr, 1))
     btype_sym = _optional(p, "gBattleTypeFlags") if mode == "battle" else None
     btype_idx = -1
     if btype_sym:
@@ -627,8 +634,27 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
         factors = (p.mechanics.get("exp_cap") or {}).get("setting_factors") or []
         n = res2[exp_idx][0] & (exp_sym.mask if exp_sym.mask is not None else 0xFF)
         st.exp_setting = factors[n] if n < len(factors) else None
+    if cap_idx >= 0:
+        st.game_level_cap = _game_level_cap((p.mechanics.get("exp_cap") or {}).get("game_cap") or {},
+                                            res2[cap_idx][0], cap_sym.mask or 0xFF, badges, flags)
     st.trainer_flags_start = p.mechanics.get("flag_bases", {}).get("trainer_flags_start")
     return st
+
+
+def _game_level_cap(game: dict, raw: int, mask: int, badges: list | None, flags: bytes) -> int | None:
+    """The level at which the game itself stops exp now (mechanics exp_cap.game_cap): 100 while its setting is off, the level
+    of the first set flag in ``flags``, else the setting's row by badge count (its last entry from there on). None: unread."""
+    by_setting, n = game.get("by_setting") or [], (raw & mask) // (mask & -mask)
+    if n >= len(by_setting):
+        return None
+    if by_setting[n] is None:
+        return 100
+    for flag, level in game.get("flags") or []:
+        if flag // 8 >= len(flags):
+            return None
+        if flags[flag // 8] >> (flag % 8) & 1:
+            return level
+    return by_setting[n][min(len(badges), len(by_setting[n]) - 1)] if badges is not None else None
 
 
 def _pc_menu(p: Profile, own: str, choices: int, flags: bytes) -> tuple[str, list | None]:

@@ -5932,3 +5932,58 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Decision:** the background of each status badge is the colour of the game's own icon (`graphics/interface/status_icons.png`); bad poison shares poison's, frostbite shares freeze's. The letters stay dark.
 - **Why:** every status had the same yellow. White letters, as in the game, have a contrast of only 2:1 to 3.5:1 on these colours.
 - **Refs:** ui/src/panels/TeamBar.svelte
+
+### D-658 · 2026-12-29 · An explosion that Damp stops is shown as failing
+- **By:** user (approved), claude (the change)
+- **Scope:** general; the `dampBanned` flag is read on 1.15.2 only
+- **Decision:** where a living battler on the field has Damp, the preview gives an explosion 0 damage, no KO, no self-damage, and `fails` with the holder's name, in singles and doubles and for both sides. An unread ability on the field keeps the full numbers. In the matchup a foe's move that fails no longer outranks one that lands, and our move that fails in one of the possible cases is not our best.
+- **Why:** seen live: Explosion was shown with its damage beside a Damp holder. The check was only made for the user's own faint.
+- **Cost if wrong / revisit when:** a Mold Breaker user under Gastro Acid is still taken as breaking a few abilities in `mechanics.py`. With two Damp holders of ours, a bench row still shows the explosion.
+- **Refs:** pipeline/battle/{preview,preview_doubles,matchup,state}.py, pipeline/rom/tables.py, tests/test_preview_damp.py
+
+### D-659 · 2026-12-29 · Slides on ice are planned as one move
+- **By:** user (approved), claude (the change)
+- **Scope:** general
+- **Decision:** a step onto ice is one press that ends where the engine stops the player; every tile crossed is judged for sight, encounters, warps and triggers. Still objects not loaded yet are taken from the ROM's templates, for what ends a slide only. Trainers that only turn (movement types 0x17, 0x18) are walls in live walks on every ROM. A slide cut short is planned again.
+- **Why:** `walk_to` stepped onto ice as floor and stopped with "overshot"; an ice gym was walked by hand.
+- **Cost if wrong / revisit when:** the world graph still treats ice as floor, so `travel_to` can pick a leg that `walk_to` calls unreachable. A slide that pushes a Strength boulder is not modelled. About 11% slower plans on ordinary maps.
+- **Refs:** pipeline/exec/{navigator,executor,travel}.py, tests/test_ice.py
+
+### D-660 · 2026-12-29 · The game's own level cap is read, and warnings about passing the cap go where it holds
+- **By:** user (approved), claude (the change)
+- **Scope:** general code; rom:pokemon-hns-79ee6df0 data
+- **Decision:** `GameState.game_level_cap` comes from the player's Level Cap setting (`mechanics.exp_cap.game_cap`). Where it is read and not above the run's cap, no "can pass the cap" warning is given; boss notes say exp past it is lost. Candies are refused at the game's cap only; an Exp. Candy below it is allowed and its excess exp is lost. Unread or higher: as before.
+- **Why:** the game cuts the exp exactly at the cap; the tools kept warning of something that cannot happen.
+- **Cost if wrong / revisit when:** the Hard setting, 8 badges and the champion caps are read from the code only.
+- **Refs:** pipeline/state/reader.py, pipeline/nuzlocke/engine.py, pipeline/exec/grind.py, tests/test_game_level_cap.py
+
+### D-661 · 2026-12-29 · The trainer flag base is recorded once the ROM's code proves it
+- **By:** claude (approved by the user)
+- **Scope:** general, engines with their own data (1.15.2 on)
+- **Decision:** `step_scripts` records `flag_bases` when the ROM's code adds the engine's TRAINER_FLAGS_START before FlagGet; else a note says beaten stays unknown. The vanilla value is never recorded. A trainer behind several alarms, each with its own variable, still counts as unfought.
+- **Why:** beaten trainers read as unknown and stopped walks. Heart & Soul: base 0x500, 566 save states without a mismatch.
+- **Refs:** pipeline/rom/extract/scan.py, pipeline/exec/executor.py, tests/test_extract_scan.py, tests/test_executor.py
+
+### D-662 · 2026-12-29 · Whether HM moves can be forgotten is a fact per ROM
+- **By:** claude (approved by the user)
+- **Scope:** general; rom:pokemon-hns-79ee6df0 (they can), rom:emerald-us-f3ae0881 (they can't)
+- **Decision:** `mechanics.can_forget_hm`: true: HM slots are replaced like any other; false: the learn packet marks them `not_possible`; absent: as before (no mark, the field check refuses).
+- **Why:** the field check assumed every game refuses, and refused a legal choice on Heart & Soul. Its code has CannotForgetMove as a constant false.
+- **Cost if wrong / revisit when:** a new ROM needs the flag set by hand.
+- **Refs:** pipeline/battle/{preview,learn}.py, pipeline/exec/items.py, tests/test_field_learn_move.py
+
+### D-663 · 2026-12-29 · A phone call during a walk is read to its end and the goal goes on
+- **By:** user (approved), claude (the change)
+- **Scope:** general, where the profile proves a call's window
+- **Decision:** only the exact match-call window counts as a call. Its text is returned as `phone_calls` and logged where it rang. A question, a battle, another message or a script that moves the player stops the goal as before; no choice is ever answered. A call is never a scripted stop.
+- **Why:** calls broke healing trips and PC actions, and one was reported as a scripted stop.
+- **Cost if wrong / revisit when:** a call during a Mach Bike dash, or already open when a goal starts, still stops it.
+- **Refs:** pipeline/exec/{dialogue,executor}.py, pipeline/mcp_server.py, pipeline/run/recorder.py, tests/test_phone_call_walk.py
+
+### D-664 · 2026-12-29 · Ways a map script opens on load are part of the world graph's data
+- **By:** claude (approved by the user)
+- **Scope:** general; data rebuilt for rom:pokemon-hns-79ee6df0 only
+- **Decision:** extraction lists the ways an on-load script opens under a flag (gate `retiled`) and `travel_to` / `heal_at_center` plan over them. An exit that only comes back to the player's own region ranks last. A sign is never faced by stepping on the warp behind it.
+- **Why:** healing trips went up a floor and back, walked into a staircase, or found no way down from a tower's top floor.
+- **Cost if wrong / revisit when:** Emerald and Seaglass get these ways only when their world graph is extracted again; about 20 maps each would gain some.
+- **Refs:** pipeline/world/graph.py, pipeline/exec/travel.py, tests/test_retiled_ways.py

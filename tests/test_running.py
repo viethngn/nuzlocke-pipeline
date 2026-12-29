@@ -504,7 +504,6 @@ def _trigger():
     pytest.param(_behaviour(B.MB_CAVE), id="cave floor"),
     pytest.param(_sand, id="desert sand with encounters"),
     pytest.param(_behaviour(B.MB_WALK_EAST), id="forced movement"),
-    pytest.param(_behaviour(B.MB_ICE), id="ice"),
     pytest.param(_behaviour(0xEE), id="unknown behaviour"),
     pytest.param(lambda: (way(ALONG, elev={(8, 0): (0, 3)}), None), id="elevation"),
     pytest.param(lambda: (way(ALONG, elev={(8, 0): (0, 15)}), None), id="bridge elevation"),
@@ -518,6 +517,14 @@ def test_a_stretch_ends_before_a_special_tile_which_is_tapped_onto_and_off(build
     r = (ex or held_make(sim)).walk_to(16, 0, fight_trainers=True)
     assert r["status"] == "done" and r["steps"] == 16 and sim.visited == ALONG[1:]
     assert sim.log == [((0, 0), 7), ((7, 0), 1), ((8, 0), 1), ((9, 0), 7)]
+
+
+def test_a_stretch_ends_before_ice_whose_one_tap_carries_him_off_it():
+    sim = way(ALONG, behaviours={(8, 0): B.MB_ICE})
+    sim.on_tile = lambda sim: HeldSim.step(sim, "Right") if (sim.s.x, sim.s.y) == (8, 0) else None      # ice: no input
+    r = held_make(sim).walk_to(16, 0)
+    assert r["status"] == "done" and r["steps"] == 15 and sim.visited == ALONG[1:]
+    assert sim.log == [((0, 0), 7), ((7, 0), 1), ((9, 0), 7)]
 
 
 @pytest.mark.parametrize("build,plan", [

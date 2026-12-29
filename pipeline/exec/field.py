@@ -359,6 +359,8 @@ class FieldMixin(StatusMixin):
                 if not keys:
                     keys.append(self._gate_view(s) if hasattr(self, "_gate_view") else None)
                 return keys[0] is not None and bool(keys[0].holds(int(g.split(":")[1])))
+            if g == "retiled":
+                return hasattr(self, "_gate_view") and self._gate_view(s).check(e)[0]
             return g.startswith(("flag_clear:", "item_ball:")) and (not s.flags or s.flag(int(g.split(":")[1])))
 
         ids = {node_id(i): i for _t, _e, i in label_states(label)}

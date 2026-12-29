@@ -14,7 +14,7 @@ battle_util.c:7406-7411): those rows are the full run scaled (`_spread_row`)."""
 
 from __future__ import annotations
 
-from pipeline.battle.mechanics import (BADGES_UNREAD, SPEED_BOOST_UNREAD, effective_speed, move_priority, rules_for,
+from pipeline.battle.mechanics import (BADGES_UNREAD, SPEED_BOOST_UNREAD, _ab, effective_speed, move_priority, rules_for,
                                        speed_rules)
 from pipeline.battle.preview import (SWITCH_OUT, _field_summary, _kills, _ohko, _scale, ability_rows, battle_preview, bound_ko, facts,
                                      field_source, item_notes, mechanics_field, switch_ins, switch_warning, upper_pct)
@@ -86,6 +86,11 @@ def _name(m) -> str:
     return getattr(m, "nickname", "") or m.name
 
 
+def _stopped(r: dict) -> bool:
+    """A move Damp stops (damp_stops): 0 damage whoever it aims at, no spread numbers."""
+    return "fails" in r and r.get("maxPct") == 0
+
+
 def _unknown(rows) -> bool:
     """Unread moves, a per-foe error, or a damaging row with no number (switch_warning's rule)."""
     return not isinstance(rows, list) or not rows or any(
@@ -103,7 +108,7 @@ def _together(theirs: dict, foe_names: dict, label: str, hp: int, max_hp: int) -
     def best(key):
         out = {}
         for p, rs in theirs.items():
-            dmg = [r for r in rs if "blocked" not in r and "maxPct" in r]
+            dmg = [r for r in rs if "blocked" not in r and "maxPct" in r and not _stopped(r)]
             out[p] = max(dmg, key=lambda r: upper_pct(r, key, r["maxPct"])) if dmg else None
         floor = (hp - 1) * 100 / max_hp       # a `survives_at_1` hit leaves 1 HP: the other hit must do the rest
         total = sum(min(upper_pct(r, key, r["maxPct"]), floor) if "survives_at_1" in r else
@@ -180,7 +185,7 @@ def doubles_preview(fs, tables, calc, *, screens: set[str], bench: list | None =
         a, d = (u, t) if k == "mine" else (t, u)
         p = pair(u, t)
         r = dict(p["full"][k][i])
-        if (sk := factor(a, i)) != 1.0:
+        if (sk := factor(a, i)) != 1.0 and not _stopped(r):
             wide = other_chain(fs.battlers[a], fs.battlers[d], tables.move(fs.battlers[a].moves[i]["id"]).effect_name)
             s = dict(p["spread"][k][i]) if sk == CALC_SPREAD else _spread_row(r, sk, fs.battlers[d], wide)
             if d & 1:
@@ -316,6 +321,9 @@ def _switch_ins(fs, tables, calc, bench, rules, foes, foe_names) -> list[dict]:
     per_foe = {}
     for f in foes:
         st = fs.pair(f ^ 1, f)   # "you" (our side) is replaced per mon
+        # which of ours leaves is open (beside a partner, the left one): a Damp that may leave is not counted on
+        stay = {2} if fs.format == "partner" else {b for b in (0, 2) if b in fs.alive() and _ab(fs.battlers[b]) != "damp"}
+        st.bystanders = [fs.battlers[b] for b in sorted(fs.alive() & (stay | {f ^ 2}))]
         per_foe[POSITIONS[f]] = switch_ins(st, tables, _Pinned(calc, "normal"), bench, rules, st.conditions)
     out = []
     for k, (slot, m) in enumerate(bench):
