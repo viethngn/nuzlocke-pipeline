@@ -1,5 +1,6 @@
 """Trips over ice (travel.Slides: the legs a plan takes are the slides walk_to can make, never the regions' plain floor)
 and the objects too far off to be loaded (TravelMixin._known_objects), on made-up maps with test_ice's own ice."""
+from dataclasses import replace
 from types import SimpleNamespace as NS
 
 import pytest
@@ -11,7 +12,8 @@ from pipeline.world import behaviors as B
 from pipeline.world.graph import Graph, MapSource, build_graph_from_sources
 from pipeline.world.mapdata import ObjectEvent, Warp
 from pipeline.world.world import warps
-from tests.test_ice import DOOR, HNS, LEADER, STILL, Rink, board, make, ok, walk
+from tests.test_executor import mon
+from tests.test_ice import D, DOOR, HNS, LEADER, STILL, Rink, board, make, ok, walk
 from tests.test_retiled_ways import Tower, needs_rom
 from tests.test_travel import _door_sim, flat_world
 
@@ -375,3 +377,321 @@ def test_the_ice_gyms_legs_are_the_walks_plan_path_finds():
     doors = {(d.x, d.y) for d in warps(w)}
     assert all(a == b for t, a, b in agree if t not in doors) and {a for _, a, _ in agree} == {True, False}
     assert sl.walk(at, LEADER, False)[:2] == ("9.1", LEADER) and HNS.name in str(sim.ex.profile.rom_id)
+
+
+# -- whirlpools and waterfalls, and refusals that name what may open the way, on the ROM ------------------------------------------------
+
+SURF_HM, WATERFALL_HM, WHIRLPOOL_HM, CAN, CANNOT = 684, 688, 689, 7, 25     # Squirtle learns all three, Pikachu Surf alone
+
+
+class Pools(Tower):
+    """Tower with every object on the map, surfing as the game has it (on by Surf's prompt, off only onto elevation 3 it
+    does not match), a waterfall (its prompt facing north, or it carries him down), and the whirlpool script (0x08350A88):
+    with badge 7 an A press at a pool carries him 3 tiles the way he faces; `locked`: the field reads locked meanwhile."""
+
+    def __init__(self, key, pos, items=(SURF_HM, WHIRLPOOL_HM), species=CAN, badges=(4, 7), locked=False, surf=None, flags=()):
+        self.carry, self.rides, self.locked, self.clock, self.climbs = [], 0, locked, 0, 0
+        super().__init__(key, pos, flags)
+        self.surf = self.water(*pos) if surf is None else surf
+        self.s.badges, self.s.party = list(badges), [replace(mon(20), species=species)]
+        self.ex._is_surfing = lambda s: self.surf
+        self.items = items
+
+    def water(self, x, y):
+        return B.is_water(self.world.behavior(x, y))
+
+    def falls(self, x, y):
+        return self.world.on_map(x, y) and self.world.behavior(x, y) == B.MB_WATERFALL
+
+    def load(self, key, pos, retile=True):
+        super().load(key, pos, retile)
+        self.s.objects = _template_objs(self.s, self.world)
+
+    def step(self, key, tiles=1):
+        dx, dy = D[key.lower()]
+        to = (self.s.x + dx, self.s.y + dy)
+        if any((o.x, o.y) == to for o in self.s.objects):
+            return
+        if self.world.on_map(*to):
+            el = self.world.tile(*to)[2]
+            clash = el not in (0, 15) and self.s.elevation not in (0, el)
+            if clash and not (self.surf and el == 3) or not self.surf and self.water(*to):
+                return
+        was, on = self.maps[-1], self.s.elevation
+        super().step(key, tiles)
+        if (self.s.x, self.s.y) != to or self.maps[-1] != was:
+            self.surf = self.surf and self.maps[-1] == was
+            return
+        self.surf = self.surf and not clash
+        while self.surf and self.falls(self.s.x, self.s.y):
+            self.s.y += 1
+        el = self.world.tile(self.s.x, self.s.y)[2]
+        self.s.elevation = on if el == 15 else el
+
+    def press(self, seq):
+        k = seq[0]
+        if k.keys[0] != "A":
+            return super().press(seq)
+        dx, dy = D[self.s.facing]
+        ahead = (self.s.x + dx, self.s.y + dy)
+        if self.s.prompt_open:
+            self.s.mode, self.s.text, self.s.prompt_open = "overworld", "", False
+            while self.falls(*ahead):
+                ahead = (ahead[0], ahead[1] - 1)
+            self.climbs += self.surf
+            (self.s.x, self.s.y), self.s.elevation, self.surf = ahead, self.world.tile(*ahead)[2], True
+        elif not self.carry and 7 in self.s.badges and any(
+                self.ex._nav().obstacles.get(t.script) == "whirlpool" and (t.x, t.y) == ahead for t in self.world.map.objects):
+            self.carry, self.rides = [(dx, dy)] * 3, self.rides + 1
+            self.s.mode = "dialogue" if self.locked else "overworld"
+        elif self.surf and self.s.facing == "up" and self.falls(*ahead) and 8 in self.s.badges:
+            self.s.mode, self.s.text, self.s.prompt_open = "dialogue", "It's a large waterfall. Would you like to use WATERFALL?", True
+        elif self.water(*ahead) and not self.surf and self.s.elevation == 3:
+            self.s.mode, self.s.text, self.s.prompt_open = "dialogue", "Would you like to use SURF on it?", True
+        self.advance(k.hold + k.release)
+
+    def advance(self, n):
+        for _ in range(n if self.carry else 0):
+            self.clock += 1
+            if self.clock % 8 == 0 and self.carry:
+                dx, dy = self.carry.pop()
+                self.s.x, self.s.y = self.s.x + dx, self.s.y + dy
+                self.s.mode = "dialogue" if self.locked and self.carry else "overworld"
+        super().advance(n)
+
+    def go(self, *goal):
+        return self.ex.travel_to(list(goal), fight_trainers=True, confirm=True)
+
+
+@pytest.fixture
+def pools(monkeypatch):
+    import pipeline.state.bag as bag
+
+    def make_(*a, **kw):
+        sim = Pools(*a, **kw)
+        monkeypatch.setattr(bag, "read_bag", lambda c, p, i: {"TM/HM": [{"id": n} for n in sim.items]})
+        monkeypatch.setattr(bag, "pocket_flags", lambda p: {})
+        return sim
+    return make_
+
+
+@needs_rom
+@pytest.mark.parametrize("locked", [False, True])
+def test_the_dragons_den_whirlpool_is_crossed_there_and_back(pools, locked):
+    sim = pools("24.31", (15, 36), locked=locked)
+    for n, goal in enumerate(((16, 42), (15, 36)), 1):
+        r = sim.go(24, 31, *goal)
+        assert (r["status"], sim.s.x, sim.s.y, sim.rides) == ("done", *goal, n), r
+        assert [x.get("gate") for x in r["legs"]] == ["whirlpool", None]
+
+
+@needs_rom
+@pytest.mark.parametrize("sea, water", [((29, 65), (26, 65)), ((58, 74), (58, 77)), ((6, 40), (9, 40)), ((41, 45), (44, 45))])
+def test_each_whirl_islands_cave_is_reached_and_left_over_its_own_pool(pools, sea, water):
+    sim = pools("0.23", sea)
+    nav = sim.ex._nav()
+    (island,) = {e["to"] for e in nav.graph.edges if e["gate"] == "whirlpool" and e["at"] == list(sea)}
+    ashore = [e["to"] for e in nav.out[island] if e["gate"] is None]
+    door = next(e for n in ashore for e in nav.out[n] if e["kind"] == "warp")
+    r = sim.go(0, 23, *water)
+    assert (r["status"], sim.s.x, sim.s.y, sim.rides) == ("done", *water, 1), r
+    r = sim.go(0, 23, *door["at"])                              # onto the cave's door
+    assert r["status"] == "done" and sim.maps == ["0.23", door["to"].split(":")[0]] and sim.rides == 1, r
+    r = sim.go(0, 23, *sea)
+    assert (r["status"], sim.s.x, sim.s.y, sim.rides) == ("done", *sea, 2), r
+
+
+@needs_rom
+@pytest.mark.parametrize("kw, why", [
+    ({"badges": (4,)}, "Whirlpool needs badge 7")])
+def test_a_whirlpool_short_of_one_thing_is_closed_naming_it_with_nothing_pressed(pools, kw, why):
+    sim = pools("24.31", (15, 36), **kw)
+    r = sim.go(24, 31, 16, 42)
+    assert (r["status"], r["reason"], sim.presses, sim.rides) == ("failed", "no_path", [], 0), r
+    (c,) = r["closed"]
+    assert c["gate"] == "whirlpool" and why in c["why"]
+
+
+@needs_rom
+def test_every_whirlpool_lands_three_tiles_on_as_its_script_moves_him():
+    edges = [e for e in Tower("24.31", (15, 36)).ex._nav().graph.edges if e["gate"] == "whirlpool"]
+    assert len(edges) == 10 and {(e["from"], e["to"]) for e in edges} == {(e["to"], e["from"]) for e in edges}
+    assert all(abs(e["land"][0] - e["at"][0]) + abs(e["land"][1] - e["at"][1]) == 3 for e in edges)
+
+
+def refusal(key, pos, goal, var=None):
+    sim = Tower(key, pos)
+    sim.s.objects = _template_objs(sim.s, sim.world)
+    if var is not None:                                         # 0x4057: which of the gym's bridges are out
+        sim.s.vars = bytes(2 * 0x57) + bytes([var, 0]) + bytes(0x100)
+    r = sim.ex.walk_to(*goal, fight_trainers=True)
+    assert r["status"] == "failed" and sim.presses == [], r
+    return sim, r["hint"]
+
+
+@needs_rom
+@pytest.mark.parametrize("pos, var, goal, tile", [((20, 57), 0, (18, 41), (20, 55)), ((20, 46), 1, (25, 38), (19, 41)),
+                                                  ((28, 34), 2, (20, 18), (25, 28)), ((13, 25), 3, (20, 10), (19, 16))])
+def test_the_dragon_gyms_refusal_names_the_tile_that_puts_the_next_bridge_and_a_walk_gets_there(pos, var, goal, tile):
+    sim, hint = refusal("10.2", pos, goal, var)
+    assert f"a step trigger at {tile}".replace(" ", "") in hint.replace(" ", "") and f"walk_to{tile} gets there" in hint, hint
+    r = sim.ex.walk_to(*tile, fight_trainers=True, onto_trigger=True)
+    assert (sim.s.x, sim.s.y) == tile, r
+
+
+@needs_rom
+@pytest.mark.parametrize("pos, var", [((20, 57), 1), ((20, 57), None), ((20, 46), 0)])
+def test_a_bridge_trigger_that_is_spent_unread_or_out_of_reach_is_not_named(pos, var):
+    assert "step trigger" not in refusal("10.2", pos, (25, 38), var)[1]
+
+
+@needs_rom
+def test_walls_not_ice_are_named_for_a_closed_in_tile_and_ice_where_only_slides_fail():
+    hint = refusal("24.28", (12, 20), (24, 13))[1]
+    assert "walls close the floor around (24, 13)" in hint and "on ice you slide" not in hint
+    sim = Rink(["#####", "#.ii#", "#####"], (1, 1), "right")
+    hint = make(sim).walk_to(2, 1)["hint"]
+    assert "on ice you slide on" in hint and "walls close" not in hint
+
+
+@needs_rom
+def test_what_stands_on_a_walled_in_tile_is_not_said_to_be_reached_from_there():
+    assert "stand on" not in refusal("24.28", (12, 20), (24, 12))[1]
+
+
+ALL_HMS = {"items": (SURF_HM, WATERFALL_HM, WHIRLPOOL_HM), "badges": range(1, 9)}
+WALLED_UP = pytest.mark.xfail(strict=True, reason="the foam below 24.34's falls is at elevation 3, graphed as land: no way back up")
+
+
+@needs_rom
+@pytest.mark.parametrize("key, top, foot", [
+    ("0.29", (50, 30), (50, 34)), ("0.29", (76, 30), (76, 35)), ("24.19", (33, 17), (33, 28)), ("24.38", (24, 17), (24, 28)),
+    ("24.38", (39, 33), (39, 48)), ("24.51", (58, 11), (58, 17)), ("24.51", (29, 11), (29, 18)), ("24.73", (11, 14), (11, 17)),
+    ("24.73", (19, 37), (19, 40)), ("30.45", (34, 63), (34, 67)),
+    pytest.param("24.34", (20, 1), (20, 3), marks=WALLED_UP), pytest.param("24.34", (63, 1), (63, 3), marks=WALLED_UP)])
+def test_each_waterfall_is_ridden_down_and_climbed_still_surfing(pools, key, top, foot):
+    sim = pools(key, top, surf=True, **ALL_HMS)
+    if sim.s.elevation == 15:
+        sim.s.elevation = 1                                     # a surfer under a bridge
+    for goal, climbs in ((foot, 0), (top, 1)):
+        r = sim.go(*map(int, key.split(".")), *goal)
+        assert (r["status"], sim.s.x, sim.s.y, sim.surf, sim.climbs) == ("done", *goal, True, climbs), r
+
+
+@needs_rom
+@pytest.mark.parametrize("kw, why", [
+    ({"badges": range(1, 8)}, "Waterfall needs badge 8"), ({"items": (SURF_HM,)}, "Waterfall needs its HM in the bag"),
+    ({"species": CANNOT}, "Waterfall needs a party member that can learn it")])
+def test_a_waterfall_short_of_one_thing_is_closed_up_and_open_down(pools, kw, why):
+    sim = pools("24.51", (58, 17), surf=True, **{**ALL_HMS, **kw})
+    r = sim.go(24, 51, 58, 11)
+    assert (r["reason"], sim.presses) == ("no_path", []) and any(why in c["why"] for c in r["closed"]), r
+    sim = pools("24.51", (58, 11), surf=True, **{**ALL_HMS, **kw})
+    assert sim.go(24, 51, 58, 17)["status"] == "done" and sim.climbs == 0
+
+
+@needs_rom
+def test_from_the_foam_he_walks_ashore_beside_it_and_a_walker_does_not_step_onto_it(pools):
+    sim = pools("24.38", (24, 28), surf=True, **ALL_HMS)
+    r = sim.go(24, 38, 22, 28)
+    assert (r["status"], sim.s.x, sim.s.y, sim.surf) == ("done", 22, 28, False), r
+    assert sim.ex.walk_to(24, 28)["status"] == "failed" and not sim.surf
+
+
+class Road(Pools):
+    """Pools over map edges (the grid's border holds the next map's tiles, as in memory) and ledges."""
+
+    def load(self, key, pos, retile=True):
+        super().load(key, pos, retile)
+        w = self.world
+        w.connection_sides = {c.direction for c in w.map.connections}
+        for c in w.map.connections:
+            d = self.ex._map_world(f"{c.group}.{c.num}")
+            for i in range(-MAP_OFFSET, max(w.width, w.height) + MAP_OFFSET):
+                for k in range(MAP_OFFSET):
+                    j = i - c.offset
+                    (x, y), at = {"north": ((i, -1 - k), (j, d.height - 1 - k)), "south": ((i, w.height + k), (j, k)),
+                                  "west": ((-1 - k, i), (d.width - 1 - k, j)), "east": ((w.width + k, i), (k, j))}[c.direction]
+                    if w.in_bounds(x, y) and d.on_map(*at):
+                        w.grid[(y + MAP_OFFSET) * w.grid_width + x + MAP_OFFSET] = \
+                            d.grid[(at[1] + MAP_OFFSET) * d.grid_width + at[0] + MAP_OFFSET]
+
+    def step(self, key, tiles=1):
+        side = {"Up": "north", "Down": "south", "Left": "west", "Right": "east"}[key]
+        dx, dy = D[key.lower()]
+        x, y = self.s.x + dx, self.s.y + dy
+        if self.world.on_map(x, y):
+            if B.jump_dir(self.world.behavior(x, y)) != side:
+                return super().step(key, tiles)
+            self.s.x, self.s.y = x + dx, y + dy
+            return None
+        for c in self.world.map.connections:
+            to = f"{c.group}.{c.num}"
+            d = self.ex._map_world(to)
+            at = {"north": (x - c.offset, d.height - 1), "south": (x - c.offset, 0),
+                  "west": (d.width - 1, y - c.offset), "east": (0, y - c.offset)}[side]
+            if c.direction == side and d.on_map(*at) and not d.tile(*at)[1]:
+                on = self.s.elevation
+                self.maps.append(to)
+                self.load(to, at)
+                self.s.elevation = on if d.tile(*at)[2] == 15 else d.tile(*at)[2]
+                return None
+
+
+@pytest.fixture
+def road(pools, monkeypatch):
+    def make_(*a, var=(), **kw):
+        monkeypatch.setitem(globals(), "Pools", Road)
+        sim = pools(*a, flags=range(0x500, 0x860), **{**ALL_HMS, **kw})            # every trainer beaten
+        sim.s.vars = b"".join(dict(var).get(0x4000 + i, 0).to_bytes(2, "little") for i in range(256))
+        return sim
+    return make_
+
+
+PASSED = {0x4062: 8, 0x4081: 1, 0x4082: 2}                      # the legend settled, the warden's call heard, the guard passed
+
+
+@needs_rom
+@pytest.mark.parametrize("key, pos", [("0.0", (8, 14)), ("0.10", (20, 30))])
+def test_the_road_to_victory_road_goes_over_the_map_edges_and_up_tohjo_falls(road, key, pos):
+    sim = road(key, pos, var=PASSED)
+    r = sim.go(24, 53)
+    assert r["status"] == "done" and sim.climbs == 1, r
+    assert sim.maps[-8:] == ["0.0", "0.69", "24.51", "0.69", "0.67", "0.68", "22.22", "24.53"]
+
+
+def shove(sim, frm, to):
+    o = next(o for o in sim.s.objects if (o.x, o.y) == frm)
+    o.x, o.y = to
+
+
+@needs_rom
+def test_victory_road_is_walked_once_its_two_boulders_are_pushed(road):
+    sim = road("24.53", (28, 43), var=PASSED)
+    r = sim.go(24, 54)
+    assert r["reason"] == "no_path" and [(c["map"], c["at"]) for c in r["closed"]] == [("24.53", [28, 43])], r
+    shove(sim, (28, 42), (28, 41))
+    assert sim.go(24, 54)["status"] == "done"
+    sim = road("24.54", (48, 11), var=PASSED)
+    shove(sim, (48, 12), (47, 12))
+    r = sim.go(0, 63)
+    assert (r["status"], sim.maps) == ("done", ["24.54", "24.55", "24.54", "24.55", "0.63"]), r
+
+
+@needs_rom
+def test_the_boulder_named_on_the_way_to_indigo_is_the_one_that_opens_it(road):
+    r = road("24.54", (7, 15), var=PASSED).go(0, 63)
+    assert [c["at"] for c in r["closed"]] == [[49, 12]]
+
+
+@needs_rom
+def test_the_guard_of_victory_road_is_named_with_what_he_asks(road):
+    r = road("22.22", (11, 18), var={0x4062: 3, 0x4082: 1}).go(24, 53)
+    (t,) = [t for leg in r["legs"] for t in leg.get("triggers_on_path", ())]
+    assert t["at"] == [11, 14] and "0x4062 is below 8 or while flag 2183 is not set" in t["what"]
+
+
+@needs_rom
+def test_the_wardens_call_on_route_27_is_no_trainer_battle(road):
+    r = road("0.69", (45, 21), var={0x4082: 1}).ex.travel_to([0, 67])
+    assert r["reason"] != "trainer_ahead", r["hint"]

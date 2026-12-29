@@ -7,14 +7,15 @@ in `runs/<run-id>/discovery_queue.jsonl` when the actor knows a run directory.
 
 `nuz discover <rom> --only conditions` (`step_conditions`) later runs `resolve_pairs` over the queued pairs
 and records a symbol when exactly one candidate fits: an aligned word in which the one bit the text
-implies flipped on and nothing else in that word changed. Per-battler arrays (`gStatuses3`) are
+implies flipped on and nothing else in that word changed (Leech Seed: but for the seeder's battler id, COMPANIONS), that
+overlaps no symbol the profile knows, and that a second pair backs. Per-battler arrays (`gStatuses3`) are
 checked at base + 4 * battler (you = 0, foe = 1), so the candidate array is the same for every pair.
 `gBattleWeather` is found from weather start lines ("It started to rain!"): the one u16 that took exactly one
 bit of that weather (`mechanics.weather_bits`). Timers and counters (`gDisableStructs`, `gSideTimers`,
 `gFieldTimers`) need value pairs that a text line does not pin down; they stay pending.
 
 The bit values are priors copied from the expansion header at tag expansion/1.9.3 (not verified against
-this ROM unless the profile says so): a wrong prior gives no unique candidate and the item stays pending, never a wrong symbol.
+this ROM unless the profile says so): a wrong prior gives no unique candidate and the item stays pending.
 """
 
 from __future__ import annotations
@@ -37,6 +38,9 @@ STATUS3_PRIORS = {
     "miracle_eye": 1 << 25, "magnet_rise": 1 << 26, "heal_block": 1 << 27, "aqua_ring": 1 << 28,
     "laser_focus": 1 << 29,
 }
+# bits the engine sets in the same word with an item's own: bits 0-1 hold the battler that gets the seeded one's HP
+# (1.9.3 and pret STATUS3_LEECHSEED_BATTLER), so a seed from battler 1 writes 5, not 4
+COMPANIONS = {"leech_seed": 0b11}
 # SIDE_STATUS_* bits of gSideStatuses[side] (u16 or u32 per side) for the hazards the text announces; same header, line 229.
 SIDE_PRIORS = {"spikes": 1 << 4}
 # STATUS_FIELD_* bits of gFieldStatuses (one u32); same header, lines 255-266.
@@ -107,14 +111,14 @@ class DiscoveryQueue:
 
 
 def _flips(pair: dict, mask: int, size: int) -> list[int]:
-    """Absolute addresses of aligned `size`-byte words where exactly `mask` flipped on."""
+    """Absolute addresses of aligned `size`-byte words where exactly `mask` flipped on (COMPANIONS may change with it)."""
     before, after = bytes.fromhex(pair["before"]), bytes.fromhex(pair["after"])
     n = min(len(before), len(after)) // size
     fmt = {2: "H", 4: "I"}[size]
     b = struct.unpack_from(f"<{n}{fmt}", before)
     a = struct.unpack_from(f"<{n}{fmt}", after)
-    m = mask & ((1 << (8 * size)) - 1)
-    return [pair["base"] + i * size for i in range(n) if a[i] ^ b[i] == m and a[i] & m]
+    m, free = mask & ((1 << (8 * size)) - 1), COMPANIONS.get(pair["item"], 0)
+    return [pair["base"] + i * size for i in range(n) if (a[i] ^ b[i]) & ~free == m and a[i] & m]
 
 
 def _array_candidates(pairs: list[dict], priors: dict, sizes: tuple, per: str) -> tuple[set, str | None]:
@@ -128,6 +132,18 @@ def _array_candidates(pairs: list[dict], priors: dict, sizes: tuple, per: str) -
                 found.add((addr - idx * size, size))
         common = found if common is None else common & found
     return common or set(), None
+
+
+def _overlaps(profile, sym: str, addr: int, size: int) -> bool:
+    """True when another symbol of the profile holds one of these bytes."""
+    return any(s != sym and x.addr < addr + size and addr < x.addr + (x.size or 1)
+               for s, x in (getattr(profile, "symbols", None) or {}).items())
+
+
+def _unchanged(p: dict, addr: int, size: int) -> bool:
+    """True when the pair's window holds these bytes and they are the same before and after."""
+    i, before, after = addr - p["base"], bytes.fromhex(p["before"]), bytes.fromhex(p["after"])
+    return 0 <= i and i + size <= min(len(before), len(after)) and before[i:i + size] == after[i:i + size]
 
 
 def _u16s(p: dict) -> tuple[tuple, tuple]:
@@ -196,11 +212,16 @@ def resolve_pairs(pairs: list[dict], profile=None) -> dict:
             out["pending"][sym] = "no queued pair for it yet (play a battle that shows its start text)"
             continue
         cands, _ = _array_candidates(mine, priors, sizes, per)
-        if len(cands) == 1:
-            addr, size = next(iter(cands))
+        cands = {(a, s) for a, s in cands if not _overlaps(profile, sym, a, total or 2 * s)}
+        addr, size = next(iter(cands)) if len(cands) == 1 else (0, 0)
+        calm = sum(_unchanged(p, addr, total or 2 * size) for p in pairs if p["item"] not in priors) if size else 0
+        if size and (len(mine) > 1 or calm):
             out[sym] = {"addr": addr, "size": total or 2 * size,
                         "evidence": [f"{len(mine)} queued pair(s): exactly bit(s) "
-                                     f"{sorted({p['item'] for p in mine})} flipped on at the implied index"]}
+                                     f"{sorted({p['item'] for p in mine})} flipped on at the implied index; "
+                                     f"unchanged in {calm} other pair(s)"]}
+        elif size:           # a counter passes through a lone bit too often (Seaglass's gPauseCounterBattle did)
+            out["pending"][sym] = f"0x{addr:08X} fits one pair only; needs another pair that agrees or leaves it unchanged"
         else:
             out["pending"][sym] = (f"{len(cands)} candidates from {len(mine)} pair(s)"
                                    + (f": {', '.join(f'0x{a:08X}/{s}' for a, s in sorted(cands)[:4])}" if cands else ""))

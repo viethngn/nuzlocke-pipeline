@@ -261,7 +261,7 @@ def test_ram_traps_read_memory_over_text_or_say_unknown():
     a.profile.symbols["gStatuses3"] = Symbol(0x100, 16, ["t"])
     a.profile.symbols["gFieldStatuses"] = Symbol(0x200, 4, ["t"])
     a._ram_traps(st)
-    assert st.player.volatile == {"ingrain": True, "sky_dropped": False} and st.field == {"fairy_lock": True}
+    assert {k for k, v in st.player.volatile.items() if v} == {"ingrain"} and st.player.volatile["sky_dropped"] is False and st.field == {"fairy_lock": True}
     del a.profile.symbols["gStatuses3"], a.profile.symbols["gFieldStatuses"]
     st = NS(player=NS(volatile={}), field={})
     a._ram_traps(st)
@@ -2032,3 +2032,16 @@ def test_an_unread_effectiveness_is_inferred_from_the_roms_type_chart(name, type
     t.feed("HOTWINGS used Ember!", {**s, foe: {**s[foe], "hp": 15}})
     (h,) = t.take_hits()
     assert (h["damage"], h["effectiveness"], "effectiveness" in h["unknown"]) == (6, want, marked)
+
+
+@pytest.mark.parametrize("action", [{"advance": True}, {"move": 0}])
+def test_a_dialogue_on_the_field_is_shown_not_an_older_battles_text(action):
+    old = "Wild ZUBAT fainted!"
+    n = {"talk": {"cb2": "over", "text": old, "gmode": "dialogue", "gtext": "Hey! I'm looking for MANKEY!"}}
+    f, a = mk(n, start="talk")
+    r = a.battle_turn(action)
+    assert (r["status"], r["reason"]) == ("failed", "not_my_turn") and f.presses == []
+    assert "advance_dialog" in r["hint"] and old not in str(r) and "looking for MANKEY" in str(r)
+    f, a = mk({"walk": {"cb2": "over", "text": old, "gmode": "overworld"}}, start="walk")     # no dialogue: no text either
+    r = a.battle_turn(action)
+    assert r["reason"] == "not_my_turn" and "advance_dialog" not in r["hint"] and old not in str(r) and f.presses == []

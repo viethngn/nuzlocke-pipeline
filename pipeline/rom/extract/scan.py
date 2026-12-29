@@ -12,7 +12,7 @@ from collections import Counter
 
 from pipeline.rom.extract.items import is_tm, tm_moves
 from pipeline.rom.extract.script import (
-    Cmd, FLOW_STOP, cmds_for, createmon_extra_len, tb_trainers, untag, decode_at, find_std_scripts, load_cmds, walk,  # noqa: F401
+    Cmd, FLOW_STOP, cmds_for, tb_trainers, untag, decode_at, find_std_scripts, load_cmds, walk,  # noqa: F401
 )
 from pipeline.rom.tables import _addr
 from pipeline.world.rom_image import ROM_BASE, RomError, RomImage
@@ -29,7 +29,7 @@ BG_X, BG_Y, BG_KIND, BG_UNION = 0, 2, 5, 8
 BG_SCRIPT_KINDS = {0, 1, 2, 3, 4}
 BG_HIDDEN_ITEM = 7
 BG_SECRET_BASE = 8
-FLAG_HIDDEN_ITEMS_START = 0x1F4                 # PRIOR: 1.9.3 include/constants/flags.h, not anchored in the ROM
+FLAG_HIDDEN_ITEMS_START = 0x1F4                 # PRIOR: 1.9.3 include/constants/flags.h; a hack may move it (hidden_flags_start)
 BADGE01_AFTER_SYSTEM = 0x7                      # FLAG_BADGE01_GET = SYSTEM_FLAGS + 0x7 (1.9.3 flags.h): only without badge_flags
 EGG_HATCH_LEVEL = 5                              # pret include/constants/daycare.h:17: an Egg hatches at level 5
 STARTER_LEVEL = 5                               # PRIOR: CB2_GiveStarter's ScriptGiveMon(species, 5, ...); live: Mudkip Lv5
@@ -69,16 +69,74 @@ def flag_bases(profile) -> dict:
         or load_reference("BPEE_vanilla").mechanics["flag_bases"]
 
 
-def prove_trainer_flags(rom, tables, base: int, badges: list[int]) -> str | None:
-    """Evidence that this ROM's code adds `base` to a trainer id before FlagGet (battle_setup.c HasTrainerBeenFought:
-    movs rK, #m; lsls rK, rK, #n; mov ip, rK; add r0, ip; the u16 cast; bl FlagGet), or None. FlagGet is what the
-    field moves' unlock checks call with a badge flag."""
+def _flag_get(rom, tables, badges: list[int]) -> int | None:
+    """FlagGet: what the field moves' unlock checks call with a badge flag; None when they do not agree on one."""
     from pipeline.rom.extract.items import _r0_calls
     from pipeline.rom.field_moves import field_move_table
     gets = {t for fn, _ in field_move_table(rom, tables)[1] for r0, t in _r0_calls(rom, fn) if r0 in badges}
-    if len(gets) != 1:
+    return gets.pop() if len(gets) == 1 else None
+
+
+def hidden_flags_start(rom, get: int) -> tuple[int, list[int]] | None:
+    """(FLAG_HIDDEN_ITEMS_START, code addresses) of a 1.15 ROM: what its code adds to a hidden item's id (the 13-bit field
+    at bit 11 of the bg event's word: lsls #8, lsrs #19) before it calls FlagGet ``get``. None when no code does, or the
+    places disagree."""
+    data = rom.bytes_at(ROM_BASE, len(rom))
+    half = lambda o: struct.unpack_from("<H", data, o)[0]       # noqa: E731
+    found: dict[int, list[int]] = {}
+    for m in re.finditer(rb"[\xC0-\xFF]\x0C", data):             # lsrs rD, rS, #19
+        o = m.start()
+        if o % 2 or o < 8 or o + 44 > len(data) \
+                or not any(half(o - 2 * k) & 0xFFC7 == 0x0200 | half(o) >> 3 & 7 for k in range(1, 5)):
+            continue
+        # register -> (1 when it holds the id, constant added to it)
+        regs: dict[int, tuple[int, int]] = {half(o) & 7: (1, 0)}
+        for p in range(o + 2, o + 40, 2):
+            h = half(p)
+            rd, rs, imm, r8 = h & 7, h >> 3 & 7, h >> 6 & 31, h >> 8 & 7
+            if h >> 11 == 0b11110:                              # bl
+                off = (h & 0x7FF) << 12 | (half(p + 2) & 0x7FF) << 1
+                if ROM_BASE + p + 4 + off - (0x800000 if off & 0x400000 else 0) == get and regs.get(0, (0,))[0] == 1:
+                    found.setdefault(regs[0][1], []).append(ROM_BASE + o)
+                break
+            if h >> 11 == 4:                                    # movs rD, #imm
+                regs[r8] = (0, h & 0xFF)
+            elif h >> 11 == 6:                                  # adds rD, #imm
+                if r8 in regs:
+                    regs[r8] = (regs[r8][0], regs[r8][1] + (h & 0xFF))
+            elif h >> 11 == 9:                                  # ldr rD, [pc, #]
+                at = (p + 4 & ~3) + 4 * (h & 0xFF)
+                regs[r8] = (0, struct.unpack_from("<I", data, at)[0]) if at + 4 <= len(data) else (0, 0)
+            elif h >> 11 in (0, 1):                             # lsls / lsrs: a constant's shift, or the u16 cast's
+                was = regs.pop(rs, None) if rd == rs else regs.get(rs)
+                regs.pop(rd, None)
+                if was and (was[0] == 0 and h >> 11 == 0):
+                    regs[rd] = (0, was[1] << imm)
+                elif was and imm == 16:
+                    regs[rd] = was
+            elif h >> 9 == 0b0001100 or h >> 8 == 0x44:         # adds rD, rS, rN / add rD, rS (high registers)
+                lo = h >> 9 == 0b0001100
+                rd, one, two = (rd, rs, imm & 7) if lo else (rd | h >> 4 & 8, rd | h >> 4 & 8, h >> 3 & 15)
+                x, y = regs.get(one), regs.get(two)
+                regs.pop(rd, None)
+                if x and y and x[0] + y[0] == 1:
+                    regs[rd] = (1, x[1] + y[1])
+            elif h >> 8 == 0x46:                                # mov rD, rS (high registers)
+                was = regs.get(h >> 3 & 15)
+                regs.pop(rd | h >> 4 & 8, None)
+                if was:
+                    regs[rd | h >> 4 & 8] = was
+            elif h >> 13 == 3 and h >> 11 & 1 or h >> 11 == 17:  # ldr / ldrb / ldrh rD, [..]
+                regs.pop(rd, None)
+    return next(iter(found.items())) if len(found) == 1 else None
+
+
+def prove_trainer_flags(rom, tables, base: int, badges: list[int]) -> str | None:
+    """Evidence that this ROM's code adds `base` to a trainer id before FlagGet (battle_setup.c HasTrainerBeenFought:
+    movs rK, #m; lsls rK, rK, #n; mov ip, rK; add r0, ip; the u16 cast; bl FlagGet), or None."""
+    get, sites = _flag_get(rom, tables, badges), []
+    if get is None:
         return None
-    (get,), sites = gets, []
     data = rom.bytes_at(ROM_BASE, len(rom))
     for m in re.finditer(rb"\x60\x44\x00\x04\x00\x0c", data):       # add r0, ip; lsls r0, #16; lsrs r0, #16
         o = m.start()
@@ -120,6 +178,22 @@ def find_createmon_native(rom: RomImage) -> dict | None:
     return {"addr": addr, "count": n,
             "evidence": [f"callnative {addr:#010x} followed by inline side=0 slot=6 in {n} places "
                          f"(next most common: {rest[0][1] if rest else 0})"]}
+
+
+SPEAKER_CALL_RE = re.compile(rb"\x23(....)...[\x08\x09]\xdf...[\x08\x09]\x66", re.S)
+
+
+def find_speakername_native(rom: RomImage) -> dict | None:
+    """1.15.2 ScrCmd_setspeakername, by a scripted phone call: `callnative X; .4byte name; pokenavcall text;
+    waitmessage`. X's operand read as commands gives battles and jumps the script does not have."""
+    data = rom.bytes_at(ROM_BASE, len(rom))
+    cnt = Counter(p for m in SPEAKER_CALL_RE.finditer(data)
+                  if (p := untag(struct.unpack("<I", m.group(1))[0])) & 1 and rom.contains(p - 1))
+    if len(cnt) != 1 or (n := cnt.total()) < 2:
+        return None
+    addr = next(iter(cnt))
+    return {"addr": addr, "count": n,
+            "evidence": [f"callnative {addr:#010x}, a pointer, then pokenavcall and waitmessage in {n} places"]}
 
 
 OBJ_ITEM_NATIVE_RE = re.compile(rb"\x23(....)\x1a\x00\x80\x0d\x80\x1a\x01\x80\x09\x80\x09\x01", re.S)
@@ -287,7 +361,6 @@ class Scanner:
         self.std = _addr(std["addr"]) if std else None
         cm = rt.get("createmon_native")
         cm_addr = _addr(cm["addr"]) if cm else None
-        self.native_extra = {cm_addr: createmon_extra_len} if cm_addr else {}
         self.createmon = cm_addr
         on = rt.get("object_item_native")
         self.obj_item_native = _addr(on["addr"]) if on else None
@@ -302,6 +375,10 @@ class Scanner:
         self.pokemon_get = flag_bases(ctx.profile)["system_flags"]   # FLAG_SYS_POKEMON_GET: set before ChooseStarter
         self.trainers = {t["id"]: t for t in ctx.data.get("trainers", [])}
         self.tm = tm_moves(ctx.rom, ctx.tables) if "items" in rt else {}
+        self.hidden_start, self.hidden_code = FLAG_HIDDEN_ITEMS_START, []
+        from pipeline.rom.tables import from_layout
+        if from_layout(ctx.profile) and (get := _flag_get(self.rom, ctx.tables, list(self.badge_of))) is not None:
+            self.hidden_start, self.hidden_code = hidden_flags_start(self.rom, get) or (self.hidden_start, [])
         self.events: list[dict] = []
         self.trainer_maps: dict[int, list[str]] = {}
         self.unknown_ops: dict[int, list] = {}      # op -> [addrs set, example (map, addr)]
@@ -359,7 +436,7 @@ class Scanner:
 
     # -- scripts ------------------------------------------------------------------------
     def _walk(self, m, entry: int):
-        res = walk(self.rom, entry, self.cmds, self.std, self.native_extra or None)
+        res = walk(self.rom, entry, self.cmds, self.std)
         mapid = f"{m.group}.{m.num}"
         for addr, op in res.unknown:
             self.unknown_ops.setdefault(op, [set(), (mapid, addr)])[0].add(addr)
@@ -768,7 +845,8 @@ class Scanner:
                         item, hid = v & 0x7FF, v >> 11 & 0x1FFF
                     org = self._origin(i, "bg", 0, x=x, y=y)
                     self._emit(m, org, "hidden_item", (i,), hidden_item_id=hid,
-                               flag=FLAG_HIDDEN_ITEMS_START + hid, flag_basis="prior", **self._item(item))
+                               flag=self.hidden_start + hid, flag_basis="rom" if self.hidden_code else "prior",
+                               **self._item(item))
                 elif kind != BG_SECRET_BASE:
                     self._unres(f"{m.group}.{m.num}", a, f"bg event kind {kind}")
 
@@ -809,11 +887,27 @@ def scan(ctx) -> list[dict]:
             sc.scan_map(m)
         except Exception as e:
             sc.errors.append((f"{m.group}.{m.num}", f"{type(e).__name__}: {e}"))
+    _obstacle_items(ctx, sc.events)
     for t in ctx.data.get("trainers", []):
         t["maps"] = sc.trainer_maps.get(t["id"], [])
     ctx.data["script_events"] = sc.events
     ctx.data["_scan"] = sc
     return sc.events
+
+
+def _obstacle_items(ctx, events: list[dict]) -> None:
+    """What a field-move obstacle's script (a rock for Rock Smash) hands out is no gift of an NPC: `obstacle_item`, with
+    the `obstacle`; `choice` when it is one of several."""
+    from pipeline.world.graph import obstacle_script_map
+
+    gifts = [e for e in events if e["type"] == "gift_item" and e["source"] == "object"]
+    if not gifts or not {"items", "moves"} <= set(ctx.profile.rom_tables):
+        return
+    found, _ = obstacle_script_map(ctx.rom, ctx.profile, Counter({int(e["script"], 16): 2 for e in gifts}))
+    several = {s for s in found if len({e["item"] for e in gifts if int(e["script"], 16) == s}) > 1}
+    for e in gifts:
+        if (s := int(e["script"], 16)) in found:
+            e.update(type="obstacle_item", obstacle=found[s], **({"choice": True} if s in several else {}))
 
 
 def static_missing(rom: RomImage, cmds: dict, reached: set[int], n_species: int) -> list[tuple[int, int, int]]:
@@ -862,7 +956,10 @@ def step_scripts(ctx) -> None:
         r.note("pokemart NULL: stock by badge count, " + ", ".join(f"{a:#010x}" for a, _ in sc._badge_marts)
                + (" (which one the game uses is not read; not listed, as not every table sells them: "
                   + ", ".join(str(sc._name("item", i)) for i in sorted(some)) + ")" if some else ""))
-    if counts.get("hidden_item"):
+    if sc.hidden_code:
+        r.note(f"hidden_item flags: the ROM's code adds {sc.hidden_start:#x} to the bg event's id before FlagGet at "
+               + ", ".join(f"{a:#010x}" for a in sc.hidden_code))
+    elif counts.get("hidden_item"):
         r.note(f"hidden_item flags are FLAG_HIDDEN_ITEMS_START ({FLAG_HIDDEN_ITEMS_START:#x}, a 1.9.3 prior, not anchored "
                "in this ROM) + the bg event's id: marked flag_basis \"prior\"")
     st = sc.starter

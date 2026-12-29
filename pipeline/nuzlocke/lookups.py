@@ -1084,11 +1084,12 @@ def find_item(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
     it = ex.items[iid]
     out: dict = {"id": iid, "name": it["name"], "price": it.get("price"), "shops": [], "item_balls": [],
                  "hidden": [], "gifts": []}
-    dst = {"shop": "shops", "item_ball": "item_balls", "hidden_item": "hidden", "gift_item": "gifts"}
+    dst = {"shop": "shops", "item_ball": "item_balls", "hidden_item": "hidden", "gift_item": "gifts",
+           "obstacle_item": "obstacles"}
     mn = _map_names(ex)
     for s in it.get("sources") or []:
         row = {k: s.get(k) for k in ("area_id", "map_name", "x", "y", "segment", "flag", "condition", "badge", "badges_needed",
-                                 "quantity")
+                                 "quantity", "obstacle", "one_of_several")
                if s.get(k) is not None}
         if mn.get(s.get("map")):        # the name travel_to takes ("Rustboro City: Mart"), not only the town's
             row["map_name"] = mn[s["map"]]
@@ -1099,10 +1100,11 @@ def find_item(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
                 row["taken"] = bool(flag_set(s["flag"]))
             except Exception:  # noqa: BLE001 - flags unreadable: leave it out
                 pass
-        out[dst.get(s.get("type"), "gifts")].append(row)
-    for k in ("shops", "item_balls", "hidden", "gifts"):
+        out.setdefault(dst.get(s.get("type"), "gifts"), []).append(row)
+    kinds = [k for k in dst.values() if k in out]
+    for k in kinds:
         out[k] = _label(ex, out[k], "area_id")
-    if not any(out[k] for k in ("shops", "item_balls", "hidden", "gifts")):
+    if not any(out[k] for k in kinds):
         out["note"] = "no known source in the ROM data"
     if bag is not None:
         out["in_bag"] = _in_bag(bag, it["name"])
@@ -1353,6 +1355,9 @@ def _mon_view(ex, mon, ledger, rules, cap, state, tables, detail: bool = True) -
     standing: dict = {}
     if ledger is not None:
         standing["dead"] = ledger.key(mon) in ledger.dead
+        # as engine._is_dead: 0 HP counts as dead, unread HP (None) and an Egg do not
+        if not standing["dead"] and mon.hp is not None and mon.hp <= 0 and not mon.is_egg:
+            standing.update(dead=True, dead_note="at 0 HP, so it counts as dead; the run's log holds no death for it")
         got = ledger.party_mons.get(ledger.key(mon))
         if got:
             area = got.get("area_key")

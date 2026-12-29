@@ -12,7 +12,7 @@ from pipeline.battle.catch import NO_EFFECT
 from pipeline.battle.field_screen import CHOOSING, FieldScreen, read_field_screen
 from pipeline.battle.orders import Order, _check_slot, acting_battlers, check_orders, parse_orders, switch_refusal
 from pipeline.battle.mechanics import rules_for
-from pipeline.battle.preview_doubles import doubles_preview
+from pipeline.battle.preview_doubles import doubles_preview, seat_trap
 from pipeline.battle.screen import flat, prompt_kind
 from pipeline.battle.seats import (BATTLER, POSITIONS, can_back_out, move_target, partner_slots, screen_for,
                                    target_battler, you_battlers)
@@ -42,7 +42,10 @@ class DoublesMixin:
     _replaced: dict = {}   # pos -> personality chosen at a forced replacement not yet in gBattleMons (reassigned only)
 
     def _field(self) -> FieldState | None:
-        return self._tracked(read_field(self.client, self.profile, self.tables, was_in_battle=True))
+        fs = self._tracked(read_field(self.client, self.profile, self.tables, was_in_battle=True))
+        if fs is not None:
+            self._ram_traps(fs)
+        return fs
 
     def _fscreen(self) -> FieldScreen:
         f = read_field_screen(self.client, self.profile)
@@ -441,12 +444,15 @@ class DoublesMixin:
         return {i for i, m in enumerate(party) if m is not None and led is not None and led.key(m) in led.dead}
 
     def _refused_orders(self, orders: list, fs: FieldState) -> tuple[list[dict], list]:
-        """(every refusal {pos, reason, hint}, the party read for them): check_orders, then the item checks."""
+        """(every refusal {pos, reason, hint}, the party read for them): check_orders, then the item and trap checks."""
         party = self._party()
         out = check_orders(orders, fs, party, screens=self._screens(), dead=self._dead(party),
                            partner_slots=self._partner_slots(fs), tables=self.tables)
         bad = {r["pos"] for r in out}
         for o in orders:
+            if o.kind == "switch" and o.pos not in bad and (
+                    why := seat_trap(fs, BATTLER[o.pos], rules_for(self.profile)).get("switch_blocked")):
+                out.append({"pos": o.pos, "reason": "illegal_action", "hint": f"the switch is blocked: {why}"})
             if o.kind == "item" and o.pos not in bad:
                 b = BATTLER[o.pos]
                 why, _ = self._check_item({"item": o.item, "target": o.item_target}, fs.pair(b, b ^ 1))

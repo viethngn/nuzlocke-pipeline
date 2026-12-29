@@ -14,6 +14,7 @@ from collections import Counter
 from pipeline.battle.learn import calibrate_cursor, learn_discovered
 from pipeline.battle.screen import flat, read_screen
 from pipeline.battle.texts import load_texts
+from pipeline.exec.dialogue import MAX_PRESSES
 from pipeline.exec.fishing import RODS
 from pipeline.exec.menus import BRIDGE_ERRORS, POLL_FRAMES, MenuDriver, MenuError
 from pipeline.emu.client import KeyPress
@@ -30,6 +31,7 @@ SCENE_LEARN_WORDS = ("trying to learn", "delete a move", "make room", "stop lear
 SCENE_LEARN_KEYS = ("trying_to_learn", "delete_a_move", "stop_learning")   # the same pages in the ROM's own words
 FINISH_POLLS = 40
 PARTY_USES, BAG_MENU_USE = (1, 5), 4   # ItemInfo.type (items.h ITEM_USE_*): PARTY_MENU, PARTY_MENU_MOVES; BAG_MENU
+PP_UPS_MAX = 3       # a move's ppBonuses are two bits
 NOT_CLOSED = "The menu did not close with B: close it by hand, then check `team` and `bag`."
 PAGE_BREAKS = (0xFA, 0xFB)   # \l and \p in the game's text: the printer waits for a press
 PAGE_FRAMES = 360   # one message page at slow text: ~45 chars x 8 frames
@@ -508,6 +510,29 @@ class ItemsMixin:
         return out if shut else {**out, "status": "failed", "reason": "not_closed", "stopped": "not_closed", "hint": ". ".join(
             filter(None, ((out.get("hint") or "").rstrip(" ."), NOT_CLOSED)))}
 
+    def _pick_for_script(self, goal: dict, s, rec: dict, slot) -> dict:
+        """``rec`` picked in the bag a script opened to choose from (screen bag_choose), then the script's text read on. An
+        error leaves that bag open: B would answer the script with no item."""
+        d, name, pocket = self.menus, rec["name"], rec.get("pocket")
+        if slot is not None:
+            return goal_result("failed", goal, "bad_slot", 0, s, "a script asks for an item here, not a Pokémon: call without `slot`; nothing pressed")
+        pidx = ((self.profile.layouts.get("Bag") or {}).get("pockets") or {}).get(pocket, {}).get("index")
+        qty = self._bag_qty(rec)
+        if pidx is None or qty < 1:
+            return goal_result("failed", goal, "not_discovered" if pidx is None else "not_in_bag", 0, s,
+                               f"{name} is not in a pocket of the bag this tool can read (nothing pressed; the bag is still open)")
+        n = d.presses
+        try:
+            d.c.advance(90)                                 # the bag may still be fading in
+            if d.bag_pos(pidx)[0] != pidx:                  # the game locks this bag to the pocket it opened
+                return goal_result("failed", goal, "wrong_pocket", 0, s, f"{name} is in the {pocket} pocket, not the one the script opened (nothing pressed)")
+            d.bag_to_item(pidx, lambda: self._read_bag().get(pocket), rec["id"], f"find {name}")
+            d.press_expect("A", lambda: self._state().screen != "bag_choose", f"choose {name}", retry=False)
+        except MenuError as e:
+            return goal_result("interrupted", goal, e.reason, d.presses - n, self._state(), e.hint)
+        out = self._advance_loop(goal, d.presses - n, [], MAX_PRESSES)
+        return {**out, "picked": name, "bag_changes": {name: {"before": qty, "after": self._bag_qty(rec)}}}
+
     def use_item(self, item: str, slot: int | None = None, move: int | None = None, *,
                  allow_evolution: bool = True, allow_over_cap: bool = False, stay: bool = False) -> dict:
         """``stay``: another use of this item on this Pokémon follows (a counted use). Where row_texts knows the screen, the
@@ -518,6 +543,8 @@ class ItemsMixin:
         if rec is None:
             return goal_result("failed", goal, "unknown_item", 0, s, f"no item {item!r}" + (f"; did you mean {near}" if near else ""))
         name, iid = rec["name"], rec["id"]
+        if s.screen == "bag_choose":
+            return self._pick_for_script(goal, s, rec, slot)
         if "repel" in name.lower():
             return goal_result("failed", goal, "use_repel", 0, s, "repels have their own tool: use_repel")
         if name.lower() in {v.lower() for v in RODS.values()}:
@@ -536,13 +563,18 @@ class ItemsMixin:
                                f"{name} is used on a party Pokémon: slot 0..{len(s.party) - 1} (counted from 0) or its nickname")
         if mon.hp <= 0:
             return goal_result("failed", goal, "dead", 0, s, f"{mon.nickname} has 0 HP (dead): no item is used on it")
-        needs_move = rec.get("field_use") == 5 or name.startswith("PP ")
+        pp_up = name.lower() in ("pp up", "pp max")      # the item data gives them a plain party use, yet the game asks for a move
+        needs_move = rec.get("field_use") == 5 or pp_up
         if needs_move and not (isinstance(move, int) and 0 <= move <= 3):
-            return goal_result("failed", goal, "needs_move", 0, s, f"{name} restores one move's PP: pass move 0-3")
+            return goal_result("failed", goal, "needs_move", 0, s, f"{name} {'raises' if pp_up else 'restores'} one move's PP: pass move 0-3")
         n_moves = sum(1 for m in mon.moves if m)
         if needs_move and not mon.moves[move]:
             return goal_result("failed", goal, "no_such_move", 0, s,
                                f"{mon.nickname} has no move in slot {move} (moves 0-{n_moves - 1}); nothing pressed")
+        if pp_up and mon.pp_bonuses[move] >= PP_UPS_MAX:
+            return goal_result("failed", goal, "pp_up_limit", 0, s,
+                               f"{mon.nickname}'s move {move} has had {PP_UPS_MAX} PP Ups, the most a move takes: its PP goes "
+                               "no higher (nothing pressed)")
         if self._bag_qty(rec) < 1:
             return goal_result("failed", goal, "not_in_bag", 0, s, f"{name} is not in the bag (nothing pressed)")
         before, qty0 = mon, self._bag_qty(rec)

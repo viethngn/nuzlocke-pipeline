@@ -655,6 +655,94 @@ def test_the_pc_names_stay_off_every_other_list():
     assert st.options == FLOORS[:4] and not st.pc_menu
 
 
+@pytest.mark.parametrize("rom_id", [HNS, "emerald-us-f3ae0881", "seaglass-3.0-b9f4d332"])
+def test_only_the_bag_a_script_opened_to_choose_from_is_bag_choose(rom_id):
+    """gBagPosition.location (item_menu.h ITEMMENULOCATION_*): 0 the START menu's bag, 1 a battle's, 2 GIVE, 3 the shop's, 4 a script's."""
+    from pipeline.rom.profile import load_profile
+    real, p = load_profile(rom_id), make_profile()
+    p.mode_signatures["bag"] = p.mode_signatures["field_bag"] = 0x08003001
+    bag = {k: real.symbols[k] for k in ("gBagPosition", "gBagPosition.pocket")}
+
+    def at(location, cb2=0x08003001, syms=bag):
+        p.symbols = {**make_profile().symbols, **syms}
+        m = Fake(cb2=cb2)
+        m.mem[bag["gBagPosition"].addr] = bytes((0, 0, 0, 0, location)) + bytes(27)
+        m.read = m._read
+        return read_state(m, p)
+    st = at(4)
+    assert (st.mode, st.screen) == ("unknown", "bag_choose") and "use_item(item)" in st.summary()["note"]
+    assert not [n for n in range(13) if n != 4 and at(n).screen]
+    assert at(4, cb2=OVER).screen is None and at(4, cb2=BATTLE).screen is None      # the byte is left over once it closes
+    assert at(4, syms={}).screen is None
+
+
+# -- a plain script list, on Heart & Soul's own profile and ROM ---------------------------------------------------------
+REPEL_WAIT, ITEM_VARS = 0x083646FA, (0x0200177A, 0x02001778, 0x02001776)       # after callnative, waitstate; 0x8004 on
+SCRIPT_CTX = 0x03001FE0
+
+
+def _hns_rom():
+    from pipeline.paths import rom_dir
+    f = next((rom_dir(HNS) / "rom").glob("*.gba"), None)
+    return f.read_bytes() if f else None
+
+
+HNS_ROM = _hns_rom()
+needs_hns = pytest.mark.skipif(HNS_ROM is None, reason="Heart & Soul ROM not present")
+
+
+def _script_state(n, at, ids=(), mode=1, lists=True, rom=HNS_ROM, **kw):
+    """A dialogue with an open list of ``n``, the script stopped at ROM address ``at``."""
+    from pipeline.rom.profile import load_profile
+    from tests.test_dialogue import Mem, profile
+    p, hns = profile(), load_profile(HNS)
+    p.rom_id, p.layout, p.mechanics, p.rom_tables = HNS, "expansion", hns.mechanics, hns.rom_tables
+    if lists:
+        p.layouts["ScriptLists"], p.symbols["sGlobalScriptContext"] = hns.layouts["ScriptLists"], hns.symbols["sGlobalScriptContext"]
+    m = Mem(lock=1, bg=1, n=n, shape=(12, 2 * n), **{"text": "Use another?", **kw})
+    m.mem[SCRIPT_CTX] = bytes((0, mode, 0, 0)) + bytes(4) + struct.pack("<I", at)
+    for a, i in zip(ITEM_VARS, ids):
+        m.mem[a] = i.to_bytes(2, "little")
+    ram = m._r
+    m._r = lambda a, k: rom[a - 0x08000000:a - 0x08000000 + k] if a >= 0x08000000 else ram(a, k)
+    m.read = m._r
+    return read_state(m, p)
+
+
+@needs_hns
+@pytest.mark.parametrize("ids, names", [((116, 0, 0), ["MAX REPEL"]), ((114, 116, 115), ["REPEL", "MAX REPEL"]),   # 0x8006 is stale
+                                        ((114, 115, 116), ["REPEL", "SUPER REPEL", "MAX REPEL"])])
+def test_the_repels_offered_when_one_wears_off_are_named_from_the_variables(ids, names):
+    s = _script_state(len(names) + 1, REPEL_WAIT, ids).summary()
+    assert s["options"] == [*names, "CANCEL"] and s["text"] == "Use another?" and "note" not in s
+
+
+@needs_hns
+@pytest.mark.parametrize("n, ids, kw", [(5, (114, 115, 116), {}), (3, (114, 0, 0), {}), (2, (60000, 0, 0), {}),
+                                        (2, (114, 0, 0), {"mode": 0}), (2, (114, 0, 0), {"mode": 2}), (2, (114, 0, 0), {"lists": False})])
+def test_a_list_the_variables_do_not_fit_is_not_named(n, ids, kw):
+    st, plain = _script_state(n, REPEL_WAIT, ids, **kw), _script_state(n, 0x08000000)
+    assert st.options is None and st.summary() == plain.summary() and st.prompt_open
+
+
+@needs_hns
+def test_a_multichoice_is_named_by_its_id_in_the_roms_list_table():
+    """One command of each opcode in the ROM's scripts, and a yes/no and an id past the table, which name nothing."""
+    from pipeline.rom.profile import load_profile
+    n_lists = load_profile(HNS).layouts["ScriptLists"]["count"]
+    free, names = 0x440000, ["PETALBURG", "SLATEPORT", "EXIT"]                       # list 0
+
+    def after(cmd: bytes, n: int):
+        rom = HNS_ROM[:free] + b"\x02" * 8 + cmd + HNS_ROM[free + 8 + len(cmd):]
+        return _script_state(n, 0x08000000 + free + 8 + len(cmd), rom=rom).options
+    for op, tail in ((0x6F, b"\0"), (0x70, b"\0\0"), (0x71, b"\2\0")):           # x, y, id, then its own arguments
+        assert after(bytes((op, 0, 0, 0)) + tail, 3) == names, hex(op)
+        assert after(bytes((op, 0, 0, 0)) + tail, 4) is None                       # not the open menu's count
+        assert after(bytes((op, 0, 0, n_lists)) + tail, 3) is None
+    yes_no = [i + 3 for i in range(0x280000, free) if HNS_ROM[i] == 0x6E and HNS_ROM[i + 1] < 30 and HNS_ROM[i + 2] < 20]
+    assert yes_no and all(_script_state(2, 0x08000000 + i).options is None for i in yes_no)
+
+
 def _party_state(slots, count, **kw):
     return read_state(Fake(count=count, party=b"".join(s or bytes(100) for s in slots), **kw), make_profile())
 

@@ -659,3 +659,40 @@ def test_the_partners_pokemon_gets_no_word_on_switching_out():
         assert [n for n in ("Gale", "Knot") if any(f"{n} switches out" in w for w in out["warnings"])] == told
         assert "if_you_switch" in vs["left"] and ("if_you_switch" in vs["right"]) == (fmt == "double")
         assert vs["right"]["maxPct"] == 80
+
+
+def test_a_trap_is_told_per_position_and_a_fainted_foe_holds_nobody(monkeypatch):
+    from pipeline.battle import preview_doubles
+    monkeypatch.setattr(preview_doubles, "_switch_ins", lambda *a: [])
+
+    def out(foe_hp=40, fmt="double", **left):
+        me, tag, others = mon("Gale"), mon("FoeB", hp=foe_hp), [mon("FoeA"), mon("Knot")]
+        for m, ab in ((me, "Blaze"), (tag, "Magnet Pull"), *((m, "Blaze") for m in others)):
+            m.ability = ab
+        others[1].types, me.volatile = ["Steel"], left
+        q = preview(field_state(me, others[0], others[1], tag, fmt=fmt), bench=[(2, None)])
+        return q.get("switch_blocked"), [w for w in q["warnings"] if "switch out" in w]
+    blocked, warned = out()
+    assert set(blocked) == {"right"} and "Magnet Pull" in blocked["right"] and len(warned) == 1 and "Knot" in warned[0]
+    assert set(out(wrapped=True)[0]) == {"left", "right"}
+    assert out(foe_hp=0) == (None, []) == out(fmt="partner")             # the partner's Pokemon is not ours to switch
+
+
+def test_an_allys_sweet_veil_and_any_uproar_stop_rest():
+    MOVES.setdefault(191, Move(191, "Rest", 14, STAT, 0, 0, 10, effect_name="EFFECT_REST", target=T["user"]))
+    from pipeline.battle.mechanics import rules_for
+
+    def works(seat=None, sweet=True, ability="", hp=40, **vol):
+        fs = field_state(left=mon("Gale", (191,), hp=20))
+        for m in fs.battlers:
+            m.ability, m.volatile = "Blaze", {}
+        if seat is not None:
+            fs.battlers[seat].ability, fs.battlers[seat].volatile, fs.battlers[seat].hp = ability or "Blaze", vol, hp
+        rules = {**rules_for({"gen": 9}), "sweet_veil_stops_rest": sweet}
+        (r,) = _row(preview(fs, rules=rules), "left", "Rest")["vs"].values()
+        return r["works"]
+    assert works() is True and works(2, ability="Sweet Veil") is False
+    assert works(2, sweet=False, ability="Sweet Veil") is True           # 1.9.3
+    assert works(1, ability="Sweet Veil") is works(3, ability="Sweet Veil") is works(2, ability="Sweet Veil", hp=0) is True
+    assert [works(s, uproar_turns=2) for s in (1, 2, 3)] == [False] * 3
+    assert works(3, uproar_turns=2, hp=0) is True

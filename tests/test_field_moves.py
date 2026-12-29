@@ -86,3 +86,34 @@ def test_field_move_table_and_the_unlocks_say_the_same_why(monkeypatch):
         assert find_field_move_unlocks(rom, t, []) == ({}, why)      # the functions are empty: no badge is claimed
     assert run == () and find_field_move_unlocks(info_rom(one), fake_tables(monkeypatch, layout=False), []) == (
         {}, "the layout has no field_move_info")
+
+
+def _pool_rom(runs, move=b"") -> RomImage:
+    # checkflag 2155 (badge 7); [a move check]; applymovement of the player, once per facing; end
+    body = b"\x2b" + struct.pack("<H", 2155) + move
+    at = 0x100 + len(body) + 7 * len(runs) + 1
+    for r in runs:
+        body += b"\x4f" + struct.pack("<HI", 0xFF, ROM_BASE + at)
+        at += len(r)
+    return RomImage.from_bytes(bytes(0x100) + body + b"\x02" + b"".join(runs) + bytes(0x100))
+
+
+def test_a_script_that_checks_a_badge_and_carries_the_player_over_is_whirlpools_and_reads_no_rule(monkeypatch):
+    names = {687: "Rock Smash", 689: "Whirlpool"}
+    monkeypatch.setattr(G, "_hm_and_move_names", lambda rom, p: (names, {249: "Rock Smash"}.get))
+    profile = SimpleNamespace(rom_tables={}, mechanics={"badge_flags": [2149 + i for i in range(8)]})
+    find = lambda rom: G.obstacle_script_map(rom, profile, Counter({ROM_BASE + 0x100: 40}))  # noqa: E731
+    four = [bytes([m] * 3) + b"\xfe" for m in (0x2F, 0x30, 0x31, 0x32)]
+    found, ev = find(_pool_rom(four))
+    assert found == {ROM_BASE + 0x100: "whirlpool"}
+    (s,) = ev["scripts"]
+    assert (s["move"], s["badge"], s["check"]) == ("Whirlpool", 7, None)
+    rock = {"script": "0x1", "move": "Rock Smash", "badge": 5, "badge_flag": "0x869", "check": "checkpartymove"}
+    fm = find_field_moves([s, rock])
+    assert fm["rule"] == "party_knows" and fm["badges"]["Whirlpool"] == 7 and "nothing else" in fm["evidence"]["Whirlpool"]
+    assert "Whirlpool" not in find_field_moves([rock])["badges"]
+    # three facings, unequal lengths, a turn on the way: a person who moves the player
+    for runs in (four[:3], four[:3] + [b"\x32\x32\xfe"], four[:3] + [b"\x32\x31\x32\xfe"]):
+        assert find(_pool_rom(runs))[0] == {}
+    del names[689]                                              # a ROM without the HM
+    assert find(_pool_rom(four))[0] == {}

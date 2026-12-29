@@ -44,6 +44,7 @@ def find_field_moves(scripts: list[dict], unlocks: dict[str, dict] | None = None
     check its scripts make (RULE_OF_CHECK; None = both the HM and a party member that knows it). `unlocks`
     (find_field_move_unlocks, 1.15.2 on) gives a move no script checks its badge from the game's own unlock check."""
     base = _base()
+    checked = [s for s in scripts if s["check"]]        # a whirlpool's script tests its badge alone: no rule to read there
     badges = dict(base["badges"])
     evidence = {m: BASE_BASIS for m in badges}
     by_move: dict[str, list[dict]] = {}
@@ -54,23 +55,24 @@ def find_field_moves(scripts: list[dict], unlocks: dict[str, dict] | None = None
         where = ", ".join(f"obstacle script {s['script']} checkflag {s['badge_flag']} = badge {s['badge']}" for s in ss)
         badges[move] = max(got)
         evidence[move] = where + " (mechanics.badge_flags)" + (
-            f"; the scripts disagree: the latest, badge {max(got)}, is taken" if len(got) > 1 else "")
+            f"; the scripts disagree: the latest, badge {max(got)}, is taken" if len(got) > 1 else "") + (
+            "; the script checks nothing else" if not any(s["check"] for s in ss) else "")
     for move, u in (unlocks or {}).items():
         if move in by_move:
             if u["badge"] != badges[move]:
                 evidence[move] += f"; the party menu's own check is badge {u['badge']} ({u['evidence']})"
         elif move in badges:
             badges[move], evidence[move] = u["badge"], u["evidence"]
-    checks = {s["check"] for s in scripts}
+    checks = {s["check"] for s in checked}
     rule = RULE_OF_CHECK.get(next(iter(checks))) if len(checks) == 1 else None
     out = {"rule": rule, "badges": badges, "evidence": evidence}
     if rule:
-        evidence["rule"] = (f"{rule}: every obstacle script ({len(scripts)}) makes the check {next(iter(checks))}; "
+        evidence["rule"] = (f"{rule}: every obstacle script ({len(checked)}) makes the check {next(iter(checks))}; "
                             "taken for every field move (the Surf, Waterfall and Dive checks in game code are not "
                             "read)")
         return out
     evidence["rule"] = f"no single rule: the obstacle scripts' checks are {sorted(checks) or 'none'}"
-    per = {m: {s["check"] for s in ss} for m, ss in by_move.items()}
+    per = {m: {s["check"] for s in ss} for m, ss in by_move.items() if any(s["check"] for s in ss)}
     # a script that also checks another flag (H&S FLAG_RECEIVED_HM_CUT) keeps both: the HM stands for that flag
     flagged = {m: sorted({f for s in ss for f in s.get("other_flags", ())}) for m, ss in by_move.items()}
     if len(checks) > 1 and all(len(c) == 1 for c in per.values()):

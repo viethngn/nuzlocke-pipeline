@@ -17,9 +17,10 @@ from __future__ import annotations
 from dataclasses import replace
 
 from pipeline.battle.mechanics import (BADGES_UNREAD, SPEED_BOOST_UNREAD, _ab, _item, effective_speed, move_priority, rules_for,
-                                       speed_rules)
+                                       speed_rules, switch_trap)
 from pipeline.battle.preview import (SWITCH_OUT, _field_summary, _kills, _ohko, _scale, ability_rows, battle_preview, bound_ko, facts,
-                                     field_source, item_notes, mechanics_field, switch_ins, switch_warning, upper_pct)
+                                     field_source, item_notes, mechanics_field, switch_ins, switch_trap_line, switch_warning, trap_field,
+                                     upper_pct)
 from pipeline.battle.mechanics import target_of
 from pipeline.battle.preview_conditions import DOUBLED_KEYS, SPREAD_SLACK_HP, WIDE_SPREAD_SLACK_HP, other_chain, slack_pct
 from pipeline.battle.seats import (MOVE_TARGET_KINDS, PARTNER_SLOTS, POSITIONS, hits, move_target, reachable,
@@ -312,10 +313,28 @@ def doubles_preview(fs, tables, calc, *, screens: set[str], bench: list | None =
                         warns.append(w)
                 moves.append({"move": m["name"], "pp": m["pp"], "vs": vs})
         out["partner"] = {"pos": "right", "name": _name(p) if p else None, "not_ours": True, "moves": moves}
+    if bench:
+        for o in ours:
+            if seat(o, fs.format) == "partner":
+                continue
+            if trap := seat_trap(fs, o, rules):
+                for k, why in trap.items():
+                    out.setdefault(k, {})[POSITIONS[o]] = why
+                warns.append(switch_trap_line(label(o), trap, fs.battlers[o], tables, rules))
     if bench is not None:
         out["switch_ins"] = _switch_ins(fs, tables, calc, [(s, m) for s, m in bench if s not in partner_slots],
                                         rules, foes, foe_names)
     return out
+
+
+def seat_trap(fs, b: int, rules: dict) -> dict:
+    """mechanics.switch_trap for our battler `b` against every living foe; {} with no foe left."""
+    foes = sorted(fs.alive() & {1, 3})
+    if not foes:
+        return {}
+    st = fs.pair(b, foes[0])
+    fld = {**trap_field(st, st.conditions), "neutralizing_gas": any(_ab(fs.battlers[x]) == "neutralizinggas" for x in fs.alive())}
+    return switch_trap(fs.battlers[b], [fs.battlers[f] for f in foes], rules, fld)
 
 
 def _switch_ins(fs, tables, calc, bench, rules, foes, foe_names) -> list[dict]:

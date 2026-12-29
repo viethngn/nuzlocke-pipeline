@@ -805,7 +805,7 @@ def take_item(slot: int | str, reason: str | None = None) -> dict:
 @mcp.tool()
 def use_item(item: str, slot: int | str | None = None, move: int | None = None, allow_evolution: bool = True,
              allow_over_cap: bool = False, reason: str | None = None, confirm: bool = False, count: int = 1) -> dict:
-    """[act] Field only (in battle: battle_turn's item form). Use a bag item on the party Pokémon `slot` (nickname or party index counted from 0): medicine, candies, stones, PP items (`move`: the move slot), TMs/HMs. No party target: `bag_changes`. `confirm`: for Honey, as find_encounter. Checked in RAM: done/used with `new_events` (level_up, evolution, tm_taught) and `qty`; failed/no_effect. A move-learn prompt is not answered (interrupted/learn_move). `allow_evolution=False` stops a Rare Candy's evolution. `count`: up to that many uses on `slot`; `used`, `stopped` (why). A candy past the level cap is refused (rule_blocked, cap_unknown) unless `allow_over_cap=True`. Refused: a dead Pokémon, an Egg, a banned item, one not in the bag. `resolved` names who `slot` went to. `reason` is logged. Details: help("field")"""
+    """[act] Field only (in battle: battle_turn's item form). Use a bag item on the party Pokémon `slot` (nickname or party index counted from 0): medicine, candies, stones, PP items (`move`: the move slot), TMs/HMs. No party target: `bag_changes`. Screen bag_choose: picks `item`. `confirm`: for Honey, as find_encounter. Checked in RAM: done/used with `new_events` (level_up, evolution, tm_taught) and `qty`; failed/no_effect. A move-learn prompt is not answered (interrupted/learn_move). `allow_evolution=False` stops a Rare Candy's evolution. `count`: up to that many uses on `slot`; `used`, `stopped` (why). A candy past the level cap is refused (rule_blocked, cap_unknown) unless `allow_over_cap=True`. Refused: a dead Pokémon, an Egg, a banned item, one not in the bag. `resolved` names who `slot` went to. `reason` is logged. Details: help("field")"""
     item = _item_name(item)
     vals, notes, bad = _by_name([("slot", slot, 1, f"{item} on ")] if slot is not None else [], _party_mons)
     if bad:
@@ -1080,8 +1080,8 @@ def advance_dialog() -> dict:
 
 
 @mcp.tool()
-def choose(option: int, reason: str | None = None) -> dict:
-    """[act] Pick an option in the open prompt menu: `option` is its index counted from 0 (0 = top). Returns {status, reason, ...} after the selection resolves; interrupted/naming_keyboard when it opened the keyboard (call nickname). `reason` is logged. Details: help("field")"""
+def choose(option: int | str, reason: str | None = None) -> dict:
+    """[act] Pick `option` in the open prompt: its index counted from 0 or its name in `options`. Returns {status, reason, ...}; interrupted/naming_keyboard when it opened the keyboard (call nickname). `reason` is logged. Details: help("field")"""
     return _play("choose", {"option": option, "reason": reason}, lambda: _guard(lambda: _with_battle_hint(_get_ctx()[2].choose(option))))
 
 

@@ -1,5 +1,6 @@
 """bag / team / pc lookups, item_info in_bag and the state.json blocks (extracted json of Seaglass; no ROM needed)."""
 import json
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace as NS
 
@@ -158,6 +159,13 @@ def test_pc_marks_graveyard_last_by_default(ex):
     boxed = out["boxes"][0]["mons"][0]       # the box keeps its HP (expansion); this ROM heals it on withdrawal
     assert (boxed["hp"], boxed["max_hp"], boxed["status"], boxed["slot"]) == (40, 40, None, 3)
     assert (boxed["stored_hp"], boxed["stored_status"]) == (30, None)
+
+
+def test_pc_does_not_show_a_boxed_mon_at_zero_hp_as_not_dead(ex):
+    st_ = storage(ex)
+    st_["boxes"][0]["mons"][0]["mon"] = replace(st_["boxes"][0]["mons"][0]["mon"], hp=0)
+    row = L.pc(ex, RunLedger(), None, Rules(), storage=st_, tables=Tables())["boxes"][0]["mons"][0]
+    assert row["hp"] == 0 and row["standing"]["dead"] is not False
 
 
 def test_pc_graveyard_from_rules_and_box_detail(ex):

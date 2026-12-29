@@ -47,11 +47,14 @@ FIELD_POISON = {"none": "poison does not hurt it outside battle here",
 
 
 def water_under(world, x: int, y: int) -> bool | None:
-    """Whether (x, y) is surfable water: the ROM's tile table, else the hand list; None under a bridge or off the grid."""
+    """Whether (x, y) is surfable water: the ROM's tile table, else the hand list; None where that
+    does not tell surfing from walking: under a bridge, off the grid, a plain tile at the water's elevation (a surfer
+    passes over it, graph._Regions._float)."""
     if not world.in_bounds(x, y) or (mb := world.behavior(x, y)) in UNDER_BRIDGE:
         return None
     # the ROM's table is by the ROM's id: the low byte of a behaviour behavior_map moved past 0xFF
-    return (mb & 0xFF) in world.tile_attrs["surfable"] if world.tile_attrs is not None else B.is_water(mb)
+    wet = (mb & 0xFF) in world.tile_attrs["surfable"] if world.tile_attrs is not None else B.is_water(mb)
+    return True if wet else None if world.tile(x, y)[2] == 1 else False
 
 
 def party_hp(state) -> list[dict]:

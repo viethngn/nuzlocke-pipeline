@@ -1435,7 +1435,7 @@ class RulesEngine:
         hp = getattr(m, "hp", 1)          # a boxed Pokemon of an unknown species has HP None: not a death
         led, k = self.ledger, self.ledger.key(m)
         # a borrowed Pokémon that fainted is no death of ours, but it is never fielded again, healed or not
-        return k in led.dead or (hp is not None and hp <= 0) or (k in led.temporary and k in led.faints)
+        return k in led.dead or (hp is not None and hp <= 0 and not getattr(m, "is_egg", False)) or (k in led.temporary and k in led.faints)
 
     def _pc_check(self, tool, args, state) -> str | None:
         """The PC's Nuzlocke rules, before any press. Anything the executor refuses on its own (bad slot, bad box,

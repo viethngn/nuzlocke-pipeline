@@ -260,6 +260,15 @@ def test_find_item_keeps_gift_quantity(ex):
     assert sorted(g.get("quantity") for g in gifts if g.get("quantity")) == [3, 4, 5]
 
 
+def test_find_item_lists_what_a_rock_can_hold_apart_from_the_gifts():
+    hns = L.Extracted(EXT.parent.parent / "pokemon-hns-79ee6df0" / "extracted")
+    out = L.find_item(hns, name="Yellow Shard", flag_set=lambda f: False)
+    assert out["obstacles"] and all(r["obstacle"] == "rock_smash" and r["one_of_several"] and "taken" not in r and r["area_name"]
+                                    for r in out["obstacles"])
+    assert not any("obstacle" in r for r in out["gifts"])
+    assert "obstacles" not in L.find_item(hns, name="Potion")                       # only where there are some
+
+
 def test_item_info_net_ball(ex):
     out = L.item_info(ex, name="Net Ball")
     assert out["ball"]["modifier"] == 1.0 and out["ball"]["modifier_when"] > 1.0

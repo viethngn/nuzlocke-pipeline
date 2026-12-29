@@ -1,4 +1,6 @@
 """Conditions tracker inside the battle actor: text feed, turn count, discovery queue, reset."""
+import json
+
 from pipeline.battle.actor import BattleActor
 from pipeline.battle.condition_discovery import DiscoveryQueue, resolve_pairs, step_conditions
 from pipeline.rom.discover.core import Found
@@ -54,6 +56,9 @@ def test_actor_queues_discovery_pairs(tmp_path):
     assert a.discovery_error is None
     assert "leech_seed" in {p["item"] for p in a.discovery.pairs}
     assert (tmp_path / "discovery_queue.jsonl").exists()
+    pair = next(p for p in a.discovery.pairs if p["item"] == "leech_seed")       # a second pair, which leaves it unchanged
+    with open(tmp_path / "discovery_queue.jsonl", "a") as q:
+        q.write(json.dumps({**pair, "item": "weather_rain", "after": pair["before"]}) + "\n")
     res = resolve_pairs(DiscoveryQueue.load(tmp_path))
     assert res["gStatuses3"]["addr"] == BM + 0x1000
     out = Found()

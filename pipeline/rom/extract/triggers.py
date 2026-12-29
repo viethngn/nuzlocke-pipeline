@@ -10,8 +10,8 @@ The game runs a coord event's script when the player steps on (x, y) at its elev
 listed, and a side that contradicts what the path already passed (var != n, then var == n) is dropped. A battle with no
 script pointer goes on after the command. `warps` [[group, num, warp id, x, y]] and `moves_objects` [local id] are kept
 per branch, and `trainers` [trainer id] / `wild` [species] when the path starts a trainer battle (`trainerbattle`) or a
-scripted wild one (`setwildbattle`; `dowildbattle` alone: species null). A path that ends right after a switch fell
-through (no case matched; a release or closemessage between) is kept with
+scripted wild one (`setwildbattle`; `dowildbattle` alone: species null), `phone_call` when it rings a scripted call. A
+path that ends right after a switch fell through (no case matched; a release or closemessage between) is kept with
 `unsure`, but does not decide the trigger's kind or item when another branch exists. Classes of a branch:
   push_back       moves the player (applymovement of object 0xFF whose movement holds a step: a turn in place is not
                   one, STILL_ACTIONS) and does not write its own var off `value`;
@@ -257,6 +257,8 @@ def branch_facts(trail, var: int, value: int, why, rom=None) -> dict:
             f["natives"].append(f"0x{c.args[0]:08X}")
         elif n == "message":
             f["message"] = True
+        elif n == "pokenavcall":
+            f["phone_call"] = True
     f["disables"] = own is not None and own != value
     if trainers:
         f["trainers"] = sorted(set(trainers))

@@ -352,7 +352,8 @@ class _BoxDrv:
     def cycle(self, fwd, back, delta): return self.sets.pop(0)
 
 
-def _box_run(monkeypatch, heap, pos_cands, cur_cands, sha1=VANILLA_SHA1, headers=True, area=None):
+def _box_run(monkeypatch, heap, pos_cands, cur_cands, sha1=VANILLA_SHA1, headers=True, area=None,
+             statics=(0x030000F0,), copies=()):
     """_drive through the cursor (3) and the chooser (6) with a synthetic heap; ``area`` is the area byte the scripted
     reads answer for (the expected position - 1)."""
     ew = _heap_image(heap[0], heap[1])[0] if headers else bytes(EWRAM[1])
@@ -360,9 +361,13 @@ def _box_run(monkeypatch, heap, pos_cands, cur_cands, sha1=VANILLA_SHA1, headers
     pos = {off(a) for a in pos_cands}
     sets = [pos, pos, {off(a) for a in cur_cands}]
     d = _BoxDrv(sets, area)
-    monkeypatch.setattr(pc_storage, "snapshot", lambda c, regions=None: {EWRAM[0]: ew, 0x03000000: bytes(0x8000)})
+    block = heap[0] + 16 + heap[1][0] + 16 if heap else 0       # the box screen's block: the second one, allocated
+    ew, iw = bytearray(ew), bytearray(0x8000)
+    for a in (*statics, *copies):                               # sStorage, and other words holding the block
+        struct.pack_into("<I", *((iw, a - 0x03000000) if a >= 0x03000000 else (ew, off(a))), block)
+    monkeypatch.setattr(pc_storage, "snapshot", lambda c, regions=None: {EWRAM[0]: bytes(ew), 0x03000000: bytes(iw)})
     monkeypatch.setattr(pc_storage, "_select", lambda *a: True)
-    monkeypatch.setattr(pc_storage, "find_menu_arrays", lambda *a: [(0x02030000, ["STORE", "CANCEL"], [0, 1])])
+    monkeypatch.setattr(pc_storage, "find_menu_arrays", lambda *a: [(block + 0x40, ["STORE", "CANCEL"], [0, 1])])
     monkeypatch.setattr(pc_storage, "_select_menu", lambda dd, *a: setattr(dd, "chooser", True) or True)
     out = Found()
     out.sha1 = sha1
@@ -379,6 +384,10 @@ def test_heap_range_keeps_the_static_position_and_the_heap_curbox(monkeypatch, c
     assert out.symbols["sBoxCursorPosition"].addr == case["static"]
     assert out.symbols["sBoxCursorArea"].addr == case["static"] - 1
     assert out.symbols["sChooseBoxMenu.curBox"].addr == case["cur"]
+    # the block's static pointer and both offsets, so the tools follow the heap
+    assert out.symbols["sStorage"].addr == 0x030000F0
+    assert out.layouts["PCStorage"]["menu_items"] == 0x40
+    assert out.layouts["PCStorage"]["chooser_box"] == case["cur"] - case["heap"][0] - 0x120
     assert "pret symbols" not in out.symbols["sBoxCursorPosition"].evidence      # no tie-break needed
 
 
@@ -439,3 +448,46 @@ def test_area_byte_is_found_by_behaviour_with_position_minus_1_first(monkeypatch
         assert not ok and "2 of 2 area byte(s)" in out.pending["sBoxCursorArea"] and "sBoxCursorArea" not in out.symbols
     else:
         assert ok and out.symbols["sBoxCursorArea"].addr == want
+
+
+# -- sStorage: the one static word that points at the box screen's block ---------------------------------------
+def _no_pointer(out, ok):
+    assert ok is True and "sStorage" not in out.symbols and "menu_items" not in out.layouts["PCStorage"]
+    return out.pending["sStorage"]
+
+
+def test_two_static_pointers_on_an_unknown_rom_leave_sStorage_pending_the_same_way_each_time(monkeypatch):
+    def run():
+        return _no_pointer(*_box_run(monkeypatch, VANILLA["heap"], [0x02039D79], [VANILLA["cur"]], sha1="0" * 40,
+                                     area=0x02039D78, statics=(0x030000F0, 0x03000200))[:2])
+    why = run()
+    assert why == run() and "2 static words" in why and "0x030000F0, 0x03000200" in why and "move with the heap" in why
+
+
+def test_two_static_pointers_on_vanilla_take_prets_and_a_copy_inside_the_heap_does_not_count(monkeypatch):
+    from pipeline.rom.symbols import pret_addrs
+    pret = next(iter(pret_addrs(VANILLA_SHA1, "sStorage")[1]))
+    for statics in ((0x030000F0, pret), (pret,)):
+        out, _, _ = _box_run(monkeypatch, VANILLA["heap"], [0x02039D79], [VANILLA["cur"]], area=0x02039D78,
+                             statics=statics, copies=(0x02000400,))
+        assert out.symbols["sStorage"].addr == pret and "sStorage" not in out.pending
+
+
+def test_fields_in_different_heap_blocks_give_no_pointer(monkeypatch):
+    out, ok, _ = _box_run(monkeypatch, (0x02000000, [0x100, 0x1000, 0x1A000]), [0x02039D79], [VANILLA["cur"]],
+                          area=0x02039D78)
+    assert "no allocated heap block holds both" in _no_pointer(out, ok)
+
+
+@pytest.mark.parametrize("party, refused", [(1, True), (2, False), (5, False), (6, True)])
+def test_discovery_presses_nothing_unless_the_party_is_two_to_five(monkeypatch, party, refused):
+    from pipeline.world.rom_image import RomImage
+    drove = []
+    monkeypatch.setattr(pc_storage, "_drive", lambda *a: drove.append(1) or False)
+    c, out = Overworld(), _ow_found()
+    c.iw[PARTYN - IW] = party
+    step_pc_storage(c, out, RomImage.from_bytes(rom()[0]), PLACES)
+    assert bool(drove) is not refused and c.presses == []
+    if refused:
+        why = out.pending["pc_storage"]
+        assert "two to five" in why and "WITHDRAW with a full party" in why and "pressed nothing" in why

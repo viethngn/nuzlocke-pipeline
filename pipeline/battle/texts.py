@@ -58,6 +58,7 @@ KEYS: dict[str, tuple[str | None, str]] = {
     # switch refusals: party-menu strings, outside the battle strings
     "cant_be_switched_out": (None, "can't be switched out"),
     "prevents_switching": (None, "prevents switching"),
+    "is_preventing_switching": (None, "is preventing switching"),   # 1.15.2 (hns src/battle_message.c:75)
     "cant_switch": (None, "can't switch"),
     "already_in_battle": (None, "already in battle"),
     "already_selected": (None, "already been selected"),
@@ -96,7 +97,8 @@ PROMPTS = (("delete_a_move", "learn_move"), ("make_room_for", "learn_move"), ("s
            ("nickname_to_the", "nickname"), ("add_to_party", "add_to_party"))
 MOVE_REFUSALS = ("no_pp", "no_moves", "disabled", "gravity", "throat_chop", "cannot_use", "cant_select", "taunt",
                  "torment", "imprison", "encore", "choice", "belch", "cannot_be_used")
-SWITCH_REFUSALS = ("cant_be_switched_out", "prevents_switching", "cant_switch", "already_in_battle", "already_selected")
+SWITCH_REFUSALS = ("cant_be_switched_out", "prevents_switching", "is_preventing_switching", "cant_switch",
+                   "already_in_battle", "already_selected")
 LOST = ("lost_out_of_usable", "lost_blacked_out", "lost_whited_out", "lost_panicked")
 WON = ("defeated", "two_defeated", "referee_defeated", "prize_money")
 PLAYER_FLED = ("fled_from", "fled_using_its", "fled_using")

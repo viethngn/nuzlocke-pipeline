@@ -158,6 +158,9 @@ class DialogueMixin:
                     if lines:                       # the pages read on the way: the hint is the tool's own
                         out["text"] = "\n".join(lines)
                     return out
+                if s.screen == "bag_choose":
+                    return goal_result("interrupted", goal, "choose_item", steps + presses, s,
+                                       "\n".join(lines + [SCREEN_NOTES[s.screen]]))
                 graced = False
                 sc = hatch.scene(self.client, self.profile)
                 if sc is not None and sc["on"]:            # the hatch scene plays by itself: wait, press nothing
@@ -318,14 +321,23 @@ class DialogueMixin:
         out["map_changed"] = changed
         return out
 
-    def choose(self, option: int) -> dict:
+    def choose(self, option: int | str) -> dict:
         goal = {"type": "choose", "option": option}
         s = self._state()
         if s.mode != "dialogue" or not s.prompt_open:
             return goal_result("failed", goal, "no_prompt", 0, s,
                                SCREEN_HINTS.get(s.screen, UNKNOWN_SCREEN_HINT) if s.mode == "unknown" else None)
-        if option < 0:
-            return goal_result("failed", goal, "bad_option", 0, s)
+        if isinstance(option, str):
+            names = [n or "" for n in s.options or []]
+            hits = [i for i, n in enumerate(names) if n.strip().casefold() == option.strip().casefold() and n]
+            if len(hits) != 1 and (names or not option.strip().isdecimal()):     # names unread: a digit string is an index
+                why = (f"{len(hits)} options read {option!r}" if hits else f"no option reads {option!r}") + \
+                    f"; the options, from 0: {names}" if names else "this prompt's option names cannot be read: pass the index, 0 = top"
+                return goal_result("failed", goal, "bad_option", 0, s, why + "; nothing was pressed")
+            option = hits[0] if hits else int(option)
+        if option < 0 or s.choices and option >= s.choices:
+            return goal_result("failed", goal, "bad_option", 0, s, "the index counts from 0 (the top)" + (
+                f" to {s.choices - 1}" if s.choices else "") + (f"; the options: {s.options}" if s.options else "") + "; nothing was pressed")
         steps = 0
         lines = [s.text] if s.text else []
         delta = option - s.cursor

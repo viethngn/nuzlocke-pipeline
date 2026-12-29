@@ -174,7 +174,7 @@
    "id": "0.1:7",
    "map": "0.1",
    "tiles_count": 12,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     0,
     11
@@ -204,7 +204,7 @@
    "id": "0.1:10",
    "map": "0.1",
    "tiles_count": 4,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     2,
     15
@@ -234,7 +234,7 @@
    "id": "0.1:13",
    "map": "0.1",
    "tiles_count": 11,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     0,
     30
@@ -244,7 +244,7 @@
    "id": "0.1:14",
    "map": "0.1",
    "tiles_count": 1,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     25,
     31
@@ -254,7 +254,7 @@
    "id": "0.1:15",
    "map": "0.1",
    "tiles_count": 7,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     25,
     34
@@ -304,7 +304,7 @@
    "id": "0.2:4",
    "map": "0.2",
    "tiles_count": 1,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     27,
     22
@@ -314,7 +314,7 @@
    "id": "0.2:5",
    "map": "0.2",
    "tiles_count": 2,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     35,
     25
@@ -334,7 +334,7 @@
    "id": "0.2:7",
    "map": "0.2",
    "tiles_count": 12,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     36,
     30
@@ -1484,7 +1484,7 @@
    "id": "0.6:31",
    "map": "0.6",
    "tiles_count": 1,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     4,
     70
@@ -1494,7 +1494,7 @@
    "id": "0.6:32",
    "map": "0.6",
    "tiles_count": 1,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     36,
     70
@@ -1744,7 +1744,7 @@
    "id": "0.10:6",
    "map": "0.10",
    "tiles_count": 7,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     21,
     22
@@ -2174,7 +2174,7 @@
    "id": "0.14:11",
    "map": "0.14",
    "tiles_count": 35,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     17,
     49
@@ -2184,7 +2184,7 @@
    "id": "0.14:12",
    "map": "0.14",
    "tiles_count": 29,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     26,
     49
@@ -4814,7 +4814,7 @@
    "id": "0.29:17",
    "map": "0.29",
    "tiles_count": 6,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     50,
     34
@@ -5484,7 +5484,7 @@
    "id": "0.35:4",
    "map": "0.35",
    "tiles_count": 5,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     0,
     4
@@ -5514,7 +5514,7 @@
    "id": "0.35:7",
    "map": "0.35",
    "tiles_count": 7,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     0,
     10
@@ -5544,7 +5544,7 @@
    "id": "0.35:10",
    "map": "0.35",
    "tiles_count": 5,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     17,
     13
@@ -5564,7 +5564,7 @@
    "id": "0.35:12",
    "map": "0.35",
    "tiles_count": 7,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     0,
     18
@@ -5624,7 +5624,7 @@
    "id": "0.35:18",
    "map": "0.35",
    "tiles_count": 6,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     0,
     25
@@ -5644,7 +5644,7 @@
    "id": "0.35:20",
    "map": "0.35",
    "tiles_count": 28,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     0,
     33
@@ -5694,7 +5694,7 @@
    "id": "0.35:25",
    "map": "0.35",
    "tiles_count": 1,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     4,
     42
@@ -5714,7 +5714,7 @@
    "id": "0.35:27",
    "map": "0.35",
    "tiles_count": 1,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     8,
     46
@@ -5744,7 +5744,7 @@
    "id": "0.35:30",
    "map": "0.35",
    "tiles_count": 1,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     20,
     52
@@ -6214,7 +6214,7 @@
    "id": "0.40:0",
    "map": "0.40",
    "tiles_count": 52,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     0,
     0
@@ -6254,7 +6254,7 @@
    "id": "0.40:4",
    "map": "0.40",
    "tiles_count": 9,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     2,
     1
@@ -6344,7 +6344,7 @@
    "id": "0.40:13",
    "map": "0.40",
    "tiles_count": 5,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     2,
     14
@@ -6474,7 +6474,7 @@
    "id": "0.40:26",
    "map": "0.40",
    "tiles_count": 1,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     3,
     28
@@ -6504,7 +6504,7 @@
    "id": "0.40:29",
    "map": "0.40",
    "tiles_count": 1,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     2,
     30
@@ -6544,7 +6544,7 @@
    "id": "0.40:33",
    "map": "0.40",
    "tiles_count": 1,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     3,
     32
@@ -6584,7 +6584,7 @@
    "id": "0.40:37",
    "map": "0.40",
    "tiles_count": 1,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     2,
     34
@@ -7684,7 +7684,7 @@
    "id": "0.52:4",
    "map": "0.52",
    "tiles_count": 36,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     34,
     8
@@ -7704,7 +7704,7 @@
    "id": "0.52:6",
    "map": "0.52",
    "tiles_count": 2,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     33,
     14
@@ -7714,7 +7714,7 @@
    "id": "0.52:7",
    "map": "0.52",
    "tiles_count": 2,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     33,
     22
@@ -7734,7 +7734,7 @@
    "id": "0.52:9",
    "map": "0.52",
    "tiles_count": 2,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     33,
     30
@@ -7744,7 +7744,7 @@
    "id": "0.52:10",
    "map": "0.52",
    "tiles_count": 11,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     34,
     33
@@ -7754,7 +7754,7 @@
    "id": "0.52:11",
    "map": "0.52",
    "tiles_count": 2,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     33,
     38
@@ -7764,7 +7764,7 @@
    "id": "0.52:12",
    "map": "0.52",
    "tiles_count": 11,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     34,
     41
@@ -7774,7 +7774,7 @@
    "id": "0.52:13",
    "map": "0.52",
    "tiles_count": 2,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     33,
     46
@@ -7794,7 +7794,7 @@
    "id": "0.52:15",
    "map": "0.52",
    "tiles_count": 11,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     34,
     49
@@ -7804,7 +7804,7 @@
    "id": "0.52:16",
    "map": "0.52",
    "tiles_count": 2,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     18,
     53
@@ -7814,7 +7814,7 @@
    "id": "0.52:17",
    "map": "0.52",
    "tiles_count": 2,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     33,
     54
@@ -7824,7 +7824,7 @@
    "id": "0.52:18",
    "map": "0.52",
    "tiles_count": 11,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     34,
     57
@@ -7834,7 +7834,7 @@
    "id": "0.52:19",
    "map": "0.52",
    "tiles_count": 2,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     33,
     62
@@ -7844,7 +7844,7 @@
    "id": "0.52:20",
    "map": "0.52",
    "tiles_count": 11,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     34,
     65
@@ -7864,7 +7864,7 @@
    "id": "0.52:22",
    "map": "0.52",
    "tiles_count": 2,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     33,
     70
@@ -7884,7 +7884,7 @@
    "id": "0.52:24",
    "map": "0.52",
    "tiles_count": 11,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     34,
     73
@@ -7904,7 +7904,7 @@
    "id": "0.52:26",
    "map": "0.52",
    "tiles_count": 2,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     33,
     78
@@ -7914,7 +7914,7 @@
    "id": "0.52:27",
    "map": "0.52",
    "tiles_count": 11,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     34,
     81
@@ -7924,7 +7924,7 @@
    "id": "0.52:28",
    "map": "0.52",
    "tiles_count": 2,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     33,
     86
@@ -7974,7 +7974,7 @@
    "id": "0.53:4",
    "map": "0.53",
    "tiles_count": 4,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     96,
     1
@@ -7984,7 +7984,7 @@
    "id": "0.53:5",
    "map": "0.53",
    "tiles_count": 30,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     103,
     1
@@ -7994,7 +7994,7 @@
    "id": "0.53:6",
    "map": "0.53",
    "tiles_count": 7,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     95,
     6
@@ -8004,7 +8004,7 @@
    "id": "0.53:7",
    "map": "0.53",
    "tiles_count": 1,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     96,
     14
@@ -8024,7 +8024,7 @@
    "id": "0.53:9",
    "map": "0.53",
    "tiles_count": 3,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     97,
     16
@@ -8034,7 +8034,7 @@
    "id": "0.53:10",
    "map": "0.53",
    "tiles_count": 4,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     96,
     20
@@ -8044,7 +8044,7 @@
    "id": "0.53:11",
    "map": "0.53",
    "tiles_count": 4,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     95,
     25
@@ -8204,7 +8204,7 @@
    "id": "0.54:5",
    "map": "0.54",
    "tiles_count": 44,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     22,
     51
@@ -21944,7 +21944,7 @@
    "id": "0.58:7",
    "map": "0.58",
    "tiles_count": 30,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     8,
     11
@@ -22944,7 +22944,7 @@
    "id": "0.61:18",
    "map": "0.61",
    "tiles_count": 3,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     23,
     39
@@ -23924,7 +23924,7 @@
    "id": "0.67:14",
    "map": "0.67",
    "tiles_count": 1,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     30,
     68
@@ -26964,7 +26964,7 @@
    "id": "7.7:5",
    "map": "7.7",
    "tiles_count": 2,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     0,
     1
@@ -26974,7 +26974,7 @@
    "id": "7.7:6",
    "map": "7.7",
    "tiles_count": 1,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     2,
     1
@@ -26984,7 +26984,7 @@
    "id": "7.7:7",
    "map": "7.7",
    "tiles_count": 2,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     12,
     11
@@ -26994,7 +26994,7 @@
    "id": "7.7:8",
    "map": "7.7",
    "tiles_count": 2,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     17,
     11
@@ -28184,7 +28184,7 @@
    "id": "15.2:4",
    "map": "15.2",
    "tiles_count": 2,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     12,
     11
@@ -28194,7 +28194,7 @@
    "id": "15.2:5",
    "map": "15.2",
    "tiles_count": 2,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     17,
     11
@@ -33124,7 +33124,7 @@
    "id": "24.19:9",
    "map": "24.19",
    "tiles_count": 18,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     33,
     28
@@ -34054,7 +34054,7 @@
    "id": "24.23:5",
    "map": "24.23",
    "tiles_count": 2,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     43,
     3
@@ -34954,7 +34954,7 @@
    "id": "24.31:19",
    "map": "24.31",
    "tiles_count": 1,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     27,
     35
@@ -34964,7 +34964,7 @@
    "id": "24.31:20",
    "map": "24.31",
    "tiles_count": 1,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     35,
     35
@@ -37374,7 +37374,7 @@
    "id": "24.38:17",
    "map": "24.38",
    "tiles_count": 14,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     24,
     28
@@ -37614,7 +37614,7 @@
    "id": "24.38:41",
    "map": "24.38",
    "tiles_count": 7,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     39,
     48
@@ -37804,7 +37804,7 @@
    "id": "24.38:60",
    "map": "24.38",
    "tiles_count": 3,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     24,
     89
@@ -37814,7 +37814,7 @@
    "id": "24.38:61",
    "map": "24.38",
    "tiles_count": 1,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     23,
     90
@@ -37834,7 +37834,7 @@
    "id": "24.38:63",
    "map": "24.38",
    "tiles_count": 6,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     27,
     90
@@ -37844,7 +37844,7 @@
    "id": "24.38:64",
    "map": "24.38",
    "tiles_count": 4,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     44,
     90
@@ -37854,7 +37854,7 @@
    "id": "24.38:65",
    "map": "24.38",
    "tiles_count": 1,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     43,
     91
@@ -37884,7 +37884,7 @@
    "id": "24.38:68",
    "map": "24.38",
    "tiles_count": 1,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     42,
     92
@@ -39444,7 +39444,7 @@
    "id": "24.51:5",
    "map": "24.51",
    "tiles_count": 7,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     58,
     17
@@ -39454,7 +39454,7 @@
    "id": "24.51:6",
    "map": "24.51",
    "tiles_count": 6,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     29,
     18
@@ -41804,7 +41804,7 @@
    "id": "24.73:12",
    "map": "24.73",
    "tiles_count": 10,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     11,
     17
@@ -41924,7 +41924,7 @@
    "id": "24.73:24",
    "map": "24.73",
    "tiles_count": 14,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     19,
     40
@@ -47804,7 +47804,7 @@
    "id": "30.23:5",
    "map": "30.23",
    "tiles_count": 1,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     24,
     14
@@ -47834,7 +47834,7 @@
    "id": "30.23:8",
    "map": "30.23",
    "tiles_count": 1,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     15,
     21
@@ -48004,7 +48004,7 @@
    "id": "30.27:3",
    "map": "30.27",
    "tiles_count": 2,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     6,
     9
@@ -48684,7 +48684,7 @@
    "id": "30.40:5",
    "map": "30.40",
    "tiles_count": 4,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     9,
     1
@@ -48694,7 +48694,7 @@
    "id": "30.40:6",
    "map": "30.40",
    "tiles_count": 4,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     12,
     1
@@ -48714,7 +48714,7 @@
    "id": "30.40:8",
    "map": "30.40",
    "tiles_count": 4,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     15,
     1
@@ -48734,7 +48734,7 @@
    "id": "30.40:10",
    "map": "30.40",
    "tiles_count": 4,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     18,
     1
@@ -48754,7 +48754,7 @@
    "id": "30.40:12",
    "map": "30.40",
    "tiles_count": 4,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     21,
     1
@@ -48774,7 +48774,7 @@
    "id": "30.40:14",
    "map": "30.40",
    "tiles_count": 4,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     24,
     1
@@ -48784,7 +48784,7 @@
    "id": "30.40:15",
    "map": "30.40",
    "tiles_count": 4,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     27,
     1
@@ -48794,7 +48794,7 @@
    "id": "30.40:16",
    "map": "30.40",
    "tiles_count": 4,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     30,
     1
@@ -48804,7 +48804,7 @@
    "id": "30.40:17",
    "map": "30.40",
    "tiles_count": 4,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     33,
     1
@@ -48814,7 +48814,7 @@
    "id": "30.40:18",
    "map": "30.40",
    "tiles_count": 4,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     36,
     1
@@ -48824,7 +48824,7 @@
    "id": "30.40:19",
    "map": "30.40",
    "tiles_count": 7,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     39,
     1
@@ -49614,7 +49614,7 @@
    "id": "30.45:35",
    "map": "30.45",
    "tiles_count": 1,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     33,
     23
@@ -49624,7 +49624,7 @@
    "id": "30.45:36",
    "map": "30.45",
    "tiles_count": 1,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     45,
     23
@@ -51224,7 +51224,7 @@
    "id": "30.104:12",
    "map": "30.104",
    "tiles_count": 1,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     39,
     18
@@ -51274,7 +51274,7 @@
    "id": "30.104:17",
    "map": "30.104",
    "tiles_count": 1,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     42,
     24
@@ -51604,7 +51604,7 @@
    "id": "30.107:5",
    "map": "30.107",
    "tiles_count": 3,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     25,
     27
@@ -51614,7 +51614,7 @@
    "id": "30.107:6",
    "map": "30.107",
    "tiles_count": 1,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     47,
     27
@@ -51624,7 +51624,7 @@
    "id": "30.107:7",
    "map": "30.107",
    "tiles_count": 5,
-   "kind": "land",
+   "kind": "water",
    "sample_tile": [
     41,
     28
@@ -51842,6 +51842,17 @@
    "map": "0.1"
   },
   {
+   "from": "0.1:10",
+   "to": "0.1:8",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    2,
+    15
+   ],
+   "map": "0.1"
+  },
+  {
    "from": "0.1:11",
    "to": "0.1:6",
    "kind": "gate",
@@ -51853,6 +51864,72 @@
    "map": "0.1"
   },
   {
+   "from": "0.1:12",
+   "to": "0.1:13",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    0,
+    29
+   ],
+   "map": "0.1"
+  },
+  {
+   "from": "0.1:12",
+   "to": "0.1:14",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    25,
+    30
+   ],
+   "map": "0.1"
+  },
+  {
+   "from": "0.1:12",
+   "to": "0.1:15",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    25,
+    33
+   ],
+   "map": "0.1"
+  },
+  {
+   "from": "0.1:13",
+   "to": "0.1:12",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    0,
+    30
+   ],
+   "map": "0.1"
+  },
+  {
+   "from": "0.1:14",
+   "to": "0.1:12",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    25,
+    31
+   ],
+   "map": "0.1"
+  },
+  {
+   "from": "0.1:15",
+   "to": "0.1:12",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    25,
+    34
+   ],
+   "map": "0.1"
+  },
+  {
    "from": "0.1:2",
    "to": "0.1:1",
    "kind": "gate",
@@ -51860,6 +51937,17 @@
    "at": [
     51,
     2
+   ],
+   "map": "0.1"
+  },
+  {
+   "from": "0.1:4",
+   "to": "0.1:7",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    0,
+    10
    ],
    "map": "0.1"
   },
@@ -51893,6 +51981,50 @@
    "at": [
     14,
     16
+   ],
+   "map": "0.1"
+  },
+  {
+   "from": "0.1:7",
+   "to": "0.1:4",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    0,
+    11
+   ],
+   "map": "0.1"
+  },
+  {
+   "from": "0.1:7",
+   "to": "0.1:8",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    1,
+    13
+   ],
+   "map": "0.1"
+  },
+  {
+   "from": "0.1:8",
+   "to": "0.1:10",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    2,
+    14
+   ],
+   "map": "0.1"
+  },
+  {
+   "from": "0.1:8",
+   "to": "0.1:7",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    2,
+    13
    ],
    "map": "0.1"
   },
@@ -52058,7 +52190,7 @@
    "from": "0.2:10",
    "to": "0.2:16",
    "kind": "gate",
-   "gate": "flag_clear:456",
+   "gate": "item_ball:456",
    "at": [
     46,
     32
@@ -52183,7 +52315,7 @@
    "from": "0.2:16",
    "to": "0.2:10",
    "kind": "gate",
-   "gate": "flag_clear:456",
+   "gate": "item_ball:456",
    "at": [
     46,
     34
@@ -52246,6 +52378,17 @@
    "map": "0.2"
   },
   {
+   "from": "0.2:2",
+   "to": "0.2:4",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    27,
+    21
+   ],
+   "map": "0.2"
+  },
+  {
    "from": "0.2:3",
    "to": "0.2:1",
    "kind": "gate",
@@ -52253,6 +52396,61 @@
    "at": [
     32,
     24
+   ],
+   "map": "0.2"
+  },
+  {
+   "from": "0.2:3",
+   "to": "0.2:5",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    35,
+    24
+   ],
+   "map": "0.2"
+  },
+  {
+   "from": "0.2:3",
+   "to": "0.2:7",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    36,
+    29
+   ],
+   "map": "0.2"
+  },
+  {
+   "from": "0.2:4",
+   "to": "0.2:2",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    27,
+    22
+   ],
+   "map": "0.2"
+  },
+  {
+   "from": "0.2:5",
+   "to": "0.2:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    35,
+    25
+   ],
+   "map": "0.2"
+  },
+  {
+   "from": "0.2:7",
+   "to": "0.2:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    36,
+    30
    ],
    "map": "0.2"
   },
@@ -53480,6 +53678,17 @@
   },
   {
    "from": "0.6:24",
+   "to": "0.6:31",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    4,
+    69
+   ],
+   "map": "0.6"
+  },
+  {
+   "from": "0.6:24",
    "to": "7.7:0",
    "kind": "connection",
    "gate": null,
@@ -53491,12 +53700,45 @@
   },
   {
    "from": "0.6:25",
+   "to": "0.6:32",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    36,
+    69
+   ],
+   "map": "0.6"
+  },
+  {
+   "from": "0.6:25",
    "to": "7.7:4",
    "kind": "connection",
    "gate": null,
    "at": [
     32,
     71
+   ],
+   "map": "0.6"
+  },
+  {
+   "from": "0.6:31",
+   "to": "0.6:24",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    4,
+    70
+   ],
+   "map": "0.6"
+  },
+  {
+   "from": "0.6:32",
+   "to": "0.6:25",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    36,
+    70
    ],
    "map": "0.6"
   },
@@ -53865,12 +54107,34 @@
   },
   {
    "from": "0.10:3",
+   "to": "0.10:6",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    21,
+    21
+   ],
+   "map": "0.10"
+  },
+  {
+   "from": "0.10:3",
    "to": "0.10:7",
    "kind": "gate",
    "gate": null,
    "at": [
     17,
     25
+   ],
+   "map": "0.10"
+  },
+  {
+   "from": "0.10:6",
+   "to": "0.10:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    21,
+    22
    ],
    "map": "0.10"
   },
@@ -54456,12 +54720,100 @@
    "map": "0.14"
   },
   {
+   "from": "0.14:10",
+   "to": "0.14:11",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    17,
+    48
+   ],
+   "map": "0.14"
+  },
+  {
+   "from": "0.14:11",
+   "to": "0.14:0",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    23,
+    49
+   ],
+   "map": "0.14"
+  },
+  {
+   "from": "0.14:11",
+   "to": "0.14:10",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    17,
+    49
+   ],
+   "map": "0.14"
+  },
+  {
+   "from": "0.14:11",
+   "to": "0.14:13",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    17,
+    53
+   ],
+   "map": "0.14"
+  },
+  {
+   "from": "0.14:12",
+   "to": "0.14:0",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    26,
+    49
+   ],
+   "map": "0.14"
+  },
+  {
+   "from": "0.14:12",
+   "to": "0.14:14",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    26,
+    53
+   ],
+   "map": "0.14"
+  },
+  {
+   "from": "0.14:12",
+   "to": "0.14:8",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    26,
+    49
+   ],
+   "map": "0.14"
+  },
+  {
    "from": "0.14:13",
    "to": "0.14:0",
    "kind": "gate",
    "gate": null,
    "at": [
     23,
+    54
+   ],
+   "map": "0.14"
+  },
+  {
+   "from": "0.14:13",
+   "to": "0.14:11",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    17,
     54
    ],
    "map": "0.14"
@@ -54480,6 +54832,17 @@
   {
    "from": "0.14:14",
    "to": "0.14:0",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    26,
+    54
+   ],
+   "map": "0.14"
+  },
+  {
+   "from": "0.14:14",
+   "to": "0.14:12",
    "kind": "gate",
    "gate": null,
    "at": [
@@ -54563,6 +54926,17 @@
    "at": [
     26,
     43
+   ],
+   "map": "0.14"
+  },
+  {
+   "from": "0.14:8",
+   "to": "0.14:12",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    26,
+    48
    ],
    "map": "0.14"
   },
@@ -56061,6 +56435,25 @@
   },
   {
    "from": "0.23:1",
+   "to": "0.23:14",
+   "kind": "gate",
+   "gate": "whirlpool",
+   "at": [
+    29,
+    65
+   ],
+   "map": "0.23",
+   "obstacle": [
+    28,
+    65
+   ],
+   "land": [
+    26,
+    65
+   ]
+  },
+  {
+   "from": "0.23:1",
    "to": "0.23:15",
    "kind": "gate",
    "gate": null,
@@ -56080,6 +56473,25 @@
     69
    ],
    "map": "0.23"
+  },
+  {
+   "from": "0.23:1",
+   "to": "0.23:18",
+   "kind": "gate",
+   "gate": "whirlpool",
+   "at": [
+    58,
+    74
+   ],
+   "map": "0.23",
+   "obstacle": [
+    58,
+    75
+   ],
+   "land": [
+    58,
+    77
+   ]
   },
   {
    "from": "0.23:1",
@@ -56113,6 +56525,44 @@
     23
    ],
    "map": "0.23"
+  },
+  {
+   "from": "0.23:1",
+   "to": "0.23:8",
+   "kind": "gate",
+   "gate": "whirlpool",
+   "at": [
+    6,
+    40
+   ],
+   "map": "0.23",
+   "obstacle": [
+    7,
+    40
+   ],
+   "land": [
+    9,
+    40
+   ]
+  },
+  {
+   "from": "0.23:1",
+   "to": "0.23:9",
+   "kind": "gate",
+   "gate": "whirlpool",
+   "at": [
+    41,
+    45
+   ],
+   "map": "0.23",
+   "obstacle": [
+    42,
+    45
+   ],
+   "land": [
+    44,
+    45
+   ]
   },
   {
    "from": "0.23:1",
@@ -56182,6 +56632,25 @@
   },
   {
    "from": "0.23:14",
+   "to": "0.23:1",
+   "kind": "gate",
+   "gate": "whirlpool",
+   "at": [
+    26,
+    65
+   ],
+   "map": "0.23",
+   "obstacle": [
+    27,
+    65
+   ],
+   "land": [
+    29,
+    65
+   ]
+  },
+  {
+   "from": "0.23:14",
    "to": "0.23:13",
    "kind": "gate",
    "gate": null,
@@ -56234,6 +56703,25 @@
     76
    ],
    "map": "0.23"
+  },
+  {
+   "from": "0.23:18",
+   "to": "0.23:1",
+   "kind": "gate",
+   "gate": "whirlpool",
+   "at": [
+    58,
+    77
+   ],
+   "map": "0.23",
+   "obstacle": [
+    58,
+    76
+   ],
+   "land": [
+    58,
+    74
+   ]
   },
   {
    "from": "0.23:18",
@@ -56336,6 +56824,25 @@
   },
   {
    "from": "0.23:8",
+   "to": "0.23:1",
+   "kind": "gate",
+   "gate": "whirlpool",
+   "at": [
+    9,
+    40
+   ],
+   "map": "0.23",
+   "obstacle": [
+    8,
+    40
+   ],
+   "land": [
+    6,
+    40
+   ]
+  },
+  {
+   "from": "0.23:8",
    "to": "0.23:6",
    "kind": "gate",
    "gate": null,
@@ -56344,6 +56851,25 @@
     40
    ],
    "map": "0.23"
+  },
+  {
+   "from": "0.23:9",
+   "to": "0.23:1",
+   "kind": "gate",
+   "gate": "whirlpool",
+   "at": [
+    44,
+    45
+   ],
+   "map": "0.23",
+   "obstacle": [
+    43,
+    45
+   ],
+   "land": [
+    41,
+    45
+   ]
   },
   {
    "from": "0.23:9",
@@ -56426,7 +56952,7 @@
    "from": "0.24:16",
    "to": "0.24:18",
    "kind": "gate",
-   "gate": "flag_clear:423",
+   "gate": "item_ball:423",
    "at": [
     36,
     8
@@ -56492,7 +57018,7 @@
    "from": "0.24:18",
    "to": "0.24:16",
    "kind": "gate",
-   "gate": "flag_clear:423",
+   "gate": "item_ball:423",
    "at": [
     37,
     9
@@ -56896,7 +57422,7 @@
    "from": "0.26:1",
    "to": "0.26:3",
    "kind": "gate",
-   "gate": "flag_clear:426",
+   "gate": "item_ball:426",
    "at": [
     41,
     13
@@ -57028,7 +57554,7 @@
    "from": "0.26:3",
    "to": "0.26:1",
    "kind": "gate",
-   "gate": "flag_clear:426",
+   "gate": "item_ball:426",
    "at": [
     41,
     11
@@ -57050,7 +57576,7 @@
    "from": "0.27:16",
    "to": "0.27:33",
    "kind": "gate",
-   "gate": "flag_clear:429",
+   "gate": "item_ball:429",
    "at": [
     35,
     66
@@ -57160,7 +57686,7 @@
    "from": "0.27:33",
    "to": "0.27:16",
    "kind": "gate",
-   "gate": "flag_clear:429",
+   "gate": "item_ball:429",
    "at": [
     35,
     68
@@ -57375,6 +57901,28 @@
    "at": [
     50,
     34
+   ],
+   "map": "0.29"
+  },
+  {
+   "from": "0.29:17",
+   "to": "0.29:18",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    50,
+    34
+   ],
+   "map": "0.29"
+  },
+  {
+   "from": "0.29:18",
+   "to": "0.29:17",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    50,
+    35
    ],
    "map": "0.29"
   },
@@ -57635,7 +58183,7 @@
    "from": "0.29:4",
    "to": "0.29:7",
    "kind": "gate",
-   "gate": "flag_clear:434",
+   "gate": "item_ball:434",
    "at": [
     82,
     10
@@ -57679,7 +58227,7 @@
    "from": "0.29:7",
    "to": "0.29:4",
    "kind": "gate",
-   "gate": "flag_clear:434",
+   "gate": "item_ball:434",
    "at": [
     81,
     11
@@ -58576,6 +59124,105 @@
    "map": "0.35"
   },
   {
+   "from": "0.35:1",
+   "to": "0.35:12",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    1,
+    18
+   ],
+   "map": "0.35"
+  },
+  {
+   "from": "0.35:1",
+   "to": "0.35:18",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    1,
+    25
+   ],
+   "map": "0.35"
+  },
+  {
+   "from": "0.35:1",
+   "to": "0.35:20",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    0,
+    32
+   ],
+   "map": "0.35"
+  },
+  {
+   "from": "0.35:1",
+   "to": "0.35:25",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    4,
+    41
+   ],
+   "map": "0.35"
+  },
+  {
+   "from": "0.35:1",
+   "to": "0.35:27",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    8,
+    45
+   ],
+   "map": "0.35"
+  },
+  {
+   "from": "0.35:1",
+   "to": "0.35:30",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    20,
+    51
+   ],
+   "map": "0.35"
+  },
+  {
+   "from": "0.35:1",
+   "to": "0.35:4",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    0,
+    3
+   ],
+   "map": "0.35"
+  },
+  {
+   "from": "0.35:1",
+   "to": "0.35:7",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    1,
+    10
+   ],
+   "map": "0.35"
+  },
+  {
+   "from": "0.35:10",
+   "to": "0.35:2",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    17,
+    13
+   ],
+   "map": "0.35"
+  },
+  {
    "from": "0.35:11",
    "to": "0.35:2",
    "kind": "gate",
@@ -58583,6 +59230,17 @@
    "at": [
     16,
     15
+   ],
+   "map": "0.35"
+  },
+  {
+   "from": "0.35:12",
+   "to": "0.35:1",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    0,
+    18
    ],
    "map": "0.35"
   },
@@ -58657,6 +59315,17 @@
    "map": "0.35"
   },
   {
+   "from": "0.35:18",
+   "to": "0.35:1",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    0,
+    25
+   ],
+   "map": "0.35"
+  },
+  {
    "from": "0.35:19",
    "to": "0.35:2",
    "kind": "gate",
@@ -58675,6 +59344,17 @@
    "at": [
     12,
     6
+   ],
+   "map": "0.35"
+  },
+  {
+   "from": "0.35:2",
+   "to": "0.35:10",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    17,
+    12
    ],
    "map": "0.35"
   },
@@ -58719,6 +59399,17 @@
    "at": [
     12,
     3
+   ],
+   "map": "0.35"
+  },
+  {
+   "from": "0.35:20",
+   "to": "0.35:1",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    0,
+    33
    ],
    "map": "0.35"
   },
@@ -58822,6 +59513,17 @@
    "map": "0.35"
   },
   {
+   "from": "0.35:25",
+   "to": "0.35:1",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    4,
+    42
+   ],
+   "map": "0.35"
+  },
+  {
    "from": "0.35:26",
    "to": "0.35:21",
    "kind": "gate",
@@ -58840,6 +59542,17 @@
    "at": [
     66,
     47
+   ],
+   "map": "0.35"
+  },
+  {
+   "from": "0.35:27",
+   "to": "0.35:1",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    8,
+    46
    ],
    "map": "0.35"
   },
@@ -58877,6 +59590,28 @@
    "map": "0.35"
   },
   {
+   "from": "0.35:30",
+   "to": "0.35:1",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    20,
+    52
+   ],
+   "map": "0.35"
+  },
+  {
+   "from": "0.35:4",
+   "to": "0.35:1",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    0,
+    4
+   ],
+   "map": "0.35"
+  },
+  {
    "from": "0.35:5",
    "to": "0.35:0",
    "kind": "gate",
@@ -58905,6 +59640,17 @@
     46,
     4
    ]
+  },
+  {
+   "from": "0.35:7",
+   "to": "0.35:1",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    0,
+    10
+   ],
+   "map": "0.35"
   },
   {
    "from": "0.35:8",
@@ -59240,7 +59986,7 @@
    "from": "0.37:0",
    "to": "0.37:1",
    "kind": "gate",
-   "gate": "flag_clear:618",
+   "gate": "item_ball:618",
    "at": [
     3,
     6
@@ -59372,7 +60118,7 @@
    "from": "0.37:1",
    "to": "0.37:0",
    "kind": "gate",
-   "gate": "flag_clear:618",
+   "gate": "item_ball:618",
    "at": [
     3,
     8
@@ -59762,6 +60508,39 @@
    "map": "0.39"
   },
   {
+   "from": "0.40:0",
+   "to": "0.40:1",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    0,
+    0
+   ],
+   "map": "0.40"
+  },
+  {
+   "from": "0.40:1",
+   "to": "0.40:0",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    1,
+    0
+   ],
+   "map": "0.40"
+  },
+  {
+   "from": "0.40:1",
+   "to": "0.40:13",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    2,
+    13
+   ],
+   "map": "0.40"
+  },
+  {
    "from": "0.40:1",
    "to": "0.40:24",
    "kind": "gate",
@@ -59774,12 +60553,78 @@
   },
   {
    "from": "0.40:1",
+   "to": "0.40:26",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    3,
+    27
+   ],
+   "map": "0.40"
+  },
+  {
+   "from": "0.40:1",
+   "to": "0.40:29",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    2,
+    29
+   ],
+   "map": "0.40"
+  },
+  {
+   "from": "0.40:1",
+   "to": "0.40:33",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    3,
+    31
+   ],
+   "map": "0.40"
+  },
+  {
+   "from": "0.40:1",
+   "to": "0.40:37",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    2,
+    33
+   ],
+   "map": "0.40"
+  },
+  {
+   "from": "0.40:1",
    "to": "0.40:38",
    "kind": "gate",
    "gate": null,
    "at": [
     2,
     37
+   ],
+   "map": "0.40"
+  },
+  {
+   "from": "0.40:1",
+   "to": "0.40:4",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    2,
+    0
+   ],
+   "map": "0.40"
+  },
+  {
+   "from": "0.40:13",
+   "to": "0.40:1",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    2,
+    14
    ],
    "map": "0.40"
   },
@@ -59850,6 +60695,28 @@
    "map": "0.40"
   },
   {
+   "from": "0.40:26",
+   "to": "0.40:1",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    3,
+    28
+   ],
+   "map": "0.40"
+  },
+  {
+   "from": "0.40:29",
+   "to": "0.40:1",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    2,
+    30
+   ],
+   "map": "0.40"
+  },
+  {
    "from": "0.40:3",
    "to": "0.60:0",
    "kind": "connection",
@@ -59868,6 +60735,17 @@
    "at": [
     25,
     0
+   ],
+   "map": "0.40"
+  },
+  {
+   "from": "0.40:33",
+   "to": "0.40:1",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    3,
+    32
    ],
    "map": "0.40"
   },
@@ -59905,6 +60783,17 @@
    "map": "0.40"
   },
   {
+   "from": "0.40:37",
+   "to": "0.40:1",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    2,
+    34
+   ],
+   "map": "0.40"
+  },
+  {
    "from": "0.40:38",
    "to": "0.40:1",
    "kind": "gate",
@@ -59912,6 +60801,17 @@
    "at": [
     2,
     38
+   ],
+   "map": "0.40"
+  },
+  {
+   "from": "0.40:4",
+   "to": "0.40:1",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    2,
+    1
    ],
    "map": "0.40"
   },
@@ -60537,7 +61437,7 @@
    "from": "0.46:0",
    "to": "0.46:6",
    "kind": "gate",
-   "gate": "flag_clear:628",
+   "gate": "item_ball:628",
    "at": [
     29,
     25
@@ -60614,7 +61514,7 @@
    "from": "0.46:6",
    "to": "0.46:0",
    "kind": "gate",
-   "gate": "flag_clear:628",
+   "gate": "item_ball:628",
    "at": [
     28,
     24
@@ -60884,7 +61784,8 @@
    "obstacle": [
     16,
     77
-   ]
+   ],
+   "pushes": 2
   },
   {
    "from": "0.50:13",
@@ -60910,7 +61811,8 @@
    "obstacle": [
     16,
     77
-   ]
+   ],
+   "pushes": 2
   },
   {
    "from": "0.50:2",
@@ -61103,7 +62005,7 @@
    "from": "0.52:0",
    "to": "0.52:2",
    "kind": "gate",
-   "gate": "flag_clear:448",
+   "gate": "item_ball:448",
    "at": [
     22,
     42
@@ -61214,6 +62116,50 @@
    "map": "0.52"
   },
   {
+   "from": "0.52:10",
+   "to": "0.52:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    34,
+    33
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:11",
+   "to": "0.52:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    33,
+    38
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:12",
+   "to": "0.52:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    34,
+    41
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:13",
+   "to": "0.52:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    33,
+    46
+   ],
+   "map": "0.52"
+  },
+  {
    "from": "0.52:14",
    "to": "0.52:0",
    "kind": "gate",
@@ -61221,6 +62167,72 @@
    "at": [
     8,
     47
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:14",
+   "to": "0.52:16",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    18,
+    52
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:15",
+   "to": "0.52:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    34,
+    49
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:16",
+   "to": "0.52:14",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    18,
+    53
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:17",
+   "to": "0.52:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    33,
+    54
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:18",
+   "to": "0.52:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    34,
+    57
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:19",
+   "to": "0.52:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    33,
+    62
    ],
    "map": "0.52"
   },
@@ -61239,7 +62251,7 @@
    "from": "0.52:2",
    "to": "0.52:0",
    "kind": "gate",
-   "gate": "flag_clear:448",
+   "gate": "item_ball:448",
    "at": [
     22,
     40
@@ -61258,6 +62270,17 @@
    "map": "0.52"
   },
   {
+   "from": "0.52:20",
+   "to": "0.52:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    34,
+    65
+   ],
+   "map": "0.52"
+  },
+  {
    "from": "0.52:21",
    "to": "0.52:0",
    "kind": "gate",
@@ -61265,6 +62288,17 @@
    "at": [
     8,
     67
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:22",
+   "to": "0.52:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    33,
+    70
    ],
    "map": "0.52"
   },
@@ -61284,6 +62318,17 @@
    ]
   },
   {
+   "from": "0.52:24",
+   "to": "0.52:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    34,
+    73
+   ],
+   "map": "0.52"
+  },
+  {
    "from": "0.52:25",
    "to": "0.52:0",
    "kind": "gate",
@@ -61291,6 +62336,237 @@
    "at": [
     8,
     74
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:26",
+   "to": "0.52:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    33,
+    78
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:27",
+   "to": "0.52:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    34,
+    81
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:28",
+   "to": "0.52:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    33,
+    86
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:3",
+   "to": "0.52:10",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    34,
+    32
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:3",
+   "to": "0.52:11",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    33,
+    37
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:3",
+   "to": "0.52:12",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    34,
+    40
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:3",
+   "to": "0.52:13",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    33,
+    45
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:3",
+   "to": "0.52:15",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    34,
+    48
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:3",
+   "to": "0.52:17",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    33,
+    53
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:3",
+   "to": "0.52:18",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    34,
+    56
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:3",
+   "to": "0.52:19",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    33,
+    61
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:3",
+   "to": "0.52:20",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    34,
+    64
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:3",
+   "to": "0.52:22",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    33,
+    69
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:3",
+   "to": "0.52:24",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    34,
+    72
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:3",
+   "to": "0.52:26",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    33,
+    77
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:3",
+   "to": "0.52:27",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    34,
+    80
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:3",
+   "to": "0.52:28",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    33,
+    85
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:3",
+   "to": "0.52:4",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    34,
+    7
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:3",
+   "to": "0.52:6",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    33,
+    13
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:3",
+   "to": "0.52:7",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    33,
+    21
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:3",
+   "to": "0.52:9",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    33,
+    29
    ],
    "map": "0.52"
   },
@@ -61306,6 +62582,17 @@
    "map": "0.52"
   },
   {
+   "from": "0.52:4",
+   "to": "0.52:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    34,
+    8
+   ],
+   "map": "0.52"
+  },
+  {
    "from": "0.52:5",
    "to": "0.52:0",
    "kind": "gate",
@@ -61317,6 +62604,28 @@
    "map": "0.52"
   },
   {
+   "from": "0.52:6",
+   "to": "0.52:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    33,
+    14
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:7",
+   "to": "0.52:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    33,
+    22
+   ],
+   "map": "0.52"
+  },
+  {
    "from": "0.52:8",
    "to": "0.52:0",
    "kind": "gate",
@@ -61324,6 +62633,17 @@
    "at": [
     8,
     28
+   ],
+   "map": "0.52"
+  },
+  {
+   "from": "0.52:9",
+   "to": "0.52:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    33,
+    30
    ],
    "map": "0.52"
   },
@@ -61395,6 +62715,28 @@
    }
   },
   {
+   "from": "0.53:10",
+   "to": "0.53:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    96,
+    20
+   ],
+   "map": "0.53"
+  },
+  {
+   "from": "0.53:11",
+   "to": "0.53:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    95,
+    25
+   ],
+   "map": "0.53"
+  },
+  {
    "from": "0.53:12",
    "to": "0.54:2",
    "kind": "connection",
@@ -61450,6 +62792,127 @@
    "map": "0.53"
   },
   {
+   "from": "0.53:3",
+   "to": "0.53:10",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    96,
+    19
+   ],
+   "map": "0.53"
+  },
+  {
+   "from": "0.53:3",
+   "to": "0.53:11",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    95,
+    24
+   ],
+   "map": "0.53"
+  },
+  {
+   "from": "0.53:3",
+   "to": "0.53:4",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    96,
+    0
+   ],
+   "map": "0.53"
+  },
+  {
+   "from": "0.53:3",
+   "to": "0.53:5",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    103,
+    0
+   ],
+   "map": "0.53"
+  },
+  {
+   "from": "0.53:3",
+   "to": "0.53:6",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    95,
+    5
+   ],
+   "map": "0.53"
+  },
+  {
+   "from": "0.53:3",
+   "to": "0.53:7",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    96,
+    13
+   ],
+   "map": "0.53"
+  },
+  {
+   "from": "0.53:3",
+   "to": "0.53:9",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    97,
+    15
+   ],
+   "map": "0.53"
+  },
+  {
+   "from": "0.53:4",
+   "to": "0.53:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    96,
+    1
+   ],
+   "map": "0.53"
+  },
+  {
+   "from": "0.53:5",
+   "to": "0.53:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    103,
+    1
+   ],
+   "map": "0.53"
+  },
+  {
+   "from": "0.53:6",
+   "to": "0.53:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    95,
+    6
+   ],
+   "map": "0.53"
+  },
+  {
+   "from": "0.53:7",
+   "to": "0.53:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    96,
+    14
+   ],
+   "map": "0.53"
+  },
+  {
    "from": "0.53:8",
    "to": "0.53:1",
    "kind": "gate",
@@ -61463,6 +62926,17 @@
     74,
     16
    ]
+  },
+  {
+   "from": "0.53:9",
+   "to": "0.53:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    97,
+    16
+   ],
+   "map": "0.53"
   },
   {
    "from": "0.54:1",
@@ -61524,6 +62998,17 @@
    "map": "0.54"
   },
   {
+   "from": "0.54:3",
+   "to": "0.54:5",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    22,
+    50
+   ],
+   "map": "0.54"
+  },
+  {
    "from": "0.54:4",
    "to": "0.54:1",
    "kind": "gate",
@@ -61546,6 +63031,17 @@
    "at": [
     8,
     10
+   ],
+   "map": "0.54"
+  },
+  {
+   "from": "0.54:5",
+   "to": "0.54:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    22,
+    51
    ],
    "map": "0.54"
   },
@@ -62138,6 +63634,17 @@
    "map": "0.58"
   },
   {
+   "from": "0.58:3",
+   "to": "0.58:7",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    8,
+    12
+   ],
+   "map": "0.58"
+  },
+  {
    "from": "0.58:6",
    "to": "0.39:0",
    "kind": "connection",
@@ -62156,6 +63663,28 @@
    "at": [
     48,
     9
+   ],
+   "map": "0.58"
+  },
+  {
+   "from": "0.58:7",
+   "to": "0.58:1",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    9,
+    11
+   ],
+   "map": "0.58"
+  },
+  {
+   "from": "0.58:7",
+   "to": "0.58:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    8,
+    11
    ],
    "map": "0.58"
   },
@@ -63162,6 +64691,17 @@
   },
   {
    "from": "0.61:0",
+   "to": "0.61:18",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    23,
+    38
+   ],
+   "map": "0.61"
+  },
+  {
+   "from": "0.61:0",
    "to": "0.61:19",
    "kind": "gate",
    "gate": null,
@@ -63271,6 +64811,28 @@
    "map": "0.61"
   },
   {
+   "from": "0.61:18",
+   "to": "0.61:0",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    23,
+    39
+   ],
+   "map": "0.61"
+  },
+  {
+   "from": "0.61:18",
+   "to": "0.61:20",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    23,
+    41
+   ],
+   "map": "0.61"
+  },
+  {
    "from": "0.61:19",
    "to": "0.61:0",
    "kind": "gate",
@@ -63289,6 +64851,17 @@
    "at": [
     22,
     11
+   ],
+   "map": "0.61"
+  },
+  {
+   "from": "0.61:20",
+   "to": "0.61:18",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    23,
+    42
    ],
    "map": "0.61"
   },
@@ -64204,6 +65777,17 @@
   },
   {
    "from": "0.67:11",
+   "to": "0.67:14",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    30,
+    67
+   ],
+   "map": "0.67"
+  },
+  {
+   "from": "0.67:11",
    "to": "0.69:20",
    "kind": "connection",
    "gate": null,
@@ -64243,6 +65827,17 @@
    "at": [
     0,
     70
+   ],
+   "map": "0.67"
+  },
+  {
+   "from": "0.67:14",
+   "to": "0.67:11",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    30,
+    68
    ],
    "map": "0.67"
   },
@@ -64613,7 +66208,7 @@
    "from": "0.69:16",
    "to": "0.69:19",
    "kind": "gate",
-   "gate": "flag_clear:439",
+   "gate": "item_ball:439",
    "at": [
     77,
     26
@@ -64646,7 +66241,7 @@
    "from": "0.69:19",
    "to": "0.69:16",
    "kind": "gate",
-   "gate": "flag_clear:439",
+   "gate": "item_ball:439",
    "at": [
     76,
     27
@@ -65559,7 +67154,7 @@
    "from": "5.5:0",
    "to": "5.5:1",
    "kind": "gate",
-   "gate": "flag_clear:367",
+   "gate": "item_ball:367",
    "at": [
     7,
     2
@@ -65570,7 +67165,7 @@
    "from": "5.5:1",
    "to": "5.5:0",
    "kind": "gate",
-   "gate": "flag_clear:367",
+   "gate": "item_ball:367",
    "at": [
     7,
     4
@@ -68117,6 +69712,28 @@
    "map": "7.7"
   },
   {
+   "from": "7.7:0",
+   "to": "7.7:5",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    1,
+    1
+   ],
+   "map": "7.7"
+  },
+  {
+   "from": "7.7:0",
+   "to": "7.7:6",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    2,
+    0
+   ],
+   "map": "7.7"
+  },
+  {
    "from": "7.7:1",
    "to": "0.6:16",
    "kind": "connection",
@@ -68135,6 +69752,17 @@
    "at": [
     13,
     0
+   ],
+   "map": "7.7"
+  },
+  {
+   "from": "7.7:1",
+   "to": "7.7:7",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    12,
+    10
    ],
    "map": "7.7"
   },
@@ -68227,6 +69855,17 @@
    "map": "7.7"
   },
   {
+   "from": "7.7:3",
+   "to": "7.7:8",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    17,
+    10
+   ],
+   "map": "7.7"
+  },
+  {
    "from": "7.7:4",
    "to": "0.6:25",
    "kind": "connection",
@@ -68234,6 +69873,50 @@
    "at": [
     27,
     0
+   ],
+   "map": "7.7"
+  },
+  {
+   "from": "7.7:5",
+   "to": "7.7:0",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    0,
+    1
+   ],
+   "map": "7.7"
+  },
+  {
+   "from": "7.7:6",
+   "to": "7.7:0",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    2,
+    1
+   ],
+   "map": "7.7"
+  },
+  {
+   "from": "7.7:7",
+   "to": "7.7:1",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    12,
+    11
+   ],
+   "map": "7.7"
+  },
+  {
+   "from": "7.7:8",
+   "to": "7.7:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    17,
+    11
    ],
    "map": "7.7"
   },
@@ -68755,7 +70438,8 @@
    "obstacle": [
     10,
     4
-   ]
+   ],
+   "pushes": 1
   },
   {
    "from": "8.5:1",
@@ -68770,7 +70454,8 @@
    "obstacle": [
     10,
     4
-   ]
+   ],
+   "pushes": 1
   },
   {
    "from": "8.5:1",
@@ -68800,7 +70485,8 @@
    "obstacle": [
     10,
     8
-   ]
+   ],
+   "pushes": 1
   },
   {
    "from": "8.5:11",
@@ -68815,7 +70501,8 @@
    "obstacle": [
     10,
     8
-   ]
+   ],
+   "pushes": 1
   },
   {
    "from": "8.5:4",
@@ -68830,7 +70517,8 @@
    "obstacle": [
     10,
     4
-   ]
+   ],
+   "pushes": 1
   },
   {
    "from": "8.5:4",
@@ -68860,7 +70548,8 @@
    "obstacle": [
     10,
     6
-   ]
+   ],
+   "pushes": 2
   },
   {
    "from": "8.5:4",
@@ -68875,7 +70564,8 @@
    "obstacle": [
     10,
     4
-   ]
+   ],
+   "pushes": 1
   },
   {
    "from": "8.5:4",
@@ -68890,7 +70580,8 @@
    "obstacle": [
     10,
     6
-   ]
+   ],
+   "pushes": 1
   },
   {
    "from": "8.5:5",
@@ -68905,7 +70596,8 @@
    "obstacle": [
     10,
     4
-   ]
+   ],
+   "pushes": 1
   },
   {
    "from": "8.5:5",
@@ -68920,7 +70612,8 @@
    "obstacle": [
     10,
     4
-   ]
+   ],
+   "pushes": 2
   },
   {
    "from": "8.5:5",
@@ -68935,7 +70628,8 @@
    "obstacle": [
     10,
     4
-   ]
+   ],
+   "pushes": 1
   },
   {
    "from": "8.5:6",
@@ -68961,7 +70655,8 @@
    "obstacle": [
     10,
     8
-   ]
+   ],
+   "pushes": 1
   },
   {
    "from": "8.5:6",
@@ -68976,7 +70671,8 @@
    "obstacle": [
     10,
     6
-   ]
+   ],
+   "pushes": 2
   },
   {
    "from": "8.5:6",
@@ -68991,7 +70687,8 @@
    "obstacle": [
     10,
     6
-   ]
+   ],
+   "pushes": 1
   },
   {
    "from": "8.5:6",
@@ -69006,7 +70703,8 @@
    "obstacle": [
     10,
     6
-   ]
+   ],
+   "pushes": 1
   },
   {
    "from": "8.5:7",
@@ -69021,7 +70719,8 @@
    "obstacle": [
     10,
     4
-   ]
+   ],
+   "pushes": 2
   },
   {
    "from": "8.5:7",
@@ -69036,7 +70735,8 @@
    "obstacle": [
     10,
     4
-   ]
+   ],
+   "pushes": 1
   },
   {
    "from": "8.5:7",
@@ -69051,7 +70751,8 @@
    "obstacle": [
     10,
     4
-   ]
+   ],
+   "pushes": 1
   },
   {
    "from": "8.5:7",
@@ -69066,7 +70767,8 @@
    "obstacle": [
     10,
     6
-   ]
+   ],
+   "pushes": 1
   },
   {
    "from": "8.5:7",
@@ -69096,7 +70798,8 @@
    "obstacle": [
     10,
     8
-   ]
+   ],
+   "pushes": 1
   },
   {
    "from": "8.5:9",
@@ -69111,7 +70814,8 @@
    "obstacle": [
     10,
     6
-   ]
+   ],
+   "pushes": 1
   },
   {
    "from": "8.5:9",
@@ -69126,7 +70830,8 @@
    "obstacle": [
     10,
     6
-   ]
+   ],
+   "pushes": 1
   },
   {
    "from": "8.5:9",
@@ -69694,6 +71399,17 @@
    "map": "15.2"
   },
   {
+   "from": "15.2:0",
+   "to": "15.2:4",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    12,
+    10
+   ],
+   "map": "15.2"
+  },
+  {
    "from": "15.2:1",
    "to": "0.35:0",
    "kind": "connection",
@@ -69760,6 +71476,17 @@
    "map": "15.2"
   },
   {
+   "from": "15.2:2",
+   "to": "15.2:5",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    17,
+    10
+   ],
+   "map": "15.2"
+  },
+  {
    "from": "15.2:3",
    "to": "0.35:23",
    "kind": "connection",
@@ -69767,6 +71494,28 @@
    "at": [
     41,
     0
+   ],
+   "map": "15.2"
+  },
+  {
+   "from": "15.2:4",
+   "to": "15.2:0",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    12,
+    11
+   ],
+   "map": "15.2"
+  },
+  {
+   "from": "15.2:5",
+   "to": "15.2:2",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    17,
+    11
    ],
    "map": "15.2"
   },
@@ -73760,7 +75509,7 @@
    "from": "24.8:0",
    "to": "24.8:12",
    "kind": "gate",
-   "gate": "flag_clear:256",
+   "gate": "item_ball:256",
    "at": [
     31,
     32
@@ -73804,7 +75553,7 @@
    "from": "24.8:0",
    "to": "24.8:21",
    "kind": "gate",
-   "gate": "flag_clear:261",
+   "gate": "item_ball:261",
    "at": [
     22,
     54
@@ -73815,7 +75564,7 @@
    "from": "24.8:0",
    "to": "24.8:4",
    "kind": "gate",
-   "gate": "flag_clear:254",
+   "gate": "item_ball:254",
    "at": [
     11,
     17
@@ -73870,7 +75619,7 @@
    "from": "24.8:12",
    "to": "24.8:0",
    "kind": "gate",
-   "gate": "flag_clear:256",
+   "gate": "item_ball:256",
    "at": [
     32,
     33
@@ -73958,7 +75707,7 @@
    "from": "24.8:21",
    "to": "24.8:0",
    "kind": "gate",
-   "gate": "flag_clear:261",
+   "gate": "item_ball:261",
    "at": [
     22,
     56
@@ -73980,7 +75729,7 @@
    "from": "24.8:4",
    "to": "24.8:0",
    "kind": "gate",
-   "gate": "flag_clear:254",
+   "gate": "item_ball:254",
    "at": [
     10,
     18
@@ -74033,7 +75782,8 @@
    "obstacle": [
     17,
     5
-   ]
+   ],
+   "pushes": 2
   },
   {
    "from": "24.9:0",
@@ -74048,7 +75798,8 @@
    "obstacle": [
     11,
     11
-   ]
+   ],
+   "pushes": 2
   },
   {
    "from": "24.9:1",
@@ -74063,7 +75814,8 @@
    "obstacle": [
     17,
     5
-   ]
+   ],
+   "pushes": 2
   },
   {
    "from": "24.9:1",
@@ -74100,7 +75852,8 @@
    "obstacle": [
     11,
     11
-   ]
+   ],
+   "pushes": 2
   },
   {
    "from": "24.9:4",
@@ -74412,7 +76165,8 @@
    "obstacle": [
     10,
     3
-   ]
+   ],
+   "pushes": 2
   },
   {
    "from": "24.11:11",
@@ -74537,7 +76291,8 @@
    "obstacle": [
     10,
     3
-   ]
+   ],
+   "pushes": 2
   },
   {
    "from": "24.11:2",
@@ -75272,7 +77027,8 @@
    "obstacle": [
     6,
     13
-   ]
+   ],
+   "pushes": 2
   },
   {
    "from": "24.17:4",
@@ -75287,7 +77043,8 @@
    "obstacle": [
     6,
     13
-   ]
+   ],
+   "pushes": 1
   },
   {
    "from": "24.18:0",
@@ -75385,6 +77142,17 @@
    "at": [
     39,
     44
+   ],
+   "map": "24.19"
+  },
+  {
+   "from": "24.19:10",
+   "to": "24.19:9",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    33,
+    29
    ],
    "map": "24.19"
   },
@@ -75534,6 +77302,17 @@
   },
   {
    "from": "24.19:9",
+   "to": "24.19:10",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    33,
+    28
+   ],
+   "map": "24.19"
+  },
+  {
+   "from": "24.19:9",
    "to": "24.19:2",
    "kind": "gate",
    "gate": "waterfall",
@@ -75644,7 +77423,8 @@
    "obstacle": [
     35,
     57
-   ]
+   ],
+   "pushes": 2
   },
   {
    "from": "24.20:16",
@@ -75661,7 +77441,7 @@
    "from": "24.20:16",
    "to": "24.20:18",
    "kind": "gate",
-   "gate": "flag_clear:324",
+   "gate": "item_ball:324",
    "at": [
     21,
     59
@@ -75694,7 +77474,7 @@
    "from": "24.20:18",
    "to": "24.20:16",
    "kind": "gate",
-   "gate": "flag_clear:324",
+   "gate": "item_ball:324",
    "at": [
     19,
     59
@@ -75758,7 +77538,8 @@
    "obstacle": [
     35,
     57
-   ]
+   ],
+   "pushes": 2
   },
   {
    "from": "24.20:5",
@@ -76525,7 +78306,8 @@
    "obstacle": [
     24,
     26
-   ]
+   ],
+   "pushes": 2
   },
   {
    "from": "24.22:20",
@@ -76749,6 +78531,17 @@
   },
   {
    "from": "24.23:4",
+   "to": "24.23:5",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    44,
+    3
+   ],
+   "map": "24.23"
+  },
+  {
+   "from": "24.23:4",
    "to": "24.23:6",
    "kind": "gate",
    "gate": null,
@@ -76766,6 +78559,17 @@
    "at": [
     51,
     24
+   ],
+   "map": "24.23"
+  },
+  {
+   "from": "24.23:5",
+   "to": "24.23:4",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    43,
+    3
    ],
    "map": "24.23"
   },
@@ -76795,7 +78599,7 @@
    "from": "24.23:7",
    "to": "24.23:8",
    "kind": "gate",
-   "gate": "flag_clear:461",
+   "gate": "item_ball:461",
    "at": [
     53,
     9
@@ -76828,7 +78632,7 @@
    "from": "24.23:8",
    "to": "24.23:7",
    "kind": "gate",
-   "gate": "flag_clear:461",
+   "gate": "item_ball:461",
    "at": [
     54,
     10
@@ -77079,7 +78883,8 @@
    "obstacle": [
     17,
     11
-   ]
+   ],
+   "pushes": 2
   },
   {
    "from": "24.26:10",
@@ -77160,7 +78965,8 @@
    "obstacle": [
     17,
     11
-   ]
+   ],
+   "pushes": 1
   },
   {
    "from": "24.26:7",
@@ -77373,12 +79179,53 @@
   },
   {
    "from": "24.31:10",
+   "to": "24.31:16",
+   "kind": "gate",
+   "gate": "whirlpool",
+   "at": [
+    15,
+    37
+   ],
+   "map": "24.31",
+   "obstacle": [
+    15,
+    38
+   ],
+   "land": [
+    15,
+    40
+   ]
+  },
+  {
+   "from": "24.31:10",
    "to": "24.31:18",
    "kind": "gate",
    "gate": null,
    "at": [
     30,
     32
+   ],
+   "map": "24.31"
+  },
+  {
+   "from": "24.31:10",
+   "to": "24.31:19",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    27,
+    34
+   ],
+   "map": "24.31"
+  },
+  {
+   "from": "24.31:10",
+   "to": "24.31:20",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    35,
+    34
    ],
    "map": "24.31"
   },
@@ -77414,6 +79261,25 @@
     38
    ],
    "map": "24.31"
+  },
+  {
+   "from": "24.31:16",
+   "to": "24.31:10",
+   "kind": "gate",
+   "gate": "whirlpool",
+   "at": [
+    15,
+    40
+   ],
+   "map": "24.31",
+   "obstacle": [
+    15,
+    39
+   ],
+   "land": [
+    15,
+    37
+   ]
   },
   {
    "from": "24.31:16",
@@ -77460,6 +79326,28 @@
    "map": "24.31"
   },
   {
+   "from": "24.31:19",
+   "to": "24.31:10",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    27,
+    35
+   ],
+   "map": "24.31"
+  },
+  {
+   "from": "24.31:20",
+   "to": "24.31:10",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    35,
+    35
+   ],
+   "map": "24.31"
+  },
+  {
    "from": "24.31:24",
    "to": "24.31:16",
    "kind": "gate",
@@ -77474,7 +79362,7 @@
    "from": "24.31:24",
    "to": "24.31:26",
    "kind": "gate",
-   "gate": "flag_clear:352",
+   "gate": "item_ball:352",
    "at": [
     54,
     51
@@ -77507,7 +79395,7 @@
    "from": "24.31:26",
    "to": "24.31:24",
    "kind": "gate",
-   "gate": "flag_clear:352",
+   "gate": "item_ball:352",
    "at": [
     54,
     49
@@ -77683,7 +79571,7 @@
    "from": "24.33:46",
    "to": "24.33:58",
    "kind": "gate",
-   "gate": "flag_clear:310",
+   "gate": "item_ball:310",
    "at": [
     15,
     50
@@ -77705,7 +79593,7 @@
    "from": "24.33:46",
    "to": "24.33:62",
    "kind": "gate",
-   "gate": "flag_clear:310",
+   "gate": "item_ball:310",
    "at": [
     15,
     50
@@ -77826,7 +79714,7 @@
    "from": "24.33:58",
    "to": "24.33:46",
    "kind": "gate",
-   "gate": "flag_clear:310",
+   "gate": "item_ball:310",
    "at": [
     14,
     51
@@ -77848,7 +79736,7 @@
    "from": "24.33:58",
    "to": "24.33:62",
    "kind": "gate",
-   "gate": "flag_clear:310",
+   "gate": "item_ball:310",
    "at": [
     14,
     51
@@ -77870,7 +79758,7 @@
    "from": "24.33:62",
    "to": "24.33:46",
    "kind": "gate",
-   "gate": "flag_clear:310",
+   "gate": "item_ball:310",
    "at": [
     15,
     52
@@ -77881,7 +79769,7 @@
    "from": "24.33:62",
    "to": "24.33:58",
    "kind": "gate",
-   "gate": "flag_clear:310",
+   "gate": "item_ball:310",
    "at": [
     15,
     52
@@ -78090,7 +79978,8 @@
    "obstacle": [
     22,
     66
-   ]
+   ],
+   "pushes": 2
   },
   {
    "from": "24.34:101",
@@ -78507,7 +80396,7 @@
    "from": "24.34:7",
    "to": "24.34:99",
    "kind": "gate",
-   "gate": "flag_clear:317",
+   "gate": "item_ball:317",
    "at": [
     11,
     64
@@ -78628,7 +80517,7 @@
    "from": "24.34:99",
    "to": "24.34:7",
    "kind": "gate",
-   "gate": "flag_clear:317",
+   "gate": "item_ball:317",
    "at": [
     12,
     65
@@ -78857,6 +80746,39 @@
    "map": "24.38"
   },
   {
+   "from": "24.38:17",
+   "to": "24.38:16",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    24,
+    28
+   ],
+   "map": "24.38"
+  },
+  {
+   "from": "24.38:17",
+   "to": "24.38:18",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    37,
+    28
+   ],
+   "map": "24.38"
+  },
+  {
+   "from": "24.38:17",
+   "to": "24.38:23",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    24,
+    28
+   ],
+   "map": "24.38"
+  },
+  {
    "from": "24.38:18",
    "to": "24.38:23",
    "kind": "gate",
@@ -78881,6 +80803,17 @@
   {
    "from": "24.38:23",
    "to": "24.38:16",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    24,
+    29
+   ],
+   "map": "24.38"
+  },
+  {
+   "from": "24.38:23",
+   "to": "24.38:17",
    "kind": "gate",
    "gate": null,
    "at": [
@@ -78968,6 +80901,17 @@
    "map": "24.38"
   },
   {
+   "from": "24.38:41",
+   "to": "24.38:44",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    39,
+    48
+   ],
+   "map": "24.38"
+  },
+  {
    "from": "24.38:42",
    "to": "24.38:44",
    "kind": "gate",
@@ -78986,6 +80930,17 @@
    "at": [
     48,
     86
+   ],
+   "map": "24.38"
+  },
+  {
+   "from": "24.38:44",
+   "to": "24.38:41",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    39,
+    49
    ],
    "map": "24.38"
   },
@@ -79046,12 +81001,78 @@
   },
   {
    "from": "24.38:58",
+   "to": "24.38:60",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    24,
+    88
+   ],
+   "map": "24.38"
+  },
+  {
+   "from": "24.38:58",
+   "to": "24.38:61",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    23,
+    89
+   ],
+   "map": "24.38"
+  },
+  {
+   "from": "24.38:58",
+   "to": "24.38:63",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    27,
+    89
+   ],
+   "map": "24.38"
+  },
+  {
+   "from": "24.38:58",
+   "to": "24.38:64",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    44,
+    89
+   ],
+   "map": "24.38"
+  },
+  {
+   "from": "24.38:58",
+   "to": "24.38:65",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    43,
+    90
+   ],
+   "map": "24.38"
+  },
+  {
+   "from": "24.38:58",
    "to": "24.38:67",
    "kind": "gate",
    "gate": null,
    "at": [
     55,
     90
+   ],
+   "map": "24.38"
+  },
+  {
+   "from": "24.38:58",
+   "to": "24.38:68",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    42,
+    91
    ],
    "map": "24.38"
   },
@@ -79078,6 +81099,61 @@
    "map": "24.38"
   },
   {
+   "from": "24.38:60",
+   "to": "24.38:58",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    24,
+    89
+   ],
+   "map": "24.38"
+  },
+  {
+   "from": "24.38:61",
+   "to": "24.38:58",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    23,
+    90
+   ],
+   "map": "24.38"
+  },
+  {
+   "from": "24.38:63",
+   "to": "24.38:58",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    27,
+    90
+   ],
+   "map": "24.38"
+  },
+  {
+   "from": "24.38:64",
+   "to": "24.38:58",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    44,
+    90
+   ],
+   "map": "24.38"
+  },
+  {
+   "from": "24.38:65",
+   "to": "24.38:58",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    43,
+    91
+   ],
+   "map": "24.38"
+  },
+  {
    "from": "24.38:67",
    "to": "24.37:2",
    "kind": "warp",
@@ -79096,6 +81172,17 @@
    "at": [
     55,
     91
+   ],
+   "map": "24.38"
+  },
+  {
+   "from": "24.38:68",
+   "to": "24.38:58",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    42,
+    92
    ],
    "map": "24.38"
   },
@@ -81303,6 +83390,17 @@
   },
   {
    "from": "24.51:3",
+   "to": "24.51:6",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    28,
+    18
+   ],
+   "map": "24.51"
+  },
+  {
+   "from": "24.51:3",
    "to": "24.51:9",
    "kind": "gate",
    "gate": null,
@@ -81346,10 +83444,32 @@
    "map": "24.51"
   },
   {
+   "from": "24.51:5",
+   "to": "24.51:7",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    58,
+    17
+   ],
+   "map": "24.51"
+  },
+  {
    "from": "24.51:6",
    "to": "24.51:0",
    "kind": "gate",
    "gate": "waterfall",
+   "at": [
+    29,
+    18
+   ],
+   "map": "24.51"
+  },
+  {
+   "from": "24.51:6",
+   "to": "24.51:3",
+   "kind": "gate",
+   "gate": null,
    "at": [
     29,
     18
@@ -81375,6 +83495,17 @@
    "at": [
     58,
     22
+   ],
+   "map": "24.51"
+  },
+  {
+   "from": "24.51:7",
+   "to": "24.51:5",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    58,
+    18
    ],
    "map": "24.51"
   },
@@ -81424,7 +83555,8 @@
    "obstacle": [
     11,
     11
-   ]
+   ],
+   "pushes": 1
   },
   {
    "from": "24.53:0",
@@ -81439,7 +83571,8 @@
    "obstacle": [
     11,
     13
-   ]
+   ],
+   "pushes": 1
   },
   {
    "from": "24.53:0",
@@ -81454,7 +83587,8 @@
    "obstacle": [
     28,
     42
-   ]
+   ],
+   "pushes": 1
   },
   {
    "from": "24.53:0",
@@ -81469,7 +83603,8 @@
    "obstacle": [
     28,
     42
-   ]
+   ],
+   "pushes": 1
   },
   {
    "from": "24.53:0",
@@ -81510,7 +83645,8 @@
    "obstacle": [
     11,
     13
-   ]
+   ],
+   "pushes": 1
   },
   {
    "from": "24.53:8",
@@ -81525,7 +83661,8 @@
    "obstacle": [
     28,
     42
-   ]
+   ],
+   "pushes": 1
   },
   {
    "from": "24.53:8",
@@ -81540,7 +83677,8 @@
    "obstacle": [
     28,
     42
-   ]
+   ],
+   "pushes": 1
   },
   {
    "from": "24.53:9",
@@ -81566,7 +83704,8 @@
    "obstacle": [
     28,
     42
-   ]
+   ],
+   "pushes": 1
   },
   {
    "from": "24.53:9",
@@ -81574,14 +83713,15 @@
    "kind": "gate",
    "gate": "strength",
    "at": [
-    28,
-    43
+    29,
+    42
    ],
    "map": "24.53",
    "obstacle": [
     28,
     42
-   ]
+   ],
+   "pushes": 1
   },
   {
    "from": "24.54:0",
@@ -81596,7 +83736,8 @@
    "obstacle": [
     9,
     11
-   ]
+   ],
+   "pushes": 2
   },
   {
    "from": "24.54:0",
@@ -81615,14 +83756,15 @@
    "kind": "gate",
    "gate": "strength",
    "at": [
-    48,
-    13
+    47,
+    12
    ],
    "map": "24.54",
    "obstacle": [
     48,
     12
-   ]
+   ],
+   "pushes": 2
   },
   {
    "from": "24.54:1",
@@ -81674,7 +83816,8 @@
    "obstacle": [
     48,
     12
-   ]
+   ],
+   "pushes": 1
   },
   {
    "from": "24.54:3",
@@ -81768,7 +83911,7 @@
    "from": "24.55:1",
    "to": "24.55:2",
    "kind": "gate",
-   "gate": "flag_clear:376",
+   "gate": "item_ball:376",
    "at": [
     20,
     4
@@ -81816,7 +83959,7 @@
    "from": "24.55:2",
    "to": "24.55:1",
    "kind": "gate",
-   "gate": "flag_clear:376",
+   "gate": "item_ball:376",
    "at": [
     21,
     3
@@ -81849,7 +83992,7 @@
    "from": "24.55:4",
    "to": "24.55:5",
    "kind": "gate",
-   "gate": "flag_clear:375",
+   "gate": "item_ball:375",
    "at": [
     34,
     5
@@ -81860,7 +84003,7 @@
    "from": "24.55:5",
    "to": "24.55:4",
    "kind": "gate",
-   "gate": "flag_clear:375",
+   "gate": "item_ball:375",
    "at": [
     36,
     5
@@ -82268,7 +84411,7 @@
    "from": "24.60:2",
    "to": "24.60:9",
    "kind": "gate",
-   "gate": "flag_clear:398",
+   "gate": "item_ball:398",
    "at": [
     1,
     40
@@ -82316,7 +84459,7 @@
    "from": "24.60:9",
    "to": "24.60:2",
    "kind": "gate",
-   "gate": "flag_clear:398",
+   "gate": "item_ball:398",
    "at": [
     1,
     38
@@ -84092,6 +86235,17 @@
   },
   {
    "from": "24.73:12",
+   "to": "24.73:14",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    11,
+    17
+   ],
+   "map": "24.73"
+  },
+  {
+   "from": "24.73:12",
    "to": "24.73:5",
    "kind": "gate",
    "gate": "waterfall",
@@ -84109,6 +86263,17 @@
    "at": [
     5,
     19
+   ],
+   "map": "24.73"
+  },
+  {
+   "from": "24.73:14",
+   "to": "24.73:12",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    11,
+    18
    ],
    "map": "24.73"
   },
@@ -84301,6 +86466,17 @@
    "map": "24.73"
   },
   {
+   "from": "24.73:24",
+   "to": "24.73:25",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    19,
+    40
+   ],
+   "map": "24.73"
+  },
+  {
    "from": "24.73:25",
    "to": "24.73:22",
    "kind": "gate",
@@ -84308,6 +86484,17 @@
    "at": [
     34,
     42
+   ],
+   "map": "24.73"
+  },
+  {
+   "from": "24.73:25",
+   "to": "24.73:24",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    19,
+    41
    ],
    "map": "24.73"
   },
@@ -85149,7 +87336,21 @@
    "from": "24.85:2",
    "to": "24.85:4",
    "kind": "gate",
-   "gate": "flag_clear:345",
+   "gate": "flag_clear:140",
+   "at": [
+    3,
+    17
+   ],
+   "map": "24.85",
+   "also": [
+    "item_ball:346"
+   ]
+  },
+  {
+   "from": "24.85:2",
+   "to": "24.85:4",
+   "kind": "gate",
+   "gate": "item_ball:345",
    "at": [
     1,
     17
@@ -85157,32 +87358,24 @@
    "map": "24.85"
   },
   {
-   "from": "24.85:2",
-   "to": "24.85:4",
-   "kind": "gate",
-   "gate": "flag_clear:346",
-   "at": [
-    3,
-    17
-   ],
-   "map": "24.85"
-  },
-  {
    "from": "24.85:4",
    "to": "24.85:2",
    "kind": "gate",
-   "gate": "flag_clear:345",
+   "gate": "flag_clear:140",
    "at": [
     2,
     16
    ],
-   "map": "24.85"
+   "map": "24.85",
+   "also": [
+    "item_ball:346"
+   ]
   },
   {
    "from": "24.85:4",
    "to": "24.85:2",
    "kind": "gate",
-   "gate": "flag_clear:346",
+   "gate": "item_ball:345",
    "at": [
     2,
     16
@@ -86679,7 +88872,7 @@
    "from": "26.9:5",
    "to": "26.9:7",
    "kind": "gate",
-   "gate": "flag_clear:1171",
+   "gate": "item_ball:1171",
    "at": [
     12,
     10
@@ -86701,7 +88894,7 @@
    "from": "26.9:7",
    "to": "26.9:5",
    "kind": "gate",
-   "gate": "flag_clear:1171",
+   "gate": "item_ball:1171",
    "at": [
     13,
     11
@@ -87033,7 +89226,8 @@
    "obstacle": [
     54,
     15
-   ]
+   ],
+   "pushes": 2
   },
   {
    "from": "28.0:15",
@@ -87301,7 +89495,7 @@
    "from": "28.0:45",
    "to": "28.0:48",
    "kind": "gate",
-   "gate": "flag_clear:892",
+   "gate": "item_ball:892",
    "at": [
     24,
     67
@@ -87402,7 +89596,7 @@
    "from": "28.0:48",
    "to": "28.0:45",
    "kind": "gate",
-   "gate": "flag_clear:892",
+   "gate": "item_ball:892",
    "at": [
     24,
     69
@@ -87439,7 +89633,7 @@
    "from": "28.1:22",
    "to": "28.1:3",
    "kind": "gate",
-   "gate": "flag_clear:910",
+   "gate": "item_ball:910",
    "at": [
     4,
     40
@@ -87461,7 +89655,7 @@
    "from": "28.1:3",
    "to": "28.1:22",
    "kind": "gate",
-   "gate": "flag_clear:910",
+   "gate": "item_ball:910",
    "at": [
     4,
     38
@@ -89197,6 +91391,28 @@
    "map": "30.23"
   },
   {
+   "from": "30.23:2",
+   "to": "30.23:5",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    24,
+    13
+   ],
+   "map": "30.23"
+  },
+  {
+   "from": "30.23:5",
+   "to": "30.23:2",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    24,
+    14
+   ],
+   "map": "30.23"
+  },
+  {
    "from": "30.23:7",
    "to": "30.23:0",
    "kind": "gate",
@@ -89204,6 +91420,28 @@
    "at": [
     12,
     17
+   ],
+   "map": "30.23"
+  },
+  {
+   "from": "30.23:7",
+   "to": "30.23:8",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    15,
+    20
+   ],
+   "map": "30.23"
+  },
+  {
+   "from": "30.23:8",
+   "to": "30.23:7",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    15,
+    21
    ],
    "map": "30.23"
   },
@@ -89454,6 +91692,17 @@
    "from": "30.27:1",
    "to": "30.27:3",
    "kind": "gate",
+   "gate": null,
+   "at": [
+    6,
+    8
+   ],
+   "map": "30.27"
+  },
+  {
+   "from": "30.27:1",
+   "to": "30.27:3",
+   "kind": "gate",
    "gate": "waterfall",
    "at": [
     6,
@@ -89498,9 +91747,31 @@
    "from": "30.27:3",
    "to": "30.27:1",
    "kind": "gate",
+   "gate": null,
+   "at": [
+    6,
+    9
+   ],
+   "map": "30.27"
+  },
+  {
+   "from": "30.27:3",
+   "to": "30.27:1",
+   "kind": "gate",
    "gate": "waterfall",
    "at": [
     7,
+    9
+   ],
+   "map": "30.27"
+  },
+  {
+   "from": "30.27:3",
+   "to": "30.27:4",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    6,
     9
    ],
    "map": "30.27"
@@ -89869,6 +92140,248 @@
    "map": "30.39"
   },
   {
+   "from": "30.40:10",
+   "to": "30.40:11",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    19,
+    1
+   ],
+   "map": "30.40"
+  },
+  {
+   "from": "30.40:10",
+   "to": "30.40:9",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    18,
+    1
+   ],
+   "map": "30.40"
+  },
+  {
+   "from": "30.40:11",
+   "to": "30.40:10",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    20,
+    1
+   ],
+   "map": "30.40"
+  },
+  {
+   "from": "30.40:11",
+   "to": "30.40:12",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    20,
+    1
+   ],
+   "map": "30.40"
+  },
+  {
+   "from": "30.40:12",
+   "to": "30.40:11",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    21,
+    1
+   ],
+   "map": "30.40"
+  },
+  {
+   "from": "30.40:12",
+   "to": "30.40:13",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    22,
+    1
+   ],
+   "map": "30.40"
+  },
+  {
+   "from": "30.40:13",
+   "to": "30.40:12",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    23,
+    1
+   ],
+   "map": "30.40"
+  },
+  {
+   "from": "30.40:13",
+   "to": "30.40:14",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    23,
+    1
+   ],
+   "map": "30.40"
+  },
+  {
+   "from": "30.40:14",
+   "to": "30.40:13",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    24,
+    1
+   ],
+   "map": "30.40"
+  },
+  {
+   "from": "30.40:14",
+   "to": "30.40:2",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    25,
+    1
+   ],
+   "map": "30.40"
+  },
+  {
+   "from": "30.40:15",
+   "to": "30.40:2",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    27,
+    1
+   ],
+   "map": "30.40"
+  },
+  {
+   "from": "30.40:16",
+   "to": "30.40:2",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    30,
+    1
+   ],
+   "map": "30.40"
+  },
+  {
+   "from": "30.40:17",
+   "to": "30.40:2",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    33,
+    1
+   ],
+   "map": "30.40"
+  },
+  {
+   "from": "30.40:18",
+   "to": "30.40:2",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    36,
+    1
+   ],
+   "map": "30.40"
+  },
+  {
+   "from": "30.40:19",
+   "to": "30.40:2",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    39,
+    1
+   ],
+   "map": "30.40"
+  },
+  {
+   "from": "30.40:19",
+   "to": "30.40:3",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    43,
+    2
+   ],
+   "map": "30.40"
+  },
+  {
+   "from": "30.40:2",
+   "to": "30.40:14",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    25,
+    0
+   ],
+   "map": "30.40"
+  },
+  {
+   "from": "30.40:2",
+   "to": "30.40:15",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    27,
+    0
+   ],
+   "map": "30.40"
+  },
+  {
+   "from": "30.40:2",
+   "to": "30.40:16",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    30,
+    0
+   ],
+   "map": "30.40"
+  },
+  {
+   "from": "30.40:2",
+   "to": "30.40:17",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    33,
+    0
+   ],
+   "map": "30.40"
+  },
+  {
+   "from": "30.40:2",
+   "to": "30.40:18",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    36,
+    0
+   ],
+   "map": "30.40"
+  },
+  {
+   "from": "30.40:2",
+   "to": "30.40:19",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    39,
+    0
+   ],
+   "map": "30.40"
+  },
+  {
    "from": "30.40:22",
    "to": "30.45:30",
    "kind": "warp",
@@ -90024,6 +92537,17 @@
   },
   {
    "from": "30.40:3",
+   "to": "30.40:19",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    43,
+    1
+   ],
+   "map": "30.40"
+  },
+  {
+   "from": "30.40:3",
    "to": "30.40:24",
    "kind": "gate",
    "gate": null,
@@ -90111,6 +92635,17 @@
    "map": "30.40"
   },
   {
+   "from": "30.40:4",
+   "to": "30.40:5",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    8,
+    1
+   ],
+   "map": "30.40"
+  },
+  {
    "from": "30.40:43",
    "to": "30.40:46",
    "kind": "gate",
@@ -90155,6 +92690,17 @@
    "map": "30.40"
   },
   {
+   "from": "30.40:5",
+   "to": "30.40:4",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    9,
+    1
+   ],
+   "map": "30.40"
+  },
+  {
    "from": "30.40:52",
    "to": "30.81:0",
    "kind": "warp",
@@ -90162,6 +92708,83 @@
    "at": [
     26,
     65
+   ],
+   "map": "30.40"
+  },
+  {
+   "from": "30.40:6",
+   "to": "30.40:7",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    13,
+    1
+   ],
+   "map": "30.40"
+  },
+  {
+   "from": "30.40:7",
+   "to": "30.40:6",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    14,
+    1
+   ],
+   "map": "30.40"
+  },
+  {
+   "from": "30.40:7",
+   "to": "30.40:8",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    14,
+    1
+   ],
+   "map": "30.40"
+  },
+  {
+   "from": "30.40:8",
+   "to": "30.40:7",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    15,
+    1
+   ],
+   "map": "30.40"
+  },
+  {
+   "from": "30.40:8",
+   "to": "30.40:9",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    16,
+    1
+   ],
+   "map": "30.40"
+  },
+  {
+   "from": "30.40:9",
+   "to": "30.40:10",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    17,
+    1
+   ],
+   "map": "30.40"
+  },
+  {
+   "from": "30.40:9",
+   "to": "30.40:8",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    17,
+    1
    ],
    "map": "30.40"
   },
@@ -90580,12 +93203,56 @@
   },
   {
    "from": "30.45:33",
+   "to": "30.45:35",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    33,
+    22
+   ],
+   "map": "30.45"
+  },
+  {
+   "from": "30.45:33",
+   "to": "30.45:36",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    45,
+    22
+   ],
+   "map": "30.45"
+  },
+  {
+   "from": "30.45:33",
    "to": "30.45:46",
    "kind": "gate",
    "gate": null,
    "at": [
     24,
     36
+   ],
+   "map": "30.45"
+  },
+  {
+   "from": "30.45:35",
+   "to": "30.45:33",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    33,
+    23
+   ],
+   "map": "30.45"
+  },
+  {
+   "from": "30.45:36",
+   "to": "30.45:33",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    45,
+    23
    ],
    "map": "30.45"
   },
@@ -92268,6 +94935,28 @@
    "map": "30.104"
   },
   {
+   "from": "30.104:12",
+   "to": "30.104:11",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    39,
+    18
+   ],
+   "map": "30.104"
+  },
+  {
+   "from": "30.104:12",
+   "to": "30.104:4",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    39,
+    18
+   ],
+   "map": "30.104"
+  },
+  {
    "from": "30.104:15",
    "to": "30.104:0",
    "kind": "gate",
@@ -92275,6 +94964,39 @@
    "at": [
     42,
     21
+   ],
+   "map": "30.104"
+  },
+  {
+   "from": "30.104:15",
+   "to": "30.104:17",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    42,
+    23
+   ],
+   "map": "30.104"
+  },
+  {
+   "from": "30.104:17",
+   "to": "30.104:0",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    42,
+    24
+   ],
+   "map": "30.104"
+  },
+  {
+   "from": "30.104:17",
+   "to": "30.104:15",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    42,
+    24
    ],
    "map": "30.104"
   },
@@ -92330,6 +95052,17 @@
    "at": [
     27,
     45
+   ],
+   "map": "30.104"
+  },
+  {
+   "from": "30.104:4",
+   "to": "30.104:12",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    39,
+    17
    ],
    "map": "30.104"
   },
@@ -92499,6 +95232,17 @@
    "map": "30.107"
   },
   {
+   "from": "30.107:2",
+   "to": "30.107:5",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    25,
+    26
+   ],
+   "map": "30.107"
+  },
+  {
    "from": "30.107:3",
    "to": "30.106:3",
    "kind": "warp",
@@ -92517,6 +95261,61 @@
    "at": [
     31,
     13
+   ],
+   "map": "30.107"
+  },
+  {
+   "from": "30.107:4",
+   "to": "30.107:6",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    47,
+    26
+   ],
+   "map": "30.107"
+  },
+  {
+   "from": "30.107:4",
+   "to": "30.107:7",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    41,
+    27
+   ],
+   "map": "30.107"
+  },
+  {
+   "from": "30.107:5",
+   "to": "30.107:2",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    25,
+    27
+   ],
+   "map": "30.107"
+  },
+  {
+   "from": "30.107:6",
+   "to": "30.107:4",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    47,
+    27
+   ],
+   "map": "30.107"
+  },
+  {
+   "from": "30.107:7",
+   "to": "30.107:4",
+   "kind": "gate",
+   "gate": null,
+   "at": [
+    41,
+    28
    ],
    "map": "30.107"
   }
@@ -93414,13 +96213,13 @@
  ],
  "notes": {
   "objects that never move (solid)": 1921,
-  "item balls (gate item_ball:<flag>)": 0,
+  "item balls (gate item_ball:<flag>)": 262,
   "step triggers turning back without an item (gate item:<id>)": 0,
   "warp events on a tile that takes no warp (landing points only)": 66,
   "connections with no walkable edge tile pair": 37,
   "ledge hops inside one region": 906,
+  "gate clusters mixing gates": 3,
   "warps with a dynamic destination (warp id 0xFF or map 127.127)": 7,
-  "gate clusters mixing gates": 1,
   "script warps": 239,
   "prompt doors": 22,
   "layouts": {},
@@ -93466,6 +96265,15 @@
     ]
    },
    {
+    "script": "0x08350A88",
+    "gate": "whirlpool",
+    "objects": 40,
+    "badge_flag": "0x886",
+    "badge": 7,
+    "move": "Whirlpool",
+    "check": null
+   },
+   {
     "script": "0x083507E2",
     "gate": "strength",
     "objects": 21,
@@ -93476,7 +96284,7 @@
     "hm_item": 685
    }
   ],
-  "item-ball scripts": 0,
+  "item-ball scripts": 262,
   "objects moved by scripts": {
    "0.0": [
     2,
@@ -94096,7 +96904,8 @@
     255
    ],
    "18.6": [
-    2
+    2,
+    255
    ],
    "18.8": [
     1,

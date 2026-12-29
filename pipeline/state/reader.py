@@ -46,6 +46,7 @@ LISTED_ACTIVE, LISTED_WAITS = 0x40, (1, 2, 3)           # RENDER_STATE_WAIT, _CL
 TASK_SIZE, TASK_ACTIVE, TASK_DATA = 40, 4, 8
 LIST_NAMES = 32          # entries whose names are read
 LIST_NAME_BYTES = 48
+SCRIPT_RUNNING = 1       # ScriptContext.mode (script.c SCRIPT_MODE_BYTECODE): also while its last command waits
 MATCH_CALL_FILL = 8      # the call clears its window with PIXEL_FILL(8), not 1: a glyph pixel is any colour but 0 and 8
 
 
@@ -55,11 +56,16 @@ SCREEN_NOTES = {
     "mart_list": "a shop's BUY list is open: buy(item, qty) buys from here too (it closes the list first); "
                  "press_buttons B leaves it",
     "choose_party": "the party screen that picks who fights is open: choose_party(slots) picks them, the first leads",
+    "bag_choose": "a script opened the bag for you to choose one item from the pocket it shows: use_item(item), without a "
+                  "slot, picks it (the script may take it); press_buttons B chooses none",
     "battle_lineup": "both teams are shown before a battle beside a partner; it goes on by itself: "
                      "battle_turn({'advance': true})",
 }
 # struct PartyMenu's menuType, the low 4 bits of the byte before slotId (gPartyMenuCursor), in vanilla and expansion:
 # include/constants/party_menu.h PARTY_MENU_TYPE_CHOOSE_HALF, _MULTI_SHOWCASE
+# struct BagPosition: the open bag's location @4 and pocket @5 (FireRed's differs). Bag_ChooseBerry opens it at 4, where A
+# picks at once: item_menu.h ITEMMENULOCATION_BERRY_TREE, the same number in Emerald and expansion
+BAG_LOCATION, BAG_POCKET, BAG_CHOOSE = 4, 5, 4
 PARTY_MENU_KINDS = {4: "choose_party", 5: "battle_lineup"}
 MENU_ORDER = ("the party menu is open in a battle and the team order could not be read back: this list is in the menu's "
               "order, so name a Pokémon by its nickname, not its slot")
@@ -137,7 +143,7 @@ class GameState:
     player_gender: str | None = None   # "male" / "female" from SaveBlock2 playerGender; None unread or not 0/1
     box_sig: int | None = None     # hash of window 0's pixels (a new page of the message changes it); None when unread
     screen: str | None = None      # "match_call" while a PokéNav call's window is up (field locked); "title" / "main_menu"
-                                   # / "choose_party" / "battle_lineup" (PARTY_MENU_KINDS)
+                                   # / "bag_choose" (bag_asks) / "choose_party" / "battle_lineup" (PARTY_MENU_KINDS)
                                    # / "pokenav" / "party_menu" / "mart_list" when the profile's signatures name the screen (mode unknown;
                                    # the party menu inside a battle is mode battle when the profile has gMain.inBattle);
                                    # "start_menu" (mode dialogue: the menu locks the field) set by menus.mark_start_menu
@@ -296,6 +302,13 @@ def battle_flag_on(p: Profile, flag: int | None) -> bool:
 def battle_menu_open(p: Profile, callback2: int, flag: int | None) -> bool:
     """The party menu is open in a battle: its callback2, with gMain.inBattle's bit (`flag`; None: not discovered)."""
     return battle_flag_on(p, flag) and p.mode_signatures.get("party_menu") == callback2
+
+
+def bag_asks(c: EmuClient, p: Profile) -> bool:
+    """With the bag open: a script opened it for the player to choose an item (BAG_CHOOSE)."""
+    bp, pocket = _optional(p, "gBagPosition"), _optional(p, "gBagPosition.pocket")
+    return bp is not None and pocket is not None and pocket.addr - bp.addr == BAG_POCKET \
+        and c.read(bp.addr + BAG_LOCATION, 1)[0] == BAG_CHOOSE
 
 
 def party_menu_kind(c: EmuClient, p: Profile) -> str | None:
@@ -458,6 +471,8 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     screen = next((n for n in ("title", "main_menu", "pokenav", "party_menu", "mart_list") if p.mode_signatures.get(n) == callback2), None)
     if mode == "unknown" and screen == "party_menu":
         screen = party_menu_kind(c, p) or screen
+    if mode == "unknown" and callback2 in (p.mode_signatures.get("bag"), p.mode_signatures.get("field_bag")) and bag_asks(c, p):
+        screen = "bag_choose"
     if mode == "unknown" and screen is None and POKENAV_CALL_WINDOW in (
             wins[i: i + 8] for i in range(0, len(wins), WINDOW_BYTES)):
         screen = "pokenav"      # a profile without its signature still knows it by the call window
@@ -602,6 +617,8 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     pc_menu = own_pc is not None and prompt_open and not listing
     if pc_menu:
         text, options = _pc_menu(p, own_pc, choices, flags)
+    elif prompt_open and not listing and mode == "dialogue":
+        options = _script_list(c, p, choices)
     badges = None
     badge_flags = p.mechanics.get("badge_flags") or _engine_badge_flags(p)
     if flags and badge_flags and max(badge_flags) // 8 < len(flags):   # a flag past the read: unknown, not unowned
@@ -667,6 +684,46 @@ def _pc_menu(p: Profile, own: str, choices: int, flags: bytes) -> tuple[str, lis
         known = flags[storage["flag"] // 8] >> (storage["flag"] % 8) & 1
         names = [storage["set" if known else "clear"], own, *rest]
     return pc.get("question", ""), names
+
+
+def _script_list(c: EmuClient, p: Profile, choices: int) -> list | None:
+    """The names of the list the running script waits on, else None: a `multichoice` command's ROM list, or one that a
+    `callnative` before a `waitstate` drew from item ids in variables (layouts.ScriptLists.natives). gStringVar4 and
+    sMenu do not hold them; the script's last command says which list it is. The count must be the open menu's."""
+    ctx, lay = _optional(p, "sGlobalScriptContext"), p.layouts.get("ScriptLists") or {}
+    if ctx is None or not lay:
+        return None
+    raw = c.read(ctx.addr, 12)
+    at = struct.unpack_from("<I", raw, 8)[0]
+    if raw[1] != SCRIPT_RUNNING or not ROM_BASE + 6 <= at < ROM_BASE + 0x02000000:
+        return None
+    cmd = c.read(at - 6, 6)
+    word = lambda a: struct.unpack("<I", c.read(a, 4))[0]       # noqa: E731
+    if cmd[1] == 0x6F or cmd[0] in (0x70, 0x71):                # multichoice; multichoicedefault, multichoicegrid
+        n = cmd[4] if cmd[1] == 0x6F else cmd[3]
+        if n >= lay["count"]:
+            return None
+        entries, count = struct.unpack("<IB", c.read(lay["multichoice"] + 8 * n, 5))
+        if count != choices or not ROM_BASE < entries < ROM_BASE + 0x02000000:
+            return None
+        ptrs = [struct.unpack_from("<I", c.read(entries, 8 * count), 8 * i)[0] for i in range(count)]
+    elif cmd[0] == 0x23 and cmd[5] == 0x27 and (
+            nat := (lay.get("natives") or {}).get(f"0x{struct.unpack_from('<I', cmd, 1)[0]:08X}")):
+        from pipeline.rom.layout import load_layout
+        items = p.rom_tables["items"]
+        name = int(str(items["addr"]), 0) + load_layout(p).structs["item"]["name_ptr"]
+        if not 1 < choices <= len(nat["item_vars"]) + 1:
+            return None
+        ids = [int.from_bytes(c.read(a, 2), "little") for a in nat["item_vars"][:choices - 1]]
+        if not all(0 < i < items["count"] for i in ids):
+            return None
+        ptrs = [*(word(name + items["stride"] * i) for i in ids), nat["last_text"]]
+    else:
+        return None
+    if not all(ROM_BASE < a <= ROM_BASE + 0x02000000 - LIST_NAME_BYTES for a in ptrs):
+        return None
+    names = [decode_text(t).strip() for t in c.read_many([(a, LIST_NAME_BYTES) for a in ptrs])]
+    return names if all(names) else None
 
 
 def _open_list(c: EmuClient, tasks: bytes, wins: bytes) -> tuple[int, int, list | None] | None:

@@ -39,8 +39,8 @@ MENUS = ["mode:start_menu", "mode:party_menu", "mode:party_submenu", "symbol:gSt
 HEAP_FIELDS: dict[str, tuple[str, str] | None] = {
     "sPartySubmenuActions": ("sPartyMenuInternal", "PartyMenuInternal"),
     "gMoveForgetCursor": None,          # learn_move calibrates the summary screen's cursor on the screen every time
-    "sStorage.menuItems": None,         # sStorage (pokemon_storage_system.c) is Alloc'd
-    "sChooseBoxMenu.curBox": None,      # sChooseBoxMenu points into sStorage
+    "sStorage.menuItems": ("sStorage", "PCStorage"),        # sStorage (pokemon_storage_system.c) is Alloc'd
+    "sChooseBoxMenu.curBox": ("sStorage", "PCStorage"),     # sChooseBoxMenu points into sStorage
 }
 
 PC_NEED = ["mode:pc_storage", "symbol:sBoxCursorArea", "symbol:sBoxCursorPosition", "symbol:sStorage.menuItems",
@@ -252,9 +252,9 @@ for _k in ("symbol:gBattleMons", "layout:BattlePokemon", "symbol:gActionSelectio
            "symbol:gMoveSelectionCursor", "symbol:gDisplayedStringBattle", "symbol:gBattlerControllerFuncs",
            "battle_sig:action_menu", "battle_sig:move_menu"):
     PRODUCERS[_k] = ("battle_ram", "in a wild battle at the FIGHT menu (after `nuz tables`)")
-PCS = ("in front of a Pokémon Center PC (facing it) with two or more Pokémon in the party; the step first checks in RAM that the "
+PCS = ("in front of a Pokémon Center PC (facing it) with two to five Pokémon in the party; the step first checks in RAM that the "
        "tile you face is a PC (places.json), then presses A only on it and on text-verified entries, otherwise B (nothing is deposited)")
-for _k in PC_NEED:
+for _k in (*PC_NEED, "symbol:sStorage"):
     PRODUCERS[_k] = ("pc_storage", PCS)
 for _k in NAMING_NEED:
     PRODUCERS[_k] = ("naming_screen", "with the naming keyboard open (answer yes to a \"give a nickname?\" prompt); the step moves the cursor, "

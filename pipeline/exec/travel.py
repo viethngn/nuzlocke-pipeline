@@ -3,7 +3,7 @@ graph edge at a time with `walk_to` and field moves.
 
 Planning is pure (`Nav`, `GateView`); execution is `TravelMixin.travel_to`, which re-locates the player in
 the graph before every leg, so a battle, a dialogue or a map change only ends the call: calling it again
-resumes from wherever the player stands. Field moves (Surf, Cut, Rock Smash, Waterfall) are used from the
+resumes from wherever the player stands. Field moves (Surf, Cut, Rock Smash, Waterfall, Whirlpool) are used from the
 bag with the badge (D-085): face the obstacle, `interact`, and answer the yes/no only when the dialogue
 text names the move. Dive (down and up) is pressed standing on the dive tile, not facing one. Anything else
 is left alone.
@@ -21,7 +21,7 @@ from itertools import count
 from pipeline.emu.client import MAX_HOLD, KeyPress
 from pipeline.exec.navigator import (_DIRS, COSTLY_TRIGGERS, DELTA, _cond, double_walls, fires, live_triggers,
                                      hidden_objects, in_window, known_objects, map_var, plan_path, ride_frames, ride_lines, still_objects, trigger_costs,
-                                     trigger_views)
+                                     trigger_runs, trigger_view, trigger_views)
 from pipeline.exec.result import GRASS_HINT, goal_result
 from pipeline.names import norm_words
 from pipeline.rom.extract.encounters import real_tables
@@ -36,7 +36,8 @@ from pipeline.world.graph import (GATE_BY_MOVE, DYNAMIC_MAP, REGION_RULES, WARP_
 from pipeline.world.mapdata import MAP_TYPE_UNDERWATER
 from pipeline.world.reach import MACH_BIKE
 
-GATE_MOVE = {"surf": "Surf", "cut": "Cut", "rock_smash": "Rock Smash", "waterfall": "Waterfall", "dive": "Dive"}
+GATE_MOVE = {"surf": "Surf", "cut": "Cut", "rock_smash": "Rock Smash", "waterfall": "Waterfall",
+             "whirlpool": "Whirlpool", "dive": "Dive"}
 # gates that need a field-move prompt on the way through
 FIELD_GATES = tuple(GATE_MOVE)
 FIELD_MOVE_POLLS, FIELD_MOVE_CHUNK = 12, 10      # up to 120 frames for a promptless move's object to go
@@ -52,7 +53,7 @@ BIKE_UNVERIFIED = ("the Mach Bike's state is not measured on this ROM (profile l
                    "bike_frame_counter_off; 1.9.3 has 0x02 and +0x0A, unconfirmed here): nothing is ridden until a live "
                    "session reads them (get on by hand, read gPlayerAvatar +0 and +0x0A). Nothing was pressed for the ride")
 PROMPT_WORDS = {"Surf": r"\bsurf\b", "Cut": r"\bcut\b", "Rock Smash": r"\brock\s*smash\b",
-                "Waterfall": r"\bwaterfall\b", "Dive": r"\bdive\b"}
+                "Waterfall": r"\bwaterfall\b", "Whirlpool": r"\bwhirlpool\b", "Dive": r"\bdive\b"}
 # a current edge is a step inside the water (each current tile is its own node), free like a step in a region
 EDGE_COST = {"warp": 1.0, "connection": 1.0, "script_warp": 1.0, "ledge": 2.0, "slope": 2.0, "current": 0.0,
              None: 0.5}
@@ -222,6 +223,7 @@ class GateView:
     hm_badges: dict[str, int] = field(default_factory=lambda: field_move_badges(None))
     rule: str | None = "hm_in_bag"
     rules: dict[str, str | None] = field(default_factory=dict)     # per move when the scripts differ (field_moves)
+    badge_only: set[str] = field(default_factory=set)              # moves whose obstacle scripts check the badge alone
     party_knows: dict[str, bool | None] = field(default_factory=dict)
     party_can: dict[str, bool | None] = field(default_factory=dict)
     trainer_beaten: object = lambda tid: None        # GameState.trainer_beaten: None when not readable
@@ -306,6 +308,11 @@ class GateView:
                 return True, None
             return False, (f"the way past {tuple(edge['at'])} of map {edge['map']} is open only in the layout its script sets "
                            "on entry " + " and ".join(self.need_text(n) for n in edge["needs"]))
+        if g == "strength" and (ob := edge.get("obstacle")):
+            k = edge.get("pushes")
+            says = (f": the one at {tuple(ob)}, pushed {f'{k} times' if k > 1 else 'once'} from {tuple(edge['at'])}, opens the way" if k
+                    else f": the one at {tuple(ob)} stands in the way, and how to push it out of it is not known")
+            return False, CLOSED_ALWAYS[g].replace(":", says + " (as the map loads):", 1)
         if g in CLOSED_ALWAYS:
             return False, CLOSED_ALWAYS[g]
         if g.startswith("flag_clear:"):
@@ -334,6 +341,8 @@ class GateView:
             return False, f"{move}: badges unknown (profile has no badge flags), not guessing"
         if need not in self.badges:
             return False, f"{move} needs badge {need} (you have {len(self.badges)})"
+        if move in self.badge_only:
+            return True, None
         rule = self.rules.get(move, self.rule) if self.rule != "hm_can_learn" else self.rule
         if rule != "party_knows":
             have = self.hm.get(move)
@@ -599,7 +608,7 @@ class Nav:
         if r is not None:
             return {"cost": r[0], "edges": r[1]}
         # a leg an object stops may open as a gate does, so it goes before one the ice itself never allows
-        free = cheapest(lambda e: True, 1, 2)
+        free = cheapest(lambda e: e["gate"] != "strength" or e.get("pushes"), 1, 2) or cheapest(lambda e: True, 1, 2)
         closed = []
         if free is None:
             if (c := sl and sl.off_floor(at, start, gates)) is None:
@@ -610,7 +619,9 @@ class Nav:
             ok, why = self.check(e, gates)
             walked, to = sl.leg(at, e) if sl else (True, None)
             if not ok:
-                closed.append({"gate": gate_label(e), "map": e["map"], "at": e["at"], "why": why})
+                jams = e["gate"] == "strength" and not e.get("pushes")
+                closed.append({"gate": gate_label(e), "map": e["map"], "at": e.get("obstacle", e["at"]) if jams else e["at"],
+                               "why": why})
             elif not walked:
                 closed.append(sl.why(at, e, gates))
             start, at = e["to"], to
@@ -757,7 +768,7 @@ class Slides:
     script, a field move onto water, a ride): the legs from there are judged once he stands there.
     shortcut: the way over a retiled gate or a Mach Bike dash on ice is not judged; add it if a ROM has one."""
 
-    UNJUDGED = ("surf", "waterfall", "dive", "current", "mach", "retiled")
+    UNJUDGED = ("surf", "waterfall", "whirlpool", "dive", "current", "mach", "retiled")
 
     def __init__(self, ex, s, world):
         self.ex, self.s, self.world = ex, s, world
@@ -999,10 +1010,11 @@ class TravelMixin:
     def _pickup_hint(self, key: str, tile, at=None, flag=None) -> tuple[str, tuple | None] | None:
         """(words, (tile to stand on, facing) or None) for what stands on `tile` (or an item next to it): the
         orthogonal tiles one stands on at its level (water only for a thing on water), the player's region first.
-        `at`: (x, y, elevation) of a player on this map; `flag`: the state's flag test (a taken item is not there).
+        `at`: (x, y, elevation) of a player on this map (then no tile in a pocket shut to him is named); `flag`: the
+        state's flag test (a taken item is not there).
         None when nothing is there or no ROM map data."""
         try:
-            label, w = self._regions(key)[0], self._map_world(key)
+            (label, node_id), w = self._regions(key), self._map_world(key)
         except Exception:  # noqa: BLE001 - no ROM map data: the refusal says only what it said before
             return None
         what, t = self._what_is_on(key, tile, w, flag), tuple(tile)
@@ -1027,6 +1039,14 @@ class TravelMixin:
         where = f"{words} is on {t}" if t == tuple(tile) else f"next to it, {words} is on {t}"
         if not faces:
             return f"{where}; no tile next to it to stand on at its level", None
+        if at:      # not into a pocket walls close in, with no warp in it, no edge of the graph into it and the player outside
+            from pipeline.exec.executor import _floor_around
+            ways = {at[:2], *((p.x, p.y) for p in warps(w))}
+            faces = [f for f in faces if ways & _floor_around(w, f[0])
+                     or any(e["to"] in map(node_id, regions_of(label, f[0])) and e["from"] != e["to"]
+                            for es in self._nav().out.values() for e in es)]
+            if not faces:
+                return f"{where}; walls close in every tile next to it, and no known way leads there", None
         more = "".join(f" (or {n}, interact('{d}'))" for n, d in faces[1:])
         return f"{where}: stand on {faces[0][0]} and interact('{faces[0][1]}'){more}", faces[0]
 
@@ -1141,6 +1161,8 @@ class TravelMixin:
                         {it["id"]: it["name"] for it in items.values() if "id" in it and it.get("name")}, unread,
                         var=map_var(state), hm_badges=hm_badges, rule=rule,
                         rules=field_moves(self.profile).get("rules") or {}, party_knows=knows,
+                        badge_only={r["move"] for r in self._nav().graph.notes.get("obstacle scripts", ())
+                                    if r["check"] is None},
                         party_can=can,
                         trainer_beaten=state.trainer_beaten, trainer_name=self._trainer_where, live_warps=live,
                         slides=slides)
@@ -1175,6 +1197,28 @@ class TravelMixin:
             except Exception:  # noqa: BLE001 - an unread bag: every item push-back costs
                 pass
         return recs, trigger_costs(recs, keys)
+
+    def _room_changers(self, s, world, swim: bool = False) -> str:
+        """What to add to a refusal: the step triggers that put tiles in this room when stepped on now (a bridge that
+        appears), each script by the nearest of its tiles a walk reaches; "" when there is none.
+        shortcut: which tiles they put is not looked at, so no way is planned over them; model them as `retiled` ways
+        whose step comes first when a trip needs several rooms like this."""
+        key, here = f"{s.map_group}.{s.map_num}", (s.x, s.y)
+        var = map_var(s, key)
+        try:
+            recs = getattr(self._nav(), "triggers", {}).get(key, {})
+        except Exception:  # noqa: BLE001 - no world graph or triggers.json: no triggers known
+            return ""
+        live = [r for rs in recs.values() for r in rs
+                if any(b.get("setmetatile") for b in r["branches"]) and trigger_runs(r, var)]
+        near: dict[str, dict] = {}
+        for r in sorted(live, key=lambda r: abs(r["at"][0] - s.x) + abs(r["at"][1] - s.y)):
+            at = tuple(r["at"])
+            if r["script"] not in near and at != here and plan_path(
+                    world, here, s.elevation, at, self._known_objects(world, s), swim=swim) is not None:
+                near[r["script"]] = r
+        return "".join(f"; {trigger_view(r, self._item_name)['what']} (true now): that may open the way, and "
+                       f"walk_to({r['at'][0]}, {r['at'][1]}) gets there" for r in list(near.values())[:3])
 
     def _item_name(self, i: int) -> str:
         try:
@@ -1326,6 +1370,8 @@ class TravelMixin:
                 stand, frm = frm, t
                 if (lid := still.get(t)) is not None:
                     row = rows.get(lid, {})
+                    if row.get("kind") == "whirlpool":      # its closed gate says what it needs
+                        continue
                     out.append({"local_id": lid, "name": row.get("trainer") or f"object local id {lid}"
                                 + (f" ({row['kind']})" if row.get("kind") else ""), "kind": row.get("kind"),
                                 "at": list(t), "talk_from": list(stand), "facing": d,
@@ -1609,6 +1655,7 @@ class TravelMixin:
                             + f": talk to them (interact facing {b['facing']} from {tuple(b['talk_from'])}) "
                             "or they may move after a story event"
                             for b in by)
+                    why += self._room_changers(s, world, nav.nodes[here]["kind"] == "water")
                     return res("failed", "no_path", hint=why + seen_live + no_warp, **({"closed": plan["closed"]} | more))
             else:
                 # the door's own consent: `confirm` is only the encounter's. Every plan is checked: a live-grid leg
@@ -1811,7 +1858,7 @@ class TravelMixin:
                         if t["tiles"] & tiles:
                             seen.setdefault((key, tuple(t["at"])),
                                             {**{n: v for n, v in t.items() if n != "tiles"}, "map": key})
-                pos = at
+                pos = tuple(e.get("land", at))      # a whirlpool carries him over it
                 nxt = self._arrival(w, e, at)
                 if nxt is not None:
                     key, w, pos = nxt
@@ -1934,7 +1981,7 @@ class TravelMixin:
             return self._dive(edge, s, steps, {k: r[k] for k in SURF_KEYS if k in r})
         if gate in FIELD_GATES:
             d = self._obstacle_dir(nav, edge, s, world, at)
-            if d is None:
+            if d is None or gate == "whirlpool" and d == "present-gone":       # no script clears a pool
                 return {"status": "failed", "reason": "no_obstacle_found", "steps": steps,
                         "hint": f"nothing to use {gate} on next to {at}"}
             if gate == "waterfall" and d != "up":
@@ -1958,6 +2005,12 @@ class TravelMixin:
                         **self._confirm_surf_bit(s)}
             if gate == "waterfall":
                 return {"status": "done", "reason": "waterfall", "steps": steps}
+            if gate == "whirlpool":
+                if (f"{s.map_group}.{s.map_num}", s.x, s.y) == (key, *edge["land"]):
+                    return {"status": "done", "reason": "whirlpool", "steps": steps}
+                return {"status": "interrupted", "reason": "overshot", "steps": steps,
+                        "hint": f"the whirlpool faced {d} from {at} left you at {(s.x, s.y)}, not at "
+                                f"{tuple(edge['land'])} past it: look before moving"}
             world = self.world_cache.get(self.client, self.profile, self.rom, s)
         return self._cross(nav, edge, s, world, avoid_grass, grass, leg, steps, fight, confirm, detour)
 
@@ -2110,16 +2163,18 @@ class TravelMixin:
                 return a
             return {"status": "interrupted", "reason": "unexpected_prompt", "steps": r.get("steps", 0),
                     "hint": text or None}
+        if move in ("Waterfall", "Whirlpool") and r["reason"] == "moved":   # no prompt: it carried him while A was waited out
+            return {"status": "done", "reason": "field_move", "steps": r.get("steps", 0), "hint": r.get("hint")}
         if r["status"] != "done":
             return r
         # no prompt: a ROM may run the move at once (H&S data/scripts/field_move_scripts_hns.inc:11, :77, :393). It ran
-        # when the faced object is gone, or Waterfall moved the player
+        # when the faced object is gone, or Waterfall or Whirlpool moved the player
         for _ in range(FIELD_MOVE_POLLS if direction else 0):     # Dive (on its tile) still asks on every ROM
             st = self._state()
             if st.mode == "battle":
                 return {"status": "interrupted", "reason": "battle", "steps": r.get("steps", 0),
                         "hint": f"{move} ran with no prompt and a wild battle started"}
-            if (st.x, st.y) != (s0.x, s0.y) if move == "Waterfall" else \
+            if (st.x, st.y) != (s0.x, s0.y) if move in ("Waterfall", "Whirlpool") else \
                     not any((o.x, o.y) == ahead for o in st.objects):
                 return {"status": "done", "reason": "field_move", "steps": r.get("steps", 0),
                         "hint": f"{move} ran with no prompt"}

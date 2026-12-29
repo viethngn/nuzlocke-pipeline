@@ -2194,3 +2194,65 @@ def test_a_rival_trigger_with_variants_is_fought_by_the_one_variant_beaten():
 def test_a_battle_trigger_with_unread_flags_is_not_fought():
     (w,) = _alarms((), _battle_trig((3, 0)), flags=b"")
     assert w["beaten_unknown"] == "no flags"
+
+
+# -- step pushes boulders (Strength) ------------------------------------------------------------------------------------
+
+BOULDER = 0x0832DFC9
+
+
+def _push(count, boulders, walls=(), holes=(), strength=True, npc=None):
+    """`step` right from (0,2) on a room where a press against a boulder moves it one tile and the player none: not onto a
+    wall or an object; onto a hole it is gone."""
+    from types import SimpleNamespace as NS
+    world = make_world(cells={t: (1, 0) for t in walls})
+    world.map.objects = [ObjectEvent(local_id=i, graphics_id=7, x=x, y=y, elevation=0, script=BOULDER, flag_id=0,
+                                     movement_type=0, trainer_type=759) for i, (x, y) in enumerate(boulders, 1)]
+    sim = Sim(world, pos=(0, 2), facing="right", walls=walls)
+    sim.s.objects = [Obj(i, x, y, 0, 7, False) for i, (x, y) in enumerate(boulders, 1)]
+    sim.s.objects += [Obj(9, *npc, 0, 5, False)] if npc else []
+
+    def hook(sim, key):
+        at = lambda t: next((o for o in sim.s.objects if (o.x, o.y) == t), None)  # noqa: E731
+        dx, dy = DELTA[key]
+        o, to = at((sim.s.x + dx, sim.s.y + dy)), (sim.s.x + 2 * dx, sim.s.y + 2 * dy)
+        if o and o.local_id != 9 and strength and to not in walls and at(to) is None and sim.world.on_map(*to):
+            o.x, o.y = to
+            if to in holes:
+                sim.s.objects.remove(o)
+        return o is not None
+    sim.hook = hook
+    ex = make(sim)
+    ex._travel_nav = NS(obstacles={BOULDER: "strength"})
+    return sim, ex.step("right", count)
+
+
+def test_a_step_pushes_the_boulder_and_walks_on_saying_from_where_to_where():
+    sim, r = _push(3, [(2, 2)])
+    assert (r["status"], r["steps"], sim.s.x) == ("done", 3, 3)
+    assert r["boulders_moved"] == [{"local_id": 1, "from": [2, 2], "to": [3, 2]}, {"local_id": 1, "from": [3, 2], "to": [4, 2]}]
+    assert "the boulder moved from (2, 2) to (3, 2)" in r["hint"]
+    assert "boulders_moved" not in _push(1, [(2, 2)])[1]                        # not touched yet
+
+
+def test_a_boulder_that_falls_down_a_hole_is_said_to_be_gone_and_the_walk_goes_on():
+    sim, r = _push(3, [(2, 2)], holes={(3, 2)})
+    assert (r["status"], sim.s.x) == ("done", 3)
+    assert r["boulders_moved"] == [{"local_id": 1, "from": [2, 2], "to": None}] and "no longer on the map" in r["hint"]
+
+
+@pytest.mark.parametrize("boulders, kw, why", [
+    ([(1, 2)], {"walls": {(2, 2)}}, "(2, 2) behind it is a wall"),
+    ([(1, 2), (2, 2)], {}, "object local id 2 is behind it at (2, 2)"),
+    ([(1, 2)], {"npc": (2, 2)}, "object local id 9 is behind it at (2, 2)"),
+    ([(1, 2)], {"strength": False}, "Strength may not be on")])
+def test_a_boulder_that_does_not_move_blocks_the_step_naming_the_cause(boulders, kw, why):
+    sim, r = _push(2, boulders, **kw)
+    assert (r["status"], r["reason"], r["steps"], sim.s.x) == ("failed", "blocked", 0, 0) and len(sim.presses) == 2
+    assert why in r["hint"] and r["blocked_by"] == [{"local_id": 1, "at": [1, 2]}] and "boulders_moved" not in r
+
+
+def test_a_boulder_pushed_until_it_meets_a_wall_says_both():
+    sim, r = _push(5, [(1, 2)], walls={(4, 2)})
+    assert (r["reason"], r["steps"], sim.s.x) == ("blocked", 2, 2)
+    assert [p["to"] for p in r["boulders_moved"]] == [[2, 2], [3, 2]] and "(4, 2) behind it is a wall" in r["hint"]

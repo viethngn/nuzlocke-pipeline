@@ -40,6 +40,8 @@ ITEMS = {
     293: {"id": 293, "name": "TM05", "pocket": "TM/HM", "field_use": 1, "importance": 0, "move": 5, "tm_move_name": "Roar"},
     298: {"id": 298, "name": "TM10", "pocket": "TM/HM", "field_use": 1, "importance": 0, "move": 10, "tm_move_name": "Hidden Power"},
     49: {"id": 49, "name": "Ether", "pocket": "Items", "field_use": 5, "importance": 0},
+    71: {"id": 71, "name": "Pp Up", "pocket": "Items", "field_use": 1, "importance": 0},      # as Heart & Soul spells it
+    72: {"id": 72, "name": "PP MAX", "pocket": "Items", "field_use": 1, "importance": 0},     # as Emerald does
     33: {"id": 33, "name": "Revive", "pocket": "Items", "field_use": 1, "importance": 0},
     9: {"id": 9, "name": "Orange Mail", "pocket": "Items", "importance": 0},
 }
@@ -214,7 +216,7 @@ class UseGame(Game):
                     return
                 m["moves"][1] = ITEMS[self.item].get("move", 7)
                 self.msg = "M0 learned Fire Punch!"
-            elif it == "Ether":
+            elif it in ("Ether", "Pp Up", "PP MAX"):
                 self.step_pp, self.pp_cursor = True, 0
                 self.msg = "Restore PP of which move?"
                 self.screen = "pp"
@@ -253,7 +255,10 @@ class UseGame(Game):
 
     def on_pp(self, k):
         if k == "A":
-            self.party[self.pcur]["pp"][self.pp_cursor] += 10
+            m, it = self.party[self.pcur], ITEMS[self.item]["name"]
+            if it != "Ether":
+                m.setdefault("ups", [0] * 4)[self.pp_cursor] = 3 if it == "PP MAX" else m["ups"][self.pp_cursor] + 1
+            m["pp"][self.pp_cursor] += 10
             self.use_up()
             self.screen, self.msg = "puse", "PP was restored."
         elif k in ("Down", "Up"):                            # the game's list wraps
@@ -320,7 +325,8 @@ class UseGame(Game):
 
 def state(g):
     mons = [NS(personality=m["p"], held_item=m["held"], nickname=f"M{i}", species=m["species"], level=m["level"],
-               hp=m["hp"], max_hp=m["mx"], status=m["status"], moves=list(m["moves"]), pp=list(m["pp"]), is_egg=False)
+               hp=m["hp"], max_hp=m["mx"], status=m["status"], moves=list(m["moves"]), pp=list(m["pp"]), is_egg=False,
+               pp_bonuses=list(m.get("ups", [0] * 4)))
             for i, m in enumerate(g.party)]
     return GameState(frame=0, mode="overworld" if g.screen == "over" else "unknown", map_group=0, map_num=0,
                      x=0, y=0, party=mons)
@@ -918,6 +924,98 @@ def test_pp_item_dropped_down_never_confirms_the_wrong_move():
     r = make_exec(g).use_item("Ether", 1, move=1)
     assert g.party[0]["pp"][0] == 5                    # move 0 was never restored
     assert r["status"] == "done" and g.party[0]["pp"] == [5, 15, 0, 0]
+
+
+@pytest.mark.parametrize("iid, typed, ups, after", [(71, "PP Up", 0, 1), (71, "pp up", 2, 3), (72, "PP Max", 0, 3), (72, "Pp Max", 2, 3)])
+def test_a_pp_up_goes_on_the_chosen_move(iid, typed, ups, after):
+    g = ether_game()
+    g.bag, g.party[0]["ups"] = {0: [iid]}, [3, ups, 0, 0]          # the other move's limit does not matter
+    ex = make_exec(g)
+    r = ex.use_item(typed, 1)
+    assert r["reason"] == "needs_move" and "raises" in r["hint"] and g.log == []
+    assert ex.use_item(typed, 1, move=2)["reason"] == "no_such_move" and g.log == []
+    r = ex.use_item(typed, 1, move=1)
+    assert (r["status"], r["reason"], r["qty"]) == ("done", "used", {"before": 1, "after": 0}), r
+    assert g.party[0]["ups"] == [3, after, 0, 0] and g.party[0]["pp"] == [5, 15, 0, 0] and g.bad == [] and g.screen == "over"
+
+
+@pytest.mark.parametrize("iid, typed", [(71, "PP Up"), (72, "PP Max")])
+def test_a_move_with_three_pp_ups_takes_no_more_and_nothing_is_pressed(iid, typed):
+    g = ether_game()
+    g.bag, g.party[0]["ups"] = {0: [iid]}, [0, 3, 0, 0]
+    r = make_exec(g).use_item(typed, 1, move=1)
+    assert (r["status"], r["reason"]) == ("failed", "pp_up_limit") and g.log == [] and g.bag == {0: [iid]}
+    g.bag = {0: [49]}
+    assert make_exec(g).use_item("Ether", 1, move=1)["status"] == "done"       # the limit is the PP Ups' only
+
+
+BERRIES = 4        # the pocket's index
+
+
+class AskGame(UseGame):
+    """A script's berry question: its bag is locked to the Berries pocket and A picks at once; B gives no item."""
+
+    def __init__(self, berries=(519, 520), **kw):
+        super().__init__(bag={0: [28, 102, 114], BERRIES: list(berries)}, **kw)
+        self.screen, self.pocket, self.picked = "bag", BERRIES, None
+        self.sync()
+
+    def on_bag(self, k):
+        if k in ("Down", "Up"):
+            self.bcur = max(0, min(len(self.bag[BERRIES]), self.bcur + (1 if k == "Down" else -1)))
+        elif k in ("A", "B"):
+            if k == "A" and self.bcur < len(self.bag[BERRIES]):
+                self.picked = self.bag[BERRIES].pop(self.bcur)
+            self.screen = "over"
+
+
+def ask(g, monkeypatch, screen="bag_choose"):
+    for i, n in ((519, "Leppa Berry"), (520, "Aspear Berry")):
+        monkeypatch.setitem(ITEMS, i, {"id": i, "name": n, "pocket": "Berries", "field_use": 1, "importance": 0})
+    ex = make_exec(g)
+    ex.profile.layouts["Bag"]["pockets"]["Berries"] = {"index": BERRIES, "offset": 0, "slots": 4}
+    ex._read_bag = lambda: {p: [{"id": i, "name": ITEMS[i]["name"], "qty": 1} for i in g.bag.get(n, [])]
+                            for p, n in (("Items", 0), ("Berries", BERRIES))}
+
+    def read(c, p):
+        st = state(g)
+        if g.screen == "bag":
+            st.screen = screen
+        return st
+    ex._read = read
+    return ex
+
+
+def test_the_item_a_script_asks_for_is_picked_in_its_bag(monkeypatch):
+    g = AskGame()
+    r = ask(g, monkeypatch).use_item("Aspear Berry")
+    assert (r["status"], r["picked"], g.picked) == ("done", "Aspear Berry", 520), r
+    assert r["bag_changes"] == {"Aspear Berry": {"before": 1, "after": 0}} and [k for k, _ in g.log] == ["Down", "A"]
+
+
+@pytest.mark.parametrize("item, slot, berries, reason", [
+    ("Potion", None, (519,), "wrong_pocket"), ("Rare Candy", None, (519,), "wrong_pocket"), ("Repel", None, (519,), "wrong_pocket"),
+    ("Aspear Berry", None, (519,), "not_in_bag"), ("Aspear Berry", 1, (519, 520), "bad_slot"), ("Nope", None, (519,), "unknown_item")])
+def test_a_wrong_pick_presses_nothing_and_leaves_the_scripts_bag_open(monkeypatch, item, slot, berries, reason):
+    g = AskGame(berries)
+    r = ask(g, monkeypatch).use_item(item, slot, allow_over_cap=True)
+    assert (r["status"], r["reason"]) == ("failed", reason) and g.log == [] and g.screen == "bag"
+
+
+def test_a_dropped_a_is_reported_and_a_cancelled_pick_is_over(monkeypatch):
+    g = AskGame(drop=("A",))
+    r = ask(g, monkeypatch).use_item("Leppa Berry")
+    assert (r["status"], r["reason"]) == ("interrupted", "menu_desync") and g.picked is None and [k for k, _ in g.log] == ["A"]
+    g = AskGame()
+    ex = ask(g, monkeypatch)
+    g.on_bag("B")
+    assert ex.use_item("Leppa Berry")["reason"] == "needs_slot" and g.log == []       # the ordinary use again
+
+
+def test_any_other_open_bag_picks_nothing(monkeypatch):
+    g = AskGame()
+    r = ask(g, monkeypatch, screen=None).use_item("Leppa Berry", 1)
+    assert r["status"] != "done" and "picked" not in r and g.picked is None and not any(k == "A" for k, _ in g.log)
 
 
 def test_use_repel_records_qty_and_refuses_without_one():

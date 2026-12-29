@@ -123,6 +123,19 @@ def _object_on(objects, tile):
     return next((o for o in on if not o.is_follower), on[0] if on else None)
 
 
+def _floor_around(world: World, at: tuple[int, int]) -> set[tuple[int, int]]:
+    """Every tile joined to `at` over tiles that are no wall, whatever their level, water or one-way edges."""
+    seen, todo = {at}, [at]
+    while todo:
+        x, y = todo.pop()
+        for dx, dy in DELTA.values():
+            t = (x + dx, y + dy)
+            if t not in seen and world.on_map(*t) and not world.tile(*t)[1]:
+                seen.add(t)
+                todo.append(t)
+    return seen
+
+
 def _why_unreachable(world: World, goal: tuple[int, int], swim: bool, goal_special: bool, *,
                      start: tuple[int, int], start_elev: int, objects: list, bumps: list = (),
                      blocked_edges: set = frozenset(), gates: tuple | None = None) -> str:
@@ -176,8 +189,12 @@ def _why_unreachable(world: World, goal: tuple[int, int], swim: bool, goal_speci
                  for o in objects if not o.is_follower and (o.x, o.y) in on]
         if named:
             return "; ".join(named)
-    ice = ("; on ice you slide on until something stops you, and no order of slides gets there"
-           if any(world.behavior(tx, ty) == B.MB_ICE for ty in range(world.height) for tx in range(world.width)) else "")
+    ice = ""
+    if any(world.behavior(tx, ty) == B.MB_ICE for ty in range(world.height) for tx in range(world.width)):
+        ice = ("; on ice you slide on until something stops you, and no order of slides gets there"
+               if start in _floor_around(world, goal) else
+               f"; walls close the floor around {goal} in on every side, so no slide gets there either: only a warp or a "
+               "script could")
     near = sorted(((tx, ty) for tx in range(x - 3, x + 4) for ty in range(y - 3, y + 4)
                    if 0 < abs(tx - x) + abs(ty - y) <= 3 and (tx, ty) != start and world.on_map(tx, ty)
                    and not world.tile(tx, ty)[1]),
@@ -793,7 +810,9 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 row["spawned"] = False         # off the camera's spawn window: shown at its template tile (D-224)
             if t.movement_type in RANGED_TYPES:
                 row["wanders"] = True          # walks within its range: `at` is a snapshot
-            if t.trainer_type or e.get("type") == "trainer_battle":
+            if t.script in obstacles and not t.trainer_range:      # a boulder's template may carry a trainer type, sight 0
+                row["kind"] = OBSTACLE_KIND[obstacles[t.script]]
+            elif t.trainer_type or e.get("type") == "trainer_battle":
                 tid = self._trainer_id(t.script)
                 # a script that branches (the starter, the player's gender) names every trainer it can fight: none picked
                 tids = [tid] if tid is not None else battles.get(t.local_id) or [None]
@@ -813,13 +832,15 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 row |= {"kind": "gift_item", "item": e.get("item_name"), "taken": taken}   # "gift" is a gift Pokemon only
             elif e.get("type") == "item_ball":
                 row |= {"kind": "item", "item": e.get("item_name"), "taken": taken}
-            elif t.script in obstacles:
-                row["kind"] = OBSTACLE_KIND[obstacles[t.script]]
             else:
                 row["kind"] = "npc" if self._script_events else "unknown"     # no events data: never a guessed npc
             out.append(row)
         out += [{"id": o.local_id, "at": [o.x, o.y], "live": True, "kind": "unknown"} for o in live.values()]   # no template, no event: not a guessed npc
         return out
+
+    def _is_boulder(self, world: World, o) -> bool:
+        obstacles = self._obstacle_scripts()
+        return any(t.local_id == o.local_id and obstacles.get(t.script) == "strength" for t in world.map.objects)
 
     def room_grid(self, s: GameState) -> dict:
         """A 15 x 11 text picture around the player (grid.text_grid): a larger map shows only this window, whose
@@ -1304,6 +1325,8 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 why = _why_unreachable(world, goal, swim, goal_special, start=(s.x, s.y), start_elev=s.elevation,
                                        objects=self._known_objects(world, s), bumps=[(*b[:4], b[5]) for b in bumps] if bumped else (),
                                        blocked_edges=frozenset(blocked), gates=gates)
+                if not bumped:
+                    why += self._room_changers(s, world, swim)
                 if not steps:
                     pick = self._pickup_hint(f"{s.map_group}.{s.map_num}", goal, (s.x, s.y, s.elevation),
                                              s.flag if s.flags else None)
@@ -1577,12 +1600,18 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         s = self._state()
         crossing: dict = {}     # tile -> the step trigger a press was made towards
         gates_turned: list = []
+        pushes: list = []       # the Strength boulders the presses moved
 
         def res(status, reason, st, hint=None, **kw):
             if presses and st.mode == "overworld":
                 status, reason, hint, st = self._settled(st, status, reason, hint)
             observe_route(st)
+            for p in pushes:
+                hint = "; ".join(filter(None, (f"the boulder moved from {tuple(p['from'])} to {tuple(p['to'])}" if p["to"] else
+                                               f"the boulder pushed from {tuple(p['from'])} is no longer on the map", hint)))
             out = {**goal_result(status, goal_d, reason, steps, st, hint), "presses": presses, **kw}
+            if pushes:
+                out["boulders_moved"] = pushes
             if gates_turned:
                 out["gates_turned"] = gates_turned
             if note:
@@ -1610,7 +1639,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             return res("failed", "gates_unread", s, gr)
         room, orient = gr or (None, None)
         here_map = f"{s.map_group}.{s.map_num}"
-        left, swallowed = count, set()      # swallowed: the tiles where a phone call took the press
+        left, swallowed, shoved = count, set(), set()      # the tiles where a phone call, a boulder's push took the press
         while left:
             world = self.world_cache.get(self.client, self.profile, self.rom, s)
             here, nxt = (s.x, s.y), (s.x + dx, s.y + dy)
@@ -1708,6 +1737,7 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             if not confirm and (wild := next((w for t, w in self._wild_triggers(s).items() if t in chain), None)):
                 return res("interrupted", "encounter_at_risk", s, wild)
             prev, pm = s, (s.map_group, s.map_num)
+            boulder = next((o for o in s.objects if (o.x, o.y) == nxt and not o.is_follower and self._is_boulder(world, o)), None)
             pushy = self._trigger_on(recs, [p for p in chain if p in costly], s.elevation, moving=True) if costly else None
             for v in self._triggers_crossed(recs, [(*p, s.elevation) for p in chain]) if recs else ():
                 crossing.setdefault(tuple(v["at"]), v)
@@ -1735,6 +1765,10 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
             if same_map and s.mode == "overworld" and (s.x, s.y) in taken:
                 s = self._poll_map_change(pm)
             observe_route(s)
+            if boulder and same_map and s.mode != "battle":
+                now = next((o for o in s.objects if o.local_id == boulder.local_id), None)
+                if now is None or (now.x, now.y) != nxt:
+                    pushes.append({"local_id": boulder.local_id, "from": list(nxt), "to": now and [now.x, now.y]})
             moved = 1 if stairs or not same_map else abs(s.x - here[0]) + abs(s.y - here[1])   # a diagonal is one tile
             steps += moved
             if room and same_map:
@@ -1775,8 +1809,21 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
                 return res("interrupted", "step_trigger", s,
                            f"the step {d} from {here} left you at {(s.x, s.y)}; {pushy['what']}. Nothing more was "
                            "pressed for it", trigger=pushy)
+            if (s.x, s.y) == here and pushes and pushes[-1]["from"] == list(nxt) and here not in shoved:
+                shoved.add(here)        # the presses turned him and pushed: one more, with every check, walks onto the tile
+                continue
             if (s.x, s.y) == here:
                 o = _object_on(s.objects, nxt)
+                if o is not None and not o.is_follower and self._is_boulder(world, o):
+                    b = (nxt[0] + dx, nxt[1] + dy)
+                    on = _object_on(s.objects, b)
+                    return res("failed", "blocked", s,
+                               f"the boulder (object local id {o.local_id}) at {nxt} did not move after 2 presses: "
+                               + (f"{b} behind it is a wall" if not world.on_map(*b) or world.tile(*b)[1] else
+                                  f"object local id {on.local_id} is behind it at {b}" if on is not None else
+                                  f"Strength may not be on (interact with the boulder first), or {b} does not take a "
+                                  "boulder"), blocked=[*here, d],
+                               blocked_by=[{"local_id": o.local_id, "at": list(nxt)}])
                 return res("failed", "blocked", s,
                            f"{nxt} did not let you through after 2 presses: "
                            + ("a wall, a ledge's wrong side or something not in the map data" if o is None else

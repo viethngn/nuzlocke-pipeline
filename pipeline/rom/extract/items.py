@@ -279,7 +279,7 @@ def find_field_poison(rom) -> dict:
 
 # -- sources -----------------------------------------------------------------------------
 
-SOURCE_TYPES = ("shop", "item_ball", "hidden_item", "gift_item")
+SOURCE_TYPES = ("shop", "item_ball", "hidden_item", "gift_item", "obstacle_item")
 
 
 def map_areas(areas) -> dict[str, tuple[str, int | None]]:
@@ -310,6 +310,10 @@ def build_sources(events: list[dict], areas) -> dict[int, list[dict]]:
                 src["flag"] = e["flag"]
             if e["type"] in ("item_ball", "gift_item") and e.get("quantity", 1) != 1:
                 src["quantity"] = e["quantity"]
+            if e["type"] == "obstacle_item":
+                src["obstacle"] = e["obstacle"]
+                if e.get("choice"):
+                    src["one_of_several"] = True
             lst = out.setdefault(item, [])
             need = e.get("badges", 0)
             old = next((x for x in lst if {k: v for k, v in x.items() if k != "badges_needed"} == src), None)

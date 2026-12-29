@@ -18,7 +18,7 @@ from types import SimpleNamespace
 from pipeline.exec.dialogue import INTERACT_REFUSALS
 from pipeline.exec.field import held_hint
 from pipeline.exec.travel import STALE_HINT, door_stop_hint, said_for, trip_stop
-from pipeline.exec.menus import MenuDriver, MenuError, not_ours_hint
+from pipeline.exec.menus import EWRAM_HI, EWRAM_LO, MenuDriver, MenuError, not_ours_hint
 from pipeline.exec.result import goal_result
 from pipeline.rom.charmap import decode_text
 from pipeline.state.storage import box_index
@@ -69,6 +69,19 @@ class PcDriver(MenuDriver):
     @property
     def boxes(self) -> int:
         return self.p.layouts["Storage"]["boxes"]
+
+    def _storage_addr(self, name: str, field: str) -> int:
+        """A field of the box screen's struct, read now: *sStorage + layouts.PCStorage.<field>. The struct is a heap block
+        that sits elsewhere when other blocks live below it; a profile without the pointer has only the address ``name``
+        had during discovery."""
+        import struct
+        ptr_at, off = self.p.symbols.get("sStorage"), self.lay.get(field)
+        if ptr_at is None or off is None:
+            return self._addr(name)
+        ptr = struct.unpack("<I", self.c.read(ptr_at.addr, 4))[0]
+        if not EWRAM_LO <= ptr < EWRAM_HI - off - 64:
+            raise MenuError("menu_desync", f"the box screen's pointer is unreadable: sStorage reads 0x{ptr:08X}")
+        return ptr + off
 
     # -- screens ---------------------------------------------------------------------------
     def pc_screen(self) -> str:
@@ -130,7 +143,7 @@ class PcDriver(MenuDriver):
     def item_texts(self, n: int) -> list[str] | None:
         """Entry texts of the open Pokémon menu: n 8-byte {ROM text pointer, id, ...} entries from RAM."""
         import struct
-        raw = self.c.read(self._addr("sStorage.menuItems"), self.lay.get("menu_entry", 8) * n)
+        raw = self.c.read(self._storage_addr("sStorage.menuItems", "menu_items"), self.lay.get("menu_entry", 8) * n)
         out = [self.rom_text(struct.unpack_from("<I", raw, self.lay.get("menu_entry", 8) * k)[0]) for k in range(n)]
         return None if None in out or not all(out) else out
 
@@ -159,7 +172,7 @@ class PcDriver(MenuDriver):
         return self.c.read(ptr, 1)[0]
 
     def chooser(self) -> int:
-        return self.c.read(self._addr("sChooseBoxMenu.curBox"), 1)[0]
+        return self.c.read(self._storage_addr("sChooseBoxMenu.curBox", "chooser_box"), 1)[0]
 
     # -- pressing --------------------------------------------------------------------------
     def press_until(self, key: str, read, want, what: str) -> None:

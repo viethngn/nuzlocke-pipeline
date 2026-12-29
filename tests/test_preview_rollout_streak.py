@@ -273,18 +273,20 @@ def test_only_a_rom_with_the_engines_layout_has_its_status2_confirmed_by_it(rom_
     assert status2_confirmed(p) is (confirmed if confirmed is not None else not inferred)
 
 
-@pytest.mark.parametrize("hexed, on", [
+@pytest.mark.parametrize("hexed, on, used", [
     # nuzmode-test-4 milestone-ko-e000333: Atlas after Defense Curl (e000325) and Rollouts, one of them missed
-    ("00000000100000000000000000000000000000000000000000000000000000000000000000c0000000000000", {"defense_curl"}),
-    # milestone-ko-e000371: Smintheus, two moves used, nothing on it
-    ("0000000000000000000000000000000000000000000000000000000000020000000000002001000000000000", set())])
-def test_volatiles_of_real_heart_and_soul_saves_decode_to_what_the_log_says(hexed, on):
+    ("000000001000000000000000000000000000000000000000000000000000000000000000c000000000000000", {"defense_curl"}, 0b0110),
+    # milestone-ko-e000371: Smintheus, Hypnosis (slot 0) and Quick Attack (slot 3) used, nothing on it
+    ("0000000000000000000000000000000000000000000000000000000000020000000000002001000000000000", set(), 0b1001),
+    # battle-e000354: Atlas as it came in to the next battle: the bits were reset
+    ("00" * 44, set(), 0)])
+def test_volatiles_of_real_heart_and_soul_saves_decode_to_what_the_log_says(hexed, on, used):
     from pipeline.battle.state import decode_volatile
     from pipeline.rom.layout import load_layout
     from pipeline.rom.profile import load_profile
     spec = load_layout(load_profile("pokemon-hns-79ee6df0")).structs["volatiles"]
     v = decode_volatile(int.from_bytes(bytes.fromhex(hexed), "little"), spec=spec)
-    assert len(hexed) == 2 * spec["size"] and {k for k, x in v.items() if x} == on
+    assert len(hexed) == 2 * spec["size"] and v.pop("used_moves") == used and {k for k, x in v.items() if x} == on
 
 
 @pytest.mark.parametrize("side", ["you", "foe"])

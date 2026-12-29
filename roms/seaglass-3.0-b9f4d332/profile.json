@@ -2016,10 +2016,12 @@
       ]
     },
     "gStatuses3": {
-      "addr": "0x0200068C",
+      "addr": "0x020005CC",
       "size": 16,
       "evidence": [
-        "1 queued pair(s): exactly bit(s) ['leech_seed'] flipped on at the implied index"
+        "1 queued pair(s): exactly bit(s) ['leech_seed'] flipped on at the implied index; unchanged in 4 other pair(s) (the word went 0 -> 5: STATUS3_LEECHSEED with the seeder, battler 1, in bits 0-1)",
+        "ROM code: CanBattlerEscape (1.9.3 src/battle_util.c:6528; 0x080C65A2-0x080C65EE) tests gBattleMons[b].status2, then the word at 0x020005CC + 4 * b for bit 10 (STATUS3_ROOTED) and bit 31 (STATUS3_SKY_DROPPED); 143 literal pools hold 0x020005CC, 3 hold 0x0200068C",
+        "save states: every Leech Seed value seen in 6297 states of this ROM's runs is 4, 5 or 7 (bit 2 with a seeder of the other side); replaces 0x0200068C (gPauseCounterBattle, a frame counter that read 4 in the one pair)"
       ]
     },
     "gBattleWeather": {

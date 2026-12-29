@@ -237,6 +237,48 @@ def test_choose_moves_cursor_then_a():
     assert sim.presses[:3] == ["Up", "Up", "A"]
 
 
+def _with(st, **kw):
+    for k, v in kw.items():
+        setattr(st, k, v)
+    return st
+
+
+def _named(names, cursor=0):
+    """A prompt whose list has these names (None: not read)."""
+    sim = Sim(["Menu", "Bye"], prompt_at=0, cursor=cursor)
+    read = sim.read
+    sim.read = lambda c, p: _with(read(c, p), options=names, choices=len(names or [0, 0]))
+    return sim
+
+
+@pytest.mark.parametrize("names, option, at", [
+    (["REPEL", "MAX REPEL", "CANCEL"], " max repel ", 1), (["2", "5", "10", "EXIT"], "5", 1), (["2", "5", "10", "EXIT"], 2, 2),
+    (["TEA", "TEA", "EXIT"], "exit", 2), (["TEA", "TEA", "EXIT"], 1, 1),
+    (["A", None, "C"], "C", 2), (None, 1, 1), (None, "1", 1), ([f"F{i}" for i in range(12)], "f11", 11)])
+def test_choose_takes_an_options_name_or_its_index(names, option, at):
+    sim = _named(names)
+    assert ex(sim).choose(option)["status"] == "done"
+    assert sim.presses[:at + 1] == ["Down"] * at + ["A"]
+
+
+@pytest.mark.parametrize("names, option, said", [
+    (["REPEL", "MAX REPEL"], "SUPER REPEL", "no option"), (["REPEL", "MAX REPEL"], "MAX", "no option"),
+    (["TEA", "Tea"], "tea", "2 options"), (["TEA", "MILK"], "", "no option"), (["TEA", "MILK"], "-1", "no option"),
+    (["A", None], "None", "no option"), (None, "YES", "cannot be read")])
+def test_choose_presses_nothing_for_a_name_that_is_not_one_options(names, option, said):
+    sim = _named(names)
+    r = ex(sim).choose(option)
+    assert (r["status"], r["reason"]) == ("failed", "bad_option") and said in r["hint"] and sim.presses == []
+
+
+def test_the_choose_tool_takes_a_number_and_a_string():
+    import asyncio
+
+    from pipeline.mcp_server import mcp
+    tool = next(t for t in asyncio.run(mcp.list_tools()) if t.name == "choose")
+    assert {x["type"] for x in tool.input_schema["properties"]["option"]["anyOf"]} == {"integer", "string"}
+
+
 def test_choose_requires_prompt():
     sim = Sim(["Hello"])
     r = ex(sim).choose(0)

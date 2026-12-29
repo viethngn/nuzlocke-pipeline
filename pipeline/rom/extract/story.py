@@ -24,7 +24,7 @@ VAR_STARTER_MON = 0x4023      # 1.9.3 include/constants/vars.h:53: the starter t
 WALK_METHODS = ("land", "cave")   # walking methods; only these set the order when an area has no trainers
 METHOD_HM = {"water": "Surf", "rock_smash": "Rock Smash"}
 METHOD_ROD = {"old_rod": "Old Rod", "good_rod": "Good Rod", "super_rod": "Super Rod"}
-ITEM_EVENTS = ("item_ball", "hidden_item", "gift_item")
+ITEM_EVENTS = ("item_ball", "hidden_item", "gift_item", "obstacle_item")
 
 
 def slug(text: str) -> str:

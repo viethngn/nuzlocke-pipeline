@@ -1,5 +1,5 @@
 """``pc_storage`` discovery: the PC's storage screens. Self-driving: the player stands in front of a Pokémon Center
-PC (facing it) with at least two Pokémon in the party; no questions.
+PC (facing it) with two to five Pokémon in the party; no questions.
 
 Presses A only where the screen was identified first: on the PC (the message and the player's-PC menu are
 checked), on the first PC menu entry (its ROM text is the storage PC's), on the DEPOSIT / WITHDRAW entries of the
@@ -16,6 +16,9 @@ What it finds, each from what the screen did (D-068 style: press, one byte +1, r
   array of 8-byte {ROM text pointer, text id, ...}; found by structure (n entries whose pointers decode to menu words
   and end with CANCEL), n from ``sMenu``. Menu text is read from it, never indexed by position.
 - ``sChooseBoxMenu.curBox``: the "Deposit in which BOX?" chooser's box index, which follows Right/Left.
+- ``sStorage``: the static pointer to the heap block that holds both, with their offsets in ``layouts.PCStorage``
+  (``menu_items``, ``chooser_box``): the block sits elsewhere when other blocks live below it, so the tools read pointer +
+  offset; without it they have only the two addresses above.
 - the ROM tables: the PC menu's name list (SOMEONE'S PC / LANETTE'S PC ... LOG OFF) and the storage main menu's
   {text, description} table (the same five entries; the order differs: expansion MOVE, DEPOSIT, WITHDRAW; vanilla
   WITHDRAW, DEPOSIT, MOVE; found by which order the ROM table has).
@@ -33,7 +36,7 @@ from pipeline.rom.symbols import pret_tiebreak
 from pipeline.world.rom_image import ROM_BASE, RomImage
 
 PRODUCES = ("mode:pc_storage", "symbol:sBoxCursorArea", "symbol:sBoxCursorPosition", "symbol:sStorage.menuItems",
-            "symbol:sChooseBoxMenu.curBox", "layout:PCStorage")
+            "symbol:sChooseBoxMenu.curBox", "symbol:sStorage", "layout:PCStorage")
 NEEDS = ("gMain", "sMenu", "gWindows", "sLockFieldControls", "gStringVar4", "gPokemonStoragePtr", "gPlayerPartyCount")
 WINDOW_BYTES = 12
 UI_WAIT = 70
@@ -283,8 +286,9 @@ def step_pc_storage(c: EmuClient, out: Found, rom: RomImage | None, places: list
     if why:
         out.pending["pc_storage"] = f"{why}: stand in front of a Pokémon Center PC, facing it; pressed nothing"
         return False
-    if c.read(out.symbols["gPlayerPartyCount"].addr, 1)[0] < 2:
-        out.pending["pc_storage"] = "needs at least two Pokémon in the party (the last one cannot be deposited); pressed nothing"
+    if not 2 <= c.read(out.symbols["gPlayerPartyCount"].addr, 1)[0] <= 5:
+        out.pending["pc_storage"] = ("needs two to five Pokémon in the party (the last one cannot be deposited, and the "
+                                     "game does not open WITHDRAW with a full party); pressed nothing")
         return False
     out.pending.pop("pc_storage", None)
     data = rom.bytes_at(ROM_BASE, len(rom))
@@ -507,7 +511,30 @@ def _drive(c: EmuClient, out: Found, d: _Drv, data: bytes, notes: dict, profile=
     out.add("sChooseBoxMenu.curBox", cb[0], 1, f"the box chooser's index: follows Right/Left by 1 over {CYCLES} cycles, "
             "steady when idle: 1 candidate (a heap struct member: re-verified on every use)")
     notes["chooser"] = f"opens with STORE; index byte 0x{cb[0]:08X} follows Right/Left; closed with B (nothing deposited)"
+    _storage_pointer(out, snapshot(c, EWRAM_IWRAM), items_addr, cb[0], profile)
     return True
+
+
+def _storage_pointer(out: Found, sn: dict, items: int, cur: int, profile=None) -> None:
+    """sStorage: the one static word that points at the allocated heap block holding both fields, and their offsets."""
+    heads = heap_headers(sn[EWRAM[0]], profile)
+    lo, hi = min(heads, default=0), max((h + 16 + size for h, (_, size) in heads.items()), default=0)
+    block = next((h + 16 for h, (used, size) in heads.items() if used and h + 16 <= min(items, cur)
+                  and max(items, cur) < h + 16 + size), None)
+    ptrs = [base + 4 * k for base, blob in sn.items() for k, (v,) in enumerate(struct.iter_unpack("<I", blob[:len(blob) // 4 * 4]))
+            if v == block and not lo <= base + 4 * k < hi]
+    pret = pret_tiebreak(out.sha1, "sStorage", ptrs)
+    ptrs, tie = ([pret[0]], (pret[1],)) if pret else (ptrs, ())
+    if len(ptrs) != 1:
+        out.pending["sStorage"] = (("no allocated heap block holds both the entry list and the chooser's index" if block is None
+                                    else f"{len(ptrs)} static words point at the box screen's block 0x{block:08X}: "
+                                    + ", ".join(f"0x{a:08X}" for a in ptrs[:8]))
+                                   + "; the PC tools fall back on the fixed addresses, which move with the heap")
+        return
+    out.pending.pop("sStorage", None)
+    out.add("sStorage", ptrs[0], 4, f"the only static word that points at the allocated heap block 0x{block:08X} holding "
+            f"sStorage.menuItems (+0x{items - block:X}) and sChooseBoxMenu.curBox (+0x{cur - block:X})", *tie)
+    out.layouts["PCStorage"].update(menu_items=items - block, chooser_box=cur - block)
 
 
 def _select_menu(d: _Drv, data: bytes, items_addr: int, text: str) -> bool:

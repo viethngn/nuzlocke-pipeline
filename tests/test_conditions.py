@@ -513,7 +513,8 @@ def test_discovery_resolver_clear_cases():
         "item": "leech_seed", "side": side, "base": base, "text": "x",
         "before": _words(*extra).hex(), "after": _words((off, 1 << bit), *extra).hex()}
     # foe is battler 1: gStatuses3[1] at base+0x10 -> array at base+0xC
-    r = resolve_pairs([mk("foe", 2, 0x10)])
+    calm = {**mk("foe", 2, 0x10), "item": "weather_rain", "after": _words().hex()}     # another pair leaves it unchanged
+    r = resolve_pairs([mk("foe", 2, 0x10), calm])
     assert r["gStatuses3"]["addr"] == base + 0xC
     # two pairs, one per side, agree on the same array
     r = resolve_pairs([mk("foe", 2, 0x10), mk("you", 2, 0xC)])

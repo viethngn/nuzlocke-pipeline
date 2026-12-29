@@ -226,7 +226,7 @@
     "x": 23,
     "y": 97,
     "segment": 0,
-    "flag": 914
+    "flag": 648
    },
    {
     "type": "shop",
@@ -473,7 +473,7 @@
     "x": 32,
     "y": 68,
     "segment": 13,
-    "flag": 712
+    "flag": 446
    },
    {
     "type": "shop",
@@ -701,7 +701,7 @@
     "x": 11,
     "y": 20,
     "segment": 7,
-    "flag": 643
+    "flag": 377
    },
    {
     "type": "item_ball",
@@ -721,7 +721,7 @@
     "x": 45,
     "y": 11,
     "segment": 8,
-    "flag": 994
+    "flag": 728
    },
    {
     "type": "item_ball",
@@ -751,7 +751,7 @@
     "x": 32,
     "y": 16,
     "segment": 20,
-    "flag": 1163
+    "flag": 897
    },
    {
     "type": "item_ball",
@@ -1452,7 +1452,7 @@
     "x": 7,
     "y": 7,
     "segment": 0,
-    "flag": 903
+    "flag": 637
    },
    {
     "type": "item_ball",
@@ -1472,7 +1472,7 @@
     "x": 24,
     "y": 2,
     "segment": 0,
-    "flag": 906
+    "flag": 640
    },
    {
     "type": "hidden_item",
@@ -1482,7 +1482,7 @@
     "x": 35,
     "y": 30,
     "segment": 0,
-    "flag": 907
+    "flag": 641
    },
    {
     "type": "hidden_item",
@@ -1492,7 +1492,7 @@
     "x": 19,
     "y": 70,
     "segment": 0,
-    "flag": 677
+    "flag": 411
    },
    {
     "type": "gift_item",
@@ -1729,7 +1729,7 @@
     "x": 47,
     "y": 38,
     "segment": 4,
-    "flag": 681
+    "flag": 415
    },
    {
     "type": "item_ball",
@@ -2231,7 +2231,7 @@
     "x": 8,
     "y": 24,
     "segment": 3,
-    "flag": 926
+    "flag": 660
    },
    {
     "type": "hidden_item",
@@ -2241,7 +2241,7 @@
     "x": 48,
     "y": 20,
     "segment": 3,
-    "flag": 938
+    "flag": 672
    },
    {
     "type": "item_ball",
@@ -2439,7 +2439,7 @@
     "x": 34,
     "y": 7,
     "segment": 4,
-    "flag": 944
+    "flag": 678
    },
    {
     "type": "item_ball",
@@ -2469,7 +2469,7 @@
     "x": 42,
     "y": 16,
     "segment": 7,
-    "flag": 953
+    "flag": 687
    },
    {
     "type": "item_ball",
@@ -2509,7 +2509,7 @@
     "x": 15,
     "y": 64,
     "segment": 13,
-    "flag": 670
+    "flag": 404
    },
    {
     "type": "item_ball",
@@ -2750,7 +2750,7 @@
     "x": 34,
     "y": 58,
     "segment": 4,
-    "flag": 933
+    "flag": 667
    },
    {
     "type": "item_ball",
@@ -2800,7 +2800,7 @@
     "x": 16,
     "y": 22,
     "segment": 20,
-    "flag": 1343
+    "flag": 1077
    },
    {
     "type": "item_ball",
@@ -2820,7 +2820,7 @@
     "x": 11,
     "y": 14,
     "segment": 13,
-    "flag": 1433
+    "flag": 1167
    },
    {
     "type": "shop",
@@ -2901,7 +2901,7 @@
     "x": 13,
     "y": 4,
     "segment": 8,
-    "flag": 983
+    "flag": 717
    },
    {
     "type": "hidden_item",
@@ -2911,7 +2911,7 @@
     "x": 42,
     "y": 5,
     "segment": 11,
-    "flag": 984
+    "flag": 718
    },
    {
     "type": "hidden_item",
@@ -2921,7 +2921,7 @@
     "x": 50,
     "y": 12,
     "segment": 13,
-    "flag": 974
+    "flag": 708
    },
    {
     "type": "hidden_item",
@@ -2931,7 +2931,7 @@
     "x": 119,
     "y": 15,
     "segment": 7,
-    "flag": 958
+    "flag": 692
    },
    {
     "type": "shop",
@@ -3109,7 +3109,7 @@
     "x": 7,
     "y": 21,
     "segment": 5,
-    "flag": 957
+    "flag": 691
    },
    {
     "type": "hidden_item",
@@ -3119,7 +3119,7 @@
     "x": 21,
     "y": 27,
     "segment": 4,
-    "flag": 916
+    "flag": 650
    },
    {
     "type": "item_ball",
@@ -3139,7 +3139,7 @@
     "x": 35,
     "y": 20,
     "segment": 5,
-    "flag": 949
+    "flag": 683
    },
    {
     "type": "item_ball",
@@ -3159,7 +3159,7 @@
     "x": 34,
     "y": 18,
     "segment": 4,
-    "flag": 934
+    "flag": 668
    },
    {
     "type": "item_ball",
@@ -3179,7 +3179,7 @@
     "x": 45,
     "y": 13,
     "segment": 13,
-    "flag": 671
+    "flag": 405
    },
    {
     "type": "hidden_item",
@@ -3189,7 +3189,7 @@
     "x": 26,
     "y": 21,
     "segment": 8,
-    "flag": 976
+    "flag": 710
    },
    {
     "type": "item_ball",
@@ -3311,7 +3311,7 @@
     "x": 4,
     "y": 36,
     "segment": 4,
-    "flag": 726
+    "flag": 460
    },
    {
     "type": "item_ball",
@@ -3371,7 +3371,7 @@
     "x": 18,
     "y": 26,
     "segment": 8,
-    "flag": 999
+    "flag": 733
    },
    {
     "type": "hidden_item",
@@ -3381,7 +3381,7 @@
     "x": 19,
     "y": 3,
     "segment": 13,
-    "flag": 1340
+    "flag": 1074
    },
    {
     "type": "item_ball",
@@ -3922,7 +3922,7 @@
     "x": 76,
     "y": 32,
     "segment": 1,
-    "flag": 920
+    "flag": 654
    },
    {
     "type": "shop",
@@ -4131,7 +4131,7 @@
     "x": 15,
     "y": 25,
     "segment": 4,
-    "flag": 915
+    "flag": 649
    },
    {
     "type": "shop",
@@ -4479,7 +4479,7 @@
     "x": 12,
     "y": 11,
     "segment": 5,
-    "flag": 948
+    "flag": 682
    },
    {
     "type": "hidden_item",
@@ -4489,7 +4489,7 @@
     "x": 31,
     "y": 14,
     "segment": 8,
-    "flag": 995
+    "flag": 729
    },
    {
     "type": "item_ball",
@@ -4543,7 +4543,7 @@
     "x": 59,
     "y": 17,
     "segment": 2,
-    "flag": 924
+    "flag": 658
    },
    {
     "type": "shop",
@@ -4732,7 +4732,7 @@
     "x": 26,
     "y": 14,
     "segment": 2,
-    "flag": 918
+    "flag": 652
    },
    {
     "type": "item_ball",
@@ -4752,7 +4752,7 @@
     "x": 28,
     "y": 65,
     "segment": 8,
-    "flag": 955
+    "flag": 689
    },
    {
     "type": "shop",
@@ -4940,7 +4940,7 @@
     "x": 33,
     "y": 44,
     "segment": 2,
-    "flag": 923
+    "flag": 657
    },
    {
     "type": "hidden_item",
@@ -4950,7 +4950,7 @@
     "x": 5,
     "y": 6,
     "segment": 4,
-    "flag": 946
+    "flag": 680
    },
    {
     "type": "item_ball",
@@ -5145,7 +5145,7 @@
     "x": 16,
     "y": 156,
     "segment": 13,
-    "flag": 990
+    "flag": 724
    },
    {
     "type": "item_ball",
@@ -5165,7 +5165,7 @@
     "x": 60,
     "y": 18,
     "segment": 5,
-    "flag": 908
+    "flag": 642
    },
    {
     "type": "item_ball",
@@ -5241,7 +5241,7 @@
     "x": 51,
     "y": 7,
     "segment": 7,
-    "flag": 947
+    "flag": 681
    },
    {
     "type": "item_ball",
@@ -5311,7 +5311,7 @@
     "x": 38,
     "y": 30,
     "segment": 13,
-    "flag": 666
+    "flag": 400
    },
    {
     "type": "item_ball",
@@ -5366,7 +5366,7 @@
     "x": 22,
     "y": 157,
     "segment": 13,
-    "flag": 991
+    "flag": 725
    },
    {
     "type": "hidden_item",
@@ -5376,7 +5376,7 @@
     "x": 15,
     "y": 16,
     "segment": 7,
-    "flag": 952
+    "flag": 686
    },
    {
     "type": "item_ball",
@@ -5836,7 +5836,7 @@
     "x": 41,
     "y": 7,
     "segment": 3,
-    "flag": 925
+    "flag": 659
    },
    {
     "type": "gift_item",
@@ -5912,7 +5912,7 @@
     "x": 52,
     "y": 37,
     "segment": 7,
-    "flag": 942
+    "flag": 676
    },
    {
     "type": "item_ball",
@@ -5976,7 +5976,7 @@
     "x": 42,
     "y": 50,
     "segment": 0,
-    "flag": 929
+    "flag": 663
    },
    {
     "type": "shop",
@@ -6042,7 +6042,7 @@
     "x": 21,
     "y": 17,
     "segment": 5,
-    "flag": 950
+    "flag": 684
    },
    {
     "type": "item_ball",
@@ -6062,7 +6062,7 @@
     "x": 43,
     "y": 15,
     "segment": 20,
-    "flag": 1345
+    "flag": 1079
    },
    {
     "type": "item_ball",
@@ -6202,7 +6202,7 @@
     "x": 5,
     "y": 45,
     "segment": 8,
-    "flag": 971
+    "flag": 705
    },
    {
     "type": "item_ball",
@@ -6275,7 +6275,7 @@
     "x": 9,
     "y": 13,
     "segment": 20,
-    "flag": 986
+    "flag": 720
    },
    {
     "type": "hidden_item",
@@ -6285,7 +6285,7 @@
     "x": 72,
     "y": 0,
     "segment": 13,
-    "flag": 987
+    "flag": 721
    },
    {
     "type": "hidden_item",
@@ -6295,7 +6295,7 @@
     "x": 30,
     "y": 28,
     "segment": 13,
-    "flag": 715
+    "flag": 449
    },
    {
     "type": "shop",
@@ -6332,7 +6332,7 @@
     "x": 4,
     "y": 34,
     "segment": 4,
-    "flag": 917
+    "flag": 651
    },
    {
     "type": "item_ball",
@@ -6422,7 +6422,7 @@
     "x": 8,
     "y": 38,
     "segment": 7,
-    "flag": 960
+    "flag": 694
    },
    {
     "type": "item_ball",
@@ -6442,7 +6442,7 @@
     "x": 18,
     "y": 8,
     "segment": 19,
-    "flag": 1434
+    "flag": 1168
    },
    {
     "type": "shop",
@@ -6552,7 +6552,7 @@
     "x": 9,
     "y": 17,
     "segment": 5,
-    "flag": 951
+    "flag": 685
    },
    {
     "type": "item_ball",
@@ -6626,7 +6626,7 @@
     "x": 29,
     "y": 45,
     "segment": 3,
-    "flag": 927
+    "flag": 661
    },
    {
     "type": "hidden_item",
@@ -6636,7 +6636,7 @@
     "x": 30,
     "y": 87,
     "segment": 8,
-    "flag": 954
+    "flag": 688
    },
    {
     "type": "hidden_item",
@@ -6646,7 +6646,7 @@
     "x": 25,
     "y": 7,
     "segment": 8,
-    "flag": 965
+    "flag": 699
    },
    {
     "type": "item_ball",
@@ -6686,7 +6686,7 @@
     "x": 37,
     "y": 14,
     "segment": 7,
-    "flag": 961
+    "flag": 695
    },
    {
     "type": "item_ball",
@@ -7188,7 +7188,7 @@
     "x": 67,
     "y": 18,
     "segment": 3,
-    "flag": 688
+    "flag": 422
    },
    {
     "type": "shop",
@@ -7592,7 +7592,7 @@
     "x": 17,
     "y": 17,
     "segment": 4,
-    "flag": 922
+    "flag": 656
    },
    {
     "type": "item_ball",
@@ -7631,7 +7631,7 @@
     "x": 4,
     "y": 9,
     "segment": 4,
-    "flag": 910
+    "flag": 644
    },
    {
     "type": "item_ball",
@@ -7651,7 +7651,7 @@
     "x": 24,
     "y": 6,
     "segment": 4,
-    "flag": 943
+    "flag": 677
    },
    {
     "type": "item_ball",
@@ -7701,7 +7701,7 @@
     "x": 32,
     "y": 32,
     "segment": 8,
-    "flag": 996
+    "flag": 730
    },
    {
     "type": "item_ball",
@@ -7721,7 +7721,7 @@
     "x": 42,
     "y": 25,
     "segment": 20,
-    "flag": 1439
+    "flag": 1173
    }
   ],
   "effect": {
@@ -7862,7 +7862,7 @@
     "x": 57,
     "y": 66,
     "segment": 13,
-    "flag": 979
+    "flag": 713
    }
   ],
   "effect": {
@@ -7897,7 +7897,7 @@
     "x": 20,
     "y": 26,
     "segment": 20,
-    "flag": 985
+    "flag": 719
    }
   ],
   "effect": {
@@ -7967,7 +7967,7 @@
     "x": 33,
     "y": 20,
     "segment": 5,
-    "flag": 909
+    "flag": 643
    },
    {
     "type": "item_ball",
@@ -9166,7 +9166,7 @@
     "x": 76,
     "y": 29,
     "segment": 13,
-    "flag": 665
+    "flag": 399
    },
    {
     "type": "item_ball",
@@ -9286,7 +9286,7 @@
     "x": 55,
     "y": 40,
     "segment": 20,
-    "flag": 1183
+    "flag": 917
    }
   ],
   "effect": {},
@@ -9566,7 +9566,7 @@
     "x": 55,
     "y": 3,
     "segment": 0,
-    "flag": 904
+    "flag": 638
    },
    {
     "type": "hidden_item",
@@ -9576,7 +9576,7 @@
     "x": 26,
     "y": 12,
     "segment": 0,
-    "flag": 905
+    "flag": 639
    },
    {
     "type": "item_ball",
@@ -9596,7 +9596,7 @@
     "x": 17,
     "y": 10,
     "segment": 13,
-    "flag": 972
+    "flag": 706
    },
    {
     "type": "item_ball",
@@ -9626,7 +9626,7 @@
     "x": 7,
     "y": 32,
     "segment": 4,
-    "flag": 911
+    "flag": 645
    },
    {
     "type": "hidden_item",
@@ -9636,7 +9636,7 @@
     "x": 11,
     "y": 16,
     "segment": 7,
-    "flag": 939
+    "flag": 673
    },
    {
     "type": "hidden_item",
@@ -9646,7 +9646,7 @@
     "x": 31,
     "y": 19,
     "segment": 20,
-    "flag": 1174
+    "flag": 908
    },
    {
     "type": "hidden_item",
@@ -9656,7 +9656,7 @@
     "x": 11,
     "y": 28,
     "segment": 20,
-    "flag": 1167
+    "flag": 901
    }
   ],
   "effect": {},
@@ -9774,7 +9774,7 @@
     "x": 3,
     "y": 53,
     "segment": 8,
-    "flag": 959
+    "flag": 693
    },
    {
     "type": "hidden_item",
@@ -9784,7 +9784,7 @@
     "x": 56,
     "y": 36,
     "segment": 1,
-    "flag": 919
+    "flag": 653
    }
   ],
   "effect": {},
@@ -9813,7 +9813,7 @@
     "x": 4,
     "y": 10,
     "segment": 13,
-    "flag": 975
+    "flag": 709
    },
    {
     "type": "item_ball",
@@ -9833,7 +9833,7 @@
     "x": 31,
     "y": 16,
     "segment": 5,
-    "flag": 956
+    "flag": 690
    },
    {
     "type": "hidden_item",
@@ -9843,7 +9843,7 @@
     "x": 57,
     "y": 8,
     "segment": 1,
-    "flag": 921
+    "flag": 655
    },
    {
     "type": "hidden_item",
@@ -9853,7 +9853,7 @@
     "x": 55,
     "y": 41,
     "segment": 13,
-    "flag": 980
+    "flag": 714
    },
    {
     "type": "hidden_item",
@@ -9863,7 +9863,7 @@
     "x": 30,
     "y": 15,
     "segment": 13,
-    "flag": 981
+    "flag": 715
    }
   ],
   "effect": {},
@@ -9920,7 +9920,7 @@
     "x": 67,
     "y": 55,
     "segment": 4,
-    "flag": 1355
+    "flag": 1089
    },
    {
     "type": "hidden_item",
@@ -9930,7 +9930,7 @@
     "x": 10,
     "y": 6,
     "segment": 0,
-    "flag": 928
+    "flag": 662
    },
    {
     "type": "hidden_item",
@@ -9940,7 +9940,7 @@
     "x": 77,
     "y": 21,
     "segment": 4,
-    "flag": 932
+    "flag": 666
    }
   ],
   "effect": {},
@@ -9969,7 +9969,7 @@
     "x": 45,
     "y": 28,
     "segment": 8,
-    "flag": 962
+    "flag": 696
    },
    {
     "type": "item_ball",
@@ -10008,7 +10008,7 @@
     "x": 43,
     "y": 35,
     "segment": 8,
-    "flag": 964
+    "flag": 698
    }
   ],
   "effect": {},
@@ -10037,7 +10037,7 @@
     "x": 28,
     "y": 79,
     "segment": 4,
-    "flag": 930
+    "flag": 664
    },
    {
     "type": "hidden_item",
@@ -10047,7 +10047,7 @@
     "x": 30,
     "y": 50,
     "segment": 4,
-    "flag": 931
+    "flag": 665
    },
    {
     "type": "item_ball",
@@ -10067,7 +10067,7 @@
     "x": 22,
     "y": 9,
     "segment": 13,
-    "flag": 977
+    "flag": 711
    },
    {
     "type": "hidden_item",
@@ -10077,7 +10077,7 @@
     "x": 8,
     "y": 73,
     "segment": 13,
-    "flag": 1000
+    "flag": 734
    },
    {
     "type": "hidden_item",
@@ -10087,7 +10087,7 @@
     "x": 17,
     "y": 43,
     "segment": 13,
-    "flag": 1001
+    "flag": 735
    },
    {
     "type": "hidden_item",
@@ -10097,7 +10097,7 @@
     "x": 7,
     "y": 29,
     "segment": 13,
-    "flag": 1341
+    "flag": 1075
    },
    {
     "type": "item_ball",
@@ -10232,40 +10232,48 @@
   "field_use_func": "0x0816EAA1",
   "sources": [
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "0.7",
     "map_name": "Cianwood City",
     "area_id": "cianwood-city",
     "x": 10,
     "y": 26,
-    "segment": 4
+    "segment": 4,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "0.14",
     "map_name": "Route 32",
     "area_id": "route-32",
     "x": 27,
     "y": 97,
-    "segment": 0
+    "segment": 0,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "0.22",
     "map_name": "Route 40",
     "area_id": "route-40",
     "x": 16,
     "y": 13,
-    "segment": 4
+    "segment": 4,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "0.35",
     "map_name": "Vermilion City",
     "area_id": "vermilion-city",
     "x": 50,
     "y": 12,
-    "segment": 8
+    "segment": 8,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
     "type": "gift_item",
@@ -10277,139 +10285,169 @@
     "segment": 13
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "8.5",
     "map_name": "Cianwood City",
     "area_id": "cianwood-city",
     "x": 11,
     "y": 2,
-    "segment": 4
+    "segment": 4,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.0",
     "map_name": "Dark Cave",
     "area_id": "dark-cave",
     "x": 23,
     "y": 19,
-    "segment": 5
+    "segment": 5,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.1",
     "map_name": "Dark Cave",
     "area_id": "dark-cave",
     "x": 28,
     "y": 5,
-    "segment": 5
+    "segment": 5,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.29",
     "map_name": "Ice Path",
     "area_id": "ice-path",
     "x": 12,
     "y": 19,
-    "segment": 5
+    "segment": 5,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.52",
     "map_name": "Tohjo Falls",
     "area_id": "tohjo-falls",
     "x": 2,
     "y": 6,
-    "segment": 13
+    "segment": 13,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.55",
     "map_name": "Victory Road",
     "area_id": "victory-road",
     "x": 23,
     "y": 13,
-    "segment": 7
+    "segment": 7,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.59",
     "map_name": "Rock Tunnel",
     "area_id": "rock-tunnel",
     "x": 6,
     "y": 21,
-    "segment": 8
+    "segment": 8,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.60",
     "map_name": "Rock Tunnel",
     "area_id": "rock-tunnel",
     "x": 23,
     "y": 11,
-    "segment": 8
+    "segment": 8,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.61",
     "map_name": "Cerulean Cave",
     "area_id": "cerulean-cave",
     "x": 16,
     "y": 21,
-    "segment": 19
+    "segment": 19,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.62",
     "map_name": "Cerulean Cave",
     "area_id": "cerulean-cave",
     "x": 5,
     "y": 13,
-    "segment": 19
+    "segment": 19,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.63",
     "map_name": "Cerulean Cave",
     "area_id": "cerulean-cave",
     "x": 14,
     "y": 6,
-    "segment": 19
+    "segment": 19,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.76",
     "map_name": "Mt. Silver",
     "area_id": "mt-silver",
     "x": 48,
     "y": 3,
-    "segment": 20
+    "segment": 20,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.81",
     "map_name": "Cliff Cave",
     "area_id": "cliff-cave",
     "x": 21,
     "y": 25,
-    "segment": 4
+    "segment": 4,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "28.0",
     "map_name": "Snowswept Cavern",
     "area_id": "snowswept-cavern",
     "x": 24,
     "y": 66,
-    "segment": 20
+    "segment": 20,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "30.27",
     "map_name": "New Bark Town",
     "area_id": "new-bark-town",
     "x": 2,
     "y": 5,
-    "segment": 0
+    "segment": 0,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    }
   ],
   "effect": {},
@@ -10431,40 +10469,48 @@
   "field_use_func": "0x0816EAA1",
   "sources": [
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "0.7",
     "map_name": "Cianwood City",
     "area_id": "cianwood-city",
     "x": 10,
     "y": 26,
-    "segment": 4
+    "segment": 4,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "0.14",
     "map_name": "Route 32",
     "area_id": "route-32",
     "x": 27,
     "y": 97,
-    "segment": 0
+    "segment": 0,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "0.22",
     "map_name": "Route 40",
     "area_id": "route-40",
     "x": 16,
     "y": 13,
-    "segment": 4
+    "segment": 4,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "0.35",
     "map_name": "Vermilion City",
     "area_id": "vermilion-city",
     "x": 50,
     "y": 12,
-    "segment": 8
+    "segment": 8,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
     "type": "gift_item",
@@ -10476,139 +10522,169 @@
     "segment": 20
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "8.5",
     "map_name": "Cianwood City",
     "area_id": "cianwood-city",
     "x": 11,
     "y": 2,
-    "segment": 4
+    "segment": 4,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.0",
     "map_name": "Dark Cave",
     "area_id": "dark-cave",
     "x": 23,
     "y": 19,
-    "segment": 5
+    "segment": 5,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.1",
     "map_name": "Dark Cave",
     "area_id": "dark-cave",
     "x": 28,
     "y": 5,
-    "segment": 5
+    "segment": 5,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.29",
     "map_name": "Ice Path",
     "area_id": "ice-path",
     "x": 12,
     "y": 19,
-    "segment": 5
+    "segment": 5,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.52",
     "map_name": "Tohjo Falls",
     "area_id": "tohjo-falls",
     "x": 2,
     "y": 6,
-    "segment": 13
+    "segment": 13,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.55",
     "map_name": "Victory Road",
     "area_id": "victory-road",
     "x": 23,
     "y": 13,
-    "segment": 7
+    "segment": 7,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.59",
     "map_name": "Rock Tunnel",
     "area_id": "rock-tunnel",
     "x": 6,
     "y": 21,
-    "segment": 8
+    "segment": 8,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.60",
     "map_name": "Rock Tunnel",
     "area_id": "rock-tunnel",
     "x": 23,
     "y": 11,
-    "segment": 8
+    "segment": 8,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.61",
     "map_name": "Cerulean Cave",
     "area_id": "cerulean-cave",
     "x": 16,
     "y": 21,
-    "segment": 19
+    "segment": 19,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.62",
     "map_name": "Cerulean Cave",
     "area_id": "cerulean-cave",
     "x": 5,
     "y": 13,
-    "segment": 19
+    "segment": 19,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.63",
     "map_name": "Cerulean Cave",
     "area_id": "cerulean-cave",
     "x": 14,
     "y": 6,
-    "segment": 19
+    "segment": 19,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.76",
     "map_name": "Mt. Silver",
     "area_id": "mt-silver",
     "x": 48,
     "y": 3,
-    "segment": 20
+    "segment": 20,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.81",
     "map_name": "Cliff Cave",
     "area_id": "cliff-cave",
     "x": 21,
     "y": 25,
-    "segment": 4
+    "segment": 4,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "28.0",
     "map_name": "Snowswept Cavern",
     "area_id": "snowswept-cavern",
     "x": 24,
     "y": 66,
-    "segment": 20
+    "segment": 20,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "30.27",
     "map_name": "New Bark Town",
     "area_id": "new-bark-town",
     "x": 2,
     "y": 5,
-    "segment": 0
+    "segment": 0,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    }
   ],
   "effect": {},
@@ -10630,175 +10706,213 @@
   "field_use_func": "0x0816EAA1",
   "sources": [
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "0.7",
     "map_name": "Cianwood City",
     "area_id": "cianwood-city",
     "x": 10,
     "y": 26,
-    "segment": 4
+    "segment": 4,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "0.14",
     "map_name": "Route 32",
     "area_id": "route-32",
     "x": 27,
     "y": 97,
-    "segment": 0
+    "segment": 0,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "0.22",
     "map_name": "Route 40",
     "area_id": "route-40",
     "x": 16,
     "y": 13,
-    "segment": 4
+    "segment": 4,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "0.35",
     "map_name": "Vermilion City",
     "area_id": "vermilion-city",
     "x": 50,
     "y": 12,
-    "segment": 8
+    "segment": 8,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "8.5",
     "map_name": "Cianwood City",
     "area_id": "cianwood-city",
     "x": 11,
     "y": 2,
-    "segment": 4
+    "segment": 4,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.0",
     "map_name": "Dark Cave",
     "area_id": "dark-cave",
     "x": 23,
     "y": 19,
-    "segment": 5
+    "segment": 5,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.1",
     "map_name": "Dark Cave",
     "area_id": "dark-cave",
     "x": 28,
     "y": 5,
-    "segment": 5
+    "segment": 5,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.29",
     "map_name": "Ice Path",
     "area_id": "ice-path",
     "x": 12,
     "y": 19,
-    "segment": 5
+    "segment": 5,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.52",
     "map_name": "Tohjo Falls",
     "area_id": "tohjo-falls",
     "x": 2,
     "y": 6,
-    "segment": 13
+    "segment": 13,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.55",
     "map_name": "Victory Road",
     "area_id": "victory-road",
     "x": 23,
     "y": 13,
-    "segment": 7
+    "segment": 7,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.59",
     "map_name": "Rock Tunnel",
     "area_id": "rock-tunnel",
     "x": 6,
     "y": 21,
-    "segment": 8
+    "segment": 8,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.60",
     "map_name": "Rock Tunnel",
     "area_id": "rock-tunnel",
     "x": 23,
     "y": 11,
-    "segment": 8
+    "segment": 8,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.61",
     "map_name": "Cerulean Cave",
     "area_id": "cerulean-cave",
     "x": 16,
     "y": 21,
-    "segment": 19
+    "segment": 19,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.62",
     "map_name": "Cerulean Cave",
     "area_id": "cerulean-cave",
     "x": 5,
     "y": 13,
-    "segment": 19
+    "segment": 19,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.63",
     "map_name": "Cerulean Cave",
     "area_id": "cerulean-cave",
     "x": 14,
     "y": 6,
-    "segment": 19
+    "segment": 19,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.76",
     "map_name": "Mt. Silver",
     "area_id": "mt-silver",
     "x": 48,
     "y": 3,
-    "segment": 20
+    "segment": 20,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.81",
     "map_name": "Cliff Cave",
     "area_id": "cliff-cave",
     "x": 21,
     "y": 25,
-    "segment": 4
+    "segment": 4,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "28.0",
     "map_name": "Snowswept Cavern",
     "area_id": "snowswept-cavern",
     "x": 24,
     "y": 66,
-    "segment": 20
+    "segment": 20,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "30.27",
     "map_name": "New Bark Town",
     "area_id": "new-bark-town",
     "x": 2,
     "y": 5,
-    "segment": 0
+    "segment": 0,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    }
   ],
   "effect": {},
@@ -10820,175 +10934,213 @@
   "field_use_func": "0x0816EAA1",
   "sources": [
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "0.7",
     "map_name": "Cianwood City",
     "area_id": "cianwood-city",
     "x": 10,
     "y": 26,
-    "segment": 4
+    "segment": 4,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "0.14",
     "map_name": "Route 32",
     "area_id": "route-32",
     "x": 27,
     "y": 97,
-    "segment": 0
+    "segment": 0,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "0.22",
     "map_name": "Route 40",
     "area_id": "route-40",
     "x": 16,
     "y": 13,
-    "segment": 4
+    "segment": 4,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "0.35",
     "map_name": "Vermilion City",
     "area_id": "vermilion-city",
     "x": 50,
     "y": 12,
-    "segment": 8
+    "segment": 8,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "8.5",
     "map_name": "Cianwood City",
     "area_id": "cianwood-city",
     "x": 11,
     "y": 2,
-    "segment": 4
+    "segment": 4,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.0",
     "map_name": "Dark Cave",
     "area_id": "dark-cave",
     "x": 23,
     "y": 19,
-    "segment": 5
+    "segment": 5,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.1",
     "map_name": "Dark Cave",
     "area_id": "dark-cave",
     "x": 28,
     "y": 5,
-    "segment": 5
+    "segment": 5,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.29",
     "map_name": "Ice Path",
     "area_id": "ice-path",
     "x": 12,
     "y": 19,
-    "segment": 5
+    "segment": 5,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.52",
     "map_name": "Tohjo Falls",
     "area_id": "tohjo-falls",
     "x": 2,
     "y": 6,
-    "segment": 13
+    "segment": 13,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.55",
     "map_name": "Victory Road",
     "area_id": "victory-road",
     "x": 23,
     "y": 13,
-    "segment": 7
+    "segment": 7,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.59",
     "map_name": "Rock Tunnel",
     "area_id": "rock-tunnel",
     "x": 6,
     "y": 21,
-    "segment": 8
+    "segment": 8,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.60",
     "map_name": "Rock Tunnel",
     "area_id": "rock-tunnel",
     "x": 23,
     "y": 11,
-    "segment": 8
+    "segment": 8,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.61",
     "map_name": "Cerulean Cave",
     "area_id": "cerulean-cave",
     "x": 16,
     "y": 21,
-    "segment": 19
+    "segment": 19,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.62",
     "map_name": "Cerulean Cave",
     "area_id": "cerulean-cave",
     "x": 5,
     "y": 13,
-    "segment": 19
+    "segment": 19,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.63",
     "map_name": "Cerulean Cave",
     "area_id": "cerulean-cave",
     "x": 14,
     "y": 6,
-    "segment": 19
+    "segment": 19,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.76",
     "map_name": "Mt. Silver",
     "area_id": "mt-silver",
     "x": 48,
     "y": 3,
-    "segment": 20
+    "segment": 20,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.81",
     "map_name": "Cliff Cave",
     "area_id": "cliff-cave",
     "x": 21,
     "y": 25,
-    "segment": 4
+    "segment": 4,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "28.0",
     "map_name": "Snowswept Cavern",
     "area_id": "snowswept-cavern",
     "x": 24,
     "y": 66,
-    "segment": 20
+    "segment": 20,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "30.27",
     "map_name": "New Bark Town",
     "area_id": "new-bark-town",
     "x": 2,
     "y": 5,
-    "segment": 0
+    "segment": 0,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    }
   ],
   "effect": {},
@@ -11010,13 +11162,15 @@
   "field_use_func": "0x0816EAA1",
   "sources": [
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "0.7",
     "map_name": "Cianwood City",
     "area_id": "cianwood-city",
     "x": 10,
     "y": 26,
-    "segment": 4
+    "segment": 4,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
     "type": "hidden_item",
@@ -11026,16 +11180,18 @@
     "x": 30,
     "y": 50,
     "segment": 4,
-    "flag": 935
+    "flag": 669
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "0.14",
     "map_name": "Route 32",
     "area_id": "route-32",
     "x": 27,
     "y": 97,
-    "segment": 0
+    "segment": 0,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
     "type": "hidden_item",
@@ -11045,25 +11201,29 @@
     "x": 20,
     "y": 62,
     "segment": 0,
-    "flag": 913
+    "flag": 647
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "0.22",
     "map_name": "Route 40",
     "area_id": "route-40",
     "x": 16,
     "y": 13,
-    "segment": 4
+    "segment": 4,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "0.35",
     "map_name": "Vermilion City",
     "area_id": "vermilion-city",
     "x": 50,
     "y": 12,
-    "segment": 8
+    "segment": 8,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
     "type": "hidden_item",
@@ -11073,7 +11233,7 @@
     "x": 42,
     "y": 5,
     "segment": 8,
-    "flag": 963
+    "flag": 697
    },
    {
     "type": "gift_item",
@@ -11085,40 +11245,48 @@
     "segment": 13
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "8.5",
     "map_name": "Cianwood City",
     "area_id": "cianwood-city",
     "x": 11,
     "y": 2,
-    "segment": 4
+    "segment": 4,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.0",
     "map_name": "Dark Cave",
     "area_id": "dark-cave",
     "x": 23,
     "y": 19,
-    "segment": 5
+    "segment": 5,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.1",
     "map_name": "Dark Cave",
     "area_id": "dark-cave",
     "x": 28,
     "y": 5,
-    "segment": 5
+    "segment": 5,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.29",
     "map_name": "Ice Path",
     "area_id": "ice-path",
     "x": 12,
     "y": 19,
-    "segment": 5
+    "segment": 5,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
     "type": "item_ball",
@@ -11131,85 +11299,103 @@
     "flag": 378
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.52",
     "map_name": "Tohjo Falls",
     "area_id": "tohjo-falls",
     "x": 2,
     "y": 6,
-    "segment": 13
+    "segment": 13,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.55",
     "map_name": "Victory Road",
     "area_id": "victory-road",
     "x": 23,
     "y": 13,
-    "segment": 7
+    "segment": 7,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.59",
     "map_name": "Rock Tunnel",
     "area_id": "rock-tunnel",
     "x": 6,
     "y": 21,
-    "segment": 8
+    "segment": 8,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.60",
     "map_name": "Rock Tunnel",
     "area_id": "rock-tunnel",
     "x": 23,
     "y": 11,
-    "segment": 8
+    "segment": 8,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.61",
     "map_name": "Cerulean Cave",
     "area_id": "cerulean-cave",
     "x": 16,
     "y": 21,
-    "segment": 19
+    "segment": 19,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.62",
     "map_name": "Cerulean Cave",
     "area_id": "cerulean-cave",
     "x": 5,
     "y": 13,
-    "segment": 19
+    "segment": 19,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.63",
     "map_name": "Cerulean Cave",
     "area_id": "cerulean-cave",
     "x": 14,
     "y": 6,
-    "segment": 19
+    "segment": 19,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.76",
     "map_name": "Mt. Silver",
     "area_id": "mt-silver",
     "x": 48,
     "y": 3,
-    "segment": 20
+    "segment": 20,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "24.81",
     "map_name": "Cliff Cave",
     "area_id": "cliff-cave",
     "x": 21,
     "y": 25,
-    "segment": 4
+    "segment": 4,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
     "type": "hidden_item",
@@ -11219,25 +11405,29 @@
     "x": 10,
     "y": 71,
     "segment": 13,
-    "flag": 1429
+    "flag": 1163
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "28.0",
     "map_name": "Snowswept Cavern",
     "area_id": "snowswept-cavern",
     "x": 24,
     "y": 66,
-    "segment": 20
+    "segment": 20,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    },
    {
-    "type": "gift_item",
+    "type": "obstacle_item",
     "map": "30.27",
     "map_name": "New Bark Town",
     "area_id": "new-bark-town",
     "x": 2,
     "y": 5,
-    "segment": 0
+    "segment": 0,
+    "obstacle": "rock_smash",
+    "one_of_several": true
    }
   ],
   "effect": {},
@@ -12426,7 +12616,7 @@
     "x": 35,
     "y": 48,
     "segment": 8,
-    "flag": 997
+    "flag": 731
    }
   ],
   "effect": {
@@ -12519,7 +12709,7 @@
     "x": 42,
     "y": 13,
     "segment": 13,
-    "flag": 982
+    "flag": 716
    },
    {
     "type": "item_ball",
@@ -12591,7 +12781,7 @@
     "x": 23,
     "y": 7,
     "segment": 20,
-    "flag": 1162
+    "flag": 896
    },
    {
     "type": "hidden_item",
@@ -12601,7 +12791,7 @@
     "x": 9,
     "y": 37,
     "segment": 20,
-    "flag": 1184
+    "flag": 918
    }
   ],
   "effect": {
@@ -12769,7 +12959,7 @@
     "x": 31,
     "y": 16,
     "segment": 19,
-    "flag": 1350
+    "flag": 1084
    }
   ],
   "effect": {
@@ -12811,7 +13001,7 @@
     "x": 28,
     "y": 41,
     "segment": 20,
-    "flag": 1347
+    "flag": 1081
    },
    {
     "type": "hidden_item",
@@ -12821,7 +13011,7 @@
     "x": 28,
     "y": 37,
     "segment": 20,
-    "flag": 1177
+    "flag": 911
    }
   ],
   "effect": {
@@ -13131,7 +13321,7 @@
     "x": 39,
     "y": 7,
     "segment": 19,
-    "flag": 1351
+    "flag": 1085
    }
   ],
   "effect": {},
@@ -13188,7 +13378,7 @@
     "x": 63,
     "y": 6,
     "segment": 3,
-    "flag": 937
+    "flag": 671
    },
    {
     "type": "shop",
@@ -13235,7 +13425,7 @@
     "x": 8,
     "y": 29,
     "segment": 20,
-    "flag": 1342
+    "flag": 1076
    }
   ],
   "effect": {},
@@ -13331,7 +13521,7 @@
     "x": 53,
     "y": 19,
     "segment": 8,
-    "flag": 970
+    "flag": 704
    }
   ],
   "effect": {
@@ -15560,7 +15750,7 @@
     "x": 0,
     "y": 0,
     "segment": 13,
-    "flag": 966
+    "flag": 700
    }
   ],
   "effect": {},
@@ -16293,7 +16483,7 @@
     "x": 21,
     "y": 22,
     "segment": 13,
-    "flag": 988
+    "flag": 722
    }
   ],
   "effect": {},
@@ -16358,7 +16548,7 @@
     "x": 23,
     "y": 6,
     "segment": 13,
-    "flag": 993
+    "flag": 727
    },
    {
     "type": "gift_item",
@@ -16396,7 +16586,7 @@
     "x": 25,
     "y": 6,
     "segment": 13,
-    "flag": 992
+    "flag": 726
    },
    {
     "type": "gift_item",
@@ -16434,7 +16624,7 @@
     "x": 13,
     "y": 11,
     "segment": 0,
-    "flag": 902
+    "flag": 636
    }
   ],
   "effect": {},
@@ -16526,7 +16716,7 @@
     "x": 26,
     "y": 21,
     "segment": 19,
-    "flag": 1348
+    "flag": 1082
    }
   ],
   "effect": {},
@@ -16593,7 +16783,7 @@
     "x": 6,
     "y": 4,
     "segment": 19,
-    "flag": 1349
+    "flag": 1083
    }
   ],
   "effect": {},
@@ -16640,7 +16830,7 @@
     "x": 34,
     "y": 20,
     "segment": 7,
-    "flag": 941
+    "flag": 675
    }
   ],
   "effect": {},
@@ -16669,7 +16859,7 @@
     "x": 86,
     "y": 48,
     "segment": 4,
-    "flag": 1353
+    "flag": 1087
    },
    {
     "type": "shop",
@@ -16707,7 +16897,7 @@
     "x": 77,
     "y": 8,
     "segment": 13,
-    "flag": 989
+    "flag": 723
    }
   ],
   "effect": {},
@@ -16754,7 +16944,7 @@
     "x": 14,
     "y": 52,
     "segment": 20,
-    "flag": 1346
+    "flag": 1080
    }
   ],
   "effect": {},
@@ -17182,7 +17372,7 @@
     "x": 44,
     "y": 23,
     "segment": 20,
-    "flag": 1157
+    "flag": 891
    }
   ],
   "effect": {},
@@ -17544,7 +17734,7 @@
     "x": 20,
     "y": 19,
     "segment": 4,
-    "flag": 945
+    "flag": 679
    }
   ],
   "effect": {},
@@ -17836,7 +18026,7 @@
     "x": 39,
     "y": 15,
     "segment": 20,
-    "flag": 1166
+    "flag": 900
    }
   ],
   "effect": {},
@@ -18035,7 +18225,7 @@
     "x": 10,
     "y": 42,
     "segment": 20,
-    "flag": 1164
+    "flag": 898
    }
   ],
   "effect": {},
@@ -18169,7 +18359,7 @@
     "x": 31,
     "y": 13,
     "segment": 4,
-    "flag": 936
+    "flag": 670
    }
   ],
   "effect": {},
@@ -18216,7 +18406,7 @@
     "x": 11,
     "y": 8,
     "segment": 8,
-    "flag": 723
+    "flag": 457
    }
   ],
   "effect": {},
@@ -18245,7 +18435,7 @@
     "x": 30,
     "y": 97,
     "segment": 0,
-    "flag": 912
+    "flag": 646
    },
    {
     "type": "item_ball",
@@ -18320,7 +18510,7 @@
     "x": 7,
     "y": 7,
     "segment": 13,
-    "flag": 978
+    "flag": 712
    }
   ],
   "effect": {},
@@ -18349,7 +18539,7 @@
     "x": 28,
     "y": 28,
     "segment": 20,
-    "flag": 1344
+    "flag": 1078
    }
   ],
   "effect": {},
@@ -18378,7 +18568,7 @@
     "x": 44,
     "y": 54,
     "segment": 13,
-    "flag": 968
+    "flag": 702
    }
   ],
   "effect": {},
@@ -18519,7 +18709,7 @@
     "x": 41,
     "y": 45,
     "segment": 7,
-    "flag": 940
+    "flag": 674
    }
   ],
   "effect": {},
@@ -18548,7 +18738,7 @@
     "x": 53,
     "y": 9,
     "segment": 4,
-    "flag": 1354
+    "flag": 1088
    }
   ],
   "effect": {},
@@ -18606,7 +18796,7 @@
     "x": 19,
     "y": 17,
     "segment": 19,
-    "flag": 1352
+    "flag": 1086
    }
   ],
   "effect": {},
@@ -18635,7 +18825,7 @@
     "x": 36,
     "y": 23,
     "segment": 8,
-    "flag": 998
+    "flag": 732
    }
   ],
   "effect": {},
@@ -19245,7 +19435,7 @@
     "x": 24,
     "y": 20,
     "segment": 4,
-    "flag": 973
+    "flag": 707
    },
    {
     "type": "gift_item",
@@ -20538,7 +20728,7 @@
     "x": 68,
     "y": 54,
     "segment": 20,
-    "flag": 1180
+    "flag": 914
    }
   ],
   "effect": {},
@@ -21953,7 +22143,7 @@
     "x": 18,
     "y": 12,
     "segment": 13,
-    "flag": 967
+    "flag": 701
    }
   ],
   "effect": {},
@@ -22839,7 +23029,7 @@
     "x": 1,
     "y": 12,
     "segment": 13,
-    "flag": 969
+    "flag": 703
    }
   ],
   "effect": {},
@@ -23447,7 +23637,7 @@
     "x": 15,
     "y": 18,
     "segment": 4,
-    "flag": 891
+    "flag": 625
    }
   ],
   "effect": {},

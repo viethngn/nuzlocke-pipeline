@@ -1,5 +1,8 @@
 """Task 6: get_state's battle block and battle_preview in a double battle (read-only; nothing pressed)."""
+from dataclasses import replace
 from types import SimpleNamespace as NS
+
+import pytest
 
 from pipeline.battle.actor import BattleActor
 from pipeline.nuzlocke.ledger import RunLedger
@@ -246,3 +249,32 @@ def test_both_seats_unread_take_party_moves_and_battle_turn_accepts_the_right_or
     r = a.battle_turn({"orders": [{"pos": "left", "move": 0, "target": "foe_right"},
                                   {"pos": "right", "move": 0, "target": "foe_left"}]})
     assert r.get("reason") != "illegal_action", r
+
+
+def _traps(ids=(), **symbols):
+    """The volatiles by battler after _ram_traps in a double battle where the lead knows Ingrain (or not)."""
+    from pipeline.rom.profile import Symbol
+    f, a = mk({"n": {"ctrls": {0: "act"}, "text": "What will\nGALE do?"}}, "n")
+    a.profile.symbols.pop("gStatuses3", None)
+    if symbols:
+        a.profile.symbols["gStatuses3"] = Symbol(0x100, 16, ["t"])
+        read = a.client.read
+        a.client.read = lambda ad, n: (symbols["words"][(ad - 0x100) // 4].to_bytes(4, "little") if 0x100 <= ad < 0x110
+                                       else read(ad, n))
+    tm = a.tables.move
+    a.tables.move = lambda i: replace(tm(i), effect_name="EFFECT_INGRAIN") if i in ids else tm(i)
+    return [(b.volatile.get("ingrain", "absent"), b.volatile.get("sky_dropped", "absent")) for b in a._field().battlers]
+
+
+def test_doubles_read_the_traps_of_every_seat():
+    """u32 gStatuses3[MAX_BATTLERS_COUNT] (exp193 include/battle.h:1084): ROOTED 1 << 10, SKY_DROPPED 1 << 31."""
+    assert _traps(words=[0, 1 << 10, 1 << 31, 1 << 2]) == [(False, False), (True, False), (False, True), (False, False)]
+    assert _traps() == [("absent", "absent")] * 4                        # nobody knows Ingrain: nothing to doubt
+    assert _traps(ids=(2,)) == [(None, "absent")] + [("absent", "absent")] * 3   # only the lead knows move 2
+
+
+def test_gstatuses3_does_not_overlap_gbattlecommunication():
+    from pipeline.rom.profile import load_profile
+    s = load_profile("seaglass-3.0-b9f4d332").symbols
+    a, b = s["gStatuses3"], s["gBattleCommunication"]
+    assert a.addr + a.size <= b.addr or b.addr + b.size <= a.addr

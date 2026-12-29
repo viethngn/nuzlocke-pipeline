@@ -1698,40 +1698,53 @@
    "var": 16529,
    "value": 3,
    "script": "0x0838F399",
-   "kind": "unknown_effect",
+   "kind": "scene",
    "kinds": [
-    "unknown_effect",
-    "unknown"
+    "scene"
    ],
    "item": null,
    "sets": {
-    "flags": [],
-    "vars": []
+    "flags": [
+     75
+    ],
+    "vars": [
+     [
+      16529,
+      4
+     ]
+    ]
    },
    "branches": [
     {
      "when": [],
      "moves_player": false,
-     "disables": false,
+     "disables": true,
      "sets": {
-      "flags": [],
-      "vars": []
+      "flags": [
+       75
+      ],
+      "vars": [
+       [
+        16529,
+        4
+       ]
+      ]
      },
      "clears": {
-      "flags": []
+      "flags": [
+       84
+      ]
      },
      "setmetatile": 0,
      "specials": [],
-     "natives": [
-      "0x0814067D"
-     ],
+     "natives": [],
      "message": false,
      "warps": [],
      "moves_objects": [],
-     "unknown": "a jump off the ROM (0x0B0B0BFE)",
+     "unknown": null,
+     "phone_call": true,
      "classes": [
-      "unknown_effect",
-      "unknown"
+      "scene"
      ]
     }
    ]
@@ -1745,40 +1758,53 @@
    "var": 16529,
    "value": 3,
    "script": "0x0838F399",
-   "kind": "unknown_effect",
+   "kind": "scene",
    "kinds": [
-    "unknown_effect",
-    "unknown"
+    "scene"
    ],
    "item": null,
    "sets": {
-    "flags": [],
-    "vars": []
+    "flags": [
+     75
+    ],
+    "vars": [
+     [
+      16529,
+      4
+     ]
+    ]
    },
    "branches": [
     {
      "when": [],
      "moves_player": false,
-     "disables": false,
+     "disables": true,
      "sets": {
-      "flags": [],
-      "vars": []
+      "flags": [
+       75
+      ],
+      "vars": [
+       [
+        16529,
+        4
+       ]
+      ]
      },
      "clears": {
-      "flags": []
+      "flags": [
+       84
+      ]
      },
      "setmetatile": 0,
      "specials": [],
-     "natives": [
-      "0x0814067D"
-     ],
+     "natives": [],
      "message": false,
      "warps": [],
      "moves_objects": [],
-     "unknown": "a jump off the ROM (0x0B0B0BFE)",
+     "unknown": null,
+     "phone_call": true,
      "classes": [
-      "unknown_effect",
-      "unknown"
+      "scene"
      ]
     }
    ]
@@ -1792,40 +1818,53 @@
    "var": 16529,
    "value": 3,
    "script": "0x0838F399",
-   "kind": "unknown_effect",
+   "kind": "scene",
    "kinds": [
-    "unknown_effect",
-    "unknown"
+    "scene"
    ],
    "item": null,
    "sets": {
-    "flags": [],
-    "vars": []
+    "flags": [
+     75
+    ],
+    "vars": [
+     [
+      16529,
+      4
+     ]
+    ]
    },
    "branches": [
     {
      "when": [],
      "moves_player": false,
-     "disables": false,
+     "disables": true,
      "sets": {
-      "flags": [],
-      "vars": []
+      "flags": [
+       75
+      ],
+      "vars": [
+       [
+        16529,
+        4
+       ]
+      ]
      },
      "clears": {
-      "flags": []
+      "flags": [
+       84
+      ]
      },
      "setmetatile": 0,
      "specials": [],
-     "natives": [
-      "0x0814067D"
-     ],
+     "natives": [],
      "message": false,
      "warps": [],
      "moves_objects": [],
-     "unknown": "a jump off the ROM (0x0B0B0BFE)",
+     "unknown": null,
+     "phone_call": true,
      "classes": [
-      "unknown_effect",
-      "unknown"
+      "scene"
      ]
     }
    ]
@@ -53768,9 +53807,8 @@
    "var": 16474,
    "value": 2,
    "script": "0x0839473E",
-   "kind": "unknown_effect",
+   "kind": "scene",
    "kinds": [
-    "unknown_effect",
     "scene"
    ],
    "item": null,
@@ -53802,15 +53840,13 @@
      },
      "setmetatile": 0,
      "specials": [],
-     "natives": [
-      "0x0814067D"
-     ],
+     "natives": [],
      "message": false,
      "warps": [],
      "moves_objects": [],
      "unknown": null,
+     "phone_call": true,
      "classes": [
-      "unknown_effect",
       "scene"
      ]
     }
@@ -53825,9 +53861,8 @@
    "var": 16474,
    "value": 2,
    "script": "0x0839473E",
-   "kind": "unknown_effect",
+   "kind": "scene",
    "kinds": [
-    "unknown_effect",
     "scene"
    ],
    "item": null,
@@ -53859,15 +53894,13 @@
      },
      "setmetatile": 0,
      "specials": [],
-     "natives": [
-      "0x0814067D"
-     ],
+     "natives": [],
      "message": false,
      "warps": [],
      "moves_objects": [],
      "unknown": null,
+     "phone_call": true,
      "classes": [
-      "unknown_effect",
       "scene"
      ]
     }
@@ -53882,9 +53915,8 @@
    "var": 16474,
    "value": 2,
    "script": "0x0839473E",
-   "kind": "unknown_effect",
+   "kind": "scene",
    "kinds": [
-    "unknown_effect",
     "scene"
    ],
    "item": null,
@@ -53916,15 +53948,13 @@
      },
      "setmetatile": 0,
      "specials": [],
-     "natives": [
-      "0x0814067D"
-     ],
+     "natives": [],
      "message": false,
      "warps": [],
      "moves_objects": [],
      "unknown": null,
+     "phone_call": true,
      "classes": [
-      "unknown_effect",
       "scene"
      ]
     }
@@ -57771,10 +57801,8 @@
    "var": 16489,
    "value": 0,
    "script": "0x08390423",
-   "kind": "unknown_effect",
+   "kind": "scene",
    "kinds": [
-    "unknown_effect",
-    "unknown",
     "scene"
    ],
    "item": null,
@@ -57825,26 +57853,83 @@
       }
      ],
      "moves_player": false,
-     "disables": false,
+     "disables": true,
      "sets": {
-      "flags": [],
-      "vars": []
+      "flags": [
+       2292,
+       108,
+       103,
+       110,
+       111,
+       114,
+       107,
+       106
+      ],
+      "vars": [
+       [
+        16472,
+        0
+       ],
+       [
+        16494,
+        0
+       ],
+       [
+        16497,
+        0
+       ],
+       [
+        16526,
+        0
+       ],
+       [
+        16484,
+        0
+       ],
+       [
+        16489,
+        1
+       ]
+      ]
      },
      "clears": {
-      "flags": []
+      "flags": [
+       102,
+       109,
+       104,
+       520,
+       518,
+       498,
+       510,
+       516,
+       2199,
+       477,
+       497,
+       490,
+       491,
+       492,
+       475,
+       606,
+       609,
+       579,
+       521,
+       113,
+       105,
+       537,
+       540,
+       536
+      ]
      },
      "setmetatile": 0,
      "specials": [],
-     "natives": [
-      "0x0814067D"
-     ],
+     "natives": [],
      "message": false,
      "warps": [],
      "moves_objects": [],
-     "unknown": "a jump off the ROM (0x0B0B0BFE)",
+     "unknown": null,
+     "phone_call": true,
      "classes": [
-      "unknown_effect",
-      "unknown"
+      "scene"
      ]
     },
     {
@@ -57944,10 +58029,8 @@
    "var": 16489,
    "value": 0,
    "script": "0x08390423",
-   "kind": "unknown_effect",
+   "kind": "scene",
    "kinds": [
-    "unknown_effect",
-    "unknown",
     "scene"
    ],
    "item": null,
@@ -57998,26 +58081,83 @@
       }
      ],
      "moves_player": false,
-     "disables": false,
+     "disables": true,
      "sets": {
-      "flags": [],
-      "vars": []
+      "flags": [
+       2292,
+       108,
+       103,
+       110,
+       111,
+       114,
+       107,
+       106
+      ],
+      "vars": [
+       [
+        16472,
+        0
+       ],
+       [
+        16494,
+        0
+       ],
+       [
+        16497,
+        0
+       ],
+       [
+        16526,
+        0
+       ],
+       [
+        16484,
+        0
+       ],
+       [
+        16489,
+        1
+       ]
+      ]
      },
      "clears": {
-      "flags": []
+      "flags": [
+       102,
+       109,
+       104,
+       520,
+       518,
+       498,
+       510,
+       516,
+       2199,
+       477,
+       497,
+       490,
+       491,
+       492,
+       475,
+       606,
+       609,
+       579,
+       521,
+       113,
+       105,
+       537,
+       540,
+       536
+      ]
      },
      "setmetatile": 0,
      "specials": [],
-     "natives": [
-      "0x0814067D"
-     ],
+     "natives": [],
      "message": false,
      "warps": [],
      "moves_objects": [],
-     "unknown": "a jump off the ROM (0x0B0B0BFE)",
+     "unknown": null,
+     "phone_call": true,
      "classes": [
-      "unknown_effect",
-      "unknown"
+      "scene"
      ]
     },
     {
@@ -58117,10 +58257,8 @@
    "var": 16489,
    "value": 0,
    "script": "0x08390423",
-   "kind": "unknown_effect",
+   "kind": "scene",
    "kinds": [
-    "unknown_effect",
-    "unknown",
     "scene"
    ],
    "item": null,
@@ -58171,26 +58309,83 @@
       }
      ],
      "moves_player": false,
-     "disables": false,
+     "disables": true,
      "sets": {
-      "flags": [],
-      "vars": []
+      "flags": [
+       2292,
+       108,
+       103,
+       110,
+       111,
+       114,
+       107,
+       106
+      ],
+      "vars": [
+       [
+        16472,
+        0
+       ],
+       [
+        16494,
+        0
+       ],
+       [
+        16497,
+        0
+       ],
+       [
+        16526,
+        0
+       ],
+       [
+        16484,
+        0
+       ],
+       [
+        16489,
+        1
+       ]
+      ]
      },
      "clears": {
-      "flags": []
+      "flags": [
+       102,
+       109,
+       104,
+       520,
+       518,
+       498,
+       510,
+       516,
+       2199,
+       477,
+       497,
+       490,
+       491,
+       492,
+       475,
+       606,
+       609,
+       579,
+       521,
+       113,
+       105,
+       537,
+       540,
+       536
+      ]
      },
      "setmetatile": 0,
      "specials": [],
-     "natives": [
-      "0x0814067D"
-     ],
+     "natives": [],
      "message": false,
      "warps": [],
      "moves_objects": [],
-     "unknown": "a jump off the ROM (0x0B0B0BFE)",
+     "unknown": null,
+     "phone_call": true,
      "classes": [
-      "unknown_effect",
-      "unknown"
+      "scene"
      ]
     },
     {
@@ -58290,10 +58485,8 @@
    "var": 16489,
    "value": 0,
    "script": "0x08390423",
-   "kind": "unknown_effect",
+   "kind": "scene",
    "kinds": [
-    "unknown_effect",
-    "unknown",
     "scene"
    ],
    "item": null,
@@ -58344,26 +58537,83 @@
       }
      ],
      "moves_player": false,
-     "disables": false,
+     "disables": true,
      "sets": {
-      "flags": [],
-      "vars": []
+      "flags": [
+       2292,
+       108,
+       103,
+       110,
+       111,
+       114,
+       107,
+       106
+      ],
+      "vars": [
+       [
+        16472,
+        0
+       ],
+       [
+        16494,
+        0
+       ],
+       [
+        16497,
+        0
+       ],
+       [
+        16526,
+        0
+       ],
+       [
+        16484,
+        0
+       ],
+       [
+        16489,
+        1
+       ]
+      ]
      },
      "clears": {
-      "flags": []
+      "flags": [
+       102,
+       109,
+       104,
+       520,
+       518,
+       498,
+       510,
+       516,
+       2199,
+       477,
+       497,
+       490,
+       491,
+       492,
+       475,
+       606,
+       609,
+       579,
+       521,
+       113,
+       105,
+       537,
+       540,
+       536
+      ]
      },
      "setmetatile": 0,
      "specials": [],
-     "natives": [
-      "0x0814067D"
-     ],
+     "natives": [],
      "message": false,
      "warps": [],
      "moves_objects": [],
-     "unknown": "a jump off the ROM (0x0B0B0BFE)",
+     "unknown": null,
+     "phone_call": true,
      "classes": [
-      "unknown_effect",
-      "unknown"
+      "scene"
      ]
     },
     {
@@ -66541,21 +66791,21 @@
    "var": 16487,
    "value": 0,
    "script": "0x083A14C0",
-   "kind": "unknown_effect",
+   "kind": "scene",
    "kinds": [
-    "unknown_effect",
-    "unknown"
+    "scene"
    ],
    "item": null,
    "sets": {
     "flags": [],
-    "vars": []
-   },
-   "battle": {
-    "trainers": [
+    "vars": [
      [
-      1640,
-      17504
+      16468,
+      1
+     ],
+     [
+      16487,
+      1
      ]
     ]
    },
@@ -66563,31 +66813,33 @@
     {
      "when": [],
      "moves_player": false,
-     "disables": false,
+     "disables": true,
      "sets": {
       "flags": [],
-      "vars": []
+      "vars": [
+       [
+        16468,
+        1
+       ],
+       [
+        16487,
+        1
+       ]
+      ]
      },
      "clears": {
       "flags": []
      },
      "setmetatile": 0,
      "specials": [],
-     "natives": [
-      "0x0814067D",
-      "0x4684A80C"
-     ],
+     "natives": [],
      "message": false,
      "warps": [],
      "moves_objects": [],
-     "unknown": "a jump off the ROM (0x4643FA3D)",
-     "trainers": [
-      1640,
-      17504
-     ],
+     "unknown": null,
+     "phone_call": true,
      "classes": [
-      "unknown_effect",
-      "unknown"
+      "scene"
      ]
     }
    ]
@@ -66601,21 +66853,21 @@
    "var": 16487,
    "value": 0,
    "script": "0x083A14C0",
-   "kind": "unknown_effect",
+   "kind": "scene",
    "kinds": [
-    "unknown_effect",
-    "unknown"
+    "scene"
    ],
    "item": null,
    "sets": {
     "flags": [],
-    "vars": []
-   },
-   "battle": {
-    "trainers": [
+    "vars": [
      [
-      1640,
-      17504
+      16468,
+      1
+     ],
+     [
+      16487,
+      1
      ]
     ]
    },
@@ -66623,31 +66875,33 @@
     {
      "when": [],
      "moves_player": false,
-     "disables": false,
+     "disables": true,
      "sets": {
       "flags": [],
-      "vars": []
+      "vars": [
+       [
+        16468,
+        1
+       ],
+       [
+        16487,
+        1
+       ]
+      ]
      },
      "clears": {
       "flags": []
      },
      "setmetatile": 0,
      "specials": [],
-     "natives": [
-      "0x0814067D",
-      "0x4684A80C"
-     ],
+     "natives": [],
      "message": false,
      "warps": [],
      "moves_objects": [],
-     "unknown": "a jump off the ROM (0x4643FA3D)",
-     "trainers": [
-      1640,
-      17504
-     ],
+     "unknown": null,
+     "phone_call": true,
      "classes": [
-      "unknown_effect",
-      "unknown"
+      "scene"
      ]
     }
    ]
@@ -66661,21 +66915,21 @@
    "var": 16487,
    "value": 0,
    "script": "0x083A14C0",
-   "kind": "unknown_effect",
+   "kind": "scene",
    "kinds": [
-    "unknown_effect",
-    "unknown"
+    "scene"
    ],
    "item": null,
    "sets": {
     "flags": [],
-    "vars": []
-   },
-   "battle": {
-    "trainers": [
+    "vars": [
      [
-      1640,
-      17504
+      16468,
+      1
+     ],
+     [
+      16487,
+      1
      ]
     ]
    },
@@ -66683,31 +66937,33 @@
     {
      "when": [],
      "moves_player": false,
-     "disables": false,
+     "disables": true,
      "sets": {
       "flags": [],
-      "vars": []
+      "vars": [
+       [
+        16468,
+        1
+       ],
+       [
+        16487,
+        1
+       ]
+      ]
      },
      "clears": {
       "flags": []
      },
      "setmetatile": 0,
      "specials": [],
-     "natives": [
-      "0x0814067D",
-      "0x4684A80C"
-     ],
+     "natives": [],
      "message": false,
      "warps": [],
      "moves_objects": [],
-     "unknown": "a jump off the ROM (0x4643FA3D)",
-     "trainers": [
-      1640,
-      17504
-     ],
+     "unknown": null,
+     "phone_call": true,
      "classes": [
-      "unknown_effect",
-      "unknown"
+      "scene"
      ]
     }
    ]
@@ -66721,21 +66977,21 @@
    "var": 16487,
    "value": 0,
    "script": "0x083A14C0",
-   "kind": "unknown_effect",
+   "kind": "scene",
    "kinds": [
-    "unknown_effect",
-    "unknown"
+    "scene"
    ],
    "item": null,
    "sets": {
     "flags": [],
-    "vars": []
-   },
-   "battle": {
-    "trainers": [
+    "vars": [
      [
-      1640,
-      17504
+      16468,
+      1
+     ],
+     [
+      16487,
+      1
      ]
     ]
    },
@@ -66743,31 +66999,33 @@
     {
      "when": [],
      "moves_player": false,
-     "disables": false,
+     "disables": true,
      "sets": {
       "flags": [],
-      "vars": []
+      "vars": [
+       [
+        16468,
+        1
+       ],
+       [
+        16487,
+        1
+       ]
+      ]
      },
      "clears": {
       "flags": []
      },
      "setmetatile": 0,
      "specials": [],
-     "natives": [
-      "0x0814067D",
-      "0x4684A80C"
-     ],
+     "natives": [],
      "message": false,
      "warps": [],
      "moves_objects": [],
-     "unknown": "a jump off the ROM (0x4643FA3D)",
-     "trainers": [
-      1640,
-      17504
-     ],
+     "unknown": null,
+     "phone_call": true,
      "classes": [
-      "unknown_effect",
-      "unknown"
+      "scene"
      ]
     }
    ]
@@ -67137,21 +67395,21 @@
    "var": 16487,
    "value": 0,
    "script": "0x083A14C0",
-   "kind": "unknown_effect",
+   "kind": "scene",
    "kinds": [
-    "unknown_effect",
-    "unknown"
+    "scene"
    ],
    "item": null,
    "sets": {
     "flags": [],
-    "vars": []
-   },
-   "battle": {
-    "trainers": [
+    "vars": [
      [
-      1640,
-      17504
+      16468,
+      1
+     ],
+     [
+      16487,
+      1
      ]
     ]
    },
@@ -67159,31 +67417,33 @@
     {
      "when": [],
      "moves_player": false,
-     "disables": false,
+     "disables": true,
      "sets": {
       "flags": [],
-      "vars": []
+      "vars": [
+       [
+        16468,
+        1
+       ],
+       [
+        16487,
+        1
+       ]
+      ]
      },
      "clears": {
       "flags": []
      },
      "setmetatile": 0,
      "specials": [],
-     "natives": [
-      "0x0814067D",
-      "0x4684A80C"
-     ],
+     "natives": [],
      "message": false,
      "warps": [],
      "moves_objects": [],
-     "unknown": "a jump off the ROM (0x4643FA3D)",
-     "trainers": [
-      1640,
-      17504
-     ],
+     "unknown": null,
+     "phone_call": true,
      "classes": [
-      "unknown_effect",
-      "unknown"
+      "scene"
      ]
     }
    ]
@@ -67197,21 +67457,21 @@
    "var": 16487,
    "value": 0,
    "script": "0x083A14C0",
-   "kind": "unknown_effect",
+   "kind": "scene",
    "kinds": [
-    "unknown_effect",
-    "unknown"
+    "scene"
    ],
    "item": null,
    "sets": {
     "flags": [],
-    "vars": []
-   },
-   "battle": {
-    "trainers": [
+    "vars": [
      [
-      1640,
-      17504
+      16468,
+      1
+     ],
+     [
+      16487,
+      1
      ]
     ]
    },
@@ -67219,31 +67479,33 @@
     {
      "when": [],
      "moves_player": false,
-     "disables": false,
+     "disables": true,
      "sets": {
       "flags": [],
-      "vars": []
+      "vars": [
+       [
+        16468,
+        1
+       ],
+       [
+        16487,
+        1
+       ]
+      ]
      },
      "clears": {
       "flags": []
      },
      "setmetatile": 0,
      "specials": [],
-     "natives": [
-      "0x0814067D",
-      "0x4684A80C"
-     ],
+     "natives": [],
      "message": false,
      "warps": [],
      "moves_objects": [],
-     "unknown": "a jump off the ROM (0x4643FA3D)",
-     "trainers": [
-      1640,
-      17504
-     ],
+     "unknown": null,
+     "phone_call": true,
      "classes": [
-      "unknown_effect",
-      "unknown"
+      "scene"
      ]
     }
    ]
@@ -67257,21 +67519,21 @@
    "var": 16487,
    "value": 0,
    "script": "0x083A14C0",
-   "kind": "unknown_effect",
+   "kind": "scene",
    "kinds": [
-    "unknown_effect",
-    "unknown"
+    "scene"
    ],
    "item": null,
    "sets": {
     "flags": [],
-    "vars": []
-   },
-   "battle": {
-    "trainers": [
+    "vars": [
      [
-      1640,
-      17504
+      16468,
+      1
+     ],
+     [
+      16487,
+      1
      ]
     ]
    },
@@ -67279,31 +67541,33 @@
     {
      "when": [],
      "moves_player": false,
-     "disables": false,
+     "disables": true,
      "sets": {
       "flags": [],
-      "vars": []
+      "vars": [
+       [
+        16468,
+        1
+       ],
+       [
+        16487,
+        1
+       ]
+      ]
      },
      "clears": {
       "flags": []
      },
      "setmetatile": 0,
      "specials": [],
-     "natives": [
-      "0x0814067D",
-      "0x4684A80C"
-     ],
+     "natives": [],
      "message": false,
      "warps": [],
      "moves_objects": [],
-     "unknown": "a jump off the ROM (0x4643FA3D)",
-     "trainers": [
-      1640,
-      17504
-     ],
+     "unknown": null,
+     "phone_call": true,
      "classes": [
-      "unknown_effect",
-      "unknown"
+      "scene"
      ]
     }
    ]
@@ -68566,21 +68830,19 @@
    "var": 16513,
    "value": 0,
    "script": "0x083A8EC7",
-   "kind": "unknown_effect",
+   "kind": "scene",
    "kinds": [
-    "unknown_effect",
-    "unknown"
+    "scene"
    ],
    "item": null,
    "sets": {
-    "flags": [],
-    "vars": []
-   },
-   "battle": {
-    "trainers": [
+    "flags": [
+     603
+    ],
+    "vars": [
      [
-      1640,
-      17504
+      16513,
+      1
      ]
     ]
    },
@@ -68588,31 +68850,31 @@
     {
      "when": [],
      "moves_player": false,
-     "disables": false,
+     "disables": true,
      "sets": {
-      "flags": [],
-      "vars": []
+      "flags": [
+       603
+      ],
+      "vars": [
+       [
+        16513,
+        1
+       ]
+      ]
      },
      "clears": {
       "flags": []
      },
      "setmetatile": 0,
      "specials": [],
-     "natives": [
-      "0x0814067D",
-      "0x4684A80C"
-     ],
+     "natives": [],
      "message": false,
      "warps": [],
      "moves_objects": [],
-     "unknown": "a jump off the ROM (0x4643FA3D)",
-     "trainers": [
-      1640,
-      17504
-     ],
+     "unknown": null,
+     "phone_call": true,
      "classes": [
-      "unknown_effect",
-      "unknown"
+      "scene"
      ]
     }
    ]
@@ -68626,21 +68888,19 @@
    "var": 16513,
    "value": 0,
    "script": "0x083A8EC7",
-   "kind": "unknown_effect",
+   "kind": "scene",
    "kinds": [
-    "unknown_effect",
-    "unknown"
+    "scene"
    ],
    "item": null,
    "sets": {
-    "flags": [],
-    "vars": []
-   },
-   "battle": {
-    "trainers": [
+    "flags": [
+     603
+    ],
+    "vars": [
      [
-      1640,
-      17504
+      16513,
+      1
      ]
     ]
    },
@@ -68648,31 +68908,31 @@
     {
      "when": [],
      "moves_player": false,
-     "disables": false,
+     "disables": true,
      "sets": {
-      "flags": [],
-      "vars": []
+      "flags": [
+       603
+      ],
+      "vars": [
+       [
+        16513,
+        1
+       ]
+      ]
      },
      "clears": {
       "flags": []
      },
      "setmetatile": 0,
      "specials": [],
-     "natives": [
-      "0x0814067D",
-      "0x4684A80C"
-     ],
+     "natives": [],
      "message": false,
      "warps": [],
      "moves_objects": [],
-     "unknown": "a jump off the ROM (0x4643FA3D)",
-     "trainers": [
-      1640,
-      17504
-     ],
+     "unknown": null,
+     "phone_call": true,
      "classes": [
-      "unknown_effect",
-      "unknown"
+      "scene"
      ]
     }
    ]

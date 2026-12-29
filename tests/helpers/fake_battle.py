@@ -176,7 +176,7 @@ class FakeTables:
     rom = make_pm_rom()
 
     def species(self, i): return NS(name=f"Sp{i}", gender_ratio=255)
-    def move(self, i): return NS(name=self.move_names.get(i, f"Mv{i}"), type=11, category=1, power=40, accuracy=100)
+    def move(self, i): return NS(name=self.move_names.get(i, f"Mv{i}"), type=11, category=1, power=40, accuracy=100, effect_name="EFFECT_HIT")
     def ability(self, i): return NS(name=f"Ab{i}")
     def item(self, i):
         name, pocket, usage, ftype = ITEMS.get(i, (f"It{i}", 1, 0, 0))

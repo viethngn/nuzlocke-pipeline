@@ -175,6 +175,36 @@ def test_object_that_does_not_split_is_no_gate_and_an_item_ball_is_its_own_gate(
     assert g.notes["item balls (gate item_ball:<flag>)"] == 1
 
 
+def test_a_plain_finditem_script_is_an_item_ball_and_a_script_that_does_more_first_is_not():
+    import struct
+    from types import SimpleNamespace
+
+    from pipeline.world.graph import _item_ball_scripts
+    from pipeline.world.rom_image import ROM_BASE, RomImage
+    var = lambda v, x: b"\x1a" + struct.pack("<HH", v, x)      # noqa: E731  setorcopyvar
+    find = var(0x8000, 13) + var(0x8001, 1) + b"\x09\x01\x02"
+    scripts = {0x100: find, 0x140: b"\x6a" + find,                                # lock first: a person or a story object
+               0x180: find[:-2] + b"\x00\x02",                                   # giveitem's std, not finditem's
+               0x1C0: var(0x8001, 1) + var(0x8000, 13) + b"\x09\x01\x02", 0x200: b"\x02"}
+    buf = bytearray(0x300)
+    for at, code in scripts.items():
+        buf[at:at + len(code)] = code
+    prof = SimpleNamespace(rom_id="x", layout="expansion", rom_tables={}, mechanics={})
+    assert _item_ball_scripts(RomImage.from_bytes(bytes(buf)), prof, {ROM_BASE + x for x in scripts}) == {ROM_BASE + 0x100}
+
+
+def test_a_whirlpool_joins_the_water_on_both_sides_and_names_where_it_sets_the_surfer_down():
+    pool = [obj(x, y, script=0x08350A88, local_id=2 * y + x) for x in (2, 3) for y in (0, 1)]
+    g = build_graph_from_sources([make_map("0.0", ["~~~~~~", "~~~~~~"], objects=pool)], obstacles={0x08350A88: "whirlpool"})
+    west, east = "0.0:0", "0.0:1"
+    assert [(e["from"], e["to"], e["at"], e["obstacle"], e["land"]) for e in edges_of(g, gate="whirlpool")] == [
+        (west, east, [1, 0], [2, 0], [4, 0]), (east, west, [4, 0], [3, 0], [1, 0])] and len(g.edges) == 2
+    # a way round it is no gate; nor is a pool with land behind it
+    for rows in (["~~~~~~", "~~~~~~", "~~~~~~"], ["~~~~..", "~~~~.."]):
+        g = build_graph_from_sources([make_map("0.0", rows, objects=pool)], obstacles={0x08350A88: "whirlpool"})
+        assert not edges_of(g, gate="whirlpool")
+
+
 def test_an_item_push_back_trigger_is_an_item_gate_at_its_elevation_only():
     from pipeline.world.graph import map_regions
 
@@ -1201,3 +1231,22 @@ def test_victory_road_b2f_bridge_and_the_floor_under_it_are_apart_and_the_lake_j
     up = next(e for e in g.edges if e["gate"] == "waterfall" and e["from"] == plan["edges"][1]["to"]
               and e["to"] == plan["edges"][1]["from"])
     assert "down" not in up and not gates.check(up)[0]               # climbing back needs the HM
+
+
+def test_plain_tiles_at_the_waters_elevation_beside_it_are_surfed_over_whether_or_not_a_waterfall_is_above(monkeypatch):
+    """The foam row below a waterfall; `f`: a plain tile at elevation 1."""
+    rows = ["#~#", "#W#", "#f#", "#~#"]
+    monkeypatch.setitem(CHARS, "W", (B.MB_WATERFALL, 0, 1))
+    monkeypatch.setitem(CHARS, "f", (B.MB_NORMAL, 0, 1))
+    kinds = lambda g: {tuple(n["sample_tile"]): n["kind"] for n in g.nodes}  # noqa: E731
+    g = build_graph_from_sources([make_map("0.0", rows)])
+    at = {n["id"]: tuple(n["sample_tile"]) for n in g.nodes}
+    assert set(kinds(g).values()) == {"water"}
+    assert {(at[e["from"]], at[e["to"]], e["gate"], bool(e.get("down"))) for e in g.edges} == {
+        ((1, 0), (1, 2), "waterfall", True), ((1, 2), (1, 0), "waterfall", False), ((1, 2), (1, 3), None, False),
+        ((1, 3), (1, 2), None, False)}
+    assert kinds(build_graph_from_sources([make_map("0.0", ["~f"])]))[(1, 0)] == "water"        # no waterfall
+    assert kinds(build_graph_from_sources([make_map("0.0", ["~."])]))[(1, 0)] == "land"         # a shore
+    assert kinds(build_graph_from_sources([make_map("0.0", ["#f"])]))[(1, 0)] == "land"         # no water
+    # a warp he steps off onto it: walked on
+    assert kinds(build_graph_from_sources([make_map("0.0", ["~f"], warps=[warp(1, 0, 0, 0, 0)])]))[(1, 0)] == "land"

@@ -45,12 +45,14 @@ def step_world_graph(ctx) -> None:
         "json": "compact (no indentation)" if compact else "indented",
         "evidence": [f"obstacle script {s['script']} = {s['gate']}: used by {s['objects']} object events; "
                      f"walked, it checks badge flag {s['badge_flag']} (badge {s['badge']}, mechanics.badge_flags) and "
-                     f"{s['move']} by {s['check']}" + (f" (HM item {s['hm_item']})" if "hm_item" in s else "")
-                     + ", sets a field-effect argument" for s in scripts]
+                     + (f"{s['move']} by {s['check']}" + (f" (HM item {s['hm_item']})" if "hm_item" in s else "")
+                        + ", sets a field-effect argument" if s["check"] else
+                        f"nothing else, and carries the player over ({s['move']})") for s in scripts]
         + [f"field moves (profile mechanics.field_moves): rule {fm['rule']}; badges "
            + ", ".join(f"{m} {b}" for m, b in fm["badges"].items())]
         + [f"field move {k}: {v}" for k, v in fm["evidence"].items()]
         + ["gates: surf = land/water adjacency by tile behaviour; waterfall = waterfall-behaviour tiles; "
+           "whirlpool = water on either side of a whirlpool's objects; "
            "ledge = jump tiles (one-way); flag_clear:<n> = non-obstacle object with flagId n on a tile "
            "that splits a region; item_ball:<n> = an item ball with flagId n (picked up, it is gone); item:<id> = "
            "step triggers whose script pushes the player back unless the bag holds item id (triggers.py); an object "

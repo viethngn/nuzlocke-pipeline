@@ -138,6 +138,13 @@ def test_heap_field_without_its_pointer_is_flagged(monkeypatch):
     assert "symbol:sPartySubmenuActions" not in flagged
     # no pointer: learn_move calibrates the forget cursor on the screen every time
     assert {"symbol:sStorage.menuItems", "symbol:sChooseBoxMenu.curBox", "symbol:gMoveForgetCursor"} <= flagged
+    # the PC fields are flagged until the profile has sStorage, without taking the PC tools away
+    pc = {"symbol:sStorage.menuItems", "symbol:sChooseBoxMenu.curBox"}
+    rows = [u for u in doctor.unverified(p) if u["what"] in pc]
+    assert all("symbol:sStorage, layout:PCStorage" in u["why"] and u["fix"][0] == "pc_storage" for u in rows)
+    assert doctor.diagnose(ROM, ["pc_deposit"])["tools"][0]["status"] == "ready"
+    hns = load_profile("pokemon-hns-79ee6df0")
+    assert not pc & {u["what"] for u in doctor.unverified(hns)}
     p.symbols.pop("sPartyMenuInternal")
     monkeypatch.setattr(doctor, "load_profile", lambda _id: p)
     rep = doctor.diagnose(ROM, ["party_order"])

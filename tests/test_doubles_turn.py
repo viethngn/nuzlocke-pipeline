@@ -2,10 +2,13 @@
 
 A or B only on a screen, seat and cursor just read and recognised; anything else stops and says what the game holds.
 """
+from types import SimpleNamespace as NS
+
 import pytest
 
 from pipeline.battle.actor import BattleActor
 from tests.helpers.fake_battle import WONT, FakeBattle, bmon, both_paths, make_profile, text  # noqa: F401
+from tests.test_actor_switch import REFUSALS, able
 from tests.test_doubles_entry import KNOWN, PARTY, Tables, mon
 
 pytestmark = pytest.mark.usefixtures("both_paths")
@@ -509,3 +512,49 @@ def test_a_replacement_sharing_the_partners_personality_is_refused_honestly():
     r = a.battle_turn({"switch": 3})
     assert (r["status"], r["reason"]) == ("failed", "illegal_action") and "shares its personality" in r["hint"], r
     assert f.presses == []
+
+
+# -- trapped ---------------------------------------------------------------------------------------------------------
+def trap_nodes(said="", tag=False):
+    """Both seats' switch: POKéMON -> TIDE -> SEND OUT, where the game says `said`, then its list and that seat's menu."""
+    n = nodes()
+    n["act"]["on"]["A"] = lambda f: {0: "move", 2: "pm"}.get(f.vals["act"])
+    for s, b, back in (("", 0, "act"), ("2", 2, "act2")):
+        n["pm" + s] = {**n["pm2"], "ctrls": {b: "psel"}, "on": {"A": lambda f, s=s: "sub" + s if f.vals["pcur"] == 2 else "bad"}}
+        n["sub" + s] = {**n["sub2"], "ctrls": {b: "psel"}, "on": {"A": "trap" + s if said else "t1"}}
+        n["trap" + s] = {"cb2": "party", "ctrls": {b: "psel"}, "text": "", "vartext": said, "on": {"A": "list" + s}}
+        n["list" + s] = {"cb2": "party", "ctrls": {b: "psel"}, "text": "Choose a POKéMON.", "on": {"B": back}}
+    f, a = mk(n)
+    a.tables.ability = lambda i: NS(name={23: "Shadow Tag", 256: "Neutralizing Gas", 0: ""}.get(i, "Blaze"))
+    if tag:
+        f.foe2 = able(f.foe2, 23)
+    elif said:
+        f.foe2 = able(f.foe2, 0)          # unread: switch_unknown, still tried
+    return f, a
+
+
+def order_switch(pos):
+    return {"orders": [{"pos": "left", "switch": 2}, TACKLE_R] if pos == "left" else [TACKLE_L, {"pos": "right", "switch": 2}]}
+
+
+@pytest.mark.parametrize("pos", ["left", "right"])
+def test_a_certain_trap_is_refused_before_any_press_at_both_seats(pos):
+    f, a = trap_nodes(tag=True)
+    r = a.battle_turn(order_switch(pos))
+    assert (r["status"], r["reason"]) == ("failed", "illegal_action") and f.presses == [], r
+    assert [x["pos"] for x in r["refused"]] == [pos] and "Shadow Tag" in r["hint"]
+    f.ally = able(f.ally, 256)                                # our own ally's Neutralizing Gas: no trap
+    a.battle_turn(order_switch(pos))
+    assert ("sub" if pos == "left" else "sub2", "A") in f.presses
+
+
+@pytest.mark.parametrize("said", REFUSALS)
+@pytest.mark.parametrize("pos", ["left", "right"])
+def test_the_games_refusal_at_both_seats_goes_back_to_a_menu_the_next_turn_takes(pos, said):
+    f, a = trap_nodes(said)
+    r = a.battle_turn(order_switch(pos))
+    assert (r["status"], r["reason"]) == ("failed", "trapped") and r["held"] == [], r
+    assert r["at"] == {"pos": "left", "phase": "action_menu"} and f.cur == "act" and not f.unexpected
+    f.vals.update(act=0, act2=0)
+    assert a.battle_turn({"orders": [TACKLE_L, TACKLE_R]})["reason"] == "turn" and f.cur == "nxt"
+

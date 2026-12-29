@@ -2476,3 +2476,68 @@ def test_move_learn_packet_marks_an_hm_row_only_when_the_game_refuses(monkeypatc
     assert marked((1, 7, 4, 6), 8) == {}          # a party member with no HM
     items.write_text(json.dumps({"2": {"name": "Tm01", "tm_move": 1}}))
     assert marked((1, 2, 7, 4), 8) == {}          # an item table without HMs
+
+
+# -- a switch that a trap stops, Last Resort -------------------------------------------------------------------------
+MOVES.update({190: Move(190, "U-turn", 7, PHYS, 70, 100, 20, effect_name="EFFECT_HIT_ESCAPE"),
+              191: Move(191, "Last Resort", NORMAL, PHYS, 140, 100, 5, effect_name="EFFECT_LAST_RESORT"),
+              192: Move(192, "Rest", 14, STAT, 0, 0, 10, effect_name="EFFECT_REST", flags={"healing"})})
+
+
+def test_a_trapped_pokemon_is_told_it_cannot_switch_and_its_u_turn_stays():
+    def out(foe="Keen Eye", bench=((1, None),), field=None, **vol):
+        return battle_preview(state(bmon(3, moves=(190,), **vol), bmon(1, ability=foe), field), T, FakeCalc(), bench=list(bench))
+    for q in (out(cant_escape=True), out("Shadow Tag"), out(field=fld(fairy_lock=True))):
+        assert q["switch_blocked"] and any("cannot switch out" in w for w in q["warnings"])
+        assert "blocked" not in q["mine"][0] and q["mine"][0]["maxPct"] > 0
+    for q in (out(), out("Shadow Tag", bench=())):                       # nobody to switch to: nothing to say
+        assert not {"switch_blocked", "switch_unknown"} & set(q) and not any("switch out" in w for w in q["warnings"])
+    assert "unread" in out("")["switch_unknown"]
+
+
+@pytest.mark.parametrize("used, fails", [(0, "Tackle, U-turn"), (0b001, "U-turn"), (0b101, "U-turn"), (0b011, None), (None, None)])
+@pytest.mark.parametrize("side", ["mine", "theirs"])
+def test_last_resort_fails_until_the_others_were_used(side, used, fails):
+    vol = {} if used is None else {"used_moves": used}
+    a, b = bmon(3, moves=(1, 190, 191), **vol), bmon(3)
+    row = battle_preview(state(*((a, b) if side == "mine" else (b, a))), T, FakeCalc())[side][2]
+    assert ("may_fail" in row) == (used is None) and (row["maxPct"] > 0) == (fails is None)
+    assert row.get("fails") is None if fails is None else row["fails"].endswith(f"not yet {fails}")
+
+
+def test_last_resort_alone_fails_and_an_unconfirmed_status2_never_names_moves():
+    row = battle_preview(state(bmon(3, moves=(191,), used_moves=0), bmon(3)), T, FakeCalc())["mine"][0]
+    assert row["fails"] == "its user knows no other move"
+
+    class Inferred(type(T)):
+        profile = NS(symbols={"gBattleMons": NS(evidence=["inferred status2 (zero at discovery)"])}, mechanics={})
+    row = battle_preview(state(bmon(3, moves=(1, 191), used_moves=0), bmon(3)), Inferred(), FakeCalc())["mine"][1]
+    assert "fails" not in row and "not known" in row["may_fail"]
+
+
+def test_heal_block_stops_a_rest_row():
+    row = battle_preview(state(bmon(3, moves=(192,), hp=20, heal_block=True), bmon(1)), T, FakeCalc())["mine"][0]
+    assert "Heal Block" in row["blocked"]
+
+
+def test_the_trap_warning_names_only_a_known_move_that_still_switches():
+    def line(*moves, pp=10):
+        me = bmon(3, moves=moves, cant_escape=True)
+        me.moves[-1]["pp"] = pp
+        return next(w for w in battle_preview(state(me, bmon(1)), T, FakeCalc(), bench=[(1, None)])["warnings"] if "switch out" in w)
+    assert "U-turn" in line(1, 190)
+    assert "does not stop" not in line(1) and "does not stop" not in line(1, 190, pp=0)
+
+
+@pytest.mark.parametrize("item", ["Iron Ball", "Air Balloon"])
+@pytest.mark.parametrize("name, kind", [("Acrobatics", FLYING), ("Knock Off", 18)])
+def test_an_embargoed_item_is_still_held_for_acrobatics_and_knock_off(item, name, kind):
+    """Both read gBattleMons[].item, not the hold effect (hns battle_util.c:6421, :6619; 1.9.3 :8949, :9149): Embargo
+    changes neither."""
+    MOVES[902] = Move(902, name, kind, PHYS, 60, 100, 20, effect_name="EFFECT_" + name.upper().replace(" ", "_"))
+    svc = CalcService(gen=9)
+
+    def top(**vol):
+        a, b = (bmon(1, moves=(902,), item=item, **vol) for _ in range(2))
+        return battle_preview(state(a, b), T, svc)["mine"][0]["maxPct"]
+    assert top(embargo=True) == top() > 0

@@ -8,8 +8,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 403,
-  "flag": 903,
-  "flag_basis": "prior",
+  "flag": 637,
+  "flag_basis": "rom",
   "item": 28,
   "item_name": "Potion"
  },
@@ -69,8 +69,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 404,
-  "flag": 904,
-  "flag_basis": "prior",
+  "flag": 638,
+  "flag_basis": "rom",
   "item": 135,
   "item_name": "Nugget"
  },
@@ -83,8 +83,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 405,
-  "flag": 905,
-  "flag_basis": "prior",
+  "flag": 639,
+  "flag_basis": "rom",
   "item": 135,
   "item_name": "Nugget"
  },
@@ -172,8 +172,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 418,
-  "flag": 918,
-  "flag_basis": "prior",
+  "flag": 652,
+  "flag_basis": "rom",
   "item": 48,
   "item_name": "Full Heal"
  },
@@ -239,8 +239,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 429,
-  "flag": 929,
-  "flag_basis": "prior",
+  "flag": 663,
+  "flag_basis": "rom",
   "item": 66,
   "item_name": "Protein"
  },
@@ -260,7 +260,7 @@
   "tm_move_name": "Fly"
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "0.7",
   "map_name": "Cianwood City",
   "x": 10,
@@ -270,10 +270,12 @@
   "script": "0x083503FC",
   "item": 150,
   "item_name": "Yellow Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "0.7",
   "map_name": "Cianwood City",
   "x": 10,
@@ -283,10 +285,12 @@
   "script": "0x083503FC",
   "item": 151,
   "item_name": "Green Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "0.7",
   "map_name": "Cianwood City",
   "x": 10,
@@ -296,10 +300,12 @@
   "script": "0x083503FC",
   "item": 148,
   "item_name": "Red Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "0.7",
   "map_name": "Cianwood City",
   "x": 10,
@@ -309,10 +315,12 @@
   "script": "0x083503FC",
   "item": 149,
   "item_name": "Blue Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "0.7",
   "map_name": "Cianwood City",
   "x": 10,
@@ -322,7 +330,9 @@
   "script": "0x083503FC",
   "item": 152,
   "item_name": "Heart Scale",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
   "type": "trainer_battle",
@@ -344,8 +354,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 435,
-  "flag": 935,
-  "flag_basis": "prior",
+  "flag": 669,
+  "flag_basis": "rom",
   "item": 152,
   "item_name": "Heart Scale"
  },
@@ -589,8 +599,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 406,
-  "flag": 906,
-  "flag_basis": "prior",
+  "flag": 640,
+  "flag_basis": "rom",
   "item": 28,
   "item_name": "Potion"
  },
@@ -603,8 +613,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 407,
-  "flag": 907,
-  "flag_basis": "prior",
+  "flag": 641,
+  "flag_basis": "rom",
   "item": 28,
   "item_name": "Potion"
  },
@@ -883,7 +893,7 @@
   "flag": 539
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "0.14",
   "map_name": "Route 32",
   "x": 27,
@@ -893,10 +903,12 @@
   "script": "0x083503FC",
   "item": 150,
   "item_name": "Yellow Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "0.14",
   "map_name": "Route 32",
   "x": 27,
@@ -906,10 +918,12 @@
   "script": "0x083503FC",
   "item": 151,
   "item_name": "Green Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "0.14",
   "map_name": "Route 32",
   "x": 27,
@@ -919,10 +933,12 @@
   "script": "0x083503FC",
   "item": 148,
   "item_name": "Red Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "0.14",
   "map_name": "Route 32",
   "x": 27,
@@ -932,10 +948,12 @@
   "script": "0x083503FC",
   "item": 149,
   "item_name": "Blue Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "0.14",
   "map_name": "Route 32",
   "x": 27,
@@ -945,7 +963,9 @@
   "script": "0x083503FC",
   "item": 152,
   "item_name": "Heart Scale",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
   "type": "gift_item",
@@ -968,8 +988,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 177,
-  "flag": 677,
-  "flag_basis": "prior",
+  "flag": 411,
+  "flag_basis": "rom",
   "item": 28,
   "item_name": "Potion"
  },
@@ -982,8 +1002,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 413,
-  "flag": 913,
-  "flag_basis": "prior",
+  "flag": 647,
+  "flag_basis": "rom",
   "item": 152,
   "item_name": "Heart Scale"
  },
@@ -996,8 +1016,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 414,
-  "flag": 914,
-  "flag_basis": "prior",
+  "flag": 648,
+  "flag_basis": "rom",
   "item": 2,
   "item_name": "Great Ball"
  },
@@ -1010,8 +1030,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 412,
-  "flag": 912,
-  "flag_basis": "prior",
+  "flag": 646,
+  "flag_basis": "rom",
   "item": 473,
   "item_name": "Shell Bell"
  },
@@ -1224,8 +1244,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 181,
-  "flag": 681,
-  "flag_basis": "prior",
+  "flag": 415,
+  "flag_basis": "rom",
   "item": 29,
   "item_name": "Super Potion"
  },
@@ -1238,8 +1258,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 422,
-  "flag": 922,
-  "flag_basis": "prior",
+  "flag": 656,
+  "flag_basis": "rom",
   "item": 102,
   "item_name": "Rare Candy"
  },
@@ -1508,8 +1528,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 424,
-  "flag": 924,
-  "flag_basis": "prior",
+  "flag": 658,
+  "flag_basis": "rom",
   "item": 47,
   "item_name": "Awakening"
  },
@@ -1682,8 +1702,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 425,
-  "flag": 925,
-  "flag_basis": "prior",
+  "flag": 659,
+  "flag_basis": "rom",
   "item": 65,
   "item_name": "Hp Up"
  },
@@ -1696,8 +1716,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 426,
-  "flag": 926,
-  "flag_basis": "prior",
+  "flag": 660,
+  "flag_basis": "rom",
   "item": 31,
   "item_name": "Max Potion"
  },
@@ -1812,13 +1832,13 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 427,
-  "flag": 927,
-  "flag_basis": "prior",
+  "flag": 661,
+  "flag_basis": "rom",
   "item": 71,
   "item_name": "Pp Up"
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "0.22",
   "map_name": "Route 40",
   "x": 16,
@@ -1828,10 +1848,12 @@
   "script": "0x083503FC",
   "item": 150,
   "item_name": "Yellow Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "0.22",
   "map_name": "Route 40",
   "x": 16,
@@ -1841,10 +1863,12 @@
   "script": "0x083503FC",
   "item": 151,
   "item_name": "Green Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "0.22",
   "map_name": "Route 40",
   "x": 16,
@@ -1854,10 +1878,12 @@
   "script": "0x083503FC",
   "item": 148,
   "item_name": "Red Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "0.22",
   "map_name": "Route 40",
   "x": 16,
@@ -1867,10 +1893,12 @@
   "script": "0x083503FC",
   "item": 149,
   "item_name": "Blue Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "0.22",
   "map_name": "Route 40",
   "x": 16,
@@ -1880,7 +1908,9 @@
   "script": "0x083503FC",
   "item": 152,
   "item_name": "Heart Scale",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
   "type": "trainer_battle",
@@ -1953,8 +1983,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 391,
-  "flag": 891,
-  "flag_basis": "prior",
+  "flag": 625,
+  "flag_basis": "rom",
   "item": 669,
   "item_name": "Tm88",
   "tm_move": 365,
@@ -2145,8 +2175,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 430,
-  "flag": 930,
-  "flag_basis": "prior",
+  "flag": 664,
+  "flag_basis": "rom",
   "item": 143,
   "item_name": "Stardust"
  },
@@ -2159,8 +2189,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 431,
-  "flag": 931,
-  "flag_basis": "prior",
+  "flag": 665,
+  "flag_basis": "rom",
   "item": 143,
   "item_name": "Stardust"
  },
@@ -2265,8 +2295,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 188,
-  "flag": 688,
-  "flag_basis": "prior",
+  "flag": 422,
+  "flag_basis": "rom",
   "item": 89,
   "item_name": "Modest Mint"
  },
@@ -2279,8 +2309,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 437,
-  "flag": 937,
-  "flag_basis": "prior",
+  "flag": 671,
+  "flag_basis": "rom",
   "item": 232,
   "item_name": "Dubious Disc"
  },
@@ -2293,8 +2323,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 438,
-  "flag": 938,
-  "flag_basis": "prior",
+  "flag": 672,
+  "flag_basis": "rom",
   "item": 31,
   "item_name": "Max Potion"
  },
@@ -2567,8 +2597,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 447,
-  "flag": 947,
-  "flag_basis": "prior",
+  "flag": 681,
+  "flag_basis": "rom",
   "item": 51,
   "item_name": "Elixir"
  },
@@ -2757,8 +2787,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 454,
-  "flag": 954,
-  "flag_basis": "prior",
+  "flag": 688,
+  "flag_basis": "rom",
   "item": 71,
   "item_name": "Pp Up"
  },
@@ -2771,8 +2801,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 455,
-  "flag": 955,
-  "flag_basis": "prior",
+  "flag": 689,
+  "flag_basis": "rom",
   "item": 48,
   "item_name": "Full Heal"
  },
@@ -2989,8 +3019,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 436,
-  "flag": 936,
-  "flag_basis": "prior",
+  "flag": 670,
+  "flag_basis": "rom",
   "item": 470,
   "item_name": "Lucky Egg"
  },
@@ -3003,8 +3033,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 853,
-  "flag": 1353,
-  "flag_basis": "prior",
+  "flag": 1087,
+  "flag_basis": "rom",
   "item": 409,
   "item_name": "Wave Incense"
  },
@@ -3017,8 +3047,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 854,
-  "flag": 1354,
-  "flag_basis": "prior",
+  "flag": 1088,
+  "flag_basis": "rom",
   "item": 485,
   "item_name": "Lagging Tail"
  },
@@ -3031,8 +3061,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 855,
-  "flag": 1355,
-  "flag_basis": "prior",
+  "flag": 1089,
+  "flag_basis": "rom",
   "item": 140,
   "item_name": "Pearl"
  },
@@ -3089,8 +3119,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 478,
-  "flag": 978,
-  "flag_basis": "prior",
+  "flag": 712,
+  "flag_basis": "rom",
   "item": 476,
   "item_name": "Wise Glasses"
  },
@@ -3103,8 +3133,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 472,
-  "flag": 972,
-  "flag_basis": "prior",
+  "flag": 706,
+  "flag_basis": "rom",
   "item": 135,
   "item_name": "Nugget"
  },
@@ -3137,7 +3167,7 @@
   "flag": 546
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "0.35",
   "map_name": "Vermilion City",
   "x": 50,
@@ -3147,10 +3177,12 @@
   "script": "0x083503FC",
   "item": 150,
   "item_name": "Yellow Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "0.35",
   "map_name": "Vermilion City",
   "x": 50,
@@ -3160,10 +3192,12 @@
   "script": "0x083503FC",
   "item": 151,
   "item_name": "Green Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "0.35",
   "map_name": "Vermilion City",
   "x": 50,
@@ -3173,10 +3207,12 @@
   "script": "0x083503FC",
   "item": 148,
   "item_name": "Red Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "0.35",
   "map_name": "Vermilion City",
   "x": 50,
@@ -3186,10 +3222,12 @@
   "script": "0x083503FC",
   "item": 149,
   "item_name": "Blue Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "0.35",
   "map_name": "Vermilion City",
   "x": 50,
@@ -3199,7 +3237,9 @@
   "script": "0x083503FC",
   "item": 152,
   "item_name": "Heart Scale",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
   "type": "item_ball",
@@ -3224,8 +3264,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 462,
-  "flag": 962,
-  "flag_basis": "prior",
+  "flag": 696,
+  "flag_basis": "rom",
   "item": 141,
   "item_name": "Big Pearl"
  },
@@ -3238,8 +3278,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 463,
-  "flag": 963,
-  "flag_basis": "prior",
+  "flag": 697,
+  "flag_basis": "rom",
   "item": 152,
   "item_name": "Heart Scale"
  },
@@ -3252,8 +3292,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 464,
-  "flag": 964,
-  "flag_basis": "prior",
+  "flag": 698,
+  "flag_basis": "rom",
   "item": 142,
   "item_name": "Pearl String"
  },
@@ -3282,8 +3322,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 465,
-  "flag": 965,
-  "flag_basis": "prior",
+  "flag": 699,
+  "flag_basis": "rom",
   "item": 71,
   "item_name": "Pp Up"
  },
@@ -3348,8 +3388,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 483,
-  "flag": 983,
-  "flag_basis": "prior",
+  "flag": 717,
+  "flag_basis": "rom",
   "item": 33,
   "item_name": "Revive"
  },
@@ -3410,8 +3450,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 477,
-  "flag": 977,
-  "flag_basis": "prior",
+  "flag": 711,
+  "flag_basis": "rom",
   "item": 143,
   "item_name": "Stardust"
  },
@@ -3488,8 +3528,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 475,
-  "flag": 975,
-  "flag_basis": "prior",
+  "flag": 709,
+  "flag_basis": "rom",
   "item": 138,
   "item_name": "Big Mushroom"
  },
@@ -3602,8 +3642,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 466,
-  "flag": 966,
-  "flag_basis": "prior",
+  "flag": 700,
+  "flag_basis": "rom",
   "item": 356,
   "item_name": "Fairy Gem"
  },
@@ -3616,8 +3656,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 467,
-  "flag": 967,
-  "flag_basis": "prior",
+  "flag": 701,
+  "flag_basis": "rom",
   "item": 622,
   "item_name": "Tm41",
   "tm_move": 259,
@@ -3720,8 +3760,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 468,
-  "flag": 968,
-  "flag_basis": "prior",
+  "flag": 702,
+  "flag_basis": "rom",
   "item": 478,
   "item_name": "Light Clay"
  },
@@ -3788,8 +3828,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 212,
-  "flag": 712,
-  "flag_basis": "prior",
+  "flag": 446,
+  "flag_basis": "rom",
   "item": 3,
   "item_name": "Ultra Ball"
  },
@@ -3802,8 +3842,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 469,
-  "flag": 969,
-  "flag_basis": "prior",
+  "flag": 703,
+  "flag_basis": "rom",
   "item": 650,
   "item_name": "Tm69",
   "tm_move": 397,
@@ -3882,8 +3922,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 484,
-  "flag": 984,
-  "flag_basis": "prior",
+  "flag": 718,
+  "flag_basis": "rom",
   "item": 33,
   "item_name": "Revive"
  },
@@ -3997,8 +4037,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 485,
-  "flag": 985,
-  "flag_basis": "prior",
+  "flag": 719,
+  "flag_basis": "rom",
   "item": 110,
   "item_name": "Yellow Flute"
  },
@@ -4011,8 +4051,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 486,
-  "flag": 986,
-  "flag_basis": "prior",
+  "flag": 720,
+  "flag_basis": "rom",
   "item": 68,
   "item_name": "Calcium"
  },
@@ -4153,8 +4193,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 487,
-  "flag": 987,
-  "flag_basis": "prior",
+  "flag": 721,
+  "flag_basis": "rom",
   "item": 68,
   "item_name": "Calcium"
  },
@@ -4167,8 +4207,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 215,
-  "flag": 715,
-  "flag_basis": "prior",
+  "flag": 449,
+  "flag_basis": "rom",
   "item": 68,
   "item_name": "Calcium"
  },
@@ -4287,8 +4327,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 488,
-  "flag": 988,
-  "flag_basis": "prior",
+  "flag": 722,
+  "flag_basis": "rom",
   "item": 395,
   "item_name": "Lucky Punch"
  },
@@ -4441,8 +4481,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 489,
-  "flag": 989,
-  "flag_basis": "prior",
+  "flag": 723,
+  "flag_basis": "rom",
   "item": 410,
   "item_name": "Rose Incense"
  },
@@ -4584,8 +4624,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 490,
-  "flag": 990,
-  "flag_basis": "prior",
+  "flag": 724,
+  "flag_basis": "rom",
   "item": 50,
   "item_name": "Max Ether"
  },
@@ -4598,8 +4638,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 491,
-  "flag": 991,
-  "flag_basis": "prior",
+  "flag": 725,
+  "flag_basis": "rom",
   "item": 52,
   "item_name": "Max Elixir"
  },
@@ -4775,8 +4815,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 492,
-  "flag": 992,
-  "flag_basis": "prior",
+  "flag": 726,
+  "flag_basis": "rom",
   "item": 399,
   "item_name": "Deep Sea Tooth"
  },
@@ -4789,8 +4829,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 493,
-  "flag": 993,
-  "flag_basis": "prior",
+  "flag": 727,
+  "flag_basis": "rom",
   "item": 398,
   "item_name": "Deep Sea Scale"
  },
@@ -4839,8 +4879,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 500,
-  "flag": 1000,
-  "flag_basis": "prior",
+  "flag": 734,
+  "flag_basis": "rom",
   "item": 143,
   "item_name": "Stardust"
  },
@@ -4853,8 +4893,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 501,
-  "flag": 1001,
-  "flag_basis": "prior",
+  "flag": 735,
+  "flag_basis": "rom",
   "item": 143,
   "item_name": "Stardust"
  },
@@ -4867,8 +4907,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 841,
-  "flag": 1341,
-  "flag_basis": "prior",
+  "flag": 1075,
+  "flag_basis": "rom",
   "item": 143,
   "item_name": "Stardust"
  },
@@ -4893,8 +4933,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 473,
-  "flag": 973,
-  "flag_basis": "prior",
+  "flag": 707,
+  "flag_basis": "rom",
   "item": 516,
   "item_name": "Pecha Berry"
  },
@@ -5031,8 +5071,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 474,
-  "flag": 974,
-  "flag_basis": "prior",
+  "flag": 708,
+  "flag_basis": "rom",
   "item": 33,
   "item_name": "Revive"
  },
@@ -5105,8 +5145,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 459,
-  "flag": 959,
-  "flag_basis": "prior",
+  "flag": 693,
+  "flag_basis": "rom",
   "item": 137,
   "item_name": "Tiny Mushroom"
  },
@@ -5333,8 +5373,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 458,
-  "flag": 958,
-  "flag_basis": "prior",
+  "flag": 692,
+  "flag_basis": "rom",
   "item": 33,
   "item_name": "Revive"
  },
@@ -10841,8 +10881,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 428,
-  "flag": 928,
-  "flag_basis": "prior",
+  "flag": 662,
+  "flag_basis": "rom",
   "item": 140,
   "item_name": "Pearl"
  },
@@ -11176,7 +11216,7 @@
   "trainer_name": "Lung"
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "8.5",
   "map_name": "Cianwood City",
   "x": 11,
@@ -11186,10 +11226,12 @@
   "script": "0x083503FC",
   "item": 150,
   "item_name": "Yellow Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "8.5",
   "map_name": "Cianwood City",
   "x": 11,
@@ -11199,10 +11241,12 @@
   "script": "0x083503FC",
   "item": 151,
   "item_name": "Green Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "8.5",
   "map_name": "Cianwood City",
   "x": 11,
@@ -11212,10 +11256,12 @@
   "script": "0x083503FC",
   "item": 148,
   "item_name": "Red Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "8.5",
   "map_name": "Cianwood City",
   "x": 11,
@@ -11225,10 +11271,12 @@
   "script": "0x083503FC",
   "item": 149,
   "item_name": "Blue Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "8.5",
   "map_name": "Cianwood City",
   "x": 11,
@@ -11238,7 +11286,9 @@
   "script": "0x083503FC",
   "item": 152,
   "item_name": "Heart Scale",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
   "type": "trainer_battle",
@@ -16518,8 +16568,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 223,
-  "flag": 723,
-  "flag_basis": "prior",
+  "flag": 457,
+  "flag_basis": "rom",
   "item": 472,
   "item_name": "Leftovers"
  },
@@ -20393,7 +20443,7 @@
   "quantity": 1
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.0",
   "map_name": "Dark Cave",
   "x": 23,
@@ -20403,10 +20453,12 @@
   "script": "0x083503FC",
   "item": 150,
   "item_name": "Yellow Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.0",
   "map_name": "Dark Cave",
   "x": 23,
@@ -20416,10 +20468,12 @@
   "script": "0x083503FC",
   "item": 151,
   "item_name": "Green Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.0",
   "map_name": "Dark Cave",
   "x": 23,
@@ -20429,10 +20483,12 @@
   "script": "0x083503FC",
   "item": 148,
   "item_name": "Red Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.0",
   "map_name": "Dark Cave",
   "x": 23,
@@ -20442,10 +20498,12 @@
   "script": "0x083503FC",
   "item": 149,
   "item_name": "Blue Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.0",
   "map_name": "Dark Cave",
   "x": 23,
@@ -20455,7 +20513,9 @@
   "script": "0x083503FC",
   "item": 152,
   "item_name": "Heart Scale",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
   "type": "item_ball",
@@ -20508,8 +20568,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 408,
-  "flag": 908,
-  "flag_basis": "prior",
+  "flag": 642,
+  "flag_basis": "rom",
   "item": 50,
   "item_name": "Max Ether"
  },
@@ -20522,8 +20582,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 409,
-  "flag": 909,
-  "flag_basis": "prior",
+  "flag": 643,
+  "flag_basis": "rom",
   "item": 112,
   "item_name": "Black Flute"
  },
@@ -20570,7 +20630,7 @@
   "flag": 532
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.1",
   "map_name": "Dark Cave",
   "x": 28,
@@ -20580,10 +20640,12 @@
   "script": "0x083503FC",
   "item": 150,
   "item_name": "Yellow Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.1",
   "map_name": "Dark Cave",
   "x": 28,
@@ -20593,10 +20655,12 @@
   "script": "0x083503FC",
   "item": 151,
   "item_name": "Green Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.1",
   "map_name": "Dark Cave",
   "x": 28,
@@ -20606,10 +20670,12 @@
   "script": "0x083503FC",
   "item": 148,
   "item_name": "Red Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.1",
   "map_name": "Dark Cave",
   "x": 28,
@@ -20619,10 +20685,12 @@
   "script": "0x083503FC",
   "item": 149,
   "item_name": "Blue Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.1",
   "map_name": "Dark Cave",
   "x": 28,
@@ -20632,7 +20700,9 @@
   "script": "0x083503FC",
   "item": 152,
   "item_name": "Heart Scale",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
   "type": "hidden_item",
@@ -20643,8 +20713,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 456,
-  "flag": 956,
-  "flag_basis": "prior",
+  "flag": 690,
+  "flag_basis": "rom",
   "item": 138,
   "item_name": "Big Mushroom"
  },
@@ -20657,8 +20727,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 457,
-  "flag": 957,
-  "flag_basis": "prior",
+  "flag": 691,
+  "flag_basis": "rom",
   "item": 33,
   "item_name": "Revive"
  },
@@ -20851,8 +20921,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 410,
-  "flag": 910,
-  "flag_basis": "prior",
+  "flag": 644,
+  "flag_basis": "rom",
   "item": 102,
   "item_name": "Rare Candy"
  },
@@ -20865,8 +20935,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 411,
-  "flag": 911,
-  "flag_basis": "prior",
+  "flag": 645,
+  "flag_basis": "rom",
   "item": 135,
   "item_name": "Nugget"
  },
@@ -21275,8 +21345,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 415,
-  "flag": 915,
-  "flag_basis": "prior",
+  "flag": 649,
+  "flag_basis": "rom",
   "item": 44,
   "item_name": "Paralyze Heal"
  },
@@ -21367,8 +21437,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 416,
-  "flag": 916,
-  "flag_basis": "prior",
+  "flag": 650,
+  "flag_basis": "rom",
   "item": 33,
   "item_name": "Revive"
  },
@@ -21473,8 +21543,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 417,
-  "flag": 917,
-  "flag_basis": "prior",
+  "flag": 651,
+  "flag_basis": "rom",
   "item": 68,
   "item_name": "Calcium"
  },
@@ -21732,8 +21802,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 419,
-  "flag": 919,
-  "flag_basis": "prior",
+  "flag": 653,
+  "flag_basis": "rom",
   "item": 137,
   "item_name": "Tiny Mushroom"
  },
@@ -21746,8 +21816,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 420,
-  "flag": 920,
-  "flag_basis": "prior",
+  "flag": 654,
+  "flag_basis": "rom",
   "item": 43,
   "item_name": "Antidote"
  },
@@ -21760,8 +21830,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 421,
-  "flag": 921,
-  "flag_basis": "prior",
+  "flag": 655,
+  "flag_basis": "rom",
   "item": 138,
   "item_name": "Big Mushroom"
  },
@@ -21890,8 +21960,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 423,
-  "flag": 923,
-  "flag_basis": "prior",
+  "flag": 657,
+  "flag_basis": "rom",
   "item": 48,
   "item_name": "Full Heal"
  },
@@ -22171,8 +22241,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 439,
-  "flag": 939,
-  "flag_basis": "prior",
+  "flag": 673,
+  "flag_basis": "rom",
   "item": 135,
   "item_name": "Nugget"
  },
@@ -22185,8 +22255,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 440,
-  "flag": 940,
-  "flag_basis": "prior",
+  "flag": 674,
+  "flag_basis": "rom",
   "item": 484,
   "item_name": "Iron Ball"
  },
@@ -22295,8 +22365,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 441,
-  "flag": 941,
-  "flag_basis": "prior",
+  "flag": 675,
+  "flag_basis": "rom",
   "item": 408,
   "item_name": "Full Incense"
  },
@@ -22309,8 +22379,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 442,
-  "flag": 942,
-  "flag_basis": "prior",
+  "flag": 676,
+  "flag_basis": "rom",
   "item": 65,
   "item_name": "Hp Up"
  },
@@ -22537,8 +22607,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 226,
-  "flag": 726,
-  "flag_basis": "prior",
+  "flag": 460,
+  "flag_basis": "rom",
   "item": 34,
   "item_name": "Max Revive"
  },
@@ -22551,8 +22621,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 443,
-  "flag": 943,
-  "flag_basis": "prior",
+  "flag": 677,
+  "flag_basis": "rom",
   "item": 102,
   "item_name": "Rare Candy"
  },
@@ -22565,8 +22635,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 444,
-  "flag": 944,
-  "flag_basis": "prior",
+  "flag": 678,
+  "flag_basis": "rom",
   "item": 31,
   "item_name": "Max Potion"
  },
@@ -22579,8 +22649,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 445,
-  "flag": 945,
-  "flag_basis": "prior",
+  "flag": 679,
+  "flag_basis": "rom",
   "item": 443,
   "item_name": "Choice Specs"
  },
@@ -22593,8 +22663,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 446,
-  "flag": 946,
-  "flag_basis": "prior",
+  "flag": 680,
+  "flag_basis": "rom",
   "item": 48,
   "item_name": "Full Heal"
  },
@@ -22651,8 +22721,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 448,
-  "flag": 948,
-  "flag_basis": "prior",
+  "flag": 682,
+  "flag_basis": "rom",
   "item": 46,
   "item_name": "Ice Heal"
  },
@@ -22665,8 +22735,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 449,
-  "flag": 949,
-  "flag_basis": "prior",
+  "flag": 683,
+  "flag_basis": "rom",
   "item": 33,
   "item_name": "Revive"
  },
@@ -22787,7 +22857,7 @@
   "quantity": 1
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.29",
   "map_name": "Ice Path",
   "x": 12,
@@ -22797,10 +22867,12 @@
   "script": "0x083503FC",
   "item": 150,
   "item_name": "Yellow Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.29",
   "map_name": "Ice Path",
   "x": 12,
@@ -22810,10 +22882,12 @@
   "script": "0x083503FC",
   "item": 151,
   "item_name": "Green Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.29",
   "map_name": "Ice Path",
   "x": 12,
@@ -22823,10 +22897,12 @@
   "script": "0x083503FC",
   "item": 148,
   "item_name": "Red Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.29",
   "map_name": "Ice Path",
   "x": 12,
@@ -22836,10 +22912,12 @@
   "script": "0x083503FC",
   "item": 149,
   "item_name": "Blue Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.29",
   "map_name": "Ice Path",
   "x": 12,
@@ -22849,7 +22927,9 @@
   "script": "0x083503FC",
   "item": 152,
   "item_name": "Heart Scale",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
   "type": "hidden_item",
@@ -22860,8 +22940,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 450,
-  "flag": 950,
-  "flag_basis": "prior",
+  "flag": 684,
+  "flag_basis": "rom",
   "item": 66,
   "item_name": "Protein"
  },
@@ -22874,8 +22954,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 451,
-  "flag": 951,
-  "flag_basis": "prior",
+  "flag": 685,
+  "flag_basis": "rom",
   "item": 70,
   "item_name": "Carbos"
  },
@@ -22992,8 +23072,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 452,
-  "flag": 952,
-  "flag_basis": "prior",
+  "flag": 686,
+  "flag_basis": "rom",
   "item": 52,
   "item_name": "Max Elixir"
  },
@@ -23006,8 +23086,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 453,
-  "flag": 953,
-  "flag_basis": "prior",
+  "flag": 687,
+  "flag_basis": "rom",
   "item": 31,
   "item_name": "Max Potion"
  },
@@ -23170,8 +23250,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 432,
-  "flag": 932,
-  "flag_basis": "prior",
+  "flag": 666,
+  "flag_basis": "rom",
   "item": 140,
   "item_name": "Pearl"
  },
@@ -23184,8 +23264,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 433,
-  "flag": 933,
-  "flag_basis": "prior",
+  "flag": 667,
+  "flag_basis": "rom",
   "item": 32,
   "item_name": "Full Restore"
  },
@@ -23198,8 +23278,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 434,
-  "flag": 934,
-  "flag_basis": "prior",
+  "flag": 668,
+  "flag_basis": "rom",
   "item": 33,
   "item_name": "Revive"
  },
@@ -23512,7 +23592,7 @@
   "quantity": 1
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.52",
   "map_name": "Tohjo Falls",
   "x": 2,
@@ -23522,10 +23602,12 @@
   "script": "0x083503FC",
   "item": 150,
   "item_name": "Yellow Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.52",
   "map_name": "Tohjo Falls",
   "x": 2,
@@ -23535,10 +23617,12 @@
   "script": "0x083503FC",
   "item": 151,
   "item_name": "Green Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.52",
   "map_name": "Tohjo Falls",
   "x": 2,
@@ -23548,10 +23632,12 @@
   "script": "0x083503FC",
   "item": 148,
   "item_name": "Red Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.52",
   "map_name": "Tohjo Falls",
   "x": 2,
@@ -23561,10 +23647,12 @@
   "script": "0x083503FC",
   "item": 149,
   "item_name": "Blue Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.52",
   "map_name": "Tohjo Falls",
   "x": 2,
@@ -23574,7 +23662,9 @@
   "script": "0x083503FC",
   "item": 152,
   "item_name": "Heart Scale",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
   "type": "trainer_battle",
@@ -23640,8 +23730,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 460,
-  "flag": 960,
-  "flag_basis": "prior",
+  "flag": 694,
+  "flag_basis": "rom",
   "item": 69,
   "item_name": "Zinc"
  },
@@ -23696,8 +23786,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 461,
-  "flag": 961,
-  "flag_basis": "prior",
+  "flag": 695,
+  "flag_basis": "rom",
   "item": 71,
   "item_name": "Pp Up"
  },
@@ -23746,7 +23836,7 @@
   "quantity": 1
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.55",
   "map_name": "Victory Road",
   "x": 23,
@@ -23756,10 +23846,12 @@
   "script": "0x083503FC",
   "item": 150,
   "item_name": "Yellow Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.55",
   "map_name": "Victory Road",
   "x": 23,
@@ -23769,10 +23861,12 @@
   "script": "0x083503FC",
   "item": 151,
   "item_name": "Green Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.55",
   "map_name": "Victory Road",
   "x": 23,
@@ -23782,10 +23876,12 @@
   "script": "0x083503FC",
   "item": 148,
   "item_name": "Red Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.55",
   "map_name": "Victory Road",
   "x": 23,
@@ -23795,10 +23891,12 @@
   "script": "0x083503FC",
   "item": 149,
   "item_name": "Blue Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.55",
   "map_name": "Victory Road",
   "x": 23,
@@ -23808,7 +23906,9 @@
   "script": "0x083503FC",
   "item": 152,
   "item_name": "Heart Scale",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
   "type": "trainer_battle",
@@ -23852,8 +23952,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 143,
-  "flag": 643,
-  "flag_basis": "prior",
+  "flag": 377,
+  "flag_basis": "rom",
   "item": 3,
   "item_name": "Ultra Ball"
  },
@@ -24043,8 +24143,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 165,
-  "flag": 665,
-  "flag_basis": "prior",
+  "flag": 399,
+  "flag_basis": "rom",
   "item": 127,
   "item_name": "Dire Hit"
  },
@@ -24057,8 +24157,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 170,
-  "flag": 670,
-  "flag_basis": "prior",
+  "flag": 404,
+  "flag_basis": "rom",
   "item": 31,
   "item_name": "Max Potion"
  },
@@ -24071,8 +24171,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 166,
-  "flag": 666,
-  "flag_basis": "prior",
+  "flag": 400,
+  "flag_basis": "rom",
   "item": 51,
   "item_name": "Elixir"
  },
@@ -24085,8 +24185,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 171,
-  "flag": 671,
-  "flag_basis": "prior",
+  "flag": 405,
+  "flag_basis": "rom",
   "item": 33,
   "item_name": "Revive"
  },
@@ -24099,8 +24199,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 479,
-  "flag": 979,
-  "flag_basis": "prior",
+  "flag": 713,
+  "flag_basis": "rom",
   "item": 109,
   "item_name": "Blue Flute"
  },
@@ -24113,8 +24213,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 480,
-  "flag": 980,
-  "flag_basis": "prior",
+  "flag": 714,
+  "flag_basis": "rom",
   "item": 138,
   "item_name": "Big Mushroom"
  },
@@ -24127,8 +24227,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 481,
-  "flag": 981,
-  "flag_basis": "prior",
+  "flag": 715,
+  "flag_basis": "rom",
   "item": 138,
   "item_name": "Big Mushroom"
  },
@@ -24141,8 +24241,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 482,
-  "flag": 982,
-  "flag_basis": "prior",
+  "flag": 716,
+  "flag_basis": "rom",
   "item": 214,
   "item_name": "Leaf Stone"
  },
@@ -24155,8 +24255,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 476,
-  "flag": 976,
-  "flag_basis": "prior",
+  "flag": 710,
+  "flag_basis": "rom",
   "item": 33,
   "item_name": "Revive"
  },
@@ -24246,7 +24346,7 @@
   "quantity": 1
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.59",
   "map_name": "Rock Tunnel",
   "x": 6,
@@ -24256,10 +24356,12 @@
   "script": "0x083503FC",
   "item": 150,
   "item_name": "Yellow Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.59",
   "map_name": "Rock Tunnel",
   "x": 6,
@@ -24269,10 +24371,12 @@
   "script": "0x083503FC",
   "item": 151,
   "item_name": "Green Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.59",
   "map_name": "Rock Tunnel",
   "x": 6,
@@ -24282,10 +24386,12 @@
   "script": "0x083503FC",
   "item": 148,
   "item_name": "Red Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.59",
   "map_name": "Rock Tunnel",
   "x": 6,
@@ -24295,10 +24401,12 @@
   "script": "0x083503FC",
   "item": 149,
   "item_name": "Blue Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.59",
   "map_name": "Rock Tunnel",
   "x": 6,
@@ -24308,7 +24416,9 @@
   "script": "0x083503FC",
   "item": 152,
   "item_name": "Heart Scale",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
   "type": "hidden_item",
@@ -24319,8 +24429,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 470,
-  "flag": 970,
-  "flag_basis": "prior",
+  "flag": 704,
+  "flag_basis": "rom",
   "item": 237,
   "item_name": "Oval Stone"
  },
@@ -24353,7 +24463,7 @@
   "quantity": 1
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.60",
   "map_name": "Rock Tunnel",
   "x": 23,
@@ -24363,10 +24473,12 @@
   "script": "0x083503FC",
   "item": 150,
   "item_name": "Yellow Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.60",
   "map_name": "Rock Tunnel",
   "x": 23,
@@ -24376,10 +24488,12 @@
   "script": "0x083503FC",
   "item": 151,
   "item_name": "Green Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.60",
   "map_name": "Rock Tunnel",
   "x": 23,
@@ -24389,10 +24503,12 @@
   "script": "0x083503FC",
   "item": 148,
   "item_name": "Red Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.60",
   "map_name": "Rock Tunnel",
   "x": 23,
@@ -24402,10 +24518,12 @@
   "script": "0x083503FC",
   "item": 149,
   "item_name": "Blue Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.60",
   "map_name": "Rock Tunnel",
   "x": 23,
@@ -24415,7 +24533,9 @@
   "script": "0x083503FC",
   "item": 152,
   "item_name": "Heart Scale",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
   "type": "hidden_item",
@@ -24426,8 +24546,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 471,
-  "flag": 971,
-  "flag_basis": "prior",
+  "flag": 705,
+  "flag_basis": "rom",
   "item": 67,
   "item_name": "Iron"
  },
@@ -24474,7 +24594,7 @@
   "quantity": 1
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.61",
   "map_name": "Cerulean Cave",
   "x": 16,
@@ -24484,10 +24604,12 @@
   "script": "0x083503FC",
   "item": 150,
   "item_name": "Yellow Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.61",
   "map_name": "Cerulean Cave",
   "x": 16,
@@ -24497,10 +24619,12 @@
   "script": "0x083503FC",
   "item": 151,
   "item_name": "Green Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.61",
   "map_name": "Cerulean Cave",
   "x": 16,
@@ -24510,10 +24634,12 @@
   "script": "0x083503FC",
   "item": 148,
   "item_name": "Red Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.61",
   "map_name": "Cerulean Cave",
   "x": 16,
@@ -24523,10 +24649,12 @@
   "script": "0x083503FC",
   "item": 149,
   "item_name": "Blue Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.61",
   "map_name": "Cerulean Cave",
   "x": 16,
@@ -24536,7 +24664,9 @@
   "script": "0x083503FC",
   "item": 152,
   "item_name": "Heart Scale",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
   "type": "hidden_item",
@@ -24547,13 +24677,13 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 848,
-  "flag": 1348,
-  "flag_basis": "prior",
+  "flag": 1082,
+  "flag_basis": "rom",
   "item": 404,
   "item_name": "Sea Incense"
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.62",
   "map_name": "Cerulean Cave",
   "x": 5,
@@ -24563,10 +24693,12 @@
   "script": "0x083503FC",
   "item": 150,
   "item_name": "Yellow Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.62",
   "map_name": "Cerulean Cave",
   "x": 5,
@@ -24576,10 +24708,12 @@
   "script": "0x083503FC",
   "item": 151,
   "item_name": "Green Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.62",
   "map_name": "Cerulean Cave",
   "x": 5,
@@ -24589,10 +24723,12 @@
   "script": "0x083503FC",
   "item": 148,
   "item_name": "Red Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.62",
   "map_name": "Cerulean Cave",
   "x": 5,
@@ -24602,10 +24738,12 @@
   "script": "0x083503FC",
   "item": 149,
   "item_name": "Blue Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.62",
   "map_name": "Cerulean Cave",
   "x": 5,
@@ -24615,7 +24753,9 @@
   "script": "0x083503FC",
   "item": 152,
   "item_name": "Heart Scale",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
   "type": "item_ball",
@@ -24668,8 +24808,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 849,
-  "flag": 1349,
-  "flag_basis": "prior",
+  "flag": 1083,
+  "flag_basis": "rom",
   "item": 406,
   "item_name": "Odd Incense"
  },
@@ -24702,7 +24842,7 @@
   "quantity": 1
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.63",
   "map_name": "Cerulean Cave",
   "x": 14,
@@ -24712,10 +24852,12 @@
   "script": "0x083503FC",
   "item": 150,
   "item_name": "Yellow Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.63",
   "map_name": "Cerulean Cave",
   "x": 14,
@@ -24725,10 +24867,12 @@
   "script": "0x083503FC",
   "item": 151,
   "item_name": "Green Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.63",
   "map_name": "Cerulean Cave",
   "x": 14,
@@ -24738,10 +24882,12 @@
   "script": "0x083503FC",
   "item": 148,
   "item_name": "Red Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.63",
   "map_name": "Cerulean Cave",
   "x": 14,
@@ -24751,10 +24897,12 @@
   "script": "0x083503FC",
   "item": 149,
   "item_name": "Blue Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.63",
   "map_name": "Cerulean Cave",
   "x": 14,
@@ -24764,7 +24912,9 @@
   "script": "0x083503FC",
   "item": 152,
   "item_name": "Heart Scale",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
   "type": "static_mon",
@@ -24789,8 +24939,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 850,
-  "flag": 1350,
-  "flag_basis": "prior",
+  "flag": 1084,
+  "flag_basis": "rom",
   "item": 219,
   "item_name": "Dusk Stone"
  },
@@ -24803,8 +24953,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 851,
-  "flag": 1351,
-  "flag_basis": "prior",
+  "flag": 1085,
+  "flag_basis": "rom",
   "item": 230,
   "item_name": "Electirizer"
  },
@@ -24817,8 +24967,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 852,
-  "flag": 1352,
-  "flag_basis": "prior",
+  "flag": 1086,
+  "flag_basis": "rom",
   "item": 487,
   "item_name": "Black Sludge"
  },
@@ -24831,8 +24981,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 494,
-  "flag": 994,
-  "flag_basis": "prior",
+  "flag": 728,
+  "flag_basis": "rom",
   "item": 3,
   "item_name": "Ultra Ball"
  },
@@ -24845,8 +24995,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 495,
-  "flag": 995,
-  "flag_basis": "prior",
+  "flag": 729,
+  "flag_basis": "rom",
   "item": 46,
   "item_name": "Ice Heal"
  },
@@ -24859,8 +25009,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 496,
-  "flag": 996,
-  "flag_basis": "prior",
+  "flag": 730,
+  "flag_basis": "rom",
   "item": 102,
   "item_name": "Rare Candy"
  },
@@ -24943,8 +25093,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 497,
-  "flag": 997,
-  "flag_basis": "prior",
+  "flag": 731,
+  "flag_basis": "rom",
   "item": 212,
   "item_name": "Water Stone"
  },
@@ -24957,8 +25107,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 498,
-  "flag": 998,
-  "flag_basis": "prior",
+  "flag": 732,
+  "flag_basis": "rom",
   "item": 488,
   "item_name": "Grip Claw"
  },
@@ -24971,8 +25121,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 499,
-  "flag": 999,
-  "flag_basis": "prior",
+  "flag": 733,
+  "flag_basis": "rom",
   "item": 34,
   "item_name": "Max Revive"
  },
@@ -24999,8 +25149,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 842,
-  "flag": 1342,
-  "flag_basis": "prior",
+  "flag": 1076,
+  "flag_basis": "rom",
   "item": 233,
   "item_name": "Reaper Cloth"
  },
@@ -25013,8 +25163,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 843,
-  "flag": 1343,
-  "flag_basis": "prior",
+  "flag": 1077,
+  "flag_basis": "rom",
   "item": 32,
   "item_name": "Full Restore"
  },
@@ -25097,8 +25247,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 844,
-  "flag": 1344,
-  "flag_basis": "prior",
+  "flag": 1078,
+  "flag_basis": "rom",
   "item": 477,
   "item_name": "Expert Belt"
  },
@@ -25141,13 +25291,13 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 845,
-  "flag": 1345,
-  "flag_basis": "prior",
+  "flag": 1079,
+  "flag_basis": "rom",
   "item": 66,
   "item_name": "Protein"
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.76",
   "map_name": "Mt. Silver",
   "x": 48,
@@ -25157,10 +25307,12 @@
   "script": "0x083503FC",
   "item": 150,
   "item_name": "Yellow Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.76",
   "map_name": "Mt. Silver",
   "x": 48,
@@ -25170,10 +25322,12 @@
   "script": "0x083503FC",
   "item": 151,
   "item_name": "Green Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.76",
   "map_name": "Mt. Silver",
   "x": 48,
@@ -25183,10 +25337,12 @@
   "script": "0x083503FC",
   "item": 148,
   "item_name": "Red Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.76",
   "map_name": "Mt. Silver",
   "x": 48,
@@ -25196,10 +25352,12 @@
   "script": "0x083503FC",
   "item": 149,
   "item_name": "Blue Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.76",
   "map_name": "Mt. Silver",
   "x": 48,
@@ -25209,7 +25367,9 @@
   "script": "0x083503FC",
   "item": 152,
   "item_name": "Heart Scale",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
   "type": "item_ball",
@@ -25262,8 +25422,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 846,
-  "flag": 1346,
-  "flag_basis": "prior",
+  "flag": 1080,
+  "flag_basis": "rom",
   "item": 412,
   "item_name": "Pure Incense"
  },
@@ -25276,8 +25436,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 847,
-  "flag": 1347,
-  "flag_basis": "prior",
+  "flag": 1081,
+  "flag_basis": "rom",
   "item": 220,
   "item_name": "Dawn Stone"
  },
@@ -25330,7 +25490,7 @@
   "trainer_name": "Red"
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.81",
   "map_name": "Cliff Cave",
   "x": 21,
@@ -25340,10 +25500,12 @@
   "script": "0x083503FC",
   "item": 150,
   "item_name": "Yellow Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.81",
   "map_name": "Cliff Cave",
   "x": 21,
@@ -25353,10 +25515,12 @@
   "script": "0x083503FC",
   "item": 151,
   "item_name": "Green Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.81",
   "map_name": "Cliff Cave",
   "x": 21,
@@ -25366,10 +25530,12 @@
   "script": "0x083503FC",
   "item": 148,
   "item_name": "Red Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.81",
   "map_name": "Cliff Cave",
   "x": 21,
@@ -25379,10 +25545,12 @@
   "script": "0x083503FC",
   "item": 149,
   "item_name": "Blue Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "24.81",
   "map_name": "Cliff Cave",
   "x": 21,
@@ -25392,7 +25560,9 @@
   "script": "0x083503FC",
   "item": 152,
   "item_name": "Heart Scale",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
   "type": "static_mon",
@@ -25973,8 +26143,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 934,
-  "flag": 1434,
-  "flag_basis": "prior",
+  "flag": 1168,
+  "flag_basis": "rom",
   "item": 69,
   "item_name": "Zinc"
  },
@@ -26041,8 +26211,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 939,
-  "flag": 1439,
-  "flag_basis": "prior",
+  "flag": 1173,
+  "flag_basis": "rom",
   "item": 102,
   "item_name": "Rare Candy"
  },
@@ -26129,8 +26299,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 929,
-  "flag": 1429,
-  "flag_basis": "prior",
+  "flag": 1163,
+  "flag_basis": "rom",
   "item": 152,
   "item_name": "Heart Scale"
  },
@@ -26280,8 +26450,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 933,
-  "flag": 1433,
-  "flag_basis": "prior",
+  "flag": 1167,
+  "flag_basis": "rom",
   "item": 32,
   "item_name": "Full Restore"
  },
@@ -26392,8 +26562,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 840,
-  "flag": 1340,
-  "flag_basis": "prior",
+  "flag": 1074,
+  "flag_basis": "rom",
   "item": 34,
   "item_name": "Max Revive"
  },
@@ -26504,7 +26674,7 @@
   "trainer_name": "Frank"
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "28.0",
   "map_name": "Snowswept Cavern",
   "x": 24,
@@ -26514,10 +26684,12 @@
   "script": "0x083503FC",
   "item": 150,
   "item_name": "Yellow Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "28.0",
   "map_name": "Snowswept Cavern",
   "x": 24,
@@ -26527,10 +26699,12 @@
   "script": "0x083503FC",
   "item": 151,
   "item_name": "Green Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "28.0",
   "map_name": "Snowswept Cavern",
   "x": 24,
@@ -26540,10 +26714,12 @@
   "script": "0x083503FC",
   "item": 148,
   "item_name": "Red Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "28.0",
   "map_name": "Snowswept Cavern",
   "x": 24,
@@ -26553,10 +26729,12 @@
   "script": "0x083503FC",
   "item": 149,
   "item_name": "Blue Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "28.0",
   "map_name": "Snowswept Cavern",
   "x": 24,
@@ -26566,7 +26744,9 @@
   "script": "0x083503FC",
   "item": 152,
   "item_name": "Heart Scale",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
   "type": "gift_item",
@@ -26619,8 +26799,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 657,
-  "flag": 1157,
-  "flag_basis": "prior",
+  "flag": 891,
+  "flag_basis": "rom",
   "item": 430,
   "item_name": "Never-Melt Ice"
  },
@@ -26686,8 +26866,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 677,
-  "flag": 1177,
-  "flag_basis": "prior",
+  "flag": 911,
+  "flag_basis": "rom",
   "item": 220,
   "item_name": "Dawn Stone"
  },
@@ -26700,8 +26880,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 674,
-  "flag": 1174,
-  "flag_basis": "prior",
+  "flag": 908,
+  "flag_basis": "rom",
   "item": 135,
   "item_name": "Nugget"
  },
@@ -26783,8 +26963,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 662,
-  "flag": 1162,
-  "flag_basis": "prior",
+  "flag": 896,
+  "flag_basis": "rom",
   "item": 215,
   "item_name": "Ice Stone"
  },
@@ -26797,8 +26977,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 663,
-  "flag": 1163,
-  "flag_basis": "prior",
+  "flag": 897,
+  "flag_basis": "rom",
   "item": 3,
   "item_name": "Ultra Ball"
  },
@@ -26811,8 +26991,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 664,
-  "flag": 1164,
-  "flag_basis": "prior",
+  "flag": 898,
+  "flag_basis": "rom",
   "item": 465,
   "item_name": "King'S Rock"
  },
@@ -26903,8 +27083,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 680,
-  "flag": 1180,
-  "flag_basis": "prior",
+  "flag": 914,
+  "flag_basis": "rom",
   "item": 574,
   "item_name": "Enigma Berry"
  },
@@ -26917,8 +27097,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 683,
-  "flag": 1183,
-  "flag_basis": "prior",
+  "flag": 917,
+  "flag_basis": "rom",
   "item": 129,
   "item_name": "Poké Doll"
  },
@@ -26931,8 +27111,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 684,
-  "flag": 1184,
-  "flag_basis": "prior",
+  "flag": 918,
+  "flag_basis": "rom",
   "item": 215,
   "item_name": "Ice Stone"
  },
@@ -27015,8 +27195,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 666,
-  "flag": 1166,
-  "flag_basis": "prior",
+  "flag": 900,
+  "flag_basis": "rom",
   "item": 458,
   "item_name": "Snowball"
  },
@@ -27029,8 +27209,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 667,
-  "flag": 1167,
-  "flag_basis": "prior",
+  "flag": 901,
+  "flag_basis": "rom",
   "item": 135,
   "item_name": "Nugget"
  },
@@ -28190,7 +28370,7 @@
   "trainer_name": "Clyde"
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "30.27",
   "map_name": "New Bark Town",
   "x": 2,
@@ -28200,10 +28380,12 @@
   "script": "0x083503FC",
   "item": 150,
   "item_name": "Yellow Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "30.27",
   "map_name": "New Bark Town",
   "x": 2,
@@ -28213,10 +28395,12 @@
   "script": "0x083503FC",
   "item": 151,
   "item_name": "Green Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "30.27",
   "map_name": "New Bark Town",
   "x": 2,
@@ -28226,10 +28410,12 @@
   "script": "0x083503FC",
   "item": 148,
   "item_name": "Red Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "30.27",
   "map_name": "New Bark Town",
   "x": 2,
@@ -28239,10 +28425,12 @@
   "script": "0x083503FC",
   "item": 149,
   "item_name": "Blue Shard",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
-  "type": "gift_item",
+  "type": "obstacle_item",
   "map": "30.27",
   "map_name": "New Bark Town",
   "x": 2,
@@ -28252,7 +28440,9 @@
   "script": "0x083503FC",
   "item": 152,
   "item_name": "Heart Scale",
-  "quantity": 1
+  "quantity": 1,
+  "obstacle": "rock_smash",
+  "choice": true
  },
  {
   "type": "static_mon",
@@ -28291,8 +28481,8 @@
   "source": "bg",
   "script": "0x00000000",
   "hidden_item_id": 402,
-  "flag": 902,
-  "flag_basis": "prior",
+  "flag": 636,
+  "flag_basis": "rom",
   "item": 400,
   "item_name": "Soul Dew"
  },

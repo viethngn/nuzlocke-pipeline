@@ -26,7 +26,8 @@ from dataclasses import dataclass, field, replace
 from pipeline.battle.catch import CatchMixin
 from pipeline.state.reader import badges_readable, read_badges
 from pipeline.battle.condition_rules import choice_lock, move_lock
-from pipeline.battle.condition_discovery import WINDOW_AFTER, WINDOW_BEFORE, DiscoveryQueue, gone, wanted
+from pipeline.battle.condition_discovery import (STATUS3_PRIORS, VANILLA_STATUS3_PRIORS, WINDOW_AFTER, WINDOW_BEFORE,
+                                                 DiscoveryQueue, gone, wanted)
 from pipeline.battle.conditions import MOVE_RE, RESTORE_NOTE, ConditionsTracker, prefix_side, status2_confirmed
 from pipeline.battle.doubles import DoublesMixin
 from pipeline.battle.field import FieldTracker, normalize, weather_from_ram
@@ -39,7 +40,7 @@ from pipeline.battle.power_rules import CALLS_A_MOVE
 from pipeline.battle.condition_rules import end_of_turn
 from pipeline.battle.mechanics import EFFECT_MAP, NO_BADGE_BOOST_BATTLES, _n, rules_for, setup_stages, target_of
 from pipeline.battle.preview import (battle_preview, compact_turn, evolution_packet, mechanics_field, move_learn_packet,
-                                     trainer_items, upper_pct, wild_run)
+                                     switch_held, trainer_items, upper_pct, wild_run)
 from pipeline.battle.screen import STABLE_FRAMES, Screen, flat, prompt_kind, read_screen, stable_overworld
 from pipeline.battle.seats import POSITIONS, battle_format, seat, you_battlers
 from pipeline.state.reader import (BATTLE_FLAG, SCREEN_NOTES, battle_flag_on, battle_menu_open, party_menu_kind,
@@ -193,6 +194,10 @@ def _no_pp_left(st) -> bool:
     """RAM shows every known move at 0 PP: FIGHT is how the game lets this Pokémon Struggle."""
     moves = st.player.moves if st is not None else []
     return bool(moves) and all(m["pp"] <= 0 for m in moves)
+
+
+# gStatuses3 facts `trapped` needs: they undo an ability or an Iron Ball, or decide who is on the ground
+LIFTS = ("gastro_acid", "embargo", "smack_down", "telekinesis", "magnet_rise")
 
 
 class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
@@ -447,24 +452,42 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
     def _ram_traps(self, st) -> None:
         """The traps that stop RUN and live outside status2 (expansion 1.9.3 include/constants/battle.h:
         gStatuses3 ROOTED 1 << 10, SKY_DROPPED 1 << 31; gFieldStatuses FAIRY_LOCK 1 << 11), read when the profile
-        has the symbol (memory over text). Neither memory nor text (a restart lost the battle's lines): None, unknown.
-        1.15.2 has no gStatuses3: the BattlePokemon read already gave ingrain and sky_dropped (state.VOLATILES_FIELDS)."""
-        for sym, bits, put in (
-                ("gStatuses3", {"ingrain": 1 << 10, "sky_dropped": 1 << 31},
-                 lambda k, v: st.player.volatile.__setitem__(k, v)),
-                ("gFieldStatuses", {"fairy_lock": 1 << 11}, lambda k, v: st.field.__setitem__(k, v))):
-            s = self.profile.symbols.get(sym)
+        has the symbol (memory over text), with what lifts, grounds or suppresses a battler (LIFTS). Neither memory nor text (a restart lost the battle's lines): None, unknown.
+        1.15.2 has no gStatuses3: the BattlePokemon read already gave ingrain and sky_dropped (state.VOLATILES_FIELDS).
+        Doubles (a FieldState): every battler; the text names no position there, so what memory does not hold is unknown,
+        but only while a battler on the field knows the move."""
+        # shortcut: an Ingrain passed on by Baton Pass to a Pokemon that does not know it reads as no trap when
+        # gStatuses3 is not discovered; read the party's moves here if a log shows one
+        four = getattr(st, "battlers", None)
+        priors = VANILLA_STATUS3_PRIORS if getattr(self.profile, "layout", None) == "vanilla" else STATUS3_PRIORS
+
+        def word(sym, b=0):
             try:
-                word = struct.unpack("<I", self.client.read(s.addr, 4))[0] if s else None   # battler 0: the player
-            except Exception:  # noqa: BLE001 - unread memory: the text tier, or unknown
-                word = None
-            for k, b in bits.items():
-                if word is not None:
-                    put(k, bool(word & b))
-                elif k in getattr(st.player, "volatile", {}) and sym == "gStatuses3":
+                return struct.unpack("<I", self.client.read(self.profile.symbols[sym].addr + 4 * b, 4))[0]
+            except Exception:  # noqa: BLE001 - no symbol or unread memory: the text tier, or unknown
+                return None
+
+        def known(effect, mons):
+            return any(self.tables.move(m["id"]).effect_name == effect for mon in mons if mon for m in mon.moves)
+        for b, mon in enumerate(four or [st.player, getattr(st, "foe", None)]):
+            if mon is None:
+                continue
+            w = word("gStatuses3", b)
+            if w is not None:
+                mon.volatile.update({k: bool(w & priors[k]) for k in LIFTS if k in priors})
+            for k, bit, effect in (("ingrain", 1 << 10, "EFFECT_INGRAIN"), ("sky_dropped", 1 << 31, "EFFECT_SKY_DROP")):
+                if w is not None:
+                    mon.volatile[k] = bool(w & bit)
+                elif k in getattr(mon, "volatile", {}):
                     pass            # the BattlePokemon read gave it (1.15.2 Volatiles): never unknown over RAM
-                elif self._items_unread and not (k in self.conditions.vol["you"] or k in self.conditions.fld):
-                    put(k, None)
+                elif known(effect, [mon] if k == "ingrain" else four) if four else \
+                        b == 0 and self._items_unread and k not in self.conditions.vol["you"]:
+                    mon.volatile[k] = None
+        if (w := word("gFieldStatuses")) is not None:
+            st.field["fairy_lock"] = bool(w & 1 << 11)
+        elif self._items_unread and "fairy_lock" not in self.conditions.fld and (
+                not four or known("EFFECT_FAIRY_LOCK", four)):
+            st.field["fairy_lock"] = None
         if s := self.profile.symbols.get("gBattleTypeFlags"):   # BATTLE_TYPE_FIRST_BATTLE 1 << 4: no running at all
             try:
                 st.field["first_battle"] = bool(struct.unpack("<I", self.client.read(s.addr, 4))[0] & 1 << 4)
@@ -620,7 +643,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                 "moves": [{"slot": i, "name": mv["name"], "pp": mv["pp"]} for i, mv in enumerate(m.moves)]}
 
     def _basic(self, st, scr: Screen) -> dict:
-        out = {"mode": scr.mode, "phase": scr.phase, "text": scr.text.strip()}
+        # the battle text buffer outlives its battle: on the field it is an older battle's
+        out = {"mode": scr.mode, "phase": scr.phase, "text": "" if scr.mode == "overworld" else scr.text.strip()}
         if st is not None:
             out.update(player=self._mon_summary(st.player), foe=self._mon_summary(st.foe),
                        field={k: st.field.get(k) for k in ("weather", "terrain", "trick_room", "side", "source",
@@ -895,7 +919,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                 hint += "; call battle_turn({'advance': true}) first"
             if scr.mode == "party_menu":
                 hint += "; the party menu is open: battle_turn({'switch': n}) picks a slot"
-            return self._res(call, "failed", "not_my_turn", self._basic(None, scr), hint)
+            return self._no_menu(call, scr, hint)
         st = self._battle_state()
         self._pp_mark(st)
         bad = self._check_action(action, st, scr)
@@ -1029,6 +1053,20 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         screen."""
         return self._drive(self._begin({"type": "after_naming"}))
 
+    def _no_menu(self, call: Call, scr: Screen, hint: str) -> dict:
+        """failed/not_my_turn with `hint`; on the field with a dialogue open (a trainer's words before the battle), that
+        dialogue instead."""
+        summary = self._basic(None, scr)
+        if scr.mode == "overworld":
+            try:
+                s = self._reader(self.client, self.profile)
+            except Exception:  # noqa: BLE001 - unread: the plain hint
+                s = None
+            if getattr(s, "mode", None) == "dialogue":
+                summary.update(mode="dialogue", text=(s.text or "").strip())
+                hint = "no battle has started: a dialogue is open; advance_dialog continues it; nothing was pressed"
+        return self._res(call, "failed", "not_my_turn", summary, hint)
+
     def _advance(self, call: Call, scr: Screen) -> dict:
         """A through battle text (intro, "appeared!") up to the next decision; never B."""
         if scr.mode == "bag":               # no text paged yet: nothing is pressed on a bag
@@ -1037,8 +1075,7 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             return self._res(call, "interrupted", "unknown_screen", self._basic(None, scr), hint,
                              observed_callback2=scr.cb2, screen=scr.mode, text=scr.all_text.strip())
         if scr.mode != "battle" or scr.phase not in ("action_menu", "busy", "printing", "prompt"):
-            return self._res(call, "failed", "not_my_turn", self._basic(None, scr),
-                             f"advance needs battle text or the action menu (screen: {scr.mode}/{scr.phase})")
+            return self._no_menu(call, scr, f"advance needs battle text or the action menu (screen: {scr.mode}/{scr.phase})")
         if scr.phase == "action_menu":
             self._observe(call, scr.text)
             return self._turn_done(call, scr)
@@ -1068,7 +1105,14 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             if st.player.moves[slot]["pp"] <= 0 and not _no_pp_left(st):
                 return "illegal_action", f"{st.player.moves[slot]['name']} has 0 PP"
         elif "switch" in action:
-            return self._check_switch(action["switch"], (st.player.personality, st.player.species_id))
+            if bad := self._check_switch(action["switch"], (st.player.personality, st.player.species_id)):
+                return bad
+            try:
+                why = switch_held(st, rules_for(getattr(self.tables, "profile", None))).get("switch_blocked")
+            except Exception:  # noqa: BLE001 - traps unread: the game judges the switch (`_trapped` closes its refusal)
+                why = None
+            if why:
+                return "illegal_action", f"the switch is blocked: {why}; nothing was pressed"
         elif "item" in action:
             return None                 # the item's own checks (_check_item) read the bag: they run in _use_item
         else:

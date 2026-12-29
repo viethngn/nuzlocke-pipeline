@@ -157,6 +157,13 @@
         "13 script pointers at 0x08294b00; entries 2-5 decode to the std msgbox NPC/Sign/Default/YesNo scripts"
       ]
     },
+    "speakername_native": {
+      "addr": "0x0814067D",
+      "count": 16,
+      "evidence": [
+        "callnative 0x0814067d, a pointer, then pokenavcall and waitmessage in 16 places"
+      ]
+    },
     "createmon_native": {
       "addr": "0x0820B30D",
       "count": 43,
@@ -1236,7 +1243,9 @@
         "cursor": "0x020349DC position: +1 on Right, +6 on Down; area (sBoxCursorArea) 0 in the box and 2 on the title; on the title Right/Left move the displayed box (storage struct byte 0: 0 -> 1 -> 0)",
         "mon_menu": "open when gWindows[sMenu.windowId] exists and is 2 tiles per entry high; the entries at 0x02017DF0 (a heap struct member: re-verified on every use) are ['STORE', 'SUMMARY', 'MARK', 'RELEASE', 'CANCEL']",
         "chooser": "opens with STORE; index byte 0x02018FF8 follows Right/Left; closed with B (nothing deposited)"
-      }
+      },
+      "menu_items": 2928,
+      "chooser_box": 7544
     },
     "PartyMenuInternal": {
       "actions": 15
@@ -1276,6 +1285,24 @@
       "evidence": [
         "sFishingStateFuncs 0x08609580: its steps [6, 11, 13, 14] load the texts ['Oh! A bite!', \"A POK\u00e9MON's on the hook!\", 'Not even a nibble', 'It got away']"
       ]
+    },
+    "ScriptLists": {
+      "multichoice": 148235080,
+      "count": 178,
+      "natives": {
+        "0x08218A39": {
+          "item_vars": [
+            33560442,
+            33560440,
+            33560438
+          ],
+          "last_text": 148309372
+        }
+      },
+      "evidence": {
+        "multichoice": "sMultichoiceLists: the ROM's only run of over 40 {entries pointer, count} pairs whose entries start with a text pointer; 178 of them",
+        "natives": "the Repel script (0x083646EE) shows \"Use another?\", then callnative 0x08218A39, waitstate; its code takes the names of the Repels in the bag, puts their ids in variables 0x8004 on (gSpecialVar_0x8004 0x0200177A, 0x8005 0x02001778, 0x8006 below it), their number in 0x8003, and the text at 0x08D7057C (CANCEL) last"
+      }
     }
   },
   "battle_signatures": {
@@ -1301,7 +1328,8 @@
         "Surf": 4,
         "Fly": 5,
         "Dive": 7,
-        "Waterfall": 8
+        "Waterfall": 8,
+        "Whirlpool": 7
       },
       "evidence": {
         "Cut": "obstacle script 0x0835030C checkflag 0x881 = badge 2 (mechanics.badge_flags)",
@@ -1312,13 +1340,16 @@
         "Fly": "gFieldMoveInfo 0x085F6C5C Fly: isUnlockedFunc 0x08140259 = FlagGet(0x884) = badge 5",
         "Dive": "gFieldMoveInfo 0x085F6C5C Dive: isUnlockedFunc 0x08140249 = FlagGet(0x886) = badge 7",
         "Waterfall": "gFieldMoveInfo 0x085F6C5C Waterfall: isUnlockedFunc 0x08140239 = FlagGet(0x887) = badge 8",
-        "rule": "no single rule: the obstacle scripts' checks are ['checkitem+checkpartymove', 'checkpartymove']; one rule per move: Cut HM and party_knows (checkpartymove, also checkflag 0x1F5), Rock Smash HM and party_knows (checkpartymove, also checkflag 0x1F7), Strength HM and party_knows (checkitem+checkpartymove); the other moves need both the HM and a party member that knows it (their game-code checks are not read)"
+        "Whirlpool": "obstacle script 0x08350A88 checkflag 0x886 = badge 7 (mechanics.badge_flags); the script checks nothing else",
+        "rule": "no single rule: the obstacle scripts' checks are ['checkitem+checkpartymove', 'checkpartymove']; one rule per move: Cut HM and party_knows (checkpartymove, also checkflag 0x1F5), Rock Smash HM and party_knows (checkpartymove, also checkflag 0x1F7), Strength HM and party_knows (checkitem+checkpartymove); the other moves need both the HM and a party member that knows it (their game-code checks are not read)",
+        "unlearned_hm_use": "a real run's log: with the HMs in the bag, a party member that knew neither move used Strength and Rock Smash from their obstacles' prompts (its four moves read at the time); Surf, Cut, Waterfall and Fly are taken to work the same way"
       },
       "rules": {
         "Rock Smash": null,
         "Cut": null,
         "Strength": null
-      }
+      },
+      "unlearned_hm_use": true
     },
     "exp_gen": 4,
     "exp_cap": {
@@ -2034,6 +2065,31 @@
         "a real run's log, setting 0: 153 of the 157 gains above 0 read from the battle text equal yield * level // 7 (x1.5 in a trainer battle) over the ones sent in, x2/3 with the Exp. Share on; the other 4 are lower, one level under the cap"
       ],
       "mask": "0x03"
+    },
+    "sGlobalScriptContext": {
+      "addr": "0x03001FE0",
+      "size": 116,
+      "evidence": [
+        "27 of 27 sampled save states of the runs hold the script command table's bounds 0x08293BF0..0x08293FCC at +92 (ScriptContext.cmdTable, cmdTableEnd; the next 116 bytes are sImmediateScriptContext's)",
+        "over every save state: mode 0 has scriptPtr NULL, mode 1 has scriptPtr right after a waiting command (0x5D, or special + waitstate 0x27)"
+      ]
+    },
+    "sStorage": {
+      "addr": "0x020349C4",
+      "size": 4,
+      "evidence": [
+        "the only static word that points at the allocated heap block 0x0201A50C holding sStorage.menuItems (+0xB70) and sChooseBoxMenu.curBox (+0x1D78)"
+      ]
+    },
+    "sb1.vars": {
+      "addr": "0x00001ABC",
+      "size": 512,
+      "evidence": [
+        "4 pool(s) holding gSaveBlock1Ptr 0x030041D8 next to a RAM-pointer table (pools at 0x0811E66C, 0x0811E6B4, 0x0811E6FC, 0x0811E754); one table 0x08293FD0 (22 RAM pointers)",
+        "one negative constant 0xFFFFCD5E in those pools: offset = 2 * (C + VARS_START 0x4000) = 0x1ABC",
+        "equals the flags' end 0x198C + 304 (SaveBlock1 order flags, vars: expansion 1.9.3 include/global.h)",
+        "size 2 * VARS_COUNT 256 is the 1.9.3 constant (include/constants/vars.h), not read from code"
+      ]
     }
   },
   "area_order": {

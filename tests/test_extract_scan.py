@@ -157,6 +157,46 @@ def test_scan_hidden_item_layouts(raw, item, hid):
         (item, f"Item{item}", hid, S.FLAG_HIDDEN_ITEMS_START + hid)
 
 
+def test_a_field_move_obstacles_item_is_no_gift(monkeypatch):
+    """A rock whose script hands out one of several items, one that has a single item, and an NPC's gift."""
+    from pipeline.world import graph
+    b = B()
+    give = lambda i: setvar2(i, 1) + b"\x09\x00"      # noqa: E731
+    b.put(0x300, give(4) + give(5) + b"\x02")
+    b.put(0x340, give(6) + b"\x02")
+    b.put(0x380, give(7) + b"\x29" + struct.pack("<H", 0x20) + b"\x02")
+    b.events(objs=[obj(i + 1, i, 1, s) for i, s in enumerate((0x300, 0x340, 0x380))])
+    ctx = ctx_for(b, [mi(events=EV)])
+    ctx.profile.rom_tables["moves"] = {}
+    monkeypatch.setattr(graph, "obstacle_script_map",
+                        lambda rom, p, counts: ({s: "rock_smash" for s in counts if s != a(0x380)}, {}))
+    evs = S.scan(ctx)
+    assert [(e["item"], e["type"], e.get("obstacle"), e.get("choice")) for e in evs] == [
+        (4, "obstacle_item", "rock_smash", True), (5, "obstacle_item", "rock_smash", True),
+        (6, "obstacle_item", "rock_smash", None), (7, "gift_item", None, None)]
+    from pipeline.rom.extract.items import build_sources
+    src = build_sources(evs, {"areas": []})
+    assert [src[i][0].get("one_of_several") for i in (4, 6, 7)] == [True, None, None]
+    assert src[7][0]["type"] == "gift_item" and src[7][0]["flag"] == 0x20 and "obstacle" not in src[7][0]
+
+
+def _hidden_code(add: bytes, get=0x200) -> RomImage:
+    """lsls r0, #8; lsrs r0, #19 (the 13-bit id); ``add``; bl FlagGet at ``get``."""
+    head = b"\x00\x02\xc0\x0c" + add
+    off = get - (0x100 + len(head) + 4)
+    bl = struct.pack("<HH", 0xF000 | off >> 12 & 0x7FF, 0xF800 | off >> 1 & 0x7FF)
+    return RomImage.from_bytes(bytes(0x100) + head + bl + bytes(0x200))
+
+
+@pytest.mark.parametrize("add, start", [(b"\xea\x30", 0xEA), (b"\xf5\x30\xff\x30", 0x1F4),            # adds #0xEA; #245, #255
+                                        (b"\xfa\x21\x49\x00\x40\x18", 0x1F4),                      # movs r1; lsls r1, #1; adds r0, r1
+                                        (b"\xea\x20", None)])                                      # the id is overwritten
+def test_the_hidden_items_first_flag_is_what_the_code_adds_before_flagget(add, start):
+    rom = _hidden_code(add)
+    assert S.hidden_flags_start(rom, a(0x200)) == (start and (start, [a(0x102)]))
+    assert S.hidden_flags_start(rom, a(0x210)) is None                             # another function is called
+
+
 def test_scan_shop():
     b = B()
     b.put(0x400, struct.pack("<3HH", 4, 5, 6, 0))

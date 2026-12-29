@@ -359,10 +359,10 @@ def test_aimed_at_a_pokemon_by_name():
     """status_move_check / misses_hidden read 1.15.2 names: Haze (TARGET_FIELD) aims at no Pokemon."""
     assert mechanics._off_target("TARGET_FIELD") and mechanics._off_target("TARGET_USER_AND_ALLY")
     assert not mechanics._off_target("TARGET_OPPONENT") and not mechanics._off_target(0)
-    mon = NS(ability="", item=None, status={}, volatile={"substitute": True}, types=["Normal"], hp=10, max_hp=10)
+    mon = NS(ability="", item=None, status={}, volatile={"substitute": True}, types=["Normal"], hp=10, max_hp=10, boosts={})
     haze = {"name": "Haze", "type": "Ice", "category": "status", "power": 0, "accuracy": 0,
             "effect_name": "EFFECT_HAZE", "target": "TARGET_FIELD"}
-    assert mechanics.status_move_check(mon, mon, haze, {}, mechanics.rules_for(_profile()))["works"] == "unknown"
+    assert mechanics.status_move_check(mon, mon, haze, {}, mechanics.rules_for(_profile()))["works"] is True  # no Substitute stops it
     row = replace(_mv("Haze", "TARGET_FIELD", effect_name="EFFECT_HAZE"), category=2)    # a tables Move: enum 12
     assert mechanics.norm_move(row)["target"] == "TARGET_FIELD"
 

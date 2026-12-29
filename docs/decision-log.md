@@ -6026,3 +6026,80 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** a run started from a save said 0 badges and the first cap until its first action.
 - **Cost if wrong / revisit when:** until then `boss_info(vs_party=True)`, `battle_preview` and the rule checks still use the first cap.
 - **Refs:** pipeline/nuzlocke/{lookups,rules}.py, pipeline/run/recap.py, tests/test_badge_count_shared.py
+
+### D-670 · 2026-12-29 · The PC's box screen is read through its pointer
+- **By:** user (asked for the fix), claude (the change)
+- **Scope:** general; profile data for rom:pokemon-hns-79ee6df0
+- **Decision:** the menu list and the box chooser are read at `sStorage` + an offset, on every use. Discovery finds the pointer (with 2 to 5 party members) and doctor names profiles without it, which keep their fixed addresses. A boxed Pokémon at 0 HP reads `dead` with a note when no death is logged; an Egg never does.
+- **Why:** the screen lives on the heap, whose layout depends on the map: a profile discovered in one town failed in another.
+- **Cost if wrong / revisit when:** Emerald and Seaglass need `nuz discover <rom> --only pc_storage` again.
+- **Refs:** pipeline/exec/pc.py, pipeline/rom/discover/pc_storage.py, pipeline/rom/doctor.py, tests/test_pc.py
+
+### D-671 · 2026-12-29 · Whirlpools and waterfalls are ways a trip can take
+- **By:** user (asked for the fix), claude (the change)
+- **Scope:** general; data rebuilt for rom:pokemon-hns-79ee6df0 only
+- **Decision:** a whirlpool is a gate that needs what its own script checks (here badge 7 alone). A region of plain tiles at the water's elevation beside water (foam below a waterfall) is surfed over, so waterfalls join up. `unlearned_hm_use` in a profile says an HM in the bag and a party Pokémon that can learn it are enough.
+- **Why:** trips through the Dragon's Den and over every waterfall were refused although the game allows them.
+- **Cost if wrong / revisit when:** 1500 plans per ROM: none lost.
+- **Refs:** pipeline/world/{graph,reach}.py, pipeline/exec/{travel,field}.py, pipeline/rom/field_moves.py, tests/test_ice_travel.py
+
+### D-672 · 2026-12-29 · Boulders, bridge tiles and walls are named for what they are
+- **By:** claude
+- **Scope:** general
+- **Decision:** a Strength boulder is called one, `step` reports the push (`boulders_moved`), and an unreachable place names the trigger tiles that change the floor, or says that walls and not ice are the cause. A tile no way leads to is not suggested to stand on.
+- **Why:** players tried to talk to boulders, and spent turns on hints that could not work.
+- **Cost if wrong / revisit when:** a chain of such triggers is still not planned over.
+- **Refs:** pipeline/exec/{executor,travel}.py, pipeline/world/grid.py, tests/test_executor.py
+
+### D-673 · 2026-12-29 · Hidden items' flag base is read from the ROM; more things are item sources
+- **By:** claude
+- **Scope:** general; data rebuilt for rom:pokemon-hns-79ee6df0
+- **Decision:** the hidden-item base comes from the ROM's code (0xEA here, 0x1F4 in Emerald and Seaglass). A ball whose script is a plain `finditem` is an `item_ball` gate, and a rock that may drop one of several items is an `obstacle_item`.
+- **Why:** 17 hidden items read as taken. Proven in the game: picking one up set exactly the named flag.
+- **Cost if wrong / revisit when:** Emerald's stored graph needs a re-extraction for the ball gates.
+- **Refs:** pipeline/rom/extract/{scan,items,story}.py, tests/test_extract_scan.py
+
+### D-674 · 2026-12-29 · Lists have names, `choose` takes one, and a script's bag can be answered
+- **By:** claude
+- **Scope:** general; list data in the profile of rom:pokemon-hns-79ee6df0
+- **Decision:** the options of script lists are read from the ROM. `choose` takes an index or an option's exact name; a name or index not on the list is refused with the list and no press. When a script opens the bag, the screen is `bag_choose` and `use_item` without a slot picks the item. PP Up and PP Max ask for the move and stop at three.
+- **Why:** these screens could only be passed with raw buttons.
+- **Cost if wrong / revisit when:** the mulch, Blender and lady bags stay unnamed.
+- **Refs:** pipeline/exec/{dialogue,items}.py, pipeline/state/reader.py, pipeline/mcp_server.py, tests/test_use_item.py
+
+### D-675 · 2026-12-29 · A switch the game would refuse is refused first, only when certain
+- **By:** user (asked for the fix), claude (the rule)
+- **Scope:** general
+- **Decision:** previews show `switch_blocked` or `switch_unknown`, by the engine's own rules (abilities, traps, Ghosts, Shed Shell, Neutralizing Gas, items that do not work). `battle_turn` refuses a certain one before any press; an unknown one is tried, and the game's refusal is closed back to the action menu. Forced replacements are never refused.
+- **Why:** a trapped switch left the party menu open and no action worked. A wrong refusal could cost a Pokémon, so doubt never blocks.
+- **Cost if wrong / revisit when:** checked on 300,000 random states against the engines' source; Commander and Sky Drop were not part of it.
+- **Refs:** pipeline/battle/{mechanics,actor,doubles,preview,preview_doubles}.py, tests/test_actor.py
+
+### D-676 · 2026-12-29 · Last Resort, Rest, screens, Haze, Psych Up and Focus Energy are judged in the preview
+- **By:** claude
+- **Scope:** general
+- **Decision:** the preview says when these moves fail now. Last Resort uses the engine's own record of used moves; unread means `may_fail`. The battle text buffer is not shown on the field.
+- **Why:** the preview counted on moves that did nothing, and an older battle's text was read as the current one.
+- **Refs:** pipeline/battle/{mechanics,preview}.py, tests/test_preview.py
+
+### D-677 · 2026-12-29 · Seaglass's gStatuses3 address was a frame counter
+- **By:** claude; supersedes the address found by discovery
+- **Scope:** rom:seaglass-3.0-b9f4d332; discovery in general
+- **Decision:** 0x020005CC, proven by the ROM's code and 43 Leech Seed values in save states. Discovery accepts the seeder's bits, rejects overlaps with known symbols and needs a second pair.
+- **Why:** it wanted exactly 4, which a counter happened to hold once; the real word also carries who seeded.
+- **Refs:** pipeline/battle/condition_discovery.py, roms/seaglass-3.0-b9f4d332/profile.json, tests/test_conditions.py
+
+### D-678 · 2026-12-29 · Heart & Soul's story variables are known
+- **By:** claude
+- **Scope:** rom:pokemon-hns-79ee6df0
+- **Decision:** `sb1.vars` = 0x1ABC, 512 bytes, added by a full extraction. Step triggers and floor changes that depend on a variable are now read.
+- **Why:** proven by compiling the hack's headers and by 24 states of a run. 1859 walks: none newly refused.
+- **Refs:** roms/pokemon-hns-79ee6df0/profile.json, tests/test_ice_travel.py
+
+### D-679 · 2026-12-29 · A phone call is known by its command, caller's name included; boulder advice only when the push opens the way
+- **By:** claude
+- **Scope:** general; data rebuilt for rom:pokemon-hns-79ee6df0 only
+- **Decision:** the bytes of a caller's name are no longer decoded as script commands, so six maps' step triggers read as phone calls and a trip goes on through them. A trip names a tile to push a boulder from only when that straight push opens the way.
+- **Why:** a call on the road to the League read as a trainer battle, and the advice for one boulder jammed it.
+- **Cost if wrong / revisit when:** Emerald and Seaglass still have their old stored data. A rebuild shifts Emerald's areas for a cause not checked yet: find it before rebuilding.
+- **Refs:** pipeline/rom/extract/{script,triggers}.py, pipeline/exec/travel.py, tests/test_ice_travel.py

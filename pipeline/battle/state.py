@@ -109,7 +109,8 @@ VANILLA_STATUS2_FIELDS = (
     ("destiny_bond", 25, 1), ("cant_escape", 26, 1), ("nightmare", 27, 1), ("cursed", 28, 1), ("foresight", 29, 1),
     ("defense_curl", 30, 1), ("torment", 31, 1),
 )
-STATUS2_COUNTERS = {"rollout_timer", "confusion_turns", "uproar_turns", "bide_turns", "lock_confuse_turns", "perish_timer"}
+STATUS2_COUNTERS = {"rollout_timer", "confusion_turns", "uproar_turns", "bide_turns", "lock_confuse_turns", "perish_timer",
+                    "used_moves"}
 # 1.15.2 replaced status2 with struct Volatiles (exp1152 and hns include/pokemon.h:327, include/constants/battle.h:178):
 # decode_volatile key -> its member, whose [byte, bit, width] is in the layout's `volatiles`. recharge and charge are
 # timers there (> 0 = on: hns src/battle_util.c:396, 6635). The 1.9.3 gStatuses3 facts (condition_discovery
@@ -138,6 +139,7 @@ VOLATILES_FIELDS = (
     ("perish", "perishSong"), ("perish_timer", "perishSongTimer"), ("salt_cure", "saltCure"),
     ("syrup_bomb", "syrupBomb"), ("octolock", "octolock"), ("throat_chop", "throatChopTimer"),
     ("power_trick", "powerTrick"), ("tar_shot", "tarShot"), ("no_retreat", "noRetreat"),
+    ("used_moves", "usedMoves"),       # a bit per move slot used since it came in (mechanics.last_resort)
 )
 
 
