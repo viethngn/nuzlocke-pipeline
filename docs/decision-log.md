@@ -5627,6 +5627,15 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Cost if wrong / revisit when:** between turns the HP is that of the last decision until the next one. In doubles the decision can show the other of the two foes than its turn does, or our mon that is about to leave. After our faint, our mon is hidden until the replacement's turn. Over 79 local logs no singles decision showed another foe than its turn.
 - **Refs:** pipeline/ui/card.py
 
+### D-630 · 2026-12-26 · Two diagrams explain the project, in the README
+- **By:** user (asked for both diagrams and for them in the README)
+- **Scope:** general
+- **Decision:** `docs/diagrams/` holds a concept loop for non-tech readers and a nine-box architecture diagram, each as an HTML source and a PNG. The README opens with both PNGs.
+- **Why:** GitHub does not render an HTML file inside a README, so the README shows PNG exports. The concept is a loop at the user's choice.
+- **Alternatives:** SVG in the README (GitHub blocks the web fonts, so the text would change); a numbered-steps concept diagram.
+- **Cost if wrong / revisit when:** the PNGs go stale when the HTML or the system changes: export again. The architecture diagram merges parts to stay at nine boxes (the controller and operator are not drawn).
+- **Refs:** docs/diagrams/, README.md
+
 ### D-615 · 2026-12-24 · A faint page the text skipped is read from HP, for both sides
 - **By:** claude (first stretch of a real Heart & Soul run: three clean wild KOs ended `outcome_unknown`)
 - **Scope:** general
@@ -6199,3 +6208,12 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Why:** the follower stood where the smashed rock had been and travel tried to smash it; a search under a repel walked until it wore off.
 - **Cost if wrong / revisit when:** two rocks one behind the other still stop travel_to; `interact` on each works. Roaming Pokémon are not in the repel check.
 - **Refs:** pipeline/exec/{travel,dialogue,field}.py, tests/test_travel.py, tests/test_field.py
+
+### D-693 · 2026-12-31 · Two entries carry the number D-630
+- **By:** claude
+- **Scope:** general
+- **Decision:** both stay as written. D-630 of 2026-12-26 is the README diagrams (numbered on `main`); D-630 of 2026-12-24 is script lists, full-party catches, PP-only heals and phone calls (numbered on the Heart & Soul branch). Cite them with the date.
+- **Why:** two branches took the next free number at the same time. Old entries are never edited, and commits already name both.
+- **Alternatives:** renumbering one of them (commit messages would then point at the wrong entry).
+- **Cost if wrong / revisit when:** a bare "D-630" is ambiguous. In the commits of the Heart & Soul branch it means the 2026-12-24 one.
+- **Refs:** docs/decision-log.md

@@ -1,5 +1,17 @@
 # nuzlocke-pipeline
 
+An AI plays Pokémon Nuzlocke runs by itself. It thinks in goals; code presses the buttons, keeps the rules and writes down every step.
+
+## The idea
+
+![A loop: the AI picks a goal, code plays it out, the game answers, a referee checks the rules, the AI gets a report and plans again. Every step writes to a run diary that becomes comics and videos.](docs/diagrams/concept-loop.png)
+
+## Architecture
+
+![The player agent sends goals to the nuz MCP server. Each call passes the rules engine and recorder, then the play engine, which drives the game in mGBA through a Lua bridge. A ROM toolkit prepares per-ROM data, and the run log feeds stories and video.](docs/diagrams/architecture.png)
+
+The sources are `docs/diagrams/concept-loop.html` and `docs/diagrams/architecture.html`. After an edit, export each one again as a PNG with the same name.
+
 ## Starting a session
 
 ```
