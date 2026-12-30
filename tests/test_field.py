@@ -1,11 +1,12 @@
 import copy
+import struct
 from types import SimpleNamespace as NS
 
 import pytest
 
 from pipeline.exec.executor import Executor
 from pipeline.exec.field import FieldMixin
-from pipeline.state.reader import GameState, Obj
+from pipeline.state.reader import REPEL_STEPS_VAR, VARS_START, GameState, Obj
 from pipeline.world import behaviors as B
 from pipeline.world.mapdata import MapData, ObjectEvent
 from pipeline.world.world import World
@@ -1187,3 +1188,66 @@ def test_heal_stopped_at_a_prompt_door_says_the_question_and_to_call_heal_again(
     assert "'Go back to the entrance?'" in r["hint"] and "warp leading to map 8.1:" in r["hint"]
     assert "call heal_at_center again" in r["hint"] and "travel_to" not in r["hint"]
     assert r["resume"] == "choose(0) (YES), then call heal_at_center again" and r["door"]["at"] == [1, 0]
+
+
+def _repel_sim(tmp_path, monkeypatch, party, var=50, table=True):
+    """GRASS map whose land table is Rattata Lv2-3 and Pidgey Lv4-6, VAR_REPEL_STEP_COUNT = `var`."""
+    import json
+    monkeypatch.setattr("pipeline.rom.profile.rom_dir", lambda rom_id: tmp_path / rom_id)
+    ext = tmp_path / "rom-x" / "extracted"
+    ext.mkdir(parents=True)
+    slots = [{"species": i, "species_name": n, "min": lo, "max": hi, "chance": 50}
+             for i, n, lo, hi in ((1, "Rattata", 2, 3), (2, "Pidgey", 4, 6))]
+    if table:
+        (ext / "encounters.json").write_text(json.dumps({"0.0": {"methods": {"land": {"rate": 10, "slots": slots}}}}))
+    sim = Sim(make_world(GRASS), party=party)
+    sim.profile = NS(rom_id="rom-x", layouts={})
+    sim.s.vars = struct.pack("<H", var).rjust(2 * (REPEL_STEPS_VAR - VARS_START + 1), b"\0")
+    assert sim.s.var(REPEL_STEPS_VAR) == var
+    sim.battle_after = 1
+    return sim
+
+
+def _lv(level, hp=20, egg=False):
+    m = mon(hp)
+    m.level, m.is_egg = level, egg
+    return m
+
+
+def test_a_repel_nothing_here_can_pass_stops_before_any_press(tmp_path, monkeypatch):
+    sim = _repel_sim(tmp_path, monkeypatch, [_lv(10)])
+    r = sim.find_encounter("land")
+    assert (r["status"], r["reason"]) == ("failed", "repel_blocks") and sim.walks == []
+    assert r["repel"] == {"steps_left": 50, "lead_level": 10, "highest": 6, "can_pass": [],
+                          "blocked": ["Pidgey Lv4-6", "Rattata Lv2-3"]}
+    assert "50 more steps" in r["hint"] and "Lv. 10" in r["hint"]
+
+
+@pytest.mark.parametrize("level", [5, 6])     # 6: a wild level equal to the lead's passes
+def test_a_repel_some_can_pass_walks_and_lists_both(tmp_path, monkeypatch, level):
+    sim = _repel_sim(tmp_path, monkeypatch, [_lv(level)])
+    r = sim.find_encounter("land")
+    assert r["reason"] == "battle" and sim.walks
+    assert (r["repel"]["can_pass"], r["repel"]["blocked"]) == (["Pidgey Lv4-6"], ["Rattata Lv2-3"])
+
+
+@pytest.mark.parametrize("var", [0, 0x8000 | 50])     # no repel; a lure's steps (the top bit)
+def test_no_repel_or_a_lure_says_nothing(tmp_path, monkeypatch, var):
+    r = _repel_sim(tmp_path, monkeypatch, [_lv(10)], var=var).find_encounter("land")
+    assert r["reason"] == "battle" and "repel" not in r
+
+
+def test_a_repel_with_an_unreadable_table_is_said_and_walks(tmp_path, monkeypatch):
+    sim = _repel_sim(tmp_path, monkeypatch, [_lv(10)], table=False)
+    r = sim.find_encounter("land")
+    assert r["reason"] == "battle" and r["repel"]["steps_left"] == 50 and "could not be read" in r["repel"]["note"]
+    assert "can_pass" not in r["repel"]
+
+
+@pytest.mark.parametrize("party,lead", [([_lv(3, egg=True), _lv(10)], 10),     # an egg never counts
+                                        ([_lv(10, hp=0), _lv(3)], 3),         # a fainted lead: the lower level,
+                                        ([_lv(3, hp=0), _lv(10)], 3)])        # whichever the engine takes
+def test_the_repel_lead_level_skips_an_egg_and_is_never_too_strict_on_a_fainted_lead(tmp_path, monkeypatch, party, lead):
+    r = _repel_sim(tmp_path, monkeypatch, party).find_encounter("land")
+    assert r["repel"]["lead_level"] == lead
+    assert r["reason"] == ("repel_blocks" if lead > 6 else "battle")

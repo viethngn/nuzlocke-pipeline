@@ -1681,3 +1681,33 @@ def test_a_row_whose_menu_became_a_learn_question_gets_no_b():
     n = len(g.log)
     r = ex.end_row(ex.use_item("Rare Candy", 1))
     assert (r["reason"], len(g.log), r["steps"]) == ("not_closed", n, 0) and "by hand" in r["hint"], r
+
+
+# -- two items with one name ---------------------------------------------------------------------------------------
+def _twin(monkeypatch, of, iid):
+    monkeypatch.setitem(ITEMS, iid, {**ITEMS[of], "id": iid})
+
+
+@pytest.mark.parametrize("carried, picked", [
+    ([28], 28), ([1028], 1028), ([28, 1028], 28),       # one of them; both, equal stacks: the lower id
+    ([], 28), (None, 28),                               # neither, bag unread
+])
+def test_of_two_items_with_one_name_the_carried_one_is_meant(monkeypatch, carried, picked):
+    _twin(monkeypatch, 28, 1028)
+    ex = make_exec(UseGame(bag={0: carried or []}))
+    if carried is None:
+        ex._read_bag = lambda: {"Items": "not_discovered"}
+    assert ex._find_item("potion")[0]["id"] == picked
+    assert ex._find_item("Ether")[0]["id"] == 49
+    assert ex._find_item("Potiom") == (None, ["potion"])
+
+
+@pytest.mark.parametrize("carried", [28, 1028])
+def test_use_item_and_use_repel_take_the_carried_twin(monkeypatch, carried):
+    _twin(monkeypatch, 28, 1028)
+    r = make_exec(UseGame(bag={0: [carried]})).use_item("Potion", 1)
+    assert (r["status"], r["qty"]) == ("done", {"before": 1, "after": 0}), r
+    _twin(monkeypatch, 114, 1114)
+    repel = 114 if carried == 28 else 1114
+    r = make_exec(UseGame(bag={0: [repel]})).use_repel("Repel")
+    assert (r["status"], r["item_event"]["item_id"]) == ("done", repel), r

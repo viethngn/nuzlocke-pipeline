@@ -6,7 +6,7 @@ from dataclasses import replace
 
 from pipeline.battle.conditions import SIDES, conditions_from_state
 from pipeline.battle.mechanics import SPEED_BOOST_UNREAD
-from pipeline.battle.preview import _id, _incoming, battle_preview, calc_stats, upper_pct
+from pipeline.battle.preview import CRIT_KO, ONE_HIT, _id, _incoming, battle_preview, calc_stats, upper_pct
 from pipeline.battle.state import BOOST_KEYS, BattleMon, BattleState, _field
 from pipeline.rom.tables import CATEGORIES, type_list, type_name
 
@@ -20,7 +20,7 @@ _WORST_NATURES = ("Adamant", "Modest", "Jolly", "Impish", "Careful")
 # preview shows them
 _FOE_KEYS = ("move", "maxPct", "critMaxPct", "ko", "kills_on_rolls", "why", "could_be_up_to", "crit_could_be_up_to",
              "grows_to", "power_assumed", "fallback", "ability_unmodelled", "item_unmodelled",
-             "survives_at_1", "may_survive_at_1", "fails", "may_fail")
+             "survives_at_1", "may_survive_at_1", "fails", "may_fail", "delayed")
 _SURVIVES = {"survives_at_1", "may_survive_at_1"}
 # shortcut: the standard abilities that set weather or terrain on entry, by name (the repo has no such map); a hack's
 # own entry ability is missed: add it here or to the profile when one shows up. Snow Warning sets hail or snow by
@@ -154,7 +154,8 @@ def _ours_key(r: dict) -> tuple:
 def _warnings(previews: list[dict]) -> list[str]:
     """Every run's preview warnings, once each, and per foe setup move its best hit after one use (the highest over
     the runs)."""
-    out = list(dict.fromkeys(w for p in previews for w in p.get("warnings") or []))
+    # a plain one-hit KO is foe_best's own numbers
+    out = list(dict.fromkeys(w for p in previews for w in p.get("warnings") or [] if ONE_HIT not in w and not w.startswith(CRIT_KO)))
     after: dict[str, dict] = {}
     for p in previews:
         for r in p["theirs"]:

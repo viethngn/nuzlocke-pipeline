@@ -280,7 +280,12 @@ class DialogueMixin:
             return goal_result("interrupted", goal, "battle", steps, t)
         if t.mode != "dialogue":
             return self._moved(goal, s, steps, button) or goal_result("done", goal, "no_dialogue", steps, t)
-        return self._advance_loop(goal, steps, [], MAX_PRESSES)
+        r = self._advance_loop(goal, steps, [], MAX_PRESSES)
+        t = self._state()
+        if (t.map_group, t.map_num) == (s.map_group, s.map_num) and (t.x, t.y) != (s.x, s.y):
+            r["moved"] = {"from": [s.x, s.y], "to": [t.x, t.y],     # e.g. a following Pokémon that takes his tile to use a move
+                          "why": "the game's own script moved you: interact pressed no direction after it began"}
+        return r
 
     def _warp_ahead(self, s: GameState, direction: str) -> tuple[str, str] | None:
         """(reason, hint) when a `direction` press would take a warp: a door or warp tile ahead, or an arrow warp

@@ -278,3 +278,41 @@ def test_gstatuses3_does_not_overlap_gbattlecommunication():
     s = load_profile("seaglass-3.0-b9f4d332").symbols
     a, b = s["gStatuses3"], s["gBattleCommunication"]
     assert a.addr + a.size <= b.addr or b.addr + b.size <= a.addr
+
+
+# -- the game option that replaces some species' first ability --------------------------------
+ABIL = 0x02000700
+
+
+@pytest.mark.parametrize("double, partner", [(False, False), (True, False), (True, True)])
+@pytest.mark.parametrize("byte, lugia", [(0x02, "Marvel Scale"), (0xFD, "Pressure"), (None, "Pressure")])
+def test_the_benchs_ability_follows_the_game_option(byte, lugia, double, partner):
+    from pipeline.rom.profile import Symbol
+
+    class Birds(Tables):
+        def species(self, i): return replace(SPECIES[3], abilities=(46, 46, 0))
+        def ability(self, i): return NS(name="Pressure" if i else "")
+    bird = {**PARTY[2], "species": 249}
+    party = [*PARTY[:2], {**bird, "personality": 0xA4}, {**bird, "ability_slot": 1, "personality": 0xA6},
+             {**bird, "species": 3, "personality": 0xA8}]
+    if partner:                # three of ours, the ally's Pokemon is not in our party
+        party = [PARTY[0], *party[2:4]]
+    f = FakeBattle({"n": {"ctrls": {0: "act"}, "text": "What will\nGALE do?"}}, "n", trainer=True, double=double and not partner,
+                   partner=partner, party=party, player=mon("Gale", 0xA0), foe=mon("FoeA", 0xB0),
+                   ally=mon("Knot", 0xA2) if double else None, foe2=mon("FoeB", 0xB2) if double else None)
+    prof = make_profile(doubles=double)
+    if byte is not None:
+        prof.symbols["gSaveblock3.abilitySetting"] = Symbol(ABIL, 1, ["t"], mask=0x02)
+        prof.mechanics["ability_setting"] = {"by_species": {"249": "Marvel Scale"}}
+        mem = f._mem
+        f._mem = lambda: {**mem(), ABIL: bytes([byte])}
+    a = BattleActor(f, prof, Birds(), calc=FakeCalc(), reader=f.reader)
+    on = byte == 0x02
+    want = {(249, 0): "Marvel Scale" if on else None}
+    assert all(m.ability_name == want.get((m.species, m.ability_slot)) for m in a._party() if m)
+    assert sum(m is not None for m in a._party()) == len(party)
+    out = a.preview()
+    assert "error" not in out, out
+    got = {s["slot"]: s["facts"]["ability"] for s in out["switch_ins"]}
+    first = 1 if partner else 2
+    assert got[first] == lugia and {v for k, v in got.items() if k != first} == {"Pressure"}, got

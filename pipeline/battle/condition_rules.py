@@ -297,7 +297,7 @@ def warnings(cond: Conditions | None, labels: dict, eot: dict | None = None) -> 
             elif e.turns == 1 and not e.approx and e.source == "text":
                 out.append(f"{who}: {pretty(name)} ends after this turn")
         for name, e in cond.side[s].items():
-            if e.turns == 1 and not e.approx and name not in ("spikes", "toxic_spikes"):
+            if e.turns == 1 and not e.approx and name not in ("spikes", "toxic_spikes", "future_sight"):
                 out.append(f"{who}: {pretty(name)} ends after this turn")
         if eot and s in eot and eot[s]["lines"] and eot[s]["hp_after"] <= 0:
             out.append(f"{who}: faints to end-of-turn damage")

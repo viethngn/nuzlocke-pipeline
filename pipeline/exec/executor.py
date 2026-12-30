@@ -901,12 +901,17 @@ class Executor(DialogueMixin, TravelMixin, FieldMixin, ItemsMixin, FishingMixin,
         key = f"{s.map_group}.{s.map_num}"
         moved = prev is not None and (s.map_group, s.map_num) != (prev.map_group, prev.map_num)
         name = self._map_name(key) if moved else None
-        parts += [f'on screen: "{s.text}"' if s.text else "no text on screen yet (advance_dialog reads it)",
+        parts += [f'on screen: "{s.text}"' if s.text else
+                  "a list is open with no text" if s.prompt_open else "no text on screen yet (advance_dialog reads it)",
                   f"the map changed to {key}" + (f" ({name})" if name else "") + f"; the walk stopped at {here}"
                   if moved else f"the walk stopped at {here} on its way to {tuple(goal)}"]
         if s.text and self.run_message(s.text) is not None:
             parts.append("this is the auto-run toggle's message (its key was pressed; movement waits until it closes): "
                          "advance_dialog closes it, then call again")
+        if s.prompt_open:
+            names = f": {', '.join(map(str, s.options))}" if s.options else ""
+            parts.append(f"this is a question with {s.choices or 'some'} options{names}; nothing was answered: choose(option) "
+                         "answers it (0 = the top one), then call again to go on")
         if prev is not None and path and (s.map_group, s.map_num) == (prev.map_group, prev.map_num) \
                 and here not in path:
             parts.append(f"a script moved you off the planned path, from {(prev.x, prev.y)} to {here}")

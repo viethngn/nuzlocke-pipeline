@@ -938,3 +938,23 @@ def test_advance_without_a_press_still_stops_after_six_unknown_polls(polls, reas
     sim.read = read
     r = ex(sim).advance_dialog()
     assert r["reason"] == reason and sim.presses == [], r
+
+
+@pytest.mark.parametrize("after,moved", [((0, 1, 0), [1, 0]), ((0, 0, 0), None), ((7, 3, 4), None)])
+def test_interact_says_when_the_games_script_moved_the_player(after, moved):
+    """The A press opens a dialogue; its script then leaves him on the same map elsewhere (said), where he stood or on
+    another map (a warp: not said)."""
+    sim = Sim([])
+
+    def read(c, p):
+        a = sim.presses.count("A")
+        num, x, y = after if a >= 2 else (0, 0, 0)
+        return GameState(frame=0, mode="dialogue" if a == 1 else "overworld", map_group=0, map_num=num,
+                         x=x, y=y, facing="up", text="Hi")
+    sim.read = read
+    r = ex(sim).interact("up")
+    assert r["status"] == "done" and sim.presses == ["A", "A"]
+    if moved is None:
+        assert "moved" not in r
+    else:
+        assert (r["moved"]["from"], r["moved"]["to"]) == ([0, 0], moved) and "script" in r["moved"]["why"]

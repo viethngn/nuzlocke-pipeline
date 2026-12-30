@@ -82,7 +82,7 @@ class CatchMixin:
         if missing:
             return self._res(call, "failed", "not_discovered", self._basic(st, scr),
                              "bag not discovered: " + ", ".join(missing) + ". Nothing was pressed.")
-        item = self.tables.item_id(ball)
+        item = self._item_id(ball)
         if item is None:
             return self._res(call, "failed", "illegal_action", self._basic(st, scr), f"unknown item {ball!r}")
         slots = self._ball_slots()

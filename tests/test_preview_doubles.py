@@ -696,3 +696,9 @@ def test_an_allys_sweet_veil_and_any_uproar_stop_rest():
     assert works(1, ability="Sweet Veil") is works(3, ability="Sweet Veil") is works(2, ability="Sweet Veil", hp=0) is True
     assert [works(s, uproar_turns=2) for s in (1, 2, 3)] == [False] * 3
     assert works(3, uproar_turns=2, hp=0) is True
+
+
+def test_a_double_battle_says_a_one_hit_ko_once_per_foe():
+    out = preview(field_state(left=mon("Gale", hp=10)))
+    lines = [w for w in out["warnings"] if "Gale in one hit" in w]
+    assert len(lines) == len(set(lines)) == 2, out["warnings"]

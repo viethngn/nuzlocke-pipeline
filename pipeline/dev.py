@@ -72,7 +72,10 @@ def _pocket_region(client, profile, sb1: int, pocket: str) -> tuple[int, int]:
 
 def _item(items: dict, name: str) -> dict:
     """The items.json record a typed name means, or DevError with close names."""
-    by = {v["name"].lower(): v for v in items.values() if v.get("name")}
+    by: dict = {}
+    for v in items.values():
+        if v.get("name"):
+            by.setdefault(v["name"].lower(), v)     # of two items with one name the lowest id, as RomTables.item_id
     if (hit := match_name(name.strip(), [v["name"] for v in by.values()])) is None:
         import difflib
         raise DevError(f"unknown item {name!r}; close: {difflib.get_close_matches(name.lower(), list(by), n=3)}")

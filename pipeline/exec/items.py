@@ -74,11 +74,19 @@ class ItemsMixin:
             self._items_cache = Extracted(paths.rom_dir(self.profile.rom_id) / "extracted").items
         return self._items_cache
 
-    def _find_item(self, name: str) -> tuple[dict | None, list[str]]:
-        items = self._item_table()
-        by = {v["name"].lower(): v for v in items.values() if v.get("name")}
-        rec = by.get((name or "").lower())      # exact, as the rules engine and RomTables.item_id match: the MCP boundary turns a typed name into this one first
-        return rec, ([] if rec else difflib.get_close_matches((name or "").lower(), list(by), n=3))
+    def _find_item(self, name: str, have=None) -> tuple[dict | None, list[str]]:
+        """(the item's record, []) or (None, close names). Of two items with one name: the one in the bag, or the one
+        `have(ids)` ({id: how much}) picks (bag.pick_id)."""
+        from pipeline.state.bag import bag_counts, pick_id
+        by: dict[str, list[int]] = {}
+        for i, v in self._item_table().items():
+            if v.get("name"):
+                by.setdefault(v["name"].lower(), []).append(i)
+        ids = by.get((name or "").lower())      # exact, as the rules engine and RomTables.item_id match: the MCP boundary turns a typed name into this one first
+        if not ids:
+            return None, difflib.get_close_matches((name or "").lower(), list(by), n=3)
+        iid = ids[0] if len(ids) == 1 else pick_id(ids, have(ids) if have else bag_counts(self._read_bag()) or {})
+        return self._item_table()[iid], []
 
     def _read_bag(self):
         from pipeline.state.bag import read_bag

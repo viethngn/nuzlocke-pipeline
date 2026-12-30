@@ -31,6 +31,8 @@ MENU_BYTES = 12          # struct Menu: cursorPos @2, windowId @5
 WINDOW_BYTES = 12        # struct Window: bg @0 (0xFF = free)
 WINDOW_COUNT = 32
 VARS_START = 0x4000      # the engine's first saved variable; 0x8000 and up are the special vars, not in SaveBlock1
+REPEL_STEPS_VAR = 0x4021  # VAR_REPEL_STEP_COUNT (pokeemerald, expansion 1.9.3 and 1.15.2): steps left
+REPEL_IS_LURE = 0x8000    # its top bit on the expansion (REPEL_LURE_MASK): the steps are a Lure's
 TEXT_BYTES = 1000         # gStringVar4's size: a long speech is one string over many pages
 BOX_BYTES = 0x1000       # cap on the read of window 0's pixel buffer (Emerald's box: 27x4 tiles = 0xD80)
 # 1.9.3 src/match_call.c sMatchCallTextWindow: bg 0, left 1, top 15, 28x4, palette 15, baseBlock 0x200: the whole
@@ -38,6 +40,8 @@ BOX_BYTES = 0x1000       # cap on the read of window 0's pixel buffer (Emerald's
 MATCH_CALL_WINDOW = bytes([0, 1, 15, 28, 4, 15]) + (0x200).to_bytes(2, "little")
 # pokenav_match_call_gfx.c sCallMsgBoxWindowTemplate, the same way: the PokéNav's Match Call page, from its first call on
 POKENAV_CALL_WINDOW = bytes([1, 1, 12, 28, 4, 1]) + (10).to_bytes(2, "little")
+# 1.15.2 field_name_box.c TrySpawnNamebox (the speaker's name over a message or a call): bg, left, top; the width follows the name
+NAME_BOX = bytes([0, 2, 13])
 CALL_UNREAD = "a phone call is open and its text cannot be read here: `look` shows it"
 NO_BOX_NOTE = ("no message text is on screen: the game holds the controls (a door, a fade, a script); `look` shows the "
                "screen")
@@ -288,6 +292,8 @@ def menu_window_ok(win: bytes) -> bool:
     """`win` (a struct Window) is allocated and narrower than the field message box a stale sMenu can still name.
     20 tiles is not an engine rule: it is chosen between the widest menu measured (14) and the message box (26-27).
     Height is not checked: grids, scrolling lists and titled menus are not 2 tiles per entry."""
+    if win[:3] == NAME_BOX and win[4] == 2:     # it can take the window id a stale sMenu still names
+        return False
     # shortcut: a real prompt drawn in a window 20+ tiles wide reads as no prompt; read the menu's own state when a ROM shows one
     return win[0] != 0xFF and win[3] < 20
 
@@ -660,13 +666,21 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     if cap_idx >= 0:
         st.game_level_cap = _game_level_cap((p.mechanics.get("exp_cap") or {}).get("game_cap") or {},
                                             res2[cap_idx][0], cap_sym.mask or 0xFF, badges, flags)
-    if abil_idx >= 0 and res2[abil_idx][0] & abil_sym.mask:
-        st.ability_overrides = {int(k): v for k, v in p.mechanics["ability_setting"]["by_species"].items()}
-        for m in mons:
-            if getattr(m, "ability_slot", None) == 0:
-                m.ability_name = st.ability_overrides.get(m.species)
+    if abil_idx >= 0:
+        st.ability_overrides = set_abilities(p, res2[abil_idx][0], mons)
     st.trainer_flags_start = p.mechanics.get("flag_bases", {}).get("trainer_flags_start")
     return st
+
+
+def set_abilities(p: Profile, raw: int, mons: list) -> dict[int, str]:
+    """{species: the ability in its slot 0} while the ABILITY_SETTING byte `raw` is on ({} when off), written on `mons`."""
+    if not raw & p.symbols[ABILITY_SETTING].mask:
+        return {}
+    by = {int(k): v for k, v in p.mechanics["ability_setting"]["by_species"].items()}
+    for m in mons:
+        if getattr(m, "ability_slot", None) == 0:
+            m.ability_name = by.get(m.species)
+    return by
 
 
 def _game_level_cap(game: dict, raw: int, mask: int, badges: list | None, flags: bytes) -> int | None:

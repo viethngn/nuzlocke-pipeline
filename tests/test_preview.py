@@ -2580,3 +2580,102 @@ def test_stat_ivs_leaves_evs_to_infer_evs_and_never_fails_on_stats_it_cannot_exp
         assert before[0] is None or all(0 <= v <= 31 for v in before[0].values())
         assert battle_preview(state(bmon(1), odd), T, FakeCalc(), rules=R9)["stats_note"]
     assert stat_ivs(replace(_ram_foe(ivs=0), ivs={}), T) == (None, None)        # IVs unread
+
+
+# -- a one-hit KO at the current HP -----------------------------------------------------------
+def _ko_warns(me, foe, **kw):
+    return [w for w in battle_preview(state(me, foe), T, FakeCalc(), rules=R9, **kw)["warnings"] if " can KO " in w]
+
+
+@pytest.mark.parametrize("hp, want", [      # FakeCalc's Tackle on 40 max HP: 32 at most, 48 with a critical hit
+    (32, ["the foe's Tackle can KO your Torchic in one hit at 32/40 HP"]),
+    (33, ["a critical hit from the foe's Tackle can KO your Torchic at 33/40 HP"]),
+    (40, ["a critical hit from the foe's Tackle can KO your Torchic at 40/40 HP"])])
+def test_a_foe_hit_that_can_ko_at_the_current_hp_is_warned(hp, want):
+    assert _ko_warns(bmon(1, hp=hp), bmon(2, moves=(1,))) == want
+
+
+def test_no_ko_warning_when_no_foe_move_can():
+    assert _ko_warns(bmon(1), bmon(2, moves=(7,))) == []                                   # only a setup move
+    assert _ko_warns(bmon(1, hp=33, ability="Shell Armor"), bmon(2, moves=(1,))) == []     # never a critical hit
+    assert _ko_warns(bmon(1, hp=33, ability="Shell Armor"), bmon(2, moves=(1,), ability="Mold Breaker")) != []
+    assert _ko_warns(bmon(1, hp=32, ability="Shell Armor"), bmon(2, moves=(1,))) != []     # the plain hit still can
+    s = state(bmon(1, hp=33), bmon(2, moves=(1,)))
+    s.conditions = Conditions()
+    s.conditions.side["you"]["lucky_chant"] = Entry(turns=3)
+    assert not [w for w in battle_preview(s, T, FakeCalc(), rules=R9)["warnings"] if " can KO " in w]
+
+
+def test_an_unmodelled_abilitys_bound_alone_is_warned_once():
+    (crit, bound) = _ko_warns(bmon(1, hp=33), bmon(2, moves=(1,), ability="Madeup"))
+    assert crit.startswith("a critical hit from") and "if its ability Madeup boosts it" in bound
+    assert _ko_warns(bmon(1, hp=20), bmon(2, moves=(1,), ability="Madeup")) == [
+        "the foe's Tackle can KO your Torchic in one hit at 20/40 HP"]
+
+
+# -- Roost: the foe's moves after it ----------------------------------------------------------
+ROOSTS = {82: Move(82, "Roost", FLYING, STAT, 0, 0, 10, effect_name="EFFECT_ROOST", target=16),
+          83: Move(83, "Rock Slide", 6, PHYS, 75, 90, 10, effect_name="EFFECT_HIT"),
+          84: Move(84, "Thunderbolt", ELEC, SPEC, 90, 100, 10, effect_name="EFFECT_HIT"),
+          85: Move(85, "Ice Beam", 16, SPEC, 90, 100, 10, effect_name="EFFECT_HIT")}
+
+
+class ChartCalc(FakeCalc):
+    """FakeCalc at a tenth of its damage, by the type chart."""
+    def calc(self, a, d, m, field=None):
+        r = super().calc(a, d, m, field)
+        k = math.prod(_chart()[m["overrides"]["type"]].get(t, 1) for t in d["overrides"]["types"]) / 10
+        return {**r, "minPct": r["minPct"] * k, "maxPct": r["maxPct"] * k}
+
+
+def _roost(monkeypatch, types=("Flying",), spe=90, hp=10, foe_moves=(8, 83, 84, 85), calc=None):
+    for i, m in ROOSTS.items():
+        monkeypatch.setitem(MOVES, i, m)
+    p = battle_preview(state(bmon(3, moves=(82,), types=list(types), spe=spe, hp=hp, ability=""),
+                             bmon(2, moves=foe_moves, spe=50)), T, calc or ChartCalc(), rules=R9)
+    now = {r["move"]: r["maxPct"] for r in p["theirs"]}
+    return p, now, {r["move"]: r["maxPct"] for r in p["mine"][0].get("hits_after", [])}
+
+
+@pytest.mark.parametrize("types, stays", [(("Flying",), 1), (("Water", "Flying"), 2)])
+def test_roost_shows_the_foes_hits_on_the_types_left(monkeypatch, types, stays):
+    _, now, after = _roost(monkeypatch, types)
+    assert now["Earthquake"] == 0 and after["Earthquake"] == pytest.approx(20)        # the ground reaches it
+    for move in ("Rock Slide", "Thunderbolt", "Ice Beam"):                           # Flying's weakness is gone
+        assert after[move] == pytest.approx(now[move] / 2), move
+    assert after["Thunderbolt"] == pytest.approx(18 * stays)                         # Water's own stays; pure Flying is Normal
+
+
+def test_roost_has_no_hits_after_when_the_foe_moves_first_or_it_fails(monkeypatch):
+    for kw in ({"spe": 10}, {"hp": 40}, {"types": ("Water",)}):
+        p, _, after = _roost(monkeypatch, **kw)
+        assert after == {} and not any("Roost" in w for w in p["warnings"]), kw
+
+
+def test_roost_warns_of_a_hit_that_can_ko_it_on_the_ground(monkeypatch):
+    class Big(ChartCalc):
+        def calc(self, a, d, m, field=None):
+            r = super().calc(a, d, m, field)
+            return {**r, "minPct": r["minPct"] * 4, "maxPct": r["maxPct"] * 4}
+    p, _, _ = _roost(monkeypatch, foe_moves=(8,), calc=Big())      # Earthquake 80% of 40 = 32 HP, over the healed 30
+    assert [w for w in p["warnings"] if "can KO" in w] == [
+        "after your Fakemon's Roost, not Flying until the turn ends, the foe's Earthquake can KO it at 30/40 HP"]
+
+
+def test_each_foe_ko_is_warned_once_and_a_delayed_hit_names_its_turn():
+    def ko(moves, hp, **kw):
+        p = battle_preview(state(bmon(1, hp=hp), bmon(3, moves=moves, ability="")), T, BoostCalc(), rules=R9, **kw)
+        return [w for w in p["warnings"] if "can KO" in w]
+    plain, setup = "the foe's Tackle can KO your Torchic in one hit at 30/40 HP", "after Dragon Dance (setup move), the foe's Tackle can KO Torchic"
+    assert ko((19, 1), 30, bench=[]) == [plain]                    # the boost adds nothing
+    assert ko((19, 1), 30) == [plain, setup]                       # matchup drops the plain line itself
+    crit, added = ko((19, 1), 40, bench=[])                        # a crit KO, which the boost makes a plain one
+    assert crit.startswith("a critical hit from") and added == setup
+    (one,) = ko((5,), 1, bench=[])                                 # Quick Attack: its priority line says it
+    assert "goes first and can KO" in one
+    for turns, when in ((1, "this turn"), (2, "the next turn"), (3, "the turn after next")):
+        st = state(bmon(1), bmon(3, moves=(1,)))
+        st.conditions = Conditions()
+        st.conditions.side["you"]["future_sight"] = Entry(turns=turns, move="Future Sight", by="gone")
+        (w,) = [w for w in battle_preview(st, T, FakeCalc(), rules=R9)["warnings"] if "Future Sight" in w]
+        assert f"lands at the end of {when}, after the moves" in w

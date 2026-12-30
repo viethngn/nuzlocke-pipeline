@@ -39,6 +39,9 @@ HURT_RE = re.compile(r"^(.+?) (?:was|is) (?:hurt|damaged) by (.+?)[!.]|^(.+?) is
 SAPPED_RE = re.compile(r"^(.+?)'s health is sapped by ")
 # who a miss page names: its user, or the target it did not hit
 MISSED_RE = re.compile(r"^(.+?)'s attack missed|^(.+?) (?:avoided the attack|protected itself)", re.I)
+# Future Sight / Doom Desire (hns src/battle_message.c:337, :338, :502): the page of its use, and of its hit two turns later
+DELAY_RE = re.compile(r"foresaw an attack!|chose .+ as its destiny!", re.I)
+LANDED_RE = re.compile(r"^(.+?) took the (.+) attack!")
 MULTI_RE = re.compile(r"hit (\d+) time", re.I)
 CONFUSED_RE = re.compile(r"^(.+?) is confused!")
 ITEMS = ("life orb", "rocky helmet", "sticky barb", "black sludge", "jaboca", "rowap")
@@ -145,6 +148,12 @@ def by_own_move(hit: dict, move_hit: dict) -> None:
     """Name the user's move as the cause of `hit` (a recoil residual or a self faint): the user is the attacker."""
     hit.update({k: move_hit[k] for k in ("side", "attacker", "move", "attacker_pos") if k in move_hit})
     hit["unknown"] = [k for k in hit["unknown"] if k not in ("cause", "side")]
+
+
+def still_out(hit: dict, mon: dict | None) -> dict | None:
+    """`mon`, who is on the seat of `hit`'s user now; None when `hit` landed turns after its use by another one."""
+    return mon if not LANDED_RE.match(hit["text"]) or any(
+        normalize(str(hit["attacker"])).endswith(n) for n in _names(mon)) else None
 
 
 def _names(m: dict | None) -> set[str]:
@@ -351,9 +360,12 @@ class HitTracker:
         if SLEEP_PAGE.search(o.get("told") or ""):
             o["told"] = None                # the start of the target's own turn: it tells nothing of this move
         self._status_or_fail(r, o, mon, now)
+        if o.get("delayed"):
+            r.update(result="delayed", damage=0, missed=False, unknown=[k for k in r["unknown"] if k not in ("hp", "damage")])
         if "result" in r:
             return
-        if r["source"] == "move" and not o["residual"] and self._hurts(r, o) \
+        residual = o["residual"] and not o.get("landing")
+        if r["source"] == "move" and not residual and self._hurts(r, o) \
                 and ("target" in r["unknown"] or r["hp_before"] is not None and r["hp_before"] == r["hp_after"]) and not (r["missed"] or r["crit"] or o["multi"]) \
                 and r["effectiveness"] == "normal":
             r["missed"] = None
@@ -363,7 +375,7 @@ class HitTracker:
             r["missed"] = None              # a status move with no page after it: its result was not read
             r["unknown"].append("missed")
         if self._matchup is None or r["effectiveness"] != "normal" or r["missed"] or r["source"] != "move" \
-                or o["residual"] or not self._hurts(r, o):
+                or residual or not self._hurts(r, o):
             return
         x = _ask(lambda move: self._matchup(move, (mon or {}).get("species_id")), r["move"])
         if x != 1:
@@ -578,7 +590,8 @@ class HitTracker:
                     self._passing[seat] = pid
             self._survived(seat, snap)
             row = _ask(self._move_row, move)
-            if _binding(row, self.wrap):       # two users of one binding move on a side: its damage names neither
+            # two users of one binding move (or Future Sight) on a side: its damage names neither
+            if _binding(row, self.wrap) or _ask(self._effect, move) == "EFFECT_FUTURE_SIGHT":
                 user, key = (m.group(1), seats.get("apos")), (side, move.casefold())
                 self._binders[key] = user if self._binders.get(key, user) == user else (None, None)
             self._begin(snap, s, side=side, attacker=m.group(1), move=move, source="move",
@@ -586,6 +599,20 @@ class HitTracker:
             # Bide targets its user in the table but hits the foe when it unleashes
             if target_of(row) in NO_TARGET and _ask(self._effect, move) != "EFFECT_BIDE":
                 self._open["self_move"] = True
+        elif (m := LANDED_RE.match(s)):
+            # a move used two turns ago hits now, whoever is on the field: its own record, no move of this turn
+            self._close()
+            self._volley = []
+            tside, move = side_of(m.group(1), snap), m.group(2)
+            side = _other(tside) or "unknown"
+            att, apos = self._binders.pop((side, move.casefold()), (None, None))
+            seats = self._seats(snap, m.group(1), tside, True)
+            if "apos" in seats:
+                seats["apos"] = apos
+            self._survived(self._seat_named(snap, m.group(1)), snap)
+            self._begin(snap, s, side=side, attacker=att, move=move, source="move", target=m.group(1), residual=True,
+                        unknown=([] if tside != "unknown" else ["side"]) + ([] if att else ["attacker"]), **seats)
+            self._open["landing"] = True
         elif (r := self._residual(s)):
             po, n0 = self._open, len(self._closed)
             if po and po.get("sap") and SAPPED_RE.match(s):
@@ -638,6 +665,10 @@ class HitTracker:
                 o["hit"]["crit"] = True
             elif eff := _effectiveness(low, self.texts):
                 o["hit"]["effectiveness"] = eff
+            elif DELAY_RE.search(s) and o["hit"]["source"] == "move":
+                o["delayed"] = True
+            elif o.get("landing") and FAILED in low:       # no target there, or vanilla's miss
+                o["hit"]["missed"] = True
             elif self._not_its_miss(o, s, snap):
                 self._lost_miss(s, snap)
                 return
@@ -663,8 +694,7 @@ class HitTracker:
             self._named(o, s, snap)
             o["hit"]["text"] += " " + s
         else:
-            # a page no rule reads (a delayed hit landing, "X took the Future Sight attack!"): the effectiveness that
-            # follows is that hit's, never the last move's
+            # a page no rule reads: the effectiveness that follows is not the last move's
             self._volley = []
             if MISSED_RE.match(s):
                 self._lost_miss(s, snap)
@@ -691,7 +721,7 @@ class HitTracker:
     def _not_its_miss(self, o: dict, s: str, snap: dict) -> bool:
         """Miss page `s` names another user than the open move's, or that user as the target: it is not that move's."""
         h = o["hit"]
-        if not (m := MISSED_RE.match(s)) or o.get("self_move") and "protected itself" in s.lower():
+        if not (m := MISSED_RE.match(s)) or o.get("landing") or o.get("self_move") and "protected itself" in s.lower():
             return False
         if o["residual"] or h["source"] != "move":
             return True                     # poison, confusion... never misses
@@ -891,7 +921,7 @@ class HitTracker:
         if o.get("sap"):
             self._closed.append(self._sap(h, o, o["tside"], _other(o["tside"])))
         move = h["source"] == "move" and not o["residual"]
-        if move and not h["missed"] and h["effectiveness"] != "immune":
+        if move and not h["missed"] and h["effectiveness"] != "immune" and not o.get("delayed"):
             self.memory.hit(h["move"], h["side"], o["tpid"], sure=h["missed"] is False)
         if h["source"] != "self" and o["tside"]:   # a foe the user's Explosion KOs after the user's faint is still its hit
             self._prev[o["tside"]] = h
@@ -990,7 +1020,7 @@ class HitTracker:
         self._fell.add((snap.get(side) or self._snap.get(side) or {}).get("personality"))   # a failed read: the last page's
         ev = {"type": {"foe": "ko", "you": "faint"}.get(side, "faint_unknown"), "hit": hit,
               # a hit with no attacker (a Leech Seed sap) names a side, not who is on that seat now
-              "attacker": snap.get(att) if att in ("you", "foe") and hit["attacker"] is not None else None, "target": snap.get(side),
+              "attacker": still_out(hit, snap.get(att)) if att in ("you", "foe") and hit["attacker"] is not None else None, "target": snap.get(side),
               "turn": self.turn, "personality": (snap.get(side) or {}).get("personality")}
         # attacker is null by design for residual/other causes; side null means the text named no known battler
         ev["unknown"] = [k for k in ("personality", "target") if ev[k] is None] + (

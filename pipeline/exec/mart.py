@@ -232,6 +232,11 @@ class MartMixin:
                     break
         return out
 
+    def _selling(self, ids, s) -> dict[int, int]:
+        """{id: 2 when a clerk of this map sells it, 1 when another Mart does, 0}: which of `ids` a shop means by a name."""
+        here = f"{s.map_group}.{s.map_num}"
+        return {i: 2 if self._clerks(here, i, s) else int(bool(self._sellers(i, s))) for i in ids}
+
     def _shut(self, s) -> dict[tuple[str, int], dict]:
         """{(map, local id): place} of the clerks whose `when` (places.json: the checks every path of their script to the
         shop passes) reads failing now: that shop is not open yet (a story flag or variable). An unread check shuts none."""
@@ -482,7 +487,7 @@ class MartMixin:
     def buy(self, item: str, qty: int = 1, town: str | None = None, confirm: bool = False, on_wild: str = "stop") -> dict:
         goal = {"type": "buy", "item": item, "qty": qty, **({"town": town} if town else {})}
         s = self._state()
-        rec, near = self._find_item(item)
+        rec, near = self._find_item(item, lambda ids: self._selling(ids, s))
         if rec is None:
             return goal_result("failed", goal, "unknown_item", 0, s, f"no item {item!r}" + (f"; did you mean {near}" if near else ""))
         if not self._qty_ok(qty):

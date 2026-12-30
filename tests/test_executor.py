@@ -2256,3 +2256,32 @@ def test_a_boulder_pushed_until_it_meets_a_wall_says_both():
     sim, r = _push(5, [(1, 2)], walls={(4, 2)})
     assert (r["reason"], r["steps"], sim.s.x) == ("blocked", 2, 2)
     assert [p["to"] for p in r["boulders_moved"]] == [[2, 2], [3, 2]] and "(4, 2) behind it is a wall" in r["hint"]
+
+
+# -- a walk stopped on a repel question ---------------------------------------------------------------------------------
+@pytest.mark.parametrize("tool", ["walk_to", "heal_at_center"])
+@pytest.mark.parametrize("text, options, says", [
+    ("REPEL wore off! Use another?", ["YES", "NO"], "a question with 2 options: YES, NO"),
+    ("REPEL wore off! Use another?", None, "a question with 2 options;"),
+    ("", None, "a list is open with no text"),
+])
+def test_a_walk_stopped_on_a_question_says_so_and_answers_nothing(tool, text, options, says):
+    from types import SimpleNamespace as NS
+
+    from tests import test_field
+    sim = Sim(test_field.make_world(test_field.CENTER_WORLD), pos=(0, 4), facing="right", party=(3,))
+    sim.s.map_num, sim.s.objects = 5, [Obj(1, 3, 2, 0, 0, False)]
+
+    def hook(sim, key):
+        sim.step(key)
+        if sim.s.x == 2:
+            sim.s.mode, sim.s.text, sim.s.prompt_open, sim.s.choices, sim.s.options = "dialogue", text, True, 2, options
+        return True
+
+    sim.hook = hook
+    ex = make(sim)
+    ex._nav = lambda: NS(places=test_field.PLACES, triggers={}, map_names={})
+    r = ex.walk_to(3, 4) if tool == "walk_to" else ex.heal_at_center()
+    assert (r["status"], r["reason"]) == ("interrupted", "dialogue"), r
+    assert says in r["hint"] and "nothing was answered: choose(option)" in r["hint"] and "call" in r["hint"], r
+    assert "A" not in sim.presses and "B" not in sim.presses and sim.s.prompt_open

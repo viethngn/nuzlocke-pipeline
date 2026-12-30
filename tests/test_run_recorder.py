@@ -1415,3 +1415,12 @@ def test_a_catch_closed_by_nickname_says_lost_items_only_once_they_can_be_read(t
     assert data["outcome"] == "caught"
     for got in (data, out):
         assert got.get("held_items_lost", "absent") == said
+
+
+def test_a_future_sight_that_lands_has_no_prediction(tmp_path):
+    rec, _ = make(tmp_path, [st()])
+    rec._preview = {"mine": [{"move": "Future Sight", "maxPct": 0.0}], "theirs": []}
+    hit = {"move": "Future Sight", "side": "you", "text": "Wild WURMPLE took the Future Sight attack!"}
+    assert rec._shot_data({}, {"type": "ko", "hit": hit})["prediction"] is None
+    hit["text"] = "HOTWINGS used Future Sight!"
+    assert rec._shot_data({}, {"type": "ko", "hit": hit})["prediction"] == {"move": "Future Sight", "maxPct": 0.0}

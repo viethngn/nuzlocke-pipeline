@@ -299,3 +299,44 @@ def test_team_says_when_its_list_is_in_the_menus_order(ex):
     assert L.team(ex, None, st, Rules(), tables=Tables())["party_note"] == PARTY_GAP      # an incomplete list comes first
     st.party_gap, st.party_order = False, "team"
     assert "party_note" not in L.team(ex, None, st, Rules(), tables=Tables())
+
+
+# -- two items with one name (H&S has two Sitrus Berries) ---------------------------------------------------------
+def _twins():
+    ex = L.Extracted(EXT)
+    for i in (900, 901):
+        ex.items[i] = {"id": i, "name": "Twin Berry", "pocket": "Berries", "price": 20}
+    return ex
+
+
+@pytest.mark.parametrize("have, iid", [
+    ({900: 2}, 900), ({901: 2}, 901),                   # only one carried
+    ({900: 1, 901: 3}, 901), ({900: 2, 901: 2}, 900),   # both: the larger stack, else the lower id
+    ({}, None), (None, None),                           # neither, bag unread: no guess, the ids are listed
+])
+def test_a_name_two_items_share_means_the_one_in_the_bag(have, iid):
+    ex = _twins()
+    for look in (L.item_info, L.find_item):
+        out = look(ex, name="Twin Berry", bag=have)
+        if iid is None:
+            assert "more than one item" in out["error"] and out["did_you_mean"] == ["Twin Berry (900)", "Twin Berry (901)"]
+        else:
+            assert (out["id"], out["in_bag"], out["same_name"]) == (iid, have[iid], [901 if iid == 900 else 900])
+
+
+def test_an_id_asks_for_that_twin_and_a_single_name_has_no_namesake():
+    ex = _twins()
+    for look in (L.item_info, L.find_item):
+        out = look(ex, name="901", bag={900: 4})
+        assert (out["id"], out["in_bag"], out["same_name"]) == (901, 0, [900])
+        out = look(ex, name="Potion", bag={iid(ex, "Potion"): 5})
+        assert out["in_bag"] == 5 and "same_name" not in out
+
+
+def test_bag_counts_and_pick_id_go_by_item_id():
+    from pipeline.state.bag import pick_id
+    rows = lambda *r: [{"id": i, "name": "Twin Berry", "qty": q} for i, q in r]  # noqa: E731
+    assert L.bag_counts({"Berries": rows((900, 1), (901, 2)), "Items": rows((900, 4)), "Key Items": "not_discovered"}) \
+        == {900: 5, 901: 2}
+    assert L.bag_counts({"Items": []}) == {} and L.bag_counts(None) is None
+    assert pick_id([901, 900], {}) == 900 and pick_id([900, 901], {901: 1}) == 901 and pick_id([], {}) is None

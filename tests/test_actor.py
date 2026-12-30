@@ -1114,6 +1114,7 @@ def test_a_bag_a_stray_a_opened_after_a_ball_is_closed_and_the_turn_is_done():
     assert (r["status"], r["reason"]) == ("done", "turn"), r
     assert f.keys() == ["A", "A", "B"] and f.cur == "act" and not f.unexpected
     assert "battle bag" in r["hint"] and "B closed it" in r["hint"] and r["lines"], r
+    assert "the turn is over" in r["hint"] and "no turn lost" in r["hint"], r
 
 
 @pytest.mark.parametrize("after_b", [None, "t1"])
@@ -2045,3 +2046,18 @@ def test_a_dialogue_on_the_field_is_shown_not_an_older_battles_text(action):
     f, a = mk({"walk": {"cb2": "over", "text": old, "gmode": "overworld"}}, start="walk")     # no dialogue: no text either
     r = a.battle_turn(action)
     assert r["reason"] == "not_my_turn" and "advance_dialog" not in r["hint"] and old not in str(r) and f.presses == []
+
+
+def test_a_landing_future_sight_is_no_doubted_crit_and_is_named_as_two_turns_old():
+    f, a = mk(simple_turn())
+    a._shown = {"turn": 1, "you": ("HOTWINGS", 20), "foe": ("Wurmple", 20), "mine": [], "switch_ins": [],
+                "theirs": [{"move": "Tackle", "maxPct": 0.0}]}
+    hit = {"turn": 1, "source": "move", "crit": False, "move": "Tackle", "damage": 9, "side": "foe", "target": "HOTWINGS",
+           "attacker": "Wild Wurmple", "hp_before": 18, "hp_after": 9, "unknown": []}
+    landed = {**hit, "text": "HOTWINGS took the Tackle attack!", "unknown": []}
+    used = {**hit, "text": "Wild Wurmple used Tackle!", "unknown": []}
+    a._doubt_crits([landed, used])
+    assert (landed["crit"], used["crit"]) == (False, None)
+    assert a._unread_line(landed) == "Wild Wurmple's Tackle from two turns ago landed: HOTWINGS lost 9 HP"
+    assert a._unread_line({**landed, "attacker": None}).startswith("a Pokemon's Tackle")
+    assert a._unread_line(used).startswith("Wild Wurmple used Tackle")

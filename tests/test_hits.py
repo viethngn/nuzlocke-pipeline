@@ -689,3 +689,48 @@ def test_a_newcomers_faint_with_its_cause_unread_is_not_the_leavers_hit():
     ev, hits = _newcomer_faints()
     assert ev["hit"]["target"] == "NEW" and ev["hit"]["move"] is None and "cause" in ev["hit"]["unknown"]
     assert (hits[0]["target"], hits[0]["damage"]) == ("OLD", 30)
+
+
+# -- Future Sight / Doom Desire ---------------------------------------------------------------
+LATE_USE = [("Wild WURMPLE used Future Sight!", snap()), ("Wild WURMPLE foresaw\nan attack!", snap())]
+LATE_ROW = {**MOVES, "Future Sight": SimpleNamespace(target=0, secondary=[], power=120)}
+
+
+def late(pages, settled=None):
+    t = HitTracker(lambda: settled, lambda m: "EFFECT_FUTURE_SIGHT" if m == "Future Sight" else "EFFECT_HIT", move_row=LATE_ROW.get)
+    ev = []
+    for text, s in LATE_USE + pages:
+        ev += t.feed(text, s)
+    return ev, t.take_hits()
+
+
+def test_the_use_of_future_sight_is_delayed_with_no_damage():
+    _, (h,) = late([], snap())
+    assert (h["result"], h["damage"], h["missed"], h["unknown"]) == ("delayed", 0, False, [])
+    _, hits = run([("Wild WURMPLE used Future Sight!", snap()), ("But it failed!", snap())], snap(), lambda m: "EFFECT_FUTURE_SIGHT")
+    assert hits[0]["result"] == "failed"
+
+
+def test_a_future_sight_landing_is_its_own_hit_of_the_one_that_used_it():
+    _, hits = late([("Wild WURMPLE used TACKLE!", snap()), ("HOTWINGS took the\nFuture Sight attack!", snap(you_hp=15)),
+                    ("It's super effective!", snap(you_hp=4))], snap(you_hp=4))
+    assert [(h["move"], h["attacker"], h["damage"], h["effectiveness"]) for h in hits] == [
+        ("Future Sight", "Wild WURMPLE", 0, "normal"), ("TACKLE", "Wild WURMPLE", 3, "normal"),
+        ("Future Sight", "Wild WURMPLE", 11, "super")]
+    assert (hits[2]["side"], hits[2]["source"], hits[2]["target"], hits[2]["unknown"]) == ("foe", "move", "HOTWINGS", [])
+    _, (h,) = run([("HOTWINGS took the\nFuture Sight attack!", snap()), ("A critical hit!", snap(you_hp=8))], snap(you_hp=8))
+    assert h["attacker"] is None and h["unknown"] == ["attacker"] and h["crit"] is True      # its use was not seen
+
+
+@pytest.mark.parametrize("page", ["But it failed!", "HOTWINGS avoided the attack!"])
+def test_a_future_sight_landing_that_does_nothing_is_a_miss(page):
+    _, hits = late([("HOTWINGS took the\nFuture Sight attack!", snap()), (page, snap())], snap())
+    assert (hits[-1]["move"], hits[-1]["missed"], hits[-1]["damage"]) == ("Future Sight", True, 0)
+
+
+@pytest.mark.parametrize("out, who", [("WURMPLE", "WURMPLE"), ("ZUBAT", None)])
+def test_a_faint_to_a_future_sight_names_its_user_only_while_it_is_out(out, who):
+    s = snap(you_hp=0, foe=out)
+    ev, hits = late([("HOTWINGS took the\nFuture Sight attack!", snap(foe=out)), ("HOTWINGS fainted!", s)])
+    assert ev[0]["type"] == "faint" and ev[0]["hit"] is hits[-1] and hits[-1]["attacker"] == "Wild WURMPLE"
+    assert (ev[0]["attacker"] or {}).get("nickname") == who

@@ -31,7 +31,7 @@ from pipeline.battle.condition_discovery import (STATUS3_PRIORS, VANILLA_STATUS3
 from pipeline.battle.conditions import MOVE_RE, RESTORE_NOTE, ConditionsTracker, prefix_side, status2_confirmed
 from pipeline.battle.doubles import DoublesMixin
 from pipeline.battle.field import FieldTracker, normalize, weather_from_ram
-from pipeline.battle.hits import (CURE_EFFECTS, FAILED, HURT_RE, NO_TARGET, SPEED_ABILITIES, SPLIT, STATUS_ABILITIES,
+from pipeline.battle.hits import (CURE_EFFECTS, FAILED, HURT_RE, LANDED_RE, NO_TARGET, SPEED_ABILITIES, SPLIT, STATUS_ABILITIES,
                                   STATUS_ITEMS, STATUS_PAGE, HitTracker, status_result, wrap_id)
 from pipeline.battle.hits_doubles import FieldHitTracker, snap_row
 from pipeline.battle.learn import LearnMixin, learn_discovered
@@ -43,8 +43,8 @@ from pipeline.battle.preview import (battle_preview, compact_turn, evolution_pac
                                      switch_held, trainer_items, upper_pct, wild_run)
 from pipeline.battle.screen import STABLE_FRAMES, Screen, flat, prompt_kind, read_screen, stable_overworld
 from pipeline.battle.seats import POSITIONS, battle_format, seat, you_battlers
-from pipeline.state.reader import (BATTLE_FLAG, SCREEN_NOTES, battle_flag_on, battle_menu_open, party_menu_kind,
-                                   number_team, team_order)
+from pipeline.state.reader import (ABILITY_SETTING, BATTLE_FLAG, SCREEN_NOTES, battle_flag_on, battle_menu_open, party_menu_kind,
+                                   number_team, set_abilities, team_order)
 from pipeline.battle.state import NATURES, TURN_COUNTER, read_battle, read_turn_counter
 from pipeline.battle.switch import SwitchMixin
 from pipeline.battle.texts import FAINTED, FALLBACK, KEYS, LOST, MOVE_REFUSALS, PLAYER_FLED, WON, load_texts
@@ -396,8 +396,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         cnt, party = require(self.profile, "gPlayerPartyCount"), require(self.profile, "gPlayerParty")
         gmain, flag = require(self.profile, "gMain"), self.profile.symbols.get(BATTLE_FLAG)
         reads = [(cnt.addr, 1), (party.addr, 6 * PARTY_MON_SIZE), (gmain.addr, 8)] + ([(flag.addr, 1)] if flag else [])
-        btype = self.profile.symbols.get("gBattleTypeFlags")
-        res = self.client.read_many(reads + ([(btype.addr, 4)] if btype else []))
+        abil, btype = (self.profile.symbols.get(k) for k in (ABILITY_SETTING, "gBattleTypeFlags"))
+        res = self.client.read_many(reads + ([(abil.addr, 1)] if abil else []) + ([(btype.addr, 4)] if btype else []))
         n, raw = res[0], res[1]
         cb2, bflag = struct.unpack_from("<I", res[2], 4)[0], res[3][0] if flag else None
         # beside a partner empty slots are normal (fewer than three of ours) and the count stops at the first one; the
@@ -416,6 +416,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
             if isinstance(m, Mon):
                 m.slot = i
             out.append(m if isinstance(m, Mon) else None)
+        if abil:
+            set_abilities(self.profile, res[len(reads)][0], out)
         if menu_order:
             return out
         team = team_order(out, battle_menu_open(self.profile, cb2, bflag), battle_flag_on(self.profile, bflag))
@@ -1712,7 +1714,9 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
                     + (f"; the preview said: {row['why']}" if row.get("works") is False and row.get("why") else ""))
             return f"{h['attacker']} used {h['move']}" \
                 + (" (its PP went down)" if h.get("move_source") else "") + ": " + said
-        return (f"{h['attacker']} used {h['move']}" + ("" if h["text"] else " (page not read; its PP went down)") + ": "
+        what = f"{h['attacker'] or 'a Pokemon'}'s {h['move']} from two turns ago landed" if LANDED_RE.match(h["text"]) else \
+            f"{h['attacker']} used {h['move']}"
+        return (what + ("" if h["text"] else " (page not read; its PP went down)") + ": "
                 + (f"{h['target']} lost {h['damage']} HP" if h["damage"] else
                    f"{h['target']} lost no HP and no page said why (a miss, a block or no effect)" if same
                    else "its result was not read"))
@@ -1724,7 +1728,8 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         for h in hits:
             if not p or h["turn"] != p["turn"] or h["source"] != "move" or h["crit"] is not False \
                     or not h["move"] or (h["damage"] or 0) <= 0 or h["side"] not in ("you", "foe") \
-                    or HURT_RE.match(h["text"]):       # a binding move's damage each turn: no hit, never a crit
+                    or HURT_RE.match(h["text"]) or LANDED_RE.match(h["text"]):
+                # a binding move's damage each turn: no hit, never a crit; a Future Sight landing: no row of this turn's
                 continue
             target = str(h["target"]).casefold()
             if h["side"] == "you":
@@ -2041,8 +2046,9 @@ class BattleActor(LearnMixin, CatchMixin, SwitchMixin, ItemMixin, DoublesMixin):
         if scr.mode == "bag" and call.text_after_move and self._sub_menu(scr) == "bag":
             # the turn played and a stray A on the next BAG (the cursor stays there after a ball) opened it
             back = self._to_action_menu(call, scr)
-            return self._turn_done(call, back, "after the turn's text an A opened the battle bag; B closed it (nothing "
-                                               "was used)") if back is not None else self._back_failed(call)
+            return self._turn_done(call, back, "the turn is over and your next action can be chosen. The A that "
+                                               "paged its last text also opened the battle bag; B closed it (no item used, "
+                                               "no turn lost)") if back is not None else self._back_failed(call)
         if scr.mode == "naming_screen":    # the expected result of yes to "Give a nickname?"
             self.naming_open = True
             return self._res(call, "interrupted", "naming_keyboard", self._basic(None, scr),

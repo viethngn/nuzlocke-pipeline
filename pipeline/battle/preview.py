@@ -20,11 +20,12 @@ from types import SimpleNamespace
 from pipeline.battle.condition_rules import (choice_lock, end_of_turn, field_overlay, hazard_entry, move_block, move_lock,
                                              overlay, warnings)
 from pipeline.battle.conditions import SIDES, conditions_from_state, status2_confirmed
+from pipeline.battle.field import normalize
 from pipeline.battle.hits import SELF_EFFECTS
 from pipeline.battle.mechanics import (BADGE_BOOST_SAFE_SIDE, BADGES_UNREAD, FIRST_TURN_ONLY, FOE_WORST_RAISE, MOVE_EFFECT_NAMES,
                                        SPEED_BOOST_UNREAD, _ab, _item, act_chance, breaks_abilities, crit_chance, effect_names, effective_speed, first_chance,
                                        flinch_chance, hidden_reach, hit_chance, last_resort, misses_hidden, move_priority,
-                                       crit_ratio, ghost_curse, norm_move, priority_blocked, raised, rules_for, run_odds, setup_stages,
+                                       crit_ratio, ghost_curse, norm_move, priority_blocked, raised, roost_types, rules_for, run_odds, setup_stages,
                                        secondary_summary, speed_rules, status_move_check, switch_trap, target_of, turn_order)
 from pipeline.battle.orders import LOCKED
 from pipeline.battle.power_rules import CALC_SELF_DOUBLES, CALLS_A_MOVE, POWER_RANGE, chain_power, shown_power
@@ -773,7 +774,7 @@ def upper_pct(r: dict, key: str, default: float = 0) -> float:
 def _kills(r: dict, key: str, hp: int, max_hp: int) -> bool:
     """% of max HP rounded to 0.1: within half an HP of the current HP is a KO. A bound for an unmodelled ability
     counts."""
-    return "blocked" not in r and "survives_at_1" not in r and upper_pct(r, key) * max_hp / 100 >= hp - 0.5
+    return not r.keys() & {"blocked", "fails", "survives_at_1"} and upper_pct(r, key) * max_hp / 100 >= hp - 0.5
 
 
 def _first_turn(cond, side: str, mon, singles: bool) -> bool:
@@ -808,12 +809,60 @@ def landing_line(move: str, rows: list, mvs: list, foe, me, label: str, fld: dic
     return line
 
 
+DELAYED = "EFFECT_FUTURE_SIGHT"       # Doom Desire has it too
+DELAYED_LINE = " lands at the end of "
+
+
+def delay(row: dict, target, gen: int) -> dict:
+    """A Future Sight / Doom Desire row: its numbers go to `delayed`, this turn it does 0. The counter is set to 3 and hits at
+    the end of the second turn after its use, on whoever is there (hns src/battle_script_commands.c:9588,
+    src/battle_end_turn.c:226); Gen 3 fixes the damage at use and never crits (vanilla Cmd_trysetfutureattack)."""
+    if not row.keys() & {"maxPct", "error"}:
+        return row
+    late = {k: row.pop(k) for k in ("minPct", "maxPct", "critMaxPct", *_UPPER.values(), "error") if k in row}
+    if gen == 3:
+        late = {k: v for k, v in late.items() if not k.startswith("crit")}
+    if ko := _ohko({k: upper_pct(late, k) for k in ("minPct", "maxPct", "critMaxPct") if k in late}, target):
+        late["ko"] = ko
+    for k in ("kills_on_rolls", "expected_pct"):
+        row.pop(k, None)
+    row.update(minPct=0.0, maxPct=0.0, critMaxPct=0.0, expected_pct=0.0, ko=None, delayed=late,
+               why="no damage this turn: it lands at the end of the second turn after this one, on whoever is in the target's "
+                   "place then; `delayed` is its damage " + ("on the current target, fixed when it is used" if gen == 3 else
+                                                             "if that is the current target, as things stand now"))
+    return row
+
+
+def pending_hit(e, rows: list, foe, me, label: str, gen: int) -> tuple[dict, str]:
+    """(`delayed_hit`, its warning) of the foe's Future Sight / Doom Desire on its way to our side (`e`, its conditions
+    entry). Its numbers only while its user is out: a user that left hits by its raw stats alone (hns src/battle_util.c:7905)."""
+    r = next((r for r in rows if "delayed" in r and _id(r["move"]) == _id(e.move or "")), None)
+    here = e.by is not None and e.by == normalize(getattr(foe, "nickname", "") or foe.name)
+    why = "it was fixed when the move was used" if gen == 3 else "its user is not on the field" if not here else \
+        "the move is not read" if r is None else r["delayed"].get("error")
+    out = {"move": r["move"] if r else e.move, "by": e.by, "turns": e.turns}
+    line = f"the foe's {out['move'] or 'delayed move'}{DELAYED_LINE}" \
+           f"{ {1: 'this turn', 2: 'the next turn'}.get(e.turns, 'the turn after next')}, after the moves, on whichever of yours is out then: "
+    if why:
+        out.update(damage="unknown", why=why)
+        return out, f"{line}damage unknown ({why}): not known to be safe"
+    late = r["delayed"]
+    out.update({k: v for k, v in late.items() if k != "ko"})
+    line += f"{late['minPct']}-{upper_pct(late, 'maxPct')}% of {label}'s max HP, up to {upper_pct(late, 'critMaxPct')}% " \
+            "with a critical hit"
+    if ko := late.get("ko"):
+        line += f" ({ko} at {me.hp}/{me.max_hp} HP)"
+    return out, line
+
+
 def move_fails(user, mv: dict, target, fld: dict, rules: dict, cond, side: str, singles: bool) -> str | None:
     """Why `user`'s move fails now: `priority_blocked`, or a first-turn-only move (Fake Out) past its user's first
-    turn out. The pick of the assumed move and `priority_facts` both read it from the row's `fails`."""
+    turn out, or a Future Sight while one is on its way. The pick of the assumed move and `priority_facts` both read it from the row's `fails`."""
     why = priority_blocked(user, mv, target, fld, rules)
     if why is None and norm_move(mv)["effect"] == FIRST_TURN_ONLY and not _first_turn(cond, side, user, singles):
         why = "it works only on its user's first turn out"
+    if why is None and norm_move(mv)["effect"] == DELAYED and "future_sight" in cond.side["foe" if side == "you" else "you"]:
+        why = "one is already on its way to that side"
     return why
 
 
@@ -1156,6 +1205,8 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 if upper_pct(alt, key) > upper_pct(row, key):
                     row[bound] = upper_pct(alt, key)
                     row.pop("kills_on_rolls", None)     # the plain hit's rolls
+        if row["_mv"].get("effect_name") == DELAYED:
+            delay(row, mons[other[side]], rules.get("gen", 9))
         return row
 
     def side_ctx(side: str) -> tuple[dict, dict]:
@@ -1176,7 +1227,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         rows["foe"].append({**move_row("foe", raw, *side_ctx("foe"), mons), "struggle": True})
     unreached = [r["move"] for r in rows["foe"] if not hidden_reach(r["_mv"], hidden["you"])] if hidden["you"] else []
 
-    setup_warns: list[str] = []
+    setups: list[tuple[str, dict, list]] = []     # (the foe's setup move, {key: its moves that KO after it}, unknown moves)
     me_name = getattr(state.player, "nickname", "") or state.player.name
 
     def who_first(a, b, f: dict, rules: dict = rules) -> str:
@@ -1208,21 +1259,29 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             out["unknown"] = unknown        # damage not modelled: the best below may not be the foe's strongest
         # a row with numbers counts even with an error (one suppressed-weather run failed): it is still unknown below
         # a bound (Counter and kin: at most what it could return) is not a hit the setup move raises
-        known = sorted((r for r in rs if "maxPct" in r and not r.get("bound")), reverse=True,
+        known = sorted((r for r in rs if "maxPct" in r and not r.keys() & {"bound", "delayed"}), reverse=True,
                        key=lambda r: (upper_pct(r, "maxPct"), upper_pct(r, "critMaxPct")))
         if known:
             out["best"] = {k: known[0][k] for k in ("move", "maxPct", "critMaxPct", "could_be_up_to",
                                                     "crit_could_be_up_to", "bound", "grows_to") if k in known[0]}
         for r in known:
             floor_ko(r, r["_mv"], up, me)
-        for key, tail in (("maxPct", ""), ("critMaxPct", " with a critical hit")):
-            if k := next((r for r in known if _kills(r, key, me.hp, me.max_hp)), None):
-                setup_warns.append(f"after {setup}{SETUP_LINE}the foe's {k['move']} can KO {me_name}{tail}")
-                return out
-        if dark := [r["move"] for r in rs if "error" in r] + out.get("unknown", []):   # unknown is never safe
-            setup_warns.append(f"after {setup}{SETUP_LINE}the damage of the foe's {', '.join(dark)} against "
-                               f"{me_name} is unknown: not known to be safe")
+        setups.append((setup, {key: [r["move"] for r in known if _kills(r, key, me.hp, me.max_hp)] for key in _UPPER},
+                       [r["move"] for r in rs if "error" in r] + out.get("unknown", [])))
         return out
+
+    def setup_line(setup: str, kos: dict, dark: list, told: list[str]) -> str | None:
+        """The warning of one `setups` entry: a KO that `told` (the warnings without it) does not name, best one the
+        setup move adds; its unknown damage when nothing can KO."""
+        for key, tail in (("maxPct", ""), ("critMaxPct", " with a critical hit")):
+            if new := [m for m in kos[key] if not ko_told(told, m, key)]:
+                had = {r["move"] for r in rows["foe"] if _kills(r, key, me.hp, me.max_hp)}
+                move = next((m for m in new if told and m not in had), new[0])
+                return f"after {setup}{SETUP_LINE}the foe's {move} can KO {me_name}{tail}"
+        if dark and not any(kos.values()):       # unknown is never safe
+            return f"after {setup}{SETUP_LINE}the damage of the foe's {', '.join(dark)} against {me_name} is unknown: " \
+                   "not known to be safe"
+        return None
 
     for slot, row in enumerate(rows["foe"]):
         if "blocked" not in row and (eff := row["_mv"].get("effect_name")) in {*setup_stages(rules.get("gen", 9), foe.types), *FOE_WORST_RAISE}:
@@ -1292,6 +1351,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             f"{out['minPct']}-{top}% of its max HP"
         move_warns.append(f"if {labels['you']}{SWITCH_OUT}{row['move']} can hit it at double power "
                           f"before it leaves: {dmg}{tail}")
+    roosts: list[tuple[str, dict]] = []     # (side, row) of a Roost that takes its user's Flying type
     bound_warns: list[str] = []      # a foe hit the plain numbers say cannot KO us, its unmodelled ability's bound can
     bare = min(reversed(flds), key=lambda f: bool(f["weather"]) + bool(f["terrain"]))
     covered = max(flds, key=lambda f: bool(f["weather"]) + bool(f["terrain"]))
@@ -1357,7 +1417,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 top = row.get("critMaxPct", row.get("maxPct"))
                 lowered = row.get("weather_uncertain") or (unread_boost and "could_be_up_to" in row) or specs["you"].get("_lowered") or (
                     _ab(user) == "rivalry" and not (specs["you"].get("gender") and specs["foe"].get("gender")))
-                dealt = 0 if "fails" in row and top == 0 else target.hp if top is None or row.get("ability_unmodelled") or lowered else \
+                dealt = 0 if row.keys() & {"fails", "delayed"} and top == 0 else target.hp if top is None or row.get("ability_unmodelled") or lowered else \
                     min(math.ceil(round(top * target.max_hp / 100, 6)), target.hp)
                 cats = ("physical", "special") if mv.get("effect_name") in _EITHER_CATEGORY else (cat,)
                 back = [(norm_move(m)["name"], _RETURNS[e][1]) for m, r in zip(mvs["foe"], rows["foe"])
@@ -1395,6 +1455,9 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                                           ally=allies.get(side), others=bystanders) for f in flds]   # a foe's works if it works in either, ours only if in both
                 chk = next((c for c in chks if bool(c["works"]) == (side == "foe")), chks[0])
                 row["works"], row["why"] = chk["works"], chk["why"]
+                if mv.get("effect_name") == "EFFECT_ROOST" and chk["works"] is True and "Flying" in user.types \
+                        and ends[-1] > 0 and not row.keys() & {"blocked", "fails"}:
+                    roosts.append((side, row))
                 if side == "foe" and ghost_curse(mv.get("effect_name"), user.types) and chk["works"] is True \
                         and _ab(target) != "magicguard" and not row.keys() & {"blocked", "fails"}:
                     move_warns.append(f"the foe's {row['move']} (used by a Ghost) would cost {labels['you']} 1/4 of its max "
@@ -1406,6 +1469,25 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                                     user_first=moves_first, target_side=other[side])
             if eff:
                 row["effects"] = eff
+    for side, row in roosts:      # the other side's moves that come after it, where its types or HP then change them
+        o, user = other[side], mons[side]
+        up = replace(user, types=roost_types(user.types), hp=min(user.max_hp, user.hp + max(1, user.max_hp // 2)))
+        sp, cfield = side_ctx(o)
+        sp = {**sp, side: {**sp[side], "curHP": up.hp, "overrides": {**sp[side]["overrides"], "types": up.types}}}
+        after = []
+        for raw, mv, now in zip(mons[o].moves, mvs[o], rows[o]):
+            if now.keys() & {"blocked", "fails", "status"}:
+                continue
+            r = move_row(o, raw, sp, cfield, {**mons, side: up})
+            if any(r.get(k) != now.get(k) for k in _SWITCH_KEYS):
+                floor_ko(r, mv, mons[o], up)
+                after.append({k: r[k] for k in ("move", "ko", *_SWITCH_KEYS) if k in r})
+        if after:
+            row["hits_after"] = after
+        if side == "you" and (hit := next(((r, t) for key, t in (("maxPct", ""), ("critMaxPct", " with a critical hit"))
+                                           for r in after if _kills(r, key, up.hp, up.max_hp)), None)):
+            move_warns.append(f"after {labels['you']}'s {row['move']}, not Flying until the turn ends, the foe's {hit[0]['move']} "
+                              f"can KO it at {up.hp}/{up.max_hp} HP{hit[1]}")
     prio = priority_facts(mons, rows, mvs, mv_of, labels, sfld, rules, can)
 
     # ours: the lower HP after (weather damage happens, its heal does not); the foe's: the higher
@@ -1441,6 +1523,19 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         out["lock"] = my_lock
     # doubles warns a bound KO per foe itself (switch_warning reads the bound), so only singles adds it here
     out["warnings"] += self_ko_warnings(rows["you"], me, foe, labels["you"], rules)
+    # doubles warns a one-hit KO per foe itself; a hidden foe can only land (landing_line); a KO by an unmodelled ability's
+    # bound alone is bound_warns'
+    plain = [{k: v for k, v in r.items() if k not in _UPPER.values()} if "ability_unmodelled" in r else r for r in rows["foe"]]
+    told = [w for w in prio["warnings"] if GOES_FIRST_KO in w]
+    if game_type == "Singles" and me.hp > 0 and not cond.has("foe", "semi_invulnerable") \
+            and (line := one_hit_ko_line(plain, labels["you"], me.hp, me.max_hp, told)):
+        out["warnings"].append(line)
+        told.append(line)
+    # without a bench (matchup, a doubles pair) the caller drops the plain line, so every setup line stays
+    setup_warns = [w for s in setups if (w := setup_line(*s, told if bench is not None else []))]
+    if e := cond.side["you"].get("future_sight"):
+        out["delayed_hit"], line = pending_hit(e, rows["foe"], foe, me, labels["you"], rules.get("gen", 9))
+        out["warnings"].append(line)
     out["warnings"] += prio["warnings"] + setup_warns + move_warns + (bound_warns if game_type == "Singles" else [])
     if suppressed:
         out["warnings"].append(f"{fld['weather']} is up but its effects may be off (Cloud Nine / Air Lock): the "
@@ -1595,12 +1690,12 @@ def switch_ins(state, tables, calc, bench, rules, cond) -> list[dict]:
                 out.append(row)
                 continue
             p = battle_preview(replace(state, player=mon, conditions=cond), tables, calc, rules=rules,
-                               player_evs=m.evs)
+                               player_evs=m.evs, bench=[])
             row["theirs"] = p["theirs"]
             for r in row["theirs"]:       # about its leaving later, not about this switch
                 r.pop("if_you_switch", None)
-            warning = "; ".join([w for w in [switch_warning(p["theirs"], name, mon.hp, m.max_hp)] if w]
-                                + [w for w in p["warnings"] if GOES_FIRST_KO in w or SETUP_LINE in w])
+            warning = "; ".join([w for w in [switch_warning(p["theirs"], name, mon.hp, m.max_hp, p["warnings"])] if w]
+                                + [w for w in p["warnings"] if GOES_FIRST_KO in w or SETUP_LINE in w or DELAYED_LINE in w])
             if warning:
                 row["warning"] = warning
         except Exception as e:  # noqa: BLE001 - one odd party Pokemon must not hide the rest
@@ -1613,7 +1708,7 @@ PREDICTION_KEYS = ("move", "maxPct", "critMaxPct", "ko", "could_be_up_to", "crit
                    "damage", "grows_to", "x2_if_you_move_first", "fullPct", "fullPct_x2_if_you_move_first",
                    "goes_first", "no_effect", "blocked", "fails", "may_fail", "if_you_switch")
 # what a compact row also keeps: a danger or an unknown (never shows less danger than the full row)
-DANGER_KEYS = ("ability_unmodelled", "item_unmodelled", "kills_on_rolls", "weather_uncertain", "why", "error", "status", "works",
+DANGER_KEYS = ("delayed", "ability_unmodelled", "item_unmodelled", "kills_on_rolls", "weather_uncertain", "why", "error", "status", "works",
                "fallback")
 _COMPACT_ROW = ("slot", "name", "hp", "entry", "warning")
 _SELF_EFFECT = re.compile(r"\S+ self ")       # "100% self Sp. Atk -2": an effect on the foe itself
@@ -1689,30 +1784,41 @@ def compact_turn(summary: dict) -> dict:
     return summary
 
 
-def switch_warning(theirs: list[dict], name: str, hp: int, max_hp: int) -> str | None:
+def switch_warning(theirs: list[dict], name: str, hp: int, max_hp: int, told: list = ()) -> str | None:
     """A switch_ins `warning`: a one-hit or crit KO first, then any foe move whose damage is unknown (a calc
     error, `damage: "unknown"`, no numbers), or unread foe moves. Unknown is never safe; blocked, status and
     no_effect rows are known."""
     if not theirs:
         return f"the foe's moves are unread: nothing is known about what it can do to {name}"
 
+    return "; ".join(filter(None, (one_hit_ko_line(theirs, name, hp, max_hp, told), unknown_damage_line(theirs, name)))) or None
+
+
+CRIT_KO, ONE_HIT = "a critical hit from the foe's ", " in one hit at "
+
+
+def ko_told(lines: list, move: str, key: str) -> bool:
+    """One of `lines` (one_hit_ko_line's, priority_facts') says the foe's `move` can KO: for `key` maxPct without a crit."""
+    return any((f"'s {move} can KO " in w or f"'s {move} (priority " in w and GOES_FIRST_KO in w)
+               and (key == "critMaxPct" or not (w.startswith(CRIT_KO) or "with a critical hit" in w)) for w in lines)
+
+
+def one_hit_ko_line(theirs: list[dict], name: str, hp: int, max_hp: int, told: list = ()) -> str | None:
+    """The first foe move that can KO `name` in one hit, else the first that can with a critical hit, else None. A move
+    whose priority warning in `told` says so is left out, but for a bound, which that warning does not name."""
+    first = [w for w in told if GOES_FIRST_KO in w]
+    theirs = [r for r in theirs if "could_be_up_to" in r or not ko_told(first, r["move"], "critMaxPct")]
     def kills(r, key):
         return _kills(r, key, hp, max_hp)
     ko = next((r for r in theirs if kills(r, "maxPct")), None)
     crit = next((r["move"] for r in theirs if kills(r, "critMaxPct")), None)
-    parts = []
     if ko:
         most = (f" (at most {ko['maxPct']}% of its max HP: {ko['why']})" if ko.get("bound") else
                 f" (up to {ko['could_be_up_to']}%: its ability {ko['ability_unmodelled']} is not modelled)"
                 if "could_be_up_to" in ko and "ability_unmodelled" in ko else
                 f" (up to {ko['could_be_up_to']}%: an unread damage modifier)" if "could_be_up_to" in ko else "")
-        parts.append(f"the foe's {ko['move']} can KO {name} in one hit at {hp}/{max_hp} HP{most}")
-    elif crit:
-        parts.append(f"a critical hit from the foe's {crit} can KO {name} at {hp}/{max_hp} HP")
-    unknown = unknown_damage_line(theirs, name)
-    if unknown:
-        parts.append(unknown)
-    return "; ".join(parts) or None
+        return f"the foe's {ko['move']} can KO {name}{ONE_HIT}{hp}/{max_hp} HP{most}"
+    return f"{CRIT_KO}{crit} can KO {name} at {hp}/{max_hp} HP" if crit else None
 
 
 def unknown_damage_line(theirs: list[dict], name: str) -> str | None:

@@ -328,7 +328,7 @@ def test_self_targeting_move_ignores_the_targets_blockers():
     rec = dict(mv("Recover", "Normal", "Status", effect="EFFECT_RESTORE_HP"), target=16)
     for foe in (mon(substitute=True), mon(ability="Magic Bounce"), mon(ability="Good as Gold"),
                 mon(types=("Dark",))):
-        assert status_move_check(mon(ability="Prankster"), foe, rec, KNOWN, R9)["works"] == "unknown"
+        assert status_move_check(mon(ability="Prankster", hp=40), foe, rec, KNOWN, R9)["works"] is True
 
 
 @pytest.mark.parametrize("user,target,move,field,word", [
@@ -806,3 +806,50 @@ def test_neutralizing_gas_frees_from_ability_traps_only(holder, trap):
     if holder == "me":
         me.volatile = {"gastro_acid": True}
         assert trap in switch_trap(me, foes, R9)["switch_blocked"]
+
+
+def _heal(effect, field=None, hp=40, target=None, **kw):
+    move = dict(mv("Heal", "Normal", "Status", effect=effect), target=16)
+    return status_move_check(mon(hp=hp, **kw), target or mon(), move, {**KNOWN, **(field or {})}, R9)
+
+
+SUN_HEALS = ("EFFECT_MOONLIGHT", "EFFECT_SYNTHESIS", "EFFECT_MORNING_SUN")
+
+
+@pytest.mark.parametrize("effect, field, healed", [
+    *[(e, {"weather": w}, 50) for e in ("EFFECT_RESTORE_HP", "EFFECT_SOFTBOILED", "EFFECT_ROOST") for w in (None, "Sun", "Rain")],
+    *[(e, {"weather": w}, n) for e in SUN_HEALS for w, n in ((None, 50), ("Sun", 66), ("Rain", 25), ("Sandstorm", 25), ("Hail", 25))],
+    *[("EFFECT_SHORE_UP", {"weather": w}, n) for w, n in ((None, 50), ("Sandstorm", 66), ("Sun", 50), ("Rain", 50))],
+    ("EFFECT_MOONLIGHT", {"weather": "Rain", "weather_suppressed": True}, 50),
+    ("EFFECT_SHORE_UP", {"weather": "Sandstorm", "weather_suppressed": True}, 50)])
+def test_a_healing_move_says_the_hp_it_gives_in_this_weather(effect, field, healed):
+    r = _heal(effect, field, hp=20)
+    assert r["works"] is True and f"heals {healed} HP" in r["why"] and f"20 -> {20 + healed} HP" in r["why"], r
+
+
+@pytest.mark.parametrize("effect", ["EFFECT_RESTORE_HP", "EFFECT_SOFTBOILED", "EFFECT_ROOST", "EFFECT_SHORE_UP",
+                                    "EFFECT_SWALLOW", *SUN_HEALS])
+def test_a_healing_move_fails_at_full_hp(effect):
+    r = _heal(effect, hp=100)
+    assert r["works"] is False and "fails at full HP" in r["why"], r
+
+
+def test_a_healing_move_stops_at_max_hp_and_says_when_the_weather_is_unread():
+    assert "90 -> 100 HP" in _heal("EFFECT_RESTORE_HP", hp=90)["why"]
+    assert "weather not read" in _heal("EFFECT_SYNTHESIS", {"known": False})["why"]
+    assert "weather not read" not in _heal("EFFECT_RESTORE_HP", {"known": False})["why"]
+    assert "heals 50 HP" in _heal("EFFECT_SYNTHESIS", {"weather": "Rain"}, item="Utility Umbrella")["why"]
+
+
+def test_roost_names_the_types_left_and_the_ground():
+    assert "it is Water, not Flying, and on the ground" in _heal("EFFECT_ROOST", types=("Water", "Flying"))["why"]
+    assert "it is Normal, not Flying" in _heal("EFFECT_ROOST", types=("Flying",))["why"]
+    floats = _heal("EFFECT_ROOST", types=("Ghost", "Flying"), ability="Levitate")["why"]
+    assert "it is Ghost, not Flying" in floats and "on the ground" not in floats
+    assert "Flying" not in _heal("EFFECT_ROOST", types=("Water",))["why"]
+    assert "Flying" not in _heal("EFFECT_RESTORE_HP", types=("Flying",))["why"]
+
+
+@pytest.mark.parametrize("effect", ["EFFECT_SWALLOW", "EFFECT_WISH", "EFFECT_HEAL_PULSE", "EFFECT_LIFE_DEW"])
+def test_a_healing_move_with_an_unread_part_stays_unknown(effect):
+    assert _heal(effect)["works"] == "unknown"

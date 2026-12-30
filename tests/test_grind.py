@@ -1036,3 +1036,28 @@ def test_the_lead_the_game_boxed_stops_grind_and_its_move_slot_is_never_used_by_
     g = OwnMode([mon(1, level=9, exp=729), mon(2, level=30)], gain=10)
     g.falls = 1
     assert g.grind(move=2, target_level=12, cap=40)["reason"] == "fainted_member"
+
+
+def test_a_repel_that_blocks_every_wild_pokemon_ends_grind_with_find_encounters_words():
+    g = Sim([mon(1)])
+    g.find_encounter = lambda *a, **k: {"status": "failed", "reason": "repel_blocks", "steps": 0,
+                                        "hint": "a repel is active for 50 more steps"}
+    r = g.grind(move=2, cap=15)
+    assert (r["status"], r["reason"], r["find_encounter"], r["battles"]) == ("failed", "repel_blocks", "repel_blocks", 0)
+    assert r["hint"] == "a repel is active for 50 more steps" and "battle_turn" not in g.names()
+
+
+def test_a_future_sight_that_lands_this_turn_counts_as_a_loss():
+    from pipeline.exec.grind import danger_hint, one_shot
+    m = mon(1, hp=20, mx=40)
+    late = lambda **kw: {"theirs": [{"move": "Tackle", "maxPct": 20.0, "critMaxPct": 30.0}], "mine": [],  # noqa: E731
+                         "delayed_hit": {"move": "Future Sight", "turns": 1, **kw}}
+    assert not one_shot(late(maxPct=10.0, critMaxPct=15.0), m)                   # 12 + 6 of 20
+    both = late(maxPct=15.0, critMaxPct=20.0)                                     # 12 + 8
+    assert one_shot(both, m) and "Tackle can KO M1" in danger_hint(both, m, None)
+    assert "with the foe's Future Sight that lands this turn" in danger_hint(both, m, None)
+    alone = late(maxPct=50.0)
+    assert one_shot(alone, m) and "the foe's Future Sight that lands this turn alone can KO M1" in danger_hint(alone, m, None)
+    dark = late(damage="unknown", why="x")
+    assert one_shot(dark, m) and "cannot tell the damage of the foe's Future Sight" in danger_hint(dark, m, None)
+    assert not one_shot(late(damage="unknown", turns=2), m) and not one_shot(late(maxPct=90.0, turns=2), m)

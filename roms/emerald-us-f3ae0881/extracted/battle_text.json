@@ -194,6 +194,8 @@
   "conditions.sticky_web.blew away sticky web!": false,
   "conditions.stealth_rock.blew away stealth rock!": false,
   "conditions.steelsurge.blew away sharp steel!": false,
+  "conditions.future_sight.foresaw an attack!": true,
+  "conditions.future_sight.as its destiny!": true,
   "conditions.lucky_chant.from critical hits!": false,
   "conditions.lucky_chant.lucky chant wore off!": false,
   "conditions.rainbow.a rainbow appeared in the sky": false,

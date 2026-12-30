@@ -1258,3 +1258,25 @@ def test_find_item_names_a_badge_count_mart_once_and_only_for_items_every_table_
     assert {i: len(find_item(ex, name=f"Item{i}")["shops"]) for i in ex.items} == {
         i: 0 if i in (2, 11) else 1 for i in range(1, 12)}
     assert {i: find_item(ex, name=f"Item{i}")["shops"][0].get("badges_needed") for i in (1, 3, 10)} == {1: None, 3: 1, 10: 8}
+
+
+# -- two items with one name: a shop means the one it sells -------------------------------------------------------
+def test_buy_takes_the_twin_this_clerk_sells_not_the_one_in_the_bag(monkeypatch):
+    monkeypatch.setitem(ITEMS, 11, {**ITEMS[28], "id": 11})
+    g = MartGame(money=1000, bag={0: {11: 5}})          # carried, sold by another Mart only
+    ex = make_exec(g)
+    ex._clerks = lambda key, iid, s=None: [NS()] if iid == 28 else []
+    ex._sellers = lambda iid, s: {"1.2"} if iid == 11 else set()
+    assert ex._selling([11, 28], g.state()) == {11: 1, 28: 2}
+    r = ex.buy("Potion", 1)
+    assert (r["status"], r["mart_event"]["item_id"]) == ("done", 28), r
+    ex._clerks, ex._sellers = lambda key, iid, s=None: [], lambda iid, s: set()
+    assert ex._selling([11, 28], g.state()) == {11: 0, 28: 0}
+
+
+@pytest.mark.parametrize("carried", [28, 1028])
+def test_sell_takes_the_carried_twin(monkeypatch, carried):
+    monkeypatch.setitem(ITEMS, 1028, {**ITEMS[28], "id": 1028})
+    g = MartGame(money=1000, bag={0: {carried: 2}}, lst=LIST_IDS)
+    r = make_exec(g).sell("Potion", 1)
+    assert (r["status"], r["mart_event"]["item_id"]) == ("done", carried), r

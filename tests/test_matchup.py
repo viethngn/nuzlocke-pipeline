@@ -297,3 +297,10 @@ def test_matchup_says_the_evs_only_when_given():
     off, zero = row(), row((0, "badges owned: 0"))
     assert "evs" not in off and row(None) == off
     assert zero.pop("evs").startswith("0 in HP") and zero == off      # an EV of 0: said, the same numbers
+
+
+def test_a_plain_one_hit_ko_is_foe_bests_own_numbers_not_a_warning():
+    for move in ("Vital Throw", "Tackle"):            # 140% of max HP; 80%, 120% with a critical hit
+        out = boss_matchup({"team": [foe("Makuhita", [move], ability="Thick Fat")]}, [member(51, "Tern", [12])], Tables(),
+                           FakeCalc(), R9)[0]
+        assert out["vs"][0]["foe_best"]["critMaxPct"] >= 100 and "can KO" not in str(out), out

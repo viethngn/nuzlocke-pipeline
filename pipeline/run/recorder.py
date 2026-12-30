@@ -21,6 +21,7 @@ from pipeline.run.events import EventLog
 from pipeline.run.route import ROUTE_TOOLS, TRACE, RouteTrace
 from pipeline.run.state import snapshot_from, write_state
 from pipeline.battle.actor import ball_caught
+from pipeline.battle.hits import LANDED_RE
 from pipeline.battle.texts import FALLBACK, LOST, WON, load_texts
 from pipeline.battle.preview import match_trainers
 from pipeline.battle.screen import read_screen
@@ -1276,8 +1277,8 @@ class Recorder:
             row = vs.get(tp) if foe else vs.get(target_name(BATTLER[tp], BATTLER[ap])) \
                 if tp in BATTLER and ap in BATTLER else None
         text = str(hit.get("text") or "").casefold()
-        if "hurt by" in text and " used " not in text:
-            row = None        # binding damage: the move's row predicts its own hit, not the per-turn damage
+        if ("hurt by" in text or LANDED_RE.match(text)) and " used " not in text:
+            row = None        # binding damage, a Future Sight landing: the move's row predicts its own use, not this
         sd = self._battle_data or {}
         out = {**{k: v for k, v in ev.items() if k != "type"}, "battle_kind": sd.get("kind"),
                "trainer": sd.get("trainer"), "prediction": row, "reason": args.get("reason")}

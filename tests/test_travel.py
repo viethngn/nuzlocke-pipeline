@@ -2275,3 +2275,23 @@ def test_travel_to_follows_the_stored_edge_between_two_regions_the_live_grid_joi
     r = sim.travel_to([0, 6, 2, 0])
     assert (r["status"], r["reason"]) == ("done", "reached"), r
     assert sim.walks[0][:2] == (4, 4) and r["legs"][0]["kind"] == "gate", (sim.walks, r["legs"])
+
+
+@pytest.mark.parametrize("follower", [True, False])
+def test_the_follower_on_a_cleared_obstacles_tile_is_not_the_obstacle(follower):
+    """With the obstacle's cell on the edge and without it (an old graph); a real tree still is one."""
+    sim = Sim(pos=(5, 5), objects=[Obj(5, 5, 6, 3, 0, follower)])
+    named = {**edge("0.0:0", "0.0:2", "gate", "cut", at=(5, 5)), "obstacle": [5, 6]}
+    assert sim._obstacle_dir(nav(), named, sim._state(), sim.world, (5, 5)) == ("present-gone" if follower else "down")
+    sim.s.objects = [Obj(5, 6, 5, 3, 0, follower)]            # the world's cut tree is at (6,5)
+    old = edge("0.0:0", "0.0:2", "gate", "cut", at=(5, 5))
+    assert sim._obstacle_dir(nav(), old, sim._state(), sim.world, (5, 5)) == ("present-gone" if follower else "right")
+
+
+@pytest.mark.parametrize("follower", [True, False])
+def test_a_field_move_with_no_prompt_ran_when_only_the_follower_stands_ahead(follower):
+    sim = Sim(pos=(5, 5), objects=[Obj(5, 6, 5, 3, 0, follower)])
+    sim.client = NS(advance=lambda n: None)
+    sim.dialog = ("CHIKO used Cut!", False)
+    r = sim._field_move("Cut", "right")
+    assert (r["status"], r["reason"]) == (("done", "field_move") if follower else ("failed", "field_move_refused"))

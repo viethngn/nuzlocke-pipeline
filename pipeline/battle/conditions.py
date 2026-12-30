@@ -94,6 +94,7 @@ class Entry:
     hp: int | None = None          # Substitute HP at creation (damage taken is not shown by the text)
     autodec: bool = True
     state: str | None = None       # semi_invulnerable: "underground" | "air" | "underwater" | "vanished"
+    by: str | None = None          # future_sight: the name of the Pokemon that used it, normalized
 
     def compact(self, name: str):
         extra = {}
@@ -103,6 +104,8 @@ class Entry:
             extra["hp_at_start"] = self.hp
         if self.state:
             extra["state"] = self.state
+        if self.by:
+            extra["by"] = self.by
         left = None
         if self.turns is not None:
             left = f"≈{self.turns}" if self.approx else self.turns
@@ -437,7 +440,10 @@ class ConditionsTracker:
                 n = min(MAX_LAYERS[name], (cur.count if cur else 0) + 1)
                 self.side[who][name] = Entry(count=n, source="text")
             elif cur is None:
-                self.side[who][name] = Entry(turns=p.turns, source="text")
+                user = _opp(who)
+                self.side[who][name] = Entry(turns=p.turns, source="text", **(
+                    {"move": "Doom Desire" if "destiny" in p.match else "Future Sight", "by": self.names[user]}
+                    if name == "future_sight" else {}))
             else:
                 return None
             if cur is None:

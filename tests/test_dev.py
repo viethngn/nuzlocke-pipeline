@@ -821,3 +821,8 @@ def test_set_var_through_nuz_dev_logs_on_a_test_run_and_refuses_a_real_run(sessi
     assert code == 0 and c.read(SB1 + VARS_OFF + 2 * 0x85, 2) == struct.pack("<H", 6)
     ev = json.loads((d / "events.jsonl").read_text().splitlines()[-1])
     assert ev["type"] == "cheat" and ev["data"] == {"what": "set-var", "var": 0x4085, "old": 0, "new": 6}
+
+
+def test_of_two_items_with_one_name_dev_takes_the_lowest_id():
+    items = {**ITEMS, "999": {**ITEMS["13"], "id": 999}}
+    assert dev._item(items, "potion")["id"] == 13

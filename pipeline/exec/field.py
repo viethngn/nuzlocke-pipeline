@@ -13,7 +13,7 @@ import json
 import re
 
 from pipeline.exec.dialogue import INTERACT_REFUSALS
-from pipeline.exec.navigator import _DIRS, OPP, plan_path, still_objects
+from pipeline.exec.navigator import _DIRS, OPP, map_var, plan_path, still_objects
 from pipeline.exec.result import goal_result
 from pipeline.exec.travel import PLACE_RE, STALE_HINT, _norm, door_stop_hint, match_towns, said_for, trip_stop, \
     wild_kw
@@ -21,6 +21,7 @@ from pipeline.rom import profile as profile_io
 from pipeline.rom.discover.field_menus import FLAG_ON_FOOT, FLAGS_NOT_WALKING
 from pipeline.rom.extract.encounters import real_tables
 from pipeline.exec.status import StatusMixin, status_name, status_word
+from pipeline.state.reader import REPEL_IS_LURE, REPEL_STEPS_VAR
 from pipeline.world import behaviors as B
 from pipeline.world.graph import label_states, region_at, regions_of
 from pipeline.world.mapdata import MAP_TYPE_UNDERWATER
@@ -214,6 +215,13 @@ class FieldMixin(StatusMixin):
         if self._no_table(s, m):        # pacing would only spend the step budget
             return res("failed", "no_encounter_tiles", hint=f"this map has no {m} encounter table in the area data: no "
                        f"wild battle starts here that way" + self._encounter_elsewhere(s, m))
+        if repel := self._repel(s, m):
+            basis["repel"] = repel
+            if repel.get("can_pass") == []:
+                return res("failed", "repel_blocks", hint=f"a repel is active for {repel['steps_left']} more steps and no wild "
+                           f"Pokémon in this map's {m} table can pass it: it blocks those below Lv. {repel['lead_level']}, your "
+                           f"lead's level, and the highest here is Lv. {repel['highest']}. Nothing was pressed. The steps count "
+                           "down as you walk; the level that counts is that of the Pokémon in front")
         world = self.world_cache.get(self.client, self.profile, self.rom, s)
         if world.tile_attrs is None:
             basis["tiles_basis"] = "hand list"
@@ -270,6 +278,31 @@ class FieldMixin(StatusMixin):
             return {}
         return {"time_of_day": {"now": None, "note": TIME_UNREAD,
                                 **({"by_rod": by} if method in ROD_METHODS else {"by_time": by[method]})}}
+
+    def _repel(self, s, method: str) -> dict | None:
+        """{steps_left, lead_level, highest, can_pass, blocked} while a repel is active: the game drops a wild Pokémon
+        below the first party member's level (IsWildLevelAllowedByRepel). `can_pass` / `blocked` by this map's table at
+        any time of day; without them, with a `note`, when the table or the lead can not be read. None: no repel, or its
+        counter unread."""
+        steps = map_var(s)(REPEL_STEPS_VAR)
+        if not steps or steps & REPEL_IS_LURE:
+            return None
+        # a fainted lead counts or not by the engine's I_REPEL_INCLUDE_FAINTED, unread: the lower level is never too strict
+        up = [m for m in s.party if not getattr(m, "is_egg", False)]
+        cut = next((i for i, m in enumerate(up) if getattr(m, "hp", 0)), len(up) - 1)
+        levels = [getattr(m, "level", None) for m in up[:cut + 1]]
+        from pipeline.nuzlocke.lookups import Extracted
+        rom_id = getattr(self.profile, "rom_id", None)
+        enc = Extracted(profile_io.rom_dir(rom_id) / "extracted")._load("encounters") if rom_id else None
+        slots = ((((enc or {}).get(f"{s.map_group}.{s.map_num}") or {}).get("methods") or {}).get(method) or {}).get("slots")
+        if not slots or not levels or None in levels:
+            return {"steps_left": steps, "note": "a repel is active; which wild Pokémon here can pass it could not be read"}
+        lead = min(levels)
+
+        def said(rows):
+            return sorted({f"{x['species_name']} Lv{x['min']}" + (f"-{x['max']}" if x["max"] > x["min"] else "") for x in rows})
+        return {"steps_left": steps, "lead_level": lead, "highest": max(x["max"] for x in slots),
+                "can_pass": said(x for x in slots if x["max"] >= lead), "blocked": said(x for x in slots if x["max"] < lead)}
 
     def _no_table(self, s, method: str) -> bool:
         """True when the extracted encounters (the data the areas are built from; the areas when it can not be read)

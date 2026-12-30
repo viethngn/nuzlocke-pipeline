@@ -6155,3 +6155,47 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Decision:** `goes_first` answers for equal priority and `goes_first_unless` names the foe's priority moves; it stays 0 when every usable foe move beats ours. A foe whose stats in RAM are below what its IVs give is calculated from the RAM. battle_end and the result carry `held_items_lost` (null when it cannot be told yet). `nickname` with no keyboard open names the Name Rater.
 - **Why:** a 0 read as "we are slower"; a scripted battle fills stats before it rolls IVs; a berry knocked off is never given back by the game, and nothing said it was gone.
 - **Refs:** pipeline/battle/preview.py, pipeline/run/recorder.py, pipeline/exec/naming.py, tests/test_preview_priority.py, tests/test_run_recorder.py
+
+### D-687 · 2026-12-30 · Of two items with one name, the carried one is meant
+- **By:** claude
+- **Scope:** general; seen on rom:pokemon-hns-79ee6df0 (two Sitrus Berries, 523 and 897)
+- **Decision:** a name shared by several items means the one in the bag (the larger stack when both are), for a purchase the one the shop sells. Lookups with neither carried ask for the id. `item_info` and `find_item` show `same_name`, and `in_bag` counts by id.
+- **Why:** give_item looked for the other twin and said a carried berry was not in the bag.
+- **Refs:** pipeline/state/bag.py, pipeline/exec/{items,mart}.py, pipeline/battle/use_item.py, pipeline/nuzlocke/lookups.py, tests/test_lookups_bag_team_pc.py
+
+### D-688 · 2026-12-30 · The speaker's name box is not a menu; a walk that stops on a question says so
+- **By:** claude
+- **Scope:** general (engines with name boxes)
+- **Decision:** the small window with the speaker's name is not read as an open choice. A walking tool still answers nothing when a question such as the repel one comes up, but names it, lists the options and says how to go on.
+- **Cost if wrong / revisit when:** the cause of the phone call read as a choice is inferred from the engine source; the save states from that moment are gone. Check it on the next call.
+- **Refs:** pipeline/state/reader.py, pipeline/exec/executor.py, pipeline/battle/actor.py, tests/test_reader.py, tests/test_executor.py
+
+### D-689 · 2026-12-30 · Delayed hits and self-healing moves are modelled; a plain KO is warned about
+- **By:** claude
+- **Scope:** general
+- **Decision:** Future Sight and Doom Desire do 0 damage in the turn of use; `delayed` holds their numbers and `delayed_hit` warns of one on its way. Roost, Recover, Soft-Boiled, Moonlight, Synthesis, Morning Sun and Shore Up state what they heal and that they fail at full HP; Roost's `hits_after` gives the foe's moves on a user that is no longer Flying. A singles preview warns when a foe's plain or critical hit can KO, once per fact.
+- **Why:** a delayed hit was rated as an immediate KO, Roost was unknown, and a critical hit that could KO had no warning.
+- **Cost if wrong / revisit when:** a pending hit is not tracked in doubles, and its user is known by name only. Wish, Strength Sap and others stay unknown.
+- **Refs:** pipeline/battle/{preview,mechanics,hits,conditions}.py, tests/test_preview.py, tests/test_mechanics.py
+
+### D-690 · 2026-12-30 · The ability option also reaches the bench in battle
+- **By:** claude; completes D-685
+- **Scope:** rom:pokemon-hns-79ee6df0; the mechanism is general
+- **Decision:** the party read during a battle applies the same ability setting as the state read, through one shared function.
+- **Why:** the preview's `switch_ins` still named the replaced ability.
+- **Refs:** pipeline/state/reader.py, pipeline/battle/actor.py, tests/test_actor.py
+
+### D-691 · 2026-12-30 · A fight is beaten when the game says so, and a step trigger is named as one
+- **By:** claude; supersedes the counting by name in D-289
+- **Scope:** general
+- **Decision:** boss_info judges a fight by its trainer flag, then by the trainer id won in the log, then by name; when it cannot tell it says so. A rival with no name in the ROM is called "Rival". Fights started by stepping on a tile are marked: every tile in boss_info, once per area in area_info.
+- **Why:** an unbeaten rival was called "behind the run" because another nameless opponent had been counted for him.
+- **Refs:** pipeline/nuzlocke/lookups.py, tests/test_lookups.py
+
+### D-692 · 2026-12-30 · Followers are no obstacle, scripts that move the player are told, and a repel that blocks everything is refused
+- **By:** claude
+- **Scope:** general
+- **Decision:** the Pokémon that walks behind the player is ignored when checking whether a rock is gone. `interact` reports `moved` when the game's script changed the player's tile. `find_encounter` refuses at once (`repel_blocks`) when an active repel blocks every wild Pokémon of the place, else names which can pass.
+- **Why:** the follower stood where the smashed rock had been and travel tried to smash it; a search under a repel walked until it wore off.
+- **Cost if wrong / revisit when:** two rocks one behind the other still stop travel_to; `interact` on each works. Roaming Pokémon are not in the repel check.
+- **Refs:** pipeline/exec/{travel,dialogue,field}.py, tests/test_travel.py, tests/test_field.py

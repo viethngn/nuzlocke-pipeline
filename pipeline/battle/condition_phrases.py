@@ -162,6 +162,10 @@ SIDE: tuple[CP, ...] = (
     P("clear_hazard", "sticky_web", "blew away sticky web!", "blew away\\nSticky Web!", who="fo"),
     P("clear_hazard", "stealth_rock", "blew away stealth rock!", "blew away\\nStealth Rock!", who="fo"),
     P("clear_hazard", "steelsurge", "blew away sharp steel!", "blew away\\nsharp steel!", who="fo"),
+    # used on turn T it lands at the end of T + 2, on whoever is there: 1 left = at the end of this turn
+    P("side_start", "future_sight", "foresaw an attack!", "foresaw\\nan attack!", who="other", turns=3),
+    P("side_start", "future_sight", "as its destiny!", "as its destiny!", who="other", also=(" chose ",), turns=3),
+    P("side_end", "future_sight", " attack!", None, also=(" took the ",), not_=("took the attack!",)),
     P("side_start", "lucky_chant", "from critical hits!", "from critical hits!", who="line",
       also=("shielded",), turns=5),
     P("side_end", "lucky_chant", "lucky chant wore off!", "Lucky Chant\\nwore off!", who="line"),

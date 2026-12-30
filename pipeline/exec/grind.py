@@ -131,6 +131,12 @@ def exp_species(foe, battlers: list, tables, team) -> set[int]:
     return out
 
 
+def _landing(preview: dict) -> dict:
+    """The preview's `delayed_hit` (a foe's Future Sight) when it lands at the end of this turn, else {}."""
+    d = preview.get("delayed_hit") or {}
+    return d if d.get("turns") == 1 else {}
+
+
 def one_shot(preview, mon, move: str | None = None) -> bool:
     """True when a foe move in the preview's ``theirs`` (max roll or crit, at its upper bound) plus all else ``mon`` can
     lose this turn can KO it at its HP: our ``move``'s recoil or crash (its ``mine`` row), a confusion self-hit, the
@@ -148,6 +154,10 @@ def one_shot(preview, mon, move: str | None = None) -> bool:
     own = max(mine.get("self_damage_pct") or 0, mine.get("self_damage_on_miss_pct") or 0, conf.get("maxPct") or 0)
     eot = ((preview.get("end_of_turn") or {}).get("you") or {}).get("hp_after")
     extra = own * mon.max_hp / 100 + (max(0, mon.hp - eot) if isinstance(eot, (int, float)) else 0)
+    late = _landing(preview)
+    if late.get("damage") == "unknown":
+        return True
+    extra += max(upper_pct(late, "maxPct"), upper_pct(late, "critMaxPct")) * mon.max_hp / 100
     if extra >= mon.hp - 0.5:
         return True
     for r in rows:
@@ -192,8 +202,14 @@ def danger_hint(preview, mon, move: str | None) -> str:
         own.append(f"a confusion self-hit (up to {conf['maxPct']}%)")
     if isinstance(eot, (int, float)) and eot < mon.hp:
         end = f"the end-of-turn damage ({mon.hp - eot} HP)"
+    if late := _landing(preview):
+        if late.get("damage") == "unknown":
+            unread.append(f"the damage of the foe's {late['move']} that lands this turn")
+        else:
+            end = " and ".join(filter(None, (end, f"the foe's {late['move']} that lands this turn")))
     # what is known, alone: the unknown own parts dropped, so a row is named only when it KOs on known numbers
-    known = {**preview, "confusion_self_hit": {} if "error" in conf else conf}
+    known = {**preview, "confusion_self_hit": {} if "error" in conf else conf,
+             "delayed_hit": {} if late.get("damage") == "unknown" else late}
     kmove = move if mine is not None and not any(u.startswith(f"{move}'s") for u in unread) else None
     if kmove is None:
         own = [o for o in own if not o.startswith(f"{move}'s")]

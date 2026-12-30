@@ -400,3 +400,19 @@ def test_a_spread_move_that_made_one_leave_did_not_faint_the_newcomer():
         t.feed(text, s)
     (ev,) = t.feed("BOLLARD fainted!", _bollard(0, right=15, fl=15))
     assert ev["hit"]["move"] is None and "cause" in ev["hit"]["unknown"] and ev["hit"]["hp_before"] != 20
+
+
+@pytest.mark.parametrize("user, who", [("ZUBAT", "ZUBAT"), ("BOLLARD", None)])
+def test_a_future_sight_in_a_double_battle_is_delayed_then_lands_on_its_own_target(user, who):
+    names = ("GALE", "KNOT", "LOTAD", "ZUBAT")
+    now = (*names[:3], user)                          # who is on its user's seat when it lands
+    t = FieldHitTracker(None, lambda m: "EFFECT_FUTURE_SIGHT", move_row=MOVES.get)
+    t.feed("The opposing ZUBAT used Future Sight!", field(names=names))
+    t.feed("The opposing ZUBAT foresaw\nan attack!", field(names=names))
+    (use,) = t.take_hits()
+    assert (use["result"], use["damage"]) == ("delayed", 0)
+    t.feed("KNOT took the\nFuture Sight attack!", field(names=now))
+    (ev,) = t.feed("KNOT fainted!", field(right=0, names=now))
+    (h,) = t.take_hits()
+    assert (h["move"], h["attacker"], h["target_pos"], h["damage"]) == ("Future Sight", "The opposing ZUBAT", "right", 20)
+    assert ev["hit"] is h and (ev["attacker"] or {}).get("nickname") == who

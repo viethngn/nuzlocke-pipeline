@@ -395,7 +395,7 @@ class RomTables:
         self.profile = profile
         self._cache: dict[tuple, object] = {}
         self._effects: dict[int, str] | None = None
-        self._item_ids: dict[str, int] | None = None
+        self._item_ids: dict[str, list[int]] | None = None
         self._move_ids: dict[str, int] | None = None
         self.vanilla = getattr(profile, "layout", None) == "vanilla"
         self.from_layout = from_layout(profile)
@@ -727,14 +727,18 @@ class RomTables:
                         **read_item_fields(self.rom, a, (self.profile.rom_tables["items"] or {}).get("fields")))
         return self._cached(("items", id_), make)
 
-    def item_id(self, name: str) -> int | None:
+    def item_ids(self, name: str) -> list[int]:
+        """Every item id with this name (two items can share one), lowest first."""
         if self._item_ids is None:
             _, _, count = self._t("items")
-            ids: dict[str, int] = {}
+            ids: dict[str, list[int]] = {}
             for i in range(count):
-                ids.setdefault(self.item(i).name.lower(), i)
+                ids.setdefault(self.item(i).name.lower(), []).append(i)
             self._item_ids = ids
-        return self._item_ids.get(name.lower())
+        return self._item_ids.get(name.lower(), [])
+
+    def item_id(self, name: str) -> int | None:
+        return next(iter(self.item_ids(name)), None)
 
     def move_id(self, name: str) -> int | None:
         """Move id by display name (in any case, with or without its accents); reads only the name pointers."""

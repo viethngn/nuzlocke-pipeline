@@ -825,3 +825,14 @@ def test_the_replaced_ability_is_what_status_checks_and_an_incoming_switch_use()
     ex.battle = NS(tables=tables)
     assert (ex._ability(on), ex._ability(off)) == ("Marvel Scale", "Pressure")
     assert (_incoming(on, tables).ability, _incoming(off, tables).ability) == ("Marvel Scale", "Pressure")
+
+
+@pytest.mark.parametrize("win, menu", [
+    ((0, 2, 13, 8, 2), False),          # 1.15.2's speaker-name box over a message or a call
+    ((0, 2, 13, 12, 2), False),         # its width follows the name
+    ((0, 2, 13, 8, 4), True),           # a two-entry menu drawn in the same place
+    ((0, 21, 13, 5, 2), True), ((0, 2, 9, 8, 2), True), ((1, 2, 13, 8, 2), True),
+])
+def test_the_speaker_name_box_is_not_a_choice_menu(win, menu):
+    from pipeline.state.reader import menu_window_ok
+    assert menu_window_ok(bytes(win).ljust(12, b"\0")) is menu

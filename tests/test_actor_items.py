@@ -1,4 +1,6 @@
 """battle_turn({"item": name, "target": n}) on the fake battle: BAG -> Items pocket -> row -> USE -> party menu -> A."""
+import pytest
+
 from pipeline.battle.actor import BattleActor
 from tests.helpers.fake_battle import WONT, FakeBattle, FakeTables, act, bmon, make_profile, text
 from tests.test_actor import OVER, PARTY4, tables
@@ -132,3 +134,46 @@ def test_choose_item_then_event():
     assert ev["type"] == "item_used" and ev["qty"] == {"before": 3, "after": 2} and ev["effect"]["hp"] == [15, 20]
     f.items[1] = (28, 3)                                                              # quantity back up: no event
     assert a._item_event(info, action) is None
+
+
+# -- two items with one name ---------------------------------------------------------------------------------------
+def twin_tables(*ids):
+    """FakeTables where every id of `ids` is called Potion (28 is the fake's own Potion)."""
+    t = tables()
+    real = t.item
+    t.item = lambda i: real(28 if i in ids else i)
+    t.item_ids = lambda n: sorted(ids) if n.lower() == "potion" else [t.item_id(n)]
+    t.item_id = lambda n, one=t.item_id: min(ids) if n.lower() == "potion" else one(n)
+    return t
+
+
+@pytest.mark.parametrize("ids, bag, picked", [
+    ((12, 28), [(28, 3)], 28), ((28, 99), [(28, 3)], 28),       # the second twin carried; the first
+    ((12, 28), [(12, 1), (28, 3)], 28),                         # both: the larger stack
+    ((98, 99), [(28, 3)], 98),                                  # neither: the lower id
+])
+def test_battle_item_of_two_with_one_name_is_the_one_in_the_bag(ids, bag, picked):
+    f = FakeBattle(nodes(), "act", party=[dict(m) for m in PARTY4], player=bmon(personality=HOT), items=list(bag))
+    a = BattleActor(f, make_profile(KNOWN, bag=True, items=True, party_menu=True), twin_tables(*ids), reader=f.reader)
+    assert a._item_id("Potion") == picked and a._item_id("X Attack") == 121
+
+
+def test_battle_turn_uses_the_carried_twin():
+    f = FakeBattle(nodes(), "act", party=[dict(m) for m in PARTY4], player=bmon(personality=HOT), items=list(ITEMS))
+    a = BattleActor(f, make_profile(KNOWN, bag=True, items=True, party_menu=True), twin_tables(12, 28), reader=f.reader)
+    r = a.battle_turn({"item": "Potion", "target": 2})
+    assert (r["status"], r["reason"]) == ("done", "turn"), r
+    assert r["item_event"]["qty"] == {"before": 3, "after": 2} and not f.unexpected
+
+
+def test_catch_throws_the_carried_one_of_two_balls_with_one_name():
+    from tests.helpers.fake_battle import BAG_OFF
+    from tests.test_actor_learn import mkc
+    f, a = mkc()
+    a.profile.layouts["Bag"]["pockets"] = {"Poké Balls": {"offset": BAG_OFF, "slots": 8}}   # as every ROM's profile has
+    t, real = a.tables, a.tables.item
+    t.item = lambda i: real(3 if i == 2 else i)                  # id 2 is a second "Great Ball", not carried
+    t.item_ids = lambda n: [2, 3] if n == "Great Ball" else [t.item_id(n)]
+    t.item_id = lambda n, one=t.item_id: 2 if n == "Great Ball" else one(n)      # RomTables.item_id: the lowest
+    r = a.catch("Great Ball")
+    assert r["prompt_kind"] == "nickname" and f.vals["bagcur"] == 1, r

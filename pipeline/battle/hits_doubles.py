@@ -16,7 +16,7 @@ import re
 
 from pipeline.battle.conditions import FOE_PREFIXES, YOU_PREFIXES
 from pipeline.battle.field import normalize
-from pipeline.battle.hits import HitTracker, _ask, _names, by_own_move, self_kind, side_of
+from pipeline.battle.hits import HitTracker, _ask, _names, by_own_move, self_kind, side_of, still_out
 from pipeline.rom.tables import TYPE_NAMES
 from pipeline.battle.mechanics import target_of
 from pipeline.battle.seats import BATTLER, POSITIONS as BATTLER_POS, hits, spread
@@ -208,7 +208,7 @@ class FieldHitTracker(HitTracker):
             self._judge(r, o, m)
             if r["hp_after"] == 0:
                 self._hp.pop(self._hp_key(tp, (m or {}).get("personality")), None)
-            if not o["residual"] and not r["missed"] and r["effectiveness"] != "immune":
+            if not o["residual"] and not r["missed"] and r["effectiveness"] != "immune" and not o.get("delayed"):
                 self.memory.hit(h["move"], h["side"], m.get("personality") if m else None, sure=r["missed"] is False)
             out.append(r)
             self._note_on(tp, r, o, (m or {}).get("personality"))
@@ -345,7 +345,7 @@ class FieldHitTracker(HitTracker):
             self._closed.append(hit)
         target = snap.get(pos) if pos else None
         seat = (target or {}).get("seat") or side
-        att = snap.get(hit["attacker_pos"]) if hit.get("attacker_pos") else None
+        att = still_out(hit, snap.get(hit["attacker_pos"])) if hit.get("attacker_pos") else None
         ev = {"type": EVENT_TYPE.get(seat, "faint_unknown"), "hit": hit, "attacker": att, "target": target,
               "turn": self.turn, "personality": (target or {}).get("personality"), "pos": pos}
         if ev["personality"] is not None:

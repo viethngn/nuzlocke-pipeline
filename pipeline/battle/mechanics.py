@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import functools
 import re
+from copy import copy
 from types import SimpleNamespace
 
 from pipeline.rom.engine import load_engine_data
@@ -985,8 +986,48 @@ def _rest_check(user, target, f: dict, rules: dict, ally=None, others=()) -> dic
     return {"works": True, "why": why if f.get("known") else f"probably {why} (weather/terrain not read)"}
 
 
+def roost_types(types) -> list[str]:
+    """The types of a Flying Pokemon until the end of the turn its Roost worked (expansion 1.9.3 and 1.15.2 GetBattlerTypes)."""
+    # shortcut: B_ROOST_PURE_FLYING at its default (a pure Flying type turns Normal), read it if a hack sets it to Gen 4
+    return [t for t in types if t != "Flying"] or ["Normal"]
+
+
+_SUN_HEALS = {"EFFECT_MORNING_SUN", "EFFECT_SYNTHESIS", "EFFECT_MOONLIGHT"}
+_HEALS = {"EFFECT_RESTORE_HP", "EFFECT_SOFTBOILED", "EFFECT_ROOST", "EFFECT_SHORE_UP", "EFFECT_SWALLOW", *_SUN_HEALS}
+
+
+def _heal_check(user, target, eff: str, f: dict) -> dict:
+    """A move that heals its own user (hns src/battle_script_commands.c:7401 Cmd_tryhealhalfhealth, :9482
+    Cmd_recoverbasedonsunlight, :7587 Swallow; the same in 1.9.3 and vanilla): how much, and that it fails at full HP."""
+    full = user.hp >= user.max_hp
+    if eff == "EFFECT_SWALLOW":
+        rule = "heals 1/4, 1/2 or all of its max HP after 1, 2 or 3 Stockpiles and fails with none (the count is not tracked)"
+        return {"works": False, "why": f"fails at full HP, as it is now; else it {rule}"} if full else \
+            {"works": "unknown", "why": rule}
+    w = None if f.get("weather_suppressed") else f.get("weather")
+    kind = _weather({"weather": w})
+    n, part = user.max_hp // 2, "1/2"
+    if eff == "EFFECT_SHORE_UP":
+        if kind == "sand":
+            n, part = 20 * user.max_hp // 30, "2/3, in a sandstorm,"
+    elif eff in _SUN_HEALS and w and _held(user, target, f) != "utilityumbrella":
+        n, part = (20 * user.max_hp // 30, "2/3, in sun,") if kind == "sun" else (user.max_hp // 4, f"1/4, in {w},")
+    amount = f"heals {max(1, n)} HP ({part} of its max HP)"
+    if not f.get("known") and eff in (*_SUN_HEALS, "EFFECT_SHORE_UP"):
+        amount = f"probably {amount} (weather not read)"
+    if full:
+        return {"works": False, "why": f"fails at full HP, as it is now; once it has lost HP it {amount}"}
+    why = f"{amount}: {user.hp} -> {min(user.max_hp, user.hp + max(1, n))} HP"
+    if eff == "EFFECT_ROOST" and "Flying" in user.types:
+        after = copy(user)
+        after.types = roost_types(user.types)
+        why += (f"; until the end of this turn it is {'/'.join(after.types)}, not Flying"
+                + (", and on the ground" if _grounded(after, f) else "") + ", for moves that come after it")
+    return {"works": True, "why": why}
+
+
 _SCREEN_MOVES = {"EFFECT_LIGHT_SCREEN": ("light_screen", "special"), "EFFECT_REFLECT": ("reflect", "physical")}
-OWN_CHECKS = {"EFFECT_REST", "EFFECT_FOCUS_ENERGY", "EFFECT_HAZE", "EFFECT_PSYCH_UP", *_SCREEN_MOVES}
+OWN_CHECKS = {"EFFECT_REST", "EFFECT_FOCUS_ENERGY", "EFFECT_HAZE", "EFFECT_PSYCH_UP", *_SCREEN_MOVES, *_HEALS}
 
 
 def _own_check(user, target, mv: dict, f: dict, rules: dict, target_side: str, ally=None, others=()) -> dict:
@@ -994,6 +1035,8 @@ def _own_check(user, target, mv: dict, f: dict, rules: dict, target_side: str, a
     eff = mv["effect"]
     if eff == "EFFECT_REST":
         return _rest_check(user, target, f, rules, ally, others)
+    if eff in _HEALS:
+        return _heal_check(user, target, eff, f)
     if eff == "EFFECT_FOCUS_ENERGY":
         if any((user.volatile or {}).get(k) for k in ("focus_energy", "dragon_cheer")):
             return {"works": False, "why": "fails: its critical-hit stage is already raised"}

@@ -2119,7 +2119,7 @@ class TravelMixin:
 
     def _obstacle_dir(self, nav, edge, s, world, at) -> str | None:
         """Direction from `at` to the obstacle (object or waterfall or water tile); "present-gone" when the
-        obstacle object is no longer there (already cleared)."""
+        obstacle object is no longer there (already cleared), whether or not the following Pokémon stands there."""
         gate = edge["gate"]
         key = edge["map"]
         ob = edge.get("obstacle")        # the object's own cell; `at` is the tile it is faced from (an old graph: none)
@@ -2127,7 +2127,7 @@ class TravelMixin:
             d = next((d for d, (dx, dy) in DELTA.items() if (at[0] + dx, at[1] + dy) == tuple(ob)), None)
             if d is None:
                 return None
-            return d if any((o.x, o.y) == tuple(ob) for o in s.objects) else "present-gone"
+            return d if any((o.x, o.y) == tuple(ob) and not o.is_follower for o in s.objects) else "present-gone"
         label, node_id = self._regions(key)
         to_id = edge["to"]
         for d, (dx, dy) in DELTA.items():
@@ -2141,7 +2141,7 @@ class TravelMixin:
             else:
                 for o in world.map.objects:
                     if (o.x, o.y) == t and nav.obstacles.get(o.script) == gate:
-                        live = any((ob.x, ob.y) == t for ob in s.objects)
+                        live = any((ob.x, ob.y) == t and not ob.is_follower for ob in s.objects)
                         return d if live else "present-gone"
         return None
 
@@ -2175,7 +2175,7 @@ class TravelMixin:
                 return {"status": "interrupted", "reason": "battle", "steps": r.get("steps", 0),
                         "hint": f"{move} ran with no prompt and a wild battle started"}
             if (st.x, st.y) != (s0.x, s0.y) if move in ("Waterfall", "Whirlpool") else \
-                    not any((o.x, o.y) == ahead for o in st.objects):
+                    not any((o.x, o.y) == ahead and not o.is_follower for o in st.objects):
                 return {"status": "done", "reason": "field_move", "steps": r.get("steps", 0),
                         "hint": f"{move} ran with no prompt"}
             self.client.advance(FIELD_MOVE_CHUNK)
