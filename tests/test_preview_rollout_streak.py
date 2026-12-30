@@ -14,7 +14,7 @@ from tests.helpers.fake_battle import FakeBattle, make_profile
 from tests.test_actor import tables as actor_tables
 from tests.test_conditions_actor import seed_turn
 from tests.test_matchup import R9, Tables as MatchupTables, foe, member
-from tests.test_preview import T, FakeCalc, bmon, state
+from tests.test_preview import MOVES as SINGLE_MOVES, T, FakeCalc, bmon, state
 from tests.test_preview_doubles import MOVES, field_state, mon, preview
 
 ROCK, FLYING = 6, 3
@@ -336,3 +336,28 @@ def test_a_miss_page_ends_only_the_chain_of_the_side_that_missed(ours, pages, yo
     for ln in (ROLL, ROLL, *pages):
         t.feed(ln)
     assert (t.streak["you"][1], t.streak["foe"][1]) == (you, foe)
+
+
+# -- Fury Cutter: capped at 160; ours is never raised on a count the text may have got wrong --------------------------
+SINGLE_MOVES.setdefault(210, Move(210, "Fury Cutter", 6, 0, 40, 95, 20, effect_name="EFFECT_FURY_CUTTER"))
+
+
+def _fury(side, landed, tables):
+    st = state(bmon(1, moves=(210,)), bmon(2, moves=(210,)))
+    st.conditions = Conditions(streak={"you": ("", 0), "foe": ("", 0), side: ("fury cutter", landed)})
+    return battle_preview(st, tables, PowerCalc())["mine" if side == "you" else "theirs"][0]
+
+
+@pytest.mark.parametrize("tables", [T, NotConfirmed()], ids=["status2-confirmed", "status2-inferred"])
+@pytest.mark.parametrize("landed", [1, 2, 3, 4, 5])
+def test_our_fury_cutter_is_shown_at_base_power_after_landed_uses(landed, tables):
+    r = _fury("you", landed, tables)
+    assert (r["minPct"], r["maxPct"], r["ko"]) == (68, 80, "KO at 40")       # no KO text from a raised power
+    assert "least" in r["power_assumed"] and "miss" in r["power_assumed"] and "not have been read" in r["power_assumed"]
+    assert r["grows_to"] == 320 and "next_hit" not in r                      # 160 power at the top
+
+
+@pytest.mark.parametrize("landed, power", [(0, 40), (1, 80), (2, 160), (3, 160), (4, 160), (5, 160)])
+def test_a_foes_fury_cutter_rises_with_its_landed_uses_up_to_160(landed, power):
+    r = _fury("foe", landed, T)
+    assert (r["maxPct"], r["ko"], r["grows_to"]) == (2 * power, f"KO at {power}", 320)

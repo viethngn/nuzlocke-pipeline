@@ -6217,3 +6217,12 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** renumbering one of them (commit messages would then point at the wrong entry).
 - **Cost if wrong / revisit when:** a bare "D-630" is ambiguous. In the commits of the Heart & Soul branch it means the 2026-12-24 one.
 - **Refs:** docs/decision-log.md
+
+### D-694 · 2026-12-31 · Fury Cutter stops at 160 power, and ours is shown at the least it can do
+- **By:** claude (found by the final review of the Heart & Soul branch)
+- **Scope:** general
+- **Decision:** Fury Cutter's power is never shown above 160, for a foe and for us. Our own Fury Cutter with landed uses counted is shown at base power, with a note that its next use can have more, on every ROM. This supersedes the Fury Cutter part of D-619 (our row at the next use's power) and of the older ruling that used the longest table with no cap.
+- **Why:** our row could say x8 or x16 (320 or 640 power) where the game gives 160, and a miss page that was not read left the count too high. Both make a KO that will not happen look sure. The cap is read from the source: `min(basePower, 160)` in 1.15.2; in 1.9.3 the count stops at 3, 4 or 5 by generation, which ends at 160 from base 40, 20 or 10.
+- **Alternatives:** the step count per generation (more data for the same 160); reading the game's own counter (its place in RAM is not known on any ROM).
+- **Cost if wrong / revisit when:** our Fury Cutter looks weaker than it is after some hits in a row. A hack that changes the move's base power or the cap needs its own value.
+- **Refs:** pipeline/battle/power_rules.py, pipeline/battle/preview.py, tests/test_power_rules.py, tests/test_preview_rollout_streak.py

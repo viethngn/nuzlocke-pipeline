@@ -1,3 +1,5 @@
+import pytest
+
 from pipeline.battle import power_rules
 from pipeline.battle.power_rules import chain_power, shown_power
 
@@ -53,10 +55,17 @@ def test_foe_echoed_voice_is_always_at_its_top_step():
     assert chain_power(mv, ("Echoed Voice", 1)) == (None, 200)     # ours: next step not known, top known
 
 
-def test_fury_cutter_uses_the_longest_table_while_the_cap_is_unverified():
-    mv = {"name": "Fury Cutter", "effect_name": "EFFECT_FURY_CUTTER", "power": 40}
-    assert shown_power(mv, "foe", None)[0] == 640
-    assert shown_power(mv, "foe", ("Fury Cutter", 3))[0] == 320
+@pytest.mark.parametrize("base, powers", [(40, (80, 160, 160, 160)), (10, (20, 40, 80, 160))])
+def test_fury_cutter_is_never_above_160(base, powers):
+    mv = {"name": "Fury Cutter", "effect_name": "EFFECT_FURY_CUTTER", "power": base}
+    for landed, power in enumerate(powers, 1):
+        streak = ("Fury Cutter", landed)
+        assert shown_power(mv, "foe", streak)[0] == power
+        assert shown_power(mv, "foe", streak)[1]["grows_to"] == 160
+        assert chain_power(mv, streak) == (power, 160)             # the same numbers for ours
+    assert shown_power(mv, "foe", ("", 0))[0] == base
+    assert shown_power(mv, "foe", None)[0] == 160                  # unknown: the cap
+    assert chain_power(mv, None) == (None, 160)
 
 
 def test_rage_fist_is_shown_at_its_top_power_for_a_foe():

@@ -1076,10 +1076,12 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         # whose miss page can be skipped
         why_not = cond.streak_why.get(side)
         sure_lock = status2_confirmed(getattr(tables, "profile", None))
-        if mv.get("effect_name") == "EFFECT_ROLLOUT" and not sure_lock and side != "foe" \
+        # Fury Cutter has no lock or count to check the text against, on any ROM
+        rollout, fury = (mv.get("effect_name") == e for e in ("EFFECT_ROLLOUT", "EFFECT_FURY_CUTTER"))
+        if side != "foe" and (fury or rollout and not sure_lock) \
                 and streak and streak[1] and _id(streak[0]) == _id(raw["name"]):
-            streak, why_not = None, "a miss that ended its run may not have been read, and the game's lock is not " \
-                                    "confirmed on this ROM"
+            streak, why_not = None, "a miss that ended its run may not have been read" \
+                                    + (", and the game's lock is not confirmed on this ROM" if rollout else "")
         elif mv.get("effect_name") == "EFFECT_ROLLOUT" and sure_lock:
             on = (mons[side].volatile or {}).get("multiple_turns")
             if on is False:
