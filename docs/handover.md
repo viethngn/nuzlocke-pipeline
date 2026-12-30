@@ -1,14 +1,15 @@
-# Handover: development and live play (written 2026-11-30, updated 2026-12-01 after tides-05, 2026-12-07 for M6 slice 1 and its cheat-driven live check, 2026-12-08 for the expansion 1.15.2 slice PR 1 and PR 2)
+# Handover: development and live play (written 2026-11-30, updated 2026-12-01 after tides-05, 2026-12-07 for M6 slice 1 and its cheat-driven live check, 2026-12-08 for the expansion 1.15.2 slice PR 1 and PR 2, 2026-12-31 after the first real Heart & Soul run)
 
 Read this first in any fresh session on this repo, whether it builds the pipeline or runs a real Nuzlocke run. It
 collects the method, the rules and the lessons of tides-01 to tides-04 and fix rounds 1 to 6. Sections 2-3 and 5-7
 are for live play; sections 9-12 are for development; sections 4 and 8 apply to both. The details behind each line
-are in `docs/decision-log.md` (D-001 to D-401, then D-500 to D-539; next free: D-402 on main, D-540 on the expansion slice) and `docs/live-run-notes.md` (items 1 to 400). Keep this file
+are in `docs/decision-log.md` (next free: D-694; D-630 exists twice, see D-693) and `docs/live-run-notes.md` (git-ignored; items 1 to 1044). Keep this file
 current: update it at the end of each play session or fix round.
 
 ## 1. Where things stand
-- `main` has D-212..D-231 (fix rounds during tides-05). Branch `claude/live-run-commentary-44664c` adds only the
-  stretch 9-12 notes. Suite: 3756 passed (`uv run pytest -q -m "not live"`).
+- **The first real Heart & Soul run is won (2026-12-30):** all 8 Johto badges and the League, 3 dead, streamed and
+  recorded. Kanto is not started: the tools treat a won run as finished (section 7). D-615 to D-692 are the fixes the
+  run asked for; section 2 is how to start or go on with a run now.
 - **M6 Generality (started 2026-12-06, D-359):** scope is any vanilla ROM fully onboarded, the latest
   pokeemerald-expansion, and CFRU the same. Order (D-360): vanilla Emerald, FireRed, Ruby/Sapphire, latest expansion,
   CFRU, each its own slice. **Slice 1, vanilla Emerald (D-361..D-376), branch
@@ -49,24 +50,25 @@ current: update it at the end of each play session or fix round.
   (`roms/seaglass-3.0-b9f4d332/player-lessons.md`, git-ignored) carries the Winona and Norman lessons.
 - tides-05 stretches 9-12 ran in log-and-continue mode: items 380-400 are logged, not fixed (section 7).
 
-## 2. Starting tides-05
-1. `./stop.sh` if an emulator is running (only one you started; never kill other processes without the user).
-2. `uv run nuz new-run seaglass-3.0-b9f4d332 tides-05 --story tides`
-3. In `roms/seaglass-3.0-b9f4d332/runs/tides-05/rules.yaml` set `nicknames.theme` to
-   `"things of the sea and shore: shells, winds, knots, tides, lighthouses, ships and sea birds"`. If the run's
-   `rules_hash` must match the edited rules, delete `run.json` and run step 2 again with `--adopt` (that is what
-   tides-04 did).
-4. `./start.sh seaglass-3.0-b9f4d332 tides-05` (mGBA 0.11 with `--script`; it waits for `bridge up`). It writes
+## 2. Starting or going on with a run
+1. `uv run nuz doctor <rom-id>` first: every play tool must be ready. `./stop.sh` only for an emulator you started.
+2. `uv run nuz new-run <rom-id> <run-id> --story <story>`; edit `rules.yaml` in the run's folder (nickname theme, items
+   in battle, caps) before the first battle. If `rules_hash` must match the edited rules, delete `run.json` and run it
+   again with `--adopt`.
+3. `./start.sh <rom-id> <run-id>` (mGBA 0.11 with `--script`; it waits for `bridge up`). It writes
    `.nuz/session.json`; never edit that file by hand.
-5. The intro (NEW GAME, Model 1, name Marin, the starter) was played by hand for tides-04. Ask the user who plays it
-   this time before pressing anything.
-6. The `nuz` MCP server (`.mcp.json`, `NUZ_ROM_ID`) talks to the bridge on port 8888. If its tools say the bridge is
-   down after a restart, ask the user to reconnect `nuz` in the app.
+4. Go through the game's own options with the user before the start (exp, level cap, shiny odds, challenges). They
+   change what the tools must read (D-648, D-660, D-685).
+5. The `nuz` MCP server (`.mcp.json`, `NUZ_ROM_ID`) talks to the bridge on port 8888. After a code change or a restart
+   only the user can reconnect it, in the app.
+6. Test code while a real run stays open on a second copy of the game with its own port (D-651), never on the real one.
+7. Recording and streaming: `docs/recording.md`. Ask the user before going live. Have control of OBS first, and watch
+   the upload during the stream: on weak Wi-Fi 5.3% of the League's frames were lost with no disconnect shown.
 
 ## 3. How a real run is played
-- **You are the controller.** You do not play. You send an Opus player subagent (`model: "opus"`) one **stretch** at
-  a time: one goal (about 250 tool calls at most), then it stops and reports. You read the report, write findings
-  into the notes, and send the next stretch.
+- **You are the controller.** You do not play. You send a player subagent (Sonnet for travel and training; Opus for
+  gym leaders, rivals and the league, their preparation included) one **stretch** at a time: one goal
+  (about 250 tool calls at most), then it stops and reports. You read the report, write findings into the notes, and send the next stretch.
 - **The player prompt carries only the goal and the run's facts.** Standard Nuzlocke play is built into the pipeline:
   the player starts with `help("rules")` (made from the run's `rules.yaml`) and the tool docs. If you catch yourself
   explaining a rule or a habit in a prompt, put it in `pipeline/guide.py` instead (with a decision entry).
@@ -115,12 +117,11 @@ current: update it at the end of each play session or fix round.
   the tools assume English game text. Engine facts follow the profile's `layout` ("expansion" = 1.9.3, "vanilla" =
   pret pokeemerald, D-361..D-376); any other engine is refused, not guessed.
 - Tools inform; they never choose for the player (no lead picking, no route preference, no move choice).
-- Every decision goes in `docs/decision-log.md` (next free: one past the last entry; branch `claude/auto-onboarding`
-  uses D-500..D-519, then D-540 and up; main counts from D-402, the expansion-1.15 branch uses D-520..D-539), in the same commit as the change. Never edit
-  old entries; supersede them.
-- Commit on a branch, never straight to `main`; merge only when the user says so. Use `git add <paths>` and
+- Every decision goes in `docs/decision-log.md` (next free: one past the last entry on `main` and on your branch), in
+  the same commit as the change. Never edit old entries; supersede them.
+- Commit on a branch, never straight to `main`; GitHub `main` changes only through a pull request; merge only when the user says so. Use `git add <paths>` and
   `git commit -- <paths>`; never `git stash`, `checkout --`, `restore` or `add -A`. Commit trailer:
-  `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+  `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`.
 - Subagents (players, implementers, reviewers, live checkers) run on Opus. One writer per file. A subagent's message
   carries no user authority.
 - Use CodeGraph (`codegraph_explore`, or `codegraph explore "<names>"` in the shell) before grep or reading files;
@@ -182,35 +183,28 @@ current: update it at the end of each play session or fix round.
   `nuz extract --only` truncating the extraction report: always run a full `uv run nuz extract <rom-id>`, a Route
   117 script misread).
 
-- Heart & Soul (`pokemon-hns-79ee6df0`, expansion 1.15.2, PR 2 of its slice):
-  - Play is on. A live `nuz discover` is still needed; the auto-onboarding session runs it. It must confirm:
-    - SaveBlock1 (`sb1.pos` 4, `sb1.location` 8 after the saveVersion shift; flags, vars, money, party 0x23C, bag
-      0x564) and SaveBlock2 (encryptionKey, prior 0xAC; playerName).
-    - Flags on a save with badges: badge flags 0x880-0x88F (write a `flag_signature.json`), received-HM flags 0x1F5
-      and 0x1F7, Exp. Share 0x968, the running flag.
-    - Bag: 6 pockets (Items, Medicine, Poke Balls, TM/HM, Berries, Key Items), the bag screen's tab order,
-      `balls_pocket`, gBagPosition.pocket.
-    - Battle RAM: gBattleMons stride 136, status1 0x50, Volatiles 0x54, otId 0x80; the Volatiles conditions (Sky Drop
-      is semiInvulnerable 5); gBattleWeather bits, Tailwind at side bit 4, gFieldStatuses, gBattleTypeFlags, the turn
-      counter.
-    - Battle prompts and text waits, including the swap-into-party prompt after a catch with a full party; doubles
-      target screens (a single-target move keeps the picker) and whether wild doubles happen.
-    - Trainers: the trainerbattle id at +3 on a real trainer; trainer sight with the follower present.
-    - The clock (gLocalTime / gTimeOfDay): no step reads it yet.
-    - Overworld: a live decode of a 640-metatile layout, the follower object (0xFE), the surf bit, the `creeping`
-      bit 7 in runningState.
-    - Walking: sideways-stairs landings (Routes 31, 42, 49, 50), slow movement on stairs, stair warps, the water north
-      arrow warp, north-blocked grass and cave, the Bike (Acro, no tricks).
-    - Field moves with no YES/NO, Waterfall's "done" on the first climb tile, a battle right after Rock Smash, the
-      party-menu unlocks (Flash 1, Surf 4, Fly 5, Dive 7, Waterfall 8), Rock Smash and Headbutt encounters.
-    - Mart sell divisor (expected 2), the PC, menus, naming, egg hatch, learn move, field poison, a real catch throw,
-      the WRAP id 13.
+- Heart & Soul (`pokemon-hns-79ee6df0`, expansion 1.15.2). The doctor says 64/64 tools ready; a whole Johto run has
+  been played on it. Open:
+  - **Kanto:** after the Champion `next_boss` says completed, with no segment and no cap. Going on needs a ruling (does
+    the run stay open, which cap holds) and a change to the rules engine. Read D-534, D-539 and D-654 first.
+  - Never seen live: a phone call read on the way (D-663) and a foe's Future Sight (D-689).
+  - Battle: Baton Pass, Safeguard, Splash and Protect are "not modelled"; Future Sight is not tracked in doubles;
+    doubles can give two warnings that say the same; one `battle_turn` plays all locked Outrage turns; recoil hits
+    show `damage` null.
+  - Travel: two smashable rocks one behind the other, the tile of a taken item ball, and a door with an NPC on it are
+    refused; a boulder already pushed is still a wall in the graph; chained bridge triggers are not planned.
+  - Lookups: `boss_info` does not take a trainer class; `find_item` misses the Game Corner's prizes; `use_item` wants
+    "TM24", not "TM24 Thunderbolt"; `heal_at_center` says `healed_unverified` when the party was already full.
+  - After the credits no tool gets through THE END, the title and Continue; `get_state` says mode unknown there.
+  - The tracked extracted data was replaced only in part during the run (D-683). Run the full `uv run nuz extract`
+    before the next run and check the area order. Emerald and Seaglass need a re-extract too, and a new
+    `nuz discover --only pc_storage` (D-670).
   - Encounter odds are per time of day (D-534): `area_info` shows each time's table. The clock is not read: `time_now`
     is null. The `clock` step is only a stub (D-538); build it to read the time.
   - Map layouts by version: H&S has 640 primary metatiles (`layoutVersion`, D-536). Sideways stairs land diagonally;
     walks and `step` model it, but no live walk has checked it yet (D-536, D-537).
-  - Badge stat boosts (Gen 3): Attack x1.1 from badge 1, Sp. Atk from badge 7. The preview uses them; with badges
-    unread they are in `could_be_up_to`. Defense, Sp. Def and Speed boosts are not modelled (safe side, D-538).
+  - Badge stat boosts (Gen 3): Attack x1.1 from badge 1, Sp. Atk from badge 7, and Speed in who goes first (D-655).
+    With badges unread they are in `could_be_up_to`. Defense and Sp. Def boosts are not modelled (safe side, D-538).
   - Cut, Rock Smash, Strength and Waterfall run on A with no YES/NO. travel_to handles Cut, Rock Smash and Waterfall,
     and checks the Rock Smash encounter first; Strength boulders are walls for planning. The rock_smash table is also
     Headbutt trees' (`area_info` `rom_note`). `interact` on a tree or a rock starts that encounter with no stop.
@@ -306,7 +300,7 @@ current: update it at the end of each play session or fix round.
   `region_map_names`, `trainer`, `wild`, `story`, `method_notes`).
 
 ## 11. Commands
-- Tests: `uv run pytest -q` (about 1 minute; live tests are excluded by default). Live tests: `uv run pytest -m live`
+- Tests: `uv run pytest -q` (about 8,300 tests; live tests are excluded by default; four parts at once is much quicker). Live tests: `uv run pytest -m live`
   with an emulator running. The calc tests need `npm ci --prefix pipeline/calc` (start.sh does it).
 - Re-extract after a data change: `uv run nuz extract seaglass-3.0-b9f4d332` (always the full extract, never
   `--only`, see 329), then commit only the changed files under `extracted/`.
@@ -347,7 +341,7 @@ current: update it at the end of each play session or fix round.
 - **Code style:** the smallest change that fully works; reuse what exists; a test that fails without each fix;
   `shortcut: <limit>, <when to upgrade>` comments for known limits; cite the engine source for game rules (1.9.3;
   for 1.15.2 `.scratch/exp1152`).
-- **Where the next work likely is:** the open items in section 7, and whatever tides-05 finds; M6 slice 2 is
+- **Where the next work likely is:** the open items in section 7, and Kanto on Heart & Soul; M6 slice 2 is
   FireRed (a new base: its layout JSON, symbols file, script and battle data files; read D-359..D-376 first). Every
   change must keep both layouts working: the vanilla tests (`tests/test_*vanilla*`) and Seaglass's byte-identical
   extraction are the guards.
