@@ -675,7 +675,7 @@ def test_exp_estimate_matches_the_logged_gains():
 
 
 def test_heart_and_soul_gains_never_pass_the_estimate():
-    """Read from the logs of nuzmode-test-4 and gods-of-war-01 (exp setting x1): (yield, foe level, trainer, sent in
+    """Read from the logs of two Heart & Soul runs (exp setting x1): (yield, foe level, trainer, sent in
     alone or by the Exp. Share, gain); a setting of x2 doubles the gain."""
     p = json.loads((rom_dir("pokemon-hns-79ee6df0") / "profile.json").read_text())
     cap, gen = p["mechanics"]["exp_cap"], exp_gen(p)

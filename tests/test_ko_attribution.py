@@ -454,7 +454,7 @@ def test_a_read_fail_page_stays_our_moves_when_the_foe_then_rests():
 
 
 def test_a_stat_move_whose_fell_page_was_read_is_no_unread_move():
-    """gods-of-war-01 e000227's pages, with the drop already in RAM on the first one (instant text)."""
+    """A real battle's pages, with the drop already in RAM on the first one (instant text)."""
     a, f = _play({}, _mon(33, 10), _mon(43, 20, foe=True))
     low = lambda pp: _mon(33, pp, dfn=-1)      # noqa: E731
     r, hits = _pages(a, f, [("Atlas used TACKLE!", low(9), _mon(43, 20, foe=True)),
